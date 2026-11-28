@@ -113,7 +113,11 @@ useFocusTrap(panelEl, open, {
 .phlix-modal__panel {
   width: 100%;
   max-width: 32rem;
+  /* dvh tracks the dynamic viewport on mobile (URL-bar collapse); the
+     preceding vh declaration is the fallback for browsers without dvh
+     support (phlix-ui-design-042; cf. the Menu.vue dvh gutter idiom). */
   max-height: calc(100vh - 2 * var(--space-6));
+  max-height: calc(100dvh - 2 * var(--space-6));
   display: flex;
   flex-direction: column;
   background: var(--surface-2);

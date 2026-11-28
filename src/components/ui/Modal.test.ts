@@ -145,6 +145,33 @@ describe('Modal — the `xl` size is a real widening, not just a class (S05)', (
   });
 });
 
+/**
+ * phlix-ui-design-042 (S-ui-design-34) — dvh viewport sizing with vh fallback.
+ *
+ * The panel's max-height must track the mobile dynamic viewport (URL-bar
+ * collapse) via `dvh`, preceded by the bare-`vh` declaration as the fallback
+ * for engines without `dvh` support. Same CSS-contract convention as the S05
+ * pins above: read the raw SFC and assert the declaration pair and its order.
+ */
+describe('Modal — panel max-height is a vh→dvh fallback pair (phlix-ui-design-042)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Modal.vue'), 'utf8');
+  const block = src.match(/\.phlix-modal__panel\s*\{([\s\S]*?)\}/);
+  const body = block ? block[1] : '';
+
+  it('declares both the vh fallback and the dvh max-height on the panel', () => {
+    expect(block, '.phlix-modal__panel rule exists').toBeTruthy();
+    expect(body).toMatch(/max-height:\s*calc\(100vh - 2 \* var\(--space-6\)\);/);
+    expect(body).toMatch(/max-height:\s*calc\(100dvh - 2 \* var\(--space-6\)\);/);
+  });
+
+  it('keeps the vh declaration BEFORE the dvh one (fallback precedes override)', () => {
+    const vhAt = body.search(/max-height:\s*calc\(100vh\b/);
+    const dvhAt = body.search(/max-height:\s*calc\(100dvh\b/);
+    expect(vhAt, 'vh fallback present').toBeGreaterThanOrEqual(0);
+    expect(dvhAt, 'dvh override present and after the vh fallback').toBeGreaterThan(vhAt);
+  });
+});
+
 describe('Sheet', () => {
   it('renders a side dialog and closes on Escape', async () => {
     const w = mount(Sheet, { props: { modelValue: true, side: 'right', title: 'Filters' }, attachTo: document.body });

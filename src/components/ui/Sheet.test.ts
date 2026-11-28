@@ -7,6 +7,9 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Sheet from './Sheet.vue';
 
 /**
@@ -48,5 +51,32 @@ describe('Sheet — close button name through the catalog (S-ui-design-23 / desi
       global: { provide: { phlixConfig: null } },
     });
     expect(document.body.querySelector('.phlix-sheet__header button')).toBeNull();
+  });
+});
+
+/**
+ * phlix-ui-design-042 (S-ui-design-34) — dvh viewport sizing with vh fallback.
+ *
+ * The bottom sheet's max-height must track the mobile dynamic viewport via
+ * `dvh`, with the bare-`vh` declaration kept as the preceding fallback for
+ * engines without `dvh` support. CSS-contract convention (Modal.test.ts S05
+ * precedent): read the raw SFC and assert the declaration pair and its order.
+ */
+describe('Sheet — bottom panel max-height is a vh→dvh fallback pair (phlix-ui-design-042)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Sheet.vue'), 'utf8');
+  const block = src.match(/\.phlix-sheet--bottom \.phlix-sheet__panel\s*\{([\s\S]*?)\}/);
+  const body = block ? block[1] : '';
+
+  it('declares both the vh fallback and the dvh max-height on the bottom panel', () => {
+    expect(block, '.phlix-sheet--bottom .phlix-sheet__panel rule exists').toBeTruthy();
+    expect(body).toMatch(/max-height:\s*85vh;/);
+    expect(body).toMatch(/max-height:\s*85dvh;/);
+  });
+
+  it('keeps the vh declaration BEFORE the dvh one (fallback precedes override)', () => {
+    const vhAt = body.search(/max-height:\s*85vh\b/);
+    const dvhAt = body.search(/max-height:\s*85dvh\b/);
+    expect(vhAt, 'vh fallback present').toBeGreaterThanOrEqual(0);
+    expect(dvhAt, 'dvh override present and after the vh fallback').toBeGreaterThan(vhAt);
   });
 });

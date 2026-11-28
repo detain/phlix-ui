@@ -108,7 +108,11 @@ useFocusTrap(panelEl, open, {
 .phlix-sheet--left .phlix-sheet__panel { border-radius: 0 var(--radius-xl) var(--radius-xl) 0; }
 .phlix-sheet--bottom .phlix-sheet__panel {
   width: 100%;
+  /* dvh tracks the dynamic viewport on mobile (URL-bar collapse); the
+     preceding vh declaration is the fallback for browsers without dvh
+     support (phlix-ui-design-042; cf. the Menu.vue dvh gutter idiom). */
   max-height: 85vh;
+  max-height: 85dvh;
   border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
 }
 .phlix-sheet__header {

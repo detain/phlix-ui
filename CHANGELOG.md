@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-34)
+
+* phlix-ui-design-042 (Low): dvh viewport sizing for Modal/Sheet with vh
+  fallback. `.phlix-modal__panel` used `max-height: calc(100vh - 2 *
+  var(--space-6))` and `.phlix-sheet--bottom .phlix-sheet__panel` used
+  `max-height: 85vh`, so on mobile browsers with collapsing URL bars the
+  dynamic viewport was ignored and panels could overflow the visible area.
+  Cure: each rule now carries the `dvh` declaration preceded by the
+  unchanged bare-`vh` declaration as the fallback for engines without `dvh`
+  support (reference idiom: Menu.vue's dvh gutter comment; the pair shape is
+  mandated here so the fallback stays in source). Pins: Modal.test.ts and
+  Sheet.test.ts assert both declarations and the fallback-precedes-dvh order
+  on the raw SFCs (CSS-contract convention, S05 precedent).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-29)
 
 ### Fixed
