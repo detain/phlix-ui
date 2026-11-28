@@ -422,3 +422,26 @@ describe('S532 — host-injected connect scan', () => {
     expect(source).toContain('connectScan');
   });
 });
+
+// phlix-ui-pages-042: the auth-page glow and the connect warning badge must
+// derive from the theme accent token (color-mix over var(--accent)), never a
+// hardcoded warm-amber rgba(245, 165, 36, A) literal — the accent override and
+// plugin themes both move --accent, so the hardcoded glow contradicts them.
+describe('auth glow derives from theme accent (phlix-ui-pages-042)', () => {
+  // `import.meta.glob(..., {query:'?raw'})` is the repo-proven way to read SFC
+  // source as text under vitest (CommandPalette.test.ts precedent); a direct
+  // `new URL(..., import.meta.url)` read fails under the jsdom transform.
+  const pageSource = Object.values(
+    import.meta.glob('./ConnectPage.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+
+  it('carries zero hardcoded amber glow literals', () => {
+    const hits = pageSource.match(/rgba\(245, 165, 36/g) ?? [];
+    expect(hits.length, 'ConnectPage.vue must not hardcode rgba(245, 165, 36 …)').toBe(0);
+  });
+
+  it('derives the tint from the theme accent token via color-mix', () => {
+    expect(pageSource).toContain('color-mix');
+    expect(pageSource).toMatch(/color-mix\([^)]*var\(--accent\)/);
+  });
+});

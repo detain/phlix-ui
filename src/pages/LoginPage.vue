@@ -39,15 +39,15 @@ const prefs = usePreferencesStore();
   position: relative;
   min-height: 100%;
 }
-/* Static amber "box-office" glow — projector spill from top + a corner kiss. */
+/* Theme-accent "box-office" glow — projector spill from top + a corner kiss. */
 .auth-page__glow {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60% 50% at 50% -8%, rgba(245, 165, 36, 0.2), transparent 62%),
-    radial-gradient(40% 36% at 84% 110%, rgba(245, 165, 36, 0.1), transparent 70%);
+    radial-gradient(60% 50% at 50% -8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%),
+    radial-gradient(40% 36% at 84% 110%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
 }
 .auth-page__stack {
   display: grid;

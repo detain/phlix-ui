@@ -1387,19 +1387,19 @@ function Co(e) {
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-DA_oSEz3.js")
+			component: () => import("./LoginPage-C4iVJL5I.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-fgH7nspk.js")
+			component: () => import("./SignupPage-DmhX3P0_.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-BnmgwF0B.js")
+			component: () => import("./ConnectPage-BPdb7MMF.js")
 		},
 		{
 			path: `${t}/settings`,

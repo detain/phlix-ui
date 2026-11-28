@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-49)
+
+### Fixed
+
+- Auth-page glow and the connect warning badge now derive their tint from the
+  theme accent token via `color-mix(in srgb, var(--accent) N%, transparent)`
+  instead of a hardcoded `rgba(245, 165, 36, A)` amber literal, so the
+  projector-spill glow follows user accent overrides and plugin themes
+  (phlix-ui-pages-042). Alpha preserved 1:1: 0.2/0.1 gradient stops on
+  LoginPage/SignupPage/ConnectPage and the 0.12/0.4 badge background/border on
+  ConnectPage map to 20%/10%/12%/40% accent mixes (premultiplied srgb mixing
+  with `transparent` yields the same composite as the old rgba). Source-level
+  absence pins added to the three page suites.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-50)
 
 * phlix-ui-pages-033 (Low): `SettingsPage.vue` carried two fabricated undefined

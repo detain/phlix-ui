@@ -27,7 +27,7 @@ var h = { class: "auth-page" }, g = {
 			} : void 0]), 1024)])])
 		]));
 	}
-}), [["__scopeId", "data-v-00b3963d"]]);
+}), [["__scopeId", "data-v-8efb8387"]]);
 export { y as default };
 
-//# sourceMappingURL=LoginPage-DA_oSEz3.js.map
+//# sourceMappingURL=LoginPage-C4iVJL5I.js.map

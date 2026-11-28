@@ -207,7 +207,7 @@ var le = { class: "auth-page" }, ue = {
 			])])
 		]));
 	}
-}), [["__scopeId", "data-v-a5258f11"]]);
+}), [["__scopeId", "data-v-7e24d062"]]);
 export { j as default };
 
-//# sourceMappingURL=ConnectPage-BnmgwF0B.js.map
+//# sourceMappingURL=ConnectPage-BPdb7MMF.js.map
