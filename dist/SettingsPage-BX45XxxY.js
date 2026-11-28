@@ -547,7 +547,7 @@ var de = {
 			_: 1
 		}, 8, ["modelValue", "label"])]));
 	}
-}), [["__scopeId", "data-v-cd270171"]]);
+}), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-CdLS5Xva.js.map
+//# sourceMappingURL=SettingsPage-BX45XxxY.js.map

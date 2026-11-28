@@ -45,10 +45,13 @@ const TABS: TabItem[] = [
   { value: 'sessions', label: t('settings.tabSessions'), icon: 'monitor' },
 ];
 
-// The active tab is deep-linkable via `?tab=<value>`. The router is optional so the
-// page still renders (falling back to the first tab) when mounted without one.
-const route = useRoute() as ReturnType<typeof useRoute> | undefined;
-const router = useRouter() as ReturnType<typeof useRouter> | undefined;
+// The active tab is deep-linkable via `?tab=<value>`. vue-router types both
+// composables non-nullable, but inject() yields undefined when the page is
+// mounted without a router (test harnesses do exactly this); the optional
+// chains and guards below keep the page rendering (first-tab fallback) in
+// that case, so no cast is applied to the bindings.
+const route = useRoute();
+const router = useRouter();
 const VALID_TABS = TABS.map((x) => x.value);
 function queryTab(): string {
   const raw = route?.query?.tab;

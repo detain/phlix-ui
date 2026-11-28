@@ -8,6 +8,25 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-50)
+
+* phlix-ui-pages-033 (Low): `SettingsPage.vue` carried two fabricated undefined
+  casts — `const route = useRoute() as ReturnType<typeof useRoute> | undefined;`
+  and the sibling `const router = useRouter() as ReturnType<typeof useRouter> |
+  undefined;`. vue-router 5 declares both composables non-nullable (their bodies
+  are a bare `inject()` behind a library-side assertion), so the widened cast
+  form is not expressible from the public types. Both bindings are now the plain
+  `useRoute()` / `useRouter()` calls; TS casts erase at compile time, so the
+  emitted bindings were runtime-identical before and after. The `route?.`
+  optional chains and the `if (!router || !route ...)` guard are load-bearing
+  for router-less mounts (this very test file does exactly that) and were kept
+  untouched; the comment above the bindings now tells that truth. No other
+  cast sites exist in the file (grep census: the only two `as` expressions were
+  these). `SettingsPage.test.ts` gains a pure-insertion `?raw` source-structure
+  pin per binding (red-first at base: 2 failed | 7 passed; mutation-proven:
+  re-adding the `as ReturnType<typeof useRoute>` text convicts exactly 1 red,
+  zero collateral).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-54)
 
 * phlix-ui-pages-039 (Low): the `FederationPage.vue` header docblock recited a

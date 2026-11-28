@@ -101,3 +101,29 @@ describe('SettingsPage', () => {
     expect(w.findComponent(AppearanceSettings).props('panel')).toBe('appearance');
   });
 });
+
+describe('SettingsPage fabricated-cast pins (phlix-ui-pages-033 / S-ui-pages-50)', () => {
+  // Source-structure pins via the repo-proven ?raw glob idiom (CommandPalette/Federation
+  // tests precedent): reads the SFC source as text under vitest.
+  const pageSource = Object.values(
+    import.meta.glob('./SettingsPage.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+
+  it('binds route as plain useRoute() with no fabricated undefined cast', () => {
+    // vue-router types the composable non-nullable (an internal inject()!-style
+    // assertion). The legacy cast line widened it to `| undefined` with an
+    // `as ReturnType<typeof useRoute>` form that the non-nullable declaration
+    // makes unverifiable at compile time — the phlix-ui-pages-033 fabricated
+    // cast. The cure is the plain binding; runtime null-handling stays guarded
+    // by the route?. chains (load-bearing for mounts without a router).
+    expect(typeof pageSource).toBe('string');
+    expect(pageSource).not.toContain('as ReturnType<typeof useRoute>');
+    expect(pageSource).toMatch(/const route = useRoute\(\);/);
+  });
+
+  it('binds router as plain useRouter() with no fabricated undefined cast (sibling)', () => {
+    // Sibling cure of the same fabricated-cast class on useRouter().
+    expect(pageSource).not.toContain('as ReturnType<typeof useRouter>');
+    expect(pageSource).toMatch(/const router = useRouter\(\);/);
+  });
+});

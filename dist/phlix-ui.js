@@ -1405,7 +1405,7 @@ function Co(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-CdLS5Xva.js")
+			component: () => import("./SettingsPage-BX45XxxY.js")
 		},
 		{
 			path: `${t}/explore`,
