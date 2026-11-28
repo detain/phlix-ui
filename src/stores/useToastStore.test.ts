@@ -406,4 +406,47 @@ describe('useToastStore', () => {
             expect(store.toasts).toHaveLength(1);
         });
     });
+
+    // phlix-ui-shell-045 (review ui__shell): tsconfig lacks
+    // exactOptionalPropertyTypes, so a caller may pass an explicit
+    // `{ duration: undefined }`. The spread in show() honors that key
+    // literally, clobbering the 5000 default with undefined; the expiry gate
+    // then reads `undefined > 0` as false and the toast sticks forever,
+    // violating Toast.duration's declared `number` contract. The cure
+    // normalizes in show(): an explicit undefined behaves exactly like
+    // omission.
+    describe('phlix-ui-shell-045 — explicit `{ duration: undefined }` behaves like omission', () => {
+        it('stores the default 5000 and auto-expires on it (red at base: undefined clobbered the default)', () => {
+            const store = useToastStore();
+            store.show({ message: 'belt', duration: undefined });
+
+            expect(store.toasts[0]!.duration).toBe(5000);
+
+            vi.advanceTimersByTime(4999);
+            expect(store.toasts).toHaveLength(1);
+            vi.advanceTimersByTime(1);
+            expect(store.toasts).toHaveLength(0);
+        });
+
+        it('the UI-M18 action law stands through the normalization — an actionable `{ duration: undefined }` toast still never times out', () => {
+            const store = useToastStore();
+            store.show({
+                message: 'undo-me',
+                duration: undefined,
+                action: { label: 'Undo', onClick: vi.fn() },
+            });
+
+            vi.advanceTimersByTime(60000);
+            expect(store.toasts).toHaveLength(1);
+        });
+
+        it('the sticky law survives the coercion: duration 0 stays 0, not the default', () => {
+            const store = useToastStore();
+            store.show({ message: 'sticky', duration: 0 });
+
+            expect(store.toasts[0]!.duration).toBe(0);
+            vi.advanceTimersByTime(999999);
+            expect(store.toasts).toHaveLength(1);
+        });
+    });
 });

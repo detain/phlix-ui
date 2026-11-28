@@ -132,6 +132,15 @@ export const useToastStore = defineStore('phlix-toast', () => {
   function show(input: ToastInput): number {
     const id = ++seq;
     const toast: Toast = { tone: 'neutral', duration: 5000, ...input, id };
+    // phlix-ui-shell-045: without exactOptionalPropertyTypes a caller may pass
+    // an explicit `{ duration: undefined }`; the spread honors that key
+    // literally, clobbering the 5000 default with undefined — the expiry gate
+    // below would then read `undefined > 0` as false and the toast would stick
+    // forever, violating Toast.duration's declared `number` contract. An
+    // explicit undefined now behaves exactly like omission. (UI-M18 laws are
+    // untouched: 0 stays sticky via ??, and the action-undefined arm gate
+    // still follows the normalization.)
+    toast.duration = input.duration ?? 5000;
     toasts.value.push(toast);
     // UI-M18 law 3: actionable toasts never time out (the 0-duration sticky
     // law stays); plain toasts arm their countdown.

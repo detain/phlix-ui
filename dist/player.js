@@ -2952,7 +2952,7 @@ var an = z("phlix-toast", () => {
 			...t,
 			id: n
 		};
-		for (e.value.push(o), o.duration > 0 && o.action === void 0 && a(n, o.duration); e.value.length > 5;) i(e.value[0].id);
+		for (o.duration = t.duration ?? 5e3, e.value.push(o), o.duration > 0 && o.action === void 0 && a(n, o.duration); e.value.length > 5;) i(e.value[0].id);
 		return n;
 	}
 	function l() {

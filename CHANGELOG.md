@@ -8,6 +8,38 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-30)
+
+* phlix-ui-shell-045 (Low): `useToastStore`'s `show()` normalized nothing —
+  because tsconfig lacks `exactOptionalPropertyTypes`, a caller passing an
+  explicit `{ duration: undefined }` type-checked, and the spread at the toast
+  build site honored that key literally, clobbering the 5000 default with
+  `undefined`. The expiry gate then read `undefined > 0` as false, so the
+  timer never armed and the toast stuck permanently — contradicting
+  `Toast.duration`'s declared `number` contract. The cure normalizes in
+  `show()`: `duration = input.duration ?? 5000`, so an explicit undefined
+  behaves exactly like omission and the STORED toast honors the contract.
+  UI-M18 laws verbatim: the sticky law stands because `??` fires only on
+  nullish (duration 0 stays 0), the action-undefined arm gate is untouched,
+  and the bounded-stack eviction is unchanged. `exactOptionalPropertyTypes`
+  deliberately NOT enabled (separate hygiene pass, out of scope). Pins added:
+  one red-first at the parent (a `{ duration: undefined }` toast stores 5000
+  and auto-expires on it) plus two construct-green guards (an actionable
+  `{ duration: undefined }` toast still never times out; explicit 0 stays
+  sticky) — reverting the cure reddens exactly the belt test, zero collateral.
+  Dist: the store is bundled by BOTH entry graphs, so — LOUD disclosure —
+  `player.js` moves alongside `phlix-ui.js`: the committed-blob diff is
+  exactly the normalization line (4 lines, nothing else; the plan's premise
+  that a toast-store change should not touch player is false-to-disk).
+  Identities: `phlix-ui.js`
+  42a8b21a3e7161ff7cf5d1cf5e3f6e49 to
+  7f9eefd48d487a271dbec34eb40fdf27, `player.js`
+  3f09192250fb2ed258708bd70d8a6e9a to
+  ce708ae337e16c8ae68cb7398c7d3690, `phlix-ui.umd.cjs`
+  5f3d4c784fa1bbc5758e3404915d169d; the rebuild rotates the chunk graph
+  wholesale (renames, normal), dist manifest aggregate
+  05f65dc8638c34362df4ead3779bb3cc (build x2, manifests byte-identical).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-29)
 
 * phlix-ui-shell-043 (Low): `useThemeSyncStore`'s debounced-save success arm
