@@ -95,11 +95,19 @@ function toggleSection(section: keyof typeof expanded): void {
 // ── Channels (shared across sections) ─────────────────────────────────────────
 const channels = ref<Channel[]>([]);
 
+const channelsError = ref<string | null>(null);
+
 async function loadChannels(): Promise<void> {
+  channelsError.value = null;
   try {
     channels.value = await api.listChannels();
-  } catch {
-    // channels are optional for some views; silently ignore
+  } catch (e) {
+    // admin-047: keep the last-known list (initially empty) so Retry can
+    // refill it, but surface the failure beside the pickers — silently
+    // saving into 'Channel is required.' punished admins for a backend
+    // error they could not see.
+    channelsError.value = errMessage(e, 'Failed to load channels.');
+    toasts.error(channelsError.value);
   }
 }
 
@@ -918,6 +926,10 @@ onMounted(() => {
         <label class="admin-livetv__field">
           <span class="admin-livetv__label">Channel</span>
           <Select v-model="schedChannelId" :options="channelOptions" label="Channel" placeholder="Select a channel" />
+          <span v-if="channelsError" class="admin-livetv__field-error" role="alert">
+            {{ channelsError }}
+            <Button variant="solid" size="sm" left-icon="rewind" @click="loadChannels">Retry</Button>
+          </span>
         </label>
         <div class="admin-livetv__field-row">
           <label class="admin-livetv__field">
@@ -966,6 +978,10 @@ onMounted(() => {
         <label class="admin-livetv__field">
           <span class="admin-livetv__label">Channel</span>
           <Select v-model="ruleChannelId" :options="channelOptions" label="Channel" placeholder="Select a channel" />
+          <span v-if="channelsError" class="admin-livetv__field-error" role="alert">
+            {{ channelsError }}
+            <Button variant="solid" size="sm" left-icon="rewind" @click="loadChannels">Retry</Button>
+          </span>
         </label>
         <label class="admin-livetv__field">
           <span class="admin-livetv__label">Priority (1–5)</span>
@@ -1321,6 +1337,13 @@ onMounted(() => {
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--text-subtle);
+}
+.admin-livetv__field-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--error);
 }
 .admin-livetv__hint {
   font-size: var(--text-xs);

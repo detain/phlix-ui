@@ -1802,7 +1802,7 @@ var To = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "livetv",
 	label: "Live TV / DVR",
 	icon: "tv",
-	component: () => import("./LiveTvPage-CZWbd2J9.js")
+	component: () => import("./LiveTvPage-BbX2VR31.js")
 }, Xo = {
 	name: "admin-collections",
 	path: "collections",

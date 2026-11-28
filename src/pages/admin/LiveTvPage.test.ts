@@ -13,6 +13,7 @@ import LiveTvPage from './LiveTvPage.vue';
 import Button from '../../components/ui/Button.vue';
 import Switch from '../../components/ui/Switch.vue';
 import Modal from '../../components/ui/Modal.vue';
+import Select from '../../components/ui/Select.vue';
 import { useToastStore } from '../../stores/useToastStore';
 import type { ApiClient } from '../../api/client';
 import { isRoute } from '../../test/route-match';
@@ -1260,6 +1261,165 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
     await findBtn(w, 'Refresh Guide')!.trigger('click');
     await flushPromises();
     expect(success).toHaveBeenCalledWith('Guide refreshed. 7 programmes imported.');
+    w.unmount();
+  });
+});
+
+// ── Channels error surfacing (phlix-ui-admin-047 / S-ui-admin-33) ─────────────
+// A failed channels fetch used to be silently swallowed: the modal pickers
+// rendered empty and saving toasted 'Channel is required.', punishing the
+// admin for a backend failure they could not see. These pins require a
+// retryable inline affordance beside each channel picker while keeping the
+// save-block honest.
+describe('LiveTvPage — channels error surfacing (admin-047)', () => {
+  const setField = async (el: HTMLInputElement, val: string) => {
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushPromises();
+  };
+
+  it('shows a retryable error in the schedule modal when the channels fetch fails', async () => {
+    const { client } = makeClient({ failChannels: true });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Recordings');
+    await findBtn(w, 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('channel boom');
+    expect(findBtnIn(w, panel, 'Retry')).toBeTruthy();
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'channel boom'),
+    ).toBe(true);
+    w.unmount();
+  });
+
+  it('keeps the schedule save-block honest when the channels fetch failed', async () => {
+    // Regression pin, green at base by design: a fetch failure must NOT
+    // unlock submission — 'Channel is required.' stays the honest guard.
+    const { client, post } = makeClient({ failChannels: true });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Recordings');
+    await findBtn(w, 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    await setField(panel.querySelectorAll<HTMLInputElement>('input')[0]!, 'News at Six');
+    await findBtnIn(w, panel, 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith(
+      '/api/v1/admin/livetv/recordings',
+      expect.anything(),
+    );
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Channel is required.'),
+    ).toBe(true);
+    w.unmount();
+  });
+
+  it('Retry inside the schedule modal clears the error, refills the picker, and the schedule succeeds', async () => {
+    let channelCalls = 0;
+    const { client, get, post } = makeClient();
+    get.mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/livetv/tuners') return { tuners: [tunerA] };
+      if (endpoint === '/api/v1/admin/livetv/recordings') return { recordings: [] };
+      if (endpoint === '/api/v1/admin/livetv/channels') {
+        channelCalls += 1;
+        if (channelCalls === 1) throw new Error('channel boom');
+        return { channels: [channelA, channelB] };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Recordings');
+    await findBtn(w, 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    expect(channelCalls).toBe(1);
+    expect(modalPanel().textContent).toContain('channel boom');
+    await findBtnIn(w, modalPanel(), 'Retry')!.trigger('click');
+    await flushPromises();
+    expect(channelCalls).toBe(2);
+    const panel = modalPanel();
+    expect(panel.textContent).not.toContain('channel boom');
+    const channelSelect = w
+      .findAllComponents(Select)
+      .find((s) => s.props('label') === 'Channel')!;
+    expect(
+      (channelSelect.props('options') as Readonly<Array<{ value: string }>>).map((o) => o.value),
+    ).toEqual(['ch-1', 'ch-2']);
+    channelSelect.vm.$emit('update:modelValue', 'ch-1');
+    await flushPromises();
+    const inputs = panel.querySelectorAll<HTMLInputElement>('input');
+    await setField(inputs[0]!, 'News at Six');
+    await setField(inputs[1]!, '2026-06-02');
+    await setField(inputs[2]!, '18:00');
+    await setField(inputs[3]!, '2026-06-02');
+    await setField(inputs[4]!, '18:30');
+    await findBtnIn(w, modalPanel(), 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith(
+      '/api/v1/admin/livetv/recordings',
+      expect.objectContaining({ channel_id: 'ch-1', title: 'News at Six' }),
+    );
+    w.unmount();
+  });
+
+  it('shows the same retryable error in the Add Rule modal and keeps its save-block honest', async () => {
+    const { client, post } = makeClient({ failChannels: true, rules: [] });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Series Rules');
+    await findBtn(w, 'Add Rule')!.trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('channel boom');
+    expect(findBtnIn(w, panel, 'Retry')).toBeTruthy();
+    await setField(panel.querySelector<HTMLInputElement>('input[type="text"]')!, 'Sport%');
+    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith(
+      '/api/v1/admin/livetv/series-rules',
+      expect.anything(),
+    );
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Channel is required.'),
+    ).toBe(true);
+    w.unmount();
+  });
+
+  it('the section channels preload toasts its failure and a later successful load clears the error', async () => {
+    let channelCalls = 0;
+    const { client, get } = makeClient();
+    get.mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/livetv/tuners') return { tuners: [tunerA] };
+      if (endpoint === '/api/v1/admin/livetv/series-rules') return { rules: [ruleA] };
+      if (endpoint === '/api/v1/admin/livetv/channels') {
+        channelCalls += 1;
+        if (channelCalls === 1) throw new Error('channel boom');
+        return { channels: [channelA, channelB] };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Series Rules');
+    expect(channelCalls).toBe(1);
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'channel boom'),
+    ).toBe(true);
+    await findBtn(w, 'Add Rule')!.trigger('click');
+    await flushPromises();
+    expect(channelCalls).toBe(2);
+    expect(modalPanel().textContent).not.toContain('channel boom');
+    const channelSelect = w
+      .findAllComponents(Select)
+      .find((s) => s.props('label') === 'Channel')!;
+    expect((channelSelect.props('options') as unknown[]).length).toBe(2);
     w.unmount();
   });
 });
