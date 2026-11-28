@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-39)
+
+* phlix-ui-design-048 (Low): `Reveal` declared `will-change: opacity,
+  transform` on its base `.phlix-reveal` rule, so every not-yet-revealed
+  element kept a promoted compositing layer from mount to settle — on
+  long scroll pages that is a large pre-reveal population paying GPU
+  memory for a promotion that buys nothing before its transition ever
+  starts. Cure: the hint now rides the transition itself — applied via
+  the `is-revealed` class the IntersectionObserver (or the mount frame)
+  toggles at (inter)start, covering the delay + animation window, and
+  retired by the pre-existing `is-settled` (transitionend) rule; the
+  reduced-motion override repeats the compound selector so the
+  immediately-revealed, never-settled path cannot leak the hint. The
+  pre-intersection resting state carries no `will-change` declaration
+  at all. Pins added in `Reveal.test.ts`: base rule declares none, the
+  transition-start class carries the hint, settled retires it after the
+  hint in cascade order, the reduced-motion block neutralizes the
+  compound, a source-census pin, plus DOM class-toggle behavior pinned
+  unchanged through the restructure.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-37)
 
 * phlix-ui-design-045 (Low): `Tabs` emitted `aria-controls` on EVERY tab

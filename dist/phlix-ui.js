@@ -1555,7 +1555,7 @@ var To = /*#__PURE__*/ y(/* @__PURE__ */ W({
 			_: 3
 		}, 40, ["class", "style"]));
 	}
-}), [["__scopeId", "data-v-4838d241"]]), Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
+}), [["__scopeId", "data-v-9ef4ad05"]]), Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	__name: "PageTransition",
 	props: { mode: { default: "fade" } },
 	setup(e) {

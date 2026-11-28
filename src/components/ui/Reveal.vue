@@ -8,7 +8,10 @@
  * Reveal (R0.5) — entrance animation (fade + rise). Reveals on mount, or on
  * scroll-into-view with `whenVisible`. Stagger a list by mapping increasing
  * `delay`s (`<Reveal v-for=… :delay="i * 60">`). Fully disabled under
- * prefers-reduced-motion (content shows instantly, no transform).
+ * prefers-reduced-motion (content shows instantly, no transform). The
+ * compositing hint (will-change) is scoped to the transition window only —
+ * applied via the reveal class at (inter)start, retired by the settled class
+ * on transitionend — so pre-intersection resting elements hold no layer.
  */
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 
@@ -78,16 +81,21 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* phlix-ui-design-048: the compositing hint lives only around the transition.
+   The pre-intersection resting rule below declares none; the transition-start
+   class (toggled by the IntersectionObserver, or by the mount frame) carries
+   it, and the transitionend-settled class retires it via a later auto rule at
+   equal specificity. */
 .phlix-reveal {
   opacity: 0;
   transform: translateY(var(--reveal-y, 12px));
   transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
 .phlix-reveal.is-revealed {
   opacity: 1;
   transform: none;
+  will-change: opacity, transform;
 }
 .phlix-reveal.is-settled {
   will-change: auto;
@@ -97,6 +105,14 @@ onBeforeUnmount(() => {
     opacity: 1;
     transform: none;
     transition: none;
+    will-change: auto;
+  }
+  /* Reduced motion applies the revealed class immediately and transitionend
+     never fires (transition is off), so the settled carrier never arrives.
+     The override must repeat the SAME compound selector the hint rides on —
+     the base rule above is outweighed by it (0-1-0 < 0-2-0) and the hint
+     would otherwise leak for the element's whole life. */
+  .phlix-reveal.is-revealed {
     will-change: auto;
   }
 }
