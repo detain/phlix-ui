@@ -21,6 +21,7 @@ import {
   closeSyncPlayConnection,
   retrySyncPlayConnection,
   setSyncPlayReconnectListener,
+  setSyncPlayWireRefuseListener,
   sendSyncPlayCommand,
   sendSyncPlayStateUpdate,
 } from '../api/syncplay';
@@ -294,6 +295,13 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   const serverClockOffsetMs = ref<number | null>(null);
   /** Handle of the periodic position report; `null` when not in a room. */
   let _positionReportTimer: ReturnType<typeof setInterval> | null = null;
+  /**
+   * phlix-ui-player-042 — the API surface the current room was joined through.
+   * The store's WS legs carry no apiBase, so the refusal-yield path cannot
+   * re-read authority without remembering the REST base at join time. Rides
+   * the room: `adoptJoinedGroup` sets it, `leaveRoom` clears it.
+   */
+  let activeApiBase: string | null = null;
 
   /**
    * The session clock, in the SERVER's frame: local wall time translated by
@@ -494,6 +502,8 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * The tail of a join is ONE behaviour, so it lives here once and both callers
    * run it; the next field added to it cannot reach only one of them.
    *
+   * @param apiBase    REST surface the room was joined through — remembered for
+   *   the phlix-ui-player-042 refusal-yield (the WS legs carry no apiBase).
    * @param roomId     The group that was joined.
    * @param joined     Both views of the post-join group state.
    * @param memberName Display name to appear under (S285); `undefined` when
@@ -507,6 +517,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    *   digest it before the socket exists.
    */
   function adoptJoinedGroup(
+    apiBase: string,
     roomId: string,
     joined: JoinedGroup,
     memberName: string | undefined,
@@ -555,6 +566,18 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       memberName,
       passwordHash,
     );
+    // phlix-ui-player-042 — remember the surface this room was joined through
+    // (the store takes no apiBase on the WS legs) and take ownership of
+    // refusals: a `syncplay_error` frame is proof the optimistic commit in
+    // sendCommand was DELIVERED, not ACCEPTED, so yield to the server's
+    // authoritative group state instead of showing a synced face the server
+    // denied (the toast voice stays the component's — the slots are separate
+    // on purpose). Registration rides the room: leaveRoom clears it. The
+    // clock law holds: this path is a REST re-read (the returned serverTime
+    // is a stale `last_activity_at` — NOT an observation; refreshState
+    // re-anchors the drift capture without touching serverClockOffsetMs).
+    activeApiBase = apiBase;
+    setSyncPlayWireRefuseListener(() => yieldToServerAuthority());
     // S287: start telling the group where we are. See POSITION_REPORT_INTERVAL_MS.
     startPositionReporting();
   }
@@ -608,6 +631,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       // the post-join state — and on a locked group it is also the leg that
       // needs the `password`, gate or no gate.
       adoptJoinedGroup(
+        apiBase,
         room.id,
         await api.joinRoom(room.id, memberName, gate),
         memberName,
@@ -668,6 +692,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       const gate = password !== undefined && password !== '' ? password : undefined;
       const passwordHash = gate === undefined ? undefined : hashGroupPassword(gate);
       adoptJoinedGroup(
+        apiBase,
         roomId,
         await api.joinRoom(roomId, memberName, gate),
         memberName,
@@ -719,6 +744,11 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       // phlix-ui-player-016: the clock offset is SESSION state — a rejoin must
       // not inherit a departed room's server↔local translation.
       serverClockOffsetMs.value = null;
+      // phlix-ui-player-042: the refusal ownership rides the room too — a
+      // posthumous `syncplay_error` must not drive an orphan authority re-read
+      // for a group this store has left.
+      setSyncPlayWireRefuseListener(null);
+      activeApiBase = null;
       pendingPlayMedia.value = null;
       isLoading.value = false;
     }
@@ -785,6 +815,10 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    *
    * A socket that THROWS at write time (`InvalidStateError` race) lets that
    * exception propagate unchanged — the caller's catch is the same door.
+   * phlix-ui-player-042: a refusal that arrives AFTER this commit (the
+   * `syncplay_error` voice) no longer leaves the optimistic view standing —
+   * the store yields via {@link yieldToServerAuthority} and the server's
+   * authoritative state replaces it. The commit window closes on the GET.
    */
   function sendCommand(
     _apiBase: string,
@@ -873,6 +907,27 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       error.value = localizedFailureMessage(e, config?.locale, t('syncplay.errorRefreshState'));
       throw e;
     }
+  }
+
+  /**
+   * phlix-ui-player-042 — re-apply the server's authoritative group state
+   * through the EXISTING sync-return machinery (`refreshState` → `getState`
+   * → session replace → `reanchorDriftCapture`). Any refusal code yields:
+   * the frame says "something you believed is not the group's truth", and
+   * the honest answer to that is a fresh authority read, not a guess.
+   * Failure legs stay on the p14 rails — `refreshState` localizes onto
+   * `error.value` and re-throws; the optimistic state then simply stands
+   * until the next authority read (the drift machinery still bounds it).
+   * Guarded on both halves of "in a room": a posthumous refusal after the
+   * session vanished, or after `leaveRoom` dropped the ownership, fetches
+   * nothing.
+   */
+  function yieldToServerAuthority(): void {
+    const base = activeApiBase;
+    if (!currentSession.value || !base) return;
+    void refreshState(base).catch(() => {
+      /* localized by refreshState onto error.value; nothing left to do here */
+    });
   }
 
   /**

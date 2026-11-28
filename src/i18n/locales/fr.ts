@@ -463,6 +463,7 @@ export const FR_MESSAGES = {
     leaveConfirm: 'Quitter « {name} » ? Les autres perdent la synchro si vous êtes l’hôte.',
     joinedRoom: 'Vous avez rejoint {name}.',
     members: '{count} membre | {count} membres',
+    moreMembers: '+{count} de plus',
     synced: 'Synchronisé',
     outOfSync: 'Désynchronisé',
     reSyncing: 'Resynchronisation…',

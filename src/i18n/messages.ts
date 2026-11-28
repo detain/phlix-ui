@@ -560,6 +560,11 @@ export const DEFAULT_MESSAGES = {
     /** Confirmation shown when the modal's `joined` event is consumed (S285). */
     joinedRoom: 'Joined {name}.',
     members: '{count} member | {count} members',
+    /** phlix-ui-player-050: '+n more' chip on the member list — localized and
+     *  interpolated (was hardcoded English in the template). The phrase is
+     *  number-invariant, so a single segment; `{count}` rides the established
+     *  interpolation seam, no hand-rolled plural. */
+    moreMembers: '+{count} more',
     synced: 'Synced',
     outOfSync: 'Out of sync',
     reSyncing: 'Re-syncing…',

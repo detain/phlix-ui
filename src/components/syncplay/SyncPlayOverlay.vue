@@ -38,28 +38,31 @@ const memberCount = computed(() => syncPlay.onlineMembers.length);
 const status = computed(() => syncPlay.syncStatus);
 
 const statusLabel = computed(() => {
+  // phlix-ui-player-050 — honest default: `syncStatus` is total over its
+  // three values TODAY, but the old fall-through answered ANY unrecognized
+  // state with the green 'Synced'. A display may claim synced only when the
+  // store affirmatively says so; unknown fails conservative — the chip
+  // reads 'Out of sync' rather than lying the other way.
   switch (status.value) {
     case 'synced':
       return t('syncplay.synced');
-    case 'outOfSync':
-      return t('syncplay.outOfSync');
     case 're-syncing':
       return t('syncplay.reSyncing');
     default:
-      return t('syncplay.synced');
+      return t('syncplay.outOfSync');
   }
 });
 
 const statusIcon = computed(() => {
+  // phlix-ui-player-050: same honest-default shape as the label — an
+  // unrecognized state shows the alert glyph, never the check.
   switch (status.value) {
     case 'synced':
       return 'check';
-    case 'outOfSync':
-      return 'alert';
     case 're-syncing':
       return 'spinner';
     default:
-      return 'check';
+      return 'alert';
   }
 });
 
@@ -125,8 +128,10 @@ function retryRealtimeConnection(): void {
           <span class="syncplay-overlay__member-dot" />
           <span class="syncplay-overlay__member-name">{{ member.name }}</span>
         </li>
+        <!-- phlix-ui-player-050: the overflow chip is localized (was hardcoded
+             English '+n more'); minted key syncplay.moreMembers, {count}. -->
         <li v-if="syncPlay.onlineMembers.length > 5" class="syncplay-overlay__member syncplay-overlay__member--more">
-          +{{ syncPlay.onlineMembers.length - 5 }} more
+          {{ t('syncplay.moreMembers', { count: syncPlay.onlineMembers.length - 5 }) }}
         </li>
       </ul>
     </div>
@@ -198,6 +203,16 @@ function retryRealtimeConnection(): void {
 
 .syncplay-overlay__status--re-syncing .syncplay-overlay__status-icon {
   animation: spin 1s linear infinite;
+}
+
+/* phlix-ui-player-050: honor prefers-reduced-motion on the spin — belt-and-
+   suspenders behind the global html[data-reduced-motion] kill-switch (the
+   doctrine stated in src/tokens/reduced-motion.test.ts); `animation: none`
+   idiom per TranscodePreparing.vue. */
+@media (prefers-reduced-motion: reduce) {
+  .syncplay-overlay__status--re-syncing .syncplay-overlay__status-icon {
+    animation: none;
+  }
 }
 
 /* phlix-ui-player-011 — terminal reconnect-exhausted banner. Error colors,

@@ -461,6 +461,7 @@ export const ES_MESSAGES = {
     leaveConfirm: '¿Salir de “{name}”? Los demás pierden la sincronización si eres el anfitrión.',
     joinedRoom: 'Te uniste a {name}.',
     members: '{count} miembro | {count} miembros',
+    moreMembers: '+{count} más',
     synced: 'Sincronizado',
     outOfSync: 'Fuera de sincronía',
     reSyncing: 'Resincronizando…',

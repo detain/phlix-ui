@@ -453,6 +453,7 @@ export declare const FR_MESSAGES: {
         leaveConfirm: string;
         joinedRoom: string;
         members: string;
+        moreMembers: string;
         synced: string;
         outOfSync: string;
         reSyncing: string;

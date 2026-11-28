@@ -462,6 +462,18 @@ watch(
   letter-spacing: var(--tracking-tight);
 }
 
+/* phlix-ui-player-050 (spin seats): honor prefers-reduced-motion — belt-and-
+   suspenders behind the global html[data-reduced-motion] kill-switch (the
+   doctrine stated in src/tokens/reduced-motion.test.ts); `animation: none`
+   idiom per TranscodePreparing.vue. Covers BOTH spins: the waiting-icon and
+   the re-syncing status chip. */
+@media (prefers-reduced-motion: reduce) {
+  .syncplay-controls__wait-icon,
+  .syncplay-controls__status--re-syncing .syncplay-controls__status-icon {
+    animation: none;
+  }
+}
+
 @keyframes spin {
   from {
     transform: rotate(0deg);

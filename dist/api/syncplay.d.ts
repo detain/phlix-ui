@@ -294,6 +294,19 @@ export type SyncPlayWireErrorListener = (code: string, message: string) => void;
 /** Install (or, with `null`, remove) the `syncplay_error` consumer. */
 export declare function setSyncPlayWireErrorListener(listener: SyncPlayWireErrorListener | null): void;
 /**
+ * phlix-ui-player-042 — the AUTHORITY-YIELD half of the `syncplay_error`
+ * voice. The refusal tells the state OWNER that its optimistic, delivered-
+ * not-accepted view is stale; whoever owns the room (the store) installs a
+ * listener for the room's lifetime and re-applies the server's group state.
+ * Kept SEPARATE from {@link setSyncPlayWireErrorListener} on purpose: the
+ * toast slot belongs to the component that owns a user surface (last-writer
+ * wins there is correct); this one belongs to the store, and the two must
+ * never displace each other. No listener installed = the old behavior.
+ */
+export type SyncPlayWireRefuseListener = (code: string, message: string) => void;
+/** Install (or, with `null`, remove) the refusal → authority-yield consumer. */
+export declare function setSyncPlayWireRefuseListener(listener: SyncPlayWireRefuseListener | null): void;
+/**
  * Parse failures observed since the last caller-initiated connect.
  * Test/diagnostic seam for phlix-ui-player-040.
  */

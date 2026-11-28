@@ -16,9 +16,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { useSyncPlayStore, SyncPlayCommandNotDeliveredError, shouldBroadcastSyncPlayCommand, SYNC_ECHO_TOLERANCE_SECONDS } from './useSyncPlayStore';
-import { closeSyncPlayConnection, sendSyncPlayCommand, setSyncPlayLogger } from '../api/syncplay';
+import { closeSyncPlayConnection, sendSyncPlayCommand, setSyncPlayLogger, setSyncPlayWireErrorListener } from '../api/syncplay';
 import { makeSyncPlayServer, type FakeSyncPlayServer } from '../api/test/syncplayServer';
 import type { SyncPlaySession, SyncPlayUser, SyncPlayPlaybackCommand } from '../types/syncplay';
 import type { PendingPlayMediaCommand } from '../api/hubRelay';
@@ -1065,5 +1066,91 @@ describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', ()
 
         expect(() => store.notifyTransportCommand(BASE, 'play')).not.toThrow();
         expect(store.error).toBe('Couldn’t deliver the SyncPlay command to the group.');
+    });
+});
+
+// ── phlix-ui-player-042 — a refused command must YIELD to server authority ────
+//
+// The optimistic commit in `sendCommand` fires on DELIVERY (pinned law above);
+// the server's `syncplay_error` frame (NOT_HOST being the named class) is proof
+// the command was NOT ACCEPTED. Before this fix the refusal only reached the
+// toast slot — the store kept showing a synced face for a state the server
+// denied until some later drift tick happened to catch it. The cure rides the
+// EXISTING sync-return machinery: the store claims a second api-module slot at
+// join time and re-reads the authoritative group state on every refusal.
+
+describe('phlix-ui-player-042 — refused commands re-apply the server’s authoritative state', () => {
+    /** One REST re-read of the group is the observable yield. */
+    const authorityReads = () =>
+        server!.requests.filter((r) => r.method === 'GET' && r.template === '/api/v1/syncplay/groups/{id}');
+
+    it('NOT_HOST after an optimistic pause pulls the authoritative playing state back', async () => {
+        const store = await joinedRoom05();
+        store.sendCommand(BASE, 'pause');
+        expect(store.currentSession!.state).toBe('paused'); // the optimistic commit (pinned pre-existing law)
+
+        const before = authorityReads().length;
+        socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'Only the host can control playback' });
+        await flushPromises(); // the yield is a fire-and-forget authority re-read
+
+        expect(authorityReads().length, 'the refusal drove exactly one re-read').toBe(before + 1);
+        expect(store.currentSession!.state, 'the server never accepted the pause').toBe('playing');
+        expect(store.error, 'yielding is not an error surface (the toast slot still speaks)').toBeNull();
+    });
+
+    it('ANY refusal code yields — NOT_HOST is the named class, not the only one', async () => {
+        const store = await joinedRoom05();
+        store.sendCommand(BASE, 'pause');
+        expect(store.currentSession!.state).toBe('paused');
+
+        const before = authorityReads().length;
+        socket().deliver({ type: 'syncplay_error', error_code: 'GROUP_MIGRATING', message: 'Group is migrating' });
+        await flushPromises();
+
+        expect(authorityReads().length).toBe(before + 1);
+        expect(store.currentSession!.state).toBe('playing');
+    });
+
+    it('a refusal with no session fetches nothing (the room vanished around the frame)', async () => {
+        const store = await joinedRoom05();
+        store.currentSession = null; // refusal in flight while the room went away
+
+        const before = authorityReads().length;
+        socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'Only the host can control playback' });
+        await flushPromises();
+
+        expect(authorityReads().length, 'no orphan re-read once the session is gone').toBe(before);
+        expect(store.error).toBeNull();
+    });
+
+    it('leaveRoom drops the ownership — the refusal voice dies with the room', async () => {
+        const store = await joinedRoom05();
+        await store.leaveRoom(BASE);
+
+        const before = authorityReads().length;
+        socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'Only the host can control playback' });
+        await flushPromises();
+
+        expect(authorityReads().length, 'the store no longer owns refusals after leave').toBe(before);
+    });
+
+    it('one refusal frame feeds BOTH voices — the component toast slot and the store’s yield slot', async () => {
+        const toasts: Array<[string, string]> = [];
+        setSyncPlayWireErrorListener((code, message) => toasts.push([code, message]));
+        try {
+            const store = await joinedRoom05();
+            store.sendCommand(BASE, 'pause');
+            const before = authorityReads().length;
+
+            socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'Only the host can control playback' });
+            await flushPromises();
+
+            expect(toasts, 'the M-UI-12 toast voice still speaks (slots are separate on purpose)').toEqual([
+                ['NOT_HOST', 'Only the host can control playback'],
+            ]);
+            expect(authorityReads().length, 'the 042 yield slot also fired').toBe(before + 1);
+        } finally {
+            setSyncPlayWireErrorListener(null);
+        }
     });
 });

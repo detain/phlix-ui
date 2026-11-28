@@ -490,6 +490,25 @@ export function setSyncPlayWireErrorListener(listener: SyncPlayWireErrorListener
   syncPlayWireErrorListener = listener;
 }
 
+/**
+ * phlix-ui-player-042 — the AUTHORITY-YIELD half of the `syncplay_error`
+ * voice. The refusal tells the state OWNER that its optimistic, delivered-
+ * not-accepted view is stale; whoever owns the room (the store) installs a
+ * listener for the room's lifetime and re-applies the server's group state.
+ * Kept SEPARATE from {@link setSyncPlayWireErrorListener} on purpose: the
+ * toast slot belongs to the component that owns a user surface (last-writer
+ * wins there is correct); this one belongs to the store, and the two must
+ * never displace each other. No listener installed = the old behavior.
+ */
+export type SyncPlayWireRefuseListener = (code: string, message: string) => void;
+
+let syncPlayWireRefuseListener: SyncPlayWireRefuseListener | null = null;
+
+/** Install (or, with `null`, remove) the refusal → authority-yield consumer. */
+export function setSyncPlayWireRefuseListener(listener: SyncPlayWireRefuseListener | null): void {
+  syncPlayWireRefuseListener = listener;
+}
+
 /** Active WebSocket connection for SyncPlay real-time sync. */
 let syncPlayWs: WebSocket | null = null;
 
@@ -1056,6 +1075,11 @@ function connectSyncPlaySocket(
       // M-UI-12: the server's refusal must reach the user surface, not just
       // the (host-silent by default) lifecycle log.
       syncPlayWireErrorListener?.(code, message);
+      // phlix-ui-player-042: the same frame also tells the state OWNER its
+      // optimistic view was denied — every refusal code yields, NOT_HOST is
+      // the named class not the only one. With no owner installed the frame
+      // is exactly the old log-and-toast behavior.
+      syncPlayWireRefuseListener?.(code, message);
     },
     onInfo: (message) => {
       syncPlayLogger.log(`[SyncPlay] Info: ${message}`);

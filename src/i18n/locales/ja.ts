@@ -460,6 +460,7 @@ export const JA_MESSAGES = {
     leaveConfirm: '「{name}」を退出しますか？あなたがホストの場合、他の参加者の同期が止まります。',
     joinedRoom: '{name}に参加しました。',
     members: 'メンバー{count}人',
+    moreMembers: '+{count}人',
     synced: '同期済み',
     outOfSync: '同期がずれています',
     reSyncing: '再同期中…',

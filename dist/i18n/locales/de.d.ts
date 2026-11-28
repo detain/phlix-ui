@@ -449,6 +449,7 @@ export declare const DE_MESSAGES: {
         leaveConfirm: string;
         joinedRoom: string;
         members: string;
+        moreMembers: string;
         synced: string;
         outOfSync: string;
         reSyncing: string;
