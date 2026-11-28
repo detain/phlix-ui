@@ -35,3 +35,5 @@ export type { MenuItem } from './Menu.vue';
 export { default as HelpText } from './HelpText.vue';
 export type { HelpLink } from './HelpText.vue';
 export { default as HelpPopover } from './HelpPopover.vue';
+export { default as Input } from './Input.vue';
+export { default as Card } from './Card.vue';

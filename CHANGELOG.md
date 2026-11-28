@@ -8,6 +8,12 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — The ui primitive barrel now exports Input and Card 2026-11-28 (S-ui-design-25)
+
+### Added
+
+* phlix-ui-design-031 (Medium): `src/components/ui/index.ts` was the primitive barrel with a gap — `Input.vue` and `Card.vue` lived in the directory but were never exported from it, so consumers reached for the two components by direct file path while their barrel-native siblings did not. The barrel gains `export { default as Input }` and `export { default as Card }`, appended at the end in the file's established accretion style (one default-export line per component, newest at the bottom, per the HelpText/HelpPopover precedent); neither component carries named types, so no `export type` legs are due. The surface is convicted both ways: a namespace-import probe against the barrel is green with the lines present and red with the Input line removed, and the restored barrel is byte-identical to the committed one. Scope is the barrel only — pages keep their direct imports (routing them onto the barrel is explicitly out-of-group); no behavior changes anywhere else. The re-exported package surface (`src/index.ts` `export * from './components/ui'`) moves the built bundle companions in the same commit.
+
 ## Unreleased — Refused SyncPlay commands yield to server authority; the overlay stops lying 2026-11-28 (S-ui-player-11)
 
 ### Fixed
