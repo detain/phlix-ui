@@ -61,9 +61,16 @@ const resumeLabelParts = computed(() => t('player.resumeFrom').split('{time}'));
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--surface-glass-strong, rgba(20, 20, 20, 0.72));
+  /* phlix-ui-player-035: no live `backdrop-filter` over the playing video — the
+     frost would be a compositor readback re-blurred on every video frame while
+     this prompt is mounted (the measured rule behind Player.vue's hidden-chrome
+     drop and ambient.ts's GLOW_BOX static proxy). Legibility is carried by a
+     static gradient scrim on the card instead; the theme glass token stays the
+     base layer so theme overrides still apply. */
+  background:
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.45), rgba(20, 20, 20, 0.78)),
+    var(--surface-glass-strong, rgba(20, 20, 20, 0.72));
   border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  backdrop-filter: blur(16px);
   box-shadow: var(--shadow-3);
   max-width: calc(100% - 2 * var(--space-6));
 }

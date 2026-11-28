@@ -9289,7 +9289,7 @@ var jd = ["width", "height"], Md = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			onClick: r[1] ||= (e) => n("restart")
 		}, [u(Y, { name: "rewind" }), s("span", null, E(O(i)("player.startOver")), 1)])])], 8, Nd));
 	}
-}), [["__scopeId", "data-v-271c5209"]]), Rd = [
+}), [["__scopeId", "data-v-e3c7f803"]]), Rd = [
 	"mp4",
 	"m4v",
 	"webm",
@@ -9585,7 +9585,7 @@ var gf = ["aria-label"], _f = ["src"], vf = { class: "upnext__body" }, yf = { cl
 			}, null, 8, Tf)])) : a("", !0)
 		], 8, gf));
 	}
-}), [["__scopeId", "data-v-3fc667d0"]]), Df = {
+}), [["__scopeId", "data-v-2defeb5f"]]), Df = {
 	class: "transcode",
 	role: "alert"
 }, Of = { class: "transcode__card" }, kf = { class: "transcode__heading" }, Af = { class: "transcode__body" }, jf = { class: "transcode__actions" }, Mf = /*#__PURE__*/ X(/* @__PURE__ */ d({
@@ -13017,7 +13017,7 @@ var Xh = { class: "player__stage" }, Zh = ["src", "poster"], Qh = [
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-59201f35"]]);
+}), [["__scopeId", "data-v-19f3cc75"]]);
 export { vd as AMBIENT_SAMPLE_H, yd as AMBIENT_SAMPLE_INTERVAL_MS, _d as AMBIENT_SAMPLE_W, wc as ARROW_ICONS, Tc as ARROW_LABELS, Md as AmbientCanvas, Pl as CAPTION_BACKGROUND_OPTIONS, Nl as CAPTION_COLOR_OPTIONS, Fl as CAPTION_EDGE_OPTIONS, Ml as CAPTION_SIZE_OPTIONS, Al as CAPTION_SIZE_SCALE, Vl as CaptionOverlay, Au as CaptionsMenu, Rd as DIRECT_PLAY_EXTENSIONS, Yg as MiniPlayer, Cc as PLAYER_SHORTCUTS, Lg as Player, cl as QualityMenu, se as RESUME_MAX_RATIO, oe as RESUME_MIN_SECONDS, Ld as ResumePrompt, Es as Scrubber, Rc as ShortcutsHelp, zf as SkipButton, Zc as SpeedMenu, gd as SubtitleSearch, zd as TRANSCODE_EXTENSIONS, Mf as TranscodeNotice, Rf as TranscodePreparing, Yd as UPNEXT_COUNTDOWN_SECONDS, Zd as UPNEXT_RING_CIRCUMFERENCE, Xd as UPNEXT_RING_RADIUS, Ef as UpNext, Hc as VolumeControl, Sl as activeAudioIndex, Ed as ambientGradient, xl as applyAudioTrack, bl as applyTrackModes, Fs as attachHls, xd as averageRegion, Bl as captionStyleVars, El as cleanCueText, zl as edgeShadow, Vd as extensionOf, ps as formatTime, Oc as handleShortcut, yl as hasActiveCaptions, Ad as isBatterySaving, tc as isFailedStatus, Ud as isFatalMediaError, js as isNativeHlsSupported, ec as isPlayable, Dc as isTypingTarget, _l as listAudioTracks, gl as listSubtitleTracks, Hd as needsTranscode, Hs as parseSubtitleTracks, Qs as parseTranscodeStart, $s as parseTranscodeStatus, Rg as phlixUiVersion, Dl as readActiveCueLines, nc as resolveStreamUrl, vl as resolveTextTrack, Cd as rgbString, wd as rgbaString, Qd as ringDashoffset, Sd as sampleAmbient, Ws as transcodeStartPath, Zs as transcodeStatusPath, ic as useHlsTranscode, kc as useKeyboardShortcuts, ye as usePlayerStore };
 
 //# sourceMappingURL=player.js.map

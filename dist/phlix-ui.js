@@ -662,7 +662,7 @@ var li = ["aria-label", "aria-expanded"], ui = {
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-59201f35"]]), qi = ["aria-label"], Ji = [
+}), [["__scopeId", "data-v-19f3cc75"]]), qi = ["aria-label"], Ji = [
 	"role",
 	"onPointerenter",
 	"onPointerleave",
@@ -1380,7 +1380,7 @@ function So(e) {
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-DvNo1t2u.js")
+			component: () => import("./PlayerPage-VtOajbX7.js")
 		},
 		{
 			path: `${t}/login`,

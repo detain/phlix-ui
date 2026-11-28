@@ -388,9 +388,17 @@ onBeforeUnmount(() => {
   gap: var(--space-3);
   padding: var(--space-2);
   border-radius: var(--radius-lg);
-  background: var(--surface-glass-strong, rgba(20, 20, 20, 0.7));
+  /* phlix-ui-player-035: no live `backdrop-filter` — the dock is mounted for
+     whole sessions over moving page content (and its own <video> repaints), and
+     a frost here is a compositor readback re-blurred on every frame beneath it,
+     on exactly the low-power hosts this family cares about (the measured rule
+     behind Player.vue's hidden-chrome drop and ambient.ts's GLOW_BOX static
+     proxy). The glass depth is carried by a static gradient scrim on the chip;
+     the theme glass token stays the base layer so overrides still apply. */
+  background:
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.45), rgba(20, 20, 20, 0.78)),
+    var(--surface-glass-strong, rgba(20, 20, 20, 0.7));
   border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  backdrop-filter: blur(16px);
   box-shadow: var(--shadow-3);
   isolation: isolate;
 }

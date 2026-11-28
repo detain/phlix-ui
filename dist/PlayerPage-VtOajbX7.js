@@ -1448,7 +1448,7 @@ var sr = ["width", "height"], cr = /*#__PURE__*/ D(/* @__PURE__ */ G({
 			onClick: a[1] ||= (e) => n("restart")
 		}, [W(O, { name: "rewind" }), H("span", null, X(Z(r)("player.startOver")), 1)])])], 8, lr));
 	}
-}), [["__scopeId", "data-v-271c5209"]]), mr = [
+}), [["__scopeId", "data-v-e3c7f803"]]), mr = [
 	"mp4",
 	"m4v",
 	"webm",
@@ -1738,7 +1738,7 @@ var Br = ["aria-label"], Vr = ["src"], Hr = { class: "upnext__body" }, Ur = { cl
 			}, null, 8, Yr)])) : B("", !0)
 		], 8, Br));
 	}
-}), [["__scopeId", "data-v-3fc667d0"]]), Zr = {
+}), [["__scopeId", "data-v-2defeb5f"]]), Zr = {
 	class: "transcode",
 	role: "alert"
 }, Qr = { class: "transcode__card" }, $r = { class: "transcode__heading" }, ei = { class: "transcode__body" }, ti = { class: "transcode__actions" }, ni = /*#__PURE__*/ D(/* @__PURE__ */ G({
@@ -3686,4 +3686,4 @@ var eo = { class: "player-page__stage" }, to = ["aria-label"], no = { class: "pl
 }), [["__scopeId", "data-v-2a6448cc"]]);
 export { ro as default };
 
-//# sourceMappingURL=PlayerPage-DvNo1t2u.js.map
+//# sourceMappingURL=PlayerPage-VtOajbX7.js.map

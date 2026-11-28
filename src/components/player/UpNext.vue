@@ -94,9 +94,18 @@ const dashOffset = computed(() => ringDashoffset(props.remaining, props.total));
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--surface-glass-strong, rgba(20, 20, 20, 0.7));
+  /* phlix-ui-player-035: no live `backdrop-filter` over the playing video — a
+     frost here is a compositor readback, snapshotted and re-blurred on every
+     frame the video below repaints, for the whole life of this always-mounted
+     card. That is the measured cost this repo already refuses (Player.vue drops
+     the frost on hidden chrome; ambient.ts GLOW_BOX replaced a live blur with a
+     pre-computed static proxy). The separation the frost provided is carried
+     statically instead: a gradient scrim painted ON the card, over the theme's
+     glass token, which stays the base layer so theme overrides still apply. */
+  background:
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.45), rgba(20, 20, 20, 0.78)),
+    var(--surface-glass-strong, rgba(20, 20, 20, 0.7));
   border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  backdrop-filter: blur(16px);
   box-shadow: var(--shadow-3);
 }
 

@@ -9,6 +9,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { setActivePinia, createPinia } from 'pinia';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import MiniPlayer from './MiniPlayer.vue';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { useSyncPlayStore } from '../stores/useSyncPlayStore';
@@ -781,5 +784,51 @@ describe('MiniPlayer — SyncPlay dock liveness (S-ui-player-05)', () => {
 
     expect(syncPlay.isInRoom).toBe(false);
     expect(syncPlay.error).toBeNull();
+  });
+});
+
+/**
+ * phlix-ui-player-035 — static glass, no live blur.
+ *
+ * Same measured rule as the `UpNext.test.ts` / `ResumePrompt.test.ts` blocks:
+ * the dock is mounted while its own <video> AND the page behind it can be
+ * animating, and a `backdrop-filter` there is a compositor readback re-blurred
+ * every frame — the cost this repo refuses (`Player.vue` hidden-chrome frost
+ * drop, `ambient.ts` GLOW_BOX static proxy). jsdom has no compositor, so the
+ * guards pin the source decisions the way `MediaBackdropRow.test.ts` pins its
+ * scrims: no backdrop readback, static gradient scrim on the chip, theme glass
+ * token kept as the base layer.
+ */
+const GLASS_SOURCE = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), './MiniPlayer.vue'),
+  'utf8',
+);
+
+/** The scoped stylesheet with comments stripped (rules quote the values they retire). */
+const GLASS_STYLE_BLOCK = (/<style[^>]*>([\s\S]*?)<\/style>/.exec(GLASS_SOURCE)?.[1] ?? '').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+
+/** The declaration block of the `.mini {` chip rule in that stylesheet. */
+function miniChipRule(): string {
+  const at = GLASS_STYLE_BLOCK.indexOf('.mini {');
+  expect(at, 'expected a `.mini` rule in MiniPlayer.vue').toBeGreaterThan(-1);
+  return GLASS_STYLE_BLOCK.slice(at, GLASS_STYLE_BLOCK.indexOf('}', at));
+}
+
+describe('MiniPlayer — static glass (phlix-ui-player-035)', () => {
+  it('never asks the compositor for a backdrop readback (no backdrop-filter)', () => {
+    expect(
+      GLASS_STYLE_BLOCK,
+      'a `backdrop-filter` here re-samples and re-blurs the region behind the dock on ' +
+        'every repaint for the whole session — the rule this family no longer breaks',
+    ).not.toContain('backdrop-filter');
+  });
+
+  it('carries the separation on a static gradient scrim over the theme glass token', () => {
+    const rule = miniChipRule();
+    expect(rule).toContain('linear-gradient('); // the static proxy does the frost's job
+    expect(rule).toContain('var(--surface-glass-strong'); // theme overrides still honored
   });
 });

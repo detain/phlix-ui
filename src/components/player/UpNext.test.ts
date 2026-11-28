@@ -7,6 +7,9 @@
 
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import UpNext from './UpNext.vue';
 import { ringDashoffset, UPNEXT_RING_CIRCUMFERENCE } from './playback';
 import type { MediaItem } from '../../types/media-item';
@@ -90,5 +93,55 @@ describe('UpNext', () => {
     const w = mount(UpNext, { props: { media: media(), counting: true } });
     expect(w.find('.phlix-icon').exists()).toBe(true);
     expect(w.html()).not.toMatch(/[🎬▶❚🔊🔇⤢⤓←↑↓]/u);
+  });
+});
+
+/**
+ * phlix-ui-player-035 — static glass, no live blur.
+ *
+ * A `backdrop-filter` is a compositor readback: everything behind the card is
+ * snapshotted and re-blurred on EVERY frame the video below repaints, and this
+ * card is always mounted while that video plays — on exactly the low-power TV
+ * hosts (Tizen/wearables) whose fps the repo already measured and defended
+ * elsewhere (`Player.vue` drops the frost on hidden chrome for a few presented
+ * fps; `ambient.ts`'s GLOW_BOX replaced a live blur with a pre-computed static
+ * proxy for the same reason). jsdom has no compositor, so — the way
+ * `MediaBackdropRow.test.ts` pins its per-row scrims — these guards pin the
+ * cost DECISION in source: no backdrop readback is ever asked for, and the
+ * separation the frost used to provide is carried by a static gradient scrim
+ * painted ON the card, over the theme's glass token.
+ */
+const SFC_SOURCE = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), './UpNext.vue'),
+  'utf8',
+);
+
+/** The scoped stylesheet with comments stripped (rules quote the values they retire). */
+const STYLE_BLOCK = (/<style[^>]*>([\s\S]*?)<\/style>/.exec(SFC_SOURCE)?.[1] ?? '').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+
+/** The declaration block of the `.upnext {` chip rule in that stylesheet. */
+function chipRule(): string {
+  const at = STYLE_BLOCK.indexOf('.upnext {');
+  expect(at, 'expected a `.upnext` rule in UpNext.vue').toBeGreaterThan(-1);
+  return STYLE_BLOCK.slice(at, STYLE_BLOCK.indexOf('}', at));
+}
+
+describe('UpNext — static glass (phlix-ui-player-035)', () => {
+  it('never asks the compositor for a backdrop readback (no backdrop-filter)', () => {
+    expect(
+      STYLE_BLOCK,
+      'a `backdrop-filter` here re-samples and re-blurs the region behind the card on ' +
+        'every video repaint for the whole life of the card — the measured rule the ' +
+        'hidden-chrome drop in Player.vue and ambient.ts GLOW_BOX both honor',
+    ).not.toContain('backdrop-filter');
+  });
+
+  it('carries the separation on a static gradient scrim over the theme glass token', () => {
+    const rule = chipRule();
+    expect(rule).toContain('linear-gradient('); // the static proxy does the frost's job
+    expect(rule).toContain('var(--surface-glass-strong'); // theme overrides still honored
   });
 });
