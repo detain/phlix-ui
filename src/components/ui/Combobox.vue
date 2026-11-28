@@ -58,7 +58,13 @@ const activeId = computed(() => (active.value >= 0 ? `${baseId}-opt-${active.val
 
 watch(
   () => props.modelValue,
-  () => { if (!open.value) query.value = selectedLabel.value; },
+  // phlix-ui-design-037: `dirty` encodes query ownership. While the query only
+  // mirrors the selection (dirty=false) an external model change must heal the
+  // input text immediately — even with the list open — or a revert landing after
+  // a reopen leaves a ghost echo of the rejected label. A user-owned in-flight
+  // filter (dirty=true) is never clobbered; it reconciles on settle because
+  // selectIndex/revertAndClose re-sync query to the committed label.
+  () => { if (!open.value || !dirty.value) query.value = selectedLabel.value; },
   { immediate: true },
 );
 

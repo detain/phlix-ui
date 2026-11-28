@@ -138,3 +138,73 @@ describe('Combobox — input ring is :focus-visible (S-ui-design-43)', () => {
     expect(comboboxCss).not.toMatch(/\.phlix-combobox__input:focus\s*[,{]/);
   });
 });
+
+/**
+ * Ghost-query heal pins (S-ui-design-29, phlix-ui-design-037).
+ *
+ * `dirty` encodes query OWNERSHIP: while false, the input text is a mirror of
+ * the committed selection; while true, it is the user's in-flight typed filter.
+ * The modelValue watcher used to defer healing for the entire time the list was
+ * open (`if (!open.value)`), so an external revert landing between a reopen
+ * (focus) and the user's next keystroke left a ghost echo: the input displayed
+ * the earlier, already-rejected label while the committed value disagreed.
+ *
+ * The cure narrows the deferral to exactly the user-owned state
+ * (`!open || !dirty`): a mirroring query heals immediately even while open; an
+ * in-flight filter is never clobbered and reconciles on settle (select / Esc /
+ * revert-and-close all re-sync query to the committed label).
+ */
+describe('Combobox — external model change heals the query while open (S-ui-design-29)', () => {
+  it('heals a non-dirty query when the model is reverted externally while the list is open', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+
+    // Select 'Year' from the list: emits, commits query 'Year', closes.
+    await input.trigger('focus');
+    await w.findAll('.phlix-combobox__option')[1].trigger('click');
+    expect((input.element as HTMLInputElement).value).toBe('Year');
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['year']);
+    // The parent v-model adopts the emit (VTU does not wire it, so mirror it).
+    await w.setProps({ modelValue: 'year' });
+
+    // Reopen by focus: list is open and the query still MIRRORS the selection (dirty=false).
+    await input.trigger('focus');
+    expect(input.attributes('aria-expanded')).toBe('true');
+
+    // The parent externally reverts the model to 'name' WHILE the list stays open.
+    await w.setProps({ modelValue: 'name' });
+    await nextTick();
+
+    // Ghost-echo bug: base leaves 'Year' on screen against committed 'name'.
+    // The input text must heal to the committed label — query and value agree after settle.
+    expect((input.element as HTMLInputElement).value).toBe('Name');
+    // And the listbox check-mark follows the same committed value (no split state).
+    const selected = w.findAll('.phlix-combobox__option').filter((o) => o.attributes('aria-selected') === 'true');
+    expect(selected).toHaveLength(1);
+    expect(selected[0].text()).toContain('Name');
+  });
+
+  it('EXPECTED-PASS-ON-BASE (semantics pin, NOT red-first evidence): an in-flight typed filter survives an external commit — the cure must never clobber user input', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+
+    // User focuses and types a filter: open + dirty (user owns the query text).
+    await input.trigger('focus');
+    (input.element as HTMLInputElement).value = 'ru';
+    await input.trigger('input');
+    expect(input.attributes('aria-expanded')).toBe('true');
+    expect((input.element as HTMLInputElement).value).toBe('ru');
+
+    // External commit lands mid-filtering: the typed text must NOT be overwritten.
+    await w.setProps({ modelValue: 'year' });
+    await nextTick();
+    expect((input.element as HTMLInputElement).value).toBe('ru');
+
+    // Settle: committing via Enter adopts the filtered choice and re-syncs the label.
+    await rawKeydown(input.element, 'ArrowDown');
+    await rawKeydown(input.element, 'Enter');
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['runtime']);
+    expect((input.element as HTMLInputElement).value).toBe('Runtime');
+    expect(input.attributes('aria-expanded')).toBe('false');
+  });
+});

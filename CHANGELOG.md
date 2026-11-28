@@ -8,6 +8,15 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-29)
+
+### Fixed
+
+- Combobox: an external `modelValue` change while the list is open now heals a
+  non-dirty (selection-mirroring) query immediately instead of leaving a ghost
+  echo of a rejected/earlier selection; a user-owned in-flight typed filter is
+  still never clobbered and reconciles on settle (finding phlix-ui-design-037).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-28)
 
 * phlix-ui-design-036 (Low): Select typeahead buffer reset on a no-match
