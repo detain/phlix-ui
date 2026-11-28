@@ -160,8 +160,19 @@ function ownMemberId(): string {
  * the host id because it mirrors the real emitter, and the own-id case is
  * pinned honestly in its own test below.
  */
-/** `position` is in the WIRE unit — MILLISECONDS (S441); the store reads seconds. */
-function playbackSyncFrame(position: number, isPlaying = true): Record<string, unknown> {
+/**
+ * `position` is in the WIRE unit — MILLISECONDS (S441); the store reads seconds.
+ *
+ * S-ui-player-15 added the third parameter: the wire's `server_time` verbatim.
+ * The library normalizes it — values in the epoch-seconds range are ×1000'd,
+ * values ≥ 1e12 pass through as milliseconds — so the argument is honest about
+ * carrying whatever the emitter on the server would stamp.
+ */
+function playbackSyncFrame(
+    position: number,
+    isPlaying = true,
+    serverTimeWire: number = Math.floor(T0 / 1000),
+): Record<string, unknown> {
     return {
         type: 'syncplay_playback_sync',
         member_id: 'm1',
@@ -169,7 +180,7 @@ function playbackSyncFrame(position: number, isPlaying = true): Record<string, u
         current_media_id: 'media-1',
         position,
         is_playing: isPlaying,
-        server_time: Math.floor(T0 / 1000),
+        server_time: serverTimeWire,
     };
 }
 
@@ -428,5 +439,196 @@ describe('S290 — the return leg, end to end', () => {
         store.updateLocalPosition(304);
         store.currentSession = { ...store.currentSession!, state: 'playing' };
         expect(store.driftAmount).toBeCloseTo(0, 6);
+    });
+});
+
+// ── S-ui-player-15 — the drift clock runs in the SERVER's frame ───────────────
+//
+// phlix-ui-player-016: `server_time` rode every return-leg frame and was
+// dropped at the api bridge, so `driftAmount` extrapolated the group position
+// over elapsed LOCAL wall time. A laptop sleep or an NTP step is a jump in that
+// local clock the server never made — the drift reads minutes in one sample,
+// and the Player watcher answers minutes of drift with a seek that walks the
+// whole group backward.
+//
+// The law these tests pin: each sync-return carries an OFFSET OBSERVATION
+// (server time minus local time at receipt); the first sample of a session is
+// adopted raw, later samples within the jitter threshold are SMOOTHED into it
+// (bounded re-anchor — a report answer must not jump the clock), and samples
+// beyond the threshold ARE the step (sleep/NTP) and are adopted immediately.
+// Every drift stamp and every drift read then share the corrected frame.
+//
+// ⚠ The constants are read off the module namespace, not a named import: this
+// file must still LINK against the pre-fix store for the red-first run — the
+// assertion fails on `undefined`, which is the honest red.
+import * as syncPlayStoreModule from './useSyncPlayStore';
+
+const storeLaw = syncPlayStoreModule as unknown as Record<string, unknown>;
+
+describe('S-ui-player-15 — the drift clock runs in the server frame [phlix-ui-player-016]', () => {
+    /**
+     * A frame in the shape the api bridge now forwards on the return leg:
+     * decoded position + the server's observation clock in MILLISECONDS.
+     */
+    const clockFrame = (position: number, serverTimeMs: number | undefined) => ({
+        type: 'seek' as const,
+        position,
+        ...(serverTimeMs === undefined ? {} : { serverTimeMs }),
+    });
+
+    it('the first sample of a session is adopted raw: candidate = server − local', () => {
+        const store = useSyncPlayStore();
+        store.currentSession = makeSession({ state: 'playing', playbackPosition: 600, playbackRate: 1 });
+
+        // Raw clock is T0 (beforeEach); the server says T0 + 4000.
+        store.onRemoteStateUpdate(clockFrame(608, T0 + 4000));
+        expect(store.serverClockOffsetMs).toBe(4000);
+    });
+
+    it('jitter is SMOOTHED, never jumped: a +200 ms candidate moves the offset by alpha', () => {
+        const store = useSyncPlayStore();
+        store.currentSession = makeSession({ state: 'playing', playbackPosition: 600, playbackRate: 1 });
+
+        store.onRemoteStateUpdate(clockFrame(608, T0 + 4000));
+        expect(store.serverClockOffsetMs).toBe(4000);
+
+        // Candidate 4200, current 4000: |200| ≤ the 500 ms jitter threshold, so
+        // the re-anchor is bounded — exactly SMOOTH_ALPHA (0.25) of the delta:
+        // 4000 + 50 = 4050. A one-sample-jump fix reads 4200 here.
+        store.onRemoteStateUpdate(clockFrame(608.2, T0 + 4200));
+        expect(store.serverClockOffsetMs).toBe(4050);
+    });
+
+    it('a candidate BEYOND the jitter threshold is the step truth and is adopted raw', () => {
+        const store = useSyncPlayStore();
+        store.currentSession = makeSession({ state: 'playing', playbackPosition: 600, playbackRate: 1 });
+
+        store.onRemoteStateUpdate(clockFrame(608, T0 + 4000));
+        store.onRemoteStateUpdate(clockFrame(608.2, T0 + 4200));
+        expect(store.serverClockOffsetMs).toBe(4050);
+
+        // Candidate 90_000 vs current 4050: |85_950| ≫ threshold → this is not
+        // report jitter, this is a clock step: adopt immediately, do not smear.
+        store.onRemoteStateUpdate(clockFrame(610, T0 + 90_000));
+        expect(store.serverClockOffsetMs).toBe(90_000);
+    });
+
+    it('CONTROL — a frame with NO server observation leaves the offset exactly where it was', () => {
+        const store = useSyncPlayStore();
+        store.currentSession = makeSession({ state: 'playing', playbackPosition: 600, playbackRate: 1 });
+        store.onRemoteStateUpdate(clockFrame(608, T0 + 4000));
+        expect(store.serverClockOffsetMs).toBe(4000);
+
+        // The command arm carries no observation — it must not move the clock.
+        store.onRemoteStateUpdate(cmd({ type: 'play', position: 610 }));
+        expect(store.serverClockOffsetMs).toBe(4000);
+        expect(store.currentSession!.playbackPosition).toBe(610); // the frame still applied
+    });
+
+    it('the smoothing constants are pinned to their literal decision values', () => {
+        expect(storeLaw['SERVER_CLOCK_JITTER_THRESHOLD_MS']).toBe(500);
+        expect(storeLaw['SERVER_CLOCK_SMOOTH_ALPHA']).toBe(0.25);
+    });
+
+    it('E2E sleep-resume: the answered report absorbs the clock jump; the group is not punished twice', async () => {
+        const store = await joinedAndConfirmed();
+
+        // Ten minutes of honest playback; local tracks the group exactly.
+        vi.advanceTimersByTime(600_000); // raw = T0 + 600_000
+        store.updateLocalPosition(600.123);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+        expect(store.syncStatus).toBe('synced');
+
+        // The laptop slept two hours and the clock came back wrong. NO server
+        // sample has arrived yet — this punitive window is honest and pinned:
+        // the correction can only land WITH the observation, not before it.
+        vi.setSystemTime(T0 + 7_800_000);
+        store.onRemoteStateUpdate(cmd({ type: 'play' }));
+        expect(store.driftAmount).toBeCloseTo(-7200, 3);
+        expect(store.syncStatus).toBe('outOfSync');
+
+        // The overdue report tick fires on resume; the server answers from its
+        // real clock: group at 600 s, server_time = T0 + 600_000 ms. The local
+        // observation lands at raw T0 + 7_805_000 → candidate −7_205_000.
+        vi.advanceTimersByTime(5000);
+        socket().deliver(playbackSyncFrame(600_000, true, Math.floor((T0 + 600_000) / 1000)));
+
+        expect(store.serverClockOffsetMs).toBe(-7_205_000); // first sample: raw adopt
+        expect(store.driftAmount).toBeCloseTo(0.123, 6); // 600.123 − (600 + 0)
+        expect(store.syncStatus).toBe('synced');
+
+        // A SECOND sleep — the step law must survive repeat jumps, and the
+        // continuity of the corrected frame (raw + offset) is what keeps the
+        // drift at 0 across them. An always-smooth offset smears to −7_916_250
+        // here and an always-raw-with-no-correction reads −7199.877 again.
+        vi.setSystemTime(T0 + 15_005_000);
+        store.onRemoteStateUpdate(cmd({ type: 'play' })); // invalidation as in
+        // production: drift reads trail a session mutation (the Player watcher
+        // rides currentSession changes); a bare clock jump mutates nothing.
+        expect(store.driftAmount).toBeCloseTo(-7199.877, 3);
+        expect(store.syncStatus).toBe('outOfSync');
+
+        vi.advanceTimersByTime(5000); // raw = T0 + 15_010_000
+        socket().deliver(playbackSyncFrame(605_000, true, Math.floor((T0 + 605_000) / 1000)));
+        expect(store.serverClockOffsetMs).toBe(-14_405_000); // step beyond jitter: raw adopt
+        store.updateLocalPosition(605);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+        expect(store.syncStatus).toBe('synced');
+
+        // The corrected frame continues: 3 s of raw clock = 3 s of server clock.
+        // A drift read still on the RAW clock while the stamps moved to the
+        // corrected frame reads −14_405 here — this is the leg-(b) conviction.
+        vi.advanceTimersByTime(3000); // raw = T0 + 15_013_000, corrected +3 s
+        store.updateLocalPosition(608);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+    });
+
+    it('the offset is SESSION state: a leave clears it and a fresh join re-baselines from null', async () => {
+        const store = await joinedAndConfirmed();
+
+        vi.advanceTimersByTime(60_000); // raw = T0 + 60_000
+        socket().deliver(playbackSyncFrame(64_000, true, Math.floor((T0 + 64_000) / 1000)));
+        expect(store.serverClockOffsetMs).toBe(4000); // +4 s observation
+
+        await store.leaveRoom(BASE);
+        expect(store.serverClockOffsetMs).toBeNull(); // the leave cleared it
+
+        // Re-join the same group. A join that FORGOT to reset would inherit the
+        // dead session's −/+ offset; the new session must start uncorrected and
+        // only trust its own observation.
+        await store.joinRoom(BASE, GROUP_ID);
+        socket().onopen?.();
+        socket().deliver({
+            type: 'syncplay_group_state',
+            group: {
+                group_id: GROUP_ID,
+                group_name: 'Movie Night',
+                members: [{ id: 'm1', name: 'Alice', joined_at: 1_700_000_000 }],
+                member_count: 2,
+                host_id: 'm1',
+                playback_position: 123,
+                playback_state: 'playing',
+            },
+        });
+        expect(store.serverClockOffsetMs).toBeNull(); // pre-observation legacy frame
+
+        socket().deliver(playbackSyncFrame(200_000, true, Math.floor((T0 + 206_000) / 1000)));
+        expect(store.serverClockOffsetMs).toBe(146_000); // fresh RAW adopt of a
+        // NEW session's own observation: candidate = server (T0 + 206_000) −
+        // arrival local (T0 + 60_000 — the join's report tick has not advanced
+        // past the phase-1 advance) = 146_000. A session that had inherited the
+        // dead room's 4_000 would instead smooth/step from it, never raw-adopt.
+    });
+
+    it('E2E wire truth: a seconds-stamped server_time survives normalization into the offset', async () => {
+        const store = await joinedAndConfirmed();
+        vi.setSystemTime(T0 + 600_000); // raw = server + 600 s (the sleep step)
+
+        // The server says "I wrote this at my clock T0 + 604_000 ms", in wire
+        // SECONDS. Through the library's ms-normalization, the bridge forward,
+        // and the store's law, the recorded offset must be exactly +4000 — the
+        // pre-fix bridge `void serverTime;` had the value arrive and die.
+        socket().deliver(playbackSyncFrame(604_000, true, Math.floor((T0 + 604_000) / 1000)));
+        expect(store.serverClockOffsetMs).toBe(4000);
     });
 });

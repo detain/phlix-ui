@@ -334,6 +334,19 @@ export declare function retrySyncPlayConnection(): boolean;
  */
 export type SyncPlayMessageFrame = Omit<SyncPlayPlaybackCommand, 'issuedBy' | 'issuedAt'> & {
     roomId?: string;
+    /**
+     * The server's own clock reading, in EPOCH MILLISECONDS, carried on the
+     * frame that delivered this state — the bridge stamps it only on the
+     * sync-return leg, where the wire's `server_time` is a genuine server
+     * observation of the moment the server held this position (S-ui-player-15,
+     * finding phlix-ui-player-016). The store turns these observations into a
+     * server↔local clock offset so drift extrapolation runs in the SERVER's
+     * frame instead of a local wall clock a suspend or NTP step just moved.
+     * The command arms deliberately do NOT stamp this: their `serverTime`
+     * argument can be the library's local fallback rather than a server
+     * reading, and an observation nobody made must not poison the offset.
+     */
+    serverTimeMs?: number;
 };
 /** Callback invoked when the server sends a SyncPlay message over the WebSocket. */
 type SyncPlayMessageHandler = (msg: SyncPlayMessageFrame) => void;

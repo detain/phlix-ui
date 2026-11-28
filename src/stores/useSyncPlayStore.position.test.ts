@@ -432,3 +432,37 @@ describe('phlix-ui-player-039 — reconnect rungs are tracked and owned by their
         expect(FakeWebSocket.instances).toHaveLength(2);
     });
 });
+
+// ── phlix-ui-player-016 (S-ui-player-15 follow-up) — the send site's stamp ───
+//
+// The .15 suite pins the RETURN-leg stamp (a sync observation re-anchors at the
+// sample point, continuity reads after it come out zero). This closes the last
+// stamp site without a teeth-carrying test: the SENDER's own commit. A local
+// seek re-stamps the drift capture the moment the frame is on the wire, so the
+// extrapolation clock restarts at the participation change — bounded honesty:
+// between an unanswered step and this re-stamp the drift still reads the
+// poisoned value, exactly the ≤ one-open-window law of `driftAmount`'s docblock.
+
+describe('phlix-ui-player-016 — a committed send re-anchors the drift stamp in the server frame', () => {
+    it('a user seek collapses the open window at once — no answered return needed', async () => {
+        const store = useSyncPlayStore();
+        await store.joinRoom(BASE, GROUP_ID);
+        confirmGroup();
+
+        // 60 s of silent drift (the fake server never answers here — by design:
+        // this is exactly the open-window shape the seek must interrupt).
+        vi.advanceTimersByTime(60_000);
+        store.updateLocalPosition(600);
+        expect(Math.abs(store.driftAmount)).toBeGreaterThan(2);
+
+        store.notifyTransportCommand(BASE, 'seek', { position: 600 });
+
+        // The commit moved the anchor AND the position together: expected =
+        // 600 + 0 elapsed = 600, local = 600 → the open window collapses to
+        // zero. Delete the send-commit re-stamp and the elapsed clock still
+        // carries the 60 s: expected 660 vs local 600 → drift −60 → red.
+        expect(store.currentSession!.playbackPosition).toBe(600);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+        expect(store.syncStatus).toBe('synced');
+    });
+});

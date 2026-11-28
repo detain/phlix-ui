@@ -11,7 +11,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed, inject } from 'vue';
 import type { SyncPlayRoom, SyncPlaySession, SyncPlayUser, SyncPlayPlaybackCommand } from '../types/syncplay';
-import type { JoinedGroup } from '../api/syncplay';
+import type { JoinedGroup, SyncPlayMessageFrame } from '../api/syncplay';
 import type { PendingPlayMediaCommand } from '../api/hubRelay';
 import type { PhlixAppConfig } from '../app/types';
 import { hashGroupPassword } from '../utils/syncplaySha256';
@@ -30,6 +30,20 @@ import { useAuthStore } from './useAuthStore';
 
 /** Drift threshold in seconds beyond which we mark out-of-sync and seek. */
 export const SYNC_DRIFT_THRESHOLD_SECONDS = 2;
+
+/**
+ * S-ui-player-15 (finding phlix-ui-player-016) — the clock laws.
+ *
+ * Each sync-return carries the server's clock (`serverTimeMs`); the store turns
+ * those into a session-scoped server↔local offset. Consecutive samples that
+ * disagree by AT MOST this many milliseconds are treated as wire/jitter noise
+ * and ADMITTED SMOOTHED (never a one-sample jump); anything beyond it is a real
+ * discontinuity — an NTP step, a suspend/resume — and is followed RAW, at once.
+ */
+export const SERVER_CLOCK_JITTER_THRESHOLD_MS = 500;
+
+/** Fraction of a within-jitter clock delta admitted per observation. */
+export const SERVER_CLOCK_SMOOTH_ALPHA = 0.25;
 
 /**
  * S-ui-player-05 (phlix-ui-player-007/008) — the ONE session-mutation applier
@@ -264,10 +278,77 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    *  Player.vue after each sync round so drift can be computed. */
   const localPlaybackPosition = ref(0);
   /** Monotonic capture of `Date.now()` (ms) at the moment we last received a
-   *  session update from the server — used to extrapolate expected position. */
+   *  session update from the server — used to extrapolate expected position.
+   *  S-ui-player-15 (finding phlix-ui-player-016): stamps now go through
+   *  `reanchorDriftCapture()`, which records them in the SERVER's frame. */
   let _lastDriftCaptureMs = 0;
+  /**
+   * Session-scoped server↔local clock offset in milliseconds
+   * (`serverTimeMs − Date.now()` at observation), or `null` when no sync-return
+   * observation has landed yet. `null` behaves EXACTLY as zero — pre-step
+   * behavior is byte-equal until the server first speaks. Reset on join and on
+   * leave: it is SESSION state, not process state. A `ref` (not a plain `let`)
+   * so every write invalidates readers — pinia unwraps it and the store exposes
+   * the live value. [phlix-ui-player-016]
+   */
+  const serverClockOffsetMs = ref<number | null>(null);
   /** Handle of the periodic position report; `null` when not in a room. */
   let _positionReportTimer: ReturnType<typeof setInterval> | null = null;
+
+  /**
+   * The session clock, in the SERVER's frame: local wall time translated by
+   * the last observed server↔local offset. Before the first sync-return
+   * observation the offset is `null` ≡ 0, so every consumer behaves exactly as
+   * it did before phlix-ui-player-016. [phlix-ui-player-016]
+   */
+  function serverNowMs(): number {
+    return Date.now() + (serverClockOffsetMs.value ?? 0);
+  }
+
+  /**
+   * Stamp the drift anchor in the server's frame. Every capture site in this
+   * store goes through here so anchor and readers share one epoch by
+   * construction — a raw `Date.now()` stamp paired with a corrected read (or
+   * the reverse) is exactly the −offset error this finding measured.
+   */
+  function reanchorDriftCapture(): void {
+    _lastDriftCaptureMs = serverNowMs();
+  }
+
+  /**
+   * Feed one `server_time` observation (epoch ms, bridge-stamped on the
+   * sync-return leg) into the session clock offset.
+   *
+   * Round-trip honesty: the candidate carries the ONE-WAY delay between the
+   * server stamping the frame and us reading it. No RTT estimation is invented
+   * — the wire does not fund it — which is precisely why small disagreement is
+   * ADMITTED SMOOTHED instead of jumped, and why the offset is only trusted in
+   * the extrapolation between anchors, never as an absolute wall clock.
+   *
+   * The bounded law: |delta| ≤ `SERVER_CLOCK_JITTER_THRESHOLD_MS` is latency
+   * jitter — move by a fraction (`SERVER_CLOCK_SMOOTH_ALPHA`) of it, so ten
+   * noisy reports walk the offset over rather than one sample yanking the
+   * drift clock. Beyond the threshold it is a real discontinuity — NTP step,
+   * suspend/resume — and a smeared adoption would punish the group with a
+   * stale-clock seek for reports; follow it RAW, at once. [phlix-ui-player-016]
+   */
+  function observeServerClock(serverTimeMs: number | undefined): void {
+    if (serverTimeMs === undefined || !Number.isFinite(serverTimeMs)) return;
+
+    const candidate = serverTimeMs - Date.now();
+    const current = serverClockOffsetMs.value;
+    if (current === null) {
+      serverClockOffsetMs.value = candidate; // first sample of the session: raw truth
+      return;
+    }
+
+    const delta = candidate - current;
+    if (Math.abs(delta) <= SERVER_CLOCK_JITTER_THRESHOLD_MS) {
+      serverClockOffsetMs.value = current + delta * SERVER_CLOCK_SMOOTH_ALPHA;
+      return;
+    }
+    serverClockOffsetMs.value = candidate;
+  }
 
   // ---- computed -----------------------------------------------------------
   const isInRoom = computed(() => currentSession.value !== null);
@@ -283,6 +364,13 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * Estimated playback drift in seconds — positive means local is AHEAD of where
    * the server expects, negative means local is BEHIND. Only meaningful when
    * playback is active; returns 0 while paused.
+   *
+   * phlix-ui-player-016: the elapsed clock is `serverNowMs()`, not the raw wall
+   * clock — anchors and readers share the server's frame, so the drift
+   * extrapolation no longer inherits a laptop-sleep or NTP-step jump baked
+   * into an anchor stamp. The correction re-baselines with each sync-return
+   * observation; a step that lands INSIDE an open window stays visible (and
+   * punitive) only until the next answered report — at most one interval.
    */
   const driftAmount = computed<number>(() => {
     const session = currentSession.value;
@@ -290,7 +378,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     // Pause introduces arbitrary local position offset — cannot compute drift.
     if (session.state === 'paused' || session.state === 'waiting') return 0;
 
-    const elapsedMs = Date.now() - _lastDriftCaptureMs;
+    const elapsedMs = serverNowMs() - _lastDriftCaptureMs;
     const elapsedSec = elapsedMs / 1000;
     // Expected server position = last known position + time elapsed × rate
     const expectedPosition =
@@ -426,7 +514,12 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   ): void {
     const { room, session } = joined;
     currentSession.value = session;
-    _lastDriftCaptureMs = Date.now(); // anchor for drift computation
+    // phlix-ui-player-016: a join is NOT a clock observation — the REST
+    // session's `serverTime` is a stale `last_activity_at`, not a sample taken
+    // at receipt. Re-baseline the session clock to unobserved and stamp the
+    // anchor in that (currently raw) frame; the first sync-return re-samples.
+    serverClockOffsetMs.value = null;
+    reanchorDriftCapture();
     // S283: back-fill `currentRoom` when the caller had none. A join by bare
     // id — the modal's join tab and the `?room=<id>` join-link — never set it,
     // and `leaveRoom()`, `refreshMembers()`, `SyncPlayPage.refresh()` and the
@@ -623,6 +716,9 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       // did not ask for in the NEW room). The Player's watcher is null-safe
       // (`if (!command) return`), so clearing mid-life is inert by design.
       localPlaybackPosition.value = 0;
+      // phlix-ui-player-016: the clock offset is SESSION state — a rejoin must
+      // not inherit a departed room's server↔local translation.
+      serverClockOffsetMs.value = null;
       pendingPlayMedia.value = null;
       isLoading.value = false;
     }
@@ -649,8 +745,15 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * broadcast of position 0 (a group at the start of a title) is a real
    * position, and a command with no position must not seek anybody to zero.
    */
-  function onRemoteStateUpdate(command: SyncPlayPlaybackCommand): void {
+  function onRemoteStateUpdate(command: SyncPlayPlaybackCommand | SyncPlayMessageFrame): void {
     if (!currentSession.value) return;
+
+    // phlix-ui-player-016 order law: the server observation feeds the clock
+    // FIRST, so the position anchor this frame may trigger below is stamped in
+    // the UPDATED frame — stamp-then-observe would read one offset in the
+    // anchor and another in the readers.
+    const serverTimeMs = 'serverTimeMs' in command ? command.serverTimeMs : undefined;
+    observeServerClock(serverTimeMs);
 
     // S-ui-player-05: the four arms now live in the module-level pure applier
     // `applySyncPlaySessionCommand` — the SAME mutation the sender performs on
@@ -660,7 +763,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     // see the S290 note above), the `position !== undefined` truthiness law on
     // every arm, and the mandatory re-anchor for position-carrying updates.
     const applied = applySyncPlaySessionCommand(currentSession.value, command);
-    if (applied.reanchor) _lastDriftCaptureMs = Date.now();
+    if (applied.reanchor) reanchorDriftCapture();
     currentSession.value = applied.session;
 
     // Update members list if included
@@ -724,7 +827,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
         position: options?.position,
         rate: options?.rate,
       });
-      if (applied.reanchor) _lastDriftCaptureMs = Date.now();
+      if (applied.reanchor) reanchorDriftCapture();
       currentSession.value = applied.session;
     }
   }
@@ -765,7 +868,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
       const api = getSyncPlayApi(apiBase);
       const session = await api.getState(currentSession.value.id);
       currentSession.value = session;
-      _lastDriftCaptureMs = Date.now(); // anchor for drift computation
+      reanchorDriftCapture(); // anchor for drift computation (server frame)
     } catch (e) {
       error.value = localizedFailureMessage(e, config?.locale, t('syncplay.errorRefreshState'));
       throw e;
@@ -835,6 +938,9 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     onlineMembers,
     syncStatus,
     driftAmount,
+    // phlix-ui-player-016: read-only view of the session server↔local clock
+    // offset (`null` = no observation yet, ≡ the raw local frame).
+    serverClockOffsetMs,
     // actions
     createAndJoinRoom,
     joinRoom,

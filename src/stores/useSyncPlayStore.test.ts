@@ -278,3 +278,63 @@ describe('useSyncPlayStore — localized error rails [phlix-ui-player-015]', () 
     expect(rawSeen()).toContain('Not found');
   });
 });
+
+// ── S-ui-player-15 — offset-corrected extrapolation ──────────────────────────
+//
+// phlix-ui-player-016: the anchor stamp and the drift read must live in the
+// SAME clock frame. These drive the observation path directly on the stubbed
+// clock: a position-carrying frame with `serverTimeMs` records
+// (server − local) as the session offset, anchors in that corrected frame,
+// and every later read extrapolates elapsed SERVER time — so a local clock
+// that disagrees with the server no longer translates its disagreement into
+// a punitive drift number. The continuity assertion below is the leg-(b)
+// conviction: stamps corrected while the read stays raw misreads by the
+// whole offset.
+
+describe('useSyncPlayStore — offset-corrected drift clock [phlix-ui-player-016]', () => {
+  let nowMs = 0;
+
+  beforeEach(() => {
+    nowMs = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+  });
+
+  it('a sync-return observation records the offset and anchors in the server frame', () => {
+    const store = useSyncPlayStore();
+    store.currentSession = makeSession(600, 1, 'playing');
+
+    // The server clock reads 8 s ahead of local at receipt.
+    store.onRemoteStateUpdate({ type: 'seek', position: 608, serverTimeMs: nowMs + 8_000 });
+    expect(store.serverClockOffsetMs).toBe(8_000);
+
+    // 3 s of LOCAL clock = 3 s of corrected SERVER clock (both tick raw);
+    // the anchor itself landed at local+8000, so expected = 608 + 3 exactly.
+    nowMs += 3_000;
+    store.updateLocalPosition(611);
+    expect(store.driftAmount).toBeCloseTo(0, 6);
+    expect(store.syncStatus).toBe('synced');
+
+    // Leg-(b) continuity pin: a second observation, three local seconds on.
+    // The frame arrives at local+3000 carrying server time local+3000+8000 —
+    // candidate 8000, within jitter of current 8000 → offset stays EXACTLY
+    // 8000 (no drift of the drift). Anchor moves to the corrected instant;
+    // expected = 614 + elapsed; local tracking reads 0, raw-read misby −8.
+    nowMs += 3_000;
+    store.onRemoteStateUpdate({ type: 'seek', position: 614, serverTimeMs: nowMs + 8_000 });
+    expect(store.serverClockOffsetMs).toBe(8_000);
+    store.updateLocalPosition(614);
+    expect(store.driftAmount).toBeCloseTo(0, 6);
+  });
+
+  it('frames with NO observation leave the offset null — legacy frame, byte-equal drift math', () => {
+    const store = useSyncPlayStore();
+    store.currentSession = makeSession(100, 1, 'playing');
+
+    store.onRemoteStateUpdate({ type: 'seek', position: 105, issuedBy: 'u1', issuedAt: 'x' } as SyncPlayPlaybackCommand);
+    expect(store.serverClockOffsetMs).toBeNull();
+
+    nowMs += 10_000;
+    store.updateLocalPosition(115);
+    expect(store.driftAmount).toBeCloseTo(0, 6);
+  });
+});

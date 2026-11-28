@@ -8,9 +8,22 @@
  * @license MIT
  */
 import type { SyncPlayRoom, SyncPlaySession, SyncPlayUser, SyncPlayPlaybackCommand } from '../types/syncplay';
+import type { SyncPlayMessageFrame } from '../api/syncplay';
 import type { PendingPlayMediaCommand } from '../api/hubRelay';
 /** Drift threshold in seconds beyond which we mark out-of-sync and seek. */
 export declare const SYNC_DRIFT_THRESHOLD_SECONDS = 2;
+/**
+ * S-ui-player-15 (finding phlix-ui-player-016) — the clock laws.
+ *
+ * Each sync-return carries the server's clock (`serverTimeMs`); the store turns
+ * those into a session-scoped server↔local offset. Consecutive samples that
+ * disagree by AT MOST this many milliseconds are treated as wire/jitter noise
+ * and ADMITTED SMOOTHED (never a one-sample jump); anything beyond it is a real
+ * discontinuity — an NTP step, a suspend/resume — and is followed RAW, at once.
+ */
+export declare const SERVER_CLOCK_JITTER_THRESHOLD_MS = 500;
+/** Fraction of a within-jitter clock delta admitted per observation. */
+export declare const SERVER_CLOCK_SMOOTH_ALPHA = 0.25;
 /**
  * S-ui-player-05 — how close a seek echo may land to the committed group anchor
  * before it counts as a real position change. The echo returns the position we
@@ -257,13 +270,14 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     }[]>;
     syncStatus: import("vue").ComputedRef<"synced" | "outOfSync" | "re-syncing">;
     driftAmount: import("vue").ComputedRef<number>;
+    serverClockOffsetMs: import("vue").Ref<number | null, number | null>;
     createAndJoinRoom: (apiBase: string, input: {
         name: string;
         password?: string;
     }) => Promise<void>;
     joinRoom: (apiBase: string, roomId: string, password?: string) => Promise<void>;
     leaveRoom: (apiBase: string) => Promise<void>;
-    onRemoteStateUpdate: (command: SyncPlayPlaybackCommand) => void;
+    onRemoteStateUpdate: (command: SyncPlayPlaybackCommand | SyncPlayMessageFrame) => void;
     sendCommand: (_apiBase: string, type: SyncPlayPlaybackCommand["type"], options?: {
         position?: number;
         rate?: number;

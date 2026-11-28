@@ -626,12 +626,12 @@ describe('handleWsMessage — real protocol decoding', () => {
         // re-anchor source in a one-member room, so the self-echo is consumed.
         const { messages } = connect();
         socket().deliver({ type: 'syncplay_playback_sync', member_id: 'me', position: 88_000, is_playing: true });
-        expect(messages).toEqual([{ type: 'play', position: 88, roomId: ROOM }]);
+        expect(messages).toEqual([{ type: 'play', position: 88, roomId: ROOM, serverTimeMs: expect.any(Number) }]);
         // The distinction stays: a self-echoed COMMAND is still dropped (the
         // invariant pinned by the test above — repeated here so the two halves
         // of the S294 decision live in one readable pair).
         socket().deliver({ type: 'syncplay_playback_play', member_id: 'me', position: 99_000 });
-        expect(messages).toEqual([{ type: 'play', position: 88, roomId: ROOM }]);
+        expect(messages).toEqual([{ type: 'play', position: 88, roomId: ROOM, serverTimeMs: expect.any(Number) }]);
     });
 
     it('maps a playback_sync frame onto play/pause by `is_playing`', () => {
@@ -639,8 +639,8 @@ describe('handleWsMessage — real protocol decoding', () => {
         socket().deliver({ type: 'syncplay_playback_sync', member_id: 'peer', position: 12_000, is_playing: true });
         socket().deliver({ type: 'syncplay_playback_sync', member_id: 'peer', position: 34_000, is_playing: false });
         expect(messages).toEqual([
-            { type: 'play', position: 12, roomId: ROOM },
-            { type: 'pause', position: 34, roomId: ROOM },
+            { type: 'play', position: 12, roomId: ROOM, serverTimeMs: expect.any(Number) },
+            { type: 'pause', position: 34, roomId: ROOM, serverTimeMs: expect.any(Number) },
         ]);
     });
 
@@ -694,7 +694,7 @@ describe('handleWsMessage — real protocol decoding', () => {
         socket().deliver({ type: 'syncplay_playback_sync', member_id: 'peer', position: 42_500, is_playing: true });
         socket().deliver({ type: 'syncplay_playback_seek', member_id: 'peer', from_position: 42_500, to_position: 90_000 });
         expect(messages).toEqual([
-            { type: 'play', position: 42.5, roomId: ROOM },
+            { type: 'play', position: 42.5, roomId: ROOM, serverTimeMs: expect.any(Number) },
             { type: 'seek', position: 90, roomId: ROOM },
         ]);
     });

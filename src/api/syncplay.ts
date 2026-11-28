@@ -701,7 +701,22 @@ let syncPlayPasswordHash: string | null = null;
  * `{ type: string; position?: number; roomId?: string }` shape: the bare
  * `string` let a mistyped event kind ride through the type-checker unnoticed.
  */
-export type SyncPlayMessageFrame = Omit<SyncPlayPlaybackCommand, 'issuedBy' | 'issuedAt'> & { roomId?: string };
+export type SyncPlayMessageFrame = Omit<SyncPlayPlaybackCommand, 'issuedBy' | 'issuedAt'> & {
+  roomId?: string;
+  /**
+   * The server's own clock reading, in EPOCH MILLISECONDS, carried on the
+   * frame that delivered this state — the bridge stamps it only on the
+   * sync-return leg, where the wire's `server_time` is a genuine server
+   * observation of the moment the server held this position (S-ui-player-15,
+   * finding phlix-ui-player-016). The store turns these observations into a
+   * server↔local clock offset so drift extrapolation runs in the SERVER's
+   * frame instead of a local wall clock a suspend or NTP step just moved.
+   * The command arms deliberately do NOT stamp this: their `serverTime`
+   * argument can be the library's local fallback rather than a server
+   * reading, and an observation nobody made must not poison the offset.
+   */
+  serverTimeMs?: number;
+};
 
 /** Callback invoked when the server sends a SyncPlay message over the WebSocket. */
 type SyncPlayMessageHandler = (msg: SyncPlayMessageFrame) => void;
@@ -1024,9 +1039,14 @@ function connectSyncPlaySocket(
         type: isPlaying ? 'play' : 'pause',
         position: wireMsToSeconds(position),
         roomId: syncPlayRoomId ?? undefined,
+        // The return leg's server_time is the server's own clock at the
+        // moment it stamped this position (ms, library-normalized). Forwarding
+        // it is what lets the store keep the drift clock in the SERVER's
+        // frame; it used to be DROPPED here (S-ui-player-15, finding
+        // phlix-ui-player-016).
+        serverTimeMs: serverTime,
       });
       void memberId;
-      void serverTime;
     },
     onDisconnect: () => {
       /* handled by handleWsClose */

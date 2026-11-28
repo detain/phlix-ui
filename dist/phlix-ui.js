@@ -8,7 +8,7 @@ import { t as E } from "./useAuthStore-CyWIJiYx.js";
 import { n as D, r as ee, t as te } from "./useProfileStore-DZTVwU4O.js";
 import { i as ne, n as re, r as ie, t as O } from "./useImageSrc-CSM61b-l.js";
 import { a as ae, i as oe, n as se, r as ce } from "./usePlayerStore-CAcZwoN3.js";
-import { c as le, i as ue, r as de, t as fe } from "./useSyncPlayStore-CSH-i9pJ.js";
+import { c as le, i as ue, r as de, t as fe } from "./useSyncPlayStore-zJr95Hqq.js";
 import { n as pe, t as me } from "./ThumbRating-DStWNWi4.js";
 import { n as k, r as he, t as ge } from "./useApiBase-DXTBY90j.js";
 import { i as _e, l as ve, o as ye, u as be } from "./shortcuts-DPo-Hn2Q.js";
@@ -1380,7 +1380,7 @@ function So(e) {
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-CqcB8hPP.js")
+			component: () => import("./PlayerPage-6DUla4ut.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1428,7 +1428,7 @@ function So(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-DQQ2s_jh.js")
+			component: () => import("./SyncPlayPage-Dc8E6W1D.js")
 		},
 		{
 			path: `${t}/music`,

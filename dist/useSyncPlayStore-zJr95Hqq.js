@@ -199,19 +199,19 @@ function te(e, t) {
 	}
 	return (t === "string" ? String : Number)(e);
 }
-function T(e) {
+function ne(e) {
 	var t = te(e, "string");
 	return w(t) == "symbol" ? t : t + "";
 }
-function E(e, t, n) {
-	return (t = T(t)) in e ? Object.defineProperty(e, t, {
+function T(e, t, n) {
+	return (t = ne(t)) in e ? Object.defineProperty(e, t, {
 		value: n,
 		enumerable: !0,
 		configurable: !0,
 		writable: !0
 	}) : e[t] = n, e;
 }
-function D(e, t) {
+function E(e, t) {
 	var n = Object.keys(e);
 	if (Object.getOwnPropertySymbols) {
 		var r = Object.getOwnPropertySymbols(e);
@@ -221,25 +221,25 @@ function D(e, t) {
 	}
 	return n;
 }
-function O(e) {
+function D(e) {
 	for (var t = 1; t < arguments.length; t++) {
 		var n = arguments[t] == null ? {} : arguments[t];
-		t % 2 ? D(Object(n), !0).forEach(function(t) {
-			E(e, t, n[t]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : D(Object(n)).forEach(function(t) {
+		t % 2 ? E(Object(n), !0).forEach(function(t) {
+			T(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : E(Object(n)).forEach(function(t) {
 			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
-function k(e, t, n) {
-	return O(O({}, t), {}, {
+function O(e, t, n) {
+	return D(D({}, t), {}, {
 		type: e,
 		protocol_version: 1,
 		timestamp: n()
 	});
 }
-function A(e) {
+function re(e) {
 	let t = e;
 	if (typeof e == "string") try {
 		t = JSON.parse(e);
@@ -252,16 +252,16 @@ function A(e) {
 	let r = n.data, i = !("protocol_version" in n) && typeof r == "object" && r && !Array.isArray(r) ? (() => {
 		let e = {};
 		for (let t of Object.keys(n)) t !== "data" && (e[t] = n[t]);
-		return O(O({}, r), e);
+		return D(D({}, r), e);
 	})() : n;
 	return C(n.type), i;
 }
-function ne(e) {
+function ie(e) {
 	return JSON.stringify(e);
 }
-var re = .1, ie = .99, ae = 1.01, oe = class {
+var ae = .1, k = .99, A = 1.01, oe = class {
 	constructor(e) {
-		E(this, "samples", []), E(this, "driftRate", 1), E(this, "now", void 0), E(this, "samplesVersion", 0), E(this, "cacheVersion", -1), E(this, "cachedOffset", 0), E(this, "cachedLatency", 0), E(this, "cachedIsStable", !1), this.now = e;
+		T(this, "samples", []), T(this, "driftRate", 1), T(this, "now", void 0), T(this, "samplesVersion", 0), T(this, "cacheVersion", -1), T(this, "cachedOffset", 0), T(this, "cachedLatency", 0), T(this, "cachedIsStable", !1), this.now = e;
 	}
 	addSample(e, t, n, r) {
 		let i = r - e - (n - t);
@@ -316,7 +316,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 		let t = e[0], n = e[e.length - 1], r = n.timestamp - t.timestamp;
 		if (r <= 0) return;
 		let i = (n.offset - t.offset) / r;
-		this.driftRate = 1 + re * i / 1e3, this.driftRate = Math.min(ae, Math.max(ie, this.driftRate));
+		this.driftRate = 1 + ae * i / 1e3, this.driftRate = Math.min(A, Math.max(k, this.driftRate));
 	}
 	getDriftRate() {
 		return this.driftRate;
@@ -348,7 +348,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 	}
 }, se = 250, ce = class e {
 	constructor(t) {
-		E(this, "send", void 0), E(this, "now", void 0), E(this, "memberId", void 0), E(this, "memberName", void 0), E(this, "options", void 0), E(this, "timeSync", void 0), E(this, "seekThrottleMs", void 0), E(this, "seekWindowOpen", !1), E(this, "pendingSeek", null), E(this, "seekFlushTimer", null), E(this, "group", null), E(this, "destroyed", !1), E(this, "lastPingSendTime", null), E(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "User", this.timeSync = new oe(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
+		T(this, "send", void 0), T(this, "now", void 0), T(this, "memberId", void 0), T(this, "memberName", void 0), T(this, "options", void 0), T(this, "timeSync", void 0), T(this, "seekThrottleMs", void 0), T(this, "seekWindowOpen", !1), T(this, "pendingSeek", null), T(this, "seekFlushTimer", null), T(this, "group", null), T(this, "destroyed", !1), T(this, "lastPingSendTime", null), T(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "User", this.timeSync = new oe(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
 	}
 	static parseSeekThrottleMs(e) {
 		if (e === void 0) return se;
@@ -495,7 +495,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 	}
 	handleIncoming(e) {
 		if (this.destroyed) return;
-		let t = A(e);
+		let t = re(e);
 		if (t === null) {
 			var n, r;
 			(n = (r = this.options).onFrameDropped) == null || n.call(r, "undecodable", e);
@@ -591,7 +591,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 	}
 	static normalizeMembers(e, t) {
 		let n;
-		return n = Array.isArray(e) ? e.filter((e) => typeof e == "object" && !!e) : e && typeof e == "object" ? Object.entries(e).filter(([, e]) => typeof e == "object" && !!e).map(([e, t]) => O(O({}, t), {}, { id: e })) : [], n.map((e) => ({
+		return n = Array.isArray(e) ? e.filter((e) => typeof e == "object" && !!e) : e && typeof e == "object" ? Object.entries(e).filter(([, e]) => typeof e == "object" && !!e).map(([e, t]) => D(D({}, t), {}, { id: e })) : [], n.map((e) => ({
 			id: typeof e.id == "string" ? e.id : "",
 			name: typeof e.name == "string" ? e.name : "",
 			is_host: e.id === t,
@@ -599,9 +599,9 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 		}));
 	}
 	static foldHostId(e, t) {
-		return O(O({}, e), {}, {
+		return D(D({}, e), {}, {
 			host_id: t,
-			members: e.members.map((e) => O(O({}, e), {}, { is_host: e.id === t }))
+			members: e.members.map((e) => D(D({}, e), {}, { is_host: e.id === t }))
 		});
 	}
 	static serverTimeToMs(e) {
@@ -753,7 +753,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 			if (r.length !== n.members.length) {
 				var o, s;
 				let i = n.members.find((e) => e.id === t);
-				if (n = O(O({}, n), {}, { members: r }), this.group = e.foldHostId(n, a), i !== void 0) {
+				if (n = D(D({}, n), {}, { members: r }), this.group = e.foldHostId(n, a), i !== void 0) {
 					var c, l;
 					(c = (l = this.options).onMemberLeft) == null || c.call(l, {
 						id: i.id,
@@ -820,7 +820,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 		if (c === void 0) {
 			var l, u;
 			(l = (u = this.options).onFrameDropped) == null || l.call(u, "malformed", t);
-		} else this.group = O(O({}, i), {}, { queue: c }), (n = (r = this.options).onQueueChanged) == null || n.call(r, c);
+		} else this.group = D(D({}, i), {}, { queue: c }), (n = (r = this.options).onQueueChanged) == null || n.call(r, c);
 	}
 	handleHostTransfer(t) {
 		var n, r;
@@ -886,7 +886,7 @@ var re = .1, ie = .99, ae = 1.01, oe = class {
 		(n = (r = this.options).onGroupList) == null || n.call(r, s);
 	}
 	dispatch(e, t) {
-		this.send(k(e, t, this.now));
+		this.send(O(e, t, this.now));
 	}
 };
 // src/api/syncplay.ts
@@ -1075,7 +1075,7 @@ function Z(e, t, n, r) {
 	let i = n ?? Ee ?? `member_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`, a = r ?? De ?? "Anonymous";
 	Ee = i, De = a, J = new ce({
 		send: (e) => {
-			z && z.readyState === WebSocket.OPEN && z.send(ne(e));
+			z && z.readyState === WebSocket.OPEN && z.send(ie(e));
 		},
 		now: () => Date.now(),
 		memberId: i,
@@ -1091,7 +1091,8 @@ function Z(e, t, n, r) {
 			X && X({
 				type: n ? "play" : "pause",
 				position: M(t),
-				roomId: B ?? void 0
+				roomId: B ?? void 0,
+				serverTimeMs: r
 			});
 		},
 		onDisconnect: () => {},
@@ -1176,7 +1177,8 @@ function $(e, n, r) {
 function ze(e, t) {
 	return $(e, t, a(null, t));
 }
-function Be(e, t) {
+var Be = .25;
+function Ve(e, t) {
 	let n = t.position === void 0 ? {} : { playbackPosition: t.position };
 	switch (t.type) {
 		case "play": return {
@@ -1217,18 +1219,18 @@ function Be(e, t) {
 		};
 	}
 }
-var Ve = .5;
-function He(e, t, n) {
+var He = .5;
+function Ue(e, t, n) {
 	if (!e) return !0;
 	switch (t) {
 		case "play": return e.state !== "playing";
 		case "pause": return e.state !== "paused";
-		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > Ve;
+		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > He;
 		default: return !1;
 	}
 }
-var Ue = 5e3;
-function We() {
+var We = 5e3;
+function Ge() {
 	let e = s().user;
 	if (e) {
 		for (let t of [
@@ -1238,22 +1240,39 @@ function We() {
 		]) if (typeof t == "string" && t.trim() !== "") return t.trim();
 	}
 }
-var Ge = class extends Error {
+var Ke = class extends Error {
 	constructor(t) {
 		super(`SyncPlay '${t}' command was not delivered to the group`), e(this, "commandType", void 0), this.commandType = t, this.name = "SyncPlayCommandNotDeliveredError";
 	}
-}, Ke = d("phlix-syncplay", () => {
+}, qe = d("phlix-syncplay", () => {
 	let { t: e } = o(), t = l("phlixConfig", null), n = u(null), r = u(null), i = u(null), a = u([]), s = u(null), d = u(!1), f = u(!1);
 	xe((e) => {
 		f.value = e;
 	});
-	let p = u(0), m = 0, h = null, _ = c(() => r.value !== null), v = c(() => r.value ? r.value.state === "playing" || r.value.state === "paused" : !1), y = c(() => a.value.filter((e) => e.isOnline)), b = c(() => {
+	let p = u(0), m = 0, h = u(null), _ = null;
+	function v() {
+		return Date.now() + (h.value ?? 0);
+	}
+	function y() {
+		m = v();
+	}
+	function b(e) {
+		if (e === void 0 || !Number.isFinite(e)) return;
+		let t = e - Date.now(), n = h.value;
+		if (n === null) {
+			h.value = t;
+			return;
+		}
+		let r = t - n;
+		Math.abs(r) <= 500 ? h.value = n + r * Be : h.value = t;
+	}
+	let x = c(() => r.value !== null), S = c(() => r.value ? r.value.state === "playing" || r.value.state === "paused" : !1), ee = c(() => a.value.filter((e) => e.isOnline)), C = c(() => {
 		let e = r.value;
 		if (!e || e.state === "paused" || e.state === "waiting") return 0;
-		let t = (Date.now() - m) / 1e3, n = e.playbackPosition + t * e.playbackRate;
+		let t = (v() - m) / 1e3, n = e.playbackPosition + t * e.playbackRate;
 		return p.value - n;
-	}), x = c(() => r.value ? r.value.state === "waiting" ? "re-syncing" : Math.abs(b.value) > 2 ? "outOfSync" : "synced" : "outOfSync");
-	function S() {
+	}), w = c(() => r.value ? r.value.state === "waiting" ? "re-syncing" : Math.abs(C.value) > 2 ? "outOfSync" : "synced" : "outOfSync");
+	function te() {
 		let e = r.value;
 		e ? e.state === "playing" && Fe({
 			sessionId: e.id,
@@ -1261,43 +1280,43 @@ var Ge = class extends Error {
 			playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
 			serverTime: e.serverTime,
 			timestamp: (/* @__PURE__ */ new Date()).toISOString()
-		}) : C();
+		}) : T();
 	}
-	function ee() {
-		C(), h = setInterval(S, Ue);
+	function ne() {
+		T(), _ = setInterval(te, We);
 	}
-	function C() {
-		h !== null && (clearInterval(h), h = null);
+	function T() {
+		_ !== null && (clearInterval(_), _ = null);
 	}
-	function w(e) {
+	function E(e) {
 		i.value = e, r.value &&= {
 			...r.value,
 			currentMediaId: e.mediaId
 		};
 	}
-	function te() {
+	function D() {
 		i.value = null;
 	}
-	function T(e, t, i, o) {
+	function O(e, t, i, o) {
 		let { room: s, session: c } = t;
-		r.value = c, m = Date.now(), n.value = {
+		r.value = c, h.value = null, y(), n.value = {
 			...n.value ?? {},
 			...s,
 			currentSession: c
 		}, a.value = c.activeUsers, Ne(e, (e) => {
 			k(e);
-		}, void 0, i, o), ee();
+		}, void 0, i, o), ne();
 	}
-	async function E(r, i) {
+	async function re(r, i) {
 		d.value = !0, s.value = null;
 		let a = null;
 		try {
-			let e = L(r), t = We(), o = i.password !== void 0 && i.password.trim() !== "" ? i.password : void 0, s = o === void 0 ? void 0 : g(o), c = await e.createRoom({
+			let e = L(r), t = Ge(), o = i.password !== void 0 && i.password.trim() !== "" ? i.password : void 0, s = o === void 0 ? void 0 : g(o), c = await e.createRoom({
 				name: i.name,
 				...o === void 0 ? {} : { password: o },
 				memberName: t
 			});
-			n.value = c, a = c.id, T(c.id, await e.joinRoom(c.id, t, o), t, s);
+			n.value = c, a = c.id, O(c.id, await e.joinRoom(c.id, t, o), t, s);
 		} catch (n) {
 			if (s.value = $(n, t?.locale, e("syncplay.errorCreate")), a !== null) try {
 				await L(r).leaveRoom(a);
@@ -1307,18 +1326,18 @@ var Ge = class extends Error {
 			d.value = !1;
 		}
 	}
-	async function D(n, r, i) {
+	async function ie(n, r, i) {
 		d.value = !0, s.value = null;
 		try {
-			let e = L(n), t = We(), a = i !== void 0 && i !== "" ? i : void 0, o = a === void 0 ? void 0 : g(a);
-			T(r, await e.joinRoom(r, t, a), t, o);
+			let e = L(n), t = Ge(), a = i !== void 0 && i !== "" ? i : void 0, o = a === void 0 ? void 0 : g(a);
+			O(r, await e.joinRoom(r, t, a), t, o);
 		} catch (n) {
 			throw s.value = $(n, t?.locale, e("syncplay.errorJoin")), n;
 		} finally {
 			d.value = !1;
 		}
 	}
-	async function O(o) {
+	async function ae(o) {
 		if (n.value) {
 			d.value = !0, s.value = null;
 			try {
@@ -1329,14 +1348,15 @@ var Ge = class extends Error {
 					s.value = $(n, t?.locale, e("syncplay.errorLeave"));
 				}
 			} finally {
-				C(), Pe(), n.value = null, r.value = null, a.value = [], p.value = 0, i.value = null, d.value = !1;
+				T(), Pe(), n.value = null, r.value = null, a.value = [], p.value = 0, h.value = null, i.value = null, d.value = !1;
 			}
 		}
 	}
 	function k(e) {
 		if (!r.value) return;
-		let t = Be(r.value, e);
-		t.reanchor && (m = Date.now()), r.value = t.session;
+		b("serverTimeMs" in e ? e.serverTimeMs : void 0);
+		let t = Ve(r.value, e);
+		t.reanchor && y(), r.value = t.session;
 	}
 	function A(t, n, i) {
 		if (r.value) {
@@ -1346,32 +1366,32 @@ var Ge = class extends Error {
 				rate: i?.rate,
 				issuedBy: r.value.createdBy,
 				issuedAt: (/* @__PURE__ */ new Date()).toISOString()
-			})) throw s.value = e("syncplay.commandNotDelivered"), new Ge(n);
+			})) throw s.value = e("syncplay.commandNotDelivered"), new Ke(n);
 			if (r.value) {
-				let e = Be(r.value, {
+				let e = Ve(r.value, {
 					type: n,
 					position: i?.position,
 					rate: i?.rate
 				});
-				e.reanchor && (m = Date.now()), r.value = e.session;
+				e.reanchor && y(), r.value = e.session;
 			}
 		}
 	}
-	function ne(e, t, n) {
+	function oe(e, t, n) {
 		let i = r.value;
-		if (i && He(i, t, n?.position)) try {
+		if (i && Ue(i, t, n?.position)) try {
 			A(e, t, n);
 		} catch {}
 	}
-	async function re(n) {
+	async function se(n) {
 		if (r.value) try {
 			let e = await L(n).getState(r.value.id);
-			r.value = e, m = Date.now();
+			r.value = e, y();
 		} catch (n) {
 			throw s.value = $(n, t?.locale, e("syncplay.errorRefreshState")), n;
 		}
 	}
-	async function ie(r) {
+	async function ce(r) {
 		if (n.value) try {
 			let e = await L(r).getMembers(n.value.id);
 			a.value = e;
@@ -1379,13 +1399,13 @@ var Ge = class extends Error {
 			throw s.value = $(n, t?.locale, e("syncplay.errorRefreshMembers")), n;
 		}
 	}
-	function ae() {
+	function j() {
 		s.value = null;
 	}
-	function oe() {
+	function M() {
 		return Te();
 	}
-	function se(e) {
+	function N(e) {
 		p.value = e;
 	}
 	return {
@@ -1397,26 +1417,27 @@ var Ge = class extends Error {
 		reconnectExhausted: f,
 		localPlaybackPosition: p,
 		pendingPlayMedia: i,
-		isInRoom: _,
-		isSynced: v,
-		onlineMembers: y,
-		syncStatus: x,
-		driftAmount: b,
-		createAndJoinRoom: E,
-		joinRoom: D,
-		leaveRoom: O,
+		isInRoom: x,
+		isSynced: S,
+		onlineMembers: ee,
+		syncStatus: w,
+		driftAmount: C,
+		serverClockOffsetMs: h,
+		createAndJoinRoom: re,
+		joinRoom: ie,
+		leaveRoom: ae,
 		onRemoteStateUpdate: k,
 		sendCommand: A,
-		notifyTransportCommand: ne,
-		refreshState: re,
-		refreshMembers: ie,
-		clearError: ae,
-		retryRealtimeConnection: oe,
-		updateLocalPosition: se,
-		applyPendingPlayMedia: w,
-		consumePendingPlayMedia: te
+		notifyTransportCommand: oe,
+		refreshState: se,
+		refreshMembers: ce,
+		clearError: j,
+		retryRealtimeConnection: M,
+		updateLocalPosition: N,
+		applyPendingPlayMedia: E,
+		consumePendingPlayMedia: D
 	};
 });
-export { fe as a, x as c, Re as i, $ as n, pe as o, ze as r, ge as s, Ke as t };
+export { fe as a, x as c, Re as i, $ as n, pe as o, ze as r, ge as s, qe as t };
 
-//# sourceMappingURL=useSyncPlayStore-CSH-i9pJ.js.map
+//# sourceMappingURL=useSyncPlayStore-zJr95Hqq.js.map
