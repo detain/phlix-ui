@@ -152,7 +152,16 @@ function onTypeahead(ch: string) {
   clearTimeout(typeaheadTimer);
   typeaheadTimer = setTimeout(() => (typeahead = ''), 600);
   const match = opts.value.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(typeahead));
-  if (match >= 0) { active.value = match; nextTick(scrollActiveIntoView); }
+  if (match < 0) {
+    // phlix-ui-design-036: a keystroke that matches nothing must not leave its
+    // characters in the buffer — stale prefix chars would bias every following
+    // search until the idle timeout. Drop the buffer on the miss so the next
+    // keystroke searches fresh; the active option stays where it last matched.
+    typeahead = '';
+    return;
+  }
+  active.value = match;
+  nextTick(scrollActiveIntoView);
 }
 
 function onDocPointer(e: PointerEvent) {

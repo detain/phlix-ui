@@ -8,6 +8,21 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-28)
+
+* phlix-ui-design-036 (Low): Select typeahead buffer reset on a no-match
+  keystroke. A typed character that matched nothing stayed in the buffer, so
+  stale prefix characters biased every following search until the 600ms idle
+  timeout cleared it. Cure: `onTypeahead()` clears the buffer immediately when
+  the grown prefix matches no enabled option; the active option stays where it
+  last matched and the next keystroke starts a fresh search. Matching
+  multi-char prefixes still accumulate ('a' → 'ap' → 'apr' lands Apricot) —
+  the reset applies only to keystrokes that leave the buffer matching nothing.
+  Pins in Select.test.ts: miss-then-suffix sequences 'z','y' → Year and
+  'a','p','q','b' → Banana (both red at the unguarded base), plus a labeled
+  expected-pass-on-base guard for prefix accumulation. Zero new i18n keys; the
+  existing idle-timeout arm is unchanged (no double-fix).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-13)
 
 * phlix-ui-design-015 (Medium): overlay z-index scale. The Menu panel teleported

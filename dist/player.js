@@ -7729,7 +7729,7 @@ var Kc = [
 		function ie(e) {
 			y.value || V(), j += e.toLowerCase(), clearTimeout(M), M = setTimeout(() => j = "", 600);
 			let t = m.value.findIndex((e) => !e.disabled && e.label.toLowerCase().startsWith(j));
-			t >= 0 && (b.value = t, h(ne));
+			t < 0 ? j = "" : (b.value = t, h(ne));
 		}
 		function ae(e) {
 			y.value && w.value && !w.value.contains(e.target) && H();
@@ -7785,7 +7785,7 @@ var Kc = [
 			name: "check"
 		})) : a("", !0)]), l(" " + E(e.label), 1)], 42, Jc))), 128))], 10, qc), [[N, y.value]])], 2));
 	}
-}), [["__scopeId", "data-v-98c48956"]]), Zc = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-534de1e0"]]), Zc = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

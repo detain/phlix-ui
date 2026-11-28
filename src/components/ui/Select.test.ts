@@ -138,6 +138,63 @@ describe('Select', () => {
     expect(w.find(`#${activeId}`).text()).toContain('Runtime');
   });
 
+  it('typeahead: a no-match keystroke resets the buffer — the next search runs from the typed suffix (design-036)', async () => {
+    // RED at the unguarded base: 'z' misses but stays in the buffer, so the
+    // follow-up 'y' searches 'zy', matches nothing, and active stays on Name.
+    // Cure (S-ui-design-28): a match < 0 keystroke clears the buffer at once,
+    // so 'y' searches alone and lands 'Year' — no stale-character bias.
+    const w = mount(Select, { props: { modelValue: 'name', options: opts } });
+    const trigger = w.find('.phlix-select__trigger');
+    await trigger.trigger('click'); // open, active=Name(0)
+    await trigger.trigger('keydown', { key: 'z' }); // miss — no option starts with 'z'
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name'); // miss moves nothing
+    await trigger.trigger('keydown', { key: 'y' }); // fresh search: only 'Year' starts with 'y'
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Year');
+  });
+
+  it('typeahead: the reset fires on a miss mid-prefix and the suffix search starts fresh (design-036)', async () => {
+    // RED at the unguarded base: after 'a','p' match Apple, the 'q' keystroke
+    // leaves 'apq' in the buffer, so 'b' searches 'apqb' — no match — and
+    // active stays Apple. With the reset cure, 'b' searches 'b' alone → Banana.
+    const fruits = [
+      { value: 'apple', label: 'Apple' },
+      { value: 'apricot', label: 'Apricot' },
+      { value: 'banana', label: 'Banana' },
+    ];
+    const w = mount(Select, { props: { modelValue: null, options: fruits } });
+    const trigger = w.find('.phlix-select__trigger');
+    await trigger.trigger('click'); // open, active=Apple(0)
+    await trigger.trigger('keydown', { key: 'a' }); // 'a'  -> Apple(0)
+    await trigger.trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
+    await trigger.trigger('keydown', { key: 'q' }); // 'apq' -> miss, buffer resets
+    await trigger.trigger('keydown', { key: 'b' }); // fresh 'b' -> Banana(2)
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Banana');
+  });
+
+  it('typeahead: a matching multi-char prefix still accumulates — the reset is miss-only (design-036 companion guard)', async () => {
+    // EXPECTED-PASS-ON-BASE: this guard pins behavior the cure must NOT break.
+    // It is green at the unguarded base by design and stays green after the
+    // fix: the buffer reset applies only to keystrokes that leave the buffer
+    // matching nothing, so normal prefix typing keeps working ('a' → Apple,
+    // 'ap' → Apple, 'apr' → Apricot, 'apri' → Apricot).
+    const fruits = [
+      { value: 'apple', label: 'Apple' },
+      { value: 'apricot', label: 'Apricot' },
+      { value: 'banana', label: 'Banana' },
+    ];
+    const w = mount(Select, { props: { modelValue: null, options: fruits } });
+    const trigger = w.find('.phlix-select__trigger');
+    await trigger.trigger('click');
+    await trigger.trigger('keydown', { key: 'a' }); // 'a' -> Apple(0)
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
+    await trigger.trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
+    await trigger.trigger('keydown', { key: 'r' }); // 'apr' -> Apricot(1)
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
+    await trigger.trigger('keydown', { key: 'i' }); // 'apri' -> still Apricot(1)
+    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
+  });
+
   it('Tab closes the listbox', async () => {
     const w = mount(Select, { props: { modelValue: null, options: opts } });
     await w.find('.phlix-select__trigger').trigger('click');
