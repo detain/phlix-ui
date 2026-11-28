@@ -395,3 +395,35 @@ describe('panel container focusability (phlix-ui-design-041)', () => {
     expect(paletteSource).not.toMatch(/typeof document === 'undefined'/);
   });
 });
+
+// phlix-ui-design-043: the input keydown switch swallowed Home/End with a blind
+// preventDefault even though the caret lives in that same search input, so the
+// caret could never reach the line start/end. The arms keep owning the list
+// highlight (pinned by 'Home and End jump to the first and last options'
+// above) but must let the browser's native caret action through. Separate
+// defect, same Low fix: the combobox input was named only by its placeholder —
+// a styling accident is not an accessible name; it must carry a real aria-label.
+describe('search input caret passthrough + accessible name (phlix-ui-design-043)', () => {
+  it('Home/End dispatched on the focused search input are NOT prevented (caret passthrough)', async () => {
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    store.openPalette();
+    await nextTick();
+    const el = input();
+    el.focus();
+    for (const key of ['Home', 'End'] as const) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      expect(event.defaultPrevented, `${key} must stay un-prevented while the search input owns the event`).toBe(false);
+    }
+  });
+
+  it('the combobox input carries an aria-label accessible name (not placeholder-only)', async () => {
+    wrapper = await mountPalette();
+    useCommandStore().openPalette();
+    await nextTick();
+    const el = input();
+    expect(el.getAttribute('aria-label')).toBe('Command palette');
+    expect(el.getAttribute('aria-label')).not.toBe(el.getAttribute('placeholder'));
+  });
+});

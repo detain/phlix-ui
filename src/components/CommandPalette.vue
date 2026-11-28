@@ -38,6 +38,7 @@ const prefs = usePreferencesStore();
 const { t } = useMessages();
 
 const panelEl = ref<HTMLElement | null>(null);
+const searchInputEl = ref<HTMLInputElement | null>(null);
 const listId = useId();
 const highlight = ref(0);
 
@@ -164,12 +165,17 @@ function onInputKeydown(e: KeyboardEvent) {
       move(-1);
       break;
     case 'Home':
-      e.preventDefault();
+      // phlix-ui-design-043: the arm still owns the list highlight, but when the
+      // event lands on the search input itself we must not preventDefault — the
+      // browser's native caret-to-line-start has to survive. Any other target
+      // keeps the swallow.
+      if (e.target !== searchInputEl.value) e.preventDefault();
       highlight.value = 0;
       scrollHighlightIntoView();
       break;
     case 'End':
-      e.preventDefault();
+      // phlix-ui-design-043: caret passthrough on the search input (see Home).
+      if (e.target !== searchInputEl.value) e.preventDefault();
       highlight.value = Math.max(0, optionCount.value - 1);
       scrollHighlightIntoView();
       break;
@@ -239,6 +245,7 @@ onBeforeUnmount(() => {
           <div class="phlix-cmdk__search">
             <Icon name="search" class="phlix-cmdk__search-icon" />
             <input
+              ref="searchInputEl"
               :value="store.query"
               class="phlix-cmdk__input"
               type="text"
@@ -247,6 +254,7 @@ onBeforeUnmount(() => {
               :aria-controls="listId"
               :aria-activedescendant="activeId"
               aria-autocomplete="list"
+              :aria-label="t('palette.title')"
               :placeholder="t('palette.placeholder')"
               autocomplete="off"
               spellcheck="false"

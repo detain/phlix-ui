@@ -8,6 +8,23 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-35)
+
+* phlix-ui-design-043 (Low): two legs on the CommandPalette search combobox.
+  The input keydown switch swallowed `Home`/`End` with a blind
+  `preventDefault()` even though the caret lives in that same input, so the
+  caret could never reach the line start/end while the palette was open; the
+  arms keep owning the list highlight (Home→first option, End→last, already
+  pinned above) but now skip the preventDefault when the event target is the
+  search input itself, letting native caret movement through. Second leg: the
+  input was named only by its `placeholder` — a styling accident, not a
+  reliable accessible name — so it now binds `aria-label` to the existing
+  `palette.title` message ("Command palette"), localized in every shipped
+  locale bundle. Zero new i18n keys; key set byte-identical. Pins: `Home`/`End`
+  dispatched on the focused input stay un-prevented, and the input exposes an
+  `aria-label` independent of its `placeholder` (both red on the un-cured base,
+  each independently mutation-convicted).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-33)
 
 * phlix-ui-design-041 (Low): the CommandPalette dialog panel was not

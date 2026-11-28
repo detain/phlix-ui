@@ -4,12 +4,13 @@ import { n as i } from "./useFocusTrap-DStfPnC8.js";
 import { a } from "./usePreferencesStore-CPsVEgRs.js";
 import { t as o } from "./useMessages-DSxCHSss.js";
 import { Fragment as s, Teleport as c, Transition as l, computed as u, createBlock as d, createCommentVNode as f, createElementBlock as p, createElementVNode as m, createVNode as h, defineComponent as g, inject as _, normalizeClass as v, onBeforeUnmount as y, onMounted as b, openBlock as x, ref as S, renderList as C, toDisplayString as w, unref as T, useId as E, watch as D, withCtx as O, withModifiers as k } from "vue";
-import { useRouter as ee } from "vue-router";
+import { useRouter as A } from "vue-router";
 // src/components/CommandPalette.vue?vue&type=script&setup=true&lang.ts
-var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
+var ee = ["aria-label"], te = { class: "phlix-cmdk__search" }, j = [
 	"value",
 	"aria-controls",
 	"aria-activedescendant",
+	"aria-label",
 	"placeholder"
 ], M = ["id", "aria-label"], N = {
 	key: 0,
@@ -31,8 +32,8 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 }, z = /*#__PURE__*/ e(/* @__PURE__ */ g({
 	__name: "CommandPalette",
 	setup(e) {
-		let g = n(), z = ee(), B = a(), { t: V } = o(), H = S(null), U = E(), W = S(0);
-		function G(e) {
+		let g = n(), z = A(), B = a(), { t: V } = o(), H = S(null), U = S(null), W = E(), G = S(0);
+		function K(e) {
 			return {
 				id: e.id,
 				title: e.title,
@@ -42,7 +43,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 				run: () => g.runId(e.id)
 			};
 		}
-		function K(e) {
+		function q(e) {
 			return {
 				id: "__search",
 				title: V("palette.searchLibrary", { query: e }),
@@ -55,7 +56,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 				}
 			};
 		}
-		let q = u(() => {
+		let J = u(() => {
 			let e = [], t = [], n = (n) => {
 				e.push({
 					kind: "option",
@@ -64,8 +65,8 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 				}), t.push(n);
 			}, r = g.query.trim();
 			if (r) {
-				for (let e of g.results) n(G(e));
-				return n(K(r)), {
+				for (let e of g.results) n(K(e));
+				return n(q(r)), {
 					rows: e,
 					options: t
 				};
@@ -74,7 +75,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			i.length && (e.push({
 				kind: "header",
 				label: V("palette.recent")
-			}), i.forEach((e) => n(G(e))));
+			}), i.forEach((e) => n(K(e))));
 			let a = /* @__PURE__ */ new Map();
 			for (let e of g.results) {
 				if (g.isRecent(e.id)) continue;
@@ -84,55 +85,55 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			for (let [t, r] of a) e.push({
 				kind: "header",
 				label: t
-			}), r.forEach((e) => n(G(e)));
+			}), r.forEach((e) => n(K(e)));
 			return {
 				rows: e,
 				options: t
 			};
-		}), J = u(() => q.value.options.length), Y = u(() => J.value ? `${U}-opt-${W.value}` : void 0);
+		}), Y = u(() => J.value.options.length), X = u(() => Y.value ? `${W}-opt-${G.value}` : void 0);
 		D(() => g.query, () => {
-			W.value = 0;
-		}), D(J, (e) => {
-			W.value > e - 1 && (W.value = Math.max(0, e - 1));
+			G.value = 0;
+		}), D(Y, (e) => {
+			G.value > e - 1 && (G.value = Math.max(0, e - 1));
 		}), D(() => g.open, (e) => {
-			e && (W.value = 0);
+			e && (G.value = 0);
 		});
-		function X() {
-			document.getElementById(`${U}-opt-${W.value}`)?.scrollIntoView?.({ block: "nearest" });
+		function Z() {
+			document.getElementById(`${W}-opt-${G.value}`)?.scrollIntoView?.({ block: "nearest" });
 		}
-		function Z(e) {
-			let t = J.value;
-			t && (W.value = (W.value + e + t) % t, X());
+		function Q(e) {
+			let t = Y.value;
+			t && (G.value = (G.value + e + t) % t, Z());
 		}
 		function ne() {
-			let e = q.value.options[W.value];
+			let e = J.value.options[G.value];
 			e && e.run();
 		}
 		function re(e) {
 			e.run();
 		}
-		function Q(e) {
+		function ie(e) {
 			switch (e.key) {
 				case "ArrowDown":
-					e.preventDefault(), Z(1);
+					e.preventDefault(), Q(1);
 					break;
 				case "ArrowUp":
-					e.preventDefault(), Z(-1);
+					e.preventDefault(), Q(-1);
 					break;
 				case "Home":
-					e.preventDefault(), W.value = 0, X();
+					e.target !== U.value && e.preventDefault(), G.value = 0, Z();
 					break;
 				case "End":
-					e.preventDefault(), W.value = Math.max(0, J.value - 1), X();
+					e.target !== U.value && e.preventDefault(), G.value = Math.max(0, Y.value - 1), Z();
 					break;
 				case "Enter": e.preventDefault(), ne();
 			}
 		}
-		function ie() {
+		function ae() {
 			g.closePalette();
 		}
 		i(H, u(() => g.open), { onEscape: () => (g.closePalette(), !0) });
-		let ae = _("phlixCommands", []), oe = [
+		let oe = _("phlixCommands", []), se = [
 			{
 				id: "nav.browse",
 				title: V("palette.goToBrowse"),
@@ -307,14 +308,14 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			}
 		], $ = null;
 		return b(() => {
-			$ = g.register([...oe, ...ae]);
+			$ = g.register([...se, ...oe]);
 		}), y(() => {
 			$?.();
 		}), (e, n) => (x(), d(c, { to: "body" }, [h(l, { name: "phlix-cmdk" }, {
 			default: O(() => [T(g).open ? (x(), p("div", {
 				key: 0,
 				class: "phlix-cmdk",
-				onPointerdown: k(ie, ["self"])
+				onPointerdown: k(ae, ["self"])
 			}, [m("div", {
 				ref_key: "panelEl",
 				ref: H,
@@ -323,43 +324,46 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 				"aria-modal": "true",
 				tabindex: "-1",
 				"aria-label": T(V)("palette.title")
-			}, [m("div", A, [
+			}, [m("div", te, [
 				h(t, {
 					name: "search",
 					class: "phlix-cmdk__search-icon"
 				}),
 				m("input", {
+					ref_key: "searchInputEl",
+					ref: U,
 					value: T(g).query,
 					class: "phlix-cmdk__input",
 					type: "text",
 					role: "combobox",
 					"aria-expanded": "true",
-					"aria-controls": T(U),
-					"aria-activedescendant": Y.value,
+					"aria-controls": T(W),
+					"aria-activedescendant": X.value,
 					"aria-autocomplete": "list",
+					"aria-label": T(V)("palette.title"),
 					placeholder: T(V)("palette.placeholder"),
 					autocomplete: "off",
 					spellcheck: "false",
 					onInput: n[0] ||= (e) => T(g).setQuery(e.target.value),
-					onKeydown: Q
+					onKeydown: ie
 				}, null, 40, j),
 				h(r, {
 					keys: "Esc",
 					class: "phlix-cmdk__hint"
 				})
 			]), m("ul", {
-				id: T(U),
+				id: T(W),
 				class: "phlix-cmdk__list",
 				role: "listbox",
 				"aria-label": T(V)("palette.commands")
-			}, [(x(!0), p(s, null, C(q.value.rows, (e, n) => (x(), p(s, { key: e.kind === "header" ? `h-${e.label}-${n}` : e.item.id }, [e.kind === "header" ? (x(), p("li", N, w(e.label), 1)) : (x(), p("li", {
+			}, [(x(!0), p(s, null, C(J.value.rows, (e, n) => (x(), p(s, { key: e.kind === "header" ? `h-${e.label}-${n}` : e.item.id }, [e.kind === "header" ? (x(), p("li", N, w(e.label), 1)) : (x(), p("li", {
 				key: 1,
-				id: `${T(U)}-opt-${e.index}`,
-				class: v(["phlix-cmdk__option", { "is-active": e.index === W.value }]),
+				id: `${T(W)}-opt-${e.index}`,
+				class: v(["phlix-cmdk__option", { "is-active": e.index === G.value }]),
 				role: "option",
-				"aria-selected": e.index === W.value,
+				"aria-selected": e.index === G.value,
 				onClick: (t) => re(e.item),
-				onPointermove: (t) => W.value = e.index
+				onPointermove: (t) => G.value = e.index
 			}, [
 				h(t, {
 					name: e.item.icon ?? "list",
@@ -371,11 +375,11 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 					keys: e.item.shortcut,
 					class: "phlix-cmdk__option-kbd"
 				}, null, 8, ["keys"])) : f("", !0)
-			], 42, P))], 64))), 128)), J.value ? f("", !0) : (x(), p("li", R, w(T(V)("palette.noResults")), 1))], 8, M)], 8, te)], 32)) : f("", !0)]),
+			], 42, P))], 64))), 128)), Y.value ? f("", !0) : (x(), p("li", R, w(T(V)("palette.noResults")), 1))], 8, M)], 8, ee)], 32)) : f("", !0)]),
 			_: 1
 		})]));
 	}
-}), [["__scopeId", "data-v-cabf095c"]]);
+}), [["__scopeId", "data-v-1b410eed"]]);
 export { z as default };
 
-//# sourceMappingURL=CommandPalette-DkumFhNw.js.map
+//# sourceMappingURL=CommandPalette-Cycelrxj.js.map
