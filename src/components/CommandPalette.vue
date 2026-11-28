@@ -301,7 +301,12 @@ onBeforeUnmount(() => {
 .phlix-cmdk {
   position: fixed;
   inset: 0;
-  z-index: 1100;
+  /* Overlay z-scale SSOT, phlix-ui-design-015: modal 1000 < menu 1050 <
+     palette 1100. Each teleported layer declares its tier as a named token
+     with a literal fallback, so the ordering holds even when a host app
+     defines no tokens. Keep the three tiers in sync across Menu.vue,
+     Modal.vue and CommandPalette.vue (pinned by Menu.test.ts). */
+  z-index: var(--phlix-z-palette, 1100);
   display: flex;
   justify-content: center;
   align-items: flex-start;

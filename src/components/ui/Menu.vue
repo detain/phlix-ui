@@ -286,7 +286,12 @@ onBeforeUnmount(() => {
   /* Teleported to <body>; `top`/`left` are set inline from the trigger rect by
      updatePosition() (a static `top: 100%` would resolve to 100vh here). */
   position: fixed;
-  z-index: 500;
+  /* Overlay z-scale SSOT, phlix-ui-design-015: modal 1000 < menu 1050 <
+     palette 1100. Each teleported layer declares its tier as a named token
+     with a literal fallback, so the ordering holds even when a host app
+     defines no tokens. Keep the three tiers in sync across Menu.vue,
+     Modal.vue and CommandPalette.vue (pinned by Menu.test.ts). */
+  z-index: var(--phlix-z-menu, 1050);
   top: 0;
   left: 0;
   min-width: 160px;

@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import Menu from './Menu.vue';
+import Modal from './Modal.vue';
 import { nextTick, defineComponent, h } from 'vue';
 
 const items = [
@@ -423,5 +424,69 @@ describe('Menu — flipped transition offset uses a live selector (phlix-ui-desi
     expect(menuCss).toContain('.phlix-menu.is-flipped.phlix-menu-enter-from');
     expect(menuCss).toContain('.phlix-menu.is-flipped.phlix-menu-leave-to');
     expect(menuCss).not.toMatch(/\.phlix-menu\.is-flipped\s+\./);
+  });
+});
+
+/**
+ * phlix-ui-design-015 [medium] — Overlay z-index scale: Menu teleports to
+ * <body> and must float over the layers it is opened from. At base it declared
+ * `z-index: 500`, UNDERNEATH Modal (`.phlix-modal`, 1000) and CommandPalette
+ * (`.phlix-cmdk`, 1100): any menu opened from within a dialog rendered below it.
+ *
+ * Cure: a documented three-tier teleported-layer scale, Modal < Menu < Palette
+ * (palette stays the top-most overlay). jsdom never applies an SFC's compiled
+ * `<style scoped>`, so getComputedStyle would be tautological — these pins read
+ * the REAL declared z-index number from each component's own stylesheet and
+ * assert the ordering between the parsed values (the house `?raw`/readFileSync
+ * source-census idiom), so a wrong number in any file reddens the suite.
+ */
+describe('Menu — teleported overlay z-index scale (phlix-ui-design-015)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
+
+  // Extract the numeric z-index declared on a top-level selector inside a rule
+  // block (handles both bare `z-index: N` and the SSOT form
+  // `z-index: var(--phlix-z-*, N)` — the fallback literal is always last).
+  function zIndex(sfc: string, selector: string): number {
+    const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([\\s\\S]*?)\\}`);
+    const body = rule.exec(sfc)?.[1];
+    if (!body) throw new Error(`no rule for ${selector}`);
+    const m = /z-index:\s*(?:var\([^,]+,\s*)?(\d+)/.exec(body);
+    if (!m) throw new Error(`no z-index on ${selector}`);
+    return Number(m[1]);
+  }
+
+  // Menu panel (`.phlix-menu__list`), Modal overlay scrim (`.phlix-modal`),
+  // CommandPalette scrim (`.phlix-cmdk`).
+  const menuZ = zIndex(read('./Menu.vue'), '.phlix-menu__list');
+  const modalZ = zIndex(read('./Modal.vue'), '.phlix-modal');
+  const paletteZ = zIndex(read('../CommandPalette.vue'), '.phlix-cmdk');
+
+  it('floats the Menu panel above the Modal overlay (RED-AT-BASE)', () => {
+    // The load-bearing ordering: 500 < 1000 at base → this reddens honestly.
+    expect(menuZ, `Menu (${menuZ}) must sit above the Modal overlay (${modalZ})`).toBeGreaterThan(modalZ);
+  });
+
+  it('keeps the CommandPalette the top-most teleported layer (EXPECTED-PASS-ON-BASE)', () => {
+    // Guards the cure from over-raising Menu past the palette; palette must beat
+    // BOTH the menu and the modal. Passes at base (1100 > 500 and > 1000), which
+    // is why it is loud-labeled EXPECTED-PASS-ON-BASE per the red-first rule.
+    expect(paletteZ, `Palette (${paletteZ}) must sit above Menu (${menuZ})`).toBeGreaterThan(menuZ);
+    expect(paletteZ, `Palette (${paletteZ}) must sit above Modal (${modalZ})`).toBeGreaterThan(modalZ);
+  });
+
+  it('all three layers are mounted — both-open scenario is real (EXPECTED-PASS-ON-BASE)', async () => {
+    // Meaningful, non-tautological mount leg: proves a Menu opened while a Modal
+    // is present — the exact both-mounted case the ordering pin protects — is a
+    // supported composition, so the numeric pin above is not guarding a fiction.
+    const modal = mount(Modal, { props: { modelValue: true }, attachTo: document.body });
+    const menu = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(getMenuEl()).not.toBeNull();
+    modal.unmount();
+    menu.unmount();
+    cleanMenu();
   });
 });

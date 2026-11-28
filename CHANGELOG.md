@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-13)
+
+* phlix-ui-design-015 (Medium): overlay z-index scale. The Menu panel teleported
+  to `<body>` at z-index 500, beneath the Modal overlay (1000) and the
+  CommandPalette (1100), so a menu opened from a dialog rendered underneath it.
+  Cure: a documented three-tier teleported-layer scale — modal 1000 < menu 1050
+  < palette 1100 — declared in Menu.vue, Modal.vue and CommandPalette.vue as
+  named fallback-only custom properties (`--phlix-z-modal/menu/palette`) with an
+  identical SSOT comment in each file; the only numeric move is Menu 500 to 1050.
+  Menu.test.ts pins the parsed declarations: Menu above Modal (red at base),
+  CommandPalette top-most. No behavior change other than layering; no new i18n
+  keys; the palette remains the ceiling overlay and Toast/Tooltip tiers outside
+  the lock are untouched.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-33)
 
 * phlix-ui-admin-047 (Low): the LiveTV page's channels fetch swallowed every
