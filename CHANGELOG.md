@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-35)
+
+* phlix-ui-pages-047 (Low): the `MusicArtistsPage.vue` artist-tile `<img>` carried no
+  loading/decoding attributes, so a full `MUSIC_PAGE_SIZE=100` page fetched every artist
+  thumbnail at once — worst on metered/TV links, and an inconsistency gap against every
+  sibling grid of the same shape (AudiobooksPage, BooksPage, RequestsPage,
+  WatchHistoryPage, PhotoAlbumsPage, PhotoAlbumPage all set `loading="lazy"`). The tile
+  now carries the `loading="lazy" decoding="async"` pair, the same idiom as the
+  WatchHistoryPage exemplar. One attribute pair on one element; pagination internals
+  untouched (the routed note rates them well-built). `MusicArtistsPage.test.ts` gains a
+  construct-first pin asserting both attributes on the rendered tiles (genuinely red at
+  base before the fix); no locale keys touched; `dist/` rebuilt deterministically
+  (`player.js` byte-held).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-41)
 
 * phlix-ui-design-056 (Low): `CommandPalette.vue` carried a blanket `text-transform: uppercase`

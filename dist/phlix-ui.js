@@ -4909,7 +4909,9 @@ var Zs = {
 					key: 1,
 					src: Z(r)(e.imageUrl),
 					alt: e.name,
-					class: "artist-card__img"
+					class: "artist-card__img",
+					loading: "lazy",
+					decoding: "async"
 				}, null, 8, wf)) : (q(), B("svg", Cf, [...n[2] ||= [
 					V("rect", {
 						x: "10",
@@ -4960,7 +4962,7 @@ var Zs = {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-c055e4d4"]]), kf = { class: "artist-page" }, Af = { class: "artist-page__back-nav" }, jf = {
+}), [["__scopeId", "data-v-8f6c14f3"]]), kf = { class: "artist-page" }, Af = { class: "artist-page__back-nav" }, jf = {
 	key: 0,
 	class: "artist-page__loading",
 	role: "status",

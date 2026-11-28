@@ -201,6 +201,8 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
                             :src="imgSrc(artist.imageUrl)"
                             :alt="artist.name"
                             class="artist-card__img"
+                            loading="lazy"
+                            decoding="async"
                         >
                     </div>
                     <div class="artist-card__info">

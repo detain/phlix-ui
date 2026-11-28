@@ -179,6 +179,31 @@ describe('MusicArtistsPage', () => {
     w.unmount();
   });
 
+  it('artist tiles defer their images with lazy loading and async decoding (phlix-ui-pages-047)', async () => {
+    // Every sibling grid of this shape (AudiobooksPage:122, BooksPage:108,
+    // RequestsPage:315, WatchHistoryPage:239-240, PhotoAlbumsPage:205,
+    // PhotoAlbumPage:169) already sets loading="lazy"; this page was the
+    // inconsistency gap — MUSIC_PAGE_SIZE=100 tiles all fetched at once,
+    // worst on metered/TV links. decoding="async" rides the same attributes
+    // as WatchHistoryPage's exemplar pair.
+    stubFetch({
+      artists: [
+        { name: 'With Art', album_count: 3, image_url: '/artwork/with-art.jpg' },
+        { name: 'Also Art', album_count: 1, image_url: '/artwork/also-art.jpg' },
+      ],
+    });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+
+    const tiles = w.findAll('img.artist-card__img');
+    expect(tiles, 'both tiles carry an image, so both branches are really checked').toHaveLength(2);
+    for (const tile of tiles) {
+      expect(tile.attributes('loading')).toBe('lazy');
+      expect(tile.attributes('decoding')).toBe('async');
+    }
+    w.unmount();
+  });
+
   it('shows the loading skeleton while the request is in flight', async () => {
     stubFetch({ hang: true });
     const w = mountPage(makeRouter());
