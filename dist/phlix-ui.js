@@ -1742,7 +1742,7 @@ var To = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-54KLwcC0.js")
+	component: () => import("./DashboardPage-CIaZu6Gp.js")
 }, Bo = {
 	name: "admin-users",
 	path: "users",

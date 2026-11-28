@@ -245,6 +245,26 @@ function loadMoreActivity(): void {
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * phlix-ui-admin-024 — background-poll discipline for the now-playing card,
+ * on the `failureStreak` idiom (LogsPage.vue precedent). Consecutive refresh
+ * failures accumulate here; a SUCCESSFUL tick resets the streak and clears
+ * the error. Chosen semantics (documented per the finding's tension):
+ * threshold 2 — exactly ONE transient blip stays silent so the live card
+ * survives it, but the SECOND consecutive failure sets the existing
+ * nowPlayingError ref, which the card already renders through its in-body
+ * error path — a permanently failing endpoint can no longer hide as stale
+ * data forever. Setting that ref is DESTRUCTIVE here (it swaps the list for
+ * an EmptyState), unlike LogsPage's additive toolbar note which alerts on
+ * the first failure, so the conservative blip-tolerant reading governs; the
+ * timer itself still NEVER toasts (the original anti-spam rule holds).
+ * At/above the threshold EVERY failing tick re-asserts the error, so a
+ * mid-streak Retry success that clears the card is re-surfaced on the next
+ * failed tick instead of silently reverting to stale data.
+ */
+const NOW_PLAYING_ERROR_STREAK = 2;
+let nowPlayingFailureStreak = 0;
+
 // ---------------------------------------------------------------------------
 // Visibility-aware polling: pause the now-playing refresh timer when the tab
 // is hidden to avoid wasting CPU/bandwidth and restart it when visible again.
@@ -266,9 +286,17 @@ function resumeRefresh(): void {
           nowPlaying.value = data;
           // A successful background refresh clears any prior initial-load error.
           nowPlayingError.value = null;
+          nowPlayingFailureStreak = 0;
         })
-        .catch(() => {
-          // Swallow refresh errors so the timer doesn't spam toasts.
+        .catch((e) => {
+          // The timer never toasts (anti-spam) — but once the consecutive
+          // failure streak reaches NOW_PLAYING_ERROR_STREAK the card's
+          // existing in-body error state surfaces the failure instead of
+          // letting stale data sit silent forever (phlix-ui-admin-024).
+          nowPlayingFailureStreak += 1;
+          if (nowPlayingFailureStreak >= NOW_PLAYING_ERROR_STREAK) {
+            nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
+          }
         });
     }, NOW_PLAYING_REFRESH_MS);
   }

@@ -500,4 +500,102 @@ describe('Admin DashboardPage', () => {
     expect(text).toContain('2d ago');
     w.unmount();
   });
+
+  // --- phlix-ui-admin-024 (S-ui-admin-22) — now-playing background-poll
+  // failure-streak discipline. The 30s refresh timer used to swallow EVERY
+  // error, so a permanently failing endpoint left the card showing stale data
+  // forever with no surfacing. Cure: a failureStreak counter (the LogsPage.vue
+  // idiom) — one transient blip stays silent (last-good card preserved), the
+  // SECOND consecutive failure sets the existing nowPlayingError ref through
+  // the card's in-body error path, and the next success resets the streak and
+  // clears the error. The timer itself never toasts.
+
+  it('surfaces the now-playing error only after the second consecutive refresh failure, and clears it on the next success', async () => {
+    vi.useFakeTimers();
+    let npCalls = 0;
+    const bob = { ...nowPlaying, session_id: 'sess-2', user_name: 'Bob', media_title: 'Movie Two' };
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/dashboard/now-playing') {
+        npCalls += 1;
+        // Initial load (call 1) succeeds; ticks 2 and 3 reject; tick 4 recovers
+        // with DIFFERENT data so the self-heal is observable.
+        if (npCalls === 2 || npCalls === 3) throw new Error('refresh boom');
+        return { success: true, data: npCalls >= 4 ? [bob] : [nowPlaying] };
+      }
+      if (endpoint === '/api/v1/admin/dashboard/storage') return { success: true, data: { items: [storageSummary] } };
+      if (endpoint === '/api/v1/admin/dashboard/top-users') return { success: true, data: [topUser] };
+      if (endpoint === '/api/v1/admin/dashboard/top-media') return { success: true, data: [topMedia] };
+      if (endpoint === '/api/v1/admin/dashboard/activity') return { success: true, data: [activityEvent] };
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    const toasts = useToastStore();
+    await vi.advanceTimersByTimeAsync(0); // mount load — Alice's session renders
+    const npCard = () => w.find('[aria-labelledby="np-heading"]').text();
+
+    await vi.advanceTimersByTimeAsync(30_000); // refresh tick 1 FAILS (blip)
+    // A single blip never blanks the live card: stale-but-real data stays.
+    expect(npCard(), 'a single transient blip keeps the last-good card').toContain('Alice');
+    expect(npCard()).not.toContain("Couldn’t load now playing");
+    expect(w.find('[role="progressbar"]').exists(), 'stale data preserved through blip #1').toBe(true);
+
+    await vi.advanceTimersByTimeAsync(30_000); // refresh tick 2 FAILS — streak reached
+    // RED-AT-BASE tooth: with the cure, the second consecutive failure sets
+    // nowPlayingError, so the card's existing in-body error path surfaces.
+    expect(npCard(), 'two consecutive failures surface the in-body error state')
+      .toContain("Couldn’t load now playing");
+    expect(npCard(), 'the surfaced error carries the failure detail').toContain('refresh boom');
+
+    await vi.advanceTimersByTimeAsync(30_000); // refresh tick 3 SUCCEEDS — self-heal
+    expect(npCard(), 'a success clears the surfaced error').not.toContain("Couldn’t load now playing");
+    expect(npCard()).toContain('Bob');
+    expect(w.find('[role="progressbar"]').exists()).toBe(true);
+
+    // The background timer NEVER toasts, at any streak length (anti-spam rule).
+    expect(
+      toasts.toasts.some((t) => t.message === 'refresh boom' || t.message === 'Failed to load now playing.'),
+      'the refresh timer stays silent on the toast channel',
+    ).toBe(false);
+    w.unmount();
+  });
+
+  // EXPECTED-PASS-ON-BASE guard (loud label per lane law): every assertion
+  // below also holds at base (base swallows ALL refresh errors, so it never
+  // shows the error either) — this pin cannot be genuinely red-at-base. It is
+  // the ANTI-OVER-CORRECTION companion of the set/clear test above: with the
+  // cure in place it reddens if the error surfaced on the FIRST failure
+  // (threshold-1 over-correction) or if a successful tick failed to RESET the
+  // streak (the second isolated blip would then reach the threshold).
+  it('keeps isolated single blips across separate streaks silent (streak resets on success)', async () => {
+    vi.useFakeTimers();
+    let npCalls = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/dashboard/now-playing') {
+        npCalls += 1;
+        // Blips on calls 2 and 4 — each isolated by a successful tick between.
+        if (npCalls === 2 || npCalls === 4) throw new Error('blip');
+        return { success: true, data: [nowPlaying] };
+      }
+      if (endpoint === '/api/v1/admin/dashboard/storage') return { success: true, data: { items: [storageSummary] } };
+      if (endpoint === '/api/v1/admin/dashboard/top-users') return { success: true, data: [topUser] };
+      if (endpoint === '/api/v1/admin/dashboard/top-media') return { success: true, data: [topMedia] };
+      if (endpoint === '/api/v1/admin/dashboard/activity') return { success: true, data: [activityEvent] };
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await vi.advanceTimersByTimeAsync(0);
+    const npCard = () => w.find('[aria-labelledby="np-heading"]').text();
+
+    await vi.advanceTimersByTimeAsync(30_000); // blip #1 — streak 1, silent
+    expect(npCard()).not.toContain("Couldn’t load now playing");
+    await vi.advanceTimersByTimeAsync(30_000); // success — streak RESETS to 0
+    expect(npCard()).not.toContain("Couldn’t load now playing");
+    await vi.advanceTimersByTimeAsync(30_000); // blip #2 — NEW streak at 1, still silent
+    expect(npCard(), 'a reset streak must not carry over — isolated blips never surface')
+      .not.toContain("Couldn’t load now playing");
+    await vi.advanceTimersByTimeAsync(30_000); // success again — card still live
+    expect(npCard()).not.toContain("Couldn’t load now playing");
+    expect(npCard()).toContain('Alice');
+    w.unmount();
+  });
 });

@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-22)
+
+* phlix-ui-admin-024 (Medium): the admin Dashboard now-playing 30s background
+  poll swallowed every error, so a permanently failing endpoint left the card
+  showing stale sessions silently forever — the page's `nowPlayingError` ref
+  existed but only the success path ever touched it. Cure: a consecutive-
+  failure counter on the timer (the `failureStreak` idiom, LogsPage.vue
+  precedent) — one transient blip stays silent so the last-good card survives
+  it, the SECOND consecutive failure sets `nowPlayingError` through the card's
+  existing in-body error path (re-asserted each further failing tick), and the
+  next success resets the streak and clears the error. The timer still never
+  toasts; the manual Retry path is unchanged. No wire change; zero new i18n
+  keys.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-16)
 
 * phlix-ui-admin-034 (Low): the admin Metrics page parsed server datetime

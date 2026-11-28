@@ -9,76 +9,76 @@ import { t as te } from "./Select-BtlLAkMN.js";
 import { t as s } from "./Skeleton-DDhrDRE7.js";
 import { t as c } from "./EmptyState-DjfWh3kt.js";
 import { n as l } from "./Icon-55iG1rR7.js";
-import { Fragment as u, computed as d, createBlock as f, createCommentVNode as p, createElementBlock as m, createElementVNode as h, createTextVNode as g, createVNode as _, defineComponent as v, inject as ne, normalizeStyle as re, onBeforeUnmount as ie, onMounted as ae, openBlock as y, ref as b, renderList as x, resolveComponent as oe, toDisplayString as S, unref as C, watch as se, withCtx as w } from "vue";
+import { Fragment as u, computed as d, createBlock as f, createCommentVNode as p, createElementBlock as m, createElementVNode as h, createTextVNode as g, createVNode as _, defineComponent as v, inject as ne, normalizeStyle as re, onBeforeUnmount as ie, onMounted as ae, openBlock as y, ref as b, renderList as x, resolveComponent as oe, toDisplayString as S, unref as se, watch as ce, withCtx as C } from "vue";
 // src/pages/admin/DashboardPage.vue?vue&type=script&setup=true&lang.ts
-var ce = {
+var le = {
 	class: "admin-dash",
 	"aria-labelledby": "dash-heading"
-}, le = { class: "admin-dash__head" }, ue = { class: "admin-dash__grid" }, de = {
+}, ue = { class: "admin-dash__head" }, de = { class: "admin-dash__grid" }, fe = {
 	class: "admin-dash__card",
 	"aria-labelledby": "np-heading"
-}, fe = { class: "admin-dash__card-head" }, pe = {
+}, pe = { class: "admin-dash__card-head" }, me = {
 	key: 0,
 	class: "admin-dash__skel"
-}, me = {
+}, he = {
 	key: 3,
 	class: "admin-dash__np-list",
 	role: "list"
-}, he = { class: "admin-dash__np-info" }, ge = { class: "admin-dash__np-user" }, _e = ["title"], ve = { class: "admin-dash__np-progress" }, ye = ["aria-valuenow"], be = { class: "admin-dash__np-pct" }, xe = {
+}, ge = { class: "admin-dash__np-info" }, _e = { class: "admin-dash__np-user" }, ve = ["title"], ye = { class: "admin-dash__np-progress" }, be = ["aria-valuenow"], xe = { class: "admin-dash__np-pct" }, Se = {
 	class: "admin-dash__card",
 	"aria-labelledby": "tu-heading"
-}, Se = {
+}, Ce = {
 	key: 0,
 	class: "admin-dash__skel"
-}, Ce = {
+}, we = {
 	key: 3,
 	class: "admin-dash__table",
 	"aria-label": "Top users leaderboard"
-}, we = { class: "admin-dash__rank" }, Te = {
+}, Te = { class: "admin-dash__rank" }, Ee = {
 	class: "admin-dash__card",
 	"aria-labelledby": "tm-heading"
-}, Ee = {
+}, De = {
 	key: 0,
 	class: "admin-dash__skel"
-}, De = {
+}, Oe = {
 	key: 3,
 	class: "admin-dash__media-list",
 	role: "list"
-}, Oe = { class: "admin-dash__media-rank" }, ke = ["title"], Ae = {
+}, ke = { class: "admin-dash__media-rank" }, Ae = ["title"], je = {
 	key: 1,
 	class: "admin-dash__media-info"
-}, je = ["title"], Me = { class: "admin-dash__media-stats" }, Ne = {
+}, Me = ["title"], Ne = { class: "admin-dash__media-stats" }, Pe = {
 	class: "admin-dash__card admin-dash__card--full",
 	"aria-labelledby": "st-heading"
-}, Pe = {
+}, Fe = {
 	key: 0,
 	class: "admin-dash__skel"
-}, Fe = { class: "admin-dash__storage-grid" }, Ie = { class: "admin-dash__storage-count" }, Le = { class: "admin-dash__storage-size" }, Re = {
+}, Ie = { class: "admin-dash__storage-grid" }, Le = { class: "admin-dash__storage-count" }, Re = { class: "admin-dash__storage-size" }, ze = {
 	key: 0,
 	class: "admin-dash__storage-note"
-}, ze = {
+}, Be = {
 	class: "admin-dash__card admin-dash__card--full",
 	"aria-labelledby": "act-heading"
-}, Be = {
+}, Ve = {
 	key: 0,
 	class: "admin-dash__skel"
-}, Ve = {
+}, He = {
 	key: 3,
 	class: "admin-dash__activity"
-}, He = {
+}, Ue = {
 	class: "admin-dash__activity-list",
 	role: "list"
-}, Ue = { class: "admin-dash__activity-user" }, We = ["title"], Ge = ["datetime", "title"], T = 20, Ke = 3e4, E = /*#__PURE__*/ l(/* @__PURE__ */ v({
+}, We = { class: "admin-dash__activity-user" }, Ge = ["title"], Ke = ["datetime", "title"], w = 20, qe = 3e4, Je = 2, T = /*#__PURE__*/ l(/* @__PURE__ */ v({
 	__name: "DashboardPage",
 	props: { client: {} },
 	setup(l) {
-		let v = l, E = ne("apiBase", ""), qe = d(() => typeof E == "string" ? E : E?.value ?? ""), D = new n(v.client ?? new t({ baseUrl: qe.value })), O = r();
-		function k(e) {
+		let v = l, T = ne("apiBase", ""), Ye = d(() => typeof T == "string" ? T : T?.value ?? ""), E = new n(v.client ?? new t({ baseUrl: Ye.value })), D = r();
+		function Xe(e) {
 			if (e === 0) return "—";
 			let t = Math.floor(e / 3600), n = Math.floor(e % 3600 / 60);
 			return t > 0 ? `${t}h ${n}m` : `${n}m`;
 		}
-		function A(e) {
+		function O(e) {
 			if (e === 0) return "0 B";
 			let t = [
 				"B",
@@ -89,7 +89,7 @@ var ce = {
 			], n = Math.min(Math.floor(Math.log(e) / Math.log(1024)), t.length - 1);
 			return `${(e / 1024 ** n).toFixed(1)} ${t[n]}`;
 		}
-		function Je(e) {
+		function Ze(e) {
 			let t = new Date(e).getTime();
 			if (!Number.isFinite(t)) return "";
 			let n = Math.floor((Date.now() - t) / 1e3);
@@ -99,7 +99,7 @@ var ce = {
 			let i = Math.floor(r / 60);
 			return i < 24 ? `${i}h ago` : `${Math.floor(i / 24)}d ago`;
 		}
-		function j(e) {
+		function k(e) {
 			switch ((e ?? "").toLowerCase()) {
 				case "movie": return "accent";
 				case "series": return "success";
@@ -108,14 +108,14 @@ var ce = {
 				default: return "neutral";
 			}
 		}
-		function Ye(e) {
+		function Qe(e) {
 			switch ((e ?? "").toLowerCase()) {
 				case "playback": return "accent";
 				case "library": return "success";
 				default: return "neutral";
 			}
 		}
-		let Xe = [
+		let $e = [
 			{
 				value: 7,
 				label: "Last 7 days"
@@ -128,100 +128,102 @@ var ce = {
 				value: 90,
 				label: "Last 90 days"
 			}
-		], M = b(30), N = b([]), P = b([]), F = b([]), I = b([]), L = b([]), R = b(!0), z = b(!0), B = b(!0), Ze = b(!0), V = b(!0), H = b(!1), Qe = b(!0), U = b(null), W = b(null), G = b(null), K = b(null), q = b(null), $e = d(() => I.value.reduce((e, t) => e + t.transcode_cache_bytes, 0));
-		async function et() {
+		], A = b(30), j = b([]), M = b([]), N = b([]), P = b([]), F = b([]), I = b(!0), L = b(!0), R = b(!0), z = b(!0), B = b(!0), V = b(!1), H = b(!0), U = b(null), W = b(null), G = b(null), K = b(null), q = b(null), et = d(() => P.value.reduce((e, t) => e + t.transcode_cache_bytes, 0));
+		async function tt() {
 			U.value = null;
 			try {
-				N.value = await D.getNowPlaying();
+				j.value = await E.getNowPlaying();
 			} catch (t) {
-				U.value = e(t, "Failed to load now playing."), O.error(U.value);
+				U.value = e(t, "Failed to load now playing."), D.error(U.value);
+			} finally {
+				I.value = !1;
+			}
+		}
+		async function J(t) {
+			L.value = !0, W.value = null;
+			try {
+				M.value = await E.getTopUsers(10, t);
+			} catch (t) {
+				W.value = e(t, "Failed to load top users."), D.error(W.value);
+			} finally {
+				L.value = !1;
+			}
+		}
+		async function Y(t) {
+			R.value = !0, G.value = null;
+			try {
+				N.value = await E.getTopMedia(10, t);
+			} catch (t) {
+				G.value = e(t, "Failed to load top media."), D.error(G.value);
 			} finally {
 				R.value = !1;
 			}
 		}
-		async function J(t) {
-			z.value = !0, W.value = null;
+		async function nt() {
+			K.value = null;
 			try {
-				P.value = await D.getTopUsers(10, t);
+				P.value = await E.getStorage();
 			} catch (t) {
-				W.value = e(t, "Failed to load top users."), O.error(W.value);
+				K.value = e(t, "Failed to load storage."), D.error(K.value);
 			} finally {
 				z.value = !1;
 			}
 		}
-		async function Y(t) {
-			B.value = !0, G.value = null;
+		async function X(t, n = !1) {
+			n ? V.value = !0 : (B.value = !0, q.value = null);
 			try {
-				F.value = await D.getTopMedia(10, t);
-			} catch (t) {
-				G.value = e(t, "Failed to load top media."), O.error(G.value);
-			} finally {
-				B.value = !1;
-			}
-		}
-		async function X() {
-			K.value = null;
-			try {
-				I.value = await D.getStorage();
-			} catch (t) {
-				K.value = e(t, "Failed to load storage."), O.error(K.value);
-			} finally {
-				Ze.value = !1;
-			}
-		}
-		async function Z(t, n = !1) {
-			n ? H.value = !0 : (V.value = !0, q.value = null);
-			try {
-				let e = await D.getActivity(t);
-				n ? L.value = [...L.value, ...e] : L.value = e, Qe.value = e.length === T;
+				let e = await E.getActivity(t);
+				n ? F.value = [...F.value, ...e] : F.value = e, H.value = e.length === w;
 			} catch (t) {
 				let r = e(t, "Failed to load activity.");
-				n || (q.value = r), O.error(r);
+				n || (q.value = r), D.error(r);
 			} finally {
-				V.value = !1, H.value = !1;
+				B.value = !1, V.value = !1;
 			}
 		}
-		function tt() {
-			Z(L.value.length + T, !0);
-		}
-		let Q = null;
-		function nt() {
-			Q !== null && (clearInterval(Q), Q = null);
-		}
 		function rt() {
-			Q === null && (Q = setInterval(() => {
-				D.getNowPlaying().then((e) => {
-					N.value = e, U.value = null;
-				}).catch(() => {});
-			}, Ke));
+			X(F.value.length + w, !0);
+		}
+		let Z = null, Q = 0;
+		function it() {
+			Z !== null && (clearInterval(Z), Z = null);
+		}
+		function at() {
+			Z === null && (Z = setInterval(() => {
+				E.getNowPlaying().then((e) => {
+					j.value = e, U.value = null, Q = 0;
+				}).catch((t) => {
+					Q += 1, Q >= Je && (U.value = e(t, "Failed to load now playing."));
+				});
+			}, qe));
 		}
 		function $() {
-			document.hidden ? nt() : rt();
+			document.hidden ? it() : at();
 		}
-		return se(M, (e) => {
+		return ce(A, (e) => {
 			J(e), Y(e);
 		}), ae(() => {
-			et(), X(), Z(T), J(M.value), Y(M.value), rt(), typeof document < "u" && document.addEventListener("visibilitychange", $);
+			tt(), nt(), X(w), J(A.value), Y(A.value), at(), typeof document < "u" && document.addEventListener("visibilitychange", $);
 		}), ie(() => {
-			nt(), typeof document < "u" && document.removeEventListener("visibilitychange", $);
+			it(), typeof document < "u" && document.removeEventListener("visibilitychange", $);
 		}), (e, t) => {
 			let n = oe("RouterLink");
-			return y(), m("section", ce, [
-				h("header", le, [t[4] ||= h("h1", {
+			return y(), m("section", le, [
+				h("header", ue, [t[4] ||= h("h1", {
 					id: "dash-heading",
 					class: "admin-dash__title"
 				}, "Dashboard", -1), _(te, {
-					"model-value": M.value,
-					options: Xe,
+					"model-value": A.value,
+					options: $e,
 					label: "Date range",
 					class: "admin-dash__range",
-					"onUpdate:modelValue": t[0] ||= (e) => M.value = Number(e)
+					"onUpdate:modelValue": t[0] ||= (e) => A.value = Number(e)
 				}, null, 8, ["model-value"])]),
 				_(ee, {
-					links: C(a).dashboard.links,
-					details: C(a).dashboard.details
+					links: se(a).dashboard.links,
+					details: se(a).dashboard.details
 				}, {
-					default: w(() => [...t[5] ||= [
+					default: C(() => [...t[5] ||= [
 						g(" A live overview of your server. The cards show ", -1),
 						h("strong", null, "who’s watching right now", -1),
 						g(", your ", -1),
@@ -238,18 +240,18 @@ var ce = {
 					]]),
 					_: 1
 				}, 8, ["links", "details"]),
-				h("div", ue, [
-					h("section", de, [h("header", fe, [t[6] ||= h("h2", {
+				h("div", de, [
+					h("section", fe, [h("header", pe, [t[6] ||= h("h2", {
 						id: "np-heading",
 						class: "admin-dash__card-title"
-					}, "Now playing", -1), N.value.length > 0 ? (y(), f(i, {
+					}, "Now playing", -1), j.value.length > 0 ? (y(), f(i, {
 						key: 0,
 						tone: "accent",
-						label: `${N.value.length} active sessions`
+						label: `${j.value.length} active sessions`
 					}, {
-						default: w(() => [g(S(N.value.length), 1)]),
+						default: C(() => [g(S(j.value.length), 1)]),
 						_: 1
-					}, 8, ["label"])) : p("", !0)]), R.value ? (y(), m("div", pe, [_(s, {
+					}, 8, ["label"])) : p("", !0)]), I.value ? (y(), m("div", me, [_(s, {
 						variant: "text",
 						lines: 4
 					})])) : U.value ? (y(), f(c, {
@@ -258,34 +260,34 @@ var ce = {
 						title: "Couldn’t load now playing",
 						description: U.value
 					}, {
-						actions: w(() => [_(o, {
+						actions: C(() => [_(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: et
+							onClick: tt
 						}, {
-							default: w(() => [...t[7] ||= [g("Retry", -1)]]),
+							default: C(() => [...t[7] ||= [g("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : N.value.length === 0 ? (y(), f(c, {
+					}, 8, ["description"])) : j.value.length === 0 ? (y(), f(c, {
 						key: 2,
 						icon: "play",
 						title: "No active sessions"
-					})) : (y(), m("ul", me, [(y(!0), m(u, null, x(N.value, (e) => (y(), m("li", {
+					})) : (y(), m("ul", he, [(y(!0), m(u, null, x(j.value, (e) => (y(), m("li", {
 						key: e.session_id,
 						class: "admin-dash__np-item"
-					}, [h("div", he, [
-						h("span", ge, S(e.user_name), 1),
+					}, [h("div", ge, [
+						h("span", _e, S(e.user_name), 1),
 						h("span", {
 							class: "admin-dash__np-mtitle",
 							title: e.media_title
-						}, S(e.media_title), 9, _e),
-						_(i, { tone: j(e.media_type) }, {
-							default: w(() => [g(S(e.media_type), 1)]),
+						}, S(e.media_title), 9, ve),
+						_(i, { tone: k(e.media_type) }, {
+							default: C(() => [g(S(e.media_type), 1)]),
 							_: 2
 						}, 1032, ["tone"])
-					]), h("div", ve, [h("div", {
+					]), h("div", ye, [h("div", {
 						class: "admin-dash__bar",
 						role: "progressbar",
 						"aria-valuenow": e.progress_percent,
@@ -294,11 +296,11 @@ var ce = {
 					}, [h("div", {
 						class: "admin-dash__bar-fill",
 						style: re({ width: `${e.progress_percent}%` })
-					}, null, 4)], 8, ye), h("span", be, S(e.progress_percent) + "%", 1)])]))), 128))]))]),
-					h("section", xe, [t[10] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
+					}, null, 4)], 8, be), h("span", xe, S(e.progress_percent) + "%", 1)])]))), 128))]))]),
+					h("section", Se, [t[10] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
 						id: "tu-heading",
 						class: "admin-dash__card-title"
-					}, "Top Users")], -1), z.value ? (y(), m("div", Se, [_(s, {
+					}, "Top Users")], -1), L.value ? (y(), m("div", Ce, [_(s, {
 						variant: "text",
 						lines: 4
 					})])) : W.value ? (y(), f(c, {
@@ -307,21 +309,21 @@ var ce = {
 						title: "Couldn’t load top users",
 						description: W.value
 					}, {
-						actions: w(() => [_(o, {
+						actions: C(() => [_(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: t[1] ||= (e) => J(M.value)
+							onClick: t[1] ||= (e) => J(A.value)
 						}, {
-							default: w(() => [...t[8] ||= [g("Retry", -1)]]),
+							default: C(() => [...t[8] ||= [g("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : P.value.length === 0 ? (y(), f(c, {
+					}, 8, ["description"])) : M.value.length === 0 ? (y(), f(c, {
 						key: 2,
 						icon: "user",
 						title: "No user data yet"
-					})) : (y(), m("table", Ce, [t[9] ||= h("thead", null, [h("tr", null, [
+					})) : (y(), m("table", we, [t[9] ||= h("thead", null, [h("tr", null, [
 						h("th", {
 							scope: "col",
 							class: "admin-dash__rank"
@@ -329,16 +331,16 @@ var ce = {
 						h("th", { scope: "col" }, "User"),
 						h("th", { scope: "col" }, "Watch Time"),
 						h("th", { scope: "col" }, "Plays")
-					])], -1), h("tbody", null, [(y(!0), m(u, null, x(P.value, (e, t) => (y(), m("tr", { key: e.user_id }, [
-						h("td", we, S(t + 1), 1),
+					])], -1), h("tbody", null, [(y(!0), m(u, null, x(M.value, (e, t) => (y(), m("tr", { key: e.user_id }, [
+						h("td", Te, S(t + 1), 1),
 						h("td", null, S(e.user_name), 1),
-						h("td", null, S(k(e.total_watch_time_seconds)), 1),
+						h("td", null, S(Xe(e.total_watch_time_seconds)), 1),
 						h("td", null, S(e.play_count), 1)
 					]))), 128))])]))]),
-					h("section", Te, [t[12] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
+					h("section", Ee, [t[12] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
 						id: "tm-heading",
 						class: "admin-dash__card-title"
-					}, "Top Media")], -1), B.value ? (y(), m("div", Ee, [_(s, {
+					}, "Top Media")], -1), R.value ? (y(), m("div", De, [_(s, {
 						variant: "text",
 						lines: 4
 					})])) : G.value ? (y(), f(c, {
@@ -347,51 +349,51 @@ var ce = {
 						title: "Couldn’t load top media",
 						description: G.value
 					}, {
-						actions: w(() => [_(o, {
+						actions: C(() => [_(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: t[2] ||= (e) => Y(M.value)
+							onClick: t[2] ||= (e) => Y(A.value)
 						}, {
-							default: w(() => [...t[11] ||= [g("Retry", -1)]]),
+							default: C(() => [...t[11] ||= [g("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : F.value.length === 0 ? (y(), f(c, {
+					}, 8, ["description"])) : N.value.length === 0 ? (y(), f(c, {
 						key: 2,
 						icon: "film",
 						title: "No media data yet"
-					})) : (y(), m("ol", De, [(y(!0), m(u, null, x(F.value, (e, t) => (y(), m("li", {
+					})) : (y(), m("ol", Oe, [(y(!0), m(u, null, x(N.value, (e, t) => (y(), m("li", {
 						key: e.media_item_id,
 						class: "admin-dash__media-item"
 					}, [
-						h("span", Oe, S(t + 1), 1),
+						h("span", ke, S(t + 1), 1),
 						e.media_item_id ? (y(), f(n, {
 							key: 0,
 							to: `/app/media/${e.media_item_id}`,
 							class: "admin-dash__media-info admin-dash__media-info--link"
 						}, {
-							default: w(() => [h("span", {
+							default: C(() => [h("span", {
 								class: "admin-dash__media-title",
 								title: e.media_title
-							}, S(e.media_title), 9, ke), _(i, { tone: j(e.media_type) }, {
-								default: w(() => [g(S(e.media_type), 1)]),
+							}, S(e.media_title), 9, Ae), _(i, { tone: k(e.media_type) }, {
+								default: C(() => [g(S(e.media_type), 1)]),
 								_: 2
 							}, 1032, ["tone"])]),
 							_: 2
-						}, 1032, ["to"])) : (y(), m("span", Ae, [h("span", {
+						}, 1032, ["to"])) : (y(), m("span", je, [h("span", {
 							class: "admin-dash__media-title",
 							title: e.media_title
-						}, S(e.media_title), 9, je), _(i, { tone: j(e.media_type) }, {
-							default: w(() => [g(S(e.media_type), 1)]),
+						}, S(e.media_title), 9, Me), _(i, { tone: k(e.media_type) }, {
+							default: C(() => [g(S(e.media_type), 1)]),
 							_: 2
 						}, 1032, ["tone"])])),
-						h("div", Me, [h("span", null, S(e.play_count) + " plays", 1), h("span", null, S(k(e.total_duration_seconds)), 1)])
+						h("div", Ne, [h("span", null, S(e.play_count) + " plays", 1), h("span", null, S(Xe(e.total_duration_seconds)), 1)])
 					]))), 128))]))]),
-					h("section", Ne, [t[14] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
+					h("section", Pe, [t[14] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
 						id: "st-heading",
 						class: "admin-dash__card-title"
-					}, "Storage")], -1), Ze.value ? (y(), m("div", Pe, [_(s, {
+					}, "Storage")], -1), z.value ? (y(), m("div", Fe, [_(s, {
 						variant: "text",
 						lines: 3
 					})])) : K.value ? (y(), f(c, {
@@ -400,35 +402,35 @@ var ce = {
 						title: "Couldn’t load storage",
 						description: K.value
 					}, {
-						actions: w(() => [_(o, {
+						actions: C(() => [_(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: X
+							onClick: nt
 						}, {
-							default: w(() => [...t[13] ||= [g("Retry", -1)]]),
+							default: C(() => [...t[13] ||= [g("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : I.value.length === 0 ? (y(), f(c, {
+					}, 8, ["description"])) : P.value.length === 0 ? (y(), f(c, {
 						key: 2,
 						icon: "image",
 						title: "No storage data"
-					})) : (y(), m(u, { key: 3 }, [h("div", Fe, [(y(!0), m(u, null, x(I.value, (e) => (y(), m("div", {
+					})) : (y(), m(u, { key: 3 }, [h("div", Ie, [(y(!0), m(u, null, x(P.value, (e) => (y(), m("div", {
 						key: e.media_type,
 						class: "admin-dash__storage-card"
 					}, [
-						_(i, { tone: j(e.media_type) }, {
-							default: w(() => [g(S(e.media_type), 1)]),
+						_(i, { tone: k(e.media_type) }, {
+							default: C(() => [g(S(e.media_type), 1)]),
 							_: 2
 						}, 1032, ["tone"]),
-						h("div", Ie, S(e.item_count.toLocaleString()) + " items", 1),
-						h("div", Le, S(A(e.total_bytes)), 1)
-					]))), 128))]), $e.value > 0 ? (y(), m("p", Re, " Transcode cache: " + S(A($e.value)), 1)) : p("", !0)], 64))]),
-					h("section", ze, [t[17] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
+						h("div", Le, S(e.item_count.toLocaleString()) + " items", 1),
+						h("div", Re, S(O(e.total_bytes)), 1)
+					]))), 128))]), et.value > 0 ? (y(), m("p", ze, " Transcode cache: " + S(O(et.value)), 1)) : p("", !0)], 64))]),
+					h("section", Be, [t[17] ||= h("header", { class: "admin-dash__card-head" }, [h("h2", {
 						id: "act-heading",
 						class: "admin-dash__card-title"
-					}, "Recent Activity")], -1), V.value ? (y(), m("div", Be, [_(s, {
+					}, "Recent Activity")], -1), B.value ? (y(), m("div", Ve, [_(s, {
 						variant: "text",
 						lines: 5
 					})])) : q.value ? (y(), f(c, {
@@ -437,53 +439,53 @@ var ce = {
 						title: "Couldn’t load activity",
 						description: q.value
 					}, {
-						actions: w(() => [_(o, {
+						actions: C(() => [_(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: t[3] ||= (e) => Z(T)
+							onClick: t[3] ||= (e) => X(w)
 						}, {
-							default: w(() => [...t[15] ||= [g("Retry", -1)]]),
+							default: C(() => [...t[15] ||= [g("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : L.value.length === 0 ? (y(), f(c, {
+					}, 8, ["description"])) : F.value.length === 0 ? (y(), f(c, {
 						key: 2,
 						icon: "list",
 						title: "No recent activity"
-					})) : (y(), m("div", Ve, [h("ul", He, [(y(!0), m(u, null, x(L.value, (e) => (y(), m("li", {
+					})) : (y(), m("div", He, [h("ul", Ue, [(y(!0), m(u, null, x(F.value, (e) => (y(), m("li", {
 						key: e.id,
 						class: "admin-dash__activity-item"
 					}, [
-						_(i, { tone: Ye(e.event_type) }, {
-							default: w(() => [g(S(e.event_type), 1)]),
+						_(i, { tone: Qe(e.event_type) }, {
+							default: C(() => [g(S(e.event_type), 1)]),
 							_: 2
 						}, 1032, ["tone"]),
-						h("span", Ue, S(e.user_name), 1),
+						h("span", We, S(e.user_name), 1),
 						h("span", {
 							class: "admin-dash__activity-title",
 							title: e.media_title
-						}, S(e.media_title), 9, We),
+						}, S(e.media_title), 9, Ge),
 						h("time", {
 							class: "admin-dash__activity-time",
 							datetime: e.created_at,
 							title: e.created_at
-						}, S(Je(e.created_at)), 9, Ge)
-					]))), 128))]), Qe.value ? (y(), f(o, {
+						}, S(Ze(e.created_at)), 9, Ke)
+					]))), 128))]), H.value ? (y(), f(o, {
 						key: 0,
 						variant: "outline",
 						size: "sm",
-						loading: H.value,
-						onClick: tt
+						loading: V.value,
+						onClick: rt
 					}, {
-						default: w(() => [...t[16] ||= [g(" Load more ", -1)]]),
+						default: C(() => [...t[16] ||= [g(" Load more ", -1)]]),
 						_: 1
 					}, 8, ["loading"])) : p("", !0)]))])
 				])
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-6408487b"]]);
-export { E as default };
+}), [["__scopeId", "data-v-efa15b08"]]);
+export { T as default };
 
-//# sourceMappingURL=DashboardPage-54KLwcC0.js.map
+//# sourceMappingURL=DashboardPage-CIaZu6Gp.js.map
