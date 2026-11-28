@@ -1248,9 +1248,13 @@ describe('MusicLibraryPage', () => {
       rejectAlbums(new Error('album page down'));
       await flushPromises();
 
-      // The 100 cards are back, which also pins the deliberate asymmetry: `loading` IS
-      // reset unconditionally in `finally`, because nothing else takes the skeleton
-      // down on a path that does not re-fetch.
+      // The 100 cards are back. Their return used to ride the deliberate asymmetry
+      // that `loading` WAS reset unconditionally in `finally`, because nothing else
+      // took the skeleton down on a path that does not re-fetch; phlix-ui-pages-035
+      // moved that responsibility to `setView` (nav-time clear) and gated the
+      // `finally`. The assertion stands either way — here the flag was already false
+      // at click time, so `setView`'s clear is a no-op and the abandoned `finally`
+      // stays gated.
       expect(
         wrapper.findAll('.artist-card'),
         'the artists grid is on screen, healthy, and its skeleton is gone',
@@ -1680,6 +1684,139 @@ describe('MusicLibraryPage', () => {
       // …and still does not match a different artist.
       const miss = await server.request('/api/v1/music/albums?limit=100&offset=0&artist=Sigur+Ros');
       expect(((await miss.json()) as { albums: unknown[] }).albums).toHaveLength(0);
+    });
+  });
+
+  describe('the pager loading flag across abandoned loads (phlix-ui-pages-035)', () => {
+    it('a superseded album load must not clear `loading` while the newer load is still in flight', async () => {
+      // phlix-ui-pages-035: every loader used to reset `loading` UNCONDITIONALLY in
+      // its `finally`. Two album loads open at once — drill into artist 1, then
+      // re-drill into artist 2 while the first request is still in flight; both
+      // navigations share the albums view — meant the FIRST request landing later
+      // dropped the flag of the SECOND, still-pending one: the skeleton blinked off
+      // mid-load, then the newer data landed as a silent second flip. The clear is
+      // now generation-gated: only the load that owns the view on screen may take the
+      // skeleton down. (The writes themselves were already gated — S138 era.)
+      const server = stubMusicServer(makeLibrary(2, () => 2));
+      const wrapper = mountPage();
+      await flushPromises();
+      expect(wrapper.findAll('.artist-card'), 'two artists loaded').toHaveLength(2);
+
+      // Hold every album-list request open, keyed by URL so the two loads settle
+      // independently, in the file's hand-held-promise idiom.
+      const held = new Map<string, (value: Response) => void>();
+      const holdFetch = vi.fn((input: unknown) =>
+        new Promise<Response>((resolve) => {
+          held.set(String(input), resolve);
+        }),
+      );
+      vi.stubGlobal('fetch', holdFetch);
+      const vm = wrapper.vm as unknown as {
+        loading: boolean;
+        albums: unknown[];
+        selectedArtist: { name: string } | null;
+      };
+
+      // Load A: drill into artist 1. setView bumps navGen; loadAlbums captures the
+      // new generation and raises the flag.
+      await wrapper.findAll('.artist-card')[0]!.trigger('click');
+      await flushPromises();
+      const urlA = '/api/v1/music/albums?limit=100&offset=0&artist=Artist+0001';
+      expect(held.has(urlA), 'load A really was issued').toBe(true);
+      expect(vm.loading, 'load A raised the flag').toBe(true);
+
+      // Load B supersedes it INSIDE the same view: re-drill into artist 2 while A is
+      // still open. The navGen bump abandons A; B starts on the newer generation.
+      void (wrapper.vm as unknown as {
+        selectArtist: (artist: { name: string }) => void;
+      }).selectArtist({ name: 'Artist 0002' });
+      await flushPromises();
+      const urlB = '/api/v1/music/albums?limit=100&offset=0&artist=Artist+0002';
+      expect(held.has(urlB), 'load B really was issued').toBe(true);
+      expect(held.size, 'exactly the two album loads are open').toBe(2);
+
+      // A settles NOW, while B is still pending. An abandoned generation must not
+      // touch the flag (RED at base: the unconditional clear dropped it right here).
+      held.get(urlA)!(await server.request(urlA));
+      await flushPromises();
+      expect(
+        vm.loading,
+        'a superseded load settling must leave the newer load still loading',
+      ).toBe(true);
+      expect(
+        wrapper.find('#music-albums-grid .music-page__loading').exists(),
+        'the skeleton must still be on screen while B is in flight',
+      ).toBe(true);
+
+      // B settles on its own generation — the flag finally lands false, with B's data.
+      held.get(urlB)!(await server.request(urlB));
+      await flushPromises();
+      expect(vm.loading, 'the owning load clears the flag').toBe(false);
+      expect(vm.selectedArtist?.name, 'B is the artist on screen').toBe('Artist 0002');
+      expect(vm.albums, "B's album page is what landed").toHaveLength(2);
+      wrapper.unmount();
+    });
+
+    it('a refetch-free navigation lands its grid immediately — setView owns the nav-time clear', async () => {
+      // The other face of phlix-ui-pages-035: with the `finally` clear gated, the flag
+      // could strand on the one navigator that does NOT re-fetch — `goToArtists()`
+      // pressed while an album page is in flight (the starters behind the skeleton are
+      // gated, so a true flag left pending forever has no click to press). Fixed at
+      // the source: `setView` now takes `loading` down with the navGen bump, so the
+      // abandoned load leaves no skeleton behind and the healthy grid does not wait on
+      // a request nobody is looking at any more.
+      const server = stubMusicServer(makeLibrary(2, () => 2));
+      const wrapper = mountPage();
+      await flushPromises();
+      expect(wrapper.findAll('.artist-card'), 'artists loaded').toHaveLength(2);
+
+      let resolveAlbums: (value: Response) => void = () => {};
+      const holdFetch = vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveAlbums = resolve;
+          }),
+      );
+      vi.stubGlobal('fetch', holdFetch);
+      const vm = wrapper.vm as unknown as { loading: boolean };
+
+      await wrapper.findAll('.artist-card')[1]!.trigger('click');
+      await flushPromises();
+      expect(
+        wrapper.find('#music-albums-grid .music-page__loading').exists(),
+        'the album load is in flight, skeleton up',
+      ).toBe(true);
+      expect(holdFetch.mock.calls, 'exactly one request pending').toHaveLength(1);
+
+      // Navigate back WITHOUT a re-fetch — while the album request is still open.
+      await wrapper.find('.music-page__crumb').trigger('click');
+      await flushPromises();
+      // RED at base: `loading` was still true there (only the in-flight loader's
+      // `finally` would reset it), so the artists grid sat skeletoned until an
+      // abandoned request happened to land.
+      expect(vm.loading, 'the navigation itself took the flag down').toBe(false);
+      expect(
+        wrapper.findAll('.artist-card'),
+        'the artists grid is on screen while the abandoned load is STILL pending',
+      ).toHaveLength(2);
+      expect(
+        wrapper.find('#music-artists-grid .music-page__loading').exists(),
+        'no skeleton on the healthy grid',
+      ).toBe(false);
+
+      // …and only now does the abandoned request land. Its gated finally must skip the
+      // flag and its guarded arms must write nothing: no data clobber, no banner.
+      resolveAlbums(
+        await server.request('/api/v1/music/albums?limit=100&offset=0&artist=Artist+0002'),
+      );
+      await flushPromises();
+      expect(wrapper.findAll('.artist-card'), 'the late page wrote nothing').toHaveLength(2);
+      expect(vm.loading, 'the abandoned clear stayed gated').toBe(false);
+      expect(
+        wrapper.find('.music-page__error').exists(),
+        'no banner from an abandoned load',
+      ).toBe(false);
+      wrapper.unmount();
     });
   });
 });

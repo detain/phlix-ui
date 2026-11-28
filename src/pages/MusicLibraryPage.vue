@@ -163,19 +163,26 @@ function getClient(): ApiClient {
  *
  * **An ABANDONED load writes nothing** ({@link navGen}): `gen` is captured before the
  * await and re-checked after it, so if the view changed in the meantime this request
- * drops both its page and its error on the floor. `loading` is the one thing still
- * reset unconditionally in `finally` — it is what takes the skeleton down, and
- * `goToArtists()` does not re-fetch, so a guarded reset would strand the skeleton on
- * the artists grid forever. Unconditional is safe because at most one load is ever in
- * flight: every starter is gated on `loading` (cards sit behind the skeleton, and
- * {@link MusicPager} hard-returns on `disabled` in JS, not merely via the attribute).
+ * drops both its page and its error on the floor — and now its `finally` too: the
+ * `loading` clear is generation-gated like every other write (phlix-ui-pages-035).
+ * It used to be the one unconditional reset, which meant a superseded album page
+ * settling after a newer load had started took the NEWER view's skeleton down while
+ * that newer request was still in flight — the pager flickered off mid-load, then the
+ * real data landed as a silent second flip. The flag is never stranded by the gate
+ * because {@link setView} now takes `loading` down at navigation time: `goToArtists()`
+ * does not re-fetch, and it is the sync clear THERE (not one here) that lands the
+ * artists grid, while the navGen bump that orphans a load is itself always a
+ * navigation. Unconditional was never actually load-count-safe anyway — every starter
+ * is gated on `loading` (cards sit behind the skeleton, and {@link MusicPager}
+ * hard-returns on `disabled` in JS, not merely via the attribute):
  * ⚠️ S138 — that hard return is a DEPENDENCY OF THIS BLOCK, and it used to be pinned
  * by nothing: deleting `if (props.disabled) return;` from `MusicPager.vue` left the
  * whole suite green, because Vue Test Utils' `trigger()` refuses to dispatch to a
  * disabled element and so could never reach it. It is now pinned by
  * `MusicPager.test.ts` → "disabled — the in-flight gate MusicLibraryPage depends on",
  * which drives the controls with a raw `dispatchEvent`. If that describe is ever
- * weakened, the unconditional `finally` below silently becomes unsafe.
+ * weakened, two loads for the SAME `gen` can overlap and the slower response wins the
+ * grid — a last-write race instead of the generation guard the rest of this block is.
  * On the artists grid there is in fact no navigator to press mid-load — Back and the
  * breadcrumb render only OFF the artists view — so here the guard is the same rule
  * applied uniformly rather than a reachable bug; on the album list the breadcrumb IS
@@ -196,7 +203,7 @@ async function loadArtists(offset: number): Promise<void> {
     if (!isCurrent(gen)) return;
     error.value = t('music.pageLoadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent(gen)) loading.value = false;
   }
 }
 
@@ -228,7 +235,7 @@ async function loadAlbums(artist: MusicArtist, offset: number): Promise<void> {
     if (!isCurrent(gen)) return;
     error.value = t('music.pageLoadFailed');
   } finally {
-    loading.value = false;
+    if (isCurrent(gen)) loading.value = false;
   }
 }
 
@@ -282,11 +289,19 @@ const albumTotalLabel = computed(() =>
  * the view the user just moved to (a banner for an album page nobody is looking at, a
  * track list for an album they left). Both halves are needed — hence both live here,
  * in the one function every navigator goes through.
+ *
+ * It also owns the `loading` clear (phlix-ui-pages-035): the generation-gated
+ * `finally`es refuse to let an abandoned load take a skeleton down, so the sync
+ * landing of a refetch-free navigator (`goToArtists`) happens HERE, beside the bump
+ * that makes the abandonment real. Loaders started after this call (same tick, same
+ * click handler — `selectArtist` and `selectAlbum` both run it) raise `loading` again,
+ * so a fresh drill-in still skeletons synchronously and never flashes the empty state.
  */
 function setView(next: View): void {
   view.value = next;
   navGen += 1;
   error.value = null;
+  loading.value = false;
 }
 
 async function selectArtist(artist: MusicArtist): Promise<void> {
@@ -346,7 +361,7 @@ async function selectAlbum(album: MusicAlbum): Promise<void> {
   } catch {
     // Keep whatever prefix the list row gave us rather than blanking the view.
   } finally {
-    loading.value = false;
+    if (isCurrent(gen)) loading.value = false;
   }
 }
 

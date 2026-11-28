@@ -1435,7 +1435,7 @@ function Co(e) {
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-BuUlP5s7.js")
+			component: () => import("./MusicLibraryPage-CMT1uI19.js")
 		},
 		{
 			path: `${t}/parental`,

@@ -119,7 +119,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 				if (!C(t)) return;
 				I.value = U("music.pageLoadFailed");
 			} finally {
-				F.value = !1;
+				C(t) && (F.value = !1);
 			}
 		}
 		async function J(e, t) {
@@ -137,7 +137,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 				if (!C(n)) return;
 				I.value = U("music.pageLoadFailed");
 			} finally {
-				F.value = !1;
+				C(n) && (F.value = !1);
 			}
 		}
 		function Ie() {
@@ -148,7 +148,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 		});
 		let Y = l(() => o.value === "artists" ? U("music.artists") : o.value === "albums" && h.value ? h.value.name : o.value === "tracks" && x.value ? x.value.title : U("music.title")), Le = l(() => U("music.artistsTotal", { count: L.value.toLocaleString() })), Re = l(() => U("music.albumsTotal", { count: B.value.toLocaleString() }));
 		function X(e) {
-			o.value = e, S += 1, I.value = null;
+			o.value = e, S += 1, I.value = null, F.value = !1;
 		}
 		async function ze(e) {
 			h.value = e, x.value = null, T.value = [], E.value = [], B.value = 0, H.value = 0, X("albums"), await J(e, 0);
@@ -175,7 +175,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 				if (!C(n)) return;
 				t.tracks && t.tracks.length > 0 && (E.value = t.tracks);
 			} catch {} finally {
-				F.value = !1;
+				C(n) && (F.value = !1);
 			}
 		}
 		function He(e) {
@@ -362,7 +362,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 			], 8, xe)) : d("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-d715a53a"]]);
+}), [["__scopeId", "data-v-b0da62c4"]]);
 export { F as default };
 
-//# sourceMappingURL=MusicLibraryPage-BuUlP5s7.js.map
+//# sourceMappingURL=MusicLibraryPage-CMT1uI19.js.map

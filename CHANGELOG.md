@@ -8,6 +8,27 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-05)
+
+* phlix-ui-pages-035 (Low): `MusicLibraryPage.vue`'s three loaders
+  (`loadArtists`, `loadAlbums`, and the detail arm of `selectAlbum`) cleared the
+  pager `loading` flag unconditionally in their `finally`, so a superseded load
+  settling after a newer one had started could flip the skeleton off mid-load.
+  Each clear is now gated on `isCurrent(gen)` — only the generation that owns
+  the current view may drop the flag, matching the guards that already protect
+  the data and error writes. So the artists breadcrumb (which does not
+  re-fetch) never strands a skeleton the old unconditional clear accidentally
+  kept alive, `setView()` now owns the navigation-time clear: landing a new
+  view lowers the flag at once, and any load still pending from the abandoned
+  generation defers to it. The existing abandoned-album-fetch breadcrumb test
+  passes unchanged; its now-stale "loading IS reset unconditionally" comment
+  was corrected. Two new tests: the behaviour case (superseded load settles
+  while a newer one is in flight — the flag stays true until the owning load
+  finishes) and a guard case (breadcrumb navigation lands the grid immediately
+  while the abandoned load is still pending). Mutation-checked: stripping one
+  loader's gate reddens exactly the behaviour test; deleting the `setView`
+  clear reddens the guard test plus the three existing pins it now carries.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-49)
 
 ### Fixed
