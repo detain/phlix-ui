@@ -8,6 +8,20 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-38)
+
+* phlix-ui-shell-054 (Low): deleted the dead `safeClone` util
+  (`src/utils/safeClone.ts`) and its self-test (`src/utils/safeClone.test.ts`).
+  Zero importers proved: a repo-wide grep across `src/` (`.ts`/`.vue`) matched
+  only the deleted pair itself, no barrel (`src/index.ts`) or `package.json`
+  exports surface references it, and `dist/phlix-ui.js` carries zero
+  `safeClone` traces. The rebuild consequently retires the orphaned generated
+  declaration `dist/utils/safeClone.d.ts`; the other 891 dist files are
+  byte-identical (build ×2 manifest diff empty, `player.js` md5
+  cf4b26f920121e8c03ccb0fc1f91ac44 held). The `src/utils` suite conserved
+  exactly: 14 files / 253 tests at the parent → 13 / 251 after deletion (only
+  the util's own two self-tests leave with it); vue-tsc and eslint stay green.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-05)
 
 * phlix-ui-pages-035 (Low): `MusicLibraryPage.vue`'s three loaders
