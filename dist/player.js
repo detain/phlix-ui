@@ -4210,6 +4210,7 @@ var kn = null, An = z("auth", () => {
 		e.setAccessToken(t), e.setRefreshToken(n), d.value = t;
 	}
 	async function v(e, t) {
+		if (c.value) return !1;
 		c.value = !0, l.value = null, u.value = null;
 		try {
 			let n = {
@@ -4226,6 +4227,7 @@ var kn = null, An = z("auth", () => {
 		}
 	}
 	async function y(e, t, r) {
+		if (c.value) return !1;
 		c.value = !0, l.value = null, u.value = null;
 		try {
 			let n = await o.post("/api/v1/auth/register", {

@@ -8,6 +8,29 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-41)
+
+* phlix-ui-shell-038 (Low): auth login/signup re-entry guard. `useAuthStore`'s
+  `login()`/`signup()` set `loading` but never consulted it, so concurrent
+  submits (fast Enter x2, or any store-seam caller — the forms self-disable on
+  their own local state) issued two POSTs, two token writes, and a
+  last-response-wins race on user hydration. Cure: a verdict-style synchronous
+  `if (loading.value) return false;` at the very top of both actions — the
+  `fetchUser` early-exit idiom — so the in-flight first call owns the
+  loading/error/session outcome and the declined second call resolves false
+  before touching displayed error state; the check-and-set is atomic on the JS
+  single thread. uploadAvatar/deleteAvatar also set `loading` but are left
+  untouched (void-return, auth-outcome-free paths; the finding is login/signup
+  only). Pins: 3 new tests added +red-first at the unpatched anchor (each
+  double-call issues EXACTLY ONE POST and the second resolves false; a
+  declined call must not clear the displayed error/errorCode — the
+  guard-ordering law), 34/34 green after the cure. Teeth: stripping either
+  guard reddens exactly its own action's pins; moving the login guard below
+  the error clear reddens exactly the ordering pin. The store rides the player
+  bundle graph, so `dist/player.js` (with its umd/sourcemap pair and the
+  `phlix-ui` entries plus the hashed-chunk rename cascade) rotated measured;
+  `style.css` held byte-identical — no SFC or template was touched.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-35)
 
 * phlix-ui-shell-051 (Low): WhoIsWatching disables only the in-flight tile.

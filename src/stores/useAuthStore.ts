@@ -137,6 +137,12 @@ export const useAuthStore = defineStore('auth', () => {
      * `email` field a back end might format-validate up front.
      */
     async function login(identifier: string, password: string): Promise<boolean> {
+        // Re-entry guard (phlix-ui-shell-038): a second concurrent call returns
+        // false — "this call did not authenticate" — while the in-flight first
+        // call owns the loading/error/session outcome. The check-and-set below
+        // is atomic on the JS single thread, and the early return touches no
+        // error state — fetchUser's verdict-style guard is the pattern.
+        if (loading.value) return false;
         loading.value = true;
         error.value = null;
         errorCode.value = null;
@@ -166,6 +172,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     async function signup(email: string, username: string, password: string): Promise<boolean> {
+        // Same re-entry guard as login() (phlix-ui-shell-038): the in-flight
+        // first call owns the outcome; the declined second call resolves false
+        // without touching loading/error/session state.
+        if (loading.value) return false;
         loading.value = true;
         error.value = null;
         errorCode.value = null;

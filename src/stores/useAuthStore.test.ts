@@ -525,6 +525,67 @@ describe('useAuthStore.init — boot session validation', () => {
   });
 });
 
+// S-ui-shell-41 (finding phlix-ui-shell-038): login()/signup() set `loading` but
+// never consulted it, so concurrent submits (fast Enter x2, or any store-seam
+// caller — the forms self-disable on their OWN local state, not the store's)
+// issued two POSTs and two token writes with a last-response-wins race on user
+// hydration. Cure: a verdict-style synchronous re-entry guard at the top of both
+// actions (fetchUser's early-exit idiom, :192) — the in-flight first call owns
+// loading/error/session outcome; the declined second call resolves false
+// ("this call did not authenticate") WITHOUT touching any state.
+describe('useAuthStore re-entry guard (phlix-ui-shell-038)', () => {
+  it('concurrent login() calls issue EXACTLY ONE POST and the second resolves false', async () => {
+    let loginPosts = 0;
+    routes['/api/v1/auth/login'] = () => {
+      loginPosts++;
+      return jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+    };
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 1, email: 'a@b.c', is_admin: false } });
+    const s = useAuthStore();
+    const p1 = s.login('a@b.c', 'pw'); // no await: the second call lands mid-flight
+    const p2 = s.login('a@b.c', 'pw');
+    expect(await p2).toBe(false); // declined — this call did not authenticate
+    expect(await p1).toBe(true); // the in-flight first call owns the session outcome
+    expect(loginPosts).toBe(1); // red at base: the unguarded second call reached fetch
+    expect(s.loading).toBe(false); // finally-leg restored — later tests stay independent
+    expect(localStorage.getItem('access_token')).toBe('AT');
+  });
+
+  it('concurrent signup() calls issue EXACTLY ONE POST and the second resolves false', async () => {
+    let registerPosts = 0;
+    routes['/api/v1/auth/register'] = () => {
+      registerPosts++;
+      return jsonResponse({ access_token: 'AT2', refresh_token: 'RT2' });
+    };
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 2, email: 'n@b.c', is_admin: false } });
+    const s = useAuthStore();
+    const p1 = s.signup('n@b.c', 'nick', 'pw');
+    const p2 = s.signup('n@b.c', 'nick', 'pw');
+    expect(await p2).toBe(false);
+    expect(await p1).toBe(true);
+    expect(registerPosts).toBe(1); // red at base: both signup calls reached fetch
+    expect(s.loading).toBe(false);
+    expect(localStorage.getItem('access_token')).toBe('AT2');
+  });
+
+  it('a declined login() returns before the error/errorCode clear — displayed state survives (guard-ordering law)', async () => {
+    routes['/api/v1/auth/login'] = () => jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 1, email: 'a@b.c', is_admin: false } });
+    const s = useAuthStore();
+    const p1 = s.login('a@b.c', 'pw'); // in flight: loading=true, outcome owned
+    // p1 legitimately clears the fields at its own start; stage the displayed
+    // error so the pin isolates what the DECLINED second call must not trample.
+    s.error = 'Invalid credentials';
+    s.errorCode = 'unauthorized';
+    const p2 = s.login('a@b.c', 'pw');
+    expect(await p2).toBe(false);
+    expect(s.error).toBe('Invalid credentials'); // red at base/arm3: declined call cleared it
+    expect(s.errorCode).toBe('unauthorized');
+    expect(await p1).toBe(true); // cleanup: the first call completes; loading restored
+    expect(s.loading).toBe(false);
+  });
+});
+
 describe('useAuthStore session death (M-UI-26)', () => {
   it('a mid-session dead refresh logs the store out WITHOUT a page reload', async () => {
     // Full review scenario: signed-in store; any later request 401s; the refresh
