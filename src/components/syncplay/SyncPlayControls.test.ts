@@ -615,7 +615,16 @@ describe('SyncPlayControls — sync status indicator', () => {
         expect(banner.findAll('span')).toHaveLength(1);
     });
 
-    it('the wait latch SURVIVES a transition to outOfSync (only `synced` clears it)', async () => {
+    /**
+     * phlix-ui-player-041 — INVERTED PIN. This test used to assert the OPPOSITE:
+     * that the wait latch SURVIVED a transition to `outOfSync` (the watcher
+     * cleared only on `synced`), which kept the transient "Waiting for
+     * members…" banner up forever on a group that slipped out of sync while
+     * we were waiting. The finding's law is that EVERY non-waiting status
+     * clears the latch — outOfSync included. Renamed and re-asserted in the
+     * same commit as the watcher fix; nothing was deleted.
+     */
+    it('the wait latch CLEARS on a transition to outOfSync (phlix-ui-player-041)', async () => {
         const { w, store } = mountControls({ session: makeSession({ state: 'paused' }) });
 
         // Latch it for real, through the watcher.
@@ -624,12 +633,81 @@ describe('SyncPlayControls — sync status indicator', () => {
         expect(w.find('.syncplay-controls__wait').exists()).toBe(true);
 
         // 'playing' with an unanchored drift clock reads outOfSync, which is
-        // neither 're-syncing' nor 'synced' — the watcher must leave the latch
-        // alone, so the banner stays up on `waitingForMembers` alone.
+        // a NON-waiting status: the latch must release, not linger. The
+        // banner's other disjunct (syncStatus === 're-syncing') is false
+        // here, so the whole block goes away.
         store.updateLocalPosition(0);
         store.currentSession = makeSession({ state: 'playing' });
         await flushPromises();
         expect(store.syncStatus).toBe('outOfSync');
+        expect(w.find('.syncplay-controls__wait').exists()).toBe(false);
+    });
+});
+
+// ── phlix-ui-player-011: reconnect-exhausted terminal banner ─────────────────
+
+describe('SyncPlayControls — reconnect-exhausted banner', () => {
+    /**
+     * The store already mirrors the api module's park transition on
+     * `reconnectExhausted` (CU-077) and hands out `retryRealtimeConnection()`
+     * as the manual re-dial seam — but nothing rendered it, so a member whose
+     * ladder exhausted saw stale UI with no way back. The terminal banner is
+     * DISTINCT from the transient buffer-wait one: `role="alert"` (not
+     * `role="status"`), no spinner, and a Retry affordance wired to the
+     * store action.
+     */
+    it('raises a role=alert banner whose Retry reaches retryRealtimeConnection', async () => {
+        const { w, store } = mountControls({ session: makeSession({ state: 'paused' }) });
+        expect(w.find('.syncplay-controls__reconnect').exists()).toBe(false);
+
+        store.reconnectExhausted = true;
+        await flushPromises();
+
+        const banner = w.get('.syncplay-controls__reconnect');
+        expect(banner.attributes('role')).toBe('alert');
+        expect(banner.get('.syncplay-controls__reconnect-label').text()).toBe(
+            'Couldn’t reconnect to the watch group.',
+        );
+
+        const spy = vi.spyOn(store, 'retryRealtimeConnection');
+        await banner.get('button').trigger('click');
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    /** Transient and terminal are different failures and must look different. */
+    it('keeps the transient wait banner and the terminal banner distinct', async () => {
+        const { w, store } = mountControls({ session: makeSession({ state: 'waiting' }) });
+        // Transient only: re-syncing raises the spinner banner; the terminal
+        // one stays away while the ladder still has budget.
         expect(w.find('.syncplay-controls__wait').exists()).toBe(true);
+        expect(w.find('.syncplay-controls__wait').attributes('role')).toBe('status');
+        expect(w.find('.syncplay-controls__reconnect').exists()).toBe(false);
+
+        // Terminal only: back to synced (clearing the transient side), then
+        // the park transition fires — the alert banner arrives, the spinner
+        // banner does not come with it.
+        store.currentSession = makeSession({ state: 'paused' });
+        await flushPromises();
+        store.reconnectExhausted = true;
+        await flushPromises();
+        expect(w.find('.syncplay-controls__reconnect').exists()).toBe(true);
+        expect(w.find('.syncplay-controls__wait').exists()).toBe(false);
+    });
+
+    /**
+     * Honest no-op leg, unmocked like the rest of this file: the mounted
+     * connection is OPEN and never parked, so the REAL store action runs
+     * through to `src/api/syncplay.ts` and returns `false` touching nothing
+     * — the terminal banner stays up because no transition fire cleared it.
+     */
+    it('Retry without a parked ladder changes nothing', async () => {
+        const { w, store } = mountControls({ session: makeSession({ state: 'paused' }) });
+        store.reconnectExhausted = true;
+        await flushPromises();
+
+        await w.get('.syncplay-controls__reconnect button').trigger('click');
+        await flushPromises();
+        expect(store.reconnectExhausted).toBe(true);
+        expect(w.find('.syncplay-controls__reconnect').exists()).toBe(true);
     });
 });

@@ -485,6 +485,7 @@ export declare const PT_BR_MESSAGES: {
         modeSelect: string;
         commandFailed: string;
         commandRejected: string;
+        reconnectExhausted: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;

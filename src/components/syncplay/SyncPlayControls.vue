@@ -14,6 +14,7 @@
  *   - Synced play/pause toggle (broadcasts to all room members)
  *   - Synced seek controls
  *   - Buffer-wait indicator when any member is buffering
+ *   - phlix-ui-player-011: a terminal reconnect-exhausted banner with Retry
  *   - M-UI-12: honest failure surfacing — a broadcast that cannot reach the
  *     wire, or is refused by the group, toasts; the local transport only ever
  *     moves for a command that was actually delivered.
@@ -96,6 +97,22 @@ const isWaitingForBuffer = computed(() => {
   return waitingForMembers.value || syncPlay.syncStatus === 're-syncing';
 });
 
+// ---- reconnect-exhausted (phlix-ui-player-011) ------------------------------
+/**
+ * The api module parks the reconnect ladder once the whole backoff budget is
+ * spent and mirrors that transition onto the store's `reconnectExhausted`
+ * (CU-077). Until this finding nothing rendered the flag: a member whose
+ * watch-party socket died permanently saw stale UI and had no way back from
+ * the player. This state is TERMINAL (unlike the transient buffer-wait above,
+ * which is a live spinner), so it gets an `role="alert"` banner with a Retry
+ * that hands straight to {@link useSyncPlayStore.retryRealtimeConnection}.
+ * The store action is an honest no-op when the ladder is not parked, and the
+ * banner's lifetime rides the module's transition fire — never a local guess.
+ */
+function retryRealtimeConnection(): void {
+  syncPlay.retryRealtimeConnection();
+}
+
 // ---- synced transport -----------------------------------------------------
 /**
  * Send a synced play command to all room members.
@@ -177,12 +194,16 @@ async function syncedFastForward(): Promise<void> {
 
 // ---- remote state sync ----------------------------------------------------
 // When the server indicates we're waiting for members, show the indicator
+// phlix-ui-player-041: every NON-waiting status clears the latch. The old law
+// released only on 'synced', so a group that slipped into drift while we were
+// waiting kept the transient "Waiting for members…" banner up indefinitely —
+// outOfSync is a different honest state and must not inherit the wait.
 watch(
   () => syncPlay.syncStatus,
   (status) => {
     if (status === 're-syncing') {
       waitingForMembers.value = true;
-    } else if (status === 'synced') {
+    } else {
       waitingForMembers.value = false;
     }
   },
@@ -202,6 +223,28 @@ watch(
       <span class="syncplay-controls__wait-label">
         {{ t('syncplay.waitingForMembers') }}
       </span>
+    </div>
+
+    <!-- Reconnect-exhausted indicator (phlix-ui-player-011) — terminal state:
+         the ladder is parked and only a Retry (or a wake signal) re-dials it.
+         Deliberately NOT role=status: an alert announces itself to assistive
+         tech, which is right for a dead connection and wrong for a spinner. -->
+    <div
+      v-if="syncPlay.reconnectExhausted"
+      class="syncplay-controls__reconnect"
+      role="alert"
+    >
+      <Icon name="alert" class="syncplay-controls__reconnect-icon" />
+      <span class="syncplay-controls__reconnect-label">
+        {{ t('syncplay.reconnectExhausted') }}
+      </span>
+      <button
+        type="button"
+        class="syncplay-controls__reconnect-retry"
+        @click="retryRealtimeConnection"
+      >
+        {{ t('common.retry') }}
+      </button>
     </div>
 
     <!-- Synced transport controls -->
@@ -287,6 +330,46 @@ watch(
 
 .syncplay-controls__wait-label {
   font-weight: var(--fw-medium);
+}
+
+/* Reconnect-exhausted indicator (phlix-ui-player-011) — terminal, so error
+   colors and NO spinner: the transient wait above animates, this one shouts. */
+.syncplay-controls__reconnect {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--error);
+}
+
+.syncplay-controls__reconnect-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.syncplay-controls__reconnect-label {
+  font-weight: var(--fw-medium);
+}
+
+.syncplay-controls__reconnect-retry {
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.syncplay-controls__reconnect-retry:hover {
+  background: color-mix(in srgb, var(--error) 25%, transparent);
 }
 
 /* Synced transport controls */
@@ -398,6 +481,11 @@ watch(
     background: rgba(232, 163, 61, 0.15);
     border: 1px solid rgba(232, 163, 61, 0.4);
   }
+  .syncplay-controls__reconnect {
+    background: rgba(239, 94, 87, 0.15);
+    border: 1px solid rgba(239, 94, 87, 0.4);
+  }
+  .syncplay-controls__reconnect-retry:hover { background: rgba(239, 94, 87, 0.25); }
   .syncplay-controls__btn--primary:hover { background: rgb(247, 179, 69); }
   .syncplay-controls__status--synced { background: rgba(97, 192, 115, 0.15); }
   .syncplay-controls__status--outOfSync { background: rgba(239, 94, 87, 0.15); }

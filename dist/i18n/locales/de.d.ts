@@ -485,6 +485,7 @@ export declare const DE_MESSAGES: {
         modeSelect: string;
         commandFailed: string;
         commandRejected: string;
+        reconnectExhausted: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;

@@ -599,6 +599,8 @@ export const DEFAULT_MESSAGES = {
     commandFailed: 'That control did not reach the group. Check your connection and try again.',
     /** M-UI-12: generic toast for an unregistered `syncplay_error` code; registered codes localize through `src/i18n/errors.ts`. */
     commandRejected: 'The watch group refused that action.',
+    /** phlix-ui-player-011: terminal banner when the reconnect ladder has parked — distinct from the transient re-syncing wait. */
+    reconnectExhausted: 'Couldn’t reconnect to the watch group.',
     /** M-UI-14: label of the group-gate field in both modal modes. */
     roomPassword: 'Password',
     /** M-UI-14: create-mode helper — the gate is optional there, and presence is the ONLY public/private signal the server has. */

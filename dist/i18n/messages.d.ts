@@ -526,6 +526,8 @@ export declare const DEFAULT_MESSAGES: {
         commandFailed: string;
         /** M-UI-12: generic toast for an unregistered `syncplay_error` code; registered codes localize through `src/i18n/errors.ts`. */
         commandRejected: string;
+        /** phlix-ui-player-011: terminal banner when the reconnect ladder has parked — distinct from the transient re-syncing wait. */
+        reconnectExhausted: string;
         /** M-UI-14: label of the group-gate field in both modal modes. */
         roomPassword: string;
         /** M-UI-14: create-mode helper — the gate is optional there, and presence is the ONLY public/private signal the server has. */

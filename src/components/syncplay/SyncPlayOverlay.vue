@@ -13,6 +13,7 @@
  *   - SyncPlay badge with room name
  *   - Member count and online users list
  *   - Sync status indicator (synced/outOfSync/re-syncing)
+ *   - phlix-ui-player-011: terminal reconnect-exhausted banner with Retry
  *   - Leave room button
  */
 import { computed } from 'vue';
@@ -65,6 +66,19 @@ const statusIcon = computed(() => {
 async function leaveRoom(): Promise<void> {
   await syncPlay.leaveRoom(effectiveApiBase.value);
 }
+
+/**
+ * phlix-ui-player-011: the api module parks the reconnect ladder when the
+ * backoff budget is spent and mirrors that onto `syncPlay.reconnectExhausted`
+ * (CU-077). Terminal state, so it renders an `role="alert"` banner (NOT the
+ * transient spinner language the status chip uses while re-syncing) with a
+ * Retry wired to the store's {@link useSyncPlayStore.retryRealtimeConnection}
+ * — an honest no-op unless a ladder is actually parked; the banner's lifetime
+ * rides the module's transition fire, never a local guess.
+ */
+function retryRealtimeConnection(): void {
+  syncPlay.retryRealtimeConnection();
+}
 </script>
 
 <template>
@@ -77,6 +91,21 @@ async function leaveRoom(): Promise<void> {
     <div class="syncplay-overlay__status" :class="`syncplay-overlay__status--${status}`">
       <Icon :name="statusIcon" class="syncplay-overlay__status-icon" />
       <span class="syncplay-overlay__status-label">{{ statusLabel }}</span>
+    </div>
+
+    <!-- phlix-ui-player-011 — terminal reconnect-exhausted row. Sits on its
+         own line (flex-basis below) because it demands a decision, unlike the
+         live status chip it rides alongside. -->
+    <div
+      v-if="syncPlay.reconnectExhausted"
+      class="syncplay-overlay__reconnect"
+      role="alert"
+    >
+      <Icon name="alert" class="syncplay-overlay__reconnect-icon" />
+      <span class="syncplay-overlay__reconnect-label">{{ t('syncplay.reconnectExhausted') }}</span>
+      <Button variant="ghost" size="sm" @click="retryRealtimeConnection">
+        {{ t('common.retry') }}
+      </Button>
     </div>
 
     <div class="syncplay-overlay__members">
@@ -171,6 +200,31 @@ async function leaveRoom(): Promise<void> {
   animation: spin 1s linear infinite;
 }
 
+/* phlix-ui-player-011 — terminal reconnect-exhausted banner. Error colors,
+   no spin: transient states animate, dead ones announce. */
+.syncplay-overlay__reconnect {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-basis: 100%;
+  padding: var(--space-1) var(--space-3);
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--error) 40%, transparent);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--error);
+}
+
+.syncplay-overlay__reconnect-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.syncplay-overlay__reconnect-label {
+  font-weight: var(--fw-medium);
+}
+
 .syncplay-overlay__status-icon {
   font-size: var(--text-xs);
 }
@@ -245,6 +299,10 @@ async function leaveRoom(): Promise<void> {
   .syncplay-overlay__status--synced { background: rgba(97, 192, 115, 0.15); }
   .syncplay-overlay__status--outOfSync { background: rgba(239, 94, 87, 0.15); }
   .syncplay-overlay__status--re-syncing { background: rgba(232, 163, 61, 0.15); }
+  .syncplay-overlay__reconnect {
+    background: rgba(239, 94, 87, 0.15);
+    border: 1px solid rgba(239, 94, 87, 0.4);
+  }
 }
 
 </style>
