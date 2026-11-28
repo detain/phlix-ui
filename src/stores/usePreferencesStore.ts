@@ -184,17 +184,59 @@ function presetId(name: string): string {
 
 const STORAGE_KEY = 'phlix.prefs';
 
+function systemPrefersReduced(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/**
+ * TV-host signal (phlix-ui-player-032): shells that render on a TV declare
+ * themselves via `window.__PHLIX__.defaultTv` (createPhlixApp's
+ * PhlixAppConfig.defaultTv — the Tizen widget seeds it true). Read
+ * defensively; a missing/partial global simply means "not a declared TV".
+ */
+function tvHostDeclared(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cfg = (window as unknown as { __PHLIX__?: { defaultTv?: unknown } }).__PHLIX__;
+  return cfg?.defaultTv === true;
+}
+
+/**
+ * Conservative atmosphere default (phlix-ui-player-032): the ambient glow is
+ * OFF by default on TV hosts and on OSes that prefer reduced motion, ON
+ * everywhere else. This is only the DEFAULT — an explicit user choice is
+ * persisted and always wins (stored keys spread after the env base).
+ */
+function defaultAtmosphere(): boolean {
+  return !(systemPrefersReduced() || tvHostDeclared());
+}
+
+/**
+ * Environment-aware base for hydration (phlix-ui-player-032). The literal
+ * DEFAULT_PREFERENCES keeps `atmosphere: true` (the no-environment base);
+ * this layer flips that one default to OFF on conservative hosts (TV shells,
+ * prefers-reduced-motion OSes). Stored keys are spread AFTER this base, so
+ * any explicit user choice — and any persisted value at all — always wins.
+ */
+function envBasePreferences(): Preferences {
+  return { ...DEFAULT_PREFERENCES, atmosphere: defaultAtmosphere() };
+}
+
 /** Read persisted prefs synchronously (used both by the store and the early
  *  pre-mount theme bootstrap to avoid a flash). Safe on SSR / bad JSON. */
 export function readStoredPreferences(): Preferences {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_PREFERENCES };
+  const base = envBasePreferences();
+  if (typeof localStorage === 'undefined') return base;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_PREFERENCES };
+    if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<Preferences>;
-    return { ...DEFAULT_PREFERENCES, ...parsed };
+    return { ...base, ...parsed };
   } catch {
-    return { ...DEFAULT_PREFERENCES };
+    return base;
   }
 }
 
@@ -207,14 +249,6 @@ export function hasStoredPreferences(): boolean {
   } catch {
     return false;
   }
-}
-
-function systemPrefersReduced(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 /**
@@ -389,7 +423,9 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     defaultAudioLang.value = d.defaultAudioLang;
     subtitlePreferenceSet.value = d.subtitlePreferenceSet;
     captionStyle.value = { ...DEFAULT_CAPTION_STYLE };
-    atmosphere.value = d.atmosphere;
+    // phlix-ui-player-032: reset re-derives the *environment* default for the
+    // atmosphere carrier (OFF on TV / reduced-motion hosts), not the literal.
+    atmosphere.value = defaultAtmosphere();
     tv.value = d.tv;
     filterPresets.value = [...d.filterPresets];
     showMarkerTimeline.value = d.showMarkerTimeline;

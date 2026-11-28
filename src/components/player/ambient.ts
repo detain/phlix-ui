@@ -186,6 +186,26 @@ export function paintAmbientGlow(ctx: GlowContext, layers: AmbientGlowLayer[]): 
   }
 }
 
+/**
+ * Full size of the overlay the painted glow is blitted onto: the glow box
+ * plus both feather pads (phlix-ui-player-032). The component owns a real
+ * <canvas> of exactly this size and the painted offscreen glow is
+ * drawImage'd onto it each sample — replacing the legacy per-tick
+ * `toDataURL` base64 encoder (a full PNG encode at ~4 Hz feeding a CSS
+ * background, the most expensive step in the old pipeline).
+ */
+export const GLOW_OVERLAY_W = GLOW_BOX_W + GLOW_PAD_X * 2;
+export const GLOW_OVERLAY_H = GLOW_BOX_H + GLOW_PAD_Y * 2;
+
+/** Minimal destination surface {@link blitGlowOverlay} writes onto. */
+export type BlitContext = Pick<CanvasRenderingContext2D, 'clearRect' | 'drawImage'>;
+
+/** Clear the overlay and draw the pre-blurred glow source at full overlay size. */
+export function blitGlowOverlay(src: CanvasImageSource, dst: BlitContext): void {
+  dst.clearRect(0, 0, GLOW_OVERLAY_W, GLOW_OVERLAY_H);
+  dst.drawImage(src, 0, 0, GLOW_OVERLAY_W, GLOW_OVERLAY_H);
+}
+
 /** Minimal shape of the Battery Status API's BatteryManager we read. */
 export interface BatteryLike {
   charging: boolean;

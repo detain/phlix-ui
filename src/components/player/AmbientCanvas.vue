@@ -13,6 +13,13 @@
  * a layered radial-gradient glow (see player/ambient.ts) onto a blurred layer
  * that spills beyond the framed video box — the locked R0 art direction, live.
  *
+ * Rendering path (phlix-ui-player-032): the pre-blurred glow is painted on an
+ * offscreen canvas and BLITTED (drawImage) onto a real overlay <canvas> the
+ * component owns — replacing the legacy per-tick `toDataURL` base64 encoder
+ * (drawImage+getImageData+toDataURL at 4 Hz meant a full PNG encode every
+ * tick). The CSS-gradient live style survives only as the fallback when the
+ * canvas pipeline is unavailable (jsdom/SSR/blocked 2D contexts).
+ *
  * Fully disable-able: `active` = enabled (host passes prefs.atmosphere) &&
  * !reducedMotion && !batterySaving. When inactive — or when there is no usable
  * 2D canvas context (jsdom / SSR / tainted cross-origin frame) — it renders the
@@ -26,10 +33,9 @@ import {
   AMBIENT_SAMPLE_W,
   ambientGlowLayers,
   ambientGradient,
-  GLOW_BOX_H,
-  GLOW_BOX_W,
-  GLOW_PAD_X,
-  GLOW_PAD_Y,
+  blitGlowOverlay,
+  GLOW_OVERLAY_H,
+  GLOW_OVERLAY_W,
   isBatterySaving,
   paintAmbientGlow,
   sampleAmbient,
@@ -66,40 +72,54 @@ function onBatteryChange(): void {
 const active = computed(() => props.enabled && !props.reducedMotion && !batterySaving.value);
 const glowOpacity = computed(() => Math.min(1, 0.85 * Math.max(0, props.intensity)));
 
-// ---- live gradient ----------------------------------------------------------
-/** null until the first successful sample → the static CSS glow shows through. */
+// ---- live glow (canvas-overlay blit, phlix-ui-player-032) -------------------
+/** null until the first successful fallback sample → the static CSS glow shows. */
 const liveBackground = ref<string | null>(null);
 /**
- * Pre-blurred glow bitmap (data: URL) for the latest sample, or null. When set
- * the layer drops its live CSS `filter: blur(60px)` — re-rasterising that
- * full-width blur on every video repaint is what starved Firefox's compositor
- * (see ambient.ts paintAmbientGlow). null → the CSS-gradient + filter fallback.
+ * True while the overlay canvas holds a painted glow for the latest sample.
+ * The layer then drops its live CSS `filter: blur(60px)` (the blur is baked
+ * into the painted glow, see ambient.ts paintAmbientGlow) — re-rasterising
+ * that full-width blur on every video repaint is what starved Firefox's
+ * compositor. The class keeps its historical `is-bitmap` name.
  */
-const liveBitmap = ref<string | null>(null);
+const livePainted = ref(false);
+
+const overlayRef = ref<HTMLCanvasElement | null>(null);
 
 let glowCanvas: HTMLCanvasElement | null = null;
 let glowCtx: CanvasRenderingContext2D | null = null;
-let glowUnavailable = false; // no 2D ctx / no toDataURL / tainted — never retry
+let glowUnavailable = false; // no 2D ctx / paint blocked — never retry, use fallback
 
-function renderGlowBitmap(sample: ReturnType<typeof sampleAmbient>): string | null {
-  if (glowUnavailable || typeof document === 'undefined') return null;
+/**
+ * Paint the glow offscreen and blit it onto the overlay canvas. Returns true
+ * when the overlay received the frame; false (→ CSS-gradient fallback) if any
+ * context or the paint itself fails — then the whole canvas path is marked
+ * unavailable and never retried, exactly like the sampler's ctx handling.
+ */
+function paintGlowOverlay(sample: ReturnType<typeof sampleAmbient>): boolean {
+  if (glowUnavailable || typeof document === 'undefined') return false;
   try {
     if (!glowCtx) {
       glowCanvas = document.createElement('canvas');
-      glowCanvas.width = GLOW_BOX_W + GLOW_PAD_X * 2;
-      glowCanvas.height = GLOW_BOX_H + GLOW_PAD_Y * 2;
+      glowCanvas.width = GLOW_OVERLAY_W;
+      glowCanvas.height = GLOW_OVERLAY_H;
       glowCtx = glowCanvas.getContext('2d');
       if (!glowCtx) throw new Error('no 2d context');
     }
     paintAmbientGlow(glowCtx, ambientGlowLayers(sample));
-    const url = glowCanvas?.toDataURL('image/png');
-    if (typeof url !== 'string' || !url.startsWith('data:image/')) throw new Error('no bitmap');
-    return url;
+    const src = glowCanvas; // non-null whenever glowCtx survived; narrowed for the blit
+    if (!src) throw new Error('glow canvas missing');
+    const el = overlayRef.value;
+    if (!el) throw new Error('overlay not mounted');
+    const oc = el.getContext('2d');
+    if (!oc) throw new Error('no overlay context');
+    blitGlowOverlay(src, oc);
+    return true;
   } catch {
     glowUnavailable = true;
     glowCtx = null;
     glowCanvas = null;
-    return null;
+    return false;
   }
 }
 
@@ -141,14 +161,18 @@ function sampleNow(): void {
     c.drawImage(v, 0, 0, AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H);
     const { data } = c.getImageData(0, 0, AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H);
     const sample = sampleAmbient(data, AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H);
-    const bitmap = renderGlowBitmap(sample);
-    liveBitmap.value = bitmap;
-    liveBackground.value = bitmap ? null : ambientGradient(sample);
+    if (paintGlowOverlay(sample)) {
+      livePainted.value = true;
+      liveBackground.value = null;
+    } else {
+      livePainted.value = false;
+      liveBackground.value = ambientGradient(sample);
+    }
   } catch {
     // tainted canvas (cross-origin frame without CORS) etc. — stop, keep static
     ctxUnavailable = true;
     liveBackground.value = null;
-    liveBitmap.value = null;
+    livePainted.value = false;
   }
 }
 
@@ -248,8 +272,9 @@ onBeforeUnmount(() => {
 
 const glowStyle = computed(() => {
   const style: Record<string, string> = { opacity: String(glowOpacity.value) };
-  if (liveBitmap.value) style.backgroundImage = `url("${liveBitmap.value}")`;
-  else if (liveBackground.value) style.background = liveBackground.value;
+  // Painted glow lives on the overlay canvas — no inline background then; the
+  // CSS gradient is only the fallback while (or after) the canvas path fails.
+  if (!livePainted.value && liveBackground.value) style.background = liveBackground.value;
   return style;
 });
 
@@ -257,7 +282,20 @@ defineExpose({ sampleNow });
 </script>
 
 <template>
-  <div class="player__ambient" :class="{ 'is-active': active, 'is-bitmap': active && !!liveBitmap }" :style="active ? glowStyle : undefined" aria-hidden="true" />
+  <div
+    class="player__ambient"
+    :class="{ 'is-active': active, 'is-bitmap': active && livePainted }"
+    :style="active ? glowStyle : undefined"
+    aria-hidden="true"
+  >
+    <canvas
+      ref="overlayRef"
+      class="player__ambient-overlay"
+      :width="GLOW_OVERLAY_W"
+      :height="GLOW_OVERLAY_H"
+      aria-hidden="true"
+    />
+  </div>
 </template>
 
 <style scoped>
@@ -278,16 +316,29 @@ defineExpose({ sampleNow });
   transition: opacity var(--dur-slower) var(--ease-out);
 }
 
-/* Pre-blurred bitmap mode: the blur is baked into the image, so NO live filter.
-   The bitmap carries a transparent feather pad (GLOW_PAD_X/Y of a
-   GLOW_BOX_W x GLOW_BOX_H box = 8/96 and 9/54), so the layer grows by that pad
-   past the glow box: box = 112% x 114% of the frame → pad 9.33% / 19% of the frame. */
+/* Blitted-glow mode (phlix-ui-player-032): the blur is baked into the painted
+   overlay canvas, so NO live filter. The canvas carries a transparent feather
+   pad (GLOW_PAD_X/Y of a GLOW_BOX_W x GLOW_BOX_H box = 8/96 and 9/54), so the
+   layer grows by that pad past the glow box: box = 112% x 114% of the frame →
+   pad 9.33% / 19% of the frame. The overlay fills the grown layer; a static
+   (never-drawn) canvas stays hidden so the CSS fallbacks keep rendering. */
+.player__ambient-overlay {
+  display: none;
+}
+
 .player__ambient.is-bitmap {
   inset: -26% -15.33%;
   border-radius: 0;
   filter: none;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+  background: none; /* the canvas carries the glow now — no static radials behind it */
+}
+
+.player__ambient.is-bitmap .player__ambient-overlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

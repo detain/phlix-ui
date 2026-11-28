@@ -136,6 +136,86 @@ describe('usePreferencesStore', () => {
     expect('seriesThemeAutoplay' in usePreferencesStore().snapshot()).toBe(false);
   });
 
+  /**
+   * phlix-ui-player-032 — conservative atmosphere default. The ambient/
+   * atmosphere preference now defaults OFF on TV hosts (shells that declare
+   * `window.__PHLIX__.defaultTv`, e.g. the Tizen widget) and on hosts whose
+   * OS prefers reduced motion, and stays ON everywhere else. The explicit
+   * user choice always wins: a stored value — either way — is never
+   * rewritten by the environment default, and a persisted blob that lacks
+   * the key hydrates the environment default rather than the literal.
+   * DEFAULT_PREFERENCES itself keeps its `atmosphere: true` literal (the
+   * no-environment base); the env-aware value is layered in readStored-
+   * Preferences/reset so `toEqual(DEFAULT_PREFERENCES)` host pins below stay
+   * meaningful.
+   */
+  describe('atmosphere conservative default (phlix-ui-player-032)', () => {
+    function setHostConfig(cfg: Record<string, unknown> | null) {
+      if (cfg === null) delete (window as unknown as Record<string, unknown>).__PHLIX__;
+      else (window as unknown as Record<string, unknown>).__PHLIX__ = cfg;
+    }
+
+    afterEach(() => setHostConfig(null));
+
+    it('defaults OFF under prefers-reduced-motion with no stored choice', () => {
+      mockMatchMedia(true);
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(false);
+      expect(readStoredPreferences().atmosphere).toBe(false);
+    });
+
+    it('defaults OFF on a declared TV host with no stored choice', () => {
+      setHostConfig({ defaultTv: true });
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(false);
+      expect(readStoredPreferences().atmosphere).toBe(false);
+    });
+
+    it('defaults unchanged (ON) on a normal host', () => {
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(true);
+      expect(DEFAULT_PREFERENCES.atmosphere).toBe(true); // literal base untouched
+    });
+
+    it('explicit stored ON wins over reduced motion', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ atmosphere: true }));
+      mockMatchMedia(true);
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(true);
+    });
+
+    it('explicit stored ON wins over the TV-host default', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ atmosphere: true }));
+      setHostConfig({ defaultTv: true });
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(true);
+    });
+
+    it('explicit stored OFF persists on a normal host (never rewritten)', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ atmosphere: false }));
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(false);
+    });
+
+    it('a persisted blob without the key hydrates the environment default', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 'midnight' }));
+      setHostConfig({ defaultTv: true });
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.theme).toBe('midnight'); // other stored values untouched
+      expect(s.atmosphere).toBe(false);
+    });
+
+    it('reset() falls back to the environment default, not the literal ON', () => {
+      mockMatchMedia(true);
+      freshPinia();
+      const s = usePreferencesStore();
+      s.atmosphere = true; // explicit ON
+      s.reset();
+      expect(s.atmosphere).toBe(false); // reset re-derives conservatively
+    });
+  });
+
   describe('tv (TV mode flag)', () => {
     it('defaults to false', () => {
       expect(DEFAULT_PREFERENCES.tv).toBe(false);

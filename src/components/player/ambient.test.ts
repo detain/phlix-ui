@@ -18,9 +18,12 @@ import {
   AMBIENT_SAMPLE_INTERVAL_MS,
   ambientGlowLayers,
   paintAmbientGlow,
+  blitGlowOverlay,
   GLOW_BLUR_PX,
   GLOW_BOX_H,
   GLOW_BOX_W,
+  GLOW_OVERLAY_H,
+  GLOW_OVERLAY_W,
   GLOW_PAD_X,
   GLOW_PAD_Y,
   type GlowContext,
@@ -195,6 +198,34 @@ describe('ambient — glow layers + bitmap painter', () => {
     expect(stops.slice(0, 2)).toEqual([
       [0, 'rgba(10, 20, 30, 0.55)'],
       [0.7, 'rgba(10, 20, 30, 0)'],
+    ]);
+  });
+});
+
+/**
+ * phlix-ui-player-032 — the overlay blit that replaces the per-tick
+ * `toDataURL` base64 encoder: the painted glow canvas is drawImage'd
+ * straight onto the destination context at the full feathered-box size.
+ */
+describe('blitGlowOverlay (phlix-ui-player-032)', () => {
+  it('exposes overlay dimensions of the glow box plus both feather pads', () => {
+    expect(GLOW_OVERLAY_W).toBe(GLOW_BOX_W + GLOW_PAD_X * 2);
+    expect(GLOW_OVERLAY_H).toBe(GLOW_BOX_H + GLOW_PAD_Y * 2);
+    expect(GLOW_OVERLAY_W).toBe(112);
+    expect(GLOW_OVERLAY_H).toBe(72);
+  });
+
+  it('clears the overlay and draws the source at full overlay size', () => {
+    const calls: Array<[string, unknown[]]> = [];
+    const dst = {
+      clearRect: (...a: unknown[]) => calls.push(['clearRect', a]),
+      drawImage: (...a: unknown[]) => calls.push(['drawImage', a]),
+    };
+    const src = { tag: 'glow-canvas' } as unknown as CanvasImageSource;
+    blitGlowOverlay(src, dst);
+    expect(calls).toEqual([
+      ['clearRect', [0, 0, GLOW_OVERLAY_W, GLOW_OVERLAY_H]],
+      ['drawImage', [src, 0, 0, GLOW_OVERLAY_W, GLOW_OVERLAY_H]],
     ]);
   });
 });

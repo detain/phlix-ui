@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import AmbientCanvas from './AmbientCanvas.vue';
-import { AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H } from './ambient';
+import { AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H, GLOW_OVERLAY_W, GLOW_OVERLAY_H } from './ambient';
 
 type NavWithBattery = Navigator & { getBattery?: unknown };
 
@@ -283,7 +283,19 @@ describe('AmbientCanvas — battery saver', () => {
   });
 });
 
-describe('AmbientCanvas — pre-blurred glow bitmap (no live CSS filter)', () => {
+/**
+ * AmbientCanvas — canvas-overlay glow blit (phlix-ui-player-032).
+ *
+ * The pre-blurred glow is now BLITTED onto a real overlay <canvas> the
+ * component owns, replacing the legacy per-tick `toDataURL` base64 encoder
+ * (drawImage+getImageData+toDataURL at 4 Hz — an entire PNG encode per tick).
+ * The old describe pinned that encoder as the primary path; those two tests
+ * are lawfully rewritten here to pin the blit instead. The CSS-gradient live
+ * path survives only as the fallback when the overlay cannot be drawn (the
+ * sampling describe at the top still pins it via its plain fake ctx, whose
+ * glow paint now fails and lands on the same fallback).
+ */
+describe('AmbientCanvas — canvas-overlay glow blit (phlix-ui-player-032)', () => {
   /** A ctx able to both sample a frame AND paint the glow bitmap. */
   function fullCtx(data: Uint8ClampedArray) {
     return {
@@ -300,32 +312,73 @@ describe('AmbientCanvas — pre-blurred glow bitmap (no live CSS filter)', () =>
     };
   }
 
-  it('paints the sampled glow into a bitmap and drops the live blur (is-bitmap)', async () => {
+  it('ships an overlay canvas sized to the feathered glow box', () => {
+    const w = mountTracked({ enabled: true });
+    const overlay = w.find('canvas.player__ambient-overlay');
+    expect(overlay.exists()).toBe(true);
+    expect(overlay.attributes('width')).toBe(String(GLOW_OVERLAY_W));
+    expect(overlay.attributes('height')).toBe(String(GLOW_OVERLAY_H));
+    expect(overlay.attributes('aria-hidden')).toBe('true');
+  });
+
+  it('blits the painted glow onto the overlay — no per-tick base64 encoder', async () => {
     const ctx = fullCtx(solid(255, 0, 0));
     stubCanvas(ctx);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,GLOW');
+    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
     const { v } = videoEl({ width: 1920, height: 1080 });
     const w = mountTracked({ enabled: true, video: v });
     (w.vm as unknown as { sampleNow: () => void }).sampleNow();
     await nextTick();
-    expect(w.classes()).toContain('is-bitmap');
-    expect(w.attributes('style')).toContain('data:image/png;base64,GLOW');
-    expect(w.attributes('style')).not.toContain('radial-gradient'); // no CSS gradient path
+    // The frame was sampled and the glow painted (3 layers, baked blur)…
+    expect(ctx.drawImage).toHaveBeenCalledWith(v, 0, 0, AMBIENT_SAMPLE_W, AMBIENT_SAMPLE_H);
     expect(ctx.createRadialGradient).toHaveBeenCalledTimes(3); // three glow layers
     expect(ctx.filter).toBe('blur(3px)');
+    // …then blitted: a drawImage whose source is the offscreen glow CANVAS,
+    // landing on the overlay at the full feathered-box size.
+    const blit = (ctx.drawImage as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c: unknown[]) => c[0] instanceof HTMLCanvasElement,
+    );
+    expect(blit, 'overlay canvas never received the painted frame').toBeTruthy();
+    expect(blit!.slice(1)).toEqual([0, 0, GLOW_OVERLAY_W, GLOW_OVERLAY_H]);
+    // The legacy encoder stays dead: zero base64 round-trips per tick.
+    expect(toDataURL).not.toHaveBeenCalled();
+    // Observable paint marker; no inline data-URL / gradient style anymore.
+    expect(w.classes()).toContain('is-bitmap');
+    expect(w.attributes('style')).not.toContain('url(');
+    expect(w.attributes('style')).not.toContain('radial-gradient');
   });
 
-  it('falls back to the CSS gradient (and its live filter) when the bitmap cannot be encoded', async () => {
+  it('keeps zero base64 encoders across repeated 4Hz ticks', async () => {
     const ctx = fullCtx(solid(0, 255, 0));
     stubCanvas(ctx);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => {
-      throw new DOMException('tainted', 'SecurityError');
-    });
+    const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
     const { v } = videoEl({ width: 1920, height: 1080 });
     const w = mountTracked({ enabled: true, video: v });
+    const vm = w.vm as unknown as { sampleNow: () => void };
+    vm.sampleNow();
+    vm.sampleNow();
+    await nextTick();
+    expect(toDataURL).not.toHaveBeenCalled();
+    expect(w.classes()).toContain('is-bitmap');
+  });
+
+  it('falls back to the CSS gradient when the overlay cannot be drawn', async () => {
+    // Sample + glow paint work; only the overlay context acquisition fails.
+    const ctx = fullCtx(solid(0, 255, 0));
+    const w = mountTracked({ enabled: true });
+    const overlay = w.find('canvas.player__ambient-overlay').element;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+    ) {
+      return (this === overlay ? null : ctx) as CanvasRenderingContext2D | null;
+    });
+    const { v } = videoEl({ width: 1920, height: 1080 });
+    w.setProps({ video: v });
+    await nextTick();
     (w.vm as unknown as { sampleNow: () => void }).sampleNow();
     await nextTick();
     expect(w.classes()).not.toContain('is-bitmap');
     expect(w.attributes('style')).toContain('rgba(0, 255, 0');
+    expect(w.attributes('style')).not.toContain('url(');
   });
 });
