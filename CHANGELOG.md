@@ -8,6 +8,25 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-33)
+
+* phlix-ui-design-041 (Low): the CommandPalette dialog panel was not
+  programmatically focusable — with the search input absent or hidden (the
+  error path `useFocusTrap` guards against), the trap's Tab fallback and
+  activate fallback call `container.focus()` on a bare div, which is a no-op:
+  focus escaped to `document.body`, outside the modal overlay. The panel div
+  (`ref="panelEl"`, `role="dialog"`) now carries `tabindex="-1"`, making it a
+  valid focus container; the trap's FOCUSABLE selector already excludes
+  `tabindex="-1"`, so panel-internal Tab order is unchanged. Second leg: the
+  dead SSR guard `if (typeof document === 'undefined') return;` in
+  `scrollHighlightIntoView()` is removed — the component Teleports to body and
+  is client-only, never server-rendered, so the branch was unreachable weight
+  (the optional chaining on `getElementById` stays). Pins: a behavioral test
+  (Tab with zero focusable children parks `document.activeElement` on the
+  panel — red on the un-cured base where focus stayed on body) and a
+  source-shape pin that the client-only SFC carries no `typeof document`
+  guard. Zero new i18n keys.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-30)
 
 * phlix-ui-shell-045 (Low): `useToastStore`'s `show()` normalized nothing —

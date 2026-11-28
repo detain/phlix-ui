@@ -134,7 +134,6 @@ watch(
 );
 
 function scrollHighlightIntoView() {
-  if (typeof document === 'undefined') return;
   document.getElementById(`${listId}-opt-${highlight.value}`)?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -234,6 +233,7 @@ onBeforeUnmount(() => {
           class="phlix-cmdk__panel"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           :aria-label="t('palette.title')"
         >
           <div class="phlix-cmdk__search">

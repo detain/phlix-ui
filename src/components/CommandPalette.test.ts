@@ -361,3 +361,37 @@ describe('group label typography (phlix-ui-design-056)', () => {
     expect(groupRule![0]).toMatch(/letter-spacing:/);
   });
 });
+
+// phlix-ui-design-041: the dialog panel must be programmatically focusable
+// (tabindex="-1"). The focus trap parks focus on `container` whenever the
+// overlay has no focusable child (search input absent/hidden — error path,
+// useFocusTrap Tab fallback and activate fallback `(items[0] ?? container)`).
+// On a div without tabindex, focus() is a no-op and focus escapes to body,
+// outside the modal overlay.
+describe('panel container focusability (phlix-ui-design-041)', () => {
+  const paletteSource = Object.values(
+    import.meta.glob('./CommandPalette.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+
+  it('Tab with no focusable child parks container.focus() ON the panel', async () => {
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    store.openPalette();
+    await nextTick();
+    await flushPromises();
+    // Error path: the search input is hidden — it is no longer a focus target
+    // and the trap sees zero focusables inside the panel.
+    const el = input();
+    el.blur();
+    el.setAttribute('hidden', '');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    const panelContainer = document.body.querySelector<HTMLElement>('.phlix-cmdk__panel')!;
+    expect(document.activeElement).toBe(panelContainer);
+  });
+
+  it('client-only SFC carries no dead `typeof document` SSR guard', () => {
+    // The palette Teleports to body and never runs under SSR; the guard in
+    // scrollHighlightIntoView() was dead weight (design-041 removal pinned here).
+    expect(paletteSource).not.toMatch(/typeof document === 'undefined'/);
+  });
+});

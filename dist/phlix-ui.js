@@ -995,7 +995,7 @@ var Aa = ["src", "alt"], ja = { class: "brand-wordmark" }, Ma = {
 			};
 			window.addEventListener("phlix:auth-expired", e), Cr(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let l = _r(() => import("./CommandPalette-DkXIimWj.js")), u = J(!1);
+		let l = _r(() => import("./CommandPalette-DkumFhNw.js")), u = J(!1);
 		Q(() => n.open, (e) => {
 			e && (u.value = !0);
 		});

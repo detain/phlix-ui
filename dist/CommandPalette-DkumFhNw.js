@@ -98,7 +98,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			e && (W.value = 0);
 		});
 		function X() {
-			typeof document < "u" && document.getElementById(`${U}-opt-${W.value}`)?.scrollIntoView?.({ block: "nearest" });
+			document.getElementById(`${U}-opt-${W.value}`)?.scrollIntoView?.({ block: "nearest" });
 		}
 		function Z(e) {
 			let t = J.value;
@@ -321,6 +321,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 				class: "phlix-cmdk__panel",
 				role: "dialog",
 				"aria-modal": "true",
+				tabindex: "-1",
 				"aria-label": T(V)("palette.title")
 			}, [m("div", A, [
 				h(t, {
@@ -374,7 +375,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			_: 1
 		})]));
 	}
-}), [["__scopeId", "data-v-5df6f718"]]);
+}), [["__scopeId", "data-v-cabf095c"]]);
 export { z as default };
 
-//# sourceMappingURL=CommandPalette-DkXIimWj.js.map
+//# sourceMappingURL=CommandPalette-DkumFhNw.js.map
