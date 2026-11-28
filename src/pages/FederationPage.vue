@@ -8,15 +8,17 @@
  * FederationPage (R5.2c) — the hub's peer-federation page, re-skinned onto the
  * Nocturne tokens + `@phlix/ui` primitives.
  *
- * Data flows are UNCHANGED from the pre-redo page (presentation-only re-skin):
- *   - GET  /api/v1/federation/peers              → { peers }
- *   - POST /api/v1/federation/connect            { url }
- *   - POST /api/v1/federation/peers/:id/disconnect
+ * Data flows are UNCHANGED from the pre-redo page (presentation-only re-skin);
+ * the three real calls (verbatim from loadPeers / connectPeer /
+ * confirmRemovePeer below) are:
+ *   - GET    /api/v1/me/federation/peers        → { peers }
+ *   - POST   /api/v1/me/federation/peers        { url, name, public_key }
+ *   - DELETE /api/v1/me/federation/peers/:id
  *
  * Bug fix carried in this re-skin: the original add-peer <input> had no v-model
  * and the form hardcoded `connectPeer('')`, so it always sent an empty url. The
- * input is now bound to `peerUrl`, so the SAME `{ url }` POST actually carries the
- * typed value (endpoint + payload shape unchanged).
+ * input is now bound to `peerUrl`, so the request actually carries the typed
+ * value (endpoint + payload shape unchanged).
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */

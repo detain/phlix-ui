@@ -8,6 +8,21 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-54)
+
+* phlix-ui-pages-039 (Low): the `FederationPage.vue` header docblock recited a
+  fabricated route trio — `GET /api/v1/federation/peers`,
+  `POST /api/v1/federation/connect`, `POST /api/v1/federation/peers/:id/disconnect`
+  — none of which appears anywhere in the file. The three real calls
+  (`http.get('/api/v1/me/federation/peers')`,
+  `http.post('/api/v1/me/federation/peers', { url, name, public_key })`,
+  and `http.delete` on `/api/v1/me/federation/peers/` + the peer id) are now listed with
+  their true methods, the `/api/v1/me/` prefix and the full add-peer payload.
+  Docblock-only change; zero runtime behavior moved. `FederationPage.test.ts`
+  gains a pure-insertion `?raw` source-structure pin (red-first at base, mutation-
+  proven: stripping any documented route convicts exactly the pin) that keeps the
+  header honest to the call bodies.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-35)
 
 * phlix-ui-pages-047 (Low): the `MusicArtistsPage.vue` artist-tile `<img>` carried no

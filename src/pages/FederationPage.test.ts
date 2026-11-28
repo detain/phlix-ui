@@ -416,3 +416,34 @@ describe('FederationPage — add/remove toasts + Refresh (HUB-14/HUB-50)', () =>
     w.unmount();
   });
 });
+
+// phlix-ui-pages-039: the header docblock formerly recited a fabricated route
+// trio (/api/v1/federation/peers, /api/v1/federation/connect,
+// /api/v1/federation/peers/:id/disconnect) that never existed in this file's
+// call bodies. The pin below reads the SFC source and asserts the header lists
+// the THREE real routes with their methods, and that the fabricated non-/me
+// forms can never come back.
+describe('header docblock route truth (phlix-ui-pages-039)', () => {
+  // `import.meta.glob(..., {query:'?raw'})` is the repo-proven way to read SFC
+  // source as text under vitest (CommandPalette.test.ts precedent); a direct
+  // `new URL(..., import.meta.url)` read fails under the jsdom transform.
+  const pageSource = Object.values(
+    import.meta.glob('./FederationPage.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+  const header = pageSource.slice(0, pageSource.indexOf('import {'));
+
+  it('header lists the three real peer routes with their methods', () => {
+    expect(header).toMatch(/GET\s+\/api\/v1\/me\/federation\/peers/);
+    expect(header).toMatch(/POST\s+\/api\/v1\/me\/federation\/peers/);
+    expect(header).toMatch(/DELETE\s+\/api\/v1\/me\/federation\/peers\/:id/);
+  });
+
+  it('header (and the rest of the file) carries no fabricated route forms', () => {
+    // Every real call lives under /api/v1/me/federation/ — the bare
+    // /api/v1/federation/ prefix, the /connect endpoint, and the
+    // /:id/disconnect suffix are the fabricated shapes from the old header.
+    expect(pageSource).not.toMatch(/\/api\/v1\/federation\//);
+    expect(pageSource).not.toMatch(/federation\/connect/);
+    expect(pageSource).not.toMatch(/peers\/:id\/disconnect/);
+  });
+});

@@ -3107,7 +3107,7 @@ var Zs = {
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-60319cb8"]]), Nl = {
+}), [["__scopeId", "data-v-6c7bac44"]]), Nl = {
 	class: "fed-shares",
 	"aria-labelledby": "fed-shares-heading"
 }, Pl = {
