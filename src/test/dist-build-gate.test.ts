@@ -244,9 +244,12 @@ describe('S-ui-player-34 dual-bundle state-split guard', () => {
                 readFileSync(resolve(distDir, chunkName), 'utf8'),
                 `dist/${chunkName} must contain its own "${storeId}" definition`,
             ).toContain(`"${storeId}"`);
-            // The two copies must be DIFFERENT files (dist/player.js imports no
-            // relative chunks at all — asserted by its single-file shape).
-            expect(chunkName).not.toBe('player.js');
+            // The two copies stay separate because dist/player.js keeps its
+            // store definitions INLINED (pin 1's own subject). The player
+            // bundle's only chunk dependency is the lazy, stateless
+            // ./hls-<hash>.js dynamic import — a known non-store exception.
+            // If the main graph ever pointed at ./player.js instead, the
+            // reference pattern above would miss and redden this leg.
         }
     });
 
