@@ -12,7 +12,11 @@
  *   </Tabs>
  *
  * role=tablist/tab/tabpanel; Left/Right move (skip disabled, wrap), Home/End;
- * selecting moves focus; panel is labelled by its tab.
+ * selecting moves focus; panel is labelled by its tab. Only the active tab
+ * carries aria-controls (phlix-ui-design-045): exactly one panel div is
+ * rendered at a time (v-if below), so aria-controls is bound to undefined —
+ * and thus removed — on every tab whose panel is not currently in the
+ * document.
  */
 import { computed, ref, useId } from 'vue';
 import Icon, { type IconName } from '../Icon.vue';
@@ -92,7 +96,7 @@ function onKeydown(e: KeyboardEvent) {
         class="phlix-tabs__tab"
         :class="{ 'is-active': t.value === modelValue, 'is-muted': t.muted }"
         :aria-selected="t.value === modelValue"
-        :aria-controls="panelId(t.value)"
+        :aria-controls="modelValue && t.value === modelValue ? panelId(t.value) : undefined"
         :tabindex="t.value === modelValue ? 0 : -1"
         :disabled="t.disabled"
         @click="select(t.value)"

@@ -8,6 +8,19 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-37)
+
+* phlix-ui-design-045 (Low): `Tabs` emitted `aria-controls` on EVERY tab
+  while the panel div is `v-if`'d to the active tab alone, so each inactive
+  tab (and every tab when nothing is selected) referenced an element id that
+  was not in the document — an invalid ARIA relationship screen readers
+  announce as a control targeting a missing element. Cure: the binding is
+  now conditional (`modelValue && t.value === modelValue ? panelId(...) :
+  undefined`) — Vue removes the attribute entirely when its target panel is
+  not rendered. Pin added in `Tabs.test.ts`: every emitted `aria-controls`
+  value must resolve via `document.getElementById`; inactive/absent-panel
+  tabs emit none.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-35)
 
 * phlix-ui-design-043 (Low): two legs on the CommandPalette search combobox.

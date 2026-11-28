@@ -2,7 +2,7 @@ import { T as e, t } from "./client-pFBFCebR.js";
 import { a as n, t as ee } from "./users-CgyE5Bmf.js";
 import { t as te } from "./useToastStore-C4gUSEOn.js";
 import { t as ne } from "./useMessages-DSxCHSss.js";
-import { t as re } from "./Tabs-DozRtxsh.js";
+import { t as re } from "./Tabs-j-wZnIGx.js";
 import { t as r } from "./Button-DTiNkl61.js";
 import { t as i } from "./Modal-BJuoucmr.js";
 import { t as ie } from "./Select-BtlLAkMN.js";
@@ -694,4 +694,4 @@ var he = { class: "parental-page" }, ge = { class: "parental-page__head" }, _e =
 }), [["__scopeId", "data-v-514282d5"]]);
 export { C as default };
 
-//# sourceMappingURL=ParentalControlsPage-1iDhDU31.js.map
+//# sourceMappingURL=ParentalControlsPage-Do0YA5uw.js.map

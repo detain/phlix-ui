@@ -36,7 +36,7 @@ import { t as en } from "./Tooltip-CaS-pDMB.js";
 import { t as P } from "./Skeleton-DDhrDRE7.js";
 import { t as tn } from "./Spinner-9eeSWD1M.js";
 import { t as nn } from "./PageHint-BNCNYCEq.js";
-import { t as rn } from "./Tabs-DozRtxsh.js";
+import { t as rn } from "./Tabs-j-wZnIGx.js";
 import { t as an } from "./Menu-BWTZZlOf.js";
 import { t as on } from "./HelpText-B3jlK4n_.js";
 import { t as sn } from "./Input-DUSkplC0.js";
@@ -1405,7 +1405,7 @@ function Co(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-Dh2vxofp.js")
+			component: () => import("./SettingsPage-Z4j9jB02.js")
 		},
 		{
 			path: `${t}/explore`,
@@ -1441,7 +1441,7 @@ function Co(e) {
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-1iDhDU31.js")
+			component: () => import("./ParentalControlsPage-Do0YA5uw.js")
 		},
 		{
 			path: `${t}/profiles`,
@@ -1856,7 +1856,7 @@ var To = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "settings",
 	label: "Settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-Bzow27fM.js")
+	component: () => import("./SettingsPage-CMhUQGZz.js")
 }, as = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",

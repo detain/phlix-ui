@@ -71,7 +71,7 @@ var v = { class: "phlix-tabs" }, y = ["aria-label"], b = [
 				"is-muted": n.muted
 			}]),
 			"aria-selected": n.value === e.modelValue,
-			"aria-controls": k(n.value),
+			"aria-controls": e.modelValue && n.value === e.modelValue ? k(n.value) : void 0,
 			tabindex: n.value === e.modelValue ? 0 : -1,
 			disabled: n.disabled,
 			onClick: (e) => j(n.value)
@@ -92,7 +92,7 @@ var v = { class: "phlix-tabs" }, y = ["aria-label"], b = [
 			tabindex: "0"
 		}, [h(n.$slots, e.modelValue, {}, () => [h(n.$slots, "default", {}, void 0, !0)], !0)], 8, S)) : o("", !0)]));
 	}
-}), [["__scopeId", "data-v-bc87d535"]]);
+}), [["__scopeId", "data-v-42ee84dc"]]);
 export { C as t };
 
-//# sourceMappingURL=Tabs-DozRtxsh.js.map
+//# sourceMappingURL=Tabs-j-wZnIGx.js.map

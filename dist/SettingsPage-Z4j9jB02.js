@@ -1,4 +1,4 @@
-import { t as e } from "./Tabs-DozRtxsh.js";
+import { t as e } from "./Tabs-j-wZnIGx.js";
 import { t } from "./Switch-mq-yUiPK.js";
 import { t as n } from "./Slider-Bj5BaBUu.js";
 import { t as r } from "./Select-BtlLAkMN.js";
@@ -550,4 +550,4 @@ var de = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-Dh2vxofp.js.map
+//# sourceMappingURL=SettingsPage-Z4j9jB02.js.map

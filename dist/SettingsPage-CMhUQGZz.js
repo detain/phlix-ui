@@ -8,7 +8,7 @@ import { t as ne } from "./helpLinks-3xhEuW25.js";
 import { t as c } from "./Button-DTiNkl61.js";
 import { t as re } from "./Select-BtlLAkMN.js";
 import { t as ie } from "./Switch-mq-yUiPK.js";
-import { t as ae } from "./Tabs-DozRtxsh.js";
+import { t as ae } from "./Tabs-j-wZnIGx.js";
 import { t as oe } from "./Skeleton-DDhrDRE7.js";
 import { t as se } from "./EmptyState-DjfWh3kt.js";
 import { t as l } from "./HelpText-B3jlK4n_.js";
@@ -840,4 +840,4 @@ var be = {
 }), [["__scopeId", "data-v-ef245913"]]);
 export { T as default };
 
-//# sourceMappingURL=SettingsPage-Bzow27fM.js.map
+//# sourceMappingURL=SettingsPage-CMhUQGZz.js.map

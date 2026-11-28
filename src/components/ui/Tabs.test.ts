@@ -160,6 +160,44 @@ describe('Tabs — scrollable panel keeps a focus indicator (CU-119)', () => {
   });
 });
 
+describe('Tabs — aria-controls resolves to a rendered panel (phlix-ui-design-045)', () => {
+  it('every emitted aria-controls id exists in the document; unrendered panels are never referenced', () => {
+    // The panel div (v-if="modelValue") exists ONLY for the active tab, so at
+    // most that one tab may carry aria-controls — and its target must resolve
+    // through the document (finding phlix-ui-design-045: the base component
+    // emitted aria-controls for every tab, dangling at absent panel ids).
+    const w = mount(Tabs, {
+      props: { modelValue: 'a', tabs },
+      slots: { a: 'Panel A', c: 'Panel C' },
+      attachTo: document.body,
+    });
+    const tabEls = w.findAll('[role="tab"]');
+    expect(tabEls).toHaveLength(3);
+    // Law: every aria-controls value present at all must resolve to an id in
+    // the document.
+    for (const tab of tabEls) {
+      const controls = tab.attributes('aria-controls');
+      if (controls === undefined) continue;
+      expect(document.getElementById(controls)).not.toBeNull();
+    }
+    // The active tab keeps its (valid) control→panel relationship…
+    expect(tabEls[0].attributes('aria-controls')).toBeDefined();
+    expect(document.getElementById(tabEls[0].attributes('aria-controls')!)).toBe(
+      w.find('[role="tabpanel"]').element,
+    );
+    // …and the inactive tabs (panels not rendered) emit no reference at all.
+    expect(tabEls[1].attributes('aria-controls')).toBeUndefined();
+    expect(tabEls[2].attributes('aria-controls')).toBeUndefined();
+    w.unmount();
+    // Nothing selected (panel v-if falsy): no tab may reference the absent panel.
+    const bare = mount(Tabs, { props: { modelValue: '', tabs }, attachTo: document.body });
+    for (const tab of bare.findAll('[role="tab"]')) {
+      expect(tab.attributes('aria-controls')).toBeUndefined();
+    }
+    bare.unmount();
+  });
+});
+
 describe('Tabs — muted (not disabled) tab (S24)', () => {
   const mutedTabs = [
     { value: 'a', label: 'Alpha' },
