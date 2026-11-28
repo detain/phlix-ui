@@ -8,6 +8,18 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-41)
+
+* phlix-ui-design-056 (Low): `CommandPalette.vue` carried a blanket `text-transform: uppercase`
+  on the `.phlix-cmdk__group` label rule. The fold is locale-order-agnostic only by luck of the
+  current catalog (it destroys e.g. German ß→SS word shapes once DE/CJK bundles expand), so the
+  declaration is removed and the rule keeps its typographic emphasis through `font-weight` and
+  `letter-spacing` alone. Two source-structure pins land in `CommandPalette.test.ts` (the
+  phantom-tokens.test.ts `import.meta.glob ?raw` idiom): one asserts the uppercase fold is gone
+  (genuinely red at base before the fix), one asserts the weight/tracking emphasis survives.
+  No locale keys touched; `dist/` rebuilt deterministically (CommandPalette chunk-hash rotation;
+  `player.js` byte-held).
+
 ## Unreleased — Menu flipped-transition rule moved to the compound selector form 2026-11-28 (S-ui-design-36)
 
 ### Fixed

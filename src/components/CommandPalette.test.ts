@@ -335,3 +335,29 @@ describe('CommandPalette — search + sections + empty state', () => {
     expect(document.body.querySelector('.phlix-cmdk__empty')).not.toBeNull();
   });
 });
+
+// phlix-ui-design-056: blanket `text-transform: uppercase` on palette command
+// labels is locale-order-agnostic only by luck of the current catalog (it
+// destroys e.g. German ß→SS word shapes once DE/CJK bundles expand). The label
+// rule must drop uppercase while keeping its weight/tracking emphasis.
+describe('group label typography (phlix-ui-design-056)', () => {
+  // `import.meta.glob(..., {query:'?raw'})` is the repo-proven way to read SFC
+  // source as text under vitest (see src/test/phantom-tokens.test.ts); a direct
+  // `new URL(..., import.meta.url)` read fails here because this module's
+  // import.meta.url is not file-scheme under the jsdom transform.
+  const paletteSource = Object.values(
+    import.meta.glob('./CommandPalette.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+  const groupRule = paletteSource.match(/\.phlix-cmdk__group\s*\{[^}]*\}/s);
+
+  it('has no blanket uppercase on the group label rule', () => {
+    expect(groupRule, 'expected a .phlix-cmdk__group style rule in CommandPalette.vue').toBeTruthy();
+    expect(groupRule![0]).not.toMatch(/text-transform:\s*uppercase/);
+  });
+
+  it('keeps typographic emphasis (weight + tracking) on the group label rule', () => {
+    expect(groupRule, 'expected a .phlix-cmdk__group style rule in CommandPalette.vue').toBeTruthy();
+    expect(groupRule![0]).toMatch(/font-weight:/);
+    expect(groupRule![0]).toMatch(/letter-spacing:/);
+  });
+});

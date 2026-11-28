@@ -374,7 +374,7 @@ var te = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			_: 1
 		})]));
 	}
-}), [["__scopeId", "data-v-02955ea6"]]);
+}), [["__scopeId", "data-v-5df6f718"]]);
 export { z as default };
 
-//# sourceMappingURL=CommandPalette-BIEjoZLv.js.map
+//# sourceMappingURL=CommandPalette-DkXIimWj.js.map

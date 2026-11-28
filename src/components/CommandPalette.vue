@@ -354,7 +354,6 @@ onBeforeUnmount(() => {
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
   letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 .phlix-cmdk__option {
