@@ -1,4 +1,4 @@
-import { i as e } from "./safeRedirect-BGC-s-2p.js";
+import { i as e } from "./safeRedirect-B5NrPLyp.js";
 import { t } from "./IconButton-DsjtwjU1.js";
 import { a as n, i as r, n as i, o as a, r as o, t as s } from "./useFocusTrap-DStfPnC8.js";
 import { a as c, c as l, d as u, i as d, l as f, n as p, o as m, r as h, s as g, t as _, u as v } from "./useMessages-DSxCHSss.js";
@@ -65,8 +65,8 @@ import { i as Kn, n as qn, r as Jn, t as Yn } from "./plugins-H5ajjk-B.js";
 import { n as Xn, r as Zn, t as Qn } from "./maintenance-CfOuOxEB.js";
 import { t as $n } from "./hubDashboard-DU-Ixke1.js";
 import { n as er, t as tr } from "./media-query-D7hrCu8r.js";
-import { t as nr } from "./LoginForm-D9k2KnMh.js";
-import { t as rr } from "./SignupForm-C5Ix3yhD.js";
+import { t as nr } from "./LoginForm-2WJPq14J.js";
+import { t as rr } from "./SignupForm-B7-h8_Ms.js";
 import { r as ir } from "./wireErrors-bEXaNNbz.js";
 import { t as F } from "./hubHelpLinks-BNMhK6oW.js";
 import { n as ar, t as or } from "./debounce-BnRz-bwe.js";
@@ -1387,19 +1387,19 @@ function Co(e) {
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-D6LTD70V.js")
+			component: () => import("./LoginPage-BlCJlmG8.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-DCU5uua-.js")
+			component: () => import("./SignupPage-BaJyjE-i.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-BPdb7MMF.js")
+			component: () => import("./ConnectPage-FPBJS0GX.js")
 		},
 		{
 			path: `${t}/settings`,

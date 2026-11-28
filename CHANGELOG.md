@@ -8,6 +8,22 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-40)
+
+* phlix-ui-design-049 (Low): the `AppBackdrop` grain layer declared
+  `mix-blend-mode: overlay` across the fixed viewport, forcing the whole page
+  beneath it off the fast compositing path continuously — for a static texture
+  the blend bought nothing an opacity layer does not. Cure: the layer now
+  composites through its existing inline opacity binding
+  (`var(--grain-opacity)` × intensity) alone, and the SVG filter pre-blends the
+  neutral grain via a saturate-0 `feColorMatrix` step — feTurbulence emits
+  colorful RGBA static that an `overlay` blend hid but plain opacity would
+  show as a color cast (the pre-blend is the finding's own named alternative).
+  Source-census pins added in `AppBackdrop.test.ts`: no blend declaration in
+  the grain rules or anywhere in the backdrop style block, and the
+  desaturation step present in the painted data URI. Visual snapshot regen
+  deferred to the release wave (playwright not authorized on the lane host).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-39)
 
 * phlix-ui-design-048 (Low): `Reveal` declared `will-change: opacity,

@@ -64,7 +64,7 @@ var S = {
 			}, null, 4)) : a("", !0)
 		], 64));
 	}
-}), [["__scopeId", "data-v-1d1327a9"]]), w = { class: "authcard" }, T = { class: "authcard__body" }, E = { class: "authcard__head" }, D = {
+}), [["__scopeId", "data-v-91015f16"]]), w = { class: "authcard" }, T = { class: "authcard__body" }, E = { class: "authcard__head" }, D = {
 	key: 0,
 	class: "authcard__eyebrow"
 }, O = { class: "authcard__brand" }, k = ["src", "alt"], A = { class: "authcard__wordmark" }, j = { class: "authcard__title" }, M = {
@@ -192,4 +192,4 @@ function V(e, t = "/app") {
 }
 export { C as i, B as n, P as r, V as t };
 
-//# sourceMappingURL=safeRedirect-BGC-s-2p.js.map
+//# sourceMappingURL=safeRedirect-B5NrPLyp.js.map

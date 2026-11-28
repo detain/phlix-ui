@@ -102,3 +102,42 @@ describe('AppBackdrop', () => {
     expect(w.find('.phlix-backdrop__grain').attributes('style')).toContain('* 0.5');
   });
 });
+
+// phlix-ui-design-049 (Low): the grain layer declared `mix-blend-mode: overlay`
+// across the fixed viewport, forcing everything beneath it out of the fast
+// compositing path continuously. The grain is a static texture — it composites
+// through the existing inline opacity binding (var(--grain-opacity) × intensity)
+// alone. Source-census pins follow the Reveal.test.ts (design-048) idiom: the
+// raw SFC is read, the scoped style block extracted, and the grain rule grepped.
+describe('AppBackdrop — grain compositing (phlix-ui-design-049)', () => {
+  const backdropSource = Object.values(
+    import.meta.glob('./AppBackdrop.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+  const styleBlock = [...backdropSource.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)]
+    .map((m) => m[1])
+    .join('\n');
+
+  // The selector appears in two rules (the shared position/containment group
+  // and the grain declaration) — join every body so the census covers both,
+  // independent of rule order.
+  const grainRules = [...styleBlock.matchAll(/\.phlix-backdrop__grain\s*\{[^}]*\}/g)]
+    .map((m) => m[0])
+    .join('\n');
+
+  it('grain rule composites opacity-only — no blend-mode declaration anywhere in the style block', () => {
+    // The finding's own location: a viewport-wide blend on the grain rule.
+    expect(grainRules, 'expected a .phlix-backdrop__grain style rule in AppBackdrop.vue').toBeTruthy();
+    expect(grainRules).not.toMatch(/mix-blend-mode\s*:/);
+    // Census belt: no surviving blend declaration in any backdrop rule.
+    expect(styleBlock).not.toMatch(/mix-blend-mode\s*:/);
+  });
+
+  it('grain texture is pre-blended neutral noise (no color cast under plain opacity)', () => {
+    // feTurbulence emits colorful RGBA static — cheap to hide under `overlay`,
+    // but under plain opacity it would tint the page. The cure pre-blends the
+    // neutral grain INTO the SVG (the finding's named alternative: "plain
+    // opacity (or pre-blend into the SVG/PNG)"), so the desaturated filter
+    // step must be present in the data URI the grain rule paints.
+    expect(grainRules).toMatch(/feColorMatrix[^"]*saturate/);
+  });
+});

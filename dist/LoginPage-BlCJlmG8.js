@@ -1,16 +1,16 @@
-import { t as e } from "./SignupForm-C5Ix3yhD.js";
+import { t as e } from "./LoginForm-2WJPq14J.js";
 import { t } from "./AuthRedirectNotice-CMcSpGZs.js";
-import { i as n } from "./safeRedirect-BGC-s-2p.js";
+import { i as n } from "./safeRedirect-B5NrPLyp.js";
 import { a as r } from "./usePreferencesStore-CPsVEgRs.js";
 import { n as i } from "./Icon-55iG1rR7.js";
 import { createCommentVNode as a, createElementBlock as o, createElementVNode as s, createSlots as c, createVNode as l, defineComponent as u, openBlock as d, renderSlot as f, unref as p, withCtx as m } from "vue";
-// src/pages/SignupPage.vue?vue&type=script&setup=true&lang.ts
+// src/pages/LoginPage.vue?vue&type=script&setup=true&lang.ts
 var h = { class: "auth-page" }, g = {
 	key: 0,
 	class: "auth-page__glow",
 	"aria-hidden": "true"
 }, _ = { class: "auth-page__center" }, v = { class: "auth-page__stack" }, y = /*#__PURE__*/ i(/* @__PURE__ */ u({
-	__name: "SignupPage",
+	__name: "LoginPage",
 	setup(i) {
 		let u = r();
 		return (r, i) => (d(), o("div", h, [
@@ -27,7 +27,7 @@ var h = { class: "auth-page" }, g = {
 			} : void 0]), 1024)])])
 		]));
 	}
-}), [["__scopeId", "data-v-4fdc229e"]]);
+}), [["__scopeId", "data-v-8efb8387"]]);
 export { y as default };
 
-//# sourceMappingURL=SignupPage-DCU5uua-.js.map
+//# sourceMappingURL=LoginPage-BlCJlmG8.js.map

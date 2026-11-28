@@ -1,4 +1,4 @@
-import { i as e, n as t, r as ee, t as n } from "./safeRedirect-BGC-s-2p.js";
+import { i as e, n as t, r as ee, t as n } from "./safeRedirect-B5NrPLyp.js";
 import { t as r } from "./Button-DTiNkl61.js";
 import { n as i, t as a } from "./Icon-55iG1rR7.js";
 import { a as te } from "./usePreferencesStore-CPsVEgRs.js";
@@ -210,4 +210,4 @@ var le = { class: "auth-page" }, ue = {
 }), [["__scopeId", "data-v-7e24d062"]]);
 export { j as default };
 
-//# sourceMappingURL=ConnectPage-BPdb7MMF.js.map
+//# sourceMappingURL=ConnectPage-FPBJS0GX.js.map

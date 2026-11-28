@@ -10,7 +10,7 @@
  * Renders up to three GPU-cheap, pointer-events:none layers:
  *   · ambient  — poster-derived radial glow ("Ambilight"), BEHIND content (low z)
  *   · vignette — edge darkening, OVER content (high z)
- *   · grain    — film-grain noise, OVER content (high z), mix-blend overlay
+ *   · grain    — film-grain noise, OVER content (high z), opacity-only compositing
  *
  * Mount once near the app root. App content should sit at z-index 1 (above the
  * ambient layer, below the overlay). Honors `enabled` (driven by the prefs store
@@ -128,11 +128,16 @@ const grainStyle = computed(() => ({ opacity: `calc(var(--grain-opacity) * ${pro
   background: radial-gradient(ellipse 120% 90% at 50% 42%, transparent 52%, var(--vignette) 100%);
 }
 
-/* Film grain — over content, blended. Static SVG turbulence; no animation. */
+/* Film grain — over content, opacity-only (phlix-ui-design-049). Static SVG
+   turbulence; no animation. A viewport-wide blend-mode forced everything
+   beneath the layer off the fast compositing path continuously; the layer now
+   composites through its inline opacity (var(--grain-opacity) × intensity)
+   alone, and the noise is pre-blended to neutral gray inside the SVG
+   (feColorMatrix saturate 0) so plain opacity never lays turbulence's raw
+   color static over the page. */
 .phlix-backdrop__grain {
   z-index: calc(var(--backdrop-overlay-z, 40) + 1);
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 @media (prefers-reduced-motion: reduce) {
