@@ -11788,12 +11788,13 @@ var Ar = {
 	__name: "MetricsPage",
 	props: { client: {} },
 	setup(e) {
-		let t = S(() => import("./vue3-apexcharts-core-uhyAlMhZ.js")), d = e, f = w("apiBase", ""), C = h(() => typeof f == "string" ? f : f?.value ?? ""), T = new Tn(d.client ?? new r({ baseUrl: C.value })), N = new Mn(d.client ?? new r({ baseUrl: C.value })), P = i(), ne = null, F = null, re = null, ie = null, I = O(null), L = O([]), R = O([]), z = O([]), B = O(!0), ae = O(!0), oe = O(!0), se = O(!0), V = O(null), H = O(null), ce = O(null), U = O(null), W = O([]), G = O(null), le = O(null), ue = O(!0), de = O(!0), fe = O(null), pe = O(null);
+		let t = S(() => import("./vue3-apexcharts-core-BcdjvPY1.js")), d = e, f = w("apiBase", ""), C = h(() => typeof f == "string" ? f : f?.value ?? ""), T = new Tn(d.client ?? new r({ baseUrl: C.value })), N = new Mn(d.client ?? new r({ baseUrl: C.value })), P = i(), ne = null, F = null, re = null, ie = null, I = O(null), L = O([]), R = O([]), z = O([]), B = O(!0), ae = O(!0), oe = O(!0), se = O(!0), V = O(null), H = O(null), ce = O(null), U = O(null), W = O([]), G = O(null), le = O(null), ue = O(!0), de = O(!0), fe = O(null), pe = O(null);
 		function K(e) {
 			return e * 8 / 1e6;
 		}
 		function me(e) {
-			return Date.parse(e.replace(" ", "T"));
+			let t = e.replace(" ", "T");
+			return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(t) ? Date.parse(`${t}Z`) : Date.parse(t);
 		}
 		let he = h(() => L.value.map((e) => {
 			let t = me(e.bucket);
@@ -12288,7 +12289,7 @@ var Ar = {
 			])
 		]));
 	}
-}), Si = /* @__PURE__ */ e({ default: () => Ci }), Ci = /*#__PURE__*/ d(xi, [["__scopeId", "data-v-31d34b39"]]);
+}), Si = /* @__PURE__ */ e({ default: () => Ci }), Ci = /*#__PURE__*/ d(xi, [["__scopeId", "data-v-abd7256e"]]);
 export { Ci as default, vn as n, Si as t };
 
-//# sourceMappingURL=MetricsPage-DpYSXB25.js.map
+//# sourceMappingURL=MetricsPage-nzJwFf8W.js.map

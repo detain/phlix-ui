@@ -50,9 +50,13 @@ export interface MetricsSnapshot {
 
 /** One time-bucket from the history series. */
 export interface MetricsHistoryBucket {
-  // The server emits this as a datetime STRING ("Y-m-d H:i:s" via FROM_UNIXTIME),
-  // NOT epoch seconds — typing it as a number made asNumber() collapse every
-  // bucket to 0 and stack the whole X axis on the 1970 epoch.
+  // The server emits this as a datetime STRING in UTC wall-clock ("Y-m-d
+  // H:i:s" via FROM_UNIXTIME on a UTC session tz) — NOT epoch seconds, and
+  // NOT operator-local time. Typing it as a number made asNumber() collapse
+  // every bucket to 0 and stack the whole X axis on the 1970 epoch.
+  // Consumers MUST parse it as UTC (see bucketToMs in MetricsPage.vue); a
+  // bare Date.parse would re-anchor the value to the operator's zone and
+  // shift every derived label by the tz offset.
   bucket: string;
   bytes_in: number;
   bytes_out: number;

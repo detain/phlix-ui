@@ -145,10 +145,17 @@ function bpsToMbps(bps: number): number {
   return (bps * 8) / 1_000_000;
 }
 
-/** Parse a server datetime bucket ("Y-m-d H:i:s") to epoch ms, or NaN. */
+/** Parse a server datetime bucket ("Y-m-d H:i:s" UTC wall-clock) to epoch ms, or NaN. */
 function bucketToMs(bucket: string): number {
-  // Normalise the SQL "space" separator to ISO so Date.parse is deterministic.
-  return Date.parse(bucket.replace(' ', 'T'));
+  // The server emits UTC wall-clock strings (FROM_UNIXTIME on a UTC session);
+  // a bare Date.parse would re-anchor them to the operator's local zone and
+  // shift every label by the tz offset. Normalise the canonical bare shape to
+  // ISO with a 'Z' marker so it parses as UTC in all engines; anything else
+  // falls back to the plain ISO parse. Invalid strings still yield NaN.
+  const iso = bucket.replace(' ', 'T');
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(iso)
+    ? Date.parse(`${iso}Z`)
+    : Date.parse(iso);
 }
 
 /** History bucket timestamps as clock strings for the ApexCharts xaxis. */

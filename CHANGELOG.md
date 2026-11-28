@@ -8,6 +8,18 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-16)
+
+* phlix-ui-admin-034 (Low): the admin Metrics page parsed server datetime
+  strings ("Y-m-d H:i:s" — UTC wall-clock from FROM_UNIXTIME) with a bare
+  `Date.parse(str.replace(' ', 'T'))`, so the value was re-anchored to the
+  operator's local zone and every bucket label / connection "Started" cell
+  shifted by the operator's timezone offset. `bucketToMs` now normalises the
+  canonical bare shape to ISO with a `Z` marker (UTC parse in all engines),
+  falling back to the plain ISO parse for anything else; invalid strings
+  still yield NaN, not 0. `MetricsHistoryBucket.bucket` docs now state the
+  UTC zone explicitly. No wire change; zero new i18n keys.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-40)
 
 * phlix-ui-design-049 (Low): the `AppBackdrop` grain layer declared

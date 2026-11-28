@@ -1868,7 +1868,7 @@ var To = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "metrics",
 	label: "Server Traffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-DpYSXB25.js").then((e) => e.t)
+	component: () => import("./MetricsPage-nzJwFf8W.js").then((e) => e.t)
 }, ss = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
