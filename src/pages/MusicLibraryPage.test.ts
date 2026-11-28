@@ -1249,12 +1249,13 @@ describe('MusicLibraryPage', () => {
       await flushPromises();
 
       // The 100 cards are back. Their return used to ride the deliberate asymmetry
-      // that `loading` WAS reset unconditionally in `finally`, because nothing else
-      // took the skeleton down on a path that does not re-fetch; phlix-ui-pages-035
+      // that `loading` WAS reset unconditionally in `finally`; phlix-ui-pages-035
       // moved that responsibility to `setView` (nav-time clear) and gated the
-      // `finally`. The assertion stands either way — here the flag was already false
-      // at click time, so `setView`'s clear is a no-op and the abandoned `finally`
-      // stays gated.
+      // `finally`. The album request was still in flight when the crumb was clicked
+      // (precondition 2 above), so `setView`'s clear is what lands this grid —
+      // deleting that line reddens this very test (the lane's M2 mutation) — and the
+      // abandoned `finally` stays gated, which is why that late failure re-arms
+      // nothing over this healthy grid.
       expect(
         wrapper.findAll('.artist-card'),
         'the artists grid is on screen, healthy, and its skeleton is gone',
