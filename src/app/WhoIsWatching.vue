@@ -112,11 +112,15 @@ async function choose(id: string): Promise<void> {
 
       <ul v-else class="whos__grid">
         <li v-for="p in profiles.profiles" :key="p.id" class="whos__cell">
+          <!-- phlix-ui-shell-051: busy/disabled is per-tile law (docblock above),
+               not a blanket — only the in-flight tile greys out so the other
+               candidates stay live and the focus walk finds them. Double-pick is
+               guarded store-side in choose(). -->
           <button
             type="button"
             class="whos__tile"
             :class="{ 'whos__tile--active': p.is_active, 'whos__tile--busy': profiles.switchingId === p.id }"
-            :disabled="profiles.switchingId !== null"
+            :disabled="p.id === profiles.switchingId"
             :data-testid="`whos-tile-${p.id}`"
             @click="choose(p.id)"
           >

@@ -179,7 +179,11 @@ describe('WhoIsWatching (S82)', () => {
     expect(localStorage.getItem('access_token')).toBe('AT'); // old token kept
   });
 
-  it('all tiles are disabled while a switch is in flight (no double-pick)', async () => {
+  // phlix-ui-shell-051: the old `switchingId !== null` binding greyed EVERY tile
+  // mid-switch, contradicting the component's own law (a tile whose switch is in
+  // flight is busy/disabled — ONE tile). This test encoded the blanket bug and
+  // is flipped to the cure: only the in-flight tile is disabled.
+  it('mid-switch only the in-flight tile is disabled; the others stay enabled', async () => {
     let release!: () => void;
     stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
@@ -195,11 +199,72 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
-    expect((w.find('[data-testid="whos-tile-p1"]').element as HTMLButtonElement).disabled).toBe(true);
-    expect((w.find('[data-testid="whos-tile-p2"]').element as HTMLButtonElement).disabled).toBe(true);
+    const disabled = (id: string) =>
+      (w.find(`[data-testid="whos-tile-${id}"]`).element as HTMLButtonElement).disabled;
+    // In-flight tile busy: true at base too — accumulation guard.
+    expect(disabled('p2')).toBe(true);
+    // The cure itself: RED at base (blanket disable made this true).
+    expect(disabled('p1')).toBe(false);
+    // Busy-class binding unchanged by the cure: it decorates only the in-flight
+    // tile (also true at base — accumulation guard with teeth on class deletion).
+    expect(w.find('[data-testid="whos-tile-p2"]').classes()).toContain('whos__tile--busy');
+    expect(w.find('[data-testid="whos-tile-p1"]').classes()).not.toContain('whos__tile--busy');
     release();
     await flushPromises();
-    expect((w.find('[data-testid="whos-tile-p1"]').element as HTMLButtonElement).disabled).toBe(false);
+    expect(disabled('p1')).toBe(false);
+    expect(disabled('p2')).toBe(false);
+  });
+
+  it('the keyboard walk finds focusable candidates mid-switch (phlix-ui-shell-051)', async () => {
+    let release!: () => void;
+    stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      {
+        match: SWITCH('p2'),
+        handle: () =>
+          new Promise<Response>((res) => {
+            release = () => res(jsonResponse(switchBody('p2', 'AT2')));
+          }),
+      },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    // Same selector the focus walk uses (:56-58 of the component): at base the
+    // blanket disable emptied it, so a mid-switch walk found nothing to focus.
+    const focusable = w.element.querySelectorAll('.whos__tile:not([disabled])');
+    expect(focusable).toHaveLength(1);
+    expect((focusable[0] as HTMLElement).getAttribute('data-testid')).toBe('whos-tile-p1');
+    release();
+    await flushPromises();
+  });
+
+  it('choosing another tile mid-switch is a store-guarded no-op (accumulation guard)', async () => {
+    // The :82 `switchingId !== null` early-return is the REAL double-pick defense
+    // now that non-in-flight tiles stay clickable. Honest-pass at base (guard
+    // pre-dates this step) — kept as a pin against its removal.
+    let release!: () => void;
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      {
+        match: SWITCH('p2'),
+        handle: () =>
+          new Promise<Response>((res) => {
+            release = () => res(jsonResponse(switchBody('p2', 'AT2')));
+          }),
+      },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p1"]').trigger('click');
+    await flushPromises();
+    expect(calls.some((c) => SWITCH('p1')(c.url, c.method))).toBe(false);
+    expect(calls.filter((c) => SWITCH('p2')(c.url, c.method))).toHaveLength(1);
+    release();
+    await flushPromises();
   });
 
   it('exposes itself as a modal dialog labelled by the screen title', async () => {

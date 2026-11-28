@@ -8,6 +8,25 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-35)
+
+* phlix-ui-shell-051 (Low): WhoIsWatching disables only the in-flight tile.
+  The tile binding read `:disabled="profiles.switchingId !== null"`, so while
+  any switch was in flight EVERY candidate greyed out — contradicting the
+  component's own law ("A tile whose switch is in flight is busy/disabled",
+  one tile) and starving the keyboard walk, whose
+  `.whos__tile:not([disabled])` selector found nothing focusable mid-switch.
+  Cure: the binding now reads `:disabled="p.id === profiles.switchingId"`;
+  the `whos__tile--busy` class binding is unchanged, and the real double-pick
+  defense remains the store-side `switchingId !== null` early-return in
+  `choose()`. Pins: the blanket-behavior test was flipped to the per-tile law
+  (in-flight tile disabled, others enabled, busy class on the in-flight tile
+  only) and a new test asserts the focus-walk selector still finds candidates
+  mid-switch; a store-guard pin (accumulation guard, honest-pass at base)
+  locks the no-double-POST behavior. Teeth: reverting the binding reddens
+  exactly the two cure-driver pins; deleting the busy-class binding reddens
+  exactly one class pin.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-34)
 
 * phlix-ui-design-042 (Low): dvh viewport sizing for Modal/Sheet with vh

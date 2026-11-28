@@ -501,7 +501,7 @@ var ui = ["aria-label", "aria-expanded"], di = {
 					"whos__tile--active": e.is_active,
 					"whos__tile--busy": Z(t).switchingId === e.id
 				}]),
-				disabled: Z(t).switchingId !== null,
+				disabled: e.id === Z(t).switchingId,
 				"data-testid": `whos-tile-${e.id}`,
 				onClick: (t) => u(e.id)
 			}, [
@@ -517,7 +517,7 @@ var ui = ["aria-label", "aria-expanded"], di = {
 			Z(t).error && Z(t).loaded ? (q(), B("p", Fi, X(Z(t).error), 1)) : z("", !0)
 		])], 8, xi));
 	}
-}), [["__scopeId", "data-v-60466ced"]]), Li = ["aria-label"], Ri = ["src", "poster"], zi = { class: "mini__body" }, Bi = { class: "mini__title" }, Vi = { class: "mini__controls" }, Hi = ["aria-label"], Ui = ["aria-label", "aria-pressed"], Wi = ["aria-label"], Gi = ["aria-label"], Ki = {
+}), [["__scopeId", "data-v-9ad9744d"]]), Li = ["aria-label"], Ri = ["src", "poster"], zi = { class: "mini__body" }, Bi = { class: "mini__title" }, Vi = { class: "mini__controls" }, Hi = ["aria-label"], Ui = ["aria-label", "aria-pressed"], Wi = ["aria-label"], Gi = ["aria-label"], Ki = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, qi = /*#__PURE__*/ y(/* @__PURE__ */ W({
