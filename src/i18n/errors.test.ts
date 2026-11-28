@@ -395,6 +395,26 @@ describe('errorCodeMessage — degradation matrix', () => {
     );
   });
 
+  // [phlix-ui-shell-047 / S-ui-shell-28] The locale probe must test OWN keys.
+  // The `in` operator also matches prototype members, so 'constructor' (and
+  // friends) resolved as real locales and the unregistered-code path returned
+  // GENERIC_ERROR_MESSAGE['constructor'] — a FUNCTION where the signature
+  // promises a string. Own-property semantics degrade every prototype key to
+  // 'en' exactly like any other invalid tag (title leg pinned as a
+  // behavior-lock: the registry code never hits a prototype member either way).
+  it('a prototype-key locale tag degrades to en, never a prototype member', () => {
+    const code: ErrorCode = 'quota.exceeded';
+    for (const tag of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__']) {
+      expect(errorCodeMessage(code, tag as unknown as PhlixErrorLocale), tag).toBe(en[code]!);
+      const generic = errorCodeMessage('no.such.code', tag as unknown as PhlixErrorLocale, null);
+      expect(typeof generic, tag).toBe('string');
+      expect(generic, tag).toBe(GENERIC_ERROR_MESSAGE.en);
+      expect(errorCodeTitle('server.offline', tag as unknown as PhlixErrorLocale), tag).toBe(
+        'Server offline',
+      );
+    }
+  });
+
   it('a registered code ALWAYS beats a provided fallback (code-first doctrine)', () => {
     const code: ErrorCode = 'rate_limited';
     expect(errorCodeMessage(code, 'en', 'STALE SERVER TEXT')).toBe(en[code]!);

@@ -151,10 +151,16 @@ export async function claimServer(
   // the consumer can localize via `errorCodeMessage` regardless of how `kind`
   // was chosen (the status and code mappings agree on every hub reply).
   const serverCode = typeof body.code === 'string' && body.code !== '' ? body.code : null;
-  const kind: ClaimErrorKind =
-    (serverCode !== null ? KIND_BY_SERVER_CODE[serverCode] : undefined) ??
-    KIND_BY_HTTP_STATUS[res.status] ??
-    'invalid';
+  // Own-property probe [phlix-ui-shell-047]: a wire code like 'constructor' must
+  // not resolve through the prototype chain — the bare index returned the
+  // (truthy) Object.prototype member, skipping the `?? 'invalid'` fallback and
+  // poisoning the kind with a function value. Prototype keys now fall through
+  // to the status mapping / invalid path exactly like any other unmapped code.
+  const mapped =
+    serverCode !== null && Object.prototype.hasOwnProperty.call(KIND_BY_SERVER_CODE, serverCode)
+      ? KIND_BY_SERVER_CODE[serverCode]
+      : undefined;
+  const kind: ClaimErrorKind = mapped ?? KIND_BY_HTTP_STATUS[res.status] ?? 'invalid';
   // Known kinds keep their curated English copy byte-identical to the pre-code
   // behavior (un-localized consumers see no change); only genuinely unmapped
   // failures fall back to the server's own text. Localizing consumers read

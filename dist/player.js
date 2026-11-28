@@ -2300,7 +2300,7 @@ var wt = {
 	ja: bt
 };
 function Tt(e) {
-	return typeof e == "string" && e in wt ? e : "en";
+	return typeof e == "string" && Object.prototype.hasOwnProperty.call(wt, e) ? e : "en";
 }
 function Et(e, t, n) {
 	if (Ct(e)) {

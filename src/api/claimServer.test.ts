@@ -96,6 +96,27 @@ describe('claimServer', () => {
     expect(err.message).toBe('Server says hi');
   });
 
+  // [phlix-ui-shell-047 / S-ui-shell-28] A wire code naming an Object.prototype
+  // member must NOT resolve through the prototype chain: the bare index probe hit
+  // Object.prototype.constructor for code='constructor' — the function is truthy,
+  // so the `?? 'invalid'` arm never fired, `kind` became a function, and the
+  // legacy-copy lookup yielded undefined. With the own-property guard the value
+  // falls through to the status mapping / invalid path exactly like any other
+  // unmapped code (400 is unmapped here, so the server text stands in).
+  it('a prototype-key server code falls through to invalid, never the prototype chain', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(res(400, { code: 'constructor', message: 'raw server text' })),
+    );
+    const err = await claimServer('', 'code').catch((e) => e);
+    expect(err).toBeInstanceOf(ClaimError);
+    expect(err.kind).toBe('invalid');
+    expect(typeof err.message).toBe('string');
+    expect(err.message).toBe('raw server text');
+    // The machine code still rides along for localization consumers (boundary law).
+    expect(err.code).toBe('constructor');
+  });
+
   it('leaves code null when the server sends no machine code (legacy reply)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(404, { message: 'gone' })));
     const err = await claimServer('', 'code').catch((e) => e);

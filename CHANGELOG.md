@@ -8,6 +8,44 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-28)
+
+* phlix-ui-shell-047 (Low): wire-supplied strings indexing plain Records now
+  pass an own-property probe before the value is trusted. Two sites: (a)
+  `src/api/claimServer.ts` gated the `KIND_BY_SERVER_CODE[serverCode]` lookup
+  on `Object.prototype.hasOwnProperty` — a hub code of `constructor` previously
+  resolved through the prototype chain to a truthy function, skipped the
+  `?? 'invalid'` fallback and poisoned `kind` (the legacy-copy lookup then
+  yielded `undefined`); (b) `src/i18n/errors.ts` `resolveErrorLocale` swapped
+  the `locale in ERROR_MESSAGES` probe (which matches prototype members:
+  `'constructor' in obj === true`) for a `hasOwnProperty.call` probe, so an
+  untrusted locale tag can no longer make `errorCodeMessage` return a function
+  from `GENERIC_ERROR_MESSAGE[...]` where a string is promised (the same fix
+  protects every `resolveErrorLocale` caller, including `errorCodeTitle`).
+  Coordinate drift, disclosed: the plan cited `src/api/errors.ts:1836` — the
+  true probe site is `src/i18n/errors.ts:1835-1836`. Mini-census of
+  `src/api/errors.ts` (65 lines, in the step's lock): clean — its only lookups
+  are `instanceof`-based (`errMessage`) and `navigator.onLine` (`isOffline`);
+  no wire-keyed Record, nothing cured there. No catalog re-shaping:
+  `ERROR_MESSAGES` stays the shared exported literal (no `Object.create(null)`
+  rebuild), zero i18n keys minted, locale pins untouched. Behavior pins added
+  red-first at the parent: `claimServer.test.ts` (code=`constructor` →
+  kind `invalid`, server text stands in, code still rides along) and
+  `i18n/errors.test.ts` (prototype-key locale tags `constructor`/`toString`/
+  `hasOwnProperty`/`valueOf`/`__proto__` degrade to `en`, generic stays a
+  string, title leg behavior-locked); each mutation-reverted in isolation to
+  exactly one red. Dist: because both modules are shared, the rebuild rotates
+  the bundle graph wholesale — `phlix-ui.js` md5
+  695794c80b1542b10ec9834c69a5426c, `phlix-ui.umd.cjs`
+  9b508063f1ff5586c2025d651c0e426b, and LOUD DISCLOSURE: the i18n leg moved
+  `player.js` (it bundles the error catalog) — new md5
+  3f09192250fb2ed258708bd70d8a6e9a replaces the long-held
+  cf4b26f920121e8c03ccb0fc1f91ac44, plus their maps and 364 renamed page
+  chunks (del+add pairs); build ×2 manifest diff empty; dist aggregate md5
+  385ebcff60ad2bcbc94aab0ffd7e9eff supersedes 2eba257cb1d6313e75e2447204ca2437.
+  Suites: `claimServer.test.ts` + `api/errors.test.ts` 30/30, `i18n` errors
+  64/64, vue-tsc and eslint green.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-38)
 
 * phlix-ui-shell-054 (Low): deleted the dead `safeClone` util

@@ -1833,7 +1833,11 @@ export const ERROR_MESSAGES: Record<PhlixErrorLocale, PhlixErrorCatalog> = {
 
 /** Resolve a (possibly untrusted) locale tag to a catalog key — anything else speaks 'en'. */
 function resolveErrorLocale(locale: PhlixErrorLocale | null | undefined): PhlixErrorLocale {
-  if (typeof locale === 'string' && locale in ERROR_MESSAGES) {
+  // Own-property probe [phlix-ui-shell-047]: `in` also matches prototype members,
+  // so a wire tag like 'constructor' resolved as a real locale and the generic
+  // path returned GENERIC_ERROR_MESSAGE['constructor'] — a function where a
+  // string is required. Prototype keys now degrade to 'en' like any invalid tag.
+  if (typeof locale === 'string' && Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, locale)) {
     return locale as PhlixErrorLocale;
   }
   return 'en';
