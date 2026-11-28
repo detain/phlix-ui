@@ -1476,7 +1476,10 @@ function Co(e) {
 		...xo(),
 		...e
 	};
-	ht(t.deviceHeaders ?? {}), gt(t.tokenStore ?? null), pa(t.defaultTheme, t.defaultTv), Wt(t.branding?.wordmark);
+	typeof window < "u" && (window.__PHLIX__ = {
+		...window.__PHLIX__ ?? {},
+		...t
+	}), ht(t.deviceHeaders ?? {}), gt(t.tokenStore ?? null), pa(t.defaultTheme, t.defaultTv), Wt(t.branding?.wordmark);
 	let r = h(t.messages), i = Lr();
 	if (!w()) {
 		let e = x(i);

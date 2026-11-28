@@ -193,9 +193,10 @@ function systemPrefersReduced(): boolean {
 }
 
 /**
- * TV-host signal (phlix-ui-player-032): shells that render on a TV declare
- * themselves via `window.__PHLIX__.defaultTv` (createPhlixApp's
- * PhlixAppConfig.defaultTv — the Tizen widget seeds it true). Read
+ * TV-host signal (phlix-ui-player-032): shells that render on a TV pass
+ * `PhlixAppConfig.defaultTv: true` to createPhlixApp (the Tizen widget does),
+ * and createPhlixApp mirrors its merged config onto `window.__PHLIX__` before
+ * any store constructs — that mirror is what publishes the signal here. Read
  * defensively; a missing/partial global simply means "not a declared TV".
  */
 function tvHostDeclared(): boolean {

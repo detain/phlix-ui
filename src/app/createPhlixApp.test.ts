@@ -11,6 +11,7 @@ import { createRouter, createWebHistory, type RouteLocationNormalized, type Rout
 import { createPhlixApp, buildRoutes, authGuard, connectGuard, mediaApiBaseFor, mediaDirectBaseFor, musicLibraryRedirect, mcpTokensMenuItem, MCP_TOKENS_ROUTE_NAME, PUBLIC_ROUTE_NAMES } from './createPhlixApp';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { isRoute } from '../test/route-match';
+import { readSocketHint } from '../api/socketHint';
 
 /**
  * The exact routes the bootstrap reads: the session probe
@@ -891,5 +892,67 @@ describe('router.beforeEach — music library redirect (S97, wired)', () => {
 
     expect(router.currentRoute.value.name).toBe('music');
     expect(router.currentRoute.value.redirectedFrom).toBeUndefined();
+  });
+});
+
+// r1 M-1 (phlix-ui-player-032): the store's TV-host signal (tvHostDeclared) reads
+// `window.__PHLIX__.defaultTv`, but createPhlixApp consumed the config ARGUMENT
+// channel only — the mirror below is what makes the declared default observable.
+describe('createPhlixApp — merged config mirrored onto window.__PHLIX__ (phlix-ui-player-032 r1 M-1)', () => {
+  const asGlobal = () => (window as { __PHLIX__?: Record<string, unknown> }).__PHLIX__;
+
+  it('(i) an argument defaultTv:true reaches window.__PHLIX__.defaultTv', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
+    expect(asGlobal()?.defaultTv).toBe(true);
+    app.unmount?.();
+  });
+
+  it('(ii) host-injected wsUrl/wsPath members survive the mirror (preserving spread)', () => {
+    (window as { __PHLIX__?: unknown }).__PHLIX__ = {
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://relay.example.com:9443',
+      wsPath: '/syncplay',
+    };
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
+    expect(asGlobal()?.wsUrl).toBe('wss://relay.example.com:9443');
+    expect(asGlobal()?.wsPath).toBe('/syncplay');
+    expect(asGlobal()?.defaultTv).toBe(true);
+    app.unmount?.();
+  });
+
+  it('(iii) a socketHint-style seed AFTER boot still lands (spread-order law)', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
+    // The Tizen widget's committed seed shape (package bundle `jl`): rebuild the
+    // global as { ...current, wsUrl, wsPath } — the mirrored members must ride.
+    (window as { __PHLIX__?: unknown }).__PHLIX__ = {
+      ...asGlobal(),
+      wsUrl: 'wss://relay.example.com:9443',
+      wsPath: '/syncplay',
+    };
+    expect(readSocketHint()).toEqual({ wsUrl: 'wss://relay.example.com:9443', wsPath: '/syncplay' });
+    expect(asGlobal()?.defaultTv).toBe(true);
+    app.unmount?.();
+  });
+});
+
+// Ordering law for the mirror (r1 M-1): it must run BEFORE the store is
+// constructed at boot, or a first-visit TV shell would hydrate atmosphere from
+// the pre-mirror global. Authored after the src edit (sanctioned substitute:
+// conviction via the MUT-J position-swap below, disclosed in the report).
+describe('createPhlixApp — TV default reaches boot-time store hydration (phlix-ui-player-032 r1 M-1)', () => {
+  it('(iv) first-visit TV boot persists the conservative atmosphere default', async () => {
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
+    // The boot seed writes prefs.tv (first-visit only) → the store's debounced
+    // persist flushes the WHOLE snapshot ~300ms later, including the atmosphere
+    // default the store read at CONSTRUCTION time.
+    await new Promise((r) => setTimeout(r, 350));
+    const raw = localStorage.getItem('phlix.prefs');
+    expect(raw, 'boot-time seed write should have persisted').not.toBeNull();
+    const stored = JSON.parse(raw as string) as Record<string, unknown>;
+    expect(stored.tv).toBe(true);
+    expect(stored.atmosphere).toBe(false);
+    app.unmount?.();
   });
 });

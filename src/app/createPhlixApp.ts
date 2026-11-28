@@ -523,6 +523,17 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         ...config,
     };
 
+    // phlix-ui-player-032 (r1 M-1) — mirror the merged config onto the global,
+    // BEFORE any store/theme use, so channels the bootstrap cannot see (the
+    // store's TV-host signal `tvHostDeclared()` reads `window.__PHLIX__`
+    // directly) observe the shell's declared defaults. A MEMBER-PRESERVING
+    // spread: anything a host injected earlier (e.g. the socketHint wsUrl/
+    // wsPath seam, seeded either before or after boot) survives the write —
+    // fullConfig rides on top of the existing members, it does not replace them.
+    if (typeof window !== 'undefined') {
+        window.__PHLIX__ = { ...(window.__PHLIX__ ?? {}), ...fullConfig };
+    }
+
     // Register the per-app device-identity headers (X-Phlix-Device-*) into the
     // shared ApiClient default-headers registry BEFORE any store/component
     // constructs a client — so every request (incl. the boot-time auth.init())
