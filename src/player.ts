@@ -18,6 +18,18 @@
  * `@phlix/ui/player.css` — a strict subset of `@phlix/ui/style.css`; load one,
  * not both.
  *
+ * GUARD (S-ui-player-34, finding phlix-ui-player-053): the duplication above
+ * is pinned as machine-checkable law by the 'S-ui-player-34 dual-bundle
+ * state-split guard' in src/test/dist-build-gate.test.ts — the committed
+ * dist/player.js copy, the main entry's separate per-store chunks, the still-
+ * unmatched `'@phlix/ui'` external, the no-both-entries repo-side import scan,
+ * and this acknowledgement (that docblock half is why these exact tokens are
+ * asserted). A consumer importing BOTH entries gets two module identities for
+ * the same store ids; the guard makes that split impossible to introduce
+ * silently. Consolidating or retiring this entry is an OWNER CALL gated on an
+ * estate consumer census (none exists today); if that decision lands, update
+ * this header and re-baseline the guard in the same change.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */

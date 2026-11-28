@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
@@ -147,5 +147,156 @@ describe('S176 dist build gate — cannot be hollowed out', () => {
             .filter(Boolean);
         expect(tracked.length, 'dist/ must be tracked or the gate can never observe drift').toBeGreaterThan(0);
         expect(tracked, 'the published type contract must be tracked').toContain('dist/index.d.ts');
+    });
+});
+
+/**
+ * S-ui-player-34 — dual-bundle state-split guard (finding phlix-ui-player-053).
+ *
+ * The package publishes TWO bundles over one source graph: the main entry
+ * (`dist/phlix-ui.js`) and the Player secondary entry (`dist/player.js`).
+ * The `@phlix/ui` external declared in vite.player.config.ts is ASPIRATIONAL —
+ * no src/ module imports it — so the shared pinia stores are INLINED a second
+ * time into `dist/player.js` while the main entry graph ships its own copy of
+ * each as `use<Name>Store-<hash>.js` chunks. A consumer importing BOTH entries
+ * gets two module identities for the same store ids — the duplication recorded
+ * in the "DUPPLICATION REALITY" header of src/player.ts.
+ *
+ * Retiring or consolidating the duplication is an OWNER CALL gated on an
+ * estate consumer census. This guard does not retire anything: it pins the
+ * CURRENT duplication semantics as machine-checkable fact so they cannot
+ * silently SPLIT STATE — a newly-matched shared seam, a vanished copy on
+ * either side, or stripped acknowledgement docs all turn this suite red and
+ * force a conscious re-baseline in the same change (mutation-convicted at
+ * landing; see S-ui-player-34 report).
+ *
+ * Scope honesty (pinned vs reported): these assertions read the COMMITTED
+ * dist/ — the artifact consumers actually install (ui-ci.yml runs
+ * `npm run build` + `npm run dist:check` before this suite, so on CI
+ * "committed" == "freshly built") — plus a REPO-SIDE import scan. The
+ * cross-repo estate census (phlix-server/hub web-ui, tizen, windows) is
+ * REPORTED owner-side, not pinned here.
+ *
+ * Why this file: dist-build-gate.test.ts is the bundle-freshness guard already
+ * named in this step's CI gate line, so extending it keeps the dual-bundle
+ * law under the exact gate command that runs it instead of a deletable file.
+ */
+const distDir = resolve(root, 'dist');
+
+/** Package-entry specifier shapes that create the two-copies hazard together. */
+const BARE_ENTRY_IMPORT_RE = /from\s*['"]@phlix\/ui['"]/;
+const PLAYER_ENTRY_IMPORT_RE = /from\s*['"]@phlix\/ui\/player(?:\.js)?['"]/;
+
+/** Crude but adequate comment strip: doc/prose must not count as imports. */
+function stripComments(source: string): string {
+    return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+}
+
+function walkSourceFiles(dir: string, found: string[] = []): string[] {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = resolve(dir, entry.name);
+        if (entry.isDirectory()) {
+            walkSourceFiles(full, found);
+        } else if (entry.name.endsWith('.vue') || (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts'))) {
+            // Ambient .d.ts declarations are prose-adjacent (they mirror the
+            // public API and may quote specifier examples) — the law targets
+            // executable modules.
+            found.push(full);
+        }
+    }
+    return found;
+}
+
+describe('S-ui-player-34 dual-bundle state-split guard', () => {
+    it('player bundle carries its OWN inlined store definitions', () => {
+        const playerBundle = readFileSync(resolve(distDir, 'player.js'), 'utf8');
+        // defineStore ids are runtime literals: their presence proves the
+        // definitions are INLINED (not imported), i.e. the player entry owns a
+        // private copy of each store module.
+        for (const storeId of ['phlix-player', 'phlix-prefs', 'phlix-syncplay']) {
+            expect(
+                playerBundle,
+                `dist/player.js must still inline its own "${storeId}" store definition — if that changed, the duplication semantics changed and this guard needs a conscious re-baseline`,
+            ).toContain(`"${storeId}"`);
+        }
+    });
+
+    it('main entry graph ships a SEPARATE copy of each duplicated store module', () => {
+        const mainEntry = readFileSync(resolve(distDir, 'phlix-ui.js'), 'utf8');
+        const chunkFiles = readdirSync(distDir);
+        const storeIds: Record<string, string> = {
+            usePlayerStore: 'phlix-player',
+            usePreferencesStore: 'phlix-prefs',
+            useSyncPlayStore: 'phlix-syncplay',
+        };
+        for (const [storeModule, storeId] of Object.entries(storeIds)) {
+            // The main entry must statically reference a hashed chunk for this
+            // store module (its own copy in the boot/deferred graph)…
+            const re = new RegExp(`\\./${storeModule}-[A-Za-z0-9_-]+\\.js`);
+            const ref = mainEntry.match(re);
+            expect(ref, `dist/phlix-ui.js must still reference its own ${storeModule}-<hash>.js chunk`).not.toBeNull();
+            const chunkName = (ref as RegExpMatchArray)[0].replace('./', '');
+            expect(chunkFiles, `referenced chunk ${chunkName} must exist in dist/`).toContain(chunkName);
+            // …and that chunk must carry the actual definition, i.e. the copy
+            // is a live second module identity, not a re-export shim of the
+            // player bundle (impossible across formats, pinned anyway).
+            expect(
+                readFileSync(resolve(distDir, chunkName), 'utf8'),
+                `dist/${chunkName} must contain its own "${storeId}" definition`,
+            ).toContain(`"${storeId}"`);
+            // The two copies must be DIFFERENT files (dist/player.js imports no
+            // relative chunks at all — asserted by its single-file shape).
+            expect(chunkName).not.toBe('player.js');
+        }
+    });
+
+    it('the aspirational @phlix/ui seam is still unmatched in the player bundles', () => {
+        // Zero occurrences of the package name anywhere in either player
+        // format: no import, no require, no banner. If this token ever
+        // APPEARS, a real shared seam emerged (state-sharing semantics) —
+        // likewise a conscious re-baseline with the owner retirement decision.
+        for (const bundle of ['player.js', 'player.umd.cjs']) {
+            const text = readFileSync(resolve(distDir, bundle), 'utf8');
+            expect(
+                text,
+                `dist/${bundle} must not import/reference '@phlix/ui' while the duplication story stands (matched seam = re-baseline guard + census)`,
+            ).not.toContain('@phlix/ui');
+        }
+    });
+
+    it('no repo-side module imports BOTH published entries (split-state consumers)', () => {
+        // A file importing '@phlix/ui' AND '@phlix/ui/player' would ship the
+        // two-identities hazard live inside our own package surface (dev
+        // playgrounds included — they are copied by consumers as examples).
+        const violations: string[] = [];
+        for (const file of walkSourceFiles(resolve(root, 'src'))) {
+            const text = stripComments(readFileSync(file, 'utf8'));
+            if (BARE_ENTRY_IMPORT_RE.test(text) && PLAYER_ENTRY_IMPORT_RE.test(text)) {
+                violations.push(file.replace(root + '/', ''));
+            }
+        }
+        expect(
+            violations,
+            'no src/ module may import both @phlix/ui and @phlix/ui/player — the second import silently gets duplicate store state',
+        ).toEqual([]);
+    });
+
+    it('the duplication + retirement path stays acknowledged in the docs', () => {
+        const playerSource = readFileSync(resolve(root, 'src/player.ts'), 'utf8');
+        expect(playerSource).toContain('DUPPLICATION REALITY');
+        expect(playerSource).toContain('vite.player.config.ts');
+        // The guard's own name and the owner-call disposition must live in the
+        // header so the pinning cannot be severed doc-side without a red.
+        expect(playerSource, 'src/player.ts must record the S-ui-player-34 guard').toContain('S-ui-player-34');
+        expect(playerSource, 'src/player.ts must record the OWNER CALL retirement path').toContain('OWNER CALL');
+
+        const playerConfig = readFileSync(resolve(root, 'vite.player.config.ts'), 'utf8');
+        expect(playerConfig).toContain('DUAL-ENTRY MODULE-STATE CAVEAT');
+        // The aspirational external must STAY declared: deleting it from the
+        // external list without fixing the docs is the silent-semantics-change
+        // shape this guard exists for.
+        expect(playerConfig, 'the aspirational @phlix/ui external must stay declared').toMatch(
+            /external:\s*\[[^\]]*'@phlix\/ui'/,
+        );
     });
 });
