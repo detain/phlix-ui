@@ -5,7 +5,7 @@ import { t as r } from "./Select-BtlLAkMN.js";
 import { t as i } from "./Button-DTiNkl61.js";
 import { n as a, t as o } from "./Icon-55iG1rR7.js";
 import { a as s } from "./usePreferencesStore-CPsVEgRs.js";
-import { C as c, i as ee, n as l, r as te, t as u, w as ne } from "./DeviceSessionsPage-BjIAw_2i.js";
+import { C as c, i as ee, n as l, r as te, t as u, w as ne } from "./DeviceSessionsPage-CNbzjfli.js";
 import { t as re } from "./useToastStore-CxO_ppM8.js";
 import { t as d } from "./useMessages-DSxCHSss.js";
 import { t as ie } from "./useApiBase-DXTBY90j.js";
@@ -550,4 +550,4 @@ var de = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-BYzQl_SP.js.map
+//# sourceMappingURL=SettingsPage-dQLhR5KX.js.map

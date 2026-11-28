@@ -26,7 +26,9 @@
  *  3. **A failed save is disclosure, not drama.** `putFailed` drives one
  *     unobtrusive inline hint. Nothing rolls back, nothing repaints — the
  *     instant local apply (S86) stays exactly as it was; the next successful
- *     save clears the flag.
+ *     save for the current target clears the flag (the same `lastArmed`
+ *     predicate that gates the guard advance — a stale in-flight success
+ *     never silences a hint raised by a newer failure).
  *
  * Optimistic bookkeeping, stated honestly: `serverTheme` advances only on a
  * PUT that both carried the LATEST user value and succeeded — so the guard

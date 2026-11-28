@@ -14,7 +14,7 @@ import { n as k, r as he, t as ge } from "./useApiBase-DXTBY90j.js";
 import { i as _e, l as ve, o as ye, u as be } from "./shortcuts-95_qOsy3.js";
 import { t as xe } from "./NetworkHealthIndicator-Dmvyc3Ql.js";
 import { t as Se } from "./useToastStore-CxO_ppM8.js";
-import { C as Ce, E as we, S as Te, T as Ee, _ as De, a as Oe, b as ke, c as Ae, d as je, f as Me, g as Ne, h as Pe, i as Fe, l as Ie, m as Le, n as Re, o as ze, p as Be, r as Ve, s as He, t as Ue, u as We, v as Ge, w as Ke, x as qe, y as Je } from "./DeviceSessionsPage-BjIAw_2i.js";
+import { C as Ce, E as we, S as Te, T as Ee, _ as De, a as Oe, b as ke, c as Ae, d as je, f as Me, g as Ne, h as Pe, i as Fe, l as Ie, m as Le, n as Re, o as ze, p as Be, r as Ve, s as He, t as Ue, u as We, v as Ge, w as Ke, x as qe, y as Je } from "./DeviceSessionsPage-CNbzjfli.js";
 import { i as Ye, n as Xe, r as Ze, t as Qe } from "./Kbd-B47x87jw.js";
 import { a as $e, i as et, n as tt, o as nt, r as rt, t as it } from "./useLibrariesStore-BCVOomze.js";
 import { n as at, t as ot } from "./HomeRow-CC7AWTTf.js";
@@ -1405,7 +1405,7 @@ function Co(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-BYzQl_SP.js")
+			component: () => import("./SettingsPage-dQLhR5KX.js")
 		},
 		{
 			path: `${t}/explore`,

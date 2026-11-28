@@ -38,7 +38,9 @@ const PUT_DEBOUNCE_MS = 1000;
  *  3. **A failed save is disclosure, not drama.** `putFailed` drives one
  *     unobtrusive inline hint. Nothing rolls back, nothing repaints — the
  *     instant local apply (S86) stays exactly as it was; the next successful
- *     save clears the flag.
+ *     save for the current target clears the flag (the same `lastArmed`
+ *     predicate that gates the guard advance — a stale in-flight success
+ *     never silences a hint raised by a newer failure).
  *
  * Optimistic bookkeeping, stated honestly: `serverTheme` advances only on a
  * PUT that both carried the LATEST user value and succeeded — so the guard
@@ -115,8 +117,13 @@ export const useThemeSyncStore = defineStore('themeSync', () => {
       inflight += 1;
       void putThemeSetting(apiBase, value)
         .then(() => {
-          if (value === lastArmed) serverTheme.value = value;
-          putFailed.value = false;
+          // Bookkeeping belongs to the CURRENT target only: a stale in-flight
+          // success (the user moved on, and the newer save failed) must
+          // neither advance the guard nor silence the failure hint.
+          if (value === lastArmed) {
+            serverTheme.value = value;
+            putFailed.value = false;
+          }
         })
         .catch(() => {
           // A failed save changes NOTHING visible except the hint: the local

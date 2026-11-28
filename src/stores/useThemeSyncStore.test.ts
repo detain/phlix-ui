@@ -226,6 +226,61 @@ describe('queuePut — coalescing, echo guard, failure posture', () => {
     expect(sync.serverTheme).toBe('midnight');
   });
 
+  it('a stale in-flight success never silences a newer failed save (lastArmed gate)', async () => {
+    const { sync } = stores(true);
+    // Hand-controlled PUT outcomes: every PUT parks on a deferred so the test
+    // can order the two overlapping responses precisely (the existing router
+    // resolves immediately, which cannot stage a stale-success-after-fresh-fail).
+    type Deferred = { value: string; settle: (mode: 'ok' | 'fail') => void };
+    const deferred: Deferred[] = [];
+    const f = vi.fn((input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url.includes('/api/v1/users/me/settings') && method === 'PUT') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { theme?: string };
+        return new Promise<Response>((resolve, reject) => {
+          deferred.push({
+            value: String(body.theme),
+            settle: (mode) => (mode === 'ok' ? resolve(res({ settings: {} })) : reject(new Error('offline'))),
+          });
+        });
+      }
+      return Promise.reject(new Error(`unexpected ${method} ${url}`));
+    });
+    vi.stubGlobal('fetch', f);
+
+    vi.useFakeTimers();
+    sync.queuePut('', 'daylight'); // older intent
+    await vi.advanceTimersByTimeAsync(1500); // its PUT is now in flight
+    sync.queuePut('', 'midnight'); // newer intent wins the slot
+    await vi.advanceTimersByTimeAsync(1500); // its PUT is in flight too
+    expect(deferred.map((d) => d.value)).toEqual(['daylight', 'midnight']);
+
+    // The NEWER save fails: the hint is raised for the current target.
+    deferred[1].settle('fail');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sync.putFailed).toBe(true);
+
+    // The OLDER save succeeds afterwards: it corresponds to no live intent
+    // (lastArmed has moved on), so it must neither advance the loop guard nor
+    // clear the durable-failure hint raised by the newer failure (phlix-ui-shell-043).
+    deferred[0].settle('ok');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sync.serverTheme).toBeNull();
+    expect(sync.putFailed).toBe(true);
+
+    // The gate is not a deadlock: the next successful save FOR THE CURRENT
+    // TARGET clears the hint exactly like any other durable save.
+    sync.queuePut('', 'midnight');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(deferred).toHaveLength(3);
+    deferred[2].settle('ok');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sync.putFailed).toBe(false);
+    expect(sync.serverTheme).toBe('midnight');
+    vi.clearAllTimers();
+  });
+
   it('does nothing while signed out (an anonymous selection is local-only by definition)', async () => {
     const { sync } = stores(false);
     const r = router({});

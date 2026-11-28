@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-29)
+
+* phlix-ui-shell-043 (Low): `useThemeSyncStore`'s debounced-save success arm
+  cleared the `putFailed` disclosure hint unconditionally while advancing
+  `serverTheme` only under the `value === lastArmed` predicate — an older
+  in-flight save that succeeded AFTER a newer save had failed silenced the
+  durable-failure hint for a value the server never accepted. The success arm
+  now applies the same gate as the catch arm: both bookkeeping legs (guard
+  advance and hint clear) belong to the most recently armed target only.
+  `endSession()`'s explicit clear is untouched (intentional per the finding),
+  and the gate is not a deadlock: the pin proves the next successful save for
+  the current target still clears the hint. Law-3 docblock refined to state
+  the predicate. Red-first at the parent (one new test, the stale-success
+  assertion genuinely reddens on pre-fix code); mutation-revert of the guard
+  to clear-any-success convicts exactly that one test, zero collateral.
+  Dist: the store is shared by the settings/sessions chunks, so the rebuild
+  rotates the bundle graph — `phlix-ui.js`, `phlix-ui.umd.cjs`, the
+  `DeviceSessionsPage`/`SettingsPage` chunk renames and the store `.d.ts`
+  (docblock comment) move; `player.js` HELD (last moved at shell-28).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-28)
 
 * phlix-ui-shell-047 (Low): wire-supplied strings indexing plain Records now
