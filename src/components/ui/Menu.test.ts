@@ -7,6 +7,9 @@
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import Menu from './Menu.vue';
 import { nextTick, defineComponent, h } from 'vue';
 
@@ -393,5 +396,32 @@ describe('Menu', () => {
     expect(ids.every((id) => id !== '')).toBe(true);
     expect(new Set(ids).size).toBe(2);
     w.unmount();
+  });
+});
+
+/**
+ * CSS-contract pin (phlix-ui-design-044 / S-ui-design-36): the flipped-menu
+ * transition offset must use a COMPOUND selector. Vue's <Transition
+ * name="phlix-menu"> classes (phlix-menu-enter-from / phlix-menu-leave-to)
+ * land on the same teleported element that carries `is-flipped`, so the old
+ * space-combinator ancestor form was structurally unable to match — a dead
+ * rule jsdom never executes. Same source-structure read as
+ * Combobox.test.ts (the house precedent for this shape).
+ */
+describe('Menu — flipped transition offset uses a live selector (phlix-ui-design-044)', () => {
+  const menuCss = (() => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const sfc = readFileSync(join(here, 'Menu.vue'), 'utf8');
+    const style = sfc.match(/<style[^>]*>([\s\S]*?)<\/style>/);
+    if (!style) throw new Error('Menu.vue: no <style> block found');
+    return style[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  })();
+
+  it('carries the compound flipped enter-from/leave-to forms and no descendant form', () => {
+    // phlix-ui-design-044: transition classes land ON the `.is-flipped`
+    // element, so the compound selector is the only live shape.
+    expect(menuCss).toContain('.phlix-menu.is-flipped.phlix-menu-enter-from');
+    expect(menuCss).toContain('.phlix-menu.is-flipped.phlix-menu-leave-to');
+    expect(menuCss).not.toMatch(/\.phlix-menu\.is-flipped\s+\./);
   });
 });

@@ -364,8 +364,12 @@ onBeforeUnmount(() => {
   opacity: 0;
   transform: translateY(-4px);
 }
-.phlix-menu.is-flipped .phlix-menu-enter-from,
-.phlix-menu.is-flipped .phlix-menu-leave-to {
+/* phlix-ui-design-044 / S-ui-design-36: the Vue <Transition name="phlix-menu">
+   classes land on the SAME teleported element that carries `is-flipped`, so the
+   old ancestor-plus-descendant selector could never match — a dead rule. The
+   compound form below is the mandated live shape. */
+.phlix-menu.is-flipped.phlix-menu-enter-from,
+.phlix-menu.is-flipped.phlix-menu-leave-to {
   transform: translateY(4px);
 }
 
@@ -380,8 +384,8 @@ onBeforeUnmount(() => {
   .phlix-menu-leave-to {
     transform: none;
   }
-  .phlix-menu.is-flipped .phlix-menu-enter-from,
-  .phlix-menu.is-flipped .phlix-menu-leave-to {
+  .phlix-menu.is-flipped.phlix-menu-enter-from,
+  .phlix-menu.is-flipped.phlix-menu-leave-to {
     transform: none;
   }
 }

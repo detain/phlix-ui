@@ -8,6 +8,19 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — Menu flipped-transition rule moved to the compound selector form 2026-11-28 (S-ui-design-36)
+
+### Fixed
+- `Menu.vue` (phlix-ui-design-044, Low): the flipped open/close transform rules used an
+  ancestor-plus-descendant selector shape that could never match, because Vue's
+  `<Transition name="phlix-menu">` classes land on the SAME teleported element that
+  carries `is-flipped`. The rules now use the compound selector form
+  (`.phlix-menu.is-flipped.phlix-menu-enter-from` / `-leave-to`), in the base block and
+  the `prefers-reduced-motion` block alike. A CSS-contract pin in `Menu.test.ts` asserts
+  the compound forms are present and the old shape is gone (source-structure read, the
+  Combobox.test.ts house idiom). No behavior text changes for unflipped menus; `dist/`
+  rebuilt (chunk-hash rotation; `player.js` byte-held).
+
 ## Unreleased — The ui primitive barrel now exports Input and Card 2026-11-28 (S-ui-design-25)
 
 ### Added
