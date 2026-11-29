@@ -743,3 +743,59 @@ describe('Menu — teleported panel owns its layer under an outer trap (phlix-ui
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-design-030 / S-ui-design-24 — the widget side of the TV ring.
+ *
+ * tv.css keys the 10-foot focus ring on the roving-tabindex active marker
+ * (`.phlix-menu__item.is-active`), not on aria-activedescendant — measured:
+ * the spatial path never sets AAD on this component (tv.css docblock carries
+ * the grep evidence). These pins bind Menu to that contract: it must keep
+ * emitting exactly one is-active row whose tabindex follows activeIndex, and
+ * must not fork the ring into a component-local [data-tv] rule (the ring is
+ * token-owned; scoping to [data-tv] keeps non-TV surfaces zero-affected).
+ */
+describe('Menu — active-row marker feeds the TV focus ring (phlix-ui-design-030)', () => {
+  const menuSrc = (() => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    return readFileSync(join(here, 'Menu.vue'), 'utf8');
+  })();
+
+  it('binds .is-active + roving tabindex to the activeIndex (the selector tv.css keys the ring on)', () => {
+    expect(menuSrc).toContain("'is-active': i === activeIndex");
+    expect(menuSrc).toContain(':tabindex="i === activeIndex ? 0 : -1"');
+  });
+
+  it('ships no [data-tv] rule in its own stylesheet — the ring stays token-owned (negative pin)', () => {
+    // A component-local TV ring would fork the shared tokens out of tv.css and
+    // risk restyling any subtree a host marks data-tv; tv.css owns the ring.
+    const style = menuSrc.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+    expect(style).not.toContain('[data-tv]');
+  });
+
+  it('renders exactly one is-active/tabindex=0 row and ArrowDown moves the marker with it', async () => {
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const active0 = document.querySelectorAll('.phlix-menu__item.is-active');
+    expect(active0, 'open must mark exactly one row (the tv ring anchor)').toHaveLength(1);
+    expect(active0[0]?.getAttribute('tabindex')).toBe('0');
+    const menu = getMenuEl() as HTMLElement;
+    menu.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    );
+    await flushPromises();
+    await nextTick();
+    const active1 = document.querySelectorAll('.phlix-menu__item.is-active');
+    expect(active1, 'navigate must move the marker to exactly one row').toHaveLength(1);
+    expect(active1[0]?.getAttribute('tabindex')).toBe('0');
+    expect(active1[0]?.textContent).toContain('Unwatched');
+    expect(document.querySelectorAll('.phlix-menu__item[tabindex="0"]')).toHaveLength(1);
+    w.unmount();
+  });
+});

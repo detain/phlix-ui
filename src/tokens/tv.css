@@ -24,9 +24,22 @@
 /* High-contrast focus ring on PLAIN :focus. TVs have no pointer, so the
    `:focus-visible` heuristic (which suppresses the ring after a mouse click)
    would hide the cursor for D-pad navigation — show it on every focus instead.
-   `[data-focusable]` is the spatial-nav directive's tag (v-focusable). */
+   `[data-focusable]` is the spatial-nav directive's tag (v-focusable).
+
+   phlix-ui-design-030 / S-ui-design-24 — the active Menu option row must carry
+   THIS ring. Verified by grep before wiring (mechanism, not assumption): the
+   TV spatial path never sets aria-activedescendant — `useSpatialNav.ts` moves
+   REAL DOM focus (el.focus()) and `v-focusable` only tags data attributes; the
+   repo's AAD users are the combobox-pattern widgets (Select/Combobox/
+   CommandPalette), not this path. Menu.vue marks its referenced row with the
+   roving-tabindex class `.phlix-menu__item.is-active` (tabindex follows
+   activeIndex), so that selector joins the list below: ONE shared declaration
+   block makes ring-token divergence impossible, and everything stays scoped to
+   `[data-tv]` — non-TV surfaces are zero-affected (the component must not ship
+   its own [data-tv] rule; the ring is token-owned, pinned in Menu.test.ts). */
 [data-tv] :focus,
-[data-tv] [data-focusable]:focus {
+[data-tv] [data-focusable]:focus,
+[data-tv] .phlix-menu__item.is-active {
   outline: none;
   box-shadow:
     0 0 0 3px var(--accent, #f5a524),
