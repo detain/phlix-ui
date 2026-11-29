@@ -11,6 +11,8 @@ import { nextTick } from 'vue';
 import { setActivePinia, createPinia } from 'pinia';
 import MetricsPage from './MetricsPage.vue';
 import Button from '../../components/ui/Button.vue';
+import ServerSelector from '../../components/admin/ServerSelector.vue';
+import { useToastStore } from '../../stores/useToastStore';
 import type { ApiClient } from '../../api/client';
 
 // jsdom does not implement ResizeObserver — stub it globally so ApexCharts
@@ -242,6 +244,154 @@ describe('Admin MetricsPage', () => {
     await nextTick();
     // After load, header shows active connections
     expect(w.find('.metrics__snapshot').exists()).toBe(true);
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// phlix-ui-admin-010 — failure-streak gating + error-banner stability.
+// Additive-only companion to the seven layout tests above (their bodies are
+// untouched). The toast counter spies the shared useToastStore instance that
+// MetricsPage's setup() binds to (same active pinia), and fake timers drive
+// the component's real 5s/15s poll cadence from the outside — no reach into
+// script-setup internals.
+// ---------------------------------------------------------------------------
+
+const ENDPOINT = {
+  snapshot: '/api/v1/admin/metrics/snapshot',
+  history: '/api/v1/admin/metrics/history',
+  connections: '/api/v1/admin/metrics/connections',
+  routes: '/api/v1/admin/metrics/routes',
+  servers: '/api/v1/servers',
+} as const;
+
+/** Happy-path payload per endpoint; any other endpoint is a hard test error. */
+function okData(endpoint: string): { data: unknown } {
+  if (endpoint === ENDPOINT.snapshot) return { data: snapshot };
+  if (endpoint === ENDPOINT.history) return { data: [historyBucket] };
+  if (endpoint === ENDPOINT.connections) return { data: [connection] };
+  if (endpoint === ENDPOINT.routes) return { data: [route] };
+  if (endpoint === ENDPOINT.servers) return { data: [] };
+  throw new Error(`unexpected ${endpoint}`);
+}
+
+/** Spy the exact store instance the mounted component will use. */
+function spyErrorToasts() {
+  return vi.spyOn(useToastStore(), 'error').mockImplementation(() => 0);
+}
+
+describe('Admin MetricsPage failure-streak tolerance (phlix-ui-admin-010)', () => {
+  it('toasts a failing background poll exactly once per streak, not once per tick', async () => {
+    vi.useFakeTimers();
+    const error = spyErrorToasts();
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === ENDPOINT.connections) throw new Error('connections down');
+      return okData(endpoint);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith('connections down');
+
+    // Three more connections ticks (5s interval) inside a 15s advance — the
+    // pre-fix fetchers would have toasted once per tick, six sections deep.
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(w.text()).toContain('Couldn’t load connections'); // banner stays mounted
+    w.unmount();
+  });
+
+  it('a recovered poll cycle resets the streak so the next outage toasts again', async () => {
+    vi.useFakeTimers();
+    const error = spyErrorToasts();
+    let connectionsDown = true;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === ENDPOINT.connections && connectionsDown) throw new Error('connections down');
+      return okData(endpoint);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(1); // first failure of the outage announces itself
+
+    await vi.advanceTimersByTimeAsync(5_000); // second failure: silent
+    expect(error).toHaveBeenCalledTimes(1);
+
+    connectionsDown = false;
+    await vi.advanceTimersByTimeAsync(5_000); // recovery clears the last error, resets streak
+    expect(error).toHaveBeenCalledTimes(1);
+
+    connectionsDown = true;
+    await vi.advanceTimersByTimeAsync(5_000); // a NEW outage announces itself again
+    expect(error).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  it('keeps the inline error banner stable across consecutive failed ticks (no flicker)', async () => {
+    vi.useFakeTimers();
+    const error = spyErrorToasts();
+    const historyRejecters: Array<(reason: Error) => void> = [];
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === ENDPOINT.history) {
+        return new Promise<never>((_resolve, reject) => {
+          historyRejecters.push(reject);
+        });
+      }
+      return okData(endpoint);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(historyRejecters).toHaveLength(1);
+    historyRejecters[0](new Error('history down'));
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(w.text()).toContain('Couldn’t load bandwidth history');
+
+    // The second background attempt starts and is still IN FLIGHT when we
+    // look: the pre-fix fetcher nulled historyError at entry, so the banner
+    // had already blanked at this point (the flicker). It must stay mounted.
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(historyRejecters).toHaveLength(2);
+    await nextTick();
+    expect(w.text()).toContain('Couldn’t load bandwidth history');
+
+    historyRejecters[1](new Error('history down again'));
+    await flushPromises();
+    expect(w.text()).toContain('Couldn’t load bandwidth history');
+    expect(error).toHaveBeenCalledTimes(1); // still ONE toast across the whole streak
+    w.unmount();
+  });
+
+  it('user-triggered failures toast even mid-streak (manual arm)', async () => {
+    vi.useFakeTimers();
+    const error = spyErrorToasts();
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === ENDPOINT.history) throw new Error('history down');
+      if (endpoint.startsWith(`${ENDPOINT.servers}/`)) throw new Error('server info down');
+      return okData(endpoint);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(1); // background first-failure
+
+    await vi.advanceTimersByTimeAsync(15_000); // background retries: silent
+    expect(error).toHaveBeenCalledTimes(1);
+
+    // Picking a server is an interactive attempt — the answer must be seen.
+    const selector = w.findComponent(ServerSelector);
+    selector.vm.$emit('change', 'srv-1');
+    await flushPromises();
+    expect(error).toHaveBeenCalledWith('server info down');
+    expect(error).toHaveBeenCalledTimes(2);
+
+    selector.vm.$emit('change', 'srv-2'); // again mid serverInfo streak — manual still toasts
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(3);
+
+    // Retry button inside the bandwidth banner = manual refresh mid history streak.
+    await w.findComponent(Button).trigger('click');
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(4);
+    expect(error).toHaveBeenLastCalledWith('history down');
     w.unmount();
   });
 });

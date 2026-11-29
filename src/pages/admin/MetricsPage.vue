@@ -244,88 +244,150 @@ function methodTone(method: string): BadgeTone {
 // Fetchers
 // ---------------------------------------------------------------------------
 
-async function fetchSnapshot(): Promise<void> {
-  snapshotError.value = null;
+/**
+ * phlix-ui-admin-010 — background-poll failure discipline, adopted from the
+ * LogsPage UI-M18/CU-116 idiom (that file's `failureStreak` is the model):
+ *   • every fetcher counts its own CONSECUTIVE failures; a background tick
+ *     toasts only on the 0→1 transition of its streak, so a sustained backend
+ *     outage costs ONE toast per section instead of one toast per 5s/15s tick
+ *     (the old six-unconditional-toasters storm evicted the bounded UI-M18
+ *     stack and spammed the operator);
+ *   • a failed tick NEVER blanks the section's inline error banner: the
+ *     *Error refs are cleared on SUCCESS only. A poll attempt used to null
+ *     its own ref at entry and re-set it a request later, so the error
+ *     EmptyState unmounted and remounted every cycle — last-good data and
+ *     the error message now stay stable across failed ticks;
+ *   • user-triggered calls pass `manual = true` (the Retry buttons and the
+ *     server selector) and always toast — the operator asked, the answer must
+ *     be seen, matching LogsPage's manual arm.
+ * Success resets the streak, so the NEXT outage announces itself again.
+ */
+const failureStreak: Record<
+  'snapshot' | 'history' | 'connections' | 'routes' | 'servers' | 'serverInfo',
+  number
+> = {
+  snapshot: 0,
+  history: 0,
+  connections: 0,
+  routes: 0,
+  servers: 0,
+  serverInfo: 0,
+};
+
+async function fetchSnapshot(manual = false): Promise<void> {
   try {
     snapshot.value = await api.getSnapshot(60);
+    snapshotError.value = null;
+    failureStreak.snapshot = 0;
   } catch (e) {
     snapshotError.value = errMessage(e, 'Failed to load metrics snapshot.');
-    toasts.error(snapshotError.value);
+    if (manual || failureStreak.snapshot === 0) {
+      toasts.error(snapshotError.value);
+    }
+    failureStreak.snapshot++;
   } finally {
     loadingSnapshot.value = false;
   }
 }
 
-async function fetchHistory(): Promise<void> {
-  historyError.value = null;
+async function fetchHistory(manual = false): Promise<void> {
   try {
     history.value = await api.getHistory(60, 60);
+    historyError.value = null;
+    failureStreak.history = 0;
   } catch (e) {
     historyError.value = errMessage(e, 'Failed to load history.');
-    toasts.error(historyError.value);
+    if (manual || failureStreak.history === 0) {
+      toasts.error(historyError.value);
+    }
+    failureStreak.history++;
   } finally {
     loadingHistory.value = false;
   }
 }
 
-async function fetchConnections(): Promise<void> {
-  connectionsError.value = null;
+async function fetchConnections(manual = false): Promise<void> {
   try {
     connections.value = await api.getConnections(15);
+    connectionsError.value = null;
+    failureStreak.connections = 0;
   } catch (e) {
     connectionsError.value = errMessage(e, 'Failed to load connections.');
-    toasts.error(connectionsError.value);
+    if (manual || failureStreak.connections === 0) {
+      toasts.error(connectionsError.value);
+    }
+    failureStreak.connections++;
   } finally {
     loadingConnections.value = false;
   }
 }
 
-async function fetchRoutes(): Promise<void> {
-  routesError.value = null;
+async function fetchRoutes(manual = false): Promise<void> {
   try {
     routes.value = await api.getRoutes(15, 20);
+    routesError.value = null;
+    failureStreak.routes = 0;
   } catch (e) {
     routesError.value = errMessage(e, 'Failed to load routes.');
-    toasts.error(routesError.value);
+    if (manual || failureStreak.routes === 0) {
+      toasts.error(routesError.value);
+    }
+    failureStreak.routes++;
   } finally {
     loadingRoutes.value = false;
   }
 }
 
-async function fetchServers(): Promise<void> {
-  serversError.value = null;
+/** Mount-only lister (background path — first failure toasts naturally via the streak). */
+async function fetchServers(manual = false): Promise<void> {
   try {
     servers.value = await serversApi.listServers();
+    serversError.value = null;
+    failureStreak.servers = 0;
   } catch (e) {
     serversError.value = errMessage(e, 'Failed to load servers.');
-    toasts.error(serversError.value);
+    if (manual || failureStreak.servers === 0) {
+      toasts.error(serversError.value);
+    }
+    failureStreak.servers++;
   } finally {
     loadingServers.value = false;
   }
 }
 
-async function fetchServerInfo(id: string | null): Promise<void> {
-  serverInfoError.value = null;
+/**
+ * Server info is fetched solely from `handleServerChange` (a user gesture →
+ * manual arm), where every failure toasts; a hypothetical background caller
+ * would pass `manual = false` and get the same streak-gated silence as polls.
+ */
+async function fetchServerInfo(id: string | null, manual = false): Promise<void> {
   if (!id) {
     serverInfo.value = null;
+    serverInfoError.value = null;
+    failureStreak.serverInfo = 0;
     loadingServerInfo.value = false;
     return;
   }
   try {
     serverInfo.value = await serversApi.getServerInfo(id);
+    serverInfoError.value = null;
+    failureStreak.serverInfo = 0;
   } catch (e) {
     serverInfoError.value = errMessage(e, 'Failed to load server info.');
-    toasts.error(serverInfoError.value);
+    if (manual || failureStreak.serverInfo === 0) {
+      toasts.error(serverInfoError.value);
+    }
+    failureStreak.serverInfo++;
   } finally {
     loadingServerInfo.value = false;
   }
 }
 
-/** Watcher to re-fetch server info when the selected server changes. */
+/** Watcher to re-fetch server info when the selected server changes (user-triggered = manual). */
 function handleServerChange(id: string | null): void {
   selectedServerId.value = id;
   loadingServerInfo.value = true;
-  void fetchServerInfo(id);
+  void fetchServerInfo(id, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -484,7 +546,7 @@ const gridDefaults = {
           :description="historyError"
         >
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState
@@ -524,7 +586,7 @@ const gridDefaults = {
           :description="historyError"
         >
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState v-else-if="history.length === 0" icon="speed" title="No latency data yet" />
@@ -559,7 +621,7 @@ const gridDefaults = {
           :description="historyError"
         >
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState
@@ -601,7 +663,7 @@ const gridDefaults = {
           :description="connectionsError"
         >
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchConnections">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchConnections(true)">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState
@@ -665,7 +727,7 @@ const gridDefaults = {
           :description="routesError"
         >
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchRoutes">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchRoutes(true)">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState v-else-if="routes.length === 0" icon="speed" title="No route data yet" />

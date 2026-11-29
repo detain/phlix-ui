@@ -1893,7 +1893,7 @@ var jo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "metrics",
 	label: "Server Traffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-wYfrkpvu.js").then((e) => e.t)
+	component: () => import("./MetricsPage-CiKYvsU0.js").then((e) => e.t)
 }, ps = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
