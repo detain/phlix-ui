@@ -23,6 +23,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useMessages } from '../../composables/useMessages';
+import { layerFocusDepth, useTeleportTrapZone } from './useFocusTrap';
 
 const { t } = useMessages();
 
@@ -209,11 +210,22 @@ function onMenuKeydown(e: KeyboardEvent) {
       e.preventDefault();
       closeMenu();
       break;
-    case 'Tab':
+    case 'Tab': {
+      if (layerFocusDepth() > 1) {
+        // phlix-ui-design-009: under an outer trap the panel owns its layer —
+        // Tab cycles WITHIN the menu instead of leaving. The trap-zone seam
+        // keeps the outer trap CU-106-gate silent, so the page-level leave
+        // below would strand focus in a closed panel on an unhandled Tab.
+        e.preventDefault();
+        navigate(e.shiftKey ? -1 : 1);
+        nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.focus());
+        break;
+      }
       // phlix-ui-design-017: Tab must leave, not refocus the trigger — no
       // preventDefault, no forced refocus; focus proceeds in document order.
       closeMenu(false);
       break;
+    }
   }
 }
 
@@ -240,6 +252,14 @@ watch(isOpen, (v) => {
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointer, true);
 });
+
+// phlix-ui-design-009: the list teleports to <body>, escaping the
+// [data-focus-trap] subtree of any Modal/Sheet that hosts the trigger. The
+// zero-weight trap-zone seam marks the panel and holds one layer slot while
+// open — outer traps gate silent (no Tab yank, no Escape hijack) and the
+// spatial engine's trap-scope routing sees the panel instead of the page
+// behind it. The panel itself never moves focus (phlix-ui-design-017 law).
+useTeleportTrapZone(menuEl, isOpen);
 </script>
 
 <template>

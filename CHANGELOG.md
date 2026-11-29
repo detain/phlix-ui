@@ -8,6 +8,40 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-07)
+
+* phlix-ui-design-009 (HIGH): teleported panels escaped trap containment.
+  Menu's `<Teleport to="body">` list (and any future body-mounted panel)
+  leaves the DOM subtree of the `[data-focus-trap]` surface that opened it,
+  so an outer Modal trap's Tab-wrap saw it as "outside" — measured at anchor:
+  Tab on a focused menu item pulled focus onto the Modal's close button while
+  the menu also self-closed, Escape collapsed BOTH layers, and the spatial
+  engine's `closest('[data-focus-trap]')` scope resolution (S-02) missed the
+  panel entirely, letting arrows walk the page behind the modal. Cure
+  (trap/ownership layer): new `useTeleportTrapZone(container, active)` seam in
+  `useFocusTrap.ts` gives a teleported panel the IDENTITY of a trap layer
+  without the WEIGHT — one slot on the shared focus-layer stack (outer traps
+  then CU-106-gate silent: a key belongs to the top layer alone) plus the
+  `[data-focus-trap]` mark (spatial trap-scope routing then includes the panel
+  and excludes background nodes). The seam never installs a keydown listener,
+  never locks scroll, and never moves focus — engage or release (the
+  design-017 no-yank law holds: zero new user-facing strings, zero i18n keys).
+  Menu's Tab branch becomes context-gated: under an outer trap (depth > 1) it
+  cycles WITHIN the panel; standalone (depth === 1) the design-017 page-leave
+  path runs byte-identically, keeping the S-15 pins exact. `HelpPopover`
+  already carries a full trap, so its containment legs accumulate as
+  EXPECTED-PASS guards with zero widget change; `useSpatialNav.ts` is
+  unchanged — the data-attribute mark plus S-02's existing scope resolution
+  IS the containment filter, and the public `move(dir)` page path stays
+  byte-identical. Trap-release internals refactor to a shared
+  `popHandleAndRestoreAbove()` used by both flows (behavior byte-identical;
+  S-10 close-contract / S-16 CSS-hidden / S-02 trap-scope trio re-verified
+  green). `dist/**` rebuilt from this source in this toolchain — `style.css`
+  moves only via Menu.vue's scoped-style `data-v-*` id rotation; the committed
+  pre-build dist was already irreproducible here (a pristine-anchor control
+  build re-names the same chunk cohort), so the shipped tree is now
+  src-consistent and deterministic (two builds byte-identical).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-02)
 
 * phlix-ui-design-002 (CRITICAL): arrow keys were a dead zone inside every

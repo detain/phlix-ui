@@ -5,14 +5,15 @@
  * @license MIT
  */
 
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import Menu from './Menu.vue';
 import Modal from './Modal.vue';
-import { nextTick, defineComponent, h } from 'vue';
+import { nextTick, defineComponent, h, ref } from 'vue';
+import { layerFocusDepth, clearLayerFocus } from './useFocusTrap';
 
 const items = [
   { label: 'Watched' },
@@ -578,6 +579,167 @@ describe('Menu — Tab leaves, Escape/click-outside restore the trigger (phlix-u
     await nextTick();
     expect(getMenuEl()).toBeNull();
     expect(document.activeElement).toBe(triggerBtn);
+    w.unmount();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui-design-009 (S-ui-design-07): a Menu teleported to <body> escapes
+// the [data-focus-trap] subtree of any Modal hosting it. Measured at anchor
+// b81acbc5 (probe ud07b-probe.test.ts): Tab on a focused item with the Modal
+// trap live → defaultPrevented TRUE and focus YANKED to .phlix-modal__close
+// (panel also self-closed via its own design-017 leave path); Escape collapsed
+// BOTH layers; layerFocusDepth() stayed 0 with the panel open, so the spatial
+// engine resolved no trap scope and arrows walked the page BEHIND the modal.
+// Cure: a zero-weight trap-zone seam (useTeleportTrapZone) marks the panel and
+// occupies a layer while open; Tab then cycles within the panel ONLY under an
+// outer trap (depth > 1) — the page-context design-017 leave semantics are
+// byte-identical (depth === 1 falls through to the original branch).
+// ─────────────────────────────────────────────────────────────────────────
+describe('Menu — teleported panel owns its layer under an outer trap (phlix-ui-design-009)', () => {
+  beforeEach(() => {
+    clearLayerFocus();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.style.overflow = '';
+    clearLayerFocus();
+  });
+
+  function mountModalMenu() {
+    const modalOpen = ref(true);
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h(
+            Modal,
+            {
+              modelValue: modalOpen.value,
+              'onUpdate:modelValue': (v: unknown) => {
+                modalOpen.value = v as boolean;
+              },
+            },
+            {
+              default: () =>
+                h(Menu, { items }, { default: () => h('button', 'Trigger') }),
+            },
+          );
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return { w, modalOpen };
+  }
+
+  async function openNestedMenu() {
+    const ctx = mountModalMenu();
+    await flushPromises();
+    await nextTick();
+    await nextTick();
+    (document.body.querySelector('.phlix-menu') as HTMLElement).click();
+    await flushPromises();
+    await nextTick();
+    return ctx;
+  }
+
+  it('Tab inside a Modal cycles WITHIN the panel — no yank, no self-close [RED-AT-ANCHOR]', async () => {
+    const { w, modalOpen } = await openNestedMenu();
+    const menu = getMenuEl();
+    expect(menu, 'nested menu should be open').not.toBeNull();
+    const evt = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    (menu as HTMLElement).dispatchEvent(evt);
+    await flushPromises();
+    await nextTick();
+    expect(evt.defaultPrevented).toBe(true);
+    const still = getMenuEl();
+    expect(
+      still,
+      'outer Modal trap must not yank focus out and the panel must not self-close on Tab under an outer trap',
+    ).not.toBeNull();
+    expect(still!.contains(document.activeElement as Node)).toBe(true);
+    expect((document.activeElement as HTMLElement).textContent?.trim()).toBe(
+      'Unwatched',
+    );
+    expect(modalOpen.value).toBe(true);
+    w.unmount();
+  });
+
+  it('Shift+Tab from the first item wraps to the last ENABLED item [RED-AT-ANCHOR]', async () => {
+    const { w } = await openNestedMenu();
+    const menu = getMenuEl();
+    expect(menu, 'nested menu should be open').not.toBeNull();
+    (menu as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await flushPromises();
+    await nextTick();
+    const still = getMenuEl();
+    expect(still, 'panel must stay open on Shift+Tab under an outer trap').not.toBeNull();
+    expect((document.activeElement as HTMLElement).textContent?.trim()).toBe(
+      'Remove',
+    );
+    w.unmount();
+  });
+
+  it('Escape closes ONLY the menu — Modal stays open, focus lands on the trigger [RED-AT-ANCHOR]', async () => {
+    const { w, modalOpen } = await openNestedMenu();
+    const menu = getMenuEl();
+    expect(menu, 'nested menu should be open').not.toBeNull();
+    const triggerBtn = document.querySelector('.phlix-menu button') as HTMLElement;
+    const evt = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    menu!.dispatchEvent(evt);
+    await flushPromises();
+    await nextTick();
+    expect(evt.defaultPrevented).toBe(true);
+    expect(getMenuEl()).toBeNull();
+    expect(
+      modalOpen.value,
+      'outer Modal must survive Escape while the teleported menu is open',
+    ).toBe(true);
+    expect(document.body.querySelector('.phlix-modal__panel')).not.toBeNull();
+    expect(document.activeElement).toBe(triggerBtn);
+    w.unmount();
+  });
+
+  it('standalone: the zone occupies one layer; Tab still LEAVES via the page path [RED-AT-ANCHOR depth leg]', async () => {
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    expect(layerFocusDepth()).toBe(0);
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    expect(layerFocusDepth(), 'open panel must occupy exactly one trap layer').toBe(1);
+    const menu = getMenuEl() as HTMLElement;
+    const evt = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    menu.dispatchEvent(evt);
+    await flushPromises();
+    await nextTick();
+    expect(
+      evt.defaultPrevented,
+      'page-context Tab must stay uncancelled (design-017 leave law, S-15 pin)',
+    ).toBe(false);
+    expect(getMenuEl()).toBeNull();
+    expect(layerFocusDepth(), 'zone must release with the panel').toBe(0);
     w.unmount();
   });
 });

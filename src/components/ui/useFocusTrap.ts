@@ -159,6 +159,24 @@ function innermostLiveTrapHandle(): TrapHandle | null {
 }
 
 /**
+ * Remove `handle` from the shared layer stack wherever it sits, restoring every
+ * slot above it untouched. LIFO fast path: mine is on top. Non-LIFO (an outer
+ * layer releasing under a still-open inner one): pop & stash until my slot is
+ * found, then re-push the inner slots in order — pop/push/depth are the whole
+ * vocabulary here. Shared by trap `removeMyLayer` and the teleport trap-zone
+ * seam below (phlix-ui-design-009) so both flows cannot drift.
+ */
+function popHandleAndRestoreAbove(handle: TrapHandle | null): void {
+  const held: unknown[] = [];
+  while (layerStack.depth() > 0) {
+    const top = layerStack.pop();
+    if (top === handle) break;
+    held.push(top);
+  }
+  for (let i = held.length - 1; i >= 0; i--) layerStack.push(held[i]);
+}
+
+/**
  * Focus-trap + scroll-lock + Escape for overlay surfaces (Modal/Sheet, R0.4d).
  *
  * While `active`, it: remembers the previously-focused element, optionally locks
@@ -204,16 +222,7 @@ export function useFocusTrap(
     if (!layerPushed) return;
     layerPushed = false;
     if (myHandle !== null) liveTrapHandles.delete(myHandle);
-    // LIFO fast path: mine is on top. Non-LIFO (outer layer closing under a
-    // still-open inner one): pop & stash until my slot is found, then re-push
-    // the inner slots untouched — pop/push/depth are the whole vocabulary here.
-    const held: unknown[] = [];
-    while (layerStack.depth() > 0) {
-      const top = layerStack.pop();
-      if (top === myHandle) break;
-      held.push(top);
-    }
-    for (let i = held.length - 1; i >= 0; i--) layerStack.push(held[i]);
+    popHandleAndRestoreAbove(myHandle);
   }
 
   function focusables(): HTMLElement[] {
@@ -343,4 +352,69 @@ export function useFocusTrap(
     // without stealing focus (pre-existing posture — restore stays close-only).
     removeMyLayer();
   });
+}
+
+/**
+ * Trap-ZONE seam for teleported panels (phlix-ui-design-009, S-ui-design-07).
+ *
+ * A `<Teleport to="body">` panel (Menu's list, any future mount point) leaves
+ * the DOM subtree of the `[data-focus-trap]` surface that opened it. Two
+ * consequences, both measured at anchor:
+ *  - an outer trap's Tab-wrap (`!container.contains(activeElement)` → pull-in)
+ *    treats the mounted panel as "outside" and yanks focus onto its own first
+ *    focusable while the panel is OPEN; and its Escape/Tab capture runs before
+ *    the panel's own handler, so one key collapses BOTH layers;
+ *  - the spatial engine resolves trap scope via
+ *    `closest('[data-focus-trap]')` (S-02), which teleported nodes miss — so
+ *    arrows walk the page BEHIND the modal hosting the panel.
+ *
+ * This seam gives such a panel the IDENTITY of a trap layer without the
+ * WEIGHT: while `active`, it occupies one slot on the shared focus-layer stack
+ * (outer traps then CU-106-gate themselves silent — a key belongs to the TOP
+ * layer alone) and marks the container `[data-focus-trap]` so trap-scope
+ * spatial routing includes it. It never installs a keydown listener, never
+ * locks scroll, and NEVER moves focus — not on engage, not on release
+ * (phlix-ui-design-017: closing a menu must not yank). Key handling and
+ * refocus stay entirely the widget's own contract.
+ */
+export function useTeleportTrapZone(
+  container: Ref<HTMLElement | null>,
+  active: Ref<boolean>,
+): void {
+  let myHandle: TrapHandle | null = null;
+  let zoneEl: HTMLElement | null = null;
+
+  function engage() {
+    if (myHandle !== null) return;
+    myHandle = { opener: document.activeElement as HTMLElement | null, container };
+    layerStack.push(myHandle);
+    liveTrapHandles.add(myHandle);
+    const el = container.value;
+    if (el) {
+      zoneEl = el;
+      el.setAttribute('data-focus-trap', '');
+    }
+    // v-if/Teleport mount timing: re-assert on the post-flush tick, mirroring
+    // trap activate()'s nextTick re-assert, so a container swapped between the
+    // open transition and commit still carries the mark.
+    nextTick(() => {
+      if (myHandle === null) return;
+      const cur = container.value ?? zoneEl;
+      if (cur) {
+        zoneEl = cur;
+        cur.setAttribute('data-focus-trap', '');
+      }
+    });
+  }
+
+  function release() {
+    (zoneEl ?? container.value)?.removeAttribute('data-focus-trap');
+    zoneEl = null;
+    if (myHandle !== null) liveTrapHandles.delete(myHandle);
+    popHandleAndRestoreAbove(myHandle);
+    myHandle = null;
+  }
+
+  watch(active, (v) => (v ? engage() : release()), { immediate: true });
+  onBeforeUnmount(release);
 }

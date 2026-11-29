@@ -6,12 +6,15 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { useSpatialNav } from './useSpatialNav';
 import { sharedLayerFocusStack } from './layerFocusStack';
 import { focusable, focusableRegistry } from '../directives/focusable';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
+import Menu from '../components/ui/Menu.vue';
+import Modal from '../components/ui/Modal.vue';
+import HelpPopover from '../components/ui/HelpPopover.vue';
 
 function stubRect(el: HTMLElement, x: number, y: number, w = 50, h = 50) {
   el.getBoundingClientRect = () =>
@@ -323,5 +326,136 @@ describe('S-ui-design-02 — focus trap ⇄ spatial engine key routing (phlix-ui
     expect(closed).toEqual([false]); // house order law: confirm first, close last
 
     w.unmount();
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * phlix-ui-design-009 / S-ui-design-07 — TELEPORTED-PANEL CONTAINMENT in the
+ * spatial map. A Menu/HelpPopover panel is Teleport-ed to <body>, OUTSIDE the
+ * [data-focus-trap] subtree that opened it. Without a trap mark on the panel
+ * itself, the engine's :208-211 resolution finds NO scope for a focused panel
+ * item: the candidate pool falls back to the whole-page registry and an arrow
+ * can land on content BEHIND the mounted overlay. The cure rides the seam
+ * from useFocusTrap.ts (useTeleportTrapZone): the mounted panel carries
+ * [data-focus-trap], so `closest` scopes the pool to the panel and the page
+ * behind can never win. The engine needs zero new logic — this block is the
+ * proof. jsdom-honesty: the panel items are stubbed into a vertical column
+ * (jsdom lays nothing out); the containment claim rides on the SCOPED POOL —
+ * the background buttons live outside the panel subtree and are simply never
+ * candidates — not on any particular geometric winner.
+ * ------------------------------------------------------------------------- */
+
+describe('S-ui-design-07 — teleported panel containment in the spatial map (phlix-ui-design-009)', () => {
+  // Same cross-test hygiene as the S-02 block above: red pins throw before
+  // their own cleanup; DEAD registry nodes keep stubbed rects and turn real
+  // convictions into order-dependent false greens.
+  const menuItems = [
+    { label: 'Watched' },
+    { label: 'Unwatched' },
+    { label: 'Refresh', disabled: true },
+    { label: 'Remove', danger: true },
+  ];
+
+  beforeEach(() => focusableRegistry.clear());
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.style.overflow = '';
+    sharedLayerFocusStack.clear();
+  });
+
+  /** Page-behind pair: bgA is the registry-order fallback origin, bgB sits
+   *  LEFT of everything — at the anchor it is exactly where the escape lands. */
+  function mountEngineWithBackground(onEdge: (d: string) => void) {
+    const Host = defineComponent({
+      setup() {
+        useSpatialNav({ enabled: true, onEdge });
+        return () => h('div');
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    const bgA = document.createElement('button');
+    const bgB = document.createElement('button');
+    document.body.append(bgA, bgB);
+    focusableRegistry.add(bgA);
+    focusableRegistry.add(bgB);
+    stubRect(bgA, 0, 0);
+    stubRect(bgB, -200, 0);
+    return { w, bgA, bgB };
+  }
+
+  it('phlix-ui-design-009(a): ArrowLeft from a modal-hosted Menu item never lands on the page behind [RED-AT-ANCHOR]', async () => {
+    const onEdge = vi.fn();
+    const { w: ew, bgB } = mountEngineWithBackground(onEdge);
+    // Modal (its own trap active) with a Menu in the slot — the Menu panel
+    // teleports to <body>, outside the modal subtree: design-009 verbatim.
+    const modalOpen = ref(true);
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h(
+            Modal,
+            {
+              modelValue: modalOpen.value,
+              'onUpdate:modelValue': (v: boolean) => (modalOpen.value = v),
+            },
+            { default: () => h(Menu, { items: menuItems }) },
+          );
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await nextTick();
+    (document.body.querySelector('.phlix-menu') as HTMLElement).click();
+    await flushPromises();
+    await nextTick();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu, 'menu mounted by now').not.toBeNull();
+    const watched = menu.querySelector<HTMLElement>('[role="menuitem"]')!;
+    expect(watched.getAttribute('tabindex')).toBe('0'); // openMenu roved focus target
+    stubRect(watched, 0, 500); // column geometry, jsdom-honesty stand-in
+    watched.focus();
+
+    fireKeyAt('ArrowLeft', watched);
+
+    // The anchor truth (measured probe): focus jumped to bgB — page BEHIND the
+    // mounted teleported panel. The cure scopes the pool to the panel:
+    // nothing lives left of x=0 inside it → an edge, never a background win.
+    expect(document.activeElement).not.toBe(bgB);
+    expect(menu.contains(document.activeElement)).toBe(true);
+    expect(onEdge).toHaveBeenCalledWith('left');
+    expect(modalOpen.value).toBe(true); // the containment cure changes no layer state
+    w.unmount();
+    ew.unmount();
+  });
+
+  it('phlix-ui-design-009(b): HelpPopover panel containment — accumulation guard [EXPECTED-PASS-AT-ANCHOR]', async () => {
+    const onEdge = vi.fn();
+    const { w: ew, bgB } = mountEngineWithBackground(onEdge);
+    const w = mount(HelpPopover, {
+      props: { helpText: 'Explain it', title: 'Help' },
+      attachTo: document.body,
+    });
+    (document.body.querySelector('.phlix-help-popover__trigger') as HTMLElement).click();
+    await flushPromises();
+    await nextTick();
+    await nextTick(); // trap activate re-assert (HelpPopover owns a FULL trap)
+    const panel = document.querySelector<HTMLElement>('.phlix-help-popover__panel')!;
+    expect(panel).not.toBeNull();
+    expect(panel.hasAttribute('data-focus-trap'), 'popover panel is a live trap scope').toBe(true);
+    const closeBtn = panel.querySelector<HTMLElement>('.phlix-help-popover__close button, .phlix-help-popover__close')!;
+    closeBtn.focus();
+
+    fireKeyAt('ArrowLeft', closeBtn);
+
+    // If the panel ever LOSES its trap mark, this pin reddens exactly like
+    // 009(a) reddens today: unscoped pool → bgB wins. It is green at the
+    // anchor because HelpPopover already mounts a full useFocusTrap — the
+    // accumulation leg proving design-009 containment holds for BOTH
+    // teleported surfaces named in the finding.
+    expect(document.activeElement).not.toBe(bgB);
+    expect(panel.contains(document.activeElement)).toBe(true);
+    w.unmount();
+    ew.unmount();
   });
 });

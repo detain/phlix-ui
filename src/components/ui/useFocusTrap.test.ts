@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { useFocusTrap, layerFocusDepth, clearLayerFocus } from './useFocusTrap';
+import { useFocusTrap, layerFocusDepth, clearLayerFocus, useTeleportTrapZone } from './useFocusTrap';
 import { focusableRegistry } from '../../directives/focusable';
 import Modal from './Modal.vue';
 
@@ -869,5 +869,129 @@ describe('focusables — CSS-hidden controls excluded (phlix-ui-design-018)', ()
     expect(document.activeElement).toBe(s1);
     inner.w.unmount();
     outer.w.unmount();
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * phlix-ui-design-009 / S-ui-design-07 — the TRAP-ZONE seam. A teleported
+ * panel (Menu list, HelpPopover body) lives OUTSIDE the DOM subtree of the
+ * trap that opened it, yet must OWN its focus layer: the outer trap's Tab-wrap
+ * must not yank focus out of the buried panel and its capture-phase Escape
+ * must not collapse the modal underneath an open panel. The seam grants trap
+ * IDENTITY without trap weight: one real layer-stack slot + the
+ * [data-focus-trap] mark — NO keydown listener, NO scroll lock, and NO focus
+ * operations, ever (phlix-ui-design-017 law: a zone close must not yank).
+ * While the zone is the top layer, the outer trap's CU-106 gate falls silent
+ * and the spatial engine scopes its candidate pool to the panel subtree.
+ * NOTE [RED-AT-ANCHOR: seam not exported] — at the anchor this whole block
+ * reddens as a module load error; the behavioral anchor truths ride on the
+ * Menu.test.ts design-009 pins (probe-measured: yank to .phlix-modal__close +
+ * two-layer Escape collapse + ArrowLeft landing on a background button).
+ * ------------------------------------------------------------------------- */
+
+describe('teleport trap zone seam (phlix-ui-design-009)', () => {
+  function makeZoneHarness(startZone = false) {
+    const zoneActive = ref(startZone);
+    const escapeCalls: number[] = [];
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null);
+        const zone = ref<HTMLElement | null>(null);
+        const trapActive = ref(true);
+        useFocusTrap(container, trapActive, {
+          lockScroll: false,
+          onEscape: () => {
+            escapeCalls.push(1);
+            return true;
+          },
+        });
+        useTeleportTrapZone(zone, zoneActive);
+        return () =>
+          h('div', { class: 'root' }, [
+            h('div', { ref: container, class: 'outer-trap' }, [
+              h('button', { class: 'oa' }, 'a'),
+              h('button', { class: 'ob' }, 'b'),
+            ]),
+            // Deliberately NOT inside .outer-trap: stands in for a
+            // Teleport-to-body panel — the same containment shape production
+            // mounts (jsdom-honesty: same-component sibling, not a real body
+            // teleport; every assertion below only depends on containment).
+            h('div', { ref: zone, class: 'zone-panel' }, [h('button', { class: 'z1' }, 'z1')]),
+          ]);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return {
+      w,
+      zoneActive,
+      escapeCalls,
+      panel: () => w.find('.zone-panel').element as HTMLElement,
+      z1: () => w.find('.z1').element as HTMLElement,
+      oa: () => w.find('.oa').element as HTMLElement,
+    };
+  }
+
+  beforeEach(() => clearLayerFocus());
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.style.overflow = '';
+    focusableRegistry.clear();
+    clearLayerFocus();
+  });
+
+  it('marks the zone panel [data-focus-trap] and holds exactly one stack slot while active', async () => {
+    const { w, zoneActive, panel } = makeZoneHarness(false);
+    await nextTick();
+    await nextTick(); // outer trap activate re-assert
+    expect(layerFocusDepth()).toBe(1); // outer trap only
+    expect(panel().hasAttribute('data-focus-trap')).toBe(false);
+    zoneActive.value = true;
+    await nextTick();
+    await nextTick(); // zone re-assert once the ref is bound
+    expect(panel().hasAttribute('data-focus-trap'), 'spatial-scope seam for the panel').toBe(true);
+    expect(layerFocusDepth()).toBe(2);
+    zoneActive.value = false;
+    await nextTick();
+    expect(layerFocusDepth()).toBe(1);
+    expect(panel().hasAttribute('data-focus-trap')).toBe(false);
+    w.unmount();
+  });
+
+  it('while the zone is top, the outer trap stays silent on Tab/Escape (CU-106 gate)', async () => {
+    const { w, z1, escapeCalls } = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    z1().focus();
+    expect(document.activeElement).toBe(z1());
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    z1().dispatchEvent(tab);
+    expect(tab.defaultPrevented, 'Tab inside a live zone belongs to the panel, not the burying trap').toBe(false);
+    expect(document.activeElement).toBe(z1());
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    z1().dispatchEvent(esc);
+    expect(escapeCalls, 'outer onEscape must not fire while a zone owns the top layer').toEqual([]);
+    expect(esc.defaultPrevented).toBe(false);
+    w.unmount();
+  });
+
+  it('zone release never moves focus; the outer trap resumes owning Tab and Escape', async () => {
+    const { w, zoneActive, z1, oa, escapeCalls } = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    z1().focus();
+    zoneActive.value = false;
+    await nextTick();
+    expect(document.activeElement, 'design-017 law: a zone close must never yank focus').toBe(z1());
+    // Outer trap is top again: Tab with focus OUTSIDE its container takes the
+    // pre-existing pull-in wrap path (:251-253), Escape reaches onEscape.
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    z1().dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(oa());
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    z1().dispatchEvent(esc);
+    expect(escapeCalls.length).toBe(1);
+    expect(esc.defaultPrevented).toBe(true);
+    w.unmount();
   });
 });
