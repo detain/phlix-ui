@@ -1572,3 +1572,102 @@ describe('MediaCard — NEW badge through the catalog (S-ui-design-23 / design-0
     expect(mountNew({ media: { new: 'Neu' } }).find('.media-card__badge--new').text()).toBe('Neu');
   });
 });
+
+/**
+ * S-ui-design-38 (phlix-ui-design-046 + phlix-ui-design-047) — MediaCard perf.
+ *
+ * design-046: the poster load settled with `filter: blur(12px) -> blur(0)`
+ *   animated via the transition. Animating `filter` re-rasterises the blurred
+ *   layer on EVERY frame of the transition on every visible card — pure GPU
+ *   cost on the lowest-end estate webviews (tizen/roku-adjacent). The rule
+ *   already crossfades (`opacity: 0 -> 1` over --dur-slow) and the LQIP
+ *   `::before` gradient sits beneath, so the blur never adds a perceivable
+ *   stage: the cure removes the filter mechanism entirely and the opacity
+ *   crossfade remains.
+ * design-047: `backdrop-filter: blur(8px)` sat on the BASE `.media-card__badge`
+ *   rule, so it bound every badge variant — including the OPAQUE --new badge
+ *   (solid --accent background), where blurring what lies behind a fully
+ *   opaque fill can never change a pixel: wasted compositor work. Cure scopes
+ *   the blur to the translucent glass variant only (--quality rests on
+ *   --surface-glass-strong, an rgba fill, where the blur is load-bearing).
+ *
+ * Source-level pins are the ratified convicting shape: jsdom does not resolve
+ * scoped SFC <style> (full probe note in FilterBar.test.ts, S-ui-design-21;
+ * same-file precedent: the S20 cardCss extractor below). Rule bodies are
+ * parsed from the comment-stripped <style> text; whole-file "contains"
+ * shortcuts would be vacuous, so every assertion binds a SPECIFIC selector.
+ */
+describe('MediaCard — opacity poster crossfade, no animating filter (S-ui-design-38 / design-046)', () => {
+  const cardCss: string = (() => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'MediaCard.vue'), 'utf8');
+    const style = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    return style.replace(/\/\*[\s\S]*?\*\//g, '');
+  })();
+
+  /** Base `.media-card__img { … }` resting rule body (the `.is-loaded` and
+   *  compound twins cannot match: `img` must be followed by whitespace+`{`). */
+  const imgRule = /(?<![\w.-])\.media-card__img\s*\{([^}]*)\}/.exec(cardCss);
+  /** First (bare) `.media-card__img.is-loaded { … }` rule body — precedes the
+   *  `.media-card:focus-within` / `:hover` compound twins in source order. */
+  const loadedRule = /(?<![\w.-])\.media-card__img\.is-loaded\s*\{([^}]*)\}/.exec(cardCss);
+
+  it('resting poster carries the opacity start state (the crossfade survives)', () => {
+    expect(imgRule).not.toBeNull();
+    expect(imgRule![1]).toMatch(/opacity:\s*0\s*;/);
+  });
+
+  it('poster transition names opacity — the crossfade is the settle mechanism', () => {
+    expect(imgRule![1]).toMatch(/transition:[^;]*\bopacity\b/);
+  });
+
+  it('resting poster rule declares NO filter (blur-in mechanism removed)', () => {
+    expect(imgRule![1]).not.toMatch(/(?<![-\w])filter\s*:/);
+  });
+
+  it('loaded rule settles to opacity: 1 and declares NO filter', () => {
+    expect(loadedRule).not.toBeNull();
+    expect(loadedRule![1]).toMatch(/opacity:\s*1\s*;/);
+    expect(loadedRule![1]).not.toMatch(/(?<![-\w])filter\s*:/);
+  });
+
+  it('no filter: blur( declaration anywhere in the component (transition or keyframe)', () => {
+    expect(cardCss).not.toMatch(/(?<![-\w])filter:\s*blur\(/);
+  });
+});
+
+describe('MediaCard — backdrop-filter gated to the translucent badge variant (S-ui-design-38 / design-047)', () => {
+  const cardCss: string = (() => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'MediaCard.vue'), 'utf8');
+    const style = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    return style.replace(/\/\*[\s\S]*?\*\//g, '');
+  })();
+
+  /** The three badge rule bodies, bound by selector — base applies to ALL
+   *  variants, --new is the opaque accent fill, --quality the translucent glass. */
+  const baseRule = /(?<![\w.-])\.media-card__badge\s*\{([^}]*)\}/.exec(cardCss);
+  const newRule = /(?<![\w.-])\.media-card__badge--new\s*\{([^}]*)\}/.exec(cardCss);
+  const qualityRule = /(?<![\w.-])\.media-card__badge--quality\s*\{([^}]*)\}/.exec(cardCss);
+
+  it('BASE badge rule carries no backdrop-filter (it would bind every variant)', () => {
+    expect(baseRule).not.toBeNull();
+    expect(baseRule![1]).not.toMatch(/backdrop-filter\s*:/);
+  });
+
+  it('opaque --new badge rule carries NO backdrop-filter (nothing shows through)', () => {
+    expect(newRule).not.toBeNull();
+    expect(newRule![1]).not.toMatch(/backdrop-filter\s*:/);
+    expect(newRule![1]).toMatch(/background:\s*var\(--accent\)/);
+  });
+
+  it('translucent --quality glass badge carries the blur backdrop-filter (mechanism kept)', () => {
+    expect(qualityRule).not.toBeNull();
+    expect(qualityRule![1]).toMatch(/background:\s*var\(--surface-glass-strong/);
+    expect(qualityRule![1]).toMatch(/backdrop-filter:\s*blur\(/);
+  });
+
+  it('exactly ONE backdrop-filter declaration ships in the component, inside the --quality rule', () => {
+    const hits = cardCss.match(/[-\w]*backdrop-filter\s*:[^;]*/g) ?? [];
+    expect(hits).toHaveLength(1);
+    expect(qualityRule![1]).toContain(hits[0]);
+  });
+});

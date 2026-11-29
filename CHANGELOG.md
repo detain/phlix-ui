@@ -8,6 +8,28 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-38)
+
+### Fixed
+- phlix-ui-design-046: poster load animation de-blurred. `.media-card__img`
+  settled with an animated `filter: blur(12px) -> blur(0)` alongside its fade;
+  animating `filter` re-rasterises the blurred layer every transition frame on
+  every card entering the grid — pure GPU cost on the lowest-end estate
+  webviews. The blur mechanism is removed from the rule and the transition;
+  the pre-existing opacity crossfade (`opacity: 0 -> 1` over `--dur-slow`)
+  plus the scale settle carry the load-in, and the LQIP `::before` gradient
+  still sits beneath, so no blurred-first frame was ever actually visible.
+- phlix-ui-design-047: badge `backdrop-filter` gated to the translucent
+  variant. `blur(8px)` sat on the base `.media-card__badge` rule, binding
+  every badge including the opaque `--new` fill (`--accent`), where blurring
+  what lies behind a fully opaque background can never change a pixel — pure
+  wasted compositor work. The declaration now lives only on
+  `.media-card__badge--quality` (`--surface-glass-strong`, translucent, where
+  the blur is load-bearing); the base rule and the opaque `--new` rule carry
+  none. Exactly one `backdrop-filter` declaration ships in the component.
+  Source-level CSS pins in MediaCard.test.ts (jsdom does not resolve scoped
+  SFC `<style>`; house idiom per the S-ui-design-21 probe notes).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-30)
 
 ### Fixed

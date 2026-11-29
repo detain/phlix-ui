@@ -838,14 +838,12 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  filter: blur(12px);
   transform: scale(1.04);
-  transition: opacity var(--dur-slow) var(--ease-out), filter var(--dur-slow) var(--ease-out),
+  transition: opacity var(--dur-slow) var(--ease-out),
     transform var(--dur-slower) var(--ease-out);
 }
 .media-card__img.is-loaded {
   opacity: 1;
-  filter: blur(0);
   transform: scale(1);
 }
 .media-card:focus-within .media-card__img.is-loaded {
@@ -886,7 +884,6 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   padding: 3px var(--space-2);
   border-radius: var(--radius-sm);
   line-height: 1.4;
-  backdrop-filter: blur(8px);
 }
 .media-card__badge--new {
   background: var(--accent);
@@ -899,6 +896,9 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   color: var(--text);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
+  /* Translucent glass only: the blur is load-bearing here and wasted GPU on
+   * the opaque --new fill, so it lives on this variant, not the base rule. */
+  backdrop-filter: blur(8px);
 }
 
 .media-card__progress {
