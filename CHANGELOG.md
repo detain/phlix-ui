@@ -8,6 +8,38 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-19)
+
+* phlix-ui-design-023 (MEDIUM): SeriesSeasons no longer caches a failed
+  episode-file lookup as an empty truth. Previously the `catch` wrote `[]`
+  into the per-episode map and the `!== undefined` short-circuit turned that
+  negative into a permanent "no files" — a transient network error could
+  never recover, because neither a retry nor a later success could overwrite
+  it. The map now distinguishes three states: absent (never attempted / in
+  flight → loading), `null` (last attempt failed → retryable negative, never
+  a cache hit), and a resolved array (a true-empty `[]` included → the only
+  short-circuit value). Every next touch after a failure re-requests the
+  detail endpoint, and the first success replaces the negative so the panel
+  renders the real files. The presentation of a failed lookup is unchanged
+  ("No files" while expanded on the failed state), so the existing
+  failure-display and true-empty pins stay green; only the memoization
+  contract moved.
+* Tests: 3 new pins — 2 measured genuine-red at the anchor (failure
+  re-requests on next touch; a later success replaces the negative and files
+  render instead of permanent "No files") + 1 EXPECTED-PASS-AT-ANCHOR
+  control (a true-empty `[]` result still short-circuits with no refetch).
+  Gates: `SeriesSeasons.test.ts` 24/24 green, typecheck and lint clean, zero
+  i18n/messages diff. Mutation teeth x3 in a `cp -a` clone: restoring
+  cache-failure-as-empty reddens exactly the retry + replace pins, treating
+  a true-empty as a failure reddens exactly the short-circuit control, and
+  dropping the success-after-failure write-back reddens exactly the replace
+  pin — all restores byte-equal with the gate green after each.
+* Dist: pair-deterministic full build chain x2 (identical manifests); churn
+  measured to `phlix-ui.js`, `phlix-ui.umd.cjs`, `style.css` and the
+  `SeasonPage` chunk pair (data-v scope-id rotation through the page that
+  imports SeriesSeasons; js/cjs and their maps rename). `player.js` measured
+  unchanged.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-06)
 
 * phlix-ui-design-008 (HIGH): one "leave the widget" arrow rule for the four

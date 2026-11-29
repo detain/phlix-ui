@@ -48,11 +48,19 @@ const auth = inject('auth', { isAdmin: false } as { isAdmin: boolean }) as { isA
 // the un-based `api` singleton with a manually prefixed path.
 const mediaApiBase = useMediaApiBase();
 
-const episodeFiles = ref<Record<string, MediaFile[]>>({});
+// design-023 (S-ui-design-19) — negatives are NEVER cached as empty. The map
+// distinguishes three states per episode: absent/undefined = never attempted (or
+// in flight); `null` = last attempt FAILED — a retryable negative, not a cache
+// hit; a resolved array (a true-empty [] included) = the only short-circuit value.
+// Every next touch after a failure re-requests, so a later success replaces the
+// negative instead of locking the panel into a permanent "no files" lie.
+const episodeFiles = ref<Record<string, MediaFile[] | null>>({});
 const expandedEpisodes = ref<Set<string>>(new Set());
 
 function episodeFilesById(episodeId: string): MediaFile[] | undefined {
-    return episodeFiles.value[episodeId];
+    const cached = episodeFiles.value[episodeId];
+    if (cached === undefined) return undefined; // loading (never attempted / in flight)
+    return cached ?? []; // failed → present as empty while the next touch retries
 }
 
 function isExpanded(episodeId: string): boolean {
@@ -60,14 +68,15 @@ function isExpanded(episodeId: string): boolean {
 }
 
 async function fetchEpisodeFiles(episodeId: string): Promise<void> {
-    if (episodeFiles.value[episodeId] !== undefined) return;
+    const cached = episodeFiles.value[episodeId];
+    if (cached !== undefined && cached !== null) return; // resolved only — a null negative retries
     try {
         const detail = await new ApiClient({
             baseUrl: props.apiBase || mediaApiBase.value,
         }).get<MediaItem>(`/api/v1/media/${encodeURIComponent(episodeId)}`);
         episodeFiles.value[episodeId] = detail.files ?? [];
     } catch {
-        episodeFiles.value[episodeId] = [];
+        episodeFiles.value[episodeId] = null; // failed ≠ empty: never memoized as a cache hit
     }
 }
 

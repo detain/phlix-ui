@@ -48,17 +48,18 @@ var P = ["aria-label"], se = ["open"], F = { class: "series-seasons__summary" },
 	setup(n, { emit: r }) {
 		let { t: i } = o(), a = n, s = r, c = ne("auth", { isAdmin: !1 }), u = t(), d = D({}), f = D(/* @__PURE__ */ new Set());
 		function p(e) {
-			return d.value[e];
+			let t = d.value[e];
+			if (t !== void 0) return t ?? [];
 		}
 		function m(e) {
 			return f.value.has(e);
 		}
 		async function ee(t) {
-			if (d.value[t] === void 0) try {
+			if (d.value[t] == null) try {
 				let n = await new e({ baseUrl: a.apiBase || u.value }).get(`/api/v1/media/${encodeURIComponent(t)}`);
 				d.value[t] = n.files ?? [];
 			} catch {
-				d.value[t] = [];
+				d.value[t] = null;
 			}
 		}
 		function te(e) {
@@ -163,7 +164,7 @@ var P = ["aria-label"], se = ["open"], F = { class: "series-seasons__summary" },
 			])]))), 128)) : (E(), b("span", ce, k(A(i)("series.noFiles")), 1))])) : y("", !0)
 		]))), 128))])], 8, se))), 128))], 8, P));
 	}
-}), [["__scopeId", "data-v-257400f2"]]), ue = { class: "season-page" }, de = ["aria-label"], fe = { class: "season-page__header" }, pe = { class: "season-page__hero" }, me = { class: "season-page__poster" }, he = ["src", "alt"], ge = {
+}), [["__scopeId", "data-v-03178d37"]]), ue = { class: "season-page" }, de = ["aria-label"], fe = { class: "season-page__header" }, pe = { class: "season-page__hero" }, me = { class: "season-page__poster" }, he = ["src", "alt"], ge = {
 	key: 1,
 	class: "season-page__fallback",
 	"aria-hidden": "true"
@@ -359,4 +360,4 @@ var P = ["aria-label"], se = ["open"], F = { class: "series-seasons__summary" },
 }), [["__scopeId", "data-v-da457776"]]);
 export { we as default };
 
-//# sourceMappingURL=SeasonPage-BfHXyc2V.js.map
+//# sourceMappingURL=SeasonPage-E31hKrYz.js.map

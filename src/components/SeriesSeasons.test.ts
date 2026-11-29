@@ -215,6 +215,84 @@ describe('SeriesSeasons', () => {
       expect(w.find('.series-seasons__files-btn').attributes('title')).toBe('Collapse files');
       vi.useRealTimers();
     });
+
+    // ── S-ui-design-19 (phlix-ui-design-023): a FAILED episode-file lookup is a
+    // negative — it must never be memoized as an empty-truth. Observable contract:
+    // (1) the fetcher is called AGAIN on the next touch after a failure (retry),
+    // (2) a later success REPLACES the negative (files render, "No files" gone),
+    // (3) CONTROL: a true-empty [] result is a resolved value — still short-circuits.
+    describe('negative-cache cure (design-023 / S-ui-design-19)', () => {
+      const filesBtn = (w: ReturnType<typeof mountAdmin>) => w.find('.series-seasons__files-btn');
+
+      it('re-requests on the next touch after a failed fetch (failure is not memoized as empty)', async () => {
+        vi.useFakeTimers();
+        mediaGet.mockReset();
+        mediaGet.mockRejectedValue(new Error('Network error'));
+        const w = mountAdmin();
+        await filesBtn(w).trigger('click'); // expand → fetch attempt #1 fails
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        expect(mediaGet).toHaveBeenCalledTimes(1);
+        await filesBtn(w).trigger('click'); // collapse (no fetch)
+        await filesBtn(w).trigger('click'); // expand again → touch #2 must RETRY
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        // At the anchor the failure was cached as [] and the `!== undefined`
+        // short-circuit swallows touch #2 — this lands at 1 and reddens here.
+        expect(mediaGet).toHaveBeenCalledTimes(2);
+        vi.useRealTimers();
+      });
+
+      it('a later success replaces the failed negative — files render instead of permanent "No files"', async () => {
+        vi.useFakeTimers();
+        mediaGet.mockReset();
+        mediaGet.mockRejectedValueOnce(new Error('Network error'));
+        mediaGet.mockResolvedValue({
+          id: 's1e1',
+          name: 'Pilot',
+          type: 'episode',
+          files: [
+            { path: '/data/recovered.mkv', size_bytes: 1024, container: 'mkv', codec: 'h264', resolution: '640x360' },
+          ],
+        } as unknown as MediaItem);
+        const w = mountAdmin();
+        await filesBtn(w).trigger('click'); // attempt #1 fails → "No files" (presentation kept)
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        expect(w.find('.series-seasons__files-empty').text()).toBe('No files');
+        await filesBtn(w).trigger('click'); // collapse
+        await filesBtn(w).trigger('click'); // expand → retry succeeds
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        // At the anchor attempt #2 never fires (memoized []) → still "No files" → red.
+        expect(w.find('.series-seasons__files-empty').exists()).toBe(false);
+        expect(w.find('.series-seasons__file-path').text()).toBe('/data/recovered.mkv');
+        vi.useRealTimers();
+      });
+
+      it('EXPECTED-PASS-AT-ANCHOR control: a true-empty [] result is resolved and still short-circuits', async () => {
+        vi.useFakeTimers();
+        mediaGet.mockReset();
+        mediaGet.mockResolvedValue({ id: 's1e1', name: 'Pilot', type: 'episode', files: [] } as unknown as MediaItem);
+        const w = mountAdmin();
+        await filesBtn(w).trigger('click'); // resolved-empty → cached []
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        expect(w.find('.series-seasons__files-empty').text()).toBe('No files');
+        await filesBtn(w).trigger('click'); // collapse
+        await filesBtn(w).trigger('click'); // expand → true-empty short-circuits (NO refetch)
+        await vi.advanceTimersByTime(0);
+        await flushPromises();
+        await nextTick();
+        expect(mediaGet).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
+      });
+    });
   });
 });
 

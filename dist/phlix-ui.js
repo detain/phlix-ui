@@ -1375,7 +1375,7 @@ function To(e) {
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-BfHXyc2V.js")
+			component: () => import("./SeasonPage-E31hKrYz.js")
 		},
 		{
 			path: `${t}/library/:id`,
