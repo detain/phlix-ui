@@ -1614,7 +1614,10 @@ var Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 			e ? document.addEventListener("pointerdown", h, !0) : document.removeEventListener("pointerdown", h, !0);
 		}), Cr(() => {
 			document.removeEventListener("pointerdown", h, !0);
-		}), i(l, s, { onEscape: () => (f(), !0) }), (r, i) => (q(), B("span", Oo, [V("button", {
+		}), i(l, s, {
+			lockScroll: !1,
+			onEscape: () => (f(), !0)
+		}), (r, i) => (q(), B("span", Oo, [V("button", {
 			ref_key: "triggerEl",
 			ref: c,
 			type: "button",
@@ -1649,7 +1652,7 @@ var Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 			_: 1
 		})]))]));
 	}
-}), [["__scopeId", "data-v-c3a6d20c"]]), Po = ["aria-label", "role"], Fo = {
+}), [["__scopeId", "data-v-979003cf"]]), Po = ["aria-label", "role"], Fo = {
 	key: 1,
 	class: "rating-badge__no-rating"
 }, Io = /*#__PURE__*/ y(/* @__PURE__ */ W({

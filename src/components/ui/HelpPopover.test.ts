@@ -480,3 +480,45 @@ describe('HelpPopover — trigger names through the catalog (S-ui-design-23 / de
     w.unmount();
   });
 });
+
+
+describe('HelpPopover — body scroll posture (phlix-ui-design-004)', () => {
+  it('does not lock body scroll while the popover is open', async () => {
+    // phlix-ui-design-004: the panel declares `aria-modal="false"` — a popover
+    // is NOT a blocking dialog, yet it mounted the trap with the trap's modal
+    // default (`lockScroll: true`), which set `document.body.style.overflow =
+    // 'hidden'` for as long as it was open. The cure is a call-site opt-out;
+    // this pin measures the body directly.
+    const w = mountPopover();
+    expect(document.body.style.overflow).toBe(''); // control: not pre-locked
+    await open(w);
+    await nextTick();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('keeps aria-modal="false" while open — the scroll posture matches the declared modality', async () => {
+    // Consistency pin measured at the SAME moment: the template promises a
+    // non-modal dialog and the body is provably still scrollable. Drift on
+    // either half (a modal promise, or a lock sneaking back in) reddens this.
+    const w = mountPopover();
+    await open(w);
+    await nextTick();
+    expect(panel()!.getAttribute('aria-modal')).toBe('false');
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('leaves body overflow clean after close (no lock leak)', async () => {
+    // The trap's refcounted unlock must stay honest whatever the popover does
+    // while open: after a normal close the body carries no overflow residue.
+    const w = mountPopover();
+    trigger(w).focus();
+    await open(w);
+    await nextTick();
+    (document.body.querySelector('.phlix-help-popover__close') as HTMLButtonElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    await nextTick();
+    expect(panel()).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+});

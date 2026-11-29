@@ -113,7 +113,12 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointer, true);
 });
 
+// phlix-ui-design-004: this popover declares aria-modal="false" — it is NOT a
+// blocking dialog, so it must not lock body scroll. The trap's default is the
+// modal posture (lockScroll: true); opt out explicitly, as the other four
+// non-modal overlays (ShortcutsHelp, ChapterList, CaptionsMenu, UserMenu) do.
 useFocusTrap(panelEl, open, {
+  lockScroll: false,
   onEscape: () => {
     closePopover();
     return true;

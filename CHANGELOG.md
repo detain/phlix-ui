@@ -8,6 +8,22 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-04)
+
+* phlix-ui-design-004: `HelpPopover` mounted its focus trap with the trap's
+  modal default (`lockScroll: true`), so opening the popover — a surface that
+  declares `aria-modal="false"` — set `document.body.style.overflow =
+  "hidden"` and locked the whole page scroll like a blocking dialog. Cure:
+  call-site opt-out. The `useFocusTrap` call in `HelpPopover.vue` now passes
+  `lockScroll: false`, the same posture the four other non-modal overlays
+  (ShortcutsHelp, ChapterList, CaptionsMenu, UserMenu) already take;
+  `useFocusTrap.ts` is untouched and modal surfaces keep the locking default.
+  Pinned by a `HelpPopover — body scroll posture (phlix-ui-design-004)`
+  describe: body stays unlocked while open (red-first at the anchor with the
+  un-opted-out call — `expected 'hidden' to be ''` on both while-open pins),
+  a same-moment `aria-modal="false"` consistency pin, and a no-leak pin on
+  the close path.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-15)
 
 * phlix-ui-design-017: `Menu`'s Tab handler cancelled the keydown while
