@@ -9,6 +9,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch, inject, onScopeDispose, type ComputedRef } from 'vue';
 import { ApiClient, defaultTokenStore, type AuthUser } from '../api/client';
 import { ApiError } from '../api/errors';
+import { resolveTokenStoreMode } from '../api/tokenStore';
 import { useApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
 
@@ -79,7 +80,11 @@ export const useAuthStore = defineStore('auth', () => {
     const errorCode = ref<string | null>(null);
     // Reactive mirror of the persisted token — localStorage reads aren't reactive,
     // so a plain computed over getAccessToken() would go stale after login/logout.
-    const accessToken = ref<string | null>(tokenStore.getAccessToken());
+    // phlix-ui-once-033: under cookie custody the raw bearer NEVER lands here —
+    // the witness is the boolean `true` (CP-014: no secret ever crosses JS
+    // again); bearer mode keeps the raw mirror unchanged. Returned as state
+    // below so the distinction is observable to pins and devtools.
+    const accessToken = ref<string | true | null>(tokenStore.getAccessToken());
     // Has the one-shot boot session check (init()) run yet? `isLoggedIn` is only a
     // token-PRESENCE flag; on a reload we must validate that token against the back
     // end before any guard trusts it. Memoised so concurrent navigations share one
@@ -121,11 +126,16 @@ export const useAuthStore = defineStore('auth', () => {
      * session. Exposed for `useProfileStore.switchTo` — a switch re-mints the
      * pair (the profile claim lives in the JWT); storing the old one would keep
      * the session on the previous profile until expiry.
+     *
+     * phlix-ui-once-033: under cookie custody `tokenStore.setAccessToken` is a
+     * deliberate no-op (the HttpOnly cookie is the credential) and the reactive
+     * mirror stores only a boolean witness — the raw bearer must never
+     * resurface in store state ($state, devtools, anything that serializes it).
      */
     function setTokens(access: string, refresh: string): void {
         tokenStore.setAccessToken(access);
         tokenStore.setRefreshToken(refresh);
-        accessToken.value = access;
+        accessToken.value = resolveTokenStoreMode(tokenStore) === 'cookie' ? true : access;
     }
 
     /**
@@ -325,6 +335,9 @@ export const useAuthStore = defineStore('auth', () => {
         loading,
         error,
         errorCode,
+        // phlix-ui-once-033: the custody witness — raw mirror in bearer mode,
+        // boolean `true` under cookie custody (never the secret), null logged out.
+        accessToken,
         isLoggedIn,
         isAdmin,
         client,

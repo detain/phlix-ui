@@ -27,6 +27,7 @@ export declare const useAuthStore: import("pinia").SetupStoreDefinition<"auth", 
     loading: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;
     errorCode: import("vue").Ref<string | null, string | null>;
+    accessToken: import("vue").Ref<string | true | null, string | true | null>;
     isLoggedIn: ComputedRef<boolean>;
     isAdmin: ComputedRef<boolean>;
     client: ApiClient;

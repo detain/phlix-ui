@@ -21,6 +21,9 @@ import { ApiClient, resetCookieSessionProbe } from './client';
 import { CookieTokenStore } from './tokenStore';
 import { MemoryTokenStore, makeFetch } from './test/memoryTokenStore';
 import { ApiError, TimeoutError } from './errors';
+import { setActivePinia, createPinia } from 'pinia';
+import { setDefaultTokenStore } from './client';
+import { useAuthStore } from '../stores/useAuthStore';
 
 const SAME_ORIGIN = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
 const REFRESH_URL = `${SAME_ORIGIN}/api/v1/auth/refresh`;
@@ -474,6 +477,59 @@ describe('cookie custody logout (§4.3(5): the POST must be DELIVERED before the
             expect(locationObj.href).toBe('/login');
         } finally {
             locationSpy.mockRestore();
+        }
+    });
+});
+
+describe('phlix-ui-once-033 — store-level cookie custody end to end (wire AND state)', () => {
+    it('F1 a cookie login through the store never lets the raw pair ride the wire or the store state', async () => {
+        const RAW_ACCESS = 'once033-flow-access-SECRET';
+        const RAW_REFRESH = 'once033-flow-refresh-SECRET';
+        setDefaultTokenStore(new CookieTokenStore());
+        setActivePinia(createPinia());
+        const calls: CapturedCall[] = [];
+        const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            if (url.endsWith('/api/v1/auth/login')) {
+                return Promise.resolve(respond(200, { access_token: RAW_ACCESS, refresh_token: RAW_REFRESH }));
+            }
+            if (url.endsWith('/api/v1/auth/me')) {
+                return Promise.resolve(
+                    respond(200, { user: { id: 'u-1', username: 'alice', email: 'alice@example.com', is_admin: false } }),
+                );
+            }
+            return Promise.resolve(respond(200, { ok: true }));
+        }) as unknown as typeof fetch;
+        vi.stubGlobal('fetch', fetchImpl);
+
+        try {
+            const s = useAuthStore();
+            await expect(s.login('alice', 'correct-horse')).resolves.toBe(true);
+            await s.client.get('/api/v1/media');
+
+            // Login + /auth/me + the protected GET all fired, and NONE of them
+            // carried (or carried inside any body/header) the minted pair.
+            expect(calls.length).toBeGreaterThanOrEqual(3);
+            for (const c of calls) {
+                expect(headersOf(c)['Authorization']).toBeUndefined();
+            }
+            const dumped = JSON.stringify(
+                calls.map((c) => ({
+                    url: c.url,
+                    method: c.init.method ?? '',
+                    headers: c.init.headers ?? {},
+                    body: c.init.body ?? '',
+                })),
+            );
+            expect(dumped).not.toContain(RAW_ACCESS);
+            expect(dumped).not.toContain(RAW_REFRESH);
+            // The state half: boolean witness (parent: ref unexposed; M1 raw
+            // write: the secret itself — both fail this line by name).
+            expect(s.accessToken).toBe(true);
+            expect(s.isLoggedIn).toBe(true);
+        } finally {
+            setDefaultTokenStore(null);
+            vi.unstubAllGlobals();
         }
     });
 });

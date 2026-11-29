@@ -125,3 +125,85 @@ describe('useAuthStore.logout under cookie custody (CP-016 store half)', () => {
         }
     });
 });
+
+describe('phlix-ui-once-033 — cookie custody stores a boolean witness, never the raw bearer', () => {
+    // The finding: `setTokens` mirrored the raw bearer into the store's
+    // `accessToken` ref even under cookie custody, so the secret lived (and
+    // serialized: $state, devtools) in page state a bearer leak once removed.
+    // The cure: in cookie mode the mirror holds `true` as the witness —
+    // `isLoggedIn` stays a pure null-check, the raw pair never lands in the
+    // store. W1-W4 convict the raw write by name (parent: ref unexposed;
+    // M1 restore: ref holds the secret itself).
+    const RAW_ACCESS = 'once033-raw-access-SECRET';
+    const RAW_REFRESH = 'once033-raw-refresh-SECRET';
+
+    function cookieLoginFetch(overrides: { meStatus?: number } = {}) {
+        const calls: CapturedCall[] = [];
+        const fetchImpl = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            if (url.endsWith('/api/v1/auth/login')) {
+                return Promise.resolve(jsonResponse({ access_token: RAW_ACCESS, refresh_token: RAW_REFRESH }));
+            }
+            if (url.endsWith('/api/v1/auth/me')) {
+                if (overrides.meStatus === 401) {
+                    return Promise.resolve(jsonResponse({ error: 'no session', code: 'auth.invalid_token' }, 401));
+                }
+                return Promise.resolve(
+                    jsonResponse({ user: { id: 'u-1', username: 'alice', email: 'alice@example.com', is_admin: false } }),
+                );
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        });
+        vi.stubGlobal('fetch', fetchImpl);
+        return calls;
+    }
+
+    it('W1 an end-to-end cookie login leaves the raw pair OUT of store state (witness is `true`)', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        cookieLoginFetch();
+        const s = useAuthStore();
+        await expect(s.login('alice', 'correct-horse')).resolves.toBe(true);
+
+        // Session semantics intact…
+        expect(s.isLoggedIn).toBe(true);
+        expect(s.user).not.toBeNull();
+        // …while the custody witness is the boolean, never the secret (parent:
+        // `accessToken` was not even part of the store's public state).
+        expect(s.accessToken).toBe(true);
+        expect(JSON.stringify(s.$state)).not.toContain(RAW_ACCESS);
+        expect(JSON.stringify(s.$state)).not.toContain(RAW_REFRESH);
+    });
+
+    it('W2 setTokens under cookie custody stores the witness and writes nothing to the store pair', () => {
+        const store = new CookieTokenStore();
+        setDefaultTokenStore(store);
+        const s = useAuthStore();
+        s.setTokens(RAW_ACCESS, RAW_REFRESH);
+
+        expect(s.accessToken).toBe(true);
+        expect(s.isLoggedIn).toBe(true);
+        expect(store.getAccessToken()).toBeNull();
+    });
+
+    it('W3 a dead-session event clears the witness exactly as it cleared a bearer mirror', () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const s = useAuthStore();
+        s.setTokens(RAW_ACCESS, RAW_REFRESH);
+        expect(s.accessToken).toBe(true);
+
+        window.dispatchEvent(new Event('phlix:auth-expired'));
+
+        expect(s.accessToken).toBeNull();
+        expect(s.isLoggedIn).toBe(false);
+    });
+
+    it('W4 a rejected /auth/me after cookie login demotes the witness too (login reports false)', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        cookieLoginFetch({ meStatus: 401 });
+        const s = useAuthStore();
+
+        await expect(s.login('alice', 'correct-horse')).resolves.toBe(false);
+        expect(s.accessToken).toBeNull();
+        expect(s.isLoggedIn).toBe(false);
+    });
+});

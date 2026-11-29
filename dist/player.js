@@ -4207,7 +4207,7 @@ var kn = null, An = z("auth", () => {
 		});
 	}
 	function _(t, n) {
-		e.setAccessToken(t), e.setRefreshToken(n), d.value = t;
+		e.setAccessToken(t), e.setRefreshToken(n), d.value = At(e) === "cookie" || t;
 	}
 	async function v(e, t) {
 		if (c.value) return !1;
@@ -4285,6 +4285,7 @@ var kn = null, An = z("auth", () => {
 		loading: c,
 		error: l,
 		errorCode: u,
+		accessToken: d,
 		isLoggedIn: h,
 		isAdmin: g,
 		client: o,

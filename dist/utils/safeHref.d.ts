@@ -43,6 +43,14 @@
  * `:href`/`window.open` sink, and zero call sites of this function outside
  * this package; pass-through was documented capability, not used capability.
  *
+ * Release-policy cross-reference (phlix-ui-once-045): README's Status region
+ * declares the project's release policy — purely additive changes ship as
+ * MINOR; reversals of published behavior like the one disclosed above route
+ * through a new MAJOR on the 1.x line. This inversion shipped under a minor
+ * (v0.99.14) before that policy was stated, and stands as the named precedent
+ * case; future reversals must land on a major (or arrive as renamed
+ * primitives) rather than repeating this path.
+ *
  * Returns `undefined` for a rejected value so callers bind it straight into a
  * `:href` (Vue removes an `undefined` attribute — the anchor renders inert) and
  * can short-circuit `window.open` with the same truthiness check.

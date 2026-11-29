@@ -128,4 +128,21 @@ describe('R-UI-10 token custody seam', () => {
         expect(localStorage.getItem('access_token')).toBeNull();
         expect(localStorage.getItem('refresh_token')).toBeNull();
     });
+
+    it('phlix-ui-once-033 bearer contrast: the store mirror stays the raw token in bearer custody', () => {
+        // The cookie witness cure is mode-scoped by law. A bearer host (any
+        // store without mode 'cookie') must keep the unchanged raw-mirror
+        // semantics — an over-broad "always boolean" fix reddens this pin, and
+        // the public `accessToken` state itself did not exist at the parent.
+        setActivePinia(createPinia());
+        const vault = new MemoryTokenStore();
+        setDefaultTokenStore(vault);
+
+        const s = useAuthStore();
+        s.setTokens('bearer-access-SECRET', 'bearer-refresh');
+
+        expect(s.accessToken).toBe('bearer-access-SECRET');
+        expect(s.isLoggedIn).toBe(true);
+        expect(vault.getAccessToken()).toBe('bearer-access-SECRET');
+    });
 });

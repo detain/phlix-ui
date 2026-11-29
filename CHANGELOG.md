@@ -1,3 +1,18 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-23)
+
+### Fixed
+- Cookie custody no longer mirrors the raw bearer token into auth store state
+  (finding phlix-ui-once-033): `useAuthStore.setTokens` now stores a boolean
+  witness in the reactive `accessToken` mirror when the resolved token-store
+  mode is `cookie` — the minted pair lived in page state ($state, devtools,
+  anything that serializes the store) even though the HttpOnly cookie is the
+  credential, re-opening the bearer leak CP-014 closed. `isLoggedIn` semantics
+  are unchanged (pure null-check: witness `true` is logged in, `null` is not),
+  bearer custody keeps its raw mirror byte-identically, and the ref is now
+  part of the store's public state so the witness is observable (pins
+  `useAuthStore.cookie.test.ts` W1-W4, `cookieAuthFlow.test.ts` F1,
+  `tokenStoreSeam.test.ts` bearer contrast).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-09)
 
 ### Changed
