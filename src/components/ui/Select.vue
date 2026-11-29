@@ -51,7 +51,12 @@ const emit = defineEmits<{
 
 const opts = computed(() => normalizeOptions(props.options));
 const baseId = useId();
-/** Internal dropdown-open state — distinct by design from the external v-open model (openModel). */
+/** Internal dropdown-open state — two-way synced with the external v-model:open
+ *  (openModel) at the two choke points below (phlix-ui-design-010): openList /
+ *  closeList are the ONLY `isOpen.value =` mutators and each writes the model
+ *  back, so every path (trigger click, keyboard, selection, outside-click, the
+ *  exposed toggleMenu) is observable by the parent. The parent→child watch
+ *  guards keep the child→parent echo a no-op — no oscillation. */
 const isOpen = ref(false);
 const active = ref(-1);
 const rootEl = ref<HTMLElement | null>(null);
@@ -101,11 +106,15 @@ function openList() {
   if (props.disabled || isOpen.value) return;
   updatePlacement();
   isOpen.value = true;
+  // phlix-ui-design-010: write the model back at the choke point so the parent
+  // (e.g. QualityMenu's v-model:open relay) observes every open path.
+  openModel.value = true;
   active.value = selectedIndex.value >= 0 ? selectedIndex.value : edgeEnabledIndex(opts.value, 'first');
   nextTick(scrollActiveIntoView);
 }
 function closeList() {
   isOpen.value = false;
+  openModel.value = false; // phlix-ui-design-010 — see openList write-back
 }
 function selectIndex(i: number) {
   const o = opts.value[i];

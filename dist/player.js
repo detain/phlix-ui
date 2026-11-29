@@ -7686,10 +7686,10 @@ var Kc = [
 			B.value = n < 284 && r > n;
 		}
 		function V() {
-			d.disabled || y.value || (ee(), y.value = !0, b.value = L.value >= 0 ? L.value : Gc(m.value, "first"), h(ne));
+			d.disabled || y.value || (ee(), y.value = !0, F.value = !0, b.value = L.value >= 0 ? L.value : Gc(m.value, "first"), h(ne));
 		}
 		function H() {
-			y.value = !1;
+			y.value = !1, F.value = !1;
 		}
 		function U(e) {
 			let t = m.value[e];
@@ -7787,7 +7787,7 @@ var Kc = [
 			name: "check"
 		})) : a("", !0)]), l(" " + E(e.label), 1)], 42, Jc))), 128))], 10, qc), [[N, y.value]])], 2));
 	}
-}), [["__scopeId", "data-v-534de1e0"]]), Zc = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-4bed1f24"]]), Zc = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

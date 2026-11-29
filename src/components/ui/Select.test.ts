@@ -287,6 +287,100 @@ describe('Select', () => {
   });
 });
 
+/**
+ * phlix-ui-design-010 — `v-model:open` must be a LIVE two-way seam.
+ *
+ * RED-FIRST pins: at the dead-seam base (anchor 5f83d14c) openList()/closeList()
+ * mutate only the local `isOpen` and never write back to the model, so every
+ * child→parent assertion below (the consumer ref after a user interaction) is
+ * genuinely RED. The parent→child arm (the `watch(openModel)` guard pair) was
+ * always live; the last test pins it so the cure cannot silently drop it.
+ * Cure shape: choke-point write-back — openList() sets the model true and
+ * closeList() sets it false (they are the ONLY `isOpen.value =` mutators), the
+ * watch guards stay, and the echo is a no-op because each guard re-tests the
+ * state the choke point just set.
+ */
+import { defineComponent, h, ref } from 'vue';
+
+/** Mount Select under a live parent holding `v-model:open` in a ref. */
+function mountWithOpenModel(initial: boolean) {
+  const open = ref(initial);
+  const Host = defineComponent({
+    setup() {
+      return () =>
+        h(Select, {
+          modelValue: null,
+          options: opts,
+          open: open.value,
+          'onUpdate:open': (v: unknown) => {
+            open.value = v as boolean;
+          },
+        });
+    },
+  });
+  return { open, w: mount(Host) };
+}
+
+describe('Select — v-model:open write-back (phlix-ui-design-010)', () => {
+  it('user click-open writes true back to the consumer model (RED at base)', async () => {
+    const { open, w } = mountWithOpenModel(false);
+    const trigger = w.find('.phlix-select__trigger');
+    await trigger.trigger('click');
+    expect(trigger.attributes('aria-expanded')).toBe('true'); // control: local open works at base too
+    expect(open.value).toBe(true); // dead seam: ref never flips at base
+  });
+
+  it('user Escape-close writes false back to the consumer model (RED at base)', async () => {
+    const { open, w } = mountWithOpenModel(true); // parent-driven open — live at base
+    await nextTick();
+    await nextTick();
+    expect(open.value).toBe(true);
+    const trigger = w.find('.phlix-select__trigger');
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+    await trigger.trigger('keydown', { key: 'Escape' });
+    expect(trigger.attributes('aria-expanded')).toBe('false'); // control
+    expect(open.value).toBe(false); // dead seam: ref stays true at base
+  });
+
+  it('user selection-close writes false back to the consumer model (RED at base)', async () => {
+    const { open, w } = mountWithOpenModel(true);
+    await nextTick();
+    await nextTick();
+    expect(open.value).toBe(true);
+    await w.findAll('[role="option"]')[1].trigger('click'); // select Year
+    expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('false'); // control
+    expect(open.value).toBe(false); // dead seam: ref stays true at base
+  });
+
+  it('exposed toggleMenu writes BOTH directions back to the consumer model (RED at base)', async () => {
+    // toggleMenu funnels through openList/closeList, so with the choke-point
+    // cure the exposed seam propagates too — the finding's bypass complaint
+    // dies with the same two assignments.
+    const { open, w } = mountWithOpenModel(false);
+    const exposed = w.findComponent(Select).vm as unknown as { toggleMenu: () => void };
+    exposed.toggleMenu(); // open via the exposed seam
+    await nextTick();
+    expect(open.value).toBe(true); // dead seam at base
+    exposed.toggleMenu(); // close via the exposed seam
+    await nextTick();
+    expect(open.value).toBe(false); // dead seam at base
+  });
+
+  it('parent model still drives the list both ways — true opens, false closes (kept watch arms)', async () => {
+    const { open, w } = mountWithOpenModel(false);
+    const trigger = w.find('.phlix-select__trigger');
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+    open.value = true;
+    await nextTick();
+    await nextTick();
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+    open.value = false;
+    await nextTick();
+    await nextTick();
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+  });
+});
+
 describe('Combobox — keyboard + dismissal', () => {
   it('ArrowDown opens when closed; ArrowDown/Up move skipping disabled; Enter selects', async () => {
     const w = mount(Combobox, { props: { modelValue: null, options: opts } });

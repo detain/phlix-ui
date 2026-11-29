@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-08)
+
+* phlix-ui-design-010: `Select`'s `v-model:open` was a dead seam — `openList`
+  /`closeList` mutated only the internal `isOpen` and the component never
+  wrote the `defineModel('open')` ref back, so consumers (the
+  `player/QualityMenu.vue` `v-model:open` relay) could not observe the open
+  state. Cure: choke-point write-back — `openList()` now sets the model
+  `true` and `closeList()` sets it `false`; these are the ONLY
+  `isOpen.value =` mutators, so every path funnels through them (trigger
+  click, Enter/Space open, selection close, Escape/Tab, typeahead open,
+  outside-pointer close, and the exposed `toggleMenu`, which delegates to
+  both). The kept parent→child `watch` guards (`v && !isOpen` /
+  `!v && isOpen`) make the child→parent echo a no-op — no oscillation, and
+  parent-driven open/close still behaves as before. The `isOpen` docblock is
+  corrected (it claimed the state was "distinct by design" from the model;
+  it is now two-way synced). Pinned by a new red-first
+  `Select — v-model:open write-back (phlix-ui-design-010)` describe in
+  `Select.test.ts`; the child→parent pins were genuinely RED at the
+  dead-seam base.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-20)
 
 * phlix-ui-shell-044: `mediaDirectBaseFor` scheme allowlist. The hub leg passed
