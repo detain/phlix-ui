@@ -23,7 +23,6 @@ import {
   type SubdomainStatus,
   type RelayStatus,
   type RelayPingResponse,
-  type RelayPingNotConnected,
   type PortForwardStatus,
   type HostnameCandidate,
 } from '../../api/admin/remoteAccess';
@@ -138,6 +137,15 @@ async function initiatePairing(): Promise<void> {
       pairingClaimCode.value = result.claimCode ?? null;
       pairingClaimId.value = result.claimId ?? null;
       toasts.success('Pairing initiated. Complete the claim on the hub, then poll.');
+    } else {
+      // phlix-ui-admin-022: the hub legally answers HTTP 200 with
+      // { success:false, message } — mirror the pollPairing false arm below so
+      // the operator sees the hub's reason instead of a dead button. message is
+      // not on the HubPairResponse wire type, so it is read runtime-checked;
+      // the default repeats the catch arm's honest wording.
+      const message = (result as { message?: unknown }).message;
+      const fallback = 'Failed to initiate pairing.';
+      toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
     }
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to initiate pairing.'));
@@ -186,7 +194,17 @@ async function sendHeartbeat(): Promise<void> {
   hubHeartbeating.value = true;
   try {
     const result = await api.hubHeartbeat();
-    if (result.success) toasts.success('Heartbeat sent.');
+    if (result.success) {
+      toasts.success('Heartbeat sent.');
+    } else {
+      // phlix-ui-admin-022: same 200-with-success:false shape as initiatePairing
+      // above. A transport throw reaches the catch arm's 'Failed to send
+      // heartbeat.'; this arm means the beat reached the hub and was refused,
+      // so the truthful default is 'Heartbeat failed.'.
+      const message = (result as { message?: unknown }).message;
+      const fallback = 'Heartbeat failed.';
+      toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
+    }
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to send heartbeat.'));
   } finally {
@@ -336,6 +354,27 @@ async function disableRelay(): Promise<void> {
   }
 }
 
+/**
+ * phlix-ui-admin-038: parse the 409 not-connected envelope (wire shape
+ * `RelayPingNotConnected` in src/api/admin/remoteAccess.ts) into the strings
+ * the ping arm renders. e.body arrives as unknown; the previous blind cast
+ * interpolated malformed values into the toast (numbers render, junk passes a
+ * bare truthiness test). Only non-empty strings are trusted; anything else
+ * degrades to the honest fallback / drops the reason suffix.
+ */
+function parseNotConnectedBody(body: unknown): { message: string; reason: string } {
+  const fields = (typeof body === 'object' && body !== null
+    ? body
+    : {}) as Partial<Record<'message' | 'lastConnectError', unknown>>;
+  const message =
+    typeof fields.message === 'string' && fields.message !== '' ? fields.message : 'Relay not connected.';
+  const reason =
+    typeof fields.lastConnectError === 'string' && fields.lastConnectError !== ''
+      ? ` (${fields.lastConnectError})`
+      : '';
+  return { message, reason };
+}
+
 async function pingRelay(): Promise<void> {
   if (relayPinging.value) return;
   relayPinging.value = true;
@@ -352,9 +391,10 @@ async function pingRelay(): Promise<void> {
     relayPing.value = null;
     // 409 = tunnel not connected: surface the persisted "why it's down" reason.
     if (e instanceof ApiError && e.status === 409) {
-      const body = (e.body ?? null) as RelayPingNotConnected | null;
-      const reason = body?.lastConnectError ? ` (${body.lastConnectError})` : '';
-      toasts.error(`${body?.message ?? 'Relay not connected.'}${reason}`);
+      // phlix-ui-admin-038: was a blind `as RelayPingNotConnected | null` cast —
+      // parse the two rendered fields instead and trust only non-empty strings.
+      const details = parseNotConnectedBody(e.body);
+      toasts.error(`${details.message}${details.reason}`);
       // Refresh so the panel reflects the current not-connected state + reason.
       await loadRelayStatus();
     } else {

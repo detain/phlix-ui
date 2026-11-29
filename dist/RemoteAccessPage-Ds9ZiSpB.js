@@ -141,222 +141,238 @@ var ye = {
 		});
 		function T(e) {
 			let t = w.value[e];
-			w.value[e] = !t, e === "networkhealth" && !t && Rn();
+			w.value[e] = !t, e === "networkhealth" && !t && zn();
 		}
-		let E = _(null), D = _(!0), O = _(null), k = _(!1), A = _(!1), Zt = _(!1), j = _(""), Qt = _("Phlix Server"), M = _(null), $t = _(null), en = _(!1), tn = _(!1), nn = l(() => D.value ? "Loading…" : E.value === null ? "Unable to load" : E.value.paired ? `Paired${E.value.serverId ? ` (${E.value.serverId})` : ""}` : "Not paired");
-		async function rn() {
-			D.value = !0, O.value = null;
+		let E = _(null), Zt = _(!0), D = _(null), Qt = _(!1), $t = _(!1), en = _(!1), O = _(""), tn = _("Phlix Server"), k = _(null), nn = _(null), A = _(!1), j = _(!1), rn = l(() => Zt.value ? "Loading…" : E.value === null ? "Unable to load" : E.value.paired ? `Paired${E.value.serverId ? ` (${E.value.serverId})` : ""}` : "Not paired");
+		async function M() {
+			Zt.value = !0, D.value = null;
 			try {
 				E.value = await x.hubStatus();
 			} catch (e) {
-				O.value = t(e, "Failed to load hub status."), S.error(O.value);
+				D.value = t(e, "Failed to load hub status."), S.error(D.value);
 			} finally {
-				D.value = !1;
+				Zt.value = !1;
 			}
 		}
 		function an() {
-			Zt.value = !0;
+			en.value = !0;
 		}
 		function on() {
-			Zt.value = !1, M.value = null, $t.value = null;
+			en.value = !1, k.value = null, nn.value = null;
 		}
 		async function sn() {
-			if (!en.value) {
-				if (j.value === "") S.error("Hub URL is required.");
+			if (!A.value) {
+				if (O.value === "") S.error("Hub URL is required.");
 				else {
-					en.value = !0;
+					A.value = !0;
 					try {
-						let e = await x.hubPair(j.value, Qt.value);
-						e.success && (M.value = e.claimCode ?? null, $t.value = e.claimId ?? null, S.success("Pairing initiated. Complete the claim on the hub, then poll."));
+						let e = await x.hubPair(O.value, tn.value);
+						if (e.success) k.value = e.claimCode ?? null, nn.value = e.claimId ?? null, S.success("Pairing initiated. Complete the claim on the hub, then poll.");
+						else {
+							let t = e.message;
+							S.error(typeof t == "string" && t !== "" ? t : "Failed to initiate pairing.");
+						}
 					} catch (e) {
 						S.error(t(e, "Failed to initiate pairing."));
 					} finally {
-						en.value = !1;
+						A.value = !1;
 					}
 				}
 			}
 		}
 		async function cn() {
-			if ($t.value !== null && j.value !== "" && !tn.value) {
-				tn.value = !0;
+			if (nn.value !== null && O.value !== "" && !j.value) {
+				j.value = !0;
 				try {
-					let e = await x.hubPoll($t.value, j.value);
-					e.success && e.token ? (await x.hubComplete(e.token, "", e.serverId ?? "", j.value), S.success("Hub paired successfully."), on(), await rn()) : !e.success && e.message && S.error(e.message);
+					let e = await x.hubPoll(nn.value, O.value);
+					e.success && e.token ? (await x.hubComplete(e.token, "", e.serverId ?? "", O.value), S.success("Hub paired successfully."), on(), await M()) : !e.success && e.message && S.error(e.message);
 				} catch (e) {
 					S.error(t(e, "Failed to poll pairing status."));
 				} finally {
-					tn.value = !1;
+					j.value = !1;
 				}
 			}
 		}
 		async function ln() {
-			if (!k.value) {
-				k.value = !0;
+			if (!Qt.value) {
+				Qt.value = !0;
 				try {
-					await x.hubUnenroll(), S.success("Hub unenrolled."), await rn();
+					await x.hubUnenroll(), S.success("Hub unenrolled."), await M();
 				} catch (e) {
 					S.error(t(e, "Failed to unenroll."));
 				} finally {
-					k.value = !1;
+					Qt.value = !1;
 				}
 			}
 		}
 		async function un() {
-			if (!A.value) {
-				A.value = !0;
+			if (!$t.value) {
+				$t.value = !0;
 				try {
-					(await x.hubHeartbeat()).success && S.success("Heartbeat sent.");
+					let e = await x.hubHeartbeat();
+					if (e.success) S.success("Heartbeat sent.");
+					else {
+						let t = e.message;
+						S.error(typeof t == "string" && t !== "" ? t : "Heartbeat failed.");
+					}
 				} catch (e) {
 					S.error(t(e, "Failed to send heartbeat."));
 				} finally {
-					A.value = !1;
+					$t.value = !1;
 				}
 			}
 		}
-		let N = _(null), dn = _(!0), P = _(null), fn = _(!1), pn = _(!1), mn = l(() => dn.value ? "Loading…" : N.value === null ? "Unable to load" : N.value.claimed ? `Claimed${N.value.subdomain ? ` (${N.value.subdomain})` : ""}` : "Not claimed");
-		async function hn() {
-			dn.value = !0, P.value = null;
+		let N = _(null), P = _(!0), F = _(null), I = _(!1), dn = _(!1), fn = l(() => P.value ? "Loading…" : N.value === null ? "Unable to load" : N.value.claimed ? `Claimed${N.value.subdomain ? ` (${N.value.subdomain})` : ""}` : "Not claimed");
+		async function pn() {
+			P.value = !0, F.value = null;
 			try {
 				N.value = await x.subdomainStatus();
 			} catch (e) {
-				P.value = t(e, "Failed to load subdomain status."), S.error(P.value);
+				F.value = t(e, "Failed to load subdomain status."), S.error(F.value);
 			} finally {
-				dn.value = !1;
+				P.value = !1;
 			}
 		}
-		async function gn() {
-			if (!fn.value) {
-				fn.value = !0;
+		async function mn() {
+			if (!I.value) {
+				I.value = !0;
 				try {
-					await x.subdomainClaim(), S.success("Subdomain claimed."), await hn();
+					await x.subdomainClaim(), S.success("Subdomain claimed."), await pn();
 				} catch (e) {
 					S.error(t(e, "Failed to claim subdomain."));
 				} finally {
-					fn.value = !1;
+					I.value = !1;
 				}
 			}
 		}
-		async function _n() {
-			if (!pn.value) {
-				pn.value = !0;
+		async function hn() {
+			if (!dn.value) {
+				dn.value = !0;
 				try {
-					await x.subdomainRelease(), S.success("Subdomain released."), await hn();
+					await x.subdomainRelease(), S.success("Subdomain released."), await pn();
 				} catch (e) {
 					S.error(t(e, "Failed to release subdomain."));
 				} finally {
-					pn.value = !1;
+					dn.value = !1;
 				}
 			}
 		}
-		let F = _(null), vn = _(!0), I = _(null), L = _(!1), R = _(!1), yn = _(!1), z = _(null), bn = l(() => {
-			if (vn.value) return "Loading…";
-			let e = F.value;
+		let L = _(null), gn = _(!0), R = _(null), z = _(!1), B = _(!1), _n = _(!1), V = _(null), vn = l(() => {
+			if (gn.value) return "Loading…";
+			let e = L.value;
 			if (e === null) return "Unable to load";
 			if (e.connected) {
-				let e = z.value?.latencyMs;
+				let e = V.value?.latencyMs;
 				return e == null ? "Connected" : `Connected (${e}ms latency)`;
 			}
 			return e.disabled ? "Disabled" : e.enrolled === !1 ? "Not paired" : "Disconnected";
-		}), xn = l(() => L.value || R.value), Sn = l(() => {
-			let e = z.value;
+		}), yn = l(() => z.value || B.value), bn = l(() => {
+			let e = V.value;
 			return e === null ? null : e.latencyMs == null ? "Not measured yet" : `${e.latencyMs}ms`;
 		});
-		async function B() {
-			vn.value = !0, I.value = null;
+		async function H() {
+			gn.value = !0, R.value = null;
 			try {
-				F.value = await x.relayStatus(), z.value = null;
+				L.value = await x.relayStatus(), V.value = null;
 			} catch (e) {
-				I.value = t(e, "Failed to load relay status."), S.error(I.value);
+				R.value = t(e, "Failed to load relay status."), S.error(R.value);
 			} finally {
-				vn.value = !1;
+				gn.value = !1;
 			}
 		}
-		async function Cn() {
-			if (!L.value) {
-				L.value = !0;
+		async function xn() {
+			if (!z.value) {
+				z.value = !0;
 				try {
 					let e = await x.relayEnable();
-					S.success(e.message || "Relay enabled; takes effect on the next server reload.", e.disabled ? { tone: "warning" } : void 0), await B();
+					S.success(e.message || "Relay enabled; takes effect on the next server reload.", e.disabled ? { tone: "warning" } : void 0), await H();
 				} catch (e) {
 					S.error(t(e, "Failed to enable relay."));
 				} finally {
-					L.value = !1;
+					z.value = !1;
 				}
 			}
 		}
-		async function wn() {
-			if (!R.value) {
-				R.value = !0;
+		async function Sn() {
+			if (!B.value) {
+				B.value = !0;
 				try {
 					let e = await x.relayDisable();
-					S.success(e.message || "Relay disabled; takes effect on the next server reload."), await B();
+					S.success(e.message || "Relay disabled; takes effect on the next server reload."), await H();
 				} catch (e) {
 					S.error(t(e, "Failed to disable relay."));
 				} finally {
-					R.value = !1;
+					B.value = !1;
 				}
 			}
 		}
-		async function Tn() {
-			if (!yn.value) {
-				yn.value = !0;
+		function Cn(e) {
+			let t = typeof e == "object" && e ? e : {};
+			return {
+				message: typeof t.message == "string" && t.message !== "" ? t.message : "Relay not connected.",
+				reason: typeof t.lastConnectError == "string" && t.lastConnectError !== "" ? ` (${t.lastConnectError})` : ""
+			};
+		}
+		async function wn() {
+			if (!_n.value) {
+				_n.value = !0;
 				try {
 					let e = await x.relayPing();
-					z.value = e, e.latencyMs == null ? S.info("Relay connected; latency not measured yet.") : S.success(`Relay latency: ${e.latencyMs}ms.`);
+					V.value = e, e.latencyMs == null ? S.info("Relay connected; latency not measured yet.") : S.success(`Relay latency: ${e.latencyMs}ms.`);
 				} catch (n) {
-					if (z.value = null, n instanceof e && n.status === 409) {
-						let e = n.body ?? null, t = e?.lastConnectError ? ` (${e.lastConnectError})` : "";
-						S.error(`${e?.message ?? "Relay not connected."}${t}`), await B();
+					if (V.value = null, n instanceof e && n.status === 409) {
+						let e = Cn(n.body);
+						S.error(`${e.message}${e.reason}`), await H();
 					} else S.error(t(n, "Failed to ping relay."));
 				} finally {
-					yn.value = !1;
+					_n.value = !1;
 				}
 			}
 		}
-		let V = _(null), H = _(!0), U = _(null), W = _(!1), G = _(!1), En = _([]), Dn = l(() => H.value ? "Loading…" : V.value === null ? "Unable to load" : V.value.enabled ? V.value.externalIp ? `Enabled (${V.value.externalIp}:${V.value.externalPort})` : "Enabled" : "Disabled"), On = l(() => W.value || G.value);
-		async function K() {
-			H.value = !0, U.value = null;
+		let U = _(null), Tn = _(!0), W = _(null), G = _(!1), K = _(!1), En = _([]), Dn = l(() => Tn.value ? "Loading…" : U.value === null ? "Unable to load" : U.value.enabled ? U.value.externalIp ? `Enabled (${U.value.externalIp}:${U.value.externalPort})` : "Enabled" : "Disabled"), On = l(() => G.value || K.value);
+		async function kn() {
+			Tn.value = !0, W.value = null;
 			try {
 				let [e, t] = await Promise.all([x.portForwardStatus(), x.portForwardCandidates()]);
-				V.value = e, En.value = t.candidates;
+				U.value = e, En.value = t.candidates;
 			} catch (e) {
-				U.value = t(e, "Failed to load port-forward status."), S.error(U.value);
+				W.value = t(e, "Failed to load port-forward status."), S.error(W.value);
 			} finally {
-				H.value = !1;
-			}
-		}
-		async function kn() {
-			if (!W.value) {
-				W.value = !0;
-				try {
-					await x.portForwardEnable(), S.success("Port forwarding enabled."), await K();
-				} catch (e) {
-					S.error(t(e, "Failed to enable port forwarding."));
-				} finally {
-					W.value = !1;
-				}
+				Tn.value = !1;
 			}
 		}
 		async function An() {
 			if (!G.value) {
 				G.value = !0;
 				try {
-					await x.portForwardDisable(), S.success("Port forwarding disabled."), await K();
+					await x.portForwardEnable(), S.success("Port forwarding enabled."), await kn();
 				} catch (e) {
-					S.error(t(e, "Failed to disable port forwarding."));
+					S.error(t(e, "Failed to enable port forwarding."));
 				} finally {
 					G.value = !1;
 				}
 			}
 		}
-		let q = _(null), J = _(null), Y = _(null), X = _([]), Z = _(!1), Q = _(null), $ = l(() => Y.value?.stale === !0), jn = l(() => $.value ? "Stale" : "Live"), Mn = l(() => q.value?.stale === !0 ? "Stale" : "Live"), Nn = l(() => J.value?.stale === !0 ? "Stale" : "Live"), Pn = l(() => F.value?.stale === !0 ? "Stale" : "Live"), Fn = l(() => {
+		async function jn() {
+			if (!K.value) {
+				K.value = !0;
+				try {
+					await x.portForwardDisable(), S.success("Port forwarding disabled."), await kn();
+				} catch (e) {
+					S.error(t(e, "Failed to disable port forwarding."));
+				} finally {
+					K.value = !1;
+				}
+			}
+		}
+		let q = _(null), J = _(null), Y = _(null), X = _([]), Z = _(!1), Q = _(null), $ = l(() => Y.value?.stale === !0), Mn = l(() => $.value ? "Stale" : "Live"), Nn = l(() => q.value?.stale === !0 ? "Stale" : "Live"), Pn = l(() => J.value?.stale === !0 ? "Stale" : "Live"), Fn = l(() => L.value?.stale === !0 ? "Stale" : "Live"), In = l(() => {
 			let e = Y.value?.latencyMs;
 			return e == null ? Jt : `${e}ms`;
-		}), In = l(() => {
+		}), Ln = l(() => {
 			let e = J.value?.lastLatencyMs;
 			return e == null ? Jt : `${e}ms`;
 		});
-		async function Ln() {
+		async function Rn() {
 			Z.value = !0, Q.value = null;
 			try {
 				let e = await Xt.getHealthSnapshot();
@@ -374,10 +390,10 @@ var ye = {
 				Z.value = !1;
 			}
 		}
-		function Rn() {
-			!Z.value && q.value === null && Ln();
+		function zn() {
+			!Z.value && q.value === null && Rn();
 		}
-		let zn = l(() => {
+		let Bn = l(() => {
 			if (Z.value) return "Loading…";
 			if (Q.value) return "Error loading";
 			if (q.value === null) return "Not available";
@@ -385,7 +401,7 @@ var ye = {
 			return e == null ? `${t}${n}` : `${t} (${e}ms)${n}`;
 		});
 		return pe(() => {
-			rn(), hn(), B(), K();
+			M(), pn(), H(), kn();
 		}), (e, t) => (g(), f("section", ye, [
 			p("header", be, [p("h1", xe, [h(s, {
 				name: "monitor",
@@ -425,20 +441,20 @@ var ye = {
 			}, [p("span", we, [t[10] ||= p("h2", { id: "remote-hub-heading" }, "Hub Pairing", -1), h(s, {
 				name: w.value.hub ? "chevron-up" : "chevron-down",
 				class: "admin-remote__chevron"
-			}, null, 8, ["name"])]), p("span", Te, v(nn.value), 1)], 8, Ce), w.value.hub ? (g(), f("div", Ee, [D.value ? (g(), f("div", De, [h(a, {
+			}, null, 8, ["name"])]), p("span", Te, v(rn.value), 1)], 8, Ce), w.value.hub ? (g(), f("div", Ee, [Zt.value ? (g(), f("div", De, [h(a, {
 				variant: "text",
 				lines: 3
-			})])) : O.value ? (g(), u(o, {
+			})])) : D.value ? (g(), u(o, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load hub status",
-				description: O.value
+				description: D.value
 			}, {
 				actions: y(() => [h(i, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: rn
+					onClick: M
 				}, {
 					default: y(() => [...t[11] ||= [m("Retry", -1)]]),
 					_: 1
@@ -451,7 +467,7 @@ var ye = {
 			])) : d("", !0), p("div", Ae, [E.value.paired ? (g(), f(c, { key: 1 }, [h(i, {
 				variant: "outline",
 				size: "sm",
-				loading: A.value,
+				loading: $t.value,
 				onClick: un
 			}, {
 				default: y(() => [...t[16] ||= [m(" Send Heartbeat ", -1)]]),
@@ -459,7 +475,7 @@ var ye = {
 			}, 8, ["loading"]), h(i, {
 				variant: "ghost",
 				size: "sm",
-				loading: k.value,
+				loading: Qt.value,
 				onClick: ln
 			}, {
 				default: y(() => [...t[17] ||= [m(" Unenroll ", -1)]]),
@@ -482,20 +498,20 @@ var ye = {
 			}, [p("span", Ne, [t[18] ||= p("h2", { id: "remote-subdomain-heading" }, "Subdomain", -1), h(s, {
 				name: w.value.subdomain ? "chevron-up" : "chevron-down",
 				class: "admin-remote__chevron"
-			}, null, 8, ["name"])]), p("span", Pe, v(mn.value), 1)], 8, Me), w.value.subdomain ? (g(), f("div", Fe, [dn.value ? (g(), f("div", Ie, [h(a, {
+			}, null, 8, ["name"])]), p("span", Pe, v(fn.value), 1)], 8, Me), w.value.subdomain ? (g(), f("div", Fe, [P.value ? (g(), f("div", Ie, [h(a, {
 				variant: "text",
 				lines: 2
-			})])) : P.value ? (g(), u(o, {
+			})])) : F.value ? (g(), u(o, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load subdomain status",
-				description: P.value
+				description: F.value
 			}, {
 				actions: y(() => [h(i, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: hn
+					onClick: pn
 				}, {
 					default: y(() => [...t[19] ||= [m("Retry", -1)]]),
 					_: 1
@@ -505,8 +521,8 @@ var ye = {
 				key: 1,
 				variant: "ghost",
 				size: "sm",
-				loading: pn.value,
-				onClick: _n
+				loading: dn.value,
+				onClick: hn
 			}, {
 				default: y(() => [...t[23] ||= [m(" Release Subdomain ", -1)]]),
 				_: 1
@@ -514,8 +530,8 @@ var ye = {
 				key: 0,
 				variant: "solid",
 				size: "sm",
-				loading: fn.value,
-				onClick: gn
+				loading: I.value,
+				onClick: mn
 			}, {
 				default: y(() => [...t[22] ||= [m(" Claim Subdomain ", -1)]]),
 				_: 1
@@ -529,51 +545,51 @@ var ye = {
 			}, [p("span", He, [t[24] ||= p("h2", { id: "remote-relay-heading" }, "Relay Tunnel", -1), h(s, {
 				name: w.value.relay ? "chevron-up" : "chevron-down",
 				class: "admin-remote__chevron"
-			}, null, 8, ["name"])]), p("span", Ue, v(bn.value), 1)], 8, Ve), w.value.relay ? (g(), f("div", We, [vn.value ? (g(), f("div", Ge, [h(a, {
+			}, null, 8, ["name"])]), p("span", Ue, v(vn.value), 1)], 8, Ve), w.value.relay ? (g(), f("div", We, [gn.value ? (g(), f("div", Ge, [h(a, {
 				variant: "text",
 				lines: 2
-			})])) : I.value ? (g(), u(o, {
+			})])) : R.value ? (g(), u(o, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load relay status",
-				description: I.value
+				description: R.value
 			}, {
 				actions: y(() => [h(i, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: B
+					onClick: H
 				}, {
 					default: y(() => [...t[25] ||= [m("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : F.value === null ? (g(), f("p", Ke, " No relay status available. ")) : (g(), f(c, { key: 3 }, [
+			}, 8, ["description"])) : L.value === null ? (g(), f("p", Ke, " No relay status available. ")) : (g(), f(c, { key: 3 }, [
 				p("dl", qe, [
 					t[28] ||= p("dt", null, "Status", -1),
-					p("dd", null, [h(r, { tone: F.value.connected ? "success" : "neutral" }, {
-						default: y(() => [m(v(F.value.connected ? "Connected" : "Disconnected"), 1)]),
+					p("dd", null, [h(r, { tone: L.value.connected ? "success" : "neutral" }, {
+						default: y(() => [m(v(L.value.connected ? "Connected" : "Disconnected"), 1)]),
 						_: 1
 					}, 8, ["tone"])]),
 					t[29] ||= p("dt", null, "State file", -1),
-					p("dd", null, [h(r, { tone: F.value.stale ? "warning" : "success" }, {
-						default: y(() => [p("span", Je, v(Pn.value), 1)]),
+					p("dd", null, [h(r, { tone: L.value.stale ? "warning" : "success" }, {
+						default: y(() => [p("span", Je, v(Fn.value), 1)]),
 						_: 1
 					}, 8, ["tone"])]),
 					t[30] ||= p("dt", null, "Active", -1),
-					p("dd", null, v(F.value.active ? "Yes" : "No"), 1),
+					p("dd", null, v(L.value.active ? "Yes" : "No"), 1),
 					t[31] ||= p("dt", null, "Enrolled", -1),
-					p("dd", null, [h(r, { tone: F.value.enrolled ? "success" : "neutral" }, {
-						default: y(() => [m(v(F.value.enrolled ? "Yes" : "No"), 1)]),
+					p("dd", null, [h(r, { tone: L.value.enrolled ? "success" : "neutral" }, {
+						default: y(() => [m(v(L.value.enrolled ? "Yes" : "No"), 1)]),
 						_: 1
 					}, 8, ["tone"])]),
 					t[32] ||= p("dt", null, "Kill-switch", -1),
-					p("dd", null, [h(r, { tone: F.value.disabled ? "warning" : "success" }, {
-						default: y(() => [m(v(F.value.disabled ? "Disabled" : "Enabled"), 1)]),
+					p("dd", null, [h(r, { tone: L.value.disabled ? "warning" : "success" }, {
+						default: y(() => [m(v(L.value.disabled ? "Disabled" : "Enabled"), 1)]),
 						_: 1
 					}, 8, ["tone"])]),
-					Sn.value === null ? d("", !0) : (g(), f(c, { key: 0 }, [t[26] ||= p("dt", null, "Latency", -1), p("dd", null, [m(v(Sn.value) + " ", 1), z.value && z.value.latencyMs != null ? (g(), f("span", Ye, v(z.value.heartbeatStale === !0 ? "(stale — heartbeat worker not running)" : "(last recorded heartbeat)"), 1)) : d("", !0)])], 64)),
-					F.value.lastConnectError ? (g(), f(c, { key: 1 }, [t[27] ||= p("dt", null, "Last error", -1), p("dd", Xe, [m(v(F.value.lastConnectError) + " ", 1), F.value.lastConnectErrorAt ? (g(), f(c, { key: 0 }, [m(" (" + v(C(F.value.lastConnectErrorAt)) + ") ", 1)], 64)) : d("", !0)])], 64)) : d("", !0)
+					bn.value === null ? d("", !0) : (g(), f(c, { key: 0 }, [t[26] ||= p("dt", null, "Latency", -1), p("dd", null, [m(v(bn.value) + " ", 1), V.value && V.value.latencyMs != null ? (g(), f("span", Ye, v(V.value.heartbeatStale === !0 ? "(stale — heartbeat worker not running)" : "(last recorded heartbeat)"), 1)) : d("", !0)])], 64)),
+					L.value.lastConnectError ? (g(), f(c, { key: 1 }, [t[27] ||= p("dt", null, "Last error", -1), p("dd", Xe, [m(v(L.value.lastConnectError) + " ", 1), L.value.lastConnectErrorAt ? (g(), f(c, { key: 0 }, [m(" (" + v(C(L.value.lastConnectErrorAt)) + ") ", 1)], 64)) : d("", !0)])], 64)) : d("", !0)
 				]),
 				t[36] ||= p("p", {
 					class: "admin-remote__notice",
@@ -582,19 +598,19 @@ var ye = {
 				p("div", Ze, [h(i, {
 					variant: "outline",
 					size: "sm",
-					loading: yn.value,
-					disabled: !F.value.connected,
-					onClick: Tn
+					loading: _n.value,
+					disabled: !L.value.connected,
+					onClick: wn
 				}, {
 					default: y(() => [...t[33] ||= [m(" Ping ", -1)]]),
 					_: 1
-				}, 8, ["loading", "disabled"]), F.value.disabled ? (g(), u(i, {
+				}, 8, ["loading", "disabled"]), L.value.disabled ? (g(), u(i, {
 					key: 0,
 					variant: "solid",
 					size: "sm",
-					loading: L.value,
-					disabled: xn.value,
-					onClick: Cn
+					loading: z.value,
+					disabled: yn.value,
+					onClick: xn
 				}, {
 					default: y(() => [...t[34] ||= [m(" Enable ", -1)]]),
 					_: 1
@@ -602,9 +618,9 @@ var ye = {
 					key: 1,
 					variant: "ghost",
 					size: "sm",
-					loading: R.value,
-					disabled: xn.value,
-					onClick: wn
+					loading: B.value,
+					disabled: yn.value,
+					onClick: Sn
 				}, {
 					default: y(() => [...t[35] ||= [m(" Disable ", -1)]]),
 					_: 1
@@ -619,44 +635,44 @@ var ye = {
 			}, [p("span", et, [t[37] ||= p("h2", { id: "remote-portforward-heading" }, "Port Forward", -1), h(s, {
 				name: w.value.portforward ? "chevron-up" : "chevron-down",
 				class: "admin-remote__chevron"
-			}, null, 8, ["name"])]), p("span", tt, v(Dn.value), 1)], 8, $e), w.value.portforward ? (g(), f("div", nt, [H.value ? (g(), f("div", rt, [h(a, {
+			}, null, 8, ["name"])]), p("span", tt, v(Dn.value), 1)], 8, $e), w.value.portforward ? (g(), f("div", nt, [Tn.value ? (g(), f("div", rt, [h(a, {
 				variant: "text",
 				lines: 3
-			})])) : U.value ? (g(), u(o, {
+			})])) : W.value ? (g(), u(o, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load port-forward status",
-				description: U.value
+				description: W.value
 			}, {
 				actions: y(() => [h(i, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: K
+					onClick: kn
 				}, {
 					default: y(() => [...t[38] ||= [m("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : V.value === null ? (g(), f("p", it, " No port-forward status available. ")) : (g(), f(c, { key: 3 }, [
+			}, 8, ["description"])) : U.value === null ? (g(), f("p", it, " No port-forward status available. ")) : (g(), f(c, { key: 3 }, [
 				p("dl", at, [
 					t[42] ||= p("dt", null, "Enabled", -1),
-					p("dd", null, [h(r, { tone: V.value.enabled ? "success" : "neutral" }, {
-						default: y(() => [m(v(V.value.enabled ? "Yes" : "No"), 1)]),
+					p("dd", null, [h(r, { tone: U.value.enabled ? "success" : "neutral" }, {
+						default: y(() => [m(v(U.value.enabled ? "Yes" : "No"), 1)]),
 						_: 1
 					}, 8, ["tone"])]),
-					V.value.method ? (g(), f(c, { key: 0 }, [t[39] ||= p("dt", null, "Method", -1), p("dd", null, v(V.value.method), 1)], 64)) : d("", !0),
-					V.value.externalIp ? (g(), f(c, { key: 1 }, [t[40] ||= p("dt", null, "External IP", -1), p("dd", null, v(V.value.externalIp), 1)], 64)) : d("", !0),
-					V.value.externalPort ? (g(), f(c, { key: 2 }, [t[41] ||= p("dt", null, "External port", -1), p("dd", null, v(V.value.externalPort), 1)], 64)) : d("", !0)
+					U.value.method ? (g(), f(c, { key: 0 }, [t[39] ||= p("dt", null, "Method", -1), p("dd", null, v(U.value.method), 1)], 64)) : d("", !0),
+					U.value.externalIp ? (g(), f(c, { key: 1 }, [t[40] ||= p("dt", null, "External IP", -1), p("dd", null, v(U.value.externalIp), 1)], 64)) : d("", !0),
+					U.value.externalPort ? (g(), f(c, { key: 2 }, [t[41] ||= p("dt", null, "External port", -1), p("dd", null, v(U.value.externalPort), 1)], 64)) : d("", !0)
 				]),
 				En.value.length > 0 ? (g(), f("div", ot, [t[43] ||= p("h3", { class: "admin-remote__candidates-title" }, "Hostname Candidates", -1), p("ul", st, [(g(!0), f(c, null, me(En.value, (e, t) => (g(), f("li", { key: t }, v(e.hostname), 1))), 128))])])) : d("", !0),
-				p("div", ct, [V.value.enabled ? (g(), u(i, {
+				p("div", ct, [U.value.enabled ? (g(), u(i, {
 					key: 1,
 					variant: "ghost",
 					size: "sm",
-					loading: G.value,
+					loading: K.value,
 					disabled: On.value,
-					onClick: An
+					onClick: jn
 				}, {
 					default: y(() => [...t[45] ||= [m(" Disable ", -1)]]),
 					_: 1
@@ -664,9 +680,9 @@ var ye = {
 					key: 0,
 					variant: "solid",
 					size: "sm",
-					loading: W.value,
+					loading: G.value,
 					disabled: On.value,
-					onClick: kn
+					onClick: An
 				}, {
 					default: y(() => [...t[44] ||= [m(" Enable ", -1)]]),
 					_: 1
@@ -681,7 +697,7 @@ var ye = {
 			}, [p("span", dt, [t[46] ||= p("h2", { id: "remote-networkhealth-heading" }, "Network Health", -1), h(s, {
 				name: w.value.networkhealth ? "chevron-up" : "chevron-down",
 				class: "admin-remote__chevron"
-			}, null, 8, ["name"])]), p("span", ft, v(zn.value), 1)], 8, ut), w.value.networkhealth ? (g(), f("div", pt, [Z.value ? (g(), f("div", mt, [h(a, {
+			}, null, 8, ["name"])]), p("span", ft, v(Bn.value), 1)], 8, ut), w.value.networkhealth ? (g(), f("div", pt, [Z.value ? (g(), f("div", mt, [h(a, {
 				variant: "text",
 				lines: 4
 			})])) : Q.value ? (g(), u(o, {
@@ -694,7 +710,7 @@ var ye = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: Ln
+					onClick: Rn
 				}, {
 					default: y(() => [...t[47] ||= [m("Retry", -1)]]),
 					_: 1
@@ -710,7 +726,7 @@ var ye = {
 						}, 8, ["tone"])]),
 						t[52] ||= p("dt", null, "State file", -1),
 						p("dd", null, [h(r, { tone: q.value.stale ? "warning" : "success" }, {
-							default: y(() => [p("span", vt, v(Mn.value), 1)]),
+							default: y(() => [p("span", vt, v(Nn.value), 1)]),
 							_: 1
 						}, 8, ["tone"])]),
 						t[53] ||= p("dt", null, "Reconnect attempts", -1),
@@ -729,7 +745,7 @@ var ye = {
 						}, 8, ["tone"])]),
 						t[59] ||= p("dt", null, "State file", -1),
 						p("dd", null, [h(r, { tone: J.value.stale ? "warning" : "success" }, {
-							default: y(() => [p("span", Ct, v(Nn.value), 1)]),
+							default: y(() => [p("span", Ct, v(Pn.value), 1)]),
 							_: 1
 						}, 8, ["tone"])]),
 						t[60] ||= p("dt", null, "Consecutive failures", -1),
@@ -739,20 +755,20 @@ var ye = {
 						}, 8, ["tone"])]),
 						J.value.lastSuccessfulHeartbeat ? (g(), f(c, { key: 0 }, [t[56] ||= p("dt", null, "Last success", -1), p("dd", null, v(C(J.value.lastSuccessfulHeartbeat)), 1)], 64)) : d("", !0),
 						t[61] ||= p("dt", null, "Last latency", -1),
-						p("dd", wt, v(In.value), 1),
+						p("dd", wt, v(Ln.value), 1),
 						J.value.enrollmentExpiresAt ? (g(), f(c, { key: 1 }, [t[57] ||= p("dt", null, "Expires", -1), p("dd", null, v(C(J.value.enrollmentExpiresAt)), 1)], 64)) : d("", !0)
 					])]),
 					p("div", Tt, [t[68] ||= p("h3", { class: "admin-remote__health-card-title" }, "Network Latency", -1), p("dl", Et, [
 						t[65] ||= p("dt", null, "Current", -1),
 						p("dd", null, [h(r, { tone: Y.value?.status === "healthy" ? "success" : Y.value?.status === "degraded" ? "warning" : "error" }, {
-							default: y(() => [p("span", Dt, v(Fn.value), 1)]),
+							default: y(() => [p("span", Dt, v(In.value), 1)]),
 							_: 1
 						}, 8, ["tone"])]),
 						t[66] ||= p("dt", null, "Status", -1),
 						p("dd", Ot, v(Y.value?.status ?? "unknown"), 1),
 						t[67] ||= p("dt", null, "Reading", -1),
 						p("dd", null, [h(r, { tone: $.value ? "warning" : "success" }, {
-							default: y(() => [p("span", kt, v(jn.value), 1)]),
+							default: y(() => [p("span", kt, v(Mn.value), 1)]),
 							_: 1
 						}, 8, ["tone"])]),
 						Y.value?.measuredAt ? (g(), f(c, { key: 0 }, [t[63] ||= p("dt", null, "Measured", -1), p("dd", null, v(C(Y.value?.measuredAt)), 1)], 64)) : d("", !0),
@@ -774,21 +790,21 @@ var ye = {
 						class: de(["admin-remote__latency-bar", [`admin-remote__latency-bar--${e.ms < 100 ? "good" : e.ms < 500 ? "warn" : "bad"}`, { "admin-remote__latency-bar--stale": e.stale }]]),
 						style: fe({ height: `${Math.min(100, e.ms / 600 * 100)}%` })
 					}, null, 6), p("span", It, v(e.ms), 1)], 8, Ft))), 128))], 8, Pt),
-					t[69] ||= ce("<div class=\"admin-remote__latency-legend\" data-v-b96289e4><span class=\"admin-remote__latency-legend-item\" data-v-b96289e4><span class=\"admin-remote__latency-dot admin-remote__latency-dot--good\" data-v-b96289e4></span> &lt;100ms</span><span class=\"admin-remote__latency-legend-item\" data-v-b96289e4><span class=\"admin-remote__latency-dot admin-remote__latency-dot--warn\" data-v-b96289e4></span> 100-500ms</span><span class=\"admin-remote__latency-legend-item\" data-v-b96289e4><span class=\"admin-remote__latency-dot admin-remote__latency-dot--bad\" data-v-b96289e4></span> &gt;500ms</span></div>", 1)
+					t[69] ||= ce("<div class=\"admin-remote__latency-legend\" data-v-9677ac15><span class=\"admin-remote__latency-legend-item\" data-v-9677ac15><span class=\"admin-remote__latency-dot admin-remote__latency-dot--good\" data-v-9677ac15></span> &lt;100ms</span><span class=\"admin-remote__latency-legend-item\" data-v-9677ac15><span class=\"admin-remote__latency-dot admin-remote__latency-dot--warn\" data-v-9677ac15></span> 100-500ms</span><span class=\"admin-remote__latency-legend-item\" data-v-9677ac15><span class=\"admin-remote__latency-dot admin-remote__latency-dot--bad\" data-v-9677ac15></span> &gt;500ms</span></div>", 1)
 				])) : d("", !0),
 				p("div", Lt, [h(i, {
 					variant: "outline",
 					size: "sm",
 					loading: Z.value,
-					onClick: Ln
+					onClick: Rn
 				}, {
 					default: y(() => [...t[70] ||= [m(" Refresh ", -1)]]),
 					_: 1
 				}, 8, ["loading"])])
 			], 64)) : Y.value?.status === "offline" ? (g(), f("div", Rt, [J.value !== null && J.value.isEnrolled === !1 ? (g(), f("p", zt, " Not enrolled in hub. ")) : q.value !== null && q.value.connected === !1 ? (g(), f("p", Bt, " Relay disconnected. ")) : (g(), f("p", Vt, " Hub unreachable. "))])) : (g(), f("p", Ht, " No network health data available. "))])) : d("", !0)]),
 			h(ae, {
-				modelValue: Zt.value,
-				"onUpdate:modelValue": t[7] ||= (e) => Zt.value = e,
+				modelValue: en.value,
+				"onUpdate:modelValue": t[7] ||= (e) => en.value = e,
 				title: "Initiate hub pairing",
 				onClose: on
 			}, {
@@ -799,11 +815,11 @@ var ye = {
 				}, {
 					default: y(() => [...t[74] ||= [m("Cancel", -1)]]),
 					_: 1
-				}), M.value ? (g(), u(i, {
+				}), k.value ? (g(), u(i, {
 					key: 0,
 					variant: "solid",
 					size: "sm",
-					loading: tn.value,
+					loading: j.value,
 					onClick: cn
 				}, {
 					default: y(() => [...t[75] ||= [m(" Poll for Completion ", -1)]]),
@@ -812,36 +828,36 @@ var ye = {
 					key: 1,
 					variant: "solid",
 					size: "sm",
-					loading: en.value,
-					disabled: j.value === "",
+					loading: A.value,
+					disabled: O.value === "",
 					onClick: sn
 				}, {
 					default: y(() => [...t[76] ||= [m(" Initiate Pairing ", -1)]]),
 					_: 1
 				}, 8, ["loading", "disabled"]))]),
-				default: y(() => [M.value ? (g(), f("div", Ut, [t[71] ||= p("p", null, "Enter this claim code on the hub:", -1), p("p", Wt, v(M.value), 1)])) : (g(), f("form", {
+				default: y(() => [k.value ? (g(), f("div", Ut, [t[71] ||= p("p", null, "Enter this claim code on the hub:", -1), p("p", Wt, v(k.value), 1)])) : (g(), f("form", {
 					key: 1,
 					class: "admin-remote__form",
 					onSubmit: ve(sn, ["prevent"])
 				}, [p("label", Gt, [t[72] ||= p("span", { class: "admin-remote__label" }, "Hub URL", -1), _e(p("input", {
-					"onUpdate:modelValue": t[5] ||= (e) => j.value = e,
+					"onUpdate:modelValue": t[5] ||= (e) => O.value = e,
 					type: "url",
 					class: "admin-remote__input",
 					autocomplete: "off",
 					placeholder: "https://hub.example.com",
 					required: ""
-				}, null, 512), [[ge, j.value]])]), p("label", Kt, [t[73] ||= p("span", { class: "admin-remote__label" }, "Server name", -1), _e(p("input", {
-					"onUpdate:modelValue": t[6] ||= (e) => Qt.value = e,
+				}, null, 512), [[ge, O.value]])]), p("label", Kt, [t[73] ||= p("span", { class: "admin-remote__label" }, "Server name", -1), _e(p("input", {
+					"onUpdate:modelValue": t[6] ||= (e) => tn.value = e,
 					type: "text",
 					class: "admin-remote__input",
 					autocomplete: "off",
 					placeholder: "Phlix Server"
-				}, null, 512), [[ge, Qt.value]])])], 32))]),
+				}, null, 512), [[ge, tn.value]])])], 32))]),
 				_: 1
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-b96289e4"]]);
+}), [["__scopeId", "data-v-9677ac15"]]);
 export { b as default };
 
-//# sourceMappingURL=RemoteAccessPage-C7bz5pe3.js.map
+//# sourceMappingURL=RemoteAccessPage-Ds9ZiSpB.js.map

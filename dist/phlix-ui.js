@@ -1804,7 +1804,7 @@ var Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "remote-access",
 	label: "Remote Access",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-C7bz5pe3.js")
+	component: () => import("./RemoteAccessPage-Ds9ZiSpB.js")
 }, Xo = {
 	name: "admin-livetv",
 	path: "livetv",

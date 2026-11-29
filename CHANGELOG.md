@@ -8,6 +8,45 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-21)
+
+* phlix-ui-admin-022 (MEDIUM): `RemoteAccessPage` swallowed the hub's
+  legal HTTP-200 `{ success:false, message }` answers at two call sites.
+  `initiatePairing` had no false arm at all (dead button) and
+  `sendHeartbeat` only had the success arm. Both now mirror the page's own
+  `pollPairing` false-arm precedent (left byte-unchanged as the cited
+  pattern): surface `result.message` when it is a non-empty string, else a
+  truthful default — `Failed to initiate pairing.` (same wording as that
+  call's catch arm) and `Heartbeat failed.` (the beat reached the hub and
+  was refused; a transport throw still takes the catch arm's
+  `Failed to send heartbeat.`). `message` is not on the
+  `HubPairResponse`/`HubHeartbeatResponse` wire types, so it is read
+  runtime-checked rather than cast.
+* phlix-ui-admin-038 (LOW): the 409 not-connected arm of `pingRelay`
+  blind-cast `e.body` to `RelayPingNotConnected | null` and interpolated
+  whatever arrived — a numeric `message` rendered as the toast, a truthy
+  non-string `lastConnectError` appended as `(999)`-style junk. New
+  module-level `parseNotConnectedBody` trusts only non-empty strings for
+  the two rendered fields; malformed values degrade to the existing
+  `Relay not connected.` fallback / drop the reason suffix. The wire-type
+  import the cast needed is removed (the type is now named in the
+  helper's docblock only).
+* Tests: one new describe (`phlix-ui-admin-022`, `phlix-ui-admin-038`) of
+  8 pins, pure-insert (zero existing tests touched). Red-first over anchor
+  source measured 6 failed | 66 passed | (72); pins (d2) `{weird:1}` and
+  (e) conforming-envelope 409 are honestly labelled green-at-anchor (the
+  old `??`/`?.` chain already fell back correctly for junk-object and
+  string-valued bodies — they are regression pins, not cures). Teeth:
+  reverting each fixed arm in a clone convicted exactly its own pair
+  (arm1 a+c1, arm2 b+c2, arm3 d1+d3 — 2 failed | 70 passed each),
+  restore-revalidated 72/72.
+* Build: SFC edit rehashed the page's `data-v-` scope id
+  (`b96289e4` → `9677ac15`, 55 occurrences, sed-back cmp byte-identical);
+  `RemoteAccessPage` js/cjs chunk hash rename-pairs rotated with the
+  `phlix-ui.js`/`phlix-ui.umd.cjs` barrels and `style.css`. `player.js`
+  held byte-identical (`93a13a85f1a986ee49e499dd58ac968c`). Two clean
+  builds produced an 891-file md5 manifest pair with an empty diff.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-07)
 
 * phlix-ui-admin-001 (HIGH): `TranscodingSettingsPage` Save fired

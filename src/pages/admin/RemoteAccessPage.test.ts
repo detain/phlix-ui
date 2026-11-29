@@ -1383,3 +1383,154 @@ describe('RemoteAccessPage — surfaced relay-error fields (S257)', () => {
     withNull.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-022 + phlix-ui-admin-038 (S-ui-admin-21).
+ *
+ * The hub legally answers HTTP 200 with { success:false, message } — arms that
+ * only branch on success swallow the operator's only feedback (admin-022). The
+ * 409 not-connected ping arm previously blind-cast e.body to the
+ * RelayPingNotConnected wire type (admin-038): a malformed envelope made the
+ * toast interpolate junk values (numbers render, undefined is nullish).
+ *
+ * Anchor honesty (red-first run, see lane report):
+ *  - tests (a)(b)(c1)(c2)(d1)(d3) are RED at anchor 94e3b363 — the fix arms do
+ *    not exist / the cast is unchecked there.
+ *  - tests (d2)(e) are GREEN at anchor and are LOUD-LABELLED below: (d2) pins
+ *    that a message-less object still degrades to the fallback (the old `??`
+ *    chain already did this for ABSENT message), (e) pins that conforming
+ *    envelopes keep rendering message + lastConnectError through the new parse
+ *    (no regression of the :675 behaviour). Both are regression guards, not
+ *    red-drivers.
+ */
+describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409 parse (phlix-ui-admin-022, phlix-ui-admin-038)', () => {
+  async function openPairModal(w: VueWrapper): Promise<void> {
+    await findBtn(w, 'Initiate Pairing')!.trigger('click');
+    await flushPromises();
+  }
+
+  /** Drives the pairing-modal submit path with a given 200 response body. */
+  async function pairWith(response: unknown): Promise<VueWrapper> {
+    const { client, post } = makeClient();
+    post.mockResolvedValueOnce(response);
+    const w = mountPage(client);
+    await flushPromises();
+    await openPairModal(w);
+    const urlInput = modalPanel().querySelector<HTMLInputElement>('.admin-remote__input')!;
+    urlInput.value = 'https://hub.example.com';
+    urlInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await flushPromises();
+    return w;
+  }
+
+  /** Mounts with an enabled relay and pings once against a 409 ApiError(body). */
+  async function pingWith409(body: unknown): Promise<VueWrapper> {
+    const { client, post } = makeClient({
+      relay: { connected: true, active: true, enrolled: true, disabled: false },
+    });
+    post.mockRejectedValueOnce(new ApiError('Relay not connected.', 409, body));
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Relay Tunnel');
+    await findBtn(w, 'Ping')!.trigger('click');
+    await flushPromises();
+    return w;
+  }
+
+  it('phlix-ui-admin-022 (a): initiatePairing surfaces 200 {success:false,message} as an error toast — RED at anchor', async () => {
+    const w = await pairWith({ success: false, message: 'X' });
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'X')).toBe(true);
+    // A refused pairing must NOT toast success.
+    expect(toasts.toasts.some((t) => t.message.includes('Pairing initiated'))).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-022 (b): sendHeartbeat surfaces 200 {success:false,message} as an error toast — RED at anchor', async () => {
+    const { client, post } = makeClient({ hub: { paired: true } });
+    post.mockResolvedValueOnce({ success: false, message: 'Y' });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await flushPromises();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Y')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Heartbeat sent.')).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-022 (c1): initiatePairing defaults truthfully when success:false carries no message — RED at anchor (no toast fires there)', async () => {
+    const w = await pairWith({ success: false });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Failed to initiate pairing.'),
+    ).toBe(true);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-022 (c2): sendHeartbeat defaults truthfully when success:false carries an empty message — RED at anchor (no toast fires there)', async () => {
+    const { client, post } = makeClient({ hub: { paired: true } });
+    post.mockResolvedValueOnce({ success: false, message: '' });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await flushPromises();
+    const toasts = useToastStore();
+    // Honest default: the request completed (transport errors take the catch
+    // arm's 'Failed to send heartbeat.'), the hub simply refused.
+    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Heartbeat failed.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Heartbeat sent.')).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-038 (d1): 409 with a NON-STRING message degrades to the fallback — RED at anchor (renders "42" there)', async () => {
+    const w = await pingWith409({ message: 42 });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Relay not connected.'),
+    ).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('42'))).toBe(false);
+    expect(toasts.toasts.some((t) => t.message.includes('undefined'))).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-038 (d2) [LOUD-LABEL green-at-anchor]: 409 with a message-less junk object degrades to the fallback (no "undefined")', async () => {
+    const w = await pingWith409({ weird: 1 });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Relay not connected.'),
+    ).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('undefined'))).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-038 (d3): 409 with a NON-STRING lastConnectError drops the reason suffix — RED at anchor (renders "(999)" there)', async () => {
+    const w = await pingWith409({ message: 'Relay is down.', lastConnectError: 999 });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Relay is down.'),
+    ).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('(999)'))).toBe(false);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-038 (e) [LOUD-LABEL green-at-anchor]: conforming 409 envelope still renders message + lastConnectError through the parse', async () => {
+    const w = await pingWith409({
+      success: false,
+      connected: false,
+      active: false,
+      message: 'Relay not connected.',
+      lastConnectError: 'TLS handshake to a plaintext relay port',
+      lastConnectErrorAt: '2024-01-15T10:00:00Z',
+    });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some(
+        (t) => t.message === 'Relay not connected. (TLS handshake to a plaintext relay port)',
+      ),
+    ).toBe(true);
+    w.unmount();
+  });
+});
