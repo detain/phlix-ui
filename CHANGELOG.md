@@ -8,6 +8,47 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-07)
+
+* phlix-ui-admin-001 (HIGH): `TranscodingSettingsPage` Save fired
+  `PUT /api/v1/admin/transcoding/accelerators`, a route the server never
+  registered — the repo's own gate pins it `isRegisteredRoute('PUT', …) === false`
+  and files the URL under `UNSERVED_URLS` (W18 follow-up) — so any accelerator
+  change produced a guaranteed 404/405 behind a user-visible control. Cure ships
+  gate-side and is correct whichever way W18 lands: the detected-accelerators
+  radio group renders disabled (`:disabled="!ACCELERATOR_PERSISTENCE_LIVE"`, a
+  literal-false gate flag in the script setup) with an honest read-only/W18 help
+  paragraph, and `handleSubmit` lost its accelerator arm entirely, so Save can
+  never issue the phantom PUT. The HDR / tone-mapping arms are untouched.
+  `setPreferredAccelerator()` stays exported on `AdminTranscodingApi` with zero
+  call sites, kept for the eventual route.
+* `src/api/admin/transcoding.ts` docblocks aligned to shipped truth (comment
+  only): the server registers only GET at the accelerators path today, the PUT
+  is unrouted/unserved per W18, the ui does not call it, and what must be
+  re-verified (`isRegisteredRoute('PUT', …)` + the `routeGate.admin.test.ts`
+  `UNSERVED_URLS` partition) before rewiring a caller back up.
+* `routeGate.admin.test.ts` was NOT modified: both pins stay and stay
+  consistent — they assert exactly the world this cure now matches.
+* Tests: new `accelerator save gate (phlix-ui-admin-001)` describe — radios
+  render disabled with the W18 copy, a wire-level pin that forcing the
+  preferred-accelerator state dirty (direct `vm` write; VTU interaction on a
+  disabled control is a documented no-op) still produces zero PUTs to the
+  accelerators URL, a characterization guard that the HDR/tone-mapping leg
+  submits unchanged, and `readFileSync` source-text pins for both docblock
+  truths. Three older save-fan-out pins asserted the phantom PUT as contract
+  (the same bug-encoding shape flipped in c81480b9); they are re-aimed to the
+  new law with loud `FLIPPED by S-ui-admin-07` markers, and the old
+  null-guard pin is kept-but-vacuous with a note. Red-first at anchor
+  84765b32 against unmodified source measured 6 failed / 48 passed (54) —
+  the three flips and the two red-driver gates were genuinely red; the
+  characterization pins are labelled in-test. Mutation teeth: stripping the
+  `:disabled` binding reddens the render gate (1 failed / 53); reinstating
+  the PUT arm reddens the wire gate and the source-text pin (2 failed / 52);
+  restore returns 54 green. `dist/` rebuilt — the lazy admin-page chunk
+  pairs rotate, `style.css` moves by scope-id rehash only (one token,
+  proven byte-identical after substitution), `player.js` stays
+  byte-identical.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-22)
 
 * phlix-ui-pages-030: `PhotoSlideshowPage` and `PhotoViewPage` ran their

@@ -8,9 +8,11 @@
  * Admin TranscodingSettingsPage (P6-S3) — hardware accelerator selection and HDR
  * tone-mapping controls. Reads the detected accelerators + tone-mapping state from
  * `GET /api/v1/admin/transcoding/accelerators` and `GET /api/v1/admin/transcoding/tone-mapping`,
- * renders a radio group for the preferred accelerator, a toggle for `prefer_hdr_output`,
- * a dropdown for tone-map mode (`none` / `zscale` / `libplacebo`), and saves changes
- * through the respective `PUT` endpoints.
+ * renders a read-only radio group for the preferred accelerator, a toggle for
+ * `prefer_hdr_output`, a dropdown for tone-map mode (`none` / `zscale` /
+ * `libplacebo`), and saves changes through the live `PUT` endpoint. The preferred
+ * accelerator is display-only: the server registers only GET at the accelerators
+ * path, so Save never issues that `PUT` (phlix-ui-admin-001 / W18).
  */
 import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
@@ -57,6 +59,15 @@ const TONE_MAP_OPTIONS: ReadonlyArray<SelectOptionInput> = [
   { value: 'zscale', label: 'Zscale — lightweight filmic tone mapping' },
   { value: 'libplacebo', label: 'Libplacebo — high-quality HDR → SDR mapping' },
 ];
+
+// ── Gate (phlix-ui-admin-001 / W18) ────────────────────────────────────────────
+// The server registers only GET at the accelerators path (see the routeGate pin in
+// src/api/test/routeGate.admin.test.ts); the accelerators `PUT` Save used to fire on
+// a dirty selection was unrouted (404/405 theater). While this flag is false the
+// radio group renders read-only and handleSubmit carries no accelerator arm. Flipping
+// it back is lawful only after the server route lands: re-verify the routeGate pins
+// AND reinstate the persistence arm in handleSubmit together, in the same change.
+const ACCELERATOR_PERSISTENCE_LIVE = false;
 
 // ── State ───────────────────────────────────────────────────────────────────────
 const accelerators = ref<HardwareAccelerator[]>([]);
@@ -124,9 +135,10 @@ async function loadData(): Promise<void> {
 async function handleSubmit(): Promise<void> {
   submitting.value = true;
   try {
-    if (isAcceleratorDirty.value && preferredAccelerator.value !== null) {
-      await api.setPreferredAccelerator(preferredAccelerator.value);
-    }
+    // No accelerator arm (phlix-ui-admin-001): the accelerators PUT is unrouted
+    // server-side (W18 — see the gate flag in the script setup); the selection is
+    // read-only, so a dirty accelerator can never reach a save call. The former
+    // `isAcceleratorDirty && !== null` arm issued a guaranteed 404/405.
     if (isHdrDirty.value || isToneMapDirty.value) {
       await api.setToneMapping({
         prefer_hdr_output: preferHdrOutput.value,
@@ -194,6 +206,11 @@ onMounted(loadData);
             Choose which accelerator to prefer when hardware encoding is available.
             Software (CPU) encoding is always available as a fallback.
           </p>
+          <p v-if="!ACCELERATOR_PERSISTENCE_LIVE" class="transcoding-settings__help">
+            Detected accelerators are shown for reference only: server-side persistence for
+            the preferred accelerator is not exposed yet (W18), so this selection is
+            read-only.
+          </p>
 
           <div v-if="accelerators.length === 0" class="transcoding-settings__empty-accel">
             No accelerators detected.
@@ -211,6 +228,7 @@ onMounted(loadData);
                 name="accelerator"
                 :value="accel.name"
                 :checked="preferredAccelerator === accel.name"
+                :disabled="!ACCELERATOR_PERSISTENCE_LIVE"
                 class="transcoding-settings__radio"
                 @change="preferredAccelerator = accel.name"
               />

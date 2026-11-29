@@ -8,9 +8,13 @@
  *
  * What this file deliberately does NOT do: mount the page and assert it rendered.
  * That moves `LH` and pins nothing. Every test below names a production line whose
- * mutation it kills — the three-way save fan-out (`isAcceleratorDirty` /
- * `isHdrDirty` / `isToneMapDirty`), the `preferredAccelerator !== null` guard, the
- * `e instanceof ApiError` message split, and `syncOriginals()`'s dirty reset.
+ * mutation it kills — the two-way save fan-out (`isHdrDirty` / `isToneMapDirty`)
+ * behind the S-ui-admin-07 accelerator gate, the `e instanceof ApiError` message
+ * split, and `syncOriginals()`'s dirty reset. The pre-gate three-way fan-out and
+ * its `preferredAccelerator !== null` guard were what this file originally pinned;
+ * phlix-ui-admin-001 showed the accelerator leg fires a PUT the server does not
+ * route, so the fan-out tests below carry FLIPPED-by-S-ui-admin-07 markers and the
+ * gated law (never PUT accelerators) is pinned in its own describe block.
  *
  * ⚠ The Save button is `:disabled="!hasAnyChanges"`, and VTU's `trigger()` is a
  * no-op on a disabled element — 8 guards were once deleted in this repo with 4 223
@@ -24,6 +28,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { computed } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
@@ -355,7 +362,13 @@ describe('TranscodingSettingsPage — the Save button\'s disabled guard', () => 
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('TranscodingSettingsPage — save fan-out', () => {
-  it('sends ONLY the accelerator PUT when only the accelerator changed', async () => {
+  // ── FLIPPED by S-ui-admin-07 (phlix-ui-admin-001, HIGH) ─────────────────────
+  // Pre-gate this test pinned the accelerator PUT firing (`toEqual([{ name:
+  // 'software' }])`). That PUT targets /admin/transcoding/accelerators, which the
+  // server does NOT route — routeGate.admin.test.ts pins isRegisteredRoute('PUT',
+  // …) === false and lists the URL in UNSERVED_URLS (W18). The pin encoded a
+  // guaranteed 404/405. New law: accelerator changes send NOTHING.
+  it('sends NOTHING when only the accelerator changed — the PUT is unrouted (W18)', async () => {
     const { client, put } = makeClient({ preferredAccelerator: 'cuda' });
     const w = await mountPage(client);
 
@@ -364,7 +377,7 @@ describe('TranscodingSettingsPage — save fan-out', () => {
     await w.find('form').trigger('submit');
     await flushPromises();
 
-    expect(putsTo(put, ACCEL_URL)).toEqual([{ name: 'software' }]);
+    expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([]);
   });
 
@@ -398,7 +411,12 @@ describe('TranscodingSettingsPage — save fan-out', () => {
     ]);
   });
 
-  it('sends BOTH PUTs, but the tone-mapping one only ONCE, when all three changed', async () => {
+  // ── FLIPPED by S-ui-admin-07 (phlix-ui-admin-001, HIGH) ─────────────────────
+  // Pre-gate this test expected [{ name: 'software' }] on the accelerator URL —
+  // the unrouted PUT. New law: the single tone-mapping PUT still fires exactly
+  // once (the anti-double-post mutation value of the original test is KEPT); the
+  // accelerator leg contributes nothing.
+  it('sends ONLY the tone-mapping PUT, once, when all three fields changed', async () => {
     // `isHdrDirty || isToneMapDirty` is a single guard over one PUT; a mutation
     // that splits it into two `if`s would double-post.
     const { client, put } = makeClient();
@@ -411,7 +429,7 @@ describe('TranscodingSettingsPage — save fan-out', () => {
     await w.find('form').trigger('submit');
     await flushPromises();
 
-    expect(putsTo(put, ACCEL_URL)).toEqual([{ name: 'software' }]);
+    expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([
       { prefer_hdr_output: true, tone_map_mode: 'libplacebo' },
     ]);
@@ -432,6 +450,9 @@ describe('TranscodingSettingsPage — save fan-out', () => {
   it('skips the accelerator PUT when the selection is dirty but NULL', async () => {
     // Kills `&& preferredAccelerator.value !== null`. Starting preferred is 'cuda';
     // setting it back to null makes isAcceleratorDirty true with a null payload.
+    // S-ui-admin-07 note: the arm this test guarded is now gone entirely (the PUT
+    // is unrouted, W18), so this pin is kept-but-vacuous under the new law — the
+    // gate itself is pinned by the accelerator save gate describe below.
     const { client, put } = makeClient({ preferredAccelerator: 'cuda' });
     const w = await mountPage(client);
     (w.vm as unknown as { preferredAccelerator: string | null }).preferredAccelerator = null;
@@ -500,7 +521,12 @@ describe('TranscodingSettingsPage — save failure', () => {
     expect(toasts.toasts[0].message).not.toBe('fetch exploded');
   });
 
-  it('does NOT toast success when the accelerator PUT rejects, and skips the tone PUT', async () => {
+  // ── FLIPPED by S-ui-admin-07 (phlix-ui-admin-001, HIGH) ─────────────────────
+  // Pre-gate: armed putAccelError, this test expected the accelerator PUT to fire,
+  // reject, abort handleSubmit, and skip the tone PUT. New law: the accelerator PUT
+  // is never issued at all, so its failure arm is unreachable — the armed error can
+  // only convict a regression that reinstates the call. The tone leg runs to success.
+  it('never reaches the accelerator PUT (armed error stays unused) and the tone PUT proceeds', async () => {
     const { client, put } = makeClient({ putAccelError: new ApiError('no such accelerator', 400) });
     const w = await mountPage(client);
     await w.findAll('input[type="radio"]')[1].setValue();
@@ -509,9 +535,12 @@ describe('TranscodingSettingsPage — save failure', () => {
     await w.find('form').trigger('submit');
     await flushPromises();
 
-    expect(putsTo(put, TONE_URL)).toEqual([]);
+    expect(putsTo(put, ACCEL_URL)).toEqual([]);
+    expect(putsTo(put, TONE_URL)).toEqual([
+      { prefer_hdr_output: true, tone_map_mode: 'none' },
+    ]);
     const toasts = useToastStore();
-    expect(toasts.toasts.map((t) => t.tone)).toEqual(['error']);
+    expect(toasts.toasts.map((t) => t.tone)).toEqual(['success']);
   });
 
   it('clears `submitting` in the finally block so the button is usable again', async () => {
@@ -612,5 +641,91 @@ describe('TranscodingSettingsPage — wire-error survivor law', () => {
       useToastStore().toasts.some((t) => t.tone === 'error' && t.message.includes('SQLSTATE')),
     ).toBe(false);
     w.unmount();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S-ui-admin-07 — phlix-ui-admin-001 (HIGH): the accelerator PUT is unrouted
+// server-side (only GET is registered at that path; routeGate.admin.test.ts pins
+// isRegisteredRoute('PUT', …) === false and files the URL under UNSERVED_URLS,
+// W18 follow-up). The page must therefore never fire it: the radio group renders
+// disabled with honest read-only/W18 copy, and handleSubmit lost its accelerator
+// arm. Red-first at anchor 84765b32: gates (a), (b) and (d) are RED before the
+// cure and green after; (c) is green at anchor by design — labeled below.
+const here = dirname(fileURLToPath(import.meta.url));
+const pageSource = readFileSync(join(here, 'TranscodingSettingsPage.vue'), 'utf8');
+const apiSource = readFileSync(join(here, '..', '..', 'api', 'admin', 'transcoding.ts'), 'utf8');
+
+describe('TranscodingSettingsPage — accelerator save gate (phlix-ui-admin-001)', () => {
+  it('renders every accelerator radio disabled with honest read-only W18 copy', async () => {
+    // [RED at anchor: the radios carried no disabled attribute and no W18 copy.]
+    const { client } = makeClient();
+    const w = await mountPage(client);
+
+    const radios = w.findAll<HTMLInputElement>('input[type="radio"]');
+    expect(radios).toHaveLength(2);
+    for (const radio of radios) {
+      expect(radio.attributes('disabled')).toBe('');
+    }
+
+    const accelFieldset = w.findAll('.transcoding-settings__fieldset')[0];
+    expect(accelFieldset.text()).toContain('read-only');
+    expect(accelFieldset.text()).toContain('W18');
+  });
+
+  it('never issues the accelerator PUT, even when the selection is forced dirty', async () => {
+    // [RED at anchor: handleSubmit fired PUT accelerators with { name: … }.]
+    // The gate's first defence is the disabled control (VTU trigger/setValue no-op
+    // on disabled elements — see this file's header), but the Save arm must ALSO be
+    // gone: force the dirty state directly through the component instance, the same
+    // seam the NULL-guard test uses, so a reinstated PUT arm cannot hide behind the
+    // disabled attribute. Anti-vacuity: the write lands (row 1 selected, row 0 not).
+    const { client, put } = makeClient({ preferredAccelerator: 'cuda' });
+    const w = await mountPage(client);
+
+    (w.vm as unknown as { preferredAccelerator: string }).preferredAccelerator = 'software';
+    await flushPromises();
+    const rows = w.findAll('.transcoding-settings__accel');
+    expect(rows[0].classes()).not.toContain('transcoding-settings__accel--selected');
+    expect(rows[1].classes()).toContain('transcoding-settings__accel--selected');
+
+    await w.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(putsTo(put, ACCEL_URL)).toEqual([]);
+    expect(put.mock.calls.every((c) => c[0] !== ACCEL_URL)).toBe(true);
+    const toasts = useToastStore();
+    expect(toasts.toasts.map((t) => t.tone)).toEqual(['success']);
+  });
+
+  it('CHARACTERIZATION (green at anchor): HDR/tone-mapping arms still submit unchanged', async () => {
+    // Accumulation guard, not a red-driver: the cure must leave the live tone-mapping
+    // leg byte-for-byte as it shipped. A future split of the `isHdrDirty ||
+    // isToneMapDirty` guard or a payload-shape change reds this.
+    const { client, put } = makeClient();
+    const w = await mountPage(client);
+
+    await w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await w.findComponent(Select).vm.$emit('update:modelValue', 'libplacebo');
+    await flushPromises();
+    await w.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(putsTo(put, TONE_URL)).toEqual([
+      { prefer_hdr_output: true, tone_map_mode: 'libplacebo' },
+    ]);
+    expect(putsTo(put, ACCEL_URL)).toEqual([]);
+  });
+
+  it('CHARACTERIZATION (red at anchor): source-text pins for the gate + docblock truth', async () => {
+    // readFileSync guard in the dist-pagehint-barrel.test.ts idiom. The page must
+    // not name the unrouted call any more (token-absent is the load-bearing shape:
+    // it also rejects a re-import of the method), and the api docblock must carry
+    // the corrected contract wording without the retired false claim.
+    expect(pageSource).not.toContain('setPreferredAccelerator');
+
+    expect(apiSource).toContain('W18');
+    expect(apiSource).toContain('registers only GET');
+    expect(apiSource).not.toContain('posts `{ name }` and replies');
   });
 });

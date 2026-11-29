@@ -1858,7 +1858,7 @@ var Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "transcoding",
 	label: "Transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-Dn7saNjL.js")
+	component: () => import("./TranscodingSettingsPage-BSpBBjOJ.js")
 }, as = {
 	name: "admin-settings",
 	path: "settings",

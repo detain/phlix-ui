@@ -42,7 +42,12 @@ export interface ToneMappingSettings {
  * Contract (traced from P6-S1 / P6-S2):
  *  - `getAccelerators()` replies
  *    `{ success, data: { accelerators, ffmpegVersion, preferredAccelerator } }`
- *  - `setPreferredAccelerator()` posts `{ name }` and replies `{ success, message }`
+ *  - `setPreferredAccelerator()` is UNROUTED (W18): the server registers only GET
+ *    at `/api/v1/admin/transcoding/accelerators` — the PUT half of the P6 design
+ *    was never wired server-side, and no ui caller issues it any more (the page
+ *    renders the selection read-only per phlix-ui-admin-001). Kept exported for
+ *    the eventual W18 route; before rewiring, re-verify `isRegisteredRoute('PUT',
+ *    …)` and the UNSERVED_URLS partition in `src/api/test/routeGate.admin.test.ts`.
  *  - `getToneMapping()` replies `{ success, data: ToneMappingSettings }`
  *  - `setToneMapping()` posts `ToneMappingSettings` and replies `{ success, message }`
  */
@@ -55,6 +60,9 @@ export declare class AdminTranscodingApi {
     getAccelerators(): Promise<AcceleratorsResponse>;
     /**
      * `PUT /api/v1/admin/transcoding/accelerators` → `{ success, message }`.
+     * UNCALLED + UNROUTED (phlix-ui-admin-001 / W18): the server registers only GET
+     * at this path today, so this call has no live caller. Re-verify the routeGate
+     * pins before wiring a caller back up.
      */
     setPreferredAccelerator(name: string): Promise<void>;
     /**
