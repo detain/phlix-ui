@@ -401,3 +401,229 @@ describe('CU-106 stacked-layer keyboard routing', () => {
     // would strand the last overlay with no keyboard close path.
   });
 });
+
+/* ---------------------------------------------------------------------------
+ * S-ui-design-10 (phlix-ui-design-012 / 062 / 063) — the close contract for
+ * stacked traps:
+ *  012 (Medi): an OUTER layer closing while a deeper layer is still live hands
+ *      focus to the innermost surviving layer — it must NEVER yank focus back
+ *      to the outer's remembered opener; and a degenerate opener (body, or the
+ *      simulated-null activeElement) at a depth-0 close parks on
+ *      resolveParkTarget instead of letting focus land on `document.body`.
+ *  062 (Low): the depth-0 park resolves the spatial registry in SPATIAL order
+ *      (`data-focus-order` ascending, missing attrs last — the comparator the
+ *      useSpatialNav engine sorts by), not Set-insertion order.
+ *  063 (Low): the Escape ladder over two stacked traps closes the top layer
+ *      first and the dialog second (GUARD WITH TEETH — see its docblock).
+ * ------------------------------------------------------------------------- */
+
+describe('S-ui-design-10 — trap hand-off, ordered park, Esc ladder (phlix-ui-design-012/062/063)', () => {
+  function design10Layer(cls: string, onEscape?: () => boolean | void) {
+    const active = ref(false);
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null);
+        useFocusTrap(container, active, { lockScroll: false, onEscape });
+        return () =>
+          h('div', { ref: container, class: cls }, [h('button', { class: `${cls}__a` }, 'a')]);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return {
+      w,
+      active,
+      box: () => w.find(`.${cls}`).element as HTMLElement,
+      a: () => w.find(`.${cls}__a`).element as HTMLElement,
+    };
+  }
+
+  const pressEscape = () =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+
+  const focusInside = (box: HTMLElement): boolean =>
+    box.contains(document.activeElement) && document.activeElement !== document.body;
+
+  beforeEach(() => clearLayerFocus());
+  afterEach(() => {
+    focusableRegistry.clear();
+    document.body.innerHTML = '';
+    clearLayerFocus();
+  });
+
+  /* phlix-ui-design-012 hand-off leg (pin a): closing an outer layer under a
+     live inner one belongs to the stack, not to the outer's opener. RED at the
+     anchor base: deactivate() restores prevFocus unconditionally. */
+  it('phlix-ui-design-012(a1): outer close under a live inner layer never pulls focus to the outer opener — it stays inside the survivor', async () => {
+    const opener = mk('page-opener', 'open');
+    document.body.appendChild(opener);
+    opener.focus();
+    const outer = design10Layer('d10-outer');
+    outer.active.value = true;
+    await nextTick();
+    await nextTick();
+    outer.a().focus();
+    const inner = design10Layer('d10-inner');
+    inner.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(inner.a());
+    expect(layerFocusDepth()).toBe(2);
+
+    outer.active.value = false;
+    await nextTick();
+    expect(layerFocusDepth()).toBe(1);
+    expect(document.activeElement).not.toBe(opener); // the yank the finding names
+    expect(focusInside(inner.box())).toBe(true); // hand-off contract: focus stays in the survivor
+
+    inner.active.value = false;
+    await nextTick();
+    inner.w.unmount();
+    outer.w.unmount();
+  });
+
+  it('phlix-ui-design-012(a2): focus stranded on the closing outer control parks into the innermost live layer', async () => {
+    const opener = mk('page-opener', 'open');
+    document.body.appendChild(opener);
+    opener.focus();
+    const outer = design10Layer('d10-outer2');
+    outer.active.value = true;
+    await nextTick();
+    await nextTick();
+    outer.a().focus();
+    const inner = design10Layer('d10-inner2');
+    inner.active.value = true;
+    await nextTick();
+    await nextTick();
+    outer.a().focus(); // focus sits inside the layer that is about to close
+
+    outer.active.value = false;
+    await nextTick();
+    expect(document.activeElement).not.toBe(opener);
+    expect(document.activeElement).toBe(inner.a()); // parked on the survivor's first focusable
+
+    inner.active.value = false;
+    await nextTick();
+    inner.w.unmount();
+    outer.w.unmount();
+  });
+
+  /* phlix-ui-design-012 degenerate-opener leg (pin b): a body/null opener is
+     not a restore target — at depth 0 the close must park. RED at base:
+     prevFocus===body passes the in-DOM probe (body.focus() is a silent no-op
+     leaving focus on <body>), and the park branch never fires for a null
+     opener at all (the old `prevFocus &&` gate). */
+  it('phlix-ui-design-012(b1): body-opener close with focus already dropped to body parks on the anchor — never lands on body', async () => {
+    (document.activeElement as HTMLElement | null)?.blur?.(); // opener = <body>
+    const anchor = mk('anchor', 'topbar');
+    anchor.setAttribute('data-focus-anchor', '');
+    document.body.appendChild(anchor);
+    const sheet = design10Layer('d10-body');
+    sheet.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(sheet.a());
+    sheet.a().remove(); // the focused node vanishes → focus falls to <body> under the live trap
+    expect(document.activeElement).toBe(document.body);
+    sheet.active.value = false;
+    await nextTick();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(anchor);
+    sheet.w.unmount();
+  });
+
+  it('phlix-ui-design-012(b2): SIMULATED null activeElement — depth-0 close still parks (no prevFocus requirement)', async () => {
+    // Own-property read-shadow on document.activeElement: the honest way to
+    // exercise the `prevFocus === null` leg under jsdom (detached documents and
+    // some UA states do read null). Only what the trap READS at activate time
+    // is forced null; focus itself still runs through the live DOM.
+    const anchor = mk('anchor', 'topbar');
+    anchor.setAttribute('data-focus-anchor', '');
+    document.body.appendChild(anchor);
+    const sheet = design10Layer('d10-null');
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => null });
+    sheet.active.value = true;
+    await nextTick();
+    await nextTick();
+    Reflect.deleteProperty(document, 'activeElement');
+    expect(document.activeElement).toBe(sheet.a()); // the shadow did not break real focus
+    sheet.a().remove(); // focus falls to <body>
+    expect(document.activeElement).toBe(document.body);
+    sheet.active.value = false;
+    await nextTick();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(anchor);
+    sheet.w.unmount();
+  });
+
+  /* phlix-ui-design-062 (pin c): RED at base — resolveParkTarget took
+     focusableRegistry.values().next() (Set insertion order). With the
+     registry-first element deliberately UNORDERED (sorts last) and the
+     spatially-first element registered last, the base parks wrong. */
+  it('phlix-ui-design-062(c): depth-0 park resolves the registry by data-focus-order, not Set insertion order', async () => {
+    const opener = mk('page-opener', 'open');
+    document.body.appendChild(opener);
+    opener.focus();
+    const un = mk('park-un', 'U'); // no data-focus-order → Infinity (sorts last)
+    const hi = mk('park-hi', 'H');
+    hi.setAttribute('data-focus-order', '2');
+    const lo = mk('park-lo', 'L');
+    lo.setAttribute('data-focus-order', '1');
+    document.body.append(un, hi, lo); // DOM order: U, H, L
+    focusableRegistry.add(un); // registry order: U, H, L — insertion-first is the WRONG park
+    focusableRegistry.add(hi);
+    focusableRegistry.add(lo);
+
+    const sheet = design10Layer('d10-ordered');
+    sheet.active.value = true;
+    await nextTick();
+    await nextTick();
+    opener.remove(); // orphaned opener → the depth-0 park path
+    sheet.active.value = false;
+    await nextTick();
+    // spatial order: lo(1) < hi(2) < un(Infinity)
+    expect(document.activeElement).toBe(lo);
+    sheet.w.unmount();
+  });
+
+  /* phlix-ui-design-063 (pin d): ACCUMULATION GUARD WITH TEETH. The CU-106
+     isTop gate already routes Escape to the frontmost layer, so this ladder
+     is GREEN at the base; what was never pinned before is the ladder THROUGH
+     ACTUAL CLOSING (each press deactivates exactly one layer and the focus
+     walk-back rides with it). Teeth proof: ud10 teeth arm4 (strip the isTop
+     gate from onKeydown) reddens this test — see REPORT §7. */
+  it('phlix-ui-design-063(d): GUARD WITH TEETH — one Escape closes the top layer only, the next Escape closes the dialog', async () => {
+    const opener = mk('page-opener', 'open');
+    document.body.appendChild(opener);
+    opener.focus();
+    const dialog = design10Layer('d10-dialog', () => {
+      dialog.active.value = false; // a real close, not a log push
+      return true;
+    });
+    dialog.active.value = true;
+    await nextTick();
+    await nextTick();
+    dialog.a().focus();
+    const menu = design10Layer('d10-menu', () => {
+      menu.active.value = false;
+      return true;
+    });
+    menu.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(layerFocusDepth()).toBe(2);
+
+    pressEscape();
+    await nextTick();
+    expect(layerFocusDepth()).toBe(1); // the menu layer closed…
+    expect(dialog.active.value).toBe(true); // …the dialog did NOT
+    expect(document.activeElement).toBe(dialog.a()); // walked back into the dialog
+
+    pressEscape();
+    await nextTick();
+    expect(layerFocusDepth()).toBe(0);
+    expect(document.activeElement).toBe(opener); // dialog last, opener first — the ladder
+
+    menu.w.unmount();
+    dialog.w.unmount();
+  });
+});

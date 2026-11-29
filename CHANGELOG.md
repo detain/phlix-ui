@@ -8,6 +8,49 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-10)
+
+* phlix-ui-design-012: `useFocusTrap`'s close step unconditionally pulled
+  focus back to the closing layer's remembered opener. Two leaks: an OUTER
+  layer closing while an inner layer stayed live yanked focus out from under
+  the survivor; and with no real opener (none, or `document.body`), the
+  "restore" step parked focus on `body` — a silent escape from the layer
+  system. Cure: an explicit three-step close contract in `deactivate()`, in
+  precedence order. (1) HAND-OFF — if the closing layer was not the top of
+  the focus stack (inner layers stayed live above it), focus belongs to the
+  stack, never the opener: focus already inside a surviving container stays
+  untouched; focus stranded outside every survivor parks on the innermost
+  live layer's first focusable. (2) RESTORE — else a real opener (non-null,
+  still in the DOM, and not `document.body` — degenerate roots are not
+  restore targets) gets focus back. (3) PARK — else, at depth 0, an orphaned
+  or absent opener OR focus already on the degenerate root resolves through
+  `resolveParkTarget()`, so close can never strand focus on `body`; at depth
+  0 an empty park (no anchor, empty registry) remains the documented desktop
+  no-op. Pinned red-first at the old close path by a
+  `S-ui-design-10 — trap hand-off, ordered park, Esc ladder
+  (phlix-ui-design-012/062/063)` describe — four 012 cases (outer-close
+  stays in the survivor; stranded-on-the-closing-control parks innermost;
+  body-opener parks on the anchor; null-opener parks).
+* phlix-ui-design-062: `resolveParkTarget()` fell back to
+  `focusableRegistry` insertion order, not the spatial order the TV engine
+  navigates by. Fallback now picks the FIRST live registry element by
+  `data-focus-order` ascending with missing/non-finite attrs last and ties
+  broken by registry order — a read-only mirror of `useSpatialNav`'s
+  module-local `orderedRegistry()` comparator (not exported, and
+  `useSpatialNav.ts` is another lane's write surface, so the rule is
+  replicated with a tripwire comment rather than imported). Pinned by a
+  case whose DOM/registry insertion order deliberately contradicts the
+  declared orders (red at the base: insertion order picked the wrong one).
+* phlix-ui-design-063: the Escape ladder (Menu-in-Modal closes the top layer
+  first, the next Escape closes the dialog) was VERIFIED already correct —
+  the CU-106 `isTop` gate in `onKeydown` routes keys to the top layer alone.
+  Added as a GUARD WITH TEETH, not a fix: a loud-labelled two-stacked-traps
+  pin holding the full ladder (first Escape closes the top only, focus lands
+  inside the dialog layer; second Escape closes the dialog, focus returns to
+  the opener). Teeth proven in a hard-link clone: stripping the `isTop` gate
+  reddens this pin plus the five CU-106 pins (6 failed / 17 passed), and the
+  restored tree revalidates 23/23.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-09)
 
 * phlix-ui-design-011: `Modal.vue` and `Sheet.vue` drove `useFocusTrap`

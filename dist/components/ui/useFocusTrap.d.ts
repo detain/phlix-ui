@@ -16,11 +16,25 @@ export declare function clearLayerFocus(): void;
  * body scroll (refcounted for stacking), moves focus into `container`, traps
  * Tab/Shift+Tab inside it, and calls `onEscape` on Esc. `onEscape` returns truthy
  * when it handled the key — only then is the default prevented, so a non-handling
- * (e.g. non-dismissible) overlay doesn't swallow Esc from outer handlers. On
- * deactivate (or unmount) it restores scroll + focus — the opener if it is
- * still in the DOM, or a defined spatial anchor when the LAST layer closes
- * over an orphaned opener (AD-9 layer focus memory, never a silent body leak).
- * The keydown listener is capture-phase on document.
+ * (e.g. non-dismissible) overlay doesn't swallow Esc from outer handlers.
+ *
+ * CLOSE CONTRACT (S-ui-design-10, phlix-ui-design-012; the restore step of
+ * deactivate(), in precedence order):
+ *  1. HAND-OFF — if the closing layer was NOT the top of the focus stack (an
+ *     inner layer stayed live above it), focus belongs to the stack, never to
+ *     this layer's remembered opener: focus already inside a surviving layer
+ *     stays untouched; focus stranded outside them (removed node, `body`, or
+ *     inside the closing layer itself) parks on the innermost live layer's
+ *     first focusable.
+ *  2. RESTORE — else a real opener (non-null, in the DOM, and not
+ *     `document.body` — the degenerate roots are not restore targets) gets
+ *     focus back.
+ *  3. PARK — else, at depth 0 with the opener orphaned/absent OR focus already
+ *     on the degenerate root, `resolveParkTarget()` (anchor → spatially-first
+ *     registry element) decides, so focus never silently lands on `body`.
+ * At depth 0 an empty park (no anchor, empty registry) is the documented
+ * desktop no-op, exactly the pre-S534 posture. The keydown listener is
+ * capture-phase on document.
  */
 export declare function useFocusTrap(container: Ref<HTMLElement | null>, active: Ref<boolean>, opts?: {
     onEscape?: () => boolean | void;

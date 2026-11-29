@@ -53,17 +53,76 @@ export function clearLayerFocus(): void {
 
 /**
  * Where focus parks when the LAST layer closes and its remembered opener is
- * gone from the DOM — a defined spatial anchor, never a silent leak to
- * `document.body`. Resolution order: explicit `[data-focus-anchor]` (hosts
- * mark their top bar with it), else the first live focusable in the spatial
- * registry. Both sources are TV-opt-in, so a desktop app that registers
- * neither gets exactly the pre-S534 behavior (no-op park).
+ * gone from the DOM (or was never a real opener at all — `body`/null): a
+ * defined spatial anchor, never a silent leak to `document.body`. Resolution
+ * order: explicit `[data-focus-anchor]` (hosts mark their top bar with it),
+ * else the FIRST element of the live focusable registry in SPATIAL ORDER
+ * (`data-focus-order` ascending, missing attrs last — the same comparator
+ * `useSpatialNav`'s `orderedRegistry()` sorts by; S-ui-design-10 /
+ * phlix-ui-design-062). Both sources are TV-opt-in, so a desktop app that
+ * registers neither gets exactly the pre-S534 behavior (no-op park).
  */
 function resolveParkTarget(): HTMLElement | null {
   const anchor = document.querySelector<HTMLElement>('[data-focus-anchor]');
   if (anchor && document.contains(anchor)) return anchor;
-  const first = focusableRegistry.values().next().value as HTMLElement | undefined;
+  const first = orderedRegistryFirst();
   return first && document.contains(first) ? first : null;
+}
+
+/**
+ * First live registry element by spatial order. READ-ONLY MIRROR of
+ * `useSpatialNav`'s module-local `orderedRegistry()`: that comparator is not
+ * exported, and `useSpatialNav.ts` is another lane's write surface (S-02), so
+ * the rule is replicated here instead of imported — the shared-read law. If
+ * the engine's ordering ever changes, this mirror and its pin
+ * (phlix-ui-design-062(c)) are the tripwire.
+ * Same semantics as the engine: explicit `data-focus-order` (asc) wins, then
+ * registry/DOM order; a missing/empty/non-finite attr sorts LAST (Infinity —
+ * NOT 0: `Number(null) === 0` is the trap the engine's comment names).
+ */
+function orderedRegistryFirst(): HTMLElement | null {
+  const orderOf = (el: HTMLElement): number => {
+    const raw = el.getAttribute('data-focus-order');
+    if (raw === null || raw === '') return Infinity;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : Infinity;
+  };
+  const ranked = Array.from(focusableRegistry)
+    .map((el, i) => ({ el, i, order: orderOf(el) }))
+    .sort((a, b) => a.order - b.order || a.i - b.i);
+  return ranked.length > 0 ? ranked[0].el : null;
+}
+
+/** The focusables inside a subtree, trap rules applied (hidden/aria-hidden out). */
+function focusablesWithin(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
+/**
+ * Per-trap stack token. `opener` is what held focus at activation (restore
+ * candidate); `container` is the trap's live ref, so a SURVIVING layer can be
+ * found as a hand-off target when an outer one closes (phlix-ui-design-012).
+ */
+interface TrapHandle {
+  readonly opener: HTMLElement | null;
+  readonly container: Ref<HTMLElement | null>;
+}
+
+/**
+ * Every currently-live trap handle, in activation order. Set insertion order
+ * equals the shared stack's order for handles (push/pop flow through the same
+ * lifecycle), so the LAST member is the innermost live layer. Kept here, not
+ * in `layerFocusStack`, because the stack is a locked pure four+one-op core
+ * with no peek accessor (S534 convergence contract).
+ */
+const liveTrapHandles = new Set<TrapHandle>();
+
+function innermostLiveTrapHandle(): TrapHandle | null {
+  let top: TrapHandle | null = null;
+  for (const handle of liveTrapHandles) top = handle;
+  return top;
 }
 
 /**
@@ -73,11 +132,25 @@ function resolveParkTarget(): HTMLElement | null {
  * body scroll (refcounted for stacking), moves focus into `container`, traps
  * Tab/Shift+Tab inside it, and calls `onEscape` on Esc. `onEscape` returns truthy
  * when it handled the key — only then is the default prevented, so a non-handling
- * (e.g. non-dismissible) overlay doesn't swallow Esc from outer handlers. On
- * deactivate (or unmount) it restores scroll + focus — the opener if it is
- * still in the DOM, or a defined spatial anchor when the LAST layer closes
- * over an orphaned opener (AD-9 layer focus memory, never a silent body leak).
- * The keydown listener is capture-phase on document.
+ * (e.g. non-dismissible) overlay doesn't swallow Esc from outer handlers.
+ *
+ * CLOSE CONTRACT (S-ui-design-10, phlix-ui-design-012; the restore step of
+ * deactivate(), in precedence order):
+ *  1. HAND-OFF — if the closing layer was NOT the top of the focus stack (an
+ *     inner layer stayed live above it), focus belongs to the stack, never to
+ *     this layer's remembered opener: focus already inside a surviving layer
+ *     stays untouched; focus stranded outside them (removed node, `body`, or
+ *     inside the closing layer itself) parks on the innermost live layer's
+ *     first focusable.
+ *  2. RESTORE — else a real opener (non-null, in the DOM, and not
+ *     `document.body` — the degenerate roots are not restore targets) gets
+ *     focus back.
+ *  3. PARK — else, at depth 0 with the opener orphaned/absent OR focus already
+ *     on the degenerate root, `resolveParkTarget()` (anchor → spatially-first
+ *     registry element) decides, so focus never silently lands on `body`.
+ * At depth 0 an empty park (no anchor, empty registry) is the documented
+ * desktop no-op, exactly the pre-S534 posture. The keydown listener is
+ * capture-phase on document.
  */
 export function useFocusTrap(
   container: Ref<HTMLElement | null>,
@@ -90,13 +163,14 @@ export function useFocusTrap(
   // layers activated while the same element (e.g. body) held focus must stay
   // distinguishable, or `isTop` is true for both and one Escape collapses the
   // whole stack again — the CU-106 defect through its degenerate door.
-  let myHandle: { readonly opener: HTMLElement | null } | null = null;
+  let myHandle: TrapHandle | null = null;
   let locked = false;
   let layerPushed = false;
 
   function removeMyLayer() {
     if (!layerPushed) return;
     layerPushed = false;
+    if (myHandle !== null) liveTrapHandles.delete(myHandle);
     // LIFO fast path: mine is on top. Non-LIFO (outer layer closing under a
     // still-open inner one): pop & stash until my slot is found, then re-push
     // the inner slots untouched — pop/push/depth are the whole vocabulary here.
@@ -112,9 +186,7 @@ export function useFocusTrap(
   function focusables(): HTMLElement[] {
     const root = container.value;
     if (!root) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
-    );
+    return focusablesWithin(root);
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -158,8 +230,9 @@ export function useFocusTrap(
   function activate() {
     if (!layerPushed) {
       prevFocus = document.activeElement as HTMLElement | null;
-      myHandle = { opener: prevFocus };
+      myHandle = { opener: prevFocus, container };
       layerStack.push(myHandle);
+      liveTrapHandles.add(myHandle);
       layerPushed = true;
     }
     container.value?.setAttribute('data-focus-trap', '');
@@ -185,10 +258,43 @@ export function useFocusTrap(
       unlockBodyScroll();
       locked = false;
     }
+    // CLOSE CONTRACT (see class docblock; S-ui-design-10 / phlix-ui-design-012).
+    // The stack decision is made while my slot is still present: `wasTop` asks
+    // whether an inner layer lives ABOVE me BEFORE removal, so an outer close
+    // can no longer yank focus to the outer's opener while survivors are live.
+    const hadLayer = layerPushed;
+    const wasTop = hadLayer && myHandle !== null && layerStack.isTop(myHandle);
     removeMyLayer();
     myHandle = null;
-    if (prevFocus && document.contains(prevFocus)) prevFocus.focus?.();
-    else if (prevFocus && layerStack.depth() === 0) resolveParkTarget()?.focus?.();
+    if (!hadLayer) {
+      prevFocus = null;
+      return;
+    }
+    const act = document.activeElement as HTMLElement | null;
+    if (!wasTop && layerStack.depth() > 0) {
+      // 1. HAND-OFF — inner layers stayed live: focus belongs to the stack,
+      // never to this layer's opener. Already inside a surviving container?
+      // Stay put. Stranded outside every survivor (removed node, `body`, or
+      // the closing layer's own control)? Park on the innermost live layer's
+      // first focusable.
+      const survivor = innermostLiveTrapHandle();
+      const box = survivor?.container.value ?? null;
+      if (box && !box.contains(act)) (focusablesWithin(box)[0] ?? box).focus?.();
+    } else if (prevFocus && prevFocus !== document.body && document.contains(prevFocus)) {
+      // 2. RESTORE — a real opener wins. `document.body` is a degenerate root,
+      // not a restore target: restoring to it was the silent-leak leg (and a
+      // live-body focus simply stays where it already is).
+      prevFocus.focus?.();
+    } else if (layerStack.depth() === 0) {
+      // 3. PARK — last layer gone and no real opener (null/body — the
+      // opener-is-body / no-opener leak), or focus already on the degenerate
+      // root (orphaned opener fell to body): resolve the anchor/ordered-
+      // registry park so close never strands focus on `body`. An empty park
+      // (no anchor, empty registry) is the documented desktop no-op.
+      const orphaned = prevFocus !== null && !document.contains(prevFocus);
+      const degenerate = !act || act === document.body || act === document.documentElement;
+      if (orphaned || degenerate) resolveParkTarget()?.focus?.();
+    }
     prevFocus = null;
   }
 
