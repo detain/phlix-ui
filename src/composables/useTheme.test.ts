@@ -137,21 +137,32 @@ describe('theme persists across a reload (write-path ↔ read-path agree)', () =
   it('a live theme change is persisted and re-applied by a fresh applyStoredThemeEarly', async () => {
     // 1) LIVE: a useTheme-bound app changes theme/density/accent
     const w = mount(Host);
-    const prefs = usePreferencesStore();
-    prefs.theme = 'midnight';
-    prefs.density = 'compact';
-    prefs.accent = '#3366ff';
-    await nextTick();
     const el = document.documentElement;
-    expect(el.getAttribute('data-theme')).toBe('midnight'); // live reflected onto <html>
-    expect(el.getAttribute('data-density')).toBe('compact');
-    expect(el.style.getPropertyValue('--accent')).toBe('#3366ff');
+    const prefs = usePreferencesStore();
 
     // Preferences persistence is DEBOUNCED 250ms (UI-2.7), so the write to
-    // localStorage only lands on the trailing edge. Await past the debounce window
-    // (300 > 250) so the persisted value is deterministically observed — a bare
-    // microtask + setTimeout(0) flush races (and loses to) the 250ms debounce.
-    await new Promise((r) => setTimeout(r, 300));
+    // localStorage only lands on the trailing edge. Drive that window with
+    // vitest FAKE TIMERS instead of a real-time sleep: the timers are installed
+    // BEFORE the change, so the store's debounce schedules in fake time, and
+    // the 249/1 advance pins the trailing edge deterministically. The two
+    // negative reads are the debounce teeth — they go red the moment the
+    // 250ms wrapper is stripped (an immediate persist) or the window widens.
+    vi.useFakeTimers();
+    try {
+      prefs.theme = 'midnight';
+      prefs.density = 'compact';
+      prefs.accent = '#3366ff';
+      await nextTick(); // the deep watcher flush — schedules the debounce in fake time
+      expect(el.getAttribute('data-theme')).toBe('midnight'); // live reflected onto <html>
+      expect(el.getAttribute('data-density')).toBe('compact');
+      expect(el.style.getPropertyValue('--accent')).toBe('#3366ff');
+      expect(localStorage.getItem('phlix.prefs')).toBeNull(); // inside the window: nothing persisted yet
+      vi.advanceTimersByTime(249);
+      expect(localStorage.getItem('phlix.prefs')).toBeNull(); // still inside the 250ms window
+      vi.advanceTimersByTime(1); // the trailing edge fires exactly at 250ms
+    } finally {
+      vi.useRealTimers();
+    }
     expect(JSON.parse(localStorage.getItem('phlix.prefs')!).theme).toBe('midnight');
 
     w.unmount();

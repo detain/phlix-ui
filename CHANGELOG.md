@@ -1,3 +1,17 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-31)
+
+### Changed
+- Test-only: theme persistence tests no longer sleep through the prefs-persist
+  debounce (phlix-ui-once-041). `src/composables/useTheme.test.ts` and
+  `src/composables/useTheme.serverThemes.test.ts` drove the 250ms trailing-edge
+  write in `usePreferencesStore.ts` with a real-time
+  `await new Promise((r) => setTimeout(r, 300))`; both now install vitest fake
+  timers before the state change and pin the window deterministically —
+  mid-window negatives plus the 249/1 `advanceTimersByTime` split (the
+  s524-debounce-pins idiom). Mutation-proven: stripping the `debouncedPersist`
+  timeout wrapper reddens exactly the two fake-timer pins (32 others green).
+  Zero src/dist changes; the suites are byte-faster and race-free.
+
 # Changelog
 
 All notable changes to `@phlix/ui` are documented in this file. Sections are newest-first:

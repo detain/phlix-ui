@@ -276,22 +276,38 @@ describe('AC: no FOUC — the plugin theme paints before any fetch', () => {
     stubCatalogue();
     signIn();
     mountHost();
-    usePreferencesStore().theme = 'sample-dusk';
-    await nextTick();
-    await new Promise((r) => setTimeout(r, 0));
-    await nextTick();
+    // Install FAKE TIMERS before the change: the prefs-persist debounce (250ms)
+    // then schedules in fake time and the reload simulation advances past its
+    // trailing edge deterministically — no real 300ms sleep. The old
+    // setTimeout(r, 0) macrotask drain becomes advanceTimersByTimeAsync(0)
+    // (a bare await of a fake timeout would hang); microtasks and Vue's
+    // nextTick are untouched by fake timers.
+    vi.useFakeTimers();
+    try {
+      usePreferencesStore().theme = 'sample-dusk';
+      await nextTick();
+      await vi.advanceTimersByTimeAsync(0);
+      await nextTick();
 
-    const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY)!);
-    expect(cached).toEqual({
-      id: 'sample-dusk', base: 'midnight',
-      tokens: { '--bg': '#05060a', '--text': '#e6ecf5', '--accent': '#6ea8fe' },
-    });
+      const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY)!);
+      expect(cached).toEqual({
+        id: 'sample-dusk', base: 'midnight',
+        tokens: { '--bg': '#05060a', '--text': '#e6ecf5', '--accent': '#6ea8fe' },
+      });
+      // Still inside the 250ms prefs-persist window: the debounce teeth go
+      // red the moment the wrapper is stripped (an immediate persist).
+      expect(localStorage.getItem('phlix.prefs')).toBeNull();
 
-    // SIMULATE A RELOAD: drop the DOM state and the store, keep localStorage.
-    while (wrappers.length) wrappers.pop()?.unmount();
-    for (const a of ['data-theme', 'style']) el().removeAttribute(a);
-    setActivePinia(createPinia());
-    await new Promise((r) => setTimeout(r, 300)); // past the prefs persist debounce
+      // SIMULATE A RELOAD: drop the DOM state and the store, keep localStorage.
+      while (wrappers.length) wrappers.pop()?.unmount();
+      for (const a of ['data-theme', 'style']) el().removeAttribute(a);
+      setActivePinia(createPinia());
+      vi.advanceTimersByTime(249); // still inside the debounce window
+      expect(localStorage.getItem('phlix.prefs')).toBeNull();
+      vi.advanceTimersByTime(1); // the pending 250ms persist fires on the trailing edge
+    } finally {
+      vi.useRealTimers();
+    }
 
     applyStoredThemeEarly();
     expect(el().getAttribute('data-theme')).toBe('midnight');
