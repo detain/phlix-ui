@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-20)
+
+### Changed
+- phlix-ui-once-024: `ApiClient.getAlbum`'s first parameter is renamed `mbid` →
+  `title`. The method looks an album up BY NAME (`GET /api/v1/music/album?name=`),
+  but the parameter carried a MusicBrainz-id name that misled readers about the
+  key it takes. The wire shape is unchanged — the query still emits `?name=` —
+  and every caller already passes a title positionally (the MusicAlbumPage /
+  MusicLibraryPage routes and the client suite), so the rename is
+  source-compatible and no call site changes. `dist/api/client.d.ts` now
+  publishes `getAlbum(title: string, artist?, signal?)`; the README row already
+  read `getAlbum(title, artist?)` and needed no edit — source, published types
+  and docs now agree. The docblock's legacy `/music/albums/{mbid}` mention
+  names the SERVER route path template (unchanged), not the client parameter.
+  `dist/` regenerated (pair determinism proven: 891 files md5-identical across
+  two builds): only `dist/api/client.d.ts` plus the four sourcemaps embedding
+  this source (`client-CYiLOVY3.js.map`, `client-qqX31-9v.cjs.map`,
+  `player.js.map`, `player.umd.cjs.map`) moved — the entry bundles measure held
+  (a parameter name does not survive minification). Client suite green 117/117.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-12)
 
 ### Added

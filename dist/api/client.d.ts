@@ -825,7 +825,7 @@ export declare class ApiClient {
     }, signal?: AbortSignal): Promise<MusicAlbumsResult>;
     /**
      * Fetch one album by name (`GET /api/v1/music/album?name=` — the server keys
-     * albums by name, so `mbid` here is the album name; S240 promoted this to a
+     * albums by name, so `title` is the album name; S240 promoted this to a
      * query-param rail alongside the legacy `/music/albums/{mbid}` path), with the
      * whole track list embedded (the detail route exempts itself from the list
      * route's per-album track cap). Pass `artist` to disambiguate: 2,622 of
@@ -834,7 +834,7 @@ export declare class ApiClient {
      * instead of "first by artist name, then lowest id". A non-2xx (404 unknown
      * album) throws {@link ApiError}.
      */
-    getAlbum(mbid: string, artist?: string, signal?: AbortSignal): Promise<MusicAlbum>;
+    getAlbum(title: string, artist?: string, signal?: AbortSignal): Promise<MusicAlbum>;
     /**
      * List ONE PAGE of tracks (`GET /api/v1/music/tracks`) → `{ tracks, total,
      * limit, offset }`, each row a formatted {@link MusicTrack} carrying a signed
