@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { nextTick } from 'vue';
 import PhotoViewPage from './PhotoViewPage.vue';
 import { isRoute } from '../test/route-match';
 
@@ -246,6 +247,167 @@ describe('PhotoViewPage — hostile full_url (M-UI-11)', () => {
     const w = await mountPage(makeRouter());
     await flushPromises();
     expect(w.find('a.download-link').attributes('href')).toBeUndefined();
+    w.unmount();
+  });
+});
+
+
+/**
+ * phlix-ui-pages-030 — the window-level key handler must honor consumed keys.
+ *
+ * The spatial engine (composables/useSpatialNav.ts) listens on `document` and
+ * calls e.preventDefault() only when a D-pad move succeeds (:154) — strictly
+ * upstream of this page's `window` keydown listener. Unguarded, one press
+ * moved focus AND paged the photo (or toggled zoom on 'z'). A consumed event
+ * belongs to whoever consumed it: handleKeydown now bails on
+ * e.defaultPrevented, sitting with the house guard trio; these pins are its
+ * teeth. The 'z' pin documents the post-cure posture truthfully — a consumed
+ * 'z' is ignored outright, not deferred.
+ */
+describe('PhotoViewPage — consumed keys (phlix-ui-pages-030)', () => {
+  /** The spy is installed BEFORE mount so a real navigation attempt is
+   *  visible even when the handler bails (nothing was replaced). */
+  function connectedRouter() {
+    const router = makeRouter();
+    const replace = vi.spyOn(router, 'replace');
+    return { router, replace };
+  }
+
+  /** Connected mount: the page listens on WINDOW, so events must bubble. */
+  async function mountConnected(router: Router): Promise<VueWrapper> {
+    await router.push({ path: `/app/photo/photo/${PHOTO_ID}`, query: { library_id: 'lib1', album_id: 'alb1' } });
+    await router.isReady();
+    return mount(PhotoViewPage, {
+      attachTo: document.body,
+      props: { id: PHOTO_ID },
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
+      },
+    });
+  }
+
+  /**
+   * Stand-in for the engine consuming a press: a bubble-phase keydown listener
+   * on `document` — the same node and phase useSpatialNav registers on — that
+   * preventDefaults the named key, so the page's window handler sees the event
+   * already consumed, exactly as on a real device.
+   */
+  function consumeKey(key: string): () => void {
+    const handler = (ev: Event) => {
+      if ((ev as KeyboardEvent).key === key) (ev as KeyboardEvent).preventDefault();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }
+
+  function keyEvent(key: string): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  }
+
+  // Default stub fetch: photo p2 inside album [p1, p2, p3] — both arrows land
+  // on a real hasPrev/hasNext arm and 'z' on the zoom arm, so an unguarded
+  // handler genuinely acts (the consumed pins are red drivers, not vacuous).
+
+  it('a consumed ArrowRight does not navigate', async () => {
+    stubFetch();
+    const { router, replace } = connectedRouter();
+    const w = await mountConnected(router);
+    await flushPromises();
+
+    const ev = keyEvent('ArrowRight');
+    const release = consumeKey('ArrowRight');
+    try {
+      document.body.dispatchEvent(ev);
+      await nextTick();
+    } finally {
+      release();
+    }
+
+    expect(ev.defaultPrevented).toBe(true);
+    expect(replace).not.toHaveBeenCalled(); // RED at anchor: replace(p3) fired
+    w.unmount();
+  });
+
+  it('a consumed ArrowLeft does not navigate', async () => {
+    stubFetch();
+    const { router, replace } = connectedRouter();
+    const w = await mountConnected(router);
+    await flushPromises();
+
+    const ev = keyEvent('ArrowLeft');
+    const release = consumeKey('ArrowLeft');
+    try {
+      document.body.dispatchEvent(ev);
+      await nextTick();
+    } finally {
+      release();
+    }
+
+    expect(ev.defaultPrevented).toBe(true);
+    expect(replace).not.toHaveBeenCalled(); // RED at anchor: replace(p1) fired
+    w.unmount();
+  });
+
+  it('a consumed z does not toggle zoom', async () => {
+    stubFetch();
+    const { router } = connectedRouter();
+    const w = await mountConnected(router);
+    await flushPromises();
+    expect(w.find('.image-container').classes()).not.toContain('zoomed');
+
+    const ev = keyEvent('z');
+    const release = consumeKey('z');
+    try {
+      document.body.dispatchEvent(ev);
+      await nextTick();
+    } finally {
+      release();
+    }
+
+    expect(ev.defaultPrevented).toBe(true);
+    expect(w.find('.image-container').classes()).not.toContain('zoomed'); // RED at anchor: zoomed
+    w.unmount();
+  });
+
+  it('unconsumed arrows still navigate', async () => {
+    stubFetch();
+    const { router, replace } = connectedRouter();
+    const w = await mountConnected(router);
+    await flushPromises();
+
+    const right = keyEvent('ArrowRight');
+    document.body.dispatchEvent(right);
+    await nextTick();
+    expect(right.defaultPrevented).toBe(false);
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/photo/p3' }),
+    );
+
+    const left = keyEvent('ArrowLeft');
+    document.body.dispatchEvent(left);
+    await nextTick();
+    expect(left.defaultPrevented).toBe(false);
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/photo/p1' }),
+    );
+    // Green at anchor — accumulation guard for the unfaked half of the cure.
+    w.unmount();
+  });
+
+  it('unconsumed z still toggles zoom', async () => {
+    stubFetch();
+    const { router } = connectedRouter();
+    const w = await mountConnected(router);
+    await flushPromises();
+
+    const ev = keyEvent('z');
+    document.body.dispatchEvent(ev);
+    await nextTick();
+    expect(ev.defaultPrevented).toBe(false);
+    expect(w.find('.image-container').classes()).toContain('zoomed');
+    // Green at anchor — accumulation guard for the unfaked half of the cure.
     w.unmount();
   });
 });

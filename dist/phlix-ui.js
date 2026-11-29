@@ -6863,7 +6863,7 @@ var Hg = { class: "photo-albums-page" }, Ug = { class: "page-header" }, Wg = { c
 			p.value = !0;
 		}
 		function re(e) {
-			e.ctrlKey || e.metaKey || e.altKey || _e(e.target) || s() > 0 || (e.key === "ArrowLeft" && _.value ? T() : e.key === "ArrowRight" && v.value ? E() : e.key === "Escape" && h.value ? ee() : (e.key === "z" || e.key === "Z") && D());
+			e.ctrlKey || e.metaKey || e.altKey || _e(e.target) || s() > 0 || e.defaultPrevented || (e.key === "ArrowLeft" && _.value ? T() : e.key === "ArrowRight" && v.value ? E() : e.key === "Escape" && h.value ? ee() : (e.key === "z" || e.key === "Z") && D());
 		}
 		return K(() => {
 			w(), window.addEventListener("keydown", re);
@@ -6974,7 +6974,7 @@ var Hg = { class: "photo-albums-page" }, Ug = { class: "page-header" }, Wg = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-6360471e"]]), W_ = { class: "photo-slideshow-page" }, G_ = {
+}), [["__scopeId", "data-v-e8b42225"]]), W_ = { class: "photo-slideshow-page" }, G_ = {
 	key: 0,
 	class: "loading-state"
 }, K_ = {
@@ -7088,7 +7088,7 @@ var Hg = { class: "photo-albums-page" }, Ug = { class: "page-header" }, Wg = { c
 			return n === "button" || n === "a" || t.getAttribute?.("role") === "button";
 		}
 		function ce(e) {
-			if (!(e.ctrlKey || e.metaKey || e.altKey) && !_e(e.target) && !(s() > 0)) switch (e.key) {
+			if (!(e.ctrlKey || e.metaKey || e.altKey) && !_e(e.target) && !(s() > 0) && !e.defaultPrevented) switch (e.key) {
 				case "ArrowLeft":
 					te();
 					break;
@@ -7221,7 +7221,7 @@ var Hg = { class: "photo-albums-page" }, Ug = { class: "page-header" }, Wg = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-40a7b328"]]);
+}), [["__scopeId", "data-v-7417f34b"]]);
 // src/composables/useMediaUrlSync.ts
 function av(e, t) {
 	let n = fr(), r = !1;

@@ -265,3 +265,113 @@ describe('PhotoSlideshowPage — Space vs focused control (R-1)', () => {
     }
   });
 });
+
+
+/**
+ * phlix-ui-pages-030 — the window-level key handler must honor consumed keys.
+ *
+ * The spatial engine (composables/useSpatialNav.ts) listens on `document` and
+ * calls e.preventDefault() only when a D-pad move succeeds (:154) — strictly
+ * upstream of this page's `window` keydown listener. Unguarded, one press
+ * moved focus AND stepped the slide. A consumed event belongs to whoever
+ * consumed it: handleKeydown now bails on e.defaultPrevented, sitting with
+ * the house guard trio; these pins are its teeth.
+ */
+describe('PhotoSlideshowPage — consumed keys (phlix-ui-pages-030)', () => {
+  /** Same connected-mount discipline as the R-1 group above: the page listens
+   *  on WINDOW, so events must genuinely bubble there. */
+  async function mountConnected(): Promise<VueWrapper> {
+    const router = makeRouter();
+    await router.push({ path: '/app/photo/slideshow', query: { library_id: 'lib1', album: 'alb1', interval: '5' } });
+    await router.isReady();
+    return mount(PhotoSlideshowPage, {
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
+      },
+    });
+  }
+
+  /**
+   * Stand-in for the engine consuming a press: a bubble-phase keydown listener
+   * on `document` — the same node and phase useSpatialNav registers on — that
+   * preventDefaults the named key. The event then reaches the page's window
+   * handler with defaultPrevented already set, exactly as on a real device.
+   */
+  function consumeKey(key: string): () => void {
+    const handler = (ev: Event) => {
+      if ((ev as KeyboardEvent).key === key) (ev as KeyboardEvent).preventDefault();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }
+
+  function arrowEvent(key: 'ArrowLeft' | 'ArrowRight'): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  }
+
+  function counter(w: VueWrapper): string {
+    return w.find('.slide-counter').text();
+  }
+
+  it('a consumed ArrowRight does not advance the slide', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+    expect(counter(w)).toContain('1 / 3');
+
+    const ev = arrowEvent('ArrowRight');
+    const release = consumeKey('ArrowRight');
+    try {
+      document.body.dispatchEvent(ev);
+      await nextTick();
+    } finally {
+      release();
+    }
+
+    expect(ev.defaultPrevented).toBe(true); // the stand-in consumed the press
+    expect(counter(w)).toContain('1 / 3');  // RED at anchor: page stepped anyway
+    expect(w.find('.slide-image').attributes('src')).toBe('full-s1.jpg');
+    w.unmount();
+  });
+
+  it('a consumed ArrowLeft does not step the slide back', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+    // goPrev is clamped at index 0, so start from slide 2 to give the key an effect.
+    await w.findAll('.main-controls button')[2].trigger('click'); // next
+    expect(counter(w)).toContain('2 / 3');
+
+    const ev = arrowEvent('ArrowLeft');
+    const release = consumeKey('ArrowLeft');
+    try {
+      document.body.dispatchEvent(ev);
+      await nextTick();
+    } finally {
+      release();
+    }
+
+    expect(ev.defaultPrevented).toBe(true);
+    expect(counter(w)).toContain('2 / 3'); // RED at anchor: page stepped back
+    w.unmount();
+  });
+
+  it('an unconsumed ArrowRight still advances the slide', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+
+    const ev = arrowEvent('ArrowRight');
+    document.body.dispatchEvent(ev);
+    await nextTick();
+
+    // No one consumed this press; it belongs to the page (green at anchor —
+    // accumulation guard for the unfaked half of the cure).
+    expect(ev.defaultPrevented).toBe(false);
+    expect(counter(w)).toContain('2 / 3');
+    w.unmount();
+  });
+});

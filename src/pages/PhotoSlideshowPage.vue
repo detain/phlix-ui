@@ -247,7 +247,10 @@ function isButtonTarget(target: EventTarget | null): boolean {
 // components/player/shortcuts.ts (useKeyboardShortcuts): modifier chords belong
 // to the browser/OS, keys typed into a field belong to that field, keys
 // pressed while ANY focus layer is open (Command Palette, a Modal…) belong to
-// the layer on top, and Space on a button/link belongs to THAT control.
+// the layer on top, Space on a button/link belongs to THAT control, and a key
+// the spatial engine already consumed upstream (it preventDefaults a
+// successful D-pad move on its document listener, strictly ahead of this
+// window one) belongs to that move.
 // Without these, ' '/Esc leaked through the palette and Esc closed the
 // overlay AND exited the slideshow in one keystroke; without the button
 // guard, preventDefault on Space also killed the thumbnail strip's native
@@ -256,6 +259,9 @@ function handleKeydown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isTypingTarget(e.target)) return;
     if (layerFocusDepth() > 0) return;
+    // phlix-ui-pages-030: a consumed event belongs to whoever consumed it —
+    // acting here too would make one D-pad press step the slide as well.
+    if (e.defaultPrevented) return;
     switch (e.key) {
         case 'ArrowLeft':
             goPrev();

@@ -172,13 +172,19 @@ function handleImageLoadError(): void {
 }
 
 // Keyboard navigation — house guard (see PhotoSlideshowPage / player shortcuts):
-// modifier chords, typing targets and open focus layers (Command Palette…) keep
-// their keys; unguarded, 'z' zoomed the photo while the user typed into the
-// palette and Space/Esc leaked through the overlay.
+// modifier chords, typing targets, open focus layers (Command Palette…) and
+// keys the spatial engine already consumed upstream (it preventDefaults a
+// successful D-pad move on its document listener, strictly ahead of this
+// window one) keep their owners' semantics; unguarded, 'z' zoomed the photo
+// while the user typed into the palette, Space/Esc leaked through the overlay,
+// and one D-pad press both moved focus and paged the photo.
 function handleKeydown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isTypingTarget(e.target)) return;
     if (layerFocusDepth() > 0) return;
+    // phlix-ui-pages-030: a consumed event belongs to whoever consumed it —
+    // acting here too would make one D-pad press page/zoom as well.
+    if (e.defaultPrevented) return;
     if (e.key === 'ArrowLeft' && hasPrev.value) {
         navigatePrev();
     } else if (e.key === 'ArrowRight' && hasNext.value) {

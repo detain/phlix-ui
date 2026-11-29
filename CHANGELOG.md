@@ -8,6 +8,25 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-22)
+
+* phlix-ui-pages-030: `PhotoSlideshowPage` and `PhotoViewPage` ran their
+  window-level `keydown` handlers unconditionally on the arrow keys (and, on
+  the view, `'z'` zoom), so one D-pad press double-acted: the spatial engine
+  (`composables/useSpatialNav.ts`) calls `e.preventDefault()` only on a
+  successful move — on its `document` listener, strictly upstream of the
+  pages' `window` listener — and the page then stepped the slide, paged the
+  photo, or toggled zoom on the same press the engine had already consumed.
+  Cure: a top-of-handler bail `if (e.defaultPrevented) return;` in both
+  `handleKeydown` functions, placed with the house guard trio — a consumed
+  event belongs to whoever consumed it; unfaked keys are untouched. Pinned by
+  a `— consumed keys (phlix-ui-pages-030)` describe in each page's test file:
+  a consumed ArrowRight/ArrowLeft (and `'z'` on the view) changes nothing
+  (red-first at the anchor — at the anchor the slide stepped, the photo
+  paged, and the zoom toggled despite the consumed press), while unconsumed
+  arrows and `'z'` still act (green at the anchor — accumulation guards for
+  the unfaked half).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-10)
 
 * phlix-ui-pages-012: `SearchPage` read `?q=` through a blind
