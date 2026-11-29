@@ -257,16 +257,16 @@ function selectLibrary(id: string): void {
     gap: var(--space-3);
     font-size: var(--text-2xl);
     font-weight: 700;
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
 }
 
 .title-icon {
-    color: var(--color-accent);
+    color: var(--color-primary);
 }
 
 .library-name {
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     font-size: var(--text-lg);
     margin: 0;
 }
@@ -278,7 +278,7 @@ function selectLibrary(id: string): void {
     justify-content: center;
     padding: var(--space-16);
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .library-picker {
@@ -304,7 +304,7 @@ function selectLibrary(id: string): void {
 .group-label {
     font-size: var(--text-lg);
     font-weight: 600;
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
     padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--color-border);
@@ -364,7 +364,7 @@ function selectLibrary(id: string): void {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .album-cover-placeholder :deep(svg) {
@@ -382,13 +382,13 @@ function selectLibrary(id: string): void {
 .album-title {
     font-size: var(--text-base);
     font-weight: 600;
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
 }
 
 .album-count {
     font-size: var(--text-sm);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     margin: 0;
 }
 </style>

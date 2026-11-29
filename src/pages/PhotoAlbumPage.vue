@@ -224,13 +224,13 @@ watch([() => props.id, libraryId], () => {
 .page-title {
     font-size: var(--text-2xl);
     font-weight: 700;
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
 }
 
 .photo-count {
     font-size: var(--text-sm);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     margin: var(--space-1) 0 0;
 }
 
@@ -245,7 +245,7 @@ watch([() => props.id, libraryId], () => {
     justify-content: center;
     padding: var(--space-16);
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .photo-grid {
@@ -307,7 +307,7 @@ watch([() => props.id, libraryId], () => {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .photo-placeholder :deep(svg) {
@@ -321,7 +321,7 @@ watch([() => props.id, libraryId], () => {
 
 .photo-name {
     font-size: var(--text-sm);
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
     white-space: nowrap;
     overflow: hidden;

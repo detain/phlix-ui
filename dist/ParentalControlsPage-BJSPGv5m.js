@@ -691,7 +691,7 @@ var he = { class: "parental-page" }, ge = { class: "parental-page__head" }, _e =
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-514282d5"]]);
+}), [["__scopeId", "data-v-682d4342"]]);
 export { C as default };
 
-//# sourceMappingURL=ParentalControlsPage-ChRxtQim.js.map
+//# sourceMappingURL=ParentalControlsPage-BJSPGv5m.js.map

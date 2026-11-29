@@ -928,7 +928,7 @@ function askDeleteTag(tag: ProfileTag): void {
 }
 
 .parental-page__profile-badge--unknown {
-  background: var(--color-error-subtle);
+  background: var(--color-error-bg);
   color: var(--color-error);
 }
 
@@ -977,7 +977,7 @@ function askDeleteTag(tag: ProfileTag): void {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--surface-1);
+  background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -1058,7 +1058,7 @@ function askDeleteTag(tag: ProfileTag): void {
   font-size: var(--text-sm);
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-error-subtle);
+  background: var(--color-error-bg);
   border-radius: var(--radius-md);
 }
 

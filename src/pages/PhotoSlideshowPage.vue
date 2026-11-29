@@ -435,7 +435,7 @@ watch([libraryId, albumId], () => {
     align-items: center;
     justify-content: center;
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .slideshow-container {
@@ -477,7 +477,7 @@ watch([libraryId, albumId], () => {
     align-items: center;
     justify-content: center;
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .slide-placeholder :deep(svg) {
@@ -520,7 +520,7 @@ watch([libraryId, albumId], () => {
 
 .progress-fill {
     height: 100%;
-    background: var(--color-accent, #e50914);
+    background: var(--color-primary);
     transition: width 0.3s linear;
 }
 
@@ -605,7 +605,7 @@ watch([libraryId, albumId], () => {
 
 .thumbnail.active {
     opacity: 1;
-    border-color: var(--color-accent, #e50914);
+    border-color: var(--color-primary);
 }
 
 .thumbnail img {

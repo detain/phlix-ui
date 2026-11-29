@@ -374,7 +374,7 @@ watch(() => props.id, () => {
     flex: 1;
     font-size: var(--text-lg);
     font-weight: 600;
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -398,7 +398,7 @@ watch(() => props.id, () => {
     align-items: center;
     justify-content: center;
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .photo-view {
@@ -444,7 +444,7 @@ watch(() => props.id, () => {
     align-items: center;
     justify-content: center;
     gap: var(--space-4);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     padding: var(--space-8);
 }
 
@@ -494,7 +494,7 @@ watch(() => props.id, () => {
 .section-title {
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--color-muted);
+    color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin: 0;
@@ -515,12 +515,12 @@ watch(() => props.id, () => {
 
 .metadata-item dt {
     font-size: var(--text-xs);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .metadata-item dd {
     font-size: var(--text-sm);
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
     word-break: break-all;
 }
@@ -535,7 +535,7 @@ watch(() => props.id, () => {
 
 .exif-list li {
     font-size: var(--text-sm);
-    color: var(--color-fg);
+    color: var(--color-text);
 }
 
 .nav-info {
@@ -546,7 +546,7 @@ watch(() => props.id, () => {
 
 .nav-info p {
     font-size: var(--text-sm);
-    color: var(--color-fg);
+    color: var(--color-text);
     margin: 0;
 }
 
@@ -555,7 +555,7 @@ watch(() => props.id, () => {
     flex-wrap: wrap;
     gap: var(--space-2);
     font-size: var(--text-xs);
-    color: var(--color-muted);
+    color: var(--color-text-muted);
 }
 
 .nav-hints kbd {

@@ -1463,7 +1463,7 @@ function ko(e) {
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-ChRxtQim.js")
+			component: () => import("./ParentalControlsPage-BJSPGv5m.js")
 		},
 		{
 			path: `${t}/profiles`,
@@ -6814,7 +6814,7 @@ var r_ = { class: "photo-albums-page" }, i_ = { class: "page-header" }, a_ = { c
 			loading: "lazy"
 		}, null, 8, h_)) : (q(), B("div", g_, [U(x, { name: "image" })]))]), V("div", __, [V("h3", v_, X(Z(t_)(e)), 1), V("p", y_, X(h(e.photo_count)), 1)])], 40, p_))), 128))])]))), 128))]))]));
 	}
-}), [["__scopeId", "data-v-98630327"]]), x_ = { class: "photo-album-page" }, S_ = { class: "page-header" }, C_ = { class: "header-content" }, w_ = { class: "title-section" }, T_ = { class: "page-title" }, E_ = {
+}), [["__scopeId", "data-v-e10a0d50"]]), x_ = { class: "photo-album-page" }, S_ = { class: "page-header" }, C_ = { class: "header-content" }, w_ = { class: "title-section" }, T_ = { class: "page-title" }, E_ = {
 	key: 0,
 	class: "photo-count"
 }, D_ = {
@@ -6963,7 +6963,7 @@ var r_ = { class: "photo-albums-page" }, i_ = { class: "page-header" }, a_ = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-d5246cd3"]]), I_ = { class: "photo-view-page" }, L_ = { class: "page-header" }, R_ = { class: "header-content" }, z_ = {
+}), [["__scopeId", "data-v-0dd22d70"]]), I_ = { class: "photo-view-page" }, L_ = { class: "page-header" }, R_ = { class: "header-content" }, z_ = {
 	key: 0,
 	class: "photo-name"
 }, B_ = { class: "header-actions" }, V_ = ["href"], H_ = {
@@ -7150,7 +7150,7 @@ var r_ = { class: "photo-albums-page" }, i_ = { class: "page-header" }, a_ = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-e8b42225"]]), av = { class: "photo-slideshow-page" }, ov = {
+}), [["__scopeId", "data-v-5a66692d"]]), av = { class: "photo-slideshow-page" }, ov = {
 	key: 0,
 	class: "loading-state"
 }, sv = {
@@ -7397,7 +7397,7 @@ var r_ = { class: "photo-albums-page" }, i_ = { class: "page-header" }, a_ = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-7417f34b"]]);
+}), [["__scopeId", "data-v-73f291ca"]]);
 // src/composables/useMediaUrlSync.ts
 function bv(e, t) {
 	let n = mr(), r = !1;

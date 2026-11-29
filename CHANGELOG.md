@@ -1,3 +1,21 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-48)
+
+### Fixed
+- Dead `--color-*` token family renamed to its canonical counterparts on the
+  five photo/parental pages (finding phlix-ui-pages-004, 28 declarations):
+  `--color-fg` → `--color-text`, `--color-muted` → `--color-text-muted`,
+  `--color-accent` → `--color-primary`, `--color-error-subtle` →
+  `--color-error-bg`. None of the four dead names is declared by any shipped
+  theme, so every such reference silently fell back; plus one beyond-28
+  `--surface-1` → `--surface` in ParentalControlsPage.vue (same undeclared
+  class, per the ItemDataInspector S-ui-design-26 precedent).
+- Hardcoded `#e50914` accent fallbacks dropped at both PhotoSlideshowPage.vue
+  seats — the canonical `--color-primary` always resolves.
+- New gate `src/pages/deadColorTokens.test.ts`: every custom property
+  referenced by the five pages must be declared by the shipped token package
+  (or in `THEME_TOKEN_ALLOWLIST`), the cure shape is pinned per file, and no
+  dead `--color-*` / `--surface-1` name or `#e50914` literal may reappear.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-05)
 
 ### Changed

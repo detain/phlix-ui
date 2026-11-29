@@ -1,0 +1,174 @@
+/**
+ * Source file.
+ *
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ * @license MIT
+ */
+
+/// <reference types="node" />
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
+
+/**
+ * S-ui-pages-48 (phlix-ui-pages-004) — the dead-token gate for the five
+ * photo / parental pages.
+ *
+ * Those pages referenced a `--color-*` family (`--color-fg`, `--color-muted`,
+ * `--color-accent`, `--color-error-subtle`) that NO theme block in the shipped
+ * `colors.css` ever declared. A `var()` on an undeclared property resolves to
+ * nothing at computed-value time, so every one of those declarations was dead
+ * ink: the two accent seats only painted anything because of a hardcoded
+ * `#e50914` fallback, which silently froze the user/plugin theme's accent out
+ * of the progress bar and the active thumbnail border. The cure renamed each
+ * seat to the canonical name the 53-token family actually ships
+ * (`THEME_TOKEN_ALLOWLIST`, transcribed 1:1 from colors.css and pinned by
+ * `../composables/themeTokens.test.ts`).
+ *
+ * This gate keeps the bug class out:
+ *  (a) every `var(--x)` referenced by the five files must resolve to a name the
+ *      shipped token universe actually declares (theme allowlist ∪ every
+ *      declaration in the `@phlix/tokens` stylesheet directory) — with one
+ *      explicitly QUEUED cohort below;
+ *  (b) the four dead `--color-*` names, the `--surface-1` phantom (same
+ *      adjudication as `ItemDataInspector.test.ts` — S-ui-design-26), and the
+ *      `#e50914` hardcode are all pinned to zero occurrences.
+ *
+ * QUEUED cohort: `--transition-fast` / `--transition-normal` are motion-
+ * shorthand references that also resolve to nothing today, but they belong to
+ * no theme-colour family — the 53-token set names no counterpart, and rewriting
+ * a `transition:` line into `var(--dur-*) var(--ease-*)` composition is a
+ * timing-semantics decision outside pages-004. They are named here so this law
+ * stays TRUE for everything it covers, and dropping an entry from QUEUED_DEAD
+ * is the follow-up step's deliverable: until then any NEW dead name reddens
+ * this gate by-name.
+ */
+
+const nodeRequire = createRequire(import.meta.url);
+
+/** Same resolve pattern as `../composables/themeTokens.test.ts`. */
+function resolveTokenCss(name: string): string {
+  try {
+    return nodeRequire.resolve(`@phlix/tokens/css/${name}`);
+  } catch {
+    return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'src/css', name);
+  }
+}
+
+const colorsCssPath = resolveTokenCss('colors.css');
+
+/**
+ * Every custom property the shipped token stylesheets DECLARE (in any block,
+ * including the theme-invariant `:root` ramp and the layout siblings
+ * spacing/typography/radius/shadow/motion/density).
+ */
+function declaredUniverse(): Set<string> {
+  const dir = dirname(colorsCssPath);
+  const names = new Set<string>();
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.css')) continue;
+    const css = readFileSync(join(dir, file), 'utf8');
+    for (const m of css.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) names.add(m[1]);
+  }
+  // The allowlist is a transcription of colors.css, so it must be ⊆ the scan —
+  // fold it in anyway so the law is anchored to the pinned module, not only to
+  // whatever happens to parse out of disk.
+  for (const token of THEME_TOKEN_ALLOWLIST) names.add(token);
+  return names;
+}
+
+const DECLARED = declaredUniverse();
+
+/** Files under this gate (measured at the anchor: 28 dead seats + 1 phantom). */
+const PAGES = [
+  'PhotoSlideshowPage.vue',
+  'PhotoAlbumsPage.vue',
+  'PhotoAlbumPage.vue',
+  'PhotoViewPage.vue',
+  'ParentalControlsPage.vue',
+] as const;
+
+/** Dead names pages-004 removed; none of them may ever reappear. */
+const DEAD_NAMES = [
+  '--color-fg',
+  '--color-muted',
+  '--color-accent',
+  '--color-error-subtle',
+  '--surface-1',
+] as const;
+
+/** Adjudicated-dead cohort deferred to a follow-up step (see header). */
+const QUEUED_DEAD = ['--transition-fast', '--transition-normal'] as const;
+
+/**
+ * The cures, pinned as positive shape — so the law cannot be satisfied by
+ * deleting the declarations wholesale (the precedent style of
+ * `ItemDataInspector.test.ts`'s "paints with the real --surface token").
+ */
+const CURE_COUNTS: Record<(typeof PAGES)[number], Record<string, number>> = {
+  'PhotoSlideshowPage.vue': { 'var(--color-text-muted)': 2, 'var(--color-primary)': 2 },
+  'PhotoAlbumsPage.vue': { 'var(--color-text)': 3, 'var(--color-text-muted)': 4, 'var(--color-primary)': 1 },
+  'PhotoAlbumPage.vue': { 'var(--color-text)': 2, 'var(--color-text-muted)': 3 },
+  'PhotoViewPage.vue': { 'var(--color-text)': 4, 'var(--color-text-muted)': 5 },
+  'ParentalControlsPage.vue': { 'var(--color-error-bg)': 2, 'var(--surface)': 1 },
+};
+
+function pageSource(file: string): string {
+  return readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
+}
+
+function varReferences(src: string): string[] {
+  return [...src.matchAll(/var\((--[a-zA-Z0-9-]+)/g)].map((m) => m[1]);
+}
+
+describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', () => {
+  it('covers exactly the five files of the finding', () => {
+    expect(PAGES).toHaveLength(5);
+    for (const file of PAGES) expect(pageSource(file).length, file).toBeGreaterThan(0);
+  });
+
+  it('the token universe really declares the canonical counterparts', () => {
+    // Guards this test against a broken parse silently making every check
+    // vacuous: the names the cure maps TO must be in the scanned universe.
+    for (const token of ['--color-text', '--color-text-muted', '--color-primary', '--color-error-bg', '--surface']) {
+      expect(DECLARED.has(token), token).toBe(true);
+    }
+    // ...and the dead ones really are absent from it (colours.css declares no
+    // such property — that is the whole finding).
+    for (const token of DEAD_NAMES) {
+      expect(THEME_TOKEN_ALLOWLIST).not.toContain(token);
+    }
+  });
+
+  for (const file of PAGES) {
+    describe(file, () => {
+      const src = pageSource(file);
+
+      it('references only custom properties the shipped tokens declare', () => {
+        for (const name of varReferences(src)) {
+          if (QUEUED_DEAD.includes(name as (typeof QUEUED_DEAD)[number])) continue;
+          expect(DECLARED.has(name), `${file} references undeclared ${name}`).toBe(true);
+        }
+      });
+
+      it('has none of the dead pages-004 / --surface-1 names', () => {
+        for (const dead of DEAD_NAMES) {
+          expect(src, `${file} reintroduced ${dead}`).not.toContain(dead);
+        }
+      });
+
+      it('has no hardcoded #e50914 accent fallback', () => {
+        expect(src.toLowerCase()).not.toContain('#e50914');
+      });
+
+      it('still carries the cure in canonical shape', () => {
+        for (const [seat, count] of Object.entries(CURE_COUNTS[file])) {
+          expect([...src.matchAll(new RegExp(seat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].length, seat).toBe(count);
+        }
+      });
+    });
+  }
+});
