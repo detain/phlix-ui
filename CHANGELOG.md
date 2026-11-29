@@ -8,6 +8,27 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-15)
+
+* phlix-ui-design-017: `Menu`'s Tab handler cancelled the keydown while
+  `closeMenu()` unconditionally pulled focus back to the trigger — Tab
+  closed the menu only to trap the caret on the button it just left, so
+  Tab could never move past an open menu. Cure: the close paths are
+  differentiated. `closeMenu(refocusTrigger = true)` keeps the trigger
+  restore for every gesture that should return the user to the control
+  they opened (Enter/Space select, Escape, outside pointer, trigger
+  toggle); Tab now closes via `closeMenu(false)` WITHOUT cancelling the
+  keydown, so native focus traversal proceeds in document order — the
+  menu is gone and Tab simply lands on the next element. Escape
+  semantics are unchanged (event cancelled, trigger refocused — correct
+  dialog-escape behaviour). Pinned red-first at the anchor by a
+  `Menu — Tab leaves, Escape/click-outside restore the trigger
+  (phlix-ui-design-017)` describe: two Tab-cure drivers (the Tab keydown
+  is not cancelled and closes without selecting; Tab-close does not yank
+  focus back to the trigger) plus two both-sides-green differentiation
+  guards (Escape-close and click-outside close still refocus the
+  trigger).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-10)
 
 * phlix-ui-design-012: `useFocusTrap`'s close step unconditionally pulled

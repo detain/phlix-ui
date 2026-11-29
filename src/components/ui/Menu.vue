@@ -93,9 +93,17 @@ function openMenu() {
   });
 }
 
-function closeMenu() {
+/**
+ * Close the menu. `refocusTrigger` keeps the dialog semantics for the paths
+ * that OWN focus (trigger toggle, item select, Escape, outside pointer): focus
+ * returns to the trigger. phlix-ui-design-017 — Tab is the exception: pressing
+ * Tab declares intent to move ON, so that path passes false and focus continues
+ * in document order instead of being yanked back to the trigger.
+ */
+function closeMenu(refocusTrigger = true) {
   isOpen.value = false;
   activeIndex.value = -1;
+  if (!refocusTrigger) return;
   triggerEl.value?.querySelector<HTMLElement>('button,[contenteditable]')?.focus?.();
 }
 
@@ -202,8 +210,9 @@ function onMenuKeydown(e: KeyboardEvent) {
       closeMenu();
       break;
     case 'Tab':
-      e.preventDefault();
-      closeMenu();
+      // phlix-ui-design-017: Tab must leave, not refocus the trigger — no
+      // preventDefault, no forced refocus; focus proceeds in document order.
+      closeMenu(false);
       break;
   }
 }

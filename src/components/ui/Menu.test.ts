@@ -490,3 +490,94 @@ describe('Menu — teleported overlay z-index scale (phlix-ui-design-015)', () =
     cleanMenu();
   });
 });
+
+/**
+ * phlix-ui-design-017 / S-ui-design-15 — Menu Tab must LEAVE, not refocus the
+ * trigger. At the anchor the open-menu Tab handler both cancelled the event
+ * (e.preventDefault()) and yanked focus back to the trigger button, so a
+ * keyboard user could never Tab forward out of the menu. Cure: Tab closes the
+ * menu and lets the event proceed (no preventDefault, no forced refocus —
+ * focus continues in document order). Escape and click-outside keep their
+ * dialog semantics EXACTLY: cancelled close + trigger restore. Tests (a)/(b)
+ * are the red-drivers at the anchor; (c)/(d) are both-sides-green accumulation
+ * guards (they pass before AND after the cure) proving the differentiation was
+ * not bought by stripping restore from the paths that own it.
+ */
+describe('Menu — Tab leaves, Escape/click-outside restore the trigger (phlix-ui-design-017)', () => {
+  function openMenuViaTrigger() {
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    return w;
+  }
+
+  it('Tab keydown on the open menu is NOT cancelled, closes without selecting [RED-AT-ANCHOR]', async () => {
+    const w = openMenuViaTrigger();
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const menu = getMenuEl();
+    expect(menu).not.toBeNull();
+    // Real cancelable KeyboardEvent dispatched directly on the menu element:
+    // defaultPrevented is the load-bearing assertion (a).
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    (menu as HTMLElement).dispatchEvent(ev);
+    await flushPromises();
+    await nextTick();
+    expect(ev.defaultPrevented, 'Tab must leave the event to the browser (phlix-ui-design-017)').toBe(false);
+    expect(getMenuEl()).toBeNull();
+    expect(w.emitted('select')).toBeFalsy();
+    w.unmount();
+  });
+
+  it('Tab-close does NOT yank focus back to the trigger button [RED-AT-ANCHOR]', async () => {
+    const w = openMenuViaTrigger();
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const triggerBtn = w.find('button').element;
+    const menu = getMenuEl() as HTMLElement;
+    expect(menu).not.toBeNull();
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    // At the anchor closeMenu() focuses the trigger synchronously here → red.
+    expect(document.activeElement, 'Tab-close must not refocus the trigger (phlix-ui-design-017)').not.toBe(
+      triggerBtn,
+    );
+    w.unmount();
+  });
+
+  it('Escape-close STILL refocuses the trigger — differentiation regression guard [EXPECTED-PASS-AT-ANCHOR]', async () => {
+    const w = openMenuViaTrigger();
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const triggerBtn = w.find('button').element;
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    (getMenuEl() as HTMLElement).dispatchEvent(ev);
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    expect(ev.defaultPrevented, 'Escape keeps preventDefault (dialog-escape semantics)').toBe(true);
+    expect(document.activeElement).toBe(triggerBtn);
+    w.unmount();
+  });
+
+  it('click-outside close STILL refocuses the trigger — regression guard [EXPECTED-PASS-AT-ANCHOR]', async () => {
+    const w = openMenuViaTrigger();
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const triggerBtn = w.find('button').element;
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    expect(document.activeElement).toBe(triggerBtn);
+    w.unmount();
+  });
+});
