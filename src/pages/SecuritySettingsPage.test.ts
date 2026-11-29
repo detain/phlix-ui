@@ -529,8 +529,11 @@ describe('SecuritySettingsPage — corrupted passkey meta is filtered at load (p
 });
 
 describe('SecuritySettingsPage — registration encoding is chunked, not spread (pages-036b)', () => {
-  it('encodes a 100,000-byte attestationObject base64-identical to a chunked reference', async () => {
-    const bytes = new Uint8Array(100_000);
+  it('encodes a 200,000-byte attestationObject base64-identical to a chunked reference', async () => {
+    // 200k exceeds the measured V8 full-spread RangeError threshold
+    // (131,072 args crash, 100,000 pass) so a re-spread cannot silently ride
+    // a too-small buffer.
+    const bytes = new Uint8Array(200_000);
     for (let i = 0; i < bytes.length; i += 1) bytes[i] = i % 256;
 
     const fn = stubFetch({ credentials: [] });

@@ -539,7 +539,7 @@ var we = 1e3, Te = F("themeSync", () => {
 					}, 8, ["disabled"])
 				])
 			]),
-			r[10] ||= S("<section class=\"security-settings-page__info\" data-v-8a4d1dc2><h3 class=\"security-settings-page__info-title\" data-v-8a4d1dc2>What is a passkey?</h3><p data-v-8a4d1dc2> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-8a4d1dc2><h3 class=\"security-settings-page__notes-title\" data-v-8a4d1dc2>Security Notes</h3><ul class=\"security-settings-page__notes-list\" data-v-8a4d1dc2><li data-v-8a4d1dc2>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-8a4d1dc2>Keep backup codes or alternative login methods in a safe place.</li><li data-v-8a4d1dc2>Deleting a passkey is permanent and cannot be undone.</li><li data-v-8a4d1dc2>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
+			r[10] ||= S("<section class=\"security-settings-page__info\" data-v-f69c7a0f><h3 class=\"security-settings-page__info-title\" data-v-f69c7a0f>What is a passkey?</h3><p data-v-f69c7a0f> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-f69c7a0f><h3 class=\"security-settings-page__notes-title\" data-v-f69c7a0f>Security Notes</h3><ul class=\"security-settings-page__notes-list\" data-v-f69c7a0f><li data-v-f69c7a0f>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-f69c7a0f>Keep backup codes or alternative login methods in a safe place.</li><li data-v-f69c7a0f>Deleting a passkey is permanent and cannot be undone.</li><li data-v-f69c7a0f>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
 			w(ee, {
 				open: Q.value !== null,
 				message: "Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.",
@@ -552,7 +552,7 @@ var we = 1e3, Te = F("themeSync", () => {
 			}, null, 8, ["open"])
 		]));
 	}
-}), [["__scopeId", "data-v-8a4d1dc2"]]), He = "/api/v1/auth/sessions", Ue = class extends Error {
+}), [["__scopeId", "data-v-f69c7a0f"]]), He = "/api/v1/auth/sessions", Ue = class extends Error {
 	constructor() {
 		super("Malformed /api/v1/auth/sessions envelope: missing or non-array \"sessions\""), this.name = "MalformedSessionsEnvelopeError";
 	}
@@ -802,4 +802,4 @@ var qe = { class: "device-sessions-page" }, Je = { class: "device-sessions-page_
 }), [["__scopeId", "data-v-1f6cb8e0"]]);
 export { se as C, ye as E, ve as S, q as T, B as _, be as a, X as b, Z as c, R as d, ce as f, he as g, me as h, xe as i, ue as l, _e as m, Ve as n, I as o, ge as p, Te as r, le as s, ut as t, $ as u, L as v, oe as w, de as x, K as y };
 
-//# sourceMappingURL=DeviceSessionsPage-Cwmb8EQk.js.map
+//# sourceMappingURL=DeviceSessionsPage-CD5ZTjkS.js.map

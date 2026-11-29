@@ -14,7 +14,7 @@ import { n as k, r as ge, t as _e } from "./useApiBase-DXTBY90j.js";
 import { d as ve, i as ye, l as be, o as xe, u as Se } from "./shortcuts-Bu9KdHIx.js";
 import { t as Ce } from "./NetworkHealthIndicator-CnOd_kiq.js";
 import { t as we } from "./useToastStore-C4gUSEOn.js";
-import { C as Te, E as Ee, S as De, T as Oe, _ as ke, a as Ae, b as je, c as Me, d as Ne, f as Pe, g as Fe, h as Ie, i as Le, l as Re, m as ze, n as Be, o as Ve, p as He, r as Ue, s as We, t as Ge, u as Ke, v as qe, w as Je, x as Ye, y as Xe } from "./DeviceSessionsPage-Cwmb8EQk.js";
+import { C as Te, E as Ee, S as De, T as Oe, _ as ke, a as Ae, b as je, c as Me, d as Ne, f as Pe, g as Fe, h as Ie, i as Le, l as Re, m as ze, n as Be, o as Ve, p as He, r as Ue, s as We, t as Ge, u as Ke, v as qe, w as Je, x as Ye, y as Xe } from "./DeviceSessionsPage-CD5ZTjkS.js";
 import { i as Ze, n as Qe, r as $e, t as et } from "./Kbd-B47x87jw.js";
 import { a as tt, i as nt, n as rt, o as it, r as at, t as ot } from "./useLibrariesStore-D7paIaGJ.js";
 import { n as st, t as ct } from "./HomeRow-C9yvRP9j.js";
@@ -1427,7 +1427,7 @@ function ko(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-B4h9zYe1.js")
+			component: () => import("./SettingsPage-CCQR75af.js")
 		},
 		{
 			path: `${t}/explore`,

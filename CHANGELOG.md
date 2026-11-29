@@ -9,8 +9,10 @@
   into the label/delete render path.
 - `SecuritySettingsPage.vue` registration base64 encode (phlix-ui-pages-036b):
   the full-buffer `String.fromCharCode(...arr)` spread is replaced by a
-  0x8000-byte chunked loop (subarray + per-chunk concat), making the 100k+
-  argument RangeError structurally impossible for large attestation objects.
+  0x8000-byte chunked loop (subarray + per-chunk concat). Measured on this
+  stack's V8 the spread throws RangeError at 131,072 arguments (100,000
+  still pass); chunking caps the call at 0x8000 args, making the failure
+  mode structurally impossible for large attestation objects.
 - Triple-dot string copy promoted to the real ellipsis glyph —
   `Loading credentials…` and `Starting…` (phlix-ui-pages-053). The six JS
   spread-operator seats in the file were left untouched by law; only string
