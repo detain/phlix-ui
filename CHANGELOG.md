@@ -8,6 +8,21 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-28)
+
+### Removed
+- phlix-ui-once-038: dropped the inert `"js-yaml": "^5.5.0"` entry from the
+  `package.json` overrides block. js-yaml publishes no 5.x release on npm, so
+  the pin could never match a resolved node and did nothing: the lock carried
+  zero js-yaml entries before and after, and a real npm@11
+  `install --package-lock-only` re-resolution (scrubbed userconfig venue)
+  reproduced `package-lock.json` byte-identically — the lock needed no change.
+  The remaining five overrides (@vitest/mocker, @vue/server-renderer,
+  postcss-selector-parser, source-map-js, undici) are untouched. No source or
+  `dist/` change. Vitest result set is identical before/after the removal
+  (346 files green; 4 base-red files at the anchor commit, already-red on
+  origin ui-ci at 6e88ea2f — named-not-chased, zero causal delta).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-20)
 
 ### Changed
