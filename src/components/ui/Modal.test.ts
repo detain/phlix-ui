@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -219,6 +220,210 @@ describe('Tooltip', () => {
     await w.vm.$nextTick();
     expect(document.querySelector('[role="tooltip"]')).toBeNull();
     vi.useRealTimers();
+    w.unmount();
+  });
+});
+
+/**
+ * phlix-ui-design-011 (S-ui-design-09) — the focus trap + scroll lock must
+ * observe the SAME reactive source the template renders.
+ *
+ * Modal/Sheet used to mirror `props.modelValue` into a local `ref` and drive
+ * `useFocusTrap` from that echo, while the template's `v-if` read the prop
+ * directly. Two sources of truth for one dialog: any path where the echo and
+ * the prop part ways (a lagged echo, a future local writer) leaves the trap
+ * half-deactivated over a still-rendered dialog — focus escapes and the body
+ * scroll-lock releases while the dialog is on screen (or the reversed variant
+ * keeps a lock on an unmounted one). The cure makes the trap source
+ * `computed(() => props.modelValue)` — single truth = the prop; internal
+ * closes flip only through `emit('update:modelValue', false)`.
+ *
+ * The two source-contract pins below follow the S05 / design-042 CSS-contract
+ * convention in this file (read the raw SFC, assert the declaration) and are
+ * genuinely RED at the echo base — they name the exact defect mechanism. The
+ * behavioural pins assert the shipped consistency law at the await boundaries
+ * a consumer sees; they hold GREEN at the sync-echo base AND after the cure
+ * (the sync echo was observably equivalent), so each is LOUD-LABELLED as an
+ * accumulation-guard — teeth proven by the nextTick-lagged-echo mutation,
+ * precisely the drift mode the removed second source of truth invited.
+ */
+describe('Modal/Sheet — trap source is the rendered prop, not a local echo (phlix-ui-design-011)', () => {
+  const modalSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Modal.vue'), 'utf8');
+  const sheetSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Sheet.vue'), 'utf8');
+
+  it('Modal.vue drives useFocusTrap from a computed over props.modelValue (no echo ref)', () => {
+    // The defect shape: a local ref initialised from the prop, echoed by a
+    // watch, and passed as the trap's active source.
+    expect(modalSrc).not.toMatch(/const\s+open\s*=\s*ref\(props\.modelValue\)/);
+    expect(modalSrc).not.toMatch(/watch\(\(\)\s*=>\s*props\.modelValue,\s*\(v\)\s*=>\s*\(open\.value\s*=\s*v\)\)/);
+    // The cure shape: computed source, trap keyed to it, template still v-if on the prop.
+    expect(modalSrc).toMatch(/const\s+isOpen\s*=\s*computed\(\(\)\s*=>\s*props\.modelValue\)/);
+    expect(modalSrc).toMatch(/useFocusTrap\(\s*panelEl,\s*isOpen\s*,/);
+    expect(modalSrc).toMatch(/v-if="modelValue"/);
+  });
+
+  it('Sheet.vue drives useFocusTrap from a computed over props.modelValue (no echo ref)', () => {
+    expect(sheetSrc).not.toMatch(/const\s+open\s*=\s*ref\(props\.modelValue\)/);
+    expect(sheetSrc).not.toMatch(/watch\(\(\)\s*=>\s*props\.modelValue,\s*\(v\)\s*=>\s*\(open\.value\s*=\s*v\)\)/);
+    expect(sheetSrc).toMatch(/const\s+isOpen\s*=\s*computed\(\(\)\s*=>\s*props\.modelValue\)/);
+    expect(sheetSrc).toMatch(/useFocusTrap\(\s*panelEl,\s*isOpen\s*,/);
+    expect(sheetSrc).toMatch(/v-if="modelValue"/);
+  });
+});
+
+/**
+ * ACCUMULATION GUARDS (phlix-ui-design-011) — LOUD LABEL: green at the sync
+ * echo base and at the computed cure, RED under a lagged/dead echo source
+ * (nextTick-deferred echo mutation). They pin the consistency law going
+ * forward, not a behavioural diff of this commit.
+ */
+describe('Modal/Sheet — consistency law: trap active exactly while the dialog renders (phlix-ui-design-011)', () => {
+  async function mountOneWay(component: typeof Modal | typeof Sheet, rootClass: string) {
+    const w = mount(component, {
+      props: { modelValue: true, title: 'X', hideClose: true },
+      slots: { footer: '<button class="tw-a">A</button><button class="tw-b">B</button>' },
+      attachTo: document.body,
+    });
+    await w.vm.$nextTick();
+    await w.vm.$nextTick(); // activate's nextTick focus lands
+    return { w, overlay: document.body.querySelector(rootClass)!, panel: document.body.querySelector('[role="dialog"]')! };
+  }
+
+  it('Modal one-way :model-value — backdrop close emits but trap/lock/DOM all stay consistently OPEN', async () => {
+    const { w, overlay, panel } = await mountOneWay(Modal, '.phlix-modal');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(panel.contains(document.activeElement)).toBe(true);
+
+    // One-way consumer: NO update:modelValue listener, so the prop STAYS true.
+    overlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await w.vm.$nextTick();
+
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([false]); // close was attempted
+    // The shipped law: prop-true ⇒ rendered ⇒ trap active ⇒ lock held — all
+    // three agree; nothing half-deactivates over a live dialog.
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(panel.hasAttribute('data-focus-trap')).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    // Focus is still trapped (wrap last → first):
+    const a = document.body.querySelector('.tw-a') as HTMLButtonElement;
+    const b = document.body.querySelector('.tw-b') as HTMLButtonElement;
+    b.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(a);
+    w.unmount();
+  });
+
+  it('Sheet one-way :model-value — backdrop close emits but trap/lock/DOM all stay consistently OPEN', async () => {
+    const { w, overlay, panel } = await mountOneWay(Sheet, '.phlix-sheet');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(panel.contains(document.activeElement)).toBe(true);
+
+    overlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await w.vm.$nextTick();
+
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([false]);
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(panel.hasAttribute('data-focus-trap')).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    const a = document.body.querySelector('.tw-a') as HTMLButtonElement;
+    const b = document.body.querySelector('.tw-b') as HTMLButtonElement;
+    b.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(a);
+    w.unmount();
+  });
+
+  it('Modal external prop flip to false releases trap + scroll lock SAME flush (no echo lag)', async () => {
+    const w = mount(Modal, { props: { modelValue: true, title: 'X' }, attachTo: document.body });
+    await w.vm.$nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+    const panel = document.body.querySelector('.phlix-modal__panel')!;
+    expect(panel.hasAttribute('data-focus-trap')).toBe(true);
+
+    await w.setProps({ modelValue: false });
+    // One flush after the prop changed the lock is gone and the attribute is
+    // off — a lagged echo (deferred write to a SEPARATE ref) still fails here.
+    expect(document.body.style.overflow).toBe('');
+    expect(panel.hasAttribute('data-focus-trap')).toBe(false);
+    w.unmount();
+  });
+
+  it('Sheet external prop flip to false releases trap + scroll lock SAME flush (no echo lag)', async () => {
+    const w = mount(Sheet, { props: { modelValue: true, title: 'X' }, attachTo: document.body });
+    await w.vm.$nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+    const panel = document.body.querySelector('.phlix-sheet__panel')!;
+    expect(panel.hasAttribute('data-focus-trap')).toBe(true);
+
+    await w.setProps({ modelValue: false });
+    expect(document.body.style.overflow).toBe('');
+    expect(panel.hasAttribute('data-focus-trap')).toBe(false);
+    w.unmount();
+  });
+
+  it('Modal with a real v-model parent — internal close flips the parent, releases everything one flush later', async () => {
+    const show = ref(true);
+    const Parent = defineComponent({
+      setup() {
+        return () =>
+          h(
+            Modal,
+            {
+              modelValue: show.value,
+              title: 'T',
+              'onUpdate:modelValue': (v: boolean) => {
+                show.value = v;
+              },
+            },
+            { default: () => h('button', { class: 'vm-slot' }, 'i') },
+          );
+      },
+    });
+    const w = mount(Parent, { attachTo: document.body });
+    await w.vm.$nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+    const panel = document.body.querySelector('.phlix-modal__panel')!;
+
+    (document.body.querySelector('.phlix-modal__close') as HTMLButtonElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    expect(show.value).toBe(false); // v-model listener applied the emit
+    await w.vm.$nextTick(); // one parent re-render flush
+    expect(document.body.style.overflow).toBe('');
+    expect(panel.hasAttribute('data-focus-trap')).toBe(false);
+    w.unmount();
+  });
+
+  it('Sheet with a real v-model parent — internal close flips the parent, releases everything one flush later', async () => {
+    const show = ref(true);
+    const Parent = defineComponent({
+      setup() {
+        return () =>
+          h(
+            Sheet,
+            {
+              modelValue: show.value,
+              title: 'T',
+              'onUpdate:modelValue': (v: boolean) => {
+                show.value = v;
+              },
+            },
+            { default: () => h('button', { class: 'vm-slot' }, 'i') },
+          );
+      },
+    });
+    const w = mount(Parent, { attachTo: document.body });
+    await w.vm.$nextTick();
+    expect(document.body.style.overflow).toBe('hidden');
+    const panel = document.body.querySelector('.phlix-sheet__panel')!;
+
+    (document.body.querySelector('.phlix-sheet__header button') as HTMLButtonElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    expect(show.value).toBe(false);
+    await w.vm.$nextTick();
+    expect(document.body.style.overflow).toBe('');
+    expect(panel.hasAttribute('data-focus-trap')).toBe(false);
     w.unmount();
   });
 });

@@ -12,7 +12,7 @@
  * Same a11y machinery as Modal (focus-trap + scroll-lock + Esc + backdrop-click,
  * Teleport, focus return) but slides in from an edge. side: right|left|bottom.
  */
-import { ref, useId, watch } from 'vue';
+import { computed, ref, useId } from 'vue';
 import IconButton from './IconButton.vue';
 import { useFocusTrap } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
@@ -32,8 +32,11 @@ const props = withDefaults(
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'close'): void }>();
 
-const open = ref(props.modelValue);
-watch(() => props.modelValue, (v) => (open.value = v));
+/* phlix-ui-design-011: see the identical note in Modal.vue — the trap +
+ * scroll lock react to the same source the template renders
+ * (`v-if="modelValue"`), never to a local prop-echo ref; internal closes
+ * flip only through the `update:modelValue` emit. */
+const isOpen = computed(() => props.modelValue);
 
 const panelEl = ref<HTMLElement | null>(null);
 const titleId = useId();
@@ -46,7 +49,7 @@ function onBackdrop() {
   if (props.dismissible) close();
 }
 
-useFocusTrap(panelEl, open, {
+useFocusTrap(panelEl, isOpen, {
   onEscape: () => {
     if (!props.dismissible) return false;
     close();

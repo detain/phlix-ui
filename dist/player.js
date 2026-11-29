@@ -8587,41 +8587,39 @@ var Vl = /*#__PURE__*/ X(/* @__PURE__ */ d({
 		size: { default: "md" }
 	},
 	emits: ["update:modelValue", "close"],
-	setup(e, { emit: r }) {
-		let { t: c } = J(), l = e, d = r, f = S(l.modelValue);
-		P(() => l.modelValue, (e) => f.value = e);
-		let p = S(null), m = k();
-		function h() {
-			d("update:modelValue", !1), d("close");
-		}
+	setup(e, { emit: c }) {
+		let { t: l } = J(), d = e, f = c, p = r(() => d.modelValue), m = S(null), h = k();
 		function _() {
-			l.dismissible && h();
+			f("update:modelValue", !1), f("close");
 		}
-		return Sc(p, f, { onEscape: () => l.dismissible ? (h(), !0) : !1 }), (r, l) => (x(), i(t, { to: "body" }, [u(n, { name: "phlix-modal" }, {
+		function v() {
+			d.dismissible && _();
+		}
+		return Sc(m, p, { onEscape: () => d.dismissible ? (_(), !0) : !1 }), (r, c) => (x(), i(t, { to: "body" }, [u(n, { name: "phlix-modal" }, {
 			default: F(() => [e.modelValue ? (x(), o("div", {
 				key: 0,
 				class: "phlix-modal",
-				onPointerdown: R(_, ["self"])
+				onPointerdown: R(v, ["self"])
 			}, [s("div", {
 				ref_key: "panelEl",
-				ref: p,
+				ref: m,
 				class: g(["phlix-modal__panel", `phlix-modal__panel--${e.size}`]),
 				role: "dialog",
 				"aria-modal": "true",
-				"aria-labelledby": e.title ? O(m) : void 0,
+				"aria-labelledby": e.title ? O(h) : void 0,
 				tabindex: "-1"
 			}, [
 				e.title || !e.hideClose ? (x(), o("header", Mu, [e.title ? (x(), o("h2", {
 					key: 0,
-					id: O(m),
+					id: O(h),
 					class: "phlix-modal__title"
 				}, E(e.title), 9, Nu)) : a("", !0), e.hideClose ? a("", !0) : (x(), i(dc, {
 					key: 1,
 					name: "x",
-					label: O(c)("common.close"),
+					label: O(l)("common.close"),
 					size: "sm",
 					class: "phlix-modal__close",
-					onClick: h
+					onClick: _
 				}, null, 8, ["label"]))])) : a("", !0),
 				s("div", Pu, [w(r.$slots, "default", {}, void 0, !0)]),
 				r.$slots.footer ? (x(), o("footer", Fu, [w(r.$slots, "footer", {}, void 0, !0)])) : a("", !0)
@@ -8629,7 +8627,7 @@ var Vl = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			_: 3
 		})]));
 	}
-}), [["__scopeId", "data-v-f89c9a40"]]), Lu = [
+}), [["__scopeId", "data-v-e2d15186"]]), Lu = [
 	"type",
 	"disabled",
 	"aria-disabled",

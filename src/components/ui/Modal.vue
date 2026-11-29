@@ -13,7 +13,7 @@
  * close (Teleported to <body>). Focus returns to the opener on close. Title wires
  * aria-labelledby; an optional close button is built in. Reduced-motion aware.
  */
-import { ref, useId, watch } from 'vue';
+import { computed, ref, useId } from 'vue';
 import IconButton from './IconButton.vue';
 import { useFocusTrap } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
@@ -39,8 +39,17 @@ const props = withDefaults(
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'close'): void }>();
 
-const open = ref(props.modelValue);
-watch(() => props.modelValue, (v) => (open.value = v));
+/* phlix-ui-design-011: the focus trap + scroll lock react to the SAME
+ * reactive source the template renders below (`v-if="modelValue"`), not a
+ * local `ref` echoed from the prop. The old two-way mirror gave one dialog
+ * two sources of truth: whenever the echo and the prop parted ways — a
+ * lagged echo, any future local writer — the trap half-deactivated over a
+ * still-rendered panel (focus escapes the dialog, body scroll-lock releases
+ * early) or the reverse (a lock left held on an unmounted one). Single
+ * truth: the trap is active exactly while the dialog renders, and internal
+ * closes (Esc / backdrop / built-in button) flip it only through the
+ * `update:modelValue` emit. */
+const isOpen = computed(() => props.modelValue);
 
 const panelEl = ref<HTMLElement | null>(null);
 const titleId = useId();
@@ -53,7 +62,7 @@ function onBackdrop() {
   if (props.dismissible) close();
 }
 
-useFocusTrap(panelEl, open, {
+useFocusTrap(panelEl, isOpen, {
   onEscape: () => {
     if (!props.dismissible) return false;
     close();

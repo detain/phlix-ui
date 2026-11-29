@@ -8,6 +8,34 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-09)
+
+* phlix-ui-design-011: `Modal.vue` and `Sheet.vue` drove `useFocusTrap`
+  (focus trap + body scroll-lock) from a local `ref` echoed from the
+  `modelValue` prop via a prop-watch, while the template rendered
+  `v-if="modelValue"` — two sources of truth for one dialog. Whenever the
+  echo and the prop parted ways the trap half-deactivated over a
+  still-rendered panel (focus escapes the dialog, scroll-lock releases
+  early) or the reverse. Cure: the trap source is now a
+  `computed(() => props.modelValue)` — the SAME reactive source the
+  template renders — and internal closes (Esc, backdrop, built-in close
+  button) flip it only through the `update:modelValue` emit; no local
+  state remains. With a one-way `:model-value` consumer (no listener) a
+  backdrop/Esc close still emits but the prop stays `true`, so the dialog
+  and its trap stay consistent (both remain active) — the split-brain
+  state is structurally gone. Pinned in `Modal.test.ts` by a red-first
+  `Modal/Sheet — trap source is the rendered prop, not a local echo
+  (phlix-ui-design-011)` describe (2 raw-SFC source-contract pins,
+  genuinely RED at the echo base) plus a
+  `Modal/Sheet — consistency law: trap active exactly while the dialog
+  renders` describe of six accumulation-guard tests (loud-labelled: they
+  pass at the synchronous-echo base and earn their keep against lagged
+  mirrors — the nextTick-lagged teeth arm convicts the same-flush release
+  pins): one-way backdrop consistency, same-flush external prop-flip
+  release, and real-`v-model` open/close lifecycle, for each of Modal and
+  Sheet. Zero template, i18n or key changes; dist bundles rehash with the
+  SFC scope ids.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-08)
 
 * phlix-ui-design-010: `Select`'s `v-model:open` was a dead seam — `openList`
