@@ -33,6 +33,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
 import { useConnectionStore } from '../stores/useConnectionStore';
+import { PHLIX_COMMANDS_INJECTION_KEY } from '../stores/useCommandStore';
 import { openHubRelayConnection } from '../api/hubRelay';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
 import { adminLabelFor } from './admin-registry';
@@ -794,7 +795,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // (e.g. '/app' → '/app/login' on the hub), falling back to '/login' for the
     // media server. Provided as a ComputedRef for API consistency with apiBase.
     app.provide('loginPath', computed(() => `${fullConfig.routerBase ?? '/app'}/login`));
-    app.provide('phlixCommands', fullConfig.commands ?? []);
+    app.provide(PHLIX_COMMANDS_INJECTION_KEY, fullConfig.commands ?? []);
     app.provide('phlixConfig', fullConfig);
     app.use(pinia);
     // Provide auth store for components that use inject (e.g. SeriesSeasons).

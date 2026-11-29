@@ -7,6 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import type { InjectionKey } from 'vue';
 import { useCommandStore, fuzzyScore, matchCommand, type Command } from './useCommandStore';
 
 function cmd(id: string, over: Partial<Command> = {}): Command {
@@ -244,5 +245,69 @@ describe('useCommandStore — palette state + runId', () => {
     s.register(cmd('async', { run: () => Promise.resolve().then(() => { resolved = true; }) }));
     await s.runId('async');
     expect(resolved).toBe(true);
+  });
+});
+
+describe('phlix-ui-design-003 — typed injection key', () => {
+  it('exports PHLIX_COMMANDS_INJECTION_KEY as a symbol-typed InjectionKey<Command[]>', async () => {
+    const mod = await import('./useCommandStore');
+    expect(mod.PHLIX_COMMANDS_INJECTION_KEY).toBeDefined();
+    expect(typeof mod.PHLIX_COMMANDS_INJECTION_KEY).toBe('symbol');
+    // The declared type is what makes a mistyped key fail vue-tsc; this is the
+    // runtime companion of the M1 typecheck-red mutation in the lane brief.
+    const asKey: InjectionKey<Command[]> | undefined = mod.PHLIX_COMMANDS_INJECTION_KEY;
+    expect(asKey).toBe(mod.PHLIX_COMMANDS_INJECTION_KEY);
+  });
+});
+
+describe('phlix-ui-design-003 — command failures are caught, recorded, and never escape', () => {
+  it('catches a rejected command promise: runId resolves, lastError records it, close/recent preserved', async () => {
+    const s = useCommandStore();
+    s.register(cmd('boom', {
+      title: 'Frobnicate the widget',
+      run: () => Promise.reject(new Error('frobnicate exploded')),
+    }));
+    s.openPalette();
+    await expect(s.runId('boom')).resolves.toBeUndefined();
+    expect(s.lastError).not.toBeNull();
+    expect(s.lastError?.id).toBe('boom');
+    expect(s.lastError?.title).toBe('Frobnicate the widget');
+    expect(s.lastError?.message).toContain('frobnicate exploded');
+    // Behavior preservation: the failure must not undo the close/recent legs.
+    expect(s.open).toBe(false);
+    expect(s.recentIds[0]).toBe('boom');
+  });
+
+  it('catches a synchronous throw from a command the same way', async () => {
+    const s = useCommandStore();
+    s.register(cmd('sync-boom', {
+      title: 'Explode synchronously',
+      run: () => {
+        throw new Error('sync exploded');
+      },
+    }));
+    await expect(s.runId('sync-boom')).resolves.toBeUndefined();
+    expect(s.lastError?.id).toBe('sync-boom');
+    expect(s.lastError?.message).toContain('sync exploded');
+  });
+
+  it('a successful run after a failure clears lastError', async () => {
+    const s = useCommandStore();
+    s.register(cmd('boom2', { run: () => Promise.reject(new Error('nope')) }));
+    await s.runId('boom2');
+    expect(s.lastError).not.toBeNull();
+    s.register(cmd('fine', { run: vi.fn() }));
+    await s.runId('fine');
+    expect(s.lastError).toBeNull();
+  });
+
+  it('unknown-id no-op leaves lastError untouched', async () => {
+    const s = useCommandStore();
+    s.register(cmd('boom3', { run: () => Promise.reject(new Error('first')) }));
+    await s.runId('boom3');
+    const before = s.lastError;
+    expect(before).not.toBeNull();
+    await s.runId('missing');
+    expect(s.lastError).toBe(before);
   });
 });

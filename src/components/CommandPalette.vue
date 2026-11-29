@@ -14,9 +14,12 @@
  * Esc to close) without ever moving DOM focus off the input.
  *
  * Registers a set of built-in commands (navigation, theme, density/motion/
- * atmosphere, reset) plus any app-injected commands provided under the
- * `phlixCommands` injection key (wired by `createPhlixApp`). When the query is
- * non-empty a synthetic "Search library" item routes to Browse with `?search=`.
+ * atmosphere, reset) plus any app-injected commands provided under the typed
+ * `PHLIX_COMMANDS_INJECTION_KEY` symbol (wired by `createPhlixApp`; the legacy
+ * `'phlixCommands'` string key is honoured as a fallback — phlix-ui-design-003).
+ * A command whose `run` rejects is surfaced as an error toast, never swallowed.
+ * When the query is non-empty a synthetic "Search library" item routes to Browse
+ * with `?search=`.
  *
  * Mount it once in the app shell. The global ⌘K listener now lives in the
  * `useCommandPaletteHotkey` composable (R6.1b) — kept out of this component so the
@@ -28,15 +31,17 @@ import { useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import Kbd from './ui/Kbd.vue';
 import { useFocusTrap } from './ui/useFocusTrap';
-import { useCommandStore, type Command } from '../stores/useCommandStore';
+import { useCommandStore, PHLIX_COMMANDS_INJECTION_KEY, type Command } from '../stores/useCommandStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useToastStore } from '../stores/useToastStore';
 import { useMessages } from '../composables/useMessages';
 
 const store = useCommandStore();
 const router = useRouter();
 const prefs = usePreferencesStore();
 const auth = useAuthStore();
+const toasts = useToastStore();
 const { t } = useMessages();
 
 const panelEl = ref<HTMLElement | null>(null);
@@ -200,7 +205,23 @@ useFocusTrap(panelEl, computed(() => store.open), {
 });
 
 // --- Built-in + injected commands ---------------------------------------------
-const injected = inject<Command[]>('phlixCommands', []);
+// phlix-ui-design-003: the app-injected list rides the typed symbol key now, so a
+// mistyped key no longer compiles. The legacy string leg stays as a fallback: the
+// dev/visual harnesses and existing specs provide 'phlixCommands' as a string, and
+// this lane's additive-only law forbids re-writing those call sites.
+const injectedTyped = inject(PHLIX_COMMANDS_INJECTION_KEY);
+const injected = injectedTyped ?? inject<Command[]>('phlixCommands', []);
+
+// A failed command is never swallowed (phlix-ui-design-003): the store records the
+// rejection as `lastError` (runId itself never rejects), and we surface it through
+// the global toast store. The palette is mounted once in the shell and stays
+// mounted while closed, so this fires even though runId closes it before running.
+watch(
+  () => store.lastError,
+  (failure) => {
+    if (failure) toasts.error(failure.title, { message: failure.message });
+  },
+);
 
 // Built-in command titles/groups are resolved once here from the static
 // `PhlixAppConfig.messages` override (the i18n seam is config-time, not a runtime

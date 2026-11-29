@@ -4,6 +4,7 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
+import type { InjectionKey } from 'vue';
 import type { IconName } from '../components/Icon.vue';
 /**
  * A single command surfaced in the ⌘K palette. `run` is invoked when the command
@@ -28,6 +29,26 @@ export interface Command {
     priority?: number;
     /** Executed when the command is chosen. */
     run: () => void | Promise<void>;
+}
+/**
+ * Typed injection key for the app-level command list (phlix-ui-design-003).
+ * `createPhlixApp` provides under this symbol and `CommandPalette.vue` injects
+ * it, so a mistyped key no longer compiles. The legacy `'phlixCommands'` string
+ * key remains honoured as a fallback by the palette (dev/visual harnesses and
+ * existing tests string-provide it).
+ */
+export declare const PHLIX_COMMANDS_INJECTION_KEY: InjectionKey<Command[]>;
+/**
+ * A command whose `run` rejected, captured so the palette can surface it
+ * (phlix-ui-design-003 — failures must never be silently swallowed).
+ */
+export interface CommandFailure {
+    /** Id of the command that failed. */
+    id: string;
+    /** Its display title (toast headline). */
+    title: string;
+    /** Error text derived from the rejection via errMessage(). */
+    message: string;
 }
 /**
  * Fuzzy subsequence score of `query` against `text` (case-insensitive).
@@ -73,6 +94,15 @@ export declare const useCommandStore: import("pinia").SetupStoreDefinition<"phli
     open: import("vue").Ref<boolean, boolean>;
     query: import("vue").Ref<string, string>;
     recentIds: import("vue").Ref<string[], string[]>;
+    lastError: import("vue").Ref<{
+        id: string;
+        title: string;
+        message: string;
+    } | null, CommandFailure | {
+        id: string;
+        title: string;
+        message: string;
+    } | null>;
     all: import("vue").ComputedRef<Command[]>;
     results: import("vue").ComputedRef<Command[]>;
     register: (cmd: Command | Command[]) => () => void;

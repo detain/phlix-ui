@@ -1,39 +1,40 @@
 import { n as e, t } from "./Icon-55iG1rR7.js";
-import { i as n, t as r } from "./Kbd-B47x87jw.js";
-import { r as i } from "./useFocusTrap-Dq-NVJWl.js";
-import { a } from "./usePreferencesStore-CPsVEgRs.js";
-import { t as o } from "./useAuthStore-C68zHJHs.js";
-import { t as s } from "./useMessages-DSxCHSss.js";
-import { Fragment as c, Teleport as ee, Transition as te, computed as l, createBlock as u, createCommentVNode as d, createElementBlock as f, createElementVNode as p, createVNode as m, defineComponent as h, inject as g, normalizeClass as _, onBeforeUnmount as v, onMounted as y, openBlock as b, ref as x, renderList as S, toDisplayString as C, unref as w, useId as T, watch as E, withCtx as D, withModifiers as O } from "vue";
-import { useRouter as k } from "vue-router";
+import { a as n, n as r, t as i } from "./Kbd-BImi3a8M.js";
+import { r as a } from "./useFocusTrap-Dq-NVJWl.js";
+import { a as o } from "./usePreferencesStore-CPsVEgRs.js";
+import { t as ee } from "./useAuthStore-C68zHJHs.js";
+import { t as s } from "./useToastStore-C4gUSEOn.js";
+import { t as c } from "./useMessages-DSxCHSss.js";
+import { Fragment as l, Teleport as u, Transition as d, computed as f, createBlock as p, createCommentVNode as m, createElementBlock as h, createElementVNode as g, createVNode as _, defineComponent as v, inject as y, normalizeClass as b, onBeforeUnmount as x, onMounted as S, openBlock as C, ref as w, renderList as T, toDisplayString as E, unref as D, useId as te, watch as O, withCtx as ne, withModifiers as re } from "vue";
+import { useRouter as ie } from "vue-router";
 // src/components/CommandPalette.vue?vue&type=script&setup=true&lang.ts
-var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
+var ae = ["aria-label"], oe = { class: "phlix-cmdk__search" }, k = [
 	"value",
 	"aria-controls",
 	"aria-activedescendant",
 	"aria-label",
 	"placeholder"
-], re = ["id", "aria-label"], M = {
+], A = ["id", "aria-label"], j = {
 	key: 0,
 	class: "phlix-cmdk__group",
 	role: "presentation"
-}, N = [
+}, M = [
 	"id",
 	"aria-selected",
 	"onClick",
 	"onPointermove"
-], P = { class: "phlix-cmdk__option-body" }, F = { class: "phlix-cmdk__option-title" }, I = {
+], N = { class: "phlix-cmdk__option-body" }, P = { class: "phlix-cmdk__option-title" }, F = {
 	key: 0,
 	class: "phlix-cmdk__option-subtitle"
-}, L = {
+}, I = {
 	key: 0,
 	class: "phlix-cmdk__empty",
 	role: "status",
 	"aria-live": "polite"
-}, R = /*#__PURE__*/ e(/* @__PURE__ */ h({
+}, L = /*#__PURE__*/ e(/* @__PURE__ */ v({
 	__name: "CommandPalette",
 	setup(e) {
-		let h = n(), R = k(), z = a(), B = o(), { t: V } = s(), H = x(null), U = x(null), W = T(), G = x(0);
+		let v = n(), L = ie(), R = o(), z = ee(), B = s(), { t: V } = c(), H = w(null), U = w(null), W = te(), G = w(0);
 		function K(e) {
 			return {
 				id: e.id,
@@ -41,45 +42,45 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 				subtitle: e.subtitle,
 				icon: e.icon,
 				shortcut: e.shortcut,
-				run: () => h.runId(e.id)
+				run: () => v.runId(e.id)
 			};
 		}
-		function q(e) {
+		function se(e) {
 			return {
 				id: "__search",
 				title: V("palette.searchLibrary", { query: e }),
 				icon: "search",
 				run: () => {
-					h.closePalette(), R.push({
+					v.closePalette(), L.push({
 						name: "browse",
 						query: { search: e }
 					});
 				}
 			};
 		}
-		let J = l(() => {
+		let q = f(() => {
 			let e = [], t = [], n = (n) => {
 				e.push({
 					kind: "option",
 					item: n,
 					index: t.length
 				}), t.push(n);
-			}, r = h.query.trim();
+			}, r = v.query.trim();
 			if (r) {
-				for (let e of h.results) n(K(e));
-				return n(q(r)), {
+				for (let e of v.results) n(K(e));
+				return n(se(r)), {
 					rows: e,
 					options: t
 				};
 			}
-			let i = h.results.filter((e) => h.isRecent(e.id));
+			let i = v.results.filter((e) => v.isRecent(e.id));
 			i.length && (e.push({
 				kind: "header",
 				label: V("palette.recent")
 			}), i.forEach((e) => n(K(e))));
 			let a = /* @__PURE__ */ new Map();
-			for (let e of h.results) {
-				if (h.isRecent(e.id)) continue;
+			for (let e of v.results) {
+				if (v.isRecent(e.id)) continue;
 				let t = e.group ?? V("palette.commands"), n = a.get(t);
 				n ? n.push(e) : a.set(t, [e]);
 			}
@@ -91,50 +92,54 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 				rows: e,
 				options: t
 			};
-		}), Y = l(() => J.value.options.length), ie = l(() => Y.value ? `${W}-opt-${G.value}` : void 0);
-		E(() => h.query, () => {
+		}), J = f(() => q.value.options.length), ce = f(() => J.value ? `${W}-opt-${G.value}` : void 0);
+		O(() => v.query, () => {
 			G.value = 0;
-		}), E(Y, (e) => {
+		}), O(J, (e) => {
 			G.value > e - 1 && (G.value = Math.max(0, e - 1));
-		}), E(() => h.open, (e) => {
+		}), O(() => v.open, (e) => {
 			e && (G.value = 0);
 		});
-		function X() {
+		function Y() {
 			document.getElementById(`${W}-opt-${G.value}`)?.scrollIntoView?.({ block: "nearest" });
 		}
-		function Z(e) {
-			let t = Y.value;
-			t && (G.value = (G.value + e + t) % t, X());
+		function X(e) {
+			let t = J.value;
+			t && (G.value = (G.value + e + t) % t, Y());
 		}
-		function ae() {
-			let e = J.value.options[G.value];
+		function le() {
+			let e = q.value.options[G.value];
 			e && e.run();
 		}
-		function oe(e) {
+		function ue(e) {
 			e.run();
 		}
-		function se(e) {
+		function de(e) {
 			switch (e.key) {
 				case "ArrowDown":
-					e.preventDefault(), Z(1);
+					e.preventDefault(), X(1);
 					break;
 				case "ArrowUp":
-					e.preventDefault(), Z(-1);
+					e.preventDefault(), X(-1);
 					break;
 				case "Home":
-					e.target !== U.value && e.preventDefault(), G.value = 0, X();
+					e.target !== U.value && e.preventDefault(), G.value = 0, Y();
 					break;
 				case "End":
-					e.target !== U.value && e.preventDefault(), G.value = Math.max(0, Y.value - 1), X();
+					e.target !== U.value && e.preventDefault(), G.value = Math.max(0, J.value - 1), Y();
 					break;
-				case "Enter": e.preventDefault(), ae();
+				case "Enter": e.preventDefault(), le();
 			}
 		}
-		function ce() {
-			h.closePalette();
+		function Z() {
+			v.closePalette();
 		}
-		i(H, l(() => h.open), { onEscape: () => (h.closePalette(), !0) });
-		let le = g("phlixCommands", []), ue = [
+		a(H, f(() => v.open), { onEscape: () => (v.closePalette(), !0) });
+		let fe = y(r) ?? y("phlixCommands", []);
+		O(() => v.lastError, (e) => {
+			e && B.error(e.title, { message: e.message });
+		});
+		let pe = [
 			{
 				id: "nav.browse",
 				title: V("palette.goToBrowse"),
@@ -147,7 +152,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 				],
 				priority: 0,
 				run: () => {
-					R.push({ name: "browse" });
+					L.push({ name: "browse" });
 				}
 			},
 			{
@@ -162,7 +167,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"manage"
 				],
 				run: () => {
-					R.push({ name: "playlists" });
+					L.push({ name: "playlists" });
 				}
 			},
 			{
@@ -176,7 +181,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"password"
 				],
 				run: () => {
-					R.push({
+					L.push({
 						name: "settings",
 						query: { tab: "security" }
 					});
@@ -193,7 +198,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"sign out"
 				],
 				run: () => {
-					R.push({
+					L.push({
 						name: "settings",
 						query: { tab: "sessions" }
 					});
@@ -211,7 +216,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 				],
 				priority: 1,
 				run: () => {
-					R.push({ name: "settings" });
+					L.push({ name: "settings" });
 				}
 			},
 			{
@@ -225,7 +230,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"cinema"
 				],
 				run: () => {
-					z.theme = "nocturne";
+					R.theme = "nocturne";
 				}
 			},
 			{
@@ -235,7 +240,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 				group: V("palette.groupTheme"),
 				keywords: ["light", "bright"],
 				run: () => {
-					z.theme = "daylight";
+					R.theme = "daylight";
 				}
 			},
 			{
@@ -249,7 +254,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"contrast"
 				],
 				run: () => {
-					z.theme = "midnight";
+					R.theme = "midnight";
 				}
 			},
 			{
@@ -263,7 +268,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"spacing"
 				],
 				run: () => {
-					z.density = z.density === "compact" ? "comfortable" : "compact";
+					R.density = R.density === "compact" ? "comfortable" : "compact";
 				}
 			},
 			{
@@ -277,7 +282,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"a11y"
 				],
 				run: () => {
-					z.reducedMotion = z.reducedMotion === "off" ? "auto" : "off";
+					R.reducedMotion = R.reducedMotion === "off" ? "auto" : "off";
 				}
 			},
 			{
@@ -292,7 +297,7 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"ambient"
 				],
 				run: () => {
-					z.atmosphere = !z.atmosphere;
+					R.atmosphere = !R.atmosphere;
 				}
 			},
 			{
@@ -305,87 +310,87 @@ var A = ["aria-label"], j = { class: "phlix-cmdk__search" }, ne = [
 					"clear",
 					"restore"
 				],
-				run: () => z.reset()
+				run: () => R.reset()
 			}
 		];
-		function Q(e = B.isLoggedIn) {
-			!e && h.recentIds.length > 0 && h.clearRecents();
+		function Q(e = z.isLoggedIn) {
+			!e && v.recentIds.length > 0 && v.clearRecents();
 		}
-		E(() => B.isLoggedIn, Q, { flush: "sync" }), Q();
+		O(() => z.isLoggedIn, Q, { flush: "sync" }), Q();
 		let $ = null;
-		return y(() => {
-			$ = h.register([...ue, ...le]);
-		}), v(() => {
+		return S(() => {
+			$ = v.register([...pe, ...fe]);
+		}), x(() => {
 			$?.();
-		}), (e, n) => (b(), u(ee, { to: "body" }, [m(te, { name: "phlix-cmdk" }, {
-			default: D(() => [w(h).open ? (b(), f("div", {
+		}), (e, n) => (C(), p(u, { to: "body" }, [_(d, { name: "phlix-cmdk" }, {
+			default: ne(() => [D(v).open ? (C(), h("div", {
 				key: 0,
 				class: "phlix-cmdk",
-				onPointerdown: O(ce, ["self"])
-			}, [p("div", {
+				onPointerdown: re(Z, ["self"])
+			}, [g("div", {
 				ref_key: "panelEl",
 				ref: H,
 				class: "phlix-cmdk__panel",
 				role: "dialog",
 				"aria-modal": "true",
 				tabindex: "-1",
-				"aria-label": w(V)("palette.title")
-			}, [p("div", j, [
-				m(t, {
+				"aria-label": D(V)("palette.title")
+			}, [g("div", oe, [
+				_(t, {
 					name: "search",
 					class: "phlix-cmdk__search-icon"
 				}),
-				p("input", {
+				g("input", {
 					ref_key: "searchInputEl",
 					ref: U,
-					value: w(h).query,
+					value: D(v).query,
 					class: "phlix-cmdk__input",
 					type: "text",
 					role: "combobox",
 					"aria-expanded": "true",
-					"aria-controls": w(W),
-					"aria-activedescendant": ie.value,
+					"aria-controls": D(W),
+					"aria-activedescendant": ce.value,
 					"aria-autocomplete": "list",
-					"aria-label": w(V)("palette.title"),
-					placeholder: w(V)("palette.placeholder"),
+					"aria-label": D(V)("palette.title"),
+					placeholder: D(V)("palette.placeholder"),
 					autocomplete: "off",
 					spellcheck: "false",
-					onInput: n[0] ||= (e) => w(h).setQuery(e.target.value),
-					onKeydown: se
-				}, null, 40, ne),
-				m(r, {
+					onInput: n[0] ||= (e) => D(v).setQuery(e.target.value),
+					onKeydown: de
+				}, null, 40, k),
+				_(i, {
 					keys: "Esc",
 					class: "phlix-cmdk__hint"
 				})
-			]), p("ul", {
-				id: w(W),
+			]), g("ul", {
+				id: D(W),
 				class: "phlix-cmdk__list",
 				role: "listbox",
-				"aria-label": w(V)("palette.commands")
-			}, [(b(!0), f(c, null, S(J.value.rows, (e, n) => (b(), f(c, { key: e.kind === "header" ? `h-${e.label}-${n}` : e.item.id }, [e.kind === "header" ? (b(), f("li", M, C(e.label), 1)) : (b(), f("li", {
+				"aria-label": D(V)("palette.commands")
+			}, [(C(!0), h(l, null, T(q.value.rows, (e, n) => (C(), h(l, { key: e.kind === "header" ? `h-${e.label}-${n}` : e.item.id }, [e.kind === "header" ? (C(), h("li", j, E(e.label), 1)) : (C(), h("li", {
 				key: 1,
-				id: `${w(W)}-opt-${e.index}`,
-				class: _(["phlix-cmdk__option", { "is-active": e.index === G.value }]),
+				id: `${D(W)}-opt-${e.index}`,
+				class: b(["phlix-cmdk__option", { "is-active": e.index === G.value }]),
 				role: "option",
 				"aria-selected": e.index === G.value,
-				onClick: (t) => oe(e.item),
+				onClick: (t) => ue(e.item),
 				onPointermove: (t) => G.value = e.index
 			}, [
-				m(t, {
+				_(t, {
 					name: e.item.icon ?? "list",
 					class: "phlix-cmdk__option-icon"
 				}, null, 8, ["name"]),
-				p("span", P, [p("span", F, C(e.item.title), 1), e.item.subtitle ? (b(), f("span", I, C(e.item.subtitle), 1)) : d("", !0)]),
-				e.item.shortcut ? (b(), u(r, {
+				g("span", N, [g("span", P, E(e.item.title), 1), e.item.subtitle ? (C(), h("span", F, E(e.item.subtitle), 1)) : m("", !0)]),
+				e.item.shortcut ? (C(), p(i, {
 					key: 0,
 					keys: e.item.shortcut,
 					class: "phlix-cmdk__option-kbd"
-				}, null, 8, ["keys"])) : d("", !0)
-			], 42, N))], 64))), 128)), Y.value ? d("", !0) : (b(), f("li", L, C(w(V)("palette.noResults")), 1))], 8, re)], 8, A)], 32)) : d("", !0)]),
+				}, null, 8, ["keys"])) : m("", !0)
+			], 42, M))], 64))), 128)), J.value ? m("", !0) : (C(), h("li", I, E(D(V)("palette.noResults")), 1))], 8, A)], 8, ae)], 32)) : m("", !0)]),
 			_: 1
 		})]));
 	}
-}), [["__scopeId", "data-v-08530a80"]]);
-export { R as default };
+}), [["__scopeId", "data-v-3cad7a1e"]]);
+export { L as default };
 
-//# sourceMappingURL=CommandPalette-KCeoXVkf.js.map
+//# sourceMappingURL=CommandPalette-B0sjQ3-q.js.map

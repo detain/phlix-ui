@@ -14,6 +14,7 @@ import CommandPalette from './CommandPalette.vue';
 import { useCommandStore, type Command } from '../stores/useCommandStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useToastStore } from '../stores/useToastStore';
 
 function makeRouter(): Router {
   return createRouter({
@@ -478,5 +479,93 @@ describe('recents cleared on logout (phlix-ui-design-038)', () => {
     await nextTick();
     const after = localStorage.getItem('phlix.cmd.recents');
     expect(after === null || JSON.parse(after).length === 0).toBe(true);
+  });
+});
+
+// phlix-ui-design-003: commands rode an untyped string injection key (a typo
+// compiled silently) and a rejected command promise was swallowed whole — the
+// palette closed and nothing told the user the command failed. The store now
+// exports a typed InjectionKey<Command[]>, createPhlixApp provides under it,
+// the palette injects it first (legacy string key stays as a fallback for the
+// dev harnesses' string provide), and runId catches + records failures the
+// palette mirrors into a visible error toast.
+describe('phlix-ui-design-003 — typed key, absent key, and visible failures', () => {
+  it('registers commands provided under the typed InjectionKey (app-injection path)', async () => {
+    const { PHLIX_COMMANDS_INJECTION_KEY } = await import('../stores/useCommandStore');
+    expect(PHLIX_COMMANDS_INJECTION_KEY, 'typed key must exist before this pin means anything').toBeDefined();
+    const w = mount(CommandPalette, {
+      global: {
+        plugins: [pinia, router],
+        provide: {
+          [PHLIX_COMMANDS_INJECTION_KEY as unknown as string]: [
+            { id: 'app.typed', title: 'Typed frobnicate', group: 'App', run: vi.fn() },
+          ] as Command[],
+        },
+      },
+    });
+    wrapper = w;
+    await router.isReady();
+    await flushPromises();
+    const store = useCommandStore();
+    expect(store.all.some((c) => c.id === 'app.typed')).toBe(true);
+  });
+
+  it('still honors the legacy string provide (dev-harness fallback leg)', async () => {
+    wrapper = await mountPalette([
+      { id: 'app.legacy', title: 'Legacy frobnicate', group: 'App', run: vi.fn() },
+    ]);
+    const store = useCommandStore();
+    expect(store.all.some((c) => c.id === 'app.legacy')).toBe(true);
+  });
+
+  it('mounts with NO injected commands: built-ins only, panel opens, no crash', async () => {
+    const w = mount(CommandPalette, { global: { plugins: [pinia, router] } });
+    wrapper = w;
+    await router.isReady();
+    await flushPromises();
+    const store = useCommandStore();
+    expect(store.all.some((c) => c.id === 'nav.browse')).toBe(true);
+    store.openPalette();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+  });
+
+  it('a rejected command surfaces a visible error toast — the palette does not swallow', async () => {
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    const toasts = useToastStore();
+    store.register({
+      id: 'app.boom',
+      title: 'Frobnicate the widget',
+      group: 'App',
+      run: () => Promise.reject(new Error('frobnicate exploded')),
+    });
+    store.openPalette();
+    store.setQuery('frob');
+    await nextTick();
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    const failures = toasts.toasts.filter((toast) => toast.tone === 'error');
+    expect(failures).toHaveLength(1);
+    expect(failures[0]!.title).toBe('Frobnicate the widget');
+    expect(failures[0]!.message).toContain('frobnicate exploded');
+    expect(store.open).toBe(false); // close behavior preserved
+    expect(store.recentIds[0]).toBe('app.boom'); // recent preserved
+  });
+
+  it('a successful command run closes the palette, records recent, and toasts nothing', async () => {
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    const toasts = useToastStore();
+    store.register({ id: 'app.fine', title: 'Frobnicate calmly', group: 'App', run: vi.fn() });
+    store.openPalette();
+    store.setQuery('calmly');
+    await nextTick();
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    expect(store.open).toBe(false);
+    expect(store.recentIds[0]).toBe('app.fine');
+    expect(toasts.toasts).toHaveLength(0);
+    expect(store.lastError).toBeNull();
   });
 });

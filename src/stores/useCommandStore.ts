@@ -7,7 +7,9 @@
 
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
+import type { InjectionKey } from 'vue';
 import type { IconName } from '../components/Icon.vue';
+import { errMessage } from '../api/errors';
 
 /**
  * A single command surfaced in the ⌘K palette. `run` is invoked when the command
@@ -32,6 +34,28 @@ export interface Command {
   priority?: number;
   /** Executed when the command is chosen. */
   run: () => void | Promise<void>;
+}
+
+/**
+ * Typed injection key for the app-level command list (phlix-ui-design-003).
+ * `createPhlixApp` provides under this symbol and `CommandPalette.vue` injects
+ * it, so a mistyped key no longer compiles. The legacy `'phlixCommands'` string
+ * key remains honoured as a fallback by the palette (dev/visual harnesses and
+ * existing tests string-provide it).
+ */
+export const PHLIX_COMMANDS_INJECTION_KEY: InjectionKey<Command[]> = Symbol('phlixCommands');
+
+/**
+ * A command whose `run` rejected, captured so the palette can surface it
+ * (phlix-ui-design-003 — failures must never be silently swallowed).
+ */
+export interface CommandFailure {
+  /** Id of the command that failed. */
+  id: string;
+  /** Its display title (toast headline). */
+  title: string;
+  /** Error text derived from the rejection via errMessage(). */
+  message: string;
 }
 
 const RECENTS_KEY = 'phlix.cmd.recents';
@@ -128,6 +152,7 @@ export const useCommandStore = defineStore('phlix-commands', () => {
   const open = ref(false);
   const query = ref('');
   const recentIds = ref<string[]>(readRecents());
+  const lastError = ref<CommandFailure | null>(null);
 
   const all = computed<Command[]>(() => Array.from(registry.value.values()));
 
@@ -205,13 +230,21 @@ export const useCommandStore = defineStore('phlix-commands', () => {
   }
 
   /** Resolve a registered command by id, record it as recent, close the palette,
-   *  then run it. Unknown ids are a no-op. */
+   *  then run it. Unknown ids are a no-op. A rejecting/throwing `run` never
+   *  escapes (phlix-ui-design-003): it is recorded in `lastError` for the
+   *  palette to surface, and cleared by the next attempted run. */
   async function runId(id: string): Promise<void> {
     const cmd = registry.value.get(id);
     if (!cmd) return;
     pushRecent(id);
     closePalette();
-    await cmd.run();
+    lastError.value = null;
+    try {
+      await cmd.run();
+    } catch (e) {
+      lastError.value = { id, title: cmd.title, message: errMessage(e) };
+      console.error(`[phlix-ui] command "${id}" failed:`, e);
+    }
   }
 
   watch(
@@ -232,6 +265,7 @@ export const useCommandStore = defineStore('phlix-commands', () => {
     open,
     query,
     recentIds,
+    lastError,
     all,
     results,
     register,
