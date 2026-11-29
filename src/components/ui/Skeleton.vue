@@ -48,18 +48,36 @@ withDefaults(
 
 <style scoped>
 .phlix-skel {
+  position: relative;
   display: block;
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
-  background-size: 400% 100%;
-  animation: phlix-skel-shimmer 1.4s ease infinite;
+  overflow: hidden;
+  background: var(--surface-2);
   border-radius: var(--radius-md);
+}
+/*
+ * Paint-cheap shimmer (phlix-ui-design-024): the highlight rides a pseudo
+ * overlay animated with transform only — compositor-driven, no per-frame
+ * repaint — instead of sliding a gradient across the base box.
+ * `inset` longhands (not the shorthand) keep the Chrome/Edge 85 CSS floor
+ * documented in cssFloorFallback.test.ts.
+ */
+.phlix-skel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, transparent, var(--surface-3), transparent);
+  transform: translateX(-100%);
+  animation: phlix-skel-shimmer 1.4s ease infinite;
 }
 .phlix-skel--rect { width: 100%; height: 1rem; }
 .phlix-skel--circle { border-radius: var(--radius-full); aspect-ratio: 1; width: 2.5rem; }
 .phlix-skel--text { height: 0.85em; border-radius: var(--radius-sm); margin-block: 0.25em; }
 .phlix-skel-text { width: 100%; }
-@keyframes phlix-skel-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@keyframes phlix-skel-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
-  .phlix-skel { animation: none; background: var(--surface-2); }
+  .phlix-skel::before { animation: none; }
 }
 </style>

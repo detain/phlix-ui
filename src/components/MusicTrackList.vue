@@ -9,6 +9,7 @@
  */
 import type { MusicTrack } from '../types/music';
 import Icon from './Icon.vue';
+import Skeleton from './ui/Skeleton.vue';
 import { useMessages } from '../composables/useMessages';
 
 defineProps<{
@@ -32,12 +33,16 @@ function formatDuration(secs: number): string {
 
 <template>
   <div class="track-list" role="list">
-    <!-- Loading skeleton -->
+    <!-- Loading placeholders reuse ui/Skeleton.vue (phlix-ui-design-024);
+         the cells mirror the real .track-row grid: play knob, number, title,
+         duration. The old hand-copy re-implemented the shimmer locally and
+         drifted from the component. -->
     <div v-if="loading && tracks.length === 0" class="track-list__loading">
       <div v-for="n in 8" :key="n" class="track-skel" role="listitem">
-        <div class="track-skel__num" />
-        <div class="track-skel__title" />
-        <div class="track-skel__duration" />
+        <Skeleton variant="circle" width="28px" />
+        <Skeleton variant="text" />
+        <Skeleton variant="text" />
+        <Skeleton variant="text" />
       </div>
     </div>
 
@@ -107,23 +112,14 @@ function formatDuration(secs: number): string {
   font-size: var(--text-sm, 0.875rem);
 }
 
-/* Skeleton */
+/* Skeleton rows: layout only — the placeholder bars and their animation are
+ * owned by ui/Skeleton.vue (phlix-ui-design-024). */
 .track-skel {
   display: grid;
   grid-template-columns: 32px 24px 1fr 48px;
   gap: var(--space-3, 12px);
   align-items: center;
   padding: var(--space-2, 8px) var(--space-3, 12px);
-}
-.track-skel__num,
-.track-skel__title,
-.track-skel__duration {
-  height: 0.85em;
-  border-radius: var(--radius-sm, 6px);
-  background: var(--surface-2, #27272a);
-  animation: shimmer 1.4s ease infinite;
-  background: linear-gradient(90deg, var(--surface-2, #27272a) 25%, var(--surface-3, #3f3f46) 37%, var(--surface-2, #27272a) 63%);
-  background-size: 400% 100%;
 }
 
 /* Track row */
@@ -184,17 +180,5 @@ function formatDuration(secs: number): string {
   color: var(--text-muted, #a1a1aa);
   font-family: var(--font-mono, monospace);
   text-align: right;
-}
-
-@keyframes shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .track-skel__num,
-  .track-skel__title,
-  .track-skel__duration {
-    animation: none;
-  }
 }
 </style>
