@@ -8,6 +8,40 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-16)
+
+* phlix-ui-design-018 (MEDIUM): the focus trap's focusable filter excluded
+  only ATTRIBUTE-hidden controls (`hidden` / `aria-hidden="true"`), so
+  elements hidden by CSS — `display:none` or `visibility:hidden`, including
+  through an ancestor (v-show'd rows, collapsed sections) — stayed in the
+  rotation: Tab landed on invisible controls (focus appeared to vanish), the
+  first-focus-on-activate arm and the d10 close-contract hand-off park could
+  target them too. Cure: a new `isCssHidden()` arm in the shared
+  `focusablesWithin()` predicate drops candidates whose computed
+  `visibility` is `hidden`/`collapse` (visibility INHERITS, so an
+  ancestor-hidden control computes `hidden` itself — identical in browsers
+  and jsdom; an explicit `visibility:visible` re-enable under a hidden
+  ancestor computes `visible` and stays, again matching the browser) or
+  whose own or any ancestor's computed `display` is `none` (display does
+  NOT inherit, so the chain is walked). `Element.checkVisibility()` is
+  deliberately not used — measured absent under the test jsdom, where
+  `offsetParent` is likewise always null — and `offsetParent` would be wrong
+  for fixed-position traps in browsers anyway. Attribute-hidden semantics
+  are byte-unchanged; no other trap behavior (hand-off/restore/park,
+  liveTrapHandles, ordered park, isTop gate) or exports changed.
+* Tests: one new describe (`focusables — CSS-hidden controls excluded
+  (phlix-ui-design-018)`), pure-insert (zero deletions). Eight driver pins —
+  Tab/Shift+Tab wrap around leading/trailing `display:none` controls, a
+  `visibility:hidden` control inside the rotation, a control inside a
+  `display:none` wrapper (the v-show shape), first-focus-on-activate with an
+  invisible head (self- and ancestor-hidden), the invisible-only-container
+  fallback, and the hand-off park skipping an invisible head — measured RED
+  at the anchor (8 failed / 25 passed under the unmodified predicate) and
+  green after the cure. Two loud-labelled green-at-anchor regression pins
+  keep `[hidden]` and `aria-hidden` filtering unchanged; all 33 trap tests
+  pass, and the Modal/Sheet/HelpPopover/Menu/CommandPalette/InviteLinks
+  page/layerFocusStack consumer sweeps pass untouched.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-27)
 
 * phlix-ui-admin-041 (LOW): `CastDevicesPage` fetched transport state only

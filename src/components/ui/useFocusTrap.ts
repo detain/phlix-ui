@@ -93,10 +93,36 @@ function orderedRegistryFirst(): HTMLElement | null {
   return ranked.length > 0 ? ranked[0].el : null;
 }
 
-/** The focusables inside a subtree, trap rules applied (hidden/aria-hidden out). */
+/**
+ * phlix-ui-design-018: a control hidden by CSS (display:none / visibility:hidden,
+ * including via an ANCESTOR — the v-show'd-row / collapsed-section shapes) is not
+ * hidden by any ATTRIBUTE, so the [hidden]/aria-hidden filter let it into the
+ * focus list and Tab landed on invisible controls (focus appeared to vanish).
+ *
+ * Mechanism, jsdom-honestly: `Element.checkVisibility()` is absent under jsdom
+ * (measured: undefined on Element.prototype) and `offsetParent` is always null
+ * there, so the arm is explicit `getComputedStyle`: own computed `visibility`
+ * (hidden/collapse) covers self- AND ancestor-hidden controls because CSS
+ * visibility INHERITS — identical in jsdom and browsers; an explicit
+ * visibility:visible re-enable under a hidden ancestor computes 'visible' and is
+ * kept, again matching the browser. `display` does NOT inherit, so display:none
+ * (and the v-show shape) is caught by walking the element plus its ancestor
+ * chain. Browsers already skip CSS-hidden focusables natively; this makes the
+ * trap's list agree in every environment.
+ */
+function isCssHidden(el: HTMLElement): boolean {
+  const own = getComputedStyle(el);
+  if (own.visibility === 'hidden' || own.visibility === 'collapse') return true;
+  for (let node: HTMLElement | null = el; node !== null; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return true;
+  }
+  return false;
+}
+
+/** The focusables inside a subtree, trap rules applied (hidden/aria-hidden out; CSS-hidden out — phlix-ui-design-018). */
 function focusablesWithin(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
+    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true' && !isCssHidden(el),
   );
 }
 

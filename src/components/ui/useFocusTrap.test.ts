@@ -627,3 +627,247 @@ describe('S-ui-design-10 — trap hand-off, ordered park, Esc ladder (phlix-ui-d
     dialog.w.unmount();
   });
 });
+
+/* ---------------------------------------------------------------------------
+ * S-ui-design-16 — phlix-ui-design-018: focusables() must filter CSS-hidden
+ * elements (display:none / visibility:hidden, including via an ancestor — the
+ * v-show'd-row / collapsed-section shapes). Attribute-hidden filtering
+ * ([hidden] / aria-hidden) semantics are UNCHANGED, pinned as regression (d).
+ * ------------------------------------------------------------------------ */
+describe('focusables — CSS-hidden controls excluded (phlix-ui-design-018)', () => {
+  function cssTrap(cls: string) {
+    const active = ref(false);
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null);
+        useFocusTrap(container, active, { lockScroll: false });
+        return () => h('div', { ref: container, class: cls }, []);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return { w, active, box: () => w.find(`.${cls}`).element as HTMLElement };
+  }
+
+  const cssBtn = (label: string, decorate?: (el: HTMLElement) => void): HTMLElement => {
+    const el = document.createElement('button');
+    el.textContent = label;
+    decorate?.(el);
+    return el;
+  };
+
+  const pressTab = (shiftKey = false): boolean =>
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }),
+    );
+
+  beforeEach(() => clearLayerFocus());
+  afterEach(() => {
+    focusableRegistry.clear();
+    document.body.innerHTML = '';
+    clearLayerFocus();
+  });
+
+  // (a1) RED-at-anchor driver: a trailing display:none control used to make the
+  // LAST visible control think it was mid-list — Tab neither wrapped nor moved.
+  it('design-018(a1): Tab wraps from the last VISIBLE control when a display:none control trails it', async () => {
+    const t = cssTrap('d18-a1');
+    const v1 = cssBtn('v1');
+    const v2 = cssBtn('v2');
+    const dn = cssBtn('dn', (el) => {
+      el.style.display = 'none';
+    });
+    t.box().append(v1, v2, dn);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    v2.focus();
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v1);
+    t.w.unmount();
+  });
+
+  // (a2) RED-at-anchor driver: a leading display:none control stole `first`,
+  // so Shift+Tab from the first visible control did nothing.
+  it('design-018(a2): Shift+Tab wraps to the last control when a display:none control leads the list', async () => {
+    const t = cssTrap('d18-a2');
+    const dn = cssBtn('dn', (el) => {
+      el.style.display = 'none';
+    });
+    const v1 = cssBtn('v1');
+    const v2 = cssBtn('v2');
+    t.box().append(dn, v1, v2);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    v1.focus();
+    const prevented = !pressTab(true);
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v2);
+    t.w.unmount();
+  });
+
+  // (b1) RED-at-anchor driver: visibility:hidden leading control was wrapped
+  // ONTO (jsdom honours focus() on invisible elements; browsers refuse it —
+  // either way the trap must not send focus there).
+  it('design-018(b1): Tab wraps to a visibility:hidden control never — it is excluded from the list', async () => {
+    const t = cssTrap('d18-b1');
+    const vh = cssBtn('vh', (el) => {
+      el.style.visibility = 'hidden';
+    });
+    const v1 = cssBtn('v1');
+    const v2 = cssBtn('v2');
+    t.box().append(vh, v1, v2);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    v2.focus();
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v1);
+    t.w.unmount();
+  });
+
+  // (c) RED-at-anchor driver: ancestor display:none (the v-show shape) — the
+  // element itself computes display:inline-block, so only the ancestor walk
+  // excludes it.
+  it('design-018(c): a control inside a display:none wrapper (v-show shape) is excluded from rotation', async () => {
+    const t = cssTrap('d18-c');
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'none';
+    const bH = cssBtn('hidden-in-wrapper');
+    wrapper.append(bH);
+    const v1 = cssBtn('v1');
+    const v2 = cssBtn('v2');
+    t.box().append(wrapper, v1, v2);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    v1.focus();
+    const prevented = !pressTab(true);
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v2);
+    expect(document.activeElement).not.toBe(bH);
+    t.w.unmount();
+  });
+
+  // (d1/d2) LOUD-LABELLED GREEN-at-anchor: attribute-hidden semantics stay
+  // byte-identical — the filter was not touched. Regression guards, not drivers.
+  it('design-018(d1) [green-at-anchor, regression]: [hidden]-attribute filtering is UNCHANGED', async () => {
+    const t = cssTrap('d18-d1');
+    const hidden = cssBtn('hid', (el) => el.setAttribute('hidden', ''));
+    const v1 = cssBtn('v1');
+    t.box().append(hidden, v1);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(v1);
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v1);
+    expect(document.activeElement).not.toBe(hidden);
+    t.w.unmount();
+  });
+
+  it('design-018(d2) [green-at-anchor, regression]: aria-hidden filtering is UNCHANGED (CSS-visible control)', async () => {
+    const t = cssTrap('d18-d2');
+    const aria = cssBtn('aria', (el) => el.setAttribute('aria-hidden', 'true'));
+    const v1 = cssBtn('v1');
+    t.box().append(aria, v1);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(v1);
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(v1);
+    expect(document.activeElement).not.toBe(aria);
+    t.w.unmount();
+  });
+
+  // (e1) RED-at-anchor driver: the FIRST-focus-on-activate arm used to pick the
+  // leading display:none control and land nowhere.
+  it('design-018(e1): first focus on activate lands on the first VISIBLE control (display:none first)', async () => {
+    const opener = cssBtn('opener');
+    document.body.append(opener);
+    opener.focus();
+    const t = cssTrap('d18-e1');
+    const dn = cssBtn('dn', (el) => {
+      el.style.display = 'none';
+    });
+    const v1 = cssBtn('v1');
+    t.box().append(dn, v1);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(v1);
+    t.w.unmount();
+  });
+
+  // (e2) RED-at-anchor driver: same arm, ancestor-hidden first control.
+  it('design-018(e2): first focus on activate lands on the first VISIBLE control (ancestor-hidden first)', async () => {
+    const opener = cssBtn('opener');
+    document.body.append(opener);
+    opener.focus();
+    const t = cssTrap('d18-e2');
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'none';
+    const bH = cssBtn('hidden-in-wrapper');
+    wrapper.append(bH);
+    const v1 = cssBtn('v1');
+    t.box().append(wrapper, v1);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(v1);
+    t.w.unmount();
+  });
+
+  // (f) RED-at-anchor driver: an all-invisible container must not park focus
+  // on an invisible control (zero-visible arm → container fallback, opener kept).
+  it('design-018(f): visibility:hidden-only trap does not steal focus onto the invisible control', async () => {
+    const opener = cssBtn('opener');
+    document.body.append(opener);
+    opener.focus();
+    const t = cssTrap('d18-f');
+    const vh = cssBtn('vh', (el) => {
+      el.style.visibility = 'hidden';
+    });
+    t.box().append(vh);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).not.toBe(vh);
+    t.w.unmount();
+  });
+
+  // (g) RED-at-anchor driver: the d10 CLOSE-CONTRACT hand-off parks on the
+  // survivor's first focusable — that first must skip CSS-hidden controls
+  // (parking on an invisible control strands focus on the closing layer).
+  it('design-018(g): close-contract hand-off parks on the survivor FIRST VISIBLE control', async () => {
+    const opener = cssBtn('opener');
+    document.body.append(opener);
+    opener.focus();
+    const outer = cssTrap('d18-g-outer');
+    const oa = cssBtn('oa');
+    outer.box().append(oa);
+    const inner = cssTrap('d18-g-inner');
+    const dn = cssBtn('dn', (el) => {
+      el.style.display = 'none';
+    });
+    const s1 = cssBtn('s1');
+    inner.box().append(dn, s1);
+    outer.active.value = true;
+    await nextTick();
+    await nextTick();
+    inner.active.value = true;
+    await nextTick();
+    await nextTick();
+    oa.focus(); // sit OUTSIDE the survivor so the hand-off park arm decides
+    outer.active.value = false;
+    await nextTick();
+    expect(document.activeElement).toBe(s1);
+    inner.w.unmount();
+    outer.w.unmount();
+  });
+});
