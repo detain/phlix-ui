@@ -8,6 +8,29 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-19)
+
+### Fixed
+- phlix-ui-pages-001: the photo grid cards (`PhotoAlbumPage.vue`) and the
+  album grid cards (`PhotoAlbumsPage.vue`) are now real focusable
+  `<button type="button">` elements instead of click-only `<article>`s,
+  following the `BooksPage.vue` card-as-button precedent. The click handler
+  stays the sole action wiring; the card gains the BooksPage
+  `:focus-visible` ring (`outline: none; box-shadow: 0 0 0 3px
+  var(--accent-ring, rgba(245,165,36,0.4))`) and explicit
+  `keydown.enter`/`keydown.space` arms carrying `.prevent`, so keyboard
+  activation opens exactly one item (native `<button>` semantics in real
+  browsers; explicit arms because jsdom synthesizes no activation from
+  keydown). Button reset styles (`padding: 0; margin: 0; font: inherit;
+  color: inherit; text-align: left`) keep the visual card identical.
+
+### Added
+- Button-card pins in `PhotoAlbumPage.test.ts` and
+  `PhotoAlbumsPage.test.ts` (4 per file, 8 total) naming phlix-ui-pages-001:
+  every card renders as `<button type="button">` with no
+  `article.photo-card`/`article.album-card` remaining, a card receives
+  keyboard focus, and Enter and Space each open the item exactly once.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-28)
 
 ### Fixed

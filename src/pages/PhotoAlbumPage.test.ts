@@ -82,11 +82,17 @@ function makeRouter(): Router {
   });
 }
 
-async function mountPage(router: Router, id = 'alb1', query: Record<string, string> = { library_id: 'lib1' }): Promise<VueWrapper> {
+async function mountPage(
+  router: Router,
+  id = 'alb1',
+  query: Record<string, string> = { library_id: 'lib1' },
+  attachToBody = false,
+): Promise<VueWrapper> {
   await router.push({ path: `/app/photo/album/${id}`, query });
   await router.isReady();
   return mount(PhotoAlbumPage, {
     props: { id },
+    ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [router],
       provide: { apiBase: '' },
@@ -209,5 +215,75 @@ describe('PhotoAlbumPage', () => {
       expect(w2.find('.photo-count').text()).toBe('0 photos');
       w2.unmount();
     });
+  });
+});
+
+/**
+ * S-ui-pages-19 (phlix-ui-pages-001 CRITICAL) — photo cards are REAL
+ * focusable buttons following the BooksPage card pattern
+ * (`<button type="button">`, :focus-visible ring), and Enter/Space open
+ * the photo. The keyboard arms are explicit bindings: the card is a native
+ * `<button>` so a real browser activates it on Enter/Space natively, but
+ * jsdom synthesizes no activation behavior for keydown — the arms bind the
+ * SAME openPhoto action (click stays the action wiring) and their
+ * `.prevent` keeps browser activation to exactly one open.
+ */
+describe('PhotoAlbumPage — photo cards are real buttons (S-ui-pages-19 / pages-001)', () => {
+  async function mountedWithCards(attachToBody = false) {
+    stubFetch({ album: album() });
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = await mountPage(router, 'alb1', { library_id: 'lib1' }, attachToBody);
+    await flushPromises();
+    push.mockClear(); // the mount-time navigation is not a card activation
+    return { w, push };
+  }
+
+  it('renders every photo card as <button type="button"> — no article.photo-card remains', async () => {
+    const { w } = await mountedWithCards();
+    const buttons = w.findAll('button.photo-card');
+    expect(buttons).toHaveLength(2);
+    for (const card of buttons) {
+      const el = card.element as HTMLButtonElement;
+      expect(el.tagName).toBe('BUTTON');
+      expect(el.type).toBe('button');
+      expect(el.disabled).toBe(false);
+    }
+    expect(w.findAll('article.photo-card')).toHaveLength(0);
+    w.unmount();
+  });
+
+  it('a photo card receives focus from the keyboard (tabbable — the old article was not)', async () => {
+    const { w } = await mountedWithCards(true);
+    const buttons = w.findAll('button.photo-card');
+    expect(buttons).toHaveLength(2);
+    const el = buttons[0].element as HTMLButtonElement;
+    el.focus();
+    expect(document.activeElement).toBe(el);
+    w.unmount();
+  });
+
+  it('Enter opens the focused photo', async () => {
+    const { w, push } = await mountedWithCards();
+    const buttons = w.findAll('button.photo-card');
+    expect(buttons).toHaveLength(2);
+    await buttons[0].trigger('keydown.enter');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/photo/p1' }),
+    );
+    w.unmount();
+  });
+
+  it('Space opens the focused photo exactly once', async () => {
+    const { w, push } = await mountedWithCards();
+    const buttons = w.findAll('button.photo-card');
+    expect(buttons).toHaveLength(2);
+    await buttons[1].trigger('keydown.space');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/photo/p2' }),
+    );
+    w.unmount();
   });
 });

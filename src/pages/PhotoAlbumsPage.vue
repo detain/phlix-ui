@@ -101,6 +101,15 @@ async function loadAlbums(): Promise<void> {
     }
 }
 
+/**
+ * Sole action wiring for an album card (phlix-ui-pages-001): the card is a
+ * native `<button type="button">` — mouse click and browser-native
+ * Enter/Space activation both land here. The template's explicit
+ * `@keydown.enter/.space.prevent` arms re-bind this same function for
+ * jsdom (which synthesizes no activation behavior for keydown); the
+ * `.prevent` suppresses native activation so a real browser opens exactly
+ * once.
+ */
 function openAlbum(album: PhotoAlbum): void {
     router.push({
         path: `/app/photo/album/${album.id}`,
@@ -191,11 +200,16 @@ function selectLibrary(id: string): void {
             <section v-for="group in groupedAlbums" :key="group.label" class="album-group">
                 <h2 class="group-label">{{ group.label }}</h2>
                 <div class="albums-grid">
-                    <article
+                    <!-- S-ui-pages-19 (phlix-ui-pages-001): album cards are real
+                         focusable buttons (BooksPage pattern), not click-only articles. -->
+                    <button
                         v-for="album in group.albums"
                         :key="album.id"
+                        type="button"
                         class="album-card"
                         @click="openAlbum(album)"
+                        @keydown.enter.prevent="openAlbum(album)"
+                        @keydown.space.prevent="openAlbum(album)"
                     >
                         <div class="album-cover">
                             <img
@@ -212,7 +226,7 @@ function selectLibrary(id: string): void {
                             <h3 class="album-title">{{ albumTitle(album) }}</h3>
                             <p class="album-count">{{ formatPhotoCount(album.photo_count) }}</p>
                         </div>
-                    </article>
+                    </button>
                 </div>
             </section>
         </div>
@@ -302,6 +316,10 @@ function selectLibrary(id: string): void {
     gap: var(--space-5);
 }
 
+/* S-ui-pages-19 (phlix-ui-pages-001): the card is a native <button> now —
+   BooksPage pattern: reset the UA box (padding/margin/font/alignment) so
+   the layout is identical to the old article, and give the keyboard ring
+   the same accent-shadow treatment as .book-card:focus-visible. */
 .album-card {
     display: flex;
     flex-direction: column;
@@ -311,11 +329,21 @@ function selectLibrary(id: string): void {
     cursor: pointer;
     transition: transform var(--transition-fast), box-shadow var(--transition-fast);
     border: 1px solid var(--color-border);
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
 }
 
 .album-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
+}
+
+.album-card:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
 }
 
 .album-cover {

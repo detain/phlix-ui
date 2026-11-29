@@ -96,8 +96,9 @@ function makeRouter(): Router {
   });
 }
 
-function mountPage(router: Router): VueWrapper {
+function mountPage(router: Router, attachToBody = false): VueWrapper {
   return mount(PhotoAlbumsPage, {
+    ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [router, createPinia()],
       provide: { apiBase: '' },
@@ -167,6 +168,74 @@ describe('PhotoAlbumsPage', () => {
     await w.find('.album-card').trigger('click');
     expect(push).toHaveBeenCalledWith(
       expect.objectContaining({ path: '/app/photo/album/alb42' }),
+    );
+    w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-19 (phlix-ui-pages-001 CRITICAL) — album cards are REAL
+ * focusable buttons following the BooksPage card pattern
+ * (`<button type="button">`, :focus-visible ring), and Enter/Space open
+ * the album. Explicit keyboard arms for the same reason as the
+ * PhotoAlbumPage twin above: jsdom synthesizes no button activation from
+ * keydown; the arms bind the SAME openAlbum action and `.prevent` keeps
+ * real-browser activation to exactly one open.
+ */
+describe('PhotoAlbumsPage — album cards are real buttons (S-ui-pages-19 / pages-001)', () => {
+  async function mountedWithCards(attachToBody = false) {
+    stubFetch({ albums: [album({ id: 'alb7', date: '2024-06-01' }), album({ id: 'alb8', date: '2024-06-02' })] });
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage(router, attachToBody);
+    await flushPromises();
+    return { w, push };
+  }
+
+  it('renders every album card as <button type="button"> — no article.album-card remains', async () => {
+    const { w } = await mountedWithCards();
+    const buttons = w.findAll('button.album-card');
+    expect(buttons).toHaveLength(2);
+    for (const card of buttons) {
+      const el = card.element as HTMLButtonElement;
+      expect(el.tagName).toBe('BUTTON');
+      expect(el.type).toBe('button');
+      expect(el.disabled).toBe(false);
+    }
+    expect(w.findAll('article.album-card')).toHaveLength(0);
+    w.unmount();
+  });
+
+  it('an album card receives focus from the keyboard (tabbable — the old article was not)', async () => {
+    const { w } = await mountedWithCards(true);
+    const buttons = w.findAll('button.album-card');
+    expect(buttons).toHaveLength(2);
+    const el = buttons[0].element as HTMLButtonElement;
+    el.focus();
+    expect(document.activeElement).toBe(el);
+    w.unmount();
+  });
+
+  it('Enter opens the focused album', async () => {
+    const { w, push } = await mountedWithCards();
+    const buttons = w.findAll('button.album-card');
+    expect(buttons).toHaveLength(2);
+    await buttons[0].trigger('keydown.enter');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/album/alb7' }),
+    );
+    w.unmount();
+  });
+
+  it('Space opens the focused album exactly once', async () => {
+    const { w, push } = await mountedWithCards();
+    const buttons = w.findAll('button.album-card');
+    expect(buttons).toHaveLength(2);
+    await buttons[1].trigger('keydown.space');
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/app/photo/album/alb8' }),
     );
     w.unmount();
   });

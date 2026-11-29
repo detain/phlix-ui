@@ -61,6 +61,15 @@ async function loadAlbum(): Promise<void> {
     }
 }
 
+/**
+ * Sole action wiring for a photo card (phlix-ui-pages-001): the card is a
+ * native `<button type="button">` — mouse click and browser-native
+ * Enter/Space activation both land here. The template's explicit
+ * `@keydown.enter/.space.prevent` arms re-bind this same function for
+ * jsdom (which synthesizes no activation behavior for keydown); the
+ * `.prevent` suppresses native activation so a real browser opens exactly
+ * once.
+ */
 function openPhoto(photoId: string): void {
     router.push({
         path: `/app/photo/photo/${photoId}`,
@@ -153,13 +162,17 @@ watch([() => props.id, libraryId], () => {
             <p>This album is empty.</p>
         </EmptyState>
 
-        <!-- Photo grid -->
+        <!-- Photo grid — S-ui-pages-19 (phlix-ui-pages-001): cards are real
+             focusable buttons (BooksPage pattern), not click-only articles. -->
         <div v-else class="photo-grid">
-            <article
+            <button
                 v-for="photo in album.photos"
                 :key="photo.id"
+                type="button"
                 class="photo-card"
                 @click="openPhoto(photo.id)"
+                @keydown.enter.prevent="openPhoto(photo.id)"
+                @keydown.space.prevent="openPhoto(photo.id)"
             >
                 <div class="photo-thumbnail">
                     <img
@@ -176,7 +189,7 @@ watch([() => props.id, libraryId], () => {
                 <div class="photo-info">
                     <p class="photo-name" :title="photo.name">{{ photo.name }}</p>
                 </div>
-            </article>
+            </button>
         </div>
     </div>
 </template>
@@ -241,6 +254,10 @@ watch([() => props.id, libraryId], () => {
     gap: var(--space-4);
 }
 
+/* S-ui-pages-19 (phlix-ui-pages-001): the card is a native <button> now —
+   BooksPage pattern: reset the UA box (padding/margin/font/alignment) so
+   the layout is identical to the old article, and give the keyboard ring
+   the same accent-shadow treatment as .book-card:focus-visible. */
 .photo-card {
     display: flex;
     flex-direction: column;
@@ -250,11 +267,21 @@ watch([() => props.id, libraryId], () => {
     cursor: pointer;
     transition: transform var(--transition-fast), box-shadow var(--transition-fast);
     border: 1px solid var(--color-border);
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
 }
 
 .photo-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
+}
+
+.photo-card:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
 }
 
 .photo-thumbnail {
