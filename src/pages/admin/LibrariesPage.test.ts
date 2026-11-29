@@ -2038,3 +2038,231 @@ describe('Admin LibrariesPage — unknown wire type on edit (admin-033)', () => 
     w.unmount();
   });
 });
+
+// ── S-ui-admin-09 (phlix-ui-admin-004 + phlix-ui-admin-016) ─────────────────
+describe('Admin LibrariesPage — poll failure ladder + dispose guard (S-ui-admin-09)', () => {
+  // phlix-ui-admin-016: a single transient scan-status failure used to stop the
+  // library's polling outright (zero streak tolerance, frozen unlabelled
+  // progress). The cure borrows the on-disk admin-14 failureStreak idiom
+  // (MetricsPage/LogsPage): keep a per-library failure streak, re-probe on a
+  // slow retry ladder while the streak stays below the strike limit, stamp the
+  // status cell stale while degraded, and stop only AT the limit; any success
+  // resets the streak to 0. phlix-ui-admin-004: timers and async continuations
+  // landing after unmount must be inert (disposed flag — startPolling refuses
+  // post-dispose, runOp/loadLibraries continuations bail before touching
+  // state). The RETRY_MS / STRIKE_LIMIT literals below mirror the page's
+  // POLL_FAILURE_RETRY_MS / POLL_FAILURE_STRIKE_LIMIT by contract.
+  const RETRY_MS = 10_000;
+  const STRIKE_LIMIT = 3;
+
+  function scanStatusCalls(get: { mock: { calls: unknown[][] } }): number {
+    return get.mock.calls.filter((c) => String(c[0]).endsWith('/scan-status')).length;
+  }
+
+  function statusCell(w: VueWrapper) {
+    return w.find('[data-testid="status-lib-1"]');
+  }
+
+  it('keeps the ladder alive through one transient failure (re-probe, recover, resume)', async () => {
+    vi.useFakeTimers();
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        if (statusCall === 1) return { scan_status: job({ status: 'running' }) };
+        if (statusCall === 2) throw new Error('transient blip');
+        return { scan_status: job({ status: 'running' }) };
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0); // load primes running → interval armed
+    expect(statusCell(w).text()).toContain('Running');
+
+    await vi.advanceTimersByTimeAsync(1000); // poll #2 fails → strike 1, NOT stopped
+    expect(scanStatusCalls(get)).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // slow re-probe #3 succeeds → streak resets
+    expect(scanStatusCalls(get)).toBe(3);
+    expect(statusCell(w).text()).toContain('Running');
+    expect(statusCell(w).attributes('data-stale')).toBe('false');
+
+    await vi.advanceTimersByTimeAsync(1000); // regular interval re-armed on recovery
+    expect(scanStatusCalls(get)).toBeGreaterThanOrEqual(4);
+    w.unmount();
+  });
+
+  it('stops polling only at the strike limit, and the stale stamp stays once stopped', async () => {
+    vi.useFakeTimers();
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        if (statusCall === 1) return { scan_status: job({ status: 'running' }) };
+        throw new Error('endpoint down');
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0); // prim running
+    await vi.advanceTimersByTimeAsync(1000); // strike 1 → retry armed
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // strike 2 → retry armed
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // strike 3 = limit → stop
+    expect(scanStatusCalls(get)).toBe(1 + STRIKE_LIMIT); // prim + exactly the strikes
+    // The cell still shows the LAST KNOWN state — visibly marked stale.
+    expect(statusCell(w).text()).toContain('Running');
+    expect(statusCell(w).attributes('data-stale')).toBe('true');
+    expect(statusCell(w).classes()).toContain('admin-libraries__status--stale');
+    const frozen = get.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000); // sticky: neither ladder revives
+    expect(get.mock.calls.length).toBe(frozen);
+    w.unmount();
+  });
+
+  it('resets the streak on every recovery so intermittent failures never reach the limit', async () => {
+    vi.useFakeTimers();
+    const failOn = new Set([2, 4, 6]);
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        if (failOn.has(statusCall)) throw new Error('flaky');
+        return { scan_status: job({ status: 'running' }) };
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    // running(1) → fail(2) → re-probe running(3) → tick fail(4) → re-probe
+    // running(5) → tick fail(6) → re-probe running(7): every failure is followed
+    // by a recovery, so the streak never reaches STRIKE_LIMIT and polling is
+    // still fully alive at the end.
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000); // fail #2 → strike 1
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // recover #3 → streak 0, interval resumes
+    await vi.advanceTimersByTimeAsync(1000); // fail #4 → strike 1 again
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // recover #5
+    await vi.advanceTimersByTimeAsync(1000); // fail #6 → strike 1 again
+    await vi.advanceTimersByTimeAsync(RETRY_MS); // recover #7
+    expect(scanStatusCalls(get)).toBe(7);
+    expect(statusCell(w).attributes('data-stale')).toBe('false');
+    await vi.advanceTimersByTimeAsync(1000); // tick #8: still on the regular interval
+    expect(scanStatusCalls(get)).toBe(8);
+    w.unmount();
+  });
+
+  it('stamps the status cell stale (class + data hook) while degraded, keeping the last known state', async () => {
+    vi.useFakeTimers();
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        if (statusCall === 1) return { scan_status: job({ status: 'running' }) };
+        throw new Error('degraded');
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statusCell(w).text()).toContain('Running');
+    expect(statusCell(w).attributes('data-stale')).toBe('false');
+    await vi.advanceTimersByTimeAsync(1000); // strike 1 → degraded: DOM-observable stamp
+    expect(statusCell(w).text()).toContain('Running'); // last known kept…
+    expect(statusCell(w).attributes('data-stale')).toBe('true'); // …but marked stale
+    expect(statusCell(w).classes()).toContain('admin-libraries__status--stale');
+    w.unmount();
+  });
+
+  it('is inert after unmount: a queued op resolving post-dispose never arms polling', async () => {
+    vi.useFakeTimers();
+    let resolvePost: (v: Record<string, unknown>) => void = () => {};
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        if (statusCall === 1) return { scan_status: null }; // load primes nothing
+        return { scan_status: job({ status: 'running' }) };
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(
+      () =>
+        new Promise<Record<string, unknown>>((r) => {
+          resolvePost = r;
+        }),
+    );
+    const client = {
+      get,
+      post,
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Scan Movies')!
+      .trigger('click'); // runOp in flight — POST not yet resolved
+    await vi.advanceTimersByTimeAsync(0);
+    expect(post).toHaveBeenCalledWith('/api/v1/libraries/lib-1/scan');
+    w.unmount();
+    const callsAtUnmount = scanStatusCalls(get);
+    resolvePost({ job_id: 'job-1', status: 'queued', message: 'Scan queued.' });
+    await vi.advanceTimersByTimeAsync(0); // the deferred response lands post-dispose
+    await vi.advanceTimersByTimeAsync(30_000); // an orphan poll / interval would fire here
+    expect(scanStatusCalls(get)).toBe(callsAtUnmount);
+  });
+});

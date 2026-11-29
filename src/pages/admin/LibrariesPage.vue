@@ -16,10 +16,21 @@
  *
  * Polling design (resident-safe): a single `setInterval` per library polls
  * `scanStatus`, stopping as soon as the job reaches a terminal state
- * (`completed`/`failed`) or `scan_status` is `null`. All intervals are tracked
- * in a ref and cleared in `onBeforeUnmount` — no leaked timers, no global
- * mutable state. The interval period is the `pollIntervalMs` prop (default
- * 2000ms) so tests can drive it with fake timers.
+ * (`completed`/`failed`) or `scan_status` is `null`. The interval period is the
+ * `pollIntervalMs` prop (default 2000ms) so tests can drive it with fake timers.
+ * A transient `scanStatus` failure no longer stops on the FIRST error
+ * (phlix-ui-admin-016): the on-disk admin-14 `failureStreak` idiom from
+ * MetricsPage/LogsPage is borrowed — a per-library streak, reset by any
+ * success, trades the fast interval for a slow one-shot re-probe while it is
+ * below `POLL_FAILURE_STRIKE_LIMIT` (one full-speed failure would re-fire the
+ * interval hammer, which is exactly what the old stop was protecting against),
+ * and only the limit stops polling. While degraded the status cell keeps the
+ * last known job but is stamped stale in the DOM (class + `data-stale`, no new
+ * copy). Every schedule — intervals AND ladder retries — is torn down in
+ * `onBeforeUnmount`, which also flips a `disposed` flag so timer callbacks and
+ * post-await continuations (loadLibraries, runOp, pollOnce, visibility resume)
+ * land inert after unmount instead of resurrecting orphan polling
+ * (phlix-ui-admin-004). All state is setup-scope — no global mutable state.
  *
  * Progress: while a job runs, the worker streams `items_found` (total) /
  * `items_updated` (processed) + `current_path` onto the job row (scan, rescan,
@@ -240,30 +251,111 @@ const timers: Record<string, ReturnType<typeof setInterval>> = {};
 // resume them when the tab becomes visible again.
 const pausedLibraryIds = new Set<string>();
 
-function stopPolling(libraryId: string): void {
+// S-ui-admin-09 (phlix-ui-admin-016) — poll-failure streak tolerance, borrowed
+// from the on-disk admin-14 `failureStreak` idiom (MetricsPage / LogsPage): one
+// transient scan-status failure must not silence a library's polling with zero
+// context. A per-library streak is kept and reset by any success; while below
+// the strike limit the fast interval yields to a slow one-shot re-probe (we do
+// not hammer a failing endpoint — a full-speed retry loop would still be
+// hammering) and the status cell is stamped stale while showing the last known
+// job. Reaching the strike limit stops polling — sticky, like the old
+// first-failure path, just N strikes later. Any success resets the streak and
+// re-arms the interval.
+const POLL_FAILURE_STRIKE_LIMIT = 3;
+const POLL_FAILURE_RETRY_MS = 10_000;
+const pollFailureStreak: Record<string, number> = {};
+const retryTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+const pausedRetryIds = new Set<string>();
+// Libraries whose last poll degraded — read by the status-cell template for the
+// DOM-observable stale stamp (class + data attribute; no new user-facing copy).
+const staleStatuses = ref<Record<string, boolean>>({});
+// S-ui-admin-09 (phlix-ui-admin-004) — once unmounted every pending
+// continuation must be inert: no timer, callback or post-await branch may
+// mutate state or (re)arm polling after this flag flips.
+let disposed = false;
+
+function setStale(libraryId: string, stale: boolean): void {
+  if (!!staleStatuses.value[libraryId] === stale) return;
+  staleStatuses.value = { ...staleStatuses.value, [libraryId]: stale };
+}
+
+/** Tear down a library's scheduled re-probe, leaving everything else alone. */
+function clearRetry(libraryId: string): void {
+  const timer = retryTimers[libraryId];
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    delete retryTimers[libraryId];
+  }
+}
+
+/** Tear down a library's fast interval without touching the ladder. */
+function clearIntervalOnly(libraryId: string): void {
   const timer = timers[libraryId];
   if (timer !== undefined) {
     clearInterval(timer);
     delete timers[libraryId];
   }
+}
+
+function stopPolling(libraryId: string): void {
+  // Schedule teardown only — the failure streak / stale stamp intentionally
+  // survive a limit stop so the degraded state stays observable. Safe to call
+  // before and after dispose (plain map cleanup).
+  clearIntervalOnly(libraryId);
+  clearRetry(libraryId);
   pausedLibraryIds.delete(libraryId);
+  pausedRetryIds.delete(libraryId);
+}
+
+/** Arm the slow ladder re-probe for one failed strike (never double-arms). */
+function armRetry(libraryId: string): void {
+  if (disposed) return;
+  if (retryTimers[libraryId] !== undefined) return;
+  retryTimers[libraryId] = setTimeout(() => {
+    delete retryTimers[libraryId];
+    void pollOnce(libraryId);
+  }, POLL_FAILURE_RETRY_MS);
+}
+
+function handlePollFailure(libraryId: string): void {
+  const streak = (pollFailureStreak[libraryId] ?? 0) + 1;
+  pollFailureStreak[libraryId] = streak;
+  setStale(libraryId, true);
+  clearIntervalOnly(libraryId);
+  if (streak >= POLL_FAILURE_STRIKE_LIMIT) {
+    stopPolling(libraryId);
+    return;
+  }
+  armRetry(libraryId);
 }
 
 async function pollOnce(libraryId: string): Promise<void> {
+  if (disposed) return;
   try {
     const job = await api.scanStatus(libraryId);
+    if (disposed) return; // response landed across an unmount — stay inert
     statuses.value = { ...statuses.value, [libraryId]: job };
+    // Success on any path resets the streak (donor semantics) and un-stamps.
+    pollFailureStreak[libraryId] = 0;
+    setStale(libraryId, false);
+    clearRetry(libraryId);
     if (job === null || isTerminal(job.status)) {
       stopPolling(libraryId);
+    } else {
+      // Recovery from a degraded strike: the failure path dropped the interval,
+      // so re-arm it here. Idempotent — early-returns while still ticking.
+      startPolling(libraryId);
     }
   } catch {
-    // Transient poll failure: stop this library's polling so we do not hammer a
-    // failing endpoint; status simply stays as last known.
-    stopPolling(libraryId);
+    if (disposed) return;
+    handlePollFailure(libraryId);
   }
 }
 
 function startPolling(libraryId: string): void {
+  // phlix-ui-admin-004: never arm a timer on an unmounted component — the
+  // callbacks were resuming polling across the unmount boundary.
+  if (disposed) return;
   // Avoid stacking intervals for the same library.
   if (timers[libraryId] !== undefined) return;
   timers[libraryId] = setInterval(() => {
@@ -278,20 +370,29 @@ function startPolling(libraryId: string): void {
 
 function pauseAllPolling(): void {
   for (const libraryId of Object.keys(timers)) {
-    clearInterval(timers[libraryId]);
-    delete timers[libraryId];
+    clearIntervalOnly(libraryId);
     pausedLibraryIds.add(libraryId);
+  }
+  for (const libraryId of Object.keys(retryTimers)) {
+    clearRetry(libraryId);
+    pausedRetryIds.add(libraryId);
   }
 }
 
 function resumeAllPolling(): void {
+  if (disposed) return;
   for (const libraryId of pausedLibraryIds) {
     startPolling(libraryId);
   }
   pausedLibraryIds.clear();
+  for (const libraryId of pausedRetryIds) {
+    armRetry(libraryId);
+  }
+  pausedRetryIds.clear();
 }
 
 function handleVisibilityChange(): void {
+  if (disposed) return;
   if (document.hidden) {
     pauseAllPolling();
   } else {
@@ -300,10 +401,12 @@ function handleVisibilityChange(): void {
 }
 
 async function loadLibraries(): Promise<void> {
+  if (disposed) return;
   loading.value = true;
   error.value = null;
   try {
     const rows = await api.list();
+    if (disposed) return; // list landed across an unmount — write nothing
     libraries.value = rows;
     // Capture the image-type catalogue so the Add form can render its checklist.
     captureImageCatalog(rows);
@@ -312,6 +415,7 @@ async function loadLibraries(): Promise<void> {
       rows.map(async (lib) => {
         try {
           const job = await api.scanStatus(lib.id);
+          if (disposed) return; // status landed across an unmount — do not arm
           statuses.value = { ...statuses.value, [lib.id]: job };
           if (job !== null && !isTerminal(job.status)) {
             startPolling(lib.id);
@@ -322,10 +426,13 @@ async function loadLibraries(): Promise<void> {
       }),
     );
   } catch (e) {
+    if (disposed) return; // load failed across an unmount — no state, no toast
     error.value = errMessage(e, 'Failed to load libraries.');
     toasts.error(error.value);
   } finally {
-    loading.value = false;
+    if (!disposed) {
+      loading.value = false;
+    }
   }
 }
 
@@ -785,8 +892,14 @@ function opFallback(op: LibraryOp, jobId: string): string {
 async function runOp(lib: Library, op: LibraryOp): Promise<void> {
   try {
     const result = await callOp(lib, op);
+    if (disposed) return; // response landed across an unmount — arm nothing
     toasts.success(result.message || opFallback(op, result.job_id));
-    // Reflect the queued state immediately, then start polling.
+    // Reflect the queued state immediately, then start polling. A fresh run
+    // restarts the failure ladder for this library: streak 0, stamp cleared,
+    // any pending re-probe superseded by the live interval.
+    clearRetry(lib.id);
+    pollFailureStreak[lib.id] = 0;
+    setStale(lib.id, false);
     const prev = statuses.value[lib.id];
     statuses.value = {
       ...statuses.value,
@@ -796,6 +909,7 @@ async function runOp(lib: Library, op: LibraryOp): Promise<void> {
     // Kick an immediate poll so the UI updates without waiting a full tick.
     void pollOnce(lib.id);
   } catch (e) {
+    if (disposed) return;
     toasts.error(errMessage(e, 'Failed to queue operation.'));
   }
 }
@@ -924,12 +1038,22 @@ onMounted(() => {
   }
 });
 
-// Clear ALL intervals on unmount — no leaked timers.
+// Tear down EVERY polling schedule — fast intervals and ladder re-probes alike
+// — and flip the disposed flag so callbacks and post-await continuations landing
+// after this point stay inert (phlix-ui-admin-004: clearing only the
+// then-current timers let in-flight awaits re-arm polling across the unmount).
 onBeforeUnmount(() => {
+  disposed = true;
   for (const id of Object.keys(timers)) {
     clearInterval(timers[id]);
     delete timers[id];
   }
+  for (const id of Object.keys(retryTimers)) {
+    clearTimeout(retryTimers[id]);
+    delete retryTimers[id];
+  }
+  pausedLibraryIds.clear();
+  pausedRetryIds.clear();
   if (typeof document !== 'undefined') {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
   }
@@ -1049,7 +1173,12 @@ onBeforeUnmount(() => {
           <td>{{ lib.type }}</td>
           <td>{{ lib.paths?.length ?? 0 }} paths</td>
           <td>
-            <span class="admin-libraries__status" :data-testid="`status-${lib.id}`">
+            <span
+              class="admin-libraries__status"
+              :class="{ 'admin-libraries__status--stale': staleStatuses[lib.id] === true }"
+              :data-stale="staleStatuses[lib.id] === true ? 'true' : 'false'"
+              :data-testid="`status-${lib.id}`"
+            >
               <Badge :tone="statusTone(statuses[lib.id])">{{ statusLabel(statuses[lib.id]) }}</Badge>
               <span
                 v-if="statuses[lib.id]?.status === 'failed' && statuses[lib.id]?.error"
@@ -1437,6 +1566,15 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+/*
+ * S-ui-admin-09 (phlix-ui-admin-016) — a degraded status must not read as a
+ * frozen lie: while the poll failure ladder holds (or after its sticky stop)
+ * the last known job stays rendered but the whole status cell dims. Class-only
+ * affordance + the template's `data-stale` hook — no new user-facing copy.
+ */
+.admin-libraries__status--stale {
+  opacity: 0.6;
 }
 .admin-libraries__error {
   font-size: var(--text-xs);
