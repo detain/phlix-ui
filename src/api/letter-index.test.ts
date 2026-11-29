@@ -88,3 +88,51 @@ describe('fetchLetterIndex', () => {
     expect(await fetchLetterIndex('http://x', {})).toEqual([{ letter: 'A', offset: 0, count: 3 }]);
   });
 });
+
+/**
+ * phlix-ui-shell-039 pins: failures must be OBSERVABLE (warn-once per
+ * apiBase+failure-class inside the module, so callers need no changes) while a
+ * genuinely empty index stays silent. Each test uses its own apiBase so the
+ * module-level one-shot state is order-independent across the file (the tests
+ * above already consumed the `http://x` slots).
+ */
+describe('fetchLetterIndex failure observability (phlix-ui-shell-039)', () => {
+  it('forced failures log exactly ONE warn across repeated failures (warn-once)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    for (let i = 0; i < 3; i += 1) {
+      expect(await fetchLetterIndex('http://warn-once', {})).toEqual([]);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('request-failed');
+    expect(warn.mock.calls[0][0]).toContain('http://warn-once');
+  });
+
+  it('warns when the letters payload is non-array/malformed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ letters: 'nope' })));
+    expect(await fetchLetterIndex('http://warn-malformed', {})).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('malformed-payload');
+  });
+
+  it('returns [] with ZERO warn for a genuine empty success', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ letters: [] })));
+    expect(await fetchLetterIndex('http://warn-empty', {})).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('warns separately per failure class on the same base (one slot each, no masking)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
+    expect(await fetchLetterIndex('http://warn-classes', {})).toEqual([]);
+    expect(await fetchLetterIndex('http://warn-classes', {})).toEqual([]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ letters: 'nope' })));
+    expect(await fetchLetterIndex('http://warn-classes', {})).toEqual([]);
+    expect(await fetchLetterIndex('http://warn-classes', {})).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0][0]).toContain('request-failed');
+    expect(warn.mock.calls[1][0]).toContain('malformed-payload');
+  });
+});

@@ -1,3 +1,20 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-shell-27)
+
+### Changed
+- Letter-index failures are now observable (phlix-ui-shell-039).
+  `src/api/letter-index.ts` `fetchLetterIndex()` returned `[]` on EVERY failure
+  (catch arm and non-array `letters` arm) with zero logging, so a broken index
+  was indistinguishable from a genuinely empty library. The return contract is
+  UNCHANGED (`Promise<LetterBucket[]>`, never null, callers hide the rail on
+  `[]` — LetterRail/pages untouched); instead each failure path now
+  `console.warn`s exactly once per (apiBase, failure-class) —
+  `request-failed` and `malformed-payload` keep separate slots, repeats of the
+  same class on the same base stay silent so a retry loop cannot spam — while a
+  genuine empty success (`letters: []`) returns `[]` with NO warn. The docblock
+  is rewritten to document the broken-vs-empty discrimination honestly. Pins in
+  `src/api/letter-index.test.ts`: exactly one warn across repeated failures,
+  malformed payload warns, empty success zero warn, per-class non-masking.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-31)
 
 ### Changed
