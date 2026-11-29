@@ -8,6 +8,23 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-28 erratum)
+
+### Changed
+- Erratum to the entry below (phlix-ui-once-038 / S-ui-once-28): its stated
+  rationale was incorrect. js-yaml 5.x DOES exist on npm — `versions` lists 93
+  releases across majors 0–5, `5.0.0` was published 2026-06-20 and `5.5.0`
+  2026-10-15 (dist-tag latest), so the override value `"^5.5.0"` named a
+  resolvable range, not a phantom version. The override was inert for the
+  finding's own criterion, verified in-lane and independently on review: the
+  resolved lock graph carried ZERO js-yaml nodes before and after the removal
+  (`grep -c js-yaml` == 0 in both package-lock.json blobs) and npm consults
+  overrides only against real graph nodes, so the pin could never be
+  consulted. The removal itself is behaviorally inert (byte-identical npm@11
+  re-resolve) and stands. The commit subject's "(no 5.x exists)" cannot be
+  rewritten — per the verbatim-history law this entry is the correction of
+  record.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-28)
 
 ### Removed
