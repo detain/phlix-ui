@@ -168,6 +168,18 @@ export declare function mediaApiBaseFor(app: 'server' | 'hub', apiBase: string, 
  * hub's per-user throttle and concurrent-stream cap apply. That is why the
  * `||` order in every caller is direct-first, and why it is pinned by tests
  * rather than left to convention.
+ *
+ * ## Scheme allowlist (phlix-ui-shell-044 / S-ui-shell-20)
+ *
+ * The value is hub-supplied and persisted, and it used to flow through with
+ * only a trailing-slash trim: a scheme-less string like 'evil.example/x', or a
+ * dangerous scheme (file:, data:, javascript:, ws:, …), could reach the
+ * direct-play URL construction. The hub leg now parses the value first and
+ * accepts ONLY the `https:` and `http:` schemes (http: is a deliberate allow
+ * for same-origin dev). Anything else warns (dev-facing, naming the finding
+ * and the rejected value) and returns `''`, so every caller's direct-first
+ * `||` order falls back to the relay/api base. Accepted values keep the
+ * byte-identical trailing-slash trim law.
  */
 export declare function mediaDirectBaseFor(app: 'server' | 'hub', currentServerUrl: string | null): string;
 declare global {

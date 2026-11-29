@@ -1341,7 +1341,14 @@ function xo(e, t, n) {
 	return e === "hub" && n ? `${t}/api/v1/servers/${n}/proxy` : t;
 }
 function So(e, t) {
-	return e !== "hub" || t === null || t === "" ? "" : t.replace(/\/+$/, "");
+	if (e !== "hub" || t === null || t === "") return "";
+	let n;
+	try {
+		n = new URL(t);
+	} catch {
+		return console.warn(`[phlix-ui] mediaDirectBaseFor: rejected currentServerUrl (${t}) — not an absolute URL (phlix-ui-shell-044); media falls back to the relay/api base.`), "";
+	}
+	return n.protocol !== "https:" && n.protocol !== "http:" ? (console.warn(`[phlix-ui] mediaDirectBaseFor: rejected currentServerUrl (${t}) — scheme ${n.protocol} is not https:/http: (phlix-ui-shell-044); media falls back to the relay/api base.`), "") : t.replace(/\/+$/, "");
 }
 function Co() {
 	return typeof window < "u" && window.__PHLIX__ ? window.__PHLIX__ : {

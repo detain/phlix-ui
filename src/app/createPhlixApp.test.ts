@@ -388,6 +388,65 @@ describe('mediaDirectBaseFor', () => {
     expect(mediaDirectBaseFor('hub', 'https://s.test/')).toBe('https://s.test');
     expect(mediaDirectBaseFor('hub', 'https://s.test///')).toBe('https://s.test');
   });
+
+  // S-ui-shell-20 (phlix-ui-shell-044): the hub-supplied/persisted
+  // currentServerUrl used to flow through with only a trailing-slash trim, so a
+  // scheme-less value like 'evil.example/x' reached media-direct URL
+  // construction. The fix parses + allowlists the scheme and falls back to ''
+  // (the callers' direct-first `||` order turns '' into the api-base) with a
+  // dev-facing warn naming the finding and the rejected value.
+
+  it('rejects a scheme-less value with "" + a warn naming phlix-ui-shell-044 and the value', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(mediaDirectBaseFor('hub', 'evil.example/x')).toBe('');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('phlix-ui-shell-044');
+      expect(warn.mock.calls[0][0]).toContain('evil.example/x');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('keeps the trim law intact for an accepted https value', () => {
+    expect(mediaDirectBaseFor('hub', 'https://cdn.example/phlix/')).toBe(
+      'https://cdn.example/phlix',
+    );
+  });
+
+  it('accepts same-origin dev http (allowlist law: https: and http: only)', () => {
+    expect(mediaDirectBaseFor('hub', 'http://localhost:8090')).toBe('http://localhost:8090');
+  });
+
+  it.each([
+    ['file scheme', 'file:///etc/passwd'],
+    ['data scheme', 'data:text/html,x'],
+    ['javascript scheme', 'javascript:alert(1)'],
+    ['ws scheme', 'ws://hub.example'],
+  ])('rejects a non-http(s) %s with "" + a warn', (_label, value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(mediaDirectBaseFor('hub', value)).toBe('');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('phlix-ui-shell-044');
+      expect(warn.mock.calls[0][0]).toContain(value);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('leaves the non-hub / null / empty early-return legs untouched (no warn)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(mediaDirectBaseFor('server', null)).toBe('');
+      expect(mediaDirectBaseFor('server', 'https://s.test')).toBe('');
+      expect(mediaDirectBaseFor('hub', null)).toBe('');
+      expect(mediaDirectBaseFor('hub', '')).toBe('');
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });
 
 describe('authGuard', () => {
