@@ -208,3 +208,75 @@ describe('Combobox — external model change heals the query while open (S-ui-de
     expect(input.attributes('aria-expanded')).toBe('false');
   });
 });
+
+/**
+ * phlix-ui-design-008 — the leave-the-widget arrow rule.
+ *
+ * An outward arrow that has nowhere to go inside the open list must stop
+ * swallowing its key event (no preventDefault) so the spatial engine / Tab /
+ * the page's own arrow defaults survive; the list itself stays open for
+ * pointer use. Arrows while closed keep their entry behavior (APG combobox),
+ * and Escape while closed blurs the control instead of doing nothing.
+ */
+describe('Combobox — arrows release at the list edges (S-ui-design-06 / design-008)', () => {
+  it('ArrowDown at the last enabled option releases, list stays open, active unchanged', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+    await input.trigger('focus'); // open, active=Name(0)
+    await rawKeydown(input.element, 'ArrowDown'); // -> Year(1)
+    await rawKeydown(input.element, 'ArrowDown'); // skips Rating -> Runtime(3) = last enabled
+    const descBefore = input.attributes('aria-activedescendant');
+    const ev = await rawKeydown(input.element, 'ArrowDown'); // at edge — RELEASE
+    expect(ev.defaultPrevented).toBe(false);
+    expect(input.attributes('aria-expanded')).toBe('true');
+    expect(input.attributes('aria-activedescendant')).toBe(descBefore);
+  });
+
+  it('ArrowUp at the first enabled option releases and the list stays open', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+    await input.trigger('focus'); // open, active=Name(0) = first enabled
+    const ev = await rawKeydown(input.element, 'ArrowUp');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(input.attributes('aria-expanded')).toBe('true');
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('arrows release over an empty filter too (nothing inside can consume them)', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+    await input.trigger('focus');
+    await input.setValue('zzz'); // open, filtered=[]
+    const down = await rawKeydown(input.element, 'ArrowDown');
+    const up = await rawKeydown(input.element, 'ArrowUp');
+    expect(down.defaultPrevented).toBe(false);
+    expect(up.defaultPrevented).toBe(false);
+    expect(input.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('control — a mid-list arrow is still swallowed (EXPECTED-PASS-AT-ANCHOR)', async () => {
+    // The release-at-edge rule must not loosen interior navigation.
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+    await input.trigger('focus');
+    const before = input.attributes('aria-activedescendant');
+    const ev = await rawKeydown(input.element, 'ArrowDown'); // 0 -> 1, interior
+    expect(ev.defaultPrevented).toBe(true);
+    expect(input.attributes('aria-activedescendant')).not.toBe(before);
+  });
+
+  it('Escape while closed blurs the input (pin d — the key exits the widget)', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
+    const input = w.find<HTMLInputElement>('input[role="combobox"]');
+    input.element.focus(); // real DOM focus so activeElement is meaningful; opens the list
+    await nextTick();
+    expect(input.attributes('aria-expanded')).toBe('true');
+    await rawKeydown(input.element, 'Escape'); // first Escape closes, focus stays
+    expect(input.attributes('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(input.element);
+    const esc = await rawKeydown(input.element, 'Escape'); // closed — Escape now releases focus
+    expect(esc.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(input.element);
+    w.unmount();
+  });
+});

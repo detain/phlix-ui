@@ -54,11 +54,12 @@ function clampStep(v: number): number {
   return Math.round(snapped * 1e6) / 1e6;
 }
 
-function setValue(v: number, fireChange = false) {
+function setValue(v: number, fireChange = false): boolean {
   const next = clampStep(v);
-  if (next === props.modelValue) return; // no-op (e.g. arrow/End pressed at a rail)
+  if (next === props.modelValue) return false; // no-op (e.g. arrow/End pressed at a rail)
   emit('update:modelValue', next);
   if (fireChange) emit('change', next);
+  return true;
 }
 
 function valueFromClientX(clientX: number): number {
@@ -107,16 +108,20 @@ function onPointerup(e: PointerEvent) {
 function onKeydown(e: KeyboardEvent) {
   if (props.disabled) return;
   const big = (props.max - props.min) / 10;
-  let handled = true;
+  // phlix-ui-design-008: `handled` now follows whether the value ACTUALLY
+  // moved. At a rail end the outward key is a no-op → release it (the spatial
+  // engine carries focus past the slider); the opposite direction still moves
+  // and is claimed. PageUp/PageDown/Home/End share the same rail rule.
+  let handled: boolean;
   switch (e.key) {
     case 'ArrowRight':
-    case 'ArrowUp': setValue(props.modelValue + props.step, true); break;
+    case 'ArrowUp': handled = setValue(props.modelValue + props.step, true); break;
     case 'ArrowLeft':
-    case 'ArrowDown': setValue(props.modelValue - props.step, true); break;
-    case 'PageUp': setValue(props.modelValue + big, true); break;
-    case 'PageDown': setValue(props.modelValue - big, true); break;
-    case 'Home': setValue(props.min, true); break;
-    case 'End': setValue(props.max, true); break;
+    case 'ArrowDown': handled = setValue(props.modelValue - props.step, true); break;
+    case 'PageUp': handled = setValue(props.modelValue + big, true); break;
+    case 'PageDown': handled = setValue(props.modelValue - big, true); break;
+    case 'Home': handled = setValue(props.min, true); break;
+    case 'End': handled = setValue(props.max, true); break;
     default: handled = false;
   }
   if (handled) e.preventDefault();

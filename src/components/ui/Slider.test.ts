@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import Slider from './Slider.vue';
 import Switch from './Switch.vue';
 import Chip from './Chip.vue';
@@ -156,5 +157,58 @@ describe('Chip', () => {
   it('renders a leading icon when given', () => {
     const w = mount(Chip, { props: { icon: 'star' }, slots: { default: 'Top' } });
     expect(w.find('svg').exists()).toBe(true);
+  });
+});
+
+/** Cancelable raw keydown; returned so callers can read `defaultPrevented` (design-008 pins). */
+async function rawKeydown(el: Element, key: string): Promise<KeyboardEvent> {
+  const ev = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+  el.dispatchEvent(ev);
+  await nextTick();
+  return ev;
+}
+
+/**
+ * phlix-ui-design-008 — the leave-the-widget arrow rule (pin c).
+ * At a rail end the outward keys have nowhere to drive the value: they must be
+ * released (NOT preventDefault-ed) while the inward direction keeps working.
+ * The old handler swallowed BOTH directions at the rail.
+ */
+describe('Slider — arrows release at rail ends (S-ui-design-06 / design-008)', () => {
+  it('at max: ArrowRight/ArrowUp/End release; ArrowLeft still moves and is claimed', async () => {
+    const w = mount(Slider, { props: { modelValue: 100, min: 0, max: 100, step: 1 } });
+    const s = w.find('[role="slider"]');
+    const right = await rawKeydown(s.element, 'ArrowRight');
+    const up = await rawKeydown(s.element, 'ArrowUp');
+    const end = await rawKeydown(s.element, 'End');
+    expect(right.defaultPrevented).toBe(false);
+    expect(up.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(false);
+    const before = w.emitted('update:modelValue')?.length ?? 0;
+    const left = await rawKeydown(s.element, 'ArrowLeft');
+    expect(left.defaultPrevented).toBe(true);
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([99]);
+    expect(w.emitted('update:modelValue')!.length).toBe(before + 1);
+  });
+
+  it('at min: ArrowLeft/ArrowDown/Home release; ArrowRight still moves and is claimed', async () => {
+    const w = mount(Slider, { props: { modelValue: 0, min: 0, max: 100, step: 1 } });
+    const s = w.find('[role="slider"]');
+    const left = await rawKeydown(s.element, 'ArrowLeft');
+    const down = await rawKeydown(s.element, 'ArrowDown');
+    const home = await rawKeydown(s.element, 'Home');
+    expect(left.defaultPrevented).toBe(false);
+    expect(down.defaultPrevented).toBe(false);
+    expect(home.defaultPrevented).toBe(false);
+    const right = await rawKeydown(s.element, 'ArrowRight');
+    expect(right.defaultPrevented).toBe(true);
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([1]);
+  });
+
+  it('control — an interior step is still claimed and emitted (EXPECTED-PASS-AT-ANCHOR)', async () => {
+    const w = mount(Slider, { props: { modelValue: 50, min: 0, max: 100, step: 1 } });
+    const ev = await rawKeydown(w.find('[role="slider"]').element, 'ArrowRight');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([51]);
   });
 });

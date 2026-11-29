@@ -463,3 +463,55 @@ describe('Combobox', () => {
     expect(input.attributes('aria-expanded')).toBe('false');
   });
 });
+
+/**
+ * phlix-ui-design-008 — the leave-the-widget arrow rule (pin a / pin d).
+ * The trigger is a focusable BUTTON, so a released edge arrow lets the
+ * spatial engine carry focus onward; the list collapses through closeList()
+ * (the design-010 write-back choke point) to avoid a ghost-open dropdown.
+ * Escape while the list is closed blurs the trigger instead of dead-ending.
+ */
+describe('Select — arrows release at the list edges (S-ui-design-06 / design-008)', () => {
+  it('ArrowDown at the last enabled option collapses the list and releases the key', async () => {
+    const w = mount(Select, { props: { modelValue: 'name', options: opts } });
+    const trigger = w.find('.phlix-select__trigger');
+    await rawClick(trigger.element); // open, active=Name(0)
+    await rawKeydown(trigger.element, 'ArrowDown'); // -> Year(1)
+    await rawKeydown(trigger.element, 'ArrowDown'); // skips Rating -> Runtime(3) = last enabled
+    const ev = await rawKeydown(trigger.element, 'ArrowDown'); // at edge — RELEASE
+    expect(ev.defaultPrevented).toBe(false);
+    expect(trigger.attributes('aria-expanded')).toBe('false'); // no ghost list behind released focus
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('ArrowUp at the first enabled option collapses and releases', async () => {
+    const w = mount(Select, { props: { modelValue: 'name', options: opts } });
+    const trigger = w.find('.phlix-select__trigger');
+    await rawClick(trigger.element); // open, active=Name(0) = first enabled
+    const ev = await rawKeydown(trigger.element, 'ArrowUp');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('control — a mid-list arrow is still swallowed and the list stays open (EXPECTED-PASS-AT-ANCHOR)', async () => {
+    const w = mount(Select, { props: { modelValue: 'name', options: opts } });
+    const trigger = w.find('.phlix-select__trigger');
+    await rawClick(trigger.element);
+    const ev = await rawKeydown(trigger.element, 'ArrowDown'); // 0 -> 1, interior
+    expect(ev.defaultPrevented).toBe(true);
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+  });
+
+  it('Escape while closed blurs the trigger (pin d — the key exits the widget)', async () => {
+    const w = mount(Select, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
+    const trigger = w.find<HTMLButtonElement>('.phlix-select__trigger');
+    trigger.element.focus(); // real DOM focus; the list stays CLOSED (button focus does not open it)
+    await nextTick();
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+    const ev = await rawKeydown(trigger.element, 'Escape');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(trigger.element);
+    w.unmount();
+  });
+});

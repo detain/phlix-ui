@@ -8,6 +8,44 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-06)
+
+* phlix-ui-design-008 (HIGH): one "leave the widget" arrow rule for the four
+  primitives that installed entry-only traps — Combobox, Tabs, Slider,
+  Select. At a boundary the widget cannot consume, the outward arrow is no
+  longer `preventDefault`-ed, so the spatial engine / Tab (d02: the engine
+  bails on `defaultPrevented`) carries focus out instead of the key dying
+  inside the trap. Combobox open at the first/last enabled option (or over
+  an empty filtered list) releases up/down and the list stays open — the
+  input is a typing target the engine never relocates, and closing on
+  release would break the design-29 select-after-filter law. Tabs releases
+  any no-op move: a single-tab tablist, Home/End already at the edge, or
+  all siblings disabled; real moves are claimed exactly as before. Slider
+  `setValue` now reports whether the value actually moved, so at a rail end
+  the outward step/PageUp/PageDown/Home/End releases while the opposite
+  direction still works. Select releases AND collapses at the enabled edge
+  (its trigger is a button, so the engine can take focus, and a released key
+  must not leave a ghost-open list). Escape with nothing open now blurs and
+  exits in both entry widgets (Combobox input, Select trigger) instead of
+  doing nothing.
+* Tests: 16 new pins — 12 measured genuine-red at the anchor (the releases
+  and Escape-blurs above) + 4 control pins green at the anchor proving
+  mid-list arrows / real tab changes / interior steps still claim their key.
+  Gates: 97/97 across the four widget suites, 92/92 non-regression
+  (useFocusTrap, useSpatialNav, Menu, spatial-nav), typecheck and lint clean,
+  `Slider.vue`'s design-040 pointer narrowing untouched (zero diff hunks at
+  those sites). Mutation teeth x3: stripping the Select release reddens
+  exactly its 2 edge pins, reverting the Tabs guard exactly its 3 no-op
+  pins, restoring Slider's unconditional claim exactly its 2 rail pins — all
+  restores byte-equal with the gate green after each.
+* dist: rebuilt — this is a bundle-affecting change (S176 law: an SFC script
+  edit rehashes `data-v-` scope ids). Measured moves: 136 chunk renames
+  (136 added / 136 deleted) and 8 modified files: `phlix-ui.js`,
+  `phlix-ui.umd.cjs`, `player.js` (+`.map`), `player.umd.cjs` (+`.map`),
+  `player.css`, `style.css`. Two full `npm run build` runs produced
+  byte-identical 891-file manifests; `npm run dist:check` is green at the
+  committed tree.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-32)
 
 * phlix-ui-design-040 (LOW): the seven cited unchecked event/detail/target

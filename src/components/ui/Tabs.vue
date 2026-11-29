@@ -76,7 +76,11 @@ function onKeydown(e: KeyboardEvent) {
     case 'End': to = nextEnabledIndex(asOpts.value, 0, -1); break;
     default: return;
   }
-  if (to >= 0) {
+  // phlix-ui-design-008: a move that lands where we already are (single tab,
+  // Home/End at the edge, all siblings disabled) is a no-op — release the key
+  // so the spatial engine / Tab carries focus out of the tablist instead of
+  // swallowing it. Real moves are still claimed exactly as before.
+  if (to >= 0 && to !== activeIndex.value) {
     e.preventDefault();
     select(props.tabs[to].value);
     focusTabAt(to);

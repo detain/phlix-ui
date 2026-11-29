@@ -7555,7 +7555,7 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 		}
 		function f(e, t = !1) {
 			let r = d(e);
-			r !== n.modelValue && (i("update:modelValue", r), t && i("change", r));
+			return r !== n.modelValue && (i("update:modelValue", r), t && i("change", r), !0);
 		}
 		function p(e) {
 			let t = a.value;
@@ -7582,27 +7582,27 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 		}
 		function y(e) {
 			if (n.disabled) return;
-			let t = (n.max - n.min) / 10, r = !0;
+			let t = (n.max - n.min) / 10, r;
 			switch (e.key) {
 				case "ArrowRight":
 				case "ArrowUp":
-					f(n.modelValue + n.step, !0);
+					r = f(n.modelValue + n.step, !0);
 					break;
 				case "ArrowLeft":
 				case "ArrowDown":
-					f(n.modelValue - n.step, !0);
+					r = f(n.modelValue - n.step, !0);
 					break;
 				case "PageUp":
-					f(n.modelValue + t, !0);
+					r = f(n.modelValue + t, !0);
 					break;
 				case "PageDown":
-					f(n.modelValue - t, !0);
+					r = f(n.modelValue - t, !0);
 					break;
 				case "Home":
-					f(n.min, !0);
+					r = f(n.min, !0);
 					break;
 				case "End":
-					f(n.max, !0);
+					r = f(n.max, !0);
 					break;
 				default: r = !1;
 			}
@@ -7636,7 +7636,7 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 			style: _({ left: l.value + "%" })
 		}, null, 4)], 544)], 42, Gc));
 	}
-}), [["__scopeId", "data-v-ccc5dbb6"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-dcd00d28"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = ye(), n = ae(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");
@@ -7753,11 +7753,19 @@ var Qc = [
 		function re(e) {
 			if (!d.disabled) switch (e.key) {
 				case "ArrowDown":
-					e.preventDefault(), y.value ? te(1) : V();
+				case "ArrowUp": {
+					if (!y.value) {
+						e.preventDefault(), V();
+						break;
+					}
+					let t = e.key === "ArrowDown";
+					if (m.value.length === 0 || b.value < 0 || b.value === Zc(m.value, t ? "last" : "first")) {
+						H();
+						break;
+					}
+					e.preventDefault(), te(t ? 1 : -1);
 					break;
-				case "ArrowUp":
-					e.preventDefault(), y.value ? te(-1) : V();
-					break;
+				}
 				case "Home":
 					y.value && (e.preventDefault(), b.value = Zc(m.value, "first"), h(ne));
 					break;
@@ -7769,7 +7777,7 @@ var Qc = [
 					e.preventDefault(), y.value && b.value >= 0 ? U(b.value) : V();
 					break;
 				case "Escape":
-					y.value && (e.preventDefault(), H());
+					y.value ? (e.preventDefault(), H()) : (e.preventDefault(), w.value?.querySelector(".phlix-select__trigger")?.blur());
 					break;
 				case "Tab":
 					H();
@@ -7836,7 +7844,7 @@ var Qc = [
 			name: "check"
 		})) : a("", !0)]), l(" " + E(e.label), 1)], 42, el))), 128))], 10, $c), [[N, y.value]])], 2));
 	}
-}), [["__scopeId", "data-v-4bed1f24"]]), rl = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-9a3811e2"]]), rl = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

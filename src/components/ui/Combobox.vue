@@ -110,10 +110,35 @@ function onInput(e: Event) {
 function onKeydown(e: KeyboardEvent) {
   if (props.disabled) return;
   switch (e.key) {
-    case 'ArrowDown': e.preventDefault(); open.value ? move(1) : openList(); break;
-    case 'ArrowUp': e.preventDefault(); open.value ? move(-1) : openList(); break;
+    case 'ArrowDown':
+    case 'ArrowUp': {
+      // phlix-ui-design-008: leave-the-widget rule. While OPEN, an outward
+      // arrow at the enabled edge (or over an empty/nowhere-active list)
+      // cannot be consumed inside — release it (no preventDefault) so the
+      // spatial engine / Tab can carry focus out; the list stays open for
+      // pointer use (Enter still selects the highlighted row, design-29 law).
+      // While CLOSED the arrow keeps entry behavior (opens, APG).
+      if (!open.value) { e.preventDefault(); openList(); break; }
+      const down = e.key === 'ArrowDown';
+      const atEdge =
+        filtered.value.length === 0 ||
+        active.value < 0 ||
+        active.value === edgeEnabledIndex(filtered.value, down ? 'last' : 'first');
+      if (atEdge) break; // release at the enabled edge — no swallow
+      e.preventDefault();
+      move(down ? 1 : -1);
+      break;
+    }
     case 'Enter': if (open.value && active.value >= 0) { e.preventDefault(); selectIndex(active.value); } break;
-    case 'Escape': if (open.value) { e.preventDefault(); revertAndClose(); } break;
+    case 'Escape':
+      if (open.value) { e.preventDefault(); revertAndClose(); }
+      else {
+        // phlix-ui-design-008 pin (d): with nothing open to close, Escape
+        // exits the widget (blur) instead of dead-stopping on the input.
+        e.preventDefault();
+        inputEl.value?.blur();
+      }
+      break;
     case 'Tab': if (open.value) revertAndClose(); break;
   }
 }

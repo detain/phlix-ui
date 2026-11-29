@@ -304,3 +304,58 @@ describe('Skeleton / Spinner / EmptyState / Kbd', () => {
     expect(slot.find('.phlix-kbd__key').text()).toBe('Esc');
   });
 });
+
+/** Cancelable raw keydown; returned so callers can read `defaultPrevented` (design-008 pins). */
+async function rawKeydown(el: Element, key: string): Promise<KeyboardEvent> {
+  const ev = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+  el.dispatchEvent(ev);
+  await nextTick();
+  return ev;
+}
+
+/**
+ * phlix-ui-design-008 — the leave-the-widget arrow rule (pin b).
+ * A tab list with nowhere to move (a lone tab, an edge Home/End, every
+ * sibling disabled) must not swallow the arrow keys: the event escapes so
+ * spatial nav / the page defaults can carry focus onward. A move that DOES
+ * change tabs is still claimed.
+ */
+describe('Tabs — arrows release when there is nowhere to move (S-ui-design-06 / design-008)', () => {
+  it('a single-tab list does not swallow ArrowRight/ArrowLeft/Home/End', async () => {
+    const w = mount(Tabs, { props: { modelValue: 'only', tabs: [{ value: 'only', label: 'Only' }] } });
+    const list = w.find('[role="tablist"]');
+    const right = await rawKeydown(list.element, 'ArrowRight');
+    const left = await rawKeydown(list.element, 'ArrowLeft');
+    const home = await rawKeydown(list.element, 'Home');
+    const end = await rawKeydown(list.element, 'End');
+    expect(right.defaultPrevented).toBe(false);
+    expect(left.defaultPrevented).toBe(false);
+    expect(home.defaultPrevented).toBe(false);
+    expect(end.defaultPrevented).toBe(false);
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('Home while already on the first enabled tab releases; no phantom re-select', async () => {
+    const w = mount(Tabs, { props: { modelValue: 'a', tabs } });
+    const list = w.find('[role="tablist"]');
+    const home = await rawKeydown(list.element, 'Home'); // a is already first enabled
+    expect(home.defaultPrevented).toBe(false);
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('End while already on the last enabled tab releases', async () => {
+    const w = mount(Tabs, { props: { modelValue: 'c', tabs } });
+    const list = w.find('[role="tablist"]');
+    const end = await rawKeydown(list.element, 'End'); // c is already last enabled
+    expect(end.defaultPrevented).toBe(false);
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('control — a real tab change is still claimed and emitted (EXPECTED-PASS-AT-ANCHOR)', async () => {
+    const w = mount(Tabs, { props: { modelValue: 'a', tabs } });
+    const list = w.find('[role="tablist"]');
+    const ev = await rawKeydown(list.element, 'ArrowRight'); // a -> c (skips disabled b)
+    expect(ev.defaultPrevented).toBe(true);
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['c']);
+  });
+});

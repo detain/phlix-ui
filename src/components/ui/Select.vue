@@ -138,8 +138,25 @@ function scrollActiveIntoView() {
 function onTriggerKeydown(e: KeyboardEvent) {
   if (props.disabled) return;
   switch (e.key) {
-    case 'ArrowDown': e.preventDefault(); isOpen.value ? move(1) : openList(); break;
-    case 'ArrowUp': e.preventDefault(); isOpen.value ? move(-1) : openList(); break;
+    case 'ArrowDown':
+    case 'ArrowUp': {
+      // phlix-ui-design-008: leave-the-widget rule. While OPEN, an outward
+      // arrow at the enabled edge cannot move inside → release it AND
+      // collapse the list (the trigger is a real button, so the spatial
+      // engine can carry focus out of it — a ghost-open dropdown would
+      // contradict where focus goes). Closed arrows keep entry behavior.
+      // Home/End stay inside-scope (pins demand arrows only).
+      if (!isOpen.value) { e.preventDefault(); openList(); break; }
+      const down = e.key === 'ArrowDown';
+      const atEdge =
+        opts.value.length === 0 ||
+        active.value < 0 ||
+        active.value === edgeEnabledIndex(opts.value, down ? 'last' : 'first');
+      if (atEdge) { closeList(); break; } // release + collapse (d010 choke point)
+      e.preventDefault();
+      move(down ? 1 : -1);
+      break;
+    }
     case 'Home': if (isOpen.value) { e.preventDefault(); active.value = edgeEnabledIndex(opts.value, 'first'); nextTick(scrollActiveIntoView); } break;
     case 'End': if (isOpen.value) { e.preventDefault(); active.value = edgeEnabledIndex(opts.value, 'last'); nextTick(scrollActiveIntoView); } break;
     case 'Enter':
@@ -148,7 +165,14 @@ function onTriggerKeydown(e: KeyboardEvent) {
       if (isOpen.value && active.value >= 0) selectIndex(active.value);
       else openList();
       break;
-    case 'Escape': if (isOpen.value) { e.preventDefault(); closeList(); } break;
+    case 'Escape':
+      if (isOpen.value) { e.preventDefault(); closeList(); }
+      else {
+        // phlix-ui-design-008 pin (d): nothing open → Escape exits the widget.
+        e.preventDefault();
+        rootEl.value?.querySelector<HTMLButtonElement>('.phlix-select__trigger')?.blur();
+      }
+      break;
     case 'Tab': closeList(); break;
     default:
       if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) onTypeahead(e.key);
