@@ -1851,7 +1851,7 @@ var jo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "libraries",
 	label: "Libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-D99J5Mp1.js")
+	component: () => import("./LibrariesPage-CKIlai7A.js")
 }, os = {
 	name: "admin-duplicates",
 	path: "duplicates",

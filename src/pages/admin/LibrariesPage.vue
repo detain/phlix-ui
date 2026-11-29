@@ -348,6 +348,14 @@ const autoCollectionsDirty = ref(false);
 const submitting = ref(false);
 
 const formTitle = computed(() => (editing.value ? 'Edit library' : 'Add library'));
+/**
+ * admin-033: what the read-only Type input shows while editing — the library's
+ * RAW wire type, mirroring the table's honest `{{ lib.type }}` display, so an
+ * unknown value renders verbatim instead of silently becoming the fallback.
+ */
+const editTypeDisplay = computed(() =>
+  editing.value ? String(editing.value.type) : type.value,
+);
 
 // ── Metadata-source priority (per-library override) ─────────────────────────────
 /** The selectable/default-ordered source names (built-ins + enabled plugins). */
@@ -356,6 +364,44 @@ const availableSources = ref<string[]>([]);
 const priorityOrder = ref<string[]>([]);
 /** True once the admin has edited the order — gates persisting the field. */
 const priorityDirty = ref(false);
+/**
+ * admin-014: the FULL stored `options.metadata_priority` map of the library
+ * being edited, snapshotted when the edit form opens. The server treats a
+ * present `metadata_priority` as the COMPLETE map — `applyMetadataPriority()`
+ * replaces the stored key wholesale (a null/empty map clears it) — so the edit
+ * save sends this snapshot merged with the one edited type, never a lone
+ * single-type map that would silently delete the other types' overrides.
+ */
+const priorityMapSnapshot = ref<Record<string, unknown>>({});
+/**
+ * The `metadata_priority` map key for the open form: the library's RAW wire
+ * type while editing (the server keys overrides by the stored type — an
+ * unknown type still owns its stored entry), the selected type when adding.
+ */
+const priorityTypeKey = computed(() =>
+  editing.value ? String(editing.value.type) : type.value,
+);
+/**
+ * Read-modify-write merge for the edit save: overlay the edited type's new
+ * list on the snapshot; an emptied edited list drops its own key (mirroring
+ * the server's per-type empty sanitisation) while every other type's stored
+ * list passes through byte-for-byte. If nothing remains the whole map would
+ * be empty — send `null`, which the server folds to the same clear as an
+ * empty map, exactly as an all-removed editor did before.
+ */
+function mergePriorityMap(
+  snapshot: Record<string, unknown>,
+  editedType: string,
+  order: string[],
+): Record<string, string[]> | null {
+  const merged: Record<string, unknown> = { ...snapshot };
+  if (order.length) {
+    merged[editedType] = order;
+  } else {
+    delete merged[editedType];
+  }
+  return Object.keys(merged).length ? (merged as Record<string, string[]>) : null;
+}
 /** Guards a single sources fetch (they do not change per-library). */
 const sourcesLoaded = ref(false);
 
@@ -446,17 +492,23 @@ async function loadSources(): Promise<void> {
 }
 
 /**
- * Seed the working priority order for the open form. Reads the library's stored
- * `options.metadata_priority[type]` override; when absent, falls back to the
- * default-ordered `availableSources` list (for display). Resets the dirty flag.
+ * Seed the working priority order for the open form. Snapshots the library's
+ * FULL stored `options.metadata_priority` map (the admin-014 read-modify-write
+ * base) and reads the open form's own type entry into the editor — keyed by
+ * the RAW wire type when editing, so an unknown type still surfaces its own
+ * stored override rather than the fallback type's. When absent, falls back to
+ * the default-ordered `availableSources` list (for display). Resets the dirty
+ * flag.
  */
 function seedPriority(lib: Library | null): void {
   const opts = lib?.options as Record<string, unknown> | undefined;
   const raw = opts?.['metadata_priority'];
   const perType =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const own = Array.isArray(perType[type.value])
-    ? (perType[type.value] as unknown[]).filter((s): s is string => typeof s === 'string')
+  priorityMapSnapshot.value = { ...perType };
+  const key = lib ? String(lib.type) : type.value;
+  const own = Array.isArray(perType[key])
+    ? (perType[key] as unknown[]).filter((s): s is string => typeof s === 'string')
     : [];
   priorityOrder.value = own.length ? own : availableSources.value.slice();
   priorityDirty.value = false;
@@ -531,7 +583,10 @@ function openAdd(): void {
 function openEdit(lib: Library): void {
   editing.value = lib;
   name.value = lib.name;
-  // `type` is shown read-only on edit (not updatable); keep a valid value.
+  // admin-033: the read-only input shows the RAW wire type verbatim (via
+  // editTypeDisplay) — the internal `type` keeps a valid member so the rest of
+  // the form (source filters, toggles) still works for an unknown type. The
+  // PUT never sends `type`; the column is not updatable.
   const known = LIBRARY_TYPES.find((t) => t === lib.type);
   type.value = known ?? LIBRARY_TYPES[0];
   // L-4: `paths` is optional on the wire (stripped for non-admins). This page is
@@ -581,12 +636,17 @@ async function submitForm(): Promise<void> {
       // Edit: send only editable fields — NEVER `type`.
       const body: UpdateLibraryInput = { name: name.value, paths };
       if (isSeries) body.series_per_directory = seriesPerDirectory.value;
-      // Only persist the per-library priority when the admin actually edited it.
-      // An emptied list sends `null` to clear the override (fall back to default).
+      // Only persist the per-library priority when the admin actually edited it
+      // — and then the FULL merged map: the server replaces the stored key with
+      // whatever map arrives, so untouched types ride through from the openEdit
+      // snapshot (admin-014). An emptied edited list drops just its own key;
+      // only an all-empty merge sends `null` (the server's clear fold).
       if (priorityDirty.value) {
-        body.metadata_priority = priorityOrder.value.length
-          ? { [type.value]: priorityOrder.value }
-          : null;
+        body.metadata_priority = mergePriorityMap(
+          priorityMapSnapshot.value,
+          priorityTypeKey.value,
+          priorityOrder.value,
+        );
       }
       // Persist the artwork selection only when the admin toggled a checkbox;
       // send the full {type: bool} map so every known type has an explicit state.
@@ -1101,7 +1161,7 @@ onBeforeUnmount(() => {
           <input
             v-if="editing"
             class="admin-libraries__input"
-            :value="type"
+            :value="editTypeDisplay"
             readonly
             aria-readonly="true"
             aria-label="Type"

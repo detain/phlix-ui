@@ -1218,6 +1218,127 @@ describe('Admin LibrariesPage — per-library metadata source priority', () => {
     });
     w.unmount();
   });
+
+  it('sends the MERGED full map when editing one type — other types survive (admin-014)', async () => {
+    const savedLib = {
+      id: 'lib-5',
+      name: 'Films',
+      type: 'tv',
+      paths: ['/media/films'],
+      options: { metadata_priority: { movie: ['tmdb', 'local'], tv: ['tvdb', 'fanart'] } },
+    };
+    const { client, put } = makeClient({ libraries: [savedLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Films')!
+      .trigger('click');
+    await flushPromises();
+    // Reorder the TV override only; the movie override must ride through byte-for-byte.
+    priorityEditorInModal(w)!.vm.$emit('update:modelValue', ['fanart', 'tvdb']);
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    const body = put.mock.calls[0]![1] as Record<string, unknown>;
+    expect(body.metadata_priority).toEqual({
+      movie: ['tmdb', 'local'],
+      tv: ['fanart', 'tvdb'],
+    });
+    // Byte-compare the untouched entry: not just deep-equal, order and spelling intact.
+    expect(JSON.stringify((body.metadata_priority as Record<string, string[]>)['movie'])).toBe(
+      '["tmdb","local"]',
+    );
+    w.unmount();
+  });
+
+  it('passes untouched types through when the edited type has no stored override (admin-014)', async () => {
+    const savedLib = {
+      id: 'lib-5',
+      name: 'Films',
+      type: 'movie',
+      paths: ['/media/films'],
+      options: { metadata_priority: { tv: ['tvdb'], anime: ['mal'] } },
+    };
+    const { client, put } = makeClient({ libraries: [savedLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Films')!
+      .trigger('click');
+    await flushPromises();
+    // Movie editor seeded from the default order (no stored movie entry); reorder it.
+    priorityEditorInModal(w)!.vm.$emit('update:modelValue', ['local', 'tmdb', 'imdb', 'tvdb', 'fanart']);
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    const body = put.mock.calls[0]![1] as Record<string, unknown>;
+    expect(body.metadata_priority).toEqual({
+      tv: ['tvdb'],
+      anime: ['mal'],
+      movie: ['local', 'tmdb', 'imdb', 'tvdb', 'fanart'],
+    });
+    w.unmount();
+  });
+
+  it('empties the edited type WITHOUT clearing the other types (admin-014)', async () => {
+    const savedLib = {
+      id: 'lib-5',
+      name: 'Films',
+      type: 'movie',
+      paths: ['/media/films'],
+      options: { metadata_priority: { movie: ['local', 'tmdb'], tv: ['tvdb'] } },
+    };
+    const { client, put } = makeClient({ libraries: [savedLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Films')!
+      .trigger('click');
+    await flushPromises();
+    // Removing every source of the EDITED type drops only its own key — the
+    // server's applyMetadataPriority() treats a present map as complete and
+    // sanitises per type; an emptied edited type must not send null (which
+    // would clear the whole stored map).
+    priorityEditorInModal(w)!.vm.$emit('update:modelValue', []);
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    const body = put.mock.calls[0]![1] as Record<string, unknown>;
+    expect(body.metadata_priority).toEqual({ tv: ['tvdb'] });
+    w.unmount();
+  });
+
+  it('keys the merged entry by the RAW wire type for an unknown-type library (admin-014/033)', async () => {
+    const savedLib = {
+      id: 'lib-x',
+      name: 'Weird',
+      type: 'discards',
+      paths: ['/x'],
+      options: { metadata_priority: { movie: ['tmdb'], discards: ['local'] } },
+    };
+    const { client, put } = makeClient({ libraries: [savedLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Weird')!
+      .trigger('click');
+    await flushPromises();
+    // Seed reads the RAW type's own entry (['local']), not the fallback type's.
+    expect(priorityEditorInModal(w)!.props('modelValue')).toEqual(['local']);
+    priorityEditorInModal(w)!.vm.$emit('update:modelValue', ['local']);
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    const body = put.mock.calls[0]![1] as Record<string, unknown>;
+    // The write lands under 'discards' — the internal movie fallback must not
+    // hijack (or clobber the stored) key.
+    expect(body.metadata_priority).toEqual({ movie: ['tmdb'], discards: ['local'] });
+    w.unmount();
+  });
 });
 
 describe('Admin LibrariesPage — image-type checkboxes (U5)', () => {
@@ -1853,6 +1974,67 @@ describe('Admin LibrariesPage — L-4 redacted rows (`paths` key absent)', () =>
     expect(put).not.toHaveBeenCalled();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'Select at least one path.')).toBe(true);
+    w.unmount();
+  });
+});
+
+describe('Admin LibrariesPage — unknown wire type on edit (admin-033)', () => {
+  it('renders the RAW unknown wire type verbatim in the read-only Type input', async () => {
+    const weirdLib = {
+      id: 'lib-x',
+      name: 'Weird',
+      type: 'discards',
+      paths: ['/x'],
+      options: {},
+    };
+    const { client } = makeClient({ libraries: [weirdLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Weird')!
+      .trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    const typeInput = panel.querySelector<HTMLInputElement>('input[aria-label="Type"]')!;
+    // Honest raw display (mirrors the table's `{{ lib.type }}`) — NOT the
+    // 'movie' fallback the old openEdit silently mislabelled the form with.
+    expect(typeInput.value).toBe('discards');
+    expect(typeInput.hasAttribute('readonly')).toBe(true);
+    expect(typeInput.getAttribute('aria-readonly')).toBe('true');
+    w.unmount();
+  });
+
+  it('keeps the form usable and PUTs a type-less body for an unknown-type library', async () => {
+    const weirdLib = {
+      id: 'lib-x',
+      name: 'Weird',
+      type: 'discards',
+      paths: ['/x'],
+      options: {},
+    };
+    const { client, put } = makeClient({ libraries: [weirdLib] });
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Edit Weird')!
+      .trigger('click');
+    await flushPromises();
+    // The form stays usable: the name can be edited and the save proceeds.
+    const nameInput = modalPanel().querySelector<HTMLInputElement>('.admin-libraries__input')!;
+    nameInput.value = 'Weird 2';
+    nameInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    expect(put).toHaveBeenCalledWith('/api/v1/libraries/lib-x', {
+      name: 'Weird 2',
+      paths: ['/x'],
+    });
+    const body = put.mock.calls[0]![1] as Record<string, unknown>;
+    // UpdateLibraryInput carries no type field — the PUT never sends one.
+    expect(body).not.toHaveProperty('type');
     w.unmount();
   });
 });
