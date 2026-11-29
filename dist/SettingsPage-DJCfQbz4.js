@@ -1,6 +1,6 @@
 import { t as e } from "./Tabs-ClJ1l-G5.js";
 import { t } from "./Switch-mq-yUiPK.js";
-import { t as n } from "./Slider-D2554l6L.js";
+import { t as n } from "./Slider-odpxYgjX.js";
 import { t as r } from "./Select-Ck5se4UF.js";
 import { t as i } from "./Button-BQPTR6UK.js";
 import { n as a, t as o } from "./Icon-55iG1rR7.js";
@@ -550,4 +550,4 @@ var de = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-Dfr-qYEa.js.map
+//# sourceMappingURL=SettingsPage-DJCfQbz4.js.map

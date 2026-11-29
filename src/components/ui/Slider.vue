@@ -159,7 +159,14 @@ function onKeydown(e: KeyboardEvent) {
 
 <style scoped>
 .phlix-slider {
-  --_thumb: 14px;
+  /* phlix-ui-design-061 / S-ui-design-45 — geometry is token-driven. The
+     component-local aliases read --thumb-size / --track-height with the ORIGINAL
+     literals as fallbacks, so a non-TV host renders byte-identical pixels to the
+     pre-token rule; the 10-foot bump is owned by tokens/tv.css (this stylesheet
+     must never grow its own TV selector — same token-ownership law Menu.test.ts
+     pins for the focus ring). */
+  --_thumb: var(--thumb-size, 14px);
+  --_track: var(--track-height, 5px);
   display: flex;
   align-items: center;
   padding-block: var(--space-2);
@@ -170,7 +177,7 @@ function onKeydown(e: KeyboardEvent) {
 .phlix-slider__track {
   position: relative;
   width: 100%;
-  height: 5px;
+  height: var(--_track);
   border-radius: var(--radius-full);
   background: var(--surface-3);
   cursor: pointer;

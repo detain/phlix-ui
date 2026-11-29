@@ -7637,7 +7637,7 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 			style: _({ left: l.value + "%" })
 		}, null, 4)], 544)], 42, Gc));
 	}
-}), [["__scopeId", "data-v-dcd00d28"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-5f0282a2"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = ye(), n = ae(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");

@@ -12,7 +12,7 @@ import { t as ee } from "./useToastStore-C4gUSEOn.js";
 import { n as D, t as O } from "./Icon-55iG1rR7.js";
 import { t as te } from "./IconButton-DklI1qDM.js";
 import { r as k } from "./useFocusTrap-Dq-NVJWl.js";
-import { t as A } from "./Slider-D2554l6L.js";
+import { t as A } from "./Slider-odpxYgjX.js";
 import { t as j } from "./Select-Ck5se4UF.js";
 import { _ as M, a as ne, c as N, d as re, f as ie, g as ae, h as oe, i as se, l as ce, m as le, n as ue, o as de, p as fe, r as pe, s as me, t as he, u as ge, v as _e } from "./captions-sRR9vHBG.js";
 import { t as ve } from "./Modal-BDkeoVCD.js";
@@ -3615,4 +3615,4 @@ var Wa = { class: "player-page__stage" }, Ga = ["aria-label"], Ka = { class: "pl
 }), [["__scopeId", "data-v-2a6448cc"]]);
 export { qa as default };
 
-//# sourceMappingURL=PlayerPage-QW-7OlWX.js.map
+//# sourceMappingURL=PlayerPage-DoYxJb3a.js.map

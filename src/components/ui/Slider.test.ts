@@ -11,6 +11,10 @@ import { nextTick } from 'vue';
 import Slider from './Slider.vue';
 import Switch from './Switch.vue';
 import Chip from './Chip.vue';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { readBuiltCss } from '../../test/builtCss';
 
 describe('Slider', () => {
   it('exposes slider role with aria-value* and label', () => {
@@ -210,5 +214,106 @@ describe('Slider — arrows release at rail ends (S-ui-design-06 / design-008)',
     const ev = await rawKeydown(w.find('[role="slider"]').element, 'ArrowRight');
     expect(ev.defaultPrevented).toBe(true);
     expect(w.emitted('update:modelValue')!.at(-1)).toEqual([51]);
+  });
+});
+
+/**
+ * phlix-ui-design-061 / S-ui-design-45 — slider geometry rides tokens + the [data-tv] scale.
+ *
+ * The 10-foot law: Slider.vue reads --thumb-size / --track-height (component-local
+ * fallbacks keep NON-TV pixels identical to the pre-token literals) and tokens/tv.css
+ * enlarges both under the TV flag. jsdom computes neither scoped-SFC CSS nor custom-
+ * property substitution (the exact constraint reduced-motion.test.ts records for the
+ * token pins), so these are honest file-level style contracts — the two numbers each
+ * side of a real [data-tv] host would resolve are parsed from the shipped sources and
+ * compared, which IS the computed-geometry assertion restated at its parseable ground.
+ */
+describe('Slider — geometry tokens + [data-tv] scale (phlix-ui-design-061)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sliderSrc = readFileSync(join(here, 'Slider.vue'), 'utf8');
+  const style = sliderSrc.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  const tvRaw = readFileSync(join(here, '../../tokens/tv.css'), 'utf8');
+
+  /** Strip comments and split a sheet into {selectors, body} rules (reduced-motion.test.ts idiom). */
+  function rules(text: string) {
+    return text
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((chunk) => chunk.trim())
+      .filter((chunk) => chunk.includes('{'))
+      .map((chunk) => ({
+        selectors: chunk.slice(0, chunk.indexOf('{')).split(',').map((s) => s.replace(/\s+/g, ' ').trim()),
+        body: chunk.slice(chunk.indexOf('{') + 1).replace(/\s+/g, ' ').trim(),
+      }));
+  }
+
+  /** The component-local fallback px for a geometry token (what a NON-TV host renders). */
+  function fallbackPx(token: string): number {
+    const m = style.match(new RegExp(`var\\(--${token},\\s*([\\d.]+)px\\)`));
+    if (!m) throw new Error(`Slider.vue geometry must read var(--${token}, <px>)`);
+    return Number(m[1]);
+  }
+
+  /** The [data-tv] override px for a geometry token (throws if absent or TV-unscoped). */
+  function tvPx(token: string): number {
+    const rule = rules(tvRaw).find((r) => new RegExp(`--${token}\\s*:`).test(r.body));
+    if (!rule) throw new Error(`tv.css: no rule sets --${token} — the [data-tv] slider scale was removed`);
+    for (const sel of rule.selectors) {
+      expect(sel, `--${token} override escaped [data-tv]: "${sel}"`).toContain('[data-tv]');
+    }
+    const m = rule.body.match(new RegExp(`--${token}:\\s*([\\d.]+)px`));
+    if (!m) throw new Error(`tv.css --${token}: expected a px value`);
+    return Number(m[1]);
+  }
+
+  it('reads thumb/track geometry from tokens; the aliased properties consume the vars', () => {
+    expect(style).toMatch(/--_thumb:\s*var\(--thumb-size,\s*[\d.]+px\)/);
+    expect(style).toMatch(/--_track:\s*var\(--track-height,\s*[\d.]+px\)/);
+    expect(style).toMatch(/\.phlix-slider__track\s*\{[^}]*height:\s*var\(--_track\)/);
+    expect(style).toMatch(/\.phlix-slider__thumb\s*\{[^}]*width:\s*var\(--_thumb\)/);
+  });
+
+  it('ships no px literals in the thumb/track geometry (design-061 grep law)', () => {
+    expect(style).not.toMatch(/--_thumb:\s*[\d.]+px/);
+    expect(style).not.toMatch(/--_track:\s*[\d.]+px/);
+    const trackRule = style.match(/\.phlix-slider__track\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(trackRule).not.toBe('');
+    expect(trackRule).not.toMatch(/height:\s*[\d.]+px/);
+  });
+
+  it('keeps NON-TV pixels identical to the pre-token literals (14px thumb, 5px track)', () => {
+    expect(fallbackPx('thumb-size')).toBe(14);
+    expect(fallbackPx('track-height')).toBe(5);
+  });
+
+  it('grows computed thumb + track under [data-tv] (larger TV acquisition targets)', () => {
+    expect(tvPx('thumb-size')).toBeGreaterThan(fallbackPx('thumb-size'));
+    expect(tvPx('track-height')).toBeGreaterThan(fallbackPx('track-height'));
+  });
+
+  it('ships no [data-tv] rule in its own stylesheet — the scale stays token-owned', () => {
+    // Mirrors the Menu.test.ts ring law (S-ui-design-24): a component-local TV rule
+    // would fork geometry out of tv.css and restyle any subtree a host marks TV.
+    expect(style).not.toContain('[data-tv]');
+  });
+
+  it('survives the minifier in the shipped bundle with BOTH sides of the scale intact (S232 built arm)', () => {
+    // builtCss.ts doctrine: source-text pins are blind to the build. The tv
+    // computation only holds if style.css still carries the fallback-bearing
+    // var() pair AND the [data-tv] overrides — asserted here on committed bytes.
+    const built = readBuiltCss('style.css');
+    expect(built).toMatch(/--_thumb:\s*var\(--thumb-size,\s*14px\)/);
+    expect(built).toMatch(/--_track:\s*var\(--track-height,\s*5px\)/);
+    const trackRule = built.match(/\.phlix-slider__track[^{]*\{([^}]*)\}/)?.[1] ?? '';
+    expect(trackRule).toMatch(/height:\s*var\(--_track\)/);
+    expect(trackRule).not.toMatch(/height:\s*[\d.]+px/);
+    const tvBlock =
+      [...built.matchAll(/\[data-tv\]\s*\{([^}]*)\}/g)].map((m) => m[1]).find((b) => b.includes('--control-h')) ?? '';
+    expect(tvBlock, 'shipped style.css lost the [data-tv] control block').not.toBe('');
+    for (const [token, floor] of [['thumb-size', 14], ['track-height', 5]] as const) {
+      const m = tvBlock.match(new RegExp(`--${token}:\\s*([\\d.]+)px`));
+      expect(m, `shipped [data-tv] block lost --${token}`).toBeTruthy();
+      expect(Number(m![1]), `shipped --${token} must stay above the component fallback`).toBeGreaterThan(floor);
+    }
   });
 });

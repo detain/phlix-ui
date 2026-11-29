@@ -19,6 +19,14 @@
   --control-gap:   0.75rem;   /* 12px */
   --field-pad-y:   1rem;      /* 16px */
   --stack-gap:     1.5rem;    /* 24px */
+
+  /* phlix-ui-design-061 / S-ui-design-45 — Slider geometry scale. These are NOT
+     density vars: Slider.vue reads them with its original literals as fallbacks
+     (thumb 14px, track 5px), so ONLY this TV scope grows — the knob becomes
+     spatially acquirable on a 1080p panel and the track (the pointer hit area)
+     gains a remote-friendly target. Defaults elsewhere are byte-identical. */
+  --thumb-size:    26px;      /* 14px -> 26px (~1.9x knob) */
+  --track-height:  12px;      /* 5px -> 12px (>2x hit area) */
 }
 
 /* High-contrast focus ring on PLAIN :focus. TVs have no pointer, so the

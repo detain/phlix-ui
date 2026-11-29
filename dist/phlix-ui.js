@@ -25,7 +25,7 @@ import { t as M } from "./Button-BQPTR6UK.js";
 import { a as It, c as Lt, i as Rt, l as zt, n as Bt, o as Vt, r as Ht, s as Ut, t as Wt, u as Gt } from "./useConnectionStore-AmsgQivX.js";
 import { i as Kt, n as qt, r as Jt, t as Yt } from "./usePageTitle-j6j9gAmo.js";
 import { t as N } from "./Badge-D7vacFbh.js";
-import { t as Xt } from "./Slider-D2554l6L.js";
+import { t as Xt } from "./Slider-odpxYgjX.js";
 import { t as Zt } from "./Switch-mq-yUiPK.js";
 import { t as Qt } from "./Chip-p6I4Oxy1.js";
 import { t as $t } from "./Select-Ck5se4UF.js";
@@ -1403,7 +1403,7 @@ function ko(e) {
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-QW-7OlWX.js")
+			component: () => import("./PlayerPage-DoYxJb3a.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1427,7 +1427,7 @@ function ko(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-Dfr-qYEa.js")
+			component: () => import("./SettingsPage-DJCfQbz4.js")
 		},
 		{
 			path: `${t}/explore`,
@@ -1809,7 +1809,7 @@ var jo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "cast-devices",
 	label: "Cast Devices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-q6ip_4C5.js")
+	component: () => import("./CastDevicesPage-fAg1Ks55.js")
 }, $o = {
 	name: "admin-dlna",
 	path: "dlna",
