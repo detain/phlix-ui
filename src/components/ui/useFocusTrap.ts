@@ -119,8 +119,15 @@ function isCssHidden(el: HTMLElement): boolean {
   return false;
 }
 
-/** The focusables inside a subtree, trap rules applied (hidden/aria-hidden out; CSS-hidden out — phlix-ui-design-018). */
-function focusablesWithin(root: HTMLElement): HTMLElement[] {
+/**
+ * The focusables inside a subtree, trap rules applied (hidden/aria-hidden out; CSS-hidden out — phlix-ui-design-018).
+ *
+ * EXPORTED for `useSpatialNav`'s trap-scope mode (phlix-ui-design-002): the
+ * spatial engine's map inside a [data-focus-trap] is built from THIS list, so
+ * the filters above are single-sourced — a control the trap will not Tab to is
+ * never an arrow landing target either. Mechanics untouched; additive only.
+ */
+export function focusablesWithin(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true' && !isCssHidden(el),
   );

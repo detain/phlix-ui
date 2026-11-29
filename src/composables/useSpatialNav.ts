@@ -10,6 +10,7 @@ import { bestCandidate, type Candidate, type Dir, type Rect } from './spatial-na
 import { sharedLayerFocusStack } from './layerFocusStack';
 import { focusableRegistry } from '../directives/focusable';
 import { isTypingTarget } from '../components/player/shortcuts';
+import { focusablesWithin } from '../components/ui/useFocusTrap';
 
 export interface SpatialNavOptions {
   /** Gate — the engine is a NO-OP (no listener side effects) while falsy. DEFAULT false. */
@@ -73,9 +74,14 @@ function orderedRegistry(): HTMLElement[] {
  * Strictly opt-in: the keydown listener is attached once on mount but gates on
  * `toValue(enabled)` (DEFAULT false) on every event, so on desktop it is a no-op
  * and never calls `preventDefault`. It also yields to text-entry targets, to
- * modifier chords (Ctrl/Meta/Alt) and to an active modal focus-trap
- * (`[data-focus-trap]`), and never prevents default on a miss — so page scroll
- * and the player's own Arrow shortcuts keep working.
+ * modifier chords (Ctrl/Meta/Alt), and to any keydown an earlier handler already
+ * prevented (phlix-ui-design-007: one press, one action — a widget that consumes
+ * its own arrows keeps the key to itself). Inside an active modal focus-trap
+ * (`[data-focus-trap]`) the engine no longer dies on the arrows: its map is
+ * SCOPED to the trap subtree (phlix-ui-design-002), so D-pad moves walk that
+ * layer's own controls and can never cross the layer boundary in either
+ * direction. It never prevents default on a miss — so page scroll and the
+ * player's own Arrow shortcuts keep working.
  */
 export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
   const keymap = { ...DEFAULT_KEYMAP, ...opts.keymap };
@@ -94,8 +100,47 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
     return { candidates, byId };
   }
 
-  function originRect(byId: Map<string, HTMLElement>, candidates: Candidate[]): Rect | null {
+  /**
+   * phlix-ui-design-002 (Crit): the candidate pool of ONE trap layer.
+   *
+   * A trap's controls are its own focusable DOM (Modal close, ConfirmDialog
+   * footer, …) — library dialog chrome never self-registers with `v-focusable`,
+   * so a registry-only pool would keep the dead zone exactly where the finding
+   * has it. The pool is therefore trap-complete: every registry member under
+   * the subtree UNION the trap's focusables list (`focusablesWithin`, shared
+   * with the trap itself so its hidden/aria-hidden/CSS-hidden filters —
+   * phlix-ui-design-016/018 — hold on this path too; a CSS-hidden control can
+   * never be a landing target).
+   */
+  function trapCandidates(root: HTMLElement): { candidates: Candidate[]; byId: Map<string, HTMLElement> } {
+    const inTrap = new Set<HTMLElement>();
+    for (const el of focusableRegistry) if (root.contains(el)) inTrap.add(el);
+    for (const el of focusablesWithin(root)) inTrap.add(el);
+    const candidates: Candidate[] = [];
+    const byId = new Map<string, HTMLElement>();
+    let i = 0;
+    for (const el of inTrap) {
+      const r = el.getBoundingClientRect();
+      if (isZeroSize(r)) continue;
+      const id = String(i++);
+      candidates.push({ id, rect: toRect(r) });
+      byId.set(id, el);
+    }
+    return { candidates, byId };
+  }
+
+  /**
+   * Origin rect. In trap scope (`scope` non-null) the focused control INSIDE
+   * the trap is the origin even when it is plain (unregistered) dialog chrome —
+   * the geometry then walks within the layer. With `scope` null the whole
+   * pre-existing page-map resolution runs untouched.
+   */
+  function originRect(byId: Map<string, HTMLElement>, candidates: Candidate[], scope: HTMLElement | null = null): Rect | null {
     const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    if (scope && active && scope.contains(active)) {
+      const r = active.getBoundingClientRect();
+      if (!isZeroSize(r)) return toRect(r);
+    }
     if (active && focusableRegistry.has(active)) {
       const r = active.getBoundingClientRect();
       if (!isZeroSize(r)) return toRect(r);
@@ -106,13 +151,18 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
     return null;
   }
 
-  function move(dir: Dir): boolean {
-    const { candidates, byId } = liveCandidates();
+  /**
+   * `scope` (internal, phlix-ui-design-002): the [data-focus-trap] subtree the
+   * move must stay inside; null = the whole page registry map (every existing
+   * caller — the public handle included — lands on the byte-identical path).
+   */
+  function move(dir: Dir, scope: HTMLElement | null = null): boolean {
+    const { candidates, byId } = scope ? trapCandidates(scope) : liveCandidates();
     if (candidates.length === 0) {
       opts.onEdge?.(dir);
       return false;
     }
-    const origin = originRect(byId, candidates);
+    const origin = originRect(byId, candidates, scope);
     if (!origin) {
       opts.onEdge?.(dir);
       return false;
@@ -142,16 +192,27 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
 
   function onKeydown(e: KeyboardEvent): void {
     if (!toValue(opts.enabled ?? false)) return; // gate every event — reactive toggle, no remount
+    // phlix-ui-design-007 (High): one press, one action. Widgets that own
+    // arrow keys (Select/Menu/Tabs/Slider) preventDefault them; their handlers
+    // run on the event TARGET — strictly before this document-level BUBBLE
+    // listener — so the flag is already set here and the engine stays out.
+    if (e.defaultPrevented) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isTypingTarget(e.target)) return;
-    // Yield to an active modal focus-trap so Tab-trapping/arrow widgets inside win.
+    // phlix-ui-design-002 (Crit): arrows inside a modal focus-trap used to be a
+    // dead zone — the engine bailed on any trap membership, so a TV remote could
+    // not reach a dialog's footer controls at all. The map is now SCOPED to the
+    // innermost trap subtree (containment holds: no move crosses the boundary
+    // either way). A miss inside the trap behaves exactly like a page miss:
+    // onEdge fires and the default is left alone.
     const active = document.activeElement as Element | null;
-    if (active?.closest('[data-focus-trap]')) return;
-    if ((e.target as Element | null)?.closest?.('[data-focus-trap]')) return;
+    const trap =
+      (active?.closest('[data-focus-trap]') as HTMLElement | null) ??
+      ((e.target as Element | null)?.closest?.('[data-focus-trap]') as HTMLElement | null);
 
     const dir = dirForKey(e.key);
     if (!dir) return;
-    if (move(dir)) e.preventDefault(); // miss → leave default (page scroll / player shortcuts)
+    if (move(dir, trap)) e.preventDefault(); // miss → leave default (page scroll / player shortcuts)
   }
 
   function focus(target: HTMLElement | string | null): void {

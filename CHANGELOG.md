@@ -8,6 +8,56 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-design-02)
+
+* phlix-ui-design-002 (CRITICAL): arrow keys were a dead zone inside every
+  `[data-focus-trap]` layer — the trap's keydown handler consumes only
+  Escape/Tab, and the spatial engine bailed on ANY keydown whose target or
+  active element sat inside a trap, so a TV remote could not move focus to a
+  dialog's controls at all (ConfirmDialog autofocuses items[0], the close-X,
+  leaving its confirm button unreachable). Cure (engine-side trap-scope):
+  when the event lives inside a trap the engine no longer returns — it SCOPES
+  its map to that trap's subtree. The scoped pool is trap-complete (every
+  registry member under the subtree UNION the trap's own `focusablesWithin`
+  list — library dialog chrome never self-registers with `v-focusable`, so a
+  registry-only pool would have left the finding's own example dead), and the
+  shared `focusablesWithin` is now EXPORTED from `useFocusTrap.ts` (additive
+  only; trap mechanics byte-untouched) so the d16/d18 hidden/aria-hidden/
+  CSS-hidden filters hold on this path: a CSS-hidden control can never be an
+  arrow landing target. Scoped origin prefers the focused element's own rect
+  even when it is unregistered dialog chrome. Containment holds in both
+  directions: a move can neither leave nor enter the layer (the old page-map
+  could not enter either — a full-registry forward would let it LEAVE, and the
+  reframed single-control containment pin convicts that shape). A miss inside
+  the trap behaves like a page miss: `onEdge` fires, default untouched.
+  Desktop posture unchanged — the engine stays strictly opt-in.
+* phlix-ui-design-007 (HIGH): the engine never checked
+  `event.defaultPrevented`, so a widget that consumes its own arrows
+  (Select/Menu/Tabs/Slider) double-acted: one press moved the widget AND
+  spatial focus. Cure: the engine bails when the flag is set — widget
+  handlers run on the event TARGET, strictly before the document-level BUBBLE
+  engine listener, so the flag is authoritative there. One press, one action.
+  (Widget-side consistency — every arrow-owning widget actually preventing
+  default — is S-ui-design-06's scope; no widget component was touched here.)
+* Tests: `useSpatialNav.test.ts` gains a `S-ui-design-02` describe with four
+  pins — (a) an arrow keydown inside a trap moves focus WITHIN the trap, (b)
+  an already-prevented keydown does not also move spatial focus, (d) a
+  CSS-hidden control inside a trap is never an arrow landing target, and an
+  observed-mount test: real `ConfirmDialog` under `useSpatialNav({enabled})` —
+  focus starts on the close-X (trap autofocus), ArrowDown→cancel,
+  ArrowRight→confirm (`[data-testid=confirm-dialog-affirmative]`), click as
+  the UA-Enter stand-in, `@confirm` fires and the dialog closes. The former
+  "yields inside a trap" test is reframed truthfully as the containment pin
+  (its assertions are byte-unchanged; green at anchor under the old bail,
+  green post-cure via scope, red under a naive full-map forward — teeth arm
+  3 measured it). Registry-clearing `beforeEach` added to the new describe
+  after teeth work exposed an order-dependent false green: a failing pin
+  throws before its `unmount()`, leaking dead-node candidates whose detached
+  `.focus()` is a jsdom no-op. Red-first at the anchor convicted all four new
+  pins; three mutation arms in a clone each reddened exactly its own set.
+  Dist: rebuilt twice, byte-identical pair; `dist/style.css` and
+  `dist/player.js` held; bundle/UMD/.d.ts/.map rotate + chunk-hash renames.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-16)
 
 * phlix-ui-design-018 (MEDIUM): the focus trap's focusable filter excluded

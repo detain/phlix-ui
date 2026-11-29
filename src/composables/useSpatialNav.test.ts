@@ -5,12 +5,13 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h, ref } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { useSpatialNav } from './useSpatialNav';
 import { sharedLayerFocusStack } from './layerFocusStack';
 import { focusable, focusableRegistry } from '../directives/focusable';
+import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 
 function stubRect(el: HTMLElement, x: number, y: number, w = 50, h = 50) {
   el.getBoundingClientRect = () =>
@@ -60,6 +61,18 @@ function fireKey(key: string, target?: HTMLElement) {
   const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
   if (target) Object.defineProperty(e, 'target', { value: target });
   document.dispatchEvent(e);
+  return e;
+}
+
+/**
+ * Realistic dispatch (S-ui-design-02): keydown fired FROM the focused element,
+ * bubbling to the document listeners — the same event path a browser produces,
+ * so an element's own bubble handler (the widget pattern) runs BEFORE the
+ * engine's document listener.
+ */
+function fireKeyAt(key: string, el: HTMLElement) {
+  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  el.dispatchEvent(e);
   return e;
 }
 
@@ -124,7 +137,12 @@ describe('useSpatialNav', () => {
     w.unmount();
   });
 
-  it('yields when the active element is inside a [data-focus-trap]', () => {
+  it('contains the map to a [data-focus-trap] subtree — a single-control trap never lets focus escape to the page', () => {
+    // phlix-ui-design-002 reframed this from a YIELD pin to a CONTAINMENT pin:
+    // at the anchor the engine bailed on ANY trap membership, so arrows were
+    // dead inside dialogs; the cure keeps arrows moving but only WITHIN the
+    // trap. A trap holding exactly one control must therefore still not move
+    // focus — and, crucially, must not rip it out to page B at (100,0).
     const { get, w } = makeHost({ enabled: true });
     const trap = document.createElement('div');
     trap.setAttribute('data-focus-trap', '');
@@ -173,6 +191,137 @@ describe('useSpatialNav', () => {
     handle.clearLayerFocus();
     expect(handle.layerDepth()).toBe(0);
     sharedLayerFocusStack.clear();
+    w.unmount();
+  });
+});
+
+describe('S-ui-design-02 — focus trap ⇄ spatial engine key routing (phlix-ui-design-002/007)', () => {
+  // Cross-test hygiene: a failing pin throws BEFORE its own w.unmount(), leaking
+  // its host's registry members into the next test. Those DEAD nodes keep their
+  // stubbed rects, out-rank the fresh candidates on the engine's string-id tie
+  // (lexicographic '10' < '5'), and `.focus()` on a detached node is a jsdom
+  // no-op — turning a real conviction into an order-dependent false green
+  // (measured during this lane's teeth work: pin 007(b) stayed green behind a
+  // leaked host). Clear the registry before every pin so each test sees ONLY
+  // its own elements, whatever ran (and failed) before it.
+  beforeEach(() => focusableRegistry.clear());
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.style.overflow = '';
+    sharedLayerFocusStack.clear();
+  });
+
+  it('phlix-ui-design-002(a): an arrow keydown inside a [data-focus-trap] reaches the engine and moves focus WITHIN the trap', () => {
+    const { w } = makeHost({ enabled: true });
+    const trap = document.createElement('div');
+    trap.setAttribute('data-focus-trap', '');
+    const t1 = document.createElement('button');
+    const t2 = document.createElement('button');
+    trap.append(t1, t2);
+    document.body.appendChild(trap);
+    // y=500 sits below every page-map control, and t1/t2 are plain buttons the
+    // host never registered with v-focusable: focus landing on t2 can only
+    // come from the trap-scoped pool — the finding's exact dead-zone shape.
+    stubRect(t1, 0, 500);
+    stubRect(t2, 100, 500);
+    t1.focus();
+    expect(document.activeElement).toBe(t1);
+    const e = fireKeyAt('ArrowRight', t1);
+    expect(document.activeElement).toBe(t2);
+    expect(e.defaultPrevented).toBe(true); // the engine acted, so the default is consumed
+    trap.remove();
+    w.unmount();
+  });
+
+  it('phlix-ui-design-007(b): a keydown already prevented by a widget does NOT also move spatial focus (one press, one action)', () => {
+    const { get, w } = makeHost({ enabled: true });
+    const a = get('A');
+    // Widget stand-in for the S-ui-design-06 pattern (Select/Tabs/… consume
+    // arrows themselves): the control's OWN bubble handler runs on the event
+    // TARGET, strictly before this engine's document-level bubble listener.
+    a.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowRight') ev.preventDefault();
+    });
+    a.focus();
+    fireKeyAt('ArrowRight', a);
+    expect(document.activeElement).toBe(a); // engine stayed out of a consumed key
+    w.unmount();
+  });
+
+  it('phlix-ui-design-002(d): a CSS-hidden control inside a trap is never an arrow landing target (d16 filter holds on the new path)', () => {
+    const onEdge = vi.fn();
+    const { w } = makeHost({ enabled: true, onEdge });
+    const trap = document.createElement('div');
+    trap.setAttribute('data-focus-trap', '');
+    const t1 = document.createElement('button');
+    const tHidden = document.createElement('button');
+    tHidden.style.display = 'none';
+    const t2 = document.createElement('button');
+    trap.append(t1, tHidden, t2);
+    document.body.appendChild(trap);
+    stubRect(t1, 0, 500);
+    stubRect(tHidden, 100, 500); // sits between the visible controls
+    stubRect(t2, 200, 500);
+    t1.focus();
+    fireKeyAt('ArrowRight', t1);
+    expect(document.activeElement).toBe(t2); // skipped the invisible neighbour
+    fireKeyAt('ArrowRight', t2);
+    expect(document.activeElement).toBe(t2); // nothing visible to the right…
+    expect(onEdge).toHaveBeenCalledWith('right'); // …an edge, never the hidden control
+    trap.remove();
+    w.unmount();
+  });
+
+  it('phlix-ui-design-002(evidence): ConfirmDialog’s confirm button is arrow-reachable while the trap is open', async () => {
+    const onConfirm = vi.fn();
+    const open = ref(true);
+    const closed: boolean[] = [];
+    const Host = defineComponent({
+      setup() {
+        useSpatialNav({ enabled: true });
+        return () =>
+          h(ConfirmDialog, {
+            open: open.value,
+            message: 'Remove it? This cannot be undone.',
+            'onUpdate:open': (v: boolean) => {
+              open.value = v;
+              if (!v) closed.push(v);
+            },
+            onConfirm,
+          });
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    await nextTick();
+    await nextTick(); // trap activation autofocuses items[0] on its own nextTick
+
+    const panel = document.querySelector<HTMLElement>('[data-focus-trap]')!;
+    expect(panel).not.toBeNull();
+    const closeX = panel.querySelector<HTMLElement>('.phlix-modal__close')!;
+    const footer = Array.from(panel.querySelectorAll<HTMLElement>('.phlix-modal__footer button'));
+    const cancel = footer[0]!;
+    const confirm = footer[1]!;
+    expect(document.activeElement).toBe(closeX); // the finding's dead-zone start
+    // jsdom lays nothing out: stub a dialog-shaped geometry — X in the header
+    // row, cancel + confirm in the footer row (layout stand-in, disclosed).
+    stubRect(closeX, 0, 0);
+    stubRect(cancel, 0, 100);
+    stubRect(confirm, 120, 100);
+
+    fireKeyAt('ArrowDown', closeX); // header → footer-left
+    expect(document.activeElement).toBe(cancel);
+    fireKeyAt('ArrowRight', cancel); // → the affirmative — the cured unreachability
+    expect(document.activeElement).toBe(confirm);
+    expect(confirm.getAttribute('data-testid')).toBe('confirm-dialog-affirmative');
+
+    // Enter actuation: a real browser fires `click` on Enter for a focused
+    // button; jsdom implements no activation behavior, so the UA half is
+    // stood in by the click itself. The DEFECT being cured (focus
+    // reachability) is proven by the two arrow moves above.
+    confirm.click();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(closed).toEqual([false]); // house order law: confirm first, close last
+
     w.unmount();
   });
 });

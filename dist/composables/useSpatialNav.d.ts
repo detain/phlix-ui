@@ -34,8 +34,13 @@ export interface SpatialNavHandle {
  * Strictly opt-in: the keydown listener is attached once on mount but gates on
  * `toValue(enabled)` (DEFAULT false) on every event, so on desktop it is a no-op
  * and never calls `preventDefault`. It also yields to text-entry targets, to
- * modifier chords (Ctrl/Meta/Alt) and to an active modal focus-trap
- * (`[data-focus-trap]`), and never prevents default on a miss — so page scroll
- * and the player's own Arrow shortcuts keep working.
+ * modifier chords (Ctrl/Meta/Alt), and to any keydown an earlier handler already
+ * prevented (phlix-ui-design-007: one press, one action — a widget that consumes
+ * its own arrows keeps the key to itself). Inside an active modal focus-trap
+ * (`[data-focus-trap]`) the engine no longer dies on the arrows: its map is
+ * SCOPED to the trap subtree (phlix-ui-design-002), so D-pad moves walk that
+ * layer's own controls and can never cross the layer boundary in either
+ * direction. It never prevents default on a miss — so page scroll and the
+ * player's own Arrow shortcuts keep working.
  */
 export declare function useSpatialNav(opts?: SpatialNavOptions): SpatialNavHandle;

@@ -10,6 +10,15 @@ export declare function layerFocusDepth(): number;
 /** Orphan-recovery teardown: forget all remembered openers at once. */
 export declare function clearLayerFocus(): void;
 /**
+ * The focusables inside a subtree, trap rules applied (hidden/aria-hidden out; CSS-hidden out — phlix-ui-design-018).
+ *
+ * EXPORTED for `useSpatialNav`'s trap-scope mode (phlix-ui-design-002): the
+ * spatial engine's map inside a [data-focus-trap] is built from THIS list, so
+ * the filters above are single-sourced — a control the trap will not Tab to is
+ * never an arrow landing target either. Mechanics untouched; additive only.
+ */
+export declare function focusablesWithin(root: HTMLElement): HTMLElement[];
+/**
  * Focus-trap + scroll-lock + Escape for overlay surfaces (Modal/Sheet, R0.4d).
  *
  * While `active`, it: remembers the previously-focused element, optionally locks
