@@ -309,6 +309,23 @@ export interface OwnProfile {
 }
 
 /**
+ * Coerce a raw own-profile row's `is_active`/`is_admin` to real booleans via
+ * {@link normalizeBool}, the same boundary {@link normalizeUser} applies to
+ * admin user rows. Both columns are TINYINT(1) server-side and this payload is
+ * hydrated by the SAME `UserProfileManager::hydrateProfile()` the admin rows
+ * come from, so the wire may carry `0`/`1`/`"0"`/`"1"`; consumers compare with
+ * `=== true` and a raw row silently misses (phlix-ui-admin-006). All other
+ * fields pass through unchanged.
+ */
+function normalizeOwnProfile(row: OwnProfile): OwnProfile {
+  return {
+    ...row,
+    is_active: normalizeBool(row.is_active),
+    is_admin: normalizeBool(row.is_admin),
+  };
+}
+
+/**
  * The body {@link AdminUsersApi.switchOwnProfile} resolves with — the FULL
  * re-minted auth response (`AuthManager::buildAuthResponse`), NOT a flat
  * `{ message }`. Profile context lives in the JWT claim, so switching hands
@@ -526,7 +543,6 @@ export class AdminUsersApi {
     return normalizeUser(user);
   }
 
-  /** `POST /api/v1/admin/users` → `201 { user_id, message }`. */
   /**
    * `POST /api/v1/admin/users` → `201 { user_id, message }`.
    *
@@ -716,11 +732,13 @@ export class AdminUsersApi {
    * `GET /api/v1/profiles` → unwraps `{ profiles }` — the authenticated
    * caller's OWN profiles (hydrated rows, {@link OwnProfile}; active first).
    * Defensively guards the list unwrap so a malformed payload degrades to `[]`
-   * rather than throwing, mirroring {@link listProfiles}.
+   * rather than throwing, mirroring {@link listProfiles}. Every row is run
+   * through {@link normalizeOwnProfile} so `is_active`/`is_admin` are always
+   * real booleans.
    */
   async listOwnProfiles(): Promise<OwnProfile[]> {
     const { profiles } = await this.client.get<{ profiles: OwnProfile[] }>('/api/v1/profiles');
-    return Array.isArray(profiles) ? profiles : [];
+    return Array.isArray(profiles) ? profiles.map(normalizeOwnProfile) : [];
   }
 
   /**

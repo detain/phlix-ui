@@ -532,3 +532,50 @@ describe('throttle level constants', () => {
     expect([...THROTTLE_BPS_LEVELS]).toEqual(THROTTLE_BPS_OPTIONS.map((o) => o.value));
   });
 });
+
+describe('AdminUsersApi — own profiles (listOwnProfiles boundary)', () => {
+  const ownProfileRow = {
+    id: '8f2a0c4e-0000-0000-0000-000000000001',
+    user_id: 'a1b2c3d4-0000-0000-0000-000000000002',
+    name: 'Kids',
+    avatar_url: null,
+    is_active: 1 as const,
+    is_admin: 1 as const,
+    created_at: '2026-05-27T00:00:00Z',
+    updated_at: '2026-05-27T00:00:00Z',
+  };
+
+  it('listOwnProfiles() coerces wire 0/1 and "0"/"1" bools to real booleans', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ profiles: [{ ...ownProfileRow, is_admin: 1, is_active: '0' }] });
+    const rows = await api.listOwnProfiles();
+    expect(rows[0].is_admin).toBe(true);
+    expect(rows[0].is_active).toBe(false);
+  });
+
+  it('listOwnProfiles() results pass strict-equality consumer checks (=== true)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ profiles: [{ ...ownProfileRow, is_admin: '1' }] });
+    const rows = await api.listOwnProfiles();
+    expect(rows[0].is_admin === true).toBe(true);
+    expect(rows[0].is_active === true).toBe(true);
+  });
+
+  it('listOwnProfiles() passes non-bool fields through verbatim', async () => {
+    const { api, get } = makeClient();
+    const row = { ...ownProfileRow, is_admin: '0', is_active: '1', rating: 7 };
+    get.mockResolvedValue({ profiles: [row] });
+    const rows = await api.listOwnProfiles();
+    expect(rows).toEqual([{ ...row, is_admin: false, is_active: true }]);
+  });
+
+  it('listOwnProfiles() degrades malformed payloads to [] without throwing', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({});
+    expect(await api.listOwnProfiles()).toEqual([]);
+    get.mockResolvedValue({ profiles: null });
+    expect(await api.listOwnProfiles()).toEqual([]);
+    get.mockResolvedValue({ profiles: 'not-a-list' });
+    expect(await api.listOwnProfiles()).toEqual([]);
+  });
+});

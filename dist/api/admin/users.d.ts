@@ -414,7 +414,6 @@ export declare class AdminUsersApi {
     }>;
     /** `GET /api/v1/admin/users/{id}` → unwraps `{ user }`. */
     get(id: string | number): Promise<User>;
-    /** `POST /api/v1/admin/users` → `201 { user_id, message }`. */
     /**
      * `POST /api/v1/admin/users` → `201 { user_id, message }`.
      *
@@ -528,7 +527,9 @@ export declare class AdminUsersApi {
      * `GET /api/v1/profiles` → unwraps `{ profiles }` — the authenticated
      * caller's OWN profiles (hydrated rows, {@link OwnProfile}; active first).
      * Defensively guards the list unwrap so a malformed payload degrades to `[]`
-     * rather than throwing, mirroring {@link listProfiles}.
+     * rather than throwing, mirroring {@link listProfiles}. Every row is run
+     * through {@link normalizeOwnProfile} so `is_active`/`is_admin` are always
+     * real booleans.
      */
     listOwnProfiles(): Promise<OwnProfile[]>;
     /**
