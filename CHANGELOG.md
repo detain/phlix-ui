@@ -8,6 +8,32 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-21)
+
+### Fixed
+- phlix-ui-design-025 (WEB-PERF R-003): persistent `backdrop-filter` removed from
+  always-mounted chrome. FilterBar's sticky resting rule carried `blur(16px)` and
+  IndexRail's fixed resting rule carried `blur(8px)`; over a scrolling poster wall
+  each repaints its blurred region every frame on the lowest-end estate webviews
+  (tizen/roku-adjacent). Both resting surfaces now use the solid semi-transparent
+  `--surface-glass-strong` token (same idiom as Tooltip/ToastHost/MediaGrid);
+  FilterBar also drops its `--surface-glass` fallback to the strong token's
+  rgba(20,20,28,0.85), IndexRail's rail to rgba(20,20,20,0.85). No hover/overlay
+  blur variant exists on either component (the rail's hover pill already rests on
+  `--surface-3`), so both components are backdrop-filter-free by contract.
+  Convicted by source-level CSS-contract pins in FilterBar.test.ts +
+  IndexRail.test.ts (red-first measured 6 failures at anchor af071fdc with the
+  final pins; a scratch probe confirmed jsdom cannot observe scoped SFC styles:
+  computed backdropFilter="" and zero matching rules in document.styleSheets).
+
+### Dist
+- S-22 dist-commit law: two full-chain `npm run build` runs in tmux produced
+  byte-identical 891-file manifests; committed == build. Measured outcome:
+  `dist/style.css` MOVED (FilterBar/IndexRail scoped CSS + data-v rotation,
+  FilterBar/LibraryPage chunk rehashes, phlix-ui.js + phlix-ui.umd.cjs re-bundled);
+  `dist/player.js` HELD byte-identical (0 `backdrop-filter` hits at anchor — the
+  banked fact re-verified on disk). `npm run dist:check` rc0 post-build.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-19)
 
 * phlix-ui-design-023 (MEDIUM): SeriesSeasons no longer caches a failed

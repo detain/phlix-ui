@@ -8,7 +8,8 @@
  * FilterBar (R2.3) — the Browse filter surface.
  *
  * Ports the locked R0 art direction (`src/dev/mockups/browse-grid.html` filter
- * bar): a glassy sticky bar with a debounced search, an expand/collapse advanced
+ * bar): a solid semi-transparent sticky bar (no live backdrop blur —
+ * phlix-ui-design-025) with a debounced search, an expand/collapse advanced
  * panel (genres via the searchable `Combobox`, rating/type `Chip` toggles, a year
  * range, sort + order), a **view-mode toggle** (S67), a row of removable
  * **active-filter pills** with a live **result count** and "clear all", and
@@ -618,8 +619,16 @@ onBeforeUnmount(() => {
      layout, so this margin cannot affect the stuck-shadow state. */
   margin-bottom: var(--space-4, 16px);
   border-radius: var(--radius-xl, 16px);
-  background: var(--surface-glass, rgba(20, 20, 28, 0.6));
-  backdrop-filter: blur(16px);
+  /* phlix-ui-design-025 (S-ui-design-21) — NO live backdrop-filter here. The
+     bar is mounted on every browse-type page; a blur(16px) under a sticky
+     surface over a scrolling poster wall repaints the blurred region EVERY
+     frame on the lowest-end estate webviews (tizen/roku-adjacent). The solid
+     semi-transparent glass-strong token carries the visual separation
+     instead, matching the MediaGrid/Tooltip/ToastHost resting-surface idiom.
+     Blur stays legal only on hover/overlay transient variants — none ship on
+     this component, so the rule is backdrop-filter-free by contract, pinned
+     in FilterBar.test.ts. */
+  background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
   border: 1px solid var(--border-subtle, #1f1f23);
   box-shadow: var(--shadow-2, 0 4px 16px rgba(0, 0, 0, 0.3));
 }

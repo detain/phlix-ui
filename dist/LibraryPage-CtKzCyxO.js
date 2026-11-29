@@ -8,7 +8,7 @@ import { i as o, n as s, r as c, t as l } from "./MediaGrid-ClwU-VWq.js";
 import { t as u } from "./MediaCard-_pz9y4iz.js";
 import { n as d } from "./Icon-55iG1rR7.js";
 import { t as f } from "./useImageSrc-CSM61b-l.js";
-import { t as p } from "./FilterBar-DjAgZT_M.js";
+import { t as p } from "./FilterBar-B2Kc2oK6.js";
 import { t as ee } from "./EmptyState-DjfWh3kt.js";
 import { t as te } from "./Button-BQPTR6UK.js";
 import { t as ne } from "./MetadataMatchModal-DpMn5_Ba.js";
@@ -379,7 +379,7 @@ var ye = ["aria-label"], P = { class: "media-list-row__poster" }, F = { class: "
 			onClick: (e) => n("jump", t.offset)
 		}, [b("span", K, O(t.label), 1), b("span", q, O(t.label), 1)], 10, Qe))), 128))], 8, G));
 	}
-}), [["__scopeId", "data-v-4b01327c"]]), J = /* @__PURE__ */ new Map();
+}), [["__scopeId", "data-v-a3a44bb9"]]), J = /* @__PURE__ */ new Map();
 function Y(e) {
 	return JSON.stringify([
 		e.libraryId ?? "",
@@ -771,4 +771,4 @@ var tt = { class: "library-page" }, nt = {
 }), [["__scopeId", "data-v-0293d9ee"]]);
 export { Z as default };
 
-//# sourceMappingURL=LibraryPage-DQqGGM3h.js.map
+//# sourceMappingURL=LibraryPage-CtKzCyxO.js.map

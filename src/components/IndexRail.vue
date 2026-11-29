@@ -53,8 +53,14 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
   gap: 1px;
   padding: var(--space-2) 2px;
   border-radius: var(--radius-lg);
-  background: var(--surface-glass, rgba(20, 20, 20, 0.4));
-  backdrop-filter: blur(8px);
+  /* phlix-ui-design-025 (S-ui-design-21) — NO live backdrop-filter here. This
+     rail is position:fixed and always mounted beside the bucket grid; a
+     blur(8px) there repaints the blurred region EVERY frame over a scrolling
+     poster wall on the lowest-end estate webviews (tizen/roku-adjacent). The
+     solid semi-transparent glass-strong token keeps labels readable instead
+     (same idiom as the FilterBar sticky cure); the hover/focus label pill
+     already rests on --surface-3 — no transient blur variant ships here. */
+  background: var(--surface-glass-strong, rgba(20, 20, 20, 0.85));
   font-size: var(--text-2xs, 0.7rem);
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;

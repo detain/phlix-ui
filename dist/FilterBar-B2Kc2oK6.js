@@ -482,7 +482,7 @@ var de = { class: "filterbar__main" }, fe = { class: "filterbar__search" }, pe =
 			}, b(x(A)("filter.clearAll")), 1)], 64)) : u("", !0)])
 		], 2));
 	}
-}), O = /* @__PURE__ */ e({ default: () => k }), k = /*#__PURE__*/ r(D, [["__scopeId", "data-v-b7bf605f"]]);
+}), O = /* @__PURE__ */ e({ default: () => k }), k = /*#__PURE__*/ r(D, [["__scopeId", "data-v-8d008f80"]]);
 export { O as n, k as t };
 
-//# sourceMappingURL=FilterBar-DjAgZT_M.js.map
+//# sourceMappingURL=FilterBar-B2Kc2oK6.js.map

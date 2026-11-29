@@ -653,3 +653,42 @@ describe('FilterBar — copy is catalog-backed (S-ui-design-22)', () => {
     expect(store.search).toBe('');
   });
 });
+
+/**
+ * S-ui-design-21 (phlix-ui-design-025) — WEB-PERF R-003 cure. The bar is
+ * mounted on every browse-type page; a live blur(16px) UNDER a sticky surface
+ * over a scrolling poster wall repaints the blurred region EVERY frame on the
+ * lowest-end estate webviews (tizen/roku-adjacent). The resting bar must use
+ * the solid semi-transparent `--surface-glass-strong` token instead; blur is
+ * permitted only on hover/overlay transient variants — none ship here, so the
+ * component is backdrop-filter-free end to end.
+ *
+ * CSS-pin honesty: a scratch probe (jsdom, same vitest env) measured
+ * getComputedStyle backdropFilter="" / webkitBackdropFilter undefined and
+ * ZERO backdrop-filter rules in document.styleSheets at the anchor — scoped
+ * SFC <style> is not resolvable in jsdom, so source-level assertions are the
+ * convicting shape (repo precedent: the S08 + S-ui-design-26 blocks above and
+ * the d11 lock in src/tokens/contrast.test.ts). These pins RED at the anchor.
+ */
+describe('FilterBar — no resting backdrop-filter (S-ui-design-21)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './FilterBar.vue'), 'utf8');
+
+  /** The base `.filterbar { … }` resting rule (same extractor as the S08 block). */
+  const base = /(?<![\w.-])\.filterbar\s*\{([^}]*)\}/.exec(src);
+
+  it('carries no backdrop-filter on the resting .filterbar rule', () => {
+    expect(base).not.toBeNull();
+    // Declaration form (prose in the cure comment names the mechanism).
+    expect(base![1]).not.toMatch(/[-\w]*backdrop-filter\s*:/);
+  });
+
+  it('backs the resting bar with the solid semi-transparent glass-strong token', () => {
+    expect(base![1]).toMatch(/background:\s*var\(--surface-glass-strong/);
+  });
+
+  it('ships no backdrop-filter declaration anywhere in the component (no hover/overlay variant needs it)', () => {
+    // Colon form: the mechanism is named in prose comments, but only a
+    // `backdrop-filter:` property declaration (or its -webkit- twin) offends.
+    expect(src).not.toMatch(/[-\w]*backdrop-filter\s*:/);
+  });
+});
