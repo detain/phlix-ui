@@ -1,3 +1,16 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-09)
+
+### Changed
+- README release-policy declaration (findings phlix-ui-once-016, phlix-ui-once-045):
+  the Status region now spells the policy the project applies — purely additive
+  changes ship as MINOR, patch releases carry fixes only, and behavior reversals
+  or breaking changes route through a new MAJOR on the 1.x line. Additive prose;
+  no existing sentence or version stamp changed.
+- `src/utils/safeHref.ts` docblock gains a cross-reference to that declared
+  policy (comment-only, zero behavior change): the blocklist-to-allow-list
+  inversion is cited as the precedent reversal case the majors-routing policy
+  governs going forward.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-47)
 
 ### Fixed

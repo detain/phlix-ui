@@ -35,6 +35,13 @@ into a ready-to-mount Vue app.
 
 > **Status:** `v1.0.3` — the first stable release. Semver applies: breaking changes ship only in a new major. See
 > [`CHANGELOG.md`](./CHANGELOG.md) for the full history.
+>
+> **Release policy:** purely additive changes — new exports, new components, new optional
+> props, fixes that restore documented behavior — ship as MINOR releases; patch releases
+> carry fixes only. Anything that reverses or breaks published behavior — the `safeHref`
+> blocklist-to-allow-list inversion is the precedent case — routes through a new MAJOR on
+> the 1.x line, never through a minor or patch. Consumers pin exact tags, and a MINOR bump
+> promises zero consumer code changes.
 
 ---
 
