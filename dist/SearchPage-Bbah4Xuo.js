@@ -56,11 +56,11 @@ var T = { class: "search-page" }, E = { class: "search-header" }, D = ["aria-lab
 		}
 		let W = x(null);
 		me(() => {
-			let e = d.query.q ?? "";
-			I.value = e, W.value?.focus(), e.trim() !== "" && U();
+			let e = d.query.q, t = Array.isArray(e) ? e[0] : e, n = typeof t == "string" ? t : "";
+			I.value = n, W.value?.focus(), n.trim() !== "" && U();
 		}), C(() => d.query.q, (e) => {
-			let t = e ?? "";
-			t !== I.value && (I.value = t, t.trim() === "" ? (L.value = [], R.value = null, V.value = !1) : U());
+			let t = Array.isArray(e) ? e[0] : e, n = typeof t == "string" ? t : "";
+			n !== I.value && (I.value = n, n.trim() === "" ? (L.value = [], R.value = null, V.value = !1) : U());
 		});
 		let Ce = f(() => V.value && !z.value && L.value.length === 0 && B.value === null), we = f(() => V.value && !z.value && L.value.length > 0), Te = f(() => !V.value && I.value.trim() === ""), Ee = f(() => V.value && B.value !== null), De = f(() => R.value !== null && L.value.length < R.value), Oe = f(() => R.value === null ? "" : F("search.showingOf", {
 			shown: L.value.length.toLocaleString(),
@@ -228,7 +228,7 @@ var T = { class: "search-page" }, E = { class: "search-header" }, D = ["aria-lab
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-5fe3c14d"]]);
+}), [["__scopeId", "data-v-eb840ada"]]);
 export { A as default };
 
-//# sourceMappingURL=SearchPage-ByRXDQVO.js.map
+//# sourceMappingURL=SearchPage-Bbah4Xuo.js.map

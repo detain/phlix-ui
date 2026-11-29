@@ -127,8 +127,14 @@ async function doSearch(): Promise<void> {
 const inputRef = ref<HTMLInputElement | null>(null);
 
 onMounted(() => {
-    // Pre-fill query from ?q= URL param
-    const q = (route.query.q as string | undefined) ?? '';
+    // Pre-fill query from ?q= URL param. phlix-ui-pages-012: vue-router types
+    // query values as LocationQueryValue | LocationQueryValue[] — a repeated
+    // `?q=ab&q=cd` yields an array, and the old blind cast let q.trim() throw
+    // TypeError (hard mount crash). House normalization (SettingsPage.vue
+    // queryTab idiom): first array element wins, non-string falls back to ''.
+    const raw = route.query.q;
+    const first = Array.isArray(raw) ? raw[0] : raw;
+    const q = typeof first === 'string' ? first : '';
     query.value = q;
     inputRef.value?.focus();
     if (q.trim() !== '') {
@@ -140,7 +146,10 @@ onMounted(() => {
 watch(
     () => route.query.q,
     (newQ) => {
-        const q = (newQ as string | undefined) ?? '';
+        // phlix-ui-pages-012: same array normalization as the mount arm — the
+        // watcher receives LocationQueryValue | LocationQueryValue[].
+        const first = Array.isArray(newQ) ? newQ[0] : newQ;
+        const q = typeof first === 'string' ? first : '';
         if (q !== query.value) {
             query.value = q;
             if (q.trim() !== '') {

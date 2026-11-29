@@ -617,3 +617,73 @@ describe('SearchPage — card actions reach the page (CU-089)', () => {
     w.unmount();
   });
 });
+
+// phlix-ui-pages-012 (Medium): vue-router types query values as
+// LocationQueryValue | LocationQueryValue[], and `/search?q=ab&q=cd` yields
+// route.query.q === ['ab','cd']. The blind casts silenced the compiler, then
+// q.trim() threw TypeError: q.trim is not a function — a hard mount crash in
+// onMounted and a dead watcher callback on back/forward. These pins hold the
+// house normalization (SettingsPage.vue queryTab idiom: first array element
+// wins, non-string falls back to ''). (c)/(d) are regression pins, green at
+// anchor by design; (a)/(b) are the red-drivers naming the defect arms.
+describe('SearchPage — repeated ?q= array normalization (phlix-ui-pages-012)', () => {
+  async function mountRaw(
+    query: Record<string, string | string[]>,
+  ): Promise<{ w: VueWrapper; router: Router }> {
+    const router = makeRouter();
+    await router.push({ path: '/app/search', query });
+    await router.isReady();
+    const w = mount(SearchPage, {
+      global: { plugins: [router], provide: { apiBase: '' } },
+    });
+    return { w, router };
+  }
+
+  it('mounts with q: ["ab","cd"] — no TypeError, the first value drives the search', async () => {
+    const fetchFn = stubFetch({ items: [media({ id: 'ab', name: 'Abcd' })] });
+    const { w } = await mountRaw({ q: ['ab', 'cd'] });
+    await flushPromises();
+    // Anchor: q.trim() threw inside onMounted before doSearch — the search
+    // never ran (0 fetch calls) and the grid never rendered.
+    expect(w.findComponent(MediaGrid).exists(), 'results grid rendered (search ran)').toBe(true);
+    expect(String(fetchFn.mock.calls[0][0])).toContain('q=ab');
+    expect((w.find('input[type="search"]').element as HTMLInputElement).value).toBe('ab');
+    w.unmount();
+  });
+
+  it('updates an array q through the route watcher while mounted — first value used', async () => {
+    const fetchFn = stubFetch({ items: [media({ id: 'xy', name: 'Xylo' })] });
+    const { w, router } = await mountRaw({ q: 'one' });
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    await router.replace({ path: '/app/search', query: { q: ['xy', 'zz'] } });
+    await flushPromises();
+    // Anchor: the watcher's blind cast made q an array, q.trim() threw, and
+    // doSearch never ran for the new value (still 1 call; input shows "xy,zz").
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(String(fetchFn.mock.calls[1][0])).toContain('q=xy');
+    expect((w.find('input[type="search"]').element as HTMLInputElement).value).toBe('xy');
+    w.unmount();
+  });
+
+  it('plain string q still prefills and searches (regression pin)', async () => {
+    const fetchFn = stubFetch({ items: [media({ id: 'pl', name: 'Plain' })] });
+    const { w } = await mountRaw({ q: 'plain' });
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(String(fetchFn.mock.calls[0][0])).toContain('q=plain');
+    expect((w.find('input[type="search"]').element as HTMLInputElement).value).toBe('plain');
+    w.unmount();
+  });
+
+  it('absent q stays an empty query — no search runs on mount (regression pin)', async () => {
+    const fetchFn = stubFetch();
+    const { w } = await mountRaw({});
+    await flushPromises();
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect((w.find('input[type="search"]').element as HTMLInputElement).value).toBe('');
+    expect(w.findComponent(EmptyState).props('title')).toBe('Search your library');
+    w.unmount();
+  });
+});

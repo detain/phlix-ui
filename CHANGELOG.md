@@ -8,6 +8,25 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-10)
+
+* phlix-ui-pages-012: `SearchPage` read `?q=` through a blind
+  `route.query.q as string | undefined` cast in both the `onMounted`
+  pre-fill and the URL-query watcher. vue-router types query values as
+  `LocationQueryValue | LocationQueryValue[]`, so `/search?q=ab&q=cd`
+  yields `['ab','cd']`; the cast only silenced the compiler and the
+  following `q.trim()` threw `TypeError: q.trim is not a function`,
+  crashing the mount. Cure: the house normalization idiom
+  (`Array.isArray(raw) ? raw[0] : raw` with a `typeof first ===
+  'string' ? first : ''` fallback) at both sites, per the
+  `SettingsPage.vue` `queryTab` discipline — plain-string and absent-
+  `q` behavior is unchanged, and the downstream `q.trim()` comparisons
+  are now type-safe on a guaranteed string. Pinned by a `SearchPage —
+  repeated ?q= array normalization (phlix-ui-pages-012)` describe:
+  mount with an array query and live navigation into an array query
+  through the watcher (both red-first at the anchor with the exact
+  `q.trim` TypeError), plus plain-string and no-`q` regression pins.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-04)
 
 * phlix-ui-design-004: `HelpPopover` mounted its focus trap with the trap's
