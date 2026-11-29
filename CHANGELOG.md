@@ -53,8 +53,10 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   the cited patterns are extinct at the cited sites; a remaining
   `as HTMLElement | undefined` at `pages/ConnectPage.vue:105` and the
   `as MediaItem | null` read-sides in `PlayerPage.test.ts` sit outside this
-  step's sites and locks (reported, untouched). Measured dist churn: 619
-  files byte-held, 272 renamed + 8 in-place (index/player bundles) — the
+  step's sites and locks (reported, untouched). Measured dist churn —
+  r1 correction, within this section only (player-053 precedent): of the
+  891 tip files, 619 carry an anchor-era name — 611 byte-held, 8 changed
+  in place (the index/player bundles) — and 272 are rename churn — the
   full data-v scope-id rehash cascade of six SFC script edits; the anchor
   control build reproduced the committed dist with zero drift across all 891
   files, attributing every moved byte to this change (S-22 control-churn
