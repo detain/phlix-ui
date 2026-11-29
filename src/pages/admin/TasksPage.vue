@@ -206,6 +206,24 @@ const jobsError = ref<string | null>(null);
 const POLL_INTERVAL_MS = 5000;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+// phlix-ui-admin-045 — hidden tabs must not burn watch-timers; the
+// visibilitychange wrapper further down pauses and resumes through the same
+// syncPolling()/stopPolling() pair the rest of this card uses (donor:
+// LogsPage.vue handleVisibilityChange).
+//
+// phlix-ui-admin-049 — a failed background poll must NOT blank the loaded
+// table nor hammer a failing endpoint. Borrowed from the admin-09/admin-14
+// failureStreak idiom (LibrariesPage/MetricsPage): consecutive background
+// failures accumulate, any success resets the streak, and while the streak
+// is below the strike limit the fast 5 s interval yields to a slower one-shot
+// re-probe. Reaching the limit stops background watching — sticky — but a
+// manual Refresh/Retry click bypasses the ladder, always fires immediately,
+// and restarts it on success.
+const POLL_FAILURE_STRIKE_LIMIT = 3;
+const POLL_FAILURE_RETRY_MS = 10_000;
+let failureStreak = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
 function hasActiveJob(): boolean {
   return jobs.value.some((j) => j.status === 'queued' || j.status === 'running');
 }
@@ -230,16 +248,52 @@ function syncPolling(): void {
   stopPolling();
 }
 
-async function refreshJobs(): Promise<void> {
+/**
+ * Pull the job table. `manual` marks user-initiated calls (Refresh / Retry):
+ * those never count against the failure streak and always fire immediately,
+ * so a stalled backoff ladder cannot swallow a deliberate click.
+ */
+async function refreshJobs(manual = false): Promise<void> {
   jobsError.value = null;
   try {
     jobs.value = await api.listJobs({ limit: 20 });
+    failureStreak = 0;
+    clearRetry();
   } catch (e) {
     jobsError.value = errMessage(e, 'Failed to load maintenance jobs.');
+    if (!manual) {
+      failureStreak += 1;
+    }
   } finally {
     jobsLoading.value = false;
-    syncPolling();
+    if (jobsError.value === null) {
+      syncPolling();
+    } else {
+      // phlix-ui-admin-049: drop the fast interval on failure and re-probe
+      // slowly while a job is still in flight, instead of hammering.
+      stopPolling();
+      if (hasActiveJob() && failureStreak < POLL_FAILURE_STRIKE_LIMIT) {
+        armRetry();
+      }
+    }
   }
+}
+
+function clearRetry(): void {
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function armRetry(): void {
+  if (retryTimer !== null) {
+    return;
+  }
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void refreshJobs();
+  }, POLL_FAILURE_RETRY_MS);
 }
 
 /** Put a job the server just handed back at the head of the table, de-duplicated by id. */
@@ -430,12 +484,35 @@ function jobTone(status: MaintenanceJob['status']): 'neutral' | 'info' | 'succes
   return 'neutral';
 }
 
+/** phlix-ui-admin-045: background tabs stop polling; returning re-arms it. */
+function handleVisibilityChange(): void {
+  if (document.hidden) {
+    stopPolling();
+    clearRetry();
+    return;
+  }
+  if (failureStreak === 0) {
+    syncPolling();
+  } else if (failureStreak < POLL_FAILURE_STRIKE_LIMIT && hasActiveJob()) {
+    armRetry();
+  }
+}
+
 onMounted(() => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
   void loadCatalogue();
   void refreshJobs();
 });
 
-onBeforeUnmount(stopPolling);
+onBeforeUnmount(() => {
+  stopPolling();
+  clearRetry();
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }
+});
 </script>
 
 <template>
@@ -447,7 +524,7 @@ onBeforeUnmount(stopPolling);
         size="sm"
         left-icon="refresh"
         :loading="jobsLoading"
-        @click="refreshJobs"
+        @click="refreshJobs(true)"
       >
         Refresh jobs
       </Button>
@@ -588,37 +665,45 @@ onBeforeUnmount(stopPolling);
           <h3 class="admin-tasks__card-title">Recent jobs</h3>
         </div>
         <div v-if="jobsLoading" class="admin-tasks__skel"><Skeleton variant="text" :lines="3" /></div>
-        <EmptyState
-          v-else-if="jobsError"
-          icon="alert"
-          title="Couldn’t load maintenance jobs"
-          :description="jobsError"
-        >
-          <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="refreshJobs">Retry jobs</Button>
-          </template>
-        </EmptyState>
-        <p v-else-if="jobs.length === 0" class="admin-tasks__desc">No maintenance jobs yet.</p>
-        <table v-else class="admin-tasks__table" aria-label="Recent maintenance jobs">
-          <thead>
-            <tr>
-              <th scope="col">Task</th>
-              <th scope="col">Status</th>
-              <th scope="col">Queued</th>
-              <th scope="col">Finished</th>
-              <th scope="col">Error</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="job in jobs" :key="job.id">
-              <td>{{ job.task }}</td>
-              <td><Badge :tone="jobTone(job.status)">{{ job.status }}</Badge></td>
-              <td class="admin-tasks__date">{{ job.queued_at ?? '—' }}</td>
-              <td class="admin-tasks__date">{{ job.completed_at ?? '—' }}</td>
-              <td class="admin-tasks__err">{{ job.error ?? '' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-else-if="jobs.length === 0">
+          <EmptyState
+            v-if="jobsError"
+            icon="alert"
+            title="Couldn’t load maintenance jobs"
+            :description="jobsError"
+          >
+            <template #actions>
+              <Button variant="solid" size="sm" left-icon="rewind" @click="refreshJobs(true)">Retry jobs</Button>
+            </template>
+          </EmptyState>
+          <p v-else class="admin-tasks__desc">No maintenance jobs yet.</p>
+        </template>
+        <!-- phlix-ui-admin-049: once the table has data, a transient poll
+             failure keeps it on screen and is disclosed inline instead of
+             replacing the whole card with the error state. -->
+        <template v-else>
+          <p v-if="jobsError" class="admin-tasks__poll-failure" role="alert">{{ jobsError }}</p>
+          <table class="admin-tasks__table" aria-label="Recent maintenance jobs">
+            <thead>
+              <tr>
+                <th scope="col">Task</th>
+                <th scope="col">Status</th>
+                <th scope="col">Queued</th>
+                <th scope="col">Finished</th>
+                <th scope="col">Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="job in jobs" :key="job.id">
+                <td>{{ job.task }}</td>
+                <td><Badge :tone="jobTone(job.status)">{{ job.status }}</Badge></td>
+                <td class="admin-tasks__date">{{ job.queued_at ?? '—' }}</td>
+                <td class="admin-tasks__date">{{ job.completed_at ?? '—' }}</td>
+                <td class="admin-tasks__err">{{ job.error ?? '' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
       </div>
     </section>
 
@@ -952,5 +1037,17 @@ onBeforeUnmount(stopPolling);
 }
 .admin-tasks__err {
   color: var(--error, var(--text-muted));
+}
+/* phlix-ui-admin-049 — inline poll-failure banner: the loaded table stays
+ * visible and a failed background refresh is disclosed here (the SettingsPage
+ * restart-banner idiom, error tokens instead of warning). */
+.admin-tasks__poll-failure {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--error-soft, rgba(220, 38, 38, 0.08));
+  border: 1px solid var(--error-border, rgba(220, 38, 38, 0.3));
+  color: var(--error, var(--text));
+  font-size: var(--text-sm);
 }
 </style>

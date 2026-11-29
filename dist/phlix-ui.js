@@ -1869,7 +1869,7 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "tasks",
 	label: "Tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-BlsrPWbc.js")
+	component: () => import("./TasksPage-Bf4pCMdN.js")
 }, us = {
 	name: "admin-transcoding",
 	path: "transcoding",

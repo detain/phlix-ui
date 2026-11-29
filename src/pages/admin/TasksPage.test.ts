@@ -702,3 +702,160 @@ describe('Admin TasksPage — polling an in-flight job', () => {
     expect(paths(get)).toEqual([]);
   });
 });
+
+// ── S-ui-admin-25 (phlix-ui-admin-045 + phlix-ui-admin-049) ─────────────────
+// Pins for the hidden-tab pause and the poll-failure ladder: a background
+// fetch that fails must keep the loaded table (inline banner only), repeated
+// background failures must slow down and go sticky, and a manual click must
+// always fire immediately and restart the ladder.
+describe('Admin TasksPage — poll-failure tolerance + hidden-tab pause (phlix-ui-admin-045/049)', () => {
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).hidden;
+  });
+
+  function setDocHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  function jobsThrower(get: ReturnType<typeof vi.fn>) {
+    get.mockImplementation(async (endpoint: string) => {
+      if (endpoint === JOBS_PATH) throw new ApiError('jobs table is missing', 500);
+      return { success: true, data: catalogue };
+    });
+  }
+
+  function jobsSuccessRunning(get: ReturnType<typeof vi.fn>) {
+    get.mockImplementation(async (endpoint: string) => {
+      if (endpoint === JOBS_PATH) return { success: true, data: [{ ...queuedJob, status: 'running' }] };
+      return { success: true, data: catalogue };
+    });
+  }
+
+  it('phlix-ui-admin-045: a hidden tab stops the 5s poll; becoming visible resumes it while a job is active', async () => {
+    vi.useFakeTimers();
+    const { client, get } = makeClient({ jobs: [{ ...queuedJob, status: 'running' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    (get as unknown as ReturnType<typeof vi.fn>).mockClear();
+
+    setDocHidden(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flushPromises();
+    expect(paths(get)).toEqual([]);
+
+    setDocHidden(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(paths(get)).toEqual([JOBS_PATH]);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-049: a transient background failure keeps the table and shows the inline banner instead of the full-card error state', async () => {
+    vi.useFakeTimers();
+    const { client, get } = makeClient({ jobs: [{ ...queuedJob, status: 'running' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('table').exists()).toBe(true);
+
+    jobsThrower(get as unknown as ReturnType<typeof vi.fn>);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+
+    expect(w.find('table').exists()).toBe(true);
+    expect(w.findAll('tbody tr')).toHaveLength(1);
+    const banner = w.find('.admin-tasks__poll-failure');
+    expect(banner.exists()).toBe(true);
+    expect(banner.text()).toBe('jobs table is missing');
+    expect(banner.attributes('role')).toBe('alert');
+    expect(w.text()).not.toContain('Retry jobs');
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-049: the first background failure swaps the fast interval for one slower 10s re-probe (no double-ticking)', async () => {
+    vi.useFakeTimers();
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const { client, get } = makeClient({ jobs: [{ ...queuedJob, status: 'running' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    (get as unknown as ReturnType<typeof vi.fn>).mockClear();
+    const slowArms = () => setTimeoutSpy.mock.calls.filter((c) => c[1] === 10_000).length;
+    expect(slowArms()).toBe(0);
+    expect(setIntervalSpy.mock.calls.filter((c) => c[1] === 5000).length).toBe(1);
+
+    jobsThrower(get as unknown as ReturnType<typeof vi.fn>);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(slowArms()).toBe(1);
+
+    // The fast 5s interval is gone: 6 s later (t=11s) nothing must have fired,
+    // and the ladder re-probe must be the only next fetch (t=15s).
+    (get as unknown as ReturnType<typeof vi.fn>).mockClear();
+    await vi.advanceTimersByTimeAsync(6000);
+    await flushPromises();
+    expect(paths(get)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(paths(get)).toEqual([JOBS_PATH]);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-049: a manual Refresh fires instantly, clears the pending ladder, and restores fast polling on success', async () => {
+    vi.useFakeTimers();
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const { client, get } = makeClient({ jobs: [{ ...queuedJob, status: 'running' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    const slowArms = () => setTimeoutSpy.mock.calls.filter((c) => c[1] === 10_000).length;
+
+    jobsThrower(get as unknown as ReturnType<typeof vi.fn>);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(slowArms()).toBe(1);
+    (get as unknown as ReturnType<typeof vi.fn>).mockClear();
+
+    jobsSuccessRunning(get as unknown as ReturnType<typeof vi.fn>);
+    await findBtn(w, 'Refresh jobs')!.trigger('click');
+    await flushPromises();
+    expect(paths(get)).toEqual([JOBS_PATH]);
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    expect(w.find('table').exists()).toBe(true);
+
+    // If the one-shot ladder timer had leaked past clearRetry(), this window
+    // would show 6 fetches (one-shot at t=15s) instead of 5 (manual + 4 ticks).
+    await vi.advanceTimersByTimeAsync(20_000);
+    await flushPromises();
+    expect(paths(get)).toHaveLength(5);
+    w.unmount();
+  });
+
+  it('phlix-ui-admin-049: three consecutive background failures go sticky — no timers left; a manual click restarts everything', async () => {
+    vi.useFakeTimers();
+    const { client, get } = makeClient({ jobs: [{ ...queuedJob, status: 'running' }] });
+    const w = mountPage(client);
+    await flushPromises();
+
+    jobsThrower(get as unknown as ReturnType<typeof vi.fn>);
+    // Strikes land at t=5s, t=15s, t=25s; the third reaches the limit.
+    await vi.advanceTimersByTimeAsync(25_000);
+    await flushPromises();
+    (get as unknown as ReturnType<typeof vi.fn>).mockClear();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flushPromises();
+    expect(paths(get)).toEqual([]);
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(true);
+    expect(w.find('table').exists()).toBe(true);
+
+    jobsSuccessRunning(get as unknown as ReturnType<typeof vi.fn>);
+    await findBtn(w, 'Refresh jobs')!.trigger('click');
+    await flushPromises();
+    expect(paths(get)).toEqual([JOBS_PATH]);
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(paths(get)).toHaveLength(2);
+    w.unmount();
+  });
+});
