@@ -8,6 +8,47 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-27)
+
+* phlix-ui-admin-041 (LOW): `CastDevicesPage` fetched transport state only
+  on device selection; the optimistic patches applied after play, pause,
+  stop and seek were never reconciled, so a device changed independently
+  (remote, TV-side) left the panel showing a stale guess indefinitely.
+  Cure: new module-scope `reconcileTransport(tabId, deviceId)` silently
+  re-reads the SAME status endpoints (`api.getCastStatus` /
+  `api.getAirPlayStatus`, same tab-branch and normalization mapping as
+  `fetchTransportState`) and is fired (`void`) after each successful
+  optimistic transport patch at all four sites. It never touches
+  `loadingTransport` and never nulls `transportState` first — no spinner,
+  no blank flicker while the re-read is in flight — and on failure it
+  swallows silently: the optimistic patch stays displayed and the action's
+  own catch remains the sole toast owner (no double-toasting).
+  Selection behavior is unchanged (`fetchTransportState`'s blank-and-load
+  on select keeps its existing pins), and the optimistic patches
+  themselves are kept — immediate feedback, truth converges after.
+* Tests: one new describe (`CastDevicesPage — optimistic patch
+  reconciliation (phlix-ui-admin-041)`) of 5 pins, pure-insert (zero
+  existing tests touched). Red-first over anchor source measured
+  4 failed | 35 passed (39): (a) play-success triggers a status re-read,
+  (b) panel converges to server truth when the device changed
+  independently, (c) reconciliation failure keeps the patch and emits no
+  extra toast (red-driver is the re-read count; the no-toast arm is
+  labelled characterization), (d) reconciles silently — no spinner or
+  blank panel mid-flight. Pin (e), selection-time fetch still blanks to
+  loading, is green-at-anchor and labelled an accumulation guard. The
+  shared `makeClient` default cast-status became action-aware (tracks the
+  last play/pause/stop/seek POST): mock fidelity required now that the
+  panel reconciles — one existing pause→play pin had been encoding the
+  never-reconciled stale patch; no existing assertion was changed.
+* Teeth (clone-only): removing the four reconcile call sites convicted
+  exactly (a)-(d) (4 failed | 35 passed); swapping the helper for a naive
+  loud refetch through `fetchTransportState` convicted (c)+(d) (2 failed |
+  37 passed — patch blanked to the select-a-device panel, spinner shown
+  mid-flight); stripping the silent catch surfaced the rejection as an
+  unhandled error (RC1, `Errors 1 error`). Restores revalidated 39 green
+  each arm. Zero new i18n keys; the admin page stays lazy (hash-named
+  chunk rename-pairs only) and `dist/player.js` is byte-identical.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-21)
 
 * phlix-ui-admin-022 (MEDIUM): `RemoteAccessPage` swallowed the hub's

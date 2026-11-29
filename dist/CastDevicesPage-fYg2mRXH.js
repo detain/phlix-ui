@@ -6,60 +6,60 @@ import { t as ee } from "./Badge-D7vacFbh.js";
 import { t as te } from "./PageHint-BNCNYCEq.js";
 import { t as a } from "./helpLinks-3xhEuW25.js";
 import { t as o } from "./Button-DTiNkl61.js";
-import { t as ne } from "./Slider-Bj5BaBUu.js";
-import { t as s } from "./Skeleton-DDhrDRE7.js";
-import { t as c } from "./EmptyState-DjfWh3kt.js";
-import { n as l, t as u } from "./Icon-55iG1rR7.js";
-import { Fragment as d, computed as f, createBlock as p, createCommentVNode as m, createElementBlock as h, createElementVNode as g, createTextVNode as _, createVNode as v, defineComponent as y, inject as re, normalizeClass as b, onMounted as ie, openBlock as x, ref as S, renderList as C, toDisplayString as w, unref as T, withCtx as E } from "vue";
+import { t as s } from "./Slider-Bj5BaBUu.js";
+import { t as c } from "./Skeleton-DDhrDRE7.js";
+import { t as l } from "./EmptyState-DjfWh3kt.js";
+import { n as u, t as d } from "./Icon-55iG1rR7.js";
+import { Fragment as f, computed as p, createBlock as m, createCommentVNode as h, createElementBlock as g, createElementVNode as _, createTextVNode as v, createVNode as y, defineComponent as b, inject as ne, normalizeClass as x, onMounted as re, openBlock as S, ref as C, renderList as w, toDisplayString as T, unref as E, withCtx as D } from "vue";
 // src/pages/admin/CastDevicesPage.vue?vue&type=script&setup=true&lang.ts
-var ae = {
+var ie = {
 	class: "admin-cast",
 	"aria-labelledby": "cast-heading"
-}, oe = [
+}, ae = [
 	"id",
 	"aria-selected",
 	"aria-controls",
 	"tabindex",
 	"onClick"
-], se = ["id", "aria-labelledby"], ce = { class: "admin-cast__subtitle" }, le = {
+], oe = ["id", "aria-labelledby"], se = { class: "admin-cast__subtitle" }, ce = {
 	key: 0,
 	class: "admin-cast__grid",
 	"aria-busy": "true"
-}, ue = {
+}, le = {
 	key: 3,
 	class: "admin-cast__grid",
 	role: "list"
-}, de = [
+}, ue = [
 	"aria-pressed",
 	"aria-label",
 	"onClick"
-], fe = {
+], de = {
 	class: "device-card__icon",
 	"aria-hidden": "true"
-}, pe = { class: "device-card__info" }, me = ["title"], he = ["title"], ge = {
+}, fe = { class: "device-card__info" }, pe = ["title"], me = ["title"], he = {
 	key: 4,
 	class: "admin-cast__session",
 	"aria-labelledby": "transport-heading"
-}, _e = {
+}, ge = {
 	key: 0,
 	class: "admin-cast__player",
 	"aria-live": "polite"
-}, ve = {
+}, _e = {
 	key: 1,
 	class: "admin-cast__player"
-}, ye = {
+}, ve = {
 	key: 2,
 	class: "admin-cast__player"
-}, be = { class: "admin-cast__nowplaying" }, xe = { class: "admin-cast__media" }, Se = { class: "admin-cast__note" }, Ce = { class: "admin-cast__muted" }, we = {
+}, ye = { class: "admin-cast__nowplaying" }, be = { class: "admin-cast__media" }, xe = { class: "admin-cast__note" }, Se = { class: "admin-cast__muted" }, Ce = {
 	key: 0,
 	class: "admin-cast__seek",
 	role: "group",
 	"aria-label": "Seek"
-}, D = { class: "admin-cast__time" }, O = { class: "admin-cast__time" }, k = { class: "admin-cast__buttons" }, A = /*#__PURE__*/ l(/* @__PURE__ */ y({
+}, we = { class: "admin-cast__time" }, O = { class: "admin-cast__time" }, k = { class: "admin-cast__buttons" }, A = /*#__PURE__*/ u(/* @__PURE__ */ b({
 	__name: "CastDevicesPage",
 	props: { client: {} },
-	setup(l) {
-		let y = [{
+	setup(u) {
+		let b = [{
 			id: "chromecast",
 			label: "Chromecast",
 			icon: "cast"
@@ -67,13 +67,13 @@ var ae = {
 			id: "airplay",
 			label: "AirPlay",
 			icon: "tv"
-		}], A = l, j = re("apiBase", ""), Te = f(() => typeof j == "string" ? j : j?.value ?? ""), M = new n(A.client ?? new t({ baseUrl: Te.value })), N = r();
+		}], A = u, j = ne("apiBase", ""), Te = p(() => typeof j == "string" ? j : j?.value ?? ""), M = new n(A.client ?? new t({ baseUrl: Te.value })), N = r();
 		function P(e) {
 			if (e === null) return "--:--";
 			let t = Math.floor(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60;
 			return n > 0 ? `${n}:${String(r).padStart(2, "0")}:${String(i).padStart(2, "0")}` : `${r}:${String(i).padStart(2, "0")}`;
 		}
-		let F = S("chromecast"), I = S(null), L = S([]), R = S([]), z = S(!0), B = S(!0), V = S(null), H = S(null), U = S(null), W = S(null), G = S(!1), K = S(!1), q = f(() => F.value === "chromecast" ? L.value : R.value), Ee = f(() => F.value === "chromecast" ? z.value : B.value), J = f(() => F.value === "chromecast" ? V.value : H.value), Y = f(() => y.find((e) => e.id === F.value)?.label ?? ""), De = f(() => y.find((e) => e.id === F.value)?.icon ?? "cast"), Oe = f(() => F.value === "chromecast"), ke = f(() => q.value.find((e) => e.device_id === U.value)?.name ?? "");
+		let F = C("chromecast"), I = C(null), L = C([]), R = C([]), z = C(!0), B = C(!0), V = C(null), H = C(null), U = C(null), W = C(null), G = C(!1), K = C(!1), q = p(() => F.value === "chromecast" ? L.value : R.value), Ee = p(() => F.value === "chromecast" ? z.value : B.value), J = p(() => F.value === "chromecast" ? V.value : H.value), Y = p(() => b.find((e) => e.id === F.value)?.label ?? ""), De = p(() => b.find((e) => e.id === F.value)?.icon ?? "cast"), Oe = p(() => F.value === "chromecast"), ke = p(() => q.value.find((e) => e.device_id === U.value)?.name ?? "");
 		async function X() {
 			z.value = !0, V.value = null;
 			try {
@@ -125,20 +125,43 @@ var ae = {
 				G.value = !1;
 			}
 		}
-		function Q(e) {
+		async function Q(e, t) {
+			try {
+				if (e === "chromecast") {
+					let e = await M.getCastStatus(t);
+					W.value = {
+						isPlaying: e.transport_state === "PLAYING",
+						position: e.position_seconds,
+						duration: e.duration_seconds,
+						mediaTitle: e.media_title,
+						deviceId: e.device_id
+					};
+				} else {
+					let e = await M.getAirPlayStatus(t);
+					W.value = {
+						isPlaying: e.transport_state === "PLAYING",
+						position: null,
+						duration: null,
+						mediaTitle: e.media_title,
+						deviceId: e.device_id
+					};
+				}
+			} catch {}
+		}
+		function Me(e) {
 			U.value = e, je(F.value, e);
 		}
 		function $(e) {
 			e !== F.value && (F.value = e, U.value = null, W.value = null);
 		}
-		function Me(e) {
+		function Ne(e) {
 			I.value?.querySelectorAll("[role=\"tab\"]")[e]?.focus();
 		}
-		function Ne(e) {
-			let t = y.map((e) => ({
+		function Pe(e) {
+			let t = b.map((e) => ({
 				value: e.id,
 				label: e.label
-			})), n = y.findIndex((e) => e.id === F.value), r;
+			})), n = b.findIndex((e) => e.id === F.value), r;
 			switch (e.key) {
 				case "ArrowRight":
 				case "ArrowDown":
@@ -156,9 +179,9 @@ var ae = {
 					break;
 				default: return;
 			}
-			r >= 0 && (e.preventDefault(), $(y[r].id), Me(r));
+			r >= 0 && (e.preventDefault(), $(b[r].id), Ne(r));
 		}
-		async function Pe() {
+		async function Fe() {
 			let t = U.value;
 			if (t) {
 				K.value = !0;
@@ -171,7 +194,7 @@ var ae = {
 					W.value &&= {
 						...W.value,
 						isPlaying: !0
-					};
+					}, Q(F.value, t);
 				} catch (t) {
 					N.error(e(t, "Play failed."));
 				} finally {
@@ -179,7 +202,7 @@ var ae = {
 				}
 			}
 		}
-		async function Fe() {
+		async function Ie() {
 			let t = U.value;
 			if (t) {
 				K.value = !0;
@@ -192,7 +215,7 @@ var ae = {
 					W.value &&= {
 						...W.value,
 						isPlaying: !1
-					};
+					}, Q(F.value, t);
 				} catch (t) {
 					N.error(e(t, "Pause failed."));
 				} finally {
@@ -200,7 +223,7 @@ var ae = {
 				}
 			}
 		}
-		async function Ie() {
+		async function Le() {
 			let t = U.value;
 			if (t) {
 				K.value = !0;
@@ -214,7 +237,7 @@ var ae = {
 						...W.value,
 						isPlaying: !1,
 						position: null
-					};
+					}, Q(F.value, t);
 				} catch (t) {
 					N.error(e(t, "Stop failed."));
 				} finally {
@@ -222,7 +245,7 @@ var ae = {
 				}
 			}
 		}
-		async function Le(t) {
+		async function Re(t) {
 			let n = U.value;
 			if (n && F.value === "chromecast") {
 				K.value = !0;
@@ -235,7 +258,7 @@ var ae = {
 					W.value &&= {
 						...W.value,
 						position: t
-					};
+					}, Q(F.value, n);
 				} catch (t) {
 					N.error(e(t, "Seek failed."));
 				} finally {
@@ -243,40 +266,40 @@ var ae = {
 				}
 			}
 		}
-		return ie(() => {
+		return re(() => {
 			X(), Z();
-		}), (e, t) => (x(), h("section", ae, [
-			t[8] ||= g("header", { class: "admin-cast__head" }, [g("h1", {
+		}), (e, t) => (S(), g("section", ie, [
+			t[8] ||= _("header", { class: "admin-cast__head" }, [_("h1", {
 				id: "cast-heading",
 				class: "admin-cast__title"
 			}, "Cast Devices")], -1),
-			v(te, {
-				links: T(a).cast.links,
-				details: T(a).cast.details
+			y(te, {
+				links: E(a).cast.links,
+				details: E(a).cast.details
 			}, {
-				default: E(() => [...t[0] ||= [
-					_(" See the ", -1),
-					g("strong", null, "Chromecast", -1),
-					_(" and ", -1),
-					g("strong", null, "AirPlay", -1),
-					_(" devices Phlix has found on your network and control what they're playing. Switch between the two with the tabs, click a device to select it, then use ", -1),
-					g("strong", null, "Play", -1),
-					_(", ", -1),
-					g("strong", null, "Pause", -1),
-					_(", and ", -1),
-					g("strong", null, "Stop", -1),
-					_(" to control it — for Chromecast you can also drag the position slider to seek. ", -1)
+				default: D(() => [...t[0] ||= [
+					v(" See the ", -1),
+					_("strong", null, "Chromecast", -1),
+					v(" and ", -1),
+					_("strong", null, "AirPlay", -1),
+					v(" devices Phlix has found on your network and control what they're playing. Switch between the two with the tabs, click a device to select it, then use ", -1),
+					_("strong", null, "Play", -1),
+					v(", ", -1),
+					_("strong", null, "Pause", -1),
+					v(", and ", -1),
+					_("strong", null, "Stop", -1),
+					v(" to control it — for Chromecast you can also drag the position slider to seek. ", -1)
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			g("div", {
+			_("div", {
 				ref_key: "tablistEl",
 				ref: I,
 				class: "admin-cast__tabs",
 				role: "tablist",
 				"aria-label": "Device type",
-				onKeydown: Ne
-			}, [(x(), h(d, null, C(y, (e) => g("button", {
+				onKeydown: Pe
+			}, [(S(), g(f, null, w(b, (e) => _("button", {
 				id: `cast-tab-${e.id}`,
 				key: e.id,
 				type: "button",
@@ -284,73 +307,73 @@ var ae = {
 				"aria-selected": F.value === e.id,
 				"aria-controls": `panel-${e.id}`,
 				tabindex: F.value === e.id ? 0 : -1,
-				class: b(["admin-cast__tab", { "admin-cast__tab--active": F.value === e.id }]),
+				class: x(["admin-cast__tab", { "admin-cast__tab--active": F.value === e.id }]),
 				onClick: (t) => $(e.id)
-			}, [v(u, {
+			}, [y(d, {
 				name: e.icon,
 				class: "admin-cast__tab-icon"
-			}, null, 8, ["name"]), _(" " + w(e.label), 1)], 10, oe)), 64))], 544),
-			g("div", {
+			}, null, 8, ["name"]), v(" " + T(e.label), 1)], 10, ae)), 64))], 544),
+			_("div", {
 				id: `panel-${F.value}`,
 				role: "tabpanel",
 				"aria-labelledby": `cast-tab-${F.value}`,
 				class: "admin-cast__panel"
 			}, [
-				g("h2", ce, w(Y.value) + " Devices", 1),
-				Ee.value ? (x(), h("div", le, [v(s, {
+				_("h2", se, T(Y.value) + " Devices", 1),
+				Ee.value ? (S(), g("div", ce, [y(c, {
 					variant: "rect",
 					height: "64px"
-				}), v(s, {
+				}), y(c, {
 					variant: "rect",
 					height: "64px"
-				})])) : J.value ? (x(), p(c, {
+				})])) : J.value ? (S(), m(l, {
 					key: 1,
 					icon: "alert",
 					title: `Couldn’t load ${Y.value} devices`,
 					description: J.value
 				}, {
-					actions: E(() => [v(o, {
+					actions: D(() => [y(o, {
 						variant: "solid",
 						size: "sm",
 						"left-icon": "rewind",
 						onClick: Ae
 					}, {
-						default: E(() => [...t[1] ||= [_("Retry", -1)]]),
+						default: D(() => [...t[1] ||= [v("Retry", -1)]]),
 						_: 1
 					})]),
 					_: 1
-				}, 8, ["title", "description"])) : q.value.length === 0 ? (x(), p(c, {
+				}, 8, ["title", "description"])) : q.value.length === 0 ? (S(), m(l, {
 					key: 2,
 					icon: "cast",
 					title: `No ${Y.value} devices discovered`,
 					description: "Devices appear here once they are discovered on your network."
-				}, null, 8, ["title"])) : (x(), h("ul", ue, [(x(!0), h(d, null, C(q.value, (e) => (x(), h("li", { key: e.device_id }, [g("button", {
+				}, null, 8, ["title"])) : (S(), g("ul", le, [(S(!0), g(f, null, w(q.value, (e) => (S(), g("li", { key: e.device_id }, [_("button", {
 					type: "button",
-					class: b(["device-card", { "device-card--selected": U.value === e.device_id }]),
+					class: x(["device-card", { "device-card--selected": U.value === e.device_id }]),
 					"aria-pressed": U.value === e.device_id,
 					"aria-label": `Select ${e.name}`,
-					onClick: (t) => Q(e.device_id)
-				}, [g("span", fe, [v(u, { name: De.value }, null, 8, ["name"])]), g("span", pe, [g("span", {
+					onClick: (t) => Me(e.device_id)
+				}, [_("span", de, [y(d, { name: De.value }, null, 8, ["name"])]), _("span", fe, [_("span", {
 					class: "device-card__name",
 					title: e.name
-				}, w(e.name), 9, me), g("span", {
+				}, T(e.name), 9, pe), _("span", {
 					class: "device-card__model",
 					title: `${e.model} - ${e.host}`
-				}, w(e.model), 9, he)])], 10, de)]))), 128))])),
-				U.value ? (x(), h("section", ge, [t[7] ||= g("h2", {
+				}, T(e.model), 9, me)])], 10, ue)]))), 128))])),
+				U.value ? (S(), g("section", he, [t[7] ||= _("h2", {
 					id: "transport-heading",
 					class: "admin-cast__subtitle"
-				}, "Playback Controls", -1), G.value ? (x(), h("div", _e, [...t[2] ||= [g("p", {
+				}, "Playback Controls", -1), G.value ? (S(), g("div", ge, [...t[2] ||= [_("p", {
 					role: "status",
 					class: "admin-cast__muted"
-				}, "Loading playback state.", -1)]])) : W.value ? (x(), h("div", ye, [
-					g("div", be, [g("p", xe, w(W.value.mediaTitle || "No media"), 1), g("p", Se, [v(ee, { tone: W.value.isPlaying ? "success" : "neutral" }, {
-						default: E(() => [_(w(W.value.isPlaying ? "Playing" : "Paused"), 1)]),
+				}, "Loading playback state.", -1)]])) : W.value ? (S(), g("div", ve, [
+					_("div", ye, [_("p", be, T(W.value.mediaTitle || "No media"), 1), _("p", xe, [y(ee, { tone: W.value.isPlaying ? "success" : "neutral" }, {
+						default: D(() => [v(T(W.value.isPlaying ? "Playing" : "Paused"), 1)]),
 						_: 1
-					}, 8, ["tone"]), g("span", Ce, "on " + w(ke.value), 1)])]),
-					Oe.value && W.value.duration !== null ? (x(), h("div", we, [
-						g("span", D, w(P(W.value.position)), 1),
-						v(ne, {
+					}, 8, ["tone"]), _("span", Se, "on " + T(ke.value), 1)])]),
+					Oe.value && W.value.duration !== null ? (S(), g("div", Ce, [
+						_("span", we, T(P(W.value.position)), 1),
+						y(s, {
 							"model-value": W.value.position ?? 0,
 							min: 0,
 							max: W.value.duration ?? 100,
@@ -359,51 +382,51 @@ var ae = {
 							label: "Seek position",
 							"format-value": P,
 							class: "admin-cast__slider",
-							onChange: Le
+							onChange: Re
 						}, null, 8, [
 							"model-value",
 							"max",
 							"disabled"
 						]),
-						g("span", O, w(P(W.value.duration)), 1)
-					])) : m("", !0),
-					g("div", k, [
-						v(o, {
+						_("span", O, T(P(W.value.duration)), 1)
+					])) : h("", !0),
+					_("div", k, [
+						y(o, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "play",
 							disabled: W.value.isPlaying || K.value,
-							onClick: Pe
+							onClick: Fe
 						}, {
-							default: E(() => [...t[4] ||= [_(" Play ", -1)]]),
+							default: D(() => [...t[4] ||= [v(" Play ", -1)]]),
 							_: 1
 						}, 8, ["disabled"]),
-						v(o, {
+						y(o, {
 							variant: "outline",
 							size: "sm",
 							"left-icon": "pause",
 							disabled: !W.value.isPlaying || K.value,
-							onClick: Fe
+							onClick: Ie
 						}, {
-							default: E(() => [...t[5] ||= [_(" Pause ", -1)]]),
+							default: D(() => [...t[5] ||= [v(" Pause ", -1)]]),
 							_: 1
 						}, 8, ["disabled"]),
-						v(o, {
+						y(o, {
 							variant: "outline",
 							size: "sm",
 							"left-icon": "x",
 							disabled: K.value,
-							onClick: Ie
+							onClick: Le
 						}, {
-							default: E(() => [...t[6] ||= [_(" Stop ", -1)]]),
+							default: D(() => [...t[6] ||= [v(" Stop ", -1)]]),
 							_: 1
 						}, 8, ["disabled"])
 					])
-				])) : (x(), h("div", ve, [...t[3] ||= [g("p", { class: "admin-cast__muted" }, "Select a device to view playback controls.", -1)]]))])) : m("", !0)
-			], 8, se)
+				])) : (S(), g("div", _e, [...t[3] ||= [_("p", { class: "admin-cast__muted" }, "Select a device to view playback controls.", -1)]]))])) : h("", !0)
+			], 8, oe)
 		]));
 	}
-}), [["__scopeId", "data-v-5eb8e287"]]);
+}), [["__scopeId", "data-v-965a5370"]]);
 export { A as default };
 
-//# sourceMappingURL=CastDevicesPage-BG8a_Bcq.js.map
+//# sourceMappingURL=CastDevicesPage-fYg2mRXH.js.map

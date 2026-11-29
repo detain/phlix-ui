@@ -41,24 +41,40 @@ interface Overrides {
 }
 
 function makeClient(over: Overrides = {}) {
+  const post = over.post ?? vi.fn(async () => ({ success: true }));
+  // Mock fidelity (S-ui-admin-27): with silent reconciliation after each
+  // optimistic patch, a STATELESS status mock would contradict the device's
+  // own actions (pause succeeds, then the reconcile re-read claims PLAYING).
+  // The default cast status therefore tracks the last transport action posted
+  // (play/seek -> PLAYING, pause -> PAUSED, stop -> IDLE); selection-time
+  // state (no action yet) stays PLAYING, exactly as before. Tests that pin a
+  // fixed transport truth (reconciliation arms) pass `castStatus` explicitly.
+  const lastCastAction = (): string | null => {
+    const calls = (post as ReturnType<typeof vi.fn>).mock.calls;
+    for (let i = calls.length - 1; i >= 0; i--) {
+      const m = /\/api\/v1\/cast\/devices\/[^/]+\/(play|pause|stop|seek)$/.exec(String(calls[i]?.[0]));
+      if (m?.[1]) return m[1];
+    }
+    return null;
+  };
   const get = vi.fn(async (endpoint: string) => {
     if (endpoint === '/api/v1/cast/devices') return { devices: over.cast ?? [castDevice] };
     if (endpoint === '/api/v1/airplay/devices') return { devices: over.airplay ?? [airplayDevice] };
     if (/\/api\/v1\/cast\/devices\/.+\/status$/.test(endpoint)) {
-      return (
-        over.castStatus ?? {
-          device_id: 'cast-1',
-          state: 'PLAYING',
-          media_status: { media_title: 'Movie', position_seconds: 30, duration_seconds: 120 },
-        }
-      );
+      if (over.castStatus) return over.castStatus;
+      const action = lastCastAction();
+      const state = action === 'pause' ? 'PAUSED' : action === 'stop' ? 'IDLE' : 'PLAYING';
+      return {
+        device_id: 'cast-1',
+        state,
+        media_status: { media_title: 'Movie', position_seconds: 30, duration_seconds: 120 },
+      };
     }
     if (/\/api\/v1\/airplay\/devices\/.+\/status$/.test(endpoint)) {
       return over.airplayStatus ?? { device_id: 'ap-1', media_title: 'Song', state: 'PAUSED' };
     }
     throw new Error(`unexpected GET ${endpoint}`);
   });
-  const post = over.post ?? vi.fn(async () => ({ success: true }));
   const client = { get, post } as unknown as ApiClient;
   return { client, get, post };
 }
@@ -602,6 +618,170 @@ describe('Admin CastDevicesPage — tab a11y (R6.5a.2)', () => {
     await list.trigger('keydown', { key: 'a' });
     await flushPromises();
     expect(w.findAll('[role="tab"]')[0]!.attributes('aria-selected')).toBe('true');
+    w.unmount();
+  });
+});
+
+describe('CastDevicesPage — optimistic patch reconciliation (phlix-ui-admin-041)', () => {
+  // phlix-ui-admin-041: every optimistic transport patch must be followed by a
+  // silent re-read of the device status so the panel converges to server truth
+  // instead of trusting the page's guess forever. Pins (a)-(d) are RED at the
+  // anchor commit 49b9c6cc (no reconciliation fetch exists there); pin (e) is
+  // GREEN at the anchor — a LOUD-LABELLED accumulation guard that locks the
+  // existing selection-time blank-and-load behavior against any future attempt
+  // to route reconciliation through fetchTransportState.
+  const pausedStatus = {
+    device_id: 'cast-1',
+    state: 'PAUSED',
+    media_status: { media_title: 'Movie', position_seconds: 10, duration_seconds: 120 },
+  };
+
+  function statusCalls(get: ReturnType<typeof vi.fn>): number {
+    return get.mock.calls.filter((c: unknown[]) => /\/status$/.test(String(c[0]))).length;
+  }
+
+  function deferred<T = Record<string, unknown>>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function selectCast(w: VueWrapper): Promise<void> {
+    // Mount-time GETs resolve immediately; selecting a device fires the
+    // selection-time status fetch (the FIRST /status call).
+    await w.find('.device-card').trigger('click');
+    await flushPromises();
+  }
+
+  it('re-reads device status from the server after a successful play patch', async () => {
+    const post = vi.fn(async () => ({ success: true }));
+    const { client, get } = makeClient({ castStatus: pausedStatus, post });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectCast(w);
+    expect(statusCalls(get)).toBe(1); // selection fetch only, at baseline
+    await findBtn(w, 'Play').trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/cast/devices/cast-1/play');
+    // The patch is followed by a reconciliation status fetch: exactly one more.
+    expect(statusCalls(get)).toBe(2);
+    w.unmount();
+  });
+
+  it('converges the panel to server truth when the device changed independently', async () => {
+    // Server reports PAUSED throughout; the page optimistically patched
+    // isPlaying:true after Play. Without reconciliation the stale guess wins.
+    const post = vi.fn(async () => ({ success: true }));
+    const { client } = makeClient({ castStatus: pausedStatus, post });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectCast(w);
+    expect(w.text()).toContain('Paused');
+    await findBtn(w, 'Play').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Paused');
+    expect(w.text()).not.toContain('Playing');
+    w.unmount();
+  });
+
+  it('keeps the optimistic patch when reconciliation fails, without an extra toast', async () => {
+    // 1st status call = selection (PAUSED), 2nd = reconciliation (fails).
+    let statusCount = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/cast/devices') return { devices: [castDevice] };
+      if (endpoint === '/api/v1/airplay/devices') return { devices: [] };
+      if (/\/api\/v1\/cast\/devices\/.+\/status$/.test(endpoint)) {
+        statusCount += 1;
+        if (statusCount === 2) throw new Error('reconcile boom');
+        return pausedStatus;
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async () => ({ success: true }));
+    const w = mountPage({ get, post } as unknown as ApiClient);
+    const toasts = useToastStore();
+    await flushPromises();
+    await selectCast(w);
+    expect(statusCount).toBe(1);
+    await findBtn(w, 'Play').trigger('click');
+    await flushPromises();
+    expect(statusCount).toBe(2); // red-driver at anchor: the fetch must happen
+    expect(w.text()).toContain('Playing'); // optimistic patch survives the failure
+    expect(w.text()).not.toContain('reconcile boom');
+    // Reconciliation is best-effort: its failure must not double-toast (the
+    // action itself succeeded, so zero error toasts are expected).
+    expect(toasts.toasts.filter((t) => t.tone === 'error')).toHaveLength(0);
+    w.unmount();
+  });
+
+  it('reconciles silently: no spinner or blank panel while the re-read is in flight', async () => {
+    const gate = deferred();
+    let statusCount = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/cast/devices') return { devices: [castDevice] };
+      if (endpoint === '/api/v1/airplay/devices') return { devices: [] };
+      if (/\/api\/v1\/cast\/devices\/.+\/status$/.test(endpoint)) {
+        statusCount += 1;
+        if (statusCount === 2) return gate.promise; // in-flight while we assert
+        return pausedStatus;
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async () => ({ success: true }));
+    const w = mountPage({ get, post } as unknown as ApiClient);
+    await flushPromises();
+    await selectCast(w);
+    await findBtn(w, 'Play').trigger('click');
+    await flushPromises();
+    expect(statusCount).toBe(2); // red-driver at anchor
+    // While reconciliation is in flight the optimistic patch stays on screen:
+    // no loading skeleton, no blank 'select a device' panel (the naive
+    // refetch-through-fetchTransportState arm would show one of these).
+    expect(w.text()).toContain('Playing');
+    expect(w.text()).not.toContain('Loading playback state.');
+    expect(w.text()).not.toContain('Select a device to view playback controls.');
+    gate.resolve({
+      device_id: 'cast-1',
+      state: 'PAUSED',
+      media_status: { media_title: 'Movie', position_seconds: 44, duration_seconds: 120 },
+    });
+    await flushPromises();
+    // And the resolved truth lands: server PAUSED @ 0:44 replaces the guess.
+    expect(w.text()).toContain('Paused');
+    expect(w.text()).toContain('0:44');
+    w.unmount();
+  });
+
+  it('selection-time status fetch still blanks to the loading state (phlix-ui-admin-041 accumulation guard)', async () => {
+    // LOUD LABEL: this pin was GREEN at anchor 49b9c6cc — it characterizes the
+    // EXISTING selection behavior (blank + 'Loading playback state.' while the
+    // first fetch is in flight) and exists to prove the cure did NOT route
+    // through fetchTransportState and did NOT weaken those existing pins.
+    const gate = deferred();
+    let statusCount = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/cast/devices') return { devices: [castDevice] };
+      if (endpoint === '/api/v1/airplay/devices') return { devices: [] };
+      if (/\/api\/v1\/cast\/devices\/.+\/status$/.test(endpoint)) {
+        statusCount += 1;
+        return gate.promise;
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const w = mountPage({ get, post: vi.fn(async () => ({ success: true })) } as unknown as ApiClient);
+    await flushPromises();
+    await w.find('.device-card').trigger('click');
+    await flushPromises();
+    expect(statusCount).toBe(1);
+    expect(w.text()).toContain('Loading playback state.');
+    gate.resolve(pausedStatus);
+    await flushPromises();
+    expect(w.text()).toContain('Paused');
+    expect(w.text()).not.toContain('Loading playback state.');
     w.unmount();
   });
 });

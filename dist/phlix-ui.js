@@ -1792,7 +1792,7 @@ var Eo = /*#__PURE__*/ y(/* @__PURE__ */ W({
 	path: "cast-devices",
 	label: "Cast Devices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-BG8a_Bcq.js")
+	component: () => import("./CastDevicesPage-fYg2mRXH.js")
 }, Jo = {
 	name: "admin-dlna",
 	path: "dlna",

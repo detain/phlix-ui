@@ -14,7 +14,8 @@
  *   - AirPlay:    play (resume), pause, stop  (no seek)
  *
  * Device lists load on mount; selecting a device fetches its status; every
- * transport action optimistically updates the panel. Errors surface as toasts;
+ * transport action optimistically updates the panel and then silently
+ * reconciles it with the server (phlix-ui-admin-041). Errors surface as toasts;
  * loading uses Skeleton, empty uses EmptyState. The React Roku/DLNA tabs are out
  * of scope for this step (DLNA is RA.9); only the Chromecast + AirPlay
  * transports backed by `AdminCastApi` are ported here.
@@ -191,6 +192,48 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
   }
 }
 
+/**
+ * phlix-ui-admin-041 — best-effort reconciliation of `transportState` with the
+ * server after an optimistic transport patch. Selection is the ONLY path that
+ * calls `fetchTransportState`, so without this re-read the panel trusts the
+ * page's own guess forever: a device paused/played/stopped independently (or an
+ * action that did not actually take) leaves the display out of sync with the
+ * transport indefinitely.
+ *
+ * Deliberately SILENT, unlike `fetchTransportState`: it never sets
+ * `loadingTransport` and never nulls the current `transportState` first, so the
+ * optimistic patch stays on screen while the truth is in flight (a naive
+ * refetch would blank the panel on every button press). On failure it catches
+ * quietly and keeps the optimistic value — error toasts belong to the transport
+ * action's own catch arm, so re-toasting here would double-report one action.
+ */
+async function reconcileTransport(tabId: TabId, deviceId: string): Promise<void> {
+  try {
+    if (tabId === 'chromecast') {
+      const state = await api.getCastStatus(deviceId);
+      transportState.value = {
+        isPlaying: state.transport_state === 'PLAYING',
+        position: state.position_seconds,
+        duration: state.duration_seconds,
+        mediaTitle: state.media_title,
+        deviceId: state.device_id,
+      };
+    } else {
+      const state = await api.getAirPlayStatus(deviceId);
+      transportState.value = {
+        isPlaying: state.transport_state === 'PLAYING',
+        position: null,
+        duration: null,
+        mediaTitle: state.media_title,
+        deviceId: state.device_id,
+      };
+    }
+  } catch {
+    // Reconciliation is best-effort (see docblock): on failure the optimistic
+    // patch remains displayed and no toast is emitted here.
+  }
+}
+
 function handleSelectDevice(deviceId: string): void {
   selectedDeviceId.value = deviceId;
   void fetchTransportState(activeTab.value, deviceId);
@@ -251,6 +294,7 @@ async function handlePlay(): Promise<void> {
       return;
     }
     if (transportState.value) transportState.value = { ...transportState.value, isPlaying: true };
+    void reconcileTransport(activeTab.value, id);
   } catch (e) {
     toasts.error(errMessage(e, 'Play failed.'));
   } finally {
@@ -270,6 +314,7 @@ async function handlePause(): Promise<void> {
       return;
     }
     if (transportState.value) transportState.value = { ...transportState.value, isPlaying: false };
+    void reconcileTransport(activeTab.value, id);
   } catch (e) {
     toasts.error(errMessage(e, 'Pause failed.'));
   } finally {
@@ -291,6 +336,7 @@ async function handleStop(): Promise<void> {
     if (transportState.value) {
       transportState.value = { ...transportState.value, isPlaying: false, position: null };
     }
+    void reconcileTransport(activeTab.value, id);
   } catch (e) {
     toasts.error(errMessage(e, 'Stop failed.'));
   } finally {
@@ -309,6 +355,7 @@ async function handleSeek(position: number): Promise<void> {
       return;
     }
     if (transportState.value) transportState.value = { ...transportState.value, position };
+    void reconcileTransport(activeTab.value, id);
   } catch (e) {
     toasts.error(errMessage(e, 'Seek failed.'));
   } finally {
