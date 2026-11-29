@@ -16,6 +16,16 @@ import { useMessages } from '../../composables/useMessages';
 export type SpinnerSize = 'xs' | 'sm' | 'md';
 const SIZE_MAP: Record<SpinnerSize, string> = { xs: '0.75rem', sm: '1rem', md: '1.5rem' };
 
+/**
+ * design-040: the runtime check the old `(SIZE_MAP as Record<string, string>)`
+ * cast claimed to guarantee — an OWN map key. `hasOwnProperty` (not `in`) so
+ * inherited names like `toString`/`constructor` fall to pass-through instead
+ * of indexing through the prototype chain.
+ */
+function isSpinnerSize(size: string): size is SpinnerSize {
+  return Object.prototype.hasOwnProperty.call(SIZE_MAP, size);
+}
+
 const props = defineProps<{ size?: SpinnerSize | number | (string & {}); label?: string }>();
 const { t } = useMessages();
 const sizeValue = computed(() =>
@@ -23,7 +33,9 @@ const sizeValue = computed(() =>
     ? undefined
     : typeof props.size === 'number'
       ? `${props.size}px`
-      : (SIZE_MAP as Record<string, string>)[props.size] ?? props.size,
+      : isSpinnerSize(props.size)
+        ? SIZE_MAP[props.size]
+        : props.size,
 );
 </script>
 

@@ -101,6 +101,29 @@ describe('Button', () => {
     w.unmount();
     form.remove();
   });
+
+  it('passes through a submit event that carries no submitter at all (design-040 shape narrowing)', async () => {
+    // The old guard cast `event as SubmitEvent` first: on a synthetic plain
+    // `Event('submit')` — no submitter property — the cast made it read
+    // `undefined !== us` and fall through. The fall-through is right (only
+    // submissions THIS button originates are ours to block); the new guard
+    // reaches the same decision by shape-testing `submitter` instead of
+    // assuming the property exists. This pin locks the observable outcome
+    // across the narrowing (EXPECTED-PASS at the pre-change shape too).
+    const form = document.createElement('form');
+    document.body.appendChild(form);
+    const w = mount(Button, { props: { type: 'submit', loading: true }, attachTo: form });
+    let submits = 0;
+    form.addEventListener('submit', () => { submits += 1; });
+
+    const bare = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(bare);
+    expect(bare.defaultPrevented).toBe(false);
+    expect(submits).toBe(1);
+
+    w.unmount();
+    form.remove();
+  });
 });
 
 describe('IconButton', () => {

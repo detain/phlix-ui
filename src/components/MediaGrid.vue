@@ -368,9 +368,14 @@ const windowResult = computed(() =>
   }),
 );
 
-const visibleItems = computed(() => {
+/**
+ * The card window: entries past the loaded set are skeleton slots (`item:
+ * null`). The non-virtualized branch yields real items; the boundary type is
+ * stated ONCE as an annotation instead of cast per entry (design-040).
+ */
+const visibleItems = computed<{ item: MediaItem | null; index: number }[]>(() => {
   if (!virtualized.value) {
-    return props.items.map((item, index) => ({ item: item as MediaItem | null, index }));
+    return props.items.map((item, index) => ({ item, index }));
   }
   // Read `items` up-front so the computed ALWAYS tracks it as a reactive
   // dependency — even on a cache hit. Without this read the cache-hit early

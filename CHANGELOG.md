@@ -8,6 +8,58 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-32)
+
+* phlix-ui-design-040 (LOW): the seven cited unchecked event/detail/target
+  casts replaced by real narrowing — zero observable behavior change.
+  Mechanism truth per site (measured at anchor): these casts were compile-time
+  theater — dropping one WITHOUT narrowing reddens `vue-tsc` (TS2339
+  `submitter` not on `Event` at Button/IconButton, TS18047 nullable
+  `currentTarget` + TS2339 capture methods not on `EventTarget` at Slider,
+  TS2322 `Element`-to-`HTMLElement` at Tooltip, TS7053 index signature at
+  Spinner), while the MediaGrid `as MediaItem | null` compiled clean even
+  without it (pure noise).
+  * Button.vue / IconButton.vue submit guards: `'submitter' in event` shape
+    check replaces `as SubmitEvent` — a submit event carrying no submitter is
+    not OUR submission, exactly what the cast's `undefined !== rootEl`
+    already concluded; the suite's synthetic plain `Event('submit')` cases
+    keep both paths pinned.
+  * Tooltip.vue `triggerEl()`: narrowed to the `Element | null` boundary both
+    consumers actually need (they only set/remove `aria-describedby`, which
+    `Element` owns); a new pin puts the tooltip around an `<svg>` trigger and
+    asserts set + remove across show/hide.
+  * Slider.vue pointer handlers: `currentTarget instanceof HTMLElement`
+    guards; the null-target path that previously threw a `TypeError` into the
+    existing catch and the new guard-decline end in the identical emit
+    sequence. The `?.` on the capture calls stays as runtime defense (jsdom
+    implements no `setPointerCapture` — the teeth arm proved removing `?.`
+    reddens the pointer-drag tests).
+  * Spinner.vue `SIZE_MAP` lookup: `hasOwnProperty` type predicate
+    (`isSpinnerSize`) replaces the index cast. Disclosure: the old cast let
+    the lookup walk the prototype chain, so `size="toString"` yielded a
+    function object instead of the pass-through default — both old and new
+    produce invalid CSS the browser drops, no observable DOM delta measured,
+    but the predicate is the stronger truth.
+  * MediaGrid.vue `visibleItems`: `computed<{ item: MediaItem | null; index: number }[]>`
+    annotation and the per-entry cast dropped — the annotation now states the
+    window-vs-skeleton contract the cast hid (the virtual path's
+    `source[i] ?? null` fills the null arm).
+  * useFocusTrap.ts (cited :65): the cast is already gone — `8020999a`
+    (S-ui-design-10) removed the registry `as HTMLElement | undefined` line
+    when `resolveParkTarget` landed. This lane adds zero hunks; the file's
+    d10/d16/d02/d07 behavior is intact (QUAD).
+  All new pins pass at the anchor BEFORE the source edits
+  (EXPECTED-PASS-AT-ANCHOR — type hygiene, not behavior). Repo-wide census:
+  the cited patterns are extinct at the cited sites; a remaining
+  `as HTMLElement | undefined` at `pages/ConnectPage.vue:105` and the
+  `as MediaItem | null` read-sides in `PlayerPage.test.ts` sit outside this
+  step's sites and locks (reported, untouched). Measured dist churn: 619
+  files byte-held, 272 renamed + 8 in-place (index/player bundles) — the
+  full data-v scope-id rehash cascade of six SFC script edits; the anchor
+  control build reproduced the committed dist with zero drift across all 891
+  files, attributing every moved byte to this change (S-22 control-churn
+  method; determinism x2 on 891-file manifests byte-identical).
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-design-07)
 
 * phlix-ui-design-009 (HIGH): teleported panels escaped trap containment.

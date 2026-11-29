@@ -6267,7 +6267,7 @@ var Y = /* @__PURE__ */ d({
 	let n = e.__vccOpts || e;
 	for (let [e, r] of t) n[e] = r;
 	return n;
-}, cs = /*#__PURE__*/ X(ss, [["__scopeId", "data-v-83b83959"]]), ls = ["data-level"], us = [
+}, cs = /*#__PURE__*/ X(ss, [["__scopeId", "data-v-5ed1e548"]]), ls = ["data-level"], us = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"
@@ -7157,7 +7157,7 @@ var uc = [
 			t.loading && (e.preventDefault(), e.stopImmediatePropagation());
 		}
 		function i(e) {
-			t.loading && e.submitter === n.value && (e.preventDefault(), e.stopImmediatePropagation());
+			t.loading && "submitter" in e && e.submitter === n.value && (e.preventDefault(), e.stopImmediatePropagation());
 		}
 		let a = null;
 		return y(() => {
@@ -7189,7 +7189,7 @@ var uc = [
 			class: g({ "phlix-iconbtn__spin": e.loading })
 		}, null, 8, ["name", "class"])], 10, uc));
 	}
-}), [["__scopeId", "data-v-ec6cd573"]]);
+}), [["__scopeId", "data-v-e23891ee"]]);
 // src/composables/layerFocusStack.ts
 function fc() {
 	let e = [];
@@ -7564,19 +7564,21 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 			return n.min + i * (n.max - n.min);
 		}
 		function m(e) {
-			n.disabled || (e.currentTarget.setPointerCapture?.(e.pointerId), c.value = !0, f(p(e.clientX)));
+			if (n.disabled) return;
+			let t = e.currentTarget;
+			t instanceof HTMLElement && t.setPointerCapture?.(e.pointerId), c.value = !0, f(p(e.clientX));
 		}
 		function h(e) {
 			c.value && f(p(e.clientX));
 		}
 		function v(e) {
-			if (c.value) {
-				c.value = !1;
-				try {
-					e.currentTarget.releasePointerCapture?.(e.pointerId);
-				} catch {}
-				i("change", n.modelValue);
-			}
+			if (!c.value) return;
+			c.value = !1;
+			let t = e.currentTarget;
+			if (t instanceof HTMLElement) try {
+				t.releasePointerCapture?.(e.pointerId);
+			} catch {}
+			i("change", n.modelValue);
 		}
 		function y(e) {
 			if (n.disabled) return;
@@ -7634,7 +7636,7 @@ var Ic = ["aria-label"], Lc = { class: "shortcuts__head" }, Rc = { class: "short
 			style: _({ left: l.value + "%" })
 		}, null, 4)], 544)], 42, Gc));
 	}
-}), [["__scopeId", "data-v-57426415"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-ccc5dbb6"]]), qc = { class: "volume" }, Jc = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = ye(), n = ae(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");
@@ -8709,7 +8711,7 @@ var ql = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			t.loading && (e.preventDefault(), e.stopImmediatePropagation());
 		}
 		function c(e) {
-			t.loading && e.submitter === n.value && (e.preventDefault(), e.stopImmediatePropagation());
+			t.loading && "submitter" in e && e.submitter === n.value && (e.preventDefault(), e.stopImmediatePropagation());
 		}
 		let l = null;
 		return y(() => {
@@ -8748,7 +8750,7 @@ var ql = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			}, null, 8, ["name"])) : a("", !0)
 		], 10, Uu));
 	}
-}), [["__scopeId", "data-v-ecdb9cdd"]]), qu = [
+}), [["__scopeId", "data-v-6b86684a"]]), qu = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"
@@ -8816,18 +8818,22 @@ var ql = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			xs: "0.75rem",
 			sm: "1rem",
 			md: "1.5rem"
-		}, n = e, { t: i } = J(), a = r(() => n.size === void 0 ? void 0 : typeof n.size == "number" ? `${n.size}px` : t[n.size] ?? n.size);
+		};
+		function n(e) {
+			return Object.prototype.hasOwnProperty.call(t, e);
+		}
+		let i = e, { t: a } = J(), s = r(() => i.size === void 0 ? void 0 : typeof i.size == "number" ? `${i.size}px` : n(i.size) ? t[i.size] : i.size);
 		return (t, n) => (x(), o("span", {
 			class: "phlix-spinner",
 			role: "status",
-			"aria-label": e.label ?? O(i)("common.loading"),
-			style: _(a.value ? { fontSize: a.value } : void 0)
+			"aria-label": e.label ?? O(a)("common.loading"),
+			style: _(s.value ? { fontSize: s.value } : void 0)
 		}, [u(Y, {
 			name: "spinner",
 			class: "phlix-spinner__icon"
 		})], 12, Zu));
 	}
-}), [["__scopeId", "data-v-a22fab14"]]), $u = ["role", "aria-label"], ed = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-cff964ac"]]), $u = ["role", "aria-label"], ed = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "Badge",
 	props: {
 		tone: { default: "neutral" },

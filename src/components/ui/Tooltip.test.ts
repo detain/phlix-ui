@@ -163,6 +163,31 @@ describe('Tooltip — show / hide / a11y wiring', () => {
     expect(btn.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('wires aria-describedby on a non-HTML trigger element too (design-040 Element boundary)', async () => {
+    // triggerEl() used to cast `firstElementChild as HTMLElement`; the value's
+    // only uses are setAttribute/removeAttribute of aria-describedby, which
+    // `Element` owns — so an SVG trigger (firstElementChild is an
+    // SVGSVGElement, NOT an HTMLElement) must wire and unwire like any other.
+    // The cast erased at runtime, making this EXPECTED-PASS before the change
+    // as well; it is the pin that keeps any future narrowing from
+    // HTML-specialising the boundary again.
+    vi.useFakeTimers();
+    const w = mount(
+      { components: { Tooltip }, template: `<div><Tooltip text="tip"><svg role="img" /></Tooltip></div>` },
+      { attachTo: document.body },
+    );
+    await w.find('.phlix-tooltip-wrap').trigger('mouseenter');
+    vi.advanceTimersByTime(DELAY + 1);
+    await w.vm.$nextTick();
+    const svg = w.find('svg').element;
+    expect(svg.getAttribute('aria-describedby')).toBe(tipEl().id);
+
+    await w.find('.phlix-tooltip-wrap').trigger('mouseleave');
+    await w.vm.$nextTick();
+    expect(svg.hasAttribute('aria-describedby')).toBe(false);
+    w.unmount();
+  });
+
   it('never opens while `disabled`', async () => {
     vi.useFakeTimers();
     const w = mountTip({ text: 'Play', disabled: true });

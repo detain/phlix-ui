@@ -84,8 +84,15 @@ let timer: ReturnType<typeof setTimeout> | undefined;
  */
 const EDGE_GAP = 8;
 
-function triggerEl(): HTMLElement | null {
-  return (wrapEl.value?.firstElementChild as HTMLElement) ?? null;
+/**
+ * The wrap's first child is the trigger. Both consumers only read it to
+ * set/remove `aria-describedby` — attribute operations `Element` owns — so
+ * the boundary is `Element | null` (design-040): the old `as HTMLElement`
+ * cast is dropped, and a non-HTML trigger child (svg, math, …) is honored
+ * exactly like the cast version behaved at runtime.
+ */
+function triggerEl(): Element | null {
+  return wrapEl.value?.firstElementChild ?? null;
 }
 
 /**

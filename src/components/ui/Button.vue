@@ -60,7 +60,10 @@ function onActivationGuard(event: MouseEvent): void {
  */
 function onFormSubmitGuard(event: Event): void {
   if (!props.loading) return;
-  if ((event as SubmitEvent).submitter !== rootEl.value) return;
+  // Shape-narrowing, not a cast (design-040): an event without a `submitter`
+  // property (synthetic plain `Event('submit')`) is — as the cast version
+  // already behaved — not a submission this button originates.
+  if (!('submitter' in event) || event.submitter !== rootEl.value) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }

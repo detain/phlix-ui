@@ -71,7 +71,10 @@ function valueFromClientX(clientX: number): number {
 
 function onPointerdown(e: PointerEvent) {
   if (props.disabled) return;
-  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  // design-040: narrow `currentTarget` by shape (the cast version assumed it
+  // non-null); the optional call stays — hosts without pointer capture exist.
+  const el = e.currentTarget;
+  if (el instanceof HTMLElement) el.setPointerCapture?.(e.pointerId);
   dragging.value = true;
   setValue(valueFromClientX(e.clientX));
 }
@@ -87,10 +90,16 @@ function onPointermove(e: PointerEvent) {
 function onPointerup(e: PointerEvent) {
   if (!dragging.value) return;
   dragging.value = false;
-  try {
-    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
-  } catch {
-    /* capture already gone (pointercancel path) */
+  // design-040: shape-narrowed `currentTarget`; when the event has already
+  // been redispatched off-node (null target) the cast version threw straight
+  // into this same catch, so the continue-and-emit outcome is unchanged.
+  const el = e.currentTarget;
+  if (el instanceof HTMLElement) {
+    try {
+      el.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* capture already gone (pointercancel path) */
+    }
   }
   emit('change', props.modelValue);
 }
