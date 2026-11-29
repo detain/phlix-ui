@@ -5,12 +5,16 @@
 # master @ eca7a725 — typecheck exit 0, lint exit 0, and test:run
 # `Test Files 214 passed (214) / Tests 3975 passed | 9 skipped (3984)`.
 #
-# The `visual` job stays MANUAL-ONLY (`if: github.event_name == 'workflow_dispatch'`).
-# It must not run on push/PR until its `-linux` baselines have been regenerated on the
-# runner and committed (`npm run test:visual:update`) — GitHub's hosted Ubuntu image
-# rasterizes fonts differently from a dev box, so on-push it would produce nothing but
-# font-drift noise. To promote it: regenerate + commit the baselines, drop the `if:`
-# guard, then drop `continue-on-error`.
+# The `visual` job is LIVE on push/PR as of S-ui-once-05 (2026-11-29): the `-linux`
+# baselines were regenerated with `npm run test:visual:update` on the exact-pinned
+# @playwright/test 1.65.1 (bundled Chromium build v1255) and committed in that step.
+# HONEST RISK: GitHub's hosted Ubuntu image rasterizes fonts differently from a dev
+# box, so post-promotion runs may fail on font drift rather than real regressions —
+# the fix for that is a runner-side rebaseline commit, NEVER re-adding the dropped
+# `if:` guard or `continue-on-error` (masking visual failures is what this promotion
+# exists to end). The `coverage` job's Codacy-upload step keeps its step-level
+# `continue-on-error: true` INTENTIONALLY AND PERMANENTLY (token outages must not
+# redden CI) — do not confuse it with a promotion candidate.
 #
 # In branch protection, mark the matrix legs `test (shard 1/2)` / `test (shard 2/2)`
 # (and `static`) as required checks — they are deterministic. NOTE (S459): the previous
@@ -82,7 +86,7 @@ jobs:
       # from inside the vitest suite to MEASURE the theater layout (S34's third AC),
       # which jsdom cannot observe — it applies no compiled SFC `<style>`, has no
       # layout engine and no `dvh` unit. The browser therefore has to exist in THIS
-      # job, not just in the manual `visual` one.
+      # job, not just in the separate `visual` one.
       #
       # This step must NOT gain `continue-on-error` / `if:` / `|| true`: without the
       # binary the geometry test fails hard, by design (it must never degrade into a
@@ -168,25 +172,21 @@ jobs:
 
       - name: Upload coverage to Codacy
         uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699
-        # Never allowed to fail the build: a missing/expired token or a Codacy
-        # outage must not turn CI red.
+        # Never allowed to fail the build, and INTENTIONALLY PERMANENT: a missing/expired
+        # token or a Codacy outage must not turn CI red (unlike the visual job's dropped
+        # continue-on-error, this step-level one is NOT a promotion candidate).
         continue-on-error: true
         with:
           api-token: ${{ secrets.CODACY_API_TOKEN }}
           coverage-reports: ./coverage/lcov.info
 
-  # Visual regression. Reuses the version-pinned Chromium (v1223) that @playwright/test
-  # bundles, so it matches the committed baselines when they are regenerated on-runner.
+  # Visual regression. Reuses the version-pinned Chromium (build v1255, Chrome for
+  # Testing 159.0.8154.6) that the exact-pinned @playwright/test 1.65.1 bundles, so it
+  # matches the committed baselines when they are regenerated on-runner. LIVE required
+  # check on push/PR since S-ui-once-05 (2026-11-29) — no `if:` guard, no
+  # `continue-on-error`; a drift failure is fixed by rebaselining, never by masking.
   visual:
     runs-on: ubuntu-26.04
-    # MANUAL ONLY. The `-linux` baselines have not been regenerated on the runner yet, so
-    # on push/PR this job would report font-rasterization drift rather than real regressions.
-    # Removing this guard without first committing on-runner baselines will flood every PR.
-    if: github.event_name == 'workflow_dispatch'
-    # Informational even on dispatch (see header): a font-rasterization drift on the hosted
-    # Ubuntu image must not fail the workflow.
-    # Flip this off once the visual job is a stable required check.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

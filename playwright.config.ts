@@ -5,13 +5,14 @@ import { defineConfig } from '@playwright/test';
  *
  * This is an ON-DEMAND suite (`npm run test:visual`), deliberately NOT part of the
  * blocking `build` / `vitest` / `vue-tsc` gate:
- *   - the `.github/workflows/ui-ci.yml` `visual` job is manual-only (`workflow_dispatch`) until `-linux` baselines are
- *     regenerated on the runner; the `static`/`test` jobs are live, and
+ *   - the `.github/workflows/ui-ci.yml` `visual` job is LIVE on push/PR (promoted by
+ *     S-ui-once-05, 2026-11-29); it is still its own job, so the `static`/`test` gate
+ *     legs are untouched by rasterization drift, and
  *   - PNG baselines are environment-fragile (font hinting / GPU rasterization), so a
  *     visual diff must never be able to go flaky-red inside the deterministic gate.
  *
  * Baselines are committed under `e2e/__screenshots__/` and are reproducible because
- * `@playwright/test@1.60` pins Chromium build v1223 (Chrome-for-Testing 148) — run
+ * `@playwright/test@1.65.1` pins Chromium build v1255 (Chrome-for-Testing 159) — run
  * `npx playwright install chromium` and the bundled, version-locked browser is used
  * (no system Chrome, which would auto-update and drift the baselines).
  *
@@ -51,7 +52,7 @@ export default defineConfig({
         colorScheme: 'dark',
         deviceScaleFactor: 1,
         // Explicit `chromium` (NOT a system `channel`) → the bundled, version-pinned
-        // v1223 build, so baselines stay reproducible.
+        // v1255 build (@playwright/test 1.65.1), so baselines stay reproducible.
         browserName: 'chromium',
     },
     projects: [

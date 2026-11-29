@@ -1,3 +1,36 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-05)
+
+### Changed
+- `.github/workflows/ui-ci.yml` `visual` job promoted to a LIVE check on
+  push/PR: the `if: github.event_name == 'workflow_dispatch'` guard and the
+  job-level `continue-on-error: true` are dropped. The file header now states
+  the post-promotion law: a font-rasterization drift on the hosted image is
+  fixed by a runner-side rebaseline commit, never by re-adding masking
+  flags. The `coverage` job's Codacy-upload step keeps its step-level
+  `continue-on-error: true` INTENTIONALLY AND PERMANENTLY (a token outage
+  must not redden CI; the comment now says so explicitly).
+- `@playwright/test` moved from the caret range `^1.65.0` to the exact pin
+  `1.65.1` in `package.json`; `package-lock.json` carries only the
+  required one-line root-mirror update (resolved version was already
+  1.65.1 — zero other churn).
+- Sanctioned one-time rebaseline of the committed 48-PNG set under
+  `e2e/__screenshots__/` on the pinned build (@playwright/test 1.65.1,
+  bundled Chromium v1255 / Chrome for Testing 159.0.8154.6) via
+  `npm run test:visual:update`: 36 files byte-changed, 12 identical; the
+  acceptance re-run `npm run test:visual` passed 48/48 with zero snapshot
+  writes (second-run zero-diff proven).
+
+### Fixed
+- phlix-ui-once-007 (high): the visual-regression gate was inoperative —
+  `workflow_dispatch`-only AND job-level `continue-on-error: true` meant it
+  never ran on push/PR and could not fail CI even when dispatched, so the
+  48 committed baselines guarded nothing. It is now a real check.
+- phlix-ui-once-011 (medium): a caret range let the Chromium build drift
+  under the frozen PNG set, while the prose pinned different versions —
+  `playwright.config.ts` claimed `@playwright/test@1.60` / build v1223 and
+  `ui-ci.yml` cited v1223, both untrue of the locked 1.65.1 / v1255. The
+  pin is exact and every comment now matches the lock's actual build.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-33)
 
 ### Fixed
