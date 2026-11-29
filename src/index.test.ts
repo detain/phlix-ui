@@ -28,8 +28,10 @@ import {
   RatingBadge,
   UserRatingPicker,
   ProfileImageSettings,
+  SyncPlayControls,
 } from './index';
 import { useAuthStore } from './stores/useAuthStore';
+import { useSyncPlayStore } from './stores/useSyncPlayStore';
 
 /** The loader arrow `defineAsyncComponent` stashes on the wrapper it returns. */
 function loaderOf(c: unknown): () => Promise<unknown> {
@@ -147,6 +149,56 @@ describe('S263 — the newly exported components', () => {
     expect(w.find('.pis__avatar-initials').text()).toBe('AL');
     expect(w.find('.pis__hint').text()).toBe('PNG, JPEG, or WEBP — max 5 MB.');
     w.unmount();
+  });
+
+  /* phlix-ui-once-028 / S-ui-once-12 — the README has long listed the watch-party
+   * surfaces as "the /app/syncplay route + `<SyncPlayControls>`", but the
+   * component had NO barrel export: `import { SyncPlayControls } from
+   * '@phlix/ui'` failed, and it reached the published bundles only as a
+   * Player.vue internal. The export line is now pinned exactly like the S263
+   * trio above: a real `mount()` through the binding taken FROM THE BARREL. */
+  it('SyncPlayControls is exported and RENDERS its transport in-room', () => {
+    // Deleting `export { default as SyncPlayControls } …` from src/index.ts
+    // makes this binding undefined and `mount` throws — the export cannot be
+    // dropped silently again.
+    expect(sfcName(SyncPlayControls)).toBe('SyncPlayControls'); // EXACT, never a substring match
+    // Render-only pin: `isInRoom` is `currentSession !== null`, so the store
+    // alone opens the v-if gate — no socket is dialed and no click is fired.
+    // Behaviour stays owned by SyncPlayControls.test.ts; this case proves the
+    // barrel binding exists AND the component actually renders.
+    const syncPlay = useSyncPlayStore();
+    syncPlay.currentSession = {
+      id: 'sp_uo12',
+      roomId: 'sp_uo12',
+      createdBy: 'm1',
+      createdAt: '2026-01-01T00:00:00Z',
+      state: 'playing',
+      currentMediaId: null,
+      playbackPosition: 100,
+      playbackRate: 1,
+      serverTime: 0,
+      lastSync: '2026-01-01T00:00:00Z',
+      activeUsers: [],
+      roles: {},
+    } as never;
+    const w = mount(SyncPlayControls, {
+      props: { position: 100, duration: 7200, isPlaying: false },
+    });
+    expect(w.find('.syncplay-controls').exists()).toBe(true);
+    // rewind + play/pause + fast-forward, and the sync-status chip. Specific
+    // numbers, so a component that renders an empty root cannot pass.
+    expect(w.findAll('.syncplay-controls__btn')).toHaveLength(3);
+    expect(w.find('.syncplay-controls__transport').exists()).toBe(true);
+    expect(w.find('.syncplay-controls__status').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('the four S263/S-ui-once-12 barrel bindings are four DISTINCT components', () => {
+    // Anti-vacuity for the case above: a barrel that pointed SyncPlayControls
+    // at one of the trio — or at any single SFC — would satisfy "it renders".
+    const names = [RatingBadge, UserRatingPicker, ProfileImageSettings, SyncPlayControls].map(sfcName);
+    expect(names).toContain('SyncPlayControls');
+    expect(new Set(names).size).toBe(4);
   });
 
   it('the three barrel bindings are three DISTINCT components', () => {

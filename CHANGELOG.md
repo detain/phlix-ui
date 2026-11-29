@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-12)
+
+### Added
+- phlix-ui-once-028: `SyncPlayControls` is now exported from the package root
+  (`src/index.ts`). The README's stores note has always told consumers to drive
+  watch-party state through the `/app/syncplay` route **and** `<SyncPlayControls>`,
+  but the component had no barrel export — `import { SyncPlayControls } from
+  '@phlix/ui'` failed and `dist/index.d.ts` emitted no declaration for it; it
+  reached the published bundles only as a Player.vue internal. The export carries
+  a JSDoc naming the real props (`position`/`duration`/`isPlaying`, optional
+  `isBuffering`/`apiBase`) and emits (`seek`/`play`/`pause`, each fired only after
+  the group command resolves — M-UI-12). `src/index.test.ts` pins the binding with
+  a real barrel `mount()` inside the established S263 family, plus a
+  distinct-components anti-vacuity tail; the README row is corrected and the
+  component is listed in its Components section. `dist/` regenerated (pair-
+  determinism proven in an isolated clone): `index.d.ts`, `phlix-ui.js(+map)`,
+  `phlix-ui.umd.cjs(+map)` and `style.css` modified, the `PlayerPage`/`shortcuts`
+  code-split chunk hashes re-named by the new static import edge; `player.js`
+  measured held (`ea253f2016d9f2ed66a886a95ab699a4`).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-18)
 
 ### Fixed

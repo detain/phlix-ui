@@ -122,6 +122,25 @@ export declare const FilterBar: import("vue").DefineComponent<{
     showArtistSort: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export { default as SourcePriorityEditor } from './components/SourcePriorityEditor.vue';
+/**
+ * Watch-party transport surface (phlix-ui-once-028: the README's stores section has
+ * always told consumers to drive sync-play state through the `/app/syncplay` route
+ * and this component — the component now actually ships on the public barrel).
+ *
+ * Renders only while the local user is in a group (`useSyncPlayStore.isInRoom`);
+ * outside a room it paints nothing, so it composes safely into any player chrome.
+ *
+ * Props: `position` (required, current playback seconds), `duration` (required,
+ * seconds), `isPlaying` (required), `isBuffering` (optional), `apiBase` (optional;
+ * falls back to the injected media API base via `useMediaApiBase()`).
+ * Emits: `seek` (position: number), `play`, `pause` — each fires only after the
+ * underlying group command resolves (M-UI-12), so a failed command never fakes a
+ * local transport event.
+ *
+ * Expects to run inside an app created by `createPhlixApp` (Pinia, and the
+ * injectable config defaults, are wired there).
+ */
+export { default as SyncPlayControls } from './components/syncplay/SyncPlayControls.vue';
 export { AdminLogsApi, ALL_LOGS } from './api/admin/logs';
 export type { LogFile, LogTail, LogTailAll } from './api/admin/logs';
 export { AdminDashboardApi } from './api/admin/dashboard';

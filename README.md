@@ -339,7 +339,8 @@ prefs.reset();            // back to DEFAULT_PREFERENCES
 Sixteen store modules carry app state; **thirteen are exported from the package root** (table
 below). The three exceptions are deliberate internals, absent from `src/index.ts` and `src/player.ts`
 so their shape can evolve without breaking a published export: **`useSyncPlayStore`** (the watch-party
-group state behind the `/app/syncplay` route + `<SyncPlayControls>`; consumers drive it through those
+group state behind the `/app/syncplay` route + `<SyncPlayControls>` (a root export — see
+Components below); consumers drive it through those
 surfaces, never directly), **`usePlayerUiStore`** (transient player chrome state owned by the
 bundled player components) and **`useThemeSyncStore`** (keeps the account's server-side theme in step
 with the device; driven by `useTheme()`, never directly).
@@ -624,7 +625,10 @@ internal composition of the built-in pages — deliberately **not** root exports
 trio · `ProfileImageSettings` (avatar upload/delete) · `SourcePriorityEditor` (metadata-source
 ordering; consumed by the admin Libraries page) · `MetadataMatchModal` (the ⋯-menu "Edit metadata"
 host — a lazy `defineAsyncComponent` factory, like `SearchPage`) · `AppLayout` (`src/app/AppLayout.vue`,
-the header/nav/content shell with hide-on-scroll header).
+the header/nav/content shell with hide-on-scroll header) · `SyncPlayControls`
+(`src/components/syncplay/`, the watch-party transport: required props `position` / `duration` /
+`isPlaying`, optional `isBuffering` / `apiBase`; emits `seek` / `play` / `pause` only after the
+group command resolves (M-UI-12); renders only while the local user is in a group).
 
 ### Media surfaces
 

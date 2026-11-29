@@ -1,41 +1,44 @@
-import { n as e } from "./Icon-55iG1rR7.js";
-import { t } from "./useMessages-DSxCHSss.js";
-import { t as n } from "./client-CYiLOVY3.js";
-import { Fragment as r, computed as i, createCommentVNode as a, createElementBlock as o, createElementVNode as s, defineComponent as c, normalizeClass as l, normalizeStyle as u, onBeforeUnmount as d, onMounted as f, openBlock as p, ref as m, renderList as h, toDisplayString as g, unref as _ } from "vue";
-import { defineStore as v } from "pinia";
+import { n as e, t } from "./Icon-55iG1rR7.js";
+import { t as n } from "./useMessages-DSxCHSss.js";
+import { b as r, t as i } from "./client-CYiLOVY3.js";
+import { n as a } from "./useApiBase-DXTBY90j.js";
+import { s as o, t as s } from "./useSyncPlayStore-BVZhpMY1.js";
+import { t as c } from "./useToastStore-C4gUSEOn.js";
+import { Fragment as l, computed as u, createCommentVNode as d, createElementBlock as f, createElementVNode as p, createVNode as m, defineComponent as h, inject as g, normalizeClass as _, normalizeStyle as v, onBeforeUnmount as y, onMounted as b, onScopeDispose as x, openBlock as S, ref as C, renderList as w, toDisplayString as T, unref as E, watch as D } from "vue";
+import { defineStore as O } from "pinia";
 // src/components/player/hls-playback.ts
-var y = "phlix-bandwidth-estimate";
-function b(e) {
+var k = "phlix-bandwidth-estimate";
+function A(e) {
 	return Math.min(1e8, Math.max(1e5, e));
 }
-function x() {
+function j() {
 	try {
-		let e = localStorage.getItem(y);
+		let e = localStorage.getItem(k);
 		if (!e) return 0;
 		let t = Number(e);
-		return Number.isFinite(t) ? b(t) : 0;
+		return Number.isFinite(t) ? A(t) : 0;
 	} catch {
 		return 0;
 	}
 }
-function S(e) {
+function M(e) {
 	if (!(!Number.isFinite(e) || e <= 0)) try {
-		localStorage.setItem(y, String(e));
+		localStorage.setItem(k, String(e));
 	} catch {}
 }
-function C(e) {
+function N(e) {
 	let t = e.canPlayType("application/vnd.apple.mpegurl");
 	return t === "probably" || t === "maybe";
 }
-function w(e) {
+function P(e) {
 	return e ? e.split(",").map((e) => e.trim().toLowerCase()).some((e) => e.startsWith("mp4a") || e.startsWith("ac-3") || e.startsWith("ec-3") || e.startsWith("opus")) : !1;
 }
-var T = /* @__PURE__ */ new Set();
-function E(e) {
-	T.has(e) && S(e.hls.bandwidthEstimate);
+var F = /* @__PURE__ */ new Set();
+function I(e) {
+	F.has(e) && M(e.hls.bandwidthEstimate);
 }
-async function D(e, t, n = {}) {
-	if (typeof MediaSource > "u" && C(e)) {
+async function L(e, t, n = {}) {
+	if (typeof MediaSource > "u" && N(e)) {
 		let r = n.startPosition && n.startPosition > 0 ? n.startPosition : 0, i = () => {
 			if (r <= 0) return;
 			let t = r;
@@ -70,7 +73,7 @@ async function D(e, t, n = {}) {
 	}
 	let { default: r } = await import("./hls-fNqmoNsg.js");
 	if (r.isSupported()) {
-		let i = x(), a = new r({
+		let i = j(), a = new r({
 			enableWorker: !0,
 			lowLatencyMode: !1,
 			startPosition: n.startPosition ?? 0,
@@ -101,9 +104,9 @@ async function D(e, t, n = {}) {
 			hls: a,
 			interval: null
 		};
-		T.add(o), o.interval = setInterval(() => E(o), 3e4);
+		F.add(o), o.interval = setInterval(() => I(o), 3e4);
 		function s() {
-			T.has(o) && (S(a.bandwidthEstimate), T.delete(o), o.interval !== null && clearInterval(o.interval));
+			F.has(o) && (M(a.bandwidthEstimate), F.delete(o), o.interval !== null && clearInterval(o.interval));
 		}
 		a.on(r.Events.MANIFEST_PARSED, () => n.onReady?.()), a.on(r.Events.ERROR, (e, t) => {
 			t?.fatal && (n.onError?.(t.details ?? "fatal hls error"), s(), a.destroy());
@@ -172,7 +175,7 @@ async function D(e, t, n = {}) {
 				};
 			},
 			hasAudio() {
-				return (a.audioTracks?.length ?? 0) > 0 || a.levels.some((e) => w(e.audioCodec));
+				return (a.audioTracks?.length ?? 0) > 0 || a.levels.some((e) => P(e.audioCodec));
 			},
 			loadSource(e) {
 				a.loadSource(e);
@@ -182,8 +185,8 @@ async function D(e, t, n = {}) {
 	throw Error("HLS is not supported in this browser");
 }
 // src/stores/usePlayerUiStore.ts
-var O = v("phlix-player-ui", () => {
-	let e = m(!1);
+var R = O("phlix-player-ui", () => {
+	let e = C(!1);
 	function t(t) {
 		e.value = t;
 	}
@@ -195,14 +198,124 @@ var O = v("phlix-player-ui", () => {
 		setTheaterActive: t,
 		reset: n
 	};
-});
+}), z = {
+	key: 0,
+	class: "syncplay-controls"
+}, B = ["aria-label"], V = { class: "syncplay-controls__wait-label" }, H = {
+	key: 1,
+	class: "syncplay-controls__reconnect",
+	role: "alert"
+}, U = { class: "syncplay-controls__reconnect-label" }, W = { class: "syncplay-controls__transport" }, G = ["aria-label"], K = ["aria-label"], q = ["aria-label"], J = { class: "syncplay-controls__status-label" }, Y = 10, X = /*#__PURE__*/ e(/* @__PURE__ */ h({
+	__name: "SyncPlayControls",
+	props: {
+		position: {},
+		duration: {},
+		isPlaying: { type: Boolean },
+		isBuffering: { type: Boolean },
+		apiBase: {}
+	},
+	emits: [
+		"seek",
+		"play",
+		"pause"
+	],
+	setup(e, { emit: i }) {
+		let l = e, h = i, { t: v } = n(), y = s(), b = c(), w = g("phlixConfig", null), O = a(), k = u(() => l.apiBase ?? O.value);
+		o((e) => {
+			b.error(r(e, w?.locale, v("syncplay.commandRejected")));
+		}), x(() => o(null));
+		let A = C(!1), j = u(() => A.value || y.syncStatus === "re-syncing");
+		function M() {
+			y.retryRealtimeConnection();
+		}
+		async function N() {
+			if (y.isInRoom) try {
+				await y.sendCommand(k.value, "play"), h("play");
+			} catch {
+				b.error(v("syncplay.commandFailed"));
+			}
+		}
+		async function P() {
+			if (y.isInRoom) try {
+				await y.sendCommand(k.value, "pause"), h("pause");
+			} catch {
+				b.error(v("syncplay.commandFailed"));
+			}
+		}
+		async function F() {
+			l.isPlaying ? await P() : await N();
+		}
+		async function I(e) {
+			if (y.isInRoom) try {
+				await y.sendCommand(k.value, "seek", { position: e }), h("seek", e);
+			} catch {
+				b.error(v("syncplay.commandFailed"));
+			}
+		}
+		async function L() {
+			await I(Math.max(0, l.position - Y));
+		}
+		async function R() {
+			await I(Math.min(l.duration, l.position + Y));
+		}
+		return D(() => y.syncStatus, (e) => {
+			e === "re-syncing" ? A.value = !0 : A.value = !1;
+		}), (n, r) => E(y).isInRoom ? (S(), f("div", z, [
+			j.value ? (S(), f("div", {
+				key: 0,
+				class: "syncplay-controls__wait",
+				role: "status",
+				"aria-label": E(v)("syncplay.waitingForMembers")
+			}, [m(t, {
+				name: "spinner",
+				class: "syncplay-controls__wait-icon"
+			}), p("span", V, T(E(v)("syncplay.waitingForMembers")), 1)], 8, B)) : d("", !0),
+			E(y).reconnectExhausted ? (S(), f("div", H, [
+				m(t, {
+					name: "alert",
+					class: "syncplay-controls__reconnect-icon"
+				}),
+				p("span", U, T(E(v)("syncplay.reconnectExhausted")), 1),
+				p("button", {
+					type: "button",
+					class: "syncplay-controls__reconnect-retry",
+					onClick: M
+				}, T(E(v)("common.retry")), 1)
+			])) : d("", !0),
+			p("div", W, [
+				p("button", {
+					type: "button",
+					class: "syncplay-controls__btn",
+					"aria-label": E(v)("syncplay.rewind"),
+					onClick: L
+				}, [m(t, { name: "rewind" })], 8, G),
+				p("button", {
+					type: "button",
+					class: "syncplay-controls__btn syncplay-controls__btn--primary",
+					"aria-label": e.isPlaying ? E(v)("syncplay.pauseAll") : E(v)("syncplay.playAll"),
+					onClick: F
+				}, [m(t, { name: e.isPlaying ? "pause" : "play" }, null, 8, ["name"])], 8, K),
+				p("button", {
+					type: "button",
+					class: "syncplay-controls__btn",
+					"aria-label": E(v)("syncplay.fastForward"),
+					onClick: R
+				}, [m(t, { name: "forward" })], 8, q)
+			]),
+			p("div", { class: _(["syncplay-controls__status", `syncplay-controls__status--${E(y).syncStatus}`]) }, [m(t, {
+				name: E(y).syncStatus === "synced" ? "check" : E(y).syncStatus === "outOfSync" ? "alert" : "spinner",
+				class: "syncplay-controls__status-icon"
+			}, null, 8, ["name"]), p("span", J, T(E(y).syncStatus === "synced" ? E(v)("syncplay.synced") : E(y).syncStatus === "outOfSync" ? E(v)("syncplay.outOfSync") : E(v)("syncplay.reSyncing")), 1)], 2)
+		])) : d("", !0);
+	}
+}), [["__scopeId", "data-v-48070dd0"]]);
 // src/components/player/format-time.ts
-function k(e) {
+function Z(e) {
 	if (!isFinite(e) || e < 0) return "0:00";
 	let t = Math.floor(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60, a = n > 0 ? String(r).padStart(2, "0") : String(r);
 	return `${n > 0 ? `${n}:` : ""}${a}:${String(i).padStart(2, "0")}`;
 }
-function A(e) {
+function Q(e) {
 	if (typeof e != "object" || !e) return {
 		spriteUrl: null,
 		timelineUrl: null
@@ -213,7 +326,7 @@ function A(e) {
 		timelineUrl: typeof t.timeline_url == "string" && t.timeline_url !== "" ? t.timeline_url : null
 	};
 }
-function j(e) {
+function ee(e) {
 	if (!Array.isArray(e)) return [];
 	let t = [];
 	for (let n of e) {
@@ -227,7 +340,7 @@ function j(e) {
 	}
 	return t.sort((e, t) => e.time - t.time), t;
 }
-function M(e, t) {
+function te(e, t) {
 	let n = 0, r = e.length - 1;
 	for (; n <= r;) {
 		let i = n + r >>> 1;
@@ -237,7 +350,7 @@ function M(e, t) {
 	}
 	return n >= e.length ? e.length - 1 : n === 0 ? 0 : t - e[n - 1].time <= e[n].time - t ? n - 1 : n;
 }
-function N(e, t, n) {
+function ne(e, t, n) {
 	let r = t % 6, i = Math.floor(t / 6), a = Math.ceil(n / 6);
 	return {
 		url: e,
@@ -245,71 +358,71 @@ function N(e, t, n) {
 		y: a > 1 ? i / (a - 1) * 100 : 0
 	};
 }
-function P(e, t) {
+function re(e, t) {
 	return e !== void 0 && t !== void 0 ? AbortSignal.any([e, t]) : e ?? t;
 }
-function F(e) {
+function ie(e) {
 	return typeof e == "object" && !!e && e.name === "AbortError";
 }
-function I(e) {
-	let t = m(null), r = m(!1), i = m(null), a = /* @__PURE__ */ new Map();
+function ae(e) {
+	let t = C(null), n = C(!1), r = C(null), a = /* @__PURE__ */ new Map();
 	function o() {
-		return new n({ baseUrl: e.apiBase() });
+		return new i({ baseUrl: e.apiBase() });
 	}
 	function s(e) {
 		let n = t.value;
-		return !n || n.sprite_url === null || n.timeline.length === 0 ? null : N(n.sprite_url, M(n.timeline, e), n.timeline.length);
+		return !n || n.sprite_url === null || n.timeline.length === 0 ? null : ne(n.sprite_url, te(n.timeline, e), n.timeline.length);
 	}
-	async function c(n, s) {
-		if (a.has(n)) {
-			t.value = a.get(n) ?? null;
+	async function c(i, s) {
+		if (a.has(i)) {
+			t.value = a.get(i) ?? null;
 			return;
 		}
-		let c = P(s, e.signal);
+		let c = re(s, e.signal);
 		if (!c?.aborted) {
-			r.value = !0, i.value = null;
+			n.value = !0, r.value = null;
 			try {
-				let e = o(), r = A(await e.getTrickplay(n, c));
-				if (r.spriteUrl === null || r.timelineUrl === null) {
+				let e = o(), n = Q(await e.getTrickplay(i, c));
+				if (n.spriteUrl === null || n.timelineUrl === null) {
 					let e = {
 						sprite_url: null,
 						timeline: []
 					};
-					a.set(n, e), t.value = e;
+					a.set(i, e), t.value = e;
 					return;
 				}
-				let i = j(await e.get(r.timelineUrl, void 0, c)), s = {
-					sprite_url: r.spriteUrl,
-					timeline: i
+				let r = ee(await e.get(n.timelineUrl, void 0, c)), s = {
+					sprite_url: n.spriteUrl,
+					timeline: r
 				};
-				a.set(n, s), t.value = s;
+				a.set(i, s), t.value = s;
 			} catch (e) {
-				if (F(e)) return;
-				a.set(n, null), i.value = e instanceof Error ? e.message : "Failed to load trickplay data", t.value = null;
+				if (ie(e)) return;
+				a.set(i, null), r.value = e instanceof Error ? e.message : "Failed to load trickplay data", t.value = null;
 			} finally {
-				r.value = !1;
+				n.value = !1;
 			}
 		}
 	}
 	function l() {
-		t.value = null, r.value = !1, i.value = null, a.clear();
+		t.value = null, n.value = !1, r.value = null, a.clear();
 	}
 	return {
 		data: t,
-		loading: r,
-		error: i,
+		loading: n,
+		error: r,
 		thumbnailAt: s,
 		fetch: c,
 		reset: l
 	};
 }
 // src/components/player/Scrubber.vue?vue&type=script&setup=true&lang.ts
-var L = [
+var oe = [
 	"aria-valuemax",
 	"aria-valuenow",
 	"aria-valuetext",
 	"aria-label"
-], R = { class: "scrubber__track" }, z = ["title"], B = { class: "scrubber__time numeric" }, V = 1600, H = /*#__PURE__*/ e(/* @__PURE__ */ c({
+], se = { class: "scrubber__track" }, ce = ["title"], le = { class: "scrubber__time numeric" }, ue = 1600, de = /*#__PURE__*/ e(/* @__PURE__ */ h({
 	__name: "Scrubber",
 	props: {
 		position: {},
@@ -324,72 +437,72 @@ var L = [
 		"scrub-start",
 		"scrub-end"
 	],
-	setup(e, { expose: n, emit: c }) {
-		let { t: f } = t(), v = e, y = c, b = m(null), x = m(!1), S = m(!1), C = m(0), w = m(0), T = m(null), E = null, D = (e) => Math.min(1, Math.max(0, e));
+	setup(e, { expose: t, emit: r }) {
+		let { t: i } = n(), a = e, o = r, s = C(null), c = C(!1), m = C(!1), h = C(0), g = C(0), b = C(null), x = null, D = (e) => Math.min(1, Math.max(0, e));
 		function O(e) {
-			T.value = D(e), E !== null && clearTimeout(E), E = setTimeout(() => {
-				E = null, T.value = null;
-			}, V);
+			b.value = D(e), x !== null && clearTimeout(x), x = setTimeout(() => {
+				x = null, b.value = null;
+			}, ue);
 		}
-		function A() {
-			E !== null && (clearTimeout(E), E = null), T.value = null;
+		function k() {
+			x !== null && (clearTimeout(x), x = null), b.value = null;
 		}
-		d(A);
-		let j = i(() => x.value ? C.value : v.duration > 0 ? D(v.position / v.duration) : 0), M = i(() => v.duration > 0 ? D(v.buffered / v.duration) : 0), N = i(() => (x.value || S.value || T.value !== null) && v.duration > 0), P = i(() => x.value ? C.value : S.value ? w.value : T.value ?? 0), F = i(() => P.value * v.duration), I = i(() => N.value ? v.thumbnailAt?.(F.value) ?? null : null), H = (e) => `url("${e.replace(/[\\"]/g, "\\$&").replace(/[\r\n]/g, "")}")`, U = i(() => {
-			let e = I.value;
-			return e === null ? {} : typeof e == "string" ? { backgroundImage: H(e) } : {
-				backgroundImage: H(e.url),
+		y(k);
+		let A = u(() => c.value ? h.value : a.duration > 0 ? D(a.position / a.duration) : 0), j = u(() => a.duration > 0 ? D(a.buffered / a.duration) : 0), M = u(() => (c.value || m.value || b.value !== null) && a.duration > 0), N = u(() => c.value ? h.value : m.value ? g.value : b.value ?? 0), P = u(() => N.value * a.duration), F = u(() => M.value ? a.thumbnailAt?.(P.value) ?? null : null), I = (e) => `url("${e.replace(/[\\"]/g, "\\$&").replace(/[\r\n]/g, "")}")`, L = u(() => {
+			let e = F.value;
+			return e === null ? {} : typeof e == "string" ? { backgroundImage: I(e) } : {
+				backgroundImage: I(e.url),
 				backgroundPosition: `${e.x}% ${e.y}%`,
 				backgroundSize: "600% auto"
 			};
-		}), W = i(() => `${Math.min(96, Math.max(4, P.value * 100))}%`), G = i(() => v.duration > 0 ? v.chapters.filter((e) => e.start > 0 && e.start < v.duration).map((e) => ({
+		}), R = u(() => `${Math.min(96, Math.max(4, N.value * 100))}%`), z = u(() => a.duration > 0 ? a.chapters.filter((e) => e.start > 0 && e.start < a.duration).map((e) => ({
 			...e,
-			ratio: e.start / v.duration
+			ratio: e.start / a.duration
 		})) : []);
-		function K(e) {
-			let t = b.value;
+		function B(e) {
+			let t = s.value;
 			if (!t) return 0;
 			let n = t.getBoundingClientRect();
 			return n.width <= 0 ? 0 : D((e.clientX - n.left) / n.width);
 		}
-		function q(e) {
-			if (v.duration <= 0) return;
-			A(), x.value = !0;
+		function V(e) {
+			if (a.duration <= 0) return;
+			k(), c.value = !0;
 			try {
-				b.value?.setPointerCapture?.(e.pointerId);
+				s.value?.setPointerCapture?.(e.pointerId);
 			} catch {}
-			let t = K(e);
-			C.value = t, y("scrub-start"), e.preventDefault();
+			let t = B(e);
+			h.value = t, o("scrub-start"), e.preventDefault();
 		}
-		function J(e) {
-			let t = K(e);
-			w.value = t, x.value && (C.value = t);
+		function H(e) {
+			let t = B(e);
+			g.value = t, c.value && (h.value = t);
 		}
-		function Y(e) {
-			if (x.value) {
-				x.value = !1;
+		function U(e) {
+			if (c.value) {
+				c.value = !1;
 				try {
-					b.value?.releasePointerCapture?.(e.pointerId);
+					s.value?.releasePointerCapture?.(e.pointerId);
 				} catch {}
-				y("seek", C.value * v.duration), y("scrub-end");
+				o("seek", h.value * a.duration), o("scrub-end");
 			}
 		}
-		function X() {
-			A(), S.value = !0;
+		function W() {
+			k(), m.value = !0;
 		}
-		function Z() {
-			S.value = !1;
+		function G() {
+			m.value = !1;
 		}
-		function Q(e) {
-			let t = v.duration;
+		function K(e) {
+			let t = a.duration;
 			if (t <= 0) return;
 			let n;
 			switch (e.key) {
 				case "ArrowLeft":
-					n = Math.max(0, v.position - v.step);
+					n = Math.max(0, a.position - a.step);
 					break;
 				case "ArrowRight":
-					n = Math.min(t, v.position + v.step);
+					n = Math.min(t, a.position + a.step);
 					break;
 				case "Home":
 					n = 0;
@@ -399,14 +512,14 @@ var L = [
 					break;
 				default: return;
 			}
-			y("seek", n), O(n / t), e.preventDefault();
+			o("seek", n), O(n / t), e.preventDefault();
 		}
-		return n({
-			playedRatio: j,
-			previewActive: N
-		}), (t, n) => (p(), o("div", {
+		return t({
+			playedRatio: A,
+			previewActive: M
+		}), (t, n) => (S(), f("div", {
 			ref_key: "trackEl",
-			ref: b,
+			ref: s,
 			class: "scrubber",
 			role: "slider",
 			tabindex: "0",
@@ -414,46 +527,46 @@ var L = [
 			"aria-valuemin": 0,
 			"aria-valuemax": Math.round(e.duration),
 			"aria-valuenow": Math.round(e.position),
-			"aria-valuetext": _(k)(e.position),
-			"aria-label": _(f)("player.seek"),
-			onPointerdown: q,
-			onPointermove: J,
-			onPointerup: Y,
-			onPointercancel: Y,
-			onPointerenter: X,
-			onPointerleave: Z,
-			onKeydown: Q
-		}, [s("div", R, [
-			s("div", {
+			"aria-valuetext": E(Z)(e.position),
+			"aria-label": E(i)("player.seek"),
+			onPointerdown: V,
+			onPointermove: H,
+			onPointerup: U,
+			onPointercancel: U,
+			onPointerenter: W,
+			onPointerleave: G,
+			onKeydown: K
+		}, [p("div", se, [
+			p("div", {
 				class: "scrubber__buffered",
-				style: u({ transform: `scaleX(${M.value})` })
+				style: v({ transform: `scaleX(${j.value})` })
 			}, null, 4),
-			s("div", {
+			p("div", {
 				class: "scrubber__played",
-				style: u({ transform: `scaleX(${j.value})` })
+				style: v({ transform: `scaleX(${A.value})` })
 			}, null, 4),
-			(p(!0), o(r, null, h(G.value, (e, t) => (p(), o("span", {
+			(S(!0), f(l, null, w(z.value, (e, t) => (S(), f("span", {
 				key: t,
 				class: "scrubber__tick",
-				style: u({ left: `${e.ratio * 100}%` }),
+				style: v({ left: `${e.ratio * 100}%` }),
 				title: e.title
-			}, null, 12, z))), 128)),
-			s("div", {
-				class: l(["scrubber__head", { "is-dragging": x.value }]),
-				style: u({ left: `${j.value * 100}%` })
+			}, null, 12, ce))), 128)),
+			p("div", {
+				class: _(["scrubber__head", { "is-dragging": c.value }]),
+				style: v({ left: `${A.value * 100}%` })
 			}, null, 6)
-		]), N.value ? (p(), o("div", {
+		]), M.value ? (S(), f("div", {
 			key: 0,
 			class: "scrubber__preview",
-			style: u({ left: W.value }),
+			style: v({ left: R.value }),
 			"aria-hidden": "true"
-		}, [I.value ? (p(), o("div", {
+		}, [F.value ? (S(), f("div", {
 			key: 0,
 			class: "scrubber__thumb",
-			style: u(U.value)
-		}, null, 4)) : a("", !0), s("span", B, g(_(k)(F.value)), 1)], 4)) : a("", !0)], 40, L));
+			style: v(L.value)
+		}, null, 4)) : d("", !0), p("span", le, T(E(Z)(P.value)), 1)], 4)) : d("", !0)], 40, oe));
 	}
-}), [["__scopeId", "data-v-e1581471"]]), U = [
+}), [["__scopeId", "data-v-e1581471"]]), fe = [
 	{
 		id: "playpause",
 		keys: ["Space", "K"],
@@ -543,24 +656,24 @@ var L = [
 		keys: ["?"],
 		label: "This help"
 	}
-], W = {
+], pe = {
 	ArrowLeft: "arrow-left",
 	ArrowRight: "arrow-right",
 	ArrowUp: "arrow-up",
 	ArrowDown: "arrow-down"
-}, G = {
+}, me = {
 	ArrowLeft: "Left arrow",
 	ArrowRight: "Right arrow",
 	ArrowUp: "Up arrow",
 	ArrowDown: "Down arrow"
 };
-function K(e) {
+function he(e) {
 	let t = e;
 	if (!t || !t.tagName) return !1;
 	let n = t.tagName.toLowerCase();
 	return n === "button" || n === "a" || t.getAttribute?.("role") === "button";
 }
-function q(e) {
+function $(e) {
 	let t = e;
 	if (!t || !t.tagName) return !1;
 	let n = t.tagName.toLowerCase();
@@ -568,9 +681,9 @@ function q(e) {
 	let r = t.getAttribute?.("role");
 	return r === "textbox" || r === "searchbox";
 }
-function J(e, t) {
+function ge(e, t) {
 	switch (e.key) {
-		case " ": return !K(e.target) && (t.playPause(), !0);
+		case " ": return !he(e.target) && (t.playPause(), !0);
 		case "k":
 		case "K": return t.playPause(), !0;
 		case "ArrowLeft": return t.seekBy(-5), !0;
@@ -607,16 +720,16 @@ function J(e, t) {
 		default: return e.key >= "0" && e.key <= "9" && (t.seekToPercent(Number(e.key) / 10), !0);
 	}
 }
-function Y(e, t = {}) {
+function _e(e, t = {}) {
 	function n(n) {
-		n.defaultPrevented || t.enabled && !t.enabled() || n.ctrlKey || n.metaKey || n.altKey || q(n.target) || J(n, e) && n.preventDefault();
+		n.defaultPrevented || t.enabled && !t.enabled() || n.ctrlKey || n.metaKey || n.altKey || $(n.target) || ge(n, e) && n.preventDefault();
 	}
-	f(() => {
+	b(() => {
 		typeof document < "u" && document.addEventListener("keydown", n);
-	}), d(() => {
+	}), y(() => {
 		typeof document < "u" && document.removeEventListener("keydown", n);
 	});
 }
-export { Y as a, k as c, q as i, O as l, G as n, H as o, U as r, I as s, W as t, D as u };
+export { _e as a, Z as c, L as d, $ as i, X as l, me as n, de as o, fe as r, ae as s, pe as t, R as u };
 
-//# sourceMappingURL=shortcuts-Ds9TgS14.js.map
+//# sourceMappingURL=shortcuts-Bu9KdHIx.js.map
