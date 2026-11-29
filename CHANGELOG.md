@@ -8,6 +8,30 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-admin-08)
+
+### Fixed
+- phlix-ui-admin-003: admin dashboard Recent Activity pagination. The
+  finding asked for an `offset` on the wire; the server endpoint
+  (`/api/v1/admin/dashboard/activity`) is structurally limit-only —
+  `DashboardController::activity()` reads only `limit` and clamps it to
+  `1..100`, and `DashboardService::getRecentActivity()` re-slices the same
+  top rows every call, so an offset could never page past the window
+  (verified read-only against phlix-server 2026-11-29; ADMIN-08-VERDICT).
+  The finding's own alternative shipped instead: a limit-only cursor.
+  `getActivity()` stays offset-free and now normalizes `limit` to the
+  server's clamp (`ACTIVITY_LIMIT_CAP = 100`, floor 1). In
+  `DashboardPage.vue`: `loadMoreActivity()` walks a monotonically growing
+  window capped at 100 (replacing the unbounded `length + 20` request the
+  server silently clamped), the append path dedupes on `event.id` through
+  an `activitySeen` set (re-sent top rows could render twice), and
+  `activityHasMore` is judged by cursor arms — zero novel rows, a short
+  window, or a window at the server cap ⇒ exhausted — replacing the old
+  `data.length === ACTIVITY_PAGE_SIZE` equality that flipped false on the
+  second page and killed pagination early. Nine new pins
+  (`dashboard.test.ts` wire-shape x4, `DashboardPage.test.ts` cursor x5),
+  red-first convictions recorded in the S-ui-admin-08 register.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-19)
 
 ### Fixed

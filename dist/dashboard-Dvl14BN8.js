@@ -53,7 +53,10 @@ function s(e) {
 		details: typeof e.details == "string" ? e.details : ""
 	};
 }
-var c = class {
+function c(e) {
+	return Math.min(Math.max(1, Number.isFinite(e) ? Math.trunc(e) : 1), 100);
+}
+var l = class {
 	constructor(t) {
 		e(this, "client", void 0), this.client = t;
 	}
@@ -78,10 +81,10 @@ var c = class {
 		return Array.isArray(e) ? e : Array.isArray(e?.items) ? e.items : [];
 	}
 	async getActivity(e) {
-		let t = e === void 0 ? void 0 : { limit: String(e) }, { data: n } = await this.client.get("/api/v1/admin/dashboard/activity", t);
+		let t = e === void 0 ? void 0 : { limit: String(c(e)) }, { data: n } = await this.client.get("/api/v1/admin/dashboard/activity", t);
 		return r(n).map(s);
 	}
 };
-export { c as t };
+export { l as t };
 
-//# sourceMappingURL=dashboard-DjMEWO4y.js.map
+//# sourceMappingURL=dashboard-Dvl14BN8.js.map

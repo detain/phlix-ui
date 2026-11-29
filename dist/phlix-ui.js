@@ -46,7 +46,7 @@ import { t as pn } from "./MediaGrid-ClwU-VWq.js";
 import { t as mn } from "./MediaRow-DonPzLPD.js";
 import { n as hn, t as gn } from "./metadata-sources-op6TP9g8.js";
 import { n as _n, t as vn } from "./logs-B63tEQ26.js";
-import { t as yn } from "./dashboard-DjMEWO4y.js";
+import { t as yn } from "./dashboard-Dvl14BN8.js";
 import { a as bn, c as xn, i as Sn, l as Cn, n as wn, o as Tn, r as En, s as Dn, t as On } from "./users-DVTH6GjO.js";
 import { n as kn, r as An, t as jn } from "./webhooks-rSCJtOFm.js";
 import { t as Mn } from "./services-B1I3I1xd.js";
@@ -1750,7 +1750,7 @@ var Oo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-hd4A8CBT.js")
+	component: () => import("./DashboardPage-ClELJD8p.js")
 }, Uo = {
 	name: "admin-users",
 	path: "users",

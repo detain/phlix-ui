@@ -16,6 +16,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
 import {
+  ACTIVITY_LIMIT_CAP,
   AdminDashboardApi,
   type ActivityEvent,
   type NowPlayingItem,
@@ -211,7 +212,38 @@ async function fetchStorage(): Promise<void> {
   }
 }
 
+/**
+ * phlix-ui-admin-003 (S-ui-admin-08) — limit-only activity cursor.
+ *
+ * The server endpoint is a WINDOW, not an offset page: DashboardController::
+ * activity() reads ONLY `limit` (clamped 1..100) and DashboardService::
+ * getRecentActivity() slices the top `limit` merged rows — so every load-more
+ * re-fetches the whole top-N window and repeats rows already on screen.
+ * Three consequences, each pinned by DashboardPage.test.ts:
+ *  - APPEND dedupes on event.id (activitySeen); a repeated row never lands twice.
+ *  - HAS_MORE is judged cursor-honestly (zero-novel / short-window /
+ *    window-cap arms), not by the old `data.length === ACTIVITY_PAGE_SIZE`
+ *    equality that flipped false on the second page and killed pagination early.
+ *  - The window STOPS growing at ACTIVITY_LIMIT_CAP (100): past it the server
+ *    silently clamps, so further requests would re-send the same top 100 rows
+ *    forever (the old unbounded `length + 20` growth). Offset is NOT used —
+ *    the endpoint structurally cannot page past the cap (verified against
+ *    phlix-server 2026-11-29; see ADMIN-08-VERDICT — finding asked for offset,
+ *    server cannot honor it, limit-only cursor shipped instead).
+ */
+let activityWindow = 0;
+const activitySeen = new Set<string>();
+
+/** True when the cursor can show no more rows (hasMore = !result). */
+function activityCursorExhausted(requested: number, returned: number, novel: number): boolean {
+  if (novel === 0) return true; // re-fetched window added nothing => nothing below
+  if (returned < requested) return true; // server returned less than asked => source dry
+  if (requested >= ACTIVITY_LIMIT_CAP) return true; // window at server ceiling => not pageable
+  return false;
+}
+
 async function fetchActivity(limit: number, append = false): Promise<void> {
+  const requested = Math.min(Math.max(1, limit), ACTIVITY_LIMIT_CAP);
   if (append) {
     loadingMoreActivity.value = true;
   } else {
@@ -219,10 +251,19 @@ async function fetchActivity(limit: number, append = false): Promise<void> {
     activityError.value = null;
   }
   try {
-    const data = await api.getActivity(limit);
-    if (append) activity.value = [...activity.value, ...data];
-    else activity.value = data;
-    activityHasMore.value = data.length === ACTIVITY_PAGE_SIZE;
+    const data = await api.getActivity(requested);
+    if (append) {
+      const novel = data.filter((e) => !activitySeen.has(e.id));
+      for (const e of novel) activitySeen.add(e.id);
+      activity.value = [...activity.value, ...novel];
+      activityHasMore.value = !activityCursorExhausted(requested, data.length, novel.length);
+    } else {
+      activity.value = data;
+      activitySeen.clear();
+      for (const e of data) activitySeen.add(e.id);
+      activityHasMore.value = !activityCursorExhausted(requested, data.length, data.length);
+    }
+    activityWindow = requested;
   } catch (e) {
     const msg = errMessage(e, 'Failed to load activity.');
     // A failed "load more" keeps the already-loaded list (toast only); only an
@@ -236,7 +277,7 @@ async function fetchActivity(limit: number, append = false): Promise<void> {
 }
 
 function loadMoreActivity(): void {
-  void fetchActivity(activity.value.length + ACTIVITY_PAGE_SIZE, true);
+  void fetchActivity(Math.min(activityWindow + ACTIVITY_PAGE_SIZE, ACTIVITY_LIMIT_CAP), true);
 }
 
 // ---------------------------------------------------------------------------

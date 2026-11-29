@@ -59,6 +59,17 @@ export interface ActivityEvent {
  * Defensively unwraps `{ success, data }` and normalises the server's drifted
  * field names so a malformed payload degrades to empty rather than throwing.
  */
+/**
+ * Server-side ceiling for `GET /api/v1/admin/dashboard/activity?limit=` —
+ * phlix-server `DashboardController::activity()` clamps the requested limit to
+ * `max(1, min(limit, 100))` before slicing the merged window
+ * (phlix-ui-admin-003; cross-checked against phlix-server 2026-11-29). The
+ * endpoint has NO offset parameter: every call returns the top `limit` rows,
+ * so `limit` is a WINDOW, and asking past 100 silently returns the same top
+ * 100 rows. Normalizing here keeps callers from ever issuing a request the
+ * server would clamp behind their back.
+ */
+export declare const ACTIVITY_LIMIT_CAP = 100;
 export declare class AdminDashboardApi {
     private readonly client;
     constructor(client: ApiClient);
@@ -89,7 +100,15 @@ export declare class AdminDashboardApi {
     getStorage(): Promise<StorageSummary[]>;
     /**
      * `GET /api/v1/admin/dashboard/activity?limit=` → `{ success, data }`.
-     * @param limit Max results (server default 20).
+     *
+     * LIMIT-ONLY wire (phlix-ui-admin-003): the server reads `limit` and nothing
+     * else — there is NO `offset` parameter (structurally: three limit-only
+     * source queries merged and sliced; never pageable past the 100-row clamp),
+     * so none is ever sent here. `limit` is normalized into the server's 1..100
+     * window so a caller cannot request a page the server would silently clamp.
+     * Omitting `limit` defers to the server default (20).
+     *
+     * @param limit Window size (server default 20, clamped 1..100).
      */
     getActivity(limit?: number): Promise<ActivityEvent[]>;
 }

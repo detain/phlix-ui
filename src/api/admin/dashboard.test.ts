@@ -7,7 +7,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { AdminDashboardApi } from './dashboard';
-import type { ApiClient } from '../client';
+import { ApiClient } from '../client';
 
 function clientWith(get: ReturnType<typeof vi.fn>): ApiClient {
   return { get } as unknown as ApiClient;
@@ -241,5 +241,65 @@ describe('AdminDashboardApi', () => {
     const api = new AdminDashboardApi(clientWith(get));
     const res = await api.getActivity();
     expect(res[0].details).toBe('Started playback');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S-ui-admin-08 (phlix-ui-admin-003) — activity wire shape.
+//
+// The server's /dashboard/activity endpoint is a LIMIT WINDOW, not an offset
+// page (DashboardController reads only `limit`, clamped 1..100; verified
+// against phlix-server 2026-11-29 — ADMIN-08-VERDICT). These pins keep the
+// client honest to that contract: exactly one `limit` key on the wire, `offset`
+// never reintroduced, and requests normalized into the server's 1..100 window
+// so a caller can never ask for a page the server would silently clamp.
+// ---------------------------------------------------------------------------
+
+describe('AdminDashboardApi — activity wire shape (S-ui-admin-08)', () => {
+  function fetchRecorder() {
+    const urls: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(JSON.stringify({ success: true, data: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+    return { urls, fetchImpl };
+  }
+
+  function apiWith(fetchImpl: typeof fetch): AdminDashboardApi {
+    return new AdminDashboardApi(new ApiClient({ baseUrl: 'http://phlix.test', fetchImpl }));
+  }
+
+  it('puts ONLY the limit key on the wire — never an offset', async () => {
+    const { urls, fetchImpl } = fetchRecorder();
+    await apiWith(fetchImpl).getActivity(40);
+    expect(urls).toHaveLength(1);
+    const search = new URL(urls[0]).searchParams;
+    expect(search.get('limit')).toBe('40');
+    expect([...search.keys()]).toEqual(['limit']);
+    expect(search.has('offset')).toBe(false);
+  });
+
+  it('clamps an over-cap limit to the server 100-row window ceiling', async () => {
+    const { urls, fetchImpl } = fetchRecorder();
+    await apiWith(fetchImpl).getActivity(150);
+    expect(new URL(urls[0]).searchParams.get('limit')).toBe('100');
+  });
+
+  it('normalizes non-positive limits up to 1 (the server clamps below 1 too)', async () => {
+    const { urls, fetchImpl } = fetchRecorder();
+    const api = apiWith(fetchImpl);
+    await api.getActivity(0);
+    await api.getActivity(-5);
+    expect(new URL(urls[0]).searchParams.get('limit')).toBe('1');
+    expect(new URL(urls[1]).searchParams.get('limit')).toBe('1');
+  });
+
+  it('sends an integer limit for fractional input', async () => {
+    const { urls, fetchImpl } = fetchRecorder();
+    await apiWith(fetchImpl).getActivity(20.5);
+    expect(new URL(urls[0]).searchParams.get('limit')).toBe('20');
   });
 });

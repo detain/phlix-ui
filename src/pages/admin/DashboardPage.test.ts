@@ -599,3 +599,129 @@ describe('Admin DashboardPage', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// S-ui-admin-08 (phlix-ui-admin-003) — activity limit-only cursor.
+//
+// serverWindowClient() mirrors the REAL server window (top-min(limit,100)
+// rows re-sent on every call; verified vs DashboardController /
+// DashboardService 2026-11-29): appends must dedupe on id, hasMore must
+// survive full multi-page windows, a short window must end pagination, and
+// the requested window must stop at the server's 100-row clamp instead of
+// growing forever (the old `length + 20` unbounded request).
+// ---------------------------------------------------------------------------
+
+describe('Admin DashboardPage — activity cursor (S-ui-admin-08)', () => {
+  function serverWindowClient(masterSize = 250) {
+    const get = vi.fn(async (endpoint: string, params?: Record<string, string>) => {
+      if (endpoint === '/api/v1/admin/dashboard/activity') {
+        const limit = Number(params?.limit ?? '20');
+        const clamped = Math.max(1, Math.min(limit, 100)); // DashboardController::activity
+        return {
+          success: true,
+          data: Array.from({ length: Math.min(clamped, masterSize) }, (_, i) => ({
+            ...activityEvent,
+            id: `evt-${i}`,
+          })),
+        };
+      }
+      if (endpoint === '/api/v1/admin/dashboard/now-playing') return { success: true, data: [nowPlaying] };
+      if (endpoint === '/api/v1/admin/dashboard/storage') return { success: true, data: { items: [storageSummary] } };
+      if (endpoint === '/api/v1/admin/dashboard/top-users') return { success: true, data: [topUser] };
+      if (endpoint === '/api/v1/admin/dashboard/top-media') return { success: true, data: [topMedia] };
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    return { client: { get } as unknown as ApiClient, get };
+  }
+
+  const activityItems = (w: ReturnType<typeof mountPage>) => w.find('.admin-dash__activity-list').findAll('li');
+  const loadMoreButton = (w: ReturnType<typeof mountPage>) =>
+    w.findAllComponents(Button).find((b) => b.text().includes('Load more'));
+  const activityLimits = (get: ReturnType<typeof vi.fn>) =>
+    get.mock.calls
+      .filter((c) => c[0] === '/api/v1/admin/dashboard/activity')
+      .map((c) => Number((c[1] as Record<string, string> | undefined)?.limit ?? '20'));
+
+  it('appends only NOVEL ids when a re-fetched window repeats loaded rows', async () => {
+    const { client, get } = serverWindowClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(activityItems(w)).toHaveLength(20);
+    await loadMoreButton(w)!.trigger('click');
+    await flushPromises();
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/dashboard/activity', { limit: '40' });
+    // Window 40 re-sends evt-0..19: only evt-20..39 may append (20 dupes dropped).
+    expect(activityItems(w), 'duplicate ids must never re-append').toHaveLength(40);
+    w.unmount();
+  });
+
+  it('ends pagination when the window returns zero novel rows', async () => {
+    // Both calls return the SAME 20 rows (the source only holds 20 events).
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/dashboard/activity') {
+        return {
+          success: true,
+          data: Array.from({ length: 20 }, (_, i) => ({ ...activityEvent, id: `evt-${i}` })),
+        };
+      }
+      if (endpoint === '/api/v1/admin/dashboard/now-playing') return { success: true, data: [nowPlaying] };
+      if (endpoint === '/api/v1/admin/dashboard/storage') return { success: true, data: { items: [storageSummary] } };
+      if (endpoint === '/api/v1/admin/dashboard/top-users') return { success: true, data: [topUser] };
+      if (endpoint === '/api/v1/admin/dashboard/top-media') return { success: true, data: [topMedia] };
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    await loadMoreButton(w)!.trigger('click'); // window 40 ⇒ same 20 ids again
+    await flushPromises();
+    expect(activityItems(w), 'zero novel rows ⇒ list stays at 20').toHaveLength(20);
+    expect(loadMoreButton(w), 'zero novel rows ⇒ cursor exhausted').toBeUndefined();
+    w.unmount();
+  });
+
+  it('keeps Load more visible after a FULL second window (old page-2 equality flip died)', async () => {
+    const { client, get } = serverWindowClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await loadMoreButton(w)!.trigger('click'); // window 40: 40 returned, 20 novel
+    await flushPromises();
+    expect(loadMoreButton(w), 'returned 40 of 40 with novel rows ⇒ more remains').toBeTruthy();
+    await loadMoreButton(w)!.trigger('click'); // window 60
+    await flushPromises();
+    expect(activityLimits(get)).toEqual([20, 40, 60]);
+    expect(activityItems(w)).toHaveLength(60);
+    w.unmount();
+  });
+
+  it('ends pagination when a window returns fewer rows than requested', async () => {
+    const { client } = serverWindowClient(44); // the server's source dries up at 44 events
+    const w = mountPage(client);
+    await flushPromises();
+    await loadMoreButton(w)!.trigger('click'); // window 40 ⇒ 40 rows (button stays)
+    await flushPromises();
+    expect(loadMoreButton(w), 'full window below cap ⇒ more remains').toBeTruthy();
+    await loadMoreButton(w)!.trigger('click'); // window 60 ⇒ only 44 exist ⇒ 4 novel
+    await flushPromises();
+    expect(activityItems(w)).toHaveLength(44);
+    expect(loadMoreButton(w), 'returned 44 of requested 60 ⇒ exhausted').toBeUndefined();
+    w.unmount();
+  });
+
+  it('caps the requested window at 100 and stops — never asks past the server clamp', async () => {
+    const { client, get } = serverWindowClient(); // master 250: server clamps any ask >100
+    const w = mountPage(client);
+    await flushPromises();
+    for (const next of [40, 60, 80, 100]) {
+      const button = loadMoreButton(w);
+      expect(button, `Load more visible entering window ${next}`).toBeTruthy();
+      await button!.trigger('click');
+      await flushPromises();
+    }
+    expect(activityLimits(get)).toEqual([20, 40, 60, 80, 100]);
+    for (const limit of activityLimits(get)) expect(limit).toBeLessThanOrEqual(100);
+    expect(activityLimits(get)).not.toContain(120);
+    expect(activityItems(w)).toHaveLength(100);
+    expect(loadMoreButton(w), 'window at the server cap ⇒ not pageable past it').toBeUndefined();
+    w.unmount();
+  });
+});
