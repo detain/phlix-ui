@@ -12,7 +12,7 @@ import { c as ue, i as de, r as fe, t as pe } from "./useSyncPlayStore-BVZhpMY1.
 import { n as me, t as he } from "./ThumbRating-XmQNkttP.js";
 import { n as k, r as ge, t as _e } from "./useApiBase-DXTBY90j.js";
 import { i as ve, l as ye, o as be, u as xe } from "./shortcuts-Ds9TgS14.js";
-import { t as Se } from "./NetworkHealthIndicator-DaKskFTZ.js";
+import { t as Se } from "./NetworkHealthIndicator-CnOd_kiq.js";
 import { t as Ce } from "./useToastStore-C4gUSEOn.js";
 import { C as we, E as Te, S as Ee, T as De, _ as Oe, a as ke, b as Ae, c as je, d as Me, f as Ne, g as Pe, h as Fe, i as Ie, l as Le, m as Re, n as ze, o as Be, p as Ve, r as He, s as Ue, t as We, u as Ge, v as Ke, w as qe, x as Je, y as Ye } from "./DeviceSessionsPage-CT3_fLgZ.js";
 import { i as Xe, n as Ze, r as Qe, t as $e } from "./Kbd-B47x87jw.js";
@@ -1876,7 +1876,7 @@ var Oo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "metrics",
 	label: "Server Traffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-BokeJ596.js").then((e) => e.t)
+	component: () => import("./MetricsPage-wYfrkpvu.js").then((e) => e.t)
 }, us = {
 	name: "admin-audit-logs",
 	path: "audit-logs",

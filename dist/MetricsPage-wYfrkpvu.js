@@ -9,7 +9,7 @@ import { t as l } from "./EmptyState-DjfWh3kt.js";
 import { t as u } from "./Badge-D7vacFbh.js";
 import { n as d } from "./Icon-55iG1rR7.js";
 import { t as f } from "./Select-Ck5se4UF.js";
-import { t as p } from "./NetworkHealthIndicator-DaKskFTZ.js";
+import { t as p } from "./NetworkHealthIndicator-CnOd_kiq.js";
 import { Fragment as m, computed as h, createBlock as g, createCommentVNode as _, createElementBlock as v, createElementVNode as y, createTextVNode as b, createVNode as x, defineAsyncComponent as S, defineComponent as C, inject as w, normalizeClass as T, normalizeStyle as E, onBeforeUnmount as ee, onMounted as te, openBlock as D, ref as O, renderList as k, toDisplayString as A, unref as j, withCtx as M } from "vue";
 // node_modules/apexcharts/dist/core.esm.js
 var N = Object.defineProperty, P = Object.defineProperties, ne = Object.getOwnPropertyDescriptors, F = Object.getOwnPropertySymbols, re = Object.prototype.hasOwnProperty, ie = Object.prototype.propertyIsEnumerable, I = (e, t, n) => t in e ? N(e, t, {
@@ -11788,7 +11788,7 @@ var Ar = {
 	__name: "MetricsPage",
 	props: { client: {} },
 	setup(e) {
-		let n = S(() => import("./vue3-apexcharts-core--0lTEicT.js")), d = e, f = w("apiBase", ""), C = h(() => typeof f == "string" ? f : f?.value ?? ""), T = new Tn(d.client ?? new r({ baseUrl: C.value })), N = new Mn(d.client ?? new r({ baseUrl: C.value })), P = i(), ne = null, F = null, re = null, ie = null, I = O(null), L = O([]), R = O([]), z = O([]), B = O(!0), ae = O(!0), oe = O(!0), se = O(!0), V = O(null), H = O(null), ce = O(null), U = O(null), W = O([]), G = O(null), le = O(null), ue = O(!0), de = O(!0), fe = O(null), pe = O(null);
+		let n = S(() => import("./vue3-apexcharts-core-CExNWixN.js")), d = e, f = w("apiBase", ""), C = h(() => typeof f == "string" ? f : f?.value ?? ""), T = new Tn(d.client ?? new r({ baseUrl: C.value })), N = new Mn(d.client ?? new r({ baseUrl: C.value })), P = i(), ne = null, F = null, re = null, ie = null, I = O(null), L = O([]), R = O([]), z = O([]), B = O(!0), ae = O(!0), oe = O(!0), se = O(!0), V = O(null), H = O(null), ce = O(null), U = O(null), W = O([]), G = O(null), le = O(null), ue = O(!0), de = O(!0), fe = O(null), pe = O(null);
 		function K(e) {
 			return e * 8 / 1e6;
 		}
@@ -12292,4 +12292,4 @@ var Ar = {
 }), Si = /* @__PURE__ */ e({ default: () => Ci }), Ci = /*#__PURE__*/ d(xi, [["__scopeId", "data-v-abd7256e"]]);
 export { Ci as default, vn as n, Si as t };
 
-//# sourceMappingURL=MetricsPage-BokeJ596.js.map
+//# sourceMappingURL=MetricsPage-wYfrkpvu.js.map

@@ -8,6 +8,30 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-18)
+
+### Fixed
+- phlix-ui-design-021: NetworkHealthIndicator now renders its error state. A
+  rejected poll set the internal `error` ref but left the previously fetched
+  snapshot in place, so the composite `status` kept computing from stale data
+  — after one healthy poll, every later failure kept painting the green badge
+  forever (the `error` ref had no render site at all). The failed arm now
+  discards the untrusted snapshot, so the badge honestly falls to the offline
+  state and the tooltip to the unavailable headline, through the EXISTING
+  `network.status*` vocabulary — zero new i18n keys, `src/i18n` untouched. The
+  backoff/recovery cadence logic is unchanged; a successful poll restores the
+  healthy badge (pinned both directions).
+- phlix-ui-design-022: NetworkHealthIndicator rebinds its ApiClient when the
+  provided `apiBase` changes. The client was constructed once at setup, so a
+  hub mount later re-pointed behind a different relay-proxy base kept polling
+  the OLD origin forever. Now a `watch` on the computed base calls
+  `setBaseUrl` on the retained instance — the MediaDetail.vue
+  `mediaScopedClient()` doctrine: same object, every existing reference stays
+  valid — drops the snapshot measured against the previous base, and
+  re-measures immediately. Poll-timer continuity: the live interval is
+  re-armed at the base cadence, so exactly one timer exists across the rebind
+  (neither dropped nor doubled, pinned by call counts).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-38)
 
 ### Fixed

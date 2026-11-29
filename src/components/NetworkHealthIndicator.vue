@@ -17,8 +17,13 @@
  *
  * Polls `/api/v1/health/relay` + `/api/v1/health/network` every 30 seconds.
  * Shows a spinner while the first request is in-flight.
+ *
+ * S-ui-design-18: a FAILED poll now renders the honest offline/unavailable arm
+ * (the stale snapshot is discarded — never a frozen green), and a change to the
+ * provided `apiBase` rebinds the client via `setBaseUrl` (MediaDetail doctrine)
+ * and refreshes on the new base.
  */
-import { ref, computed, onMounted, onUnmounted, inject, type ComputedRef } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, watch, type ComputedRef } from 'vue';
 import { ApiClient } from '../api/client';
 import { AdminNetworkHealthApi, type HealthSnapshot } from '../api/admin/networkHealth';
 import { errMessage } from '../api/errors';
@@ -36,9 +41,12 @@ const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBas
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
-const api = new AdminNetworkHealthApi(
-  new ApiClient({ baseUrl: apiBase.value }),
-);
+// S-ui-design-18 (phlix-ui-design-022): the client is RETAINED (not inlined) so
+// the `apiBase` watcher below can re-point it with `setBaseUrl` — same
+// "new + setBaseUrl on the retained instance" doctrine as MediaDetail.vue's
+// mediaScopedClient(), which keeps every existing reference valid.
+const client = new ApiClient({ baseUrl: apiBase.value });
+const api = new AdminNetworkHealthApi(client);
 
 // ── State ───────────────────────────────────────────────────────────────────
 
@@ -176,6 +184,14 @@ async function fetchHealth(): Promise<void> {
     currentIntervalMs = POLL_INTERVAL_MS;
   } catch (e) {
     error.value = errMessage(e, 'Failed to fetch health');
+    // phlix-ui-design-021: a failed poll must NOT leave the previously fetched
+    // snapshot on screen — `status` derives from `health.value`, so holding it
+    // rendered a stale GREEN badge forever after the endpoint started failing
+    // (and the `error` ref had no render site at all). Discard the stale
+    // snapshot; the existing `health === null` arm then honestly renders the
+    // offline badge + unavailable tooltip through the reused
+    // network.statusOffline/statusUnavailable vocabulary.
+    health.value = null;
     // Exponential backoff on repeated failure
     currentIntervalMs = Math.min(currentIntervalMs * BACKOFF_MULTIPLIER, MAX_BACKOFF_MS);
   } finally {
@@ -219,6 +235,33 @@ function handleVisibilityChange(): void {
     startPolling();
   }
 }
+
+// ── Rebind on apiBase change (phlix-ui-design-022) ─────────────────────────
+/**
+ * The provided `apiBase` can move under a hub mount (relay-proxy re-point); the
+ * client constructed at setup would otherwise poll the OLD origin forever.
+ * Mirror MediaDetail.vue's mediaScopedClient() doctrine — keep the instance and
+ * re-point it with `setBaseUrl` so every existing reference stays valid.
+ *
+ * Poll-timer continuity: the live interval is RE-ARMED at the base cadence —
+ * exactly one interval exists before and after the rebind (neither dropped nor
+ * doubled); the snapshot measured against the previous base is discarded (it
+ * describes a different server) and re-measured immediately. When polling is
+ * NOT active (non-admin, or the tab hidden), only the base is re-pointed: the
+ * next startPolling()/handleVisibilityChange() resume path fetches through the
+ * rebound client.
+ */
+watch(apiBase, () => {
+  client.setBaseUrl(apiBase.value);
+  health.value = null;
+  error.value = null;
+  currentIntervalMs = POLL_INTERVAL_MS;
+  if (pollTimer !== undefined) {
+    loading.value = true;
+    void fetchHealth();
+    armPollTimer();
+  }
+});
 
 onMounted(() => {
   if (typeof document !== 'undefined') {

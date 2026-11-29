@@ -8,8 +8,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
+import { ref, computed } from 'vue';
 import NetworkHealthIndicator from './NetworkHealthIndicator.vue';
 import { AdminNetworkHealthApi, type HealthSnapshot } from '../api/admin/networkHealth';
+import { ApiClient } from '../api/client';
 import { useAuthStore } from '../stores/useAuthStore';
 
 function snapshot(): HealthSnapshot {
@@ -303,5 +305,149 @@ describe('NetworkHealthIndicator — catalog-backed status copy (S-ui-design-22)
     expect(await tooltipText(wErr)).toContain('__NH_UNAVAILABLE__');
     wErr.unmount();
     wrapper = null;
+  });
+});
+
+/**
+ * S-ui-design-18 (phlix-ui-design-021) — the failed-poll error arm never rendered.
+ *
+ * `fetchHealth()`'s catch set the `error` ref but left the PREVIOUS successful
+ * snapshot in `health`, so the composite `status` kept computing from stale
+ * data: after a healthy poll, the next poll REJECTING still rendered the green
+ * healthy badge (and the stale telemetry tooltip) forever. The cure discards
+ * the untrusted snapshot on failure, so the badge falls to the honest
+ * offline/unavailable arms of the EXISTING `network.status*` vocabulary
+ * (zero new i18n keys), and a recovery pin proves it is not stuck-red: the
+ * next successful poll is healthy again.
+ *
+ * ⚠ Assertions are on RENDERED output — the badge's aria-label (catalog
+ * sentinel) plus its state class — not on internal refs, so a component that
+ * sets the error flag but keeps painting green cannot pass.
+ */
+describe('NetworkHealthIndicator — failed poll renders honest state, never stale green (phlix-ui-design-021)', () => {
+  const messages = {
+    network: {
+      statusHealthy: '__NH_HEALTHY__',
+      statusDegraded: '__NH_DEGRADED__',
+      statusOffline: '__NH_OFFLINE__',
+      statusLoading: '__NH_LOADING__',
+      statusUnavailable: '__NH_UNAVAILABLE__',
+    },
+  };
+
+  it('a REJECTED poll after a healthy one flips the badge to offline and the tooltip to unavailable', async () => {
+    vi.useFakeTimers();
+    useAuthStore().user = { id: 'u1', is_admin: true };
+    const spy = vi.spyOn(AdminNetworkHealthApi.prototype, 'getHealthSnapshot')
+      .mockResolvedValueOnce(snapshot())
+      .mockRejectedValueOnce(new Error('poll boom'));
+    const w = mount(NetworkHealthIndicator, {
+      global: { provide: { apiBase: '', phlixConfig: { messages } } },
+    });
+    wrapper = w;
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+
+    const badge = w.find('[role="img"]');
+    // Anchor the stale-green precondition: poll 1 renders healthy.
+    expect(badge.attributes('aria-label')).toBe('__NH_HEALTHY__');
+    expect(badge.classes()).toContain('health-indicator--healthy');
+
+    // The interval fires poll 2; the client call REJECTS.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(spy).toHaveBeenCalledTimes(2);
+    await w.vm.$nextTick();
+    // The badge must render the offline state — NOT the stale healthy green.
+    expect(badge.attributes('aria-label')).toBe('__NH_OFFLINE__');
+    expect(badge.classes()).toContain('health-indicator--offline');
+
+    // The tooltip says the status is unavailable instead of replaying stale telemetry.
+    await w.find('.phlix-tooltip-wrap').trigger('mouseenter');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await w.vm.$nextTick();
+    const tip = w.find('[role="tooltip"]');
+    expect(tip.exists()).toBe(true);
+    expect(tip.text()).toContain('__NH_UNAVAILABLE__');
+    expect(tip.text()).not.toContain('Relay Sessions');
+
+    // Recovery pin (anti-always-red): after the backoff (30s → 60s) the next
+    // successful poll is healthy again, so the offline arm is poll-outcome
+    // driven, not a stuck state.
+    spy.mockResolvedValueOnce(snapshot());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(spy).toHaveBeenCalledTimes(3);
+    await w.vm.$nextTick();
+    expect(badge.attributes('aria-label')).toBe('__NH_HEALTHY__');
+    expect(badge.classes()).toContain('health-indicator--healthy');
+  });
+});
+
+/**
+ * S-ui-design-18 (phlix-ui-design-022) — the client froze its base at setup.
+ *
+ * The `ApiClient` was constructed once from `apiBase.value`; a hub mount whose
+ * provided `apiBase` changes later (relay-proxy re-point) kept polling the OLD
+ * origin forever. Cure mirrors the MediaDetail.vue `mediaScopedClient()`
+ * doctrine (new + `setBaseUrl` on the retained instance): a `watch` on the
+ * computed `apiBase` calls `setBaseUrl(newBase)` on the same client, drops the
+ * snapshot measured against the previous base (it describes a different
+ * server), and refreshes immediately. Poll-timer continuity: the live interval
+ * is RE-ARMED at the base cadence — neither dropped nor doubled (pinned by
+ * call counts).
+ */
+describe('NetworkHealthIndicator — provided apiBase change rebinds the client (phlix-ui-design-022)', () => {
+  const messages = {
+    network: {
+      statusHealthy: '__NH_HEALTHY__',
+      statusDegraded: '__NH_DEGRADED__',
+      statusOffline: '__NH_OFFLINE__',
+      statusLoading: '__NH_LOADING__',
+      statusUnavailable: '__NH_UNAVAILABLE__',
+    },
+  };
+
+  it('changing the injected apiBase calls setBaseUrl, refreshes on the new base, and keeps exactly one interval', async () => {
+    const setBaseUrl = vi.spyOn(ApiClient.prototype, 'setBaseUrl');
+    vi.useFakeTimers();
+    useAuthStore().user = { id: 'u1', is_admin: true };
+    const baseRef = ref('/relay-a');
+    const apiBase = computed(() => baseRef.value);
+    const snapA = snapshot();
+    const snapB = snapshot();
+    snapB.relay = { ...snapB.relay, connected: false }; // degraded on the new base
+    const spy = vi.spyOn(AdminNetworkHealthApi.prototype, 'getHealthSnapshot')
+      .mockResolvedValueOnce(snapA);
+    const w = mount(NetworkHealthIndicator, {
+      global: { provide: { apiBase, phlixConfig: { messages } } },
+    });
+    wrapper = w;
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+
+    const badge = w.find('[role="img"]');
+    expect(badge.attributes('aria-label')).toBe('__NH_HEALTHY__');
+    // The initial base goes in through the constructor, never through setBaseUrl.
+    expect(setBaseUrl).not.toHaveBeenCalled();
+
+    // Re-point the base (hub now behind a different relay-proxy path).
+    spy.mockResolvedValueOnce(snapB);
+    baseRef.value = '/relay-b';
+    await w.vm.$nextTick();
+    // THE rebind pin: same client instance, base re-pointed (MediaDetail doctrine).
+    expect(setBaseUrl).toHaveBeenCalledTimes(1);
+    expect(setBaseUrl).toHaveBeenCalledWith('/relay-b');
+    // The cross-server stale snapshot is dropped immediately, not kept green.
+    expect(badge.attributes('aria-label')).not.toBe('__NH_HEALTHY__');
+    // The rebind's own refresh lands the NEW base's verdict.
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(badge.attributes('aria-label')).toBe('__NH_DEGRADED__');
+
+    // Poll continuity across the rebind: exactly ONE further call fires on a
+    // full base period — a dropped interval gives +0, a doubled one gives +2.
+    spy.mockResolvedValueOnce(snapB);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(spy).toHaveBeenCalledTimes(3);
   });
 });
