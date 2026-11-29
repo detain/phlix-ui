@@ -140,3 +140,170 @@ describe('AudiobooksPage — navigation', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// S-ui-pages-33 (phlix-ui-pages-025) — the grid pages the `library_id` form of
+// the endpoint with a working pager. Additive block only; the describe groups
+// above pin the pre-existing (legacy-fallback) behavior byte-for-byte. The
+// fetch-order contract they rely on — the audiobooks route being called BEFORE
+// the libraries route — is itself re-pinned below and by bootstrap() in the page.
+// ---------------------------------------------------------------------------
+
+/** Page size the endpoint clamps at — MUSIC_PAGE_SIZE (= server PageLimit::MAX). */
+const UP_G33_PAGE = 100;
+
+/** An audiobook-type library row as GET /api/v1/libraries ships it. */
+function upG33Lib(id: string, name: string, itemCount: number) {
+  return { id, name, type: 'audiobook', item_count: itemCount };
+}
+
+function upG33SearchParams(url: unknown): URLSearchParams {
+  return new URL(String(url), 'http://localhost').searchParams;
+}
+
+interface UpG33Opts {
+  libraries?: ReturnType<typeof upG33Lib>[];
+  librariesFail?: boolean;
+  /** Offset whose paged request rejects (simulates one failed page). */
+  failOffset?: string;
+}
+
+/**
+ * Stub answering BOTH routes: the paged audiobooks form (library_id+limit+offset)
+ * serving a 250-row 'lib1' / 40-row 'lib2' fixture, and the libraries listing.
+ * The unscoped probe (no library_id — the legacy branch) answers one row so the
+ * degrade pin can show exactly what the fallback renders.
+ */
+function stubPagedFetch(opts: UpG33Opts = {}) {
+  const fn = vi.fn((url: unknown) => {
+    const u = typeof url === 'string' ? url : '';
+    if (isRoute(u, '/api/v1/libraries')) {
+      if (opts.librariesFail) return Promise.reject(new Error('libraries down'));
+      return Promise.resolve(jsonResponse({ libraries: opts.libraries ?? [upG33Lib('lib1', 'Audiobooks A', 250)] }));
+    }
+    if (isRoute(u, LIST_PATH)) {
+      const params = upG33SearchParams(u);
+      const off = params.get('offset') ?? '0';
+      if (opts.failOffset !== undefined && off === opts.failOffset && params.get('library_id') !== null) {
+        return Promise.reject(new Error('page down'));
+      }
+      const libId = params.get('library_id');
+      if (libId === null) {
+        return Promise.resolve(jsonResponse({ audiobooks: [audiobook({ id: 'x1', name: 'Legacy Probe' })], limit: UP_G33_PAGE, offset: 0 }));
+      }
+      const totalRows = libId === 'lib2' ? 40 : 250;
+      const count = Math.max(0, Math.min(UP_G33_PAGE, totalRows - Number(off)));
+      return Promise.resolve(jsonResponse({
+        audiobooks: Array.from({ length: count }, (_, i) => audiobook({ id: `${libId}-a${Number(off) + i}`, name: `Audiobook ${libId} ${Number(off) + i}` })),
+        limit: UP_G33_PAGE,
+        offset: Number(off),
+      }));
+    }
+    return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+/** The audiobooks-route fetch calls, in issue order. */
+function upG33BookCalls(fetchFn: ReturnType<typeof stubPagedFetch>): unknown[][] {
+  return fetchFn.mock.calls.filter((c: unknown[]) => isRoute(c[0], LIST_PATH));
+}
+
+describe('AudiobooksPage — S-ui-pages-33: paged library_id listing + pager', () => {
+  it('issues the audiobooks probe before the libraries listing (fetch-order contract)', async () => {
+    const fetchFn = stubPagedFetch();
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    expect(isRoute(fetchFn.mock.calls[0][0], LIST_PATH)).toBe(true);
+    expect(isRoute(fetchFn.mock.calls[1][0], '/api/v1/libraries')).toBe(true);
+    w.unmount();
+  });
+
+  it('the rendered grid request carries library_id + limit + offset', async () => {
+    const fetchFn = stubPagedFetch();
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const calls = upG33BookCalls(fetchFn);
+    const last = upG33SearchParams(calls[calls.length - 1][0]);
+    expect(last.get('library_id')).toBe('lib1');
+    expect(last.get('limit')).toBe(String(UP_G33_PAGE));
+    expect(last.get('offset')).toBe('0');
+    expect(w.find('[data-pager="audiobooks"]').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('initial DOM is bounded by the page size (the unscoped dump never renders)', async () => {
+    const fetchFn = stubPagedFetch();
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    expect(w.findAll('.audiobook-card')).toHaveLength(UP_G33_PAGE);
+    void fetchFn;
+    w.unmount();
+  });
+
+  it('next/prev drive scoped offset requests and stay inside range', async () => {
+    const fetchFn = stubPagedFetch();
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    await w.find('[data-pager="audiobooks"] [data-nav="next"]').trigger('click');
+    await flushPromises();
+    let calls = upG33BookCalls(fetchFn);
+    expect(upG33SearchParams(calls[calls.length - 1][0]).get('offset')).toBe('100');
+    expect(w.findAll('.audiobook-card')).toHaveLength(UP_G33_PAGE);
+    await w.find('[data-pager="audiobooks"] [data-nav="last"]').trigger('click');
+    await flushPromises();
+    calls = upG33BookCalls(fetchFn);
+    expect(upG33SearchParams(calls[calls.length - 1][0]).get('offset')).toBe('200');
+    expect(w.findAll('.audiobook-card')).toHaveLength(50);
+    await w.find('[data-pager="audiobooks"] [data-nav="prev"]').trigger('click');
+    await flushPromises();
+    calls = upG33BookCalls(fetchFn);
+    expect(upG33SearchParams(calls[calls.length - 1][0]).get('offset')).toBe('100');
+    w.unmount();
+  });
+
+  it('the library selector re-pages at offset 0 of the chosen library', async () => {
+    const fetchFn = stubPagedFetch({ libraries: [upG33Lib('lib1', 'Audiobooks A', 250), upG33Lib('lib2', 'Audiobooks B', 40)] });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const select = w.find('[data-testid="audiobooks-library"]');
+    expect(select.exists()).toBe(true);
+    await select.setValue('lib2');
+    await flushPromises();
+    const calls = upG33BookCalls(fetchFn);
+    const last = upG33SearchParams(calls[calls.length - 1][0]);
+    expect(last.get('library_id')).toBe('lib2');
+    expect(last.get('offset')).toBe('0');
+    expect(w.findAll('.audiobook-card')).toHaveLength(40);
+    w.unmount();
+  });
+
+  it('a failed page keeps the shown rows and the pager (donor discipline)', async () => {
+    const fetchFn = stubPagedFetch({ failOffset: '100' });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    await w.find('[data-pager="audiobooks"] [data-nav="next"]').trigger('click');
+    await flushPromises();
+    expect(w.findAll('.audiobook-card')).toHaveLength(UP_G33_PAGE);
+    expect(w.find('[data-pager="audiobooks"]').exists()).toBe(true);
+    const banner = w.findAll('.audiobooks-page__error');
+    expect(banner.some((b) => b.text().includes('Could not load audiobooks'))).toBe(true);
+    void fetchFn;
+    w.unmount();
+  });
+
+  it('degrades to the legacy unscoped listing when the libraries endpoint fails', async () => {
+    const fetchFn = stubPagedFetch({ librariesFail: true });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const calls = upG33BookCalls(fetchFn);
+    expect(calls).toHaveLength(1);
+    expect(upG33SearchParams(calls[0][0]).get('library_id')).toBeNull();
+    expect(w.findAll('.audiobook-card')).toHaveLength(1);
+    expect(w.text()).toContain('Legacy Probe');
+    expect(w.find('[data-pager="audiobooks"]').exists()).toBe(false);
+    expect(w.find('[data-testid="audiobooks-library"]').exists()).toBe(false);
+    w.unmount();
+  });
+});

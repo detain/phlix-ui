@@ -1,3 +1,32 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-33)
+
+### Fixed
+- Books and audiobooks listings are now paged through the `library_id`
+  endpoint form with a working pager (phlix-ui-pages-025).
+  `BooksPage.vue`/`AudiobooksPage.vue` fetched `GET /api/v1/books`/
+  `/api/v1/audiobooks` with NO params and rendered every row the server
+  returned — and the server's no-`library_id` branch ignores `limit`/
+  `offset` entirely and dumps up to 1000 rows, so cold-start DOM scaled
+  with the whole library. Both pages now page ONE selected library via
+  the paged `library_id` form (`library_id` + `limit=100` + `offset`
+  ride every rendered request; the library list is sourced from
+  `GET /api/v1/libraries` through the same `fetchLibraries` helper the
+  browse surface uses, filtered to the page's library type) and reuse
+  the shared `MusicPager.vue` UNMODIFIED exactly as
+  `MusicLibraryPage.vue` does; the pager's total is the server's
+  per-library `item_count`. A failed page keeps the shown rows and the
+  pager (donor discipline) behind an inline error banner; when the
+  libraries endpoint fails, or no matching-typed library exists, the
+  page degrades honestly to the previous unscoped listing with NO pager
+  — never a fake one. The page carries `library_id+limit+offset` on
+  every paged request, the initial DOM is bounded by the page size, and
+  next/prev/last/first plus the >1-library selector are pinned by
+  additive tests in `src/pages/BooksPage.test.ts`/
+  `AudiobooksPage.test.ts` (pre-existing legacy-fallback groups
+  byte-preserved). The server-side no-`library_id` branch that still
+  disregards `limit` remains a report-only row for the server estate;
+  no server contract, prop or i18n key changed.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-shell-27)
 
 ### Changed

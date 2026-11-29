@@ -5613,116 +5613,192 @@ var rc = {
 	}
 }), [["__scopeId", "data-v-d932b3da"]]), ym = { class: "books-page" }, bm = {
 	key: 0,
-	class: "books-page__loading",
-	role: "status",
-	"aria-busy": "true"
+	class: "books-page__toolbar"
 }, xm = {
+	class: "books-page__library-label",
+	for: "books-library"
+}, Sm = ["value", "disabled"], Cm = ["value"], wm = {
 	key: 1,
 	class: "books-page__error",
 	role: "alert"
-}, Sm = {
+}, Tm = {
 	key: 2,
+	class: "books-page__loading",
+	role: "status",
+	"aria-busy": "true"
+}, Em = {
+	key: 3,
+	class: "books-page__error",
+	role: "alert"
+}, Dm = {
+	key: 4,
 	class: "books-page__empty",
 	role: "status"
-}, Cm = {
-	key: 3,
+}, Om = {
+	id: "books-grid",
 	class: "books-page__grid"
-}, wm = ["onClick"], Tm = { class: "book-card__cover" }, Em = ["src", "alt"], Dm = {
+}, km = ["onClick"], Am = { class: "book-card__cover" }, jm = ["src", "alt"], Mm = {
 	key: 1,
 	class: "book-card__placeholder"
-}, Om = { class: "book-card__info" }, km = { class: "book-card__title" }, Am = {
+}, Nm = { class: "book-card__info" }, Pm = { class: "book-card__title" }, Fm = {
 	key: 0,
 	class: "book-card__author"
-}, jm = {
+}, Im = {
 	key: 1,
 	class: "book-card__pages"
-}, Mm = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, Lm = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "BooksPage",
 	setup(e) {
-		let t = Xr(), n = k(), { imgSrc: r } = O(), i = J([]), a = J(!1), o = J(null);
-		function s() {
+		let t = Xr(), n = k(), { imgSrc: r } = O(), i = J([]), a = J(!1), o = J(null), s = J([]), c = J(null), l = J(0), u = J(100), d = J(0), f = L(() => c.value !== null), p = L(() => s.value.length > 1);
+		function m() {
 			return new At({ baseUrl: n.value });
 		}
-		async function c() {
-			a.value = !0, o.value = null;
-			try {
-				let e = await s().get("/api/v1/books");
-				i.value = e.books ?? [];
-			} catch {
-				o.value = "Could not load books", i.value = [];
-			} finally {
-				a.value = !1;
+		async function h(e) {
+			let t = c.value;
+			if (t !== null) {
+				a.value = !0, o.value = null;
+				try {
+					let n = await m().get("/api/v1/books", {
+						library_id: t,
+						limit: "100",
+						offset: String(e)
+					}), r = s.value.find((e) => e.id === t);
+					i.value = n.books ?? [], u.value = typeof n.limit == "number" && n.limit > 0 ? n.limit : 100, l.value = typeof n.offset == "number" ? n.offset : e, d.value = typeof r?.item_count == "number" && r.item_count > 0 ? r.item_count : 0;
+				} catch {
+					o.value = "Could not load books";
+				} finally {
+					a.value = !1;
+				}
 			}
 		}
+		async function g() {
+			a.value = !0, o.value = null;
+			let e = m().get("/api/v1/books", {
+				limit: "100",
+				offset: "0"
+			}), t = rt(n.value), r = [], f = !1;
+			try {
+				r = (await e).books ?? [];
+			} catch {
+				f = !0;
+			}
+			let p = [];
+			try {
+				p = (await t).filter((e) => e.type === "book");
+			} catch {}
+			a.value = !1;
+			let g = p[0];
+			g === void 0 ? f ? (o.value = "Could not load books", i.value = []) : (i.value = r, l.value = 0, u.value = 100, d.value = 0) : (s.value = p, c.value = g.id, await h(0));
+		}
 		K(() => {
-			c();
+			g();
 		});
-		function l(e) {
+		function _(e) {
+			let t = e.target.value;
+			t && t !== c.value && (c.value = t, h(0));
+		}
+		function v(e) {
+			e !== l.value && h(e);
+		}
+		function y(e) {
 			t.push({
 				name: "book-detail",
 				params: { id: e.id }
 			});
 		}
-		return (e, t) => (q(), B("div", ym, [t[3] ||= V("header", { class: "books-page__header" }, [V("h1", { class: "books-page__title" }, "Books"), V("p", { class: "books-page__description" }, "Your book library")], -1), a.value ? (q(), B("div", bm, [(q(), B(I, null, Y(12, (e) => V("div", {
-			key: e,
-			class: "book-skel"
-		}, [...t[0] ||= [
-			V("div", { class: "book-skel__cover" }, null, -1),
-			V("div", { class: "book-skel__title" }, null, -1),
-			V("div", { class: "book-skel__author" }, null, -1)
-		]])), 64))])) : o.value ? (q(), B("div", xm, [U(x, {
-			name: "alert-circle",
-			class: "books-page__error-icon"
-		}), V("p", null, X(o.value), 1)])) : i.value.length === 0 ? (q(), B("div", Sm, [
-			U(x, {
+		return (e, t) => (q(), B("div", ym, [
+			t[4] ||= V("header", { class: "books-page__header" }, [V("h1", { class: "books-page__title" }, "Books"), V("p", { class: "books-page__description" }, "Your book library")], -1),
+			p.value ? (q(), B("div", bm, [V("label", xm, [t[0] ||= H(" Library ", -1), V("select", {
+				id: "books-library",
+				class: "books-page__library-select",
+				value: c.value ?? "",
+				disabled: a.value,
+				"data-testid": "books-library",
+				onChange: _
+			}, [(q(!0), B(I, null, Y(s.value, (e) => (q(), B("option", {
+				key: e.id,
+				value: e.id
+			}, X(e.name), 9, Cm))), 128))], 40, Sm)])])) : z("", !0),
+			!a.value && o.value && i.value.length > 0 ? (q(), B("div", wm, [U(x, {
+				name: "alert-circle",
+				class: "books-page__error-icon"
+			}), V("p", null, X(o.value), 1)])) : z("", !0),
+			a.value ? (q(), B("div", Tm, [(q(), B(I, null, Y(12, (e) => V("div", {
+				key: e,
+				class: "book-skel"
+			}, [...t[1] ||= [
+				V("div", { class: "book-skel__cover" }, null, -1),
+				V("div", { class: "book-skel__title" }, null, -1),
+				V("div", { class: "book-skel__author" }, null, -1)
+			]])), 64))])) : o.value && i.value.length === 0 ? (q(), B("div", Em, [U(x, {
+				name: "alert-circle",
+				class: "books-page__error-icon"
+			}), V("p", null, X(o.value), 1)])) : i.value.length === 0 ? (q(), B("div", Dm, [
+				U(x, {
+					name: "bookmark",
+					class: "books-page__empty-icon"
+				}),
+				t[2] ||= V("p", null, "No books found in your library.", -1),
+				t[3] ||= V("p", { class: "books-page__empty-hint" }, " Add a book library to start browsing your collection. ", -1)
+			])) : (q(), B(I, { key: 5 }, [V("div", Om, [(q(!0), B(I, null, Y(i.value, (e) => (q(), B("button", {
+				key: e.id,
+				type: "button",
+				class: "book-card",
+				onClick: (t) => y(e)
+			}, [V("div", Am, [e.cover_url ? (q(), B("img", {
+				key: 0,
+				src: Z(r)(e.cover_url),
+				alt: e.name,
+				class: "book-card__img",
+				loading: "lazy"
+			}, null, 8, jm)) : (q(), B("div", Mm, [U(x, {
 				name: "bookmark",
-				class: "books-page__empty-icon"
-			}),
-			t[1] ||= V("p", null, "No books found in your library.", -1),
-			t[2] ||= V("p", { class: "books-page__empty-hint" }, " Add a book library to start browsing your collection. ", -1)
-		])) : (q(), B("div", Cm, [(q(!0), B(I, null, Y(i.value, (e) => (q(), B("button", {
-			key: e.id,
-			type: "button",
-			class: "book-card",
-			onClick: (t) => l(e)
-		}, [V("div", Tm, [e.cover_url ? (q(), B("img", {
-			key: 0,
-			src: Z(r)(e.cover_url),
-			alt: e.name,
-			class: "book-card__img",
-			loading: "lazy"
-		}, null, 8, Em)) : (q(), B("div", Dm, [U(x, {
-			name: "bookmark",
-			class: "book-card__placeholder-icon"
-		})]))]), V("div", Om, [
-			V("h3", km, X(e.name), 1),
-			e.metadata?.author ? (q(), B("span", Am, X(e.metadata.author), 1)) : z("", !0),
-			e.metadata?.page_count ? (q(), B("span", jm, X(e.metadata.page_count) + " pages ", 1)) : z("", !0)
-		])], 8, wm))), 128))]))]));
+				class: "book-card__placeholder-icon"
+			})]))]), V("div", Nm, [
+				V("h3", Pm, X(e.name), 1),
+				e.metadata?.author ? (q(), B("span", Fm, X(e.metadata.author), 1)) : z("", !0),
+				e.metadata?.page_count ? (q(), B("span", Im, X(e.metadata.page_count) + " pages ", 1)) : z("", !0)
+			])], 8, km))), 128))]), f.value ? (q(), R(dr, {
+				key: 0,
+				"data-pager": "books",
+				offset: l.value,
+				limit: u.value,
+				total: d.value,
+				disabled: a.value,
+				label: "Books",
+				controls: "books-grid",
+				onGo: v
+			}, null, 8, [
+				"offset",
+				"limit",
+				"total",
+				"disabled"
+			])) : z("", !0)], 64))
+		]));
 	}
-}), [["__scopeId", "data-v-21fb38c9"]]), Nm = { class: "book-detail-page" }, Pm = {
+}), [["__scopeId", "data-v-c775d850"]]), Rm = { class: "book-detail-page" }, zm = {
 	key: 0,
 	class: "book-detail-page__loading"
-}, Fm = { class: "book-detail-loading" }, Im = { class: "book-detail-loading__info" }, Lm = {
+}, Bm = { class: "book-detail-loading" }, Vm = { class: "book-detail-loading__info" }, Hm = {
 	key: 1,
 	class: "book-detail-page__error",
 	role: "alert"
-}, Rm = {
+}, Um = {
 	key: 2,
 	class: "book-detail"
-}, zm = { class: "book-detail__container" }, Bm = { class: "book-detail__cover-section" }, Vm = { class: "book-cover-large" }, Hm = ["src", "alt"], Um = {
+}, Wm = { class: "book-detail__container" }, Gm = { class: "book-detail__cover-section" }, Km = { class: "book-cover-large" }, qm = ["src", "alt"], Jm = {
 	key: 1,
 	class: "book-cover-large__placeholder"
-}, Wm = { class: "book-detail__info-section" }, Gm = { class: "book-title" }, Km = {
+}, Ym = { class: "book-detail__info-section" }, Xm = { class: "book-title" }, Zm = {
 	key: 0,
 	class: "book-author"
-}, qm = { class: "book-metadata" }, Jm = {
+}, Qm = { class: "book-metadata" }, $m = {
 	key: 1,
 	class: "book-description"
-}, Ym = {
+}, eh = {
 	key: 2,
 	class: "book-progress"
-}, Xm = { class: "book-progress__bar" }, Zm = { class: "book-progress__text" }, Qm = { class: "book-actions" }, $m = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, th = { class: "book-progress__bar" }, nh = { class: "book-progress__text" }, rh = { class: "book-actions" }, ih = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "BookDetailPage",
 	setup(e) {
 		let { t } = v(), n = Yr(), r = Xr(), i = k(), { imgSrc: a } = O(), o = L(() => String(n.params.id ?? "")), s = J(null), c = J(!0), l = J(null);
@@ -5760,17 +5836,17 @@ var rc = {
 		function m() {
 			r.push({ name: "books" });
 		}
-		return (e, n) => (q(), B("div", Nm, [V("button", {
+		return (e, n) => (q(), B("div", Rm, [V("button", {
 			type: "button",
 			class: "book-detail-page__back",
 			onClick: m
-		}, [U(x, { name: "arrow-left" }), n[0] ||= V("span", null, "Back to Library", -1)]), c.value ? (q(), B("div", Pm, [V("div", Fm, [U(P, { class: "book-detail-loading__cover" }), V("div", Im, [
+		}, [U(x, { name: "arrow-left" }), n[0] ||= V("span", null, "Back to Library", -1)]), c.value ? (q(), B("div", zm, [V("div", Bm, [U(P, { class: "book-detail-loading__cover" }), V("div", Vm, [
 			U(P, { class: "book-detail-loading__title" }),
 			U(P, { class: "book-detail-loading__author" }),
 			U(P, { class: "book-detail-loading__meta" }),
 			U(P, { class: "book-detail-loading__desc" }),
 			U(P, { class: "book-detail-loading__desc" })
-		])])])) : l.value ? (q(), B("div", Lm, [
+		])])])) : l.value ? (q(), B("div", Hm, [
 			U(x, {
 				name: "alert-circle",
 				class: "book-detail-page__error-icon"
@@ -5783,34 +5859,34 @@ var rc = {
 				default: $(() => [H(X(Z(t)("common.retry")), 1)]),
 				_: 1
 			})
-		])) : s.value ? (q(), B("div", Rm, [V("div", zm, [V("div", Bm, [V("div", Vm, [s.value.cover_url ? (q(), B("img", {
+		])) : s.value ? (q(), B("div", Um, [V("div", Wm, [V("div", Gm, [V("div", Km, [s.value.cover_url ? (q(), B("img", {
 			key: 0,
 			src: Z(a)(s.value.cover_url),
 			alt: s.value.name,
 			class: "book-cover-large__img"
-		}, null, 8, Hm)) : (q(), B("div", Um, [U(x, {
+		}, null, 8, qm)) : (q(), B("div", Jm, [U(x, {
 			name: "bookmark",
 			class: "book-cover-large__placeholder-icon"
-		})]))])]), V("div", Wm, [
-			V("h1", Gm, X(s.value.name), 1),
-			s.value.metadata?.author ? (q(), B("p", Km, " by " + X(s.value.metadata.author), 1)) : z("", !0),
-			V("dl", qm, [
+		})]))])]), V("div", Ym, [
+			V("h1", Xm, X(s.value.name), 1),
+			s.value.metadata?.author ? (q(), B("p", Zm, " by " + X(s.value.metadata.author), 1)) : z("", !0),
+			V("dl", Qm, [
 				s.value.metadata?.publisher ? (q(), B(I, { key: 0 }, [n[1] ||= V("dt", null, "Publisher", -1), V("dd", null, X(s.value.metadata.publisher), 1)], 64)) : z("", !0),
 				s.value.metadata?.language ? (q(), B(I, { key: 1 }, [n[2] ||= V("dt", null, "Language", -1), V("dd", null, X(s.value.metadata.language), 1)], 64)) : z("", !0),
 				s.value.metadata?.pub_date ? (q(), B(I, { key: 2 }, [n[3] ||= V("dt", null, "Published", -1), V("dd", null, X(s.value.metadata.pub_date), 1)], 64)) : z("", !0),
 				s.value.metadata?.page_count ? (q(), B(I, { key: 3 }, [n[4] ||= V("dt", null, "Pages", -1), V("dd", null, X(s.value.metadata.page_count), 1)], 64)) : z("", !0),
 				s.value.metadata?.isbn ? (q(), B(I, { key: 4 }, [n[5] ||= V("dt", null, "ISBN", -1), V("dd", null, X(s.value.metadata.isbn), 1)], 64)) : z("", !0)
 			]),
-			s.value.metadata?.description ? (q(), B("div", Jm, [n[6] ||= V("h3", null, "Description", -1), V("p", null, X(s.value.metadata.description), 1)])) : z("", !0),
-			s.value.progress ? (q(), B("div", Ym, [
+			s.value.metadata?.description ? (q(), B("div", $m, [n[6] ||= V("h3", null, "Description", -1), V("p", null, X(s.value.metadata.description), 1)])) : z("", !0),
+			s.value.progress ? (q(), B("div", eh, [
 				n[7] ||= V("h3", null, "Reading Progress", -1),
-				V("div", Xm, [V("div", {
+				V("div", th, [V("div", {
 					class: "book-progress__fill",
 					style: wr({ width: `${s.value.progress.percent_complete}%` })
 				}, null, 4)]),
-				V("p", Zm, X(s.value.progress.percent_complete.toFixed(0)) + "% complete (" + X(s.value.progress.current_page) + " / " + X(s.value.progress.total_pages) + " pages) ", 1)
+				V("p", nh, X(s.value.progress.percent_complete.toFixed(0)) + "% complete (" + X(s.value.progress.current_page) + " / " + X(s.value.progress.total_pages) + " pages) ", 1)
 			])) : z("", !0),
-			V("div", Qm, [U(M, {
+			V("div", rh, [U(M, {
 				variant: "solid",
 				onClick: f
 			}, {
@@ -5825,23 +5901,23 @@ var rc = {
 			})])
 		])])])) : z("", !0)]));
 	}
-}), [["__scopeId", "data-v-5d43e16c"]]), eh = { class: "reader-toolbar" }, th = { class: "reader-toolbar__title" }, nh = { class: "reader-toolbar__controls" }, rh = ["title"], ih = ["title"], ah = ["title"], oh = ["title"], sh = ["title"], ch = {
+}), [["__scopeId", "data-v-5d43e16c"]]), ah = { class: "reader-toolbar" }, oh = { class: "reader-toolbar__title" }, sh = { class: "reader-toolbar__controls" }, ch = ["title"], lh = ["title"], uh = ["title"], dh = ["title"], fh = ["title"], ph = {
 	key: 0,
 	class: "reader-loading"
-}, lh = {
+}, mh = {
 	key: 1,
 	class: "reader-error",
 	role: "alert"
-}, uh = {
+}, hh = {
 	key: 2,
 	class: "reader-content"
-}, dh = {
+}, gh = {
 	key: 0,
 	class: "reader-chapter-info"
-}, fh = { class: "reader-chapter-label" }, ph = {
+}, _h = { class: "reader-chapter-label" }, vh = {
 	key: 1,
 	class: "reader-description"
-}, mh = { class: "reader-book-info" }, hh = { class: "reader-pagination" }, gh = { class: "reader-pagination__indicator" }, _h = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, yh = { class: "reader-book-info" }, bh = { class: "reader-pagination" }, xh = { class: "reader-pagination__indicator" }, Sh = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "BookReaderPage",
 	setup(e) {
 		let { t } = v(), n = Yr(), r = Xr(), i = k(), a = L(() => String(n.params.id ?? "")), o = J(null), s = J([]), c = J(1), l = J(0), u = J(null), d = J(!0), f = J(null), p = J("light");
@@ -5912,47 +5988,47 @@ var rc = {
 			return s.value[e] ?? null;
 		});
 		return (e, n) => (q(), B("div", { class: G(["reader-page", `reader-page--theme-${p.value}`]) }, [
-			V("header", eh, [
+			V("header", ah, [
 				V("button", {
 					type: "button",
 					class: "reader-toolbar__back",
 					onClick: E
 				}, [U(x, { name: "arrow-left" }), n[3] ||= V("span", null, "Back to Book", -1)]),
-				V("div", th, X(o.value?.name ?? ""), 1),
-				V("div", nh, [
+				V("div", oh, X(o.value?.name ?? ""), 1),
+				V("div", sh, [
 					V("button", {
 						type: "button",
 						class: "reader-btn",
 						title: Z(t)("reader.decreaseFont"),
 						onClick: T
-					}, " A- ", 8, rh),
+					}, " A- ", 8, ch),
 					V("button", {
 						type: "button",
 						class: "reader-btn",
 						title: Z(t)("reader.increaseFont"),
 						onClick: w
-					}, " A+ ", 8, ih),
+					}, " A+ ", 8, lh),
 					V("button", {
 						type: "button",
 						class: G(["reader-btn reader-btn--theme", { "reader-btn--active": p.value === "light" }]),
 						title: Z(t)("reader.lightMode"),
 						onClick: n[0] ||= (e) => C("light")
-					}, " ☀ ", 10, ah),
+					}, " ☀ ", 10, uh),
 					V("button", {
 						type: "button",
 						class: G(["reader-btn reader-btn--theme", { "reader-btn--active": p.value === "sepia" }]),
 						title: Z(t)("reader.sepiaMode"),
 						onClick: n[1] ||= (e) => C("sepia")
-					}, " 📜 ", 10, oh),
+					}, " 📜 ", 10, dh),
 					V("button", {
 						type: "button",
 						class: G(["reader-btn reader-btn--theme", { "reader-btn--active": p.value === "dark" }]),
 						title: Z(t)("reader.darkMode"),
 						onClick: n[2] ||= (e) => C("dark")
-					}, " 🌙 ", 10, sh)
+					}, " 🌙 ", 10, fh)
 				])
 			]),
-			d.value ? (q(), B("div", ch, [U(P, { class: "reader-loading__content" })])) : f.value ? (q(), B("div", lh, [
+			d.value ? (q(), B("div", ph, [U(P, { class: "reader-loading__content" })])) : f.value ? (q(), B("div", mh, [
 				U(x, {
 					name: "alert-circle",
 					class: "reader-error__icon"
@@ -5965,15 +6041,15 @@ var rc = {
 					default: $(() => [H(X(Z(t)("common.retry")), 1)]),
 					_: 1
 				})
-			])) : o.value ? (q(), B("div", uh, [V("div", {
+			])) : o.value ? (q(), B("div", hh, [V("div", {
 				class: "reader-page-content",
 				style: wr({ fontSize: `${m.value}px` })
 			}, [
-				D.value ? (q(), B("div", dh, [V("span", fh, X(D.value.title), 1)])) : z("", !0),
+				D.value ? (q(), B("div", gh, [V("span", _h, X(D.value.title), 1)])) : z("", !0),
 				n[9] ||= V("h2", null, "About this Book", -1),
-				o.value.metadata?.description ? (q(), B("p", ph, X(o.value.metadata.description), 1)) : z("", !0),
+				o.value.metadata?.description ? (q(), B("p", vh, X(o.value.metadata.description), 1)) : z("", !0),
 				n[10] ||= V("h3", null, "Book Information", -1),
-				V("dl", mh, [
+				V("dl", yh, [
 					n[8] ||= V("dt", null, "Title", -1),
 					V("dd", null, X(o.value.name), 1),
 					o.value.metadata?.author ? (q(), B(I, { key: 0 }, [n[4] ||= V("dt", null, "Author", -1), V("dd", null, X(o.value.metadata.author), 1)], 64)) : z("", !0),
@@ -5983,7 +6059,7 @@ var rc = {
 				]),
 				n[11] ||= V("div", { class: "reader-notice" }, [V("p", null, [V("strong", null, "Reader Notice:"), H(" This is a basic reader that displays book metadata. Full paginated EPUB rendering with text flow is planned for a future release.")]), V("p", null, "You can download the book to read it in your preferred reader application.")], -1)
 			], 4)])) : z("", !0),
-			V("footer", hh, [
+			V("footer", bh, [
 				U(M, {
 					variant: "outline",
 					disabled: c.value <= 1,
@@ -5992,7 +6068,7 @@ var rc = {
 					default: $(() => [...n[12] ||= [H(" Previous ", -1)]]),
 					_: 1
 				}, 8, ["disabled"]),
-				V("span", gh, [H(" Page " + X(c.value) + " ", 1), l.value > 0 ? (q(), B(I, { key: 0 }, [H(" / " + X(l.value), 1)], 64)) : z("", !0)]),
+				V("span", xh, [H(" Page " + X(c.value) + " ", 1), l.value > 0 ? (q(), B(I, { key: 0 }, [H(" / " + X(l.value), 1)], 64)) : z("", !0)]),
 				U(M, {
 					variant: "outline",
 					disabled: c.value >= l.value,
@@ -6004,136 +6080,212 @@ var rc = {
 			])
 		], 2));
 	}
-}), [["__scopeId", "data-v-8e3721ca"]]), vh = { class: "audiobooks-page" }, yh = {
+}), [["__scopeId", "data-v-8e3721ca"]]), Ch = { class: "audiobooks-page" }, wh = {
 	key: 0,
-	class: "audiobooks-page__loading",
-	role: "status",
-	"aria-busy": "true"
-}, bh = {
+	class: "audiobooks-page__toolbar"
+}, Th = {
+	class: "audiobooks-page__library-label",
+	for: "audiobooks-library"
+}, Eh = ["value", "disabled"], Dh = ["value"], Oh = {
 	key: 1,
 	class: "audiobooks-page__error",
 	role: "alert"
-}, xh = {
+}, kh = {
 	key: 2,
+	class: "audiobooks-page__loading",
+	role: "status",
+	"aria-busy": "true"
+}, Ah = {
+	key: 3,
+	class: "audiobooks-page__error",
+	role: "alert"
+}, jh = {
+	key: 4,
 	class: "audiobooks-page__empty",
 	role: "status"
-}, Sh = {
-	key: 3,
+}, Mh = {
+	id: "audiobooks-grid",
 	class: "audiobooks-page__grid"
-}, Ch = ["onClick"], wh = { class: "audiobook-card__cover" }, Th = ["src", "alt"], Eh = {
+}, Nh = ["onClick"], Ph = { class: "audiobook-card__cover" }, Fh = ["src", "alt"], Ih = {
 	key: 1,
 	class: "audiobook-card__placeholder"
-}, Dh = { class: "audiobook-card__info" }, Oh = { class: "audiobook-card__title" }, kh = {
+}, Lh = { class: "audiobook-card__info" }, Rh = { class: "audiobook-card__title" }, zh = {
 	key: 0,
 	class: "audiobook-card__author"
-}, Ah = {
+}, Bh = {
 	key: 1,
 	class: "audiobook-card__narrator"
-}, jh = {
+}, Vh = {
 	key: 2,
 	class: "audiobook-card__duration"
-}, Mh = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, Hh = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "AudiobooksPage",
 	setup(e) {
-		let t = Xr(), n = k(), { imgSrc: r } = O(), i = J([]), a = J(!1), o = J(null);
-		function s() {
+		let t = Xr(), n = k(), { imgSrc: r } = O(), i = J([]), a = J(!1), o = J(null), s = J([]), c = J(null), l = J(0), u = J(100), d = J(0), f = L(() => c.value !== null), p = L(() => s.value.length > 1);
+		function m() {
 			return new At({ baseUrl: n.value });
 		}
-		async function c() {
-			a.value = !0, o.value = null;
-			try {
-				let e = await s().get("/api/v1/audiobooks");
-				i.value = e.audiobooks ?? [];
-			} catch {
-				o.value = "Could not load audiobooks", i.value = [];
-			} finally {
-				a.value = !1;
+		async function h(e) {
+			let t = c.value;
+			if (t !== null) {
+				a.value = !0, o.value = null;
+				try {
+					let n = await m().get("/api/v1/audiobooks", {
+						library_id: t,
+						limit: "100",
+						offset: String(e)
+					}), r = s.value.find((e) => e.id === t);
+					i.value = n.audiobooks ?? [], u.value = typeof n.limit == "number" && n.limit > 0 ? n.limit : 100, l.value = typeof n.offset == "number" ? n.offset : e, d.value = typeof r?.item_count == "number" && r.item_count > 0 ? r.item_count : 0;
+				} catch {
+					o.value = "Could not load audiobooks";
+				} finally {
+					a.value = !1;
+				}
 			}
 		}
+		async function g() {
+			a.value = !0, o.value = null;
+			let e = m().get("/api/v1/audiobooks", {
+				limit: "100",
+				offset: "0"
+			}), t = rt(n.value), r = [], f = !1;
+			try {
+				r = (await e).audiobooks ?? [];
+			} catch {
+				f = !0;
+			}
+			let p = [];
+			try {
+				p = (await t).filter((e) => e.type === "audiobook");
+			} catch {}
+			a.value = !1;
+			let g = p[0];
+			g === void 0 ? f ? (o.value = "Could not load audiobooks", i.value = []) : (i.value = r, l.value = 0, u.value = 100, d.value = 0) : (s.value = p, c.value = g.id, await h(0));
+		}
 		K(() => {
-			c();
+			g();
 		});
-		function l(e) {
+		function _(e) {
+			let t = e.target.value;
+			t && t !== c.value && (c.value = t, h(0));
+		}
+		function v(e) {
+			e !== l.value && h(e);
+		}
+		function y(e) {
 			t.push({
 				name: "audiobook-detail",
 				params: { id: e.id }
 			});
 		}
-		function u(e) {
+		function b(e) {
 			if (!e || e <= 0) return "—";
 			let t = Math.floor(e / 1e3), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60);
 			return n > 0 ? `${n}h ${r}m` : `${r}m`;
 		}
-		return (e, t) => (q(), B("div", vh, [t[3] ||= V("header", { class: "audiobooks-page__header" }, [V("h1", { class: "audiobooks-page__title" }, "Audiobooks"), V("p", { class: "audiobooks-page__description" }, "Your audiobook library")], -1), a.value ? (q(), B("div", yh, [(q(), B(I, null, Y(12, (e) => V("div", {
-			key: e,
-			class: "audiobook-skel"
-		}, [...t[0] ||= [
-			V("div", { class: "audiobook-skel__cover" }, null, -1),
-			V("div", { class: "audiobook-skel__title" }, null, -1),
-			V("div", { class: "audiobook-skel__author" }, null, -1)
-		]])), 64))])) : o.value ? (q(), B("div", bh, [U(x, {
-			name: "alert-circle",
-			class: "audiobooks-page__error-icon"
-		}), V("p", null, X(o.value), 1)])) : i.value.length === 0 ? (q(), B("div", xh, [
-			U(x, {
+		return (e, t) => (q(), B("div", Ch, [
+			t[4] ||= V("header", { class: "audiobooks-page__header" }, [V("h1", { class: "audiobooks-page__title" }, "Audiobooks"), V("p", { class: "audiobooks-page__description" }, "Your audiobook library")], -1),
+			p.value ? (q(), B("div", wh, [V("label", Th, [t[0] ||= H(" Library ", -1), V("select", {
+				id: "audiobooks-library",
+				class: "audiobooks-page__library-select",
+				value: c.value ?? "",
+				disabled: a.value,
+				"data-testid": "audiobooks-library",
+				onChange: _
+			}, [(q(!0), B(I, null, Y(s.value, (e) => (q(), B("option", {
+				key: e.id,
+				value: e.id
+			}, X(e.name), 9, Dh))), 128))], 40, Eh)])])) : z("", !0),
+			!a.value && o.value && i.value.length > 0 ? (q(), B("div", Oh, [U(x, {
+				name: "alert-circle",
+				class: "audiobooks-page__error-icon"
+			}), V("p", null, X(o.value), 1)])) : z("", !0),
+			a.value ? (q(), B("div", kh, [(q(), B(I, null, Y(12, (e) => V("div", {
+				key: e,
+				class: "audiobook-skel"
+			}, [...t[1] ||= [
+				V("div", { class: "audiobook-skel__cover" }, null, -1),
+				V("div", { class: "audiobook-skel__title" }, null, -1),
+				V("div", { class: "audiobook-skel__author" }, null, -1)
+			]])), 64))])) : o.value && i.value.length === 0 ? (q(), B("div", Ah, [U(x, {
+				name: "alert-circle",
+				class: "audiobooks-page__error-icon"
+			}), V("p", null, X(o.value), 1)])) : i.value.length === 0 ? (q(), B("div", jh, [
+				U(x, {
+					name: "bookmark",
+					class: "audiobooks-page__empty-icon"
+				}),
+				t[2] ||= V("p", null, "No audiobooks found in your library.", -1),
+				t[3] ||= V("p", { class: "audiobooks-page__empty-hint" }, " Add an audiobook library to start browsing your collection. ", -1)
+			])) : (q(), B(I, { key: 5 }, [V("div", Mh, [(q(!0), B(I, null, Y(i.value, (e) => (q(), B("button", {
+				key: e.id,
+				type: "button",
+				class: "audiobook-card",
+				onClick: (t) => y(e)
+			}, [V("div", Ph, [e.cover_url ? (q(), B("img", {
+				key: 0,
+				src: Z(r)(e.cover_url),
+				alt: e.name,
+				class: "audiobook-card__img",
+				loading: "lazy"
+			}, null, 8, Fh)) : (q(), B("div", Ih, [U(x, {
 				name: "bookmark",
-				class: "audiobooks-page__empty-icon"
-			}),
-			t[1] ||= V("p", null, "No audiobooks found in your library.", -1),
-			t[2] ||= V("p", { class: "audiobooks-page__empty-hint" }, " Add an audiobook library to start browsing your collection. ", -1)
-		])) : (q(), B("div", Sh, [(q(!0), B(I, null, Y(i.value, (e) => (q(), B("button", {
-			key: e.id,
-			type: "button",
-			class: "audiobook-card",
-			onClick: (t) => l(e)
-		}, [V("div", wh, [e.cover_url ? (q(), B("img", {
-			key: 0,
-			src: Z(r)(e.cover_url),
-			alt: e.name,
-			class: "audiobook-card__img",
-			loading: "lazy"
-		}, null, 8, Th)) : (q(), B("div", Eh, [U(x, {
-			name: "bookmark",
-			class: "audiobook-card__placeholder-icon"
-		})]))]), V("div", Dh, [
-			V("h3", Oh, X(e.name), 1),
-			e.metadata?.author ? (q(), B("span", kh, X(e.metadata.author), 1)) : z("", !0),
-			e.metadata?.narrator ? (q(), B("span", Ah, " Narrated by " + X(e.metadata.narrator), 1)) : z("", !0),
-			e.metadata?.duration_ms ? (q(), B("span", jh, X(u(e.metadata.duration_ms)), 1)) : z("", !0)
-		])], 8, Ch))), 128))]))]));
+				class: "audiobook-card__placeholder-icon"
+			})]))]), V("div", Lh, [
+				V("h3", Rh, X(e.name), 1),
+				e.metadata?.author ? (q(), B("span", zh, X(e.metadata.author), 1)) : z("", !0),
+				e.metadata?.narrator ? (q(), B("span", Bh, " Narrated by " + X(e.metadata.narrator), 1)) : z("", !0),
+				e.metadata?.duration_ms ? (q(), B("span", Vh, X(b(e.metadata.duration_ms)), 1)) : z("", !0)
+			])], 8, Nh))), 128))]), f.value ? (q(), R(dr, {
+				key: 0,
+				"data-pager": "audiobooks",
+				offset: l.value,
+				limit: u.value,
+				total: d.value,
+				disabled: a.value,
+				label: "Audiobooks",
+				controls: "audiobooks-grid",
+				onGo: v
+			}, null, 8, [
+				"offset",
+				"limit",
+				"total",
+				"disabled"
+			])) : z("", !0)], 64))
+		]));
 	}
-}), [["__scopeId", "data-v-143b2402"]]), Nh = { class: "audiobook-detail-page" }, Ph = {
+}), [["__scopeId", "data-v-d8198c41"]]), Uh = { class: "audiobook-detail-page" }, Wh = {
 	key: 0,
 	class: "audiobook-detail-page__loading"
-}, Fh = { class: "audiobook-detail-loading" }, Ih = { class: "audiobook-detail-loading__info" }, Lh = {
+}, Gh = { class: "audiobook-detail-loading" }, Kh = { class: "audiobook-detail-loading__info" }, qh = {
 	key: 1,
 	class: "audiobook-detail-page__error",
 	role: "alert"
-}, Rh = {
-	key: 2,
-	class: "audiobook-detail"
-}, zh = { class: "audiobook-detail__container" }, Bh = { class: "audiobook-detail__cover-section" }, Vh = { class: "audiobook-cover-large" }, Hh = ["src", "alt"], Uh = {
-	key: 1,
-	class: "audiobook-cover-large__placeholder"
-}, Wh = { class: "audiobook-detail__info-section" }, Gh = { class: "audiobook-title" }, Kh = {
-	key: 0,
-	class: "audiobook-author"
-}, qh = {
-	key: 1,
-	class: "audiobook-narrator"
 }, Jh = {
 	key: 2,
+	class: "audiobook-detail"
+}, Yh = { class: "audiobook-detail__container" }, Xh = { class: "audiobook-detail__cover-section" }, Zh = { class: "audiobook-cover-large" }, Qh = ["src", "alt"], $h = {
+	key: 1,
+	class: "audiobook-cover-large__placeholder"
+}, eg = { class: "audiobook-detail__info-section" }, tg = { class: "audiobook-title" }, ng = {
+	key: 0,
+	class: "audiobook-author"
+}, rg = {
+	key: 1,
+	class: "audiobook-narrator"
+}, ig = {
+	key: 2,
 	class: "audiobook-series"
-}, Yh = { key: 0 }, Xh = { class: "audiobook-metadata" }, Zh = {
+}, ag = { key: 0 }, og = { class: "audiobook-metadata" }, sg = {
 	key: 3,
 	class: "audiobook-description"
-}, Qh = {
+}, cg = {
 	key: 4,
 	class: "audiobook-progress"
-}, $h = { class: "audiobook-progress__bar" }, eg = { class: "audiobook-progress__text" }, tg = { key: 0 }, ng = { class: "audiobook-actions" }, rg = {
+}, lg = { class: "audiobook-progress__bar" }, ug = { class: "audiobook-progress__text" }, dg = { key: 0 }, fg = { class: "audiobook-actions" }, pg = {
 	key: 0,
 	class: "audiobook-chapters-section"
-}, ig = { class: "chapter-list" }, ag = { class: "chapter-index" }, og = { class: "chapter-title" }, sg = { class: "chapter-duration" }, cg = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, mg = { class: "chapter-list" }, hg = { class: "chapter-index" }, gg = { class: "chapter-title" }, _g = { class: "chapter-duration" }, vg = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "AudiobookDetailPage",
 	setup(e) {
 		let { t } = v(), n = Yr(), r = Xr(), i = k(), { imgSrc: a } = O(), o = L(() => String(n.params.id ?? "")), s = J(null), c = J(!0), l = J(null);
@@ -6175,17 +6327,17 @@ var rc = {
 		function h(e) {
 			return !e.start_ms || !e.end_ms ? "" : m(e.end_ms - e.start_ms);
 		}
-		return (e, n) => (q(), B("div", Nh, [V("button", {
+		return (e, n) => (q(), B("div", Uh, [V("button", {
 			type: "button",
 			class: "audiobook-detail-page__back",
 			onClick: p
-		}, [U(x, { name: "arrow-left" }), n[0] ||= V("span", null, "Back to Library", -1)]), c.value ? (q(), B("div", Ph, [V("div", Fh, [U(P, { class: "audiobook-detail-loading__cover" }), V("div", Ih, [
+		}, [U(x, { name: "arrow-left" }), n[0] ||= V("span", null, "Back to Library", -1)]), c.value ? (q(), B("div", Wh, [V("div", Gh, [U(P, { class: "audiobook-detail-loading__cover" }), V("div", Kh, [
 			U(P, { class: "audiobook-detail-loading__title" }),
 			U(P, { class: "audiobook-detail-loading__author" }),
 			U(P, { class: "audiobook-detail-loading__meta" }),
 			U(P, { class: "audiobook-detail-loading__desc" }),
 			U(P, { class: "audiobook-detail-loading__desc" })
-		])])])) : l.value ? (q(), B("div", Lh, [
+		])])])) : l.value ? (q(), B("div", qh, [
 			U(x, {
 				name: "alert-circle",
 				class: "audiobook-detail-page__error-icon"
@@ -6198,69 +6350,69 @@ var rc = {
 				default: $(() => [H(X(Z(t)("common.retry")), 1)]),
 				_: 1
 			})
-		])) : s.value ? (q(), B("div", Rh, [V("div", zh, [V("div", Bh, [V("div", Vh, [s.value.cover_url ? (q(), B("img", {
+		])) : s.value ? (q(), B("div", Jh, [V("div", Yh, [V("div", Xh, [V("div", Zh, [s.value.cover_url ? (q(), B("img", {
 			key: 0,
 			src: Z(a)(s.value.cover_url),
 			alt: s.value.name,
 			class: "audiobook-cover-large__img"
-		}, null, 8, Hh)) : (q(), B("div", Uh, [U(x, {
+		}, null, 8, Qh)) : (q(), B("div", $h, [U(x, {
 			name: "bookmark",
 			class: "audiobook-cover-large__placeholder-icon"
-		})]))])]), V("div", Wh, [
-			V("h1", Gh, X(s.value.name), 1),
-			s.value.metadata?.author ? (q(), B("p", Kh, " by " + X(s.value.metadata.author), 1)) : z("", !0),
-			s.value.metadata?.narrator ? (q(), B("p", qh, " Narrated by " + X(s.value.metadata.narrator), 1)) : z("", !0),
-			s.value.metadata?.series ? (q(), B("p", Jh, [H(" Part of: " + X(s.value.metadata.series) + " ", 1), s.value.metadata?.series_position ? (q(), B("span", Yh, " (#" + X(s.value.metadata.series_position) + ") ", 1)) : z("", !0)])) : z("", !0),
-			V("dl", Xh, [
+		})]))])]), V("div", eg, [
+			V("h1", tg, X(s.value.name), 1),
+			s.value.metadata?.author ? (q(), B("p", ng, " by " + X(s.value.metadata.author), 1)) : z("", !0),
+			s.value.metadata?.narrator ? (q(), B("p", rg, " Narrated by " + X(s.value.metadata.narrator), 1)) : z("", !0),
+			s.value.metadata?.series ? (q(), B("p", ig, [H(" Part of: " + X(s.value.metadata.series) + " ", 1), s.value.metadata?.series_position ? (q(), B("span", ag, " (#" + X(s.value.metadata.series_position) + ") ", 1)) : z("", !0)])) : z("", !0),
+			V("dl", og, [
 				s.value.metadata?.duration_ms ? (q(), B(I, { key: 0 }, [n[1] ||= V("dt", null, "Duration", -1), V("dd", null, X(m(s.value.metadata.duration_ms)), 1)], 64)) : z("", !0),
 				s.value.metadata?.language ? (q(), B(I, { key: 1 }, [n[2] ||= V("dt", null, "Language", -1), V("dd", null, X(s.value.metadata.language), 1)], 64)) : z("", !0),
 				s.value.chapters?.length ? (q(), B(I, { key: 2 }, [n[3] ||= V("dt", null, "Chapters", -1), V("dd", null, X(s.value.chapters.length), 1)], 64)) : z("", !0)
 			]),
-			s.value.metadata?.description ? (q(), B("div", Zh, [n[4] ||= V("h3", null, "Description", -1), V("p", null, X(s.value.metadata.description), 1)])) : z("", !0),
-			s.value.progress ? (q(), B("div", Qh, [
+			s.value.metadata?.description ? (q(), B("div", sg, [n[4] ||= V("h3", null, "Description", -1), V("p", null, X(s.value.metadata.description), 1)])) : z("", !0),
+			s.value.progress ? (q(), B("div", cg, [
 				n[5] ||= V("h3", null, "Listening Progress", -1),
-				V("div", $h, [V("div", {
+				V("div", lg, [V("div", {
 					class: "audiobook-progress__fill",
 					style: wr({ width: `${s.value.progress.percent_complete}%` })
 				}, null, 4)]),
-				V("p", eg, [H(X(s.value.progress.percent_complete.toFixed(0)) + "% complete ", 1), s.value.progress.current_chapter_index > 0 ? (q(), B("span", tg, " (Chapter " + X(s.value.progress.current_chapter_index + 1) + ") ", 1)) : z("", !0)])
+				V("p", ug, [H(X(s.value.progress.percent_complete.toFixed(0)) + "% complete ", 1), s.value.progress.current_chapter_index > 0 ? (q(), B("span", dg, " (Chapter " + X(s.value.progress.current_chapter_index + 1) + ") ", 1)) : z("", !0)])
 			])) : z("", !0),
-			V("div", ng, [U(M, {
+			V("div", fg, [U(M, {
 				variant: "solid",
 				onClick: f
 			}, {
 				default: $(() => [U(x, { name: "play" }), H(" " + X(s.value.progress?.percent_complete && s.value.progress.percent_complete > 0 ? "Continue Listening" : "Play"), 1)]),
 				_: 1
 			})])
-		])]), s.value.chapters?.length ? (q(), B("div", rg, [n[6] ||= V("h2", null, "Chapters", -1), V("div", ig, [(q(!0), B(I, null, Y(s.value.chapters, (e, t) => (q(), B("div", {
+		])]), s.value.chapters?.length ? (q(), B("div", pg, [n[6] ||= V("h2", null, "Chapters", -1), V("div", mg, [(q(!0), B(I, null, Y(s.value.chapters, (e, t) => (q(), B("div", {
 			key: e.index,
 			class: "chapter-item"
 		}, [
-			V("span", ag, X(t + 1), 1),
-			V("span", og, X(e.title || `Chapter ${t + 1}`), 1),
-			V("span", sg, X(h(e)), 1)
+			V("span", hg, X(t + 1), 1),
+			V("span", gg, X(e.title || `Chapter ${t + 1}`), 1),
+			V("span", _g, X(h(e)), 1)
 		]))), 128))])])) : z("", !0)])) : z("", !0)]));
 	}
-}), [["__scopeId", "data-v-737c2a39"]]), lg = { class: "player-page" }, ug = ["src"], dg = { class: "player-header" }, fg = { class: "player-header__title" }, pg = {
+}), [["__scopeId", "data-v-737c2a39"]]), yg = { class: "player-page" }, bg = ["src"], xg = { class: "player-header" }, Sg = { class: "player-header__title" }, Cg = {
 	key: 1,
 	class: "player-loading"
-}, mg = { class: "player-loading__info" }, hg = {
+}, wg = { class: "player-loading__info" }, Tg = {
 	key: 2,
 	class: "player-error",
 	role: "alert"
-}, gg = {
+}, Eg = {
 	key: 3,
 	class: "player-content"
-}, _g = { class: "player-layout" }, vg = { class: "player-main" }, yg = { class: "player-artwork" }, bg = ["src", "alt"], xg = {
+}, Dg = { class: "player-layout" }, Og = { class: "player-main" }, kg = { class: "player-artwork" }, Ag = ["src", "alt"], jg = {
 	key: 1,
 	class: "player-artwork__placeholder"
-}, Sg = { class: "player-info" }, Cg = { class: "player-title" }, wg = {
+}, Mg = { class: "player-info" }, Ng = { class: "player-title" }, Pg = {
 	key: 0,
 	class: "player-author"
-}, Tg = {
+}, Fg = {
 	key: 1,
 	class: "player-chapter"
-}, Eg = { class: "player-progress" }, Dg = { class: "progress-times" }, Og = { class: "player-controls" }, kg = ["title"], Ag = ["aria-label"], jg = ["title"], Mg = { class: "player-extras" }, Ng = ["aria-label"], Pg = { class: "volume-control" }, Fg = ["value", "aria-label"], Ig = { class: "player-chapters" }, Lg = { class: "player-chapters__title" }, Rg = { class: "chapter-list" }, zg = ["onClick"], Bg = { class: "chapter-index" }, Vg = { class: "chapter-title" }, Hg = { class: "chapter-duration" }, Ug = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, Ig = { class: "player-progress" }, Lg = { class: "progress-times" }, Rg = { class: "player-controls" }, zg = ["title"], Bg = ["aria-label"], Vg = ["title"], Hg = { class: "player-extras" }, Ug = ["aria-label"], Wg = { class: "volume-control" }, Gg = ["value", "aria-label"], Kg = { class: "player-chapters" }, qg = { class: "player-chapters__title" }, Jg = { class: "chapter-list" }, Yg = ["onClick"], Xg = { class: "chapter-index" }, Zg = { class: "chapter-title" }, Qg = { class: "chapter-duration" }, $g = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "AudiobookPlayerPage",
 	setup(e) {
 		let t = Yr(), n = Xr(), r = k(), { imgSrc: i } = O(), a = ge(), o = Sr("phlixConfig", null), { t: s } = v(), c = L(() => String(t.params.id ?? "")), l = J(null), u = J(null), d = J(!0), f = J(null);
@@ -6403,7 +6555,7 @@ var rc = {
 			end: e.end_ms / 1e3,
 			title: e.title || void 0
 		})));
-		return (e, t) => (q(), B("div", lg, [
+		return (e, t) => (q(), B("div", yg, [
 			l.value?.stream_url ? (q(), B("audio", {
 				key: 0,
 				ref_key: "audioRef",
@@ -6413,31 +6565,31 @@ var rc = {
 				onLoadedmetadata: te,
 				onTimeupdate: ne,
 				onEnded: re
-			}, null, 40, ug)) : z("", !0),
-			V("header", dg, [V("button", {
+			}, null, 40, bg)) : z("", !0),
+			V("header", xg, [V("button", {
 				type: "button",
 				class: "player-header__back",
 				onClick: he
-			}, [U(x, { name: "arrow-left" }), V("span", null, X(Z(s)("player.backToAudiobook")), 1)]), V("div", fg, X(l.value?.name ?? ""), 1)]),
-			d.value ? (q(), B("div", pg, [U(P, { class: "player-loading__cover" }), V("div", mg, [U(P, { class: "player-loading__title" }), U(P, { class: "player-loading__author" })])])) : f.value ? (q(), B("div", hg, [U(x, {
+			}, [U(x, { name: "arrow-left" }), V("span", null, X(Z(s)("player.backToAudiobook")), 1)]), V("div", Sg, X(l.value?.name ?? ""), 1)]),
+			d.value ? (q(), B("div", Cg, [U(P, { class: "player-loading__cover" }), V("div", wg, [U(P, { class: "player-loading__title" }), U(P, { class: "player-loading__author" })])])) : f.value ? (q(), B("div", Tg, [U(x, {
 				name: "alert-circle",
 				class: "player-error__icon"
-			}), V("p", null, X(f.value), 1)])) : l.value ? (q(), B("div", gg, [V("div", _g, [V("main", vg, [
-				V("div", yg, [l.value.cover_url ? (q(), B("img", {
+			}), V("p", null, X(f.value), 1)])) : l.value ? (q(), B("div", Eg, [V("div", Dg, [V("main", Og, [
+				V("div", kg, [l.value.cover_url ? (q(), B("img", {
 					key: 0,
 					src: Z(i)(l.value.cover_url),
 					alt: l.value.name,
 					class: "player-artwork__img"
-				}, null, 8, bg)) : (q(), B("div", xg, [U(x, {
+				}, null, 8, Ag)) : (q(), B("div", jg, [U(x, {
 					name: "bookmark",
 					class: "player-artwork__placeholder-icon"
 				})]))]),
-				V("div", Sg, [
-					V("h1", Cg, X(l.value.name), 1),
-					l.value.metadata?.author ? (q(), B("p", wg, X(Z(s)("player.byAuthor", { author: l.value.metadata.author })), 1)) : z("", !0),
-					ve.value ? (q(), B("p", Tg, X(ve.value.title || Z(s)("player.chapterNumber", { number: b.value + 1 })), 1)) : z("", !0)
+				V("div", Mg, [
+					V("h1", Ng, X(l.value.name), 1),
+					l.value.metadata?.author ? (q(), B("p", Pg, X(Z(s)("player.byAuthor", { author: l.value.metadata.author })), 1)) : z("", !0),
+					ve.value ? (q(), B("p", Fg, X(ve.value.title || Z(s)("player.chapterNumber", { number: b.value + 1 })), 1)) : z("", !0)
 				]),
-				V("div", Eg, [U(xe, {
+				V("div", Ig, [U(xe, {
 					class: "player-progress__scrubber",
 					position: h.value,
 					duration: g.value,
@@ -6447,8 +6599,8 @@ var rc = {
 					"position",
 					"duration",
 					"chapters"
-				]), V("div", Dg, [V("span", null, X(_e(h.value)), 1), V("span", null, X(_e(g.value)), 1)])]),
-				V("div", Og, [
+				]), V("div", Lg, [V("span", null, X(_e(h.value)), 1), V("span", null, X(_e(g.value)), 1)])]),
+				V("div", Rg, [
 					V("button", {
 						type: "button",
 						class: "control-btn",
@@ -6457,7 +6609,7 @@ var rc = {
 					}, [U(x, {
 						name: "rewind",
 						class: "control-btn__icon"
-					}), t[2] ||= V("span", { class: "control-btn__label" }, "-30", -1)], 8, kg),
+					}), t[2] ||= V("span", { class: "control-btn__label" }, "-30", -1)], 8, zg),
 					V("button", {
 						type: "button",
 						class: "control-btn control-btn--play",
@@ -6466,7 +6618,7 @@ var rc = {
 					}, [U(x, {
 						name: m.value ? "pause" : "play",
 						class: "control-btn__icon control-btn__icon--lg"
-					}, null, 8, ["name"])], 8, Ag),
+					}, null, 8, ["name"])], 8, Bg),
 					V("button", {
 						type: "button",
 						class: "control-btn",
@@ -6475,14 +6627,14 @@ var rc = {
 					}, [U(x, {
 						name: "forward",
 						class: "control-btn__icon"
-					}), t[3] ||= V("span", { class: "control-btn__label" }, "+30", -1)], 8, jg)
+					}), t[3] ||= V("span", { class: "control-btn__label" }, "+30", -1)], 8, Vg)
 				]),
-				V("div", Mg, [V("button", {
+				V("div", Hg, [V("button", {
 					type: "button",
 					class: "extra-btn",
 					"aria-label": Z(s)("player.playbackSpeedValue", { speed: y.value }),
 					onClick: pe
-				}, X(y.value) + "x ", 9, Ng), V("div", Pg, [U(x, {
+				}, X(y.value) + "x ", 9, Ug), V("div", Wg, [U(x, {
 					name: "volume",
 					class: "volume-icon"
 				}), V("input", {
@@ -6493,20 +6645,20 @@ var rc = {
 					value: _.value * 100,
 					"aria-label": Z(s)("player.volume"),
 					onInput: ue
-				}, null, 40, Fg)])])
-			]), V("aside", Ig, [V("h3", Lg, X(Z(s)("player.chapters")), 1), V("div", Rg, [(q(!0), B(I, null, Y(l.value.chapters, (e, t) => (q(), B("button", {
+				}, null, 40, Gg)])])
+			]), V("aside", Kg, [V("h3", qg, X(Z(s)("player.chapters")), 1), V("div", Jg, [(q(!0), B(I, null, Y(l.value.chapters, (e, t) => (q(), B("button", {
 				key: e.index,
 				type: "button",
 				class: G(["chapter-item", { "is-active": t === b.value }]),
 				onClick: (e) => me(t)
 			}, [
-				V("span", Bg, X(t + 1), 1),
-				V("span", Vg, X(e.title || Z(s)("player.chapterNumber", { number: t + 1 })), 1),
-				V("span", Hg, X(_e((e.end_ms - e.start_ms) / 1e3)), 1)
-			], 10, zg))), 128))])])])])) : z("", !0)
+				V("span", Xg, X(t + 1), 1),
+				V("span", Zg, X(e.title || Z(s)("player.chapterNumber", { number: t + 1 })), 1),
+				V("span", Qg, X(_e((e.end_ms - e.start_ms) / 1e3)), 1)
+			], 10, Yg))), 128))])])])])) : z("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-dfef1e7e"]]), Wg = new class {
+}), [["__scopeId", "data-v-dfef1e7e"]]), e_ = new class {
 	client(e) {
 		return new At({ baseUrl: e });
 	}
@@ -6527,25 +6679,25 @@ var rc = {
 		let r = { library_id: t };
 		return n.albumId !== void 0 && (r.album_id = n.albumId), n.interval !== void 0 && (r.interval = String(n.interval)), this.client(e).get("/api/v1/photo/slideshow", r);
 	}
-}(), Gg = (e) => e.date === "Unknown" || e.date.trim() === "" ? "Undated" : e.date;
-function Kg(e) {
+}(), t_ = (e) => e.date === "Unknown" || e.date.trim() === "" ? "Undated" : e.date;
+function n_(e) {
 	let t = [], n = [e.camera_make, e.camera_model].filter((e) => typeof e == "string" && e.trim() !== "").join(" ").trim();
 	return n !== "" && t.push(n), typeof e.lens == "string" && e.lens.trim() !== "" && t.push(e.lens), typeof e.width == "number" && typeof e.height == "number" && e.width > 0 && e.height > 0 && t.push(`${e.width}×${e.height}`), typeof e.aperture == "string" && e.aperture.trim() !== "" && t.push(e.aperture), typeof e.iso == "number" && Number.isFinite(e.iso) && t.push(`ISO ${e.iso}`), typeof e.shutter_speed == "string" && e.shutter_speed.trim() !== "" && t.push(e.shutter_speed), typeof e.focal_length == "string" && e.focal_length.trim() !== "" && t.push(e.focal_length), typeof e.date_taken_formatted == "string" && e.date_taken_formatted.trim() !== "" && t.push(e.date_taken_formatted), typeof e.gps_display == "string" && e.gps_display.trim() !== "" && t.push(e.gps_display), t;
 }
 // src/pages/PhotoAlbumsPage.vue?vue&type=script&setup=true&lang.ts
-var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { class: "header-content" }, Xg = { class: "page-title" }, Zg = {
+var r_ = { class: "photo-albums-page" }, i_ = { class: "page-header" }, a_ = { class: "header-content" }, o_ = { class: "page-title" }, s_ = {
 	key: 0,
 	class: "library-name"
-}, Qg = {
+}, c_ = {
 	key: 0,
 	class: "loading-state"
-}, $g = { class: "library-picker" }, e_ = {
+}, l_ = { class: "library-picker" }, u_ = {
 	key: 5,
 	class: "albums-content"
-}, t_ = { class: "group-label" }, n_ = { class: "albums-grid" }, r_ = ["onClick", "onKeydown"], i_ = { class: "album-cover" }, a_ = ["src", "alt"], o_ = {
+}, d_ = { class: "group-label" }, f_ = { class: "albums-grid" }, p_ = ["onClick", "onKeydown"], m_ = { class: "album-cover" }, h_ = ["src", "alt"], g_ = {
 	key: 1,
 	class: "album-cover-placeholder"
-}, s_ = { class: "album-info" }, c_ = { class: "album-title" }, l_ = { class: "album-count" }, u_ = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, __ = { class: "album-info" }, v_ = { class: "album-title" }, y_ = { class: "album-count" }, b_ = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "PhotoAlbumsPage",
 	setup(e) {
 		let t = k(), { imgSrc: n } = O(), r = ot(), i = Yr(), a = Xr(), o = L(() => {
@@ -6575,7 +6727,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			if (o.value) {
 				l.value = !0, u.value = null;
 				try {
-					c.value = await Wg.getAlbums(t.value, o.value);
+					c.value = await e_.getAlbums(t.value, o.value);
 				} catch (e) {
 					u.value = e instanceof Error ? e.message : "Failed to load albums", c.value = [];
 				} finally {
@@ -6601,10 +6753,10 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 		function v(e) {
 			a.replace({ query: { library_id: e } });
 		}
-		return (e, t) => (q(), B("div", qg, [V("header", Jg, [V("div", Yg, [V("h1", Xg, [U(x, {
+		return (e, t) => (q(), B("div", r_, [V("header", i_, [V("div", a_, [V("h1", o_, [U(x, {
 			name: "image",
 			class: "title-icon"
-		}), t[0] ||= H(" Photo Albums ", -1)]), s.value ? (q(), B("p", Zg, X(s.value.name), 1)) : z("", !0)])]), l.value ? (q(), B("div", Qg, [U(an, { size: "md" }), t[1] ||= V("p", null, "Loading albums…", -1)])) : u.value ? (q(), R(j, {
+		}), t[0] ||= H(" Photo Albums ", -1)]), s.value ? (q(), B("p", s_, X(s.value.name), 1)) : z("", !0)])]), l.value ? (q(), B("div", c_, [U(an, { size: "md" }), t[1] ||= V("p", null, "Loading albums…", -1)])) : u.value ? (q(), R(j, {
 			key: 1,
 			icon: "alert-circle",
 			title: "Couldn’t load albums",
@@ -6623,7 +6775,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			icon: "image",
 			title: "Select a photo library"
 		}, {
-			default: $(() => [t[3] ||= V("p", null, "Choose a photo library to browse:", -1), V("div", $g, [(q(!0), B(I, null, Y(_.value, (e) => (q(), R(M, {
+			default: $(() => [t[3] ||= V("p", null, "Choose a photo library to browse:", -1), V("div", l_, [(q(!0), B(I, null, Y(_.value, (e) => (q(), R(M, {
 				key: e.id,
 				variant: "subtle",
 				onClick: (t) => v(e.id)
@@ -6646,39 +6798,39 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 		}, {
 			default: $(() => [...t[5] ||= [V("p", null, "This library has no photos.", -1)]]),
 			_: 1
-		})) : (q(), B("div", e_, [(q(!0), B(I, null, Y(d.value, (e) => (q(), B("section", {
+		})) : (q(), B("div", u_, [(q(!0), B(I, null, Y(d.value, (e) => (q(), B("section", {
 			key: e.label,
 			class: "album-group"
-		}, [V("h2", t_, X(e.label), 1), V("div", n_, [(q(!0), B(I, null, Y(e.albums, (e) => (q(), B("button", {
+		}, [V("h2", d_, X(e.label), 1), V("div", f_, [(q(!0), B(I, null, Y(e.albums, (e) => (q(), B("button", {
 			key: e.id,
 			type: "button",
 			class: "album-card",
 			onClick: (t) => m(e),
 			onKeydown: [Br(Vr((t) => m(e), ["prevent"]), ["enter"]), Br(Vr((t) => m(e), ["prevent"]), ["space"])]
-		}, [V("div", i_, [e.cover_photo?.thumbnail_url ? (q(), B("img", {
+		}, [V("div", m_, [e.cover_photo?.thumbnail_url ? (q(), B("img", {
 			key: 0,
 			src: Z(n)(e.cover_photo.thumbnail_url),
-			alt: Z(Gg)(e),
+			alt: Z(t_)(e),
 			loading: "lazy"
-		}, null, 8, a_)) : (q(), B("div", o_, [U(x, { name: "image" })]))]), V("div", s_, [V("h3", c_, X(Z(Gg)(e)), 1), V("p", l_, X(h(e.photo_count)), 1)])], 40, r_))), 128))])]))), 128))]))]));
+		}, null, 8, h_)) : (q(), B("div", g_, [U(x, { name: "image" })]))]), V("div", __, [V("h3", v_, X(Z(t_)(e)), 1), V("p", y_, X(h(e.photo_count)), 1)])], 40, p_))), 128))])]))), 128))]))]));
 	}
-}), [["__scopeId", "data-v-98630327"]]), d_ = { class: "photo-album-page" }, f_ = { class: "page-header" }, p_ = { class: "header-content" }, m_ = { class: "title-section" }, h_ = { class: "page-title" }, g_ = {
+}), [["__scopeId", "data-v-98630327"]]), x_ = { class: "photo-album-page" }, S_ = { class: "page-header" }, C_ = { class: "header-content" }, w_ = { class: "title-section" }, T_ = { class: "page-title" }, E_ = {
 	key: 0,
 	class: "photo-count"
-}, __ = {
+}, D_ = {
 	key: 0,
 	class: "loading-state"
-}, v_ = {
+}, O_ = {
 	key: 5,
 	class: "photo-grid"
-}, y_ = ["onClick", "onKeydown"], b_ = { class: "photo-thumbnail" }, x_ = [
+}, k_ = ["onClick", "onKeydown"], A_ = { class: "photo-thumbnail" }, j_ = [
 	"src",
 	"alt",
 	"onError"
-], S_ = {
+], M_ = {
 	key: 1,
 	class: "photo-placeholder"
-}, C_ = { class: "photo-info" }, w_ = ["title"], T_ = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, N_ = { class: "photo-info" }, P_ = ["title"], F_ = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "PhotoAlbumPage",
 	props: { id: {} },
 	setup(e) {
@@ -6690,7 +6842,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			if (t.id && o.value) {
 				c.value = !0, l.value = null;
 				try {
-					s.value = await Wg.getAlbum(n.value, t.id, o.value);
+					s.value = await e_.getAlbum(n.value, t.id, o.value);
 				} catch (e) {
 					l.value = e instanceof Error ? e.message : "Failed to load album", s.value = null;
 				} finally {
@@ -6729,7 +6881,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			o.value && d();
 		}), Q([() => t.id, o], () => {
 			t.id && o.value && d();
-		}), (e, t) => (q(), B("div", d_, [V("header", f_, [V("div", p_, [
+		}), (e, t) => (q(), B("div", x_, [V("header", S_, [V("div", C_, [
 			U(M, {
 				variant: "ghost",
 				class: "back-button",
@@ -6738,7 +6890,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				default: $(() => [U(x, { name: "arrow-left" }), t[0] ||= H(" Back to Albums ", -1)]),
 				_: 1
 			}),
-			V("div", m_, [V("h1", h_, X(s.value ? Z(Gg)(s.value) : "Album"), 1), s.value ? (q(), B("p", g_, X(s.value.photo_count) + " " + X(Z(y)(s.value.photo_count, "photo", "photos")), 1)) : z("", !0)]),
+			V("div", w_, [V("h1", T_, X(s.value ? Z(t_)(s.value) : "Album"), 1), s.value ? (q(), B("p", E_, X(s.value.photo_count) + " " + X(Z(y)(s.value.photo_count, "photo", "photos")), 1)) : z("", !0)]),
 			s.value && s.value.photos.length > 0 ? (q(), R(M, {
 				key: 0,
 				variant: "subtle",
@@ -6748,7 +6900,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				default: $(() => [U(x, { name: "play" }), t[1] ||= H(" Slideshow ", -1)]),
 				_: 1
 			})) : z("", !0)
-		])]), c.value ? (q(), B("div", __, [U(an, { size: "md" }), t[2] ||= V("p", null, "Loading album…", -1)])) : l.value ? (q(), R(j, {
+		])]), c.value ? (q(), B("div", D_, [U(an, { size: "md" }), t[2] ||= V("p", null, "Loading album…", -1)])) : l.value ? (q(), R(j, {
 			key: 1,
 			icon: "alert-circle",
 			title: l.value
@@ -6768,22 +6920,22 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 		}, {
 			default: $(() => [...t[8] ||= [V("p", null, "This album is empty.", -1)]]),
 			_: 1
-		})) : (q(), B("div", v_, [(q(!0), B(I, null, Y(s.value.photos, (e) => (q(), B("button", {
+		})) : (q(), B("div", O_, [(q(!0), B(I, null, Y(s.value.photos, (e) => (q(), B("button", {
 			key: e.id,
 			type: "button",
 			class: "photo-card",
 			onClick: (t) => f(e.id),
 			onKeydown: [Br(Vr((t) => f(e.id), ["prevent"]), ["enter"]), Br(Vr((t) => f(e.id), ["prevent"]), ["space"])]
-		}, [V("div", b_, [e.thumbnail_url && !u.value.has(e.id) ? (q(), B("img", {
+		}, [V("div", A_, [e.thumbnail_url && !u.value.has(e.id) ? (q(), B("img", {
 			key: 0,
 			src: Z(r)(e.thumbnail_url),
 			alt: e.name,
 			loading: "lazy",
 			onError: (t) => p(e.id)
-		}, null, 40, x_)) : (q(), B("div", S_, [U(x, { name: "image" })]))]), V("div", C_, [V("p", {
+		}, null, 40, j_)) : (q(), B("div", M_, [U(x, { name: "image" })]))]), V("div", N_, [V("p", {
 			class: "photo-name",
 			title: e.name
-		}, X(e.name), 9, w_)])], 40, y_))), 128))])) : (q(), R(j, {
+		}, X(e.name), 9, P_)])], 40, k_))), 128))])) : (q(), R(j, {
 			key: 3,
 			icon: "image",
 			title: "Album not found"
@@ -6811,22 +6963,22 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-d5246cd3"]]), E_ = { class: "photo-view-page" }, D_ = { class: "page-header" }, O_ = { class: "header-content" }, k_ = {
+}), [["__scopeId", "data-v-d5246cd3"]]), I_ = { class: "photo-view-page" }, L_ = { class: "page-header" }, R_ = { class: "header-content" }, z_ = {
 	key: 0,
 	class: "photo-name"
-}, A_ = { class: "header-actions" }, j_ = ["href"], M_ = {
+}, B_ = { class: "header-actions" }, V_ = ["href"], H_ = {
 	key: 0,
 	class: "loading-state"
-}, N_ = {
+}, U_ = {
 	key: 2,
 	class: "photo-view"
-}, P_ = ["src", "alt"], F_ = {
+}, W_ = ["src", "alt"], G_ = {
 	key: 1,
 	class: "image-placeholder"
-}, I_ = { class: "metadata-sidebar" }, L_ = { class: "sidebar-section" }, R_ = { class: "metadata-list" }, z_ = { class: "metadata-item" }, B_ = { class: "metadata-item" }, V_ = { key: 0 }, H_ = { key: 1 }, U_ = {
+}, K_ = { class: "metadata-sidebar" }, q_ = { class: "sidebar-section" }, J_ = { class: "metadata-list" }, Y_ = { class: "metadata-item" }, X_ = { class: "metadata-item" }, Z_ = { key: 0 }, Q_ = { key: 1 }, $_ = {
 	key: 0,
 	class: "sidebar-section"
-}, W_ = { class: "exif-list" }, G_ = { class: "sidebar-section" }, K_ = { class: "nav-info" }, q_ = { key: 0 }, J_ = /*#__PURE__*/ b(/* @__PURE__ */ W({
+}, ev = { class: "exif-list" }, tv = { class: "sidebar-section" }, nv = { class: "nav-info" }, rv = { key: 0 }, iv = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "PhotoViewPage",
 	props: { id: {} },
 	setup(e) {
@@ -6836,16 +6988,16 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 		}), c = L(() => {
 			let e = a.query.album_id;
 			return typeof e == "string" && e ? e : null;
-		}), l = J(null), u = J([]), d = J(!1), f = J(null), p = J(!1), m = J(1), h = J(!1), g = L(() => l.value ? u.value.findIndex((e) => e.id === l.value.id) : -1), _ = L(() => g.value > 0), v = L(() => g.value < u.value.length - 1), y = L(() => _.value ? u.value[g.value - 1] : null), b = L(() => v.value ? u.value[g.value + 1] : null), S = L(() => l.value?.exif ? Kg(l.value.exif) : []), C = 0;
+		}), l = J(null), u = J([]), d = J(!1), f = J(null), p = J(!1), m = J(1), h = J(!1), g = L(() => l.value ? u.value.findIndex((e) => e.id === l.value.id) : -1), _ = L(() => g.value > 0), v = L(() => g.value < u.value.length - 1), y = L(() => _.value ? u.value[g.value - 1] : null), b = L(() => v.value ? u.value[g.value + 1] : null), S = L(() => l.value?.exif ? n_(l.value.exif) : []), C = 0;
 		async function w() {
 			if (!t.id) return;
 			let e = ++C;
 			d.value = !0, f.value = null, p.value = !1;
 			try {
-				let r = await Wg.getPhoto(n.value, t.id);
+				let r = await e_.getPhoto(n.value, t.id);
 				if (e !== C) return;
 				if (l.value = r, c.value && s.value) {
-					let t = await Wg.getAlbum(n.value, c.value, s.value);
+					let t = await e_.getAlbum(n.value, c.value, s.value);
 					if (e !== C) return;
 					u.value = t.photos;
 				} else u.value = [];
@@ -6895,7 +7047,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			window.removeEventListener("keydown", re);
 		}), Q(() => t.id, () => {
 			w();
-		}), (e, t) => (q(), B("div", E_, [V("header", D_, [V("div", O_, [
+		}), (e, t) => (q(), B("div", I_, [V("header", L_, [V("div", R_, [
 			U(M, {
 				variant: "ghost",
 				class: "back-button",
@@ -6904,8 +7056,8 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				default: $(() => [U(x, { name: "arrow-left" }), t[0] ||= H(" Back ", -1)]),
 				_: 1
 			}),
-			l.value ? (q(), B("h1", k_, X(l.value.name), 1)) : z("", !0),
-			V("div", A_, [l.value ? (q(), R(M, {
+			l.value ? (q(), B("h1", z_, X(l.value.name), 1)) : z("", !0),
+			V("div", B_, [l.value ? (q(), R(M, {
 				key: 0,
 				variant: "subtle",
 				title: "Toggle zoom (Z)",
@@ -6926,8 +7078,8 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			}, {
 				default: $(() => [U(x, { name: "arrow-down" })]),
 				_: 1
-			})], 8, j_)) : z("", !0)])
-		])]), d.value ? (q(), B("div", M_, [U(an, { size: "md" }), t[1] ||= V("p", null, "Loading photo…", -1)])) : f.value ? (q(), R(j, {
+			})], 8, V_)) : z("", !0)])
+		])]), d.value ? (q(), B("div", H_, [U(an, { size: "md" }), t[1] ||= V("p", null, "Loading photo…", -1)])) : f.value ? (q(), R(j, {
 			key: 1,
 			icon: "alert-circle",
 			title: "Couldn’t load photo",
@@ -6941,7 +7093,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				_: 1
 			})]),
 			_: 1
-		}, 8, ["description"])) : l.value ? (q(), B("div", N_, [V("div", { class: G(["image-container", { zoomed: h.value }]) }, [
+		}, 8, ["description"])) : l.value ? (q(), B("div", U_, [V("div", { class: G(["image-container", { zoomed: h.value }]) }, [
 			V("div", {
 				class: "image-wrapper",
 				style: wr({ transform: `scale(${m.value})` })
@@ -6951,7 +7103,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				alt: l.value.name,
 				onError: ne,
 				onClick: D
-			}, null, 40, P_)) : (q(), B("div", F_, [U(x, { name: "image" }), t[3] ||= V("p", null, "Couldn’t load image", -1)]))], 4),
+			}, null, 40, W_)) : (q(), B("div", G_, [U(x, { name: "image" }), t[3] ||= V("p", null, "Couldn’t load image", -1)]))], 4),
 			_.value ? (q(), R(M, {
 				key: 0,
 				variant: "ghost",
@@ -6970,10 +7122,10 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				default: $(() => [U(x, { name: "chevron-right" })]),
 				_: 1
 			})) : z("", !0)
-		], 2), V("aside", I_, [
-			V("div", L_, [t[6] ||= V("h3", { class: "section-title" }, "File Info", -1), V("dl", R_, [V("div", z_, [t[4] ||= V("dt", null, "Filename", -1), V("dd", null, X(l.value.name), 1)]), V("div", B_, [t[5] ||= V("dt", null, "Resolution", -1), l.value.exif.width && l.value.exif.height ? (q(), B("dd", V_, X(l.value.exif.width) + " × " + X(l.value.exif.height), 1)) : (q(), B("dd", H_, "Unknown"))])])]),
-			S.value.length > 0 ? (q(), B("div", U_, [t[7] ||= V("h3", { class: "section-title" }, "Camera Info", -1), V("ul", W_, [(q(!0), B(I, null, Y(S.value, (e, t) => (q(), B("li", { key: t }, X(e), 1))), 128))])])) : z("", !0),
-			V("div", G_, [t[9] ||= V("h3", { class: "section-title" }, "Navigation", -1), V("div", K_, [u.value.length > 0 ? (q(), B("p", q_, " Photo " + X(g.value + 1) + " of " + X(u.value.length), 1)) : z("", !0), t[8] ||= V("div", { class: "nav-hints" }, [
+		], 2), V("aside", K_, [
+			V("div", q_, [t[6] ||= V("h3", { class: "section-title" }, "File Info", -1), V("dl", J_, [V("div", Y_, [t[4] ||= V("dt", null, "Filename", -1), V("dd", null, X(l.value.name), 1)]), V("div", X_, [t[5] ||= V("dt", null, "Resolution", -1), l.value.exif.width && l.value.exif.height ? (q(), B("dd", Z_, X(l.value.exif.width) + " × " + X(l.value.exif.height), 1)) : (q(), B("dd", Q_, "Unknown"))])])]),
+			S.value.length > 0 ? (q(), B("div", $_, [t[7] ||= V("h3", { class: "section-title" }, "Camera Info", -1), V("ul", ev, [(q(!0), B(I, null, Y(S.value, (e, t) => (q(), B("li", { key: t }, X(e), 1))), 128))])])) : z("", !0),
+			V("div", tv, [t[9] ||= V("h3", { class: "section-title" }, "Navigation", -1), V("div", nv, [u.value.length > 0 ? (q(), B("p", rv, " Photo " + X(g.value + 1) + " of " + X(u.value.length), 1)) : z("", !0), t[8] ||= V("div", { class: "nav-hints" }, [
 				V("kbd", null, "←"),
 				H(" Previous "),
 				V("kbd", null, "→"),
@@ -6998,27 +7150,27 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-e8b42225"]]), Y_ = { class: "photo-slideshow-page" }, X_ = {
+}), [["__scopeId", "data-v-e8b42225"]]), av = { class: "photo-slideshow-page" }, ov = {
 	key: 0,
 	class: "loading-state"
-}, Z_ = {
+}, sv = {
 	key: 4,
 	class: "slideshow-container"
-}, Q_ = ["src", "alt"], $_ = {
+}, cv = ["src", "alt"], lv = {
 	key: 1,
 	class: "slide-placeholder"
-}, ev = {
+}, uv = {
 	key: 2,
 	class: "caption-overlay"
-}, tv = { class: "slideshow-controls" }, nv = { class: "progress-bar" }, rv = { class: "controls-row" }, iv = { class: "slide-counter" }, av = { class: "main-controls" }, ov = {
+}, dv = { class: "slideshow-controls" }, fv = { class: "progress-bar" }, pv = { class: "controls-row" }, mv = { class: "slide-counter" }, hv = { class: "main-controls" }, gv = {
 	class: "thumbnail-strip",
 	role: "group",
 	"aria-label": "Slides"
-}, sv = [
+}, _v = [
 	"aria-label",
 	"aria-current",
 	"onClick"
-], cv = ["src"], lv = /*#__PURE__*/ b(/* @__PURE__ */ W({
+], vv = ["src"], yv = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	__name: "PhotoSlideshowPage",
 	setup(e) {
 		let t = k(), { imgSrc: n } = O(), r = Yr(), a = Xr(), o = L(() => {
@@ -7040,7 +7192,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			else {
 				u.value = !0, d.value = null, f.value = !1, _ = !1;
 				try {
-					let e = await Wg.getSlideshow(t.value, o.value, {
+					let e = await e_.getSlideshow(t.value, o.value, {
 						albumId: s.value ?? void 0,
 						interval: c.value
 					});
@@ -7056,7 +7208,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			if (o.value) {
 				v = !0;
 				try {
-					let e = y.value?.id ?? null, n = p.value, r = await Wg.getSlideshow(t.value, o.value, {
+					let e = y.value?.id ?? null, n = p.value, r = await e_.getSlideshow(t.value, o.value, {
 						albumId: s.value ?? void 0,
 						interval: c.value
 					});
@@ -7132,7 +7284,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			D(), window.removeEventListener("keydown", ce);
 		}), Q([o, s], () => {
 			w();
-		}), (e, t) => (q(), B("div", Y_, [u.value ? (q(), B("div", X_, [U(an, { size: "md" }), t[0] ||= V("p", null, "Loading slideshow…", -1)])) : d.value ? (q(), R(j, {
+		}), (e, t) => (q(), B("div", av, [u.value ? (q(), B("div", ov, [U(an, { size: "md" }), t[0] ||= V("p", null, "Loading slideshow…", -1)])) : d.value ? (q(), R(j, {
 			key: 1,
 			icon: "alert-circle",
 			title: "Couldn’t load slideshow",
@@ -7165,7 +7317,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				_: 1
 			})]),
 			_: 1
-		})) : (q(), B("div", Z_, [V("div", {
+		})) : (q(), B("div", sv, [V("div", {
 			class: "slideshow-main",
 			onClick: ie
 		}, [y.value?.url && !f.value ? (q(), B("img", {
@@ -7174,14 +7326,14 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 			alt: y.value.caption || `Slide ${p.value + 1}`,
 			class: "slide-image",
 			onError: oe
-		}, null, 40, Q_)) : (q(), B("div", $_, [U(x, { name: "image" }), t[7] ||= V("p", null, "Couldn’t load image", -1)])), y.value?.caption ? (q(), B("div", ev, X(y.value.caption), 1)) : z("", !0)]), V("div", tv, [
-			V("div", nv, [V("div", {
+		}, null, 40, cv)) : (q(), B("div", lv, [U(x, { name: "image" }), t[7] ||= V("p", null, "Couldn’t load image", -1)])), y.value?.caption ? (q(), B("div", uv, X(y.value.caption), 1)) : z("", !0)]), V("div", dv, [
+			V("div", fv, [V("div", {
 				class: "progress-fill",
 				style: wr({ width: `${C.value}%` })
 			}, null, 4)]),
-			V("div", rv, [
-				V("div", iv, X(p.value + 1) + " / " + X(l.value.length), 1),
-				V("div", av, [
+			V("div", pv, [
+				V("div", mv, X(p.value + 1) + " / " + X(l.value.length), 1),
+				V("div", hv, [
 					U(M, {
 						variant: "ghost",
 						title: b.value ? "Previous (←)" : "",
@@ -7218,7 +7370,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 					_: 1
 				})
 			]),
-			V("div", ov, [(q(!0), B(I, null, Y(l.value, (e, t) => (q(), B("button", {
+			V("div", gv, [(q(!0), B(I, null, Y(l.value, (e, t) => (q(), B("button", {
 				key: e.id,
 				type: "button",
 				class: G(["thumbnail", { active: t === p.value }]),
@@ -7229,7 +7381,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 				src: Z(n)(e.thumbnail_url),
 				alt: "",
 				loading: "lazy"
-			}, null, 8, cv)], 10, sv))), 128))])
+			}, null, 8, vv)], 10, _v))), 128))])
 		])])) : (q(), R(j, {
 			key: 2,
 			icon: "image",
@@ -7247,7 +7399,7 @@ var qg = { class: "photo-albums-page" }, Jg = { class: "page-header" }, Yg = { c
 	}
 }), [["__scopeId", "data-v-7417f34b"]]);
 // src/composables/useMediaUrlSync.ts
-function uv(e, t) {
+function bv(e, t) {
 	let n = mr(), r = !1;
 	n.setLibraryId(void 0), n.applyQuery(e.currentRoute.value.query), n.fetchMedia(t);
 	let i = Q(() => JSON.stringify(n.toQuery()), () => {
@@ -7262,50 +7414,50 @@ function uv(e, t) {
 	};
 }
 // src/composables/spatial-nav.ts
-function dv(e) {
+function xv(e) {
 	return {
 		x: (e.left + e.right) / 2,
 		y: (e.top + e.bottom) / 2
 	};
 }
-var fv = .5, pv = 2, mv = 1e6;
-function hv(e, t, n, r) {
+var Sv = .5, Cv = 2, wv = 1e6;
+function Tv(e, t, n, r) {
 	return e < r && n < t;
 }
-function gv(e, t, n) {
-	let r = dv(e), i = null, a = Infinity;
+function Ev(e, t, n) {
+	let r = xv(e), i = null, a = Infinity;
 	for (let o of n) {
-		let n = dv(o.rect), s, c, l;
+		let n = xv(o.rect), s, c, l;
 		switch (t) {
 			case "right":
-				if (n.x <= r.x + fv) continue;
-				s = n.x - r.x, c = Math.abs(n.y - r.y), l = hv(e.top, e.bottom, o.rect.top, o.rect.bottom);
+				if (n.x <= r.x + Sv) continue;
+				s = n.x - r.x, c = Math.abs(n.y - r.y), l = Tv(e.top, e.bottom, o.rect.top, o.rect.bottom);
 				break;
 			case "left":
-				if (n.x >= r.x - fv) continue;
-				s = r.x - n.x, c = Math.abs(n.y - r.y), l = hv(e.top, e.bottom, o.rect.top, o.rect.bottom);
+				if (n.x >= r.x - Sv) continue;
+				s = r.x - n.x, c = Math.abs(n.y - r.y), l = Tv(e.top, e.bottom, o.rect.top, o.rect.bottom);
 				break;
 			case "down":
-				if (n.y <= r.y + fv) continue;
-				s = n.y - r.y, c = Math.abs(n.x - r.x), l = hv(e.left, e.right, o.rect.left, o.rect.right);
+				if (n.y <= r.y + Sv) continue;
+				s = n.y - r.y, c = Math.abs(n.x - r.x), l = Tv(e.left, e.right, o.rect.left, o.rect.right);
 				break;
 			case "up":
-				if (n.y >= r.y - fv) continue;
-				s = r.y - n.y, c = Math.abs(n.x - r.x), l = hv(e.left, e.right, o.rect.left, o.rect.right);
+				if (n.y >= r.y - Sv) continue;
+				s = r.y - n.y, c = Math.abs(n.x - r.x), l = Tv(e.left, e.right, o.rect.left, o.rect.right);
 		}
-		let u = s + pv * c;
-		l && (u -= mv), (u < a || u === a && (i === null || o.id < i.id)) && (a = u, i = o);
+		let u = s + Cv * c;
+		l && (u -= wv), (u < a || u === a && (i === null || o.id < i.id)) && (a = u, i = o);
 	}
 	return i;
 }
 // src/composables/useSpatialNav.ts
-var _v = {
+var Dv = {
 	up: ["ArrowUp"],
 	down: ["ArrowDown"],
 	left: ["ArrowLeft"],
 	right: ["ArrowRight"]
 };
-function vv(e) {
+function Ov(e) {
 	return {
 		left: e.left,
 		top: e.top,
@@ -7313,10 +7465,10 @@ function vv(e) {
 		bottom: e.bottom
 	};
 }
-function yv(e) {
+function kv(e) {
 	return e.width <= 0 && e.height <= 0;
 }
-function bv() {
+function Av() {
 	let e = Array.from(a), t = (e) => {
 		let t = e.getAttribute("data-focus-order");
 		if (t === null || t === "") return Infinity;
@@ -7329,20 +7481,20 @@ function bv() {
 		order: t(e)
 	})).sort((e, t) => e.order - t.order || e.i - t.i).map((e) => e.el);
 }
-function xv(e = {}) {
+function jv(e = {}) {
 	let t = {
-		..._v,
+		...Dv,
 		...e.keymap
 	};
 	function n() {
 		let e = [], t = /* @__PURE__ */ new Map(), n = 0;
 		for (let r of a) {
 			let i = r.getBoundingClientRect();
-			if (yv(i)) continue;
+			if (kv(i)) continue;
 			let a = String(n++);
 			e.push({
 				id: a,
-				rect: vv(i)
+				rect: Ov(i)
 			}), t.set(a, r);
 		}
 		return {
@@ -7357,11 +7509,11 @@ function xv(e = {}) {
 		let n = [], r = /* @__PURE__ */ new Map(), i = 0;
 		for (let e of t) {
 			let t = e.getBoundingClientRect();
-			if (yv(t)) continue;
+			if (kv(t)) continue;
 			let a = String(i++);
 			n.push({
 				id: a,
-				rect: vv(t)
+				rect: Ov(t)
 			}), r.set(a, e);
 		}
 		return {
@@ -7373,11 +7525,11 @@ function xv(e = {}) {
 		let r = typeof document < "u" ? document.activeElement : null;
 		if (n && r && n.contains(r)) {
 			let e = r.getBoundingClientRect();
-			if (!yv(e)) return vv(e);
+			if (!kv(e)) return Ov(e);
 		}
 		if (r && a.has(r)) {
 			let e = r.getBoundingClientRect();
-			if (!yv(e)) return vv(e);
+			if (!kv(e)) return Ov(e);
 		}
 		let i = t[0];
 		return i && e.has(i.id) ? i.rect : null;
@@ -7387,7 +7539,7 @@ function xv(e = {}) {
 		if (a.length === 0) return e.onEdge?.(t), !1;
 		let c = o(s, a, r);
 		if (!c) return e.onEdge?.(t), !1;
-		let l = typeof document < "u" ? document.activeElement : null, u = gv(c, t, l ? a.filter((e) => s.get(e.id) !== l) : a);
+		let l = typeof document < "u" ? document.activeElement : null, u = Ev(c, t, l ? a.filter((e) => s.get(e.id) !== l) : a);
 		return u ? (s.get(u.id)?.focus(), !0) : (e.onEdge?.(t), !1);
 	}
 	function l(e) {
@@ -7413,7 +7565,7 @@ function xv(e = {}) {
 		}
 	}
 	function f() {
-		bv()[0]?.focus();
+		Av()[0]?.focus();
 	}
 	return K(() => {
 		typeof document < "u" && document.addEventListener("keydown", u);
@@ -7429,7 +7581,7 @@ function xv(e = {}) {
 	};
 }
 // src/composables/useOnline.ts
-function Sv() {
+function Mv() {
 	let e = () => typeof navigator > "u" || navigator.onLine, t = J(e()), n = () => {
 		t.value = e();
 	};
@@ -7438,7 +7590,7 @@ function Sv() {
 	})), kr(t);
 }
 // src/i18n/locales/es.ts
-var Cv = {
+var Nv = {
 	common: {
 		retry: "Reintentar",
 		close: "Cerrar",
@@ -8340,7 +8492,7 @@ var Cv = {
 		copied: "Copiado",
 		copyJson: "Copiar JSON"
 	}
-}, wv = {
+}, Pv = {
 	common: {
 		retry: "Réessayer",
 		close: "Fermer",
@@ -9242,7 +9394,7 @@ var Cv = {
 		copied: "Copié",
 		copyJson: "Copier le JSON"
 	}
-}, Tv = {
+}, Fv = {
 	common: {
 		retry: "Erneut versuchen",
 		close: "Schließen",
@@ -10144,7 +10296,7 @@ var Cv = {
 		copied: "Kopiert",
 		copyJson: "JSON kopieren"
 	}
-}, Ev = {
+}, Iv = {
 	common: {
 		retry: "Riprova",
 		close: "Chiudi",
@@ -11046,7 +11198,7 @@ var Cv = {
 		copied: "Copiato",
 		copyJson: "Copia JSON"
 	}
-}, Dv = {
+}, Lv = {
 	common: {
 		retry: "Tentar novamente",
 		close: "Fechar",
@@ -11948,7 +12100,7 @@ var Cv = {
 		copied: "Copiado",
 		copyJson: "Copiar JSON"
 	}
-}, Ov = {
+}, Rv = {
 	common: {
 		retry: "再試行",
 		close: "閉じる",
@@ -12850,14 +13002,14 @@ var Cv = {
 		copied: "コピー済み",
 		copyJson: "JSONをコピー"
 	}
-}, kv = {
-	es: Cv,
-	fr: wv,
-	de: Tv,
-	it: Ev,
-	pt_BR: Dv,
-	ja: Ov
-}, Av = br(() => import("./MediaDetail-CV9quxVw.js").then((e) => e.n)), jv = br(() => import("./MetadataMatchModal-DpMn5_Ba.js").then((e) => e.n)), Mv = br(() => import("./FilterBar-B2Kc2oK6.js").then((e) => e.n)), Nv = br(() => import("./SearchPage-B7-1s_qv.js"));
-export { ne as ACTIVE_PROFILE_KEY, yn as ALL_LOGS, qd as AcceptInvitePage, Fn as AdminBackupApi, In as AdminCastApi, Bn as AdminCollectionsApi, bn as AdminDashboardApi, Ln as AdminDlnaServerApi, Vn as AdminHistoryApi, nr as AdminHubDashboardApi, Pn as AdminIntegrationsApi, Gn as AdminLibrariesApi, zn as AdminLiveTvApi, vn as AdminLogsApi, tr as AdminMaintenanceApi, _n as AdminMetadataSourcesApi, Qn as AdminPluginsApi, Rn as AdminRemoteAccessApi, Nn as AdminServicesApi, Kn as AdminSettingsApi, Hn as AdminSyncPlayApi, kn as AdminUsersApi, Mn as AdminWebhooksApi, At as ApiClient, lt as ApiError, e as AppBackdrop, fi as AppLayout, cg as AudiobookDetailPage, Ug as AudiobookPlayerPage, Mh as AudiobooksPage, Ve as BUILT_IN_THEME_IDS, N as Badge, $m as BookDetailPage, _h as BookReaderPage, Mm as BooksPage, M as Button, Wt as CONNECTION_API_BASE_KEY, Bt as CONNECTION_CONFIRMED_ORIGIN_KEY, Ua as CURRENT_SERVER_ID_KEY, Wa as CURRENT_SERVER_NAME_KEY, dn as Card, Qt as Chip, en as Combobox, nn as ConfirmDialog, wt as CookieTokenStore, E as DEFAULT_CAPTION_STYLE, m as DEFAULT_MESSAGES, w as DEFAULT_PREFERENCES, Tn as DEFAULT_THROTTLE_BPS, Tv as DE_MESSAGES, Ge as DeviceSessionsPage, mt as ERROR_MESSAGES, jt as ERROR_TITLES, Cv as ES_MESSAGES, j as EmptyState, We as FOCUS_RING_MIN_CONTRAST, wv as FR_MESSAGES, Rl as FederationPage, su as FederationSharesPage, Mv as FilterBar, Pt as GENERIC_ERROR_MESSAGE, Ya as HUB_SYNC_PLAY_PORT, Ro as HelpPopover, ln as HelpText, Ev as IT_MESSAGES, x as Icon, t as IconButton, un as Input, Rd as InviteLinksPage, Ov as JA_MESSAGES, et as Kbd, Un as LIBRARY_TYPES, kv as LOCALE_MESSAGES, Xs as LibraryScanPage, xt as LocalStorageTokenStore, ar as LoginForm, $n as MAINTENANCE_ENDPOINTS, er as MAINTENANCE_TASK_NAMES, Me as MAX_EXTENDS_DEPTH, vo as MCP_TOKENS_ROUTE_NAME, yo as MCP_TOKENS_ROUTE_PATH, Tt as MUSIC_PAGE_SIZE, _u as ManageSharesPage, pn as MediaCard, Av as MediaDetail, mn as MediaGrid, ct as MediaHomeRow, hn as MediaRow, cn as Menu, jv as MetadataMatchModal, tn as Modal, hf as MusicAlbumPage, np as MusicArtistPage, Pf as MusicArtistsPage, vm as MusicPlayerPage, Vp as MusicTracksPage, gc as MyServersPage, Mt as NetworkError, Xn as PLUGIN_SECRET_MASK, l as PLURAL_CATEGORIES, Dn as PROFILE_LAST_ERROR_CODE, Cn as PROFILE_LAST_ERROR_TEXT, Dv as PT_BR_MESSAGES, on as PageHint, Mo as PageTransition, za as PhlixApp, T_ as PhotoAlbumPage, u_ as PhotoAlbumsPage, lv as PhotoSlideshowPage, J_ as PhotoViewPage, Rs as ProfileImageSettings, xn as RATING_LABELS, En as RATING_MAX, On as RATING_OPTIONS, lr as REQUEST_SEARCH_DEBOUNCE_MS, ce as RESUME_MAX_RATIO, le as RESUME_MIN_SECONDS, Re as RING_GROUND_KEYS, Vo as RatingBadge, od as RequestsPage, jo as Reveal, Wn as SCAN_JOB_TYPES, qn as SETTINGS_SECRET_MASK, nt as SORT_TITLE_ARTICLES, An as SUBSCRIBABLE_EVENTS, Nv as SearchPage, Be as SecuritySettingsPage, $t as Select, Cl as ServerDetailPage, ju as SharedWithMePage, ni as Sheet, or as SignupForm, P as Skeleton, Xt as Slider, gn as SourcePriorityEditor, an as Spinner, Zt as Switch, be as SyncPlayControls, Ke as THEME_CACHE_KEY, Ne as THEME_TOKEN_ALLOWLIST, Sn as THROTTLE_BPS_LEVELS, wn as THROTTLE_BPS_OPTIONS, Ot as TMDB_UNCONFIGURED_CODE, sn as Tabs, he as ThumbRating, pt as TimeoutError, sa as ToastHost, rn as Tooltip, Wo as UserRatingPicker, jn as WEBHOOK_EVENT_CATEGORIES, ee as activeProfileStorageKey, Pe as activeThemeStyle, Es as adminMenu, ba as applyStoredThemeEarly, He as applyThemeTokens, gv as bestCandidate, uv as bindMediaStoreToRouter, Cs as buildAdminRoutes, Ts as buildHubAdminRoutes, eo as buildHubRelayUrl, ir as buildMediaQuery, rr as buildMediaUrl, ws as buildServerAdminRoutes, ze as clearThemeTokens, lo as closeHubRelayConnection, vs as commonAdminPages, tt as compareByStrippedTitle, Ie as compositedContrastOver, Ao as createPhlixApp, g as createTranslator, cr as debounce, va as deriveAccentVars, A as errMessage, gt as errorCodeMessage, Nt as errorCodeTitle, rt as fetchLibraries, Ae as fetchThemes, Fe as focusRingLawViolation, n as focusable, a as focusableRegistry, Yt as formatPageTitle, Qe as fuzzyScore, kt as getApi, _t as getDefaultApiHeaders, uo as getHubRelaySocket, T as hasStoredPreferences, bs as hubAdminPages, s as installFocusable, Ht as isAllowedBase, ke as isAllowedThemeToken, qe as isBuiltInThemeId, ut as isOffline, Rt as isPlaintextPublic, h as isPluralTemplate, It as isPrivateHost, ft as isRegisteredErrorCode, ie as isRewritableImagePath, Xe as isSafeThemeTokenValue, Ct as isTmdbUnconfigured, $e as matchCommand, bo as mcpTokensMenuItem, f as mergeMessages, Vt as normalizeBase, je as normalizeServerTheme, oo as openHubRelayConnection, Ut as originOf, Qa as parsePendingCommandFrame, Ye as parseThemeColor, Ha as phlixUiVersion, Zn as pluginErrorCode, Yn as pluginValidationErrors, _ as plural, u as pluralCategory, p as pluralCount, y as pluralize, Lt as probeServer, De as readCachedTheme, C as readStoredPreferences, dv as rectCenter, vt as resetCookieSessionProbe, ae as resolveImageSrc, re as resolveImageSrcset, Te as resolveThemeBase, Je as resolveThemeTokens, bt as resolveTokenStoreMode, Ft as safeHref, Oe as sanitizeThemeTokens, d as selectPluralTemplate, ys as serverAdminPages, qt as setAppName, yt as setDefaultApiHeaders, Dt as setDefaultTokenStore, Jt as setPageTitle, at as sortLibraries, it as stripLeadingArticle, _e as useApiBase, D as useAuthStore, Sa as useCommandPaletteHotkey, Ze as useCommandStore, zt as useConnectionStore, o as useFocusTrap, O as useImageSrc, ot as useLibrariesStore, k as useMediaApiBase, mr as useMediaStore, v as useMessages, Sv as useOnline, Kt as usePageTitle, oe as usePlayerStore, Da as usePreconnect, S as usePreferencesStore, fn as usePrefetch, te as useProfileStore, Ma as useResumeReporter, st as useResumeSync, Ja as useServerStore, Jn as useSettingsPrefsStore, xv as useSpatialNav, xa as useTheme, Le as useThemesStore, we as useToastStore, me as useUserItemDataStore, Gt as withScheme, Ee as writeCachedTheme };
+}, zv = {
+	es: Nv,
+	fr: Pv,
+	de: Fv,
+	it: Iv,
+	pt_BR: Lv,
+	ja: Rv
+}, Bv = br(() => import("./MediaDetail-CV9quxVw.js").then((e) => e.n)), Vv = br(() => import("./MetadataMatchModal-DpMn5_Ba.js").then((e) => e.n)), Hv = br(() => import("./FilterBar-B2Kc2oK6.js").then((e) => e.n)), Uv = br(() => import("./SearchPage-B7-1s_qv.js"));
+export { ne as ACTIVE_PROFILE_KEY, yn as ALL_LOGS, qd as AcceptInvitePage, Fn as AdminBackupApi, In as AdminCastApi, Bn as AdminCollectionsApi, bn as AdminDashboardApi, Ln as AdminDlnaServerApi, Vn as AdminHistoryApi, nr as AdminHubDashboardApi, Pn as AdminIntegrationsApi, Gn as AdminLibrariesApi, zn as AdminLiveTvApi, vn as AdminLogsApi, tr as AdminMaintenanceApi, _n as AdminMetadataSourcesApi, Qn as AdminPluginsApi, Rn as AdminRemoteAccessApi, Nn as AdminServicesApi, Kn as AdminSettingsApi, Hn as AdminSyncPlayApi, kn as AdminUsersApi, Mn as AdminWebhooksApi, At as ApiClient, lt as ApiError, e as AppBackdrop, fi as AppLayout, vg as AudiobookDetailPage, $g as AudiobookPlayerPage, Hh as AudiobooksPage, Ve as BUILT_IN_THEME_IDS, N as Badge, ih as BookDetailPage, Sh as BookReaderPage, Lm as BooksPage, M as Button, Wt as CONNECTION_API_BASE_KEY, Bt as CONNECTION_CONFIRMED_ORIGIN_KEY, Ua as CURRENT_SERVER_ID_KEY, Wa as CURRENT_SERVER_NAME_KEY, dn as Card, Qt as Chip, en as Combobox, nn as ConfirmDialog, wt as CookieTokenStore, E as DEFAULT_CAPTION_STYLE, m as DEFAULT_MESSAGES, w as DEFAULT_PREFERENCES, Tn as DEFAULT_THROTTLE_BPS, Fv as DE_MESSAGES, Ge as DeviceSessionsPage, mt as ERROR_MESSAGES, jt as ERROR_TITLES, Nv as ES_MESSAGES, j as EmptyState, We as FOCUS_RING_MIN_CONTRAST, Pv as FR_MESSAGES, Rl as FederationPage, su as FederationSharesPage, Hv as FilterBar, Pt as GENERIC_ERROR_MESSAGE, Ya as HUB_SYNC_PLAY_PORT, Ro as HelpPopover, ln as HelpText, Iv as IT_MESSAGES, x as Icon, t as IconButton, un as Input, Rd as InviteLinksPage, Rv as JA_MESSAGES, et as Kbd, Un as LIBRARY_TYPES, zv as LOCALE_MESSAGES, Xs as LibraryScanPage, xt as LocalStorageTokenStore, ar as LoginForm, $n as MAINTENANCE_ENDPOINTS, er as MAINTENANCE_TASK_NAMES, Me as MAX_EXTENDS_DEPTH, vo as MCP_TOKENS_ROUTE_NAME, yo as MCP_TOKENS_ROUTE_PATH, Tt as MUSIC_PAGE_SIZE, _u as ManageSharesPage, pn as MediaCard, Bv as MediaDetail, mn as MediaGrid, ct as MediaHomeRow, hn as MediaRow, cn as Menu, Vv as MetadataMatchModal, tn as Modal, hf as MusicAlbumPage, np as MusicArtistPage, Pf as MusicArtistsPage, vm as MusicPlayerPage, Vp as MusicTracksPage, gc as MyServersPage, Mt as NetworkError, Xn as PLUGIN_SECRET_MASK, l as PLURAL_CATEGORIES, Dn as PROFILE_LAST_ERROR_CODE, Cn as PROFILE_LAST_ERROR_TEXT, Lv as PT_BR_MESSAGES, on as PageHint, Mo as PageTransition, za as PhlixApp, F_ as PhotoAlbumPage, b_ as PhotoAlbumsPage, yv as PhotoSlideshowPage, iv as PhotoViewPage, Rs as ProfileImageSettings, xn as RATING_LABELS, En as RATING_MAX, On as RATING_OPTIONS, lr as REQUEST_SEARCH_DEBOUNCE_MS, ce as RESUME_MAX_RATIO, le as RESUME_MIN_SECONDS, Re as RING_GROUND_KEYS, Vo as RatingBadge, od as RequestsPage, jo as Reveal, Wn as SCAN_JOB_TYPES, qn as SETTINGS_SECRET_MASK, nt as SORT_TITLE_ARTICLES, An as SUBSCRIBABLE_EVENTS, Uv as SearchPage, Be as SecuritySettingsPage, $t as Select, Cl as ServerDetailPage, ju as SharedWithMePage, ni as Sheet, or as SignupForm, P as Skeleton, Xt as Slider, gn as SourcePriorityEditor, an as Spinner, Zt as Switch, be as SyncPlayControls, Ke as THEME_CACHE_KEY, Ne as THEME_TOKEN_ALLOWLIST, Sn as THROTTLE_BPS_LEVELS, wn as THROTTLE_BPS_OPTIONS, Ot as TMDB_UNCONFIGURED_CODE, sn as Tabs, he as ThumbRating, pt as TimeoutError, sa as ToastHost, rn as Tooltip, Wo as UserRatingPicker, jn as WEBHOOK_EVENT_CATEGORIES, ee as activeProfileStorageKey, Pe as activeThemeStyle, Es as adminMenu, ba as applyStoredThemeEarly, He as applyThemeTokens, Ev as bestCandidate, bv as bindMediaStoreToRouter, Cs as buildAdminRoutes, Ts as buildHubAdminRoutes, eo as buildHubRelayUrl, ir as buildMediaQuery, rr as buildMediaUrl, ws as buildServerAdminRoutes, ze as clearThemeTokens, lo as closeHubRelayConnection, vs as commonAdminPages, tt as compareByStrippedTitle, Ie as compositedContrastOver, Ao as createPhlixApp, g as createTranslator, cr as debounce, va as deriveAccentVars, A as errMessage, gt as errorCodeMessage, Nt as errorCodeTitle, rt as fetchLibraries, Ae as fetchThemes, Fe as focusRingLawViolation, n as focusable, a as focusableRegistry, Yt as formatPageTitle, Qe as fuzzyScore, kt as getApi, _t as getDefaultApiHeaders, uo as getHubRelaySocket, T as hasStoredPreferences, bs as hubAdminPages, s as installFocusable, Ht as isAllowedBase, ke as isAllowedThemeToken, qe as isBuiltInThemeId, ut as isOffline, Rt as isPlaintextPublic, h as isPluralTemplate, It as isPrivateHost, ft as isRegisteredErrorCode, ie as isRewritableImagePath, Xe as isSafeThemeTokenValue, Ct as isTmdbUnconfigured, $e as matchCommand, bo as mcpTokensMenuItem, f as mergeMessages, Vt as normalizeBase, je as normalizeServerTheme, oo as openHubRelayConnection, Ut as originOf, Qa as parsePendingCommandFrame, Ye as parseThemeColor, Ha as phlixUiVersion, Zn as pluginErrorCode, Yn as pluginValidationErrors, _ as plural, u as pluralCategory, p as pluralCount, y as pluralize, Lt as probeServer, De as readCachedTheme, C as readStoredPreferences, xv as rectCenter, vt as resetCookieSessionProbe, ae as resolveImageSrc, re as resolveImageSrcset, Te as resolveThemeBase, Je as resolveThemeTokens, bt as resolveTokenStoreMode, Ft as safeHref, Oe as sanitizeThemeTokens, d as selectPluralTemplate, ys as serverAdminPages, qt as setAppName, yt as setDefaultApiHeaders, Dt as setDefaultTokenStore, Jt as setPageTitle, at as sortLibraries, it as stripLeadingArticle, _e as useApiBase, D as useAuthStore, Sa as useCommandPaletteHotkey, Ze as useCommandStore, zt as useConnectionStore, o as useFocusTrap, O as useImageSrc, ot as useLibrariesStore, k as useMediaApiBase, mr as useMediaStore, v as useMessages, Mv as useOnline, Kt as usePageTitle, oe as usePlayerStore, Da as usePreconnect, S as usePreferencesStore, fn as usePrefetch, te as useProfileStore, Ma as useResumeReporter, st as useResumeSync, Ja as useServerStore, Jn as useSettingsPrefsStore, jv as useSpatialNav, xa as useTheme, Le as useThemesStore, we as useToastStore, me as useUserItemDataStore, Gt as withScheme, Ee as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map

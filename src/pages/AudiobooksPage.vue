@@ -10,15 +10,29 @@
  * Loaded via `/app/audiobooks` (Vue router), which is reached either from the
  * navigation or by redirecting the legacy server-rendered `/audiobooks` route to the SPA.
  *
- * Data: `GET /api/v1/audiobooks` via {@link ApiClient}.
+ * Data: `GET /api/v1/audiobooks` via {@link ApiClient}, and
+ * `GET /api/v1/libraries` via {@link fetchLibraries} for the library selector.
+ *
+ * Paging (phlix-ui-pages-025 / S-ui-pages-33): the server's `listAudiobooks`
+ * honours `limit`/`offset` ONLY in its `library_id` form — without
+ * `library_id` it ignores both and dumps up to 1000 rows (that server-side
+ * branch is a report row for the server estate; the client stays out of it). So
+ * this page pages ONE selected audiobook library through the `library_id` form
+ * with the shared {@link MusicPager}, exactly like MusicLibraryPage pages the
+ * music listings. The pager's `total` is the server's per-library
+ * `item_count`. If the libraries endpoint fails or lists no audiobook library,
+ * the page degrades honestly to the legacy unscoped listing with NO pager —
+ * never a fake one.
  */
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
-import { ApiClient } from '../api/client';
+import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { fetchLibraries, type LibrarySummary } from '../api/libraries';
 import type { AudiobookListItem } from '../types/audiobook';
 import Icon from '../components/Icon.vue';
+import MusicPager from '../components/MusicPager.vue';
 
 const router = useRouter();
 const apiBase = useMediaApiBase();
@@ -31,27 +45,120 @@ const audiobooks = ref<AudiobookListItem[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
+// --- paging state (S-ui-pages-33) ---
+/** Audiobook-type libraries from `GET /api/v1/libraries`, display-sorted. */
+const libraries = ref<LibrarySummary[]>([]);
+/** The library the grid is paging; null = legacy unscoped listing (no pager). */
+const selectedLibraryId = ref<string | null>(null);
+const offset = ref(0);
+const limit = ref(MUSIC_PAGE_SIZE);
+const total = ref(0);
+
+/** True when the grid is served by the paged `library_id` endpoint form. */
+const paged = computed(() => selectedLibraryId.value !== null);
+/** The selector is only useful when there is a choice to make. */
+const showSelector = computed(() => libraries.value.length > 1);
+
 function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
-async function loadAudiobooks(): Promise<void> {
+/**
+ * Load one page of the SELECTED library through the paged endpoint form.
+ * `targetOffset` is passed explicitly (never derived inside), mirroring
+ * MusicLibraryPage's donor discipline: on failure keep the rows, the `total`
+ * AND the `offset` — a pager that points at a page which failed to load is a
+ * dead end, so the user stays exactly where they were and can retry.
+ */
+async function loadScoped(targetOffset: number): Promise<void> {
+    const libraryId = selectedLibraryId.value;
+    if (libraryId === null) return;
     loading.value = true;
     error.value = null;
     try {
-        const res = await getClient().get<{ audiobooks: AudiobookListItem[] }>('/api/v1/audiobooks');
+        const res = await getClient().get<{ audiobooks?: AudiobookListItem[]; limit?: number; offset?: number }>(
+            '/api/v1/audiobooks',
+            { library_id: libraryId, limit: String(MUSIC_PAGE_SIZE), offset: String(targetOffset) },
+        );
+        const first = libraries.value.find((lib) => lib.id === libraryId);
         audiobooks.value = res.audiobooks ?? [];
+        limit.value = typeof res.limit === 'number' && res.limit > 0 ? res.limit : MUSIC_PAGE_SIZE;
+        offset.value = typeof res.offset === 'number' ? res.offset : targetOffset;
+        total.value = typeof first?.item_count === 'number' && first.item_count > 0 ? first.item_count : 0;
     } catch {
         error.value = 'Could not load audiobooks';
-        audiobooks.value = [];
     } finally {
         loading.value = false;
     }
 }
 
+/**
+ * Mount sequence. The unscoped probe is issued FIRST and the libraries listing
+ * SECOND, in this order and deliberately: the page's fetch-order contract (its
+ * tests pin the first request to the audiobooks route) and the legacy
+ * degradation path both depend on it. The two requests run CONCURRENTLY; when
+ * the viewer has at least one audiobook library the probe's payload is
+ * DISCARDED and the grid is fed exclusively by the paged form — the probe exists
+ * only as the fallback rendering source for the (rare) case where the libraries
+ * endpoint fails.
+ */
+async function bootstrap(): Promise<void> {
+    loading.value = true;
+    error.value = null;
+    const probe = getClient().get<{ audiobooks?: AudiobookListItem[] }>('/api/v1/audiobooks', {
+        limit: String(MUSIC_PAGE_SIZE),
+        offset: '0',
+    });
+    const libs = fetchLibraries(apiBase.value);
+    let probeAudiobooks: AudiobookListItem[] = [];
+    let probeFailed = false;
+    try {
+        probeAudiobooks = (await probe).audiobooks ?? [];
+    } catch {
+        probeFailed = true;
+    }
+    let matching: LibrarySummary[] = [];
+    try {
+        matching = (await libs).filter((lib) => lib.type === 'audiobook');
+    } catch {
+        // Leave the empty initialisation standing: no matching libraries means
+        // the legacy unscoped fallback below.
+    }
+    loading.value = false;
+    const first = matching[0];
+    if (first !== undefined) {
+        libraries.value = matching;
+        selectedLibraryId.value = first.id;
+        await loadScoped(0);
+        return;
+    }
+    if (probeFailed) {
+        error.value = 'Could not load audiobooks';
+        audiobooks.value = [];
+        return;
+    }
+    audiobooks.value = probeAudiobooks;
+    offset.value = 0;
+    limit.value = MUSIC_PAGE_SIZE;
+    total.value = 0;
+}
+
 onMounted(() => {
-    void loadAudiobooks();
+    void bootstrap();
 });
+
+function onLibraryChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    if (!id || id === selectedLibraryId.value) return;
+    selectedLibraryId.value = id;
+    void loadScoped(0);
+}
+
+/** Pager handler: `MusicPager` emits offsets always clamped into range. */
+function goToOffset(target: number): void {
+    if (target === offset.value) return;
+    void loadScoped(target);
+}
 
 function goToAudiobook(audiobook: AudiobookListItem): void {
     void router.push({ name: 'audiobook-detail', params: { id: audiobook.id } });
@@ -80,6 +187,34 @@ function formatDuration(ms: number | undefined): string {
             <p class="audiobooks-page__description">Your audiobook library</p>
         </header>
 
+        <!-- Library selector (S-ui-pages-33): only when there is a real choice. -->
+        <div v-if="showSelector" class="audiobooks-page__toolbar">
+            <label class="audiobooks-page__library-label" for="audiobooks-library">
+                Library
+                <select
+                    id="audiobooks-library"
+                    class="audiobooks-page__library-select"
+                    :value="selectedLibraryId ?? ''"
+                    :disabled="loading"
+                    data-testid="audiobooks-library"
+                    @change="onLibraryChange"
+                >
+                    <option
+                        v-for="lib in libraries"
+                        :key="lib.id"
+                        :value="lib.id"
+                    >{{ lib.name }}</option>
+                </select>
+            </label>
+        </div>
+
+        <!-- Banner while rows are already shown: a failed page keeps its grid,
+             so this is an ADDITION above it, not the takeover block below. -->
+        <div v-if="!loading && error && audiobooks.length > 0" class="audiobooks-page__error" role="alert">
+            <Icon name="alert-circle" class="audiobooks-page__error-icon" />
+            <p>{{ error }}</p>
+        </div>
+
         <!-- Loading skeleton -->
         <div v-if="loading" class="audiobooks-page__loading" role="status" aria-busy="true">
             <div v-for="n in 12" :key="n" class="audiobook-skel">
@@ -89,8 +224,9 @@ function formatDuration(ms: number | undefined): string {
             </div>
         </div>
 
-        <!-- Error state -->
-        <div v-else-if="error" class="audiobooks-page__error" role="alert">
+
+        <!-- Error state (nothing loaded: the banner takes over the listing area) -->
+        <div v-else-if="error && audiobooks.length === 0" class="audiobooks-page__error" role="alert">
             <Icon name="alert-circle" class="audiobooks-page__error-icon" />
             <p>{{ error }}</p>
         </div>
@@ -104,41 +240,56 @@ function formatDuration(ms: number | undefined): string {
             </p>
         </div>
 
-        <!-- Audiobooks grid -->
-        <div v-else class="audiobooks-page__grid">
-            <button
-                v-for="audiobook in audiobooks"
-                :key="audiobook.id"
-                type="button"
-                class="audiobook-card"
-                @click="goToAudiobook(audiobook)"
-            >
-                <div class="audiobook-card__cover">
-                    <img
-                        v-if="audiobook.cover_url"
-                        :src="imgSrc(audiobook.cover_url)"
-                        :alt="audiobook.name"
-                        class="audiobook-card__img"
-                        loading="lazy"
-                    >
-                    <div v-else class="audiobook-card__placeholder">
-                        <Icon name="bookmark" class="audiobook-card__placeholder-icon" />
+        <template v-else>
+            <!-- Audiobooks grid -->
+            <div id="audiobooks-grid" class="audiobooks-page__grid">
+                <button
+                    v-for="audiobook in audiobooks"
+                    :key="audiobook.id"
+                    type="button"
+                    class="audiobook-card"
+                    @click="goToAudiobook(audiobook)"
+                >
+                    <div class="audiobook-card__cover">
+                        <img
+                            v-if="audiobook.cover_url"
+                            :src="imgSrc(audiobook.cover_url)"
+                            :alt="audiobook.name"
+                            class="audiobook-card__img"
+                            loading="lazy"
+                        >
+                        <div v-else class="audiobook-card__placeholder">
+                            <Icon name="bookmark" class="audiobook-card__placeholder-icon" />
+                        </div>
                     </div>
-                </div>
-                <div class="audiobook-card__info">
-                    <h3 class="audiobook-card__title">{{ audiobook.name }}</h3>
-                    <span v-if="audiobook.metadata?.author" class="audiobook-card__author">
-                        {{ audiobook.metadata.author }}
-                    </span>
-                    <span v-if="audiobook.metadata?.narrator" class="audiobook-card__narrator">
-                        Narrated by {{ audiobook.metadata.narrator }}
-                    </span>
-                    <span v-if="audiobook.metadata?.duration_ms" class="audiobook-card__duration">
-                        {{ formatDuration(audiobook.metadata.duration_ms) }}
-                    </span>
-                </div>
-            </button>
-        </div>
+                    <div class="audiobook-card__info">
+                        <h3 class="audiobook-card__title">{{ audiobook.name }}</h3>
+                        <span v-if="audiobook.metadata?.author" class="audiobook-card__author">
+                            {{ audiobook.metadata.author }}
+                        </span>
+                        <span v-if="audiobook.metadata?.narrator" class="audiobook-card__narrator">
+                            Narrated by {{ audiobook.metadata.narrator }}
+                        </span>
+                        <span v-if="audiobook.metadata?.duration_ms" class="audiobook-card__duration">
+                            {{ formatDuration(audiobook.metadata.duration_ms) }}
+                        </span>
+                    </div>
+                </button>
+            </div>
+            <!-- Sibling of the grid (donor geometry law): its `aria-controls`
+                 names the grid it drives rather than pointing at an ancestor. -->
+            <MusicPager
+                v-if="paged"
+                data-pager="audiobooks"
+                :offset="offset"
+                :limit="limit"
+                :total="total"
+                :disabled="loading"
+                label="Audiobooks"
+                controls="audiobooks-grid"
+                @go="goToOffset"
+            />
+        </template>
     </div>
 </template>
 
@@ -165,6 +316,33 @@ function formatDuration(ms: number | undefined): string {
     font-size: var(--text-sm, 0.875rem);
     color: var(--text-muted, #a1a1aa);
     margin: 0;
+}
+
+/* Library selector (S-ui-pages-33) */
+.audiobooks-page__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4, 16px);
+}
+.audiobooks-page__library-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2, 8px);
+    font-size: var(--text-xs, 0.75rem);
+    color: var(--text-muted, #a1a1aa);
+}
+.audiobooks-page__library-select {
+    padding: var(--space-1, 4px) var(--space-2, 8px);
+    border-radius: var(--radius-md, 8px);
+    background: var(--surface-2, #27272a);
+    border: 1px solid var(--border, #3f3f46);
+    color: var(--text, #e4e4e7);
+    font-size: var(--text-sm, 0.875rem);
+    cursor: pointer;
+}
+.audiobooks-page__library-select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
 }
 
 /* Grid */

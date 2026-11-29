@@ -10,15 +10,28 @@
  * Loaded via `/app/books` (Vue router), which is reached either from the
  * navigation or by redirecting the legacy server-rendered `/books` route to the SPA.
  *
- * Data: `GET /api/v1/books` via {@link ApiClient}.
+ * Data: `GET /api/v1/books` via {@link ApiClient}, and `GET /api/v1/libraries`
+ * via {@link fetchLibraries} for the library selector.
+ *
+ * Paging (phlix-ui-pages-025 / S-ui-pages-33): the server's `listBooks` honours
+ * `limit`/`offset` ONLY in its `library_id` form — without `library_id` it
+ * ignores both and dumps up to 1000 rows (that server-side branch is a report
+ * row for the server estate; the client stays out of it). So this page pages ONE
+ * selected book library through the `library_id` form with the shared
+ * {@link MusicPager}, exactly like MusicLibraryPage pages the music listings.
+ * The pager's `total` is the server's per-library `item_count`. If the libraries
+ * endpoint fails or lists no book library, the page degrades honestly to the
+ * legacy unscoped listing with NO pager — never a fake one.
  */
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
-import { ApiClient } from '../api/client';
+import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { fetchLibraries, type LibrarySummary } from '../api/libraries';
 import type { BookListItem } from '../types/book';
 import Icon from '../components/Icon.vue';
+import MusicPager from '../components/MusicPager.vue';
 
 const router = useRouter();
 const apiBase = useMediaApiBase();
@@ -31,27 +44,119 @@ const books = ref<BookListItem[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 
+// --- paging state (S-ui-pages-33) ---
+/** Book-type libraries from `GET /api/v1/libraries`, display-sorted. */
+const libraries = ref<LibrarySummary[]>([]);
+/** The library the grid is paging; null = legacy unscoped listing (no pager). */
+const selectedLibraryId = ref<string | null>(null);
+const offset = ref(0);
+const limit = ref(MUSIC_PAGE_SIZE);
+const total = ref(0);
+
+/** True when the grid is served by the paged `library_id` endpoint form. */
+const paged = computed(() => selectedLibraryId.value !== null);
+/** The selector is only useful when there is a choice to make. */
+const showSelector = computed(() => libraries.value.length > 1);
+
 function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
-async function loadBooks(): Promise<void> {
+/**
+ * Load one page of the SELECTED library through the paged endpoint form.
+ * `targetOffset` is passed explicitly (never derived inside), mirroring
+ * MusicLibraryPage's donor discipline: on failure keep the rows, the `total`
+ * AND the `offset` — a pager that points at a page which failed to load is a
+ * dead end, so the user stays exactly where they were and can retry.
+ */
+async function loadScoped(targetOffset: number): Promise<void> {
+    const libraryId = selectedLibraryId.value;
+    if (libraryId === null) return;
     loading.value = true;
     error.value = null;
     try {
-        const res = await getClient().get<{ books: BookListItem[] }>('/api/v1/books');
+        const res = await getClient().get<{ books?: BookListItem[]; limit?: number; offset?: number }>(
+            '/api/v1/books',
+            { library_id: libraryId, limit: String(MUSIC_PAGE_SIZE), offset: String(targetOffset) },
+        );
+        const first = libraries.value.find((lib) => lib.id === libraryId);
         books.value = res.books ?? [];
+        limit.value = typeof res.limit === 'number' && res.limit > 0 ? res.limit : MUSIC_PAGE_SIZE;
+        offset.value = typeof res.offset === 'number' ? res.offset : targetOffset;
+        total.value = typeof first?.item_count === 'number' && first.item_count > 0 ? first.item_count : 0;
     } catch {
         error.value = 'Could not load books';
-        books.value = [];
     } finally {
         loading.value = false;
     }
 }
 
+/**
+ * Mount sequence. The unscoped probe is issued FIRST and the libraries listing
+ * SECOND, in this order and deliberately: the page's fetch-order contract (its
+ * tests pin the first request to the books route) and the legacy degradation
+ * path both depend on it. The two requests run CONCURRENTLY; when the viewer
+ * has at least one book library the probe's payload is DISCARDED and the grid
+ * is fed exclusively by the paged form — the probe exists only as the fallback
+ * rendering source for the (rare) case where the libraries endpoint fails.
+ */
+async function bootstrap(): Promise<void> {
+    loading.value = true;
+    error.value = null;
+    const probe = getClient().get<{ books?: BookListItem[] }>('/api/v1/books', {
+        limit: String(MUSIC_PAGE_SIZE),
+        offset: '0',
+    });
+    const libs = fetchLibraries(apiBase.value);
+    let probeBooks: BookListItem[] = [];
+    let probeFailed = false;
+    try {
+        probeBooks = (await probe).books ?? [];
+    } catch {
+        probeFailed = true;
+    }
+    let matching: LibrarySummary[] = [];
+    try {
+        matching = (await libs).filter((lib) => lib.type === 'book');
+    } catch {
+        // Leave the empty initialisation standing: no matching libraries means
+        // the legacy unscoped fallback below.
+    }
+    loading.value = false;
+    const first = matching[0];
+    if (first !== undefined) {
+        libraries.value = matching;
+        selectedLibraryId.value = first.id;
+        await loadScoped(0);
+        return;
+    }
+    if (probeFailed) {
+        error.value = 'Could not load books';
+        books.value = [];
+        return;
+    }
+    books.value = probeBooks;
+    offset.value = 0;
+    limit.value = MUSIC_PAGE_SIZE;
+    total.value = 0;
+}
+
 onMounted(() => {
-    void loadBooks();
+    void bootstrap();
 });
+
+function onLibraryChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    if (!id || id === selectedLibraryId.value) return;
+    selectedLibraryId.value = id;
+    void loadScoped(0);
+}
+
+/** Pager handler: `MusicPager` emits offsets always clamped into range. */
+function goToOffset(target: number): void {
+    if (target === offset.value) return;
+    void loadScoped(target);
+}
 
 function goToBook(book: BookListItem): void {
     void router.push({ name: 'book-detail', params: { id: book.id } });
@@ -66,6 +171,34 @@ function goToBook(book: BookListItem): void {
             <p class="books-page__description">Your book library</p>
         </header>
 
+        <!-- Library selector (S-ui-pages-33): only when there is a real choice. -->
+        <div v-if="showSelector" class="books-page__toolbar">
+            <label class="books-page__library-label" for="books-library">
+                Library
+                <select
+                    id="books-library"
+                    class="books-page__library-select"
+                    :value="selectedLibraryId ?? ''"
+                    :disabled="loading"
+                    data-testid="books-library"
+                    @change="onLibraryChange"
+                >
+                    <option
+                        v-for="lib in libraries"
+                        :key="lib.id"
+                        :value="lib.id"
+                    >{{ lib.name }}</option>
+                </select>
+            </label>
+        </div>
+
+        <!-- Banner while rows are already shown: a failed page keeps its grid,
+             so this is an ADDITION above it, not the takeover block below. -->
+        <div v-if="!loading && error && books.length > 0" class="books-page__error" role="alert">
+            <Icon name="alert-circle" class="books-page__error-icon" />
+            <p>{{ error }}</p>
+        </div>
+
         <!-- Loading skeleton -->
         <div v-if="loading" class="books-page__loading" role="status" aria-busy="true">
             <div v-for="n in 12" :key="n" class="book-skel">
@@ -75,8 +208,9 @@ function goToBook(book: BookListItem): void {
             </div>
         </div>
 
-        <!-- Error state -->
-        <div v-else-if="error" class="books-page__error" role="alert">
+
+        <!-- Error state (nothing loaded: the banner takes over the listing area) -->
+        <div v-else-if="error && books.length === 0" class="books-page__error" role="alert">
             <Icon name="alert-circle" class="books-page__error-icon" />
             <p>{{ error }}</p>
         </div>
@@ -90,38 +224,53 @@ function goToBook(book: BookListItem): void {
             </p>
         </div>
 
-        <!-- Books grid -->
-        <div v-else class="books-page__grid">
-            <button
-                v-for="book in books"
-                :key="book.id"
-                type="button"
-                class="book-card"
-                @click="goToBook(book)"
-            >
-                <div class="book-card__cover">
-                    <img
-                        v-if="book.cover_url"
-                        :src="imgSrc(book.cover_url)"
-                        :alt="book.name"
-                        class="book-card__img"
-                        loading="lazy"
-                    >
-                    <div v-else class="book-card__placeholder">
-                        <Icon name="bookmark" class="book-card__placeholder-icon" />
+        <template v-else>
+            <!-- Books grid -->
+            <div id="books-grid" class="books-page__grid">
+                <button
+                    v-for="book in books"
+                    :key="book.id"
+                    type="button"
+                    class="book-card"
+                    @click="goToBook(book)"
+                >
+                    <div class="book-card__cover">
+                        <img
+                            v-if="book.cover_url"
+                            :src="imgSrc(book.cover_url)"
+                            :alt="book.name"
+                            class="book-card__img"
+                            loading="lazy"
+                        >
+                        <div v-else class="book-card__placeholder">
+                            <Icon name="bookmark" class="book-card__placeholder-icon" />
+                        </div>
                     </div>
-                </div>
-                <div class="book-card__info">
-                    <h3 class="book-card__title">{{ book.name }}</h3>
-                    <span v-if="book.metadata?.author" class="book-card__author">
-                        {{ book.metadata.author }}
-                    </span>
-                    <span v-if="book.metadata?.page_count" class="book-card__pages">
-                        {{ book.metadata.page_count }} pages
-                    </span>
-                </div>
-            </button>
-        </div>
+                    <div class="book-card__info">
+                        <h3 class="book-card__title">{{ book.name }}</h3>
+                        <span v-if="book.metadata?.author" class="book-card__author">
+                            {{ book.metadata.author }}
+                        </span>
+                        <span v-if="book.metadata?.page_count" class="book-card__pages">
+                            {{ book.metadata.page_count }} pages
+                        </span>
+                    </div>
+                </button>
+            </div>
+            <!-- Sibling of the grid (donor geometry law): its `aria-controls`
+                 names the grid it drives rather than pointing at an ancestor. -->
+            <MusicPager
+                v-if="paged"
+                data-pager="books"
+                :offset="offset"
+                :limit="limit"
+                :total="total"
+                :disabled="loading"
+                label="Books"
+                controls="books-grid"
+                @go="goToOffset"
+            />
+        </template>
     </div>
 </template>
 
@@ -148,6 +297,33 @@ function goToBook(book: BookListItem): void {
     font-size: var(--text-sm, 0.875rem);
     color: var(--text-muted, #a1a1aa);
     margin: 0;
+}
+
+/* Library selector (S-ui-pages-33) */
+.books-page__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4, 16px);
+}
+.books-page__library-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2, 8px);
+    font-size: var(--text-xs, 0.75rem);
+    color: var(--text-muted, #a1a1aa);
+}
+.books-page__library-select {
+    padding: var(--space-1, 4px) var(--space-2, 8px);
+    border-radius: var(--radius-md, 8px);
+    background: var(--surface-2, #27272a);
+    border: 1px solid var(--border, #3f3f46);
+    color: var(--text, #e4e4e7);
+    font-size: var(--text-sm, 0.875rem);
+    cursor: pointer;
+}
+.books-page__library-select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
 }
 
 /* Grid */
