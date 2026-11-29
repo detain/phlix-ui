@@ -39,6 +39,6 @@ export declare const useThemeSyncStore: import("pinia").SetupStoreDefinition<"th
     serverTheme: import("vue").Ref<string | null, string | null>;
     putFailed: import("vue").Ref<boolean, boolean>;
     syncFromServer: (apiBase: string | null) => Promise<void>;
-    queuePut: (apiBase: string, theme: string) => void;
+    queuePut: (apiBase: string | (() => string), theme: string) => void;
     endSession: () => void;
 }>;

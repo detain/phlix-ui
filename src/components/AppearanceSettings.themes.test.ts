@@ -288,3 +288,35 @@ describe('AC: the picker syncs the selection to the server', () => {
     expect(r.puts()).toHaveLength(0);
   });
 });
+
+/**
+ * phlix-ui-design-065 (additive import kept beside the pin it serves): the
+ * picker needs a reactive provided base to prove flush-time resolution.
+ */
+import { ref } from 'vue';
+
+/**
+ * phlix-ui-design-065 — the picker's debounced save resolves its apiBase at
+ * FLUSH time: a reactive base that moves inside the debounce window re-points
+ * the PUT to wherever the host points when the write fires.
+ */
+describe('AC: the picker resolves the apiBase at flush time (phlix-ui-design-065)', () => {
+  it('provided base moves inside the debounce window: the PUT goes to the NEW base', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'test-access-token');
+    const r = settingsRouter({ themes: [MIDNIGHT, DUSK, CONTRAST] });
+    const base = ref('https://old.example');
+    vi.useFakeTimers();
+    const w = mount(AppearanceSettings, {
+      props: { panel: 'appearance' as const },
+      global: { provide: { apiBase: base } },
+    });
+    wrappers.push(w);
+    await vi.advanceTimersByTimeAsync(0);
+    await w.findAll('.aps__theme')[1].trigger('click'); // Daylight (not the default)
+    await vi.advanceTimersByTimeAsync(400); // still inside the debounce window
+    base.value = 'https://new.example'; // host re-points before the write fires
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(r.puts()).toHaveLength(1);
+    expect(r.puts()[0].url).toBe('https://new.example/api/v1/users/me/settings');
+  });
+});

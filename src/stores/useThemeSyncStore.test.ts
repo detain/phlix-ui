@@ -314,3 +314,36 @@ describe('queuePut — coalescing, echo guard, failure posture', () => {
     expect(sync.serverTheme).toBeNull();
   });
 });
+
+/**
+ * phlix-ui-design-065 — the debounced PUT resolves its apiBase AT FLUSH TIME,
+ * not at call time. A getter base tracks the host through a mid-window
+ * re-point; the legacy string form keeps its call-time behavior unchanged
+ * (every pre-existing queuePut('', ...) line above is that leg).
+ */
+describe('queuePut — flush-time base resolution (phlix-ui-design-065)', () => {
+  it('base moved inside the debounce window: getter form lands the PUT on the NEW base', async () => {
+    const { sync } = stores(true);
+    const r = router({});
+    let current = 'https://old.example';
+    vi.useFakeTimers();
+    sync.queuePut(() => current, 'daylight');
+    await vi.advanceTimersByTimeAsync(400); // still inside the 1000 ms debounce
+    current = 'https://new.example'; // the host re-points before the write fires
+    await vi.advanceTimersByTimeAsync(1500);
+    const puts = r.calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0].url).toBe('https://new.example/api/v1/users/me/settings');
+  });
+
+  it('legacy string base still lands on the string exactly as passed', async () => {
+    const { sync } = stores(true);
+    const r = router({});
+    vi.useFakeTimers();
+    sync.queuePut('https://string.example', 'midnight');
+    await vi.advanceTimersByTimeAsync(1500);
+    const puts = r.calls.filter((c) => c.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0].url).toBe('https://string.example/api/v1/users/me/settings');
+  });
+});

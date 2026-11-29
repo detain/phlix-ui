@@ -258,7 +258,7 @@ var we = 1e3, Te = F("themeSync", () => {
 		n.isLoggedIn && (d(), (t !== r.value || l !== 0) && (c = t, s = setTimeout(() => {
 			s = void 0;
 			let t = c;
-			t === null || t === r.value && l === 0 || (l += 1, Ce(e, t).then(() => {
+			t === null || t === r.value && l === 0 || (l += 1, Ce(typeof e == "function" ? e() : e, t).then(() => {
 				t === c && (r.value = t, a.value = !1);
 			}).catch(() => {
 				t === c && (a.value = !0);
@@ -802,4 +802,4 @@ var qe = { class: "device-sessions-page" }, Je = { class: "device-sessions-page_
 }), [["__scopeId", "data-v-1f6cb8e0"]]);
 export { se as C, ye as E, ve as S, q as T, B as _, be as a, X as b, Z as c, R as d, ce as f, he as g, me as h, xe as i, ue as l, _e as m, Ve as n, I as o, ge as p, Te as r, le as s, ut as t, $ as u, L as v, oe as w, de as x, K as y };
 
-//# sourceMappingURL=DeviceSessionsPage-BNobuyhD.js.map
+//# sourceMappingURL=DeviceSessionsPage-CNXjABnG.js.map

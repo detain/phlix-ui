@@ -231,7 +231,9 @@ function moveRadio(e: KeyboardEvent, count: number, current: number): number | n
  */
 function selectTheme(value: ThemeName): void {
   prefs.theme = value;
-  themeSync.queuePut(apiBase.value, value);
+  // phlix-ui-design-065: pass a getter so the base is resolved at flush
+  // time — a re-point inside the debounce window re-targets the save.
+  themeSync.queuePut(() => apiBase.value, value);
 }
 function onThemeKeydown(e: KeyboardEvent): void {
   const next = moveRadio(e, THEMES.value.length, themeRovingIndex.value);

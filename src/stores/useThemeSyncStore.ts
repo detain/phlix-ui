@@ -102,8 +102,17 @@ export const useThemeSyncStore = defineStore('themeSync', () => {
    * No-ops signed out (an anonymous preference is device-local by
    * definition), and no-ops for the value already durable — which is how an
    * adopted theme never PUTs itself back.
+   *
+   * `apiBase` accepts a plain string OR a getter `() => string`
+   * (phlix-ui-design-065). A getter is resolved AT FLUSH TIME, inside the
+   * debounce timer — a host that re-points its API base between the
+   * selection and the write gets its save on the base it points at when the
+   * PUT fires, not the one frozen at call time. The string form keeps the
+   * historical call-time-capture behavior unchanged for existing callers
+   * (`useTheme`'s prefs watcher and every legacy test line). New callers
+   * that own a reactive base should pass the getter.
    */
-  function queuePut(apiBase: string, theme: string): void {
+  function queuePut(apiBase: string | (() => string), theme: string): void {
     if (!auth.isLoggedIn) return;
     disarm(); // the newest intent always wins the slot — even a "back to the server value" change of mind.
     if (theme === serverTheme.value && inflight === 0) return;
@@ -115,7 +124,10 @@ export const useThemeSyncStore = defineStore('themeSync', () => {
       if (value === null || (value === serverTheme.value && inflight === 0)) return;
 
       inflight += 1;
-      void putThemeSetting(apiBase, value)
+      // phlix-ui-design-065: a getter base resolves NOW — at flush — so a
+      // base that moved inside the debounce window is honored by the write.
+      const base = typeof apiBase === 'function' ? apiBase() : apiBase;
+      void putThemeSetting(base, value)
         .then(() => {
           // Bookkeeping belongs to the CURRENT target only: a stale in-flight
           // success (the user moved on, and the newer save failed) must

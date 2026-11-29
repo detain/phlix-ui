@@ -5,7 +5,7 @@ import { t as r } from "./Select-Ck5se4UF.js";
 import { t as i } from "./Button-BQPTR6UK.js";
 import { n as a, t as o } from "./Icon-55iG1rR7.js";
 import { a as s } from "./usePreferencesStore-CPsVEgRs.js";
-import { C as c, i as ee, n as l, r as te, t as u, w as ne } from "./DeviceSessionsPage-BNobuyhD.js";
+import { C as c, i as ee, n as l, r as te, t as u, w as ne } from "./DeviceSessionsPage-CNXjABnG.js";
 import { t as re } from "./useToastStore-C4gUSEOn.js";
 import { t as d } from "./useMessages-DSxCHSss.js";
 import { t as ie } from "./useApiBase-DXTBY90j.js";
@@ -281,7 +281,7 @@ var de = {
 			return e.preventDefault(), e.currentTarget.querySelectorAll("[role=\"radio\"]")[r]?.focus(), r;
 		}
 		function Z(e) {
-			l.theme = e, b.queuePut(j.value, e);
+			l.theme = e, b.queuePut(() => j.value, e);
 		}
 		function vt(e) {
 			let t = X(e, R.value.length, J.value);
@@ -497,7 +497,7 @@ var de = {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-4038b3c6"]]), R = { class: "settings-page" }, z = { class: "settings-page__head" }, B = { class: "settings-page__eyebrow" }, V = { class: "settings-page__title" }, H = /*#__PURE__*/ a(/* @__PURE__ */ b({
+}), [["__scopeId", "data-v-05cb300d"]]), R = { class: "settings-page" }, z = { class: "settings-page__head" }, B = { class: "settings-page__eyebrow" }, V = { class: "settings-page__title" }, H = /*#__PURE__*/ a(/* @__PURE__ */ b({
 	__name: "SettingsPage",
 	setup(t) {
 		let { t: n } = d(), r = [
@@ -550,4 +550,4 @@ var de = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-DJCfQbz4.js.map
+//# sourceMappingURL=SettingsPage-CayDPilp.js.map
