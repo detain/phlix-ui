@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asArray } from './internal/boundaries';
 
 /** A recently-watched item as returned by `GET /api/v1/users/me/recently-watched`. */
 export interface RecentlyWatchedItem {
@@ -73,10 +74,6 @@ function asNumber(value: unknown, fallback = 0): number {
     return Number(value);
   }
   return fallback;
-}
-
-function asArray(value: unknown): Raw[] {
-  return Array.isArray(value) ? (value as Raw[]) : [];
 }
 
 function toAdminWatchHistoryItem(r: Raw): AdminWatchHistoryItem {

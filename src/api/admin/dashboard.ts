@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asArray } from './internal/boundaries';
 
 /** A currently-playing playback session. */
 export interface NowPlayingItem {
@@ -85,10 +86,6 @@ function asNumber(value: unknown, fallback = 0): number {
     return Number(value);
   }
   return fallback;
-}
-
-function asArray(value: unknown): Raw[] {
-  return Array.isArray(value) ? (value as Raw[]) : [];
 }
 
 function toNowPlaying(r: Raw): NowPlayingItem {

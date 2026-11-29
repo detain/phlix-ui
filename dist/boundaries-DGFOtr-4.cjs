@@ -1,0 +1,2 @@
+function e(e){return typeof e==`object`&&!!e&&!Array.isArray(e)}function t(e){return Array.isArray(e)?e:[]}Object.defineProperty(exports,"n",{enumerable:!0,get:function(){return e}}),Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return t}});
+//# sourceMappingURL=boundaries-DGFOtr-4.cjs.map

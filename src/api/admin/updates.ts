@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 /**
  * The core (application) update-check status, as returned by BOTH backends'
@@ -47,12 +48,6 @@ export const ADMIN_UPDATES_STATUS_ENDPOINT = '/api/v1/admin/updates/status';
  * of joining `getStatus` as a "both services" path.
  */
 export const ADMIN_UPDATES_CHECK_ENDPOINT = '/api/v1/admin/updates/check';
-
-type Raw = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Raw {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** A trimmed non-empty string, else null. Blank/whitespace reads as "absent", not as a value. */
 function asOptionalString(value: unknown): string | null {

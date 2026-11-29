@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asArray } from './internal/boundaries';
 
 // ---------------------------------------------------------------------------
 // Server→SPA normalisers (mirrors the pattern in dashboard.ts)
@@ -26,10 +27,6 @@ function asNumber(value: unknown, fallback = 0): number {
     return Number(value);
   }
   return fallback;
-}
-
-function asArray(value: unknown): Raw[] {
-  return Array.isArray(value) ? (value as Raw[]) : [];
 }
 
 // ---------------------------------------------------------------------------

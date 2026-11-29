@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 /**
  * Metadata for a single setting, providing UI hints like labels, help text,
@@ -156,11 +157,6 @@ export class AdminSettingsApi {
     );
     return { message: data?.message ?? 'Restart signal sent' };
   }
-}
-
-/** Narrow an `unknown` to a plain `Record<string, unknown>`. */
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 /**

@@ -12,7 +12,7 @@ import { c as ue, i as de, r as fe, t as pe } from "./useSyncPlayStore-B_n9CqaC.
 import { n as me, t as he } from "./ThumbRating-Dz45N44K.js";
 import { n as k, r as ge, t as _e } from "./useApiBase-DXTBY90j.js";
 import { d as ve, i as ye, l as be, o as xe, u as Se } from "./shortcuts-DL-zalVM.js";
-import { t as Ce } from "./NetworkHealthIndicator-gedpdfU1.js";
+import { t as Ce } from "./NetworkHealthIndicator-BI9bfmjN.js";
 import { t as we } from "./useToastStore-C4gUSEOn.js";
 import { C as Te, E as Ee, S as De, T as Oe, _ as ke, a as Ae, b as je, c as Me, d as Ne, f as Pe, g as Fe, h as Ie, i as Le, l as Re, m as ze, n as Be, o as Ve, p as He, r as Ue, s as We, t as Ge, u as Ke, v as qe, w as Je, x as Ye, y as Xe } from "./DeviceSessionsPage-CNXjABnG.js";
 import { a as Ze, i as Qe, n as $e, r as et, t as tt } from "./Kbd-BImi3a8M.js";
@@ -46,7 +46,7 @@ import { t as hn } from "./MediaGrid-Giag8fMR.js";
 import { t as gn } from "./MediaRow-DFWXpM0K.js";
 import { n as _n, t as vn } from "./metadata-sources-op6TP9g8.js";
 import { n as yn, t as bn } from "./logs-B63tEQ26.js";
-import { t as xn } from "./dashboard-Dvl14BN8.js";
+import { t as xn } from "./dashboard-JUvVEsl2.js";
 import { a as Sn, c as Cn, i as wn, l as Tn, n as En, o as Dn, r as On, s as kn, t as An } from "./users-DVTH6GjO.js";
 import { n as jn, r as Mn, t as Nn } from "./webhooks-rSCJtOFm.js";
 import { t as Pn } from "./services-B1I3I1xd.js";
@@ -57,13 +57,13 @@ import { t as Rn } from "./dlnaServer-h6Iydm41.js";
 import { t as zn } from "./remoteAccess-D-oWihKD.js";
 import { t as Bn } from "./liveTv-DBKUbB3K.js";
 import { t as Vn } from "./collections-BcQYfvpD.js";
-import { t as Hn } from "./history-C6f6ZCn2.js";
+import { t as Hn } from "./history-CAG3hWe_.js";
 import { t as Un } from "./syncPlay-1ThKELet.js";
 import { n as Wn, r as Gn, t as Kn } from "./libraries-p47_0NP1.js";
-import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-DSI9T9TA.js";
-import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-DcfHk2lz.js";
-import { n as er, r as tr, t as nr } from "./maintenance-k3eBhqO-.js";
-import { t as rr } from "./hubDashboard-BnDzXeil.js";
+import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-tHN6iIHR.js";
+import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-CQ2h7Sf-.js";
+import { n as er, r as tr, t as nr } from "./maintenance-DhDoTPtS.js";
+import { t as rr } from "./hubDashboard-Du4WQ4b8.js";
 import { n as ir, t as ar } from "./media-query-D7hrCu8r.js";
 import { t as or } from "./LoginForm-CmUeVVSn.js";
 import { t as sr } from "./SignupForm-DClRIeud.js";
@@ -1767,7 +1767,7 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-CkXaWZmt.js")
+	component: () => import("./DashboardPage-CYxsGgoV.js")
 }, qo = {
 	name: "admin-users",
 	path: "users",
@@ -1821,7 +1821,7 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "remote-access",
 	label: "Remote Access",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-DT25u1xK.js")
+	component: () => import("./RemoteAccessPage-BuhhO-_Z.js")
 }, ns = {
 	name: "admin-livetv",
 	path: "livetv",
@@ -1839,7 +1839,7 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "history",
 	label: "Watch history",
 	icon: "film",
-	component: () => import("./HistoryPage-BqwAEzGy.js")
+	component: () => import("./HistoryPage-BWCwfAJW.js")
 }, as = {
 	name: "admin-syncplay",
 	path: "syncplay",
@@ -1863,13 +1863,13 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "plugins",
 	label: "Plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-BlOlrTOt.js")
+	component: () => import("./PluginsPage-BeYXG4kZ.js")
 }, ls = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "Tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-Bf4pCMdN.js")
+	component: () => import("./TasksPage-Dhrv9CTv.js")
 }, us = {
 	name: "admin-transcoding",
 	path: "transcoding",
@@ -1881,19 +1881,19 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "settings",
 	label: "Settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-CIl2DuRU.js")
+	component: () => import("./SettingsPage-BYbdwGkq.js")
 }, fs = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-DkcDQ9cb.js")
+	component: () => import("./HubDashboardPage-ChftWmDe.js")
 }, ps = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "Server Traffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-CFfR9gJi.js").then((e) => e.t)
+	component: () => import("./MetricsPage-CIhy2IBe.js").then((e) => e.t)
 }, ms = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
@@ -2005,7 +2005,7 @@ function ws(e = "/app", t = Ss) {
 	}), [{
 		path: n,
 		meta: { requiresAdmin: !0 },
-		component: () => import("./AdminLayout-CMMEbZ_6.js"),
+		component: () => import("./AdminLayout-CUmFedD7.js"),
 		props: {
 			base: e,
 			pages: t

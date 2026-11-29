@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 /** Server info returned by `GET /api/v1/servers/{id}` or the fleet list. */
 export interface ServerInfo {
@@ -59,10 +60,6 @@ function asNumber(value: unknown, fallback = 0): number {
 
 function asBool(value: unknown, fallback = false): boolean {
   return value === true || value === 1 || value === '1' || value === 'true' || fallback;
-}
-
-function isRecord(v: unknown): v is Raw {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function toServerInfo(r: Raw): ServerInfo {

@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 // ── Relay health types ─────────────────────────────────────────────────────────
 
@@ -149,10 +150,6 @@ function asNullableNumber(value: unknown): number | null {
  */
 function asNullableString(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
-}
-
-function isRecord(v: unknown): v is Raw {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function toRelayHealth(raw: Raw): RelayHealth['relay'] {

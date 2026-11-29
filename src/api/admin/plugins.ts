@@ -7,6 +7,7 @@
 
 import { ApiError } from '../client';
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 /**
  * AdminPluginsApi (U6) — typed wrapper over the admin plugin-management endpoints
@@ -223,10 +224,6 @@ export interface UpdateAllResult {
  * Returns `null` when the thrown error is not an {@link ApiError} or carries no
  * `code`. Lets the UI map a code to a helpful message instead of the generic text.
  */
-/** Narrow an `unknown` to a plain `Record<string, unknown>`. */
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 /**
  * Coerce the raw `secret_status` payload into a well-typed map, dropping any

@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { isRecord } from './internal/boundaries';
 
 /**
  * AdminMaintenanceApi (S78) — typed wrapper over the admin maintenance-task
@@ -157,12 +158,6 @@ export interface ReapInput {
 /** Body accepted by {@link AdminMaintenanceApi.cleanupOrphanedStats}. */
 export interface CleanupOrphanedStatsInput {
   limit?: number;
-}
-
-type Raw = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Raw {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**

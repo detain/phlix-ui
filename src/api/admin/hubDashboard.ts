@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asArray, isRecord } from './internal/boundaries';
 
 /** Server fleet summary — totals split by heartbeat-derived online/offline state. */
 export interface HubServersSummary {
@@ -55,14 +56,6 @@ function asNumber(value: unknown, fallback = 0): number {
     return Number(value);
   }
   return fallback;
-}
-
-function asArray(value: unknown): Raw[] {
-  return Array.isArray(value) ? (value as Raw[]) : [];
-}
-
-function isRecord(v: unknown): v is Raw {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function toServersSummary(value: unknown): HubServersSummary {
