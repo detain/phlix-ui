@@ -56,7 +56,7 @@ function X(e) {
 	};
 }
 var Z = 8;
-function oe(e, t) {
+function Q(e, t) {
 	let n = new Map(t.map((e) => [e.id, e])), r = [], i = /* @__PURE__ */ new Set(), a = e;
 	for (let e = 0; e < 8 && a !== null && !(i.has(a) || L(a)); e++) {
 		let e = n.get(a);
@@ -65,25 +65,25 @@ function oe(e, t) {
 	}
 	return r;
 }
-function se(e, t) {
+function oe(e, t) {
 	let n = {};
-	for (let r of oe(e, t).reverse()) n = {
+	for (let r of Q(e, t).reverse()) n = {
 		...n,
 		...r.tokens
 	};
 	return n;
 }
-function Q(e, t) {
+function se(e, t) {
 	if (L(e)) return e;
-	let n = oe(e, t);
+	let n = Q(e, t);
 	for (let e of n) if (e.extends !== null && L(e.extends)) return e.extends;
 	return n[0]?.dark === !1 ? "daylight" : "nocturne";
 }
 function ce(e, t) {
 	return L(e) || t.find((t) => t.id === e) === void 0 ? null : {
 		id: e,
-		base: Q(e, t),
-		tokens: se(e, t)
+		base: se(e, t),
+		tokens: oe(e, t)
 	};
 }
 var le = 3, ue = [
@@ -309,15 +309,21 @@ var we = 1e3, Te = F("themeSync", () => {
 			let e = o.user?.id;
 			return e ? `phlix.passkey-meta.${e}` : "phlix.passkey-meta";
 		}
-		function U() {
+		function U(e) {
+			if (typeof e != "object" || !e || Array.isArray(e)) return !1;
+			let t = e;
+			return !("nickname" in t && typeof t.nickname != "string" || "attachment" in t && t.attachment !== "platform" && t.attachment !== "cross-platform");
+		}
+		function W() {
 			try {
-				let e = localStorage.getItem(H()), t = e ? JSON.parse(e) : {};
-				V.value = t && typeof t == "object" ? t : {};
+				let e = localStorage.getItem(H()), t = e ? JSON.parse(e) : {}, n = typeof t == "object" && t && !Array.isArray(t) ? t : {}, r = {};
+				for (let [e, t] of Object.entries(n)) U(t) && (r[e] = t);
+				V.value = r;
 			} catch {
 				V.value = {};
 			}
 		}
-		function W(e, t) {
+		function ie(e, t) {
 			V.value = {
 				...V.value,
 				[e]: t
@@ -326,7 +332,7 @@ var we = 1e3, Te = F("themeSync", () => {
 				localStorage.setItem(H(), JSON.stringify(V.value));
 			} catch {}
 		}
-		function ie(e) {
+		function G(e) {
 			if (!(e in V.value)) return;
 			let t = { ...V.value };
 			delete t[e], V.value = t;
@@ -334,31 +340,31 @@ var we = 1e3, Te = F("themeSync", () => {
 				localStorage.setItem(H(), JSON.stringify(t));
 			} catch {}
 		}
-		function G(e) {
+		function K(e) {
 			return V.value[e];
 		}
-		function K(e) {
-			return G(e.credential_id)?.nickname || `${e.credential_id.substring(0, 20)}…`;
-		}
 		function q(e) {
-			if (e.device_type === "platform" || e.device_type === "cross-platform") return e.device_type;
-			let t = G(e.credential_id)?.attachment;
-			return t === "platform" || t === "cross-platform" ? t : null;
+			return K(e.credential_id)?.nickname || `${e.credential_id.substring(0, 20)}…`;
 		}
 		function J(e) {
+			if (e.device_type === "platform" || e.device_type === "cross-platform") return e.device_type;
+			let t = K(e.credential_id)?.attachment;
+			return t === "platform" || t === "cross-platform" ? t : null;
+		}
+		function Y(e) {
 			return (/* @__PURE__ */ new Date(e * 1e3)).toLocaleDateString(void 0, {
 				year: "numeric",
 				month: "short",
 				day: "numeric"
 			});
 		}
-		function Y(e) {
+		function ae(e) {
 			return e === "platform" ? "monitor" : "key";
 		}
-		function ae(e) {
+		function X(e) {
 			return e === "platform" ? "Platform authenticator" : e === "cross-platform" ? "Security key" : "Passkey";
 		}
-		async function X() {
+		async function Z() {
 			A.value = !0, F.value = null;
 			try {
 				let e = await T().get("/api/v1/me/webauthn/credentials");
@@ -369,16 +375,16 @@ var we = 1e3, Te = F("themeSync", () => {
 				A.value = !1;
 			}
 		}
-		let Z = O(null);
+		let Q = O(null);
 		function oe(e) {
-			Z.value = e;
+			Q.value = e;
 		}
 		async function se() {
-			let e = Z.value;
-			if (Z.value = null, e) {
+			let e = Q.value;
+			if (Q.value = null, e) {
 				L.value = e;
 				try {
-					await T().delete(`/api/v1/me/webauthn/credentials/${encodeURIComponent(e)}`), ie(e), a.success("Passkey deleted successfully."), await X();
+					await T().delete(`/api/v1/me/webauthn/credentials/${encodeURIComponent(e)}`), G(e), a.success("Passkey deleted."), await Z();
 				} catch (e) {
 					a.error(h(e, "Failed to delete passkey", _?.locale));
 				} finally {
@@ -386,7 +392,7 @@ var we = 1e3, Te = F("themeSync", () => {
 				}
 			}
 		}
-		async function Q() {
+		async function ce() {
 			I.value = !0, B.value = null;
 			try {
 				let e = T(), t = await e.post("/api/v1/auth/webauthn/register/options", {}), n = t.user.name ?? o.user?.username ?? o.user?.email ?? "phlix user", r = t.user.displayName ?? o.user?.name ?? o.user?.username ?? n, i = {
@@ -418,8 +424,9 @@ var we = 1e3, Te = F("themeSync", () => {
 				}, s = await navigator.credentials.create({ publicKey: i });
 				if (!s) throw Error(l("settings.passkeyNotCreated"));
 				let c = s.response, u = (e) => {
-					let t = e instanceof ArrayBuffer ? new Uint8Array(e) : new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-					return btoa(String.fromCharCode(...t));
+					let t = e instanceof ArrayBuffer ? new Uint8Array(e) : new Uint8Array(e.buffer, e.byteOffset, e.byteLength), n = "";
+					for (let e = 0; e < t.length; e += 32768) n += String.fromCharCode(...t.subarray(e, e + 32768));
+					return btoa(n);
 				}, d = {
 					attestationObject: u(c.attestationObject),
 					clientDataJSON: u(c.clientDataJSON),
@@ -428,21 +435,21 @@ var we = 1e3, Te = F("themeSync", () => {
 					credential: d,
 					challenge: t.challenge
 				}), p = R.value.trim();
-				f.credential_id && (p || z.value !== "auto") && W(f.credential_id, {
+				f.credential_id && (p || z.value !== "auto") && ie(f.credential_id, {
 					...p ? { nickname: p } : {},
 					...z.value === "auto" ? {} : { attachment: z.value }
-				}), R.value = "", B.value = "Passkey registered successfully.", a.success("Passkey registered successfully."), await X();
+				}), R.value = "", B.value = "Passkey registered.", a.success("Passkey registered."), await Z();
 			} catch (e) {
 				e instanceof Error && e.name === "NotAllowedError" ? B.value = "Registration was cancelled or timed out — try again." : e instanceof Error && (B.value = null, a.error(h(e, "Couldn’t register the passkey.", _?.locale)));
 			} finally {
 				I.value = !1;
 			}
 		}
-		function ce() {
-			X();
+		function le() {
+			Z();
 		}
 		return ne(() => {
-			U(), X();
+			W(), Z();
 		}), (e, r) => (D(), b("div", Ee, [
 			r[9] ||= x("header", { class: "security-settings-page__head" }, [
 				x("p", { class: "security-settings-page__eyebrow" }, "Account Security"),
@@ -453,7 +460,7 @@ var we = 1e3, Te = F("themeSync", () => {
 				r[8] ||= x("header", { class: "security-settings-page__card-header" }, [x("h2", { class: "security-settings-page__card-title" }, "Registered Passkeys")], -1),
 				x("div", Oe, [A.value ? (D(), v(f, {
 					key: 0,
-					label: "Loading credentials..."
+					label: "Loading credentials…"
 				})) : F.value ? (D(), v(p, {
 					key: 1,
 					icon: "alert",
@@ -464,7 +471,7 @@ var we = 1e3, Te = F("themeSync", () => {
 						variant: "solid",
 						size: "sm",
 						"left-icon": "refresh",
-						onClick: ce
+						onClick: le
 					}, {
 						default: N(() => [...r[3] ||= [C(" Retry ", -1)]]),
 						_: 1
@@ -479,8 +486,8 @@ var we = 1e3, Te = F("themeSync", () => {
 					key: e.credential_id,
 					class: "credential-item"
 				}, [
-					x("div", Ae, [w(t, { name: Y(q(e)) }, null, 8, ["name"])]),
-					x("div", je, [x("span", Me, k(K(e)), 1), x("span", Ne, k(ae(q(e))) + " · Registered " + k(J(e.registered_at)), 1)]),
+					x("div", Ae, [w(t, { name: ae(J(e)) }, null, 8, ["name"])]),
+					x("div", je, [x("span", Me, k(q(e)), 1), x("span", Ne, k(X(J(e))) + " · Registered " + k(Y(e.registered_at)), 1)]),
 					w(m, {
 						variant: "ghost",
 						size: "sm",
@@ -519,12 +526,12 @@ var we = 1e3, Te = F("themeSync", () => {
 					w(m, {
 						variant: "solid",
 						disabled: I.value,
-						onClick: Q
+						onClick: ce
 					}, {
 						default: N(() => [I.value ? (D(), b(g, { key: 0 }, [w(f, {
 							size: "xs",
 							class: "mr-2"
-						}), r[6] ||= C(" Starting... ", -1)], 64)) : (D(), b(g, { key: 1 }, [w(t, {
+						}), r[6] ||= C(" Starting… ", -1)], 64)) : (D(), b(g, { key: 1 }, [w(t, {
 							name: "plus",
 							class: "mr-2"
 						}), r[7] ||= C(" Add Passkey ", -1)], 64))]),
@@ -532,20 +539,20 @@ var we = 1e3, Te = F("themeSync", () => {
 					}, 8, ["disabled"])
 				])
 			]),
-			r[10] ||= S("<section class=\"security-settings-page__info\" data-v-3e813ef0><h3 class=\"security-settings-page__info-title\" data-v-3e813ef0>What is a passkey?</h3><p data-v-3e813ef0> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-3e813ef0><h3 class=\"security-settings-page__notes-title\" data-v-3e813ef0>Security Notes</h3><ul class=\"security-settings-page__notes-list\" data-v-3e813ef0><li data-v-3e813ef0>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-3e813ef0>Keep backup codes or alternative login methods in a safe place.</li><li data-v-3e813ef0>Deleting a passkey is permanent and cannot be undone.</li><li data-v-3e813ef0>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
+			r[10] ||= S("<section class=\"security-settings-page__info\" data-v-8a4d1dc2><h3 class=\"security-settings-page__info-title\" data-v-8a4d1dc2>What is a passkey?</h3><p data-v-8a4d1dc2> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-8a4d1dc2><h3 class=\"security-settings-page__notes-title\" data-v-8a4d1dc2>Security Notes</h3><ul class=\"security-settings-page__notes-list\" data-v-8a4d1dc2><li data-v-8a4d1dc2>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-8a4d1dc2>Keep backup codes or alternative login methods in a safe place.</li><li data-v-8a4d1dc2>Deleting a passkey is permanent and cannot be undone.</li><li data-v-8a4d1dc2>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
 			w(ee, {
-				open: Z.value !== null,
+				open: Q.value !== null,
 				message: "Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.",
 				"confirm-label": "Delete passkey",
 				danger: "",
 				"onUpdate:open": r[2] ||= (e) => {
-					e || (Z.value = null);
+					e || (Q.value = null);
 				},
 				onConfirm: se
 			}, null, 8, ["open"])
 		]));
 	}
-}), [["__scopeId", "data-v-3e813ef0"]]), He = "/api/v1/auth/sessions", Ue = class extends Error {
+}), [["__scopeId", "data-v-8a4d1dc2"]]), He = "/api/v1/auth/sessions", Ue = class extends Error {
 	constructor() {
 		super("Malformed /api/v1/auth/sessions envelope: missing or non-array \"sessions\""), this.name = "MalformedSessionsEnvelopeError";
 	}
@@ -793,6 +800,6 @@ var qe = { class: "device-sessions-page" }, Je = { class: "device-sessions-page_
 		]));
 	}
 }), [["__scopeId", "data-v-1f6cb8e0"]]);
-export { Q as C, ye as E, ve as S, q as T, B as _, be as a, X as b, Z as c, R as d, ce as f, he as g, me as h, xe as i, ue as l, _e as m, Ve as n, I as o, ge as p, Te as r, le as s, ut as t, $ as u, L as v, se as w, de as x, K as y };
+export { se as C, ye as E, ve as S, q as T, B as _, be as a, X as b, Z as c, R as d, ce as f, he as g, me as h, xe as i, ue as l, _e as m, Ve as n, I as o, ge as p, Te as r, le as s, ut as t, $ as u, L as v, oe as w, de as x, K as y };
 
-//# sourceMappingURL=DeviceSessionsPage-CT3_fLgZ.js.map
+//# sourceMappingURL=DeviceSessionsPage-Cwmb8EQk.js.map

@@ -1,3 +1,31 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-47)
+
+### Fixed
+- `SecuritySettingsPage.vue` passkey meta load (finding phlix-ui-pages-036a):
+  the parsed localStorage JSON is no longer cast `as Record<string,
+  PasskeyMeta>` unchecked — every key is validated, and only entries that are
+  non-null objects with correctly-typed `nickname`/`attachment` fields
+  survive. Corrupted entries are filtered at load so bad shapes cannot flow
+  into the label/delete render path.
+- `SecuritySettingsPage.vue` registration base64 encode (phlix-ui-pages-036b):
+  the full-buffer `String.fromCharCode(...arr)` spread is replaced by a
+  0x8000-byte chunked loop (subarray + per-chunk concat), making the 100k+
+  argument RangeError structurally impossible for large attestation objects.
+- Triple-dot string copy promoted to the real ellipsis glyph —
+  `Loading credentials…` and `Starting…` (phlix-ui-pages-053). The six JS
+  spread-operator seats in the file were left untouched by law; only string
+  and template copy changed.
+- Toast/status copy adopts the concise voice (phlix-ui-pages-054):
+  `Passkey deleted.` and `Passkey registered.` (precedent: `Peer added.` /
+  `Avatar updated.`); zero `successfully.` strings remain in the file.
+- Tests (additive + mandated pin rotation): a corrupted-meta filter pin, a
+  100,000-byte encode-equivalence pin against an independent per-0x8000
+  reference computation, and source-level string-copy currency locks on the
+  s524 `readFileSync` precedent. The two existing toast assertions in the
+  delete/register round-trip tests rotated to the new copy in this same
+  commit (stamp-rotate ⇒ pin-rotate) — they are the file's only edited
+  pre-existing lines.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-48)
 
 ### Fixed

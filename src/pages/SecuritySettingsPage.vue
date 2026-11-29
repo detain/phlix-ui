@@ -83,11 +83,33 @@ function metaStorageKey(): string {
     return uid ? `phlix.passkey-meta.${uid}` : 'phlix.passkey-meta';
 }
 
+/**
+ * pages-036a: localStorage is untrusted input. An entry becomes a PasskeyMeta
+ * only after its field types check out — anything else (null, arrays, a
+ * non-string nickname, a foreign attachment value) is filtered at load so a
+ * corrupted shape can never flow into the label/delete render path.
+ */
+function isPasskeyMeta(value: unknown): value is PasskeyMeta {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+    const record = value as Record<string, unknown>;
+    if ('nickname' in record && typeof record.nickname !== 'string') return false;
+    if ('attachment' in record && record.attachment !== 'platform' && record.attachment !== 'cross-platform') return false;
+    return true;
+}
+
 function loadMeta(): void {
     try {
         const raw = localStorage.getItem(metaStorageKey());
         const parsed: unknown = raw ? JSON.parse(raw) : {};
-        metaMap.value = parsed && typeof parsed === 'object' ? parsed as Record<string, PasskeyMeta> : {};
+        const source: Record<string, unknown> =
+            typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+                ? parsed as Record<string, unknown>
+                : {};
+        const clean: Record<string, PasskeyMeta> = {};
+        for (const [key, value] of Object.entries(source)) {
+            if (isPasskeyMeta(value)) clean[key] = value;
+        }
+        metaMap.value = clean;
     } catch {
         metaMap.value = {};
     }
@@ -182,7 +204,7 @@ async function confirmDelete(): Promise<void> {
         const client = getClient();
         await client.delete(`/api/v1/me/webauthn/credentials/${encodeURIComponent(credentialId)}`);
         forgetMeta(credentialId);
-        toasts.success('Passkey deleted successfully.');
+        toasts.success('Passkey deleted.');
         await loadCredentials();
     } catch (e) {
         toasts.error(wireErrorLine(e, 'Failed to delete passkey', config?.locale));
@@ -257,7 +279,15 @@ async function handleRegister(): Promise<void> {
         const attestationResponse = credential.response as AuthenticatorAttestationResponse;
         const enc = (buf: ArrayBuffer | ArrayBufferView): string => {
             const arr = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-            return btoa(String.fromCharCode(...arr));
+            // pages-036b: 0x8000-byte chunks (subarray + per-chunk concat) —
+            // the old full-buffer spread into fromCharCode RangeErrors once
+            // the argument count crosses ~100k, which a large attestation
+            // object can reach.
+            let binary = '';
+            for (let i = 0; i < arr.length; i += 0x8000) {
+                binary += String.fromCharCode(...arr.subarray(i, i + 0x8000));
+            }
+            return btoa(binary);
         };
         const credentialData = {
             attestationObject: enc(attestationResponse.attestationObject),
@@ -284,8 +314,8 @@ async function handleRegister(): Promise<void> {
         }
         nickname.value = '';
 
-        statusLine.value = 'Passkey registered successfully.';
-        toasts.success('Passkey registered successfully.');
+        statusLine.value = 'Passkey registered.';
+        toasts.success('Passkey registered.');
         await loadCredentials();
     } catch (e) {
         if (e instanceof Error && e.name === 'NotAllowedError') {
@@ -327,7 +357,7 @@ onMounted(() => {
             </header>
 
             <div class="security-settings-page__card-body">
-                <Spinner v-if="loading" label="Loading credentials..." />
+                <Spinner v-if="loading" label="Loading credentials…" />
 
                 <EmptyState
                     v-else-if="error"
@@ -431,7 +461,7 @@ onMounted(() => {
                 >
                     <template v-if="registering">
                         <Spinner size="xs" class="mr-2" />
-                        Starting...
+                        Starting…
                     </template>
                     <template v-else>
                         <Icon name="plus" class="mr-2" />

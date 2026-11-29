@@ -12,6 +12,10 @@ import SecuritySettingsPage from './SecuritySettingsPage.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { ERROR_MESSAGES } from '../i18n/errors';
 import { isRoute } from '../test/route-match';
+// Source-copy pin precedent: src/__tests__/s524-debounce-pins.test.ts.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The three exact routes this page reads (`SecuritySettingsPage.vue:64`, `:81`,
@@ -223,7 +227,7 @@ describe('SecuritySettingsPage', () => {
     );
     expect(deleteCall).toBeTruthy();
     expect(isRoute(deleteCall![0], credentialPath('toDelete-abcdefghijklmnop'))).toBe(true);
-    expect(successSpy).toHaveBeenCalledWith('Passkey deleted successfully.');
+    expect(successSpy).toHaveBeenCalledWith('Passkey deleted.');
     w.unmount();
   });
 
@@ -259,7 +263,7 @@ describe('SecuritySettingsPage', () => {
     expect(urls.some((u) => isRoute(u, REGISTER_OPTIONS_PATH))).toBe(true);
     expect(createMock).toHaveBeenCalledTimes(1);
     expect(urls.some((u) => isRoute(u, REGISTER_VERIFY_PATH))).toBe(true);
-    expect(successSpy).toHaveBeenCalledWith('Passkey registered successfully.');
+    expect(successSpy).toHaveBeenCalledWith('Passkey registered.');
     w.unmount();
   });
 
@@ -474,5 +478,126 @@ describe('SecuritySettingsPage — wire-error survivor law', () => {
     ).toBe(true);
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message.includes('SQLSTATE'))).toBe(false);
     w.unmount();
+  });
+});
+
+// ── S-ui-pages-47 — passkey meta hardening + string-copy currency ─────────
+// pages-036a: localStorage meta is untrusted; corrupted entries are filtered
+// at load. pages-036b: registration base64 encodes in 0x8000-byte chunks so a
+// 100k+-argument spread RangeError is structurally impossible. pages-053/054:
+// ellipsis glyph + concise toast voice, pinned at source level (the s524
+// readFileSync pin precedent).
+describe('SecuritySettingsPage — corrupted passkey meta is filtered at load (pages-036a)', () => {
+  it('drops bad-shaped meta entries and keeps well-formed ones', async () => {
+    localStorage.setItem(
+      'phlix.passkey-meta',
+      JSON.stringify({
+        goodCredAAA111: { nickname: 'Good laptop', attachment: 'platform' },
+        badNumNickBBB222: { nickname: 42 },
+        badObjNickCCC333: { nickname: { nested: true } },
+        badNullEntryDDD444: null,
+      }),
+    );
+    stubFetch({
+      credentials: [
+        credential({ credential_id: 'goodCredAAA111', device_type: null as unknown as Credential['device_type'] }),
+        credential({ credential_id: 'badNumNickBBB222', device_type: null as unknown as Credential['device_type'] }),
+        credential({ credential_id: 'badObjNickCCC333', device_type: null as unknown as Credential['device_type'] }),
+        credential({ credential_id: 'badNullEntryDDD444', device_type: null as unknown as Credential['device_type'] }),
+      ],
+    });
+    const w = mountPage();
+    await flushPromises();
+
+    const items = w.findAll('.credential-item');
+    expect(items).toHaveLength(4);
+
+    // Well-formed entry survives BOTH fields: validated nickname renders as the
+    // title and the validated 'platform' attachment drives the honest kind.
+    expect(items[0].text()).toContain('Good laptop');
+    expect(items[0].text()).toContain('Platform authenticator');
+
+    // Corrupted entries were dropped: each falls back to the id-truncated
+    // title, and no bad-shape value reaches the render path.
+    expect(items[1].text()).not.toContain('42');
+    expect(items[1].text()).toContain('badNumNickBBB222…');
+    expect(items[2].text()).not.toContain('[object Object]');
+    expect(items[2].text()).toContain('badObjNickCCC333…');
+    expect(items[3].text()).toContain('badNullEntryDDD444…');
+    w.unmount();
+  });
+});
+
+describe('SecuritySettingsPage — registration encoding is chunked, not spread (pages-036b)', () => {
+  it('encodes a 100,000-byte attestationObject base64-identical to a chunked reference', async () => {
+    const bytes = new Uint8Array(100_000);
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = i % 256;
+
+    const fn = stubFetch({ credentials: [] });
+    const createMock = vi.fn(async (_options: CredentialCreationOptions) => {
+      const response = {
+        attestationObject: bytes.buffer,
+        clientDataJSON: new Uint8Array([4, 5, 6]).buffer,
+        getTransports: () => ['usb'],
+      };
+      return { id: 'bigcred', type: 'public-key', response } as unknown as PublicKeyCredential;
+    });
+    Object.defineProperty(globalThis.navigator, 'credentials', {
+      value: { create: createMock },
+      configurable: true,
+    });
+    const w = mountPage();
+    await flushPromises();
+
+    await w.find('.security-settings-page__card-footer button').trigger('click');
+    await flushPromises();
+
+    // The verify POST body is the observable of `enc`: a pre-fix full-buffer
+    // spread throws RangeError before the POST is ever issued.
+    const verifyCall = fn.mock.calls.find((c) => {
+      const u = typeof c[0] === 'string' ? c[0] : '';
+      return (c[1] as RequestInit | undefined)?.method === 'POST' && isRoute(u, REGISTER_VERIFY_PATH);
+    });
+    expect(verifyCall).toBeTruthy();
+    const posted = JSON.parse(String((verifyCall![1] as RequestInit).body)) as {
+      credential: { attestationObject: string; clientDataJSON: string };
+    };
+
+    // Independent per-0x8000 reference computation over the same bytes.
+    let reference = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      reference += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    expect(posted.credential.attestationObject).toBe(btoa(reference));
+    expect(posted.credential.clientDataJSON).toBe(btoa('\u0004\u0005\u0006'));
+    w.unmount();
+  });
+});
+
+describe('SecuritySettingsPage — string-copy currency (pages-053/054)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = readFileSync(join(here, 'SecuritySettingsPage.vue'), 'utf8');
+
+  it('uses the real ellipsis glyph in the two loading/status copies', () => {
+    expect(source).toContain('label="Loading credentials…"');
+    expect(source).toContain('Starting…');
+    expect(source).not.toContain('Loading credentials...');
+    expect(source).not.toContain('Starting...');
+  });
+
+  it('keeps triple-dot out of every single-line string literal (JS spread seats excluded by construction)', () => {
+    const offenders = source
+      .split('\n')
+      .flatMap((line) =>
+        [...line.matchAll(/(["'])((?:(?!\1)[^\\]|\\.)*?)\1/g)].map((m) => m[2]),
+      )
+      .filter((literal) => literal.includes('...'));
+    expect(offenders).toEqual([]);
+  });
+
+  it('speaks the concise toast voice — zero "successfully." anywhere', () => {
+    expect(source).not.toMatch(/successfully\./);
+    expect(source).toContain("'Passkey deleted.'");
+    expect(source).toContain("'Passkey registered.'");
   });
 });
