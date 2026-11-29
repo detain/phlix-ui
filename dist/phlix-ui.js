@@ -993,7 +993,7 @@ var Na = ["src", "alt"], Pa = { class: "brand-wordmark" }, Fa = {
 			};
 			window.addEventListener("phlix:auth-expired", e), Tr(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let l = yr(() => import("./CommandPalette-CBTBmvyN.js")), u = J(!1);
+		let l = yr(() => import("./CommandPalette-C7GrDA4A.js")), u = J(!1);
 		Q(() => n.open, (e) => {
 			e && (u.value = !0);
 		});

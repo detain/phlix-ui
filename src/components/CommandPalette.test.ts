@@ -13,6 +13,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import CommandPalette from './CommandPalette.vue';
 import { useCommandStore, type Command } from '../stores/useCommandStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { useAuthStore } from '../stores/useAuthStore';
 
 function makeRouter(): Router {
   return createRouter({
@@ -425,5 +426,57 @@ describe('search input caret passthrough + accessible name (phlix-ui-design-043)
     const el = input();
     expect(el.getAttribute('aria-label')).toBe('Command palette');
     expect(el.getAttribute('aria-label')).not.toBe(el.getAttribute('placeholder'));
+  });
+});
+
+// phlix-ui-design-038: the command-recents profile persisted in localStorage
+// ('phlix.cmd.recents') survived logout — on a shared-device webview the next
+// user's palette saw the previous account's command history. The palette now
+// subscribes to the auth store's reactive `isLoggedIn` (sync flush) and clears
+// recents through the command store's own public `clearRecents()` action, so
+// the emptied state persists via the store's regular watch. These pins run the
+// genuine paths only: the real `setTokens`/`logout` store actions (the auth
+// store flips its refs synchronously inside logout before awaiting the client
+// leg) and the real `phlix:auth-expired` window event the client dispatches —
+// never the palette's internal helper as a substitute. The window.location
+// neutralizer mirrors useAuthStore.cookie.test.ts S1 (the store owns the hard
+// navigation after the client leg resolves).
+describe('recents cleared on logout (phlix-ui-design-038)', () => {
+  it('a genuine auth.logout() empties the persisted phlix.cmd.recents entry', async () => {
+    const locationObj = { href: '' };
+    const locationSpy = vi
+      .spyOn(window, 'location', 'get')
+      .mockReturnValue(locationObj as Location);
+    try {
+      wrapper = await mountPalette();
+      const store = useCommandStore();
+      const auth = useAuthStore();
+      auth.setTokens('AT-ud30b', 'RT-ud30b');
+      await store.runId('nav.browse');
+      await nextTick();
+      const seeded = localStorage.getItem('phlix.cmd.recents');
+      expect(seeded, 'seed: recents must persist while logged in').not.toBeNull();
+      expect(JSON.parse(seeded!)).toContain('nav.browse');
+      await auth.logout();
+      await nextTick();
+      const after = localStorage.getItem('phlix.cmd.recents');
+      expect(after === null || JSON.parse(after).length === 0).toBe(true);
+    } finally {
+      locationSpy.mockRestore();
+    }
+  });
+
+  it('the auth-expired teardown empties recents too (same subscription leg)', async () => {
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    const auth = useAuthStore();
+    auth.setTokens('AT-ud30b', 'RT-ud30b');
+    await store.runId('nav.settings');
+    await nextTick();
+    expect(JSON.parse(localStorage.getItem('phlix.cmd.recents')!)).toContain('nav.settings');
+    window.dispatchEvent(new Event('phlix:auth-expired'));
+    await nextTick();
+    const after = localStorage.getItem('phlix.cmd.recents');
+    expect(after === null || JSON.parse(after).length === 0).toBe(true);
   });
 });

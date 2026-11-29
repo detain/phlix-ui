@@ -30,11 +30,13 @@ import Kbd from './ui/Kbd.vue';
 import { useFocusTrap } from './ui/useFocusTrap';
 import { useCommandStore, type Command } from '../stores/useCommandStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useMessages } from '../composables/useMessages';
 
 const store = useCommandStore();
 const router = useRouter();
 const prefs = usePreferencesStore();
+const auth = useAuthStore();
 const { t } = useMessages();
 
 const panelEl = ref<HTMLElement | null>(null);
@@ -218,6 +220,22 @@ const builtins: Command[] = [
   { id: 'pref.atmosphere', title: t('palette.toggleAtmosphere'), icon: 'star', group: t('palette.groupPreferences'), keywords: ['grain', 'vignette', 'glow', 'ambient'], run: () => { prefs.atmosphere = !prefs.atmosphere; } },
   { id: 'pref.reset', title: t('palette.resetPreferences'), icon: 'rewind', group: t('palette.groupPreferences'), keywords: ['default', 'clear', 'restore'], run: () => prefs.reset() },
 ];
+
+// phlix-ui-design-038: the persisted 'phlix.cmd.recents' profile used to survive
+// logout — on a shared-device webview the next user's palette saw the previous
+// account's command history. The palette subscribes to the auth store's reactive
+// isLoggedIn (sync flush: the store flips its refs synchronously inside logout
+// and in its phlix:auth-expired handler, so every genuine teardown lands here)
+// and clears through the command store's own public action — the store's regular
+// deep watch persists the emptied state to the same key. The setup-time call
+// covers the mount-after-teardown order: this component lazy-mounts on first ⌘K,
+// so a session that boots logged-out still prunes the stale entry before render.
+// The length guard keeps the cure silent when there is nothing to prune.
+function pruneRecentsWhenLoggedOut(loggedIn: boolean = auth.isLoggedIn): void {
+  if (!loggedIn && store.recentIds.length > 0) store.clearRecents();
+}
+watch(() => auth.isLoggedIn, pruneRecentsWhenLoggedOut, { flush: 'sync' });
+pruneRecentsWhenLoggedOut();
 
 let dispose: (() => void) | null = null;
 

@@ -8,6 +8,22 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-design-30)
+
+### Fixed
+- phlix-ui-design-038: command-recents localStorage hygiene on logout. The
+  persisted `phlix.cmd.recents` profile survived a logout, so a shared-device
+  webview's next user could see the previous account's command history. The
+  palette now subscribes to the auth store's reactive `isLoggedIn` (sync flush —
+  the store flips its refs synchronously in `logout()` and in its
+  `phlix:auth-expired` handler) and prunes through the command store's own
+  public `clearRecents()`, whose regular persist watch rewrites the key empty;
+  a setup-time prune covers the lazy-mount order (first ⌘K after a logged-out
+  boot clears before first render). `useAuthStore.ts` and `useCommandStore.ts`
+  are untouched — subscription arm, not a store edit. (The finding's file
+  attribution predates the key's extraction into `useCommandStore.ts:37`; the
+  palette never owned the literal.)
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-admin-08)
 
 ### Fixed
