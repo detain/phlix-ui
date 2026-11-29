@@ -8,6 +8,37 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-14)
+
+* phlix-ui-shell-033 (Low): `getApi(config)` factory + honest `@deprecated`
+  marking of the module-level `api` singleton. The singleton is constructed at
+  module-eval time, freezing `baseUrl` to `window.location.origin` before any
+  host configuration exists, so the exported seam could not be configured
+  post-import (token custody was already the one dynamic leg — store
+  registration resolves per request). Cure: a new `getApi(config)` export builds
+  a fresh, fully host-configured `ApiClient` with every option read at call
+  time, re-exported from the barrel; the singleton export stays (runtime
+  behavior untouched — the thirteen in-package pages rely on it) but now carries
+  a truthful docblock with `@deprecated`, pointing hosts at `getApi` with
+  removal scheduled for the next major. Pins: 4 new tests added red-first at
+  the unpatched anchor (factory honors config — baseUrl + bearer leg; two
+  factory calls yield independent instances — `setBaseUrl` on one never leaks
+  into another; source-text pins for the surviving `api` export, the attached
+  `@deprecated` docblock and the `export function getApi` declaration), 128/128
+  green after; teeth: deleting the factory reddens exactly 3 pins, stripping
+  the tag reddens exactly 1.
+* phlix-ui-shell-041 (Low): `searchByMarker` jsdoc cleanup. The docblock carried
+  a stray `</a>` and a literal `$around` (bad copy/paste from HTML docs, each
+  occurring exactly once in the module) — repaired to render clean; comment-only,
+  zero logic change. Pinned by a source-text absence test that was red at the
+  anchor for content.
+
+`dist/style.css` held byte-identical — no SFC or template was touched.
+`dist/player.js` held byte-identical (tree-shaking: the player entry does not
+reference `getApi`; its `.map` pair rotated because sourcemaps embed
+`sourcesContent`). The `phlix-ui` entries, `api/client.d.ts`/`index.d.ts` and
+the hashed-chunk rename cascade rotated measured.
+
 ## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-41)
 
 * phlix-ui-shell-038 (Low): auth login/signup re-entry guard. `useAuthStore`'s

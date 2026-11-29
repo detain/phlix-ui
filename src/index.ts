@@ -35,6 +35,12 @@ export {
   // The music page size this client requests and the server clamps to
   // (`PageLimit::MAX`). Exported so a consumer can size its own pager identically.
   MUSIC_PAGE_SIZE,
+  // S-ui-shell-14 (phlix-ui-shell-033): getApi(config) is THE recommended seam
+  // for building clients — options are read at call time, so a host configures
+  // the client it actually uses. The module-level `api` singleton freezes its
+  // baseUrl at import time, is deprecated at its declaration in './api/client',
+  // and is deliberately NOT re-exported here; new code should never want it.
+  getApi,
 } from './api/client';
 // CP-014 (COOKIE-DESIGN §4.3): the browser-cookie custody class + the single
 // mode parse point, exported so a cookie-boot host registers CookieTokenStore

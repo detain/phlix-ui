@@ -1443,9 +1443,9 @@ export class ApiClient {
     /**
      * Search for media items with markers near a specific playhead position (P3B-S8).
      *
-     * Calls `GET /api/v1/media/search/by-marker?type={type}&around={around}&position={position}&limit={limit}`.</a>
-     * Returns media items that have a marker of the specified type within $around seconds
-     * of the given position, excluding already-watched items.
+     * Calls `GET /api/v1/media/search/by-marker?type={type}&around={around}&position={position}&limit={limit}`.
+     * Returns media items that have a marker of the specified type within the
+     * `around` window (seconds) of the given position, excluding already-watched items.
      *
      * @param type       Marker type: 'intro' | 'outro' | 'credits' | 'ad'
      * @param positionMs Current playhead position in milliseconds
@@ -1923,4 +1923,31 @@ export class ApiClient {
     }
 }
 
+/**
+ * Build a fresh, fully host-configured {@link ApiClient} (phlix-ui-shell-033).
+ *
+ * Preferred seam for new code: every option — `baseUrl` included — is read at
+ * CALL time, so a host that only learns its server address after boot still
+ * configures the client it actually uses. Nothing here is pinned to the moment
+ * this module was first evaluated (unlike the module-level {@link api}).
+ *
+ * @param config Options forwarded verbatim to the {@link ApiClient} constructor.
+ */
+export function getApi(config: ApiClientOptions = {}): ApiClient {
+    return new ApiClient(config);
+}
+
+/**
+ * Module-level {@link ApiClient} singleton, constructed when THIS module is
+ * first evaluated: its `baseUrl` is frozen to `window.location.origin` at
+ * import time — before any host configuration exists — so it cannot carry a
+ * configured API base (token custody is the one dynamic leg: a store
+ * registered later is still honoured per request). Pages in this package use
+ * it as a same-origin convenience; a host importing it from outside gets a
+ * silently origin-pinned client. Prefer {@link getApi} (or `new ApiClient(...)`)
+ * with an explicit `baseUrl` for anything that is not same-origin.
+ *
+ * @deprecated Use {@link getApi} for new code; the singleton is scheduled for
+ * removal at the next major (phlix-ui-shell-033).
+ */
 export const api = new ApiClient();

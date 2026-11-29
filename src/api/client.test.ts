@@ -6,6 +6,9 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
     ApiClient,
     ApiError,
@@ -14,6 +17,11 @@ import {
     getDefaultApiHeaders,
     MUSIC_PAGE_SIZE,
 } from './client';
+import type { ApiClientOptions } from './client';
+// S-ui-shell-14: namespace handle so the getApi pins below fail INDIVIDUALLY
+// while the export is absent (a static `import { getApi }` would hard-fail the
+// whole file at load and drown the red-first census).
+import * as clientModule from './client';
 import { NetworkError, TimeoutError } from './errors';
 import { ERROR_MESSAGES } from '../i18n/errors';
 import { MemoryTokenStore, makeFetch } from './test/memoryTokenStore';
@@ -1775,5 +1783,97 @@ describe('dead token refresh clears the session (M-UI-26)', () => {
         }
         expect(fired).toBe(0);
         expect(tokens.getAccessToken()).toBe('A2');
+    });
+});
+
+/**
+ * S-ui-shell-14 (phlix-ui-shell-033 + phlix-ui-shell-041) — the `getApi`
+ * configuration factory, the honest `@deprecated` marking of the module-level
+ * `api` singleton, and the cleaned searchByMarker jsdoc.
+ *
+ * RED-FIRST at anchor df487b22: getApi does not exist yet, the singleton's
+ * declaration carries no docblock at all, and the stray `</a>` / literal
+ * `$around` jsdoc fragments (each occurring exactly once in the module) are
+ * still present.
+ */
+describe('getApi factory + deprecated api singleton (S-ui-shell-14)', () => {
+    // Resolved through the namespace import so the suite loads while the
+    // export is absent — each pin below then fails on its own.
+    const getApi = (clientModule as unknown as {
+        getApi?: (config?: ApiClientOptions) => ApiClient;
+    }).getApi;
+
+    it('getApi returns a working ApiClient honouring its config', async () => {
+        expect(typeof getApi).toBe('function');
+        const tokens = new MemoryTokenStore({ access: 'factory-tok' });
+        const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
+        const client = getApi!({
+            baseUrl: 'https://factory.example',
+            tokenStore: tokens,
+            fetchImpl: fetch,
+        });
+        expect(client).toBeInstanceOf(ApiClient);
+
+        await client.get('/api/v1/libraries');
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe('https://factory.example/api/v1/libraries');
+        const headers = (calls[0]!.init!.headers ?? {}) as Record<string, string>;
+        expect(headers['Authorization']).toBe('Bearer factory-tok');
+    });
+
+    it('two getApi calls yield independent clients (no shared state)', async () => {
+        expect(typeof getApi).toBe('function');
+        const one = getApi!({
+            baseUrl: 'https://one.example',
+            tokenStore: new MemoryTokenStore(),
+            fetchImpl: makeFetch([{ status: 200, body: {} }]).fetch,
+        });
+        const two = getApi!({
+            baseUrl: 'https://two.example',
+            tokenStore: new MemoryTokenStore(),
+            fetchImpl: makeFetch([{ status: 200, body: {} }]).fetch,
+        });
+        expect(one).not.toBe(two);
+
+        // Re-pointing one instance must not leak into the other or into the
+        // module singleton: per-instance baseUrl is the whole point of the
+        // factory seam.
+        const probeA = makeFetch([{ status: 200, body: {} }]);
+        const probeB = makeFetch([{ status: 200, body: {} }]);
+        const a = getApi!({ baseUrl: 'https://a.example', tokenStore: new MemoryTokenStore(), fetchImpl: probeA.fetch });
+        const b = getApi!({ baseUrl: 'https://b.example', tokenStore: new MemoryTokenStore(), fetchImpl: probeB.fetch });
+        a.setBaseUrl('https://a-moved.example');
+        await a.get('/api/v1/libraries');
+        await b.get('/api/v1/libraries');
+        expect(probeA.calls[0]!.url).toBe('https://a-moved.example/api/v1/libraries');
+        expect(probeB.calls[0]!.url).toBe('https://b.example/api/v1/libraries');
+    });
+
+    it('api singleton export survives, its docblock carries @deprecated pointing at getApi', () => {
+        const source = readFileSync(
+            join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+            'utf8',
+        );
+        // The export itself stays (API compatibility, zero runtime change)…
+        expect(source).toMatch(/export const api = new ApiClient\(\);/);
+        // …the factory is a real declared export, not just prose…
+        expect(source).toMatch(/export function getApi\(/);
+        // …and the docblock attached directly above the singleton carries
+        // @deprecated and names getApi as the replacement.
+        expect(source).toMatch(
+            /\/\*\*[^]*?@deprecated[^]*?getApi[^]*?\*\/\s*export const api = new ApiClient\(\);/,
+        );
+    });
+
+    it('searchByMarker jsdoc renders clean — no stray </a>, no literal $around', () => {
+        const source = readFileSync(
+            join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+            'utf8',
+        );
+        // Both fragments existed exactly once in the module (shell-041), so a
+        // file-wide absence is the precise post-state.
+        expect(source).not.toMatch(/<\/a>/);
+        expect(source).not.toMatch(/\$around/);
     });
 });
