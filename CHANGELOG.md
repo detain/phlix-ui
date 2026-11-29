@@ -8,6 +8,26 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
+## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-28)
+
+### Fixed
+- phlix-ui-pages-044: free-text entry points on user pages now render with
+  `dir="auto"`, so bidirectional-script input (Arabic/Hebrew search terms,
+  request titles, federation peer names) aligns to the content's own direction
+  instead of the page's. Touched: `SearchPage.vue` search input,
+  `FederationPage.vue` peer-name input, `RequestsPage.vue` search filter and
+  create-form Title (the attribute lands on the shared `Input` root wrapper;
+  native-field forwarding is a separate seam). Structured controls — selects,
+  number inputs, URL and public-key fields — intentionally unchanged.
+  `PlaylistsPage.vue` carries no inline free-text fields (create/rename live
+  in `PlaylistPickerModal`/`PlaylistDetailPage`); a zero-surface guard test
+  records that boundary.
+
+### Added
+- dir-seam pins in `SearchPage.test.ts`, `FederationPage.test.ts` and
+  `RequestsPage.test.ts`, plus the `PlaylistsPage.test.ts` zero-surface
+  guard, all naming phlix-ui-pages-044.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-design-21)
 
 ### Fixed

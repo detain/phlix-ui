@@ -325,6 +325,7 @@ async function confirmRemove(): Promise<void> {
                     v-model="query"
                     type="search"
                     name="q"
+                    dir="auto"
                     :aria-label="t('search.inputLabel')"
                     placeholder="Search movies, shows, music, books..."
                     class="search-input"

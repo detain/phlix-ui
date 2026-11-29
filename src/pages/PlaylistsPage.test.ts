@@ -96,3 +96,21 @@ describe('PlaylistsPage', () => {
     expect(w.text()).toContain('collections down');
   });
 });
+
+// phlix-ui-pages-044 (S-ui-pages-28): honest-zero surface pin. PlaylistsPage
+// itself carries NO free-text entry point — playlist create/rename text fields
+// live in PlaylistPickerModal.vue / PlaylistDetailPage.vue (outside this
+// step's page-attribute locks). This guard pins the zero so a future inline
+// text field on this page cannot ship unnoticed without its dir seam.
+describe('PlaylistsPage — free-text dir seam (phlix-ui-pages-044)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+  });
+
+  it('page renders no free-text inputs (dir seam lives in the picker/detail flows)', async () => {
+    const w = await mountPage(fakeClient([playlist()]), makeRouter());
+    await flushPromises();
+    expect(w.findAll('input, textarea')).toHaveLength(0);
+  });
+});

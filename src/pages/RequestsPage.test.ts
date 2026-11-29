@@ -401,3 +401,34 @@ describe('RequestsPage — cleared number fields stay empty (ui__webux UI-m23)',
     w.unmount();
   });
 });
+
+// phlix-ui-pages-044 (S-ui-pages-28): page-attribute law — dir="auto" is set on
+// the <Input> USAGES, so Vue renders it on the shared component's root div,
+// which the inner text control inherits (attribute fallthrough). Moving it onto
+// the native <input> itself is the shared Input component's own step.
+describe('RequestsPage — free-text dir seam (phlix-ui-pages-044)', () => {
+  it('search filter carries dir="auto" on its rendered field wrapper', async () => {
+    const { client } = makeClient({ requests: [movieReq] });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('.requests__search').attributes('dir')).toBe('auto');
+    w.unmount();
+  });
+
+  it('create-form Title carries dir="auto"; structured fields do not', async () => {
+    const { client } = makeClient({ requests: [] });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtnByText(w, 'New request')!.trigger('click');
+    await flushPromises();
+    const form = document.querySelector('.request-form') as HTMLElement;
+    const title = form.querySelector('input[placeholder="e.g. The Matrix"]') as HTMLInputElement;
+    expect(title.closest('.phlix-input')!.getAttribute('dir')).toBe('auto');
+    // Scope control: TMDB ID (number) and Poster URL (structured) stay LTR-forced.
+    const tmdb = form.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(tmdb.closest('.phlix-input')!.hasAttribute('dir')).toBe(false);
+    const poster = form.querySelector('input[placeholder^="https://"]') as HTMLInputElement;
+    expect(poster.closest('.phlix-input')!.hasAttribute('dir')).toBe(false);
+    w.unmount();
+  });
+});

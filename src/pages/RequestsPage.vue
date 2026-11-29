@@ -272,6 +272,7 @@ onUnmounted(() => applySearch.cancel());
           class="requests__search"
           label="Search requests"
           type="search"
+          dir="auto"
           placeholder="Filter by title…"
         />
         <div class="requests__filter-group">
@@ -391,6 +392,7 @@ onUnmounted(() => applySearch.cancel());
             v-model="formTitle"
             label="Title"
             type="text"
+            dir="auto"
             placeholder="e.g. The Matrix"
           />
         </div>

@@ -290,6 +290,7 @@ onMounted(() => loadPeers(true));
           <input
             v-model="peerName"
             type="text"
+            dir="auto"
             class="federation__input"
             placeholder="Peer name"
             aria-label="Peer name"

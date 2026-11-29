@@ -687,3 +687,17 @@ describe('SearchPage — repeated ?q= array normalization (phlix-ui-pages-012)',
     w.unmount();
   });
 });
+
+// phlix-ui-pages-044 (S-ui-pages-28): free-text entry points must carry a text
+// direction seam. dir="auto" lets an RTL query (Arabic/Hebrew) align the caret
+// and text via the browser's first-strong detection instead of being forced
+// into the LTR base. RED at anchor: src/ carried zero dir attributes.
+describe('SearchPage — free-text dir seam (phlix-ui-pages-044)', () => {
+  it('renders the search input with dir="auto"', async () => {
+    stubFetch();
+    const w = await mountAt();
+    await flushPromises();
+    expect(w.find('input[type="search"]').attributes('dir')).toBe('auto');
+    w.unmount();
+  });
+});

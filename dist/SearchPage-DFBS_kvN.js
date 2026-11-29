@@ -138,6 +138,7 @@ var T = { class: "search-page" }, E = { class: "search-header" }, D = ["aria-lab
 				"onUpdate:modelValue": t[0] ||= (e) => I.value = e,
 				type: "search",
 				name: "q",
+				dir: "auto",
 				"aria-label": S(F)("search.inputLabel"),
 				placeholder: "Search movies, shows, music, books...",
 				class: "search-input",
@@ -228,7 +229,7 @@ var T = { class: "search-page" }, E = { class: "search-header" }, D = ["aria-lab
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-eb840ada"]]);
+}), [["__scopeId", "data-v-557505d8"]]);
 export { A as default };
 
-//# sourceMappingURL=SearchPage-8uYHc2Dq.js.map
+//# sourceMappingURL=SearchPage-DFBS_kvN.js.map

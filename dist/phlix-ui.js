@@ -3070,6 +3070,7 @@ var $s = {
 					Rr(V("input", {
 						"onUpdate:modelValue": t[2] ||= (e) => c.value = e,
 						type: "text",
+						dir: "auto",
 						class: "federation__input",
 						placeholder: "Peer name",
 						"aria-label": "Peer name",
@@ -3115,7 +3116,7 @@ var $s = {
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-6c7bac44"]]), Fl = {
+}), [["__scopeId", "data-v-f672898d"]]), Fl = {
 	class: "fed-shares",
 	"aria-labelledby": "fed-shares-heading"
 }, Il = {
@@ -3908,6 +3909,7 @@ var $s = {
 					class: "requests__search",
 					label: "Search requests",
 					type: "search",
+					dir: "auto",
 					placeholder: "Filter by title…"
 				}, null, 8, ["modelValue"]),
 				V("div", Mu, [n[17] ||= V("label", {
@@ -3917,7 +3919,7 @@ var $s = {
 					id: "requests-status",
 					"onUpdate:modelValue": n[3] ||= (e) => _.value = e,
 					class: "requests__filter"
-				}, [...n[16] ||= [vr("<option value=\"all\" data-v-2242027a>All</option><option value=\"pending\" data-v-2242027a>Pending</option><option value=\"approved\" data-v-2242027a>Approved</option><option value=\"available\" data-v-2242027a>Available</option><option value=\"rejected\" data-v-2242027a>Rejected</option>", 5)]], 512), [[Pr, _.value]])]),
+				}, [...n[16] ||= [vr("<option value=\"all\" data-v-9e2c4135>All</option><option value=\"pending\" data-v-9e2c4135>Pending</option><option value=\"approved\" data-v-9e2c4135>Approved</option><option value=\"available\" data-v-9e2c4135>Available</option><option value=\"rejected\" data-v-9e2c4135>Rejected</option>", 5)]], 512), [[Pr, _.value]])]),
 				y.value ? (q(), B("p", Nu, X(S.value.length) + " of " + X(i.value.length) + " shown ", 1)) : z("", !0)
 			]), S.value.length === 0 ? (q(), R(j, {
 				key: 0,
@@ -4040,6 +4042,7 @@ var $s = {
 						"onUpdate:modelValue": n[6] ||= (e) => u.value = e,
 						label: "Title",
 						type: "text",
+						dir: "auto",
 						placeholder: "e.g. The Matrix"
 					}, null, 8, ["modelValue"])]),
 					V("div", Qu, [U(ln, {
@@ -4069,7 +4072,7 @@ var $s = {
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-2242027a"]]), rd = class {
+}), [["__scopeId", "data-v-9e2c4135"]]), rd = class {
 	constructor(e) {
 		ut(this, "client", void 0), this.client = e;
 	}
@@ -12833,7 +12836,7 @@ var yv = {
 	it: Sv,
 	pt_BR: Cv,
 	ja: wv
-}, Ev = yr(() => import("./MediaDetail-dbjVFTQF.js").then((e) => e.n)), Dv = yr(() => import("./MetadataMatchModal-DpMn5_Ba.js").then((e) => e.n)), Ov = yr(() => import("./FilterBar-B2Kc2oK6.js").then((e) => e.n)), kv = yr(() => import("./SearchPage-8uYHc2Dq.js"));
+}, Ev = yr(() => import("./MediaDetail-dbjVFTQF.js").then((e) => e.n)), Dv = yr(() => import("./MetadataMatchModal-DpMn5_Ba.js").then((e) => e.n)), Ov = yr(() => import("./FilterBar-B2Kc2oK6.js").then((e) => e.n)), kv = yr(() => import("./SearchPage-DFBS_kvN.js"));
 export { ne as ACTIVE_PROFILE_KEY, vn as ALL_LOGS, Ud as AcceptInvitePage, Pn as AdminBackupApi, Fn as AdminCastApi, zn as AdminCollectionsApi, yn as AdminDashboardApi, In as AdminDlnaServerApi, Bn as AdminHistoryApi, tr as AdminHubDashboardApi, Nn as AdminIntegrationsApi, Wn as AdminLibrariesApi, Rn as AdminLiveTvApi, _n as AdminLogsApi, er as AdminMaintenanceApi, gn as AdminMetadataSourcesApi, Zn as AdminPluginsApi, Ln as AdminRemoteAccessApi, Mn as AdminServicesApi, Gn as AdminSettingsApi, Vn as AdminSyncPlayApi, On as AdminUsersApi, jn as AdminWebhooksApi, kt as ApiClient, ct as ApiError, e as AppBackdrop, li as AppLayout, ig as AudiobookDetailPage, zg as AudiobookPlayerPage, Oh as AudiobooksPage, Be as BUILT_IN_THEME_IDS, N as Badge, Ym as BookDetailPage, ph as BookReaderPage, Om as BooksPage, M as Button, Ut as CONNECTION_API_BASE_KEY, zt as CONNECTION_CONFIRMED_ORIGIN_KEY, za as CURRENT_SERVER_ID_KEY, Ba as CURRENT_SERVER_NAME_KEY, un as Card, Zt as Chip, $t as Combobox, tn as ConfirmDialog, Ct as CookieTokenStore, E as DEFAULT_CAPTION_STYLE, m as DEFAULT_MESSAGES, w as DEFAULT_PREFERENCES, wn as DEFAULT_THROTTLE_BPS, xv as DE_MESSAGES, We as DeviceSessionsPage, pt as ERROR_MESSAGES, At as ERROR_TITLES, yv as ES_MESSAGES, j as EmptyState, Ue as FOCUS_RING_MIN_CONTRAST, bv as FR_MESSAGES, Pl as FederationPage, ru as FederationSharesPage, Ov as FilterBar, Nt as GENERIC_ERROR_MESSAGE, Ga as HUB_SYNC_PLAY_PORT, Po as HelpPopover, cn as HelpText, Sv as IT_MESSAGES, x as Icon, t as IconButton, ln as Input, Pd as InviteLinksPage, wv as JA_MESSAGES, $e as Kbd, Hn as LIBRARY_TYPES, Tv as LOCALE_MESSAGES, Ks as LibraryScanPage, bt as LocalStorageTokenStore, ir as LoginForm, Qn as MAINTENANCE_ENDPOINTS, $n as MAINTENANCE_TASK_NAMES, je as MAX_EXTENDS_DEPTH, mo as MCP_TOKENS_ROUTE_NAME, ho as MCP_TOKENS_ROUTE_PATH, wt as MUSIC_PAGE_SIZE, pu as ManageSharesPage, fn as MediaCard, Ev as MediaDetail, pn as MediaGrid, st as MediaHomeRow, mn as MediaRow, sn as Menu, Dv as MetadataMatchModal, en as Modal, df as MusicAlbumPage, Qf as MusicArtistPage, Af as MusicArtistsPage, mm as MusicPlayerPage, Lp as MusicTracksPage, fc as MyServersPage, jt as NetworkError, Yn as PLUGIN_SECRET_MASK, l as PLURAL_CATEGORIES, En as PROFILE_LAST_ERROR_CODE, Sn as PROFILE_LAST_ERROR_TEXT, Cv as PT_BR_MESSAGES, an as PageHint, Oo as PageTransition, Fa as PhlixApp, x_ as PhotoAlbumPage, o_ as PhotoAlbumsPage, av as PhotoSlideshowPage, W_ as PhotoViewPage, Ps as ProfileImageSettings, bn as RATING_LABELS, Tn as RATING_MAX, Dn as RATING_OPTIONS, cr as REQUEST_SEARCH_DEBOUNCE_MS, ce as RESUME_MAX_RATIO, le as RESUME_MIN_SECONDS, Le as RING_GROUND_KEYS, Lo as RatingBadge, nd as RequestsPage, Do as Reveal, Un as SCAN_JOB_TYPES, Kn as SETTINGS_SECRET_MASK, tt as SORT_TITLE_ARTICLES, kn as SUBSCRIBABLE_EVENTS, kv as SearchPage, ze as SecuritySettingsPage, Qt as Select, yl as ServerDetailPage, Du as SharedWithMePage, $r as Sheet, ar as SignupForm, P as Skeleton, Yt as Slider, hn as SourcePriorityEditor, rn as Spinner, Xt as Switch, Ge as THEME_CACHE_KEY, Me as THEME_TOKEN_ALLOWLIST, xn as THROTTLE_BPS_LEVELS, Cn as THROTTLE_BPS_OPTIONS, Dt as TMDB_UNCONFIGURED_CODE, on as Tabs, he as ThumbRating, ft as TimeoutError, ra as ToastHost, nn as Tooltip, Bo as UserRatingPicker, An as WEBHOOK_EVENT_CATEGORIES, ee as activeProfileStorageKey, Ne as activeThemeStyle, Ss as adminMenu, ga as applyStoredThemeEarly, Ve as applyThemeTokens, fv as bestCandidate, ov as bindMediaStoreToRouter, ys as buildAdminRoutes, xs as buildHubAdminRoutes, Xa as buildHubRelayUrl, rr as buildMediaQuery, nr as buildMediaUrl, bs as buildServerAdminRoutes, Re as clearThemeTokens, ao as closeHubRelayConnection, ms as commonAdminPages, et as compareByStrippedTitle, Fe as compositedContrastOver, Eo as createPhlixApp, g as createTranslator, sr as debounce, ma as deriveAccentVars, A as errMessage, ht as errorCodeMessage, Mt as errorCodeTitle, nt as fetchLibraries, ke as fetchThemes, Pe as focusRingLawViolation, n as focusable, a as focusableRegistry, Jt as formatPageTitle, Ze as fuzzyScore, Ot as getApi, gt as getDefaultApiHeaders, oo as getHubRelaySocket, T as hasStoredPreferences, gs as hubAdminPages, s as installFocusable, Vt as isAllowedBase, Oe as isAllowedThemeToken, Ke as isBuiltInThemeId, lt as isOffline, Lt as isPlaintextPublic, h as isPluralTemplate, Ft as isPrivateHost, dt as isRegisteredErrorCode, ie as isRewritableImagePath, Ye as isSafeThemeTokenValue, St as isTmdbUnconfigured, Qe as matchCommand, go as mcpTokensMenuItem, f as mergeMessages, Bt as normalizeBase, Ae as normalizeServerTheme, no as openHubRelayConnection, Ht as originOf, Ja as parsePendingCommandFrame, Je as parseThemeColor, Ra as phlixUiVersion, Xn as pluginErrorCode, Jn as pluginValidationErrors, _ as plural, u as pluralCategory, p as pluralCount, y as pluralize, It as probeServer, Ee as readCachedTheme, C as readStoredPreferences, sv as rectCenter, _t as resetCookieSessionProbe, ae as resolveImageSrc, re as resolveImageSrcset, we as resolveThemeBase, qe as resolveThemeTokens, yt as resolveTokenStoreMode, Pt as safeHref, De as sanitizeThemeTokens, d as selectPluralTemplate, hs as serverAdminPages, Kt as setAppName, vt as setDefaultApiHeaders, Et as setDefaultTokenStore, qt as setPageTitle, it as sortLibraries, rt as stripLeadingArticle, _e as useApiBase, D as useAuthStore, va as useCommandPaletteHotkey, Xe as useCommandStore, Rt as useConnectionStore, o as useFocusTrap, O as useImageSrc, at as useLibrariesStore, k as useMediaApiBase, pr as useMediaStore, v as useMessages, vv as useOnline, Gt as usePageTitle, oe as usePlayerStore, Ca as usePreconnect, S as usePreferencesStore, dn as usePrefetch, te as useProfileStore, Oa as useResumeReporter, ot as useResumeSync, Wa as useServerStore, qn as useSettingsPrefsStore, _v as useSpatialNav, _a as useTheme, Ie as useThemesStore, Ce as useToastStore, me as useUserItemDataStore, Wt as withScheme, Te as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map

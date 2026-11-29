@@ -447,3 +447,26 @@ describe('header docblock route truth (phlix-ui-pages-039)', () => {
     expect(pageSource).not.toMatch(/peers\/:id\/disconnect/);
   });
 });
+
+// phlix-ui-pages-044 (S-ui-pages-28): the peer-name field is free-form prose
+// (server display names); dir="auto" gives it a bidi seam. Scope control: the
+// URL and public-key fields carry structured ASCII values and MUST stay out of
+// the seam (dir=auto on non-free-text controls is over-application).
+describe('FederationPage — free-text dir seam (phlix-ui-pages-044)', () => {
+  it('gives the peer name input dir="auto"', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('input[aria-label="Peer name"]').attributes('dir')).toBe('auto');
+    w.unmount();
+  });
+
+  it('leaves the structured URL/public-key fields without dir', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('input[aria-label="Peer server URL"]').attributes('dir')).toBeUndefined();
+    expect(w.find('input[aria-label="Peer public key"]').attributes('dir')).toBeUndefined();
+    w.unmount();
+  });
+});
