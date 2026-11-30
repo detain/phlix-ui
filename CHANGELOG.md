@@ -1,3 +1,16 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-02)
+
+### Changed
+
+- README Live TV posture declaration (finding phlix-ui-once-002): the Admin
+  surface section now spells that Live TV / DVR in this client is an
+  admin-ops-only page family, names the server routes that already exist for
+  member consumption today — the recording stream `GET /livetv/recording/{id}/stream`
+  and the rolling-HLS timeshift pair `GET /livetv/timeshift/{sessionId}/stream` +
+  `GET /livetv/timeshift/{sessionId}/{segment}` — as an unfunded member surface,
+  and records the funding gap (a funded member TV epic gets its own plan rows).
+  Additive prose; no existing sentence or version stamp changed.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-player-04)
 
 ### Fixed

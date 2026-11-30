@@ -801,6 +801,19 @@ Admin API clients (`AdminUsersApi`, `AdminLiveTvApi`, …) and their types are e
 The hub-only per-user relay controls live on `AdminUsersApi.getBandwidth()` / `setThrottle()` /
 `setQuota()` (with `DEFAULT_THROTTLE_BPS` / `THROTTLE_BPS_OPTIONS` / `THROTTLE_BPS_LEVELS`).
 
+> **Live TV is admin-ops-only in this client.** The `Live TV / DVR` entry above is the
+> administrator's page family — tuners, channel lineup, guide refresh, DVR scheduling —
+> built on `AdminLiveTvApi` (`src/api/admin/liveTv.ts`). There is no member-facing TV
+> surface: the factory mounts no guide, live-playback, or recordings route
+> (`src/app/createPhlixApp.ts`), and that epic is unfunded here. The server side of member
+> TV consumption does exist today: the recording stream `GET /livetv/recording/{id}/stream`
+> and the rolling-HLS timeshift pair `GET /livetv/timeshift/{sessionId}/stream` +
+> `GET /livetv/timeshift/{sessionId}/{segment}` — phlix-server registers them in its
+> streaming-routes group (`src/Server/Core/Application.php`; session- or signed-URL-gated
+> like every stream byte), and the same tuples ship in this repo's vendored route manifest
+> (`src/api/test/server-route-manifest.json`). A funded member TV surface would consume
+> those routes from new pages, and gets its own plan rows. (Finding `phlix-ui-once-002`.)
+
 ---
 
 ## CSS & font delivery
