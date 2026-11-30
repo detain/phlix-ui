@@ -176,9 +176,24 @@ const effectiveMeta = computed<Record<string, SettingMeta>>(() => {
   return synth;
 });
 
-/** Build tab list from unique groups in meta, labelled for humans. */
+/**
+ * The tab bucket a meta entry belongs to (phlix-ui-admin-055).
+ *
+ * The get() boundary guarantees `group` is a string, but an entry may still
+ * carry the '' the boundary writes for a null/absent server group (
+ * AdminSettingsController::loadSchemaMeta() `?? null`). '' is not a renderable
+ * tab key, so falsy groups land in FALLBACK_GROUP — the same bucket
+ * `fallbackMeta()` and the dirty-count badges use, so a schema key missing its
+ * group joins 'Other' instead of splitting off an unlabeled tab or (pre-cure,
+ * behind the blind cast) throwing inside humanizeGroup(null).
+ */
+function groupOf(m: SettingMeta | undefined): string {
+  return m?.group || FALLBACK_GROUP;
+}
+
+/** Build tab list from unique group buckets in meta, labelled for humans. */
 const tabs = computed<TabItem[]>(() => {
-  const groups = new Set(Object.values(effectiveMeta.value).map(m => m.group));
+  const groups = new Set(Object.values(effectiveMeta.value).map(m => groupOf(m)));
   return Array.from(groups)
     .sort()
     .map(g => ({
@@ -200,7 +215,7 @@ const tabs = computed<TabItem[]>(() => {
  */
 function groupLabel(group: string): string {
   for (const m of Object.values(effectiveMeta.value)) {
-    if (m.group === group && typeof m.groupLabel === 'string' && m.groupLabel !== '') {
+    if (groupOf(m) === group && typeof m.groupLabel === 'string' && m.groupLabel !== '') {
       return m.groupLabel;
     }
   }
@@ -263,7 +278,7 @@ const pendingLabels = computed(() => pendingKeys.value.map(getLabel));
 const dirtyCountByGroup = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {};
   for (const key of pendingKeys.value) {
-    const group = effectiveMeta.value[key]?.group ?? FALLBACK_GROUP;
+    const group = groupOf(effectiveMeta.value[key]);
     counts[group] = (counts[group] ?? 0) + 1;
   }
   return counts;
@@ -272,7 +287,7 @@ const dirtyCountByGroup = computed<Record<string, number>>(() => {
 /** Keys belonging to the current tab, in schema declaration order. */
 const tabKeys = computed<string[]>(() =>
   Object.entries(effectiveMeta.value)
-    .filter(([, m]) => m.group === currentTab.value)
+    .filter(([, m]) => groupOf(m) === currentTab.value)
     .map(([key]) => key),
 );
 
@@ -521,7 +536,7 @@ function isAdvanced(key: string): boolean {
  */
 function isAllAdvancedGroup(group: string): boolean {
   const keys = Object.keys(effectiveMeta.value).filter(
-    key => effectiveMeta.value[key]?.group === group,
+    key => groupOf(effectiveMeta.value[key]) === group,
   );
   return keys.length > 0 && keys.every(key => isAdvanced(key));
 }

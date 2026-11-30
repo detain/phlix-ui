@@ -12,6 +12,16 @@ import { isRecord } from './internal/boundaries';
  * Metadata for a single setting, providing UI hints like labels, help text,
  * validation bounds, enum options, and whether changing the value requires a
  * service restart.
+ *
+ * Per-entry contract (phlix-ui-admin-055): `label`/`helpText`/`group` are
+ * strings HERE because the {@link AdminSettingsApi.get} boundary coerces them —
+ * the server may send explicit JSON nulls for all three.
+ * AdminSettingsController::loadSchemaMeta() emits `$def['label'] ?? null` and
+ * friends (phlix-server origin/master
+ * src/Server/Http/Controllers/Admin/AdminSettingsController.php:314, :315,
+ * :320), so null is live wire, and the 'schema named nothing' value at this
+ * boundary is the empty string consumers already fall back on (`getLabel()`,
+ * `groupOf()` in SettingsPage.vue), never a null that a cast would hide.
  */
 export interface SettingMeta {
   label: string;
@@ -72,9 +82,11 @@ export interface SecretStatus {
  * {@link SETTINGS_SECRET_MASK}. `overridden` lists the keys whose value differs
  * from the env/config default (rendered with a "custom" badge). `types` maps
  * each key to its schema type (`bool` | `int` | `float` | `string`) so the UI
- * knows how to render + coerce. `meta` maps each key to its full metadata for
- * rendering help, labels, and validation hints. `secretStatus` is keyed by
- * secret key only and says whether each one is configured.
+ * knows how to render + coerce — only entries with an actual string value are
+ * kept. `meta` maps each key to its full metadata for rendering help, labels,
+ * and validation hints — normalized entry by entry (phlix-ui-admin-011).
+ * `secretStatus` is keyed by secret key only and says whether each one is
+ * configured.
  */
 export interface SettingsResponse {
   settings: Record<string, unknown>;
@@ -113,6 +125,11 @@ export class AdminSettingsApi {
    * `GET /api/v1/admin/settings` → unwraps
    * `{ data: { settings, overridden, types, meta, secretStatus } }`.
    *
+   * `types` and `meta` are normalized PER ENTRY (phlix-ui-admin-011), the same
+   * discipline the sibling `secretStatus` already applied: server-shape drift
+   * (nulls, nested objects, non-strings) degrades to safe defaults instead of
+   * flowing through a container cast into typed consumers.
+   *
    * A server too old to emit `secretStatus` yields `{}`, which the UI reads as
    * "unknown" rather than "not configured".
    */
@@ -123,8 +140,8 @@ export class AdminSettingsApi {
     return {
       settings: isRecord(data?.settings) ? data.settings : {},
       overridden: Array.isArray(data?.overridden) ? data.overridden : [],
-      types: isRecord(data?.types) ? (data.types as Record<string, string>) : {},
-      meta: isRecord(data?.meta) ? (data.meta as Record<string, SettingMeta>) : {},
+      types: normaliseTypes(data?.types),
+      meta: normaliseMeta(data?.meta),
       secretStatus: normaliseSecretStatus(data?.secretStatus),
     };
   }
@@ -178,4 +195,113 @@ function normaliseSecretStatus(raw: unknown): Record<string, SecretStatus> {
     };
   }
   return out;
+}
+
+/**
+ * Coerce the raw `types` payload into a well-typed map (phlix-ui-admin-011).
+ *
+ * Mirrors the {@link normaliseSecretStatus} discipline: the container is parsed,
+ * then each entry is kept only when its value is actually a string. A dropped
+ * entry lands in the consumers' designed "untyped" state — `fieldType()` in
+ * SettingsPage.vue already defaults to `'string'` for keys the map does not
+ * describe — rather than a null/object masquerading behind a
+ * `Record<string, string>` cast.
+ */
+function normaliseTypes(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== 'string') continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * Coerce the raw `meta` payload entry by entry (phlix-ui-admin-011).
+ * Non-record entries are dropped — the same law as {@link
+ * normaliseSecretStatus} — so consumers never dereference a field off a null.
+ */
+function normaliseMeta(raw: unknown): Record<string, SettingMeta> {
+  if (!isRecord(raw)) return {};
+  const out: Record<string, SettingMeta> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!isRecord(value)) continue;
+    out[key] = normaliseSettingMeta(value);
+  }
+  return out;
+}
+
+/** Only `{ text, url }` string pairs survive the help-links boundary. */
+function normaliseHelpLinks(raw: unknown): Array<{ text: string; url: string }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ text: string; url: string }> = [];
+  for (const link of raw) {
+    if (!isRecord(link)) continue;
+    if (typeof link.text !== 'string' || typeof link.url !== 'string') continue;
+    out.push({ text: link.text, url: link.url });
+  }
+  return out;
+}
+
+/** Enum option list: an array of kept strings, or null when the wire has none. */
+function normaliseStringArray(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.filter((item): item is string => typeof item === 'string');
+}
+
+/** Per-key string map (enumLabels/optionHelp): null when absent or malformed. */
+function normaliseStringMap(raw: unknown): Record<string, string> | null {
+  if (!isRecord(raw)) return null;
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string') out[key] = value;
+  }
+  return out;
+}
+
+/** Validation bound: a finite number, else null (mirrors the length arm above). */
+function normaliseBound(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+}
+
+/**
+ * Coerce one raw meta entry into the fully-typed {@link SettingMeta} shape
+ * (phlix-ui-admin-011 + phlix-ui-admin-055).
+ *
+ * `label`/`helpText`/`group` are the server-nullable strings:
+ * AdminSettingsController::loadSchemaMeta() emits `$def['label'] ?? null` and
+ * friends (phlix-server origin/master
+ * src/Server/Http/Controllers/Admin/AdminSettingsController.php:314, :315,
+ * :320 — blob-verified at this step), so explicit JSON null is LIVE wire. The
+ * boundary keeps the interface's `string` promise honest by coercing null and
+ * any other non-string to `''` — the "schema named nothing" value that
+ * SettingsPage.vue's falsy fallbacks (`getLabel()`, `groupOf()`) already
+ * present correctly. `tier` likewise can only ever be a union member after the
+ * boundary, and `secret`/`restart` are strict `=== true` (the sibling's law:
+ * a malformed payload never upgrades a control's meaning).
+ */
+function normaliseSettingMeta(raw: Record<string, unknown>): SettingMeta {
+  const meta: SettingMeta = {
+    label: typeof raw.label === 'string' ? raw.label : '',
+    helpText: typeof raw.helpText === 'string' ? raw.helpText : '',
+    helpLinks: normaliseHelpLinks(raw.helpLinks),
+    tier: raw.tier === 'advanced' ? 'advanced' : 'standard',
+    group: typeof raw.group === 'string' ? raw.group : '',
+    enum: normaliseStringArray(raw.enum),
+    enumLabels: normaliseStringMap(raw.enumLabels),
+    optionHelp: normaliseStringMap(raw.optionHelp),
+    minimum: normaliseBound(raw.minimum),
+    maximum: normaliseBound(raw.maximum),
+    default: raw.default,
+    secret: raw.secret === true,
+    restart: raw.restart === true,
+  };
+  // `groupLabel` stays OPTIONAL and is copied only when it is a real caption:
+  // echoing an empty/non-string key back would ADD a field the untouched-entry
+  // pins assert is absent (Object.keys must equal the wire's 13 fields).
+  if (typeof raw.groupLabel === 'string' && raw.groupLabel !== '') {
+    meta.groupLabel = raw.groupLabel;
+  }
+  return meta;
 }

@@ -1,5 +1,5 @@
 import { C as e, b as t, t as n } from "./client-CYiLOVY3.js";
-import { n as r, t as i } from "./useSettingsPrefs-tHN6iIHR.js";
+import { n as r, t as i } from "./useSettingsPrefs-D1LtSlB_.js";
 import { t as a } from "./useToastStore-C4gUSEOn.js";
 import { r as o, t as ee } from "./wireErrors-mdQKKtrm.js";
 import { t as s } from "./Badge-D7vacFbh.js";
@@ -127,56 +127,60 @@ var be = {
 			let e = {};
 			for (let t of Object.keys(A.value)) e[t] = pt(t);
 			return e;
-		}), mt = d(() => {
-			let e = new Set(Object.values(j.value).map((e) => e.group));
+		});
+		function M(e) {
+			return e?.group || $e;
+		}
+		let mt = d(() => {
+			let e = new Set(Object.values(j.value).map((e) => M(e)));
 			return Array.from(e).sort().map((e) => ({
 				value: e,
 				label: ht(e),
-				muted: !O.advancedMode && Gt(e),
+				muted: !O.advancedMode && Kt(e),
 				badge: xt.value[e] || void 0
 			}));
 		});
 		function ht(e) {
-			for (let t of Object.values(j.value)) if (t.group === e && typeof t.groupLabel == "string" && t.groupLabel !== "") return t.groupLabel;
+			for (let t of Object.values(j.value)) if (M(t) === e && typeof t.groupLabel == "string" && t.groupLabel !== "") return t.groupLabel;
 			return dt(e);
 		}
-		let M = x(""), gt = x(!0), N = x(null), _t = x(!1), P = x(!1), F = x({}), I = b({}), L = b({}), R = b({}), z = b({}), B = b({}), vt = d(() => Object.values(z).some(Boolean) || Object.values(L).some(Boolean)), yt = d(() => {
-			let e = Object.keys(z).filter((e) => z[e] && !q(e));
-			for (let t of Object.keys(L)) L[t] && !q(t) && !e.includes(t) && e.push(t);
+		let N = x(""), gt = x(!0), P = x(null), _t = x(!1), F = x(!1), I = x({}), L = b({}), R = b({}), z = b({}), B = b({}), V = b({}), vt = d(() => Object.values(B).some(Boolean) || Object.values(R).some(Boolean)), yt = d(() => {
+			let e = Object.keys(B).filter((e) => B[e] && !q(e));
+			for (let t of Object.keys(R)) R[t] && !q(t) && !e.includes(t) && e.push(t);
 			return e;
 		}), bt = d(() => yt.value.map(J)), xt = d(() => {
 			let e = {};
 			for (let t of yt.value) {
-				let n = j.value[t]?.group ?? $e;
+				let n = M(j.value[t]);
 				e[n] = (e[n] ?? 0) + 1;
 			}
 			return e;
-		}), St = d(() => Object.entries(j.value).filter(([, e]) => e.group === M.value).map(([e]) => e)), Ct = d(() => Object.entries(j.value).filter(([, e]) => e.restart === !0).map(([e]) => e));
+		}), St = d(() => Object.entries(j.value).filter(([, e]) => M(e) === N.value).map(([e]) => e)), Ct = d(() => Object.entries(j.value).filter(([, e]) => e.restart === !0).map(([e]) => e));
 		function wt(e) {
 			return j.value[e]?.restart === !0;
 		}
-		let V = x([]), Tt = d(() => V.value.length > 0), Et = d(() => `${et}:${nt.value || "default"}`), Dt = d(() => V.value.map((e) => J(e)));
+		let H = x([]), Tt = d(() => H.value.length > 0), Et = d(() => `${et}:${nt.value || "default"}`), Dt = d(() => H.value.map((e) => J(e)));
 		function Ot() {
 			if (typeof localStorage < "u") try {
 				let e = localStorage.getItem(Et.value);
 				if (!e) return;
 				let t = JSON.parse(e);
-				Array.isArray(t) && (V.value = t.filter((e) => typeof e == "string"));
+				Array.isArray(t) && (H.value = t.filter((e) => typeof e == "string"));
 			} catch {}
 		}
 		function kt() {
 			if (typeof localStorage < "u") try {
-				V.value.length === 0 ? localStorage.removeItem(Et.value) : localStorage.setItem(Et.value, JSON.stringify(V.value));
+				H.value.length === 0 ? localStorage.removeItem(Et.value) : localStorage.setItem(Et.value, JSON.stringify(H.value));
 			} catch {}
 		}
 		function At(e) {
-			let t = /* @__PURE__ */ new Set([...V.value, ...e]);
-			V.value = Array.from(t), kt();
+			let t = /* @__PURE__ */ new Set([...H.value, ...e]);
+			H.value = Array.from(t), kt();
 		}
 		function jt() {
-			V.value = [], kt();
+			H.value = [], kt();
 		}
-		function H(e) {
+		function U(e) {
 			return ot.value.includes(e);
 		}
 		function Mt(e) {
@@ -185,20 +189,20 @@ var be = {
 		function Nt(e) {
 			return j.value[e]?.secret === !0;
 		}
-		function U(e) {
+		function Pt(e) {
 			return st.value[e] ?? null;
 		}
-		function Pt(e) {
-			return U(e)?.set === !0;
-		}
 		function Ft(e) {
-			let t = U(e);
-			return t?.set === !0 ? t.length : 0;
+			return Pt(e)?.set === !0;
 		}
 		function It(e) {
+			let t = Pt(e);
+			return t?.set === !0 ? t.length : 0;
+		}
+		function Lt(e) {
 			return `secret-status-${e}`;
 		}
-		function Lt(e, t) {
+		function Rt(e, t) {
 			if (Nt(e)) return "";
 			if (Mt(e) || typeof t == "object" && t) try {
 				return JSON.stringify(t ?? null, null, 2);
@@ -207,26 +211,26 @@ var be = {
 			}
 			return String(t ?? "");
 		}
-		function Rt(e) {
-			for (let e of Object.keys(R)) delete R[e];
-			for (let e of Object.keys(B)) delete B[e];
-			for (let [t, n] of Object.entries(e)) R[t] = Lt(t, n);
-		}
-		function zt() {
+		function zt(e) {
 			for (let e of Object.keys(z)) delete z[e];
-			for (let e of Object.keys(I)) delete I[e];
+			for (let e of Object.keys(V)) delete V[e];
+			for (let [t, n] of Object.entries(e)) z[t] = Rt(t, n);
+		}
+		function Bt() {
+			for (let e of Object.keys(B)) delete B[e];
 			for (let e of Object.keys(L)) delete L[e];
+			for (let e of Object.keys(R)) delete R[e];
 		}
-		function Bt(e) {
-			at.value = e.settings, ot.value = e.overridden, e.secretStatus && (st.value = e.secretStatus), Rt(e.settings), zt();
+		function Vt(e) {
+			at.value = e.settings, ot.value = e.overridden, e.secretStatus && (st.value = e.secretStatus), zt(e.settings), Bt();
 		}
-		async function Vt() {
-			gt.value = !0, N.value = null;
+		async function Ht() {
+			gt.value = !0, P.value = null;
 			try {
 				let e = await E.get();
-				A.value = e.types, ct.value = e.meta, Bt(e), F.value = {}, (!M.value || !mt.value.some((e) => e.value === M.value)) && mt.value.length > 0 && (M.value = mt.value[0].value);
+				A.value = e.types, ct.value = e.meta, Vt(e), I.value = {}, (!N.value || !mt.value.some((e) => e.value === N.value)) && mt.value.length > 0 && (N.value = mt.value[0].value);
 			} catch (e) {
-				N.value = o(e, k("settings.loadFailed"), it?.locale), D.error(N.value);
+				P.value = o(e, k("settings.loadFailed"), it?.locale), D.error(P.value);
 			} finally {
 				gt.value = !1;
 			}
@@ -234,11 +238,11 @@ var be = {
 		function W(e) {
 			return A.value[e] ?? "string";
 		}
-		function Ht(e) {
+		function Ut(e) {
 			let t = j.value[e];
 			return t != null && Array.isArray(t.enum) && t.enum.length > 0;
 		}
-		function Ut(e) {
+		function Wt(e) {
 			let t = j.value[e];
 			if (!t || !Array.isArray(t.enum)) return [];
 			let n = t.enumLabels;
@@ -247,7 +251,7 @@ var be = {
 				label: n?.[e] ?? (e === "" ? "Auto" : e)
 			}));
 		}
-		function Wt(e) {
+		function Gt(e) {
 			let t = j.value[e];
 			if (!t || !Array.isArray(t.enum) || !t.optionHelp) return [];
 			let n = t.optionHelp;
@@ -267,8 +271,8 @@ var be = {
 		function K(e) {
 			return j.value[e]?.tier === "advanced";
 		}
-		function Gt(e) {
-			let t = Object.keys(j.value).filter((t) => j.value[t]?.group === e);
+		function Kt(e) {
+			let t = Object.keys(j.value).filter((t) => M(j.value[t]) === e);
 			return t.length > 0 && t.every((e) => K(e));
 		}
 		function q(e) {
@@ -287,76 +291,76 @@ var be = {
 			return !!Y(e) || (X(e)?.length ?? 0) > 0;
 		}
 		function Q(e, t) {
-			R[e] = t, z[e] = t !== Lt(e, at.value[e]);
+			z[e] = t, B[e] = t !== Rt(e, at.value[e]);
 		}
-		function Kt(e) {
+		function qt(e) {
 			try {
 				return JSON.stringify(at.value[e] ?? null);
 			} catch {
 				return "";
 			}
 		}
-		function qt(e, t) {
-			R[e] = t;
+		function Jt(e, t) {
+			z[e] = t;
 			try {
 				let n = JSON.parse(t);
-				delete B[e], z[e] = JSON.stringify(n) !== Kt(e);
+				delete V[e], B[e] = JSON.stringify(n) !== qt(e);
 			} catch (t) {
-				B[e] = `Invalid JSON: ${t instanceof Error ? t.message : "could not be parsed"}`, z[e] = !0;
+				V[e] = `Invalid JSON: ${t instanceof Error ? t.message : "could not be parsed"}`, B[e] = !0;
 			}
 		}
-		let Jt = d(() => Object.keys(B).filter((e) => z[e] && !q(e)));
-		function Yt(e) {
-			I[e] = !I[e];
-		}
+		let Yt = d(() => Object.keys(V).filter((e) => B[e] && !q(e)));
 		function Xt(e) {
-			return z[e] === !0 && !q(e) && !$(e);
-		}
-		function $(e) {
-			return L[e] === !0;
+			L[e] = !L[e];
 		}
 		function Zt(e) {
-			return Nt(e) && !q(e) && U(e)?.set !== !1;
+			return B[e] === !0 && !q(e) && !$(e);
+		}
+		function $(e) {
+			return R[e] === !0;
 		}
 		function Qt(e) {
-			L[e] = !0, Q(e, ""), I[e] = !1;
+			return Nt(e) && !q(e) && Pt(e)?.set !== !1;
 		}
 		function $t(e) {
-			delete L[e];
+			R[e] = !0, Q(e, ""), L[e] = !1;
 		}
 		function en(e) {
+			delete R[e];
+		}
+		function tn(e) {
 			return new Promise((t) => setTimeout(t, e));
 		}
-		async function tn() {
+		async function nn() {
 			let e = Date.now(), t = v.restartPollIntervalMs;
 			for (; Date.now() - e < v.restartPollTimeoutMs;) {
-				await en(t), t = Math.min(t + v.restartPollIntervalMs / 2, v.restartPollIntervalMs * 3);
+				await tn(t), t = Math.min(t + v.restartPollIntervalMs / 2, v.restartPollIntervalMs * 3);
 				try {
 					let e = await E.get();
-					return A.value = e.types, ct.value = e.meta, Bt(e), F.value = {}, !0;
+					return A.value = e.types, ct.value = e.meta, Vt(e), I.value = {}, !0;
 				} catch {}
 			}
 			return !1;
 		}
-		async function nn() {
-			if (!P.value) {
-				P.value = !0;
+		async function rn() {
+			if (!F.value) {
+				F.value = !0;
 				try {
-					await E.restartServer(), D.success("Restart signal sent — waiting for the server to come back…"), await tn() ? (jt(), D.success("Server is back online.")) : D.error(`The server did not respond within ${Math.round(v.restartPollTimeoutMs / 1e3)}s. It may still be starting — reload this page in a moment.`);
+					await E.restartServer(), D.success("Restart signal sent — waiting for the server to come back…"), await nn() ? (jt(), D.success("Server is back online.")) : D.error(`The server did not respond within ${Math.round(v.restartPollTimeoutMs / 1e3)}s. It may still be starting — reload this page in a moment.`);
 				} catch (e) {
 					D.error(o(e, "Failed to restart server.", it?.locale));
 				} finally {
-					P.value = !1;
+					F.value = !1;
 				}
 			}
 		}
-		function rn() {
+		function an() {
 			let e = {};
-			for (let [t, n] of Object.entries(z)) {
+			for (let [t, n] of Object.entries(B)) {
 				if (!n || q(t)) continue;
 				let r = A.value[t];
 				if (r !== "int" && r !== "float") continue;
-				let i = (R[t] ?? "").trim();
+				let i = (z[t] ?? "").trim();
 				if (i === "") {
 					e[t] = `${J(t)} requires a number.`;
 					continue;
@@ -375,21 +379,21 @@ var be = {
 			}
 			return e;
 		}
-		let an = {
+		let on = {
 			all_methods_disabled: "admin.settingsRejectAllMethods",
 			admin_lockout: "admin.settingsRejectAdminLockout"
-		}, on = /* @__PURE__ */ new Set([
+		}, sn = /* @__PURE__ */ new Set([
 			400,
 			403,
 			409,
 			422
 		]);
-		function sn(e) {
+		function cn(e) {
 			let t = e.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
 			return t === "" ? null : t.length <= tt ? t : `${t.slice(0, tt)}…`;
 		}
-		function cn(e, t) {
-			let n = t ?? {}, r = typeof n.reason == "string" ? n.reason : "", i = an[r];
+		function ln(e, t) {
+			let n = t ?? {}, r = typeof n.reason == "string" ? n.reason : "", i = on[r];
 			if (e === 422 && i) {
 				let e = k(i), t = {};
 				if (n.errors && typeof n.errors == "object") for (let r of Object.keys(n.errors)) t[r] = e;
@@ -406,33 +410,33 @@ var be = {
 				message: k("admin.settingsConflict"),
 				inlineErrors: null
 			};
-			let a = typeof n.message == "string" ? sn(n.message) : null;
+			let a = typeof n.message == "string" ? cn(n.message) : null;
 			return {
 				message: a ? `${k("admin.settingsRejected")} (${a})` : k("admin.settingsRejected"),
 				inlineErrors: null
 			};
 		}
-		async function ln() {
+		async function un() {
 			if (_t.value) return;
-			if (Jt.value.length > 0) {
-				let e = Jt.value.map(J).join(", ");
+			if (Yt.value.length > 0) {
+				let e = Yt.value.map(J).join(", ");
 				D.error(`Fix the invalid JSON in ${e} before saving.`);
 				return;
 			}
-			let n = rn();
-			if (Object.keys(n).length > 0) F.value = n, D.error("Fix the highlighted values before saving.");
+			let n = an();
+			if (Object.keys(n).length > 0) I.value = n, D.error("Fix the highlighted values before saving.");
 			else {
-				_t.value = !0, F.value = {};
+				_t.value = !0, I.value = {};
 				try {
 					let e = {};
-					for (let [t, n] of Object.entries(z)) {
+					for (let [t, n] of Object.entries(B)) {
 						if (!n || q(t)) continue;
-						let r = A.value[t], i = R[t] ?? "";
+						let r = A.value[t], i = z[t] ?? "";
 						e[t] = r === "bool" ? i === "true" || i === "1" : r === "int" || r === "float" ? Number(i) : r === "json" ? JSON.parse(i) : i;
 					}
-					for (let t of Object.keys(L)) $(t) && !q(t) && (e[t] = "");
+					for (let t of Object.keys(R)) $(t) && !q(t) && (e[t] = "");
 					let t = await E.save(e);
-					D.success("Settings saved."), Bt(t);
+					D.success("Settings saved."), Vt(t);
 					for (let [t, n] of Object.entries(e)) {
 						if (!Nt(t)) continue;
 						let e = String(n ?? "");
@@ -449,10 +453,10 @@ var be = {
 				} catch (n) {
 					if (n instanceof e && n.status === 400) {
 						let e = n.body;
-						e?.errors && Object.keys(e.errors).length > 0 ? (F.value = e.errors, D.error("Fix the validation errors.")) : D.error(cn(n.status, n.body).message);
-					} else if (n instanceof e && on.has(n.status)) {
-						let e = cn(n.status, n.body);
-						e.inlineErrors && (F.value = e.inlineErrors), D.error(e.message);
+						e?.errors && Object.keys(e.errors).length > 0 ? (I.value = e.errors, D.error("Fix the validation errors.")) : D.error(ln(n.status, n.body).message);
+					} else if (n instanceof e && sn.has(n.status)) {
+						let e = ln(n.status, n.body);
+						e.inlineErrors && (I.value = e.inlineErrors), D.error(e.message);
 					} else D.error(t(ee(n), it?.locale, "Failed to save settings."));
 				} finally {
 					_t.value = !1;
@@ -460,10 +464,10 @@ var be = {
 			}
 		}
 		fe(ve, null)?.value && ye(() => !vt.value || window.confirm("You have unsaved settings changes. Leave without saving them?"));
-		function un(e) {
+		function dn(e) {
 			vt.value && (e.preventDefault(), e.returnValue = "");
 		}
-		return he(() => window.addEventListener("beforeunload", un)), me(() => window.removeEventListener("beforeunload", un)), he(() => (Ot(), Vt())), (e, t) => (y(), m("section", be, [
+		return he(() => window.addEventListener("beforeunload", dn)), me(() => window.removeEventListener("beforeunload", dn)), he(() => (Ot(), Ht())), (e, t) => (y(), m("section", be, [
 			t[25] ||= h("header", { class: "admin-settings__head" }, [h("h1", {
 				id: "settings-heading",
 				class: "admin-settings__title"
@@ -486,17 +490,17 @@ var be = {
 			gt.value ? (y(), m("div", xe, [_(oe, {
 				variant: "text",
 				lines: 6
-			})])) : N.value ? (y(), f(se, {
+			})])) : P.value ? (y(), f(se, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load settings",
-				description: N.value
+				description: P.value
 			}, {
 				actions: w(() => [_(c, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: Vt
+					onClick: Ht
 				}, {
 					default: w(() => [...t[3] ||= [g("Retry", -1)]]),
 					_: 1
@@ -505,8 +509,8 @@ var be = {
 			}, 8, ["description"])) : (y(), m(u, { key: 2 }, [
 				lt.value ? (y(), m("div", Se, " This server did not send settings metadata, so help, grouping and Advanced tiers are unavailable. Every setting is listed below with a name derived from its key. Update the server to restore the full settings experience. ")) : p("", !0),
 				h("div", Ce, [_(ae, {
-					modelValue: M.value,
-					"onUpdate:modelValue": t[0] ||= (e) => M.value = e,
+					modelValue: N.value,
+					"onUpdate:modelValue": t[0] ||= (e) => N.value = e,
 					tabs: mt.value,
 					label: "Settings groups"
 				}, null, 8, ["modelValue", "tabs"]), h("div", we, [t[4] ||= h("span", { class: "settings-advanced-toggle__label" }, "Advanced", -1), _(ie, {
@@ -516,25 +520,25 @@ var be = {
 				Tt.value ? (y(), m("div", Te, [h("span", null, " Saved changes to " + S(Dt.value.join(", ")) + " require a server restart to take effect. ", 1), h("span", Ee, [h("button", {
 					type: "button",
 					class: "settings-restart-banner__btn",
-					disabled: P.value,
-					onClick: nn
-				}, S(P.value ? "Restarting…" : "Restart server"), 9, De), h("button", {
+					disabled: F.value,
+					onClick: rn
+				}, S(F.value ? "Restarting…" : "Restart server"), 9, De), h("button", {
 					type: "button",
 					class: "settings-restart-banner__dismiss",
-					disabled: P.value,
+					disabled: F.value,
 					onClick: jt
 				}, " Dismiss ", 8, Oe)])])) : p("", !0),
 				h("div", ke, [St.value.length === 0 ? (y(), m("p", Ae, " No settings in this group. ")) : (y(), m("form", {
 					key: 1,
 					class: "admin-settings__form",
-					onSubmit: _e(ln, ["prevent"])
+					onSubmit: _e(un, ["prevent"])
 				}, [(y(!0), m(u, null, ge(St.value, (e) => (y(), m("div", {
 					key: e,
 					class: "admin-settings__field"
 				}, [
 					W(e) === "bool" ? (y(), m(u, { key: 0 }, [h("div", je, [
 						_(ie, {
-							"model-value": R[e] === "true" || R[e] === "1",
+							"model-value": z[e] === "true" || z[e] === "1",
 							label: J(e),
 							disabled: q(e),
 							"onUpdate:modelValue": (t) => Q(e, t ? "true" : "false")
@@ -544,7 +548,7 @@ var be = {
 							"disabled",
 							"onUpdate:modelValue"
 						]),
-						H(e) ? (y(), f(s, {
+						U(e) ? (y(), f(s, {
 							key: 0,
 							tone: "accent"
 						}, {
@@ -569,7 +573,7 @@ var be = {
 							for: `field-${e}`
 						}, [
 							g(S(J(e)) + " ", 1),
-							H(e) ? (y(), f(s, {
+							U(e) ? (y(), f(s, {
 								key: 0,
 								tone: "accent"
 							}, {
@@ -589,12 +593,12 @@ var be = {
 							id: `field-${e}`,
 							class: "admin-settings__input",
 							type: "number",
-							value: R[e],
+							value: z[e],
 							min: G(e).min,
 							max: G(e).max,
 							step: W(e) === "float" ? "any" : void 0,
 							placeholder: G(e).min === void 0 ? void 0 : `min: ${G(e).min}`,
-							"aria-invalid": F.value[e] ? "true" : void 0,
+							"aria-invalid": I.value[e] ? "true" : void 0,
 							disabled: q(e),
 							onInput: (t) => Q(e, t.target.value)
 						}, null, 40, Ne),
@@ -603,13 +607,13 @@ var be = {
 							text: Y(e) ?? "",
 							links: X(e)
 						}, null, 8, ["text", "links"])) : p("", !0)
-					], 64)) : Ht(e) ? (y(), m(u, { key: 2 }, [
+					], 64)) : Ut(e) ? (y(), m(u, { key: 2 }, [
 						h("label", {
 							class: "admin-settings__label",
 							for: `field-${e}`
 						}, [
 							g(S(J(e)) + " ", 1),
-							H(e) ? (y(), f(s, {
+							U(e) ? (y(), f(s, {
 								key: 0,
 								tone: "accent"
 							}, {
@@ -626,8 +630,8 @@ var be = {
 							})) : p("", !0)
 						], 8, Pe),
 						_(re, {
-							"model-value": R[e] ?? "",
-							options: Ut(e),
+							"model-value": z[e] ?? "",
+							options: Wt(e),
 							label: J(e),
 							disabled: q(e),
 							"onUpdate:modelValue": (t) => Q(e, String(t))
@@ -643,14 +647,14 @@ var be = {
 							text: Y(e) ?? "",
 							links: X(e)
 						}, null, 8, ["text", "links"])) : p("", !0),
-						Wt(e).length ? (y(), m("dl", Fe, [(y(!0), m(u, null, ge(Wt(e), (e) => (y(), m(u, { key: e.value }, [h("dt", Ie, S(e.label), 1), h("dd", Le, S(e.help), 1)], 64))), 128))])) : p("", !0)
+						Gt(e).length ? (y(), m("dl", Fe, [(y(!0), m(u, null, ge(Gt(e), (e) => (y(), m(u, { key: e.value }, [h("dt", Ie, S(e.label), 1), h("dd", Le, S(e.help), 1)], 64))), 128))])) : p("", !0)
 					], 64)) : Mt(e) ? (y(), m(u, { key: 3 }, [
 						h("label", {
 							class: "admin-settings__label",
 							for: `field-${e}`
 						}, [
 							g(S(J(e)) + " ", 1),
-							H(e) ? (y(), f(s, {
+							U(e) ? (y(), f(s, {
 								key: 0,
 								tone: "accent"
 							}, {
@@ -668,28 +672,28 @@ var be = {
 						], 8, Re),
 						h("textarea", {
 							id: `field-${e}`,
-							class: pe(["admin-settings__input admin-settings__textarea", { "admin-settings__textarea--invalid": B[e] }]),
+							class: pe(["admin-settings__input admin-settings__textarea", { "admin-settings__textarea--invalid": V[e] }]),
 							rows: "6",
 							spellcheck: "false",
 							autocomplete: "off",
-							value: R[e],
-							"aria-invalid": B[e] ? "true" : void 0,
+							value: z[e],
+							"aria-invalid": V[e] ? "true" : void 0,
 							disabled: q(e),
-							onInput: (t) => qt(e, t.target.value)
+							onInput: (t) => Jt(e, t.target.value)
 						}, null, 42, ze),
 						Z(e) ? (y(), f(l, {
 							key: 0,
 							text: Y(e) ?? "",
 							links: X(e)
 						}, null, 8, ["text", "links"])) : p("", !0),
-						B[e] ? (y(), m("span", Be, S(B[e]), 1)) : p("", !0)
+						V[e] ? (y(), m("span", Be, S(V[e]), 1)) : p("", !0)
 					], 64)) : j.value[e]?.secret ? (y(), m(u, { key: 4 }, [
 						h("label", {
 							class: "admin-settings__label",
 							for: `field-${e}`
 						}, [
 							g(S(J(e)) + " ", 1),
-							H(e) ? (y(), f(s, {
+							U(e) ? (y(), f(s, {
 								key: 0,
 								tone: "accent"
 							}, {
@@ -706,7 +710,7 @@ var be = {
 							})) : p("", !0)
 						], 8, Ve),
 						h("p", {
-							id: It(e),
+							id: Lt(e),
 							class: "admin-settings__secret-status"
 						}, [$(e) ? (y(), m(u, { key: 0 }, [_(s, {
 							tone: "warning",
@@ -714,13 +718,13 @@ var be = {
 						}, {
 							default: w(() => [...t[15] ||= [g("Will be removed", -1)]]),
 							_: 1
-						}), t[16] ||= h("span", { class: "admin-settings__secret-hint" }, " The stored value will be deleted when you save. Undo to keep it. ", -1)], 64)) : U(e) === null ? (y(), m("span", Ue, " This server did not report whether a value is stored. Type a new one to replace whatever is there; leave it blank to keep it. ")) : Pt(e) ? (y(), m(u, { key: 2 }, [_(s, {
+						}), t[16] ||= h("span", { class: "admin-settings__secret-hint" }, " The stored value will be deleted when you save. Undo to keep it. ", -1)], 64)) : Pt(e) === null ? (y(), m("span", Ue, " This server did not report whether a value is stored. Type a new one to replace whatever is there; leave it blank to keep it. ")) : Ft(e) ? (y(), m(u, { key: 2 }, [_(s, {
 							tone: "accent",
 							class: "admin-settings__secret-badge"
 						}, {
 							default: w(() => [...t[17] ||= [g("Configured", -1)]]),
 							_: 1
-						}), h("span", We, " A value is stored (" + S(Ft(e)) + " " + S(C(ce)(Ft(e), "character", "characters")) + "). It is never sent to your browser. Leave this blank to keep it, or type a new one to replace it. ", 1)], 64)) : (y(), m(u, { key: 3 }, [_(s, {
+						}), h("span", We, " A value is stored (" + S(It(e)) + " " + S(C(ce)(It(e), "character", "characters")) + "). It is never sent to your browser. Leave this blank to keep it, or type a new one to replace it. ", 1)], 64)) : (y(), m(u, { key: 3 }, [_(s, {
 							tone: "neutral",
 							class: "admin-settings__secret-badge"
 						}, {
@@ -731,28 +735,28 @@ var be = {
 							h("input", {
 								id: `field-${e}`,
 								class: "admin-settings__input",
-								type: I[e] ? "text" : "password",
+								type: L[e] ? "text" : "password",
 								autocomplete: "new-password",
 								"data-lpignore": "true",
 								"data-1p-ignore": "",
 								"data-bwignore": "",
 								"data-form-type": "other",
-								"aria-describedby": It(e),
-								placeholder: $(e) ? "Will be removed on save" : Pt(e) ? "Leave blank to keep the stored value" : `Enter ${J(e)}`,
-								value: R[e],
-								"aria-invalid": F.value[e] ? "true" : void 0,
+								"aria-describedby": Lt(e),
+								placeholder: $(e) ? "Will be removed on save" : Ft(e) ? "Leave blank to keep the stored value" : `Enter ${J(e)}`,
+								value: z[e],
+								"aria-invalid": I.value[e] ? "true" : void 0,
 								disabled: q(e) || $(e),
 								onInput: (t) => Q(e, t.target.value)
 							}, null, 40, Ke),
-							Xt(e) ? (y(), f(c, {
+							Zt(e) ? (y(), f(c, {
 								key: 0,
 								variant: "ghost",
 								size: "sm",
-								"left-icon": I[e] ? "eye-off" : "eye",
-								"aria-label": I[e] ? `Hide ${J(e)}` : `Show ${J(e)}`,
-								onClick: (t) => Yt(e)
+								"left-icon": L[e] ? "eye-off" : "eye",
+								"aria-label": L[e] ? `Hide ${J(e)}` : `Show ${J(e)}`,
+								onClick: (t) => Xt(e)
 							}, {
-								default: w(() => [g(S(I[e] ? "Hide" : "Show"), 1)]),
+								default: w(() => [g(S(L[e] ? "Hide" : "Show"), 1)]),
 								_: 2
 							}, 1032, [
 								"left-icon",
@@ -764,16 +768,16 @@ var be = {
 								variant: "ghost",
 								size: "sm",
 								"aria-label": `Keep the stored ${J(e)}`,
-								onClick: (t) => $t(e)
+								onClick: (t) => en(e)
 							}, {
 								default: w(() => [...t[20] ||= [g(" Undo ", -1)]]),
 								_: 1
-							}, 8, ["aria-label", "onClick"])) : Zt(e) ? (y(), f(c, {
+							}, 8, ["aria-label", "onClick"])) : Qt(e) ? (y(), f(c, {
 								key: 2,
 								variant: "ghost",
 								size: "sm",
 								"aria-label": `Remove the stored ${J(e)}`,
-								onClick: (t) => Qt(e)
+								onClick: (t) => $t(e)
 							}, {
 								default: w(() => [...t[21] ||= [g(" Remove ", -1)]]),
 								_: 1
@@ -790,7 +794,7 @@ var be = {
 							for: `field-${e}`
 						}, [
 							g(S(J(e)) + " ", 1),
-							H(e) ? (y(), f(s, {
+							U(e) ? (y(), f(s, {
 								key: 0,
 								tone: "accent"
 							}, {
@@ -811,8 +815,8 @@ var be = {
 							class: "admin-settings__input",
 							type: "text",
 							autocomplete: "off",
-							value: R[e],
-							"aria-invalid": F.value[e] ? "true" : void 0,
+							value: z[e],
+							"aria-invalid": I.value[e] ? "true" : void 0,
 							disabled: q(e),
 							onInput: (t) => Q(e, t.target.value)
 						}, null, 40, Je),
@@ -823,7 +827,7 @@ var be = {
 						}, null, 8, ["text", "links"])) : p("", !0)
 					], 64)),
 					wt(e) ? (y(), m("span", Ye, " Requires a server restart to take effect ")) : p("", !0),
-					F.value[e] ? (y(), m("span", Xe, S(F.value[e]), 1)) : p("", !0)
+					I.value[e] ? (y(), m("span", Xe, S(I.value[e]), 1)) : p("", !0)
 				]))), 128)), h("div", Ze, [yt.value.length > 0 ? (y(), m("p", Qe, S(C(ue)(yt.value.length, "change pending", "changes pending")) + ": " + S(bt.value.join(", ")), 1)) : p("", !0), _(c, {
 					type: "submit",
 					variant: "solid",
@@ -837,7 +841,7 @@ var be = {
 			], 64))
 		]));
 	}
-}), [["__scopeId", "data-v-ef245913"]]);
+}), [["__scopeId", "data-v-bc867747"]]);
 export { T as default };
 
-//# sourceMappingURL=SettingsPage-gE-sF8yq.js.map
+//# sourceMappingURL=SettingsPage-CzezLJO1.js.map

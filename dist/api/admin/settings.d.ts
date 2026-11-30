@@ -9,6 +9,16 @@ import type { ApiClient } from '../client';
  * Metadata for a single setting, providing UI hints like labels, help text,
  * validation bounds, enum options, and whether changing the value requires a
  * service restart.
+ *
+ * Per-entry contract (phlix-ui-admin-055): `label`/`helpText`/`group` are
+ * strings HERE because the {@link AdminSettingsApi.get} boundary coerces them —
+ * the server may send explicit JSON nulls for all three.
+ * AdminSettingsController::loadSchemaMeta() emits `$def['label'] ?? null` and
+ * friends (phlix-server origin/master
+ * src/Server/Http/Controllers/Admin/AdminSettingsController.php:314, :315,
+ * :320), so null is live wire, and the 'schema named nothing' value at this
+ * boundary is the empty string consumers already fall back on (`getLabel()`,
+ * `groupOf()` in SettingsPage.vue), never a null that a cast would hide.
  */
 export interface SettingMeta {
     label: string;
@@ -69,9 +79,11 @@ export interface SecretStatus {
  * {@link SETTINGS_SECRET_MASK}. `overridden` lists the keys whose value differs
  * from the env/config default (rendered with a "custom" badge). `types` maps
  * each key to its schema type (`bool` | `int` | `float` | `string`) so the UI
- * knows how to render + coerce. `meta` maps each key to its full metadata for
- * rendering help, labels, and validation hints. `secretStatus` is keyed by
- * secret key only and says whether each one is configured.
+ * knows how to render + coerce — only entries with an actual string value are
+ * kept. `meta` maps each key to its full metadata for rendering help, labels,
+ * and validation hints — normalized entry by entry (phlix-ui-admin-011).
+ * `secretStatus` is keyed by secret key only and says whether each one is
+ * configured.
  */
 export interface SettingsResponse {
     settings: Record<string, unknown>;
@@ -107,6 +119,11 @@ export declare class AdminSettingsApi {
     /**
      * `GET /api/v1/admin/settings` → unwraps
      * `{ data: { settings, overridden, types, meta, secretStatus } }`.
+     *
+     * `types` and `meta` are normalized PER ENTRY (phlix-ui-admin-011), the same
+     * discipline the sibling `secretStatus` already applied: server-shape drift
+     * (nulls, nested objects, non-strings) degrades to safe defaults instead of
+     * flowing through a container cast into typed consumers.
      *
      * A server too old to emit `secretStatus` yields `{}`, which the UI reads as
      * "unknown" rather than "not configured".

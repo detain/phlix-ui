@@ -60,7 +60,7 @@ import { t as Vn } from "./collections-BcQYfvpD.js";
 import { t as Hn } from "./history-CAG3hWe_.js";
 import { t as Un } from "./syncPlay-1ThKELet.js";
 import { n as Wn, r as Gn, t as Kn } from "./libraries-p47_0NP1.js";
-import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-tHN6iIHR.js";
+import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-D1LtSlB_.js";
 import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-CQ2h7Sf-.js";
 import { n as er, r as tr, t as nr } from "./maintenance-T7SndYnd.js";
 import { t as rr } from "./hubDashboard-Du4WQ4b8.js";
@@ -1910,7 +1910,7 @@ var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	path: "settings",
 	label: "Settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-gE-sF8yq.js")
+	component: () => import("./SettingsPage-CzezLJO1.js")
 }, xs = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",

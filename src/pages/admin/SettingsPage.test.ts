@@ -2358,3 +2358,75 @@ describe('Admin SettingsPage — wire-error survivor law', () => {
     w.unmount();
   });
 });
+
+// ── S-ui-admin-04 (phlix-ui-admin-011 + phlix-ui-admin-055) ─────────────────
+describe('Admin SettingsPage — drift-shaped wire (S-ui-admin-04)', () => {
+  /**
+   * AdminSettingsController::loadSchemaMeta()'s `?? null` shape for
+   * label/helpText/group (blob-verified at the step) reaching the page
+   * UNNORMALIZED is the finding-era crash path: `tabs` feeds m.group to
+   * humanizeGroup, and null.replace() throws — the whole tab bar failed to
+   * render. Post-cure the boundary coerces the nulls to '' and groupOf()
+   * buckets falsy groups under FALLBACK_GROUP ('other'), the same bucket
+   * fallbackMeta and the dirty-tab badges use.
+   */
+  function driftGetImpl() {
+    return vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/settings') {
+        return {
+          data: {
+            settings: { 'mystery.enabled': true },
+            overridden: [],
+            types: { 'mystery.enabled': 'bool' },
+            meta: {
+              'mystery.enabled': {
+                label: null,
+                helpText: null,
+                helpLinks: [],
+                tier: 'standard',
+                group: null,
+                enum: null,
+                enumLabels: null,
+                optionHelp: null,
+                minimum: null,
+                maximum: null,
+                default: false,
+                secret: false,
+                restart: false,
+              },
+            },
+            secretStatus: {},
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+  }
+
+  it('buckets a null-group key under the Other tab instead of throwing', async () => {
+    const { client } = makeClient({ getImpl: driftGetImpl() });
+    const w = mountPage(client);
+    await flushPromises();
+    const tabTexts = w.findAll('[role="tab"]').map((t) => t.text().trim());
+    expect(tabTexts).toContain('Other');
+    await selectTab(w, 'Other');
+    // Null label coerced at the boundary → getLabel's falsy fallback humanizes
+    // the key; the bool type renders the Switch.
+    expect(fieldSwitch(w, 'Enabled').props('modelValue')).toBe(true);
+    expect(w.text()).not.toContain('null');
+    w.unmount();
+  });
+
+  it('offers no help affordance for a null helpText', async () => {
+    const { client } = makeClient({ getImpl: driftGetImpl() });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Other');
+    // hasHelp('') is false — same falsy-presentation law the null would have
+    // had IF the tabs render had not thrown first (pinning the end state).
+    // Selector idiom copied from the existing help-disclosure pins (:1265).
+    expect(w.find('.phlix-help-text').exists()).toBe(false);
+    expect(w.text()).toContain('Enabled');
+    w.unmount();
+  });
+});
