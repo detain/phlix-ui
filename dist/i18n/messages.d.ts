@@ -473,7 +473,7 @@ export declare const DEFAULT_MESSAGES: {
         noPostersHint: string;
         runtimeMinutes: string;
     };
-    /** Reader chrome (BookReaderPage) — typography/colour affordance titles. */
+    /** Reader chrome (BookReaderPage) — typography/color affordance titles. */
     reader: {
         decreaseFont: string;
         increaseFont: string;
@@ -1075,7 +1075,7 @@ export type TranslateParams = Record<string, string | number>;
 /** The resolver returned by `createTranslator` / `useMessages().t`. */
 export type Translate = (key: MessageKey, params?: TranslateParams) => string;
 /**
- * Every plural message in this catalogue, derived from the catalogue itself
+ * Every plural message in this catalog, derived from the catalog itself
  * rather than listed by hand — a hand-maintained list would drift the moment a
  * plural message was added, and the drift would be silent. `messages.test.ts`
  * asserts this set is non-empty and that every member really does contain a `|`.

@@ -548,7 +548,7 @@ export const DEFAULT_MESSAGES = {
     noPostersHint: 'No poster alternatives were found for this item.',
     runtimeMinutes: '{minutes}m',
   },
-  /** Reader chrome (BookReaderPage) — typography/colour affordance titles. */
+  /** Reader chrome (BookReaderPage) — typography/color affordance titles. */
   reader: {
     decreaseFont: 'Decrease font size',
     increaseFont: 'Increase font size',
@@ -844,6 +844,11 @@ export const DEFAULT_MESSAGES = {
     // Appearance section titles + radiogroup labels
     theme: 'Theme',
     // TW-theme-persist disclosures — quiet inline hints, never toasts.
+    // DATED KEY HOLD — phlix-ui-once-055 (2026-11-30): the id below keeps the
+    // British spelling in its name (its value is already US-standard).
+    // Renaming it is breaking for consumer overrides and the bundle pins, so
+    // per the README release policy it rides the next MAJOR; no alias ships —
+    // an alias key would be new public API (no alias machinery exists here).
     themeCatalogueUnavailable: 'Theme catalog unavailable — showing the built-in themes.',
     themeSavedLocally: 'Saved on this device only — the server could not store it.',
     accent: 'Accent',
@@ -888,7 +893,7 @@ export const DEFAULT_MESSAGES = {
     tabSessions: 'Sessions',
     // DEPRECATED — the keys below belonged to the removed "Server" tab
     // (SettingsForm.vue). They are retained so a consumer that overrides them in
-    // its own message catalogue does not break; nothing renders them any more.
+    // its own message catalog does not break; nothing renders them any more.
     tabServer: 'Server',
     unsaved: 'Unsaved',
     saveGroup: 'Save {name}',
@@ -902,7 +907,7 @@ export const DEFAULT_MESSAGES = {
     // quality/subtitle-language names) deliberately stay inline-English —
     // operator/technical copy, matching the R6.5c decision to keep enum + admin
     // labels English. The server-SETTINGS page's labels now come from the
-    // server's schema `meta` block, not from this catalogue; the admin.*
+    // server's schema `meta` block, not from this catalog; the admin.*
     // keys above are the transcoding page's own chrome, which this catalog
     // does render (TranscodingSettingsPage.vue).
   },
@@ -1219,7 +1224,7 @@ export type Translate = (key: MessageKey, params?: TranslateParams) => string;
 const PARAM_PATTERN = /\{(\w+)\}/g;
 
 /**
- * Every plural message in this catalogue, derived from the catalogue itself
+ * Every plural message in this catalog, derived from the catalog itself
  * rather than listed by hand — a hand-maintained list would drift the moment a
  * plural message was added, and the drift would be silent. `messages.test.ts`
  * asserts this set is non-empty and that every member really does contain a `|`.

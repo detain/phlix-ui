@@ -1,3 +1,28 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-41)
+
+### Changed
+
+- The spelling standard is now declared: US English, the dominant voice of
+  this catalog and of the `@phlix/contracts` wording it mirrors (finding
+  phlix-ui-once-055). The README "Spelling standard" paragraph states it; the
+  five British-influenced comment/doc sites in `src/i18n/messages.ts`
+  (`typography/colour` and the three `catalogue` notes) and the one README
+  prose hit are forward-fixed to `color`/`catalog`. No shipped value text
+  moved — the en values were already US-spelled, so nothing runtime-visible
+  changes and the locale bundles stay byte-identical (a French -ogue form is
+  correct French, not contamination). The one British-spelled key id,
+  `settings.themeCatalogueUnavailable`, is a DATED KEY HOLD, not a fix: the
+  rename is breaking for consumer overrides and the bundle equality pins, so
+  per the S-ui-once-09 release policy it rides the next MAJOR, annotated at
+  its definition. No deprecated alias ships — an alias key would be new
+  public API and would rotate the whole locale-pin/census roster for a
+  spelling; the key-grep census in the acceptance shows the single dated
+  hold as the sanctioned outcome. `src/i18n/spelling-standard.test.ts` is the
+  new teeth (the parity gate guards structure, not prose): it convicts any
+  reintroduced British spelling in the catalog source, values, or README,
+  pins the declaration, and holds the British-key census at exactly the one
+  annotated exception.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-25)
 
 ### Fixed

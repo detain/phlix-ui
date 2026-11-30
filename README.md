@@ -337,7 +337,7 @@ before mount. If you mount `PhlixApp.vue` yourself, call it first.
 
 **Which theme wins.** Before login the device's stored choice always wins over `defaultTheme` (which
 only seeds a first-time visitor). Once per login, `useThemeSyncStore` reads
-`GET /api/v1/users/me/settings`; a server theme that is known here (built-in or in the catalogue) and
+`GET /api/v1/users/me/settings`; a server theme that is known here (built-in or in the catalog) and
 differs from the local one silently replaces it (server-wins, so a choice made on another device follows
 the account). Any failure on that path degrades to local-only, and later picks are saved back to the
 server (debounced).
@@ -496,6 +496,19 @@ downloads` form, mirrored by the inflected locales, with `ja` collapsing to one 
    Latin-script, add its diacriticals class to `LATIN_SPECS`, and set any
    brand/cognate values that legitimately equal English in `UNTRANSLATED_OK`.
 5. `npm run lint && npm run typecheck && npx vitest run src/i18n`.
+
+**Spelling standard.** English strings in this package — catalog values, keys, code
+comments, and docs — follow **US spelling**, the dominant voice of this catalog and of
+the `@phlix/contracts` wording it mirrors; the review finding phlix-ui-once-055 pattern
+of mixed -ogue/-og and -our/-or endings is retired by forward-fix (comments and values
+only — no shipped value text changed). Exactly one dated-hold exception is allowed by
+policy: the key id `settings.themeCatalogueUnavailable`, whose British spelling sits in
+the identifier (the camelCase id is not word-bounded prose) while its value is already
+US; renaming it is breaking for consumer overrides and bundle pins, so per the release
+policy above it ships with the next MAJOR, annotated at its definition in
+`src/i18n/messages.ts`. `src/i18n/spelling-standard.test.ts` pins the standard on both
+files — non-English locale prose is exempt (a French -ogue form in `fr.ts` is
+correct French, not contamination).
 
 ### Error catalog (`src/i18n/errors.ts`) — deliberately NOT in `DEFAULT_MESSAGES`
 
