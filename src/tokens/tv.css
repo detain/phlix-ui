@@ -53,3 +53,36 @@
     0 0 0 3px var(--accent, #f5a524),
     0 0 0 5px rgba(0, 0, 0, 0.6);
 }
+
+/* ============================================================================
+   phlix-ui-shell-056 / S-ui-shell-34 — safe-area metric tokens (DELIBERATE
+   deviation from the `[data-tv]`-only law stated in this file's header).
+
+   Why they live HERE: src/tokens/index.ts is a 16-line side-effect TypeScript
+   importer (`import '@phlix/tokens/style.css'; import './tv.css';`) — it CANNOT
+   carry a :root block; the raw @phlix/tokens package is outside this repo's
+   change lock, and a new src file is forbidden by the step. tv.css is the one
+   repo-owned stylesheet already on the global-token path (imported by
+   index.ts, bundled into the published style.css), so it is the token layer.
+
+   Why the deviation is safe: these are INERT METRICS, not a TV flag. The
+   header's "everything under [data-tv]" rule exists so TV-mode *sizing* never
+   leaks to non-TV users; a `--safe-area-*` var describes the DEVICE edge
+   (notch/overscan), not a mode — declaring it globally is the whole point.
+   On every viewport without a cutout (or without `viewport-fit=cover`)
+   env() resolves to 0px, so the vars hold 0px and consumers compute
+   byte-identical layouts.
+
+   Consumers (src/app/AppLayout.vue chrome) use the belt-and-braces form
+   `var(--safe-area-X, env(safe-area-inset-X, 0px))`, so every rule stays
+   CORRECT even when this stylesheet is not loaded (e.g. a consumer importing
+   only Player CSS). Pinned token-declaration-membership + rule-text regex in
+   AppLayout.test.ts (jsdom computes env() to empty — the p21 SearchPage
+   precedent: assert the CSS text, not computed layout).
+   ============================================================================ */
+:root {
+  --safe-area-top:    env(safe-area-inset-top, 0px);      /* 0px fallback */
+  --safe-area-right:  env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left:   env(safe-area-inset-left, 0px);
+}

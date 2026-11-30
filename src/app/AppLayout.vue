@@ -72,18 +72,42 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
 </template>
 
 <style scoped>
+/* phlix-ui-shell-050 / S-ui-shell-34 — `dvh` tracks the mobile dynamic viewport,
+   so the shell measures the FULL height once browser chrome collapses instead
+   of the smaller initial one (the 100vh reading under mobile chrome left the
+   footer + bottom chrome under-cut). The `@supports` block below is the
+   fallback for engines without `dvh`.
+
+   S232 law (Player.vue theater-mode comment): the fallback is NOT written as a
+   duplicate-property pair (`min-height: 100vh; min-height: 100dvh;`) — the
+   production minifier (lightningcss, via Vite) COLLAPSES duplicate declarations,
+   so the vh line would be deleted from `dist/style.css` and never ship.
+   `@supports not (height: 100dvh)` survives minification; DO NOT "tidy" it back
+   into a pair. Pinned by AppLayout.test.ts against BOTH this source and the
+   built stylesheet. */
 .shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
+}
+@supports not (height: 100dvh) {
+  .shell {
+    min-height: 100vh;
+  }
 }
 
 /* Skip-to-content link — off-screen until focused, then slides in above the
-   sticky bar. Stays in the DOM (focusable + AT-reachable) at all times. */
+   sticky bar. Stays in the DOM (focusable + AT-reachable) at all times.
+   phlix-ui-shell-056 / S-ui-shell-34 — offset by the safe-area insets so a
+   notch / punch-hole / overscan edge never covers the revealed link. Each use
+   is `var(--safe-area-*, env(safe-area-inset-*, 0px))`: the token layer
+   (src/tokens/tv.css :root) declares the vars, and the inline env() fallback
+   keeps this rule CORRECT WITHOUT the token stylesheet (belt-and-braces, same
+   form as the Player controls edge). */
 .shell__skip {
   position: fixed;
-  top: var(--space-3);
-  left: var(--space-3);
+  top: calc(var(--space-3) + var(--safe-area-top, env(safe-area-inset-top, 0px)));
+  left: calc(var(--space-3) + var(--safe-area-left, env(safe-area-inset-left, 0px)));
   z-index: 100;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
@@ -92,7 +116,13 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
   font-weight: var(--font-bold);
   font-size: var(--text-sm);
   box-shadow: var(--shadow-3);
-  transform: translateY(-150%);
+  /* Hidden state — phlix-ui-shell-056 safety: the old `-150%` relied on `top`
+     being a small fixed 12px (150% of the link's height cleared 100% + 12px).
+     Now that `top` carries the safe-area inset, a fixed percentage can leave a
+     sliver ON screen when the inset exceeds half the link's height (notched
+     phones). Compute the exact clearance instead: own height + the full top
+     offset, same var(--token, env(fallback)) form as `top` above. */
+  transform: translateY(calc(-100% - var(--space-3) - var(--safe-area-top, env(safe-area-inset-top, 0px))));
   transition: transform var(--dur-base) var(--ease-out);
 }
 /* `:focus` (not `:focus-visible`) is the skip-link convention: it must reveal
@@ -109,10 +139,20 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
   outline: none;
 }
 
-/* Glass marquee bar — sticky, blurred, faint amber top edge. */
+/* Glass marquee bar — sticky, blurred, faint amber top edge.
+   phlix-ui-shell-056 / S-ui-shell-34 — under `viewport-fit=cover` the bar sits at
+   the physical viewport top and a notch/punch-hole would cover the brand row.
+   The fix is padding, not a sticky-top offset: `top: 0` keeps the glass panel
+   bleeding under the cutout (the iOS-correct look — the blur owns the notch
+   strip) while `padding-top` parks the CONTENT below the safe area. Sticky
+   `top: inset` would instead leave the row under-cut at rest (sticky never
+   moves an element in-flow) and double-shift it once pinned. Token-with-
+   env-fallback form (see `.shell__skip`); `is-hidden`'s `-100%` needs no
+   change — the bar's own box now includes the inset strip, so it clears whole. */
 .shell__bar {
   position: sticky;
   top: 0;
+  padding-top: var(--safe-area-top, env(safe-area-inset-top, 0px));
   z-index: 50;
   background: var(--surface-glass-strong);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
@@ -141,6 +181,10 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
   align-items: center;
   gap: var(--space-5);
   padding: var(--space-3) var(--space-5);
+  /* phlix-ui-shell-056 — the bar row's inline edges clear landscape cutouts /
+     rounded-corner overscan. `padding-inline` follows the shorthand above and
+     wins the inline axis only (the block-axis var(--space-3) padding stands). */
+  padding-inline: calc(var(--space-5) + var(--safe-area-left, env(safe-area-inset-left, 0px))) calc(var(--space-5) + var(--safe-area-right, env(safe-area-inset-right, 0px)));
 }
 .shell__brand {
   display: inline-flex;
@@ -182,11 +226,17 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
   max-width: none;
   margin: 0 auto;
   padding: var(--space-6) var(--space-5);
+  /* phlix-ui-shell-056 — route content keeps the same inline safe-area clearance
+     as the bar row (landscape cutouts cover page edges under the gutter). */
+  padding-inline: calc(var(--space-5) + var(--safe-area-left, env(safe-area-inset-left, 0px))) calc(var(--space-5) + var(--safe-area-right, env(safe-area-inset-right, 0px)));
 }
 .shell__footer {
   position: relative;
   z-index: 1;
   padding: var(--space-5);
+  /* phlix-ui-shell-056 — home-indicator / bottom overscan never eats the footer
+     row: block-end padding absorbs the inset on top of the gutter. */
+  padding-bottom: calc(var(--space-5) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   text-align: center;
   color: var(--text-subtle);
   font-size: var(--text-sm);

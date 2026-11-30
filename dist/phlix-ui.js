@@ -237,7 +237,7 @@ var si = { class: "shell" }, ci = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-f8e6b4a5"]]), gi = ["aria-label", "title"], _i = /*#__PURE__*/ x(/* @__PURE__ */ W({
+}), [["__scopeId", "data-v-96192378"]]), gi = ["aria-label", "title"], _i = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "ThemeToggle",
 	setup(e) {
 		let n = C(), { t: r } = h(), i = Tr(Zr, null), a = [

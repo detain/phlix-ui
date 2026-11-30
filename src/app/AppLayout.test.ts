@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { readBuiltCss } from '../test/builtCss';
+import { supportsBlockBodies, scopedRuleBodies } from '../test/builtCss';
 import AppLayout from './AppLayout.vue';
 import AppBackdrop from '../components/AppBackdrop.vue';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
@@ -179,5 +180,107 @@ describe('AppLayout — full-bleed (`shell--flush`) CSS is gated + non-leaking (
     // The DEFAULT main still carries its `var(--space-6) var(--space-5)` gutter in
     // the scoped block — the flush rule only overrides it under the flag.
     expect(src).toMatch(/\.shell__main\s*\{[\s\S]*?padding:\s*var\(--space-6\)\s+var\(--space-5\);/);
+  });
+});
+
+describe('AppLayout — dvh ordering + safe-area chrome (S-ui-shell-34)', () => {
+  // phlix-ui-shell-050: the shell measured the mobile INITIAL viewport (100vh),
+  // so browser-chrome collapse left the footer + bottom chrome under-cut. Fix:
+  // `min-height: 100dvh` with the vh fallback in an @supports block.
+  // phlix-ui-shell-056: no safe-area tokens existed; shell chrome (skip link,
+  // bar row, page gutters, footer) could sit under a notch / punch-hole /
+  // home-indicator / overscan edge. Fix: `--safe-area-*` token declarations in
+  // the repo token layer (src/tokens/tv.css :root) consumed through the belt-
+  // and-braces form `var(--safe-area-X, env(safe-area-inset-X, 0px))` so each
+  // rule is correct even without the token stylesheet loaded.
+  //
+  // jsdom computes env() to empty and never applies an SFC <style>, so these
+  // are text-pins over the source CSS + membership/rule assertions over the
+  // BUILT stylesheet (the S232 doctrine above, p21 SearchPage precedent):
+  // source-only regex is blind to the build, and a duplicate-declaration pair
+  // is invisible to the source but fatal in the artifact (lightningcss
+  // collapses it, silently deleting the vh fallback — see the Player theater-
+  // mode comment; the pair form is therefore BANNED here and pinned against).
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Strip /* */ comments first: the source carries the BANNED pair form inside
+  // the rationale comments themselves (the `100vh; 100dvh` example), which
+  // would otherwise satisfy a naive regex.
+  const cssSrc = readFileSync(join(here, './AppLayout.vue'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const tokensSrc = readFileSync(join(here, '../tokens/tv.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const built = readBuiltCss('style.css');
+
+  it('the shell height is `100dvh` with the `100vh` fallback ONLY in an @supports block (shell-050, S232-safe form)', () => {
+    // Exactly one of each declaration survives comment-stripping — a duplicate-
+    // pair (both in one rule) is the shape the S232 minifier-erase bug produced.
+    expect((cssSrc.match(/min-height:\s*100dvh;/g) || []).length).toBe(1);
+    expect((cssSrc.match(/min-height:\s*100vh;/g) || []).length).toBe(1);
+    // The vh line is the @supports arm's sole declaration (not a bare override
+    // that dvh-capable engines would still evaluate after the dvh line).
+    expect(cssSrc).toMatch(/@supports not \(height: 100dvh\)\s*\{\s*\.shell\s*\{\s*min-height: 100vh;\s*\}\s*\}/);
+  });
+
+  it('BOTH arms ship in the built stylesheet: scoped `.shell` carries `100dvh` and a `not (height:100dvh)` block carries the `100vh` fallback (shell-050, S232)', () => {
+    const shellBodies = scopedRuleBodies(built, '.shell');
+    expect(shellBodies.length, 'the shell rule must reach the built stylesheet').toBeGreaterThanOrEqual(2);
+    const dvhArms = shellBodies.filter((b) => b.includes('min-height:100dvh'));
+    const vhArms = shellBodies.filter((b) => b.includes('min-height:100vh'));
+    expect(dvhArms.length, 'the dvh primary must ship').toBe(1);
+    expect(vhArms.length, 'the vh fallback must ship').toBe(1);
+    // Pair-collapse tripwire: if a future edit re-introduces the duplicate pair,
+    // lightningcss collapses it and ONE body carries both lines (and the @supports
+    // arm below disappears). Either way the artifact must never hold both at once.
+    for (const b of shellBodies) {
+      expect(b.includes('min-height:100vh') && b.includes('min-height:100dvh'), 'no rule body may hold both units').toBe(false);
+    }
+    expect(supportsBlockBodies(built, 'not (height:100dvh)', '.shell').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('the token layer declares the four `--safe-area-*` vars with 0px fallbacks (shell-056)', () => {
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      expect(
+        tokensSrc,
+        `tv.css :root must declare --safe-area-${side} from env(safe-area-inset-${side})`,
+      ).toMatch(new RegExp(`--safe-area-${side}:\\s*env\\(safe-area-inset-${side},\\s*0px\\)`));
+    }
+  });
+
+  it('every chrome consumption uses the belt form — token WITH its own env() fallback (shell-056)', () => {
+    // The counts are the consumer census: top x3 (skip-link rest, skip-link
+    // hide-transform, bar padding-top), left x3 (skip-link, bar row, route
+    // content), right x2 (bar row, route content), bottom x1 (footer).
+    const belt = (side: string) => `var(--safe-area-${side}, env(safe-area-inset-${side}, 0px))`;
+    const count = (needle: string) => (cssSrc.split(needle).length - 1);
+    expect(count(belt('top'))).toBe(3);
+    expect(count(belt('left'))).toBe(3);
+    expect(count(belt('right'))).toBe(2);
+    expect(count(belt('bottom'))).toBe(1);
+    // Anti-ungirded law: no bare env(safe-area-inset-*) may appear OUTSIDE the
+    // belt form (a raw-env consumer silently loses its token-layer indirection).
+    const envTotal = (cssSrc.match(/env\(safe-area-inset-(top|right|bottom|left), 0px\)/g) || []).length;
+    expect(envTotal, 'every env() inset use must be the belt form’s fallback half').toBe(9);
+    // The skip-link hide clearance is exact (own height + gutter + inset), not
+    // the old fixed -150% which could leave a sliver when the inset was large.
+    expect(cssSrc).toMatch(/\.shell__skip\s*\{[\s\S]*?transform:\s*translateY\(calc\(-100% - var\(--space-3\) - var\(--safe-area-top, env\(safe-area-inset-top, 0px\)\)\)\);/);
+    expect(cssSrc).not.toMatch(/translateY\(-150%\)/);
+  });
+
+  it('the built stylesheet carries the token block AND the belted consumers (shell-056, S232)', () => {
+    // Membership proof on the artifact (minifier may normalize whitespace
+    // inside env()/var() — assert each token by its declaration head, and each
+    // consumer via its scoped rule body, not a full-line literal).
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      expect(built, `--safe-area-${side} must ship`).toMatch(
+        new RegExp(`--safe-area-${side}:\\s*env\\(safe-area-inset-${side},\\s*0px\\)`),
+      );
+    }
+    const footer = scopedRuleBodies(built, '.shell__footer');
+    expect(footer.some((b) => /padding-bottom:calc\(var\(--space-5\) \+ var\(--safe-area-bottom,/.test(b)), 'footer inset clearance must ship').toBe(true);
+    const bar = scopedRuleBodies(built, '.shell__bar');
+    expect(bar.some((b) => /padding-top:var\(--safe-area-top,/.test(b)), 'bar inset strip must ship').toBe(true);
+    const inner = scopedRuleBodies(built, '.shell__inner');
+    expect(inner.some((b) => /padding-inline:calc\(var\(--space-5\) \+ var\(--safe-area-left,/.test(b)), 'bar row inline clearance must ship').toBe(true);
+    const skip = scopedRuleBodies(built, '.shell__skip');
+    expect(skip.some((b) => /top:calc\(var\(--space-3\) \+ var\(--safe-area-top,/.test(b)), 'skip-link inset top must ship').toBe(true);
   });
 });
