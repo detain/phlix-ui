@@ -543,6 +543,10 @@ async function loadSectionData(tab: TabValue): Promise<void> {
 }
 
 function handleTabChange(tab: string): void {
+  // phlix-ui-pages-034 — Tabs' emit contract types this payload
+  // `string` (Tabs.vue:50), so the boundary parses it: a value outside
+  // TabValue is refused before anything is touched, not widened.
+  if (!(['schedules', 'tags', 'streamLimits'] as const).includes(tab as TabValue)) return;
   activeTab.value = tab as TabValue;
   void loadSectionData(tab as TabValue);
 }

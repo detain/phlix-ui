@@ -1491,7 +1491,7 @@ function Ro(e) {
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-BkyGjIN_.js")
+			component: () => import("./ParentalControlsPage-D-BCbYb4.js")
 		},
 		{
 			path: `${t}/profiles`,

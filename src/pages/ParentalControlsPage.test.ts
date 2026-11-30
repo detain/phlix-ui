@@ -1530,6 +1530,46 @@ describe('ParentalControlsPage — tab switching loads the matching section', ()
     expect(findBtn(w, 'Create schedule')).toBeUndefined();
     expect(findBtn(w, 'Add tag')).toBeTruthy();
   });
+
+  /**
+   * phlix-ui-pages-034 — `handleTabChange` is bound to Tabs'
+   * `update:modelValue`, whose contract payload is `string`
+   * (`Tabs.vue:50`). An out-of-contract value used to widen silently:
+   * `activeTab.value = tab as TabValue` wrote it, the strip rendered a
+   * panel that is no `TABS` entry, and `loadSectionData`'s switch
+   * matched no case — a wrong UI over a null request trail. The guard
+   * now parses the boundary: the value is refused before anything is
+   * touched. It is driven by calling the handler directly because the
+   * real Tabs can never emit an off-list value — the unchecked cast
+   * was the hole, so the pin must target the handler.
+   */
+  it('refuses an out-of-contract tab value without moving state or firing a section load', async () => {
+    const { client, get } = makeClient();
+    const w = await mountPage(client);
+    const vm = w.vm as unknown as {
+      activeTab: string;
+      handleTabChange: (tab: string) => void;
+    };
+    const urls = () => get.mock.calls.map((c) => c[0]);
+    expect(vm.activeTab).toBe('schedules');
+    expect(urls()).toEqual([PROFILE_URL, SCHEDULES_URL]);
+
+    vm.handleTabChange('no-such-section');
+    await flushPromises();
+
+    // the ref stays, no request fires, the panel is the schedules panel
+    expect(vm.activeTab).toBe('schedules');
+    expect(urls()).toEqual([PROFILE_URL, SCHEDULES_URL]);
+    expect(findBtn(w, 'Create schedule')).toBeTruthy();
+    expect(findBtn(w, 'Add tag')).toBeUndefined();
+
+    // non-vacuity: a contractual value still passes all the way through
+    vm.handleTabChange('tags');
+    await flushPromises();
+    expect(vm.activeTab).toBe('tags');
+    expect(urls()).toEqual([PROFILE_URL, SCHEDULES_URL, TAGS_URL]);
+    w.unmount();
+  });
 });
 
 /* ══════════════════════════════════════════════════════════════════════════ */

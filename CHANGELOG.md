@@ -1,3 +1,22 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-51)
+
+### Fixed
+
+- `handleTabChange` now parses the tab value at the boundary
+  (phlix-ui-pages-034): Tabs' `update:modelValue` contract types its
+  payload `string` (`Tabs.vue:50`), and the handler widened it with two
+  unchecked `as TabValue` casts — an out-of-contract value silently
+  no-oped `loadSectionData`'s switch while `activeTab` wrote through and
+  the strip rendered a panel that is no `TABS` entry. A guard clause
+  rejects any value outside `TabValue` before state is touched (the ref
+  stays, the panel stays, no section load fires); valid values take the
+  identical path as before. The existing cast lines are byte-preserved —
+  the fix is one inserted guard. One new pin drives the handler directly
+  (the real Tabs cannot emit an off-list value, so the cast was the hole)
+  and asserts the refusal state-wise, request-wise and panel-wise, then
+  proves non-vacuity by passing a contractual value through the same
+  handler.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-27)
 
 ### Fixed

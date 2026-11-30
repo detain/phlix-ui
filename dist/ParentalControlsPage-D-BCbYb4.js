@@ -300,7 +300,11 @@ var _e = { class: "parental-page" }, ve = { class: "parental-page__head" }, ye =
 			}
 		}
 		function Ft(e) {
-			j.value = e, Pt(e);
+			[
+				"schedules",
+				"tags",
+				"streamLimits"
+			].includes(e) && (j.value = e, Pt(e));
 		}
 		function It(e) {
 			z.value = e;
@@ -712,7 +716,7 @@ var _e = { class: "parental-page" }, ve = { class: "parental-page__head" }, ye =
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-c046d05c"]]);
+}), [["__scopeId", "data-v-1e3773c9"]]);
 export { S as default };
 
-//# sourceMappingURL=ParentalControlsPage-BkyGjIN_.js.map
+//# sourceMappingURL=ParentalControlsPage-D-BCbYb4.js.map
