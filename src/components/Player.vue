@@ -1526,7 +1526,8 @@ let fadeTimer: ReturnType<typeof setInterval> | null = null;
 let fadingOut = false;
 
 /**
- * Sleep timer expire handler — fade out volume over ~3 seconds, then pause.
+ * Sleep timer expire handler — fade out volume over ~1 second (0.05 steps every
+ * 50ms from full volume), then pause.
  * Replaces a hard pause for a gentler user experience.
  *
  * S-ui-player-31: the duck lives on the ELEMENT only; the store keeps the

@@ -3334,49 +3334,88 @@ describe('Player — fade timer ownership (UI-1.7)', () => {
   // onBeforeUnmount clears it if component unmounts mid-fade, and fadeOutAndPause
   // clears any existing timer before starting a new one. These tests verify that
   // unmounting mid-fade does NOT leave an interval mutating a detached element.
+  //
+  // S-ui-once-07 (phlix-ui-once-013/014): the originals rode real clocks — the
+  // unmount test awaited 1.2s and asserted NOTHING (vacuous), and the idempotency
+  // test finished with ~16-20% headroom under load (flake by design). Both now
+  // drive vi.useFakeTimers(): the fade is 0.05/50ms and fake time is exact, and
+  // each test asserts the ELEMENT-SIDE mutation counts, so a leaked interval
+  // cannot pass. The global afterEach restores real timers.
+
+  /** Wrap the stub's element `volume` accessor with a write counter — the
+   *  observable that proves no interval callback mutates a detached element. */
+  function countVolumeWrites(video: HTMLVideoElement): () => number {
+    const desc = Object.getOwnPropertyDescriptor(video, 'volume')!;
+    let writes = 0;
+    Object.defineProperty(video, 'volume', {
+      configurable: true,
+      get: desc.get,
+      set: (v: number) => {
+        writes += 1;
+        (desc.set as (val: number) => void)(v);
+      },
+    });
+    return () => writes;
+  }
 
   it('clears the fade timer on unmount so no interval runs against a detached element', async () => {
-    const { w } = mountPlayer();
-    // Start a fade — this sets up a setInterval that would fade volume over ~1s.
+    vi.useFakeTimers();
+    const { w, video, state } = mountPlayer();
     // fadeOutAndPause is a <script setup> binding (not exposed via defineExpose),
     // so it is reachable on the runtime vm but not on the typed public instance.
-    (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause();
-    await nextTick();
-    // Unmount while fade is in progress — onBeforeUnmount should clear the fade timer.
-    // The critical invariant: after unmount, no interval callback should run
-    // against the now-detached element. We verify this by ensuring unmount doesn't
-    // throw (onBeforeUnmount runs and cleans up properly) and that we can wait
-    // for a time long enough for any missed callback to have fired, without error.
+    const fade = (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause;
+    const volumeWrites = countVolumeWrites(video);
+    const pauseMock = video.pause as unknown as ReturnType<typeof vi.fn>;
+
+    // Start a fade and run it PART WAY: 0.05/50ms for 300ms ⇒ six ducking
+    // writes, element volume 1.0 -> 0.7. The counter also pins that nothing
+    // else in mount/first-tick touched the element volume.
+    fade();
+    vi.advanceTimersByTime(300);
+    expect(volumeWrites()).toBe(6);
+    expect(state.volume).toBeCloseTo(0.7, 5);
+    expect(pauseMock).not.toHaveBeenCalled();
+
+    // Unmount mid-fade — onBeforeUnmount must clear the interval.
     expect(() => w.unmount()).not.toThrow();
-    // If the timer wasn't cleared, the callback would continue running.
-    // By waiting here we give any uncancelled callback a chance to fire.
-    // If cleanup failed, this would manifest as an error in subsequent tests.
-    await new Promise((r) => setTimeout(r, 1200));
+
+    // Advance WELL PAST where the fade would have completed (full fade ≈1s):
+    // with the clear in place the detached element is frozen exactly as it
+    // was at unmount. Without it, the leaked callback keeps ducking volume
+    // (more writes, driven to 0) and completes (v.pause()) — this is the
+    // tooth that made the old 1.2s-asserts-nothing test vacuous.
+    vi.advanceTimersByTime(2000);
+    expect(volumeWrites()).toBe(6);
+    expect(state.volume).toBeCloseTo(0.7, 5);
+    expect(pauseMock).not.toHaveBeenCalled();
   });
 
   it('fadeOutAndPause clears any pre-existing timer before starting a new one (idempotent)', async () => {
+    vi.useFakeTimers();
     const { w, video, state } = mountPlayer();
     const fade = (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause;
     // video.pause was replaced with a vi.fn() in stubVideo() but is typed as the
     // native HTMLVideoElement['pause'] (() => void), so reach .mock through a cast.
     const pauseMock = video.pause as unknown as ReturnType<typeof vi.fn>;
-    // Start first fade — this creates an interval
+
+    // First fade, advanced deterministically half way: 1.0 -> 0.5 in ten
+    // exact 50ms ticks (the old test waited a real 200ms and merely hoped).
     fade();
-    await nextTick();
-    // Wait a short time for the fade to progress
-    await new Promise((r) => setTimeout(r, 200));
-    const volumeAfterPartialFirstFade = state.volume;
-    expect(volumeAfterPartialFirstFade).toBeLessThan(1);
-    const pauseCountBeforeSecond = pauseMock.mock.calls.length;
-    // Start second fade BEFORE the first one completes
-    // This MUST clear the first timer before starting a new one
+    vi.advanceTimersByTime(500);
+    expect(state.volume).toBeLessThan(1);
+    expect(state.volume).toBeCloseTo(0.5, 5);
+    expect(pauseMock).not.toHaveBeenCalled();
+
+    // Second fade WHILE the first is in progress — the pre-existing-timer
+    // clear must retire the first interval before the new one starts. If it
+    // didn't, both intervals tick the same element and BOTH reach the
+    // completion branch: v.pause() fires twice (the leaked-first-timer
+    // mutant), while the correct code pauses exactly once.
     fade();
-    await nextTick();
-    // Wait for the second fade to complete (~1 second from now)
-    await new Promise((r) => setTimeout(r, 1200));
-    // pause should have been called exactly once (from the second fade's completion)
-    // If the first timer wasn't cleared, we could get incorrect behavior
-    expect(pauseMock.mock.calls.length).toBe(pauseCountBeforeSecond + 1);
+    vi.advanceTimersByTime(1100); // restart fades 0.5 -> 0 in 500ms; + margin
+
+    expect(pauseMock).toHaveBeenCalledTimes(1);
+    expect(state.volume).toBe(0); // completed on the element, once
   });
 });
 
@@ -3389,14 +3428,16 @@ describe('Player — sleep fade keeps volume coherent (S-ui-player-31)', () => {
   // through the fade, and the next play must re-mirror it onto the element.
 
   it('resumed playback after a completed sleep fade re-mirrors the store volume (not silent)', async () => {
+    vi.useFakeTimers();
     const { w, video, state } = mountPlayer();
     const store = usePlayerStore();
     store.setVolume(0.8);
     await nextTick();
     expect(state.volume).toBeCloseTo(0.8); // in sync before the fade
     (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause();
-    // Real timers, per the fade-ownership tests above: 0.8 → 0 at 0.05/50ms ≈ 800ms.
-    await new Promise((r) => setTimeout(r, 1200));
+    // Fake timers, per the fade-ownership tests above (S-ui-once-07): 0.8 → 0
+    // at 0.05/50ms completes at 800ms exactly; 1100ms advances past it with margin.
+    vi.advanceTimersByTime(1100);
     expect(state.volume).toBe(0); // fade completed on the element…
     expect(store.volume).toBeCloseTo(0.8); // …while the user's store volume survives
     // Resume the way a browser does: play() fires the element's 'play' event
@@ -3410,12 +3451,13 @@ describe('Player — sleep fade keeps volume coherent (S-ui-player-31)', () => {
   });
 
   it('a volumechange fired BY THE FADE is not mirrored into the store (user volume survives)', async () => {
+    vi.useFakeTimers();
     const { w, video, state } = mountPlayer();
     const store = usePlayerStore();
     store.setVolume(0.8);
     await nextTick();
     (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause();
-    await new Promise((r) => setTimeout(r, 120)); // a couple of fade steps ran
+    vi.advanceTimersByTime(120); // two exact fade steps ran (0.8 → 0.6)
     expect(state.volume).toBeLessThan(0.8); // fade in progress on the element
     // In a real browser every programmatic v.volume write fires volumechange on
     // the element; the stub does not synthesize it, so dispatch the element-side

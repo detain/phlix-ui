@@ -1,3 +1,28 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-07)
+
+### Fixed
+
+- `fadeOutAndPause` docblock prose truth (phlix-ui-once-013/014 sibling): the
+  sleep-timer fade was documented as running "~3 seconds"; the shipped step is
+  0.05 every 50ms, so a full-volume fade completes in ~1 second. Comment-only —
+  behavior untouched.
+
+### Test
+
+- UI-1.7 fade-timer ownership tests rewritten on `vi.useFakeTimers()` with real
+  teeth (phlix-ui-once-013: the unmount test awaited a real 1.2s and asserted
+  nothing — vacuous; phlix-ui-once-014: the idempotency test rode real clocks
+  with ~16-20% headroom — flake by design). The unmount test now counts
+  element volume-setter writes and asserts the detached element stays frozen
+  after advancing fake time well past fade completion (mutant: stripping the
+  `onBeforeUnmount` clearInterval reddens it by name); the idempotency test
+  advances two overlapping fades deterministically and asserts `pause()` fires
+  exactly once (mutant: stripping the pre-existing-timer clear reddens it by
+  name — the leaked first timer completes 18 times, not once). The sibling
+  S-ui-player-31 fade-coherence tests moved to fake timers with their
+  store-coherence assertions byte-identical; zero real-clock waits >=200ms
+  remain in the fade family.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-player-32)
 
 ### Fixed

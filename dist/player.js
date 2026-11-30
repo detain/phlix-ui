@@ -13190,7 +13190,7 @@ var wg = { class: "player__stage" }, Tg = ["src", "poster"], Eg = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-e5ea5ab8"]]), f_ = "1.0.3", p_ = ["aria-label"], m_ = ["src", "poster"], h_ = { class: "mini__body" }, g_ = { class: "mini__title" }, __ = { class: "mini__controls" }, v_ = ["aria-label"], y_ = ["aria-label", "aria-pressed"], b_ = ["aria-label"], x_ = ["aria-label"], S_ = {
+}), [["__scopeId", "data-v-9fb55c6d"]]), f_ = "1.0.3", p_ = ["aria-label"], m_ = ["src", "poster"], h_ = { class: "mini__body" }, g_ = { class: "mini__title" }, __ = { class: "mini__controls" }, v_ = ["aria-label"], y_ = ["aria-label", "aria-pressed"], b_ = ["aria-label"], x_ = ["aria-label"], S_ = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, C_ = /*#__PURE__*/ X(/* @__PURE__ */ d({

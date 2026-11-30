@@ -1431,7 +1431,7 @@ function Ro(e) {
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-B82LLdXR.js")
+			component: () => import("./PlayerPage-CCN4f2Ss.js")
 		},
 		{
 			path: `${t}/login`,
