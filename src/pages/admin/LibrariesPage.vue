@@ -180,12 +180,39 @@ const SCAN_TYPE_LABELS: Record<ScanJobType, string> = {
 };
 
 /**
+ * True only for keys the label map itself owns. The map IS the whitelist —
+ * `Record<ScanJobType, string>` is exhaustive by construction, so a member added
+ * to `SCAN_JOB_TYPES` without a label is already a compile error. `Object.hasOwn`
+ * also rejects inherited keys: the old `type as ScanJobType` indexing resolved
+ * `toString` / `constructor` to the object's FUNCTIONS, which the raw fallback
+ * never saw (phlix-ui-admin-035, S-ui-admin-05).
+ */
+function isScanJobType(value: string): value is ScanJobType {
+  return Object.hasOwn(SCAN_TYPE_LABELS, value);
+}
+
+/**
  * Label a scan-job type. Falls back to the raw server value so a member added to
  * the ENUM before this UI knows about it still renders SOMETHING rather than a
  * blank cell — the failure mode S129 exists to remove.
  */
 function scanTypeLabel(type: string): string {
-  return SCAN_TYPE_LABELS[type as ScanJobType] ?? type;
+  return isScanJobType(type) ? SCAN_TYPE_LABELS[type] : type;
+}
+
+/**
+ * Set the create-form type only when the emitted value names a `LIBRARY_TYPES`
+ * member — the same whitelist idiom `openEdit` already uses. The old
+ * `String(v) as LibraryType` cast stored any emitted string into the typed ref,
+ * so a garbage emission could ride the create POST as a bogus type
+ * (phlix-ui-admin-035 / S-ui-admin-05).
+ */
+function selectLibraryType(value: unknown): void {
+  const next = String(value);
+  const known = LIBRARY_TYPES.find((t) => t === next);
+  if (known) {
+    type.value = known;
+  }
 }
 
 /**
@@ -1300,7 +1327,7 @@ onBeforeUnmount(() => {
             :model-value="type"
             :options="typeOptions"
             label="Type"
-            @update:model-value="(v) => (type = String(v) as LibraryType)"
+            @update:model-value="selectLibraryType"
           />
           <span v-if="editing" class="admin-libraries__hint-text">Type cannot be changed.</span>
         </div>

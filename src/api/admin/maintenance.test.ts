@@ -173,6 +173,42 @@ describe('parseJob', () => {
   });
 });
 
+describe('parseJob — status whitelist [S-ui-admin-05 / phlix-ui-admin-013]', () => {
+  it('passes every recognised maintenance_jobs.status member through unchanged', () => {
+    for (const status of ['queued', 'running', 'completed', 'failed'] as const) {
+      const job = parseJob({ ...rawJob, status });
+      expect(job).not.toBeNull();
+      expect(job!.status).toBe(status);
+    }
+  });
+
+  it('returns null for an unrecognised status string (wire drift)', () => {
+    // Before the whitelist this row was cast into the union and reached the
+    // callers' switches as a value with no arm — the defect of phlix-ui-admin-013.
+    expect(parseJob({ ...rawJob, status: 'cancelled' })).toBeNull();
+  });
+
+  it('returns null for prototype-key statuses that pass `typeof status === "string"`', () => {
+    expect(parseJob({ ...rawJob, status: 'toString' })).toBeNull();
+    expect(parseJob({ ...rawJob, status: 'constructor' })).toBeNull();
+  });
+
+  it('listJobs drops an unknown-status row and keeps a known one', async () => {
+    const { api, get } = makeClient({
+      get: {
+        success: true,
+        data: [
+          { ...rawJob, id: 'ok-1', status: 'running' },
+          { ...rawJob, id: 'bad-1', status: 'suspended' },
+        ],
+      },
+    });
+    const jobs = await api.listJobs();
+    expect(paths(get)).toEqual(['/api/v1/admin/maintenance/jobs']);
+    expect(jobs.map((j) => j.id)).toEqual(['ok-1']);
+  });
+});
+
 describe('AdminMaintenanceApi — queued POSTs', () => {
   it('storageSnapshot POSTs exactly its own path and reads created:true', async () => {
     const { api, post } = makeClient({

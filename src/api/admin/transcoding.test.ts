@@ -162,7 +162,7 @@ describe('AdminTranscodingApi', () => {
       expect(settings.tone_map_mode).toBe('libplacebo');
     });
 
-    it('passes through invalid tone_map_mode without validation (no enum enforcement at runtime)', async () => {
+    it('degrades invalid tone_map_mode to none (whitelist-then-cast, S-ui-admin-05)', async () => {
       const { fetch } = makeFetch([
         {
           status: 200,
@@ -179,8 +179,10 @@ describe('AdminTranscodingApi', () => {
 
       const settings = await api.getToneMapping();
 
-      // The implementation just casts, no runtime validation - invalid values pass through
-      expect(settings.tone_map_mode).toBe('invalid_mode');
+      // Inverted by S-ui-admin-05 (phlix-ui-admin-013): the old body pinned the
+      // defect — a bare `as` cast handed any string through typed as the union.
+      // A non-member now degrades to 'none', the same posture as a missing one.
+      expect(settings.tone_map_mode).toBe('none');
     });
 
     it('handles prefer_hdr_output as non-boolean truthy value', async () => {
@@ -223,6 +225,52 @@ describe('AdminTranscodingApi', () => {
       const settings = await api.getToneMapping();
 
       expect(settings.tone_map_mode).toBe('none');
+    });
+
+    it('degrades a non-string tone_map_mode (e.g. a number) to none', async () => {
+      // phlix-ui-admin-013: the old `as …?? 'none'` chain only caught nullish
+      // values — 7 is neither null nor undefined, so it was cast into the union.
+      const { fetch } = makeFetch([
+        {
+          status: 200,
+          body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: 7 } },
+        },
+      ]);
+      const api = makeTestClient(fetch);
+
+      const settings = await api.getToneMapping();
+
+      expect(settings.tone_map_mode).toBe('none');
+    });
+
+    it('degrades a case-mismatched mode string to none (whitelist is exact)', async () => {
+      const { fetch } = makeFetch([
+        {
+          status: 200,
+          body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: 'ZSCALE' } },
+        },
+      ]);
+      const api = makeTestClient(fetch);
+
+      const settings = await api.getToneMapping();
+
+      expect(settings.tone_map_mode).toBe('none');
+    });
+
+    it('keeps recognised members verbatim (happy path unchanged by the whitelist)', async () => {
+      for (const mode of ['none', 'zscale', 'libplacebo'] as const) {
+        const { fetch } = makeFetch([
+          {
+            status: 200,
+            body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: mode } },
+          },
+        ]);
+        const api = makeTestClient(fetch);
+
+        const settings = await api.getToneMapping();
+
+        expect(settings.tone_map_mode).toBe(mode);
+      }
     });
   });
 

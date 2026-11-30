@@ -41,6 +41,25 @@ export interface ToneMappingSettings {
 }
 
 /**
+ * The wire vocabulary of `tone_map_mode`, tied to the {@link ToneMappingSettings}
+ * union by exhaustive `Record` — adding a union member without a key here is a
+ * compile error, so the whitelist can never silently lag the type (S-ui-admin-05).
+ * The three literals mirror the server's documented modes: the
+ * `'none', 'zscale', 'libplacebo'` vocabulary in `src/Config/HwAccelConfig.php`
+ * and the `zscale` / `libplacebo` match arms in
+ * `src/Media/Transcoding/FfmpegRunner.php`.
+ */
+const TONE_MAP_MODE_MEMBERS: Record<ToneMappingSettings['tone_map_mode'], true> = {
+  none: true,
+  zscale: true,
+  libplacebo: true,
+};
+
+function isToneMapMode(value: unknown): value is ToneMappingSettings['tone_map_mode'] {
+  return typeof value === 'string' && Object.hasOwn(TONE_MAP_MODE_MEMBERS, value);
+}
+
+/**
  * AdminTranscodingApi (P6) — typed wrapper over the admin transcoding endpoints
  * (`/api/v1/admin/transcoding/*`), covering hardware accelerator detection and
  * HDR tone-mapping configuration.
@@ -102,11 +121,11 @@ export class AdminTranscodingApi {
       success: boolean;
       data: Partial<ToneMappingSettings>;
     }>('/api/v1/admin/transcoding/tone-mapping');
+    const mode = response.data?.tone_map_mode;
     return {
       prefer_hdr_output:
         response.data?.prefer_hdr_output === true,
-      tone_map_mode:
-        (response.data?.tone_map_mode as ToneMappingSettings['tone_map_mode']) ?? 'none',
+      tone_map_mode: isToneMapMode(mode) ? mode : 'none',
     };
   }
 

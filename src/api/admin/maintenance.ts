@@ -60,6 +60,24 @@ export type MaintenanceTaskMode = 'sync' | 'queued';
 export type MaintenanceJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 
 /**
+ * The members of {@link MaintenanceJobStatus} as an exhaustive `Record` — adding
+ * a union member without a key here is a compile error, so the whitelist can
+ * never silently lag the type (S-ui-admin-05). The four literals mirror the
+ * server's `maintenance_jobs.status` ENUM (`'queued', 'running', 'completed',
+ * 'failed'` in `migrations/098_maintenance_jobs.sql`).
+ */
+const JOB_STATUS_MEMBERS: Record<MaintenanceJobStatus, true> = {
+  queued: true,
+  running: true,
+  completed: true,
+  failed: true,
+};
+
+function isMaintenanceJobStatus(value: string): value is MaintenanceJobStatus {
+  return Object.hasOwn(JOB_STATUS_MEMBERS, value);
+}
+
+/**
  * The exact endpoint paths, exported so both the page and its tests name them
  * from one place. Two of these share the `reap-` prefix and a third shares the
  * `…/jobs` prefix with the jobs collection — every assertion against them must
@@ -163,7 +181,12 @@ export interface CleanupOrphanedStatsInput {
 /**
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
- * produce a poll loop against `undefined`.
+ * produce a poll loop against `undefined`. `status` counts as present only when
+ * it names a {@link MaintenanceJobStatus} member: an unrecognised string (wire
+ * drift, or a prototype key like `toString` that passes `typeof`) degrades to
+ * `null` with the same posture as the other malformed rows, and the callers'
+ * switches never receive a value outside the union (S-ui-admin-05 replaced the
+ * raw `as` cast with this whitelist).
  */
 export function parseJob(raw: unknown): MaintenanceJob | null {
   if (!isRecord(raw)) {
@@ -175,10 +198,13 @@ export function parseJob(raw: unknown): MaintenanceJob | null {
   if (typeof id !== 'string' || id === '' || typeof task !== 'string' || typeof status !== 'string') {
     return null;
   }
+  if (!isMaintenanceJobStatus(status)) {
+    return null;
+  }
   return {
     id,
     task,
-    status: status as MaintenanceJobStatus,
+    status,
     params: isRecord(raw['params']) ? raw['params'] : {},
     result: isRecord(raw['result']) ? raw['result'] : null,
     error: typeof raw['error'] === 'string' ? raw['error'] : null,

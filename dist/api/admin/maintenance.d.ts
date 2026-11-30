@@ -138,7 +138,12 @@ export interface CleanupOrphanedStatsInput {
 /**
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
- * produce a poll loop against `undefined`.
+ * produce a poll loop against `undefined`. `status` counts as present only when
+ * it names a {@link MaintenanceJobStatus} member: an unrecognised string (wire
+ * drift, or a prototype key like `toString` that passes `typeof`) degrades to
+ * `null` with the same posture as the other malformed rows, and the callers'
+ * switches never receive a value outside the union (S-ui-admin-05 replaced the
+ * raw `as` cast with this whitelist).
  */
 export declare function parseJob(raw: unknown): MaintenanceJob | null;
 /** AdminMaintenanceApi — see the module docblock for the two-mode contract. */

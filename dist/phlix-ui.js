@@ -62,7 +62,7 @@ import { t as Un } from "./syncPlay-1ThKELet.js";
 import { n as Wn, r as Gn, t as Kn } from "./libraries-p47_0NP1.js";
 import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-tHN6iIHR.js";
 import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-CQ2h7Sf-.js";
-import { n as er, r as tr, t as nr } from "./maintenance-DhDoTPtS.js";
+import { n as er, r as tr, t as nr } from "./maintenance-T7SndYnd.js";
 import { t as rr } from "./hubDashboard-Du4WQ4b8.js";
 import { n as ir, t as ar } from "./media-query-D7hrCu8r.js";
 import { t as or } from "./LoginForm-CmUeVVSn.js";
@@ -1851,7 +1851,7 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "libraries",
 	label: "Libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-jgKkEDrB.js")
+	component: () => import("./LibrariesPage-B_MiZlln.js")
 }, ss = {
 	name: "admin-duplicates",
 	path: "duplicates",
@@ -1869,13 +1869,13 @@ var Mo = /*#__PURE__*/ b(/* @__PURE__ */ W({
 	path: "tasks",
 	label: "Tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-Dhrv9CTv.js")
+	component: () => import("./TasksPage-DvZ6gTOa.js")
 }, us = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "Transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-ChNyeosw.js")
+	component: () => import("./TranscodingSettingsPage-BmgLhOw8.js")
 }, ds = {
 	name: "admin-settings",
 	path: "settings",

@@ -8,6 +8,15 @@ var n = [
 	"cleanup-orphaned-stats",
 	"dedupe-paths"
 ], r = {
+	queued: !0,
+	running: !0,
+	completed: !0,
+	failed: !0
+};
+function i(e) {
+	return Object.hasOwn(r, e);
+}
+var a = {
 	tasks: "/api/v1/admin/maintenance/tasks",
 	jobs: "/api/v1/admin/maintenance/jobs",
 	storageSnapshot: "/api/v1/admin/maintenance/storage-snapshot",
@@ -16,13 +25,13 @@ var n = [
 	cleanupOrphanedStats: "/api/v1/admin/maintenance/cleanup-orphaned-stats",
 	dedupePaths: "/api/v1/admin/maintenance/dedupe-paths"
 };
-function i(t) {
+function o(t) {
 	if (!e(t)) return null;
-	let n = t.id, r = t.task, i = t.status;
-	return typeof n != "string" || n === "" || typeof r != "string" || typeof i != "string" ? null : {
+	let n = t.id, r = t.task, a = t.status;
+	return typeof n != "string" || n === "" || typeof r != "string" || typeof a != "string" || !i(a) ? null : {
 		id: n,
 		task: r,
-		status: i,
+		status: a,
 		params: e(t.params) ? t.params : {},
 		result: e(t.result) ? t.result : null,
 		error: typeof t.error == "string" ? t.error : null,
@@ -32,41 +41,41 @@ function i(t) {
 		completed_at: typeof t.completed_at == "string" ? t.completed_at : null
 	};
 }
-function a(t, n) {
-	let r = e(t) ? t : {}, a = e(r.data) ? r.data : {};
+function s(t, n) {
+	let r = e(t) ? t : {}, i = e(r.data) ? r.data : {};
 	return {
 		task: typeof r.task == "string" && r.task !== "" ? r.task : n,
 		created: r.created === !0,
-		job: i(a.job)
+		job: o(i.job)
 	};
 }
-var o = class {
+var c = class {
 	constructor(e) {
 		t(this, "client", void 0), this.client = e;
 	}
 	async listTasks(e) {
-		let t = await this.client.get(r.tasks, void 0, e);
+		let t = await this.client.get(a.tasks, void 0, e);
 		return Array.isArray(t?.data) ? t.data : [];
 	}
 	async listJobs(e = {}, t) {
 		let n = {};
 		typeof e.limit == "number" && (n.limit = String(e.limit)), e.task && (n.task = e.task);
-		let a = await this.client.get(r.jobs, Object.keys(n).length > 0 ? n : void 0, t);
-		return (Array.isArray(a?.data) ? a.data : []).map(i).filter((e) => e !== null);
+		let r = await this.client.get(a.jobs, Object.keys(n).length > 0 ? n : void 0, t);
+		return (Array.isArray(r?.data) ? r.data : []).map(o).filter((e) => e !== null);
 	}
 	async getJob(t, n) {
-		let a = await this.client.get(`${r.jobs}/${encodeURIComponent(t)}`, void 0, n);
-		return i(e(a) ? a.data : null);
+		let r = await this.client.get(`${a.jobs}/${encodeURIComponent(t)}`, void 0, n);
+		return o(e(r) ? r.data : null);
 	}
 	async storageSnapshot() {
-		return a(await this.client.post(r.storageSnapshot, {}), "storage-snapshot");
+		return s(await this.client.post(a.storageSnapshot, {}), "storage-snapshot");
 	}
 	async dedupePaths(e = {}) {
 		let t = { apply: e.apply === !0 };
-		return typeof e.batch_size == "number" && (t.batch_size = e.batch_size), a(await this.client.post(r.dedupePaths, t), "dedupe-paths");
+		return typeof e.batch_size == "number" && (t.batch_size = e.batch_size), s(await this.client.post(a.dedupePaths, t), "dedupe-paths");
 	}
 	async reapScanJobs(e = {}) {
-		let t = await this.client.post(r.reapScanJobs, e), n = t?.data;
+		let t = await this.client.post(a.reapScanJobs, e), n = t?.data;
 		return {
 			task: t?.task ?? "reap-scan-jobs",
 			data: {
@@ -78,7 +87,7 @@ var o = class {
 		};
 	}
 	async reapTranscodeJobs(e = {}) {
-		let t = await this.client.post(r.reapTranscodeJobs, e), n = t?.data;
+		let t = await this.client.post(a.reapTranscodeJobs, e), n = t?.data;
 		return {
 			task: t?.task ?? "reap-transcode-jobs",
 			data: {
@@ -88,18 +97,18 @@ var o = class {
 		};
 	}
 	async cleanupOrphanedStats(t = {}) {
-		let n = await this.client.post(r.cleanupOrphanedStats, t), i = n?.data, a = i?.deleted;
+		let n = await this.client.post(a.cleanupOrphanedStats, t), r = n?.data, i = r?.deleted;
 		return {
 			task: n?.task ?? "cleanup-orphaned-stats",
 			data: {
-				deleted: e(a) ? a : {},
-				total: Number(i?.total ?? 0),
-				limit: Number(i?.limit ?? 0),
-				truncated: i?.truncated === !0
+				deleted: e(i) ? i : {},
+				total: Number(r?.total ?? 0),
+				limit: Number(r?.limit ?? 0),
+				truncated: r?.truncated === !0
 			}
 		};
 	}
 };
-export { r as n, n as r, o as t };
+export { a as n, n as r, c as t };
 
-//# sourceMappingURL=maintenance-DhDoTPtS.js.map
+//# sourceMappingURL=maintenance-T7SndYnd.js.map

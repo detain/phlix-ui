@@ -6,7 +6,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { setActivePinia, createPinia } from 'pinia';
 import { AdminLibrariesApi, LIBRARY_TYPES } from './libraries';
+import LibrariesPage from '../../pages/admin/LibrariesPage.vue';
+import Button from '../../components/ui/Button.vue';
+import Select from '../../components/ui/Select.vue';
 import type { ApiClient } from '../client';
 
 const sampleLibrary = {
@@ -310,5 +315,143 @@ describe('AdminLibrariesApi', () => {
     const { api, get } = makeApi({ get: () => ({ library: sampleLibrary }) });
     await api.get('a/b c');
     expect(get).toHaveBeenCalledWith('/api/v1/libraries/a%2Fb%20c');
+  });
+});
+
+/**
+ * Page-level pins for S-ui-admin-05 (phlix-ui-admin-035): the scan-history type
+ * label and the create-form type Select must whitelist before casting. Rides in
+ * this API file per the step's lock list — the three pins below mount the real
+ * page exactly as `src/pages/admin/LibrariesPage.test.ts` does.
+ */
+describe('LibrariesPage — whitelist-then-cast [S-ui-admin-05 / phlix-ui-admin-035]', () => {
+  const pageLib = { ...sampleLibrary };
+
+  function pageJob(overrides: Record<string, unknown> = {}) {
+    return {
+      ...sampleJob,
+      id: 'h-1',
+      type: 'scan',
+      status: 'completed',
+      completed_at: '2026-05-27T02:00:00Z',
+      ...overrides,
+    };
+  }
+
+  function mountPage() {
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [pageLib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') {
+        return { sources: ['tmdb', 'imdb', 'tvdb', 'fanart', 'local'] };
+      }
+      if (endpoint.endsWith('/scan-status')) return { scan_status: null };
+      if (endpoint.endsWith('/scan-history')) return { history: historyRows };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(async () => ({ job_id: 'j', status: 'queued', message: 'ok' })),
+      put: vi.fn(async () => ({ message: 'updated' })),
+      patch: vi.fn(),
+      delete: vi.fn(async () => ({ message: 'deleted' })),
+    } as unknown as ApiClient;
+    return mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 100000 },
+      attachTo: document.body,
+    }) as VueWrapper;
+  }
+
+  let historyRows: unknown[] = [];
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    historyRows = [];
+  });
+
+  /** Open the scan-history modal for the Movies row and return its panel. */
+  async function openHistory(w: VueWrapper): Promise<HTMLElement> {
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'History for Movies')!
+      .trigger('click');
+    await flushPromises();
+    const panels = document.querySelectorAll<HTMLElement>('.phlix-modal__panel');
+    return panels[panels.length - 1];
+  }
+
+  it('renders the label for a recognised scan type (happy path unchanged)', async () => {
+    historyRows = [pageJob({ id: 'h-known', type: 'media_assets' })];
+    const w = mountPage();
+    await flushPromises();
+    const panel = await openHistory(w);
+    expect(panel.querySelector('[data-testid="history-type-h-known"]')!.textContent!.trim()).toBe(
+      'Media assets',
+    );
+    w.unmount();
+  });
+
+  it('falls back to the raw string for an unknown future ENUM member (posture kept)', async () => {
+    historyRows = [pageJob({ id: 'h-future', type: 'reticulate_splines' })];
+    const w = mountPage();
+    await flushPromises();
+    const panel = await openHistory(w);
+    expect(panel.querySelector('[data-testid="history-type-h-future"]')!.textContent!.trim()).toBe(
+      'reticulate_splines',
+    );
+    w.unmount();
+  });
+
+  it('falls back to the raw string for prototype keys the old cast resolved to functions', async () => {
+    // phlix-ui-admin-035: `SCAN_TYPE_LABELS['toString' as ScanJobType]` returned
+    // the inherited FUNCTION (truthy), so the ?? fallback never fired and the
+    // cell rendered function source. The own-key whitelist now routes it to the
+    // documented raw-string fallback.
+    historyRows = [pageJob({ id: 'h-proto', type: 'toString' })];
+    const w = mountPage();
+    await flushPromises();
+    const panel = await openHistory(w);
+    expect(panel.querySelector('[data-testid="history-type-h-proto"]')!.textContent!.trim()).toBe(
+      'toString',
+    );
+    w.unmount();
+  });
+
+  it('create-form Select: a known member updates the typed ref', async () => {
+    const w = mountPage();
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.text().trim() === 'Add library')!
+      .trigger('click');
+    await flushPromises();
+    const select = w
+      .findAllComponents(Select)
+      .find((s) => s.props('label') === 'Type')!;
+    await select.vm.$emit('update:modelValue', 'music');
+    await flushPromises();
+    expect(select.props('modelValue')).toBe('music');
+    w.unmount();
+  });
+
+  it('create-form Select: a garbage emission cannot poison the typed ref', async () => {
+    // The old handler was `String(v) as LibraryType` — anything emitted landed
+    // in the ref and rode the next create POST as a bogus type.
+    const w = mountPage();
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.text().trim() === 'Add library')!
+      .trigger('click');
+    await flushPromises();
+    const select = w
+      .findAllComponents(Select)
+      .find((s) => s.props('label') === 'Type')!;
+    await select.vm.$emit('update:modelValue', 'quantum');
+    await flushPromises();
+    expect(select.props('modelValue')).toBe('movie'); // rejected; default stands
+    await select.vm.$emit('update:modelValue', 'audiobook');
+    await flushPromises();
+    expect(select.props('modelValue')).toBe('audiobook'); // known member still lands
+    w.unmount();
   });
 });
