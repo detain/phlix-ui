@@ -3,6 +3,14 @@
  * endpoint, tile choice hitting the REAL switch endpoint, busy/disabled
  * in-flight behavior, and the gate-closing contract (AC-1 / AC-3 / AC-4).
  *
+ * S-ui-once-04 (phlix-ui-once-006): non-active picks now pass the PIN ceremony
+ * before the switch verb exists on the wire. The existing switch-era tests keep
+ * their meaning by driving the ceremony to 200 first (VERIFY routes below);
+ * new tests pin the ceremony contract itself: wrong-PIN 403 shows the mismatch
+ * word and BLOCKS entry (no /switch call), 409 profile.no_pin routes to the
+ * set-PIN surface, cancel returns to the picker without switching, and the
+ * active tile needs no ceremony (it is already the inside of the gate).
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
@@ -10,6 +18,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { createRouter, createMemoryHistory } from 'vue-router';
+import type { Router } from 'vue-router';
 import WhoIsWatching from './WhoIsWatching.vue';
 import { useProfileStore } from '../stores/useProfileStore';
 import { isRoute } from '../test/route-match';
@@ -51,23 +61,82 @@ function switchBody(profileId: string | null, token: string) {
 const LIST = (u: string, m: string): boolean => m === 'GET' && isRoute(u, '/api/v1/profiles');
 const SWITCH = (id: string) => (u: string, m: string): boolean =>
   m === 'POST' && isRoute(u, `/api/v1/profiles/${id}/switch`);
+const VERIFY = (id: string) => (u: string, m: string): boolean =>
+  m === 'POST' && isRoute(u, `/api/v1/profiles/${id}/pin/verify`);
 
-function stub(routes: Array<{ match: (u: string, m: string) => boolean; handle: () => Response | Promise<Response> }>) {  const calls: Array<{ url: string; method: string }> = [];
+function stub(routes: Array<{ match: (u: string, m: string) => boolean; handle: (init?: { body?: string }) => Response | Promise<Response> }>) {  const calls: Array<{ url: string; method: string }> = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: unknown, init?: { method?: string }) => {
+    vi.fn(async (url: unknown, init?: { method?: string; body?: string }) => {
       const u = String(url);
       const m = (init?.method ?? 'GET').toUpperCase();
       calls.push({ url: u, method: m });
-      for (const r of routes) if (r.match(u, m)) return r.handle();
+      for (const r of routes) if (r.match(u, m)) return r.handle(init);
       throw new Error(`unstubbed ${m} ${u}`);
     }),
   );
   return calls;
 }
 
-function mountScreen() {
-  return mount(WhoIsWatching, { global: { plugins: [createPinia()] } });
+function makeRouter(): Router {
+  const stub = { template: '<div />' };
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/app', component: stub },
+      { path: '/app/parental', name: 'parental', component: stub },
+      { path: '/:rest(.*)*', component: stub },
+    ],
+  });
+}
+
+function mountScreen(router?: Router) {
+  return mount(WhoIsWatching, {
+    global: { plugins: router ? [createPinia(), router] : [createPinia()] },
+  });
+}
+
+/* --- S-ui-once-04 ceremony drivers (Modal teleports to body) --- */
+
+function promptInput(): HTMLInputElement {
+  const el = document.querySelector<HTMLInputElement>('[data-testid="pin-prompt-input"]');
+  if (!el) throw new Error('PIN prompt input not in the document');
+  return el;
+}
+
+function promptOpen(): boolean {
+  return document.querySelector('[data-testid="pin-prompt-input"]') !== null;
+}
+
+async function submitPin(pin: string): Promise<void> {
+  const input = promptInput();
+  input.value = pin;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await flushPromises();
+  // Drive submission the same way a user does: click the form's submit button.
+  // (A raw form.dispatchEvent(submit) on the teleported form does not reach the
+  // component handler in these jsdom mounts — the standalone PinPrompt suite
+  // proved the click path.)
+  const submit = document.querySelector<HTMLButtonElement>(
+    '.pin-prompt button[type="submit"], .pin-prompt button button[type="submit"]',
+  );
+  if (!submit) throw new Error('PIN prompt has no submit button');
+  submit.click();
+  await flushPromises();
+}
+
+async function clickPromptButton(label: string): Promise<void> {
+  const buttons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.pin-prompt button, .pin-prompt button button'),
+  );
+  const button = buttons.find((b) => b.textContent?.trim() === label);
+  if (!button) throw new Error(`PIN prompt has no visible ${label} button`);
+  button.click();
+  await flushPromises();
+}
+
+async function completeCeremony(pin = '1234'): Promise<void> {
+  await submitPin(pin);
 }
 
 beforeEach(() => {
@@ -75,10 +144,12 @@ beforeEach(() => {
   setActivePinia(createPinia());
   localStorage.setItem('access_token', 'AT');
   localStorage.setItem('refresh_token', 'RT');
+  document.body.innerHTML = '';
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  document.body.innerHTML = '';
 });
 
 describe('WhoIsWatching (S82)', () => {
@@ -145,9 +216,10 @@ describe('WhoIsWatching (S82)', () => {
     expect(w.find('[data-testid="whos-tile-p1"] .whos__avatar-initials').text()).toBe('AL');
   });
 
-  it('choosing a tile POSTs the real switch endpoint, adopts the token, and closes the gate', async () => {
+  it('choosing a tile runs the PIN ceremony, then POSTs the real switch endpoint, adopts the token, and closes the gate', async () => {
     const calls = stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
       { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT-KIDS')) },
     ]);
     const w = mountScreen();
@@ -157,16 +229,22 @@ describe('WhoIsWatching (S82)', () => {
 
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
+    // S-ui-once-04: the switch verb only fires after the ceremony verifies.
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    expect(promptOpen()).toBe(true);
+    await completeCeremony();
 
+    expect(calls.some((c) => VERIFY('p2')(c.url, c.method))).toBe(true);
     expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(true);
     expect(localStorage.getItem('access_token')).toBe('AT-KIDS');
     expect(store.activeProfileId).toBe('p2');
     expect(store.gateOpen).toBe(false); // a server-confirmed switch closes the screen
   });
 
-  it('a failed switch keeps the screen open and surfaces the server error', async () => {
+  it('a failed switch (after a verified PIN) keeps the screen open and surfaces the server error', async () => {
     stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
       { match: SWITCH('p2'), handle: () => jsonResponse({ message: 'that profile is gone' }, false, 404) },
     ]);
     const w = mountScreen();
@@ -174,6 +252,7 @@ describe('WhoIsWatching (S82)', () => {
     const store = useProfileStore();
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
+    await completeCeremony();
     expect(w.find('.whos__inline-error').text()).toContain('that profile is gone');
     expect(store.gateOpen).toBe(true); // never closes on a lie
     expect(localStorage.getItem('access_token')).toBe('AT'); // old token kept
@@ -187,6 +266,7 @@ describe('WhoIsWatching (S82)', () => {
     let release!: () => void;
     stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
       {
         match: SWITCH('p2'),
         handle: () =>
@@ -199,6 +279,7 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
+    await completeCeremony();
     const disabled = (id: string) =>
       (w.find(`[data-testid="whos-tile-${id}"]`).element as HTMLButtonElement).disabled;
     // In-flight tile busy: true at base too — accumulation guard.
@@ -219,6 +300,7 @@ describe('WhoIsWatching (S82)', () => {
     let release!: () => void;
     stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
       {
         match: SWITCH('p2'),
         handle: () =>
@@ -231,6 +313,7 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
+    await completeCeremony();
     // Same selector the focus walk uses (:56-58 of the component): at base the
     // blanket disable emptied it, so a mid-switch walk found nothing to focus.
     const focusable = w.element.querySelectorAll('.whos__tile:not([disabled])');
@@ -247,6 +330,7 @@ describe('WhoIsWatching (S82)', () => {
     let release!: () => void;
     const calls = stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
       {
         match: SWITCH('p2'),
         handle: () =>
@@ -259,6 +343,7 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
+    await completeCeremony();
     await w.find('[data-testid="whos-tile-p1"]').trigger('click');
     await flushPromises();
     expect(calls.some((c) => SWITCH('p1')(c.url, c.method))).toBe(false);
@@ -275,5 +360,138 @@ describe('WhoIsWatching (S82)', () => {
     expect(dialog.exists()).toBe(true);
     expect(dialog.attributes('aria-modal')).toBe('true');
     expect(dialog.attributes('aria-label')).toBe("Who’s watching?");
+  });
+});
+
+describe('WhoIsWatching PIN ceremony (S-ui-once-04 / phlix-ui-once-006)', () => {
+  it('choosing the ACTIVE profile needs no ceremony and no wire verb (store no-op closes the gate)', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p1"]').trigger('click');
+    await flushPromises();
+    expect(promptOpen()).toBe(false);
+    // switchTo() on the already-active profile is a documented client-side no-op
+    // (no POST at all); the ceremony must not run for it either.
+    expect(calls.some((c) => VERIFY('p1')(c.url, c.method))).toBe(false);
+    expect(calls.some((c) => SWITCH('p1')(c.url, c.method))).toBe(false);
+    expect(useProfileStore().gateOpen).toBe(false);
+  });
+
+  it('a non-active pick opens the PIN prompt BEFORE any switch verb reaches the wire', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
+      { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT2')) },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    expect(promptOpen()).toBe(true);
+    expect(document.body.textContent).toContain('Enter the PIN for “Kids” to continue.');
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    expect(calls.some((c) => VERIFY('p2')(c.url, c.method))).toBe(false);
+  });
+
+  it('wrong PIN shows the mismatch error and BLOCKS entry (no switch, prompt stays open for retry)', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      {
+        match: VERIFY('p2'),
+        handle: (init) =>
+          String(init?.body).includes('"0000"')
+            ? jsonResponse({ error: 'That PIN is not correct.', code: 'profile.pin_mismatch' }, false, 403)
+            : jsonResponse({ verified: true }),
+      },
+      { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT2')) },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+
+    await submitPin('0000');
+
+    const error = document.querySelector('[data-testid="pin-prompt-error"]');
+    expect(error).not.toBeNull();
+    expect(error?.textContent).toContain('That PIN is not correct.');
+    // Blocks entry: the ceremony never reaches the switch verb…
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    // …and the prompt stays open for a retry.
+    expect(promptOpen()).toBe(true);
+
+    // Retry arm: the good PIN still completes the ceremony end-to-end.
+    await completeCeremony('1234');
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(true);
+  });
+
+  it('409 profile.no_pin routes to the set-PIN surface instead of switching', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      {
+        match: VERIFY('p2'),
+        handle: () =>
+          jsonResponse({ error: 'This profile has no PIN configured to verify.', code: 'profile.no_pin' }, false, 409),
+      },
+      { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT2')) },
+    ]);
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountScreen(router);
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+
+    await submitPin('1234');
+
+    expect(push).toHaveBeenCalledWith({ name: 'parental', query: { profile: 'p2' } });
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    expect(promptOpen()).toBe(false);
+  });
+
+  it('cancel returns to the picker without switching', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
+      { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT2')) },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    expect(promptOpen()).toBe(true);
+
+    await clickPromptButton('Cancel');
+
+    expect(promptOpen()).toBe(false);
+    expect(calls.some((c) => VERIFY('p2')(c.url, c.method))).toBe(false);
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    expect(w.find('.whos__grid').exists()).toBe(true); // picker exactly where it was
+    expect(useProfileStore().gateOpen).toBe(true);
+  });
+
+  it('the 429 throttle shape answers with the server word and keeps the ceremony open', async () => {
+    const calls = stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      {
+        match: VERIFY('p2'),
+        handle: () => jsonResponse({ error: 'Too Many Requests', code: 'rate_limited' }, false, 429),
+      },
+      { match: SWITCH('p2'), handle: () => jsonResponse(switchBody('p2', 'AT2')) },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+
+    await submitPin('1234');
+
+    const error = document.querySelector('[data-testid="pin-prompt-error"]');
+    expect(error?.textContent).toContain('Too Many Requests');
+    expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
+    expect(promptOpen()).toBe(true);
   });
 });

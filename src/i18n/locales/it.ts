@@ -107,6 +107,10 @@ export const IT_MESSAGES = {
     avatarUploadFailed: 'Impossibile caricare l’avatar.',
     avatarRemoved: 'Avatar rimosso.',
     avatarRemoveFailed: 'Impossibile rimuovere l’avatar.',
+    pinTitle: 'Inserisci PIN',
+    pinHint: 'Inserisci il PIN di “{name}” per continuare.',
+    pinLabel: 'Codice PIN',
+    pinUnlock: 'Sblocca',
   },
   palette: {
     title: 'Riquadro comandi',

@@ -580,4 +580,65 @@ describe('useProfileStore', () => {
       expect(localStorage.getItem(ACTIVE_PROFILE_KEY)).toBeNull();
     });
   });
+
+  // S-ui-once-04 (phlix-ui-once-006) — the ceremony's outcome classifier over
+  // the real POST /profiles/{id}/pin/verify contract: 200 ok / 403 mismatch /
+  // 409 no-pin / 429 throttled / anything else a surfaced error.
+  describe('verifyPin() (S-ui-once-04)', () => {
+    const VERIFY = (id: string) => (u: string, m: string): boolean =>
+      m === 'POST' && isRoute(u, `/api/v1/profiles/${id}/pin/verify`);
+
+    it('POSTs the pin body and classifies a 200 as ok', async () => {
+      const calls = stub([{ match: VERIFY('p1'), handle: () => jsonResponse({ verified: true }) }]);
+      const store = useProfileStore();
+      const outcome = await store.verifyPin('p1', '1234');
+      expect(outcome).toEqual({ kind: 'ok' });
+      expect(calls.some((c) => VERIFY('p1')(c.url, c.method))).toBe(true);
+    });
+
+    it('classifies 403 profile.pin_mismatch as a mismatch carrying the server word', async () => {
+      stub([
+        {
+          match: VERIFY('p1'),
+          handle: () => jsonResponse({ error: 'That PIN is not correct.', code: 'profile.pin_mismatch' }, false, 403),
+        },
+      ]);
+      const store = useProfileStore();
+      const outcome = await store.verifyPin('p1', '0000');
+      expect(outcome.kind).toBe('mismatch');
+      expect((outcome as { message: string }).message).toContain('That PIN is not correct.');
+    });
+
+    it('classifies 409 profile.no_pin as no-pin (route-to-set-PIN signal)', async () => {
+      stub([
+        {
+          match: VERIFY('p1'),
+          handle: () =>
+            jsonResponse({ error: 'This profile has no PIN configured to verify.', code: 'profile.no_pin' }, false, 409),
+        },
+      ]);
+      const store = useProfileStore();
+      expect(await store.verifyPin('p1', '1234')).toEqual({ kind: 'no-pin' });
+    });
+
+    it('classifies the 429 throttle envelope as throttled, not error', async () => {
+      stub([
+        {
+          match: VERIFY('p1'),
+          handle: () => jsonResponse({ error: 'Too Many Requests', code: 'rate_limited' }, false, 429),
+        },
+      ]);
+      const store = useProfileStore();
+      const outcome = await store.verifyPin('p1', '1234');
+      expect(outcome.kind).toBe('throttled');
+      expect((outcome as { message: string }).message).toContain('Too Many Requests');
+    });
+
+    it('classifies a non-wire failure as a surfaced error', async () => {
+      stub([{ match: VERIFY('p1'), handle: () => jsonResponse({ error: 'boom' }, false, 500) }]);
+      const store = useProfileStore();
+      const outcome = await store.verifyPin('p1', '1234');
+      expect(outcome.kind).toBe('error');
+    });
+  });
 });

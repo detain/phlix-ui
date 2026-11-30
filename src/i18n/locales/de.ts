@@ -107,6 +107,10 @@ export const DE_MESSAGES = {
     avatarUploadFailed: 'Der Avatar konnte nicht hochgeladen werden.',
     avatarRemoved: 'Avatar entfernt.',
     avatarRemoveFailed: 'Der Avatar konnte nicht entfernt werden.',
+    pinTitle: 'PIN eingeben',
+    pinHint: 'Gib die PIN für „{name}“ ein, um fortzufahren.',
+    pinLabel: 'PIN-Code',
+    pinUnlock: 'Entsperren',
   },
   palette: {
     title: 'Befehlspalette',

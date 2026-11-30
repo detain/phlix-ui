@@ -133,6 +133,10 @@ export const DEFAULT_MESSAGES = {
     avatarUploadFailed: 'Couldn’t upload the avatar.',
     avatarRemoved: 'Avatar removed.',
     avatarRemoveFailed: 'Couldn’t remove the avatar.',
+    pinTitle: 'Enter PIN',
+    pinHint: 'Enter the PIN for “{name}” to continue.',
+    pinLabel: 'PIN',
+    pinUnlock: 'Unlock',
   },
   palette: {
     title: 'Command palette',

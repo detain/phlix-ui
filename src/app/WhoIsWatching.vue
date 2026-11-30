@@ -22,14 +22,29 @@
  * closing on a lie. The picker only ever closes on a switch the server accepted
  * (or an explicit "stay on the active profile" — the current session's row is
  * marked active so choosing it is the honest no-op the store documents).
+ *
+ * S-ui-once-04 (finding phlix-ui-once-006, 2026-11-30): choosing a NON-active
+ * tile now runs the PIN ceremony (`PinPrompt` → `POST /profiles/{id}/pin/verify`)
+ * BEFORE the switch; the verified outcome proceeds to `switchTo`, the
+ * `profile.no_pin` (409) outcome routes to the plan-named set-PIN surface
+ * (`{ name: 'parental', query: { profile: id } }`), and a wrong PIN (403) or the
+ * throttle shape (429) keeps the prompt open with the server's localized word.
+ * Read `useProfileStore.verifyPin`'s asymmetry docblock before trusting what
+ * this defends: the server's switch route does NOT check the PIN and the profile
+ * list carries no has-PIN flag, so the ceremony cannot be per-profile selective
+ * — it gates every non-active pick as a UX pre-step, exactly what finding
+ * phlix-ui-once-006 asked the client to wire.
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { useProfileStore } from '../stores/useProfileStore';
 import { useMessages } from '../composables/useMessages';
 import { useImageSrc } from '../composables/useImageSrc';
 import { useFocusTrap } from '../components/ui/useFocusTrap';
+import PinPrompt from '../components/profile/PinPrompt.vue';
 
 const profiles = useProfileStore();
+const router = useRouter();
 const { t } = useMessages();
 // S241 seam: `avatar_url` arrives as a ROOT-RELATIVE server path and must be
 // resolved against the media base (the hub renders it through the relay proxy).
@@ -43,6 +58,9 @@ const { imgSrc } = useImageSrc();
 // pretend otherwise.
 const rootEl = ref<HTMLElement | null>(null);
 const trapped = ref(true);
+// S-ui-once-04: when a PIN ceremony opens it mounts its own Modal trap ABOVE
+// this one; the CU-106 top-layer gate in useFocusTrap keys this trap silent
+// while the ceremony is live, so no hand-off bookkeeping is needed here.
 useFocusTrap(rootEl, trapped);
 
 // The trap's open-focus lands on the first tile it can find; once the grid
@@ -82,7 +100,38 @@ async function choose(id: string): Promise<void> {
   if (profiles.switchingId !== null) return;
   // Success flips `choiceMade` → the gate (`profiles.gateOpen`) closes itself.
   // A failed switch leaves the screen open with the error surfaced.
-  await profiles.switchTo(id);
+  if (id === profiles.activeProfileId) {
+    // The documented no-op path: choosing the row the session already runs
+    // needs no ceremony (nothing to protect — we are already inside it).
+    await profiles.switchTo(id);
+    return;
+  }
+  // S-ui-once-04: every other pick passes the PIN ceremony first. The list
+  // payload carries no has-PIN flag (see the store's verifyPin docblock), so
+  // the ceremony is not selective — it is the gate's pre-step for switching.
+  ceremonyFor.value = id;
+}
+
+/** The id currently in the PIN ceremony (null = no prompt open). */
+const ceremonyFor = ref<string | null>(null);
+const ceremonyName = computed(
+  () => profiles.profiles.find((profile) => profile.id === ceremonyFor.value)?.name ?? '',
+);
+
+async function onCeremonyVerified(): Promise<void> {
+  const id = ceremonyFor.value;
+  ceremonyFor.value = null;
+  if (id !== null) await profiles.switchTo(id);
+}
+
+function onCeremonyNoPin(): void {
+  const id = ceremonyFor.value;
+  ceremonyFor.value = null;
+  if (id === null) return;
+  // 409 `profile.no_pin` → the plan-named set-PIN surface. Which route the app
+  // already uses for per-profile parental settings is the honest destination:
+  // ParentalControlsPage reads `?profile=<id>`.
+  void router.push({ name: 'parental', query: { profile: id } });
 }
 </script>
 
@@ -137,6 +186,18 @@ async function choose(id: string): Promise<void> {
       <p v-if="profiles.error && profiles.loaded" class="whos__inline-error" role="alert">
         {{ profiles.error }}
       </p>
+
+      <!-- S-ui-once-04: the PIN ceremony (finding phlix-ui-once-006). Modal
+           teleports its own panel to body; while open its focus trap layers
+           above this gate's trap (CU-106 top-layer keys the outer one silent). -->
+      <PinPrompt
+        :model-value="ceremonyFor !== null"
+        :profile-id="ceremonyFor ?? ''"
+        :profile-name="ceremonyName"
+        @update:model-value="(open: boolean) => { if (!open) ceremonyFor = null; }"
+        @verified="onCeremonyVerified"
+        @no-pin="onCeremonyNoPin"
+      />
     </div>
   </div>
 </template>

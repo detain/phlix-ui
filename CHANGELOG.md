@@ -1,3 +1,41 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-04)
+
+### Added
+
+- Profile PIN entry ceremony wired (finding phlix-ui-once-006): the server
+  has verified `POST /api/v1/profiles/{id}/pin/verify` since its landing
+  (body `{pin}`, answers 200 `{verified:true}` / 403
+  `profile.pin_mismatch` / 409 `profile.no_pin` / 429 `rate_limited` with
+  `Retry-After`) while the client never called it — PINs were set but
+  decorative. `src/api/profiles.ts` is born as a thin typed `ProfilesApi`
+  seam over `ApiClient` (the profile-route home `AdminUsersApi` in
+  `src/api/admin/users.ts` is the admin lane's file; `client.ts` stays
+  untouched). `src/components/profile/PinPrompt.vue` is born on the
+  `ui/Modal` idiom: password-typed numeric input (maxlength 6, matching the
+  server's 4-or-6-digit policy), verifying busy state with no double-submit,
+  inline `role=alert` mismatch word that keeps the prompt open for retry,
+  throttle word, and a cancel that returns to the picker without switching.
+  `useProfileStore` gains `verifyPin` returning a classified
+  `PinVerifyOutcome` (`ok`/`mismatch`/`no-pin`/`throttled`/`error`) — the
+  server wire vocabulary supplies the displayed words, and no local attempt
+  counters exist anywhere: the DB-backed `rate_limiter.pin_verify` (5 per
+  300 s per profile) owns the throttle outright. `WhoIsWatching` runs the
+  ceremony ahead of `switchTo` for every non-active tile (the profile list
+  carries no has-PIN flag — `pin_hash` never leaves the server model — so
+  the ceremony cannot be selective and is not: it is UX pre-authorization),
+  switches only after a 200, and a 409 routes to the plan-named `parental`
+  surface with `?profile=<id>` instead of switching. Honest asymmetry,
+  recorded in the store docblock and the component header: the server's
+  `/switch` endpoint does not itself verify the PIN today, so this ceremony
+  defends the gate UX, not the wire — the 409 exists precisely because a
+  no-PIN profile passes a raw switch unchanged. i18n gains four keys
+  (`profiles.pinTitle`/`pinHint`/`pinLabel`/`pinUnlock`) mirrored natively in
+  all seven catalogs (guard-trio prose rotated to the measured 851-key
+  count); `PinPrompt.test.ts` is new and `useProfileStore.test.ts` /
+  `WhoIsWatching.test.ts` gain ceremony suites observed through the mocked
+  fetch (wrong PIN blocks entry, 409 routes, 200 proceeds).
+
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-03)
 
 ### Changed

@@ -124,6 +124,10 @@ export declare const DEFAULT_MESSAGES: {
         avatarUploadFailed: string;
         avatarRemoved: string;
         avatarRemoveFailed: string;
+        pinTitle: string;
+        pinHint: string;
+        pinLabel: string;
+        pinUnlock: string;
     };
     palette: {
         title: string;

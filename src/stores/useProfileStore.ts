@@ -32,8 +32,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { ApiClient } from '../api/client';
-import { errMessage } from '../api/errors';
+import { ApiError, errMessage } from '../api/errors';
 import { AdminUsersApi, type OwnProfile } from '../api/admin/users';
+import { ProfilesApi } from '../api/profiles';
 import { useApiBase } from '../composables/useApiBase';
 import { useAuthStore } from './useAuthStore';
 
@@ -106,6 +107,21 @@ function discardLegacyActiveProfileKey(): void {
   localStorage.removeItem(LEGACY_ACTIVE_PROFILE_KEY);
 }
 
+/**
+ * Outcome of the PIN ceremony's verify call (S-ui-once-04) — the server's
+ * wire arms plus a generic error, as a discriminated union so the prompt
+ * branches on `kind` without re-inspecting HTTP codes. `message` values are
+ * localized: the server's `{error, code}` envelope passes through
+ * `src/i18n/errors.ts` for `profile.pin_mismatch` / `rate_limited` before it
+ * ever reaches this type.
+ */
+export type PinVerifyOutcome =
+  | { kind: 'ok' }
+  | { kind: 'mismatch'; message: string }
+  | { kind: 'no-pin' }
+  | { kind: 'throttled'; message: string }
+  | { kind: 'error'; message: string };
+
 export const useProfileStore = defineStore('profile', () => {
   const auth = useAuthStore();
   // The APP'S own base (profiles are an AuthMiddleware surface of this app's
@@ -158,13 +174,18 @@ export const useProfileStore = defineStore('profile', () => {
   /**
    * Lazily-constructed, long-lived ApiClient (the `useUserItemDataStore`
    * convention — `setBaseUrl` in place instead of rebuilding), wrapped by the
-   * typed `AdminUsersApi` profile client.
+   * typed `AdminUsersApi` profile client. S-ui-once-04: the same lazy client
+   * also backs `ProfilesApi` (the PIN ceremony verb), so both wrappers share
+   * one connection layer.
    */
   let apiClient: ApiClient | null = null;
-  function api(base: string): AdminUsersApi {
+  function client(base: string): ApiClient {
     if (!apiClient) apiClient = new ApiClient({ baseUrl: base });
     else apiClient.setBaseUrl(base);
-    return new AdminUsersApi(apiClient);
+    return apiClient;
+  }
+  function api(base: string): AdminUsersApi {
+    return new AdminUsersApi(client(base));
   }
 
   // ---- derived state ----------------------------------------------------------
@@ -266,6 +287,43 @@ export const useProfileStore = defineStore('profile', () => {
       return false;
     } finally {
       switchingId.value = null;
+    }
+  }
+
+  /**
+   * ## PIN ceremony verify — `POST /api/v1/profiles/{id}/pin/verify`
+   *
+   * Honest asymmetry record (phlix-ui-once-006, S-ui-once-04, 2026-11-30):
+   * THE SERVER'S SWITCH PATH DOES NOT ENFORCE THE PIN TODAY. Committed
+   * phlix-server truth: `ProfilesController::switchProfile` never reads the
+   * PIN, and `GET /api/v1/profiles` carries no `has_pin`/`pin_protected` flag
+   * (the list SELECT hydrates only `p.*` + `content_rating`; `pin_hash` never
+   * leaves the model), so the client CANNOT know whether a profile is PIN
+   * configured before asking. This ceremony is therefore a client-side UX
+   * gate: it defends the picker's intent (a chosen profile requires its PIN
+   * to be entered and verified against the real endpoint), not the wire —
+   * an attacker calling `/switch` directly bypasses nothing new, because the
+   * endpoint never checked. The value ships the day the server enforces the
+   * flag it will read; until then this function plus the prompt are the
+   * complete client half, and the 409 `profile.no_pin` arm is the honest
+   * "not configured" answer the surface displays as the set-PIN route.
+   *
+   * No local gating beyond the ceremony: no client-side attempt counters, no
+   * remembered pin state, no suppression of the prompt. The server's DB-backed
+   * `rate_limiter.pin_verify` (5 per 300 s per profile) owns throttling; the
+   * 429 it answers with maps to `throttled` verbatim.
+   */
+  async function verifyPin(profileId: string, pin: string): Promise<PinVerifyOutcome> {
+    try {
+      await new ProfilesApi(client(apiBase.value)).verifyPin(profileId, pin);
+      return { kind: 'ok' };
+    } catch (e) {
+      if (e instanceof ApiError) {
+        if (e.status === 403) return { kind: 'mismatch', message: errMessage(e, 'That PIN is not correct.') };
+        if (e.status === 409) return { kind: 'no-pin' };
+        if (e.status === 429) return { kind: 'throttled', message: errMessage(e, 'Too many PIN attempts.') };
+      }
+      return { kind: 'error', message: errMessage(e, 'Could not verify the PIN.') };
     }
   }
 
@@ -428,6 +486,7 @@ export const useProfileStore = defineStore('profile', () => {
     load,
     retry,
     switchTo,
+    verifyPin,
     createProfile,
     rename,
     removeProfile,

@@ -108,6 +108,10 @@ export const JA_MESSAGES = {
     avatarUploadFailed: 'アバターをアップロードできませんでした。',
     avatarRemoved: 'アバターを削除しました。',
     avatarRemoveFailed: 'アバターを削除できませんでした。',
+    pinTitle: 'PIN を入力',
+    pinHint: '続行するには「{name}」の PIN を入力してください。',
+    pinLabel: '暗証番号',
+    pinUnlock: 'ロック解除',
   },
   palette: {
     title: 'コマンドパレット',

@@ -70,6 +70,28 @@ export declare function activeProfileStorageKey(accountId: string): string;
  * re-read listeners would never see the healed scope.
  */
 export declare const S463EPOCHBUMPX9K4 = "remove-adopt-epoch-bump";
+/**
+ * Outcome of the PIN ceremony's verify call (S-ui-once-04) — the server's
+ * wire arms plus a generic error, as a discriminated union so the prompt
+ * branches on `kind` without re-inspecting HTTP codes. `message` values are
+ * localized: the server's `{error, code}` envelope passes through
+ * `src/i18n/errors.ts` for `profile.pin_mismatch` / `rate_limited` before it
+ * ever reaches this type.
+ */
+export type PinVerifyOutcome = {
+    kind: 'ok';
+} | {
+    kind: 'mismatch';
+    message: string;
+} | {
+    kind: 'no-pin';
+} | {
+    kind: 'throttled';
+    message: string;
+} | {
+    kind: 'error';
+    message: string;
+};
 export declare const useProfileStore: import("pinia").SetupStoreDefinition<"profile", {
     profiles: import("vue").Ref<{
         id: string;
@@ -141,6 +163,7 @@ export declare const useProfileStore: import("pinia").SetupStoreDefinition<"prof
     load: (force?: boolean) => Promise<void>;
     retry: () => Promise<void>;
     switchTo: (profileId: string) => Promise<boolean>;
+    verifyPin: (profileId: string, pin: string) => Promise<PinVerifyOutcome>;
     createProfile: (name: string) => Promise<boolean>;
     rename: (profileId: string, name: string) => Promise<boolean>;
     removeProfile: (profileId: string) => Promise<boolean>;
