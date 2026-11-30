@@ -1,7 +1,7 @@
 /**
  * Index buckets — cache-keyed fetch of the A–Z jump-index buckets for a library field/order.
  *
- * The module cache is BOUNDED (phlix-ui-pages-041): every write sweeps
+ * The module cache is BOUNDED (phlix-ui-pages-041, cured in S-ui-pages-13): every write sweeps
  * TTL-expired entries and enforces MAX_CACHE_ENTRIES by evicting the oldest
  * `ts` first. The cache key includes the request's `apiBase` as its first
  * element, so two servers that collide on a `libraryId` string can never
