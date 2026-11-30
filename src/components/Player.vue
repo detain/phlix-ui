@@ -97,7 +97,7 @@ import {
   applyAudioTrack,
   type TextTrackInfo,
 } from './player/captions';
-import { useKeyboardShortcuts, type ShortcutActions } from './player/shortcuts';
+import { useKeyboardShortcuts, isRemoteRevealKey, type ShortcutActions } from './player/shortcuts';
 import { levelIndexForQuality, AUTO_QUALITY, ORIGINAL_QUALITY, originalVariantAvailable, topLevelIndex } from './player/quality';
 import { useSyncPlayStore, SYNC_DRIFT_THRESHOLD_SECONDS } from '../stores/useSyncPlayStore';
 import SyncPlayOverlay from './syncplay/SyncPlayOverlay.vue';
@@ -1706,6 +1706,16 @@ function revealChrome(): void {
   showChrome.value = true;
   scheduleHide();
 }
+// phlix-ui-player-009: pointerless OSD reveal. The template's @focusin path cannot fire
+// for a TV remote: S512's blur-on-hide parks focus on <body> (focusin needs a MOVE into
+// the player), and D-pad repeats on an ALREADY-focused control emit keydown with no
+// focus change at all. A document keydown listener closes both gaps — directional keys
+// and Enter/OK reveal the chrome. The reveal is deliberately PASSIVE (no preventDefault,
+// no consumption): the same keystroke still reaches the focused control's native
+// activation and the shortcut map, exactly as the finding's sketch prescribes.
+function onRemoteRevealKeydown(e: KeyboardEvent): void {
+  if (isRemoteRevealKey(e)) revealChrome();
+}
 
 // ---- chrome focus containment (S512 / AD-11) ---------------------------------
 // When the OSD auto-hides, the faded chrome (`opacity:0; pointer-events:none`) is
@@ -1784,6 +1794,7 @@ onMounted(() => {
   userItemData.hydrate(props.media);
   if (typeof document !== 'undefined') {
     document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('keydown', onRemoteRevealKeydown);
     pipSupported.value = document.pictureInPictureEnabled === true;
     fullscreenSupported.value = document.fullscreenEnabled === true;
   }
@@ -1912,7 +1923,10 @@ onBeforeUnmount(() => {
   clearIdle();
   stopUpNextCountdown();
   tc.cleanup();
-  if (typeof document !== 'undefined') document.removeEventListener('fullscreenchange', onFullscreenChange);
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('fullscreenchange', onFullscreenChange);
+    document.removeEventListener('keydown', onRemoteRevealKeydown);
+  }
   mediaSessionTeardown?.();
   trackList?.removeEventListener?.('addtrack', refreshTracks);
   trackList?.removeEventListener?.('removetrack', refreshTracks);
@@ -2695,8 +2709,11 @@ onBeforeUnmount(() => {
   opacity: 0;
   pointer-events: none;
 }
-/* Hidden chrome is only opacity:0 (it must stay focusable so Tab can reveal it),
-   and an invisible backdrop-filter is STILL computed over the playing video every
+/* Hidden chrome is faded with opacity:0 AND pointer-events:none (the mouse cannot
+   reach it), and keyboard focus is contained away from it too (S512: blur-on-hide +
+   `tabindex=-1`), so reveal rides the pointer-move/pointer-down path and the
+   pointerless D-pad path (phlix-ui-player-009) — never a stray Tab into the dark.
+   An invisible backdrop-filter is STILL computed over the playing video every
    frame — Firefox measured a few presented fps lost to it with the controls
    hidden. Drop the frost while hidden; the delay lets the fade-out finish first. */
 .player.is-chrome-hidden .player__bigplay,

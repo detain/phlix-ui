@@ -1,3 +1,24 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-player-06)
+
+### Fixed
+- TV pointerless OSD reveal (finding phlix-ui-player-009): a hidden
+  chrome layer could never reopen without a pointer — S512's blur-on-hide
+  parks focus on `<body>` (so `@focusin` cannot fire), and D-pad repeats on
+  an already-focused control emit keydowns with no focus change at all.
+  Player.vue now also reveals the chrome on a document keydown for the
+  directional keys and Enter/OK (`isRemoteRevealKey`); the reveal is
+  passive — the keystroke still reaches the focused control and the
+  shortcut map. The hidden-chrome CSS comment that claimed the faded layer
+  "must stay focusable so Tab can reveal it" was self-contradicting
+  (pointer-events:none + focus containment said otherwise) and is now
+  truthful.
+- Enter/OK activation equivalence (finding phlix-ui-player-034): Enter on a
+  focused button/link fires exactly the handler a click fires (native
+  activation; the shortcut map's guard keeps play/pause from piggybacking,
+  mirroring the existing Space behavior), and Enter now toggles play/pause
+  when focus is NOT on an activating control — added beside Space/K in the
+  `playpause` shortcut row so the map-driven help overlay advertises it.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-29)
 
 ### Changed

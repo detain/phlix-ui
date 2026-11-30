@@ -58,6 +58,14 @@ export interface ShortcutActions {
 /** True when the event originates from a text-entry control (don't hijack typing). */
 export declare function isTypingTarget(target: EventTarget | null): boolean;
 /**
+ * True for the TV-remote reveal set: the directional keys (D-pad) and Enter/OK.
+ * Space and letters are deliberately excluded — they belong to the shortcut map,
+ * not to navigation. Used by Player.vue's pointerless chrome-reveal path
+ * (phlix-ui-player-009): the check is passive, so a true result must NEVER
+ * consume the keystroke — the focused control and the shortcut map still act on it.
+ */
+export declare function isRemoteRevealKey(e: KeyboardEvent): boolean;
+/**
  * Resolve a keydown into a player action, returning true when it was handled.
  * Pure (no DOM) so it is trivially unit-testable; the composable wires it to the
  * document and adds the typing-suppression + modifier guards.

@@ -22,7 +22,7 @@ export interface ShortcutRow {
  * range separator.
  */
 export const PLAYER_SHORTCUTS: ShortcutRow[] = [
-  { id: 'playpause', keys: ['Space', 'K'], label: 'Play / pause' },
+  { id: 'playpause', keys: ['Space', 'K', 'Enter'], label: 'Play / pause' },
   { id: 'seek5', keys: ['ArrowLeft', 'ArrowRight'], label: 'Seek ±5s' },
   { id: 'seek10', keys: ['J', 'L'], label: 'Seek ±10s' },
   { id: 'frame', keys: [',', '.'], label: 'Frame step (paused)' },
@@ -111,6 +111,25 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * True for the TV-remote reveal set: the directional keys (D-pad) and Enter/OK.
+ * Space and letters are deliberately excluded — they belong to the shortcut map,
+ * not to navigation. Used by Player.vue's pointerless chrome-reveal path
+ * (phlix-ui-player-009): the check is passive, so a true result must NEVER
+ * consume the keystroke — the focused control and the shortcut map still act on it.
+ */
+export function isRemoteRevealKey(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false; // leave browser/OS chords alone
+  if (isTypingTarget(e.target)) return false; // arrows/Enter inside a text field belong to the field
+  return (
+    e.key === 'ArrowLeft' ||
+    e.key === 'ArrowRight' ||
+    e.key === 'ArrowUp' ||
+    e.key === 'ArrowDown' ||
+    e.key === 'Enter'
+  );
+}
+
+/**
  * Resolve a keydown into a player action, returning true when it was handled.
  * Pure (no DOM) so it is trivially unit-testable; the composable wires it to the
  * document and adds the typing-suppression + modifier guards.
@@ -119,6 +138,12 @@ export function handleShortcut(e: KeyboardEvent, a: ShortcutActions): boolean {
   switch (e.key) {
     case ' ':
       // Space already activates a focused button/link — don't also toggle play.
+      if (isButtonTarget(e.target)) return false;
+      a.playPause();
+      return true;
+    case 'Enter':
+      // Enter/OK already activates a focused button/link (same handler a click
+      // fires) — only toggle play on the non-activating surface (phlix-ui-player-034).
       if (isButtonTarget(e.target)) return false;
       a.playPause();
       return true;

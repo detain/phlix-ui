@@ -67,4 +67,14 @@ describe('ShortcutsHelp', () => {
     await w.vm.$nextTick();
     expect(w.emitted('close')).toHaveLength(1);
   });
+
+  it('advertises Enter on the Play / pause row (phlix-ui-player-034)', () => {
+    const w = mountHelp();
+    const row = w.findAll('.shortcuts__row').find((r) => r.text().includes('Play / pause'));
+    expect(row, 'Play / pause row exists').toBeDefined();
+    const keys = row!.findAll('.shortcuts__key').map((chip) => chip.text());
+    expect(keys).toContain('Space');
+    expect(keys).toContain('K');
+    expect(keys).toContain('Enter');
+  });
 });

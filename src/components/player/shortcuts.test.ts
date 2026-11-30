@@ -6,7 +6,10 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { handleShortcut, isTypingTarget, type ShortcutActions } from './shortcuts';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { handleShortcut, isTypingTarget, isRemoteRevealKey, PLAYER_SHORTCUTS, type ShortcutActions } from './shortcuts';
 
 function actions(): Record<keyof ShortcutActions, ReturnType<typeof vi.fn>> & ShortcutActions {
   return {
@@ -131,5 +134,98 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget(document.createElement('button'))).toBe(false);
     expect(isTypingTarget(document.createElement('div'))).toBe(false);
     expect(isTypingTarget(null)).toBe(false);
+  });
+});
+
+describe('handleShortcut — Enter/OK play-pause (phlix-ui-player-034)', () => {
+  it('toggles play on Enter when the focused element is not a button/link', () => {
+    // no focus target at all (the S512 body-park the remote lands on)
+    const { a, handled } = press('Enter');
+    expect(handled).toBe(true);
+    expect(a.playPause).toHaveBeenCalledTimes(1);
+    // a plain container with focus (not an activating control)
+    const b = actions();
+    const onDiv = handleShortcut({ key: 'Enter', target: document.createElement('div') } as never, b);
+    expect(onDiv).toBe(true);
+    expect(b.playPause).toHaveBeenCalledTimes(1);
+  });
+
+  it('does NOT also toggle play on Enter when a button/link is focused (native activation fires the same handler as click — no double-toggle)', () => {
+    const a = actions();
+    for (const el of [
+      document.createElement('button'),
+      (() => {
+        const link = document.createElement('a');
+        link.setAttribute('href', '#');
+        return link;
+      })(),
+      (() => {
+        const roleBtn = document.createElement('div');
+        roleBtn.setAttribute('role', 'button');
+        return roleBtn;
+      })(),
+    ]) {
+      expect(handleShortcut({ key: 'Enter', target: el } as never, a)).toBe(false);
+    }
+    expect(a.playPause).not.toHaveBeenCalled();
+  });
+});
+
+describe('PLAYER_SHORTCUTS — playpause row advertises Enter', () => {
+  it('lists Enter beside Space/K so the help overlay (map-driven) shows it', () => {
+    const row = PLAYER_SHORTCUTS.find((r) => r.id === 'playpause');
+    expect(row?.keys).toEqual(['Space', 'K', 'Enter']);
+  });
+});
+
+describe('isRemoteRevealKey — pointerless D-pad reveal (phlix-ui-player-009)', () => {
+  const keyInit = (key: string, extra: Record<string, unknown> = {}) =>
+    ({ key, target: null, ctrlKey: false, metaKey: false, altKey: false, ...extra }) as never;
+
+  it('is true for the directional keys and Enter/OK (the reveal set)', () => {
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter']) {
+      expect(isRemoteRevealKey(keyInit(key))).toBe(true);
+    }
+  });
+
+  it('sentinel legs: true regardless of what holds focus — same-element repeat keydowns fire with NO focus change (no focusin), incl. Enter on a focused button (the reveal is passive; the control still gets its native activation)', () => {
+    const btn = document.createElement('button');
+    expect(isRemoteRevealKey({ ...{ key: 'ArrowRight', ctrlKey: false, metaKey: false, altKey: false }, target: btn } as never)).toBe(true);
+    expect(isRemoteRevealKey({ ...{ key: 'Enter', ctrlKey: false, metaKey: false, altKey: false }, target: btn } as never)).toBe(true);
+    expect(isRemoteRevealKey(keyInit('ArrowUp', { target: document.body }))).toBe(true);
+  });
+
+  it('is false for non-reveal keys (letters, Space, Tab, Escape, ?)', () => {
+    for (const key of [' ', 'k', 'z', 'Tab', 'Escape', '?']) {
+      expect(isRemoteRevealKey(keyInit(key))).toBe(false);
+    }
+  });
+
+  it('is false for browser/OS modifier chords (Ctrl/Meta/Alt)', () => {
+    expect(isRemoteRevealKey(keyInit('ArrowLeft', { ctrlKey: true }))).toBe(false);
+    expect(isRemoteRevealKey(keyInit('ArrowRight', { metaKey: true }))).toBe(false);
+    expect(isRemoteRevealKey(keyInit('Enter', { altKey: true }))).toBe(false);
+  });
+
+  it('is false while a text-entry control holds focus (its arrows/Enter belong to the field, not the player)', () => {
+    expect(isRemoteRevealKey(keyInit('ArrowLeft', { target: document.createElement('input') }))).toBe(false);
+    expect(isRemoteRevealKey(keyInit('Enter', { target: document.createElement('input') }))).toBe(false);
+    expect(isRemoteRevealKey(keyInit('ArrowUp', { target: document.createElement('textarea') }))).toBe(false);
+  });
+});
+
+describe('Player.vue wires the keydown reveal path (phlix-ui-player-009)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../Player.vue'), 'utf8');
+
+  it('registers the reveal on a document keydown listener and removes it on teardown', () => {
+    expect(src).toMatch(/addEventListener\('keydown', onRemoteRevealKeydown\)/);
+    expect(src).toMatch(/removeEventListener\('keydown', onRemoteRevealKeydown\)/);
+  });
+
+  it('the handler reveals via isRemoteRevealKey WITHOUT consuming the keystroke (no preventDefault in the reveal path)', () => {
+    expect(src).toMatch(/if \(isRemoteRevealKey\(e\)\) revealChrome\(\);/);
+    const handler = /function onRemoteRevealKeydown\(e: KeyboardEvent\): void \{[\s\S]*?\n\}/.exec(src);
+    expect(handler, 'onRemoteRevealKeydown handler exists').not.toBeNull();
+    expect(handler?.[0]).not.toMatch(/preventDefault/);
   });
 });

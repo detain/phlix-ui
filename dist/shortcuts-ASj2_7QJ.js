@@ -315,7 +315,7 @@ function Z(e) {
 	let t = Math.floor(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60, a = n > 0 ? String(r).padStart(2, "0") : String(r);
 	return `${n > 0 ? `${n}:` : ""}${a}:${String(i).padStart(2, "0")}`;
 }
-function Q(e) {
+function ee(e) {
 	if (typeof e != "object" || !e) return {
 		spriteUrl: null,
 		timelineUrl: null
@@ -326,7 +326,7 @@ function Q(e) {
 		timelineUrl: typeof t.timeline_url == "string" && t.timeline_url !== "" ? t.timeline_url : null
 	};
 }
-function ee(e) {
+function te(e) {
 	if (!Array.isArray(e)) return [];
 	let t = [];
 	for (let n of e) {
@@ -340,7 +340,7 @@ function ee(e) {
 	}
 	return t.sort((e, t) => e.time - t.time), t;
 }
-function te(e, t) {
+function ne(e, t) {
 	let n = 0, r = e.length - 1;
 	for (; n <= r;) {
 		let i = n + r >>> 1;
@@ -350,7 +350,7 @@ function te(e, t) {
 	}
 	return n >= e.length ? e.length - 1 : n === 0 ? 0 : t - e[n - 1].time <= e[n].time - t ? n - 1 : n;
 }
-function ne(e, t, n) {
+function re(e, t, n) {
 	let r = t % 6, i = Math.floor(t / 6), a = Math.ceil(n / 6);
 	return {
 		url: e,
@@ -358,31 +358,31 @@ function ne(e, t, n) {
 		y: a > 1 ? i / (a - 1) * 100 : 0
 	};
 }
-function re(e, t) {
+function ie(e, t) {
 	return e !== void 0 && t !== void 0 ? AbortSignal.any([e, t]) : e ?? t;
 }
-function ie(e) {
+function ae(e) {
 	return typeof e == "object" && !!e && e.name === "AbortError";
 }
-function ae(e) {
+function oe(e) {
 	let t = C(null), n = C(!1), r = C(null), a = /* @__PURE__ */ new Map();
 	function o() {
 		return new i({ baseUrl: e.apiBase() });
 	}
 	function s(e) {
 		let n = t.value;
-		return !n || n.sprite_url === null || n.timeline.length === 0 ? null : ne(n.sprite_url, te(n.timeline, e), n.timeline.length);
+		return !n || n.sprite_url === null || n.timeline.length === 0 ? null : re(n.sprite_url, ne(n.timeline, e), n.timeline.length);
 	}
 	async function c(i, s) {
 		if (a.has(i)) {
 			t.value = a.get(i) ?? null;
 			return;
 		}
-		let c = re(s, e.signal);
+		let c = ie(s, e.signal);
 		if (!c?.aborted) {
 			n.value = !0, r.value = null;
 			try {
-				let e = o(), n = Q(await e.getTrickplay(i, c));
+				let e = o(), n = ee(await e.getTrickplay(i, c));
 				if (n.spriteUrl === null || n.timelineUrl === null) {
 					let e = {
 						sprite_url: null,
@@ -391,13 +391,13 @@ function ae(e) {
 					a.set(i, e), t.value = e;
 					return;
 				}
-				let r = ee(await e.get(n.timelineUrl, void 0, c)), s = {
+				let r = te(await e.get(n.timelineUrl, void 0, c)), s = {
 					sprite_url: n.spriteUrl,
 					timeline: r
 				};
 				a.set(i, s), t.value = s;
 			} catch (e) {
-				if (ie(e)) return;
+				if (ae(e)) return;
 				a.set(i, null), r.value = e instanceof Error ? e.message : "Failed to load trickplay data", t.value = null;
 			} finally {
 				n.value = !1;
@@ -417,12 +417,12 @@ function ae(e) {
 	};
 }
 // src/components/player/Scrubber.vue?vue&type=script&setup=true&lang.ts
-var oe = [
+var se = [
 	"aria-valuemax",
 	"aria-valuenow",
 	"aria-valuetext",
 	"aria-label"
-], se = { class: "scrubber__track" }, ce = ["title"], le = { class: "scrubber__time numeric" }, ue = 1600, de = /*#__PURE__*/ e(/* @__PURE__ */ h({
+], ce = { class: "scrubber__track" }, le = ["title"], ue = { class: "scrubber__time numeric" }, de = 1600, fe = /*#__PURE__*/ e(/* @__PURE__ */ h({
 	__name: "Scrubber",
 	props: {
 		position: {},
@@ -442,7 +442,7 @@ var oe = [
 		function O(e) {
 			b.value = D(e), x !== null && clearTimeout(x), x = setTimeout(() => {
 				x = null, b.value = null;
-			}, ue);
+			}, de);
 		}
 		function k() {
 			x !== null && (clearTimeout(x), x = null), b.value = null;
@@ -536,7 +536,7 @@ var oe = [
 			onPointerenter: W,
 			onPointerleave: G,
 			onKeydown: K
-		}, [p("div", se, [
+		}, [p("div", ce, [
 			p("div", {
 				class: "scrubber__buffered",
 				style: v({ transform: `scaleX(${j.value})` })
@@ -550,7 +550,7 @@ var oe = [
 				class: "scrubber__tick",
 				style: v({ left: `${e.ratio * 100}%` }),
 				title: e.title
-			}, null, 12, ce))), 128)),
+			}, null, 12, le))), 128)),
 			p("div", {
 				class: _(["scrubber__head", { "is-dragging": c.value }]),
 				style: v({ left: `${A.value * 100}%` })
@@ -564,12 +564,16 @@ var oe = [
 			key: 0,
 			class: "scrubber__thumb",
 			style: v(L.value)
-		}, null, 4)) : d("", !0), p("span", le, T(E(Z)(P.value)), 1)], 4)) : d("", !0)], 40, oe));
+		}, null, 4)) : d("", !0), p("span", ue, T(E(Z)(P.value)), 1)], 4)) : d("", !0)], 40, se));
 	}
-}), [["__scopeId", "data-v-e1581471"]]), fe = [
+}), [["__scopeId", "data-v-e1581471"]]), pe = [
 	{
 		id: "playpause",
-		keys: ["Space", "K"],
+		keys: [
+			"Space",
+			"K",
+			"Enter"
+		],
 		label: "Play / pause"
 	},
 	{
@@ -656,18 +660,18 @@ var oe = [
 		keys: ["?"],
 		label: "This help"
 	}
-], pe = {
+], me = {
 	ArrowLeft: "arrow-left",
 	ArrowRight: "arrow-right",
 	ArrowUp: "arrow-up",
 	ArrowDown: "arrow-down"
-}, me = {
+}, he = {
 	ArrowLeft: "Left arrow",
 	ArrowRight: "Right arrow",
 	ArrowUp: "Up arrow",
 	ArrowDown: "Down arrow"
 };
-function he(e) {
+function Q(e) {
 	let t = e;
 	if (!t || !t.tagName) return !1;
 	let n = t.tagName.toLowerCase();
@@ -681,9 +685,13 @@ function $(e) {
 	let r = t.getAttribute?.("role");
 	return r === "textbox" || r === "searchbox";
 }
-function ge(e, t) {
+function ge(e) {
+	return e.ctrlKey || e.metaKey || e.altKey || $(e.target) ? !1 : e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter";
+}
+function _e(e, t) {
 	switch (e.key) {
-		case " ": return !he(e.target) && (t.playPause(), !0);
+		case " ": return !Q(e.target) && (t.playPause(), !0);
+		case "Enter": return !Q(e.target) && (t.playPause(), !0);
 		case "k":
 		case "K": return t.playPause(), !0;
 		case "ArrowLeft": return t.seekBy(-5), !0;
@@ -720,9 +728,9 @@ function ge(e, t) {
 		default: return e.key >= "0" && e.key <= "9" && (t.seekToPercent(Number(e.key) / 10), !0);
 	}
 }
-function _e(e, t = {}) {
+function ve(e, t = {}) {
 	function n(n) {
-		n.defaultPrevented || t.enabled && !t.enabled() || n.ctrlKey || n.metaKey || n.altKey || $(n.target) || ge(n, e) && n.preventDefault();
+		n.defaultPrevented || t.enabled && !t.enabled() || n.ctrlKey || n.metaKey || n.altKey || $(n.target) || _e(n, e) && n.preventDefault();
 	}
 	b(() => {
 		typeof document < "u" && document.addEventListener("keydown", n);
@@ -730,6 +738,6 @@ function _e(e, t = {}) {
 		typeof document < "u" && document.removeEventListener("keydown", n);
 	});
 }
-export { _e as a, Z as c, L as d, $ as i, X as l, me as n, de as o, fe as r, ae as s, pe as t, R as u };
+export { $ as a, oe as c, R as d, L as f, ge as i, Z as l, he as n, ve as o, pe as r, fe as s, me as t, X as u };
 
-//# sourceMappingURL=shortcuts-C5srplYW.js.map
+//# sourceMappingURL=shortcuts-ASj2_7QJ.js.map
