@@ -33,6 +33,24 @@
   code side — this step is the pin re-pin only, no feature change landed
   here; named honestly per the queue coverage mapping.
 
+### Changed (correction — review r1 2026-11-29, S-ui-once-29)
+- Record correction per adversarial review r1, measured on the published
+  dist tarballs of the pinned tags (`/tmp/opencode/phlix-exec-1124/
+  uo29r1c-pack/`): `@phlix/syncplay` #v0.1.8 → #v0.1.10 ADDS five exports
+  in total — the `SyncPlayErrorCode` type re-export from `@phlix/contracts`
+  plus four RUNTIME exports `PING_INTERVAL_MS`, `isCanonicalFrame`,
+  `startPinger`, `timePingAllowed` (dist ESM list 16 → 20); the line above
+  "only ADDS a type re-export" understated the delta and is corrected. The
+  v0.1.9-era `TIME_SYNC_PROTOCOL_VERSION` removal claim is RETRACTED: the
+  export is present in the published dist of v0.1.8, v0.1.9 and v0.1.10
+  alike — nothing was removed in the range; the ui zero-consumer grep
+  verdict is unchanged. `@phlix/tokens` #v0.2.1 → #v0.2.3 additions
+  verified complete as `THEME_SCHEMES` + `LIGHT_TEXT_REFERENCE` (dist ESM
+  list 20 → 22) plus the `AccentScheme` type (d.ts); a re-check against
+  the same pack shows `DATA_REDUCED_MOTION` was already exported at
+  v0.2.1 and is NOT an addition in this range. Every actual delta remains
+  additive: the seven-locale no-touch verdict and all gates stand.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-24)
 
 ### Fixed
