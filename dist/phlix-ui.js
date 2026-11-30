@@ -1524,50 +1524,52 @@ function zo(e) {
 }
 function Bo(e) {
 	typeof window < "u" && (window.__PHLIX_UI_VERSION__ = Xa);
-	let t = {
+	let t = typeof window < "u" ? window.__PHLIX__ : void 0, n = {
 		...Ro(),
-		...e
+		...e,
+		wsUrl: t?.wsUrl ?? e?.wsUrl,
+		wsPath: t?.wsPath ?? e?.wsPath
 	};
 	typeof window < "u" && (window.__PHLIX__ = {
 		...window.__PHLIX__ ?? {},
-		...t
-	}), bt(t.deviceHeaders ?? {}), Ot(t.tokenStore ?? null), Oa(t.defaultTheme, t.defaultTv), Jt(t.branding?.wordmark), y(t.locale);
-	let n = p(t.messages), r = Gr();
+		...n
+	}), bt(n.deviceHeaders ?? {}), Ot(n.tokenStore ?? null), Oa(n.defaultTheme, n.defaultTv), Jt(n.branding?.wordmark), y(n.locale);
+	let r = p(n.messages), i = Gr();
 	if (!E()) {
-		let e = C(r);
-		t.defaultTheme && (e.theme = t.defaultTheme), t.defaultTv !== void 0 && (e.tv = t.defaultTv);
+		let e = C(i);
+		n.defaultTheme && (e.theme = n.defaultTheme), n.defaultTv !== void 0 && (e.tv = n.defaultTv);
 	}
-	let i = Yr({
+	let a = Yr({
 		history: Xr(),
-		routes: zo(t),
+		routes: zo(n),
 		scrollBehavior(e, t, n) {
 			return n ?? { top: 0 };
 		}
-	}), a = t.home ? { path: t.home } : { name: "browse" }, o = Bt(r);
-	o.configure(t.onConnectionChange ?? null), t.hubRelay && _o(t.hubRelay);
-	let c = () => o.apiBase || t.apiBase, l = no(r), u = L(() => Io(t.app, c(), l.currentServerId)), d = L(() => Lo(t.app, l.currentServerUrl));
-	async function f(e) {
+	}), o = n.home ? { path: n.home } : { name: "browse" }, c = Bt(i);
+	c.configure(n.onConnectionChange ?? null), n.hubRelay && _o(n.hubRelay);
+	let l = () => c.apiBase || n.apiBase, u = no(i), d = L(() => Io(n.app, l(), u.currentServerId)), f = L(() => Lo(n.app, u.currentServerUrl));
+	async function m(e) {
 		if (e.name !== jo) return !0;
 		let t = e.params.id, n = Array.isArray(t) ? t[0] : t;
 		if (!n) return !0;
-		let a = st(r);
-		if (!a.loaded) try {
-			await a.load(u.value);
+		let r = st(i);
+		if (!r.loaded) try {
+			await r.load(d.value);
 		} catch {
 			return !0;
 		}
-		return Po(e, a.byId(n)?.type, i.hasRoute(Mo)) ?? !0;
+		return Po(e, r.byId(n)?.type, a.hasRoute(Mo)) ?? !0;
 	}
-	i.beforeEach(async (e) => {
-		let n = Do(e, t.requireConnection === !0, c() !== "");
-		if (n !== null) return n;
-		let i = O(r), o;
-		return e.meta?.requiresAdmin === !0 ? (await i.init(), o = Eo(e, i.isLoggedIn, i.isAdmin, a)) : i.isLoggedIn === !0 ? (i.init(), o = Eo(e, !0, !1, a)) : (await i.init(), o = Eo(e, i.isLoggedIn, i.isAdmin, a)), o === !0 ? f(e) : o;
-	}), i.afterEach((e) => {
-		Yt(Fo(e, n));
+	a.beforeEach(async (e) => {
+		let t = Do(e, n.requireConnection === !0, l() !== "");
+		if (t !== null) return t;
+		let r = O(i), a;
+		return e.meta?.requiresAdmin === !0 ? (await r.init(), a = Eo(e, r.isLoggedIn, r.isAdmin, o)) : r.isLoggedIn === !0 ? (r.init(), a = Eo(e, !0, !1, o)) : (await r.init(), a = Eo(e, r.isLoggedIn, r.isAdmin, o)), a === !0 ? m(e) : a;
+	}), a.afterEach((e) => {
+		Yt(Fo(e, r));
 	});
-	let m = xr(qa);
-	return m.provide("apiBase", L(() => c())), m.provide("mediaApiBase", u), m.provide("mediaDirectBase", d), m.provide("loginPath", L(() => `${t.routerBase ?? "/app"}/login`)), m.provide($e, t.commands ?? []), m.provide("phlixConfig", t), m.use(r), m.provide("auth", O(r)), m.use(i), s(m), m;
+	let h = xr(qa);
+	return h.provide("apiBase", L(() => l())), h.provide("mediaApiBase", d), h.provide("mediaDirectBase", f), h.provide("loginPath", L(() => `${n.routerBase ?? "/app"}/login`)), h.provide($e, n.commands ?? []), h.provide("phlixConfig", n), h.use(i), h.provide("auth", O(i)), h.use(a), s(h), h;
 }
 // src/components/ui/Reveal.vue
 var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({

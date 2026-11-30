@@ -142,11 +142,21 @@ export interface PhlixAppConfig {
      *  (`ws(s)://host[:port]`, NO path/query/userinfo; hub env `HUB_WS_URL`).
      *  Consumed by `src/api/socketHint.ts`: a valid value overrides the legacy
      *  same-origin port derivations (`:8097` SyncPlay direct, `:8804` hub
-     *  relay). `null`/absent/invalid ⇒ legacy behavior ships unchanged. */
+     *  relay). `null`/absent/invalid ⇒ legacy behavior ships unchanged.
+     *  S-ui-shell-15 (phlix-ui-shell-016) — BINDING: `createPhlixApp` seeds
+     *  this field into the `window.__PHLIX__` hint at boot when the host has
+     *  not already written it, so a pure-TypeScript config object reaches
+     *  `readSocketHint()` (and through it `buildHubRelayUrl` and the
+     *  `:8097` direct socket) with no private-global injection. Precedence:
+     *  a host-seeded `window.__PHLIX__.wsUrl` WINS over this field; a
+     *  malformed value degrades to NO_HINT per socketHint's own grammar —
+     *  it never bricks a socket. */
     wsUrl?: string | null;
     /** R12-02 — path companion to {@link wsUrl}: a single absolute path
      *  (e.g. `/syncplay`; hub env `HUB_WS_PATH`). Only refines a present
-     *  `wsUrl`; the hub relay defaults its `/syncplay` prefix when omitted. */
+     *  `wsUrl`; the hub relay defaults its `/syncplay` prefix when omitted.
+     *  Binds through the same boot seed + host-wins precedence law as
+     *  {@link wsUrl} (S-ui-shell-15). */
     wsPath?: string | null;
     /** Extra headers sent on every API request — e.g. native-device identity
      *  (`X-Phlix-Device-ID` / `X-Phlix-Device-Name` / `X-Phlix-Device-Type` /

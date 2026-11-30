@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSocketHint, readSocketHint } from './socketHint';
 import { buildHubRelayUrl, HUB_SYNC_PLAY_PORT } from './hubRelay';
 import { openSyncPlayConnection, closeSyncPlayConnection } from './syncplay';
+import { createPhlixApp } from '../app/createPhlixApp';
 
 // ── parser grammar ────────────────────────────────────────────────────────────
 
@@ -232,5 +233,135 @@ describe('socketHint header — producer truth', () => {
     expect(header).toMatch(/phlix-server does NOT wire the seam/i);
     expect(header).toMatch(/SharedUiController\.php/);
     expect(header).toMatch(/endpointOverrides\.ts/);
+  });
+});
+
+// ── S-ui-shell-15 (phlix-ui-shell-016) — the TYPED config field binds ─────────
+//
+// Before this lane, the ONLY thing that got a config-object `wsUrl` anywhere
+// near `readSocketHint()` was the phlix-ui-player-032 global mirror's wholesale
+// spread riding `fullConfig` on top — incidental, undocumented, and with the
+// precedence BACKWARDS: a host that seeded `window.__PHLIX__.wsUrl` first
+// silently LOST it to a later config object, against the member-preserving
+// law the mirror's own comment states (:559-560 era). These pins hold the
+// bind law: config fills an absent seam member; a host-seeded member wins;
+// invalid values degrade through the parser unchanged; and the socket
+// builders consume it with ZERO edits to `src/api/syncplay.ts`.
+
+/** Boot-level dial recorder for the config-bind pins (same shape as R12-02's). */
+class BootRecordingWebSocket {
+  static instances: BootRecordingWebSocket[] = [];
+  url: string;
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  send(): void {}
+  close(): void {}
+  static OPEN = 1;
+  constructor(url: string) {
+    this.url = url;
+    BootRecordingWebSocket.instances.push(this);
+  }
+}
+
+describe('createPhlixApp boot — config wsUrl/wsPath reach the hint seam (S-ui-shell-15)', () => {
+  afterEach(() => {
+    closeSyncPlayConnection();
+    delete (window as { __PHLIX__?: unknown }).__PHLIX__;
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it('(1) ACCEPTANCE OBSERVE: a config-object-only wsUrl reaches readSocketHint AND buildHubRelayUrl with NO window seed', () => {
+    const app = createPhlixApp({
+      app: 'hub',
+      apiBase: '/hubapi',
+      routerBase: '/app',
+      wsUrl: 'wss://cfg.example.com:9443',
+      wsPath: '/hub-sync',
+    });
+    expect(readSocketHint()).toEqual({ wsUrl: 'wss://cfg.example.com:9443', wsPath: '/hub-sync' });
+    expect(buildHubRelayUrl(undefined, 'srv-1')).toBe('wss://cfg.example.com:9443/hub-sync/srv-1');
+    app.unmount?.();
+  });
+
+  it('(2) PRECEDENCE LAW: a host-seeded window.__PHLIX__.wsUrl/wsPath WIN over the config object', () => {
+    // The operator injected the seam first (server-rendered shell / Tizen /
+    // Windows preload); the typed boot must NOT clobber it — the :559-560
+    // member-preserving law taken to the pair it names.
+    (window as { __PHLIX__?: unknown }).__PHLIX__ = {
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://host-seeded.example.com:9443',
+      wsPath: '/syncplay',
+    };
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://config-loser.example.com:9097',
+      wsPath: '/config-path',
+    });
+    expect(readSocketHint()).toEqual({
+      wsUrl: 'wss://host-seeded.example.com:9443',
+      wsPath: '/syncplay',
+    });
+    expect(buildHubRelayUrl(undefined, 'srv-2')).toBe(
+      'wss://host-seeded.example.com:9443/syncplay/srv-2',
+    );
+    app.unmount?.();
+  });
+
+  it('(3) an INVALID config wsUrl degrades through the parser — legacy derivation, never a half-hint', () => {
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://cfg.example.com/sneaked/path',
+    });
+    expect(readSocketHint()).toEqual({ wsUrl: null, wsPath: null });
+    expect(buildHubRelayUrl('https://hub.example.com:8443', 'srv-3')).toBe(
+      `wss://hub.example.com:${HUB_SYNC_PLAY_PORT}/syncplay/srv-3`,
+    );
+    app.unmount?.();
+  });
+
+  it('(3b) a NON-STRING config wsUrl is ignored by the parser — no crash, no hint', () => {
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 42 as unknown as string,
+    });
+    expect(readSocketHint()).toEqual({ wsUrl: null, wsPath: null });
+    app.unmount?.();
+  });
+
+  it('(4) config wsPath WITHOUT wsUrl stays NO_HINT — the master-switch law is unchanged', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', wsPath: '/syncplay' });
+    expect(readSocketHint()).toEqual({ wsUrl: null, wsPath: null });
+    expect(buildHubRelayUrl(undefined, 'srv-4')).toBe(
+      `ws://${window.location.hostname}:${HUB_SYNC_PLAY_PORT}/syncplay/srv-4`,
+    );
+    app.unmount?.();
+  });
+
+  it('(5) syncplay.ts UNTOUCHED: the :8097 dial consumes the config-seeded hint (zero changes there)', () => {
+    BootRecordingWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', BootRecordingWebSocket as unknown as typeof WebSocket);
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://cfg.example.com:9097',
+    });
+    openSyncPlayConnection('sp_cfg');
+    const dialed = BootRecordingWebSocket.instances.at(-1);
+    if (!dialed) throw new Error('no socket was constructed');
+    expect(dialed.url).toBe('wss://cfg.example.com:9097?room=sp_cfg');
+    app.unmount?.();
   });
 });

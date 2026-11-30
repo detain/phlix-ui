@@ -1080,3 +1080,61 @@ describe('createPhlixApp — <html lang>/dir boot sync (phlix-ui-shell-020)', ()
     }
   });
 });
+
+// S-ui-shell-15 (phlix-ui-shell-016) — the bind site, pinned at the mirror the
+// sibling block above documents: the typed wsUrl/wsPath pair is now PRE-RESOLVED
+// into fullConfig with host-seed precedence, so the wholesale mirror spread can
+// neither drop a config-only value nor clobber a host-seeded one. The hint-level
+// observations (readSocketHint / buildHubRelayUrl / the :8097 dial) live in
+// src/api/socketHint.test.ts; these pins hold the global-mirror mechanism itself.
+describe('createPhlixApp — config wsUrl/wsPath bind into the mirrored global (S-ui-shell-15)', () => {
+  const asGlobal = () => (window as { __PHLIX__?: Record<string, unknown> }).__PHLIX__;
+
+  it('a config-only pair lands on window.__PHLIX__ (the hint store readSocketHint reads)', () => {
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://cfg.example.com:9443',
+      wsPath: '/ws/sync',
+    });
+    expect(asGlobal()?.wsUrl).toBe('wss://cfg.example.com:9443');
+    expect(asGlobal()?.wsPath).toBe('/ws/sync');
+    expect(readSocketHint()).toEqual({ wsUrl: 'wss://cfg.example.com:9443', wsPath: '/ws/sync' });
+    app.unmount?.();
+  });
+
+  it('a host-seeded pair survives the mirror even when the config object carries values (host wins)', () => {
+    (window as { __PHLIX__?: unknown }).__PHLIX__ = {
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://host-seeded.example.com:9443',
+      wsPath: '/syncplay',
+    };
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      wsUrl: 'wss://config-loser.example.com:9097',
+      wsPath: '/config-path',
+    });
+    expect(asGlobal()?.wsUrl).toBe('wss://host-seeded.example.com:9443');
+    expect(asGlobal()?.wsPath).toBe('/syncplay');
+    expect(readSocketHint()).toEqual({
+      wsUrl: 'wss://host-seeded.example.com:9443',
+      wsPath: '/syncplay',
+    });
+    app.unmount?.();
+  });
+
+  it('a config-only pair lands BEFORE mount — the first socket of the app sees it', () => {
+    // The mirror runs before every store/component construction (player-032
+    // ordering law); the bind rides that ordering, so a socket dialed straight
+    // after createPhlixApp returns (no mount, no navigation) already sees the
+    // config endpoint.
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', wsUrl: 'wss://early.example.com:9097' });
+    expect(readSocketHint()).toEqual({ wsUrl: 'wss://early.example.com:9097', wsPath: null });
+    app.unmount?.();
+  });
+});

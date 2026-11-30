@@ -547,9 +547,32 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         window.__PHLIX_UI_VERSION__ = phlixUiVersion;
     }
 
+    // S-ui-shell-15 (phlix-ui-shell-016) — the typed socketHint seam BINDS.
+    // `readSocketHint()` (src/api/socketHint.ts) reads `window.__PHLIX__` and
+    // nothing else, so before this lane a pure-TypeScript host that declared
+    // `wsUrl`/`wsPath` on the config object (the documented, typed way — see
+    // src/app/types.ts) reached the sockets only incidentally through the
+    // mirror below, and a conflict with a pre-seeded global resolved the WRONG
+    // way: `{ ...readConfig(), ...config }` let the config value silently
+    // clobber the host's injected hint, against the preserve law the mirror's
+    // own comment states. The bind law, now explicit and precedential: the
+    // host-seeded member WINS (`??` — the global is the operator's earlier
+    // word; an explicit `null` seed is a statement, and nullish coalescing
+    // still lets a nullish config never fabricate a hint); the config object
+    // fills a member the global left absent. SSR (no `window`) is untouched:
+    // `readSocketHint` already guards its own window read and degrades to
+    // NO_HINT, so the bind is simply inert there. Grammar validation stays
+    // entirely the parser's job — this mirrors values, it does not judge
+    // them; a malformed seed rides the seam inert and `parseSocketHint`
+    // degrades the whole hint to the legacy same-origin derivations
+    // (fail-soft doctrine, socketHint.ts header).
+    const hostSeeded: PhlixAppConfig | undefined =
+        typeof window !== 'undefined' ? window.__PHLIX__ : undefined;
     const fullConfig: PhlixAppConfig = {
         ...readConfig(),
         ...config,
+        wsUrl: hostSeeded?.wsUrl ?? config?.wsUrl,
+        wsPath: hostSeeded?.wsPath ?? config?.wsPath,
     };
 
     // phlix-ui-player-032 (r1 M-1) — mirror the merged config onto the global,
@@ -558,7 +581,9 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // directly) observe the shell's declared defaults. A MEMBER-PRESERVING
     // spread: anything a host injected earlier (e.g. the socketHint wsUrl/
     // wsPath seam, seeded either before or after boot) survives the write —
-    // fullConfig rides on top of the existing members, it does not replace them.
+    // fullConfig rides on top of the existing members, it does not replace
+    // them; the wsUrl/wsPath pair above is pre-resolved so this spread can
+    // never overwrite a host seed with the config object (S-ui-shell-15).
     if (typeof window !== 'undefined') {
         window.__PHLIX__ = { ...(window.__PHLIX__ ?? {}), ...fullConfig };
     }
