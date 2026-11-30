@@ -418,4 +418,97 @@ describe('PlaylistDetailPage', () => {
     await flushPromises();
     expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'e1' } });
   });
+
+  // ── S-ui-pages-32 (phlix-ui-pages-014): typed tiles, no unsafe cast ────────
+  // The page used to hand the grid `detail.items.map(...)` through a double
+  // assertion to MediaItem[]. These pins hold the replacement contract: state
+  // is a structural PlaylistTile, and MediaCard's full-prop requirement is
+  // met at the render boundary with the wire's own absence markers — never
+  // fabricated data. (M1/M2 discrimination partners, see the lane report.)
+
+  it('cards receive genuine fields only — raw tiles carry absence markers, enriched tiles their truth', async () => {
+    const client = fakeClient({ detailFetchFails: true });
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+    const rawCard = w.findAllComponents(MediaCardStub)[0].props('item');
+    // The required three are the wire's own values…
+    expect(rawCard.id).toBe('m1');
+    expect(rawCard.name).toBe('Dune');
+    expect(rawCard.type).toBe('movie');
+    // …and every absent enrichment field is the wire's absence marker, not
+    // `undefined` smuggled past a cast (the pre-fix raw passthrough).
+    expect(rawCard.poster_url).toBe(null);
+    expect(rawCard.year).toBe(null);
+    expect(rawCard.rating).toBe(null);
+    expect(rawCard.runtime).toBe(null);
+    expect(rawCard.overview).toBe(null);
+    expect(rawCard.director).toBe(null);
+    expect(rawCard.created_at).toBe(null);
+    expect(rawCard.updated_at).toBe(null);
+    expect(rawCard.genres).toEqual([]);
+    expect(rawCard.actors).toEqual([]);
+
+    // Enrichment survives the adapter: the tile spreads AFTER the defaults,
+    // so a completed row shows its true detail values through the seam.
+    const ok = fakeClient();
+    const w2 = await mountPage(ok, makeRouter());
+    await flushPromises();
+    const done = w2.findAllComponents(MediaCardStub)[0].props('item');
+    expect(done.year).toBe(2021);
+    expect(done.runtime).toBe(155);
+    expect(done.library_id).toBe('lib-1');
+  });
+
+  it('header Play on an INCOMPLETE tile plays by id — resolves without fetch, no nothingToPlay degrade', async () => {
+    const client = fakeClient({ detailFetchFails: true });
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = await mountPage(client, router);
+    await flushPromises();
+    // Both enrichment fetches failed: the tiles are raw {id, name, type}.
+    expect(client.get).toHaveBeenCalledTimes(2);
+
+    const play = w.findAll('button').find((b) => b.text() === 'Play');
+    expect(play).toBeDefined();
+    await play!.trigger('click');
+    await flushPromises();
+
+    // The honest behavior the finding sanctions for incomplete tiles: a movie
+    // tile resolves to itself from id/type alone (resolvePlayable performs NO
+    // client call for non-container types — useResolvePlayable.ts:137-143),
+    // and the player route opened by that id refetches its own truth. The
+    // tile must NOT degrade to the nothingToPlay toast.
+    expect(push).toHaveBeenCalledWith({ name: 'player', params: { id: 'm1' } });
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some(
+        (x) => x.tone === 'info' && /nothing to play/i.test(String(x.message)),
+      ),
+    ).toBe(false);
+  });
+
+  it('tile mapping preserves genuine enum members and collapses out-of-contract types like the boundary parser', async () => {
+    const client = fakeClient({ detailFetchFails: true });
+    vi.mocked(client.getPlaylist).mockResolvedValue({
+      ...detail,
+      items: [
+        { id: 'a1', name: 'Audiobook', type: 'audiobook' },
+        { id: 's1', name: 'Show', type: 'series' },
+        { id: 'x1', name: 'Drift', type: 'holodeck' },
+      ],
+      total: 3,
+    });
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+    const tiles = w.findAllComponents(MediaCardStub).map((c) => c.props('item'));
+    expect(tiles.map((tile) => tile.id)).toEqual(['a1', 's1', 'x1']);
+    // Real union members survive the string→MediaType narrowing untouched…
+    expect(tiles[0].type).toBe('audiobook');
+    expect(tiles[1].type).toBe('series');
+    // …and a type string outside the pinned union (server enum drift ahead
+    // of contracts) collapses to 'movie' — the documented precedent of
+    // parsePlaylistMediaRow (api/client.ts), which coerces a non-string type
+    // the same way, not a policy this page invents.
+    expect(tiles[2].type).toBe('movie');
+  });
 });

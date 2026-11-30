@@ -1508,7 +1508,7 @@ function zo(e) {
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-lL301_Jg.js")
+			component: () => import("./PlaylistDetailPage-FtHl_yGz.js")
 		}
 	];
 	return e.app === "hub" && n.push({

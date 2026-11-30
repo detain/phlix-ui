@@ -1,3 +1,34 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-32)
+
+### Fixed
+
+- `PlaylistDetailPage`'s raw playlist tiles are no longer laundered into
+  `MediaItem[]` through a double assertion (phlix-ui-pages-014): the state is
+  now the structural `PlaylistTile` (`Pick<MediaItem,'id'|'name'|'type'> &
+  Partial<MediaItem>`), and the row→tile mapping narrows the boundary's
+  widened `type` string through a CHECKED mirror — a `MEDIA_TYPE_VALUES` list
+  with a conditional-type coverage constant, so a contracts-side
+  `media_items.type` addition breaks the typecheck instead of silently
+  repeating phlix-server#527 (a stale copy relabelling real rows); an
+  out-of-contract string collapses exactly where the client boundary parser
+  `parsePlaylistMediaRow` collapses its own garbage arm, never mid-render.
+  `MediaCard` keeps its strict `item` prop through a presentation seam that
+  fills only ABSENT fields with the wire's own absence markers (`null`/`[]`,
+  never invented data) — every consumer verified absence-safe (the card's
+  v-if/optional-chain reads, `resolvePlayable`'s id-and-type-only play path,
+  the handlers' id/name-only use), so incomplete tiles still paint, play and
+  remove exactly as before: behavior-invariant. Three pins added (raw-tile
+  absence markers + enriched-truth override, header Play on an incomplete
+  tile by id, enum preservation + no-relabel); two are RED against the parent
+  snapshot — 'cards receive genuine fields only — raw tiles carry absence
+  markers, enriched tiles their truth' (expected undefined to be null) and
+  'tile mapping preserves genuine enum members and collapses out-of-contract
+  types like the boundary parser' (expected 'holodeck' to be 'movie') — while
+  the play-path pin passes on the parent as the invariance proof itself;
+  mutations M1 (re-introduce the cast), M2 (flip the adapter's spread order)
+  and M3 (gate header Play on a complete tile) each redden exactly their
+  named pin with zero collateral.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-25)
 
 ### Fixed

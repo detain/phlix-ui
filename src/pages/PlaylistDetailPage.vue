@@ -17,12 +17,18 @@
  * zero requests. A row whose detail fetch fails still renders from its raw
  * `{id, name, type}` (poster-less tile) — an item vanished from the library
  * between list and detail fetch, so the remove affordance stays reachable.
+ *
+ * That half-filled reality is TYPED (phlix-ui-pages-014): grid state is
+ * `PlaylistTile` — the three fields the wire vouches for are required and
+ * every enrichment field is optional — and MediaCard's full-`MediaItem`
+ * prop is satisfied at the render boundary by `cardItemFor`, which fills
+ * absent fields with the wire's own absence markers. No unsafe cast.
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useRoute, useRouter } from 'vue-router';
-import { ApiClient, type PlaylistSummary } from '../api/client';
-import type { MediaItem } from '../types/media-item';
+import { ApiClient, type PlaylistMediaRow, type PlaylistSummary } from '../api/client';
+import type { MediaItem, MediaType } from '../types/media-item';
 import { errMessage } from '../api/errors';
 import { useMediaApiBase } from '../composables/useApiBase';
 import {
@@ -80,7 +86,7 @@ const canManage = computed(() =>
 const playlistId = computed(() => String(route.params.id ?? ''));
 
 const collection = ref<PlaylistSummary | null>(null);
-const items = ref<MediaItem[]>([]);
+const items = ref<PlaylistTile[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const removingIds = ref<Set<string>>(new Set());
@@ -108,6 +114,107 @@ async function mapLimit<T>(
   await Promise.all(runners);
 }
 
+/**
+ * Structural truth for grid state (phlix-ui-pages-014). A raw playlist row
+ * carries only `{id, name, type}` until its detail fetch lands; the page
+ * used to paper over that with a double assertion through `unknown` to
+ * `MediaItem[]`, which lied to the type system about every pre-enrichment
+ * tile. `PlaylistTile` says what is actually there: the three fields the
+ * wire vouches for are required, every enrichment field is optional, and
+ * absent data stays absent.
+ */
+type PlaylistTile = Pick<MediaItem, 'id' | 'name' | 'type'> & Partial<MediaItem>;
+
+/**
+ * Runtime membership for {@link MediaType}, used to narrow the boundary-
+ * widened `PlaylistMediaRow.type` string WITHOUT a cast. The coverage
+ * constant below breaks `npm run typecheck` if a union member is ever
+ * missing from this list, so it cannot rot the way the stale copies did in
+ * phlix-server#527 (media-item.ts's SSOT note forbids a silent re-declared
+ * copy — a checked mirror of the union is the other half of that law).
+ */
+const MEDIA_TYPE_VALUES = [
+  'movie',
+  'series',
+  'season',
+  'episode',
+  'track',
+  'music',
+  'album',
+  'artist',
+  'video',
+  'audio',
+  'book',
+  'photo',
+  'audiobook',
+] as const;
+
+/**
+ * The collapse target for out-of-contract type strings, and — by its conditional
+ * type — the coverage assertion for the mirror above: if `@phlix/contracts`
+ * grows a `MediaType` member that `MEDIA_TYPE_VALUES` lacks, this type becomes
+ * the tuple below and `'movie'` stops being assignable to it, so
+ * `npm run typecheck` fails on the drift instead of the list rotting silently.
+ */
+const UNRECOGNIZED_MEDIA_TYPE: [Exclude<MediaType, (typeof MEDIA_TYPE_VALUES)[number]>] extends [never]
+  ? 'movie'
+  : ['contracts media_items.type members missing from MEDIA_TYPE_VALUES', Exclude<MediaType, (typeof MEDIA_TYPE_VALUES)[number]>] =
+    'movie';
+
+/**
+ * Narrow a wire type string to a genuine `MediaType`. A value outside the
+ * union is a contract violation (server enum ahead of the pinned union); it
+ * collapses to `'movie'` exactly as the client boundary parser collapses a
+ * non-string type (`parsePlaylistMediaRow`, api/client.ts) — precedent the
+ * tile inherits rather than invents.
+ */
+function toMediaType(value: string): MediaType {
+  for (const known of MEDIA_TYPE_VALUES) {
+    if (known === value) return known;
+  }
+  return UNRECOGNIZED_MEDIA_TYPE;
+}
+
+/** The raw row's honest tile: only what the list endpoint vouches for. */
+function rawTileFromRow(row: PlaylistMediaRow): PlaylistTile {
+  return { id: row.id, name: row.name, type: toMediaType(row.type) };
+}
+
+/**
+ * Presentation seam: `MediaCard`'s `item` prop requires the full
+ * `MediaItem`. An un-enriched tile is presented with the wire's OWN absence
+ * markers — `null` for "no value", `[]` for "empty set" — never invented
+ * data. Every consumer is absence-safe, verified for this file:
+ *  - the card reads `id`/`name`/`type` for actions and icons, gates
+ *    `poster_url` behind v-if, and optional-chains `poster_srcset`,
+ *    `runtime` and `genres` — null/undefined/[] render identically;
+ *  - `resolvePlayable` (the play path) reads only `id` and `type`, and the
+ *    player route opened by that `id` refetches its own truth;
+ *  - this page's handlers use `id` (routes, remove) and `name` (toasts,
+ *    aria-labels) only.
+ * Enriched tiles carry the real detail fields and the spread lets them
+ * override every default, so a completed row shows its true poster/year.
+ */
+function cardItemFor(tile: PlaylistTile): MediaItem {
+  return {
+    poster_url: null,
+    genres: [],
+    year: null,
+    rating: null,
+    runtime: null,
+    overview: null,
+    actors: [],
+    director: null,
+    created_at: null,
+    updated_at: null,
+    ...tile,
+  };
+}
+
+/** One template row per tile: the state tile plus its card-facing adapter.
+ *  A computed keeps card identity stable across `removingIds` churn. */
+const grid = computed(() => items.value.map((tile) => ({ tile, card: cardItemFor(tile) })));
+
 async function load(): Promise<void> {
   const id = playlistId.value;
   if (!id) return;
@@ -119,11 +226,7 @@ async function load(): Promise<void> {
     collection.value = detail.collection;
     // Paint names immediately from the raw rows; posters/years fill in as the
     // bounded detail fetches land.
-    items.value = detail.items.map((row) => ({
-      id: row.id,
-      name: row.name,
-      type: row.type,
-    })) as unknown as MediaItem[];
+    items.value = detail.items.map(rawTileFromRow);
     loading.value = false;
 
     await mapLimit(detail.items, DETAIL_CONCURRENCY, async (row) => {
@@ -215,8 +318,8 @@ function onInfo(item: MediaItem): void {
  * order; the player's own up-next chain continues from the opened title.
  */
 function playPlaylist(): void {
-  const first = items.value[0];
-  if (first) void onPlay(first);
+  const first = grid.value[0];
+  if (first) void onPlay(first.card);
 }
 
 function onWatchlist(item: MediaItem): void {
@@ -234,7 +337,7 @@ function onMarkWatched(item: MediaItem): void {
   }
 }
 
-async function removeItem(item: MediaItem): Promise<void> {
+async function removeItem(item: PlaylistTile): Promise<void> {
   const playlist = collection.value;
   if (!playlist || !canManage.value || removingIds.value.has(item.id)) return;
   removingIds.value = new Set(removingIds.value).add(item.id);
@@ -257,7 +360,7 @@ async function removeItem(item: MediaItem): Promise<void> {
   }
 }
 
-async function undoRemove(playlistId: string, item: MediaItem, index: number): Promise<void> {
+async function undoRemove(playlistId: string, item: PlaylistTile, index: number): Promise<void> {
   try {
     await getClient().addToPlaylist(playlistId, item.id);
     if (collection.value?.id !== playlistId || items.value.some((i) => i.id === item.id)) return;
@@ -331,9 +434,9 @@ onMounted(() => void load());
       />
 
       <ul v-else class="playlist-detail__grid">
-        <li v-for="item in items" :key="item.id" class="playlist-detail__cell">
+        <li v-for="row in grid" :key="row.tile.id" class="playlist-detail__cell">
           <MediaCard
-            :item="item"
+            :item="row.card"
             @play="onPlay"
             @info="onInfo"
             @watchlist="onWatchlist"
@@ -343,9 +446,9 @@ onMounted(() => void load());
             v-if="canManage"
             type="button"
             class="playlist-detail__remove"
-            :aria-label="t('playlist.removeAria', { name: item.name })"
-            :disabled="removingIds.has(item.id)"
-            @click="removeItem(item)"
+            :aria-label="t('playlist.removeAria', { name: row.tile.name })"
+            :disabled="removingIds.has(row.tile.id)"
+            @click="removeItem(row.tile)"
           >
             <Icon name="x" />
             <span>{{ t('itemActions.remove') }}</span>
