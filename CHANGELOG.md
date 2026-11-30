@@ -1,3 +1,42 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-player-04)
+
+### Fixed
+
+- The marker-timeline "Find similar" control is genuinely clickable now
+  (phlix-ui-player-006, High): the pip renders as an EMPTY `<button>` and
+  the tooltip was re-homed as its SIBLING inside a new
+  `marker-timeline__cell` wrapper — the old markup nested a second
+  `<button>` inside the tick (invalid interactive HTML) and left it
+  mouse-dead under the overlay's `pointer-events: none`, so only raw
+  `$emit` unit tests could ever reach it. The hidden overlay stays
+  pointer-dead until shown (`:hover` / `:focus-within` on the cell, plus a
+  transparent hover-bridge strip across the pip→tooltip gap) while the
+  Find-similar island alone re-enables the pointer; a real click opens the
+  modal and no longer seeks the playhead (`@click.stop`). Pinned
+  end-to-end in `src/components/Player.test.ts` — real DOM clicks, modal
+  props, focus movement; no raw `$emit`.
+- The similar-media modal is localized and its results are live
+  (phlix-ui-player-024, Medium): the interpolated-enum title
+  (`Similar ${type}s` — "Similar creditss") became a catalog-backed label
+  map (`player.similarIntro/-Outro/-Credits/-Ad`, default
+  `player.similarMedia`); the spinner, empty, hint and catch texts now
+  ride `t()` keys; each result row is a real focusable `<button>` that
+  closes the modal and navigates to `{ name: 'player', params: { id } }`
+  via the injected `routerKey` (the MediaCard idiom), with the dialog's
+  focus trap moving the caret in on open and back to the opener on close.
+
+### Added
+
+- i18n keys — `player` group, EN + the six mirror catalogs (835→845
+  leaves): `player.findSimilar`, `player.similarMedia`,
+  `player.similarIntro`, `player.similarOutro`, `player.similarCredits`,
+  `player.similarAd`, `player.similarSearching`, `player.similarEmpty`,
+  `player.similarEmptyHint`, `player.similarFailed`. The three prose
+  `835-key` pins (`src/i18n/errors.ts`, `src/i18n/errors.test.ts`,
+  `README.md`) rotate to `845-key` in the same commit; consumer locale
+  pins (tizen, windows) re-vendor on the next tag — no behavior change
+  here.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-46)
 
 ### Fixed

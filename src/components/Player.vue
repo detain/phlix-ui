@@ -39,6 +39,7 @@ export const S512_CHROME_FOCUS_TOKEN = 'S512CHROMEX9P6';
  * route-leave mini-player toggle) is R3.9.
  */
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, inject } from 'vue';
+import { routerKey } from 'vue-router';
 import type { MediaItem } from '../types/media-item';
 import type { SyncPlayRoom } from '../types/syncplay';
 import type { PhlixAppConfig } from '../app/types';
@@ -51,6 +52,7 @@ import ThumbRating from './ThumbRating.vue';
 import Scrubber, { type Chapter } from './player/Scrubber.vue';
 import { formatTime } from './player/format-time';
 import { useMessages } from '../composables/useMessages';
+import type { MessageKey } from '../i18n/messages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useHlsTranscode } from '../composables/useHlsTranscode';
 import { useTrickplay } from '../composables/useTrickplay';
@@ -699,7 +701,7 @@ async function performSimilarSearch(
     // Silently ignore abort errors — they're expected when the user closes the modal
     // or starts a new search before the previous one completes.
     if (_e instanceof Error && _e.name === 'AbortError') return;
-    similarError.value = 'Couldn’t load similar titles. Please try again.';
+    similarError.value = t('player.similarFailed');
     similarResults.value = [];
   } finally {
     similarLoading.value = false;
@@ -712,6 +714,32 @@ function closeSimilarModal(): void {
   similarResults.value = [];
   similarError.value = null;
   similarMarkerType.value = null;
+}
+
+/** Router for opening a picked similar result (null when the host app registers no route). */
+const router = inject(routerKey, null);
+
+/** Marker-type → modal-title catalog keys (player-024: human labels, never raw enum text). */
+const SIMILAR_MODAL_TITLES: Record<'intro' | 'outro' | 'credits' | 'ad', MessageKey> = {
+  intro: 'player.similarIntro',
+  outro: 'player.similarOutro',
+  credits: 'player.similarCredits',
+  ad: 'player.similarAd',
+};
+
+/** Localized modal title for the marker type being searched. */
+const similarModalTitle = computed(() =>
+  similarMarkerType.value
+    ? t(SIMILAR_MODAL_TITLES[similarMarkerType.value])
+    : t('player.similarMedia'),
+);
+
+/** Open a picked similar result on its player route, closing the modal first. */
+function onOpenSimilarMedia(item: MediaItem): void {
+  closeSimilarModal();
+  if (router?.hasRoute('player')) {
+    void router.push({ name: 'player', params: { id: item.id } }).catch(() => {});
+  }
 }
 
 /** The next queued item, if any (drives the up-next card). */
@@ -2352,14 +2380,14 @@ onBeforeUnmount(() => {
       <!-- P3B-S8: similar media by marker search -->
       <Modal
         v-model="similarModalOpen"
-        :title="`Similar ${similarMarkerType ?? 'marker'}s`"
+        :title="similarModalTitle"
         size="lg"
         @close="closeSimilarModal"
       >
         <div class="similar-modal">
           <!-- loading -->
           <div v-if="similarLoading" class="similar-modal__loading" role="status" aria-busy="true">
-            <Spinner label="Finding similar media" />
+            <Spinner :label="t('player.similarSearching')" />
           </div>
 
           <!-- error -->
@@ -2375,8 +2403,8 @@ onBeforeUnmount(() => {
             role="status"
           >
             <Icon name="search" class="similar-modal__state-icon" />
-            <p class="similar-modal__state-title">No similar media found</p>
-            <p class="similar-modal__state-hint">Try a different marker or position.</p>
+            <p class="similar-modal__state-title">{{ t('player.similarEmpty') }}</p>
+            <p class="similar-modal__state-hint">{{ t('player.similarEmptyHint') }}</p>
           </div>
 
           <!-- results -->
@@ -2386,25 +2414,31 @@ onBeforeUnmount(() => {
               :key="item.id"
               class="similar-modal__result"
             >
-              <div class="similar-modal__poster">
-                <img
-                  v-if="item.poster_url"
-                  :src="imgSrc(item.poster_url)"
-                  :alt="item.name"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div v-else class="similar-modal__poster-fallback" aria-hidden="true">
-                  <Icon name="film" />
-                </div>
-              </div>
-              <div class="similar-modal__result-body">
-                <p class="similar-modal__result-title">{{ item.name }}</p>
-                <p v-if="item.year" class="similar-modal__result-meta numeric">
-                  {{ item.year }}
-                  <span v-if="item.runtime"> · {{ item.runtime }}m</span>
-                </p>
-              </div>
+              <button
+                type="button"
+                class="similar-modal__result-btn"
+                @click="onOpenSimilarMedia(item)"
+              >
+                <span class="similar-modal__poster">
+                  <img
+                    v-if="item.poster_url"
+                    :src="imgSrc(item.poster_url)"
+                    :alt="item.name"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span v-else class="similar-modal__poster-fallback" aria-hidden="true">
+                    <Icon name="film" />
+                  </span>
+                </span>
+                <span class="similar-modal__result-body">
+                  <span class="similar-modal__result-title">{{ item.name }}</span>
+                  <span v-if="item.year" class="similar-modal__result-meta numeric">
+                    {{ item.year }}
+                    <span v-if="item.runtime"> · {{ item.runtime }}m</span>
+                  </span>
+                </span>
+              </button>
             </li>
           </ul>
         </div>
@@ -2848,20 +2882,39 @@ onBeforeUnmount(() => {
 
 .similar-modal__result {
   display: flex;
+}
+
+/* Real <button> row (player-024): keyboard-focusable, activates navigation.
+   The card chrome lives on the button; inner boxes are phrasing-content spans
+   (a <button> may not contain flow content) raised to blocks via CSS. */
+.similar-modal__result-btn {
+  display: flex;
   align-items: center;
   gap: var(--space-4);
+  width: 100%;
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border-subtle);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 
-.similar-modal__result:hover {
+.similar-modal__result-btn:hover {
   border-color: var(--border-strong);
 }
 
+.similar-modal__result-btn:focus-visible {
+  outline: none;
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
 .similar-modal__poster {
+  display: block;
   flex-shrink: 0;
   width: 48px;
   aspect-ratio: 2 / 3;
@@ -2890,6 +2943,7 @@ onBeforeUnmount(() => {
 }
 
 .similar-modal__result-title {
+  display: block;
   font-weight: var(--font-semibold);
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -2898,6 +2952,7 @@ onBeforeUnmount(() => {
 }
 
 .similar-modal__result-meta {
+  display: block;
   font-size: var(--text-xs);
   color: var(--text-muted);
   margin-top: var(--space-1);

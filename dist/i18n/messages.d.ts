@@ -360,6 +360,16 @@ export declare const DEFAULT_MESSAGES: {
         audiobookInvalidId: string;
         audiobookNotFound: string;
         audiobookLoadFailed: string;
+        findSimilar: string;
+        similarMedia: string;
+        similarIntro: string;
+        similarOutro: string;
+        similarCredits: string;
+        similarAd: string;
+        similarSearching: string;
+        similarEmpty: string;
+        similarEmptyHint: string;
+        similarFailed: string;
     };
     /**
      * Per-item user-data actions shared by every surface that offers favorite /

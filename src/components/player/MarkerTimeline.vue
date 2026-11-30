@@ -9,11 +9,15 @@
  *
  * Shows colored tick marks for chapter/ad markers from `GET /api/v1/media/:id/markers`.
  * Marker types get distinct colors: intro=blue, outro=orange, credits=purple, ad=red.
- * Hovering shows a tooltip with the marker label and start time; clicking seeks to it.
+ * Hovering shows a tooltip with the marker label, start time and a live
+ * "Find similar" control; clicking the tick pip itself seeks to it. The tooltip
+ * is a SIBLING overlay of the tick button (player-006), never nested inside it,
+ * so the tooltip's button is genuinely reachable by mouse and keyboard.
  * Ad markers that are active (playhead in range) dim the seek bar and show an "Ad" badge.
  */
 import { computed } from 'vue';
 import { formatTime } from './format-time';
+import { useMessages } from '../../composables/useMessages';
 
 /** A skip marker from `GET /api/v1/media/:id/markers` (also exported by SkipControls). */
 export interface Marker {
@@ -39,6 +43,8 @@ const emit = defineEmits<{
   /** Find similar media by this marker's type and position (P3B-S8). */
   (e: 'similar', type: Marker['type'], startMs: number): void;
 }>();
+
+const { t } = useMessages();
 
 /** Convert milliseconds to seconds. */
 function toSeconds(ms: number): number {
@@ -114,17 +120,21 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
 
     <!-- Tick marks -->
     <div class="marker-timeline__ticks">
-      <button
+      <span
         v-for="tick in ticks"
         :key="tick.id"
-        type="button"
-        class="marker-timeline__tick"
-        :class="{ 'is-ad': tick.isAd }"
-        :style="{ left: `${tick.ratio * 100}%`, '--tick-color': tick.color }"
-        :title="`${tick.label} — ${formatTime(tick.startSec)}`"
-        :aria-label="`${tick.label} at ${formatTime(tick.startSec)}`"
-        @click.stop="onTickClick(tick)"
+        class="marker-timeline__cell"
+        :style="{ left: `${tick.ratio * 100}%` }"
       >
+        <button
+          type="button"
+          class="marker-timeline__tick"
+          :class="{ 'is-ad': tick.isAd }"
+          :style="{ '--tick-color': tick.color }"
+          :title="`${tick.label} — ${formatTime(tick.startSec)}`"
+          :aria-label="`${tick.label} at ${formatTime(tick.startSec)}`"
+          @click.stop="onTickClick(tick)"
+        ></button>
         <span class="marker-timeline__tooltip">
           <span class="marker-timeline__tooltip-label">{{ tick.label }}</span>
           <span class="marker-timeline__tooltip-time numeric">{{ formatTime(tick.startSec) }}</span>
@@ -133,10 +143,10 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
             class="marker-timeline__similar-btn"
             @click.stop="onFindSimilar(tick)"
           >
-            Find similar
+            {{ t('player.findSimilar') }}
           </button>
         </span>
-      </button>
+      </span>
     </div>
   </div>
 </template>
@@ -185,13 +195,40 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
   height: 100%;
 }
 
-/* Tick button — small colored pip, centered at its ratio position */
-.marker-timeline__tick {
+/* Tick cell — positioned wrapper holding the pip button AND its sibling
+   tooltip overlay (player-006). Hover/focus-within on the CELL shows the
+   tooltip; the tooltip is never a child of the button, so there is no
+   interactive nesting and its controls are mouse-reachable. */
+.marker-timeline__cell {
   position: absolute;
   top: 50%;
+  display: flex;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+}
+
+/* Invisible hover bridge across the 8px gap so the pointer can travel from
+   the pip to the tooltip without leaving :hover on the way. */
+.marker-timeline__cell::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 10px;
+}
+
+.marker-timeline__cell:hover,
+.marker-timeline__cell:focus-within {
+  z-index: 3;
+}
+
+/* Tick button — small colored pip, empty (no nested controls), sized by the cell */
+.marker-timeline__tick {
+  display: block;
   width: 10px;
   height: 10px;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: var(--tick-color);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -205,9 +242,8 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
 
 .marker-timeline__tick:hover,
 .marker-timeline__tick:focus-visible {
-  transform: translate(-50%, -50%) scale(1.4);
+  transform: scale(1.4);
   box-shadow: 0 0 0 3px var(--tick-color);
-  z-index: 2;
 }
 
 .marker-timeline__tick:focus-visible {
@@ -243,8 +279,11 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-.marker-timeline__tick:hover .marker-timeline__tooltip,
-.marker-timeline__tick:focus-visible .marker-timeline__tooltip {
+/* Tooltip visibility is driven by the CELL (player-006): hovering the pip, the
+   bridge, or the tooltip keeps it open; focus-within covers keyboard users
+   tabbing from the pip into the tooltip's "Find similar" button. */
+.marker-timeline__cell:hover .marker-timeline__tooltip,
+.marker-timeline__cell:focus-within .marker-timeline__tooltip {
   opacity: 1;
 }
 
@@ -261,6 +300,9 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
 }
 
 .marker-timeline__similar-btn {
+  /* The tooltip overlay is mouse-dead while hidden (pointer-events:none); this
+     interactive island re-enables the pointer for itself only (player-006). */
+  pointer-events: auto;
   margin-top: var(--space-1);
   padding: 2px var(--space-2);
   font-size: var(--text-2xs);
@@ -288,11 +330,11 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
   .marker-timeline__tick:hover,
   .marker-timeline__tick:focus-visible {
     transition: none;
-    transform: translate(-50%, -50%);
+    transform: none;
   }
   .marker-timeline__tick:hover,
   .marker-timeline__tick:focus-visible {
-    transform: translate(-50%, -50%) scale(1.4);
+    transform: scale(1.4);
   }
   .marker-timeline__tooltip {
     transition: none;

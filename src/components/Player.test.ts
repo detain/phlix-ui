@@ -36,6 +36,8 @@ import type { MediaItem } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
 import type { SyncPlaySession, SyncPlayPlaybackCommand } from '../types/syncplay';
 import * as hlsTranscodeMod from '../composables/useHlsTranscode';
+import { routerKey } from 'vue-router';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 // The real useHlsTranscode hits the network + hls.js; mock it so tests can flip
 // its reactive state by hand and assert the player's preparing/ready/error chrome.
@@ -3547,6 +3549,165 @@ describe('Player — marker-search routes through apiBase (UI-0.6, U-P6/U-P11)',
     w.findComponent(Modal).vm.$emit('close');
     await nextTick();
     expect(capturedSignal!.aborted).toBe(true);
+  });
+});
+
+describe('Player — similar-marker path is live end-to-end (S-ui-player-04)', () => {
+  // player-006: the old tick nested the "Find similar" button INSIDE the tick
+  // <button> within a pointer-events:none overlay — invalid interactive nesting
+  // and unreachable by a real mouse; every old test bypassed the DOM with raw
+  // $emit. These pins walk the real path: click the visible control, see the
+  // modal, click a result row, see navigation.
+  const timelineSrc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), './player/MarkerTimeline.vue'),
+    'utf8',
+  );
+
+  const searchFixture = (items: MediaItem[], type = 'credits', positionMs = 5000) => ({
+    items,
+    marker_type: type,
+    around: 30,
+    position: positionMs,
+  });
+
+  const SIM_ITEMS = [
+    { id: 'sim1', name: 'Similar Show', year: 2024, runtime: 120, poster_url: null },
+    { id: 'sim2', name: 'Another Similar', year: 2025, runtime: null, poster_url: null },
+  ] as unknown as MediaItem[];
+
+  it('keeps the tick button empty — the tooltip is a sibling overlay with a live island', () => {
+    const template = timelineSrc.slice(
+      timelineSrc.indexOf('<template>'),
+      timelineSrc.indexOf('</template>'),
+    );
+    const tickBlock = template.match(/<button[^>]*class="marker-timeline__tick"[\s\S]*?<\/button>/);
+    expect(tickBlock, 'tick button block in the MarkerTimeline template').toBeTruthy();
+    expect(tickBlock![0]).toContain('></button>'); // pip renders EMPTY — nothing nested
+    expect(tickBlock![0]).not.toContain('marker-timeline__similar-btn');
+    // The hidden overlay itself stays mouse-dead; only the Find-similar island
+    // re-enables the pointer (so the tooltip never blocks its own pip).
+    expect(timelineSrc).toMatch(/\.marker-timeline__tooltip\s*\{[^}]*pointer-events:\s*none/);
+    expect(timelineSrc).toMatch(/\.marker-timeline__similar-btn\s*\{[^}]*pointer-events:\s*auto/);
+  });
+
+  it('clicking the visible Find-similar control opens the modal with a catalog title (per marker type)', async () => {
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockResolvedValue(searchFixture(SIM_ITEMS));
+    const { w, video, state } = mountPlayer({
+      markers: [
+        { id: 'a', type: 'intro' as const, startMs: 5000, endMs: 30000, label: 'Intro' },
+        { id: 'b', type: 'outro' as const, startMs: 10000, endMs: 40000, label: 'Outro' },
+        { id: 'c', type: 'credits' as const, startMs: 15000, endMs: 45000, label: 'Credits' },
+        { id: 'd', type: 'ad' as const, startMs: 20000, endMs: 25000, label: 'Ad' },
+      ],
+    });
+    state.duration = 120;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    const btns = w.findAll('.marker-timeline__similar-btn');
+    expect(btns).toHaveLength(4);
+    // Real DOM containment law: the control is NOT inside the tick button.
+    expect(w.find('.marker-timeline__tick').element.contains(btns[0].element)).toBe(false);
+
+    const EXPECTED: Record<'intro' | 'outro' | 'credits' | 'ad', string> = {
+      intro: DEFAULT_MESSAGES.player.similarIntro,
+      outro: DEFAULT_MESSAGES.player.similarOutro,
+      credits: DEFAULT_MESSAGES.player.similarCredits,
+      ad: DEFAULT_MESSAGES.player.similarAd,
+    };
+    const types = ['intro', 'outro', 'credits', 'ad'] as const;
+    for (const [i, type] of types.entries()) {
+      await btns[i].trigger('click');
+      await flushPromises();
+      const modal = w.findComponent(Modal);
+      expect(modal.props('modelValue'), `modal opens for ${type}`).toBe(true);
+      // player-024: the title must come from the catalog for EVERY type. For
+      // intro/outro/ad the naive `Similar ${type}s` template happens to
+      // collide with the catalog copy, so the discriminating pin is
+      // 'credits': the raw template renders 'Similar creditss' — the catalog
+      // says 'Similar end credits' (M2 mutation-red by exactly this row).
+      expect(modal.props('title')).toBe(EXPECTED[type]);
+      if (type === 'credits') {
+        expect(modal.props('title')).not.toBe(`Similar ${type}s`);
+      }
+      modal.vm.$emit('close');
+      await nextTick();
+      expect(w.findComponent(Modal).props('modelValue')).toBe(false);
+    }
+  });
+
+  it('a similar-control click does not also seek the playhead', async () => {
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockResolvedValue(searchFixture(SIM_ITEMS));
+    const { w, state, video } = mountPlayer({
+      markers: [{ id: 'a', type: 'intro' as const, startMs: 5000, endMs: 30000, label: 'Intro' }],
+    });
+    state.duration = 120;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    await w.find('.marker-timeline__similar-btn').trigger('click');
+    await flushPromises();
+    expect(state.currentTime).toBe(0); // a pip click would have seeked to 5s
+    expect(w.findComponent(Modal).props('modelValue')).toBe(true);
+  });
+
+  it('renders results as real focusable buttons and navigates the player route on pick', async () => {
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockResolvedValue(searchFixture(SIM_ITEMS));
+    const push = vi.fn().mockResolvedValue(undefined);
+    const { w, video, state } = mountPlayer(
+      {
+        markers: [{ id: 'a', type: 'credits' as const, startMs: 5000, endMs: 30000, label: 'Credits' }],
+      },
+      { [routerKey]: { hasRoute: vi.fn(() => true), push } } as unknown as Record<string, unknown>,
+    );
+    state.duration = 120;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    await w.find('.marker-timeline__similar-btn').trigger('click');
+    await flushPromises();
+
+    // Modal is <Teleport to="body"> — the nodes live OUTSIDE the wrapper's own
+    // root, so the repo idiom for dialog content is a document-level query
+    // (S178 auto-unmount guarantees no leaked panes from earlier tests).
+    const rowEls = Array.from(document.querySelectorAll<HTMLButtonElement>('.similar-modal__result-btn'));
+    expect(rowEls).toHaveLength(2);
+    for (const el of rowEls) {
+      expect(el.tagName).toBe('BUTTON'); // keyboard-reachable rows (player-024)
+    }
+
+    rowEls[0].click();
+    await flushPromises();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith({ name: 'player', params: { id: 'sim1' } });
+    expect(w.findComponent(Modal).props('modelValue')).toBe(false); // pick closes the modal
+  });
+
+  it('is keyboard-reachable: focus enters the dialog and returns to the opener on close', async () => {
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockResolvedValue(searchFixture(SIM_ITEMS));
+    const { w, video, state } = mountPlayer({
+      markers: [{ id: 'a', type: 'credits' as const, startMs: 5000, endMs: 30000, label: 'Credits' }],
+    }, { [routerKey]: { hasRoute: vi.fn(() => true), push: vi.fn().mockResolvedValue(undefined) } } as unknown as Record<string, unknown>);
+    state.duration = 120;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    const similar = w.find('.marker-timeline__similar-btn');
+    (similar.element as HTMLElement).focus();
+    expect(document.activeElement).toBe(similar.element); // the island is tabbable
+
+    await similar.trigger('click');
+    await flushPromises();
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).toBeTruthy();
+    // Modal's focus trap moves the caret into the dialog on open.
+    expect(dialog!.contains(document.activeElement)).toBe(true);
+
+    const row = document.querySelectorAll('.similar-modal__result-btn')[0] as HTMLElement;
+    expect(row.tagName).toBe('BUTTON');
+    row.focus();
+    expect(document.activeElement).toBe(row); // the row itself is tabbable
+    row.click();
+    await flushPromises();
+    expect(w.findComponent(Modal).props('modelValue')).toBe(false);
+    // Close returns focus to the opener (Modal useFocusTrap restore law).
+    expect(document.activeElement).toBe(similar.element);
   });
 });
 

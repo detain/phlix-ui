@@ -426,6 +426,16 @@ export const DEFAULT_MESSAGES = {
     audiobookInvalidId: 'Invalid audiobook ID',
     audiobookNotFound: 'Audiobook not found',
     audiobookLoadFailed: 'Couldn’t load the audiobook. Please try again.',
+    findSimilar: 'Find similar',
+    similarMedia: 'Similar media',
+    similarIntro: 'Similar intros',
+    similarOutro: 'Similar outros',
+    similarCredits: 'Similar end credits',
+    similarAd: 'Similar ads',
+    similarSearching: 'Finding similar media',
+    similarEmpty: 'No similar media found',
+    similarEmptyHint: 'Try a different marker or position.',
+    similarFailed: 'Couldn’t load similar titles. Please try again.',
   },
   /**
    * Per-item user-data actions shared by every surface that offers favorite /
