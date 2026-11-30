@@ -1,3 +1,28 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-42)
+
+### Changed
+
+- Copy pass: playlist/parental/library message hygiene (findings
+  phlix-ui-once-056/057/058), shipped across the en catalog and all six
+  locale mirrors in one move. `playlist.noLibraryId` no longer blames the
+  item for "having no owning library"; it states the actual condition —
+  the media item's library is unknown to this app — in all seven catalogs
+  (the disabled-state copy pin in `PlaylistPickerModal.test.ts` rotates to
+  the new wording in the same commit). `parental.noProfileSelectedHint`
+  drops its three-clause run-on tail ("No profile was selected, so there
+  is nothing to show yet — go back and pick a profile first.") for the
+  single instruction "Pick a profile to edit its controls." and mirrors,
+  keeping each language's register. `library` gains the
+  `loadTitlesError`/`loadTitlesErrorTitle` pair per the sibling playlist
+  shape: the title carries the period-less fragment; the body keeps the
+  current period-less value until `LibraryPage.vue`'s `:title` binding
+  rotates to the new key (a period on the body today would convict the
+  CU-071 title-extender tripwire, which walks the shipped bindings). The
+  846→847 leaf-count guard rotates its three prose pins
+  (`errors.ts`, `errors.test.ts`, README) in the same commit, and
+  `LibraryPage.test.ts` births the pair pin asserting both keys ship in
+  all seven catalogs.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-41)
 
 ### Changed

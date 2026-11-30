@@ -205,7 +205,7 @@ describe('PlaylistPickerModal', () => {
       (b) => b.textContent?.trim() === 'Add',
     );
     expect((addBtn as HTMLButtonElement).disabled).toBe(true);
-    expect(document.body.textContent).toContain('no owning library');
+    expect(document.body.textContent).toContain('unknown to this app');
     expect(client.createPlaylist).not.toHaveBeenCalled();
   });
 

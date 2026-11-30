@@ -36,6 +36,15 @@ import {
 } from '../components/virtual-grid';
 import type { MediaItem } from '../types/media-item';
 import type { LibrarySummary } from '../api/libraries';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
+import {
+  DE_MESSAGES,
+  ES_MESSAGES,
+  FR_MESSAGES,
+  IT_MESSAGES,
+  JA_MESSAGES,
+  PT_BR_MESSAGES,
+} from '../i18n/locales';
 
 /**
  * The LIST shape `GET /api/v1/media` returns. `backdrop_url`/`backdrop_srcset` are
@@ -1612,5 +1621,41 @@ describe('LibraryPage scope/ordering contract (phlix-ui-pages-017)', () => {
     expect(String(mediaCalls[0][0])).toContain('libraryId=m-lib');
     expect(String(mediaCalls[0][0])).toContain('sort=artist');
     expect(store.sort).toBe('artist');
+  });
+});
+
+describe('library load-titles error/title pair (phlix-ui-once-058)', () => {
+  const catalogs = {
+    en: DEFAULT_MESSAGES,
+    de: DE_MESSAGES,
+    es: ES_MESSAGES,
+    fr: FR_MESSAGES,
+    it: IT_MESSAGES,
+    ja: JA_MESSAGES,
+    pt_BR: PT_BR_MESSAGES,
+  } as const;
+
+  it('ships library.loadTitlesError and library.loadTitlesErrorTitle together in all seven catalogs', () => {
+    for (const [locale, messages] of Object.entries(catalogs)) {
+      const body = messages.library.loadTitlesError;
+      const title = messages.library.loadTitlesErrorTitle;
+      expect(typeof body, `${locale}: library.loadTitlesError body`).toBe('string');
+      expect(body.length, `${locale}: library.loadTitlesError non-empty`).toBeGreaterThan(0);
+      expect(typeof title, `${locale}: library.loadTitlesErrorTitle title`).toBe('string');
+      expect(title.length, `${locale}: library.loadTitlesErrorTitle non-empty`).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps library.loadTitlesErrorTitle a periodless title fragment per the playlist loadError/loadErrorTitle sibling shape', () => {
+    for (const [locale, messages] of Object.entries(catalogs)) {
+      // The copy-law guard in src/i18n/locales.test.ts (CU-071) requires every value
+      // bound as a :title in a .vue to end without terminal punctuation. The body
+      // stays periodless until the LibraryPage.vue consumer is rotated to the title
+      // key in the next tag wave (the body-period flip belongs to that rotation).
+      expect(
+        messages.library.loadTitlesErrorTitle,
+        `${locale}: library.loadTitlesErrorTitle is a :title-bound value and must stay periodless`,
+      ).not.toMatch(/[.!。！？…]$/);
+    }
   });
 });

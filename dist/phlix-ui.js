@@ -1,23 +1,23 @@
-import { i as e } from "./safeRedirect-DQZ5Oj0m.js";
+import { i as e } from "./safeRedirect-C-E8g36I.js";
 import { t } from "./IconButton-DklI1qDM.js";
 import { a as n, c as r, n as i, o as a, r as o, s, t as c } from "./useFocusTrap-Dq-NVJWl.js";
-import { a as l, c as u, d, f, i as p, l as m, n as h, o as g, r as _, s as v, t as y, u as b } from "./useMessages-B25uZ8Y2.js";
+import { a as l, c as u, d, f, i as p, l as m, n as h, o as g, r as _, s as v, t as y, u as b } from "./useMessages-C6kR2SzQ.js";
 import { n as x, t as S } from "./Icon-55iG1rR7.js";
 import { C, E as w, S as T, T as E, _ as D, a as O, b as ee, c as te, d as ne, f as re, g as ie, h as ae, i as oe, l as se, m as ce, n as le, o as ue, p as de, r as fe, s as pe, t as me, u as he, v as ge, w as _e, x as ve, y as ye } from "./usePreferencesStore-DpCTZhsN.js";
-import { t as be } from "./useAuthStore-ZRHcO-2m.js";
-import { n as xe, r as Se, t as Ce } from "./useProfileStore-av_pzx6o.js";
+import { t as be } from "./useAuthStore-D9AUzvBI.js";
+import { n as xe, r as Se, t as Ce } from "./useProfileStore-DT896vEZ.js";
 import { i as we, n as Te, r as Ee, t as k } from "./useImageSrc-CSM61b-l.js";
 import { a as De, i as Oe, n as ke, r as Ae } from "./usePlayerStore-02-VMJgj.js";
-import { c as je, i as Me, r as Ne, t as Pe } from "./useSyncPlayStore-D8bOA5Ur.js";
-import { n as Fe, t as Ie } from "./ThumbRating-D9m4nbwJ.js";
+import { c as je, i as Me, r as Ne, t as Pe } from "./useSyncPlayStore-CjgX-Id2.js";
+import { n as Fe, t as Ie } from "./ThumbRating-BFWzYj_r.js";
 import { n as A, r as Le, t as Re } from "./useApiBase-DXTBY90j.js";
-import { a as ze, c as Be, d as Ve, f as He, p as Ue } from "./shortcuts-DCpVA5Go.js";
-import { t as We } from "./NetworkHealthIndicator-ChxF_8NI.js";
+import { a as ze, c as Be, d as Ve, f as He, p as Ue } from "./shortcuts-CPIkwvLh.js";
+import { t as We } from "./NetworkHealthIndicator-DQAZo2b1.js";
 import { t as Ge } from "./useToastStore-C4gUSEOn.js";
-import { a as Ke, i as qe, n as Je, r as Ye, t as Xe } from "./DeviceSessionsPage-DOgyIfBx.js";
+import { a as Ke, i as qe, n as Je, r as Ye, t as Xe } from "./DeviceSessionsPage-BAzM02VA.js";
 import { a as Ze, i as Qe, n as $e, r as et, t as tt } from "./Kbd-pk8zyn_a.js";
 import { a as nt, i as rt, n as it, o as at, r as ot, t as st } from "./useLibrariesStore-B2_UfPkw.js";
-import { n as ct, t as lt } from "./HomeRow-DLfa_TeP.js";
+import { n as ct, t as lt } from "./HomeRow-V4lVKRGm.js";
 import { C as ut, D as dt, E as j, O as ft, S as pt, T as mt, _ as ht, a as gt, b as _t, c as vt, d as yt, f as bt, g as xt, h as St, i as Ct, l as wt, m as Tt, n as Et, o as Dt, p as Ot, r as kt, s as At, t as jt, v as Mt, w as Nt, x as Pt, y as Ft } from "./client-Uq9jxPhg.js";
 import { t as It } from "./safeHref-Be5nFpx7.js";
 import { t as M } from "./EmptyState-DjfWh3kt.js";
@@ -26,25 +26,25 @@ import { a as Lt, c as Rt, i as zt, l as Bt, n as Vt, o as Ht, r as Ut, s as Wt,
 import { i as qt, n as Jt, r as Yt, t as Xt } from "./usePageTitle-j6j9gAmo.js";
 import { t as P } from "./Badge-D7vacFbh.js";
 import { t as Zt } from "./Slider-odpxYgjX.js";
-import { t as Qt } from "./Switch--l_PKuea.js";
-import { t as $t } from "./Chip-8z6FyGTs.js";
-import { t as en } from "./Select-Cu5iOper.js";
-import { t as tn } from "./Combobox-DqnSaelK.js";
-import { t as nn } from "./Modal-KrURBWw7.js";
-import { t as rn } from "./ConfirmDialog-B15mtndj.js";
+import { t as Qt } from "./Switch-qjpkMSF9.js";
+import { t as $t } from "./Chip-CI5AqTJr.js";
+import { t as en } from "./Select-iLGTwKH8.js";
+import { t as tn } from "./Combobox-D9FNa81B.js";
+import { t as nn } from "./Modal-CwQaYj44.js";
+import { t as rn } from "./ConfirmDialog-y39Im-hn.js";
 import { t as an } from "./Tooltip-DWOGTaO-.js";
 import { t as F } from "./Skeleton-GS8NHLEh.js";
-import { t as on } from "./Spinner-CABtt3yM.js";
-import { t as sn } from "./PageHint-DZhn0Urn.js";
+import { t as on } from "./Spinner-XA4pl2pG.js";
+import { t as sn } from "./PageHint-p5HZfK21.js";
 import { t as cn } from "./Tabs-ClJ1l-G5.js";
-import { t as ln } from "./Menu-DOwdlUCJ.js";
+import { t as ln } from "./Menu-D7VC38w0.js";
 import { t as un } from "./HelpText-B3jlK4n_.js";
 import { t as dn } from "./Input-DUSkplC0.js";
 import { t as fn } from "./Card-DRKUpszT.js";
-import { o as pn, t as mn } from "./MediaCard-COUs295y.js";
-import { t as hn } from "./MediaGrid-Bn7ty-1W.js";
-import { t as gn } from "./MediaRow-BZTOUgpD.js";
-import { n as _n, t as vn } from "./metadata-sources-Bk2-x69_.js";
+import { o as pn, t as mn } from "./MediaCard-DQggdT6o.js";
+import { t as hn } from "./MediaGrid-D4HIp1JE.js";
+import { t as gn } from "./MediaRow-BmAi2Cgi.js";
+import { n as _n, t as vn } from "./metadata-sources-CZwZuDdl.js";
 import { n as yn, t as bn } from "./logs-DYFQXdIT.js";
 import { t as xn } from "./dashboard-OKUBochS.js";
 import { a as Sn, c as Cn, i as wn, l as Tn, n as En, o as Dn, r as On, s as kn, t as An } from "./users-D0Xwn42T.js";
@@ -65,13 +65,13 @@ import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-ChJPXo4d.js";
 import { n as er, r as tr, t as nr } from "./maintenance-Bn1wLnaN.js";
 import { t as rr } from "./hubDashboard-DUJ9iCIx.js";
 import { n as ir, t as ar } from "./media-query-D7hrCu8r.js";
-import { t as or } from "./LoginForm-CEqoktlC.js";
-import { t as sr } from "./SignupForm-xI2zLSgx.js";
+import { t as or } from "./LoginForm-Cff61mog.js";
+import { t as sr } from "./SignupForm-hIP6_PgC.js";
 import { r as cr } from "./wireErrors-BkDu4Iek.js";
 import { t as lr } from "./hubHelpLinks-BNMhK6oW.js";
 import { n as ur } from "./listbox-Dr6NFVBJ.js";
 import { n as dr, t as fr } from "./debounce-BnRz-bwe.js";
-import { i as pr, n as mr, r as hr, t as gr } from "./MusicAlbumCard-A2ebL10V.js";
+import { i as pr, n as mr, r as hr, t as gr } from "./MusicAlbumCard-BkdZvAQo.js";
 import { t as _r } from "./useMediaStore-KC0_zSKG.js";
 import { Fragment as I, Teleport as vr, Transition as yr, TransitionGroup as br, computed as L, createApp as xr, createBlock as R, createCommentVNode as z, createElementBlock as B, createElementVNode as V, createStaticVNode as Sr, createTextVNode as H, createVNode as U, defineAsyncComponent as Cr, defineComponent as W, getCurrentScope as wr, inject as Tr, nextTick as Er, normalizeClass as G, normalizeStyle as Dr, onBeforeUnmount as Or, onMounted as K, onScopeDispose as kr, onUnmounted as Ar, openBlock as q, provide as jr, readonly as Mr, ref as J, renderList as Y, renderSlot as Nr, resolveComponent as Pr, resolveDynamicComponent as Fr, toDisplayString as X, toValue as Ir, unref as Z, useId as Lr, vModelSelect as Rr, vModelText as zr, vShow as Br, watch as Q, watchEffect as Vr, withCtx as $, withDirectives as Hr, withKeys as Ur, withModifiers as Wr } from "vue";
 import { createPinia as Gr, defineStore as Kr } from "pinia";
@@ -1042,7 +1042,7 @@ var Wa = ["src", "alt"], Ga = { class: "brand-wordmark" }, Ka = {
 			};
 			window.addEventListener("phlix:auth-expired", e), kr(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let l = Cr(() => import("./CommandPalette-BhiQmZbr.js")), u = J(!1);
+		let l = Cr(() => import("./CommandPalette-WN6UpE2F.js")), u = J(!1);
 		Q(() => n.open, (e) => {
 			e && (u.value = !0);
 		});
@@ -1426,111 +1426,111 @@ function zo(e) {
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-DlzKsHic.js")
+			component: () => import("./BrowsePage-CrWdFtSW.js")
 		},
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-BaFBIiLt.js")
+			component: () => import("./MediaDetailPage-D6KGEEbc.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-CXSqP__7.js")
+			component: () => import("./SeasonPage-B5YpBkY-.js")
 		},
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-Dly8p2ni.js")
+			component: () => import("./LibraryPage-BAVw-kic.js")
 		},
 		{
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-B4siTtn_.js")
+			component: () => import("./PlayerPage-g5MaNyB1.js")
 		},
 		{
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-crYnhOWR.js")
+			component: () => import("./LoginPage-Dwww-X19.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-BCdVIlva.js")
+			component: () => import("./SignupPage-CyoE6_Eb.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-Bw9cqNBb.js")
+			component: () => import("./ConnectPage-JcrDdd1-.js")
 		},
 		{
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-BpvuOgCN.js")
+			component: () => import("./SettingsPage-DMoOltjS.js")
 		},
 		{
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-EsDgiKzT.js")
+			component: () => import("./ExplorePage-BqvNcRym.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-DnJslIGi.js")
+			component: () => import("./RecommendationsPage-D6P3t7aT.js")
 		},
 		{
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-BsujG_l-.js")
+			component: () => import("./WatchHistoryPage-H-dqI788.js")
 		},
 		{
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-Dtia02ZI.js")
+			component: () => import("./SyncPlayPage-Cw0sDn5O.js")
 		},
 		{
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-B5tybHMa.js")
+			component: () => import("./MusicLibraryPage-PiNWCsuA.js")
 		},
 		{
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-BoZPFgYx.js")
+			component: () => import("./ParentalControlsPage-BP0GgNVw.js")
 		},
 		{
 			path: `${t}/profiles`,
 			name: "profiles",
 			meta: { title: "profiles.manageTitle" },
-			component: () => import("./ProfilesPage-DbcYW1dg.js")
+			component: () => import("./ProfilesPage-DPon_3Aa.js")
 		},
 		{
 			path: `${t}/playlists`,
 			name: "playlists",
-			component: () => import("./PlaylistsPage-BGqpU0Mb.js")
+			component: () => import("./PlaylistsPage-Dy2lAo__.js")
 		},
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-Dy10QjBI.js")
+			component: () => import("./PlaylistDetailPage-CNaulQ3K.js")
 		}
 	];
 	return e.app === "hub" && n.push({
 		path: `${t}/${ko}`,
 		name: Oo,
 		meta: { title: "mcpTokens.title" },
-		component: () => import("./McpTokensPage-zUi1gfZQ.js")
+		component: () => import("./McpTokensPage-DCMGoauz.js")
 	}), e.extraRoutes && n.push(...e.extraRoutes), n.push({
 		path: `${t}/:pathMatch(.*)*`,
 		name: "catchall",
@@ -1813,145 +1813,145 @@ var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-B0SORiE9.js")
+	component: () => import("./DashboardPage-CkcAvoHM.js")
 }, ns = {
 	name: "admin-users",
 	path: "users",
 	label: "Users",
 	icon: "user",
-	component: () => import("./UsersPage-CQM4sOGk.js")
+	component: () => import("./UsersPage-BWuAH6rE.js")
 }, rs = {
 	name: "admin-logs",
 	path: "logs",
 	label: "Logs",
 	icon: "list",
-	component: () => import("./LogsPage-CheCFQYz.js")
+	component: () => import("./LogsPage-CmZaVpHQ.js")
 }, is = {
 	name: "admin-webhooks",
 	path: "webhooks",
 	label: "Webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-DDWsvEob.js")
+	component: () => import("./WebhooksPage-9wIXsD4Y.js")
 }, as = {
 	name: "admin-services",
 	path: "services",
 	label: "Services",
 	icon: "star",
-	component: () => import("./ServicesPage-D211Uv4N.js")
+	component: () => import("./ServicesPage-BWTG9jP9.js")
 }, os = {
 	name: "admin-integrations",
 	path: "integrations",
 	label: "Integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-Bqh1DCEh.js")
+	component: () => import("./IntegrationsPage-BO5HYD_G.js")
 }, ss = {
 	name: "admin-backup",
 	path: "backup",
 	label: "Backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-CpesOHEl.js")
+	component: () => import("./BackupPage-BITx7tkP.js")
 }, cs = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "Cast Devices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-BCrnxQ24.js")
+	component: () => import("./CastDevicesPage-DJY2VYpE.js")
 }, ls = {
 	name: "admin-dlna",
 	path: "dlna",
 	label: "DLNA Server",
 	icon: "monitor",
-	component: () => import("./DlnaServerPage-D05SSCyv.js")
+	component: () => import("./DlnaServerPage-BYwcGcBF.js")
 }, us = {
 	name: "admin-remote-access",
 	path: "remote-access",
 	label: "Remote Access",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-CNgIcsBr.js")
+	component: () => import("./RemoteAccessPage-DlwwBthb.js")
 }, ds = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "Live TV / DVR",
 	icon: "tv",
-	component: () => import("./LiveTvPage-BS54ZXa2.js")
+	component: () => import("./LiveTvPage-BI6yLC6v.js")
 }, fs = {
 	name: "admin-collections",
 	path: "collections",
 	label: "Collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-DeoCTBZS.js")
+	component: () => import("./CollectionsPage-D_aguTPd.js")
 }, ps = {
 	name: "admin-history",
 	path: "history",
 	label: "Watch history",
 	icon: "film",
-	component: () => import("./HistoryPage-BYNNg5uk.js")
+	component: () => import("./HistoryPage-DdalOzyo.js")
 }, ms = {
 	name: "admin-syncplay",
 	path: "syncplay",
 	label: "SyncPlay",
 	icon: "play",
-	component: () => import("./SyncPlayPage-BXft1QVW.js")
+	component: () => import("./SyncPlayPage-DGu8FDhc.js")
 }, hs = {
 	name: "admin-libraries",
 	path: "libraries",
 	label: "Libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-BidRCeNH.js")
+	component: () => import("./LibrariesPage-bfYLAHM2.js")
 }, gs = {
 	name: "admin-duplicates",
 	path: "duplicates",
 	label: "Duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-CRCTCshA.js")
+	component: () => import("./DuplicatesPage-NscuaXvE.js")
 }, _s = {
 	name: "admin-plugins",
 	path: "plugins",
 	label: "Plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-B57K7JI-.js")
+	component: () => import("./PluginsPage-CMOEV-o0.js")
 }, vs = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "Tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-Ck6OS3sY.js")
+	component: () => import("./TasksPage-D95TJYif.js")
 }, ys = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "Transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-B86n92dS.js")
+	component: () => import("./TranscodingSettingsPage-D4K5I_qm.js")
 }, bs = {
 	name: "admin-settings",
 	path: "settings",
 	label: "Settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-CeG4a8rM.js")
+	component: () => import("./SettingsPage-ZCLSgL1M.js")
 }, xs = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",
 	label: "Dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-2nLYAJqy.js")
+	component: () => import("./HubDashboardPage-drp_a0Pr.js")
 }, Ss = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "Server Traffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-CmkgbSF7.js").then((e) => e.t)
+	component: () => import("./MetricsPage-CBzH36SX.js").then((e) => e.t)
 }, Cs = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
 	label: "Audit Logs",
 	icon: "eye",
-	component: () => import("./AuditLogsPage-BfBK202Q.js")
+	component: () => import("./AuditLogsPage-CpTGby0n.js")
 }, ws = {
 	name: "admin-requests",
 	path: "requests",
 	label: "Request Queue",
 	icon: "list",
-	component: () => import("./RequestsPage-Ddj-3v3b.js")
+	component: () => import("./RequestsPage-CEM9wf2V.js")
 }, Ts = [
 	ts,
 	Ss,
@@ -8185,6 +8185,7 @@ var Hv = {
 		itemRemoveFailed: "No se pudo eliminar “{name}”.",
 		unknownError: "Algo salió mal.",
 		loadTitlesError: "No se pudieron cargar los títulos",
+		loadTitlesErrorTitle: "No se pudieron cargar los títulos",
 		noMediaTitle: "No se encontró ningún contenido",
 		noMediaHint: "Prueba a ajustar tus filtros.",
 		metadataUpdated: "Metadatos de “{name}” actualizados."
@@ -8231,7 +8232,7 @@ var Hv = {
 		noPlaylistsHint: "Cambia a “Lista nueva” para crear la primera.",
 		selectLabel: "Lista",
 		selectPlaceholder: "Selecciona una lista…",
-		noLibraryId: "No se puede crear una lista nueva para este elemento porque no tiene biblioteca propietaria.",
+		noLibraryId: "No se puede crear una lista nueva para este elemento porque esta aplicación no conoce la biblioteca del elemento multimedia.",
 		nameLabel: "Nombre de la lista",
 		namePlaceholder: "Mi lista",
 		manage: "Administrar listas →",
@@ -8440,7 +8441,7 @@ var Hv = {
 		maxBandwidth: "Ancho de banda total máximo (Kbps)",
 		maxBandwidthPlaceholder: "Déjalo vacío para sin límite",
 		noProfileSelected: "Ningún perfil seleccionado",
-		noProfileSelectedHint: "El control parental se aplica a un perfil cada vez. No se ha seleccionado ningún perfil, así que todavía no hay nada que mostrar; vuelve atrás y elige un perfil primero.",
+		noProfileSelectedHint: "El control parental se aplica a un perfil cada vez. Elige un perfil para editar sus controles parentales.",
 		noSchedules: "Sin horarios de acceso",
 		noSchedulesHint: "Crea horarios para limitar cuándo este perfil puede acceder al contenido.",
 		noTags: "Sin etiquetas",
@@ -9102,6 +9103,7 @@ var Hv = {
 		itemRemoveFailed: "Impossible de supprimer « {name} ».",
 		unknownError: "Une erreur est survenue.",
 		loadTitlesError: "Impossible de charger les titres",
+		loadTitlesErrorTitle: "Impossible de charger les titres",
 		noMediaTitle: "Aucun contenu trouvé",
 		noMediaHint: "Essayez de modifier vos filtres.",
 		metadataUpdated: "Métadonnées de « {name} » mises à jour."
@@ -9148,7 +9150,7 @@ var Hv = {
 		noPlaylistsHint: "Passez à « Nouvelle playlist » pour créer la première.",
 		selectLabel: "Playlist",
 		selectPlaceholder: "Sélectionnez une playlist…",
-		noLibraryId: "Impossible de créer une playlist pour cet élément, car il n’a pas de bibliothèque propriétaire.",
+		noLibraryId: "Impossible de créer une playlist pour cet élément, car cette application ne connaît pas la bibliothèque de l’élément multimédia.",
 		nameLabel: "Nom de la playlist",
 		namePlaceholder: "Ma playlist",
 		manage: "Gérer les playlists →",
@@ -9357,7 +9359,7 @@ var Hv = {
 		maxBandwidth: "Bande passante totale max. (Kbps)",
 		maxBandwidthPlaceholder: "Laissez vide pour aucune limite",
 		noProfileSelected: "Aucun profil sélectionné",
-		noProfileSelectedHint: "Le contrôle parental s’applique à un seul profil à la fois. Aucun profil n’est sélectionné ; rien à afficher pour l’instant — revenez en arrière et choisissez d’abord un profil.",
+		noProfileSelectedHint: "Le contrôle parental s’applique à un seul profil à la fois. Choisissez un profil pour modifier son contrôle parental.",
 		noSchedules: "Aucun horaire d’accès",
 		noSchedulesHint: "Créez des horaires pour limiter l’accès de ce profil au contenu.",
 		noTags: "Aucune étiquette",
@@ -10019,6 +10021,7 @@ var Hv = {
 		itemRemoveFailed: "„{name}“ konnte nicht entfernt werden.",
 		unknownError: "Etwas ist schiefgelaufen.",
 		loadTitlesError: "Titel konnten nicht geladen werden",
+		loadTitlesErrorTitle: "Titel konnten nicht geladen werden",
 		noMediaTitle: "Keine Medien gefunden",
 		noMediaHint: "Versuche, deine Filter anzupassen.",
 		metadataUpdated: "Metadaten für „{name}“ aktualisiert."
@@ -10065,7 +10068,7 @@ var Hv = {
 		noPlaylistsHint: "Wechsle zu „Neue Playlist“, um deine erste zu erstellen.",
 		selectLabel: "Playlist",
 		selectPlaceholder: "Playlist auswählen…",
-		noLibraryId: "Für diesen Eintrag lässt sich keine neue Playlist erstellen, da er keiner Bibliothek zugeordnet ist.",
+		noLibraryId: "Für diesen Eintrag lässt sich keine neue Playlist erstellen, da dieser App die Bibliothek des Mediums nicht bekannt ist.",
 		nameLabel: "Playlist-Name",
 		namePlaceholder: "Meine Playlist",
 		manage: "Playlists verwalten →",
@@ -10274,7 +10277,7 @@ var Hv = {
 		maxBandwidth: "Max. Gesamtdatenrate (Kbps)",
 		maxBandwidthPlaceholder: "Leer lassen für kein Limit",
 		noProfileSelected: "Kein Profil ausgewählt",
-		noProfileSelectedHint: "Die Kindersicherung gilt jeweils für ein einzelnes Profil. Es wurde kein Profil ausgewählt, daher gibt es hier noch nichts zu zeigen — gehe zurück und wähle zuerst ein Profil aus.",
+		noProfileSelectedHint: "Die Kindersicherung gilt jeweils für ein einzelnes Profil. Wähle ein Profil aus, um seine Kindersicherung zu bearbeiten.",
 		noSchedules: "Keine Zugangszeitpläne",
 		noSchedulesHint: "Erstelle Zeitpläne, um zu begrenzen, wann dieses Profil auf Inhalte zugreifen kann.",
 		noTags: "Keine Tags",
@@ -10936,6 +10939,7 @@ var Hv = {
 		itemRemoveFailed: "Impossibile rimuovere “{name}”.",
 		unknownError: "Qualcosa è andato storto.",
 		loadTitlesError: "Impossibile caricare i titoli",
+		loadTitlesErrorTitle: "Impossibile caricare i titoli",
 		noMediaTitle: "Nessun contenuto trovato",
 		noMediaHint: "Prova a modificare i filtri.",
 		metadataUpdated: "Metadati di “{name}” aggiornati."
@@ -10982,7 +10986,7 @@ var Hv = {
 		noPlaylistsHint: "Passa a “Nuova playlist” per crearne una.",
 		selectLabel: "Playlist",
 		selectPlaceholder: "Seleziona una playlist…",
-		noLibraryId: "Non è possibile creare una nuova playlist per questo elemento perché non ha una libreria di appartenenza.",
+		noLibraryId: "Non è possibile creare una nuova playlist per questo elemento perché questa app non conosce la libreria dell’elemento multimediale.",
 		nameLabel: "Nome della playlist",
 		namePlaceholder: "La mia playlist",
 		manage: "Gestisci playlist →",
@@ -11191,7 +11195,7 @@ var Hv = {
 		maxBandwidth: "Banda totale massima (Kbps)",
 		maxBandwidthPlaceholder: "Lascia vuoto per nessun limite",
 		noProfileSelected: "Nessun profilo selezionato",
-		noProfileSelectedHint: "Il controllo parentale si applica a un profilo alla volta. Nessun profilo selezionato: non c’è ancora nulla da mostrare; torna indietro e scegli prima un profilo.",
+		noProfileSelectedHint: "Il controllo parentale si applica a un profilo alla volta. Scegli un profilo per modificarne il controllo parentale.",
 		noSchedules: "Nessun orario di accesso",
 		noSchedulesHint: "Crea orari per limitare quando questo profilo può accedere ai contenuti.",
 		noTags: "Nessun tag",
@@ -11853,6 +11857,7 @@ var Hv = {
 		itemRemoveFailed: "Não foi possível remover “{name}”.",
 		unknownError: "Algo deu errado.",
 		loadTitlesError: "Não foi possível carregar os títulos",
+		loadTitlesErrorTitle: "Não foi possível carregar os títulos",
 		noMediaTitle: "Nenhuma mídia encontrada",
 		noMediaHint: "Tente ajustar seus filtros.",
 		metadataUpdated: "Metadados de “{name}” atualizados."
@@ -11899,7 +11904,7 @@ var Hv = {
 		noPlaylistsHint: "Mude para “Nova playlist” para criar a primeira.",
 		selectLabel: "Playlist",
 		selectPlaceholder: "Selecione uma playlist…",
-		noLibraryId: "Não é possível criar uma playlist para este item porque ele não tem biblioteca proprietária.",
+		noLibraryId: "Não é possível criar uma playlist para este item porque este aplicativo não conhece a biblioteca do item de mídia.",
 		nameLabel: "Nome da playlist",
 		namePlaceholder: "Minha playlist",
 		manage: "Gerenciar playlists →",
@@ -12108,7 +12113,7 @@ var Hv = {
 		maxBandwidth: "Largura de banda total máx. (Kbps)",
 		maxBandwidthPlaceholder: "Deixe vazio para sem limite",
 		noProfileSelected: "Nenhum perfil selecionado",
-		noProfileSelectedHint: "O controle dos pais se aplica a um perfil de cada vez. Nenhum perfil foi selecionado, então ainda não há nada para mostrar — volte e escolha um perfil primeiro.",
+		noProfileSelectedHint: "O controle dos pais se aplica a um perfil de cada vez. Escolha um perfil para editar seus controles.",
 		noSchedules: "Nenhum horário de acesso",
 		noSchedulesHint: "Crie horários para limitar quando este perfil pode acessar o conteúdo.",
 		noTags: "Nenhuma tag",
@@ -12770,6 +12775,7 @@ var Hv = {
 		itemRemoveFailed: "「{name}」を削除できませんでした。",
 		unknownError: "問題が発生しました。",
 		loadTitlesError: "タイトルを読み込めませんでした",
+		loadTitlesErrorTitle: "タイトルを読み込めませんでした",
 		noMediaTitle: "メディアが見つかりません",
 		noMediaHint: "フィルター条件を変更してお試しください。",
 		metadataUpdated: "「{name}」のメタデータを更新しました。"
@@ -12816,7 +12822,7 @@ var Hv = {
 		noPlaylistsHint: "「新規プレイリスト」に切り替えて最初の1つを作成しましょう。",
 		selectLabel: "プレイリスト",
 		selectPlaceholder: "プレイリストを選択…",
-		noLibraryId: "このアイテムにはライブラリが関連付けられていないため、新しいプレイリストを作成できません。",
+		noLibraryId: "このメディアアイテムのライブラリがこのアプリに認識されていないため、新しいプレイリストを作成できません。",
 		nameLabel: "プレイリスト名",
 		namePlaceholder: "マイプレイリスト",
 		manage: "プレイリストを管理 →",
@@ -13025,7 +13031,7 @@ var Hv = {
 		maxBandwidth: "最大合計帯域幅（Kbps）",
 		maxBandwidthPlaceholder: "制限なしの場合は空白のままに",
 		noProfileSelected: "プロフィールが選択されていません",
-		noProfileSelectedHint: "ペアレンタルコントロールは1つのプロフィールごとに設定します。プロフィールが選択されていないため、表示できる項目がありません。戻ってプロフィールを選んでください。",
+		noProfileSelectedHint: "ペアレンタルコントロールは1つのプロフィールごとに設定します。編集するプロフィールを選択してください。",
 		noSchedules: "アクセススケジュールはありません",
 		noSchedulesHint: "スケジュールを作成して、このプロフィールがコンテンツにアクセスできる時間帯を制限できます。",
 		noTags: "タグはありません",
@@ -13205,7 +13211,7 @@ var Hv = {
 	it: Gv,
 	pt_BR: Kv,
 	ja: qv
-}, Yv = Cr(() => import("./MediaDetail-DlDYmt_Y.js").then((e) => e.n)), Xv = Cr(() => import("./MetadataMatchModal-BaEJ5oYZ.js").then((e) => e.n)), Zv = Cr(() => import("./FilterBar-CU-lH4zy.js").then((e) => e.n)), Qv = Cr(() => import("./SearchPage-DV9M_-YO.js"));
+}, Yv = Cr(() => import("./MediaDetail-hkaj9ETk.js").then((e) => e.n)), Xv = Cr(() => import("./MetadataMatchModal-DdneUpi9.js").then((e) => e.n)), Zv = Cr(() => import("./FilterBar-38U3vX9h.js").then((e) => e.n)), Qv = Cr(() => import("./SearchPage-Dy4DXm-y.js"));
 export { Ce as ACTIVE_PROFILE_KEY, bn as ALL_LOGS, nf as AcceptInvitePage, In as AdminBackupApi, Ln as AdminCastApi, Vn as AdminCollectionsApi, xn as AdminDashboardApi, Rn as AdminDlnaServerApi, Hn as AdminHistoryApi, rr as AdminHubDashboardApi, Fn as AdminIntegrationsApi, Kn as AdminLibrariesApi, Bn as AdminLiveTvApi, yn as AdminLogsApi, nr as AdminMaintenanceApi, vn as AdminMetadataSourcesApi, $n as AdminPluginsApi, zn as AdminRemoteAccessApi, Pn as AdminServicesApi, qn as AdminSettingsApi, Un as AdminSyncPlayApi, An as AdminUsersApi, Nn as AdminWebhooksApi, jt as ApiClient, ut as ApiError, e as AppBackdrop, hi as AppLayout, Dg as AudiobookDetailPage, c_ as AudiobookPlayerPage, Zh as AudiobooksPage, ue as BUILT_IN_THEME_IDS, P as Badge, ph as BookDetailPage, jh as BookReaderPage, Km as BooksPage, N as Button, Gt as CONNECTION_API_BASE_KEY, Vt as CONNECTION_CONFIRMED_ORIGIN_KEY, Za as CURRENT_SERVER_ID_KEY, Qa as CURRENT_SERVER_NAME_KEY, fn as Card, $t as Chip, tn as Combobox, rn as ConfirmDialog, Tt as CookieTokenStore, me as DEFAULT_CAPTION_STYLE, _ as DEFAULT_MESSAGES, le as DEFAULT_PREFERENCES, En as DEFAULT_THROTTLE_BPS, Wv as DE_MESSAGES, Xe as DeviceSessionsPage, ht as ERROR_MESSAGES, Mt as ERROR_TITLES, Hv as ES_MESSAGES, M as EmptyState, pe as FOCUS_RING_MIN_CONTRAST, Uv as FR_MESSAGES, Jl as FederationPage, gu as FederationSharesPage, Zv as FilterBar, Ft as GENERIC_ERROR_MESSAGE, ro as HUB_SYNC_PLAY_PORT, Jo as HelpPopover, un as HelpText, Gv as IT_MESSAGES, S as Icon, t as IconButton, dn as Input, qd as InviteLinksPage, qv as JA_MESSAGES, tt as Kbd, Wn as LIBRARY_TYPES, Jv as LOCALE_MESSAGES, oc as LibraryScanPage, St as LocalStorageTokenStore, or as LoginForm, er as MAINTENANCE_ENDPOINTS, tr as MAINTENANCE_TASK_NAMES, te as MAX_EXTENDS_DEPTH, Oo as MCP_TOKENS_ROUTE_NAME, ko as MCP_TOKENS_ROUTE_PATH, Et as MUSIC_PAGE_SIZE, Eu as ManageSharesPage, mn as MediaCard, Yv as MediaDetail, hn as MediaGrid, lt as MediaHomeRow, gn as MediaRow, ln as Menu, Xv as MetadataMatchModal, nn as Modal, wf as MusicAlbumPage, dp as MusicArtistPage, Uf as MusicArtistsPage, Dm as MusicPlayerPage, Xp as MusicTracksPage, Ec as MyServersPage, Nt as NetworkError, Zn as PLUGIN_SECRET_MASK, g as PLURAL_CATEGORIES, On as PROFILE_LAST_ERROR_CODE, wn as PROFILE_LAST_ERROR_TEXT, Kv as PT_BR_MESSAGES, sn as PageHint, Ho as PageTransition, qa as PhlixApp, W_ as PhotoAlbumPage, k_ as PhotoAlbumsPage, Ov as PhotoSlideshowPage, pv as PhotoViewPage, Js as ProfileImageSettings, Sn as RATING_LABELS, Dn as RATING_MAX, kn as RATING_OPTIONS, fr as REQUEST_SEARCH_DEBOUNCE_MS, ke as RESUME_MAX_RATIO, Ae as RESUME_MIN_SECONDS, se as RING_GROUND_KEYS, Zo as RatingBadge, hd as RequestsPage, Vo as Reveal, Gn as SCAN_JOB_TYPES, Jn as SETTINGS_SECRET_MASK, rt as SORT_TITLE_ARTICLES, jn as SUBSCRIBABLE_EVENTS, Qv as SearchPage, Je as SecuritySettingsPage, en as Select, Nl as ServerDetailPage, Bu as SharedWithMePage, ai as Sheet, sr as SignupForm, F as Skeleton, Zt as Slider, _n as SourcePriorityEditor, on as Spinner, Qt as Switch, Ve as SyncPlayControls, he as THEME_CACHE_KEY, ne as THEME_TOKEN_ALLOWLIST, Cn as THROTTLE_BPS_LEVELS, Tn as THROTTLE_BPS_OPTIONS, kt as TMDB_UNCONFIGURED_CODE, cn as Tabs, Ie as ThumbRating, mt as TimeoutError, ua as ToastHost, an as Tooltip, es as UserRatingPicker, Mn as WEBHOOK_EVENT_CATEGORIES, xe as activeProfileStorageKey, re as activeThemeStyle, Is as adminMenu, Oa as applyStoredThemeEarly, de as applyThemeTokens, Fv as bestCandidate, kv as bindMediaStoreToRouter, Ns as buildAdminRoutes, Fs as buildHubAdminRoutes, uo as buildHubRelayUrl, ar as buildMediaQuery, ir as buildMediaUrl, Ps as buildServerAdminRoutes, ce as clearThemeTokens, bo as closeHubRelayConnection, Os as commonAdminPages, nt as compareByStrippedTitle, ae as compositedContrastOver, Bo as createPhlixApp, p as createTranslator, dr as debounce, Ea as deriveAccentVars, j as errMessage, _t as errorCodeMessage, Pt as errorCodeTitle, it as fetchLibraries, Ke as fetchThemes, ie as focusRingLawViolation, n as focusable, a as focusableRegistry, Xt as formatPageTitle, et as fuzzyScore, At as getApi, vt as getDefaultApiHeaders, xo as getHubRelaySocket, fe as hasStoredPreferences, As as hubAdminPages, s as installFocusable, Ut as isAllowedBase, D as isAllowedThemeToken, ge as isBuiltInThemeId, dt as isOffline, zt as isPlaintextPublic, v as isPluralTemplate, Lt as isPrivateHost, pt as isRegisteredErrorCode, Te as isRewritableImagePath, ye as isSafeThemeTokenValue, wt as isTmdbUnconfigured, Qe as matchCommand, Ao as mcpTokensMenuItem, l as mergeMessages, Ht as normalizeBase, ee as normalizeServerTheme, _o as openHubRelayConnection, Wt as originOf, co as parsePendingCommandFrame, ve as parseThemeColor, Xa as phlixUiVersion, Qn as pluginErrorCode, Xn as pluginValidationErrors, u as plural, m as pluralCategory, b as pluralCount, d as pluralize, Rt as probeServer, T as readCachedTheme, oe as readStoredPreferences, Av as rectCenter, yt as resetCookieSessionProbe, Ee as resolveImageSrc, we as resolveImageSrcset, C as resolveThemeBase, _e as resolveThemeTokens, xt as resolveTokenStoreMode, It as safeHref, E as sanitizeThemeTokens, f as selectPluralTemplate, ks as serverAdminPages, Jt as setAppName, bt as setDefaultApiHeaders, Ot as setDefaultTokenStore, Yt as setPageTitle, ot as sortLibraries, at as stripLeadingArticle, Re as useApiBase, be as useAuthStore, Aa as useCommandPaletteHotkey, Ze as useCommandStore, Bt as useConnectionStore, o as useFocusTrap, k as useImageSrc, st as useLibrariesStore, A as useMediaApiBase, _r as useMediaStore, h as useMessages, Vv as useOnline, qt as usePageTitle, De as usePlayerStore, Fa as usePreconnect, O as usePreferencesStore, pn as usePrefetch, Se as useProfileStore, Ba as useResumeReporter, ct as useResumeSync, no as useServerStore, Yn as useSettingsPrefsStore, Bv as useSpatialNav, ka as useTheme, qe as useThemesStore, Ge as useToastStore, Fe as useUserItemDataStore, Kt as withScheme, w as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map

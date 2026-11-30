@@ -648,6 +648,7 @@ export const DEFAULT_MESSAGES = {
     itemRemoveFailed: 'Couldn’t remove “{name}”.',
     unknownError: 'Something went wrong.',
     loadTitlesError: 'Couldn’t load titles',
+    loadTitlesErrorTitle: 'Couldn’t load titles',
     // CU-093 (review ui__enduser): the shared grid's empty state — it rendered
     // raw English on every locale.
     noMediaTitle: 'No media found',
@@ -700,7 +701,7 @@ export const DEFAULT_MESSAGES = {
     noPlaylistsHint: 'Switch to “New playlist” to create your first one.',
     selectLabel: 'Playlist',
     selectPlaceholder: 'Select a playlist…',
-    noLibraryId: 'A new playlist can’t be created for this item because it has no owning library.',
+    noLibraryId: 'A new playlist can’t be created for this item because the media item’s library is unknown to this app.',
     nameLabel: 'Playlist name',
     namePlaceholder: 'My playlist',
     manage: 'Manage playlists →',
@@ -1000,7 +1001,7 @@ export const DEFAULT_MESSAGES = {
     maxBandwidth: 'Max total bandwidth (Kbps)',
     maxBandwidthPlaceholder: 'Leave empty for no limit',
     noProfileSelected: 'No profile selected',
-    noProfileSelectedHint: 'Parental controls apply to one profile at a time. No profile was selected, so there is nothing to show yet — go back and pick a profile first.',
+    noProfileSelectedHint: 'Parental controls apply to one profile at a time. Pick a profile to edit its controls.',
     noSchedules: 'No access schedules',
     noSchedulesHint: 'Create schedules to limit when this profile can access content.',
     noTags: 'No tags',

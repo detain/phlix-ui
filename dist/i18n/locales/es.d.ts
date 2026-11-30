@@ -521,6 +521,7 @@ export declare const ES_MESSAGES: {
         itemRemoveFailed: string;
         unknownError: string;
         loadTitlesError: string;
+        loadTitlesErrorTitle: string;
         noMediaTitle: string;
         noMediaHint: string;
         metadataUpdated: string;
