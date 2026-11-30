@@ -1,3 +1,44 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-11)
+
+### Fixed
+
+- README `apiBase` rows corrected (finding phlix-ui-once-027): the config
+  table and the stores bullet both said the base reaches consumers as a
+  plain string via raw `inject('apiBase')` — the app actually provides a
+  reactive `ComputedRef<string>` (`createPhlixApp`'s `app.provide('apiBase',
+  computed(...))`), and the stores resolve it through the exported
+  `useApiBase()` accessor. Both rows now document the dual-shape contract
+  (string-or-computed accepted by the accessor) and steer components at the
+  accessor instead of a raw cast.
+- codecov badge dropped from the README header (finding phlix-ui-once-030):
+  no codecov integration exists repo-wide (zero workflow hits; CI uploads
+  lcov to Codacy), so the badge was the only liar left. Removal only.
+- README DUAL-ENTRY caveat reference un-inverted (finding phlix-ui-once-053):
+  "documented by the DUAL-ENTRY caveat heading `vite.player.config.ts`"
+  presented the file as if it were the heading — the caveat lives IN that
+  config. Now "documented by the DUAL-ENTRY caveat in `vite.player.config.ts`".
+- README error-catalog sentence reordered (finding phlix-ui-once-054): the
+  domain definition was wedged between the arithmetic halves (a reader could
+  pair 129+76=205 against the wrong intermediate). The split is now one
+  sentence — 129 dotted plus 76 flat = 205 — and the 37-domain definition a
+  separate clause. Figures re-measured from the committed contracts
+  `#v0.5.8` registry today: 205 codes = 129 dotted + 76 flat, dotted names
+  collapsing into 37 distinct dotted-prefix domains.
+
+### Changed
+
+- README MenuItem gating fields documented (finding phlix-ui-once-026): a
+  new "MenuItem gating fields" paragraph after the config table carries
+  `requiresAdmin?` / `requiresLibraryType?` with their fail-closed
+  semantics (an item failing its requirement is simply not rendered; the
+  library-type gate stays hidden while the list is unresolved) — the
+  fields existed only in `src/app/types.ts` docblocks.
+- README API table carries `applyStoredThemeEarly`'s full signature
+  (finding phlix-ui-once-029): `applyStoredThemeEarly(defaultTheme?,
+  defaultTv?)` — both args optional and first-time-visitor-only (a stored
+  preference always wins), matching `useTheme.ts` and the boot call in
+  `createPhlixApp`, which passes both.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-02)
 
 ### Changed

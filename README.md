@@ -1,7 +1,6 @@
 # @phlix/ui
 
 [![CI](https://github.com/detain/phlix-ui/actions/workflows/ui-ci.yml/badge.svg)](https://github.com/detain/phlix-ui/actions/workflows/ui-ci.yml)
-[![codecov](https://codecov.io/gh/detain/phlix-ui/graph/badge.svg)](https://codecov.io/gh/detain/phlix-ui)
 [![Version](https://img.shields.io/github/v/tag/detain/phlix-ui?label=version&sort=semver)](https://github.com/detain/phlix-ui/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
@@ -137,7 +136,7 @@ almost always pass two: `app` and `apiBase`:
 | Field | Type | Purpose |
 | --- | --- | --- |
 | `app` | `'server' \| 'hub'` | Which Phlix product is mounting the package. |
-| `apiBase` | `string` | Base URL for all `/api/v1` calls (provided to the stores via `inject('apiBase')`). |
+| `apiBase` | `string` | Base URL for all `/api/v1` calls. The app hands it down to the tree as a reactive `ComputedRef<string>` (`app.provide('apiBase', computed(...))`); components and stores resolve it through the exported `useApiBase()` accessor — it accepts EITHER provide shape (plain string or `ComputedRef`) — rather than `inject('apiBase')` cast to `string`. |
 | `imageOrigin?` | `string` | Cross-origin host serving posters/artwork (a CDN/proxy). Warmed early via `usePreconnect`; falls back to the `apiBase` host when omitted. |
 | `routerBase?` | `string` | Route-path prefix every built-in route, nav link and the login redirect carries (the history base itself stays `/`). Default `'/app'`; an explicit `''` means "mounted at the document root" (Browse at `/`) — `??`, not `||`, so `''` survives. |
 | `home?` | `string` | Path the app treats as "home": where login/signup land, where the brand link points, and where a logged-in non-admin is bounced from an admin-only route. Defaults to `routerBase`; the hub sets it to its servers list so it never lands on the server-only Browse page. |
@@ -160,6 +159,19 @@ almost always pass two: `app` and `apiBase`:
 | `connectScan?` | `() => Promise<ConnectCandidate[]>` | Host-injected LAN server scan consumed by the Connect screen's "Scan" affordance. OMITTED ⇒ the affordance is hidden (a web-hosted app has nothing to scan). The row type `ConnectCandidate` is exported from the package root — `import type { ConnectCandidate } from '@phlix/ui'`. |
 | `playerHlsConfig?` | `Partial<HlsConfig>` | Per-app hls.js overrides for the transcode player (e.g. a TV tuning `maxBufferLength` down to cap RAM). Merged OVER the built-in defaults; the auth `xhrSetup` is always preserved. |
 | `tokenStore?` | `TokenStore` | Token custody seam: the store all session tokens flow through — `Authorization` headers, 401 refresh rotation, sign-in/out, the SyncPlay WS token, HLS segment auth. Register a host-owned store (e.g. the Windows client's DPAPI `SafeStorageTokenStore`) to keep credentials out of `localStorage`; omitted keeps the localStorage default (`LocalStorageTokenStore`, bearer custody). Cookie-boot hosts register `CookieTokenStore` (HttpOnly-cookie custody: reads return null, writes are no-ops by design; exported from the package root alongside `LocalStorageTokenStore`) through the same seam. `resolveTokenStoreMode(store)` is the single parse point (`'cookie'` only when `store.mode === 'cookie'`, otherwise `'bearer'`), and `resetCookieSessionProbe()` clears the cookie-boot probe memo on post-login/logout transitions. Registered once at boot via `setDefaultTokenStore`; resolved per request, so the boot-time `auth.init()` and the import-constructed `api` singleton both flow through it. |
+
+**MenuItem gating fields.** Beyond `label` / `icon` / `to` / `href` / `target` / `children` /
+`libraryLinks`, a `menu?: MenuItem[]` entry may carry two fail-closed visibility gates — when the
+requirement is not met the shell simply does not render the item (best-effort progressive
+disclosure; the routes and the server API remain the real authorization boundary):
+
+- `requiresAdmin?: boolean` — rendered only for an authenticated admin (`useAuthStore().isAdmin`);
+  gates chrome like the "Admin" entry.
+- `requiresLibraryType?: LibrarySummary['type'] | LibrarySummary['type'][]` — a single type, or ANY
+  of the given types; rendered only once the viewer's library list has RESOLVED and contains at
+  least one library whose `type` matches. Fail-closed: the item stays hidden while the list is
+  still loading (or failed to load), so it never flashes then disappears — the Books/Audiobooks/
+  Photos/Music nav entries ride this gate.
 
 ```ts
 import { createPhlixApp, buildAdminRoutes, adminMenu } from '@phlix/ui';
@@ -375,7 +387,7 @@ provides `apiBase`).
 | Composable | Purpose |
 | --- | --- |
 | `useTheme()` | Reflect prefs onto `<html>` live (call once near the root). |
-| `applyStoredThemeEarly(defaultTheme?)` | Synchronous pre-mount theme bootstrap (no-flash). |
+| `applyStoredThemeEarly(defaultTheme?, defaultTv?)` | Synchronous pre-mount theme bootstrap (no-flash). Both args optional, and each applies only to a first-time visitor with no stored preferences — a stored choice always wins (`defaultTheme` seeds the theme, `defaultTv` seeds TV mode). Exported for hosts that mount `PhlixApp.vue` themselves; `createPhlixApp` calls it at boot passing both. |
 | `useMessages()` | Returns `{ t }` — `t('group.key', params?)` resolves the i18n catalog + overrides. |
 | `usePreconnect(input, opts?)` | Inject `<link rel=preconnect/dns-prefetch>` for a cross-origin asset host. SSR-safe, self-cleaning. |
 | `usePrefetch()` | `{ prefetch(to) }` — warm a lazy route's chunk on hover/focus without navigating. |
@@ -488,9 +500,9 @@ downloads` form, mirrored by the inflected locales, with `ja` collapsing to one 
 ### Error catalog (`src/i18n/errors.ts`) — deliberately NOT in `DEFAULT_MESSAGES`
 
 The wire carries stable error codes (the registry lives in `@phlix/contracts`
-— `ERROR_CODES`, 205 codes at the current `#v0.5.8` pin: 129 dotted names that collapse into
-37 distinct domains (a code's domain is its dotted path up to the final segment), 76 flat);
-clients localize
+— `ERROR_CODES`, 205 codes at the current `#v0.5.8` pin: 129 dotted names plus 76 flat.
+A code's domain is its dotted path up to the final segment; the 129 dotted names collapse
+into 37 distinct domains); clients localize
 code→message and the server's English `error` text is debug fallback only. This
 file is that localization layer: one flat `Record<ErrorCode, string>` per locale
 (`en` + the six locale tags), plus `ERROR_TITLES` (the three Browse EmptyState
@@ -699,7 +711,7 @@ deliberately keeps them out so the main bundle stays lean, and the entry's CSS p
 > specifier never matches its own imports, so every shared module (`ApiClient`, `usePlayerStore`, …)
 > is **inlined a second time** into `dist/player.js` (≈436 KiB vs the ≈434 KiB main entry —
 > measured from the committed `dist/` at the release era; the mechanism is documented by the
-> DUAL-ENTRY caveat heading `vite.player.config.ts`). Composing pages from root building blocks while mounting
+> DUAL-ENTRY caveat in `vite.player.config.ts`). Composing pages from root building blocks while mounting
 > `Player` from `@phlix/ui/player` therefore yields **two singleton store/ApiClient instances with
 > silently divergent playback state**. Until that is fixed or the entry retired, pick ONE entry per
 > app instance.
@@ -926,8 +938,9 @@ most consequential currency defect when it silently lags (it did: `v0.99.10` sat
 - **Icons, never emoji** — all iconography is Lucide SVG via the type-checked `Icon` component.
 - **SSR-safe composables** — `usePreconnect`/`useOnline`/`useMessages`/`useTheme` guard `window`/
   `document` access.
-- **Stores need the provided `apiBase`** — they `inject('apiBase')`, so run them inside a
-  `createPhlixApp` tree (or provide `apiBase` yourself).
+- **Stores need the provided `apiBase`** — they resolve it through the exported `useApiBase()`
+  accessor (which reads `inject('apiBase')` and tolerates either provide shape — a plain string or a
+  `ComputedRef<string>`), so run them inside a `createPhlixApp` tree (or provide `apiBase` yourself).
 - **One package, four git-tag consumers** — `phlix-server/web-ui` and `phlix-hub/web-ui` pin the
   same git tag and commit a rebuilt `public/assets/app/**` SPA bundle; `phlix-tizen-client` and
   `phlix-windows-client` pin that same tag and re-vendor the built bundle into their native app
