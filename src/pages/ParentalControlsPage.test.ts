@@ -483,7 +483,11 @@ describe('ParentalControlsPage — schedules list', () => {
     const w = await mountPage(client);
     const rows = w.findAll('.parental-section__item');
     expect(rows[0]!.classes()).toContain('is-selected');
-    await rows[1]!.trigger('click');
+    // S-ui-pages-20 re-anchor: `rows[1].trigger('click')` on the bare <div>
+    // WAS the defect contract (a click-only row no remote can focus). The
+    // user-visible promise — clicking a row selects it and only it — is
+    // kept, driven through the row's real select button.
+    await rows[1]!.find('button.parental-section__item-select').trigger('click');
     expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
     expect(w.findAll('.parental-section__item')[0]!.classes()).not.toContain('is-selected');
   });
@@ -1156,7 +1160,11 @@ describe('ParentalControlsPage — tags', () => {
     const { client } = makeClient();
     const w = await mountPage(client);
     await goToTags(w);
-    await w.findAll('.parental-section__item')[1]!.trigger('click');
+    // S-ui-pages-20 re-anchor — see the schedules twin: same promise,
+    // lawful trigger target.
+    await w.findAll('.parental-section__item')[1]!
+      .find('button.parental-section__item-select')
+      .trigger('click');
     expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
   });
 });
@@ -1826,5 +1834,233 @@ describe('ParentalControlsPage — profile identity badge', () => {
     const w = await mountPage(client, `?profile=${PROFILE}&profile=${PROFILE}`);
     expect(get).not.toHaveBeenCalled();
     expect(w.find('.parental-page__profile-badge').exists()).toBe(false);
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 11. Picker rows are keyboard-selectable buttons (S-ui-pages-20 / pages-031) */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * phlix-ui-pages-031 — the schedule and maturity-tag picker rows were bare
+ * `<div>`s with `@click`, so a TV remote or a keyboard could NEVER reach the
+ * page's core interaction. The cure made the selectable cell a real
+ * `<button type="button">` carrying the single-selection state as
+ * `aria-current`, with the Edit/Delete/Remove actions as SIBLINGS outside it
+ * (an interactive control must never nest inside a button). These pins bind
+ * each promise of that shape: tag semantics, aria state through real click AND
+ * keyboard, sibling-only action nesting (and its stop-correctness corollary:
+ * an action click must not move the selection), and the :focus-visible ring.
+ *
+ * jsdom synthesizes no activation behavior for keydown on a button (the
+ * S-ui-pages-19 precedent that proved it), so Enter/Space are exercised as
+ * cancelable events against the template's explicit `.prevent` arms: the
+ * assignment must land AND defaultPrevented must be true — a real browser
+ * selects exactly once and the row never scrolls the page on Space.
+ */
+describe('ParentalControlsPage — picker rows are keyboard-selectable buttons (S-ui-pages-20 / pages-031)', () => {
+  /**
+   * Raw SFC source — jsdom does not apply the component's scoped <style>, so
+   * the focus affordance is pinned at the CSS-text level (the repo-proven
+   * idiom: Combobox.test.ts's :focus-visible rule pin).
+   */
+  const pageSource = Object.values(
+    import.meta.glob('./ParentalControlsPage.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0]!;
+
+  async function mountedSchedules(): Promise<VueWrapper> {
+    const { client } = makeClient();
+    return mountPage(client);
+  }
+
+  async function mountedTags(): Promise<VueWrapper> {
+    const { client } = makeClient();
+    const w = await mountPage(client);
+    await clickTab(w, 'Tags');
+    return w;
+  }
+
+  /** Press a real cancelable key and return the event for defaultPrevented. */
+  async function press(el: Element, key: string): Promise<KeyboardEvent> {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    await flushPromises();
+    return ev;
+  }
+
+  it('every schedule row exposes its select cell as <button type="button">', async () => {
+    const w = await mountedSchedules();
+    const rows = w.findAll('.parental-section__item');
+    expect(rows).toHaveLength(2);
+    const cells = w.findAll('button.parental-section__item-select');
+    expect(cells).toHaveLength(2);
+    for (let i = 0; i < rows.length; i++) {
+      const btn = rows[i]!.find('button.parental-section__item-select');
+      expect(btn.exists()).toBe(true);
+      const el = btn.element as HTMLButtonElement;
+      expect(el.tagName).toBe('BUTTON');
+      expect(el.type).toBe('button');
+      // The cell carries the row's readable content — focus lands on the name.
+      expect(btn.text()).toContain(rows[i]!.find('.parental-section__item-name').text());
+    }
+    w.unmount();
+  });
+
+  it('every maturity-tag row exposes the same real button cell', async () => {
+    const w = await mountedTags();
+    const rows = w.findAll('.parental-section__item');
+    expect(rows).toHaveLength(2);
+    const cells = w.findAll('button.parental-section__item-select');
+    expect(cells).toHaveLength(2);
+    for (const cell of cells) {
+      const el = cell.element as HTMLButtonElement;
+      expect(el.tagName).toBe('BUTTON');
+      expect(el.type).toBe('button');
+    }
+    w.unmount();
+  });
+
+  it('a select button contains no nested interactive — actions are siblings', async () => {
+    const w = await mountedSchedules();
+    for (const row of w.findAll('.parental-section__item')) {
+      const btn = row.find('button.parental-section__item-select');
+      expect(btn.exists()).toBe(true);
+      expect(btn.findAll('button')).toHaveLength(0);
+      const actions = row.find('.parental-section__item-actions');
+      expect(actions.exists()).toBe(true);
+      // Inside the row, OUTSIDE the button.
+      expect(btn.element.contains(actions.element)).toBe(false);
+      expect(row.element.contains(actions.element)).toBe(true);
+      expect(actions.findAll('button')).toHaveLength(2); // Edit + Delete
+    }
+    w.unmount();
+  });
+
+  it('a tag select button contains no nested interactive — Remove is a sibling', async () => {
+    const w = await mountedTags();
+    for (const row of w.findAll('.parental-section__item')) {
+      const btn = row.find('button.parental-section__item-select');
+      expect(btn.findAll('button')).toHaveLength(0);
+      const actions = row.find('.parental-section__item-actions');
+      expect(btn.element.contains(actions.element)).toBe(false);
+      expect(actions.findAll('button')).toHaveLength(1); // Remove
+    }
+    w.unmount();
+  });
+
+  it('aria-current marks exactly the selected schedule row, and follows a real click', async () => {
+    const w = await mountedSchedules();
+    const cells = w.findAll('button.parental-section__item-select');
+    expect(cells[0]!.attributes('aria-current')).toBe('true');
+    expect(cells[1]!.attributes('aria-current')).toBeUndefined();
+
+    await cells[1]!.trigger('click');
+    const after = w.findAll('button.parental-section__item-select');
+    expect(after[1]!.attributes('aria-current')).toBe('true');
+    expect(after[0]!.attributes('aria-current')).toBeUndefined();
+    // The visual contract (is-selected on the row) still rides along.
+    expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
+    w.unmount();
+  });
+
+  it('aria-current marks exactly the selected tag row and follows a click', async () => {
+    const w = await mountedTags();
+    const cells = w.findAll('button.parental-section__item-select');
+    expect(cells[0]!.attributes('aria-current')).toBe('true');
+    await cells[1]!.trigger('click');
+    expect(w.findAll('button.parental-section__item-select')[1]!.attributes('aria-current')).toBe('true');
+    expect(w.findAll('button.parental-section__item-select')[0]!.attributes('aria-current')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('Enter selects the focused schedule row exactly once and prevents the default', async () => {
+    const w = await mountedSchedules();
+    const cells = w.findAll('button.parental-section__item-select');
+    const ev = await press(cells[1]!.element, 'Enter');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(w.findAll('button.parental-section__item-select')[1]!.attributes('aria-current')).toBe('true');
+    expect(w.findAll('.parental-section__item')[0]!.classes()).not.toContain('is-selected');
+    w.unmount();
+  });
+
+  it('Space selects the focused schedule row (the TV OK key) and cannot scroll the page', async () => {
+    const w = await mountedSchedules();
+    const cells = w.findAll('button.parental-section__item-select');
+    const ev = await press(cells[1]!.element, ' ');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(w.findAll('button.parental-section__item-select')[1]!.attributes('aria-current')).toBe('true');
+    w.unmount();
+  });
+
+  it('Enter and Space select on the tag list too', async () => {
+    const w = await mountedTags();
+    const cells = w.findAll('button.parental-section__item-select');
+    const enter = await press(cells[1]!.element, 'Enter');
+    expect(enter.defaultPrevented).toBe(true);
+    expect(w.findAll('button.parental-section__item-select')[1]!.attributes('aria-current')).toBe('true');
+
+    const space = await press(w.findAll('button.parental-section__item-select')[0]!.element, ' ');
+    expect(space.defaultPrevented).toBe(true);
+    expect(w.findAll('button.parental-section__item-select')[0]!.attributes('aria-current')).toBe('true');
+    expect(w.findAll('button.parental-section__item-select')[1]!.attributes('aria-current')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('clicking an action (Edit/Delete/Remove) does NOT move the selection', async () => {
+    const w = await mountedSchedules();
+    // Select the SECOND row first.
+    await w.findAll('button.parental-section__item-select')[1]!.trigger('click');
+    expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
+
+    // Row 0's Edit must not re-select row 0 (it opens the form instead).
+    const rows = w.findAll('.parental-section__item');
+    await findBtnIn(w, rows[0]!.element, 'Edit')!.trigger('click');
+    await flushPromises();
+    expect(anyModalOpen()).toBe(true);
+    expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
+    expect(w.findAll('.parental-section__item')[0]!.classes()).not.toContain('is-selected');
+    w.unmount();
+  });
+
+  it('clicking the tag Remove action does NOT move the selection', async () => {
+    const w = await mountedTags();
+    await w.findAll('button.parental-section__item-select')[1]!.trigger('click');
+    const rows = w.findAll('.parental-section__item');
+    await findBtnIn(w, rows[0]!.element, 'Remove')!.trigger('click');
+    await flushPromises();
+    expect(anyModalOpen()).toBe(true); // two-step confirmation armed
+    expect(w.findAll('.parental-section__item')[1]!.classes()).toContain('is-selected');
+    expect(w.findAll('.parental-section__item')[0]!.classes()).not.toContain('is-selected');
+    w.unmount();
+  });
+
+  it('the select cell is tabbable — the old div was focus-starved', async () => {
+    const { client } = makeClient();
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls?profile=${PROFILE}`);
+    await router.isReady();
+    const w = mount(ParentalControlsPage, {
+      props: { client },
+      attachTo: document.body,
+      global: { plugins: [router], provide: { apiBase: 'https://media.test' } },
+    });
+    await flushPromises();
+    const el = w.find('button.parental-section__item-select').element as HTMLButtonElement;
+    el.focus();
+    expect(document.activeElement).toBe(el);
+    w.unmount();
+  });
+
+  it('the select cell carries its UA-reset and a :focus-visible ring in the stylesheet', () => {
+    // The rules jsdom can never exhibit — pinned as CSS text (Combobox.test.ts
+    // / S-ui-design-43 idiom): the button is reset so the layout survives the
+    // div→button shift, and focus paints the accent ring instead of the UA box.
+    expect(pageSource).toMatch(
+      /\.parental-section__item-select\s*\{[^}]*flex:\s*1 1 auto;[^}]*padding:\s*0;[^}]*background:\s*none;[^}]*border:\s*0;/,
+    );
+    expect(pageSource).toMatch(
+      /\.parental-section__item-select:focus-visible\s*\{\s*outline:\s*none;\s*box-shadow:\s*0 0 0 3px var\(--accent-ring\);\s*\}/,
+    );
   });
 });

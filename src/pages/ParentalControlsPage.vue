@@ -630,27 +630,46 @@ function askDeleteTag(tag: ProfileTag): void {
             />
 
             <div v-else class="parental-section__list">
+              <!-- S-ui-pages-20 (phlix-ui-pages-031): the selectable cell is a
+                   real `<button type="button">` carrying the selection state as
+                   aria-current (single-selection set — the PhotoSlideshowPage
+                   thumbnail-rail idiom); the Edit/Delete actions are its
+                   SIBLINGS, never its children, because nesting interactive
+                   controls inside a button is invalid HTML. The explicit
+                   `@keydown.enter/.space.prevent` arms re-bind the same
+                   assignment for jsdom (which synthesizes no activation
+                   behavior for keydown); `.prevent` suppresses native
+                   activation so a real browser selects exactly once
+                   (S-ui-pages-19 law). -->
               <div
                 v-for="(schedule, idx) in schedules"
                 :key="schedule.id"
                 class="parental-section__item"
                 :class="{ 'is-selected': idx === selectedScheduleIndex }"
-                @click="selectedScheduleIndex = idx"
               >
-                <div class="parental-section__item-main">
-                  <span class="parental-section__item-name">{{ schedule.name }}</span>
-                  <span class="parental-section__item-meta">
-                    {{ schedule.start_time.substring(0, 5) }} – {{ schedule.end_time.substring(0, 5) }}
-                    &nbsp;·&nbsp;
-                    {{ formatDays(schedule.days_of_week) }}
+                <button
+                  type="button"
+                  class="parental-section__item-select"
+                  :aria-current="idx === selectedScheduleIndex ? 'true' : undefined"
+                  @click="selectedScheduleIndex = idx"
+                  @keydown.enter.prevent="selectedScheduleIndex = idx"
+                  @keydown.space.prevent="selectedScheduleIndex = idx"
+                >
+                  <span class="parental-section__item-main">
+                    <span class="parental-section__item-name">{{ schedule.name }}</span>
+                    <span class="parental-section__item-meta">
+                      {{ schedule.start_time.substring(0, 5) }} – {{ schedule.end_time.substring(0, 5) }}
+                      &nbsp;·&nbsp;
+                      {{ formatDays(schedule.days_of_week) }}
+                    </span>
                   </span>
-                </div>
+                </button>
                 <div class="parental-section__item-actions">
                   <Badge :tone="schedule.is_active ? 'success' : 'neutral'">
                     {{ schedule.is_active ? t('parental.active') : t('parental.inactive') }}
                   </Badge>
-                  <Button variant="ghost" size="sm" @click.stop="openScheduleEdit(schedule)">Edit</Button>
-                  <Button variant="ghost" size="sm" @click.stop="askDeleteSchedule(schedule)">Delete</Button>
+                  <Button variant="ghost" size="sm" @click="openScheduleEdit(schedule)">Edit</Button>
+                  <Button variant="ghost" size="sm" @click="askDeleteSchedule(schedule)">Delete</Button>
                 </div>
               </div>
             </div>
@@ -690,21 +709,32 @@ function askDeleteTag(tag: ProfileTag): void {
             />
 
             <div v-else class="parental-section__list">
+              <!-- S-ui-pages-20 (phlix-ui-pages-031): same keyboard-selectable
+                   shape as the schedules list above — real button cell with
+                   aria-current, Remove action as sibling. -->
               <div
                 v-for="(tag, idx) in tags"
                 :key="tag.id"
                 class="parental-section__item"
                 :class="{ 'is-selected': idx === selectedTagIndex }"
-                @click="selectedTagIndex = idx"
               >
-                <div class="parental-section__item-main">
-                  <span class="parental-section__item-name">{{ tag.tag }}</span>
-                </div>
+                <button
+                  type="button"
+                  class="parental-section__item-select"
+                  :aria-current="idx === selectedTagIndex ? 'true' : undefined"
+                  @click="selectedTagIndex = idx"
+                  @keydown.enter.prevent="selectedTagIndex = idx"
+                  @keydown.space.prevent="selectedTagIndex = idx"
+                >
+                  <span class="parental-section__item-main">
+                    <span class="parental-section__item-name">{{ tag.tag }}</span>
+                  </span>
+                </button>
                 <div class="parental-section__item-actions">
                   <Badge :tone="tag.tag_type === 'blocked' ? 'error' : 'success'">
                     {{ tag.tag_type }}
                   </Badge>
-                  <Button variant="ghost" size="sm" @click.stop="askDeleteTag(tag)">Remove</Button>
+                  <Button variant="ghost" size="sm" @click="askDeleteTag(tag)">Remove</Button>
                 </div>
               </div>
             </div>
@@ -980,12 +1010,35 @@ function askDeleteTag(tag: ProfileTag): void {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out);
 }
 
 .parental-section__item:hover {
   background: var(--surface-2);
+}
+
+/* S-ui-pages-20 (phlix-ui-pages-031): the selectable cell is a native button —
+   reset the UA box (padding/margin/font/alignment/background/border) so the row
+   reads exactly as it did as a click-div (the S-ui-pages-19 album-card rule),
+   and give the keyboard ring the AppearanceSettings selection-button treatment. */
+.parental-section__item-select {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.parental-section__item-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .parental-section__item.is-selected {

@@ -1,3 +1,27 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-20)
+
+### Fixed
+
+- The schedule and maturity-tag picker rows are keyboard- and remote-
+  selectable (phlix-ui-pages-031): both lists were bare `<div>`s with
+  `@click`, so nothing on a TV remote or a keyboard could ever focus or
+  activate the page's core interaction. Each row's selectable cell is now
+  a real `<button type="button" class="parental-section__item-select">`
+  carrying the single-selection state as `aria-current` (matching the
+  Photo Slideshow picker idiom; not `aria-pressed`, because selecting a
+  row never toggles it off) with explicit Enter/Space `.prevent` arms,
+  while the Edit/Delete/Remove actions moved to a sibling
+  `<div class="parental-section__item-actions">` outside the button —
+  interactive controls must never nest, so the actions' `.stop`
+  modifiers are gone and an action click no longer has a bubbling path
+  into the selection. The row container keeps its `is-selected`
+  border/background styling; the button is CSS-reset to preserve the
+  flex layout and paints the accent ring on `:focus-visible`. The two
+  tests that had encoded the div-row contract (`rows[i].trigger('click')`
+  on the bare row) were re-anchored to click the real button; thirteen
+  new pins cover tag semantics, aria state through click and keyboard,
+  sibling-only action nesting, and the focus ring.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-13)
 
 ### Fixed
