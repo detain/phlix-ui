@@ -309,13 +309,18 @@ export interface OwnProfile {
 }
 
 /**
- * Coerce a raw own-profile row's `is_active`/`is_admin` to real booleans via
- * {@link normalizeBool}, the same boundary {@link normalizeUser} applies to
- * admin user rows. Both columns are TINYINT(1) server-side and this payload is
- * hydrated by the SAME `UserProfileManager::hydrateProfile()` the admin rows
- * come from, so the wire may carry `0`/`1`/`"0"`/`"1"`; consumers compare with
- * `=== true` and a raw row silently misses (phlix-ui-admin-006). All other
- * fields pass through unchanged.
+ * Coerce an own-profile row's `is_active`/`is_admin` to real booleans via
+ * {@link normalizeBool} — the same boundary {@link normalizeUser} applies to
+ * admin user rows. Server-side these rows arrive from
+ * `UserProfileManager::hydrateProfile()`, which `(bool)`-casts both columns
+ * BEFORE the JSON encode, so today's wire already carries real booleans and
+ * this coercion is an identity there. It is kept as zero-cost defense-in-
+ * depth: per the module boundary note (header), a `boolean`-typed field must
+ * hold under any wire shape, and the admin-user half of this module DOES see
+ * raw TINYINT `0`/`1` on the wire (the server reads unhydrated `SELECT *`
+ * rows there). Consumers may therefore rely on strict `=== true` comparisons
+ * whatever the server's hydration posture becomes (phlix-ui-admin-006).
+ * All other fields pass through unchanged.
  */
 function normalizeOwnProfile(row: OwnProfile): OwnProfile {
   return {
