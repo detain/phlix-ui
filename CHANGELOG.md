@@ -1,3 +1,26 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-02)
+
+### Changed
+
+- Browse rail loaders no longer drop a profile/server switch on the floor
+  (finding phlix-ui-pages-006): each rail opened with a re-entry guard
+  (`if (xLoading.value) return;`), and both scope-change paths — the
+  `apiBase` watcher and the S82 `profiles.epoch` watcher — call the loaders
+  directly, so a switch while a request was in flight was a SILENT no-op;
+  the previous profile's response then landed with no stamp check and
+  rendered its rows under the new profile, defeating S82's invariant in
+  exactly the racing window. Replaced with per-rail load generations on the
+  `RequestsPage` `loadSeq` discipline: the watchers bump a rail's counter,
+  each loader captures it at entry, and every write point (items, error,
+  and the finally-arm spinner release) discards a superseded response —
+  the scope-change reload always wins and a late arrival is inert. The
+  counters are per-rail, not one shared token (the epoch path re-scopes
+  only the three per-user rails and must not strand a live Most-Watched
+  request), and plain non-reactive `let`s like the RequestsPage precedent.
+  `BrowsePage.test.ts` gains a deferred-rail harness and two red-at-parent
+  supersession tests (epoch bump and apiBase switch): a held old-scope
+  response released after the newer one can no longer write.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-42)
 
 ### Changed

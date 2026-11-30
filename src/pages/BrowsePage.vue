@@ -163,6 +163,23 @@ const continueItems = computed<MediaItem[]>(() => {
 // existing store entries with all-false defaults, racing the Favorites /
 // Continue-Watching loaders and transiently wiping favorite/watched/rating badges
 // (the S32 state-wipe lesson).
+// S-ui-pages-02 (finding phlix-ui-pages-006) — per-rail load generations.
+// The rail loaders used to open with a re-entry guard (`if (xLoading.value)
+// return;`). Both scope-change paths — `watch(apiBase, …)` and the S82
+// `profiles.epoch` watcher — call the loaders directly, so a busy guard
+// SILENTLY SKIPPED the reload while a previous-scope request was still in
+// flight; that stale request then landed with no stamp check and wrote the old
+// profile's rows into the new profile's rails — defeating S82's invariant in
+// exactly the racing window. Replaced by the RequestsPage `loadSeq` discipline:
+// the watchers BUMP a rail's generation, each loader CAPTURES it at entry, and
+// every write point discards a response whose generation has been superseded —
+// the scope-change reload always wins and a late arrival is inert. Two choices
+// documented for reviewers: per-rail counters, NOT one shared one (a shared
+// bump on the epoch path would strand the global Most-Watched rail — that path
+// re-scopes only the three per-user rails and never refetches Most-Watched);
+// and plain non-reactive `let` counters exactly like the RequestsPage precedent
+// (they are control flow, not render state, so no ref is needed).
+let nextUpGen = 0;
 const NEXT_UP_LIMIT = 20;
 const nextUpItems = ref<MediaItem[]>([]);
 const nextUpLoading = ref(false);
@@ -176,23 +193,26 @@ function nextUpClientFor(base: string): ApiClient {
 }
 
 async function loadNextUp(): Promise<void> {
-  if (nextUpLoading.value) return;
+  const gen = nextUpGen; // scope stamp — see the generation note above the refs
   nextUpLoading.value = true;
   nextUpError.value = null;
   try {
     const items = await fetchNextUp(nextUpClientFor(apiBase.value), { limit: NEXT_UP_LIMIT });
+    if (gen !== nextUpGen) return; // superseded by a scope-change reload — discard the late arrival
     nextUpItems.value = items;
     // remember() ONLY — see the block comment above (S32 state-wipe lesson): the
     // rows carry no per-user user_data, so hydrate would wipe favorite/watched/
     // rating badges via an all-false REPLACE that races the other loaders.
     remember(items);
   } catch (e) {
+    if (gen !== nextUpGen) return; // a newer load owns the rail now — don't surface a stale error
     // Wire-error law (review ui__webux survivor class): never store the
     // server's raw `error` text in UI state — registered codes localize, the
     // rest keeps the generic line (typed client errors keep their copy).
     nextUpError.value = wireErrorLine(e, t('browse.loadNextUpError'), config?.locale);
   } finally {
-    nextUpLoading.value = false;
+    // A superseded loader must not clear the spinner flag the newer load owns.
+    if (gen === nextUpGen) nextUpLoading.value = false;
   }
 }
 
@@ -211,6 +231,7 @@ const showNextUp = computed(
 // `favoriteItems` in-place — no refetch. The rail refreshes only on page (re)entry
 // via `onMounted` → `loadFavorites()`.
 const FAVORITES_LIMIT = 24;
+let favoritesGen = 0;
 const favoriteItems = ref<MediaItem[]>([]);
 const favoritesLoading = ref(false);
 const favoritesError = ref<string | null>(null);
@@ -223,18 +244,20 @@ function favClient(base: string): ApiClient {
 }
 
 async function loadFavorites(): Promise<void> {
-  if (favoritesLoading.value) return;
+  const gen = favoritesGen; // scope stamp — see the generation note at loadNextUp
   favoritesLoading.value = true;
   favoritesError.value = null;
   try {
     const { items } = await favClient(apiBase.value).listFavorites({ limit: FAVORITES_LIMIT });
+    if (gen !== favoritesGen) return; // superseded by a scope-change reload — discard the late arrival
     favoriteItems.value = items;
     items.forEach((i) => userItemData.hydrate(i));
     remember(items);
   } catch (e) {
+    if (gen !== favoritesGen) return; // a newer load owns the rail now — don't surface a stale error
     favoritesError.value = wireErrorLine(e, t('browse.loadFavoritesError'), config?.locale);
   } finally {
-    favoritesLoading.value = false;
+    if (gen === favoritesGen) favoritesLoading.value = false;
   }
 }
 
@@ -252,6 +275,7 @@ const showFavorites = computed(
 // hideWhenEmpty). Items are pushed into the shared `registry` (remember) so the
 // admin metadata-match / poster-pick reconciliation covers this rail too.
 const RECOMMENDED_LIMIT = 20;
+let recommendationsGen = 0;
 const recommendedItems = ref<MediaItem[]>([]);
 const recommendationsLoading = ref(false);
 const recommendationsError = ref<string | null>(null);
@@ -264,17 +288,19 @@ function recClient(base: string): ApiClient {
 }
 
 async function loadRecommendations(): Promise<void> {
-  if (recommendationsLoading.value) return;
+  const gen = recommendationsGen; // scope stamp — see the generation note at loadNextUp
   recommendationsLoading.value = true;
   recommendationsError.value = null;
   try {
     const items = await fetchRecommendations(recClient(apiBase.value), { limit: RECOMMENDED_LIMIT });
+    if (gen !== recommendationsGen) return; // superseded by a scope-change reload — discard the late arrival
     recommendedItems.value = items;
     remember(items);
   } catch (e) {
+    if (gen !== recommendationsGen) return; // a newer load owns the rail now — don't surface a stale error
     recommendationsError.value = wireErrorLine(e, t('browse.loadRecommendationsError'), config?.locale);
   } finally {
-    recommendationsLoading.value = false;
+    if (gen === recommendationsGen) recommendationsLoading.value = false;
   }
 }
 
@@ -297,6 +323,7 @@ const showRecommended = computed(
 // `GET /api/v1/media`, so items are pushed into the shared `registry` (remember)
 // so the admin metadata-match / poster-pick reconciliation covers this rail too.
 const MOST_WATCHED_LIMIT = 20;
+let mostWatchedGen = 0;
 const mostWatchedItems = ref<MediaItem[]>([]);
 const mostWatchedLoading = ref(false);
 const mostWatchedError = ref<string | null>(null);
@@ -309,13 +336,14 @@ function mostWatchedClientFor(base: string): ApiClient {
 }
 
 async function loadMostWatched(): Promise<void> {
-  if (mostWatchedLoading.value) return;
+  const gen = mostWatchedGen; // scope stamp — see the generation note at loadNextUp
   mostWatchedLoading.value = true;
   mostWatchedError.value = null;
   try {
     const items = await fetchMostWatched(mostWatchedClientFor(apiBase.value), {
       limit: MOST_WATCHED_LIMIT,
     });
+    if (gen !== mostWatchedGen) return; // superseded by a scope-change reload — discard the late arrival
     mostWatchedItems.value = items;
     // NOTE: unlike loadFavorites, most-watched rows carry NO per-user `user_data`
     // (MostWatchedController shapes rows with no user context — same as Recommended).
@@ -325,9 +353,10 @@ async function loadMostWatched(): Promise<void> {
     // remember() for admin match/poster reconciliation — mirroring loadRecommendations.
     remember(items);
   } catch (e) {
+    if (gen !== mostWatchedGen) return; // a newer load owns the rail now — don't surface a stale error
     mostWatchedError.value = wireErrorLine(e, t('browse.loadMostWatchedError'), config?.locale);
   } finally {
-    mostWatchedLoading.value = false;
+    if (gen === mostWatchedGen) mostWatchedLoading.value = false;
   }
 }
 
@@ -352,7 +381,17 @@ onMounted(() => {
   void loadMostWatched();
   void syncResume(); // U-N8: re-sync positions when entering BrowsePage
 });
-watch(apiBase, load);
+watch(apiBase, () => {
+  // Switching server (hub) or re-logging (direct) re-scopes EVERY rail — bump
+  // all four generations first so the reload below wins over any request still
+  // in flight against the previous base, and a stale arrival cannot write
+  // (phlix-ui-pages-006; see the generation note at loadNextUp).
+  nextUpGen += 1;
+  favoritesGen += 1;
+  recommendationsGen += 1;
+  mostWatchedGen += 1;
+  load();
+});
 
 // S82 — profile switching re-scopes every PER-USER rail. Favorites, Next Up,
 // recommendations and continue-watching are all derived from the active profile's
@@ -364,6 +403,15 @@ watch(apiBase, load);
 watch(
   () => profiles.epoch,
   () => {
+    // phlix-ui-pages-006 — bump the three PER-USER generations first: an
+    // in-flight previous-profile response must become inert even though the
+    // loaders below were previously marked busy (the old drop-while-busy guard
+    // made this reload a silent no-op and then let the stale rows land).
+    // Most-Watched is NOT touched: it is global and this path deliberately
+    // never refetches it — bumping its counter would strand a live request.
+    nextUpGen += 1;
+    favoritesGen += 1;
+    recommendationsGen += 1;
     favoriteItems.value = [];
     nextUpItems.value = [];
     recommendedItems.value = [];

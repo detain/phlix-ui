@@ -1426,7 +1426,7 @@ function zo(e) {
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-CrWdFtSW.js")
+			component: () => import("./BrowsePage-CAFW8d2M.js")
 		},
 		{
 			path: `${t}/media/:id`,

@@ -339,6 +339,90 @@ function deferredSeriesFetch() {
   return { fn, resolveWith: (eps: MediaItem[]) => release(eps) };
 }
 
+/** One recommendation row as `GET /api/v1/me/recommendations` returns it (S26). */
+function recRow(id: string, title: string): UserRecommendation {
+  return {
+    id,
+    title,
+    posterUrl: null,
+    year: 2024,
+    score: 0.9,
+    reason: 'because_you_watched',
+    computedAt: '2026-11-30T00:00:00Z',
+  };
+}
+
+/**
+ * Deferred rail loads for the S-ui-pages-02 supersession tests
+ * (phlix-ui-pages-006): every per-user/per-base rail request is held PENDING
+ * until the test releases it, so a test can (a) start a rail load on the OLD
+ * scope, (b) fire the scope change (profile `epoch` swap / `apiBase` switch)
+ * that must supersede it, (c) resolve the NEWER request and assert its items
+ * render, then (d) land the OLDER in-flight response late and assert it
+ * CANNOT write. `latest` pops the newest pending request, `oldest` the first
+ * (mount-scope) one. Response bodies mirror `stubFetch`'s wire shapes. The
+ * library list and any other media request resolve immediately like the
+ * sibling deferred harness above, so only the rails race.
+ */
+function deferredRailsFetch() {
+  type Release = (res: Response) => void;
+  const pending: Record<'favorites' | 'nextUp' | 'recommendations' | 'mostWatched', Release[]> = {
+    favorites: [],
+    nextUp: [],
+    recommendations: [],
+    mostWatched: [],
+  };
+  const hold = (key: keyof typeof pending): Promise<Response> =>
+    new Promise<Response>((res) => {
+      pending[key].push(res);
+    });
+  const fn = vi.fn((url: unknown) => {
+    const u = typeof url === 'string' ? url : '';
+    if (isRoute(u, FAVORITES_PATH)) return hold('favorites');
+    if (isNextUpUrl(u)) return hold('nextUp');
+    if (isRoute(u, RECOMMENDATIONS_PATH)) return hold('recommendations');
+    if (isRoute(u, MOST_WATCHED_PATH)) return hold('mostWatched');
+    if (isRoute(u, LIBRARIES_PATH)) return Promise.resolve(jsonResponse({ libraries: ONE_LIBRARY }));
+    return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+  });
+  vi.stubGlobal('fetch', fn);
+  const take = (key: keyof typeof pending, fromEnd: boolean): Release | undefined =>
+    fromEnd ? pending[key].pop() : pending[key].shift();
+  const bodies: Record<keyof typeof pending, (items: unknown[]) => unknown> = {
+    favorites: (items) => ({ items, limit: 24, offset: 0 }),
+    nextUp: (items) => ({ items }),
+    recommendations: (items) => ({ recommendations: items }),
+    mostWatched: (items) => ({ items, total: items.length, limit: 20, offset: 0 }),
+  };
+  const release = (key: keyof typeof pending, items: unknown[], fromEnd: boolean): void => {
+    take(key, fromEnd)?.(jsonResponse(bodies[key](items)));
+  };
+  return {
+    fn,
+    /** How many held requests each rail currently has in flight, per rail. */
+    counts: () => ({
+      favorites: pending.favorites.length,
+      nextUp: pending.nextUp.length,
+      recommendations: pending.recommendations.length,
+      mostWatched: pending.mostWatched.length,
+    }),
+    /** Resolve the MOST RECENT held request per rail (the scope-change reload). */
+    latest: {
+      favorites: (items: MediaItem[]) => release('favorites', items, true),
+      nextUp: (items: MediaItem[]) => release('nextUp', items, true),
+      recommendations: (recs: UserRecommendation[]) => release('recommendations', recs, true),
+      mostWatched: (items: MediaItem[]) => release('mostWatched', items, true),
+    },
+    /** Resolve the OLDEST held request per rail (the mount-scope / pre-switch one). */
+    oldest: {
+      favorites: (items: MediaItem[]) => release('favorites', items, false),
+      nextUp: (items: MediaItem[]) => release('nextUp', items, false),
+      recommendations: (recs: UserRecommendation[]) => release('recommendations', recs, false),
+      mostWatched: (items: MediaItem[]) => release('mostWatched', items, false),
+    },
+  };
+}
+
 function makeRouter(withMedia = false): Router {
   const stub = { template: '<div />' };
   const routes = [
@@ -1335,6 +1419,92 @@ describe('BrowsePage — profile switch re-reads per-user rails (S82)', () => {
 
     const after = fn.mock.calls.filter(([u]) => isRoute(String(u), MOST_WATCHED_PATH)).length;
     expect(after).toBe(before); // global leaderboard — not re-scoped
+  });
+});
+
+// S-ui-pages-02 (finding phlix-ui-pages-006) — the profile/base reload must
+// SUPERSEDE in-flight rail loads, never be silently dropped by the old
+// `if (xLoading.value) return;` re-entry guard, and a superseded response must
+// never write. RED against the parent (pre-fix): the epoch-triggered reload is
+// a no-op while any mount-era request is still pending, and the stale response
+// then lands unchecked.
+describe('BrowsePage — scope switch mid-flight supersedes rail loads (phlix-ui-pages-006)', () => {
+  it('epoch bump while rails in flight: reload starts and old-profile responses cannot write', async () => {
+    const rails = deferredRailsFetch();
+    const w = mountPage();
+    await flushPromises();
+    // Mount era: every rail has exactly one held request in flight.
+    expect(rails.counts()).toEqual({ favorites: 1, nextUp: 1, recommendations: 1, mostWatched: 1 });
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    // Half one of the finding: the epoch-triggered reload must NOT be dropped.
+    // The three per-user rails re-request; Most-Watched is global and must be
+    // neither reloaded NOR discarded by the profile swap.
+    expect(rails.counts()).toEqual({ favorites: 2, nextUp: 2, recommendations: 2, mostWatched: 1 });
+
+    // The reload (newest request) wins: rails render profile p2's rows.
+    rails.latest.favorites([media({ id: 'f9', name: 'P2 Favorite' })]);
+    rails.latest.nextUp([media({ id: 'n9', name: 'P2 Next Up', type: 'episode' })]);
+    rails.latest.recommendations([recRow('r9', 'P2 Recommended')]);
+    await flushPromises();
+    expect((favoritesRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['f9']);
+    expect((nextUpRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['n9']);
+    expect((recommendedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['r9']);
+
+    // Half two: the OLD-profile responses land late. The generation check at
+    // every write point must discard them — p2's rails stay untouched.
+    rails.oldest.favorites([media({ id: 'f1', name: 'P1 Favorite' })]);
+    rails.oldest.nextUp([media({ id: 'n1', name: 'P1 Next Up', type: 'episode' })]);
+    rails.oldest.recommendations([recRow('r1', 'P1 Recommended')]);
+    await flushPromises();
+    expect((favoritesRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['f9']);
+    expect((nextUpRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['n9']);
+    expect((recommendedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['r9']);
+
+    // Most-Watched stayed live across the swap: its single mount-era request is
+    // still pending (not stranded by a shared-counter bump) and still writes.
+    rails.oldest.mostWatched([media({ id: 'mw1', name: 'Global Hit' })]);
+    await flushPromises();
+    expect((mostWatchedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['mw1']);
+  });
+
+  it('apiBase switch while rails in flight: reload starts and old-base responses cannot write', async () => {
+    const rails = deferredRailsFetch();
+    const base = ref('');
+    const w = mountPage({ apiBase: computed(() => base.value) });
+    await flushPromises();
+
+    // The hub's server switch: every rail (MOST-WATCHED included — it is
+    // server-scoped) must re-request instead of being guard-dropped.
+    base.value = '/api/v1/servers/s2/proxy';
+    await flushPromises();
+    expect(rails.counts()).toEqual({ favorites: 2, nextUp: 2, recommendations: 2, mostWatched: 2 });
+
+    rails.latest.favorites([media({ id: 's2f', name: 'S2 Favorite' })]);
+    rails.latest.nextUp([media({ id: 's2n', name: 'S2 Next Up', type: 'episode' })]);
+    rails.latest.recommendations([recRow('s2r', 'S2 Recommended')]);
+    rails.latest.mostWatched([media({ id: 's2mw', name: 'S2 Trending' })]);
+    await flushPromises();
+    expect((favoritesRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2f']);
+    expect((nextUpRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2n']);
+    expect((recommendedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2r']);
+    expect((mostWatchedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2mw']);
+
+    // Old-base responses land late — discarded at the write points.
+    rails.oldest.favorites([media({ id: 's1f', name: 'S1 Favorite' })]);
+    rails.oldest.nextUp([media({ id: 's1n', name: 'S1 Next Up', type: 'episode' })]);
+    rails.oldest.recommendations([recRow('s1r', 'S1 Recommended')]);
+    rails.oldest.mostWatched([media({ id: 's1mw', name: 'S1 Trending' })]);
+    await flushPromises();
+    expect((favoritesRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2f']);
+    expect((nextUpRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2n']);
+    expect((recommendedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2r']);
+    expect((mostWatchedRow(w)?.props('items') as MediaItem[] | undefined)?.map((i) => i.id)).toEqual(['s2mw']);
   });
 });
 

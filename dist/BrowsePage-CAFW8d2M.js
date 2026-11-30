@@ -46,15 +46,15 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 }, Fe = 20, Ie = 24, Le = 20, Re = 20, ze = /*#__PURE__*/ c(/* @__PURE__ */ m({
 	__name: "BrowsePage",
 	setup(me) {
-		let c = e(), m = ye("phlixConfig", null), ze = l(() => m?.homeRows ?? []), v = n(), Be = r(), y = i(), { t: b } = t(), x = ee(), S = te(), Ve = ne(), C = Oe(), { syncResume: He, continueWatchingItems: Ue } = re(), w = g(null), T = g(!1), E = g(null), We = g(!1), Ge = g(null), { inspectorItem: Ke, inspectorOpen: qe, openInspector: D } = fe();
+		let c = e(), m = ye("phlixConfig", null), ze = l(() => m?.homeRows ?? []), v = n(), Be = r(), y = i(), { t: b } = t(), x = ee(), Ve = te(), He = ne(), S = Oe(), { syncResume: Ue, continueWatchingItems: We } = re(), C = g(null), w = g(!1), T = g(null), E = g(!1), Ge = g(null), { inspectorItem: Ke, inspectorOpen: qe, openInspector: D } = fe();
 		function O(e) {
-			w.value = e, T.value = !0;
+			C.value = e, w.value = !0;
 		}
 		function Je(e) {
-			k.set(e.id, e), E.value = { ...e }, y.success(b("library.metadataUpdated", { name: e.name }));
+			k.set(e.id, e), T.value = { ...e }, y.success(b("library.metadataUpdated", { name: e.name }));
 		}
 		function Ye(e) {
-			k.set(e.id, e), E.value = { ...e }, y.success(b("library.posterUpdated", { name: e.name }));
+			k.set(e.id, e), T.value = { ...e }, y.success(b("library.posterUpdated", { name: e.name }));
 		}
 		let Xe = l(() => v.items.map((e) => ({
 			id: `library-${e.id}`,
@@ -69,100 +69,106 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 		}
 		let Ze = l(() => {
 			let e = Be.resumeMap;
-			return Ue.value.filter((t) => (e[t.id] ?? 0) > 0).sort((t, n) => (e[n.id] ?? 0) - (e[t.id] ?? 0)).slice(0, 12);
-		}), j = g([]), M = g(!1), Qe = g(null), N = null;
-		function $e(e) {
+			return We.value.filter((t) => (e[t.id] ?? 0) > 0).sort((t, n) => (e[n.id] ?? 0) - (e[t.id] ?? 0)).slice(0, 12);
+		}), j = 0, M = g([]), Qe = g(!1), $e = g(null), N = null;
+		function et(e) {
 			return N ? N.setBaseUrl(e) : N = new o({ baseUrl: e }), N;
 		}
 		async function P() {
-			if (!M.value) {
-				M.value = !0, Qe.value = null;
-				try {
-					let e = await Ae($e(c.value), { limit: Fe });
-					j.value = e, A(e);
-				} catch (e) {
-					Qe.value = s(e, b("browse.loadNextUpError"), m?.locale);
-				} finally {
-					M.value = !1;
-				}
+			let e = j;
+			Qe.value = !0, $e.value = null;
+			try {
+				let t = await Ae(et(c.value), { limit: Fe });
+				if (e !== j) return;
+				M.value = t, A(t);
+			} catch (t) {
+				if (e !== j) return;
+				$e.value = s(t, b("browse.loadNextUpError"), m?.locale);
+			} finally {
+				e === j && (Qe.value = !1);
 			}
 		}
-		let et = l(() => !M.value && !Qe.value && j.value.length > 0), F = g([]), I = g(!1), L = g(null), R = null;
-		function tt(e) {
-			return R ? R.setBaseUrl(e) : R = new o({ baseUrl: e }), R;
+		let tt = l(() => !Qe.value && !$e.value && M.value.length > 0), F = 0, I = g([]), L = g(!1), R = g(null), z = null;
+		function nt(e) {
+			return z ? z.setBaseUrl(e) : z = new o({ baseUrl: e }), z;
 		}
-		async function z() {
-			if (!I.value) {
-				I.value = !0, L.value = null;
-				try {
-					let { items: e } = await tt(c.value).listFavorites({ limit: Ie });
-					F.value = e, e.forEach((e) => S.hydrate(e)), A(e);
-				} catch (e) {
-					L.value = s(e, b("browse.loadFavoritesError"), m?.locale);
-				} finally {
-					I.value = !1;
-				}
+		async function B() {
+			let e = F;
+			L.value = !0, R.value = null;
+			try {
+				let { items: t } = await nt(c.value).listFavorites({ limit: Ie });
+				if (e !== F) return;
+				I.value = t, t.forEach((e) => Ve.hydrate(e)), A(t);
+			} catch (t) {
+				if (e !== F) return;
+				R.value = s(t, b("browse.loadFavoritesError"), m?.locale);
+			} finally {
+				e === F && (L.value = !1);
 			}
 		}
-		let nt = l(() => !I.value && !L.value && F.value.length > 0), B = g([]), V = g(!1), rt = g(null), H = null;
-		function it(e) {
-			return H ? H.setBaseUrl(e) : H = new o({ baseUrl: e }), H;
+		let rt = l(() => !L.value && !R.value && I.value.length > 0), V = 0, H = g([]), it = g(!1), at = g(null), U = null;
+		function ot(e) {
+			return U ? U.setBaseUrl(e) : U = new o({ baseUrl: e }), U;
 		}
-		async function at() {
-			if (!V.value) {
-				V.value = !0, rt.value = null;
-				try {
-					let e = await pe(it(c.value), { limit: Le });
-					B.value = e, A(e);
-				} catch (e) {
-					rt.value = s(e, b("browse.loadRecommendationsError"), m?.locale);
-				} finally {
-					V.value = !1;
-				}
+		async function st() {
+			let e = V;
+			it.value = !0, at.value = null;
+			try {
+				let t = await pe(ot(c.value), { limit: Le });
+				if (e !== V) return;
+				H.value = t, A(t);
+			} catch (t) {
+				if (e !== V) return;
+				at.value = s(t, b("browse.loadRecommendationsError"), m?.locale);
+			} finally {
+				e === V && (it.value = !1);
 			}
 		}
-		let ot = l(() => !V.value && !rt.value && B.value.length > 0), st = g([]), U = g(!1), ct = g(null), W = null;
-		function lt(e) {
-			return W ? W.setBaseUrl(e) : W = new o({ baseUrl: e }), W;
+		let ct = l(() => !it.value && !at.value && H.value.length > 0), W = 0, lt = g([]), ut = g(!1), dt = g(null), G = null;
+		function ft(e) {
+			return G ? G.setBaseUrl(e) : G = new o({ baseUrl: e }), G;
 		}
-		async function ut() {
-			if (!U.value) {
-				U.value = !0, ct.value = null;
-				try {
-					let e = await ke(lt(c.value), { limit: Re });
-					st.value = e, A(e);
-				} catch (e) {
-					ct.value = s(e, b("browse.loadMostWatchedError"), m?.locale);
-				} finally {
-					U.value = !1;
-				}
+		async function pt() {
+			let e = W;
+			ut.value = !0, dt.value = null;
+			try {
+				let t = await ke(ft(c.value), { limit: Re });
+				if (e !== W) return;
+				lt.value = t, A(t);
+			} catch (t) {
+				if (e !== W) return;
+				dt.value = s(t, b("browse.loadMostWatchedError"), m?.locale);
+			} finally {
+				e === W && (ut.value = !1);
 			}
 		}
-		let dt = l(() => !U.value && !ct.value && st.value.length > 0);
-		function ft() {
-			v.load(c.value, !0), z(), P(), at(), ut();
+		let mt = l(() => !ut.value && !dt.value && lt.value.length > 0);
+		function ht() {
+			v.load(c.value, !0), B(), P(), st(), pt();
 		}
 		xe(() => {
-			v.load(c.value), z(), P(), at(), ut(), He();
-		}), Ee(c, ft), Ee(() => Ve.epoch, () => {
-			F.value = [], j.value = [], B.value = [], z(), P(), at(), He();
+			v.load(c.value), B(), P(), st(), pt(), Ue();
+		}), Ee(c, () => {
+			j += 1, F += 1, V += 1, W += 1, ht();
+		}), Ee(() => He.epoch, () => {
+			j += 1, F += 1, V += 1, I.value = [], M.value = [], H.value = [], B(), P(), st(), Ue();
 		});
-		let pt = l(() => je(v.errorCode ?? null, v.error ?? "", m?.locale)), mt = l(() => v.loaded && v.items.length === 0 && !v.error), ht = l(() => v.loading && v.items.length === 0 && !v.error);
-		function gt(e, t) {
-			C?.push({
+		let gt = l(() => je(v.errorCode ?? null, v.error ?? "", m?.locale)), _t = l(() => v.loaded && v.items.length === 0 && !v.error), vt = l(() => v.loading && v.items.length === 0 && !v.error);
+		function yt(e, t) {
+			S?.push({
 				name: e,
 				params: { id: t }
 			}).catch(() => {});
 		}
-		let G = null;
-		function _t(e) {
+		let bt = null;
+		function xt(e) {
 			return typeof e == "object" && !!e && e.name === "AbortError";
 		}
 		async function K(e) {
-			G?.abort();
+			bt?.abort();
 			let t = typeof AbortController < "u" ? new AbortController() : null;
-			G = t;
-			let n = () => t !== G;
+			bt = t;
+			let n = () => t !== bt;
 			try {
 				let r = new o({ baseUrl: c.value }), i = await he(r, c.value, e, Be.resumeMap, t?.signal);
 				if (n()) return;
@@ -170,49 +176,49 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 					y.info(b("library.nothingToPlay"));
 					return;
 				}
-				gt("player", i.id);
+				yt("player", i.id);
 			} catch (e) {
-				if (n() || _t(e)) return;
+				if (n() || xt(e)) return;
 				y.info(b("library.nothingToPlay"));
 			}
 		}
 		function q(e) {
-			S.isFavorite(e.id) ? (y.success(b("itemActions.addedToList", { name: e.name })), F.value.some((t) => t.id === e.id) || (F.value = [...F.value, e])) : (y.info(b("itemActions.removedFromList", { name: e.name })), F.value = F.value.filter((t) => t.id !== e.id));
+			Ve.isFavorite(e.id) ? (y.success(b("itemActions.addedToList", { name: e.name })), I.value.some((t) => t.id === e.id) || (I.value = [...I.value, e])) : (y.info(b("itemActions.removedFromList", { name: e.name })), I.value = I.value.filter((t) => t.id !== e.id));
 		}
 		function J(e) {
-			C?.hasRoute("media") ? gt("media", e.id) : y.info(b("common.detailsUnavailable", { name: e.name }));
+			S?.hasRoute("media") ? yt("media", e.id) : y.info(b("common.detailsUnavailable", { name: e.name }));
 		}
 		function Y(e) {
-			S.isWatched(e.id) ? y.success(b("library.markedWatched", { name: e.name })) : y.info(b("library.markedUnwatched", { name: e.name }));
+			Ve.isWatched(e.id) ? y.success(b("library.markedWatched", { name: e.name })) : y.info(b("library.markedUnwatched", { name: e.name }));
 		}
 		function X(e) {
-			w.value = e, T.value = !0;
+			C.value = e, w.value = !0;
 		}
 		function Z(e) {
-			Ge.value = e, We.value = !0;
+			Ge.value = e, E.value = !0;
 		}
-		let vt = null, Q = g(null);
+		let St = null, Q = g(null);
 		function $(e) {
 			Q.value = e;
 		}
-		async function yt() {
+		async function Ct() {
 			let e = Q.value;
 			if (Q.value = null, !e) return;
-			vt?.abort();
+			St?.abort();
 			let t = typeof AbortController < "u" ? new AbortController() : null;
-			vt = t;
-			let n = () => t !== vt;
+			St = t;
+			let n = () => t !== St;
 			try {
 				if (await new o({ baseUrl: c.value }).deleteMediaItem(e.id), n()) return;
-				F.value = F.value.filter((t) => t.id !== e.id), k.delete(e.id), y.success(b("library.itemRemoved", { name: e.name }));
+				I.value = I.value.filter((t) => t.id !== e.id), k.delete(e.id), y.success(b("library.itemRemoved", { name: e.name }));
 			} catch (t) {
-				if (n() || _t(t)) return;
+				if (n() || xt(t)) return;
 				y.error(b("library.itemRemoveFailed", { name: e.name }), { message: s(t, b("library.unknownError"), m?.locale) });
 			}
 		}
-		function bt(e) {
+		function wt(e) {
 			let t = e.query?.libraryId;
-			t && C?.push({
+			t && S?.push({
 				name: "library",
 				params: { id: t }
 			}).catch(() => {});
@@ -242,10 +248,10 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"can-match",
 				"onExploreData"
 			])) : d("", !0),
-			et.value ? (h(), u(a, {
+			tt.value ? (h(), u(a, {
 				key: 1,
 				title: _(b)("browse.nextUp"),
-				items: j.value,
+				items: M.value,
 				"can-match": _(x).isAdmin,
 				"hide-when-empty": "",
 				onPlay: K,
@@ -264,10 +270,10 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"can-match",
 				"onExploreData"
 			])) : d("", !0),
-			nt.value ? (h(), u(a, {
+			rt.value ? (h(), u(a, {
 				key: 2,
 				title: _(b)("itemActions.watchlist"),
-				items: F.value,
+				items: I.value,
 				"can-match": _(x).isAdmin,
 				"hide-when-empty": "",
 				onPlay: K,
@@ -286,10 +292,10 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"can-match",
 				"onExploreData"
 			])) : d("", !0),
-			ot.value ? (h(), u(a, {
+			ct.value ? (h(), u(a, {
 				key: 3,
 				title: _(b)("browse.recommended"),
-				items: B.value,
+				items: H.value,
 				"can-match": _(x).isAdmin,
 				"hide-when-empty": "",
 				onPlay: K,
@@ -308,10 +314,10 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"can-match",
 				"onExploreData"
 			])) : d("", !0),
-			dt.value ? (h(), u(a, {
+			mt.value ? (h(), u(a, {
 				key: 4,
 				title: _(b)("browse.mostWatched"),
-				items: st.value,
+				items: lt.value,
 				"can-match": _(x).isAdmin,
 				"hide-when-empty": "",
 				onPlay: K,
@@ -336,9 +342,9 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"api-base": _(c),
 				"show-see-all": !!e.query?.libraryId,
 				"can-match": _(x).isAdmin,
-				"applied-item": E.value,
+				"applied-item": T.value,
 				onItemsLoaded: A,
-				onSeeAll: bt,
+				onSeeAll: wt,
 				onPlay: K,
 				onWatchlist: q,
 				onInfo: J,
@@ -362,9 +368,9 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				row: e,
 				"api-base": _(c),
 				"can-match": _(x).isAdmin,
-				"applied-item": E.value,
+				"applied-item": T.value,
 				onItemsLoaded: A,
-				onSeeAll: bt,
+				onSeeAll: wt,
 				onPlay: K,
 				onWatchlist: q,
 				onInfo: J,
@@ -382,24 +388,24 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"applied-item",
 				"onExploreData"
 			]))), 128)),
-			ht.value ? (h(), f("div", Pe, [p(oe, { label: _(b)("browse.loadingLibraries") }, null, 8, ["label"])])) : d("", !0),
+			vt.value ? (h(), f("div", Pe, [p(oe, { label: _(b)("browse.loadingLibraries") }, null, 8, ["label"])])) : d("", !0),
 			_(v).error ? (h(), u(ae, {
 				key: 6,
 				icon: "alert",
-				title: pt.value.title,
-				description: pt.value.description
+				title: gt.value.title,
+				description: gt.value.description
 			}, {
 				actions: De(() => [p(se, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: ft
+					onClick: ht
 				}, {
 					default: De(() => [ve(Te(_(b)("common.retry")), 1)]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["title", "description"])) : mt.value ? (h(), u(ae, {
+			}, 8, ["title", "description"])) : _t.value ? (h(), u(ae, {
 				key: 7,
 				icon: "film",
 				title: _(b)("browse.noLibrariesTitle"),
@@ -407,15 +413,15 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 			}, null, 8, ["title", "description"])) : d("", !0),
 			_(x).isAdmin ? (h(), u(ce, {
 				key: 8,
-				modelValue: T.value,
-				"onUpdate:modelValue": t[0] ||= (e) => T.value = e,
-				item: w.value,
+				modelValue: w.value,
+				"onUpdate:modelValue": t[0] ||= (e) => w.value = e,
+				item: C.value,
 				onApplied: Je
 			}, null, 8, ["modelValue", "item"])) : d("", !0),
 			_(x).isAdmin ? (h(), u(le, {
 				key: 9,
-				modelValue: We.value,
-				"onUpdate:modelValue": t[1] ||= (e) => We.value = e,
+				modelValue: E.value,
+				"onUpdate:modelValue": t[1] ||= (e) => E.value = e,
 				item: Ge.value,
 				onApplied: Ye
 			}, null, 8, ["modelValue", "item"])) : d("", !0),
@@ -427,7 +433,7 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 				"onUpdate:open": t[2] ||= (e) => {
 					e || (Q.value = null);
 				},
-				onConfirm: yt
+				onConfirm: Ct
 			}, null, 8, [
 				"open",
 				"message",
@@ -441,7 +447,7 @@ var Me = { class: "browse-page" }, Ne = { class: "browse-toolbar" }, Pe = {
 			}, null, 8, ["modelValue", "item"])) : d("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-d5b835fd"]]);
+}), [["__scopeId", "data-v-fab05db4"]]);
 export { ze as default };
 
-//# sourceMappingURL=BrowsePage-CrWdFtSW.js.map
+//# sourceMappingURL=BrowsePage-CAFW8d2M.js.map
