@@ -3235,7 +3235,13 @@ var pc = {
 			}
 			r >= 0 && r !== n && (e.preventDefault(), a.value = g[r], _(r));
 		}
-		async function y() {
+		function y(e) {
+			return e === "accepted" || e === "rejected" ? e : "pending";
+		}
+		function b(e) {
+			return e === "active" || e === "revoked" ? e : "pending";
+		}
+		async function x() {
 			c.value = !0, u.value = null;
 			try {
 				let e = await t.get("/api/v1/me/federation/library-shares/incoming");
@@ -3245,7 +3251,7 @@ var pc = {
 					library_id: e.library_id ?? "",
 					library_name: e.library_name ?? "",
 					permission: e.permission === "readwrite" ? "readwrite" : "read",
-					status: e.status ?? "pending",
+					status: y(e.status),
 					offered_at: fc(e.offered_at) ?? "",
 					responded_at: e.responded_at ?? null,
 					accepted_by: e.accepted_by ?? null
@@ -3256,7 +3262,7 @@ var pc = {
 				c.value = !1;
 			}
 		}
-		async function b() {
+		async function S() {
 			l.value = !0, d.value = null;
 			try {
 				let e = await t.get("/api/v1/me/federation/library-shares/outgoing");
@@ -3266,7 +3272,7 @@ var pc = {
 					library_name: e.library_name ?? "",
 					peer_id: e.peer_id ?? "",
 					permission: e.permission === "readwrite" ? "readwrite" : "read",
-					status: e.status ?? "pending",
+					status: b(e.status),
 					shared_at: fc(e.shared_at) ?? "",
 					revoked_at: e.revoked_at ?? null
 				}));
@@ -3276,14 +3282,14 @@ var pc = {
 				l.value = !1;
 			}
 		}
-		async function x() {
-			await Promise.all([y(), b()]);
+		async function C() {
+			await Promise.all([x(), S()]);
 		}
-		async function S(e) {
+		async function w(e) {
 			if (!p(e)) {
 				f.value.add(e);
 				try {
-					await t.post(`/api/v1/me/federation/library-shares/incoming/${e}/accept`), n.success("Share offer accepted."), await x();
+					await t.post(`/api/v1/me/federation/library-shares/incoming/${e}/accept`), n.success("Share offer accepted."), await C();
 				} catch (e) {
 					n.error(j(e, "Failed to accept share offer."));
 				} finally {
@@ -3291,11 +3297,11 @@ var pc = {
 				}
 			}
 		}
-		async function C(e) {
+		async function T(e) {
 			if (!p(e)) {
 				f.value.add(e);
 				try {
-					await t.post(`/api/v1/me/federation/library-shares/incoming/${e}/reject`), n.success("Share offer rejected."), await x();
+					await t.post(`/api/v1/me/federation/library-shares/incoming/${e}/reject`), n.success("Share offer rejected."), await C();
 				} catch (e) {
 					n.error(j(e, "Failed to reject share offer."));
 				} finally {
@@ -3303,11 +3309,11 @@ var pc = {
 				}
 			}
 		}
-		async function w(e) {
+		async function E(e) {
 			if (!p(e)) {
 				f.value.add(e);
 				try {
-					await t.delete(`/api/v1/me/federation/library-shares/outgoing/${e}`), n.success(r("shares.revoked")), await x();
+					await t.delete(`/api/v1/me/federation/library-shares/outgoing/${e}`), n.success(r("shares.revoked")), await C();
 				} catch (e) {
 					n.error(j(e, r("shares.revokeFailed")));
 				} finally {
@@ -3315,10 +3321,10 @@ var pc = {
 				}
 			}
 		}
-		function T(e) {
+		function D(e) {
 			return e ? new Date(e).toLocaleString() : "—";
 		}
-		function E(e) {
+		function O(e) {
 			switch (e) {
 				case "pending": return "warning";
 				case "accepted": return "success";
@@ -3326,7 +3332,7 @@ var pc = {
 				default: return "warning";
 			}
 		}
-		function D(e) {
+		function ee(e) {
 			switch (e) {
 				case "pending": return "warning";
 				case "active": return "success";
@@ -3334,7 +3340,7 @@ var pc = {
 				default: return "warning";
 			}
 		}
-		function O(e) {
+		function te(e) {
 			switch (e) {
 				case "pending": return "Pending";
 				case "active": return "Active";
@@ -3342,14 +3348,14 @@ var pc = {
 				default: return e;
 			}
 		}
-		function ee(e) {
+		function ne(e) {
 			switch (e) {
 				case "readwrite": return "success";
 				default: return "info";
 			}
 		}
-		let te = L(() => c.value && o.value.length === 0 && s.value.length === 0);
-		return K(() => x()), (e, t) => (q(), B("section", Yl, [
+		let re = L(() => c.value && o.value.length === 0 && s.value.length === 0);
+		return K(() => C()), (e, t) => (q(), B("section", Yl, [
 			t[11] ||= V("header", { class: "fed-shares__head" }, [V("h1", {
 				id: "fed-shares-heading",
 				class: "fed-shares__title"
@@ -3393,7 +3399,7 @@ var pc = {
 				tabindex: a.value === "outgoing" ? 0 : -1,
 				onClick: t[1] ||= (e) => a.value = "outgoing"
 			}, " Outgoing ", 10, Ql)], 544),
-			Hr(V("div", $l, [te.value ? (q(), B("div", eu, [U(F, {
+			Hr(V("div", $l, [re.value ? (q(), B("div", eu, [U(F, {
 				variant: "text",
 				lines: 6
 			})])) : u.value ? (q(), R(M, {
@@ -3406,7 +3412,7 @@ var pc = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: y
+					onClick: x
 				}, {
 					default: $(() => [...t[4] ||= [H("Retry", -1)]]),
 					_: 1
@@ -3428,21 +3434,21 @@ var pc = {
 				}, "Actions")
 			])], -1), V("tbody", null, [(q(!0), B(I, null, Y(o.value, (e) => (q(), B("tr", { key: e.id }, [
 				V("td", null, [V("span", ru, X(e.library_name), 1)]),
-				V("td", null, [U(P, { tone: ee(e.permission) }, {
+				V("td", null, [U(P, { tone: ne(e.permission) }, {
 					default: $(() => [H(X(e.permission), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				V("td", null, [U(P, { tone: E(e.status) }, {
+				V("td", null, [U(P, { tone: O(e.status) }, {
 					default: $(() => [H(X(e.status), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				V("td", iu, X(T(e.offered_at)), 1),
+				V("td", iu, X(D(e.offered_at)), 1),
 				V("td", null, [e.status === "pending" ? (q(), B("div", au, [U(N, {
 					variant: "solid",
 					size: "sm",
 					"aria-label": `Accept share of ${e.library_name}`,
 					disabled: p(e.id),
-					onClick: (t) => S(e.id)
+					onClick: (t) => w(e.id)
 				}, {
 					default: $(() => [...t[5] ||= [H(" Accept ", -1)]]),
 					_: 1
@@ -3455,7 +3461,7 @@ var pc = {
 					size: "sm",
 					"aria-label": `Reject share of ${e.library_name}`,
 					disabled: p(e.id),
-					onClick: (t) => C(e.id)
+					onClick: (t) => T(e.id)
 				}, {
 					default: $(() => [...t[6] ||= [H(" Reject ", -1)]]),
 					_: 1
@@ -3463,9 +3469,9 @@ var pc = {
 					"aria-label",
 					"disabled",
 					"onClick"
-				])])) : (q(), B("span", ou, [H(X(e.status === "accepted" ? "Accepted" : "Rejected") + " ", 1), e.responded_at ? (q(), B("span", su, " · " + X(T(e.responded_at)), 1)) : z("", !0)]))])
+				])])) : (q(), B("span", ou, [H(X(e.status === "accepted" ? "Accepted" : "Rejected") + " ", 1), e.responded_at ? (q(), B("span", su, " · " + X(D(e.responded_at)), 1)) : z("", !0)]))])
 			]))), 128))])])]))], 512), [[Br, a.value === "incoming"]]),
-			Hr(V("div", cu, [te.value ? (q(), B("div", lu, [U(F, {
+			Hr(V("div", cu, [re.value ? (q(), B("div", lu, [U(F, {
 				variant: "text",
 				lines: 6
 			})])) : d.value ? (q(), R(M, {
@@ -3478,7 +3484,7 @@ var pc = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: b
+					onClick: S
 				}, {
 					default: $(() => [...t[8] ||= [H("Retry", -1)]]),
 					_: 1
@@ -3502,21 +3508,21 @@ var pc = {
 			])], -1), V("tbody", null, [(q(!0), B(I, null, Y(s.value, (e) => (q(), B("tr", { key: e.id }, [
 				V("td", null, [V("span", fu, X(e.library_name), 1)]),
 				V("td", pu, X(e.peer_id), 1),
-				V("td", null, [U(P, { tone: ee(e.permission) }, {
+				V("td", null, [U(P, { tone: ne(e.permission) }, {
 					default: $(() => [H(X(e.permission), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				V("td", null, [U(P, { tone: D(e.status) }, {
-					default: $(() => [H(X(O(e.status)), 1)]),
+				V("td", null, [U(P, { tone: ee(e.status) }, {
+					default: $(() => [H(X(te(e.status)), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				V("td", mu, X(T(e.shared_at)), 1),
+				V("td", mu, X(D(e.shared_at)), 1),
 				V("td", null, [e.status === "revoked" ? z("", !0) : (q(), B("div", hu, [U(N, {
 					variant: "ghost",
 					size: "sm",
 					"aria-label": `Revoke share of ${e.library_name}`,
 					disabled: p(e.id),
-					onClick: (t) => w(e.id)
+					onClick: (t) => E(e.id)
 				}, {
 					default: $(() => [...t[9] ||= [H(" Revoke ", -1)]]),
 					_: 1
@@ -3528,7 +3534,7 @@ var pc = {
 			]))), 128))])])]))], 512), [[Br, a.value === "outgoing"]])
 		]));
 	}
-}), [["__scopeId", "data-v-315401b8"]]), _u = {
+}), [["__scopeId", "data-v-0b65fef7"]]), _u = {
 	class: "shares",
 	"aria-labelledby": "shares-heading"
 }, vu = {

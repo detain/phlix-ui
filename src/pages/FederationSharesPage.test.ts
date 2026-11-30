@@ -432,3 +432,52 @@ describe('FederationSharesPage — tab keyboard model (pages-022)', () => {
     w.unmount();
   });
 });
+
+// S-ui-pages-52 (phlix-ui-pages-037): wire `status` is an unchecked string;
+// the loaders now fold anything outside the known vocabulary to 'pending' as
+// an explicit decision (previously the raw value flowed through behind a
+// type-lie cast). Known values must render exactly as before.
+describe('FederationSharesPage — wire status fold is a decision (pages-037)', () => {
+  it('folds an unknown incoming wire status to pending (badge, actions, tab count)', async () => {
+    const { client } = makeClient({ incoming: [{ ...incomingOffer, status: 'withdrawn' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    const badge = findBadgeByText(w, 'pending');
+    expect(badge, 'unknown offer status folds to "pending", never the raw wire string').toBeTruthy();
+    expect(findBadgeByText(w, 'withdrawn')).toBeUndefined();
+    expect(badge!.classes()).toContain('phlix-badge--warning');
+    // 'pending' is the actionable state: Accept/Reject are offered (on the
+    // parent the raw 'withdrawn' value hid them and showed 'Rejected' text).
+    expect(findBtnByLabel(w, 'Accept share of Movies')).toBeTruthy();
+    expect(findBtnByLabel(w, 'Reject share of Movies')).toBeTruthy();
+    expect(w.find('.fed-shares__tab-badge').text()).toBe('1');
+    w.unmount();
+  });
+
+  it('passes a known incoming status through unchanged (accepted: own badge, no actions, no pending count)', async () => {
+    const { client } = makeClient({
+      incoming: [{ ...incomingOffer, status: 'accepted', responded_at: 1746061200 }],
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(findBadgeByText(w, 'accepted')).toBeTruthy();
+    expect(findBadgeByText(w, 'pending')).toBeUndefined();
+    expect(findBtnByLabel(w, 'Accept share of Movies')).toBeUndefined();
+    expect(w.text()).toContain('Accepted');
+    expect(w.find('.fed-shares__tab-badge').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('folds an unknown outgoing wire status to Pending (label, warning tone, Revoke offered)', async () => {
+    const { client } = makeClient({ outgoing: [{ ...outgoingShare, status: 'expired' }] });
+    const w = mountPage(client);
+    await flushPromises();
+    await openOutgoingTab(w);
+    const badge = findBadgeByText(w, 'Pending');
+    expect(badge, 'unknown share status folds to "Pending", never the raw wire string').toBeTruthy();
+    expect(findBadgeByText(w, 'expired')).toBeUndefined();
+    expect(badge!.classes()).toContain('phlix-badge--warning');
+    expect(findBtnByLabel(w, 'Revoke share of Shows')).toBeTruthy();
+    w.unmount();
+  });
+});

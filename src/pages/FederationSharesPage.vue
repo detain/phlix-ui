@@ -99,6 +99,22 @@ function onTabKeydown(e: KeyboardEvent): void {
   }
 }
 
+/**
+ * Wire-status folding (phlix-ui-pages-037): `status` arrives as an unchecked
+ * wire string (`HubIncomingOffer.status?: string`). Anything outside the
+ * offer vocabulary is a deliberate 'pending' — actionable, warning tone —
+ * instead of an unverified value typed as if it were one of three. Known
+ * values pass through unchanged.
+ */
+function incomingStatus(status: string | undefined): IncomingOffer['status'] {
+  return status === 'accepted' || status === 'rejected' ? status : 'pending';
+}
+
+/** Outgoing analog of `incomingStatus` (hub ENUM pending | active | revoked). */
+function outgoingStatus(status: string | undefined): OutgoingShare['status'] {
+  return status === 'active' || status === 'revoked' ? status : 'pending';
+}
+
 async function loadIncoming(): Promise<void> {
   loadingIncoming.value = true;
   errorIncoming.value = null;
@@ -111,8 +127,8 @@ async function loadIncoming(): Promise<void> {
       peer_id: o.peer_id ?? '',
       library_id: o.library_id ?? '',
       library_name: o.library_name ?? '',
-      permission: (o.permission === 'readwrite' ? 'readwrite' : 'read') as 'read' | 'readwrite',
-      status: (o.status ?? 'pending') as 'pending' | 'accepted' | 'rejected',
+      permission: o.permission === 'readwrite' ? 'readwrite' : 'read',
+      status: incomingStatus(o.status),
       offered_at: unixToIso(o.offered_at) ?? '',
       responded_at: o.responded_at ?? null,
       accepted_by: o.accepted_by ?? null,
@@ -139,8 +155,8 @@ async function loadOutgoing(): Promise<void> {
       library_id: s.library_id ?? '',
       library_name: s.library_name ?? '',
       peer_id: s.peer_id ?? '',
-      permission: (s.permission === 'readwrite' ? 'readwrite' : 'read') as 'read' | 'readwrite',
-      status: (s.status ?? 'pending') as 'pending' | 'active' | 'revoked',
+      permission: s.permission === 'readwrite' ? 'readwrite' : 'read',
+      status: outgoingStatus(s.status),
       shared_at: unixToIso(s.shared_at) ?? '',
       revoked_at: s.revoked_at ?? null,
     }));

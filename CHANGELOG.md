@@ -1,3 +1,27 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-52)
+
+### Fixed
+
+- `FederationSharesPage`'s loaders no longer launder the unchecked wire
+  `status` string through a type-lie cast (phlix-ui-pages-037): the
+  `permission` ternaries already produced their union, so both
+  `as 'read' | 'readwrite'` casts were deleted as noise (re-adding them is
+  invisible to both vitest and `vue-tsc` — measured), while the status
+  defaults became an explicit decision via two page-local fold helpers: an
+  incoming status outside `accepted | rejected` (including unknown/future
+  server values and absent fields) is `pending`, and an outgoing status
+  outside `active | revoked` is `pending` — so Badge tone/label and the
+  pending-count filter never receive an unverified value typed as if it
+  were in the vocabulary. Known values are behavior-identical (the
+  accepted-pass-through pin is green against the parent snapshot as the
+  invariance proof itself); three pins added, and the two unknown-status
+  fold pins are RED against the parent by name — 'folds an unknown incoming
+  wire status to pending (badge, actions, tab count)' and 'folds an unknown
+  outgoing wire status to Pending (label, warning tone, Revoke offered)'.
+  Mutations M2a (fold outgoing unknowns to 'active') and M2b (fold incoming
+  unknowns to 'rejected') each redden exactly their named pin with zero
+  collateral; the pre-fix parent run is the M1 default-revert conviction.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-32)
 
 ### Fixed
