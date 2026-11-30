@@ -1,3 +1,23 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-46)
+
+### Fixed
+
+- Copy micro-sweep (phlix-ui-pages-051): the `FederationPage` and
+  `ServerDetailPage` page-hint sentences now carry the house typographic ’
+  ("that server’s address", "One server’s status in detail") — the two
+  straight-`'` inline prose blocks the copy review byte-verified against the
+  sibling pages (`MyServersPage`, `PlaylistsPage`) are swept. Pinned by
+  `src/pages/copySweepPins.test.ts`.
+- Copy micro-sweep (phlix-ui-pages-057): both share tables now name the
+  access column the SAME canonical word — singular **"Permission"**, chosen
+  per the finding's suggested fix (it matches the "read"/"read and write"
+  cell values). `FederationSharesPage` already shipped singular;
+  `ManageSharesPage`'s plural "Permissions" header was aligned to it. Unity
+  pinned cross-page by `src/pages/copySweepPins.test.ts`.
+- Copy micro-sweep (phlix-ui-pages-055): the `McpTokensPage` reveal notice
+  gains its conditional comma — "If you lose it, you must revoke this token
+  and create a new one." Pinned by `src/pages/copySweepPins.test.ts`.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-52)
 
 ### Fixed

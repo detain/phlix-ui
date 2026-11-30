@@ -335,7 +335,7 @@ var ue = "phlix-mcp-", de = class {
 					t[22] ||= h("p", {
 						class: "mcp-reveal__warn",
 						role: "alert"
-					}, " This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash of it, so it cannot be looked up, re-sent or recovered. If you lose it you must revoke this token and create a new one. ", -1),
+					}, " This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke this token and create a new one. ", -1),
 					h("div", Ee, [h("code", De, S(V.value?.token), 1), _(r, {
 						variant: "solid",
 						size: "sm",
@@ -393,7 +393,7 @@ var ue = "phlix-mcp-", de = class {
 			}, 8, ["model-value"])
 		]));
 	}
-}), [["__scopeId", "data-v-e5aac080"]]);
+}), [["__scopeId", "data-v-31fb0f9a"]]);
 export { P as default };
 
-//# sourceMappingURL=McpTokensPage-XcXvxrNZ.js.map
+//# sourceMappingURL=McpTokensPage-DxRKRhUp.js.map

@@ -202,7 +202,7 @@ onMounted(() => loadServer(true));
     </div>
 
     <PageHint :links="hubPageHelp['server-detail'].links" :details="hubPageHelp['server-detail'].details">
-      One server's status in detail: its version and reachability, the current
+      One server’s status in detail: its version and reachability, the current
       <strong>relay session</strong> if a tunnel is open, TLS status, and the recent
       <strong>heartbeat history</strong> the hub uses to decide whether it is online.
     </PageHint>

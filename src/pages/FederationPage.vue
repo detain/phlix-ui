@@ -215,7 +215,7 @@ onMounted(() => loadPeers(true));
 
     <PageHint :links="hubPageHelp.federation.links" :details="hubPageHelp.federation.details">
       Federation links whole servers together as <strong>peers</strong> so their libraries
-      can be shared across the group. Adding a peer needs that server's address and public
+      can be shared across the group. Adding a peer needs that server’s address and public
       key. This is an administrator feature.
     </PageHint>
 

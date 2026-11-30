@@ -182,7 +182,7 @@ onMounted(() => loadShares(true));
           <tr>
             <th scope="col">Library</th>
             <th scope="col">Shared with</th>
-            <th scope="col">Permissions</th>
+            <th scope="col">Permission</th>
             <th scope="col">Created</th>
             <th scope="col">Expires</th>
             <th scope="col" class="shares__actions-col">Actions</th>

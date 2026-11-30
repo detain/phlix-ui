@@ -1515,7 +1515,7 @@ function zo(e) {
 		path: `${t}/${ko}`,
 		name: Oo,
 		meta: { title: "mcpTokens.title" },
-		component: () => import("./McpTokensPage-XcXvxrNZ.js")
+		component: () => import("./McpTokensPage-DxRKRhUp.js")
 	}), e.extraRoutes && n.push(...e.extraRoutes), n.push({
 		path: `${t}/:pathMatch(.*)*`,
 		name: "catchall",
@@ -2806,7 +2806,7 @@ var pc = {
 				details: Z(lr)["server-detail"].details
 			}, {
 				default: $(() => [...t[4] ||= [
-					H(" One server's status in detail: its version and reachability, the current ", -1),
+					H(" One server’s status in detail: its version and reachability, the current ", -1),
 					V("strong", null, "relay session", -1),
 					H(" if a tunnel is open, TLS status, and the recent ", -1),
 					V("strong", null, "heartbeat history", -1),
@@ -2931,7 +2931,7 @@ var pc = {
 			])) : z("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-f4d0428e"]]), Pl = {
+}), [["__scopeId", "data-v-5d2f8ebf"]]), Pl = {
 	class: "federation",
 	"aria-labelledby": "federation-heading"
 }, Fl = { class: "federation__head" }, Il = { class: "federation__head-row" }, Ll = {
@@ -3046,7 +3046,7 @@ var pc = {
 				default: $(() => [...t[9] ||= [
 					H(" Federation links whole servers together as ", -1),
 					V("strong", null, "peers", -1),
-					H(" so their libraries can be shared across the group. Adding a peer needs that server's address and public key. This is an administrator feature. ", -1)
+					H(" so their libraries can be shared across the group. Adding a peer needs that server’s address and public key. This is an administrator feature. ", -1)
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
@@ -3162,7 +3162,7 @@ var pc = {
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-f672898d"]]), Yl = {
+}), [["__scopeId", "data-v-45f77b1c"]]), Yl = {
 	class: "fed-shares",
 	"aria-labelledby": "fed-shares-heading"
 }, Xl = ["aria-selected", "tabindex"], Zl = {
@@ -3641,7 +3641,7 @@ var pc = {
 			})) : (q(), B("div", yu, [V("table", bu, [t[6] ||= V("thead", null, [V("tr", null, [
 				V("th", { scope: "col" }, "Library"),
 				V("th", { scope: "col" }, "Shared with"),
-				V("th", { scope: "col" }, "Permissions"),
+				V("th", { scope: "col" }, "Permission"),
 				V("th", { scope: "col" }, "Created"),
 				V("th", { scope: "col" }, "Expires"),
 				V("th", {
@@ -3692,7 +3692,7 @@ var pc = {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-1b50e07e"]]), Du = {
+}), [["__scopeId", "data-v-c4f43366"]]), Du = {
 	class: "shared-with-me",
 	"aria-labelledby": "shared-with-me-heading"
 }, Ou = {

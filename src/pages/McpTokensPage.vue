@@ -505,7 +505,7 @@ onMounted(() => loadTokens(true));
       <div class="mcp-reveal">
         <p class="mcp-reveal__warn" role="alert">
           This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash
-          of it, so it cannot be looked up, re-sent or recovered. If you lose it you must revoke
+          of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke
           this token and create a new one.
         </p>
 
