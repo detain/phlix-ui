@@ -25,6 +25,12 @@
   and rejected: tile clicks are switch-profile semantics inside a
   focus-trapped pre-choice gate, and member tabs intentionally carry no
   admin-only surfaces.
+- Review fix1 (S-ui-once-19 r1, 3 Info): renamed the "member-facing" comment
+  label on the admin-gated UserMenu arm to "nav arm for admins"; strengthened
+  the router-less no-op pin so the NAMED test itself convicts the guard-
+  stripped mutant (raise captured on both window 'error' and
+  'unhandledrejection' channels); corrected a coordinate mis-cite in the
+  lane report (bank only).
 
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-17)
 

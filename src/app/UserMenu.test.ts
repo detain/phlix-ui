@@ -273,7 +273,7 @@ describe('UserMenu — profile arms respect the feature flag (S462)', () => {
 });
 
 // S-ui-once-19 (phlix-ui-once-023) — the orphan /parental route gains its
-// member-facing arm here. ParentalControlsPage serves admin-gated APIs only and
+// nav arm for admins here. ParentalControlsPage serves admin-gated APIs only and
 // its docblock requires the `?profile=<id>` handoff (without an id it renders
 // the no-profile empty state), so the arm shows for an ADMIN with a resolved
 // active-profile id and nowhere else. Route path is routerBase-aware like every

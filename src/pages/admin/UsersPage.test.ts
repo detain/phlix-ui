@@ -1599,9 +1599,22 @@ describe('Admin UsersPage — parental handoff (S-ui-once-19)', () => {
     const w = mountPage(client);
     await flushPromises();
     await openProfiles(w);
+    // S-ui-once-19 r1 (verdict C8/M3): the component's `if (!router) return;`
+    // guard in openParental must make this click a TRUE no-op — captured on both
+    // raise channels (window 'error' for listener-exception paths, 'unhandled-
+    // rejection' for deferred ones) so THIS named test — not only a file-level
+    // unhandled error — convicts the guard-stripped mutant.
+    let raised: unknown;
+    const onError = (event: ErrorEvent): void => { raised = event.error ?? event.message; };
+    const onRejection = (event: PromiseRejectionEvent): void => { raised = event.reason; };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
     // The arm renders; clicking it must not throw on the undefined router.
     await rowButton(w, 'Parental controls for Kids')!.trigger('click');
     await flushPromises();
+    window.removeEventListener('error', onError);
+    window.removeEventListener('unhandledrejection', onRejection);
+    expect(raised).toBeUndefined();
     expect(w.find('h2, [data-testid="users-heading"]').exists() || document.body.textContent!.includes('alice')).toBe(true);
     w.unmount();
   });
