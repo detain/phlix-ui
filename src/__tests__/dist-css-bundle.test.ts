@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { readBuiltCss, builtCssSelectorTokens, findOrphanSelectorTokens } from '../test/builtCss';
 
 /**
  * UI-3.3 [U-B2] — shipped-CSS bundle guard.
@@ -85,5 +86,100 @@ describe('UI-3.3 shipped CSS bundle (dist/style.css)', () => {
     for (const f of ['phlix-ui.js', 'phlix-ui.umd.cjs', 'style.css']) {
       expect(existsSync(join(distDir, f)), `missing dist/${f}`).toBe(true);
     }
+  });
+});
+
+/**
+ * S-ui-once-30 (phlix-ui-once-040) — player.css subset invariant + byte budget.
+ *
+ * `cssCodeSplit:false` (main build) and the pinned single-entry player build
+ * make `dist/player.css`'s selector set a SUBSET of `dist/style.css`'s BY
+ * CONSTRUCTION: every component the player entry compiles, the full library
+ * also compiles, with the same `data-v-*` scope ids (both builds hash the same
+ * SFC sources). Consumers rely on that — a future per-entry split or a
+ * player-only import silently breaks the assumption while both files keep
+ * building green. This guard turns the construction into a TESTED invariant:
+ * context-qualified selector tokens from player.css must all appear among
+ * style.css's tokens (parser: src/test/builtCss.ts, tokenizes comma groups,
+ * at-rule contexts, and rejects naive substring matches).
+ *
+ * The byte budget is SOFT by design: 150% of the bytes measured at landing
+ * (2026-11-30: dist/style.css = 462,196 B → budget 693,294 B; dist/player.css
+ * = 74,126 B → budget 111,189 B). Legitimate growth passes; a silent
+ * explosion (e.g. an entire second app bundled into player.css) fails loud
+ * with measured + limit + rationale in the message. Re-measure and re-pin the
+ * two constants when a real increase lands.
+ */
+
+// 150% of 2026-11-30 measurements (see block comment above). Integers are
+// exact: 462196 * 1.5 = 693294; 74126 * 1.5 = 111189.
+const STYLE_CSS_BYTE_BUDGET = 693_294;
+const PLAYER_CSS_BYTE_BUDGET = 111_189;
+
+describe('S-ui-once-30 player.css selector containment + byte budget', () => {
+  it('every player.css selector token appears in style.css (subset invariant)', () => {
+    const styleCss = readBuiltCss('style.css');
+    const playerCss = readBuiltCss('player.css');
+    // Sanity on the parser itself at real inputs: both sides tokenize
+    // non-empty, and player.css is strictly the smaller selector set.
+    expect(builtCssSelectorTokens(styleCss).length).toBeGreaterThan(0);
+    const playerTokens = builtCssSelectorTokens(playerCss);
+    expect(playerTokens.length).toBeGreaterThan(0);
+    const orphans = findOrphanSelectorTokens(styleCss, playerCss);
+    expect(
+      orphans,
+      `player-only selectors (${orphans.length}) — player.css must stay a selector subset of style.css: ${orphans.slice(0, 10).join(' | ')}`,
+    ).toEqual([]);
+  });
+
+  it('detector REJECTS a planted player-only selector (synthetic-superset teeth)', () => {
+    // Teeth without touching dist: style.css + one planted selector used as the
+    // PLAYER side is a synthetic superset; the guard must convict exactly the
+    // planted orphan and nothing else.
+    const styleCss = readBuiltCss('style.css');
+    const planted = '.uo30-planted-orphan[data-v-01234567]';
+    const syntheticPlayer = `${planted}{color:red}${styleCss}`;
+    expect(findOrphanSelectorTokens(styleCss, syntheticPlayer)).toEqual([planted]);
+    // And the same bytes with the plant removed must pass (the rejection is
+    // attributable to the orphan, not to the injection perturbing the parse).
+    expect(findOrphanSelectorTokens(styleCss, styleCss)).toEqual([]);
+  });
+
+  it('detector REJECTS a context-divergent plant (at-rule qualification teeth)', () => {
+    // Same selector text at top level exists in style.css; wrapped in a query
+    // that does not, it must be an orphan — proving @media context is part of
+    // the compared identity, not just the selector string.
+    const styleCss = readBuiltCss('style.css');
+    const real = builtCssSelectorTokens(styleCss).find((t) => !t.includes(' >>> '));
+    expect(real, 'style.css must contain at least one top-level selector').toBeTruthy();
+    const syntheticPlayer = `@media screen and (min-width:0.01px){${real}{color:red}}${styleCss}`;
+    const orphans = findOrphanSelectorTokens(styleCss, syntheticPlayer);
+    expect(orphans).toEqual([`@media screen and (min-width:0.01px) >>> ${real}`]);
+  });
+
+  it('detector does not false-PASS a prefix collision (anti-substring teeth)', () => {
+    // Synthetic micro-pair (no dist bytes involved): '.alpha' is a literal
+    // substring of '.alpha-beta', which a `css.includes(selector)` guard would
+    // answer "contained" to. Token containment must convict it.
+    const base = '.alpha-beta[data-v-00000000]{color:red}';
+    const extra = '.alpha[data-v-00000000]{color:red}';
+    expect(base.startsWith('.alpha')).toBe(true); // the prefix trap this parser exists to avoid
+    expect(findOrphanSelectorTokens(base, extra)).toEqual(['.alpha[data-v-00000000]']);
+  });
+
+  it('dist/style.css stays within its soft 150% byte budget', () => {
+    const bytes = readFileSync(join(distDir, 'style.css')).byteLength;
+    expect(
+      bytes,
+      `dist/style.css is ${bytes} B — over the ${STYLE_CSS_BYTE_BUDGET} B soft budget (150% of 462,196 B measured at S-ui-once-30 landing 2026-11-30). Growth is allowed; a silent explosion is not. If this increase is legitimate, re-measure and re-pin STYLE_CSS_BYTE_BUDGET.`,
+    ).toBeLessThanOrEqual(STYLE_CSS_BYTE_BUDGET);
+  });
+
+  it('dist/player.css stays within its soft 150% byte budget', () => {
+    const bytes = readFileSync(join(distDir, 'player.css')).byteLength;
+    expect(
+      bytes,
+      `dist/player.css is ${bytes} B — over the ${PLAYER_CSS_BYTE_BUDGET} B soft budget (150% of 74,126 B measured at S-ui-once-30 landing 2026-11-30). Growth is allowed; a silent explosion is not. If this increase is legitimate, re-measure and re-pin PLAYER_CSS_BYTE_BUDGET.`,
+    ).toBeLessThanOrEqual(PLAYER_CSS_BYTE_BUDGET);
   });
 });

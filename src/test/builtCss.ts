@@ -145,3 +145,106 @@ export function scopedRuleBodies(css: string, selector: string): string[] {
     walk(css);
     return found;
 }
+
+/**
+ * S-ui-once-30 (phlix-ui-once-040) — return EVERY selector in `css` as a
+ * normalized token qualified by its at-rule context path.
+ *
+ * Why tokens and not substring search: lightningcss groups selectors into comma
+ * lists (`.a,.b{…}`), nests rules inside `@media`/`@supports`/`@keyframes`, and
+ * strips whitespace. A substring `includes()` answers true for `.media-row`
+ * when only `.media-row__head` exists, and it cannot tell a `.x` declared at
+ * top level from the same `.x` declared only inside a `@media` block. This
+ * walker splits each comma list into individual selectors, collapses internal
+ * whitespace, and records the enclosing conditional-group/keyframes preludes,
+ * so a token equals another token only if BOTH the selector AND its at-rule
+ * context match.
+ *
+ * Token format: context preludes (whitespace-normalized, full at-rule prelude
+ * incl. the query/frames name) joined to the selector with ` >>> `. Top-level
+ * rules have no context prefix. Example:
+ *   `@media (min-width:768px) >>> .media-row[data-v-1a2b3c4d]`
+ *
+ * Disclosed limits (deliberate, honest):
+ * - Declaration bodies (`@font-face`, `@page`) yield no tokens; a player-only
+ *   `@font-face` block would slip past containment. Selector-level containment
+ *   is what this guards. `@import` statements carry no selectors.
+ * - `@keyframes` bodies ARE walked (frame selectors like `from`, `40%` become
+ *   tokens under the frames-name context), so a whole missing keyframes block
+ *   is caught via its orphaned frame tokens.
+ * - `@media`/`@supports`/`@layer`/`@container` preludes are compared as
+ *   byte-distinct context strings; a divergent query text between the two
+ *   builds is itself a containment failure by this law.
+ * - `data-v-*` scope ids are compared VERBATIM (no normalization). They are
+ *   currently identical across the two builds because both compile the same
+ *   SFC sources; if a future config change split the hashes, this guard fails
+ *   LOUD with the orphan list — that is the intended tripwire, since consumer
+ *   code assumes one shared scoped-class vocabulary between the stylesheets.
+ */
+export function builtCssSelectorTokens(css: string): string[] {
+    const out: string[] = [];
+
+    const walk = (text: string, ctx: string[]): void => {
+        let i = 0;
+        let preludeStart = 0;
+        while (i < text.length) {
+            const ch = text[i];
+            if (ch === '{') {
+                const prelude = text.slice(preludeStart, i).trim();
+                let depth = 1;
+                let j = i + 1;
+                while (j < text.length && depth > 0) {
+                    if (text[j] === '{') depth++;
+                    else if (text[j] === '}') depth--;
+                    j++;
+                }
+                const body = text.slice(i + 1, j - 1);
+                if (prelude.startsWith('@')) {
+                    const name = prelude.split(/[\s(]/)[0].toLowerCase();
+                    if (
+                        name === '@media' ||
+                        name === '@supports' ||
+                        name === '@layer' ||
+                        name === '@container' ||
+                        name === '@keyframes'
+                    ) {
+                        walk(body, [...ctx, prelude.replace(/\s+/g, ' ')]);
+                    }
+                    // any other at-rule body (@font-face, @page…): declarations, no selectors
+                } else {
+                    for (const s of prelude.split(',')) {
+                        const norm = s.trim().replace(/\s+/g, ' ');
+                        if (norm) out.push([...ctx, norm].join(' >>> '));
+                    }
+                }
+                i = j;
+                preludeStart = i;
+                continue;
+            }
+            if (ch === '}' || ch === ';') preludeStart = i + 1;
+            i++;
+        }
+    };
+
+    walk(css, []);
+    return out;
+}
+
+/**
+ * S-ui-once-30 — selectors that appear in `extraCss` but NOT in `baseCss`
+ * (context-qualified tokens, de-duplicated, first-seen order for a stable
+ * failure message). Empty array means `extraCss` is selector-contained in
+ * `baseCss`; non-empty is the exact orphan list a containment guard must
+ * fail loud on.
+ */
+export function findOrphanSelectorTokens(baseCss: string, extraCss: string): string[] {
+    const base = new Set(builtCssSelectorTokens(baseCss));
+    const seen = new Set<string>();
+    const orphans: string[] = [];
+    for (const token of builtCssSelectorTokens(extraCss)) {
+        if (base.has(token) || seen.has(token)) continue;
+        seen.add(token);
+        orphans.push(token);
+    }
+    return orphans;
+}

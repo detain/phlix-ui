@@ -1,3 +1,19 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-30)
+
+### Tests
+
+- dist CSS guards (phlix-ui-once-040): `src/__tests__/dist-css-bundle.test.ts`
+  now enforces the player.css ⊆ style.css selector-subset invariant against the
+  committed built stylesheets (context-qualified selector token walker added to
+  `src/test/builtCss.ts` — comma-group aware, `@media`/`@supports`/`@keyframes`
+  context-qualified, no naive substring matches; zero player-only selectors at
+  landing), and pins SOFT 150% byte budgets (style.css 693,294 B, player.css
+  111,189 B from the 2026-11-30 measurements 462,196/74,126 B) that fail loud
+  with measured + limit + re-pin instructions. Teeth proven by planted
+  synthetic-superset rejection, at-rule-context divergence, a prefix-collision
+  micro-pair, and a budget-constant mutation run (exactly the 2 budget tests
+  red).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-07)
 
 ### Fixed
