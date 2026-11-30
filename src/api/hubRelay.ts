@@ -96,6 +96,35 @@ export interface HubRelayConfig {
   onStatusChange?: (status: HubRelayStatus) => void;
 }
 
+/**
+ * `hubBaseUrl` was provided but is not a usable absolute URL — a deployment
+ * misconfiguration, not a runtime condition. Mirrors the repo's typed-error
+ * precedent (`src/api/claimServer.ts` `ClaimError` :43, `src/api/deviceSessions.ts`
+ * `MalformedSessionsEnvelopeError` :70): exported class, `extends Error`, `name`
+ * stamped in the constructor, message names the offending input. This is a
+ * developer-facing throw (loud, with the bad value in it), NOT a UI render
+ * string — the i18n catalog stays out of it (src/i18n/messages.ts untouched).
+ */
+export class HubRelayConfigError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'HubRelayConfigError';
+  }
+}
+
+/** Parse `hubBaseUrl` loudly: every `new URL` failure becomes a typed, input-naming config error. */
+function parseHubBaseUrl(hubBaseUrl: string): URL {
+  try {
+    return new URL(hubBaseUrl);
+  } catch (cause) {
+    throw new HubRelayConfigError(
+      `buildHubRelayUrl: hubBaseUrl ${JSON.stringify(hubBaseUrl)} is not a valid absolute URL ` +
+        `(a scheme is required, e.g. 'https://hub.example.com')`,
+      { cause },
+    );
+  }
+}
+
 /** Maximum reconnect attempts before giving up (mirrors the SyncPlay socket). */
 const MAX_RECONNECT_ATTEMPTS = 5;
 
@@ -144,8 +173,18 @@ function defaultHubHost(): string {
 /**
  * Build the relay URL: `ws(s)://<host>:8804/syncplay/<server_id>`.
  *
- * The scheme follows `hubBaseUrl` (`https:` → `wss:`); the port is the relay's
- * own 8804, never the origin's. Exported for tests.
+ * The scheme escalates to `wss:` when EITHER `hubBaseUrl` parses to an `https:`
+ * origin OR the PAGE runs on `https:` — the same one-sided rule
+ * `src/api/syncplay.ts` `buildWsUrl` ships (`loc?.protocol === 'https:' ? 'wss:' : 'ws:'`,
+ * :815), so an https page can never open a plaintext `ws:` dial to :8804 and
+ * die in the silent mixed-content 1006 loop `socketHint.ts` documents
+ * (finding phlix-ui-once-034). http page + http base stays `ws:`. The port is
+ * the relay's own 8804, never the origin's.
+ *
+ * A provided `hubBaseUrl` that is not an absolute URL (schemeless
+ * `hub.example.com`, or garbage) raises the typed {@link HubRelayConfigError}
+ * naming the offending input — loud, instead of the cryptic `new URL`
+ * TypeError walking unexplained into boot. Exported for tests.
  *
  * R12-02 precedence: an explicit `__PHLIX__.wsUrl` hint overrides the whole
  * host:port (and `__PHLIX__.wsPath` overrides the `/syncplay` prefix); the hint
@@ -158,8 +197,13 @@ export function buildHubRelayUrl(hubBaseUrl: string | undefined, serverId: strin
     const path = hint.wsPath ?? '/syncplay';
     return `${hint.wsUrl}${path}/${encodeURIComponent(serverId)}`;
   }
-  const host = hubBaseUrl ? new URL(hubBaseUrl).hostname : defaultHubHost();
-  const scheme = hubBaseUrl && new URL(hubBaseUrl).protocol === 'https:' ? 'wss:' : 'ws:';
+  const parsed = hubBaseUrl ? parseHubBaseUrl(hubBaseUrl) : null;
+  const host = parsed ? parsed.hostname : defaultHubHost();
+  // ONE window check feeds the page-protocol read — same shape (and same SSR
+  // degradation law) as `buildWsUrl`'s guarded `loc` in src/api/syncplay.ts
+  // (:813-815): windowless hosts keep the base-only scheme.
+  const loc = typeof window !== 'undefined' ? window.location : null;
+  const scheme = parsed?.protocol === 'https:' || loc?.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${scheme}//${host}:${HUB_SYNC_PLAY_PORT}/syncplay/${encodeURIComponent(serverId)}`;
 }
 

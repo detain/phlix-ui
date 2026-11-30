@@ -90,6 +90,18 @@ export interface HubRelayConfig {
     onStatusChange?: (status: HubRelayStatus) => void;
 }
 /**
+ * `hubBaseUrl` was provided but is not a usable absolute URL — a deployment
+ * misconfiguration, not a runtime condition. Mirrors the repo's typed-error
+ * precedent (`src/api/claimServer.ts` `ClaimError` :43, `src/api/deviceSessions.ts`
+ * `MalformedSessionsEnvelopeError` :70): exported class, `extends Error`, `name`
+ * stamped in the constructor, message names the offending input. This is a
+ * developer-facing throw (loud, with the bad value in it), NOT a UI render
+ * string — the i18n catalog stays out of it (src/i18n/messages.ts untouched).
+ */
+export declare class HubRelayConfigError extends Error {
+    constructor(message: string, options?: ErrorOptions);
+}
+/**
  * Coerce one raw relay frame into a typed play-media command.
  *
  * The parse boundary: the hub's `PendingCommandDispatcher` emits
@@ -103,8 +115,18 @@ export declare function parsePendingCommandFrame(raw: unknown): PendingPlayMedia
 /**
  * Build the relay URL: `ws(s)://<host>:8804/syncplay/<server_id>`.
  *
- * The scheme follows `hubBaseUrl` (`https:` → `wss:`); the port is the relay's
- * own 8804, never the origin's. Exported for tests.
+ * The scheme escalates to `wss:` when EITHER `hubBaseUrl` parses to an `https:`
+ * origin OR the PAGE runs on `https:` — the same one-sided rule
+ * `src/api/syncplay.ts` `buildWsUrl` ships (`loc?.protocol === 'https:' ? 'wss:' : 'ws:'`,
+ * :815), so an https page can never open a plaintext `ws:` dial to :8804 and
+ * die in the silent mixed-content 1006 loop `socketHint.ts` documents
+ * (finding phlix-ui-once-034). http page + http base stays `ws:`. The port is
+ * the relay's own 8804, never the origin's.
+ *
+ * A provided `hubBaseUrl` that is not an absolute URL (schemeless
+ * `hub.example.com`, or garbage) raises the typed {@link HubRelayConfigError}
+ * naming the offending input — loud, instead of the cryptic `new URL`
+ * TypeError walking unexplained into boot. Exported for tests.
  *
  * R12-02 precedence: an explicit `__PHLIX__.wsUrl` hint overrides the whole
  * host:port (and `__PHLIX__.wsPath` overrides the `/syncplay` prefix); the hint

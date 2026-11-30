@@ -470,3 +470,85 @@ describe('hub relay — same-server reopen adopts fresh config closures (audit #
     expect(socket().protocols).toEqual(['bearer', 'tok-2']);
   });
 });
+
+// ── phlix-ui-once-034 — loud config error + https escalation ────────────────
+//
+// The legs assert the thrown error's `name`/`message`/`cause` duck-typed
+// (NOT a static import of the class) so the same file runs red-first against
+// the pre-fix module and convicts each defect per-leg, not suite-wide.
+// `HubRelayConfigError` is the typed class `hubRelay.ts` exports; its name
+// string is the discriminator.
+
+describe('buildHubRelayUrl — loud typed config error on invalid hubBaseUrl (phlix-ui-once-034)', () => {
+  it('names the offending schemeless hubBaseUrl in a typed HubRelayConfigError, not the cryptic new URL TypeError', () => {
+    let caught: unknown = null;
+    try {
+      buildHubRelayUrl('hub.example.com', SERVER_ID);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    const err = caught as { name?: string; message?: string; cause?: unknown };
+    expect(err.name).toBe('HubRelayConfigError');
+    expect(err.message).toContain('hub.example.com');
+    expect(err.cause).toBeInstanceOf(TypeError);
+  });
+
+  it('wraps an unparseable hubBaseUrl into the same typed error (message names the input)', () => {
+    let caught: unknown = null;
+    try {
+      buildHubRelayUrl('http:// hub [bad', SERVER_ID);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    const err = caught as { name?: string; message?: string; cause?: unknown };
+    expect(err.name).toBe('HubRelayConfigError');
+    expect(err.message).toContain('http:// hub [bad');
+    expect(err.cause).toBeInstanceOf(TypeError);
+  });
+
+  it('never fires the error path on valid bases (http and https both parse)', () => {
+    expect(() => buildHubRelayUrl('http://hub.example.com', SERVER_ID)).not.toThrow();
+    expect(() => buildHubRelayUrl('https://hub.example.com', SERVER_ID)).not.toThrow();
+  });
+});
+
+describe('buildHubRelayUrl — https page escalates to wss: even on a non-https base (phlix-ui-once-034)', () => {
+  /** Replace window.location for one body, then restore the real descriptor
+   *  (repo stub idiom: Object.defineProperty(window, 'location', …) per
+   *  src/api/admin/services.test.ts). */
+  function withLocation<T>(value: { protocol: string; hostname: string }, fn: () => T): T {
+    const original = Object.getOwnPropertyDescriptor(window, 'location');
+    Object.defineProperty(window, 'location', { configurable: true, value });
+    try {
+      return fn();
+    } finally {
+      if (original) Object.defineProperty(window, 'location', original);
+    }
+  }
+
+  it('https page + http hub base → wss: (mixed-content 1006 loop dies here)', () => {
+    withLocation({ protocol: 'https:', hostname: 'app.example.com' }, () => {
+      const url = new URL(buildHubRelayUrl('http://hub.example.com', SERVER_ID));
+      expect(url.protocol).toBe('wss:');
+      expect(url.hostname).toBe('hub.example.com');
+      expect(url.port).toBe(String(HUB_SYNC_PLAY_PORT));
+    });
+  });
+
+  it('https page + default (undefined) hub base → wss: against the page host', () => {
+    withLocation({ protocol: 'https:', hostname: 'app.example.com' }, () => {
+      const url = new URL(buildHubRelayUrl(undefined, SERVER_ID));
+      expect(url.protocol).toBe('wss:');
+      expect(url.hostname).toBe('app.example.com');
+    });
+  });
+
+  it('http page + http hub base stays ws: (escalation is https-only)', () => {
+    withLocation({ protocol: 'http:', hostname: 'app.example.com' }, () => {
+      expect(new URL(buildHubRelayUrl('http://hub.example.com', SERVER_ID)).protocol).toBe('ws:');
+      expect(new URL(buildHubRelayUrl(undefined, SERVER_ID)).protocol).toBe('ws:');
+    });
+  });
+});

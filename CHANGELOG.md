@@ -1,3 +1,19 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-24)
+
+### Fixed
+- `buildHubRelayUrl` (src/api/hubRelay.ts) no longer dials blind through bad config
+  (finding phlix-ui-once-034): a schemeless or unparseable `hubBaseUrl` now
+  raises the typed `HubRelayConfigError` naming the offending input (repo
+  typed-error precedent `ClaimError`/`MalformedSessionsEnvelopeError`; the
+  cryptic `new URL` TypeError rode in unexplained), and the scheme escalates
+  to `wss:` when the PAGE runs on `https:` even if `hubBaseUrl` itself carries
+  no `https:` scheme — the same one-sided rule `syncplay.ts` `buildWsUrl`
+  ships (:815), closing the silent mixed-content 1006 loop an https shell
+  would otherwise open against `:8804`. http page + http base stays `ws:`;
+  the R12-02 hint branch is byte-identical; `src/i18n/messages.ts` untouched
+  (developer-facing throw, not a render string). Pins: `hubRelay.test.ts` two
+  new describes (typed-error x3, https-escalation x3, red-first at parent);
+  `socketHint.test.ts` re-run green unchanged.
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-23)
 
 ### Fixed
