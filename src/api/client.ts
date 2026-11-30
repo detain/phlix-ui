@@ -1340,7 +1340,8 @@ export class ApiClient {
      * Parse a non-ok response into the shared {@link ApiError} — the same
      * contract every other method on this class promises its callers (and what
      * `useAuthStore.parseErrorCode` reads via `body.code`). Used by the
-     * hand-rolled multipart/DELETE paths that bypass {@link request}.
+     * hand-rolled multipart/DELETE avatar paths on the response their shared
+     * {@link fetchWithRefreshRetry} arm hands back (phlix-ui-once-035).
      */
     private async toApiError(response: Response): Promise<ApiError> {
         const contentType = response.headers.get('content-type') ?? '';
@@ -1356,28 +1357,72 @@ export class ApiClient {
     }
 
     /**
+     * Shared 401→refresh→retry arm for the hand-rolled avatar verbs
+     * ({@link postFormData} / {@link deleteAvatar}) — phlix-ui-once-035.
+     *
+     * Mirrors the live 401 arm of {@link request}: fetch once; a 401 runs the
+     * central {@link refreshToken} — single-flight and custody-routed (cookie
+     * store → {@link performCookieRefresh}, bearer → the token-refresh
+     * endpoint) — and a successful refresh re-issues the verb exactly once by
+     * RE-INVOKING `buildInit` so the retry picks up the rotated bearer the
+     * same way `request()` re-runs its `build()`. A failed refresh, or a
+     * second 401, returns the response unchanged for the callers to surface
+     * via {@link toApiError} — no loop, no swallowing.
+     *
+     * Retry legality: FormData bodies are re-serializable (a Request rebuilt
+     * from the same FormData carries the same file/field set — pinned in
+     * tests, not assumed) and DELETE is idempotent, so both verbs are safe
+     * to reissue once.
+     */
+    private async fetchWithRefreshRetry(
+        url: string,
+        buildInit: () => RequestInit,
+    ): Promise<Response> {
+        let response = await this.doFetch(url, buildInit());
+
+        if (response.status === 401) {
+            const refreshed = await this.refreshToken();
+            if (refreshed) {
+                response = await this.doFetch(url, buildInit());
+            }
+        }
+
+        return response;
+    }
+
+    /**
      * POST multipart/form-data to an endpoint. Used for file uploads like avatar
      * images. The Content-Type header is deliberately omitted so the browser
      * sets `Content-Type: multipart/form-data; boundary=...` with the correct
      * boundary automatically.
+     *
+     * Expired-token handling (phlix-ui-once-035): routed through {@link
+     * fetchWithRefreshRetry} — a 401 runs the central refresh exactly once
+     * (shared single-flight, bearer or cookie custody) and the upload is
+     * re-issued once from the same re-serializable FormData, now carrying the
+     * rotated bearer. Non-401 failures surface as the shared {@link ApiError}
+     * unchanged.
      */
     async postFormData(endpoint: string, body: FormData): Promise<unknown> {
-        const headers: Record<string, string> = {
-            ...defaultHeaders,
-            ...this.instanceHeaders,
-        };
-        const token = this.tokens.getAccessToken();
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-        // NOTE: NOT setting Content-Type — browser must set it with boundary for multipart/form-data
         const uploadUrl = `${this.baseUrl}${endpoint}`;
-        const response = await this.doFetch(uploadUrl, {
-            method: 'POST',
-            headers,
-            credentials: credentialsPolicy(this.tokens, uploadUrl),
-            body,
-        });
+        const build = (): RequestInit => {
+            const headers: Record<string, string> = {
+                ...defaultHeaders,
+                ...this.instanceHeaders,
+            };
+            const token = this.tokens.getAccessToken();
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            // NOTE: NOT setting Content-Type — browser must set it with boundary for multipart/form-data
+            return {
+                method: 'POST',
+                headers,
+                credentials: credentialsPolicy(this.tokens, uploadUrl),
+                body,
+            };
+        };
+        const response = await this.fetchWithRefreshRetry(uploadUrl, build);
         if (!response.ok) throw await this.toApiError(response);
         return response.json();
     }
@@ -1394,23 +1439,28 @@ export class ApiClient {
 
     /**
      * Delete the authenticated user's avatar (`DELETE /api/v1/users/me/avatar`).
-     * Non-2xx throws the shared {@link ApiError}.
+     * Expired tokens refresh and retry exactly once through {@link
+     * fetchWithRefreshRetry} (phlix-ui-once-035); DELETE is idempotent so the
+     * single reissue is safe. Failures surface as the shared {@link ApiError}.
      */
     async deleteAvatar(): Promise<void> {
-        const headers: Record<string, string> = {
-            ...defaultHeaders,
-            ...this.instanceHeaders,
-        };
-        const token = this.tokens.getAccessToken();
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
         const avatarUrl = `${this.baseUrl}/api/v1/users/me/avatar`;
-        const response = await this.doFetch(avatarUrl, {
-            method: 'DELETE',
-            headers,
-            credentials: credentialsPolicy(this.tokens, avatarUrl),
-        });
+        const build = (): RequestInit => {
+            const headers: Record<string, string> = {
+                ...defaultHeaders,
+                ...this.instanceHeaders,
+            };
+            const token = this.tokens.getAccessToken();
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            return {
+                method: 'DELETE',
+                headers,
+                credentials: credentialsPolicy(this.tokens, avatarUrl),
+            };
+        };
+        const response = await this.fetchWithRefreshRetry(avatarUrl, build);
         if (!response.ok) throw await this.toApiError(response);
     }
 

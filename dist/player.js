@@ -2766,37 +2766,43 @@ var hn = /* @__PURE__ */ new WeakMap(), gn = /* @__PURE__ */ new Map(), _n = cla
 		} catch {}
 		return new Pe(this.extractError(n), e.status, n);
 	}
+	async fetchWithRefreshRetry(e, t) {
+		let n = await this.doFetch(e, t());
+		return n.status === 401 && await this.refreshToken() && (n = await this.doFetch(e, t())), n;
+	}
 	async postFormData(e, t) {
-		let n = {
-			...Zt,
-			...this.instanceHeaders
-		}, r = this.tokens.getAccessToken();
-		r && (n.Authorization = `Bearer ${r}`);
-		let i = `${this.baseUrl}${e}`, a = await this.doFetch(i, {
-			method: "POST",
-			headers: n,
-			credentials: Yt(this.tokens, i),
-			body: t
+		let n = `${this.baseUrl}${e}`, r = await this.fetchWithRefreshRetry(n, () => {
+			let e = {
+				...Zt,
+				...this.instanceHeaders
+			}, r = this.tokens.getAccessToken();
+			return r && (e.Authorization = `Bearer ${r}`), {
+				method: "POST",
+				headers: e,
+				credentials: Yt(this.tokens, n),
+				body: t
+			};
 		});
-		if (!a.ok) throw await this.toApiError(a);
-		return a.json();
+		if (!r.ok) throw await this.toApiError(r);
+		return r.json();
 	}
 	async uploadAvatar(e) {
 		let t = new FormData();
 		return t.append("avatar", e), this.postFormData("/api/v1/users/me/avatar", t);
 	}
 	async deleteAvatar() {
-		let e = {
-			...Zt,
-			...this.instanceHeaders
-		}, t = this.tokens.getAccessToken();
-		t && (e.Authorization = `Bearer ${t}`);
-		let n = `${this.baseUrl}/api/v1/users/me/avatar`, r = await this.doFetch(n, {
-			method: "DELETE",
-			headers: e,
-			credentials: Yt(this.tokens, n)
+		let e = `${this.baseUrl}/api/v1/users/me/avatar`, t = await this.fetchWithRefreshRetry(e, () => {
+			let t = {
+				...Zt,
+				...this.instanceHeaders
+			}, n = this.tokens.getAccessToken();
+			return n && (t.Authorization = `Bearer ${n}`), {
+				method: "DELETE",
+				headers: t,
+				credentials: Yt(this.tokens, e)
+			};
 		});
-		if (!r.ok) throw await this.toApiError(r);
+		if (!t.ok) throw await this.toApiError(t);
 	}
 	async probeCookieSession() {
 		if (Ht(this.tokens) !== "cookie") return "none";

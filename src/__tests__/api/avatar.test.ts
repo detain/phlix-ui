@@ -7,6 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { ApiClient, ApiError } from '../../api/client';
+// S-ui-once-25: separate declaration (additive-only law) — cookie custody twin.
+import { CookieTokenStore } from '../../api/tokenStore';
 import { MemoryTokenStore, makeFetch } from '../../api/test/memoryTokenStore';
 
 describe('avatar upload/delete (step 12.6)', () => {
@@ -158,6 +160,60 @@ describe('avatar upload/delete (step 12.6)', () => {
 
             const headers = (calls[0]!.init!.headers ?? {}) as Record<string, string>;
             expect(headers['Content-Type']).toBeUndefined();
+        });
+    });
+
+    // S-ui-once-25 (phlix-ui-once-035): both verbs must ride the shared
+    // 401→refresh→retry-once arm. Red-first at parent 53728ce0 (raw-401 fail,
+    // zero refresh calls).
+    describe('expired-token recovery (S-ui-once-25)', () => {
+        const SAME_ORIGIN_UO25 = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+
+        it('uploadAvatar: 401 → one bearer refresh → retry succeeds with rotated bearer, FormData intact', async () => {
+            const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+            const { fetch, calls } = makeFetch([
+                { status: 401, body: { error: 'expired' } },
+                { status: 200, body: { access_token: 'new', refresh_token: 'r-2' } },
+                { status: 200, body: { avatar_url: 'https://cdn.example.com/avatar.jpg' } },
+            ]);
+            const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+            const file = new File(['hello'], 'profile.png', { type: 'image/png' });
+
+            const result = await client.uploadAvatar(file);
+
+            expect(result.avatar_url).toBe('https://cdn.example.com/avatar.jpg');
+            expect(calls).toHaveLength(3);
+            const retryCall = calls[2]!;
+            expect(retryCall.url).toBe('https://h/api/v1/users/me/avatar');
+            const retryHeaders = (retryCall.init!.headers ?? {}) as Record<string, string>;
+            expect(retryHeaders['Authorization']).toBe('Bearer new');
+            // Multipart law intact on the retry: Content-Type stays hand-free.
+            expect(retryHeaders['Content-Type']).toBeUndefined();
+            // Rewind-idempotency: the SAME FormData object, entries and file
+            // bytes fully readable after the first (consumed-looking) send.
+            const retryBody = retryCall.init!.body as FormData;
+            expect(retryBody.get('avatar')).toBe(file);
+            expect(await (retryBody.get('avatar') as File).text()).toBe('hello');
+        });
+
+        it('deleteAvatar cookie custody: the refresh leg is the bodyless cookie POST (performCookieRefresh)', async () => {
+            const { fetch, calls } = makeFetch([
+                { status: 401, body: { error: 'expired' } },
+                { status: 200, body: {} },
+                { status: 200, body: {} },
+            ]);
+            const client = new ApiClient({
+                baseUrl: SAME_ORIGIN_UO25,
+                tokenStore: new CookieTokenStore(),
+                fetchImpl: fetch,
+            });
+
+            await client.deleteAvatar();
+
+            expect(calls).toHaveLength(3);
+            expect(calls[1]!.url).toBe(`${SAME_ORIGIN_UO25}/api/v1/auth/refresh`);
+            expect(calls[1]!.init!.body).toBe('{}');
+            expect(calls.filter((c) => c.url.endsWith('/api/v1/users/me/avatar'))).toHaveLength(2);
         });
     });
 });

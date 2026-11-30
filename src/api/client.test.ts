@@ -25,6 +25,9 @@ import * as clientModule from './client';
 import { NetworkError, TimeoutError } from './errors';
 import { ERROR_MESSAGES } from '../i18n/errors';
 import { MemoryTokenStore, makeFetch } from './test/memoryTokenStore';
+// S-ui-once-25: separate declaration (additive-only law) — cookie-custody store
+// for the avatar-verbs refresh-parity pin below.
+import { CookieTokenStore } from './tokenStore';
 import { isRoute } from '../test/route-match';
 
 describe('ApiClient', () => {
@@ -1998,5 +2001,189 @@ describe('getTrailers (S-ui-once-17 / phlix-ui-once-021)', () => {
 
         const err = await client.getTrailers('m1').catch((e) => e);
         expect(err).toBeInstanceOf(NetworkError);
+    });
+});
+
+// ── S-ui-once-25 (phlix-ui-once-035) ──────────────────────────────────────────
+// The multipart upload + avatar DELETE must ride the SAME 401→single-flight
+// refresh→retry-once arm request() uses. At parent 53728ce0 they called
+// doFetch raw with a one-shot bearer header: an expired access token failed
+// both verbs with a bare 401, no refresh fired, and cookie-custody hosts never
+// reached performCookieRefresh. Every pin below is red-first at the parent.
+const SAME_ORIGIN_UO25 = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+
+describe('ApiClient avatar verbs 401→refresh→retry (phlix-ui-once-035)', () => {
+    function avatarFormData(): FormData {
+        const formData = new FormData();
+        formData.append('avatar', new File(['hello'], 'test.png', { type: 'image/png' }));
+        formData.append('caption', 'keep-me');
+        return formData;
+    }
+
+    function formEntries(body: FormData): string[] {
+        const parts: string[] = [];
+        body.forEach((value, key) => {
+            parts.push(`${key}=${value instanceof File ? `${value.name}:${value.type}` : String(value)}`);
+        });
+        return parts.sort();
+    }
+
+    it('postFormData: expired token → one bearer refresh → retry succeeds with the rotated bearer', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+        const formData = avatarFormData();
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired', code: 'auth.unauthenticated' } },
+            { status: 200, body: { access_token: 'new', refresh_token: 'r-2' } },
+            { status: 200, body: { avatar_url: 'https://cdn.example.com/a.png' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const result = (await client.postFormData('/api/v1/users/me/avatar', formData)) as { avatar_url: string };
+        expect(result.avatar_url).toBe('https://cdn.example.com/a.png');
+
+        expect(calls).toHaveLength(3);
+        expect(calls[0]!.url).toBe('https://h/api/v1/users/me/avatar');
+        expect(calls[1]!.url).toBe('https://h/api/v1/auth/refresh');
+        expect(calls[1]!.init!.body).toBe(JSON.stringify({ refresh_token: 'r-1' }));
+        expect(tokens.getAccessToken()).toBe('new');
+        const retryHeaders = (calls[2]!.init!.headers ?? {}) as Record<string, string>;
+        expect(retryHeaders['Authorization']).toBe('Bearer new');
+        // The multipart law survives the retry: Content-Type is never hand-set.
+        expect(retryHeaders['Content-Type']).toBeUndefined();
+    });
+
+    it('postFormData retry legality: the SAME FormData re-serializes intact across both calls (not a one-shot stream)', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+        const formData = avatarFormData();
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 200, body: { access_token: 'new' } },
+            { status: 200, body: { avatar_url: 'x' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        await client.postFormData('/api/v1/users/me/avatar', formData);
+
+        const firstBody = calls[0]!.init!.body as unknown;
+        const retryBody = calls[2]!.init!.body as unknown;
+        expect(firstBody).toBe(formData);
+        expect(retryBody).toBe(formData);
+        expect(formEntries(retryBody as FormData)).toEqual(formEntries(formData));
+        const sentFile = (retryBody as FormData).get('avatar');
+        expect(sentFile).toBeInstanceOf(File);
+        expect(await (sentFile as File).text()).toBe('hello');
+    });
+
+    it('deleteAvatar: expired token → one bearer refresh → DELETE retried exactly once', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 200, body: { access_token: 'new', refresh_token: 'r-2' } },
+            { status: 200, body: {} },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        await client.deleteAvatar();
+
+        expect(calls).toHaveLength(3);
+        expect(calls[2]!.url).toBe('https://h/api/v1/users/me/avatar');
+        expect(calls[2]!.init!.method).toBe('DELETE');
+        const retryHeaders = (calls[2]!.init!.headers ?? {}) as Record<string, string>;
+        expect(retryHeaders['Authorization']).toBe('Bearer new');
+    });
+
+    it('retry-once pin: a second 401 surfaces the shared ApiError — no second refresh, no third verb', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+        const formData = avatarFormData();
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 200, body: { access_token: 'new' } },
+            { status: 401, body: { error: 'still expired', code: 'auth.unauthenticated' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const err = await client.postFormData('/api/v1/users/me/avatar', formData).catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 401 });
+        expect(calls.filter((c) => c.url.endsWith('/api/v1/users/me/avatar'))).toHaveLength(2);
+        expect(calls.filter((c) => c.url.endsWith('/api/v1/auth/refresh'))).toHaveLength(1);
+    });
+
+    it('refresh-fails pin: the original-context 401 error surfaces and the verb is NOT retried', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r-1' });
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { code: 'auth.unauthenticated', message: 'expired' } },
+            { status: 401, body: { error: 'bad refresh' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const err = await client.deleteAvatar().catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect((err.body as Record<string, unknown>).code).toBe('auth.unauthenticated');
+        expect(calls).toHaveLength(2);
+    });
+
+    it('single-flight parity: concurrent upload + delete racing the same 401 share ONE refresh POST', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'ref-0' });
+        const seen = new Set<string>();
+        let refreshCalls = 0;
+        let issued = 0;
+        const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+            await Promise.resolve();
+            const respond = (status: number, body: unknown): Response =>
+                ({
+                    ok: status >= 200 && status < 300,
+                    status,
+                    headers: new Headers({ 'content-type': 'application/json' }),
+                    json: () => Promise.resolve(body),
+                    text: () => Promise.resolve(JSON.stringify(body)),
+                }) as unknown as Response;
+
+            if (url.endsWith('/api/v1/auth/refresh')) {
+                refreshCalls += 1;
+                issued += 1;
+                return respond(200, { access_token: `acc-${issued}`, refresh_token: `ref-${issued}` });
+            }
+            const auth = ((init?.headers ?? {}) as Record<string, string>)['Authorization'];
+            if (!seen.has(url)) {
+                seen.add(url);
+                return respond(401, { error: 'expired' });
+            }
+            return respond(200, { ok: true, sentAuth: auth, avatar_url: 'a' });
+        };
+        const client = new ApiClient({
+            baseUrl: 'https://h',
+            tokenStore: tokens,
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+        });
+
+        const upload = client.uploadAvatar(new File(['hello'], 'test.png', { type: 'image/png' }));
+        const deleted = client.deleteAvatar();
+
+        await expect(upload).resolves.toMatchObject({ avatar_url: 'a', sentAuth: 'Bearer acc-1' });
+        await expect(deleted).resolves.toBeUndefined();
+        expect(refreshCalls).toBe(1);
+    });
+
+    it('custody parity: cookie custody routes the refresh leg through performCookieRefresh (bodyless {} POST, no bearer)', async () => {
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 200, body: {} },
+            { status: 200, body: {} },
+        ]);
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new CookieTokenStore(),
+            fetchImpl: fetch,
+        });
+
+        await client.deleteAvatar();
+
+        expect(calls).toHaveLength(3);
+        expect(calls[1]!.url).toBe(`${SAME_ORIGIN_UO25}/api/v1/auth/refresh`);
+        // The cookie-leg signature: '{}' — never the bearer leg's {refresh_token} body.
+        expect(calls[1]!.init!.body).toBe('{}');
+        const refreshHeaders = (calls[1]!.init!.headers ?? {}) as Record<string, string>;
+        expect(refreshHeaders['Authorization']).toBeUndefined();
     });
 });

@@ -1,3 +1,25 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-25)
+
+### Fixed
+
+- The hand-rolled avatar verbs now ride the central 401→refresh→retry arm
+  (finding phlix-ui-once-035): `postFormData` and `deleteAvatar` previously
+  called `doFetch` directly with a snapshot bearer header, so an expired
+  access token failed uploads/deletions with the raw 401, bypassing the
+  refresh machinery every other endpoint uses — and cookie-custody hosts
+  never reached `performCookieRefresh` at all. Both verbs are routed
+  through a new private `fetchWithRefreshRetry` mirroring `request()`'s
+  live 401 arm: a 401 runs the shared single-flight `refreshToken()`
+  (bearer → the token-refresh endpoint, cookie → the bodyless `{}` POST),
+  and a successful refresh re-issues the verb exactly once via a
+  re-invoked init builder so the retry carries the rotated bearer; a
+  failed refresh or a second 401 surfaces the shared `ApiError` unchanged,
+  no loop. Retry legality is pinned not assumed — the same FormData
+  re-serializes intact across both calls (file bytes and fields verified)
+  and DELETE is idempotent. Public signatures and return shapes are
+  unchanged and non-401 error shapes stay byte-identical to the previous
+  `toApiError` path.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-22)
 
 ### Fixed

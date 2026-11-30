@@ -587,14 +587,41 @@ export declare class ApiClient {
      * Parse a non-ok response into the shared {@link ApiError} — the same
      * contract every other method on this class promises its callers (and what
      * `useAuthStore.parseErrorCode` reads via `body.code`). Used by the
-     * hand-rolled multipart/DELETE paths that bypass {@link request}.
+     * hand-rolled multipart/DELETE avatar paths on the response their shared
+     * {@link fetchWithRefreshRetry} arm hands back (phlix-ui-once-035).
      */
     private toApiError;
+    /**
+     * Shared 401→refresh→retry arm for the hand-rolled avatar verbs
+     * ({@link postFormData} / {@link deleteAvatar}) — phlix-ui-once-035.
+     *
+     * Mirrors the live 401 arm of {@link request}: fetch once; a 401 runs the
+     * central {@link refreshToken} — single-flight and custody-routed (cookie
+     * store → {@link performCookieRefresh}, bearer → the token-refresh
+     * endpoint) — and a successful refresh re-issues the verb exactly once by
+     * RE-INVOKING `buildInit` so the retry picks up the rotated bearer the
+     * same way `request()` re-runs its `build()`. A failed refresh, or a
+     * second 401, returns the response unchanged for the callers to surface
+     * via {@link toApiError} — no loop, no swallowing.
+     *
+     * Retry legality: FormData bodies are re-serializable (a Request rebuilt
+     * from the same FormData carries the same file/field set — pinned in
+     * tests, not assumed) and DELETE is idempotent, so both verbs are safe
+     * to reissue once.
+     */
+    private fetchWithRefreshRetry;
     /**
      * POST multipart/form-data to an endpoint. Used for file uploads like avatar
      * images. The Content-Type header is deliberately omitted so the browser
      * sets `Content-Type: multipart/form-data; boundary=...` with the correct
      * boundary automatically.
+     *
+     * Expired-token handling (phlix-ui-once-035): routed through {@link
+     * fetchWithRefreshRetry} — a 401 runs the central refresh exactly once
+     * (shared single-flight, bearer or cookie custody) and the upload is
+     * re-issued once from the same re-serializable FormData, now carrying the
+     * rotated bearer. Non-401 failures surface as the shared {@link ApiError}
+     * unchanged.
      */
     postFormData(endpoint: string, body: FormData): Promise<unknown>;
     /**
@@ -606,7 +633,9 @@ export declare class ApiClient {
     }>;
     /**
      * Delete the authenticated user's avatar (`DELETE /api/v1/users/me/avatar`).
-     * Non-2xx throws the shared {@link ApiError}.
+     * Expired tokens refresh and retry exactly once through {@link
+     * fetchWithRefreshRetry} (phlix-ui-once-035); DELETE is idempotent so the
+     * single reissue is safe. Failures surface as the shared {@link ApiError}.
      */
     deleteAvatar(): Promise<void>;
     /**
