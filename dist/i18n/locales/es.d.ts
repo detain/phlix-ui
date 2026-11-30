@@ -82,6 +82,7 @@ export declare const ES_MESSAGES: {
         switchProfile: string;
         manageProfiles: string;
         playlists: string;
+        parentalControls: string;
     };
     profiles: {
         whoIsWatching: string;

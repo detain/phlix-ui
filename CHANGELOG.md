@@ -1,3 +1,31 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-19)
+
+### Added
+
+- The `/parental` route (registered by `createPhlixApp`, previously an
+  orphan with zero in-app entries — finding phlix-ui-once-023) is now
+  surfaced through two navigation entries, each carrying the docblock's
+  `?profile=<id>` handoff grammar (`ParentalControlsPage.vue` reads
+  `route.query.profile`; opened without it the page renders its
+  no-profile empty state):
+  - `UserMenu` gains a "Parental controls" arm inside the existing
+    profiles block, shown only for signed-in admins with an active
+    profile (`auth.isAdmin && profiles.activeProfileId !== null`). The
+    page's APIs are all `AdminUsersApi` (`/api/v1/admin/...`), so a
+    member-visible entry would be guaranteed 403 theater; the arm is
+    base-aware (`${homePath}/parental?profile=...`), the same routerBase
+    law every other menu nav follows.
+  - `admin/UsersPage` gains a per-row "Controls" button in the Profiles
+    modal that pushes `${homePath}/parental?profile=<profile.id>` (the
+    docblock's admin-list handoff), guarded no-op when the page mounts
+    without a router (test-harness law).
+  New key `shell.parentalControls` x7 catalogs (en + de/es/fr/it/ja/pt_BR
+  mirrors); the admin page keeps its documented hardcoded-English
+  convention. WhoIsWatching and the member Settings page were considered
+  and rejected: tile clicks are switch-profile semantics inside a
+  focus-trapped pre-choice gate, and member tabs intentionally carry no
+  admin-only surfaces.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-17)
 
 ### Added

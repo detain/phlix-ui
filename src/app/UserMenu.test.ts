@@ -271,3 +271,67 @@ describe('UserMenu — profile arms respect the feature flag (S462)', () => {
     expect(panel.find('[data-testid="usermenu-manage-profiles"]').exists()).toBe(true);
   });
 });
+
+// S-ui-once-19 (phlix-ui-once-023) — the orphan /parental route gains its
+// member-facing arm here. ParentalControlsPage serves admin-gated APIs only and
+// its docblock requires the `?profile=<id>` handoff (without an id it renders
+// the no-profile empty state), so the arm shows for an ADMIN with a resolved
+// active-profile id and nowhere else. Route path is routerBase-aware like every
+// other go() arm; the full token (/parental?profile=) is pinned, not a prefix.
+describe('UserMenu — parental controls arm (S-ui-once-19)', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        ({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ profiles: [] }),
+          text: async () => '{"profiles":[]}',
+        }) as unknown as Response,
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('routes an admin with an active profile to the parental page with the ?profile= handoff', async () => {
+    const { w, push } = mountMenu(true, { id: '1', username: 'Ada', is_admin: true });
+    useProfileStore().activeProfileId = 'pid-7';
+    await w.get('.usermenu__trigger').trigger('click');
+    const arm = w.get('[data-testid="usermenu-parental"]');
+    expect(arm.text()).toContain('Parental controls');
+    await arm.trigger('click');
+    expect(push).toHaveBeenCalledWith('/app/parental?profile=pid-7');
+    expect(w.find('.usermenu__panel').exists()).toBe(false); // menu closes on pick
+  });
+
+  it('stays hidden for a signed-in NON-admin (the page APIs would 403)', async () => {
+    const { w, push } = mountMenu(true, { id: '1', username: 'Ada' });
+    useProfileStore().activeProfileId = 'pid-7';
+    await w.get('.usermenu__trigger').trigger('click');
+    expect(w.find('[data-testid="usermenu-parental"]').exists()).toBe(false);
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/parental'));
+  });
+
+  it('stays hidden for an admin while no active profile id is known', async () => {
+    const { w, push } = mountMenu(true, { id: '1', username: 'Ada', is_admin: true });
+    await w.get('.usermenu__trigger').trigger('click');
+    expect(w.find('[data-testid="usermenu-parental"]').exists()).toBe(false);
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/parental'));
+  });
+
+  it('stays hidden when the profiles feature flag is off (arm rides the flag)', async () => {
+    const { w } = mountMenu(
+      true,
+      { id: '1', username: 'Ada', is_admin: true },
+      false,
+      { routerBase: '/app', app: 'server', features: { profiles: false } },
+    );
+    useProfileStore().activeProfileId = 'pid-7';
+    await w.get('.usermenu__trigger').trigger('click');
+    expect(w.find('[data-testid="usermenu-parental"]').exists()).toBe(false);
+  });
+});

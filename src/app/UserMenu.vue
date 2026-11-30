@@ -78,6 +78,21 @@ function switchProfile(): void {
   close();
   profiles.openGate();
 }
+/** S-ui-once-19 (phlix-ui-once-023) — the /parental route was orphaned: zero
+ *  nav entries in src. ParentalControlsPage speaks only the ADMIN api and its
+ *  docblock requires a `?profile=<id>` handoff (without it the page renders
+ *  the no-profile empty state), so this arm surfaces for admins with a
+ *  resolved active-profile id — a member-visible entry would be guaranteed
+ *  403/no-profile theater. RouterBase-aware path like every other arm. */
+const parentalPath = computed(() =>
+  profiles.activeProfileId === null
+    ? null
+    : `${homePath.value}/parental?profile=${profiles.activeProfileId}`,
+);
+const showParental = computed(() => auth.isAdmin && parentalPath.value !== null);
+function goParental(): void {
+  if (parentalPath.value !== null) go(parentalPath.value);
+}
 
 useFocusTrap(panelEl, open, {
   lockScroll: false,
@@ -206,6 +221,10 @@ onBeforeUnmount(() => {
           <button type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-manage-profiles"
             @click="go(`${homePath}/profiles`)">
             <Icon name="settings" /> {{ t('shell.manageProfiles') }}
+          </button>
+          <button v-if="showParental" type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-parental"
+            @click="goParental">
+            <Icon name="lock" /> {{ t('shell.parentalControls') }}
           </button>
         </template>
         <button type="button" class="usermenu__item" role="menuitem" @click="go(`${homePath}/settings`)">

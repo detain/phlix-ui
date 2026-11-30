@@ -3322,7 +3322,8 @@ var wn = {
 		signIn: "Sign in",
 		switchProfile: "Switch profile",
 		manageProfiles: "Manage profiles",
-		playlists: "Playlists"
+		playlists: "Playlists",
+		parentalControls: "Parental controls"
 	},
 	profiles: {
 		whoIsWatching: "Who’s watching?",

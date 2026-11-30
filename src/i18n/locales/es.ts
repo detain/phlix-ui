@@ -85,6 +85,7 @@ export const ES_MESSAGES = {
     switchProfile: 'Cambiar de perfil',
     manageProfiles: 'Gestionar perfiles',
     playlists: 'Listas',
+    parentalControls: 'Control parental',
   },
   profiles: {
     whoIsWatching: '¿Quién está viendo?',

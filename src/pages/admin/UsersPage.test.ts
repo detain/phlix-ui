@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
+import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import UsersPage from './UsersPage.vue';
 import Button from '../../components/ui/Button.vue';
 import Switch from '../../components/ui/Switch.vue';
@@ -1517,6 +1518,91 @@ describe('Admin UsersPage — relay limits (hub-only)', () => {
     await flushPromises();
     expect(put).not.toHaveBeenCalled();
     expect(w.findComponent(Select).exists()).toBe(false);
+    w.unmount();
+  });
+});
+
+// S-ui-once-19 (phlix-ui-once-023) — the admin profile-row handoff to the
+// parental-controls editor exactly as ParentalControlsPage's docblock defines
+// it: navigate with `?profile=<id>` (opaque ids, S209 law). These mounts install
+// a router; every other test in this file keeps mounting WITHOUT one, pinning
+// the other half of the contract: the router-less arm must stay a guarded
+// no-op, not a crash (same optional-inject law SettingsPage documents).
+describe('Admin UsersPage — parental handoff (S-ui-once-19)', () => {
+  function mountWithRouter(client: ApiClient): { w: VueWrapper; push: ReturnType<typeof vi.spyOn>; router: Router } {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/app', component: { template: '<div />' } },
+        { path: '/:rest(.*)*', component: { template: '<div />' } },
+      ],
+    });
+    const w = mount(UsersPage, {
+      props: { client },
+      attachTo: document.body,
+      global: { plugins: [router], provide: { phlixConfig: { routerBase: '/app' } } },
+    });
+    return { w, push: vi.spyOn(router, 'push'), router };
+  }
+  async function openProfiles(w: VueWrapper): Promise<void> {
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Manage profiles for alice')!
+      .trigger('click');
+    await flushPromises();
+  }
+  function rowButton(w: VueWrapper, aria: string) {
+    return w.findAllComponents(Button).find((b) => b.attributes('aria-label') === aria);
+  }
+
+  it('offers a Controls action per profile row and pushes the base-aware ?profile= handoff', async () => {
+    const { client, get } = makeClient();
+    const { w, push } = mountWithRouter(client);
+    await flushPromises();
+    await openProfiles(w);
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users/1/profiles');
+    await rowButton(w, 'Parental controls for Kids')!.trigger('click');
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith('/app/parental?profile=7');
+    await rowButton(w, 'Parental controls for Adults')!.trigger('click');
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith('/app/parental?profile=8');
+    w.unmount();
+  });
+
+  it('carries UUID profile ids opaquely through the handoff (S209 law)', async () => {
+    const USER_UUID = '2f6a9df2-3a1e-4c6d-9b7a-1c2d3e4f5a6b';
+    const PROFILE_UUID = 'b7e2c9d4-5f6a-4b3c-8d9e-0f1a2b3c4d5e';
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/users') return { users: [{ ...userA, id: USER_UUID }] };
+      if (endpoint === `/api/v1/admin/users/${USER_UUID}/profiles`) {
+        return { profiles: [{ ...profileNoPin, id: PROFILE_UUID, user_id: USER_UUID }] };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const { w, push } = mountWithRouter(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Manage profiles for alice')!
+      .trigger('click');
+    await flushPromises();
+    await rowButton(w, 'Parental controls for Kids')!.trigger('click');
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith(`/app/parental?profile=${PROFILE_UUID}`);
+    w.unmount();
+  });
+
+  it('is a guarded no-op when the page mounts without a router (harness law)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openProfiles(w);
+    // The arm renders; clicking it must not throw on the undefined router.
+    await rowButton(w, 'Parental controls for Kids')!.trigger('click');
+    await flushPromises();
+    expect(w.find('h2, [data-testid="users-heading"]').exists() || document.body.textContent!.includes('alice')).toBe(true);
     w.unmount();
   });
 });

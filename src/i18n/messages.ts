@@ -108,6 +108,7 @@ export const DEFAULT_MESSAGES = {
     switchProfile: 'Switch profile',
     manageProfiles: 'Manage profiles',
     playlists: 'Playlists',
+    parentalControls: 'Parental controls',
   },
   // S82 — the Who's-watching gate + the self-service profiles surface.
   profiles: {

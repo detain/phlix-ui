@@ -80,6 +80,7 @@ export declare const PT_BR_MESSAGES: {
         switchProfile: string;
         manageProfiles: string;
         playlists: string;
+        parentalControls: string;
     };
     profiles: {
         whoIsWatching: string;

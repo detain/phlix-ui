@@ -80,6 +80,7 @@ export declare const DE_MESSAGES: {
         switchProfile: string;
         manageProfiles: string;
         playlists: string;
+        parentalControls: string;
     };
     profiles: {
         whoIsWatching: string;

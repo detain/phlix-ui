@@ -14,6 +14,7 @@
  * affected list (matching the React source). Errors surface as toasts.
  */
 import { ref, computed, onMounted, inject, watch, type ComputedRef } from 'vue';
+import { useRouter } from 'vue-router';
 import { ApiClient } from '../../api/client';
 import {
   AdminUsersApi,
@@ -71,6 +72,24 @@ const toasts = useToastStore();
 // capability seam (see `mediaApiBaseFor`), not a branding branch.
 const phlixConfig = inject<PhlixAppConfig | null>('phlixConfig', null);
 const isHub = computed(() => phlixConfig?.app === 'hub');
+
+// S-ui-once-19 (phlix-ui-once-023) — router handoff to Parental controls.
+// vue-router types this composable non-nullable, but inject() yields undefined
+// when the page mounts without a router (the existing test harnesses do exactly
+// this — same law SettingsPage documents); the guard below keeps those mounts
+// rendering with a no-op instead of a crash.
+const router = useRouter();
+const homePath = computed(() => phlixConfig?.routerBase ?? '/app');
+/**
+ * Open the parental-control editor for one profile. The page's own docblock
+ * defines the handoff grammar: navigate with `?profile=<id>` (ids pass through
+ * as opaque strings — S209 law). Labels stay literal English per this page's
+ * established admin-page convention (zero t() sites in the file).
+ */
+function openParental(profile: Profile): void {
+  if (!router) return;
+  void router.push(`${homePath.value}/parental?profile=${profile.id}`);
+}
 
 const ratingOptions = computed<SelectOptionInput[]>(() =>
   RATING_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
@@ -1126,6 +1145,15 @@ onMounted(loadUsers);
                     @click="handleClearPin(profile)"
                   >
                     Clear PIN
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid="users-parental"
+                    :aria-label="`Parental controls for ${profile.name}`"
+                    @click="openParental(profile)"
+                  >
+                    Controls
                   </Button>
                   <Button
                     variant="ghost"

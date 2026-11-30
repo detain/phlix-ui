@@ -84,6 +84,7 @@ export const JA_MESSAGES = {
     switchProfile: 'プロフィールを切り替える',
     manageProfiles: 'プロフィールの管理',
     playlists: 'プレイリスト',
+    parentalControls: 'ペアレンタルコントロール',
   },
   profiles: {
     whoIsWatching: 'だれが視聴していますか？',
