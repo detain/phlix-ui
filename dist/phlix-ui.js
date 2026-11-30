@@ -7129,6 +7129,8 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 				key: 0,
 				src: Z(r)(l.value.full_url),
 				alt: l.value.name,
+				title: "Zoom: click here, use the header zoom button, or press Z",
+				"aria-describedby": "photo-view-key-hints",
 				onError: te,
 				onClick: D
 			}, null, 40, $_)) : (q(), B("div", ev, [U(S, { name: "image" }), t[3] ||= V("p", null, "Couldn’t load image", -1)]))], 4),
@@ -7153,7 +7155,10 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 		], 2), V("aside", tv, [
 			V("div", nv, [t[6] ||= V("h3", { class: "section-title" }, "File Info", -1), V("dl", rv, [V("div", iv, [t[4] ||= V("dt", null, "Filename", -1), V("dd", null, X(l.value.name), 1)]), V("div", av, [t[5] ||= V("dt", null, "Resolution", -1), l.value.exif.width && l.value.exif.height ? (q(), B("dd", ov, X(l.value.exif.width) + " × " + X(l.value.exif.height), 1)) : (q(), B("dd", sv, "Unknown"))])])]),
 			x.value.length > 0 ? (q(), B("div", cv, [t[7] ||= V("h3", { class: "section-title" }, "Camera Info", -1), V("ul", lv, [(q(!0), B(I, null, Y(x.value, (e, t) => (q(), B("li", { key: t }, X(e), 1))), 128))])])) : z("", !0),
-			V("div", uv, [t[9] ||= V("h3", { class: "section-title" }, "Navigation", -1), V("div", dv, [u.value.length > 0 ? (q(), B("p", fv, " Photo " + X(g.value + 1) + " of " + X(u.value.length), 1)) : z("", !0), t[8] ||= V("div", { class: "nav-hints" }, [
+			V("div", uv, [t[9] ||= V("h3", { class: "section-title" }, "Navigation", -1), V("div", dv, [u.value.length > 0 ? (q(), B("p", fv, " Photo " + X(g.value + 1) + " of " + X(u.value.length), 1)) : z("", !0), t[8] ||= V("div", {
+				id: "photo-view-key-hints",
+				class: "nav-hints"
+			}, [
 				V("kbd", null, "←"),
 				H(" Previous "),
 				V("kbd", null, "→"),
@@ -7178,7 +7183,7 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-5a66692d"]]), mv = { class: "photo-slideshow-page" }, hv = {
+}), [["__scopeId", "data-v-290c112b"]]), mv = { class: "photo-slideshow-page" }, hv = {
 	key: 0,
 	class: "loading-state"
 }, gv = {
@@ -7303,6 +7308,15 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 					if (oe(e.target)) return;
 					e.preventDefault(), re();
 					break;
+				case "MediaPlayPause":
+					e.preventDefault(), re();
+					break;
+				case "MediaPlay":
+					e.preventDefault(), m.value || re();
+					break;
+				case "MediaPause":
+					e.preventDefault(), m.value && re();
+					break;
 				case "Escape": ie();
 			}
 		}
@@ -7425,7 +7439,7 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-73f291ca"]]);
+}), [["__scopeId", "data-v-14841053"]]);
 // src/composables/useMediaUrlSync.ts
 function kv(e, t) {
 	let n = gr(), r = !1;

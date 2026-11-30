@@ -1,3 +1,29 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-23)
+
+### Fixed
+
+- `PhotoSlideshowPage` answers TV media-transport keys and `PhotoViewPage`
+  gains a discoverable pointer from its click-to-zoom image to the focusable
+  zoom controls (phlix-ui-pages-059): the slideshow's window keydown handler
+  covered only Arrow/Space/Escape even though the Tizen host bridge registers
+  `MediaPlay`/`MediaPause`/`MediaPlayPause` with `tizen.tvinputdevice`
+  (client remote `registerKeys.ts`) — no page reacted to the resulting media
+  events. The handler now answers `MediaPlayPause` as an alias of the Space
+  toggle arm and `MediaPlay`/`MediaPause` as monotone arms per the bridge
+  mapping (KeyMapping 415/19 are distinct actions), with the house
+  consumed-key guard honored and no button-focus bail (media keys never
+  natively activate a focused control, unlike Space). Risk disclosure the
+  finding mandates: the key names actually delivered on-device cannot be
+  verified without physical TV hardware — the arms implement the host
+  bridge's documented mapping and the contract is pinned by synthetic
+  keydowns only. On the photo view, `toggleZoom` sat on a mouse-only
+  `@click` surface; the bare click is kept as a belt and the image now
+  carries a `title` pointer plus `aria-describedby` routing to the key-hints
+  block naming the header zoom button and the Z key (zero new i18n keys —
+  literal copy matches this page's documented pre-sweep idiom). Six pins
+  added (RED at anchor: three media arms, one pointer; two green
+  accumulation guards).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-21)
 
 ### Fixed

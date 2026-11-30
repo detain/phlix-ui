@@ -262,10 +262,19 @@ watch(() => props.id, () => {
             <!-- Main image area -->
             <div class="image-container" :class="{ zoomed: isZoomed }">
                 <div class="image-wrapper" :style="{ transform: `scale(${zoomLevel})` }">
+                    <!-- phlix-ui-pages-059: the click-to-zoom belt stays; the
+                         title/aria pointer routes non-mouse (and screen-reader)
+                         users to the focusable equivalents — the header zoom
+                         Button and the Z key. Literal copy matches this page's
+                         documented pre-sweep idiom (PhotoViewPage is outside
+                         the catalogRouting SCOPED_FILES roster — zero new
+                         i18n keys). -->
                     <img
                         v-if="photo.full_url && !imageError"
                         :src="imgSrc(photo.full_url)"
                         :alt="photo.name"
+                        title="Zoom: click here, use the header zoom button, or press Z"
+                        aria-describedby="photo-view-key-hints"
                         @error="handleImageLoadError"
                         @click="toggleZoom"
                     />
@@ -326,7 +335,7 @@ watch(() => props.id, () => {
                         <p v-if="albumPhotos.length > 0">
                             Photo {{ currentIndex + 1 }} of {{ albumPhotos.length }}
                         </p>
-                        <div class="nav-hints">
+                        <div id="photo-view-key-hints" class="nav-hints">
                             <kbd>←</kbd> Previous
                             <kbd>→</kbd> Next
                             <kbd>Z</kbd> Zoom

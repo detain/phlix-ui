@@ -375,3 +375,115 @@ describe('PhotoSlideshowPage — consumed keys (phlix-ui-pages-030)', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-pages-059 — TV media-transport keys.
+ *
+ * The Tizen host registers MediaPlay/MediaPause/MediaPlayPause with
+ * tizen.tvinputdevice (client remote/registerKeys.ts) so the webview
+ * dispatches them as DOM keydowns; the slideshow handler now answers them:
+ * MediaPlayPause is the Space-arm alias, MediaPlay/MediaPause are monotone
+ * per the bridge mapping (KeyMapping 415/19 are distinct actions). The
+ * delivered on-device key names are NOT hardware-verifiable — the risk the
+ * finding states and the commit carries; these pins lock the documented
+ * bridge contract. RED at anchor (8ae262e4): the three act-on-key pins —
+ * the gap was absence, so no existing test encoded it (zero inversions).
+ */
+describe('PhotoSlideshowPage — media-transport keys (phlix-ui-pages-059)', () => {
+  /** Window-listening page → events must genuinely bubble (R-1 discipline). */
+  async function mountConnected(): Promise<VueWrapper> {
+    const router = makeRouter();
+    await router.push({ path: '/app/photo/slideshow', query: { library_id: 'lib1', album: 'alb1', interval: '5' } });
+    await router.isReady();
+    return mount(PhotoSlideshowPage, {
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
+      },
+    });
+  }
+
+  function transportIcon(w: VueWrapper): string | undefined {
+    return w.findAll('.main-controls button')[1].find('.icon').attributes('data-icon');
+  }
+
+  function mediaKey(key: string): KeyboardEvent {
+    return new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  }
+
+  it('MediaPlayPause toggles autoplay from bare focus', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+    expect(transportIcon(w)).toBe('pause'); // playing at the start
+
+    const ev = mediaKey('MediaPlayPause');
+    document.body.dispatchEvent(ev);
+    await nextTick();
+
+    expect(ev.defaultPrevented).toBe(true);
+    expect(transportIcon(w)).toBe('play'); // RED at anchor: still playing
+
+    const ev2 = mediaKey('MediaPlayPause');
+    document.body.dispatchEvent(ev2);
+    await nextTick();
+    expect(transportIcon(w)).toBe('pause'); // toggled back
+    w.unmount();
+  });
+
+  it('MediaPlay resumes a paused show and never pauses a playing one', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+
+    document.body.dispatchEvent(mediaKey('MediaPlay'));
+    await nextTick();
+    expect(transportIcon(w)).toBe('pause'); // monotone: playing stays playing
+
+    document.body.dispatchEvent(mediaKey('MediaPause'));
+    await nextTick();
+    expect(transportIcon(w)).toBe('play'); // paused, so resume has an effect
+
+    document.body.dispatchEvent(mediaKey('MediaPlay'));
+    await nextTick();
+    expect(transportIcon(w)).toBe('pause'); // RED at anchor: MediaPlay inert
+    w.unmount();
+  });
+
+  it('MediaPause stops autoplay and never resumes a paused show', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+
+    document.body.dispatchEvent(mediaKey('MediaPause'));
+    await nextTick();
+    expect(transportIcon(w)).toBe('play'); // RED at anchor: MediaPause inert
+
+    document.body.dispatchEvent(mediaKey('MediaPause'));
+    await nextTick();
+    expect(transportIcon(w)).toBe('play'); // monotone: pause stays pause
+    w.unmount();
+  });
+
+  it('a consumed MediaPlayPause does not toggle (house guard honored)', async () => {
+    stubFetch();
+    const w = await mountConnected();
+    await flushPromises();
+    const handler = (ev: Event) => {
+      if ((ev as KeyboardEvent).key === 'MediaPlayPause') (ev as KeyboardEvent).preventDefault();
+    };
+    document.addEventListener('keydown', handler);
+    try {
+      document.body.dispatchEvent(mediaKey('MediaPlayPause'));
+      await nextTick();
+    } finally {
+      document.removeEventListener('keydown', handler);
+    }
+    // Green at anchor (the arm bails on defaultPrevented post-cure too) —
+    // accumulation guard: the new arms join the pages-030 consumed-key law.
+    expect(transportIcon(w)).toBe('pause');
+    w.unmount();
+  });
+});

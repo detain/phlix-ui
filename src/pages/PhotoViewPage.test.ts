@@ -411,3 +411,43 @@ describe('PhotoViewPage — consumed keys (phlix-ui-pages-030)', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-pages-059 — the zoom affordance pointer.
+ *
+ * `toggleZoom` is bound directly on the <img> (mouse-only surface on the
+ * image itself); the focusable equivalents are the header Button and the Z
+ * key. The cure keeps the bare click (belt) and adds a title/aria pointer
+ * from the image to those controls; the first pin is its teeth (RED at
+ * anchor 8ae262e4: neither attribute exists), the second guards the belt.
+ * Zero new i18n keys: the literal matches this page's documented pre-sweep
+ * copy idiom (outside the catalogRouting SCOPED_FILES roster).
+ */
+describe('PhotoViewPage — zoom affordance pointer (phlix-ui-pages-059)', () => {
+  it('the zoom image points non-mouse users at the header control and Z key', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    const img = w.find('.image-wrapper img');
+    expect(img.exists()).toBe(true);
+
+    // title tooltip route for pointer+announcer users
+    expect(img.attributes('title')).toContain('zoom button');
+    // aria description route: the named-by-id key-hints block (arrows/Z/Esc)
+    expect(img.attributes('aria-describedby')).toBe('photo-view-key-hints');
+    const hints = w.find('#photo-view-key-hints');
+    expect(hints.exists()).toBe(true);
+    expect(hints.text()).toContain('Zoom');
+    w.unmount();
+  });
+
+  it('the bare click-to-zoom belt is preserved', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    // Green at anchor — accumulation guard for the kept affordance.
+    await w.find('.image-wrapper img').trigger('click');
+    expect(w.find('.image-container').classes()).toContain('zoomed');
+    w.unmount();
+  });
+});

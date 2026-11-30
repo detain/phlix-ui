@@ -276,6 +276,35 @@ function handleKeydown(e: KeyboardEvent): void {
             e.preventDefault();
             togglePlay();
             break;
+        case 'MediaPlayPause':
+            // phlix-ui-pages-059 — TV media-transport keys. The Tizen host
+            // registers MediaPlay/MediaPause/MediaPlayPause with
+            // tizen.tvinputdevice (client remote/registerKeys.ts) so the
+            // webview dispatches them as DOM keydowns; this arm is the Space
+            // alias. Delivered on-device key names are unverifiable without
+            // hardware — stated as risk in the commit, not guessed away.
+            // NO isButtonTarget bail: unlike Space, a media key never
+            // natively activates a focused button, so there is no
+            // double-activation class to dodge and the key belongs to the
+            // page even with a control focused. NO host-posture gate: these
+            // events simply do not arrive on pointer hosts (no TV bridge),
+            // and a physical play/pause key resuming a slideshow is
+            // desirable, so a matchMedia read would only add surface.
+            e.preventDefault();
+            togglePlay();
+            break;
+        case 'MediaPlay':
+            // Monotone arms per the bridge mapping (KeyMapping 415 PLAY and
+            // 19 PAUSE are distinct actions, not toggles): start playback
+            // only, never pause an already-playing show.
+            e.preventDefault();
+            if (!isPlaying.value) togglePlay();
+            break;
+        case 'MediaPause':
+            // Stop autoplay only, never resume (mirror of MediaPlay).
+            e.preventDefault();
+            if (isPlaying.value) togglePlay();
+            break;
         case 'Escape':
             exit();
             break;
