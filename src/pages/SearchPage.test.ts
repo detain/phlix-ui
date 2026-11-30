@@ -701,3 +701,131 @@ describe('SearchPage — free-text dir seam (phlix-ui-pages-044)', () => {
     w.unmount();
   });
 });
+
+// phlix-ui-pages-010 (S-ui-pages-21): the search input's mount-time focus() and its
+// bare autofocus attribute are a D-pad focus trap under spatial (TV) posture — the
+// spatial engine yields to typing targets (useSpatialNav isTypingTarget guard) and a
+// remote has no Tab to escape. Posture is read through the established hardware seam
+// hostHasKeyboardInput() (components/player/shortcuts.ts), the same helper
+// useSpatialNav imports; pointer:fine hosts keep today's behavior untouched.
+// RED at anchor: parent focused unconditionally and carried the bare attribute.
+// These tests mount with attachTo (the file-wide mountAt renders detached, and
+// focus() on a detached element is a jsdom no-op — the observable is broken).
+describe('SearchPage — spatial autofocus gate + D-pad escape hatch (phlix-ui-pages-010)', () => {
+  /**
+   * Deterministic posture emulator: every `(any-)pointer: fine` query reports
+   * `!spatial`, every coarse/hover:none query reports `spatial`, anything else
+   * is false. Both arms of hostHasKeyboardInput() and MediaCard's reactive
+   * hover check then resolve identically in jsdom.
+   */
+  function stubPointerPosture(spatial: boolean) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((queryStr: string) => {
+        const wantsFine = /(any-)?pointer:\s*fine/.test(queryStr);
+        const wantsCoarse =
+          /(any-)?pointer:\s*coarse/.test(queryStr) || /hover:\s*none/.test(queryStr);
+        return {
+          matches: spatial ? wantsCoarse : wantsFine,
+          media: queryStr,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        };
+      }),
+    );
+  }
+
+  /** Same mount idiom as mountAt, but attached to the document so focus is observable. */
+  async function mountAttached(q: string): Promise<VueWrapper> {
+    const router = makeRouter();
+    await router.push({ path: '/app/search', query: { q } });
+    await router.isReady();
+    return mount(SearchPage, {
+      attachTo: document.body,
+      global: { plugins: [router], provide: { apiBase: '' } },
+    });
+  }
+
+  it('spatial posture: does NOT autofocus the input on mount (attribute and focus call both gated)', async () => {
+    stubPointerPosture(true);
+    stubFetch({ items: [media({ id: 'sp1', name: 'Spatial One' })] });
+    const w = await mountAttached('spatial');
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+    expect(document.activeElement).not.toBe(input.element);
+    expect(input.attributes('autofocus')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('spatial posture: ArrowDown from the input moves focus into the first result card', async () => {
+    stubPointerPosture(true);
+    stubFetch({ items: [media({ id: 'e1', name: 'First' }), media({ id: 'e2', name: 'Second' })] });
+    const w = await mountAttached('escape');
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+    const links = w.findAll('.media-card__link');
+    expect(links.length, 'both result cards rendered their focusable links').toBe(2);
+    await input.trigger('keydown', { key: 'ArrowDown' });
+    // Real focus move: the anchor is the card's stretched entry link, and it is
+    // now the focused element — the D-pad can continue with plain arrows.
+    expect(document.activeElement).toBe(links[0].element);
+    w.unmount();
+  });
+
+  it('spatial posture: ArrowDown with no results is a no-op (key stays native)', async () => {
+    stubPointerPosture(true);
+    stubFetch({ items: [] });
+    const w = await mountAttached('nothing');
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+    await input.trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(document.body);
+    w.unmount();
+  });
+
+  it('spatial posture: modifier chords (Ctrl/Shift + ArrowDown) are not hijacked', async () => {
+    stubPointerPosture(true);
+    stubFetch({ items: [media({ id: 'mc1', name: 'Chord' })] });
+    const w = await mountAttached('chord');
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+    await input.trigger('keydown', { key: 'ArrowDown', ctrlKey: true });
+    expect(document.activeElement).toBe(document.body);
+    await input.trigger('keydown', { key: 'ArrowDown', shiftKey: true });
+    expect(document.activeElement).toBe(document.body);
+    w.unmount();
+  });
+
+  it('spatial posture: the form submit path stays intact (existing Enter/submit semantics)', async () => {
+    stubPointerPosture(true);
+    const fetchFn = stubFetch({ items: [media({ id: 'sm1', name: 'Submit' })] });
+    vi.useFakeTimers();
+    const w = await mountAttached('submit');
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    await w.find('form.search-form').trigger('submit');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(String(fetchFn.mock.calls[1][0])).toContain('q=submit');
+    vi.useRealTimers();
+    w.unmount();
+  });
+
+  it('pointer:fine posture unchanged: autofocuses on mount and ArrowDown never moves focus', async () => {
+    stubPointerPosture(false);
+    stubFetch({ items: [media({ id: 'pf1', name: 'Pointer' })] });
+    const w = await mountAttached('pointer');
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+    expect(document.activeElement).toBe(input.element);
+    expect(input.attributes('autofocus')).toBeDefined();
+    await input.trigger('keydown', { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(input.element);
+    w.unmount();
+  });
+});

@@ -1,3 +1,26 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-21)
+
+### Fixed
+
+- `SearchPage` gates its mount-time focus grab off spatial (TV) posture
+  and opens a D-pad escape hatch into the results (phlix-ui-pages-010):
+  the input's `onMounted` `focus()` call and the bare `autofocus`
+  attribute together parked the caret in the search field on a 10-foot
+  host, where the spatial engine deliberately yields to typing targets
+  (`useSpatialNav.ts` `isTypingTarget` guard) and a remote has no Tab —
+  a focus trap with no exit. Both vectors now consult the repo's
+  established hardware posture — the `pointer: fine` /
+  `any-pointer: fine` matchMedia pair behind
+  `hostHasKeyboardInput()` (`components/player/shortcuts.ts`), read as a
+  per-page probe in the `MediaCard`/`MediaRow` idiom: pointer-fine hosts
+  behave exactly as before (the probe is conservatively true when
+  `matchMedia` is unavailable). On a spatial
+  host the field starts unfocused and ArrowDown on the input hands focus
+  to the first rendered result card's stretched entry link (MediaCard's
+  real focusable point); Enter/submit keeps its existing form semantics,
+  and modifier chords plus the empty-result case leave the key native.
+  Six pins added (RED at anchor: the trap's four observable faces).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-51)
 
 ### Fixed

@@ -46,6 +46,22 @@ const auth = useAuthStore();
 const player = usePlayerStore();
 const { t } = useMessages();
 
+// phlix-ui-pages-010 — hardware posture read. The SAME queries
+// hostHasKeyboardInput() evaluates (components/player/shortcuts.ts:66):
+// pointer:fine OR any-pointer:fine is a keyboard/pointer host; unknown
+// environments (no matchMedia, SSR) are conservatively treated as one, so
+// desktop behavior is byte-for-byte today's. On spatial (TV) hosts the
+// mount-time focus and the input's autofocus attribute are a D-pad focus
+// trap: the spatial engine yields to typing targets (useSpatialNav's
+// isTypingTarget guard) and a remote has no Tab. A local read mirrors the
+// per-component probe precedent (MediaCard.vue hover check, MediaRow.vue
+// coarse probe); importing the player helper instead adds a new
+// cross-chunk edge that shifts the library emit set (disclosed).
+const keyboardHost =
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+        ? true
+        : window.matchMedia('(pointer: fine)').matches || window.matchMedia('(any-pointer: fine)').matches;
+
 // --- search state -------------------------------------------------------
 const query = ref<string>('');
 const items = ref<MediaItem[]>([]);
@@ -123,8 +139,9 @@ async function doSearch(): Promise<void> {
     }
 }
 
-// Auto-focus the input on mount
+// Auto-focus the input on mount — phlix-ui-pages-010: gated on posture below.
 const inputRef = ref<HTMLInputElement | null>(null);
+const rootRef = ref<HTMLElement | null>(null);
 
 onMounted(() => {
     // Pre-fill query from ?q= URL param. phlix-ui-pages-012: vue-router types
@@ -136,7 +153,9 @@ onMounted(() => {
     const first = Array.isArray(raw) ? raw[0] : raw;
     const q = typeof first === 'string' ? first : '';
     query.value = q;
-    inputRef.value?.focus();
+    if (keyboardHost) {
+        inputRef.value?.focus();
+    }
     if (q.trim() !== '') {
         void doSearch();
     }
@@ -187,6 +206,28 @@ const capNotice = computed(() =>
               total: serverTotal.value.toLocaleString(),
           }),
 );
+
+// phlix-ui-pages-010 — D-pad escape hatch: with the caret parked in the search
+// field on a spatial host, arrow keys never reach the grid (the spatial engine
+// yields to the typing target and a remote has no Tab). ArrowDown on the input
+// therefore hands focus to the first rendered result card's stretched entry
+// link (MediaCard's real focusable point). Enter/submit keeps its existing
+// form semantics; modifier chords and the empty-result case leave the key to
+// native behavior (page scroll).
+function onSearchKeydown(e: KeyboardEvent): void {
+    if (keyboardHost || e.key !== 'ArrowDown') {
+        return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !showResults.value) {
+        return;
+    }
+    const first = rootRef.value?.querySelector<HTMLElement>('.media-card__link');
+    if (!first) {
+        return;
+    }
+    e.preventDefault();
+    first.focus();
+}
 
 // S324 — admin ⋯-menu metadata actions (S15's "every MediaCard host" AC; this
 // host was the one S15's In-scope list omitted). "Edit metadata" opens the shared
@@ -313,7 +354,7 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-    <div class="search-page">
+    <div ref="rootRef" class="search-page">
         <header class="search-header">
             <h1 class="search-title">Search</h1>
             <form
@@ -330,8 +371,9 @@ async function confirmRemove(): Promise<void> {
                     placeholder="Search movies, shows, music, books..."
                     class="search-input"
                     autocomplete="off"
-                    autofocus
+                    :autofocus="keyboardHost"
                     @input="scheduleSearch"
+                    @keydown="onSearchKeydown"
                 >
                 <Button type="submit" variant="solid">
                     Search
