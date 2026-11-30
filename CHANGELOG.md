@@ -1,3 +1,38 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-once-29)
+
+### Changed
+- Vendored deps re-pinned to their current published tags (finding
+  phlix-ui-once-039, merged WEB-BUILD R-005 ≡ API R-004):
+  `@phlix/tokens` #v0.2.1 → #v0.2.3 and `@phlix/syncplay` #v0.1.8 → #v0.1.10
+  (latest on origin, ls-remote-verified: tag objects 358ca289 / 10f8b621,
+  peels cfae43fd / c2fbc3e8 — the package-lock `resolved` entries now name
+  exactly those peels). `@phlix/contracts` #v0.5.8 is current and untouched.
+  Union/catalog check per the mobile TS2741 lesson: the v0.1.8..v0.1.10
+  range only ADDS a type re-export of `SyncPlayErrorCode` from
+  `@phlix/contracts` (the union itself lives in the contracts registry,
+  already pinned current, unchanged); `git grep SyncPlayErrorCode -- src/`
+  is zero-hit, so no ui-side `Record<>` pin grew and the seven locale
+  catalogs were intentionally NOT touched. The removed v0.1.9-era
+  `TIME_SYNC_PROTOCOL_VERSION` export has zero ui consumers (`git grep`
+  zero-hit). Tokens v0.2.1..v0.2.3 exports are additive (`THEME_SCHEMES`,
+  `AccentScheme`, `LIGHT_TEXT_REFERENCE`); the ui surfaces it consumes
+  (`ACCENT_KEYS`, `deriveAccentVars`, `style.css`) are byte-compatible.
+- Bundle companions regenerated deterministically ×2 under the new pins:
+  `dist/phlix-ui.js`/`.umd.cjs` + maps, `dist/player.js`/`.umd.cjs` + maps
+  (the syncplay client is bundled), and `dist/style.css` (tokens CSS rides
+  the bundle) — the syncplay-carrying hashed chunks rotate
+  (PlayerPage/SyncPlayPage/SyncPlayModal/shortcuts/useSyncPlayStore,
+  js + cjs + maps, 20 renames), `dist/player.css` byte-held; tracked dist
+  count stays 896. Acceptance `src/i18n/errors.test.ts` +
+  `src/api/syncplay.routes.test.ts` (real vendored client, no mocks) green
+  85/85; `vue-tsc --noEmit` RC0 against the new `client.d.ts`.
+- Dependency hygiene context for the open findings the queue routes through
+  this re-pin — phlix-ui-once-005 (member cast affordance; its transport
+  substrate is the vendored `@phlix/syncplay` client, now current) and
+  phlix-ui-once-004 (cookie-boot probe wiring): both REMAIN OPEN on the ui
+  code side — this step is the pin re-pin only, no feature change landed
+  here; named honestly per the queue coverage mapping.
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-once-24)
 
 ### Fixed
