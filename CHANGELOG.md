@@ -1,3 +1,32 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-25)
+
+### Fixed
+
+- `FederationSharesPage` tab widget gets the real keyboard model its ARIA
+  already announces (phlix-ui-pages-022, arm A — complete, not demote): the
+  tablist declared `role=tab` buttons and panels labelled `tab-incoming`/
+  `tab-outgoing`, but neither ID existed, no tab carried a tabindex, and no
+  key was answered — Tab moved off the widget and the announced semantics
+  were a lie. The tabs now own ids `tab-incoming`/`tab-outgoing` (exactly
+  what the pre-existing panel `aria-labelledby` already pointed at), each
+  panel gains `id=panel-incoming`/`panel-outgoing` with the matching
+  `aria-controls` on its tab, and the tablist runs the roving-tabindex
+  pattern (active tab tabindex 0, inactive -1) with ArrowLeft/Right (and
+  the Up/Down equivalents per `ui/Tabs`) plus Home/End moving selection and
+  focus together, wrap-around at both ends, and the phlix-ui-design-008
+  release law: a move landing where the selection already is never claims
+  the key, and unrelated keys stay unclaimed. This is the repo idiom for
+  page-level hand-rolled tablists — `CastDevicesPage` and `LiveTvPage`
+  carry the identical "matches `ui/Tabs`" handler, and the TV D-pad maps
+  to these arrow keys via `useSpatialNav`'s keymap — so demotion to
+  group/aria-pressed was rejected: it would strip announced semantics that
+  every sibling widget now honors. No visual change (style block
+  untouched); click and keyboard share the one `activeTab` state. Seven
+  pins added (RED at anchor: ids absent, tabindex absent, no handler — all
+  seven named; pre-existing sixteen green), firing real keydown events per
+  the p21/p23 law; mutations M1 (handler/tabindex strip) and M2 (tabindex
+  constant) each redden the named pins with zero collateral.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-23)
 
 ### Fixed

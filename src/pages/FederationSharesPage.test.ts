@@ -298,3 +298,137 @@ describe('FederationSharesPage — wire-error survivor law', () => {
     w.unmount();
   });
 });
+
+// S-ui-pages-25 (phlix-ui-pages-022): the widget announces role=tablist/tab with
+// panels labelled tab-incoming/tab-outgoing — it must actually BE a tabs widget.
+// Law pins: every referenced ID exists; roving tabindex (active=0, inactive=-1);
+// Arrow/Down-Up/Home/End move selection AND focus together; unrelated keys stay
+// unclaimed (phlix-ui-design-008 release law); click and keyboard agree.
+describe('FederationSharesPage — tab keyboard model (pages-022)', () => {
+  function tabs(w: VueWrapper) {
+    return { incoming: w.get('#tab-incoming'), outgoing: w.get('#tab-outgoing') };
+  }
+  function panels(w: VueWrapper) {
+    return { incoming: w.get('#panel-incoming'), outgoing: w.get('#panel-outgoing') };
+  }
+
+  it('every aria-labelledby / aria-controls reference resolves to a real element', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const panelEls = w.findAll('[role="tabpanel"]');
+    expect(panelEls.length).toBe(2);
+    for (const panel of panelEls) {
+      const labelId = panel.attributes('aria-labelledby');
+      expect(labelId, 'panels must declare an aria-labelledby target').toBeTruthy();
+      expect(document.getElementById(labelId!), `aria-labelledby="${labelId}" target exists`).not.toBeNull();
+    }
+    for (const tab of w.findAll('[role="tab"]')) {
+      const controlsId = tab.attributes('aria-controls');
+      expect(controlsId, 'tabs must declare an aria-controls target').toBeTruthy();
+      expect(document.getElementById(controlsId!), `aria-controls="${controlsId}" target exists`).not.toBeNull();
+    }
+    w.unmount();
+  });
+
+  it('roving tabindex: only the active tab is tabbable, and it follows selection', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('tabindex')).toBe('0');
+    expect(tabs(w).outgoing.attributes('tabindex')).toBe('-1');
+    await openOutgoingTab(w);
+    expect(tabs(w).incoming.attributes('tabindex')).toBe('-1');
+    expect(tabs(w).outgoing.attributes('tabindex')).toBe('0');
+    w.unmount();
+  });
+
+  it('ArrowRight moves selection, focus, and panel visibility together (incoming → outgoing)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const t = tabs(w);
+    (t.incoming.element as HTMLElement).focus();
+    await t.incoming.trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    const t2 = tabs(w);
+    expect(t2.outgoing.attributes('aria-selected')).toBe('true');
+    expect(t2.incoming.attributes('aria-selected')).toBe('false');
+    expect(document.activeElement).toBe(t2.outgoing.element);
+    const p = panels(w);
+    expect(p.outgoing.isVisible()).toBe(true);
+    expect(p.incoming.isVisible()).toBe(false);
+    w.unmount();
+  });
+
+  it('ArrowLeft returns (outgoing → incoming); Down/Up are the same axis per ui/Tabs', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openOutgoingTab(w);
+    await tabs(w).outgoing.trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(document.activeElement).toBe(tabs(w).incoming.element);
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    await tabs(w).incoming.trigger('keydown', { key: 'ArrowDown' });
+    await flushPromises();
+    expect(tabs(w).outgoing.attributes('aria-selected')).toBe('true');
+    await tabs(w).outgoing.trigger('keydown', { key: 'ArrowUp' });
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    w.unmount();
+  });
+
+  it('arrows wrap at both ends; Home/End jump to first/last tab', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    // Wrap forward off the last tab.
+    await openOutgoingTab(w);
+    await tabs(w).outgoing.trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    // Home on the first tab is a no-op that must NOT swallow the key or move focus
+    // (phlix-ui-design-008: a move landing where we already are releases the key).
+    const before = tabs(w).incoming.element;
+    (before as HTMLElement).focus();
+    await tabs(w).incoming.trigger('keydown', { key: 'Home' });
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(before);
+    // End jumps to the last tab.
+    await tabs(w).incoming.trigger('keydown', { key: 'End' });
+    await flushPromises();
+    expect(tabs(w).outgoing.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs(w).outgoing.element);
+    w.unmount();
+  });
+
+  it('unrelated keys stay unclaimed: selection and focus do not move', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const start = tabs(w).incoming.element;
+    (start as HTMLElement).focus();
+    await tabs(w).incoming.trigger('keydown', { key: 'a' });
+    await tabs(w).incoming.trigger('keydown', { key: 'Tab' });
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(start);
+    w.unmount();
+  });
+
+  it('click selection and keyboard selection share one state (tabindex rots with both)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openOutgoingTab(w); // click path
+    expect(tabs(w).outgoing.attributes('tabindex')).toBe('0');
+    // Keyboard path from there returns to incoming.
+    await tabs(w).outgoing.trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(tabs(w).incoming.attributes('tabindex')).toBe('0');
+    expect(tabs(w).incoming.attributes('aria-selected')).toBe('true');
+    w.unmount();
+  });
+});

@@ -21,6 +21,7 @@
  */
 import { ref, computed, onMounted, inject } from 'vue';
 import { api, ApiClient } from '../api/client';
+import { nextEnabledIndex } from '../components/ui/listbox';
 import { useToastStore } from '../stores/useToastStore';
 import { errMessage } from '../api/errors';
 import { wireErrorLine } from '../utils/wireErrors';
@@ -56,6 +57,47 @@ const errorOutgoing = ref<string | null>(null);
 const processingIds = ref(new Set<string>());
 
 const isProcessing = (id: string) => processingIds.value.has(id);
+
+// Roving-tabindex keyboard model for the incoming/outgoing tablist (S-ui-pages-25,
+// phlix-ui-pages-022): the widget announces role=tablist/tab, so it must behave
+// like one — one tabbable tab (the active one), Arrow/Home/End move selection and
+// focus together. Mirrors `ui/Tabs` / CastDevicesPage / LiveTvPage idiom; on TV
+// the D-pad maps to these arrow keys (useSpatialNav's keymap).
+const tablistEl = ref<HTMLElement | null>(null);
+const TAB_ORDER = ['incoming', 'outgoing'] as const;
+
+function focusTabAt(index: number): void {
+  tablistEl.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]?.focus();
+}
+
+function onTabKeydown(e: KeyboardEvent): void {
+  const opts = TAB_ORDER.map((value) => ({ value, label: value }));
+  const current = TAB_ORDER.indexOf(activeTab.value);
+  let to: number;
+  switch (e.key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      to = nextEnabledIndex(opts, current, 1);
+      break;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      to = nextEnabledIndex(opts, current, -1);
+      break;
+    case 'Home':
+      to = nextEnabledIndex(opts, -1, 1);
+      break;
+    case 'End':
+      to = nextEnabledIndex(opts, 0, -1);
+      break;
+    default:
+      return;
+  }
+  if (to >= 0 && to !== current) {
+    e.preventDefault();
+    activeTab.value = TAB_ORDER[to];
+    focusTabAt(to);
+  }
+}
 
 async function loadIncoming(): Promise<void> {
   loadingIncoming.value = true;
@@ -237,12 +279,16 @@ onMounted(() => loadAll());
       <strong>Outgoing</strong> lists libraries this server has offered. An administrator feature.
     </PageHint>
 
-    <div class="fed-shares__tabs" role="tablist" aria-label="Share offers">
+    <div ref="tablistEl" class="fed-shares__tabs" role="tablist" aria-label="Share offers" @keydown="onTabKeydown">
       <button
+        id="tab-incoming"
+        type="button"
         role="tab"
         class="fed-shares__tab"
         :class="{ 'is-active': activeTab === 'incoming' }"
         :aria-selected="activeTab === 'incoming'"
+        aria-controls="panel-incoming"
+        :tabindex="activeTab === 'incoming' ? 0 : -1"
         @click="activeTab = 'incoming'"
       >
         Incoming
@@ -251,10 +297,14 @@ onMounted(() => loadAll());
         </span>
       </button>
       <button
+        id="tab-outgoing"
+        type="button"
         role="tab"
         class="fed-shares__tab"
         :class="{ 'is-active': activeTab === 'outgoing' }"
         :aria-selected="activeTab === 'outgoing'"
+        aria-controls="panel-outgoing"
+        :tabindex="activeTab === 'outgoing' ? 0 : -1"
         @click="activeTab = 'outgoing'"
       >
         Outgoing
@@ -262,7 +312,7 @@ onMounted(() => loadAll());
     </div>
 
     <!-- INCOMING TAB -->
-    <div v-show="activeTab === 'incoming'" role="tabpanel" aria-labelledby="tab-incoming">
+    <div v-show="activeTab === 'incoming'" id="panel-incoming" role="tabpanel" aria-labelledby="tab-incoming">
       <div v-if="isInitialLoad" class="fed-shares__skel"><Skeleton variant="text" :lines="6" /></div>
 
       <EmptyState
@@ -337,7 +387,7 @@ onMounted(() => loadAll());
     </div>
 
     <!-- OUTGOING TAB -->
-    <div v-show="activeTab === 'outgoing'" role="tabpanel" aria-labelledby="tab-outgoing">
+    <div v-show="activeTab === 'outgoing'" id="panel-outgoing" role="tabpanel" aria-labelledby="tab-outgoing">
       <div v-if="isInitialLoad" class="fed-shares__skel"><Skeleton variant="text" :lines="6" /></div>
 
       <EmptyState
