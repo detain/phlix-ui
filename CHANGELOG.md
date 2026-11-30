@@ -22,6 +22,8 @@
   S-ui-player-31 fade-coherence tests moved to fake timers with their
   store-coherence assertions byte-identical; zero real-clock waits >=200ms
   remain in the fade family.
+- Review fix1: corrected two test comments (fade-step value 0.7; leak-mutant
+  pause count 18) — no assertion or behavior change.
 
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-player-32)
 

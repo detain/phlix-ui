@@ -3409,8 +3409,8 @@ describe('Player — fade timer ownership (UI-1.7)', () => {
     // Second fade WHILE the first is in progress — the pre-existing-timer
     // clear must retire the first interval before the new one starts. If it
     // didn't, both intervals tick the same element and BOTH reach the
-    // completion branch: v.pause() fires twice (the leaked-first-timer
-    // mutant), while the correct code pauses exactly once.
+    // completion branch: v.pause() fires more than once — observed 18 under
+    // the leaked-first-timer mutant — while the correct code pauses exactly once.
     fade();
     vi.advanceTimersByTime(1100); // restart fades 0.5 -> 0 in 500ms; + margin
 
@@ -3457,7 +3457,7 @@ describe('Player — sleep fade keeps volume coherent (S-ui-player-31)', () => {
     store.setVolume(0.8);
     await nextTick();
     (w.vm as unknown as { fadeOutAndPause: () => void }).fadeOutAndPause();
-    vi.advanceTimersByTime(120); // two exact fade steps ran (0.8 → 0.6)
+    vi.advanceTimersByTime(120); // two exact fade steps ran (0.8 → 0.7)
     expect(state.volume).toBeLessThan(0.8); // fade in progress on the element
     // In a real browser every programmatic v.volume write fires volumechange on
     // the element; the stub does not synthesize it, so dispatch the element-side
