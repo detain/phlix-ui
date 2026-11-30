@@ -377,6 +377,12 @@ export const DEFAULT_MESSAGES = {
     // Shortcuts help overlay (the per-row shortcut descriptions stay English —
     // they live in the shared exported `shortcuts.ts` keymap, not a component)
     keyboard: 'Keyboard',
+    // Arrow-key cap names in the shortcuts overlay (phlix-ui-player-049:
+    // shortcuts.ts resolves these message-ids, no embedded English literals)
+    arrowLeft: 'Left arrow',
+    arrowRight: 'Right arrow',
+    arrowUp: 'Up arrow',
+    arrowDown: 'Down arrow',
     // Resume prompt
     resumePlayback: 'Resume playback',
     resumeFrom: 'Resume from {time}?',

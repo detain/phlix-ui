@@ -1,9 +1,16 @@
 /**
  * Player keyboard-shortcut model — display rows, arrow mappings and the typing-target gate.
  *
+ * The arrow-cap names are a localizable contract (phlix-ui-player-049): the
+ * exported `ARROW_LABELS` map resolves the `player.arrow*` message-ids through
+ * a host-configurable translator at access time, never embedded English
+ * literals; `ARROW_LABEL_KEYS` carries the ids themselves. `tvHelpRows` derives
+ * the D-pad-only help variant (phlix-ui-player-055).
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
+import { type MessageKey, type Translate } from '../../i18n/messages';
 /** A keyboard shortcut row — display only (the matching lives in the handler). */
 export interface ShortcutRow {
     id: string;
@@ -18,9 +25,43 @@ export interface ShortcutRow {
  * range separator.
  */
 export declare const PLAYER_SHORTCUTS: ShortcutRow[];
+/**
+ * True when the host plausibly has a keyboard. Conservative: unknown
+ * environments (no `matchMedia`, e.g. SSR) answer true so the full map stays
+ * the default; a pure TV/remote surface reports false.
+ */
+export declare function hostHasKeyboardInput(): boolean;
+/**
+ * Help-overlay rows for the current host (phlix-ui-player-055). Keyboard hosts
+ * get the rows unchanged (identity — zero visual change); D-pad-only hosts get
+ * rows narrowed to the reachable caps, keyboard-only rows dropped, and one
+ * honest guidance row appended. The guidance label is an English literal by
+ * the same documented deferral that covers the shared keymap row labels.
+ */
+export declare function tvHelpRows(rows?: ShortcutRow[], hasKeyboard?: boolean): ShortcutRow[];
 /** Map an arrow key token to its icon name (for help-overlay rendering). */
 export declare const ARROW_ICONS: Record<string, string>;
-/** Accessible names for the arrow-key caps in the help overlay. */
+/**
+ * Message-ids for the arrow-key cap names in the help overlay
+ * (phlix-ui-player-049). This is the exported localizable contract: render
+ * sites resolve these ids through the active catalog (`arrowLabel` below, or a
+ * host-supplied `Translate`) instead of reading embedded English literals.
+ */
+export declare const ARROW_LABEL_KEYS: Record<string, MessageKey>;
+/** Host seam: point arrow-cap resolution at the active catalog translator. */
+export declare function configureArrowLabels(translator: Translate): void;
+/**
+ * Resolve a key-cap token to its accessible name: arrow tokens go through the
+ * `player.arrow*` message-ids; every other token echoes unchanged (`K`, `?`).
+ */
+export declare function arrowLabel(token: string, translator?: Translate): string;
+/**
+ * Accessible names for the arrow-key caps in the help overlay. Values resolve
+ * through `arrowLabel` at access time (phlix-ui-player-049) — the object keeps
+ * the `Record<string, string>` shape and the four `Arrow*` keys, so the frozen
+ * overlay render `ARROW_LABELS[k] ?? k` is byte-identical for English hosts
+ * and translated once a catalog translator is configured.
+ */
 export declare const ARROW_LABELS: Record<string, string>;
 /** Action callbacks the player wires to its transport/store. */
 export interface ShortcutActions {

@@ -10,6 +10,10 @@ import { mount } from '@vue/test-utils';
 import ShortcutsHelp from './ShortcutsHelp.vue';
 import Icon from '../Icon.vue';
 import { PLAYER_SHORTCUTS } from './shortcuts';
+import type { ShortcutRow } from './shortcuts';
+// Namespace read for the export this step adds: pre-fix the member is absent,
+// so the new pins below convict as assertions while the suite still loads.
+import * as shortcutsApi from './shortcuts';
 
 const mounted: ReturnType<typeof mount>[] = [];
 function mountHelp(open = true) {
@@ -76,5 +80,26 @@ describe('ShortcutsHelp', () => {
     expect(keys).toContain('Space');
     expect(keys).toContain('K');
     expect(keys).toContain('Enter');
+  });
+
+  it('renders the D-pad TV variant with no unreachable letters (phlix-ui-player-055)', () => {
+    const tvHelpRows = (shortcutsApi as Record<string, unknown>).tvHelpRows as (
+      rows: ShortcutRow[],
+      hasKeyboard: boolean,
+    ) => ShortcutRow[];
+    expect(tvHelpRows).toBeTypeOf('function');
+    const tvRows = tvHelpRows!(PLAYER_SHORTCUTS, false);
+    expect(tvRows.length).toBeLessThan(PLAYER_SHORTCUTS.length);
+    const w = mount(ShortcutsHelp, { props: { open: true, shortcuts: tvRows }, attachTo: document.body });
+    mounted.push(w);
+    expect(w.findAll('.shortcuts__row')).toHaveLength(tvRows.length);
+    const chips = w.findAll('.shortcuts__key').map((chip) => chip.text());
+    for (const chip of chips) {
+      expect(['Space', 'K', 'M', 'F', 'C', 'T', 'I', 'O', 'P', 'N', 'Q', '?', 'J', 'L']).not.toContain(chip);
+    }
+    expect(chips).toContain('Enter');
+    expect(w.text()).toContain('Letter shortcuts need a keyboard');
+    // arrows still render as icons + resolved labels through the frozen site
+    expect(w.findAllComponents(Icon).some((i) => String(i.props('label')) === 'Left arrow')).toBe(true);
   });
 });

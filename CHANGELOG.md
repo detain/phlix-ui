@@ -1,3 +1,33 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-player-32)
+
+### Fixed
+
+- Shortcuts-help arrow-cap labels are now a localizable message-id contract
+  (phlix-ui-player-049): `ARROW_LABELS` resolves the `player.arrowLeft`,
+  `player.arrowRight`, `player.arrowUp` and `player.arrowDown` ids through a
+  host-configurable translator at access time instead of embedding English
+  literals; `ARROW_LABEL_KEYS` carries the ids and `arrowLabel()` resolves any
+  token (non-arrow caps echo). English renders stay byte-identical, and the
+  'Skip end credits' button label / catalog alignment was verified
+  already-honest (measured, no change).
+
+### Added
+
+- TV help variant (phlix-ui-player-055): `tvHelpRows()` and
+  `hostHasKeyboardInput()` derive the D-pad-only shortcut rows, and Player.vue
+  feeds them to the frozen overlay so keyboardless hosts are never advertised
+  letters they cannot send (keyboard hosts get the rows unchanged).
+- Safe-area insets (phlix-ui-player-055): the player control overlay and the
+  scrubber ends clear `env(safe-area-inset-*)` on notched/edge-to-edge hosts;
+  env resolves to 0px everywhere else — no visual change.
+- Scrubber hit pad (phlix-ui-player-055): an invisible 10px vertical / 8px
+  horizontal overhang on the slider host element brings its interactive area to
+  >= 44px tall (TV pointer ergonomics) while the visible bar stays 24px; the
+  readout-size risk items stay honest-as-measured-absence.
+- Catalog keys `player.arrowLeft`/`arrowRight`/`arrowUp`/`arrowDown` in en and
+  all six locale mirrors (measured 831-key to 835-key; the prose size claims
+  in errors.ts/errors.test.ts/README.md rotated with them).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-player-23)
 
 ### Performance

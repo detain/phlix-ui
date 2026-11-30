@@ -97,7 +97,7 @@ import {
   applyAudioTrack,
   type TextTrackInfo,
 } from './player/captions';
-import { useKeyboardShortcuts, isRemoteRevealKey, type ShortcutActions } from './player/shortcuts';
+import { useKeyboardShortcuts, isRemoteRevealKey, tvHelpRows, type ShortcutActions } from './player/shortcuts';
 import { levelIndexForQuality, AUTO_QUALITY, ORIGINAL_QUALITY, originalVariantAvailable, topLevelIndex } from './player/quality';
 import { useSyncPlayStore, SYNC_DRIFT_THRESHOLD_SECONDS } from '../stores/useSyncPlayStore';
 import SyncPlayOverlay from './syncplay/SyncPlayOverlay.vue';
@@ -262,6 +262,9 @@ const buffering = ref(false);
 const fullscreen = ref(false);
 const scrubbing = ref(false);
 const showHelp = ref(false);
+// Help rows for the current host (phlix-ui-player-055): keyboard hosts see the
+// full map unchanged; a pointerless D-pad host never gets letters advertised.
+const helpRows = tvHelpRows();
 const theater = ref(false);
 const inPip = ref(false);
 /** Whether the browser supports Picture-in-Picture (the button hides if not). */
@@ -2429,7 +2432,7 @@ onBeforeUnmount(() => {
       <!-- SyncPlay create/join modal -->
       <SyncPlayModal v-model="showSyncPlayModal" @joined="onSyncPlayJoined" />
 
-      <ShortcutsHelp :open="showHelp" @close="showHelp = false" />
+      <ShortcutsHelp :open="showHelp" :shortcuts="helpRows" @close="showHelp = false" />
 
       <!-- On-demand subtitle search / download (Wave 3 F3) -->
       <SubtitleSearch
@@ -2661,8 +2664,10 @@ onBeforeUnmount(() => {
 .player__controls {
   position: absolute;
   z-index: 5;
-  inset-inline: var(--space-6);
-  bottom: var(--space-5);
+  /* exposed edges clear the device insets (phlix-ui-player-055) — env() is
+     0px on normal hosts, so this is a no-op outside notched/edge-to-edge ones */
+  inset-inline: calc(var(--space-6) + env(safe-area-inset-left, 0px)) calc(var(--space-6) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 

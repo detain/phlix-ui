@@ -5,11 +5,16 @@
  * @license MIT
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleShortcut, isTypingTarget, isRemoteRevealKey, PLAYER_SHORTCUTS, type ShortcutActions } from './shortcuts';
+// Namespace reads for the exports this step adds: against pre-fix sources the
+// members are absent, so every new pin below convicts as an assertion (the
+// suite still loads), not a module-link error.
+import * as shortcutsApi from './shortcuts';
+import { DEFAULT_MESSAGES, createTranslator, type Translate } from '../../i18n/messages';
 
 function actions(): Record<keyof ShortcutActions, ReturnType<typeof vi.fn>> & ShortcutActions {
   return {
@@ -227,5 +232,151 @@ describe('Player.vue wires the keydown reveal path (phlix-ui-player-009)', () =>
     const handler = /function onRemoteRevealKeydown\(e: KeyboardEvent\): void \{[\s\S]*?\n\}/.exec(src);
     expect(handler, 'onRemoteRevealKeydown handler exists').not.toBeNull();
     expect(handler?.[0]).not.toMatch(/preventDefault/);
+  });
+});
+
+describe('ARROW_LABELS message-id contract (phlix-ui-player-049)', () => {
+  afterEach(() => {
+    // never leak a configured catalog into sibling pins
+    (shortcutsApi as { configureArrowLabels?: (t: never) => void }).configureArrowLabels?.(
+      createTranslator() as never,
+    );
+  });
+
+  it('exports the message-id map for the four arrow tokens', () => {
+    const keys = (shortcutsApi as { ARROW_LABEL_KEYS?: Record<string, string> }).ARROW_LABEL_KEYS;
+    expect(keys).toBeDefined();
+    expect(keys).toEqual({
+      ArrowLeft: 'player.arrowLeft',
+      ArrowRight: 'player.arrowRight',
+      ArrowUp: 'player.arrowUp',
+      ArrowDown: 'player.arrowDown',
+    });
+  });
+
+  it('the four ids exist in the catalog with the historic English label values', () => {
+    expect(DEFAULT_MESSAGES.player.arrowLeft).toBe('Left arrow');
+    expect(DEFAULT_MESSAGES.player.arrowRight).toBe('Right arrow');
+    expect(DEFAULT_MESSAGES.player.arrowUp).toBe('Up arrow');
+    expect(DEFAULT_MESSAGES.player.arrowDown).toBe('Down arrow');
+  });
+
+  it('ARROW_LABELS keeps shape + English defaults via access-time resolution', () => {
+    expect(Object.keys(ARROW_LABELS_VIEW()).sort()).toEqual(
+      ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].sort(),
+    );
+    expect({ ...ARROW_LABELS_VIEW() }).toEqual({
+      ArrowLeft: 'Left arrow',
+      ArrowRight: 'Right arrow',
+      ArrowUp: 'Up arrow',
+      ArrowDown: 'Down arrow',
+    });
+  });
+
+  it('arrowLabel resolves arrow tokens through the ids and echoes every other cap', () => {
+    const arrowLabel = (shortcutsApi as { arrowLabel?: (token: string, t?: (k: string) => string) => string })
+      .arrowLabel;
+    expect(arrowLabel).toBeTypeOf('function');
+    expect(arrowLabel!('ArrowLeft')).toBe('Left arrow');
+    expect(arrowLabel!('K')).toBe('K');
+    expect(arrowLabel!('?')).toBe('?');
+    const de = (key: string) => (key === 'player.arrowLeft' ? 'Pfeil links' : key);
+    expect(arrowLabel!('ArrowLeft', de)).toBe('Pfeil links');
+    expect(arrowLabel!('ArrowRight', de)).toBe('player.arrowRight');
+  });
+
+  it('a configured catalog reaches the frozen overlay map (ARROW_LABELS[k] read)', () => {
+    const configure = (shortcutsApi as { configureArrowLabels?: (t: Translate) => void })
+      .configureArrowLabels;
+    expect(configure).toBeTypeOf('function');
+    const fr: Translate = (key: string) => (key === 'player.arrowUp' ? 'Flèche haut' : key) as ReturnType<Translate>;
+    configure!(fr);
+    expect(ARROW_LABELS_VIEW().ArrowUp).toBe('Flèche haut');
+    configure!(createTranslator());
+    expect(ARROW_LABELS_VIEW().ArrowUp).toBe('Up arrow');
+  });
+});
+
+/** Local view of the exported map (namespace read so the suite loads pre-fix). */
+function ARROW_LABELS_VIEW(): Record<string, string> {
+  return (shortcutsApi as { ARROW_LABELS: Record<string, string> }).ARROW_LABELS;
+}
+
+describe('tvHelpRows — D-pad help variant (phlix-ui-player-055)', () => {
+  function TV(): (rows: typeof PLAYER_SHORTCUTS, hasKeyboard: boolean) => typeof PLAYER_SHORTCUTS {
+    return (shortcutsApi as {
+      tvHelpRows: (rows: typeof PLAYER_SHORTCUTS, hasKeyboard: boolean) => typeof PLAYER_SHORTCUTS;
+    }).tvHelpRows;
+  }
+
+  it('keyboard hosts get the rows unchanged (identity)', () => {
+    expect(TV()(PLAYER_SHORTCUTS, true)).toBe(PLAYER_SHORTCUTS);
+  });
+
+  it('D-pad hosts never see keys they cannot send', () => {
+    const rows = TV()(PLAYER_SHORTCUTS, false);
+    const caps = rows.flatMap((r) => r.keys);
+    expect(caps).toEqual(expect.arrayContaining(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter']));
+    for (const cap of caps) {
+      expect(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter']).toContain(cap);
+    }
+    const playpause = rows.find((r) => r.id === 'playpause');
+    expect(playpause?.keys).toEqual(['Enter']); // Space/K stripped, row survives
+    expect(rows.find((r) => r.id === 'mute')).toBeUndefined(); // letter-only row dropped
+    const note = rows[rows.length - 1];
+    expect(note.keys).toEqual([]);
+    expect(note.label).toBe('Letter shortcuts need a keyboard');
+  });
+
+  it('host detection follows the pointer media queries (stubbed, deterministic)', () => {
+    const probe = (shortcutsApi as { hostHasKeyboardInput?: () => boolean }).hostHasKeyboardInput;
+    expect(probe).toBeTypeOf('function');
+    const original = window.matchMedia;
+    // D-pad-only TV: no fine pointer anywhere → keyboardless
+    window.matchMedia = ((media: string) =>
+      ({ matches: false, media }) as unknown as MediaQueryList);
+    try {
+      expect(probe!()).toBe(false);
+      // a host with any fine pointer (laptop/TV with remote keyboard) → true
+      window.matchMedia = ((media: string) =>
+        ({ matches: media.includes('any-pointer'), media }) as unknown as MediaQueryList);
+      expect(probe!()).toBe(true);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('Player.vue passes the derived rows to the frozen overlay', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../Player.vue'), 'utf8');
+    expect(src).toMatch(/const helpRows = tvHelpRows\(\);/);
+    expect(src).toMatch(/:shortcuts="helpRows"/);
+  });
+});
+
+describe('exposed surfaces clear device insets + scrubber hit pad (phlix-ui-player-055)', () => {
+  const playerSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../Player.vue'), 'utf8');
+  const scrubberSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Scrubber.vue'), 'utf8');
+
+  it('Player controls carry env(safe-area-inset-*) on the exposed edges', () => {
+    const controls = /\.player__controls \{([\s\S]*?)\n\}/.exec(playerSrc);
+    expect(controls, '.player__controls rule exists').not.toBeNull();
+    expect(controls?.[1]).toMatch(/inset-inline: calc\(var\(--space-6\) \+ env\(safe-area-inset-left, 0px\)\) calc\(var\(--space-6\) \+ env\(safe-area-inset-right, 0px\)\)/);
+    expect(controls?.[1]).toMatch(/bottom: calc\(var\(--space-5\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  });
+
+  it('Scrubber ends carry env(safe-area-inset-left/right)', () => {
+    const root = /\.scrubber \{([\s\S]*?)\n\}/.exec(scrubberSrc);
+    expect(root, '.scrubber rule exists').not.toBeNull();
+    expect(root?.[1]).toMatch(/padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\)/);
+  });
+
+  it('Scrubber hit pad computes >= 44px while the visible bar stays 24px', () => {
+    const height = Number(/\.scrubber \{[\s\S]*?height: (\d+)px/.exec(scrubberSrc)?.[1]);
+    const pad = /\.scrubber::before \{[\s\S]*?inset: -(\d+)px -(\d+)px/.exec(scrubberSrc);
+    expect(height, 'visible scrubber height').toBeGreaterThan(0);
+    expect(pad, '::before hit pad exists').not.toBeNull();
+    const vertical = Number(pad?.[1]);
+    expect(height + 2 * vertical).toBeGreaterThanOrEqual(44);
+    expect(height).toBe(24); // visual size preserved
   });
 });

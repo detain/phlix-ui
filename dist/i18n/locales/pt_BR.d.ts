@@ -306,6 +306,10 @@ export declare const PT_BR_MESSAGES: {
         chapterList: string;
         noChapters: string;
         keyboard: string;
+        arrowLeft: string;
+        arrowRight: string;
+        arrowUp: string;
+        arrowDown: string;
         resumePlayback: string;
         resumeFrom: string;
         resume: string;

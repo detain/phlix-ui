@@ -282,6 +282,20 @@ defineExpose({ playedRatio, previewActive });
   align-items: center;
   cursor: pointer;
   touch-action: none;
+  /* exposed ends clear the device insets (phlix-ui-player-055): env() is 0px
+     on normal hosts, so the track is unchanged there */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+/* D-pad/touch hit-pad (phlix-ui-player-055): the visible bar stays 24px, but
+   an invisible 10px vertical / 8px horizontal overhang belongs to the host
+   element, so pointer/keyboard events near the bar land on the slider.
+   Hit box = 24 + 2*10 = 44px tall (min-target rule); the horizontal overshoot
+   is safe because ratioFromEvent clamps the ratio to 0..1. */
+.scrubber::before {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+  z-index: -1; /* paint behind sibling controls so the pad never steals a click that lands on a real button */
 }
 .scrubber:focus-visible {
   outline: none;
