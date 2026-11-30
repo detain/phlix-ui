@@ -274,8 +274,10 @@ describe('useHlsTranscode', () => {
 
     // start begins the poll loop; cleanup fires before the second poll resolves.
     const startPromise = h.controller.start(fakeVideo(), 'media-1');
-    // Let the first poll cycle complete.
-    await new Promise<void>((r) => setTimeout(r, 10));
+    // Let the first poll cycle complete. 0 ms yield is all this needs: the
+    // harness injects the sleep as a recorder, so poll cycles resolve in
+    // microtasks — the 10 ms here was a wall-clock tax, not a claim (S-ui-once-042).
+    await new Promise<void>((r) => setTimeout(r, 0));
     // Abort while the poll loop is still active.
     h.controller.cleanup();
     await startPromise;

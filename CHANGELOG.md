@@ -1,3 +1,14 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-32)
+
+### Tests
+
+- phlix-ui-once-042: the timeout-budget auditor in `src/__tests__/vitest-timeout-budgets.test.ts` now sees raw wall-clock sleeps — `extractRawSleeps()` parses `new Promise((resolve) => setTimeout(resolve, N))` shapes (generics, braces, `window.`/`globalThis.` receivers, digit-separator literals; Node's `request.setTimeout(N, cb)` lookalike and commented examples cannot masquerade), comment-blanked and newline-preserving with resolver-identity backreference. Offence policy: `N > 0` without a named allowance convicts by file:line:ms. Two census floors (sites seen, zero-ms yields seen) plus a probe-floor pinning the sanctioned allowance keep the raw-sleep arm non-vacuous even if the extractor is blinded. Non-vacuity fixtures plant every spelling as pure strings — no sleeping is ever executed.
+- One sanctioned allowlist entry with teeth: `captions-jsdom-reachability.test.ts` (20 ms) pins its environment claim (`document.readyState` never advances in jsdom) and predates the finding; an in-guard arm requires every allowance to match a live site, so a stale entry convicts; the shield arm proves it stops only that exact file+ms shape.
+- Wall-clock conversions to deterministic fake-timer or 0 ms-yield idioms: `createPhlixApp.test.ts` (350 ms debounced-prefs race → `useFakeTimers` + `advanceTimersByTimeAsync(350)` across the real store persist), `useHlsTranscode.test.ts` (10 ms poll-loop wait → 0 ms yield — the harness already injects its sleep), `useSyncPlayStore.actions.test.ts` (300 ms seek coalescing wait → fake timers driving the vendored client window; the wire-count assertion is identical).
+- Suite census at landing: 31 raw-sleep sites — 1 sanctioned 20 ms probe + 30 zero-ms microtask yields; all 6 non-zero sites named by phlix-ui-once-042 are now gone or sanctioned.
+
+_Scope: three of the four non-zero sites post-date the finding's named six; the guard and the finding text predate them. Widened lock under orchestrator adjudication of dirty-allowlist halt, 4 files, 2026-11-30._
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-30)
 
 ### Tests

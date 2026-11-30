@@ -1006,17 +1006,26 @@ describe('createPhlixApp — merged config mirrored onto window.__PHLIX__ (phlix
 // conviction via the MUT-J position-swap below, disclosed in the report).
 describe('createPhlixApp — TV default reaches boot-time store hydration (phlix-ui-player-032 r1 M-1)', () => {
   it('(iv) first-visit TV boot persists the conservative atmosphere default', async () => {
-    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
-    // The boot seed writes prefs.tv (first-visit only) → the store's debounced
-    // persist flushes the WHOLE snapshot ~300ms later, including the atmosphere
-    // default the store read at CONSTRUCTION time.
-    await new Promise((r) => setTimeout(r, 350));
-    const raw = localStorage.getItem('phlix.prefs');
-    expect(raw, 'boot-time seed write should have persisted').not.toBeNull();
-    const stored = JSON.parse(raw as string) as Record<string, unknown>;
-    expect(stored.tv).toBe(true);
-    expect(stored.atmosphere).toBe(false);
-    app.unmount?.();
+    // S-ui-once-042 conversion (orchestrator-adjudicated): the 350 ms wall-clock
+    // sleep raced the store's 250 ms debounced persist; the fake clock makes the
+    // race deterministic — same intent (flush lands), same assertions, no clock
+    // dependency. Idiom copied from useTheme.serverThemes.test.ts.
+    vi.useFakeTimers();
+    try {
+      const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', defaultTv: true });
+      // The boot seed writes prefs.tv (first-visit only) → the store's debounced
+      // persist flushes the WHOLE snapshot ~300ms later, including the atmosphere
+      // default the store read at CONSTRUCTION time.
+      await vi.advanceTimersByTimeAsync(350);
+      const raw = localStorage.getItem('phlix.prefs');
+      expect(raw, 'boot-time seed write should have persisted').not.toBeNull();
+      const stored = JSON.parse(raw as string) as Record<string, unknown>;
+      expect(stored.tv).toBe(true);
+      expect(stored.atmosphere).toBe(false);
+      app.unmount?.();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

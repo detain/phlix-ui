@@ -1043,20 +1043,30 @@ describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', ()
 
     it('a repeated in-tolerance seek does not re-broadcast; a real move does', async () => {
         const store = await joinedRoom05();
-        socket().sent.length = 0;
+        // S-ui-once-042 conversion (orchestrator-adjudicated): the 300 ms
+        // wall-clock sleep waited past the client's 250 ms seek-coalescing
+        // window; the fake clock fires that window deterministically — same
+        // intent, same assertions, no clock dependency. Timers are switched
+        // AFTER the join so the join's real-clock I/O is untouched.
+        vi.useFakeTimers();
+        try {
+            socket().sent.length = 0;
 
-        store.notifyTransportCommand(BASE, 'seek', { position: 42.5 });
-        expect(socket().sent.length).toBe(1);
-        store.notifyTransportCommand(BASE, 'seek', { position: 42.5 }); // echo/repeat
-        expect(socket().sent.length).toBe(1);
-        expect(store.error).toBeNull();
-        store.notifyTransportCommand(BASE, 'seek', { position: 90 }); // genuine move
-        // The client's 250 ms seek-coalescing window queues the frame (it never
-        // swallows it) — the guard decision is observable IMMEDIATELY in the
-        // store commit: a suppressed call would leave the anchor at 42.5.
-        expect(store.currentSession!.playbackPosition).toBe(90);
-        await new Promise((r) => setTimeout(r, 300)); // past seekThrottleMs
-        expect(socket().sent.length, 'the real move reaches the wire once the coalescing window flushes').toBe(2);
+            store.notifyTransportCommand(BASE, 'seek', { position: 42.5 });
+            expect(socket().sent.length).toBe(1);
+            store.notifyTransportCommand(BASE, 'seek', { position: 42.5 }); // echo/repeat
+            expect(socket().sent.length).toBe(1);
+            expect(store.error).toBeNull();
+            store.notifyTransportCommand(BASE, 'seek', { position: 90 }); // genuine move
+            // The client's 250 ms seek-coalescing window queues the frame (it never
+            // swallows it) — the guard decision is observable IMMEDIATELY in the
+            // store commit: a suppressed call would leave the anchor at 42.5.
+            expect(store.currentSession!.playbackPosition).toBe(90);
+            await vi.advanceTimersByTimeAsync(300); // past seekThrottleMs (fake clock)
+            expect(socket().sent.length, 'the real move reaches the wire once the coalescing window flushes').toBe(2);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('swallows a delivery failure — a transport event handler must never die over it', async () => {

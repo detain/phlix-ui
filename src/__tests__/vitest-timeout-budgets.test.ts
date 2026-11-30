@@ -265,9 +265,114 @@ function allPollers(): Poller[] {
   return out;
 }
 
+/**
+ * phlix-ui-once-042 — raw wall-clock sleeps in tests.
+ *
+ * `await new Promise(r => setTimeout(r, N))` with N>0 pins a test to real
+ * elapsed time: flaky under load, slow in the suite, and it papers over the
+ * "wait until observable" question that fake timers (vi.advanceTimersByTimeAsync)
+ * or an injected-sleep harness answer deterministically. The budget/poller arms
+ * above govern DECLARED timeouts; nothing governed these. A 0 ms yield
+ * (`setTimeout(r, 0)`) is a different animal — a tick hand-off carrying no
+ * wall-clock claim — so the POLICY is "N>0 offends", and the 0 literal is
+ * whitelisted by shape. Prereq conversions (S-ui-once-07 / S-ui-once-31 era,
+ * then the two races + one yield tightened under the adjudication for this
+ * step) emptied the docket so this guard launches with a clean allowlist.
+ *
+ * Excluded by construction, each proved by the fixtures in "the detector
+ * itself" below:
+ *   - object-receiver `.setTimeout(...)` — Node's http.request API as spelled
+ *     in helpLinks.test.ts / hubHelpLinks.test.ts: the arm requires the
+ *     promise RESOLVER to be setTimeout's receiver, not some object's method;
+ *   - commented-out history — MetricsPage.apex-registration.test.ts quotes a
+ *     retired 60 ms guess inside a `//` line; block and full-line comments are
+ *     blanked first (newline-preserving, so reported lines stay true);
+ *   - this file's own string fixtures — SELF is skipped, and the skip is paid
+ *     for by `skips itself only while it executes no raw sleep of its own`.
+ */
+
+interface RawSleepSite {
+  file: string;
+  line: number;
+  ms: number;
+}
+
+/** A tolerated raw sleep. `file` + `ms` must BOTH match to shield a site, and
+ *  every entry must name the fixture that proves the arm convicts that shape
+ *  elsewhere — an allowance without a named convictor is how allowlists rot. */
+interface RawSleepAllowance {
+  file: string;
+  ms: number;
+  reason: string;
+  nonVacuityFixture: string;
+}
+
+/**
+ * The sanctioned allowlist — exactly ONE entry, an environment-pinning probe
+ * rather than a behaviour to race: `captions-jsdom-reachability.test.ts`
+ * SAMPLES whether jsdom ever advances `<video>` loading; converting it to fake
+ * timers would vacuate the claim (nothing flushes readiness under a fake
+ * clock — the real 20 ms pass IS the measurement). Sanctioned by orchestrator
+ * adjudication of the dirty-allowlist halt, 2026-11-30. Its teeth live in
+ * `lets the sanctioned allowance shield only its exact file+ms shape` below:
+ * the same shape in any other file convicts, and the entry must keep matching
+ * a live site (see `sees the sanctioned probe`).
+ */
+const RAW_SLEEP_ALLOWLIST: RawSleepAllowance[] = [
+  {
+    file: 'src/components/player/captions-jsdom-reachability.test.ts',
+    ms: 20,
+    reason:
+      'environment-pinning probe (jsdom never advances media loading) — the '
+      + '20 ms real-clock sample IS the measurement, not a race',
+    nonVacuityFixture: 'lets the sanctioned allowance shield only its exact file+ms shape',
+  },
+];
+
+/**
+ * Pure extractor: every `await new Promise(<resolver> => setTimeout(<same
+ * resolver>, N))` in `source`, with N parsed. Shape-strict on purpose — the
+ * resolver identity is a backreference, and `setTimeout` may be called bare or
+ * off `window`/`globalThis` but NEVER off an object receiver. Yields are
+ * collected at ANY N (including 0); the N>0 policy lives in the arms, keeping
+ * the parser honest about what it sees rather than what it forgives.
+ */
+function extractRawSleeps(source: string, file: string): RawSleepSite[] {
+  // Blank comment CONTENT while preserving newlines, so `line` arithmetic
+  // below stays true to the original file.
+  const stripped = source
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .split('\n')
+    .map((l) => (/^\s*\/\//.test(l) ? '' : l))
+    .join('\n');
+  const re =
+    /new\s+Promise(?:<[^>]*>)?\s*\(\s*\(?\s*([A-Za-z_$][\w$]*)\s*\)?\s*=>\s*\{?\s*(?:window\.|globalThis\.)?setTimeout\s*\(\s*\1\s*,\s*(\d[\d_]*)/g;
+  const sites: RawSleepSite[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(stripped)) !== null) {
+    sites.push({
+      file,
+      line: stripped.slice(0, m.index).split('\n').length,
+      ms: Number(m[2]!.replace(/_/g, '')),
+    });
+  }
+  return sites;
+}
+
+/** Every raw sleep in the suite, SELF skipped (its fixtures are strings). */
+function allRawSleeps(): RawSleepSite[] {
+  const out: RawSleepSite[] = [];
+  for (const file of testFiles()) {
+    if (file === SELF) continue;
+    out.push(...extractRawSleeps(readFileSync(join(repoRoot, file), 'utf8'), file));
+  }
+  return out;
+}
+
 const globals = parseGlobalBudgets(readFileSync(viteConfigPath, 'utf8'));
 const budgets = allBudgets();
 const pollers = allPollers();
+const rawSleeps = allRawSleeps();
 
 /**
  * S136 — the headroom POLICY, as opposed to the individual overrides above.
@@ -451,6 +556,64 @@ describe('S136 — vi.waitFor pollers, the class no global timeout reaches', () 
   });
 });
 
+describe('phlix-ui-once-042 — raw non-zero sleeps must convict (the budget auditor sees them)', () => {
+  const offenders = rawSleeps.filter(
+    (s) =>
+      s.ms > 0 &&
+      !RAW_SLEEP_ALLOWLIST.some((a) => a.file === s.file && a.ms === s.ms),
+  );
+
+  it('convicts every raw wall-clock sleep not on the sanctioned allowlist', () => {
+    // The docket's entire history: six wall-clock sites named by the finding,
+    // retired by the prereq conversions plus the two adjudicated race-converts
+    // and one 0-ms tightening in this step's wake. Anything NEW that sleeps on
+    // the real clock fails HERE, with file:line, before it flakes a suite.
+    expect(
+      offenders.map((s) => `${s.file}:${s.line} — raw wall-clock sleep ${s.ms} ms`),
+    ).toEqual([]);
+  });
+
+  it('sees the sanctioned probe, so an allowance cannot go stale-invisible', () => {
+    // An allowance that matches no live site is dead weight that shields the
+    // NEXT sleep planted behind a "that file is already allowed" assumption —
+    // so every entry must name a file+ms the scanner actually sees today.
+    for (const allowance of RAW_SLEEP_ALLOWLIST) {
+      expect(
+        rawSleeps.some((s) => s.file === allowance.file && s.ms === allowance.ms),
+        `allowance ${allowance.file} at ${allowance.ms} ms matches no live site`,
+      ).toBe(true);
+    }
+  });
+
+  it('keeps the detector census honest — known shapes stay visible', () => {
+    // Inventory, not a total (same doctrine as the budget inventory): a
+    // rewrite that makes raw sleeps INVISIBLE to the scanner — string
+    // indirection, a shared sleep() helper, a renamed probe file — would
+    // otherwise score a fake green on the conviction arm above. Measured at
+    // this tip: 31 visible sites — 1 sanctioned probe (ms>0) + 30 zero-ms
+    // yields; floors below leave headroom for growth but bar disappearance.
+    expect(rawSleeps.length).toBeGreaterThanOrEqual(31);
+    expect(rawSleeps.filter((s) => s.ms === 0).length).toBeGreaterThanOrEqual(30);
+    expect(
+      rawSleeps.some(
+        (s) =>
+          s.file === 'src/components/player/captions-jsdom-reachability.test.ts'
+          && s.ms === 20,
+      ),
+      'the sanctioned 20 ms probe must stay scannable',
+    ).toBe(true);
+  });
+
+  it('skips itself only while it executes no raw sleep of its own', () => {
+    // Payment for the SELF skip (the budgets/pollers precedent): this file's
+    // sleep fixtures are STRING LITERALS — a real statement can never start a
+    // line with the sleep shape here. If this file ever awaits a raw sleep on
+    // its own account, the skip starts hiding it and this reddens first.
+    const self = readFileSync(join(repoRoot, SELF), 'utf8');
+    expect(self).not.toMatch(/^ {0,8}(?:await\s+)?new Promise\s*\(/m);
+  });
+});
+
 describe('S118 — the suite must not paper over a flake with a retry', () => {
   const configSource = readFileSync(viteConfigPath, 'utf8');
 
@@ -573,5 +736,67 @@ describe('S118 — the detector itself', () => {
     expect(unset[0]!.ms === null || unset[0]!.ms < POLICY_MIN_WAITFOR_TIMEOUT).toBe(true);
     const declared = extractWaitForBudgets('await vi.waitFor(f, { timeout: 15_000 });', 'f.ts');
     expect(declared[0]!.ms).toBe(15000);
+  });
+
+  it('sees every raw-sleep spelling, and refuses the lookalikes', () => {
+    // Detector proof for phlix-ui-once-042: parenless/parenthesised resolvers,
+    // a <void> generic, a braced body with a globalThis receiver, a 0-ms
+    // yield, an underscore literal all must be SEEN; the http.request
+    // object-receiver shape, a commented-out retired sleep, and a
+    // swapped-argument setTimeout must NOT be.
+    const src = [
+      '  await new Promise((r) => setTimeout(r, 500));',
+      '  await new Promise<void>((resolve) => setTimeout(resolve, 250));',
+      '  await new Promise(r => { globalThis.setTimeout(r, 100); });',
+      '  await new Promise((r) => setTimeout(r, 0));',
+      '  await new Promise(r => setTimeout(r, 1_000));',
+      '  request.setTimeout(20_000, function (this: { destroy(): void }) {});',
+      '  // await new Promise(r => setTimeout(r, 60));',
+      '  const delay = 5; await new Promise(r => setTimeout(() => {}, delay));',
+    ].join('\n');
+    expect(extractRawSleeps(src, 'f.ts')).toEqual([
+      { file: 'f.ts', line: 1, ms: 500 },
+      { file: 'f.ts', line: 2, ms: 250 },
+      { file: 'f.ts', line: 3, ms: 100 },
+      { file: 'f.ts', line: 4, ms: 0 },
+      { file: 'f.ts', line: 5, ms: 1000 },
+    ]);
+  });
+
+  it('lets the sanctioned allowance shield only its exact file+ms shape', () => {
+    // THE teeth named by RAW_SLEEP_ALLOWLIST[0].nonVacuityFixture: the probe's
+    // exact shape (20 ms) in a FOREIGN file must survive allowlist filtering,
+    // while the probe's own file+ms is shielded. Neutralise the entry (retune
+    // file or ms) and the REAL probe convicts at the policy arm — mutation M1
+    // proves that end-to-end on the planted clone.
+    const probe = RAW_SLEEP_ALLOWLIST[0]!;
+    expect(probe.nonVacuityFixture).toBe(
+      'lets the sanctioned allowance shield only its exact file+ms shape',
+    );
+    const looksLikeProbeElsewhere = extractRawSleeps(
+      '  await new Promise((r) => setTimeout(r, 20));',
+      'src/somewhere-else.test.ts',
+    );
+    expect(looksLikeProbeElsewhere).toEqual([
+      { file: 'src/somewhere-else.test.ts', line: 1, ms: 20 },
+    ]);
+    const notAnOffender = looksLikeProbeElsewhere.filter(
+      (s) =>
+        s.ms > 0 &&
+        !RAW_SLEEP_ALLOWLIST.some((a) => a.file === s.file && a.ms === s.ms),
+    );
+    expect(notAnOffender.map((s) => `${s.file}:${s.line}`)).toEqual([
+      'src/somewhere-else.test.ts:1',
+    ]);
+    const theProbeItself = extractRawSleeps(
+      '  await new Promise((r) => setTimeout(r, 20));',
+      probe.file,
+    );
+    const shielded = theProbeItself.filter(
+      (s) =>
+        s.ms > 0 &&
+        !RAW_SLEEP_ALLOWLIST.some((a) => a.file === s.file && a.ms === s.ms),
+    );
+    expect(shielded).toEqual([]);
   });
 });
