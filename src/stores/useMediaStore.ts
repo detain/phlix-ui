@@ -44,7 +44,10 @@ interface FacetsCacheEntry {
 
 /** Cache TTL (ms). A query re-issued within this window is served from memory. */
 const CACHE_TTL = 60_000;
-/** Max cache entries — LRU eviction fires once the map grows past this. */
+/** Max cache entries — eviction fires once the map grows past this, dropping
+ *  the FIRST-INSERTED entry. The cache is FIFO, not LRU: every hit path below
+ *  reads with `cache.get` and never re-inserts, so access recency does not
+ *  protect an entry — hot pages age out in pure insertion order. */
 const CACHE_MAX = 100;
 /** Debounce for search-driven refetch (ms). */
 const SEARCH_DEBOUNCE = 250;
@@ -232,7 +235,10 @@ export const useMediaStore = defineStore('media', () => {
             .get<MediaResponse>(buildApiQuery(apiBase, params), undefined, controller.signal)
             .then((res) => {
                 cache.set(key, { items: res.items, total: res.total, ts: Date.now() });
-                // LRU eviction: cap at CACHE_MAX by deleting the oldest entry.
+                // FIFO eviction: cap at CACHE_MAX by deleting the first-inserted
+                // entry (Map iteration order). Hits never re-insert, so this is
+                // insertion-order eviction, NOT LRU — pinned by the semantics
+                // test in useMediaStore.test.ts.
                 if (cache.size > CACHE_MAX) {
                     const oldestKey = cache.keys().next().value;
                     if (oldestKey !== undefined) cache.delete(oldestKey);
@@ -525,9 +531,11 @@ export const useMediaStore = defineStore('media', () => {
         total.value = 0;
         offset.value = 0;
         error.value = null;
-        // Discard the shared ApiClient so the next fetch creates (or reuses)
-        // one in a clean state — particularly important when a new Pinia
-        // instance (test) shares the same module-level apiClient variable.
+        // Discard this instance's lazily-built ApiClient so the next fetch
+        // allocates a fresh one in a clean state. The variable lives in the
+        // defineStore setup scope (see the declaration above) — one per store
+        // instance; there is no module-level client shared across Pinia
+        // instances.
         apiClient = null;
     }
     function setSearch(v: string): void {
@@ -682,7 +690,7 @@ export const useMediaStore = defineStore('media', () => {
         setTopLevel,
         clearFilters,
         // test helpers — not for production use
-        /** Exposes the internal cache Map for testing LRU eviction. */
+        /** Exposes the internal cache Map for testing FIFO eviction semantics. */
         get cache() { return cache; },
         /** Exposes cacheKey for testing. */
         cacheKey,

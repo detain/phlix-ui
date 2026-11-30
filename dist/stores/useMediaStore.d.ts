@@ -237,7 +237,7 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
     setLibraryId: (id: string | undefined) => void;
     setTopLevel: (v: boolean) => void;
     clearFilters: () => void;
-    /** Exposes the internal cache Map for testing LRU eviction. */
+    /** Exposes the internal cache Map for testing FIFO eviction semantics. */
     readonly cache: Map<string, CacheEntry>;
     /** Exposes cacheKey for testing. */
     cacheKey: (params: LibraryQueryParams) => string;

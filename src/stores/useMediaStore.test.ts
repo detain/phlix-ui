@@ -676,7 +676,7 @@ describe('useMediaStore — setSort per-field defaults', () => {
   });
 });
 
-describe('useMediaStore — LRU cache eviction', () => {
+describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
   it('cache size stays at 100 after adding 101+ entries', async () => {
     const store = useMediaStore();
     store.limit = 3;
@@ -715,12 +715,56 @@ describe('useMediaStore — LRU cache eviction', () => {
       await store.prefetch('', { offset: i * 3 });
     }
 
-    // The first-inserted key must have been evicted (LRU: oldest removed)
+    // The first-inserted key must have been evicted (FIFO: earliest insertion removed)
     expect(store.cache.has(firstKey)).toBe(false);
 
     // The most recent entry (offset=300) should still be in cache
     const lastKey = store.cacheKey({ ...store.queryParams, offset: 300 });
     expect(store.cache.has(lastKey)).toBe(true);
+  });
+
+  it('a cache hit does NOT promote the entry — eviction is insertion-order FIFO, not LRU (S-ui-shell-09 semantics pin)', async () => {
+    // phlix-ui-shell-013: the docblock/comments used to promise LRU while the
+    // implementation is hit-blind FIFO. The two eviction tests above pass
+    // under BOTH policies (they never touch an entry between insert and
+    // evict), so they cannot tell the models apart. This test does: it
+    // accesses the oldest entry through the store's own hit path immediately
+    // before the eviction, so an LRU (delete-then-set on hit) would promote
+    // it past the cut while the real FIFO drops it anyway.
+    const store = useMediaStore();
+    store.limit = 3;
+
+    let callCount = 0;
+    fetchMock.mockImplementation((_url: string) => {
+      const i = callCount++;
+      return Promise.resolve(jsonResponse({ items: makeItems(`offset${i}`, 3), total: 303, limit: 3, offset: i * 3 }));
+    });
+
+    // Fill the cache to exactly CACHE_MAX (100) entries; offset=0 is first-inserted.
+    for (let i = 0; i < 100; i++) {
+      await store.prefetch('', { offset: i * 3 });
+    }
+    const oldestKey = store.cacheKey({ ...store.queryParams, offset: 0 });
+    const secondOldestKey = store.cacheKey({ ...store.queryParams, offset: 3 });
+    expect(store.cache.size).toBe(100);
+    expect(store.cache.has(oldestKey)).toBe(true);
+
+    // Access the oldest entry through the store's hit path (prefetch
+    // short-circuits on a fresh entry WITHOUT re-inserting) — a recency hit.
+    await store.prefetch('', { offset: 0 });
+    expect(callCount).toBe(100); // the hit never reached the network
+    expect(store.cache.has(oldestKey)).toBe(true); // ...and the entry is still there
+
+    // The 101st insert evicts exactly one entry.
+    await store.prefetch('', { offset: 300 });
+    expect(store.cache.size).toBe(100);
+
+    // FIFO law: the victim is the first-inserted key even though it was just
+    // accessed. Under true LRU the hit above would have moved it to the tail
+    // and the victim would instead be the offset=3 entry — the two asserts
+    // below fail by name on any implementation that adds re-insert-on-hit.
+    expect(store.cache.has(oldestKey)).toBe(false);
+    expect(store.cache.has(secondOldestKey)).toBe(true);
   });
 });
 
