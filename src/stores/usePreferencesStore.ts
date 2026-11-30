@@ -7,6 +7,7 @@
 
 import { defineStore } from 'pinia';
 import { ref, computed, onScopeDispose, watch } from 'vue';
+import { isSafeThemeTokenValue } from '../composables/themeTokens';
 
 /**
  * The id of the active theme.
@@ -73,6 +74,59 @@ export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
   background: 'none',
   edge: 'drop-shadow',
 };
+
+/** Closed vocabularies for the caption enum fields — the mirror image of the
+ *  option lists in `player/captions.ts` (S-ui-once-21). Membership here is the
+ *  hydration gate; kept local (not derived from the option arrays) so the
+ *  store does not import the component module. */
+const CAPTION_SIZE_VALUES: readonly string[] = ['sm', 'md', 'lg', 'xl'];
+const CAPTION_BACKGROUND_VALUES: readonly string[] = ['none', 'semi', 'solid'];
+const CAPTION_EDGE_VALUES: readonly string[] = ['none', 'drop-shadow', 'outline', 'raised'];
+
+/**
+ * Normalize a persisted `captionStyle` value (S-ui-once-21, finding
+ * phlix-ui-once-031).
+ *
+ * Hydration used to spread the parsed blob verbatim, so a hostile — or
+ * simply future-shaped — `captionStyle.textColor` reached CSS as the
+ * `--cap-color` custom property UNVALIDATED, contradicting the theming
+ * family's own hostility model (`themeTokens.ts` re-checks every token on
+ * BOTH read and apply). Each field now passes its own gate: the three enum
+ * fields by closed-vocabulary membership, the color by the token value
+ * grammar (`isSafeThemeTokenValue` — hex / rgb()/hsl() numeric functions /
+ * bare number / transparent|currentColor, full-anchored, so `url(…)`,
+ * embedded `;`/`}`, newlines and the spellings nobody enumerated all
+ * refuse). A field that fails falls back to ITS default arm — valid
+ * siblings survive byte-stable (per-field, never whole-object discard) —
+ * and a non-object payload (string / number / null / array) hydrates the
+ * full default instead of crashing boot or spreading junk keys.
+ *
+ * Scope note: the finding names the LIVE four-field struct (size /
+ * textColor / background / edge). The recommendation's "offset" has no
+ * field in the current `CaptionStyle`; the two numeric offset carriers
+ * (`subtitleOffsetSeconds` / `audioOffsetSeconds`) are separate prefs whose
+ * consumers already clamp at use time — untouched here, per the documented
+ * verbatim-hydration tolerance those readers rely on.
+ */
+function normalizeCaptionStyle(raw: unknown): CaptionStyle {
+  const style: CaptionStyle = { ...DEFAULT_CAPTION_STYLE };
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return style;
+  const src = raw as Partial<Record<keyof CaptionStyle, unknown>>;
+  if (typeof src.size === 'string' && CAPTION_SIZE_VALUES.includes(src.size)) {
+    style.size = src.size as CaptionSize;
+  }
+  const color = typeof src.textColor === 'string' ? src.textColor.trim() : '';
+  if (color !== '' && isSafeThemeTokenValue(color)) {
+    style.textColor = color;
+  }
+  if (typeof src.background === 'string' && CAPTION_BACKGROUND_VALUES.includes(src.background)) {
+    style.background = src.background as CaptionBackground;
+  }
+  if (typeof src.edge === 'string' && CAPTION_EDGE_VALUES.includes(src.edge)) {
+    style.edge = src.edge as CaptionEdge;
+  }
+  return style;
+}
 
 export interface Preferences {
   theme: ThemeName;
@@ -235,7 +289,11 @@ export function readStoredPreferences(): Preferences {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<Preferences>;
-    return { ...base, ...parsed };
+    // S-ui-once-21: every field hydrates verbatim EXCEPT captionStyle, the one
+    // whose hostile value could reach CSS verbatim ('--cap-color'). Normalize
+    // it per field (see `normalizeCaptionStyle`); `base.captionStyle` needs no
+    // re-check — the env layer only rebuilds the defaults, never a stored value.
+    return { ...base, ...parsed, captionStyle: normalizeCaptionStyle(parsed.captionStyle ?? base.captionStyle) };
   } catch {
     return base;
   }
@@ -273,9 +331,11 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
   const defaultSubtitleLang = ref<string | null>(initial.defaultSubtitleLang);
   const defaultAudioLang = ref<string | null>(initial.defaultAudioLang);
   const subtitlePreferenceSet = ref<boolean>(initial.subtitlePreferenceSet);
-  // Merge over the defaults (readStoredPreferences shallow-spreads, so a stored
-  // partial style would otherwise drop keys) AND copy so the shared
-  // DEFAULT_CAPTION_STYLE object is never mutated through the ref.
+  // Copy so the shared DEFAULT_CAPTION_STYLE object is never mutated through
+  // the ref. (Since S-ui-once-21 `readStoredPreferences` already hands back a
+  // fully-normalized CaptionStyle, so the merge-over-defaults law it encodes
+  // — valid partials keep their keys, hostile fields fall back per field —
+  // holds at both layers.)
   const captionStyle = ref<CaptionStyle>({ ...DEFAULT_CAPTION_STYLE, ...initial.captionStyle });
   const atmosphere = ref<boolean>(initial.atmosphere);
   const tv = ref<boolean>(initial.tv);

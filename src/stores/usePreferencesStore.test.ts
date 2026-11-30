@@ -8,6 +8,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia, disposePinia, type Pinia } from 'pinia';
 import { usePreferencesStore, readStoredPreferences, DEFAULT_PREFERENCES, DEFAULT_CAPTION_STYLE } from './usePreferencesStore';
+// S-ui-once-21: the emit boundary lives in the player module; its hostile-color
+// pin rides THIS file because the lane's locked scope forbids new test files
+// (cross-module assert is deliberate: the read gate and the emit gate must agree).
+import { captionStyleVars } from '../components/player/captions';
 
 function mockMatchMedia(reduce: boolean) {
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({
@@ -425,6 +429,98 @@ describe('usePreferencesStore', () => {
       const s = usePreferencesStore();
       s.captionStyle.size = 'xl'; // direct mutation of the ref object
       expect(DEFAULT_CAPTION_STYLE.size).toBe('md'); // shared default untouched
+    });
+
+    // S-ui-once-21 (finding phlix-ui-once-031): hydration used to spread the
+    // parsed blob verbatim, so a hostile/persisted captionStyle field reached
+    // CSS ('--cap-color' in captions.ts) unvalidated. The cure normalizes the
+    // four caption fields ON READ — per-field fallback to the default arm
+    // (never whole-object discard, never a boot crash), reusing the token
+    // family's grammar validator for the color — and extends the SAME refusal
+    // to the emit boundary so both gates agree for every caller.
+    describe('hostile stored captionStyle is normalized on read (S-ui-once-21)', () => {
+      const HOSTILE_DECL = 'red; --evil: x';
+      const HOSTILE_URL = 'url(https://evil.example.com/x.png)';
+      const HOSTILE_UNBALANCED = 'rgb(255, 255, 255';
+
+      it('neutralizes a declaration-injection textColor and keeps valid sibling fields', () => {
+        localStorage.setItem('phlix.prefs', JSON.stringify({
+          theme: 'midnight',
+          captionStyle: { size: 'lg', textColor: HOSTILE_DECL, background: 'solid', edge: 'outline' },
+        }));
+        const p = readStoredPreferences();
+        expect(p.captionStyle.textColor).toBe(DEFAULT_CAPTION_STYLE.textColor); // hostile → default
+        expect(p.captionStyle.size).toBe('lg'); // valid siblings byte-stable
+        expect(p.captionStyle.background).toBe('solid');
+        expect(p.captionStyle.edge).toBe('outline');
+        expect(p.theme).toBe('midnight'); // non-caption fields untouched
+      });
+
+      it('refuses url() and unbalanced-paren spellings on textColor', () => {
+        for (const evil of [HOSTILE_URL, HOSTILE_UNBALANCED]) {
+          localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: { textColor: evil } }));
+          expect(readStoredPreferences().captionStyle.textColor).toBe(DEFAULT_CAPTION_STYLE.textColor);
+        }
+      });
+
+      it('falls back per-field for hostile enum values on size/background/edge', () => {
+        localStorage.setItem('phlix.prefs', JSON.stringify({
+          captionStyle: { size: 'gigantic', background: 'rgba(0,0,0); x', edge: '3px solid blue' },
+        }));
+        const { captionStyle } = readStoredPreferences();
+        expect(captionStyle.size).toBe(DEFAULT_CAPTION_STYLE.size);
+        expect(captionStyle.background).toBe(DEFAULT_CAPTION_STYLE.background);
+        expect(captionStyle.edge).toBe(DEFAULT_CAPTION_STYLE.edge);
+      });
+
+      it('hydrates the full default (without crashing) for non-object captionStyle shapes', () => {
+        for (const junk of ['boom', 42, true, ['x'], null]) {
+          localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: junk }));
+          expect(readStoredPreferences().captionStyle).toEqual(DEFAULT_CAPTION_STYLE);
+        }
+      });
+
+      it('keeps a fully valid stored style byte-stable (no sanitizer regressions)', () => {
+        const stored = { size: 'xl', textColor: '#ffd400', background: 'solid', edge: 'outline' };
+        localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: stored }));
+        expect(readStoredPreferences().captionStyle).toEqual(stored);
+      });
+
+      it('accepts the token-grammar color values the family already blesses', () => {
+        for (const ok of ['transparent', 'currentcolor', 'rgb(255, 212, 0)']) {
+          localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: { textColor: ok } }));
+          expect(readStoredPreferences().captionStyle.textColor).toBe(ok);
+        }
+      });
+
+      it('sanitizes through store hydration too (the store ref never carries the payload)', () => {
+        localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: { size: 'lg', textColor: HOSTILE_DECL } }));
+        freshPinia();
+        const s = usePreferencesStore();
+        expect(s.captionStyle.textColor).toBe(DEFAULT_CAPTION_STYLE.textColor);
+        expect(s.captionStyle.size).toBe('lg');
+      });
+
+      it('self-heals the persisted blob on the next write after a hostile hydration', async () => {
+        vi.useFakeTimers();
+        localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: { textColor: HOSTILE_URL } }));
+        freshPinia();
+        const s = usePreferencesStore();
+        s.density = 'compact';
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.runAllTimersAsync();
+        const raw = JSON.parse(localStorage.getItem('phlix.prefs') as string);
+        expect(raw.captionStyle.textColor).toBe(DEFAULT_CAPTION_STYLE.textColor);
+      });
+
+      it('captionStyleVars (emit boundary) refuses a hostile color from ANY caller; valid colors pass', () => {
+        expect(captionStyleVars({ ...DEFAULT_CAPTION_STYLE, textColor: HOSTILE_DECL })['--cap-color'])
+          .toBe(DEFAULT_CAPTION_STYLE.textColor);
+        expect(captionStyleVars({ ...DEFAULT_CAPTION_STYLE, textColor: HOSTILE_URL })['--cap-color'])
+          .toBe(DEFAULT_CAPTION_STYLE.textColor);
+        expect(captionStyleVars({ ...DEFAULT_CAPTION_STYLE, textColor: '#66e0ff' })['--cap-color'])
+          .toBe('#66e0ff');
+      });
     });
   });
 

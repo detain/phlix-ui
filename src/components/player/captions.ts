@@ -12,6 +12,8 @@
  */
 import type { SelectOption } from '../ui/listbox';
 import { DEFAULT_MESSAGES, type MessageKey, type Translate } from '../../i18n/messages';
+import { isSafeThemeTokenValue } from '../../composables/themeTokens';
+import { DEFAULT_CAPTION_STYLE } from '../../stores/usePreferencesStore';
 import type {
   CaptionStyle,
   CaptionSize,
@@ -456,7 +458,19 @@ export function edgeShadow(edge: CaptionEdge): string {
 export function captionStyleVars(style: CaptionStyle): Record<string, string> {
   return {
     '--cap-scale': String(CAPTION_SIZE_SCALE[style.size] ?? 1),
-    '--cap-color': style.textColor,
+    // S-ui-once-21 (finding phlix-ui-once-031): the color arm was the one
+    // unguarded pass-through at this boundary — the other three fields above/
+    // below already self-neutralize for any out-of-vocabulary value (lookup
+    // `?? 1`, switch defaults). This fn is a public `player.ts` export, so a
+    // consumer-built style can arrive WITHOUT ever passing the store's
+    // hydration gate; the same token-grammar refusal the store now applies
+    // runs here too, so BOTH gates agree and hostile payloads never reach
+    // `--cap-color` from either side (mirrors applyThemeTokens' apply-time
+    // re-check in composables/themeTokens.ts).
+    '--cap-color':
+      typeof style.textColor === 'string' && isSafeThemeTokenValue(style.textColor)
+        ? style.textColor
+        : DEFAULT_CAPTION_STYLE.textColor,
     '--cap-bg': backgroundCss(style.background),
     '--cap-pad': style.background === 'none' ? '0' : '0.12em 0.42em',
     '--cap-shadow': edgeShadow(style.edge),

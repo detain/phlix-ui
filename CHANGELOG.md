@@ -1,3 +1,20 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-21)
+
+### Fixed
+
+- Stored-preference hydration is no longer a zero-validation `JSON.parse`
+  spread (finding phlix-ui-once-031): `readStoredPreferences` now
+  normalizes the persisted `captionStyle` per field before it can reach
+  CSS. The three enum fields (size / background / edge) are gated by
+  closed-vocabulary membership and the text color by the theming family's
+  own token grammar (`isSafeThemeTokenValue`), so a hostile or stale-
+  shaped value falls back to its default arm while valid siblings stay
+  byte-stable; a non-object payload hydrates the full default instead of
+  crashing boot. The `captionStyleVars` emit boundary (a public
+  `player.ts` export) received the same color refusal so both gates agree
+  for consumer-built styles too — the other three fields were already
+  self-neutralized there by their lookup/switch defaults.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-19)
 
 ### Added

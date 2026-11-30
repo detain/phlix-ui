@@ -3,21 +3,21 @@ import { t } from "./IconButton-DklI1qDM.js";
 import { a as n, c as r, n as i, o as a, r as o, s, t as c } from "./useFocusTrap-Dq-NVJWl.js";
 import { a as l, c as u, d, f, i as p, l as m, n as h, o as g, r as _, s as v, t as y, u as b } from "./useMessages-B25uZ8Y2.js";
 import { n as x, t as S } from "./Icon-55iG1rR7.js";
-import { a as C, i as w, n as T, r as E, t as D } from "./usePreferencesStore-CPsVEgRs.js";
-import { t as O } from "./useAuthStore-BosnHI0H.js";
-import { n as ee, r as te, t as ne } from "./useProfileStore-DJwZl4Lq.js";
-import { i as re, n as ie, r as ae, t as k } from "./useImageSrc-CSM61b-l.js";
-import { a as oe, i as se, n as ce, r as le } from "./usePlayerStore-DLCeV7xv.js";
-import { c as ue, i as de, r as fe, t as pe } from "./useSyncPlayStore-BhXvuUKb.js";
-import { n as me, t as he } from "./ThumbRating-D5eSM9y2.js";
-import { n as A, r as ge, t as _e } from "./useApiBase-DXTBY90j.js";
-import { a as ve, c as ye, d as be, f as xe, p as Se } from "./shortcuts-_0R4fn-o.js";
-import { t as Ce } from "./NetworkHealthIndicator-BPrfjfit.js";
-import { t as we } from "./useToastStore-C4gUSEOn.js";
-import { C as Te, E as Ee, S as De, T as Oe, _ as ke, a as Ae, b as je, c as Me, d as Ne, f as Pe, g as Fe, h as Ie, i as Le, l as Re, m as ze, n as Be, o as Ve, p as He, r as Ue, s as We, t as Ge, u as Ke, v as qe, w as Je, x as Ye, y as Xe } from "./DeviceSessionsPage-DEh-Js2V.js";
+import { C, E as w, S as T, T as E, _ as D, a as O, b as ee, c as te, d as ne, f as re, g as ie, h as ae, i as oe, l as se, m as ce, n as le, o as ue, p as de, r as fe, s as pe, t as me, u as he, v as ge, w as _e, x as ve, y as ye } from "./usePreferencesStore-DpCTZhsN.js";
+import { t as be } from "./useAuthStore-BosnHI0H.js";
+import { n as xe, r as Se, t as Ce } from "./useProfileStore-DJwZl4Lq.js";
+import { i as we, n as Te, r as Ee, t as k } from "./useImageSrc-CSM61b-l.js";
+import { a as De, i as Oe, n as ke, r as Ae } from "./usePlayerStore-02-VMJgj.js";
+import { c as je, i as Me, r as Ne, t as Pe } from "./useSyncPlayStore-BhXvuUKb.js";
+import { n as Fe, t as Ie } from "./ThumbRating-D5eSM9y2.js";
+import { n as A, r as Le, t as Re } from "./useApiBase-DXTBY90j.js";
+import { a as ze, c as Be, d as Ve, f as He, p as Ue } from "./shortcuts-_0R4fn-o.js";
+import { t as We } from "./NetworkHealthIndicator-BPrfjfit.js";
+import { t as Ge } from "./useToastStore-C4gUSEOn.js";
+import { a as Ke, i as qe, n as Je, r as Ye, t as Xe } from "./DeviceSessionsPage-DzzT6PGA.js";
 import { a as Ze, i as Qe, n as $e, r as et, t as tt } from "./Kbd-Cb_-GBGG.js";
 import { a as nt, i as rt, n as it, o as at, r as ot, t as st } from "./useLibrariesStore-B-8387ti.js";
-import { n as ct, t as lt } from "./HomeRow-YY8lzvEl.js";
+import { n as ct, t as lt } from "./HomeRow-Cz2rFGxf.js";
 import { C as ut, D as dt, E as j, O as ft, S as pt, T as mt, _ as ht, a as gt, b as _t, c as vt, d as yt, f as bt, g as xt, h as St, i as Ct, l as wt, m as Tt, n as Et, o as Dt, p as Ot, r as kt, s as At, t as jt, v as Mt, w as Nt, x as Pt, y as Ft } from "./client-DSrX78E5.js";
 import { t as It } from "./safeHref-Be5nFpx7.js";
 import { t as M } from "./EmptyState-DjfWh3kt.js";
@@ -41,9 +41,9 @@ import { t as ln } from "./Menu-DOwdlUCJ.js";
 import { t as un } from "./HelpText-B3jlK4n_.js";
 import { t as dn } from "./Input-DUSkplC0.js";
 import { t as fn } from "./Card-DRKUpszT.js";
-import { o as pn, t as mn } from "./MediaCard-DuhdRBHD.js";
-import { t as hn } from "./MediaGrid-DWBDmQux.js";
-import { t as gn } from "./MediaRow-8UDP7Als.js";
+import { o as pn, t as mn } from "./MediaCard-CJ94U3v1.js";
+import { t as hn } from "./MediaGrid-Cka5603S.js";
+import { t as gn } from "./MediaRow-BkLE6S8Y.js";
 import { n as _n, t as vn } from "./metadata-sources-smsCLgWL.js";
 import { n as yn, t as bn } from "./logs-Cfsh8OUf.js";
 import { t as xn } from "./dashboard-D3hxWlPy.js";
@@ -71,7 +71,7 @@ import { r as cr } from "./wireErrors-CcPWXnkt.js";
 import { t as lr } from "./hubHelpLinks-BNMhK6oW.js";
 import { n as ur } from "./listbox-Dr6NFVBJ.js";
 import { n as dr, t as fr } from "./debounce-BnRz-bwe.js";
-import { i as pr, n as mr, r as hr, t as gr } from "./MusicAlbumCard-BYrvA9sh.js";
+import { i as pr, n as mr, r as hr, t as gr } from "./MusicAlbumCard-CW6M0GFR.js";
 import { t as _r } from "./useMediaStore-D9WWEyxF.js";
 import { Fragment as I, Teleport as vr, Transition as yr, TransitionGroup as br, computed as L, createApp as xr, createBlock as R, createCommentVNode as z, createElementBlock as B, createElementVNode as V, createStaticVNode as Sr, createTextVNode as H, createVNode as U, defineAsyncComponent as Cr, defineComponent as W, getCurrentScope as wr, inject as Tr, nextTick as Er, normalizeClass as G, normalizeStyle as Dr, onBeforeUnmount as Or, onMounted as K, onScopeDispose as kr, onUnmounted as Ar, openBlock as q, provide as jr, readonly as Mr, ref as J, renderList as Y, renderSlot as Nr, resolveComponent as Pr, resolveDynamicComponent as Fr, toDisplayString as X, toValue as Ir, unref as Z, useId as Lr, vModelSelect as Rr, vModelText as zr, vShow as Br, watch as Q, watchEffect as Vr, withCtx as $, withDirectives as Hr, withKeys as Ur, withModifiers as Wr } from "vue";
 import { createPinia as Gr, defineStore as Kr } from "pinia";
@@ -196,7 +196,7 @@ var si = { class: "shell" }, ci = {
 }, hi = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "AppLayout",
 	setup(n) {
-		let r = C(), i = J(!1), a = J(null), { t: o } = h(), { isHidden: s } = oi(a);
+		let r = O(), i = J(!1), a = J(null), { t: o } = h(), { isHidden: s } = oi(a);
 		return (n, c) => (q(), B("div", si, [
 			V("a", ci, X(Z(o)("shell.skipToContent")), 1),
 			U(e, { enabled: Z(r).atmosphere }, null, 8, ["enabled"]),
@@ -240,7 +240,7 @@ var si = { class: "shell" }, ci = {
 }), [["__scopeId", "data-v-96192378"]]), gi = ["aria-label", "title"], _i = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "ThemeToggle",
 	setup(e) {
-		let n = C(), { t: r } = h(), i = Tr(Zr, null), a = [
+		let n = O(), { t: r } = h(), i = Tr(Zr, null), a = [
 			"nocturne",
 			"daylight",
 			"midnight"
@@ -304,7 +304,7 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 }, Oi = { class: "usermenu__name" }, ki = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "UserMenu",
 	setup(e) {
-		let t = O(), n = te(), r = $r(), i = Tr("phlixConfig", null), a = L(() => i?.routerBase ?? "/app"), s = L(() => vi(i)), { t: c } = h(), { imgSrc: l } = k(), u = J(!1), d = J(null), f = J(null), p = L(() => t.user?.username || t.user?.name || t.user?.email || c("shell.account")), m = J(!1);
+		let t = be(), n = Se(), r = $r(), i = Tr("phlixConfig", null), a = L(() => i?.routerBase ?? "/app"), s = L(() => vi(i)), { t: c } = h(), { imgSrc: l } = k(), u = J(!1), d = J(null), f = J(null), p = L(() => t.user?.username || t.user?.name || t.user?.email || c("shell.account")), m = J(!1);
 		function g(e) {
 			let t = e.trim().split(/\s+/).filter(Boolean);
 			return t.length === 0 ? "?" : t.length === 1 ? t[0].slice(0, 2).toUpperCase() : (t[0][0] + t[t.length - 1][0]).toUpperCase();
@@ -355,13 +355,13 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 				case "End": e.preventDefault(), t[t.length - 1]?.focus();
 			}
 		}
-		function ee(e) {
+		function O(e) {
 			d.value && !d.value.contains(e.target) && _();
 		}
 		return Q(u, (e) => {
-			typeof document < "u" && (e ? document.addEventListener("pointerdown", ee, !0) : document.removeEventListener("pointerdown", ee, !0));
+			typeof document < "u" && (e ? document.addEventListener("pointerdown", O, !0) : document.removeEventListener("pointerdown", O, !0));
 		}), Or(() => {
-			typeof document < "u" && document.removeEventListener("pointerdown", ee, !0);
+			typeof document < "u" && document.removeEventListener("pointerdown", O, !0);
 		}), (e, n) => (q(), B("div", {
 			ref_key: "rootEl",
 			ref: d,
@@ -489,7 +489,7 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 }, Gi = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "WhoIsWatching",
 	setup(e) {
-		let t = te(), { t: n } = h(), { imgSrc: r } = k(), i = J(null), a = J(!0);
+		let t = Se(), { t: n } = h(), { imgSrc: r } = k(), i = J(null), a = J(!0);
 		o(i, a), Q(() => t.loaded, (e) => {
 			e && Er(() => {
 				let e = i.value?.querySelectorAll(".whos__tile:not([disabled])");
@@ -555,7 +555,7 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 	__name: "MiniPlayer",
 	emits: ["expand"],
 	setup(e, { emit: t }) {
-		let { imgSrc: n } = k(), r = t, i = oe(), a = pe(), { t: o } = h(), s = J(null), c = J(null), l = Tr("resumeReporter", null), u = !1, d = me(), f = A(), p = L(() => i.current ? d.isFavorite(i.current.id) : !1);
+		let { imgSrc: n } = k(), r = t, i = De(), a = Pe(), { t: o } = h(), s = J(null), c = J(null), l = Tr("resumeReporter", null), u = !1, d = Fe(), f = A(), p = L(() => i.current ? d.isFavorite(i.current.id) : !1);
 		function m() {
 			let e = i.current?.id;
 			e && d.toggleFavorite(e, f.value);
@@ -603,7 +603,7 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 			let t = ++O, n = i.hlsMasterUrl;
 			c.value?.destroy(), c.value = null;
 			try {
-				let r = await Se(e, n, {
+				let r = await Ue(e, n, {
 					startPosition: i.position,
 					onReady: () => {
 						let e = s.value;
@@ -707,7 +707,7 @@ var yi = ["aria-label", "aria-expanded"], bi = {
 	__name: "ToastHost",
 	props: { position: { default: "bottom" } },
 	setup(e) {
-		let { t: n } = h(), r = we(), i = {
+		let { t: n } = h(), r = Ge(), i = {
 			neutral: "info",
 			success: "success",
 			warning: "alert",
@@ -838,20 +838,20 @@ function Ea(e, t = "dark") {
 function Da(e, t, n) {
 	if (typeof document > "u") return;
 	let r = document.documentElement;
-	ze(r);
+	ce(r);
 	for (let e of ba) r.style.removeProperty(e);
-	r.setAttribute("data-theme", n === null ? e.theme : n.base), r.setAttribute("data-density", e.density), t ? r.setAttribute("data-reduced-motion", "true") : r.removeAttribute("data-reduced-motion"), e.tv ? r.setAttribute("data-tv", "true") : r.removeAttribute("data-tv"), n !== null && He(r, n.tokens);
+	r.setAttribute("data-theme", n === null ? e.theme : n.base), r.setAttribute("data-density", e.density), t ? r.setAttribute("data-reduced-motion", "true") : r.removeAttribute("data-reduced-motion"), e.tv ? r.setAttribute("data-tv", "true") : r.removeAttribute("data-tv"), n !== null && de(r, n.tokens);
 	let i = e.accent ? Ea(e.accent) : null;
 	if (i) for (let [e, t] of Object.entries(i)) r.style.setProperty(e, t);
 }
 function Oa(e, t) {
-	let n = w(), r = !E();
+	let n = oe(), r = !fe();
 	e && r && (n.theme = e), t !== void 0 && r && (n.tv = t);
-	let i = n.reducedMotion === "on" || n.reducedMotion !== "off" && typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, a = De();
+	let i = n.reducedMotion === "on" || n.reducedMotion !== "off" && typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, a = T();
 	Da(n, i, a !== null && a.id === n.theme ? a : null);
 }
 function ka() {
-	let e = C(), t = Le(), n = O(), r = _e(), i = Ue();
+	let e = O(), t = qe(), n = be(), r = Re(), i = Ye();
 	return Vr(() => {
 		n.isLoggedIn && t.load(r.value);
 	}), Vr(() => {
@@ -861,7 +861,7 @@ function ka() {
 			density: e.density,
 			accent: e.accent,
 			tv: e.tv
-		}, e.effectiveReducedMotion, n), qe(e.theme) ? Ee(null) : n !== null && Ee(n);
+		}, e.effectiveReducedMotion, n), ge(e.theme) ? w(null) : n !== null && w(n);
 	}), Vr(() => {
 		n.isLoggedIn ? i.syncFromServer(r.value) : i.endSession();
 	}), Q(() => e.theme, (e) => i.queuePut(r.value, e)), e;
@@ -928,7 +928,7 @@ function za() {
 	}
 }
 function Ba() {
-	let e = oe(), t = O(), n = za(), r = null, i = 0, a = !1, o = null;
+	let e = De(), t = be(), n = za(), r = null, i = 0, a = !1, o = null;
 	async function s() {
 		if (r) return r;
 		try {
@@ -956,8 +956,8 @@ function Ba() {
 				if (!n) return;
 				await t.client.post(`/api/v1/sessions/${encodeURIComponent(n)}/progress`, {
 					media_item_id: c.id,
-					position_ticks: Math.floor(e.position * se),
-					duration_ticks: Math.floor(e.duration * se),
+					position_ticks: Math.floor(e.position * Oe),
+					duration_ticks: Math.floor(e.duration * Oe),
 					is_paused: !e.playing
 				}), i = l;
 			} catch (e) {
@@ -994,8 +994,8 @@ function Ba() {
 		try {
 			await t.client.post(`/api/v1/sessions/${encodeURIComponent(a)}/progress`, {
 				media_item_id: i.mediaId,
-				position_ticks: Math.floor(i.position * se),
-				duration_ticks: Math.floor(i.duration * se),
+				position_ticks: Math.floor(i.position * Oe),
+				duration_ticks: Math.floor(i.duration * Oe),
 				is_paused: !i.playing
 			});
 		} catch (e) {
@@ -1030,7 +1030,7 @@ var Wa = ["src", "alt"], Ga = { class: "brand-wordmark" }, Ka = {
 	__name: "PhlixApp",
 	setup(e) {
 		ka();
-		let n = Ze(), r = $r(), i = Qr(), { t: a } = h(), o = we(), s = xe(), c = L(() => i.meta?.fullBleed === !0 && s.theaterActive);
+		let n = Ze(), r = $r(), i = Qr(), { t: a } = h(), o = Ge(), s = He(), c = L(() => i.meta?.fullBleed === !0 && s.theaterActive);
 		if (Aa(), typeof window < "u") {
 			let e = () => {
 				o.warning(a("auth.sessionExpired"));
@@ -1042,7 +1042,7 @@ var Wa = ["src", "alt"], Ga = { class: "brand-wordmark" }, Ka = {
 			};
 			window.addEventListener("phlix:auth-expired", e), kr(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let l = Cr(() => import("./CommandPalette-tuANJjtf.js")), u = J(!1);
+		let l = Cr(() => import("./CommandPalette-B-jL4DkG.js")), u = J(!1);
 		Q(() => n.open, (e) => {
 			e && (u.value = !0);
 		});
@@ -1055,7 +1055,7 @@ var Wa = ["src", "alt"], Ga = { class: "brand-wordmark" }, Ka = {
 			apiBase: f?.apiBase ?? null,
 			documentOrigin: typeof window < "u" ? window.location.origin : null
 		}));
-		let p = O(), m = te(), g = L(() => vi(f));
+		let p = be(), m = Se(), g = L(() => vi(f));
 		Q(() => p.isLoggedIn && g.value, (e) => {
 			e && m.load();
 		}, { immediate: !0 });
@@ -1176,7 +1176,7 @@ var Wa = ["src", "alt"], Ga = { class: "brand-wordmark" }, Ka = {
 					onClick: r[0] ||= (e) => Z(n).openPalette()
 				}, null, 8, ["label"]),
 				U(_i),
-				Z(p).isAdmin ? (q(), R(Ce, { key: 0 })) : z("", !0),
+				Z(p).isAdmin ? (q(), R(We, { key: 0 })) : z("", !0),
 				U(ki)
 			]),
 			default: $(() => [
@@ -1277,7 +1277,7 @@ function lo() {
 	return typeof window < "u" && typeof window.location?.hostname == "string" ? window.location.hostname : "localhost";
 }
 function uo(e, t) {
-	let n = ue();
+	let n = je();
 	if (n.wsUrl !== null) {
 		let e = n.wsPath ?? "/syncplay";
 		return `${n.wsUrl}${e}/${encodeURIComponent(t)}`;
@@ -1426,70 +1426,70 @@ function zo(e) {
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-ChC5Cxgg.js")
+			component: () => import("./BrowsePage-BGtCm22i.js")
 		},
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-BPXoneck.js")
+			component: () => import("./MediaDetailPage-CPoaeyFP.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-CooPH7nG.js")
+			component: () => import("./SeasonPage-hsENOG93.js")
 		},
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-krNDyXtT.js")
+			component: () => import("./LibraryPage-De5o9fXv.js")
 		},
 		{
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-CD2siMom.js")
+			component: () => import("./PlayerPage-V56O5kGM.js")
 		},
 		{
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-86JTJNmn.js")
+			component: () => import("./LoginPage-B5Cypu2w.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-mGoJq5q3.js")
+			component: () => import("./SignupPage-C3oUONoe.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-DfDxn2Bf.js")
+			component: () => import("./ConnectPage-Cl1iTwlx.js")
 		},
 		{
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-D92_-1mk.js")
+			component: () => import("./SettingsPage-BkbTebqK.js")
 		},
 		{
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-Dp0cZj3f.js")
+			component: () => import("./ExplorePage-CiBpBrzB.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-BBaYsXos.js")
+			component: () => import("./RecommendationsPage-DsOwSh5P.js")
 		},
 		{
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-DIIc8kCk.js")
+			component: () => import("./WatchHistoryPage-vb_x679X.js")
 		},
 		{
 			path: `${t}/syncplay`,
@@ -1501,7 +1501,7 @@ function zo(e) {
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-Dq9_rFLG.js")
+			component: () => import("./MusicLibraryPage-D1RLSHQ-.js")
 		},
 		{
 			path: `${t}/parental`,
@@ -1523,7 +1523,7 @@ function zo(e) {
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-1L-Bet68.js")
+			component: () => import("./PlaylistDetailPage-ZW81E3IR.js")
 		}
 	];
 	return e.app === "hub" && n.push({
@@ -1550,8 +1550,8 @@ function Bo(e) {
 		...n
 	}), bt(n.deviceHeaders ?? {}), Ot(n.tokenStore ?? null), Oa(n.defaultTheme, n.defaultTv), Jt(n.branding?.wordmark), y(n.locale);
 	let r = p(n.messages), i = Gr();
-	if (!E()) {
-		let e = C(i);
+	if (!fe()) {
+		let e = O(i);
 		n.defaultTheme && (e.theme = n.defaultTheme), n.defaultTv !== void 0 && (e.tv = n.defaultTv);
 	}
 	let a = Yr({
@@ -1578,13 +1578,13 @@ function Bo(e) {
 	a.beforeEach(async (e) => {
 		let t = Do(e, n.requireConnection === !0, l() !== "");
 		if (t !== null) return t;
-		let r = O(i), a;
+		let r = be(i), a;
 		return e.meta?.requiresAdmin === !0 ? (await r.init(), a = Eo(e, r.isLoggedIn, r.isAdmin, o)) : r.isLoggedIn === !0 ? (r.init(), a = Eo(e, !0, !1, o)) : (await r.init(), a = Eo(e, r.isLoggedIn, r.isAdmin, o)), a === !0 ? m(e) : a;
 	}), a.afterEach((e) => {
 		Yt(Fo(e, r));
 	});
 	let h = xr(qa);
-	return h.provide("apiBase", L(() => l())), h.provide("mediaApiBase", d), h.provide("mediaDirectBase", f), h.provide("loginPath", L(() => `${n.routerBase ?? "/app"}/login`)), h.provide($e, n.commands ?? []), h.provide("phlixConfig", n), h.use(i), h.provide("auth", O(i)), h.use(a), s(h), h;
+	return h.provide("apiBase", L(() => l())), h.provide("mediaApiBase", d), h.provide("mediaDirectBase", f), h.provide("loginPath", L(() => `${n.routerBase ?? "/app"}/login`)), h.provide($e, n.commands ?? []), h.provide("phlixConfig", n), h.use(i), h.provide("auth", be(i)), h.use(a), s(h), h;
 }
 // src/components/ui/Reveal.vue
 var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
@@ -1755,7 +1755,7 @@ var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	},
 	emits: ["update:modelValue"],
 	setup(e, { emit: t }) {
-		let { t: n } = h(), r = e, i = t, a = O(), o = we(), s = J(null), c = J(!1), l = A();
+		let { t: n } = h(), r = e, i = t, a = be(), o = Ge(), s = J(null), c = J(!1), l = A();
 		function u() {
 			return new jt({ baseUrl: l.value });
 		}
@@ -2094,7 +2094,7 @@ var Ls = { class: "pis" }, Rs = { class: "pis__group" }, zs = { class: "pis__ava
 			"image/png",
 			"image/jpeg",
 			"image/webp"
-		], r = O(), i = we(), a = Tr("phlixConfig", null), { t: o } = h(), s = J(null), c = J(null), l = J(null), u = J(!1), d = J(!1);
+		], r = be(), i = Ge(), a = Tr("phlixConfig", null), { t: o } = h(), s = J(null), c = J(null), l = J(null), u = J(!1), d = J(!1);
 		function f() {
 			l.value &&= (URL.revokeObjectURL(l.value), null);
 		}
@@ -2209,7 +2209,7 @@ var Ls = { class: "pis" }, Rs = { class: "pis__group" }, zs = { class: "pis__ava
 	__name: "LibraryScanPage",
 	props: { client: {} },
 	setup(e) {
-		let t = e.client ?? Ct, n = we(), r = J([]), i = J({}), a = J(!0), o = J(null);
+		let t = e.client ?? Ct, n = Ge(), r = J([]), i = J({}), a = J(!0), o = J(null);
 		async function s() {
 			a.value = !0, o.value = null;
 			try {
@@ -2426,7 +2426,7 @@ var pc = {
 	__name: "MyServersPage",
 	props: { client: {} },
 	setup(e) {
-		let t = e.client ?? Ct, n = we(), r = O(), i = no(), a = $r(), o = Tr("phlixConfig", void 0)?.routerBase || "/app", s = J([]), c = J(!0), l = J(null), u = J(null), d = J(!1), f = J(""), p = J(!1), m = J(null);
+		let t = e.client ?? Ct, n = Ge(), r = be(), i = no(), a = $r(), o = Tr("phlixConfig", void 0)?.routerBase || "/app", s = J([]), c = J(!0), l = J(null), u = J(null), d = J(!1), f = J(""), p = J(!1), m = J(null);
 		function h() {
 			f.value = "", m.value = null, d.value = !0;
 		}
@@ -2970,7 +2970,7 @@ var pc = {
 	__name: "FederationPage",
 	props: { client: {} },
 	setup(e) {
-		let t = e.client ?? Ct, n = we(), r = Tr("phlixConfig", null), i = J([]), a = J(!0), o = J(null), s = J(""), c = J(""), l = J(""), u = J(!1);
+		let t = e.client ?? Ct, n = Ge(), r = Tr("phlixConfig", null), i = J([]), a = J(!0), o = J(null), s = J(""), c = J(""), l = J(""), u = J(!1);
 		async function d(e = !1) {
 			e && (a.value = !0), o.value = null;
 			try {
@@ -3224,7 +3224,7 @@ var pc = {
 	__name: "FederationSharesPage",
 	props: { client: {} },
 	setup(e) {
-		let t = e.client ?? Ct, n = we(), { t: r } = h(), i = Tr("phlixConfig", null), a = J("incoming"), o = J([]), s = J([]), c = J(!1), l = J(!1), u = J(null), d = J(null), f = J(/* @__PURE__ */ new Set()), p = (e) => f.value.has(e), m = J(null), g = ["incoming", "outgoing"];
+		let t = e.client ?? Ct, n = Ge(), { t: r } = h(), i = Tr("phlixConfig", null), a = J("incoming"), o = J([]), s = J([]), c = J(!1), l = J(!1), u = J(null), d = J(null), f = J(/* @__PURE__ */ new Set()), p = (e) => f.value.has(e), m = J(null), g = ["incoming", "outgoing"];
 		function _(e) {
 			m.value?.querySelectorAll("[role=\"tab\"]")[e]?.focus();
 		}
@@ -3567,7 +3567,7 @@ var pc = {
 	__name: "ManageSharesPage",
 	props: { client: {} },
 	setup(e) {
-		let t = e.client ?? Ct, n = we(), r = J([]), i = J(!0), a = J(null), { t: o } = h(), s = J(null);
+		let t = e.client ?? Ct, n = Ge(), r = J([]), i = J(!0), a = J(null), { t: o } = h(), s = J(null);
 		async function c(e = !1) {
 			e && (i.value = !0), a.value = null;
 			try {
@@ -3872,7 +3872,7 @@ var pc = {
 	__name: "RequestsPage",
 	props: { client: {} },
 	setup(e) {
-		let { imgSrc: t } = k(), n = e.client ?? Ct, r = we(), i = J([]), a = J(!0), o = J(null), s = J(!1), c = J("movie"), l = J(""), u = J(""), d = J(""), f = J(""), p = J(""), m = J(!1), h = J(""), g = J(""), _ = J("all"), v = dr((e) => {
+		let { imgSrc: t } = k(), n = e.client ?? Ct, r = Ge(), i = J([]), a = J(!0), o = J(null), s = J(!1), c = J("movie"), l = J(""), u = J(""), d = J(""), f = J(""), p = J(""), m = J(!1), h = J(""), g = J(""), _ = J("all"), v = dr((e) => {
 			g.value = e.trim().toLowerCase();
 		}, 500);
 		Q(h, (e) => v(e));
@@ -4266,7 +4266,7 @@ var pc = {
 		}, {
 			value: "readwrite",
 			label: "Read/Write"
-		}], r = e.client ?? Ct, i = new gd(r), a = new _d(r), s = new vd(r), c = we(), l = J([]), u = J([]), d = J(!0), f = J(null), { t: p } = h(), m = J(null), g = J(!1), _ = J(!1), v = J(null), y = J(null), b = J(null), x = J(null), S = J("read"), C = J(1), w = J(604800), T = J([]), E = J(!1), D = J(null), O = L(() => {
+		}], r = e.client ?? Ct, i = new gd(r), a = new _d(r), s = new vd(r), c = Ge(), l = J([]), u = J([]), d = J(!0), f = J(null), { t: p } = h(), m = J(null), g = J(!1), _ = J(!1), v = J(null), y = J(null), b = J(null), x = J(null), S = J("read"), C = J(1), w = J(604800), T = J([]), E = J(!1), D = J(null), O = L(() => {
 			let e = /* @__PURE__ */ new Map();
 			for (let t of u.value) t.serverId && e.set(t.serverId, t.serverName ?? t.serverId);
 			return e;
@@ -4314,7 +4314,7 @@ var pc = {
 				E.value = !1;
 			}
 		}
-		async function k() {
+		async function oe() {
 			if (!b.value) c.error("Select a server.");
 			else {
 				_.value = !0;
@@ -4340,7 +4340,7 @@ var pc = {
 				}
 			}
 		}
-		async function oe(e) {
+		async function se(e) {
 			try {
 				await i.revoke(e), c.success(p("invite.revoked")), await re();
 			} catch (e) {
@@ -4349,11 +4349,11 @@ var pc = {
 				m.value = null;
 			}
 		}
-		async function se() {
+		async function ce() {
 			let e = m.value;
-			e !== null && await oe(e);
+			e !== null && await se(e);
 		}
-		async function ce(e) {
+		async function le(e) {
 			if (e.url !== null) {
 				D.value = e.id;
 				try {
@@ -4365,7 +4365,7 @@ var pc = {
 				}
 			}
 		}
-		async function le() {
+		async function ue() {
 			if (v.value) {
 				y.value = "url";
 				try {
@@ -4377,7 +4377,7 @@ var pc = {
 				}
 			}
 		}
-		async function ue() {
+		async function de() {
 			let e = v.value?.token;
 			if (e) {
 				y.value = "token";
@@ -4390,33 +4390,33 @@ var pc = {
 				}
 			}
 		}
-		async function de() {
-			me(), g.value = !0, await ie();
+		async function fe() {
+			he(), g.value = !0, await ie();
 		}
-		function fe() {
-			g.value = !1, me();
+		function pe() {
+			g.value = !1, he();
 		}
-		let pe = J(null);
-		o(pe, g, { onEscape: () => (fe(), !0) });
-		function me() {
+		let me = J(null);
+		o(me, g, { onEscape: () => (pe(), !0) });
+		function he() {
 			v.value = null, y.value = null, b.value = null, x.value = null, S.value = "read", C.value = 1, w.value = 604800, T.value = [];
 		}
-		function he(e) {
+		function ge(e) {
 			e ? ae(String(e)) : (T.value = [], x.value = null);
 		}
-		function A(e) {
+		function _e(e) {
 			return O.value.get(e) ?? e;
 		}
-		function ge(e) {
+		function ve(e) {
 			return e === null ? "All libraries" : ee.value.get(e) ?? e;
 		}
-		function _e(e) {
+		function ye(e) {
 			return e === null ? "Never" : (/* @__PURE__ */ new Date(e * 1e3)).toLocaleDateString();
 		}
-		function ve(e, t) {
+		function be(e, t) {
 			return t === 0 ? `${e} / Unlimited` : `${e} / ${t}`;
 		}
-		function ye(e) {
+		function xe(e) {
 			switch (e) {
 				case "read": return "info";
 				case "readwrite": return "success";
@@ -4431,7 +4431,7 @@ var pc = {
 				variant: "solid",
 				size: "md",
 				"left-icon": "plus",
-				onClick: de
+				onClick: fe
 			}, {
 				default: $(() => [...r[7] ||= [H(" New invite ", -1)]]),
 				_: 1
@@ -4487,23 +4487,23 @@ var pc = {
 				key: e.id,
 				class: "invite-link-card"
 			}, [V("div", Cd, [V("div", wd, [
-				V("span", Td, X(A(e.server_id)), 1),
+				V("span", Td, X(_e(e.server_id)), 1),
 				r[11] ||= V("span", { class: "invite-link-card__separator" }, "›", -1),
-				V("span", Ed, X(ge(e.library_id)), 1)
+				V("span", Ed, X(ve(e.library_id)), 1)
 			]), V("div", Dd, [
-				U(P, { tone: ye(e.permission) }, {
+				U(P, { tone: xe(e.permission) }, {
 					default: $(() => [H(X(e.permission), 1)]),
 					_: 2
 				}, 1032, ["tone"]),
-				V("span", Od, X(ve(e.use_count, e.max_uses)) + " uses", 1),
+				V("span", Od, X(be(e.use_count, e.max_uses)) + " uses", 1),
 				r[12] ||= V("span", { class: "invite-link-card__divider" }, "·", -1),
-				V("span", kd, " Expires " + X(_e(e.expires_at)), 1)
+				V("span", kd, " Expires " + X(ye(e.expires_at)), 1)
 			])]), V("div", Ad, [e.url ? (q(), R(N, {
 				key: 0,
 				variant: "ghost",
 				size: "sm",
 				loading: D.value === e.id,
-				onClick: (t) => ce(e)
+				onClick: (t) => le(e)
 			}, {
 				default: $(() => [...r[13] ||= [H(" Copy URL ", -1)]]),
 				_: 1
@@ -4518,10 +4518,10 @@ var pc = {
 			(q(), R(vr, { to: "body" }, [g.value ? (q(), B("div", {
 				key: 0,
 				class: "modal-backdrop",
-				onClick: Wr(fe, ["self"])
+				onClick: Wr(pe, ["self"])
 			}, [V("div", {
 				ref_key: "createModalEl",
-				ref: pe,
+				ref: me,
 				class: "modal",
 				role: "dialog",
 				"aria-modal": "true",
@@ -4534,7 +4534,7 @@ var pc = {
 					type: "button",
 					class: "modal__close",
 					"aria-label": "Close",
-					onClick: fe
+					onClick: pe
 				}, [...r[15] ||= [V("svg", {
 					width: "20",
 					height: "20",
@@ -4555,7 +4555,7 @@ var pc = {
 						variant: "ghost",
 						size: "sm",
 						loading: y.value === "url",
-						onClick: le
+						onClick: ue
 					}, {
 						default: $(() => [...r[17] ||= [H(" Copy ", -1)]]),
 						_: 1
@@ -4567,7 +4567,7 @@ var pc = {
 						variant: "ghost",
 						size: "sm",
 						loading: y.value === "token",
-						onClick: ue
+						onClick: de
 					}, {
 						default: $(() => [...r[19] ||= [H(" Copy ", -1)]]),
 						_: 1
@@ -4582,7 +4582,7 @@ var pc = {
 						"onUpdate:modelValue": r[1] ||= (e) => b.value = e,
 						options: te.value,
 						placeholder: "Select a server",
-						onChange: he
+						onChange: ge
 					}, null, 8, ["modelValue", "options"])]),
 					V("div", Hd, [r[23] ||= V("label", {
 						class: "form-label",
@@ -4638,14 +4638,14 @@ var pc = {
 					key: 0,
 					variant: "solid",
 					size: "md",
-					onClick: fe
+					onClick: pe
 				}, {
 					default: $(() => [...r[27] ||= [H("Done", -1)]]),
 					_: 1
 				})) : (q(), B(I, { key: 1 }, [U(N, {
 					variant: "ghost",
 					size: "md",
-					onClick: fe
+					onClick: pe
 				}, {
 					default: $(() => [...r[28] ||= [H("Cancel", -1)]]),
 					_: 1
@@ -4654,7 +4654,7 @@ var pc = {
 					size: "md",
 					loading: _.value,
 					disabled: !b.value,
-					onClick: k
+					onClick: oe
 				}, {
 					default: $(() => [...r[29] ||= [H(" Create invite ", -1)]]),
 					_: 1
@@ -4668,7 +4668,7 @@ var pc = {
 				"onUpdate:open": r[6] ||= (e) => {
 					e || (m.value = null);
 				},
-				onConfirm: se
+				onConfirm: ce
 			}, null, 8, [
 				"open",
 				"message",
@@ -4696,7 +4696,7 @@ var pc = {
 		client: {}
 	},
 	setup(e) {
-		let t = e, n = t.client ?? Ct, r = O(), i = $r(), a = Tr("phlixConfig", null), { t: o } = h(), s = L(() => r.isLoggedIn), c = J(!1), l = J(!1), u = J(null), d = L(() => a?.routerBase ?? "/app"), f = L(() => ({
+		let t = e, n = t.client ?? Ct, r = be(), i = $r(), a = Tr("phlixConfig", null), { t: o } = h(), s = L(() => r.isLoggedIn), c = J(!1), l = J(!1), u = J(null), d = L(() => a?.routerBase ?? "/app"), f = L(() => ({
 			path: `${d.value}/login`,
 			query: { redirect: `${d.value}/invite/${t.token}` }
 		})), p = L(() => ({
@@ -4789,7 +4789,7 @@ var pc = {
 		artist: {}
 	},
 	setup(e) {
-		let t = e, { t: n } = h(), r = Qr(), i = A(), { imgSrc: a } = k(), o = ge(), s = L(() => {
+		let t = e, { t: n } = h(), r = Qr(), i = A(), { imgSrc: a } = k(), o = Le(), s = L(() => {
 			if (t.artist !== void 0 && t.artist !== "") return t.artist;
 			let e = r.query.artist, n = Array.isArray(e) ? e[0] : e;
 			return typeof n == "string" && n !== "" ? n : void 0;
@@ -5319,7 +5319,7 @@ var pc = {
 ], Yp = { class: "music-bar__time" }, Xp = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "MusicTracksPage",
 	setup(e) {
-		let t = J([]), n = J(!1), r = J(null), i = J(""), a = J(100), o = J(0), s = J(0), { t: c } = h(), l = A(), u = ge(), d = pr({
+		let t = J([]), n = J(!1), r = J(null), i = J(""), a = J(100), o = J(0), s = J(0), { t: c } = h(), l = A(), u = Le(), d = pr({
 			apiBase: () => l.value,
 			streamBase: () => u.value || l.value
 		});
@@ -5544,7 +5544,7 @@ var pc = {
 }, Em = { class: "sr-only" }, Dm = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "MusicPlayerPage",
 	setup(e) {
-		let { t } = h(), n = A(), r = ge(), i = pr({
+		let { t } = h(), n = A(), r = Le(), i = pr({
 			apiBase: () => n.value,
 			streamBase: () => r.value || n.value
 		});
@@ -6507,7 +6507,7 @@ var pc = {
 }, Gg = { class: "player-progress" }, Kg = { class: "progress-times" }, qg = { class: "player-controls" }, Jg = ["title"], Yg = ["aria-label"], Xg = ["title"], Zg = { class: "player-extras" }, Qg = ["aria-label"], $g = { class: "volume-control" }, e_ = ["value", "aria-label"], t_ = { class: "player-chapters" }, n_ = { class: "player-chapters__title" }, r_ = { class: "chapter-list" }, i_ = ["onClick"], a_ = { class: "chapter-index" }, o_ = { class: "chapter-title" }, s_ = { class: "chapter-duration" }, c_ = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	__name: "AudiobookPlayerPage",
 	setup(e) {
-		let t = Qr(), n = $r(), r = A(), { imgSrc: i } = k(), a = ge(), o = Tr("phlixConfig", null), { t: s } = h(), c = L(() => String(t.params.id ?? "")), l = J(null), u = J(null), d = J(!0), f = J(null);
+		let t = Qr(), n = $r(), r = A(), { imgSrc: i } = k(), a = Le(), o = Tr("phlixConfig", null), { t: s } = h(), c = L(() => String(t.params.id ?? "")), l = J(null), u = J(null), d = J(!0), f = J(null);
 		qt(() => l.value?.name);
 		let p = J(null), m = J(!1), g = J(0), _ = J(0), v = J(1), y = J(1), b = J(0), x = [
 			.5,
@@ -6540,7 +6540,7 @@ var pc = {
 					u.value && (b.value = u.value.current_chapter_index ?? 0);
 				} catch (e) {
 					let t = null;
-					e instanceof ut && ((e.status === 403 || e.status === 429) && (t = de(e.body, o?.locale)), t ??= fe(e, o?.locale)), f.value = t ?? s("player.audiobookLoadFailed"), l.value = null;
+					e instanceof ut && ((e.status === 403 || e.status === 429) && (t = Me(e.body, o?.locale)), t ??= Ne(e, o?.locale)), f.value = t ?? s("player.audiobookLoadFailed"), l.value = null;
 				} finally {
 					d.value = !1;
 				}
@@ -6626,23 +6626,23 @@ var pc = {
 			let e = (x.indexOf(y.value) + 1) % x.length;
 			y.value = x[e], p.value && (p.value.playbackRate = y.value);
 		}
-		function pe(e) {
+		function de(e) {
 			if (!l.value?.chapters?.[e]) return;
 			let t = l.value.chapters[e];
 			b.value = e, p.value && (p.value.currentTime = t.start_ms / 1e3);
 		}
-		function me() {
+		function fe() {
 			l.value ? n.push({
 				name: "audiobook-detail",
 				params: { id: l.value.id }
 			}) : n.push({ name: "audiobooks" });
 		}
-		function he(e) {
+		function pe(e) {
 			if (!isFinite(e) || e < 0) return "0:00";
 			let t = Math.floor(e / 3600), n = Math.floor(e % 3600 / 60), r = Math.floor(e % 60);
 			return t > 0 ? `${t}:${n.toString().padStart(2, "0")}:${r.toString().padStart(2, "0")}` : `${n}:${r.toString().padStart(2, "0")}`;
 		}
-		let _e = L(() => l.value?.chapters?.length ? l.value.chapters[b.value] ?? null : null), ve = L(() => (l.value?.chapters ?? []).map((e) => ({
+		let me = L(() => l.value?.chapters?.length ? l.value.chapters[b.value] ?? null : null), he = L(() => (l.value?.chapters ?? []).map((e) => ({
 			start: e.start_ms / 1e3,
 			end: e.end_ms / 1e3,
 			title: e.title || void 0
@@ -6661,7 +6661,7 @@ var pc = {
 			V("header", Ag, [V("button", {
 				type: "button",
 				class: "player-header__back",
-				onClick: me
+				onClick: fe
 			}, [U(S, { name: "arrow-left" }), V("span", null, X(Z(s)("player.backToAudiobook")), 1)]), V("div", jg, X(l.value?.name ?? ""), 1)]),
 			d.value ? (q(), B("div", Mg, [U(F, { class: "player-loading__cover" }), V("div", Ng, [U(F, { class: "player-loading__title" }), U(F, { class: "player-loading__author" })])])) : f.value ? (q(), B("div", Pg, [U(S, {
 				name: "alert-circle",
@@ -6679,19 +6679,19 @@ var pc = {
 				V("div", Vg, [
 					V("h1", Hg, X(l.value.name), 1),
 					l.value.metadata?.author ? (q(), B("p", Ug, X(Z(s)("player.byAuthor", { author: l.value.metadata.author })), 1)) : z("", !0),
-					_e.value ? (q(), B("p", Wg, X(_e.value.title || Z(s)("player.chapterNumber", { number: b.value + 1 })), 1)) : z("", !0)
+					me.value ? (q(), B("p", Wg, X(me.value.title || Z(s)("player.chapterNumber", { number: b.value + 1 })), 1)) : z("", !0)
 				]),
-				V("div", Gg, [U(ye, {
+				V("div", Gg, [U(Be, {
 					class: "player-progress__scrubber",
 					position: g.value,
 					duration: _.value,
-					chapters: ve.value,
+					chapters: he.value,
 					onSeek: ce
 				}, null, 8, [
 					"position",
 					"duration",
 					"chapters"
-				]), V("div", Kg, [V("span", null, X(he(g.value)), 1), V("span", null, X(he(_.value)), 1)])]),
+				]), V("div", Kg, [V("span", null, X(pe(g.value)), 1), V("span", null, X(pe(_.value)), 1)])]),
 				V("div", qg, [
 					V("button", {
 						type: "button",
@@ -6742,11 +6742,11 @@ var pc = {
 				key: e.index,
 				type: "button",
 				class: G(["chapter-item", { "is-active": t === b.value }]),
-				onClick: (e) => pe(t)
+				onClick: (e) => de(t)
 			}, [
 				V("span", a_, X(t + 1), 1),
 				V("span", o_, X(e.title || Z(s)("player.chapterNumber", { number: t + 1 })), 1),
-				V("span", s_, X(he((e.end_ms - e.start_ms) / 1e3)), 1)
+				V("span", s_, X(pe((e.end_ms - e.start_ms) / 1e3)), 1)
 			], 10, i_))), 128))])])])])) : z("", !0)
 		]));
 	}
@@ -7131,7 +7131,7 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 			p.value = !0;
 		}
 		function ne(e) {
-			e.ctrlKey || e.metaKey || e.altKey || ve(e.target) || i() > 0 || e.defaultPrevented || (e.key === "ArrowLeft" && _.value ? T() : e.key === "ArrowRight" && v.value ? E() : e.key === "Escape" && h.value ? O() : (e.key === "z" || e.key === "Z") && D());
+			e.ctrlKey || e.metaKey || e.altKey || ze(e.target) || i() > 0 || e.defaultPrevented || (e.key === "ArrowLeft" && _.value ? T() : e.key === "ArrowRight" && v.value ? E() : e.key === "Escape" && h.value ? O() : (e.key === "z" || e.key === "Z") && D());
 		}
 		return K(() => {
 			w(), window.addEventListener("keydown", ne);
@@ -7361,7 +7361,7 @@ var f_ = { class: "photo-albums-page" }, p_ = { class: "page-header" }, m_ = { c
 			return n === "button" || n === "a" || t.getAttribute?.("role") === "button";
 		}
 		function se(e) {
-			if (!(e.ctrlKey || e.metaKey || e.altKey) && !ve(e.target) && !(i() > 0) && !e.defaultPrevented) switch (e.key) {
+			if (!(e.ctrlKey || e.metaKey || e.altKey) && !ze(e.target) && !(i() > 0) && !e.defaultPrevented) switch (e.key) {
 				case "ArrowLeft":
 					ee();
 					break;
@@ -7658,7 +7658,7 @@ function Bv(e = {}) {
 		return null;
 	}
 	function u(t) {
-		if (!Ir(e.enabled ?? !1) || t.defaultPrevented || t.ctrlKey || t.metaKey || t.altKey || ve(t.target)) return;
+		if (!Ir(e.enabled ?? !1) || t.defaultPrevented || t.ctrlKey || t.metaKey || t.altKey || ze(t.target)) return;
 		let n = document.activeElement?.closest("[data-focus-trap]") ?? t.target?.closest?.("[data-focus-trap]"), r = l(t.key);
 		r && s(r, n) && t.preventDefault();
 	}
@@ -13205,7 +13205,7 @@ var Hv = {
 	it: Gv,
 	pt_BR: Kv,
 	ja: qv
-}, Yv = Cr(() => import("./MediaDetail-CEJdIk_r.js").then((e) => e.n)), Xv = Cr(() => import("./MetadataMatchModal-OzTobYon.js").then((e) => e.n)), Zv = Cr(() => import("./FilterBar-ByF8kGL2.js").then((e) => e.n)), Qv = Cr(() => import("./SearchPage-mi9uoFxB.js"));
-export { ne as ACTIVE_PROFILE_KEY, bn as ALL_LOGS, nf as AcceptInvitePage, In as AdminBackupApi, Ln as AdminCastApi, Vn as AdminCollectionsApi, xn as AdminDashboardApi, Rn as AdminDlnaServerApi, Hn as AdminHistoryApi, rr as AdminHubDashboardApi, Fn as AdminIntegrationsApi, Kn as AdminLibrariesApi, Bn as AdminLiveTvApi, yn as AdminLogsApi, nr as AdminMaintenanceApi, vn as AdminMetadataSourcesApi, $n as AdminPluginsApi, zn as AdminRemoteAccessApi, Pn as AdminServicesApi, qn as AdminSettingsApi, Un as AdminSyncPlayApi, An as AdminUsersApi, Nn as AdminWebhooksApi, jt as ApiClient, ut as ApiError, e as AppBackdrop, hi as AppLayout, Dg as AudiobookDetailPage, c_ as AudiobookPlayerPage, Zh as AudiobooksPage, Ve as BUILT_IN_THEME_IDS, P as Badge, ph as BookDetailPage, jh as BookReaderPage, Km as BooksPage, N as Button, Gt as CONNECTION_API_BASE_KEY, Vt as CONNECTION_CONFIRMED_ORIGIN_KEY, Za as CURRENT_SERVER_ID_KEY, Qa as CURRENT_SERVER_NAME_KEY, fn as Card, $t as Chip, tn as Combobox, rn as ConfirmDialog, Tt as CookieTokenStore, D as DEFAULT_CAPTION_STYLE, _ as DEFAULT_MESSAGES, T as DEFAULT_PREFERENCES, En as DEFAULT_THROTTLE_BPS, Wv as DE_MESSAGES, Ge as DeviceSessionsPage, ht as ERROR_MESSAGES, Mt as ERROR_TITLES, Hv as ES_MESSAGES, M as EmptyState, We as FOCUS_RING_MIN_CONTRAST, Uv as FR_MESSAGES, Jl as FederationPage, gu as FederationSharesPage, Zv as FilterBar, Ft as GENERIC_ERROR_MESSAGE, ro as HUB_SYNC_PLAY_PORT, Jo as HelpPopover, un as HelpText, Gv as IT_MESSAGES, S as Icon, t as IconButton, dn as Input, qd as InviteLinksPage, qv as JA_MESSAGES, tt as Kbd, Wn as LIBRARY_TYPES, Jv as LOCALE_MESSAGES, oc as LibraryScanPage, St as LocalStorageTokenStore, or as LoginForm, er as MAINTENANCE_ENDPOINTS, tr as MAINTENANCE_TASK_NAMES, Me as MAX_EXTENDS_DEPTH, Oo as MCP_TOKENS_ROUTE_NAME, ko as MCP_TOKENS_ROUTE_PATH, Et as MUSIC_PAGE_SIZE, Eu as ManageSharesPage, mn as MediaCard, Yv as MediaDetail, hn as MediaGrid, lt as MediaHomeRow, gn as MediaRow, ln as Menu, Xv as MetadataMatchModal, nn as Modal, wf as MusicAlbumPage, dp as MusicArtistPage, Uf as MusicArtistsPage, Dm as MusicPlayerPage, Xp as MusicTracksPage, Ec as MyServersPage, Nt as NetworkError, Zn as PLUGIN_SECRET_MASK, g as PLURAL_CATEGORIES, On as PROFILE_LAST_ERROR_CODE, wn as PROFILE_LAST_ERROR_TEXT, Kv as PT_BR_MESSAGES, sn as PageHint, Ho as PageTransition, qa as PhlixApp, W_ as PhotoAlbumPage, k_ as PhotoAlbumsPage, Ov as PhotoSlideshowPage, pv as PhotoViewPage, Js as ProfileImageSettings, Sn as RATING_LABELS, Dn as RATING_MAX, kn as RATING_OPTIONS, fr as REQUEST_SEARCH_DEBOUNCE_MS, ce as RESUME_MAX_RATIO, le as RESUME_MIN_SECONDS, Re as RING_GROUND_KEYS, Zo as RatingBadge, hd as RequestsPage, Vo as Reveal, Gn as SCAN_JOB_TYPES, Jn as SETTINGS_SECRET_MASK, rt as SORT_TITLE_ARTICLES, jn as SUBSCRIBABLE_EVENTS, Qv as SearchPage, Be as SecuritySettingsPage, en as Select, Nl as ServerDetailPage, Bu as SharedWithMePage, ai as Sheet, sr as SignupForm, F as Skeleton, Zt as Slider, _n as SourcePriorityEditor, on as Spinner, Qt as Switch, be as SyncPlayControls, Ke as THEME_CACHE_KEY, Ne as THEME_TOKEN_ALLOWLIST, Cn as THROTTLE_BPS_LEVELS, Tn as THROTTLE_BPS_OPTIONS, kt as TMDB_UNCONFIGURED_CODE, cn as Tabs, he as ThumbRating, mt as TimeoutError, ua as ToastHost, an as Tooltip, es as UserRatingPicker, Mn as WEBHOOK_EVENT_CATEGORIES, ee as activeProfileStorageKey, Pe as activeThemeStyle, Is as adminMenu, Oa as applyStoredThemeEarly, He as applyThemeTokens, Fv as bestCandidate, kv as bindMediaStoreToRouter, Ns as buildAdminRoutes, Fs as buildHubAdminRoutes, uo as buildHubRelayUrl, ar as buildMediaQuery, ir as buildMediaUrl, Ps as buildServerAdminRoutes, ze as clearThemeTokens, bo as closeHubRelayConnection, Os as commonAdminPages, nt as compareByStrippedTitle, Ie as compositedContrastOver, Bo as createPhlixApp, p as createTranslator, dr as debounce, Ea as deriveAccentVars, j as errMessage, _t as errorCodeMessage, Pt as errorCodeTitle, it as fetchLibraries, Ae as fetchThemes, Fe as focusRingLawViolation, n as focusable, a as focusableRegistry, Xt as formatPageTitle, et as fuzzyScore, At as getApi, vt as getDefaultApiHeaders, xo as getHubRelaySocket, E as hasStoredPreferences, As as hubAdminPages, s as installFocusable, Ut as isAllowedBase, ke as isAllowedThemeToken, qe as isBuiltInThemeId, dt as isOffline, zt as isPlaintextPublic, v as isPluralTemplate, Lt as isPrivateHost, pt as isRegisteredErrorCode, ie as isRewritableImagePath, Xe as isSafeThemeTokenValue, wt as isTmdbUnconfigured, Qe as matchCommand, Ao as mcpTokensMenuItem, l as mergeMessages, Ht as normalizeBase, je as normalizeServerTheme, _o as openHubRelayConnection, Wt as originOf, co as parsePendingCommandFrame, Ye as parseThemeColor, Xa as phlixUiVersion, Qn as pluginErrorCode, Xn as pluginValidationErrors, u as plural, m as pluralCategory, b as pluralCount, d as pluralize, Rt as probeServer, De as readCachedTheme, w as readStoredPreferences, Av as rectCenter, yt as resetCookieSessionProbe, ae as resolveImageSrc, re as resolveImageSrcset, Te as resolveThemeBase, Je as resolveThemeTokens, xt as resolveTokenStoreMode, It as safeHref, Oe as sanitizeThemeTokens, f as selectPluralTemplate, ks as serverAdminPages, Jt as setAppName, bt as setDefaultApiHeaders, Ot as setDefaultTokenStore, Yt as setPageTitle, ot as sortLibraries, at as stripLeadingArticle, _e as useApiBase, O as useAuthStore, Aa as useCommandPaletteHotkey, Ze as useCommandStore, Bt as useConnectionStore, o as useFocusTrap, k as useImageSrc, st as useLibrariesStore, A as useMediaApiBase, _r as useMediaStore, h as useMessages, Vv as useOnline, qt as usePageTitle, oe as usePlayerStore, Fa as usePreconnect, C as usePreferencesStore, pn as usePrefetch, te as useProfileStore, Ba as useResumeReporter, ct as useResumeSync, no as useServerStore, Yn as useSettingsPrefsStore, Bv as useSpatialNav, ka as useTheme, Le as useThemesStore, we as useToastStore, me as useUserItemDataStore, Kt as withScheme, Ee as writeCachedTheme };
+}, Yv = Cr(() => import("./MediaDetail-Cra8tV4z.js").then((e) => e.n)), Xv = Cr(() => import("./MetadataMatchModal-OzTobYon.js").then((e) => e.n)), Zv = Cr(() => import("./FilterBar-DQH-cPBP.js").then((e) => e.n)), Qv = Cr(() => import("./SearchPage-p2yaZpqH.js"));
+export { Ce as ACTIVE_PROFILE_KEY, bn as ALL_LOGS, nf as AcceptInvitePage, In as AdminBackupApi, Ln as AdminCastApi, Vn as AdminCollectionsApi, xn as AdminDashboardApi, Rn as AdminDlnaServerApi, Hn as AdminHistoryApi, rr as AdminHubDashboardApi, Fn as AdminIntegrationsApi, Kn as AdminLibrariesApi, Bn as AdminLiveTvApi, yn as AdminLogsApi, nr as AdminMaintenanceApi, vn as AdminMetadataSourcesApi, $n as AdminPluginsApi, zn as AdminRemoteAccessApi, Pn as AdminServicesApi, qn as AdminSettingsApi, Un as AdminSyncPlayApi, An as AdminUsersApi, Nn as AdminWebhooksApi, jt as ApiClient, ut as ApiError, e as AppBackdrop, hi as AppLayout, Dg as AudiobookDetailPage, c_ as AudiobookPlayerPage, Zh as AudiobooksPage, ue as BUILT_IN_THEME_IDS, P as Badge, ph as BookDetailPage, jh as BookReaderPage, Km as BooksPage, N as Button, Gt as CONNECTION_API_BASE_KEY, Vt as CONNECTION_CONFIRMED_ORIGIN_KEY, Za as CURRENT_SERVER_ID_KEY, Qa as CURRENT_SERVER_NAME_KEY, fn as Card, $t as Chip, tn as Combobox, rn as ConfirmDialog, Tt as CookieTokenStore, me as DEFAULT_CAPTION_STYLE, _ as DEFAULT_MESSAGES, le as DEFAULT_PREFERENCES, En as DEFAULT_THROTTLE_BPS, Wv as DE_MESSAGES, Xe as DeviceSessionsPage, ht as ERROR_MESSAGES, Mt as ERROR_TITLES, Hv as ES_MESSAGES, M as EmptyState, pe as FOCUS_RING_MIN_CONTRAST, Uv as FR_MESSAGES, Jl as FederationPage, gu as FederationSharesPage, Zv as FilterBar, Ft as GENERIC_ERROR_MESSAGE, ro as HUB_SYNC_PLAY_PORT, Jo as HelpPopover, un as HelpText, Gv as IT_MESSAGES, S as Icon, t as IconButton, dn as Input, qd as InviteLinksPage, qv as JA_MESSAGES, tt as Kbd, Wn as LIBRARY_TYPES, Jv as LOCALE_MESSAGES, oc as LibraryScanPage, St as LocalStorageTokenStore, or as LoginForm, er as MAINTENANCE_ENDPOINTS, tr as MAINTENANCE_TASK_NAMES, te as MAX_EXTENDS_DEPTH, Oo as MCP_TOKENS_ROUTE_NAME, ko as MCP_TOKENS_ROUTE_PATH, Et as MUSIC_PAGE_SIZE, Eu as ManageSharesPage, mn as MediaCard, Yv as MediaDetail, hn as MediaGrid, lt as MediaHomeRow, gn as MediaRow, ln as Menu, Xv as MetadataMatchModal, nn as Modal, wf as MusicAlbumPage, dp as MusicArtistPage, Uf as MusicArtistsPage, Dm as MusicPlayerPage, Xp as MusicTracksPage, Ec as MyServersPage, Nt as NetworkError, Zn as PLUGIN_SECRET_MASK, g as PLURAL_CATEGORIES, On as PROFILE_LAST_ERROR_CODE, wn as PROFILE_LAST_ERROR_TEXT, Kv as PT_BR_MESSAGES, sn as PageHint, Ho as PageTransition, qa as PhlixApp, W_ as PhotoAlbumPage, k_ as PhotoAlbumsPage, Ov as PhotoSlideshowPage, pv as PhotoViewPage, Js as ProfileImageSettings, Sn as RATING_LABELS, Dn as RATING_MAX, kn as RATING_OPTIONS, fr as REQUEST_SEARCH_DEBOUNCE_MS, ke as RESUME_MAX_RATIO, Ae as RESUME_MIN_SECONDS, se as RING_GROUND_KEYS, Zo as RatingBadge, hd as RequestsPage, Vo as Reveal, Gn as SCAN_JOB_TYPES, Jn as SETTINGS_SECRET_MASK, rt as SORT_TITLE_ARTICLES, jn as SUBSCRIBABLE_EVENTS, Qv as SearchPage, Je as SecuritySettingsPage, en as Select, Nl as ServerDetailPage, Bu as SharedWithMePage, ai as Sheet, sr as SignupForm, F as Skeleton, Zt as Slider, _n as SourcePriorityEditor, on as Spinner, Qt as Switch, Ve as SyncPlayControls, he as THEME_CACHE_KEY, ne as THEME_TOKEN_ALLOWLIST, Cn as THROTTLE_BPS_LEVELS, Tn as THROTTLE_BPS_OPTIONS, kt as TMDB_UNCONFIGURED_CODE, cn as Tabs, Ie as ThumbRating, mt as TimeoutError, ua as ToastHost, an as Tooltip, es as UserRatingPicker, Mn as WEBHOOK_EVENT_CATEGORIES, xe as activeProfileStorageKey, re as activeThemeStyle, Is as adminMenu, Oa as applyStoredThemeEarly, de as applyThemeTokens, Fv as bestCandidate, kv as bindMediaStoreToRouter, Ns as buildAdminRoutes, Fs as buildHubAdminRoutes, uo as buildHubRelayUrl, ar as buildMediaQuery, ir as buildMediaUrl, Ps as buildServerAdminRoutes, ce as clearThemeTokens, bo as closeHubRelayConnection, Os as commonAdminPages, nt as compareByStrippedTitle, ae as compositedContrastOver, Bo as createPhlixApp, p as createTranslator, dr as debounce, Ea as deriveAccentVars, j as errMessage, _t as errorCodeMessage, Pt as errorCodeTitle, it as fetchLibraries, Ke as fetchThemes, ie as focusRingLawViolation, n as focusable, a as focusableRegistry, Xt as formatPageTitle, et as fuzzyScore, At as getApi, vt as getDefaultApiHeaders, xo as getHubRelaySocket, fe as hasStoredPreferences, As as hubAdminPages, s as installFocusable, Ut as isAllowedBase, D as isAllowedThemeToken, ge as isBuiltInThemeId, dt as isOffline, zt as isPlaintextPublic, v as isPluralTemplate, Lt as isPrivateHost, pt as isRegisteredErrorCode, Te as isRewritableImagePath, ye as isSafeThemeTokenValue, wt as isTmdbUnconfigured, Qe as matchCommand, Ao as mcpTokensMenuItem, l as mergeMessages, Ht as normalizeBase, ee as normalizeServerTheme, _o as openHubRelayConnection, Wt as originOf, co as parsePendingCommandFrame, ve as parseThemeColor, Xa as phlixUiVersion, Qn as pluginErrorCode, Xn as pluginValidationErrors, u as plural, m as pluralCategory, b as pluralCount, d as pluralize, Rt as probeServer, T as readCachedTheme, oe as readStoredPreferences, Av as rectCenter, yt as resetCookieSessionProbe, Ee as resolveImageSrc, we as resolveImageSrcset, C as resolveThemeBase, _e as resolveThemeTokens, xt as resolveTokenStoreMode, It as safeHref, E as sanitizeThemeTokens, f as selectPluralTemplate, ks as serverAdminPages, Jt as setAppName, bt as setDefaultApiHeaders, Ot as setDefaultTokenStore, Yt as setPageTitle, ot as sortLibraries, at as stripLeadingArticle, Re as useApiBase, be as useAuthStore, Aa as useCommandPaletteHotkey, Ze as useCommandStore, Bt as useConnectionStore, o as useFocusTrap, k as useImageSrc, st as useLibrariesStore, A as useMediaApiBase, _r as useMediaStore, h as useMessages, Vv as useOnline, qt as usePageTitle, De as usePlayerStore, Fa as usePreconnect, O as usePreferencesStore, pn as usePrefetch, Se as useProfileStore, Ba as useResumeReporter, ct as useResumeSync, no as useServerStore, Yn as useSettingsPrefsStore, Bv as useSpatialNav, ka as useTheme, qe as useThemesStore, Ge as useToastStore, Fe as useUserItemDataStore, Kt as withScheme, w as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map
