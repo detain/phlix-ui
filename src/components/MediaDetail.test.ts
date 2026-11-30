@@ -1491,3 +1491,104 @@ describe('MediaDetail — design-026 catalog routing (S-ui-design-22b)', () => {
     w.unmount();
   });
 });
+
+// S-ui-once-17 / phlix-ui-once-021 — the detail hero now consults the server
+// trailer endpoint (GET /api/v1/media/{id}/trailers) on demand, but ONLY for
+// rows without the inline trailer_url field. These pins hold the three laws
+// of the cure: inline priority (zero requests on inline rows), server surfacing
+// (no-inline rows light the button from the endpoint), and graceful absence
+// (failures and unplayable file:// rows never change the page).
+describe('MediaDetail — server-resolved trailers (S-ui-once-17)', () => {
+  /** One wire-shaped row from the server's Trailer::toArray() (snake_case). */
+  function trailerRow(over: Partial<{ url: string; source: string; is_local: boolean }> = {}) {
+    return {
+      id: 't1',
+      media_item_id: 'm1',
+      title: 'Official Trailer',
+      source: 'tmdb',
+      url: 'https://www.youtube.com/watch?v=srv1',
+      duration: 0,
+      quality: 0,
+      is_local: false,
+      file_path: '',
+      ...over,
+    };
+  }
+
+  it('an inline trailer_url row makes ZERO trailer requests and keeps the exact old fallback', async () => {
+    const trailers = vi
+      .spyOn(ApiClient.prototype, 'getTrailers')
+      .mockResolvedValue({ trailers: [trailerRow()], count: 1 });
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const w = mount(MediaDetail, {
+      props: { item: media({ trailer_url: 'https://vimeo.com/12345', trailer_site: 'Vimeo', trailer_key: null }) },
+      // Host-provide gate: inside createPhlixApp 'apiBase' is always provided;
+      // provide it so the inline-priority law (not an unconfigured host) is
+      // what suppresses the request.
+      global: { provide: { apiBase: 'https://media.test' } },
+    });
+    await flushPromises();
+    expect(w.find('.media-detail__trailer-btn').exists()).toBe(true);
+    expect(trailers).not.toHaveBeenCalled();
+    await w.find('.media-detail__trailer-btn').trigger('click');
+    // Inline sink behavior byte-identical to the pre-cure tests above.
+    expect(openSpy).toHaveBeenCalledWith('https://vimeo.com/12345', '_blank', 'noopener,noreferrer');
+    expect(document.querySelector('.media-detail__trailer-iframe')).toBeNull();
+    openSpy.mockRestore();
+    trailers.mockRestore();
+    w.unmount();
+  });
+
+  it('a row without trailer_url fetches on render and the button opens the server URL', async () => {
+    const trailers = vi
+      .spyOn(ApiClient.prototype, 'getTrailers')
+      .mockResolvedValue({ trailers: [trailerRow()], count: 1 });
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const w = mount(MediaDetail, {
+      props: { item: media({ trailer_url: null }) },
+      global: { provide: { apiBase: 'https://media.test' } },
+    });
+    expect(w.find('.media-detail__trailer-btn').exists()).toBe(false);
+    await flushPromises();
+    expect(trailers).toHaveBeenCalledWith('m1');
+    expect(w.find('.media-detail__trailer-btn').exists()).toBe(true);
+    await w.find('.media-detail__trailer-btn').trigger('click');
+    expect(openSpy).toHaveBeenCalledWith('https://www.youtube.com/watch?v=srv1', '_blank', 'noopener,noreferrer');
+    openSpy.mockRestore();
+    trailers.mockRestore();
+    w.unmount();
+  });
+
+  it('local-store file:// rows from the endpoint never light a dead affordance', async () => {
+    const trailers = vi
+      .spyOn(ApiClient.prototype, 'getTrailers')
+      .mockResolvedValue({ trailers: [trailerRow({ url: 'file:///media/x.mp4', source: 'local', is_local: true })], count: 1 });
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const w = mount(MediaDetail, {
+      props: { item: media({ trailer_url: null }) },
+      global: { provide: { apiBase: 'https://media.test' } },
+    });
+    await flushPromises();
+    expect(trailers).toHaveBeenCalled();
+    // safeHref refuses file:// — button stays hidden, clicking nothing opens nothing.
+    expect(w.find('.media-detail__trailer-btn').exists()).toBe(false);
+    expect(openSpy).not.toHaveBeenCalled();
+    openSpy.mockRestore();
+    trailers.mockRestore();
+    w.unmount();
+  });
+
+  it('a failed trailer fetch degrades silently — no button, page renders', async () => {
+    const trailers = vi.spyOn(ApiClient.prototype, 'getTrailers').mockRejectedValue(new Error('server 500'));
+    const w = mount(MediaDetail, {
+      props: { item: media({ trailer_url: null, name: 'Dune: Part Two' }) },
+      global: { provide: { apiBase: 'https://media.test' } },
+    });
+    await flushPromises();
+    expect(trailers).toHaveBeenCalled();
+    expect(w.find('.media-detail__trailer-btn').exists()).toBe(false);
+    expect(w.find('.media-detail__title').text()).toBe('Dune: Part Two');
+    trailers.mockRestore();
+    w.unmount();
+  });
+});

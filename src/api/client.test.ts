@@ -1877,3 +1877,126 @@ describe('getApi factory + deprecated api singleton (S-ui-shell-14)', () => {
         expect(source).not.toMatch(/\$around/);
     });
 });
+
+describe('getTrailers (S-ui-once-17 / phlix-ui-once-021)', () => {
+    it('GETs the trailers endpoint and returns the normalized envelope', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const { fetch, calls } = makeFetch([
+            {
+                status: 200,
+                body: {
+                    trailers: [
+                        {
+                            id: 't1',
+                            media_item_id: 'm1',
+                            title: 'Official Trailer',
+                            source: 'tmdb',
+                            url: 'https://youtube.com/watch?v=abc',
+                            duration: 122,
+                            quality: 1080,
+                            is_local: false,
+                            file_path: '',
+                        },
+                    ],
+                    count: 1,
+                },
+            },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const res = await client.getTrailers('m1');
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe('https://h/api/v1/media/m1/trailers');
+        expect(calls[0]!.init!.method).toBe('GET');
+        expect(res.count).toBe(1);
+        expect(res.trailers).toHaveLength(1);
+        expect(res.trailers[0]).toEqual({
+            id: 't1',
+            media_item_id: 'm1',
+            title: 'Official Trailer',
+            source: 'tmdb',
+            url: 'https://youtube.com/watch?v=abc',
+            duration: 122,
+            quality: 1080,
+            is_local: false,
+            file_path: '',
+        });
+    });
+
+    it('url-encodes the id', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const { fetch, calls } = makeFetch([{ status: 200, body: { trailers: [], count: 0 } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        await client.getTrailers('a/b');
+
+        expect(calls[0]!.url).toBe('https://h/api/v1/media/a%2Fb/trailers');
+    });
+
+    it('defends malformed payloads (non-array trailers -> [], count falls back to row count, rows coerce)', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const { fetch } = makeFetch([
+            { status: 200, body: { trailers: 'nope', count: 'wrong' } },
+            {
+                status: 200,
+                body: {
+                    // Partial/foreign row shapes coerce to the wire contract:
+                    // missing strings -> '', non-finite numbers -> 0, is_local
+                    // is TRUE only when strictly true (server casts bool),
+                    // fractional duration truncates.
+                    trailers: [{ id: 5, url: 'file:///media/x.mp4', duration: 9.7, is_local: 1 }, null],
+                },
+            },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const bad = await client.getTrailers('m1');
+        expect(bad.trailers).toEqual([]);
+        expect(bad.count).toBe(0);
+
+        const rows = await client.getTrailers('m2');
+        expect(rows.count).toBe(2);
+        expect(rows.trailers[0]).toEqual({
+            id: '',
+            media_item_id: '',
+            title: '',
+            source: '',
+            url: 'file:///media/x.mp4',
+            duration: 9,
+            quality: 0,
+            is_local: false,
+            file_path: '',
+        });
+        expect(rows.trailers[1]!.url).toBe('');
+    });
+
+    it('throws ApiError on the server 400 missing-id envelope', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const { fetch } = makeFetch([{ status: 400, body: { error: 'Media item ID is required' } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const err = await client.getTrailers('').catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 400 });
+    });
+
+    it('throws ApiError on the server 500 resolver-failure envelope', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const { fetch } = makeFetch([{ status: 500, body: { error: 'Trailer resolution failed' } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const err = await client.getTrailers('m1').catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 500 });
+    });
+
+    it('wraps transport failure as NetworkError (caller degrades gracefully)', async () => {
+        const failing = (() => Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch;
+        const tokens = new MemoryTokenStore({ access: 't' });
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: failing });
+
+        const err = await client.getTrailers('m1').catch((e) => e);
+        expect(err).toBeInstanceOf(NetworkError);
+    });
+});

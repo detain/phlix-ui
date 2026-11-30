@@ -34,7 +34,7 @@ import Chip from './ui/Chip.vue';
 import MediaRow from './MediaRow.vue';
 import { buildMediaItemMenu, MENU_KEYS } from './mediaItemMenu';
 import PlaylistPickerModal from './PlaylistPickerModal.vue';
-import { ApiClient } from '../api/client';
+import { ApiClient, type TrailerEntry } from '../api/client';
 import { safeHref } from '../utils/safeHref';
 import { useMessages } from '../composables/useMessages';
 
@@ -439,8 +439,31 @@ watch(backdropSrc, () => {
 });
 
 // ── Trailer (Play Trailer button + in-app YouTube embed) ────────────────────
+/**
+ * Trailers the SERVER has resolved for this item (`GET /api/v1/media/{id}/
+ * trailers`, S-ui-once-17 / phlix-ui-once-021). The inline `trailer_url` field
+ * keeps priority: a row that carries it never hits the endpoint at all, and its
+ * behavior (embed modal, sanitized new-tab fallback, M-UI-11) is byte-identical
+ * to before. Only rows WITHOUT the inline field fetch on demand (mount or item
+ * change) and surface the answer through the same button. Local-store rows come
+ * back with a `file://` url (phlix-server `TrailerResolver`) which no browser
+ * can play, so they are filtered out at the sink — a `file://`-only answer never
+ * lights up a dead "Play Trailer" affordance (R13-12 law). A failed fetch
+ * leaves the page exactly as it was: no error surface, no block, no button.
+ */
+const serverTrailers = ref<TrailerEntry[]>([]);
+
+/** Server rows whose url the {@link safeHref} sink will actually admit. */
+const admissibleServerTrailers = computed<TrailerEntry[]>(() =>
+  serverTrailers.value.filter(
+    (row) => typeof row.url === 'string' && safeHref(row.url) !== undefined,
+  ),
+);
+
 /** Whether this title has a trailer at all (drives the "Play Trailer" button). */
-const hasTrailer = computed<boolean>(() => !!props.item.trailer_url);
+const hasTrailer = computed<boolean>(
+  () => !!props.item.trailer_url || admissibleServerTrailers.value.length > 0,
+);
 
 /**
  * A safe in-app YouTube embed URL, or null when we can't build one. We ONLY
@@ -462,17 +485,63 @@ const youtubeEmbedUrl = computed<string | null>(() => {
 const trailerOpen = ref(false);
 
 /**
+ * Provide-gate: the trailer fetch targets the host's media API, and the host
+ * is only configured when the component is mounted inside an app built by
+ * `createPhlixApp` — which ALWAYS provides `apiBase` (see its provide block).
+ * A bare component mount (unit harnesses without the app factory) therefore
+ * has no host to ask and fetches nothing, rendering exactly as a trailer-less
+ * row did before this endpoint was wired.
+ */
+const hasHostApi = inject<unknown>('apiBase', undefined) !== undefined;
+
+/**
+ * On-demand server fetch (phlix-ui-once-021). Guarded so inline-field rows
+ * make ZERO requests (priority law) and late responses are discarded when the
+ * item id changed or an inline field appeared while in flight. Failures are
+ * swallowed to an empty list — the detail page must never block on a trailer
+ * endpoint (finding recommendation: "fetch on demand, fall back to the inline
+ * field"; here the fallback direction is honored by simply never surfacing a
+ * failure — the row behaves exactly as a trailer-less row did before).
+ */
+async function loadServerTrailers(): Promise<void> {
+  if (props.item.trailer_url) {
+    serverTrailers.value = [];
+    return;
+  }
+  const id = props.item.id;
+  if (!id || !hasHostApi) return;
+  try {
+    const res = await mediaScopedClient().getTrailers(id);
+    if (props.item.id !== id || props.item.trailer_url) return;
+    serverTrailers.value = res.trailers;
+  } catch {
+    serverTrailers.value = [];
+  }
+}
+
+onMounted(loadServerTrailers);
+watch(() => [props.item.id, props.item.trailer_url] as const, loadServerTrailers);
+
+/**
  * Play the trailer. Prefer the in-app YouTube embed modal (safe, validated key);
  * otherwise open `trailer_url` — passed through `safeHref` (M-UI-11: it is
  * provider/plugin-supplied wire data) — in a new tab with
- * `noopener,noreferrer`. An unsafe scheme simply does not open.
+ * `noopener,noreferrer`. An unsafe scheme simply does not open. With no inline
+ * field (or one the sanitizer refuses), fall through to the first admissible
+ * server-resolved trailer from {@link loadServerTrailers}, same sink, same law.
  */
 function onPlayTrailer(): void {
   if (youtubeEmbedUrl.value) {
     trailerOpen.value = true;
     return;
   }
-  const url = props.item.trailer_url ? safeHref(props.item.trailer_url) : undefined;
+  // One sink, two sources (CU-101 keeps the reviewed window.open census
+  // intact): the inline field wins; with no inline field — or one the
+  // sanitizer refuses — the first admissible server row takes its place.
+  const inlineUrl = props.item.trailer_url ? safeHref(props.item.trailer_url) : undefined;
+  const serverRow = admissibleServerTrailers.value[0];
+  const serverUrl = serverRow ? safeHref(serverRow.url) : undefined;
+  const url = inlineUrl ?? serverUrl;
   if (url && typeof window !== 'undefined') {
     window.open(url, '_blank', 'noopener,noreferrer');
   }

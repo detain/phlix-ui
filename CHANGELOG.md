@@ -1,3 +1,24 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-17)
+
+### Added
+
+- The detail hero now consults the server's trailer endpoint on demand
+  (finding phlix-ui-once-021): `ApiClient.getTrailers(id)` calls
+  `GET /api/v1/media/{id}/trailers` and returns the typed `{ trailers,
+  count }` envelope (`TrailerEntry` rows mirror the server's
+  `Trailer::toArray()` wire shape — snake_case, defensive coercion, same
+  envelope guard as `listPosters`), and `MediaDetail.vue` surfaces rows the
+  server resolves. The inline `trailer_url` field keeps priority — an
+  inline-carrying row makes zero trailer requests and its embed-modal /
+  safeHref-sanitized new-tab fallback behavior is unchanged; only rows
+  without the inline field inside a configured host app (the
+  `createPhlixApp` `apiBase` provide is the gate) fetch on render.
+  `file://` rows (local-store
+  trailers the server advertises) are filtered through `safeHref`, so they
+  never light a dead "Play Trailer" affordance, and a failed fetch degrades
+  silently — the page never blocks on the endpoint. No new message keys; the
+  route-manifest tuple already existed (no manifest change).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-11)
 
 ### Fixed

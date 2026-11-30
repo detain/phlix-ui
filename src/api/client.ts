@@ -582,6 +582,53 @@ export interface SubtitleDownloadResult {
     track: Record<string, unknown>;
 }
 
+/**
+ * One trailer row from `GET /api/v1/media/{id}/trailers` — the exact wire shape
+ * of the server's `Phlix\Media\Extras\Trailer::toArray()` (S-ui-once-17,
+ * 2026-11-30 blob read of server `src/Media/Extras/Trailer.php` +
+ * `src/Server/Http/Controllers/ExtrasController.php::getTrailers`):
+ * snake_case on the wire. `source` is `'local' | 'tmdb'`; a local row carries
+ * a `file://` url (never browser-playable — `safeHref` refuses it at the sink),
+ * a tmdb row carries the provider URL (typically https). `duration`/`quality`
+ * are 0 when unknown; `file_path` is '' for tmdb sources.
+ */
+export interface TrailerEntry {
+    id: string;
+    media_item_id: string;
+    title: string;
+    source: string;
+    url: string;
+    duration: number;
+    quality: number;
+    is_local: boolean;
+    file_path: string;
+}
+
+/** Envelope of `GET /api/v1/media/{id}/trailers` (`{ trailers, count }`). */
+export interface TrailersResponse {
+    trailers: TrailerEntry[];
+    count: number;
+}
+
+/** Coerce one raw trailer row into a typed {@link TrailerEntry}. */
+function normalizeTrailerEntry(raw: unknown): TrailerEntry {
+    const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+    const int = (v: unknown): number =>
+        typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0;
+    return {
+        id: str(o['id']),
+        media_item_id: str(o['media_item_id']),
+        title: str(o['title']),
+        source: str(o['source']),
+        url: str(o['url']),
+        duration: int(o['duration']),
+        quality: int(o['quality']),
+        is_local: o['is_local'] === true,
+        file_path: str(o['file_path']),
+    };
+}
+
 /** Coerce one raw search-candidate object into a typed {@link SubtitleCandidate}. */
 function normalizeSubtitleCandidate(raw: unknown): SubtitleCandidate {
     const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -1483,6 +1530,32 @@ export class ApiClient {
         timeline: Array<{ seconds: number; frame: number }>;
     }> {
         return this.get(`/api/v1/media/${encodeURIComponent(id)}/trickplay`, undefined, signal);
+    }
+
+    /**
+     * Fetch the trailers the server has resolved for a media item
+     * (`GET /api/v1/media/{id}/trailers`). Server truth (phlix-server
+     * origin/master `src/Server/Http/Controllers/ExtrasController.php`
+     * `getTrailers()`): 200 carries `{ trailers: Trailer[], count: number }`
+     * where each row is `Trailer::toArray()` (`id`, `media_item_id`, `title`,
+     * `source` 'local'|'tmdb', `url`, `duration`, `quality`, `is_local`,
+     * `file_path`); a missing id 400s and a resolver failure 500s with a flat
+     * `{ error }` envelope — both surface as {@link ApiError}. Local rows
+     * carry a `file://` URL the browser cannot play; callers should filter
+     * through {@link safeHref} rather than trust `url` blindly. The defensive
+     * `Array.isArray` envelope guard follows the {@link listPosters} precedent.
+     */
+    async getTrailers(id: string, signal?: AbortSignal): Promise<TrailersResponse> {
+        const raw = await this.get<Partial<TrailersResponse>>(
+            `/api/v1/media/${encodeURIComponent(id)}/trailers`,
+            undefined,
+            signal,
+        );
+        const rows = Array.isArray(raw?.trailers) ? raw.trailers : [];
+        return {
+            trailers: rows.map((row) => normalizeTrailerEntry(row)),
+            count: typeof raw?.count === 'number' ? raw.count : rows.length,
+        };
     }
 
     /**
