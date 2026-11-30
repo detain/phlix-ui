@@ -1,3 +1,34 @@
+## [Unreleased]
+
+## 2026-11-30 erratum for 1.0.3 and 0.99.23
+
+### Fixed
+
+- **Wrong-day release stamps and the implied chronology inversion (step S-ui-once-10,
+  finding phlix-ui-once-025).** Three header inconsistencies in this file, each measured
+  against the annotated tag's taggerdate — the authority is
+  `git for-each-ref --format='%(taggerdate) %(refname)' refs/tags`
+  (v0.99.23 -> 2026-11-06, v0.99.24 -> 2026-11-07, v1.0.3 -> 2026-11-20; measured
+  2026-11-30 at tip `ddb9f728`):
+
+  1. `## 1.0.3 - 2026-11-21` is stamped a wrong day — the `v1.0.3` tag is taggerdated
+     2026-11-20. The top-of-region `## 1.0.3 — fix-forward correction (2026-11-20)`
+     header above that section already contradicts the stamp; both entries stand verbatim,
+     this erratum is the forward-only correction of the conflict.
+  2. `## 0.99.23 - 2026-11-08` is stamped two days late — the `v0.99.23` tag is
+     taggerdated 2026-11-06.
+  3. The stamps invert this file's newest-first chronology around the pair: the late
+     0.99.23 stamp (2026-11-08) reads newer than the `## 0.99.24 - 2026-11-07` stamp
+     above it — while 0.99.24's stamp is CORRECT (tag date 2026-11-07, no correction due)
+     and the file's own positions (0.99.23 below 0.99.24) match the tag authority, which
+     has v0.99.23 (2026-11-06) PRECEDE v0.99.24 (2026-11-07). The inversion is caused
+     solely by item 2's late stamp; positions and entries stay as committed.
+
+  Per the verbatim-history law no mis-stamped entry is rewritten. The declared
+  correction-header form this block instantiates, the Keep-a-Changelog group vocabulary
+  it uses, and the single-top-`## [Unreleased]`-anchor convention are documented in
+  README.md — “CHANGELOG conventions”.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-09)
 
 ### Changed
@@ -7195,7 +7226,6 @@ bullets with `git log v0.99.1..v0.99.6` and the per-tag steps `v0.99.1..v0.99.2`
 - **Release-time `dist/` rebuild owed for UI-3.1, UI-3.4, and UI-3.6.** These three steps change source only; per repo convention the prebuilt `dist/` is rebuilt and committed at tag time, so consumers receive the Player/MediaDetail deferral (UI-3.1), the apexcharts dedupe (UI-3.4), and the music-playback wiring (UI-3.6) only after the next `npm run build` (both Vite entries) + `dist/` commit. The other Unreleased UI changes are already in the committed `dist/` (rebuilt during the UI-3.3 fix).
 - **`src/api/music.ts` is dead code** — superseded by the `ApiClient` music methods and pointing at non-existent nested routes (`/artists/{id}/albums`, `/albums/{id}/tracks`); it is retained pending a separate removal cleanup.
 
-## [Unreleased]
 
 ## [0.79.0] - 2026-07-10
 

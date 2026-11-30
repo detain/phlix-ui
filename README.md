@@ -891,6 +891,31 @@ npm run test:a11y    # Playwright + axe — 0 WCAG 2.0/2.1 A+AA violations acros
 - **Root docs.** `CALIBER_LEARNINGS.md` and `performance_worklog_ui.md` are session artifacts (accumulated agent learnings / a performance work log), not contract docs — this README, `CHANGELOG.md` and the code are authoritative.
 - Toolchain: **Vite 8 · Vitest 5 · TypeScript 6 · vue-tsc 3 · Vue 3.5 · Pinia 4 · Vue Router 5.**
 
+### CHANGELOG conventions
+
+Declared vocabulary for `CHANGELOG.md` edits (minted by step S-ui-once-10, findings
+phlix-ui-once-025/-050/-051/-052) — under the verbatim-history law this is a
+**forward-only policy**: committed entries are never rewritten; new edits follow these
+forms.
+
+- **Release headers:** `## X.Y.Z - YYYY-MM-DD`, the date being the tag's taggerdate —
+  verifiable any time with
+  `git for-each-ref --format='%(taggerdate:short) %(refname:short)' refs/tags`.
+- **Correction headers:** a forward-only fix of a historical statement is a top-pended
+  dated entry in the declared form `## YYYY-MM-DD erratum for X.Y.Z` (a block naming
+  several releases joins them with “and”, e.g.
+  `## 2026-11-30 erratum for 1.0.3 and 0.99.23`). The two legacy instances
+  `## 1.0.3 — fix-forward correction (2026-11-20)` and
+  `## 0.99.23 — fix-forward erratum (2026-11-08)` are EXEMPT pre-vocabulary history:
+  they stand verbatim and are not renamed.
+- **Group vocabulary:** entries group under the Keep a Changelog `###` names —
+  `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`. Legacy `### Changes`
+  (9×) and `### Notes` (8×) headers are EXEMPT by the same rule — their counts are the
+  zero-rewrite tripwire — and new edits use only the declared names.
+- **Unreleased anchor:** exactly one `## [Unreleased]` bracket header exists, the
+  top-of-file one. Dated lane blocks (`## Unreleased — <topic> <date> (<step>)`) stack
+  below it and fold into the new `## X.Y.Z - YYYY-MM-DD` section at each release cut.
+
 ---
 
 ## Build output
