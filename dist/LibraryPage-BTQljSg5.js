@@ -381,22 +381,35 @@ var be = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 	}
 }), [["__scopeId", "data-v-a3a44bb9"]]), q = /* @__PURE__ */ new Map();
 function J(e) {
+	for (let [t, n] of q) e - n.ts >= 3e5 && q.delete(t);
+	for (; q.size >= 64;) {
+		let e = null, t = Infinity;
+		for (let [n, r] of q) r.ts < t && (t = r.ts, e = n);
+		if (e === null) break;
+		q.delete(e);
+	}
+}
+function Y(e, t) {
 	return JSON.stringify([
-		e.libraryId ?? "",
-		e.field,
-		e.order ?? "",
-		e.query ?? "",
-		e.genres ?? [],
-		e.ratings ?? [],
-		e.actors ?? [],
-		e.studios ?? [],
-		e.yearMin ?? "",
-		e.yearMax ?? "",
-		e.match ?? "",
-		+!!e.topLevel
+		e,
+		t.libraryId ?? "",
+		t.field,
+		t.order ?? "",
+		t.query ?? "",
+		t.genres ?? [],
+		t.ratings ?? [],
+		t.actors ?? [],
+		t.studios ?? [],
+		t.yearMin ?? "",
+		t.yearMax ?? "",
+		t.match ?? "",
+		+!!t.topLevel
 	]);
 }
-async function Y(e, t, n) {
+function X(e) {
+	return typeof e == "object" && !!e && "name" in e && e.name === "AbortError";
+}
+async function Z(e, t, n) {
 	let r = new se({ baseUrl: e }), i = new URLSearchParams();
 	i.set("field", t.field), t.order && i.set("order", t.order), t.libraryId && i.set("libraryId", t.libraryId), t.query && i.set("search", t.query), t.topLevel && i.set("topLevel", "1"), t.yearMin !== void 0 && i.set("yearFrom", String(t.yearMin)), t.yearMax !== void 0 && i.set("yearTo", String(t.yearMax)), t.match && i.set("match", t.match), t.genres?.forEach((e) => i.append("genres[]", e)), t.ratings?.forEach((e) => i.append("ratings[]", String(e))), t.actors?.forEach((e) => i.append("actors[]", e)), t.studios?.forEach((e) => i.append("companies[]", e));
 	let a = await r.get(`/api/v1/media/index?${i.toString()}`, void 0, n);
@@ -407,19 +420,25 @@ async function Y(e, t, n) {
 	};
 }
 async function tt(e, t, n) {
-	let r = J(t), i = q.get(r);
+	let r = Y(e, t), i = q.get(r);
 	if (i && Date.now() - i.ts < 3e5) return i.data;
 	try {
-		let i = await Y(e, t, n);
-		return q.set(r, {
+		let i = await Z(e, t, n);
+		return J(Date.now()), q.set(r, {
 			data: i,
 			ts: Date.now()
 		}), i;
-	} catch {
-		return {
+	} catch (e) {
+		return n?.aborted || X(e) ? {
 			field: t.field,
 			buckets: [],
-			total: 0
+			total: 0,
+			aborted: !0
+		} : {
+			field: t.field,
+			buckets: [],
+			total: 0,
+			error: !0
 		};
 	}
 }
@@ -435,7 +454,7 @@ var nt = { class: "library-page" }, rt = {
 	key: 0,
 	class: "library-table__head",
 	role: "rowgroup"
-}, lt = 1, X = /*#__PURE__*/ u(/* @__PURE__ */ x({
+}, lt = 1, ut = /*#__PURE__*/ u(/* @__PURE__ */ x({
 	__name: "LibraryPage",
 	setup(u) {
 		let d = e(), x = ve(), S = ye(), C = t(), j = n(), M = r(), be = le(), N = ue(), { t: P } = fe(), xe = i(), F = a(), Se = h(() => F.viewMode === "list"), Ce = h(() => F.viewMode === "backdrop"), I = h(() => F.viewMode === "table"), L = h(() => I.value && C.items.length > 0), we = h(() => C.total > 0 ? C.total + 1 : -1), Te = { gridTemplateColumns: c }, Ee = o(180), De = o(300), Oe = o(180), Ae = h(() => Se.value || Ce.value || I.value ? lt : void 0), je = h(() => Se.value ? Ee : Ce.value ? De : I.value ? Oe : void 0), Me = T(null), Ne = T([]), Pe = null, Fe = h(() => Ne.value.some((e) => e.count > 0));
@@ -774,6 +793,6 @@ var nt = { class: "library-page" }, rt = {
 		]));
 	}
 }), [["__scopeId", "data-v-bd265ede"]]);
-export { X as default };
+export { ut as default };
 
-//# sourceMappingURL=LibraryPage-EGcDpxV6.js.map
+//# sourceMappingURL=LibraryPage-BTQljSg5.js.map

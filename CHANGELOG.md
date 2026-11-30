@@ -1,3 +1,19 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-13)
+
+### Fixed
+
+- The `index-buckets` cache can no longer cross-serve or fake an empty
+  library (phlix-ui-pages-041): the module-level Map was never pruned, its
+  key omitted `apiBase` (two servers sharing a `libraryId` string hit the
+  same entry and cross-served buckets), and every failure — HTTP error,
+  network error, caller abort — collapsed to `{buckets: [], total: 0}`,
+  masquerading as a genuinely empty library. The cache is now TTL-swept and
+  size-capped (`MAX_CACHE_ENTRIES = 64`, oldest-first eviction, run before
+  every write); the key leads with the request's `apiBase`; and failures
+  return a discriminable sentinel (`error: true`, or `aborted: true` for
+  caller cancellation) that is never cached, so the next call retries.
+  Signature-compatible: readers of `buckets`/`total` see the same shape.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-53)
 
 ### Fixed
