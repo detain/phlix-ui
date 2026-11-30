@@ -21,6 +21,7 @@
  * --backdrop-overlay-z (vignette+grain, default 40).
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { safeUrl } from '../utils/safeUrl';
 
 const props = withDefaults(
   defineProps<{
@@ -58,11 +59,6 @@ onBeforeUnmount(() => {
 
 const active = computed(() => props.enabled && !reduced.value);
 const showAmbient = computed(() => active.value && props.ambient && !!(props.ambientColor || props.ambientImage));
-/* Percent-encode anything that could break out of url(...) — defends against CSS
-   injection from an untrusted poster URL (quotes, parens, whitespace). */
-function safeUrl(u: string): string {
-  return encodeURI(u).replace(/["'()\s]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
-}
 
 const ambientStyle = computed(() => {
   if (props.ambientImage) {

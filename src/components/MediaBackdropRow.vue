@@ -125,6 +125,7 @@ import {
   BACKDROP_ROW_POSTER_WIDTH,
 } from './virtual-grid';
 import { useImageSrc } from '../composables/useImageSrc';
+import { safeUrl } from '../utils/safeUrl';
 
 /** S241: image URLs in a media payload are ROOT-RELATIVE server paths (`/api/v1/artwork/…`),
  *  so bound verbatim they resolve against the HUB origin instead of the selected server's
@@ -217,11 +218,13 @@ const ambientSrc = computed<string | null>(() =>
 );
 /**
  * Bound via `:style` (a real `style.backgroundImage` assignment), never
- * interpolated into markup — a hostile URL cannot escape the property value, and
- * this mirrors `MediaDetail`'s existing ambient layer.
+ * interpolated into markup — and the token is percent-encoded through the shared
+ * `safeUrl` and quoted, so whitespace/quotes/parens in a poster URL cannot even
+ * invalidate the url() declaration (S-ui-once-22, phlix-ui-once-032). This mirrors
+ * `MediaDetail`'s ambient layer and `AppBackdrop`'s original idiom.
  */
 const ambientStyle = computed(() =>
-  ambientSrc.value ? { backgroundImage: `url(${imgSrc(ambientSrc.value)})` } : {},
+  ambientSrc.value ? { backgroundImage: `url("${safeUrl(imgSrc(ambientSrc.value))}")` } : {},
 );
 
 /** Whether ANY wash layer is rendered (no empty layer when the item has neither). */

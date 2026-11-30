@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { safeUrl } from '../utils/safeUrl';
 
 /**
  * UI-m19 (review ui__secaudit) — the ESCAPE-COMPLETENESS gate.
@@ -107,4 +108,87 @@ describe('escapeHtml quote completeness (UI-m19)', () => {
       ).toBe(true);
     });
   }
+});
+
+/**
+ * S-ui-once-22 (finding phlix-ui-once-032) — the shared `safeUrl` law.
+ *
+ * AppBackdrop's private percent-encode helper is promoted to
+ * `src/utils/safeUrl.ts` and applied at the two CSS `url()` bindings that used
+ * to interpolate `imgSrc(...)` raw (`MediaDetail.vue`'s poster ambient layer,
+ * `MediaBackdropRow.vue`'s no-backdrop wash). The CSSOM never lets an unquoted
+ * url token carry injected DECLARATIONS, so the live impact is quieter than a
+ * script-injection story: whitespace, quotes or parens silently invalidate the
+ * whole declaration and the poster never paints. The escaper removes the foot-
+ * gun; the repo-wide law is pinned here, structurally, right next to the
+ * escapeHtml completeness gate this file was built for:
+ *
+ *   · `safeUrl` itself neutralizes the quote / paren / whitespace / backslash
+ *     break-out classes, and passes benign and signed URLs byte-identically
+ *     (the signed-`sig` survival rule imageSrc exists for applies downstream);
+ *   · no non-test source under `src/` contains a raw `url(${` binding — the
+ *     unquoted form is the defect; the quoted `url("${` spelling is the law
+ *     (a template attribute binds it as `url(&quot;${` — the identical law
+ *     through the HTML parser, per the SearchPage.vue `&quot;` precedent);
+ *   · the util has exactly ONE definition site and every hardened consumer
+ *     imports it (a byte-identical move of AppBackdrop's body, not a copy).
+ *
+ * Red at the parent commit honestly: the parent has no `src/utils/safeUrl.ts`
+ * (module-resolution failure reddens this whole file) and both consumer
+ * bindings are still raw `url(${...}`.
+ */
+describe('safeUrl — shared CSS url() escaper (S-ui-once-22)', () => {
+  it('neutralizes the quote / paren / whitespace / backslash break-out classes', () => {
+    // " and \ are eaten by encodeURI itself (%22 / %5C, uppercase hex); ' ( )
+    // survive encodeURI (they are in its keep-set) and are caught by the replace
+    // pass (%27 %28 %29, lowercase hex); \t \n and space go through encodeURI.
+    expect(safeUrl("a\"b'c(d) e\\f")).toBe('a%22b%27c%28d%29%20e%5Cf');
+    expect(safeUrl('a\tb\nc')).toBe('a%09b%0Ac');
+    for (const hostile of ['"', "'", '(', ')', ' ', '\t', '\n', '\\']) {
+      expect(safeUrl(`x${hostile}y`)).not.toMatch(/["'()\s\\]/);
+    }
+  });
+
+  it('passes benign and signed URLs byte-identically', () => {
+    expect(safeUrl('https://img/dune.jpg')).toBe('https://img/dune.jpg');
+    // encodeURI keeps the whole URL-reserved set (; / ? : @ & = + $ , #) and
+    // the replace pass touches only ["'() \t\n\v\f\r], so a signed artwork
+    // query survives untouched — the byte-for-byte rule imageSrc.ts defends.
+    expect(safeUrl('/api/v1/artwork/m1?size=original&exp=12&sig=ab+cd/ef==')).toBe(
+      '/api/v1/artwork/m1?size=original&exp=12&sig=ab+cd/ef==',
+    );
+  });
+
+  const RAW_BINDING = 'url(${';
+  const rawSites = sourceFiles(SRC)
+    .filter((file) => readFileSync(file, 'utf8').includes(RAW_BINDING))
+    .map((file) => file.slice(SRC.length + 1));
+
+  it('no non-test source under src/ carries a raw url(${ binding', () => {
+    expect(rawSites).toEqual([]);
+  });
+
+  it('the hardened sites carry the quoted safeUrl form', () => {
+    const read = (rel: string) => readFileSync(join(SRC, rel), 'utf8');
+    // Template attribute: &quot; is the HTML encoding of the very same
+    // url("…") the script-level bindings write directly.
+    expect(read('components/MediaDetail.vue')).toContain(
+      'url(&quot;${safeUrl(imgSrc(item.poster_url))}&quot;)',
+    );
+    expect(read('components/MediaBackdropRow.vue')).toContain(
+      'url("${safeUrl(imgSrc(ambientSrc.value))}")',
+    );
+    expect(read('components/AppBackdrop.vue')).toContain('url("${safeUrl(props.ambientImage)}")');
+  });
+
+  it('safeUrl has exactly one definition site, consumed by import', () => {
+    const defs = sourceFiles(SRC)
+      .filter((file) => /function safeUrl\b/.test(readFileSync(file, 'utf8')))
+      .map((file) => file.slice(SRC.length + 1));
+    expect(defs).toEqual(['utils/safeUrl.ts']);
+    const imported = readFileSync(join(SRC, 'components/AppBackdrop.vue'), 'utf8').includes(
+      "import { safeUrl } from '../utils/safeUrl';",
+    );
+    expect(imported).toBe(true);
+  });
 });

@@ -36,6 +36,7 @@ import { buildMediaItemMenu, MENU_KEYS } from './mediaItemMenu';
 import PlaylistPickerModal from './PlaylistPickerModal.vue';
 import { ApiClient, type TrailerEntry } from '../api/client';
 import { safeHref } from '../utils/safeHref';
+import { safeUrl } from '../utils/safeUrl';
 import { useMessages } from '../composables/useMessages';
 
 /** Message seam (L3): the hero action/aria labels adopt the catalog so overrides
@@ -745,7 +746,7 @@ onBeforeUnmount(() => {
     <template v-if="item.poster_url">
       <div
         class="media-detail__ambient"
-        :style="{ backgroundImage: `url(${imgSrc(item.poster_url)})` }"
+        :style="{ backgroundImage: `url(&quot;${safeUrl(imgSrc(item.poster_url))}&quot;)` }"
         aria-hidden="true"
       />
       <div v-if="!backdropSrc" class="media-detail__ambient-scrim" aria-hidden="true" />

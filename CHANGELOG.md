@@ -1,3 +1,20 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-22)
+
+### Fixed
+
+- The two remaining raw CSS `url()` bindings are shared-safeUrl'd and quoted
+  (finding phlix-ui-once-032): `AppBackdrop.vue`'s private percent-encode
+  helper is promoted verbatim to a canonical `src/utils/safeUrl.ts` and now
+  guards `MediaDetail.vue`'s ambient poster layer and
+  `MediaBackdropRow.vue`'s no-backdrop wash as a quoted `url("…")` token (the
+  template attribute writes the identical law as `url(&quot;…&quot;)`, the
+  `SearchPage.vue` precedent). The CSSOM already blocked declaration injection,
+  but an unquoted token lets whitespace, quotes or parens silently invalidate
+  the whole declaration — the poster never paints. `AppBackdrop.vue`'s
+  behavior is a byte-identical move of the body; the S241 seam needles rotate
+  to the quoted forms, and `escape-html-quotes.test.ts` gains a structural
+  gate forbidding raw `url(${` bindings in any non-test source.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-21)
 
 ### Fixed

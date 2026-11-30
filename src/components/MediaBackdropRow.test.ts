@@ -936,3 +936,35 @@ describe('MediaBackdropRow — item semantics (a11y, S69)', () => {
     expect(mountRow().find('.media-backdrop-row').attributes('role')).toBeUndefined();
   });
 });
+
+/**
+ * S-ui-once-22 (finding phlix-ui-once-032) — the no-backdrop wash's `ambientStyle`
+ * now runs the resolved poster through the shared `safeUrl` escaper and quotes
+ * the `url()` token. Red at the parent commit: raw `url(${imgSrc(...)})` with
+ * parens (or whitespace/quotes) invalidates the unquoted CSS url token, so the
+ * declaration is dropped silently and the wash never paints. The benign row is
+ * the byte-stability pin (green at parent too — it documents the law, not the
+ * change).
+ */
+describe('MediaBackdropRow — safeUrl-hardened ambient wash (S-ui-once-22)', () => {
+  it('renders a paren-carrying poster URL as a quoted, percent-escaped url() — not a dropped declaration', () => {
+    const w = mountRow(noBackdrop({ poster_url: 'https://img/x(1).jpg' }));
+    const ambient = w.find('.media-backdrop-row__ambient');
+    expect(ambient.exists()).toBe(true);
+    expect(ambient.attributes('style')).toContain('url("https://img/x%281%29.jpg")');
+  });
+
+  it('escapes quote and whitespace break-outs too', () => {
+    const w = mountRow(noBackdrop({ poster_url: "https://img/a b'c.jpg" }));
+    expect(w.find('.media-backdrop-row__ambient').attributes('style')).toContain(
+      'url("https://img/a%20b%27c.jpg")',
+    );
+  });
+
+  it('keeps a benign poster URL byte-identical through the escaper', () => {
+    const w = mountRow(noBackdrop());
+    expect(w.find('.media-backdrop-row__ambient').attributes('style')).toContain(
+      'background-image: url("https://img/dune.jpg")',
+    );
+  });
+});

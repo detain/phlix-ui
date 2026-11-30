@@ -203,9 +203,13 @@ describe('S241 — every image binding is base-aware', () => {
 
   it('CSS url() image layers go through the seam too', () => {
     // `background-image: url(...)` is an image fetch the `:src` grep never sees.
+    // S-ui-once-22 (2026-11-30, phlix-ui-once-032) rotated the first two needles:
+    // the bindings are now the quoted shared-escaper form (`url(&quot;${safeUrl(…)}`
+    // in-template / `url("${safeUrl(…)})"` in-script). Seam usage — the law this
+    // test guards — is unchanged; only the surrounding token shape moved.
     const css: Array<[string, string]> = [
-      ['components/MediaDetail.vue', 'url(${imgSrc(item.poster_url)})'],
-      ['components/MediaBackdropRow.vue', 'url(${imgSrc(ambientSrc.value)})'],
+      ['components/MediaDetail.vue', 'url(&quot;${safeUrl(imgSrc(item.poster_url))}&quot;)'],
+      ['components/MediaBackdropRow.vue', 'url("${safeUrl(imgSrc(ambientSrc.value))}")'],
       ['pages/PlayerPage.vue', 'imgSrc(item.value?.poster_url)'],
     ];
     for (const [file, needle] of css) {

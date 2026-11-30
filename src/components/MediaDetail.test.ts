@@ -436,6 +436,37 @@ describe('MediaDetail — ambient scrim (S19)', () => {
 });
 
 /**
+ * S-ui-once-22 (finding phlix-ui-once-032) — the ambient layer's `url()` binding
+ * now runs the resolved poster through the shared `safeUrl` escaper and quotes
+ * the token. Red at the parent commit: the raw `url(${imgSrc(...)})` binding let
+ * whitespace or a quote invalidate the unquoted CSS url token, so jsdom dropped
+ * the whole declaration silently — the live-browser consequence is identical
+ * (a hero whose poster never paints). The benign case pins byte-stability: an
+ * ordinary URL renders exactly as it did before, quoted-normalised by the CSSOM.
+ */
+describe('MediaDetail — safeUrl-hardened ambient binding (S-ui-once-22)', () => {
+  it('renders a hostile poster URL as a quoted, percent-escaped url() — not a dropped declaration', () => {
+    const w = mount(MediaDetail, {
+      props: {
+        item: media({ poster_url: 'https://img/a b"x.jpg', backdrop_url: null, backdrop_url_large: null }),
+      },
+    });
+    const amb = w.find('.media-detail__ambient');
+    expect(amb.exists()).toBe(true);
+    expect(amb.attributes('style')).toContain('url("https://img/a%20b%22x.jpg")');
+  });
+
+  it('keeps benign poster URLs byte-identical through the escaper', () => {
+    const w = mount(MediaDetail, {
+      props: { item: media({ backdrop_url: null, backdrop_url_large: null }) },
+    });
+    expect(w.find('.media-detail__ambient').attributes('style')).toContain(
+      'background-image: url("https://img/dune.jpg")',
+    );
+  });
+});
+
+/**
  * S19 acceptance criterion — "legible text with no backdrop, on a light-poster and
  * a dark-poster title, in all 3 themes". The per-theme LOOK is not assertable here
  * (no visual gate, and scoped CSS is never injected into jsdom), so what is pinned
