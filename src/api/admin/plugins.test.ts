@@ -6,6 +6,13 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type {
+  PluginInstallResult,
+  PluginToggleResult,
+  PluginUninstallResult,
+  PluginUpdateResult,
+} from './plugins';
 import {
   AdminPluginsApi,
   PLUGIN_SECRET_MASK,
@@ -257,5 +264,128 @@ describe('pluginValidationErrors', () => {
   it('returns {} when the error has no errors map', () => {
     expect(pluginValidationErrors(new Error('boom'))).toEqual({});
     expect(pluginValidationErrors(new ApiError('x', 400, { code: 'x' }))).toEqual({});
+  });
+});
+
+/**
+ * S-ui-admin-03 pins — phlix-ui-admin-012 (updateSettings secret_status
+ * normalization), -031 (pluginErrorCode docblock relocation), -032 (typed
+ * lifecycle mutators). Additive-only ride of this pre-existing suite.
+ */
+describe('AdminPluginsApi — S-ui-admin-03 pins', () => {
+  it('updateSettings() normalizes drifted truthy/falsey set values under the same law as get() [admin-012]', async () => {
+    const raw = {
+      good: { set: true, length: 24 },
+      // `set` must be a real `true` — a drifted truthy stand-in degrades to
+      // "not configured", and a string '0' (TRUTHY in JS) must not flip a
+      // still-secret field to set.
+      truthy_not_true: { set: 1, length: 5 },
+      string_zero: { set: '0', length: 7 },
+      bad_length: { set: true, length: 'lots' },
+      not_an_object: 'nope',
+    };
+    const { api } = makeApi({ put: () => ({ plugin: { ...sampleDetail, secret_status: raw } }) });
+    const detail = await api.updateSettings('anidb', { page_size: 50 });
+    expect(detail.secret_status).toEqual({
+      good: { set: true, length: 24 },
+      truthy_not_true: { set: false, length: 5 },
+      string_zero: { set: false, length: 7 },
+      bad_length: { set: true, length: 0 },
+    });
+  });
+
+  it('updateSettings() normalizes an absent secret_status to {} ("unknown"), same as get() [admin-012]', async () => {
+    const { api } = makeApi({ put: () => ({ plugin: { ...samplePlugin } }) });
+    const detail = await api.updateSettings('anidb', { page_size: 50 });
+    expect(detail.secret_status).toEqual({});
+  });
+
+  it('updateSettings() leaves a well-formed secret_status unchanged — no behavior change on valid data [admin-012]', async () => {
+    const { api } = makeApi({
+      put: () => ({
+        plugin: { ...sampleDetail, secret_status: { api_key: { set: true, length: 24 } } },
+      }),
+    });
+    const detail = await api.updateSettings('anidb', { api_key: 'new' });
+    expect(detail.secret_status).toEqual({ api_key: { set: true, length: 24 } });
+  });
+
+  it('pluginErrorCode carries its explanatory docblock directly above the function [admin-031]', () => {
+    const src = readFileSync('src/api/admin/plugins.ts', 'utf8');
+    // The block's tail sentence must sit immediately above the function it explains…
+    expect(
+      /Lets the UI map a code to a helpful message instead of the generic text\.\s*\*\/\s*\nexport function pluginErrorCode/.test(
+        src,
+      ),
+    ).toBe(true);
+    // …and must no longer float above the normalisePluginSecretStatus region.
+    const idx = src.indexOf('Lets the UI map a code to a helpful message');
+    expect(src.slice(idx, src.indexOf('export function pluginErrorCode'))).not.toContain(
+      'normalisePluginSecretStatus',
+    );
+  });
+
+  it('the lifecycle mutators declare typed results, not Promise<unknown> [admin-032]', () => {
+    const src = readFileSync('src/api/admin/plugins.ts', 'utf8');
+    // Zero-widening census: the ONLY Promise<unknown> sites were the five
+    // mutators; a reintroduced one (M2 mutant) reddens this exact pin.
+    expect(src.match(/Promise<unknown>/g) ?? []).toHaveLength(0);
+    for (const sig of [
+      'install(url: string): Promise<PluginInstallResult>',
+      'enable(name: string): Promise<PluginToggleResult>',
+      'disable(name: string): Promise<PluginToggleResult>',
+      'uninstall(name: string): Promise<PluginUninstallResult>',
+      'updatePlugin(name: string): Promise<PluginUpdateResult>',
+    ]) {
+      expect(src).toContain(sig);
+    }
+  });
+
+  it('the four new result interfaces are exported so consumers name them without casting [admin-032]', () => {
+    const src = readFileSync('src/api/admin/plugins.ts', 'utf8');
+    for (const iface of [
+      'export interface PluginInstallResult',
+      'export interface PluginToggleResult',
+      'export interface PluginUninstallResult',
+      'export interface PluginUpdateResult',
+    ]) {
+      expect(src).toContain(iface);
+    }
+  });
+
+  it('the typed mutators pass the server wire shapes through untouched (runtime unchanged) [admin-032]', async () => {
+    const toggle = { plugin: { name: 'anidb', enabled: true } };
+    const r1: PluginToggleResult = await makeApi({ post: () => toggle }).api.enable('anidb');
+    expect(r1).toEqual(toggle);
+
+    const r2: PluginToggleResult = await makeApi({
+      post: () => ({ plugin: { name: 'anidb', enabled: false } }),
+    }).api.disable('anidb');
+    expect(r2.plugin.enabled).toBe(false);
+
+    const r3: PluginUninstallResult = await makeApi({
+      del: () => ({ uninstalled: true, name: 'anidb' }),
+    }).api.uninstall('anidb');
+    expect(r3).toEqual({ uninstalled: true, name: 'anidb' });
+
+    const r4: PluginUpdateResult = await makeApi({
+      post: () => ({ plugin: { name: 'anidb', version: '1.3.0' } }),
+    }).api.updatePlugin('anidb');
+    expect(r4.plugin.version).toBe('1.3.0');
+
+    const r5: PluginInstallResult = await makeApi({
+      post: () => ({
+        plugin: {
+          name: 'p',
+          version: '1.0.0',
+          type: 'metadata',
+          entry: 'e.php',
+          phlix_min_server_version: '0.1.0',
+          signed: false,
+          events: [],
+        },
+      }),
+    }).api.install('https://example.com/p.zip');
+    expect(r5.plugin.entry).toBe('e.php');
   });
 });

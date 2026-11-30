@@ -24,7 +24,9 @@ import type { ApiClient } from '../client';
  *  - `POST /plugins/install` `{ url }` → `201` manifest, or `400`/`422` with a
  *    `{ code }` the UI surfaces (see {@link pluginErrorCode}).
  *  - `POST /plugins/{name}/enable` / `/disable` → `200`.
- *  - `DELETE /plugins/{name}` → `204` (uninstall).
+ *  - `DELETE /plugins/{name}` → `200 {uninstalled, name}` (uninstall; the
+ *    current server confirms with a body — the client's 204 short-circuit
+ *    resolves `undefined` only if a server ever reverts to a content-less 204).
  *  - `PUT /plugins/{name}/settings` `{ settings: {...} }` → validates unknown keys
  *    / type mismatches (`400 plugin.settings.validation_failed` with
  *    `{ errors: { key: msg } }`), MERGES the accepted keys over the stored
@@ -204,12 +206,66 @@ export interface UpdateAllResult {
     }>;
 }
 /**
+ * The `201` body of {@link AdminPluginsApi.install} — the freshly installed
+ * manifest as projected by the server's `PluginAdminController::serializeManifest()`.
+ * NOTE: this is the MANIFEST, not a `Plugin` row — it carries no
+ * `enabled` / `installed_at` fields.
+ */
+export interface PluginInstallResult {
+    plugin: {
+        name: string;
+        version: string;
+        type: string;
+        entry: string;
+        phlix_min_server_version: string;
+        /** True when the manifest carries a `sha256:<hex>` signature. */
+        signed: boolean;
+        /** Manifest event aliases (the server's `list<string>`). */
+        events: string[];
+    };
+}
+/**
+ * The `200` body of {@link AdminPluginsApi.enable} / {@link AdminPluginsApi.disable} —
+ * the toggled plugin's identity plus the state the server just applied.
+ */
+export interface PluginToggleResult {
+    plugin: {
+        name: string;
+        enabled: boolean;
+    };
+}
+/**
+ * The body of {@link AdminPluginsApi.uninstall} — the server's removal
+ * confirmation (`200 {uninstalled, name}` in the current server source; the
+ * empty 204 path in the client resolves to `undefined`).
+ */
+export interface PluginUninstallResult {
+    uninstalled: boolean;
+    name: string;
+}
+/**
+ * The `200` body of {@link AdminPluginsApi.updatePlugin} — the updated plugin's
+ * name plus the newly installed version.
+ */
+export interface PluginUpdateResult {
+    plugin: {
+        name: string;
+        version: string;
+    };
+}
+/**
  * Coerce the raw `channel` payload into a well-typed {@link CatalogChannelInfo},
  * defending every field so a malformed / older-server response degrades to the
  * safe `stable` default with no options rather than throwing. Options that lack
  * a `value` are dropped.
  */
 export declare function normaliseChannelInfo(raw: unknown): CatalogChannelInfo;
+/**
+ * The server error `code` carried by a failed install / settings save (e.g.
+ * `plugin.install_failed`, `plugin.invalid_url`, `plugin.settings.validation_failed`).
+ * Returns `null` when the thrown error is not an {@link ApiError} or carries no
+ * `code`. Lets the UI map a code to a helpful message instead of the generic text.
+ */
 export declare function pluginErrorCode(e: unknown): string | null;
 /**
  * The per-field validation errors carried by a `400
@@ -228,13 +284,13 @@ export declare class AdminPluginsApi {
      * `POST /api/v1/admin/plugins/install` `{ url }` → `201` manifest. A `400`/`422`
      * surfaces as an {@link ApiError}; read its `{ code }` with {@link pluginErrorCode}.
      */
-    install(url: string): Promise<unknown>;
+    install(url: string): Promise<PluginInstallResult>;
     /** `POST /api/v1/admin/plugins/{name}/enable` → `200`. */
-    enable(name: string): Promise<unknown>;
+    enable(name: string): Promise<PluginToggleResult>;
     /** `POST /api/v1/admin/plugins/{name}/disable` → `200`. */
-    disable(name: string): Promise<unknown>;
-    /** `DELETE /api/v1/admin/plugins/{name}` → `204` (uninstall). */
-    uninstall(name: string): Promise<unknown>;
+    disable(name: string): Promise<PluginToggleResult>;
+    /** `DELETE /api/v1/admin/plugins/{name}` → `200 {uninstalled, name}` (uninstall). */
+    uninstall(name: string): Promise<PluginUninstallResult>;
     /**
      * `GET /api/v1/admin/plugins/catalog` → the aggregated catalog across every
      * configured source, each entry annotated with `installed`/`enabled`. All
@@ -266,7 +322,7 @@ export declare class AdminPluginsApi {
      * A `404 plugin.update.no_source` / `422 plugin.update.failed` surfaces as an
      * {@link ApiError}; read its `{ code }` with {@link pluginErrorCode}.
      */
-    updatePlugin(name: string): Promise<unknown>;
+    updatePlugin(name: string): Promise<PluginUpdateResult>;
     /**
      * `POST /api/v1/admin/plugins/updates/apply` → applies every available update,
      * returning the per-plugin successes (`updated`) and failures (`failed`). Both

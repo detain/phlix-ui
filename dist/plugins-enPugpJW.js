@@ -135,7 +135,8 @@ var u = class {
 		return {
 			...n,
 			settings_schema: n && typeof n.settings_schema == "object" && n.settings_schema !== null ? n.settings_schema : {},
-			settings: n && typeof n.settings == "object" && n.settings !== null ? n.settings : {}
+			settings: n && typeof n.settings == "object" && n.settings !== null ? n.settings : {},
+			secret_status: i(n?.secret_status)
 		};
 	}
 	async testCredentials(e, t) {
@@ -144,4 +145,4 @@ var u = class {
 };
 export { l as i, r as n, c as r, u as t };
 
-//# sourceMappingURL=plugins-CQ2h7Sf-.js.map
+//# sourceMappingURL=plugins-enPugpJW.js.map

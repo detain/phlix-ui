@@ -61,7 +61,7 @@ import { t as Hn } from "./history-CAG3hWe_.js";
 import { t as Un } from "./syncPlay-1ThKELet.js";
 import { n as Wn, r as Gn, t as Kn } from "./libraries-p47_0NP1.js";
 import { n as qn, r as Jn, t as Yn } from "./useSettingsPrefs-D1LtSlB_.js";
-import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-CQ2h7Sf-.js";
+import { i as Xn, n as Zn, r as Qn, t as $n } from "./plugins-enPugpJW.js";
 import { n as er, r as tr, t as nr } from "./maintenance-T7SndYnd.js";
 import { t as rr } from "./hubDashboard-Du4WQ4b8.js";
 import { n as ir, t as ar } from "./media-query-D7hrCu8r.js";
@@ -1892,7 +1892,7 @@ var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	path: "plugins",
 	label: "Plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-g2qADo3i.js")
+	component: () => import("./PluginsPage-BA-1HEyn.js")
 }, vs = {
 	name: "admin-tasks",
 	path: "tasks",

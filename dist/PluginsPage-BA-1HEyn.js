@@ -1,5 +1,5 @@
 import { C as e, E as t, t as n } from "./client-CYiLOVY3.js";
-import { i as r, r as i, t as ee } from "./plugins-CQ2h7Sf-.js";
+import { i as r, r as i, t as ee } from "./plugins-enPugpJW.js";
 import { t as te } from "./useToastStore-C4gUSEOn.js";
 import { n as ne, t as re } from "./Icon-55iG1rR7.js";
 import { t as a } from "./Badge-D7vacFbh.js";
@@ -1219,4 +1219,4 @@ var Se = {
 }), [["__scopeId", "data-v-1be496c3"]]);
 export { pt as default };
 
-//# sourceMappingURL=PluginsPage-g2qADo3i.js.map
+//# sourceMappingURL=PluginsPage-BA-1HEyn.js.map
