@@ -1,3 +1,35 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-09)
+
+### Changed
+
+- Localized error-card description (finding phlix-ui-pages-049, step
+  S-ui-pages-09): the SearchPage error card's DESCRIPTION was the raw
+  `errMessage(e)` threaded through the `searchErrorInfo` wrapper — for an
+  unregistered-code or code-less `ApiError` that is the server's verbatim
+  `{error}` text (SQLSTATE-style debug prose the wire-errors doctrine says
+  must never be user-facing copy). The page now threads its
+  `wireErrorLine(e, t('search.requestFailed'), locale)` classification:
+  unregistered/code-less server failures render the new static localized
+  line, typed client errors keep their own client-written message, and
+  registered codes (`server.relay_unavailable`/`no_tunnel`/`offline`) still
+  localize through the contracts error catalog — nothing legible is lost.
+  OUT-OF-PATH KEYS (basis): the step's acceptance demands a static `t()`
+  line; the catalog census has no suitable existing search.* failure line
+  (the `search` group carried only showingOf/inputLabel, and every sibling
+  loadError line names a different surface), so per the premise-drift law a
+  NEW leaf `search.requestFailed` ships in all seven catalogs (en + six
+  native mirrors) — precedent S-ui-once-42 trio-rotation. Adding one leaf
+  moves the measured catalog count 851->852: the guard trio
+  (src/i18n/errors.ts, src/i18n/errors.test.ts, README.md '851-key') is
+  rotated in the same commit per the key-creep interlock. Consumer
+  locales in tizen/windows pin bundle equality and re-vendor at the next
+  tag (their owned waves). Docblock truth-currency updated in
+  SearchPage.vue and searchErrors.ts (the wrapper's 'pre-existing
+  behavior' sentence now states the client-written-fallback law).
+  dist/style.css rotates SearchPage's scoped data-v id (content-derived,
+  script-only edit); replace-equality proof measured at build (zero rule
+  changes).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-43)
 
 ### Added

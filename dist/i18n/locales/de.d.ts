@@ -655,6 +655,7 @@ export declare const DE_MESSAGES: {
     search: {
         showingOf: string;
         inputLabel: string;
+        requestFailed: string;
     };
     settings: {
         theme: string;

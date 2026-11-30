@@ -19,9 +19,13 @@
  * own language instead of the raw English `Error.message` the page used to
  * assign verbatim (an `ApiError` body may carry `SQLSTATE[...]: …` text —
  * server-side debug prose that must never be the user's headline).
- * Any other/unknown code (or a direct-server failure with no code) keeps the
- * pre-existing behavior: the generic "Search failed" title with the thrown
- * error's own message as the description.
+ * Any other/unknown code (or a direct-server failure with no code) gets the
+ * generic "Search failed" title with the caller's fallback description
+ * verbatim. phlix-ui-pages-049: callers must thread a CLIENT-WRITTEN line
+ * here (SearchPage passes its `wireErrorLine(e, t('search.requestFailed'),
+ * locale)` classification), never the raw `ApiError` message — the doctrine
+ * above forbids server debug prose as user-facing copy, and that arm used to
+ * leak through this exact slot.
  *
  * {@link searchErrorCode} is the shared `wireErrorCode` parse kept under this
  * file's name (contracts-law envelope `{error, code}` carried in

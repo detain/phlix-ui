@@ -655,6 +655,7 @@ export declare const PT_BR_MESSAGES: {
     search: {
         showingOf: string;
         inputLabel: string;
+        requestFailed: string;
     };
     settings: {
         theme: string;

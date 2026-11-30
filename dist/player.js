@@ -3938,7 +3938,8 @@ var In = {
 	},
 	search: {
 		showingOf: "Showing {shown} of {total} results",
-		inputLabel: "Search movies, shows, music, books"
+		inputLabel: "Search movies, shows, music, books",
+		requestFailed: "Couldn’t complete your search. Check your connection and try again."
 	},
 	settings: {
 		theme: "Theme",

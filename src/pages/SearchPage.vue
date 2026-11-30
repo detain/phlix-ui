@@ -29,7 +29,6 @@ import { usePlayerStore } from '../stores/usePlayerStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
 import { wireErrorLine } from '../utils/wireErrors';
 import { ApiClient } from '../api/client';
-import { errMessage } from '../api/errors';
 import { useMessages } from '../composables/useMessages';
 import { debounce } from '../utils/debounce';
 import { searchErrorCode, searchErrorInfo } from './searchErrors';
@@ -77,7 +76,11 @@ const loading = ref(false);
  * ui__webux M6 — the error card is classified through `searchErrors.ts`
  * (contracts error catalog, app locale), not the raw thrown text: a hub-relay
  * 503 carrying `server.offline` renders the localized card in every shipped
- * locale; a code-less failure keeps the pre-existing generic card + own message.
+ * locale. phlix-ui-pages-049 closed the last leak in this arm: an
+ * unregistered-code or code-less `ApiError` now renders the generic card with
+ * the localized static `search.requestFailed` line (via `wireErrorLine` +
+ * `t()`), never the server's verbatim `{error}` text; only typed client
+ * errors (NetworkError etc.) still surface their own client-written message.
  */
 const error = ref<{ title: string; description: string } | null>(null);
 const hasSearched = ref(false);
@@ -169,7 +172,19 @@ async function doSearch(): Promise<void> {
         // contracts error catalog (see searchErrors.ts); raw wire/SQL text is
         // never the user's headline.
         if (stale() || isAbort(e)) return;
-        error.value = searchErrorInfo(searchErrorCode(e), errMessage(e), config?.locale);
+        // phlix-ui-pages-049 — the fallback description is classified through
+        // wireErrorLine with a STATIC localized line, never `errMessage(e)`:
+        // an ApiError's message is the server's verbatim `{error}` text (may
+        // carry SQLSTATE-style debug prose — the wire-errors doctrine says it
+        // must never be user-facing copy). Unregistered/code-less throws get
+        // the t() line; typed client errors keep their own client-written
+        // message (arm 3); registered codes still win via the catalog arm of
+        // searchErrorInfo below.
+        error.value = searchErrorInfo(
+            searchErrorCode(e),
+            wireErrorLine(e, t('search.requestFailed'), config?.locale),
+            config?.locale,
+        );
         items.value = [];
         serverTotal.value = null;
     } finally {

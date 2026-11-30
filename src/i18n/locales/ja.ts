@@ -666,6 +666,7 @@ export const JA_MESSAGES = {
   search: {
     showingOf: '{total}件中 {shown}件を表示',
     inputLabel: '映画・番組・音楽・本を検索',
+    requestFailed: '検索を完了できませんでした。接続を確認してもう一度お試しください。',
   },
   settings: {
     theme: 'テーマ',

@@ -9,6 +9,8 @@ import { describe, it, expect } from 'vitest';
 import { searchErrorCode, searchErrorInfo } from './searchErrors';
 import { ApiError } from '../api/errors';
 import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
+import { wireErrorLine } from '../utils/wireErrors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 describe('searchErrorInfo', () => {
   it('maps server.relay_unavailable to the localized "relay not connected" card', () => {
@@ -50,6 +52,27 @@ describe('searchErrorInfo', () => {
     const info = searchErrorInfo(null, 'search boom');
     expect(info.title).toBe('Search failed');
     expect(info.description).toBe('search boom');
+  });
+
+  // phlix-ui-pages-049 — unit leg of the page seam: for an unregistered-code
+  // throw SearchPage now threads the wireErrorLine-classified static t() line
+  // (its own message for typed client errors, catalog copy for registered
+  // codes), so the composed card carries a localized string — never the raw
+  // server text the old `errMessage(e)` fallback passed through.
+  it('composes an unregistered-code throw card around a localized static description', () => {
+    const e = new ApiError('SQLSTATE[HY000]: Server exploded on hub-01', 500, {
+      error: 'SQLSTATE[HY000]: Server exploded on hub-01',
+      code: 'server.brand_new',
+    });
+    const info = searchErrorInfo(
+      searchErrorCode(e),
+      wireErrorLine(e, DEFAULT_MESSAGES.search.requestFailed, 'fr'),
+      'fr',
+    );
+    expect(info.description).toBeTypeOf('string');
+    expect(info.title).toBe('Search failed');
+    expect(info.description).toBe(DEFAULT_MESSAGES.search.requestFailed);
+    expect(info.description).not.toContain('SQLSTATE');
   });
 });
 

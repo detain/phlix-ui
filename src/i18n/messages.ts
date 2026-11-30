@@ -844,6 +844,15 @@ export const DEFAULT_MESSAGES = {
      * search idiom (de/it/pt_BR "durchsuchen/Cerca/Pesquisar", ja 検索).
      */
     inputLabel: 'Search movies, shows, music, books',
+    /**
+     * The error card's fallback description (phlix-ui-pages-049). Replaced
+     * the raw `ApiError` message the card used to render verbatim — server
+     * debug prose (SQLSTATE-style) must never be user-facing copy; see
+     * `src/pages/searchErrors.ts`. Description position, so the sentence
+     * keeps its terminal period (CU-071 binds `:title`-bound keys only).
+     * Voice follows the `Couldn’t ….` error family (ui__copywriter major-1).
+     */
+    requestFailed: 'Couldn’t complete your search. Check your connection and try again.',
   },
   settings: {
     // Appearance section titles + radiogroup labels

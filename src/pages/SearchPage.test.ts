@@ -23,6 +23,7 @@ import type { MediaItem } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
 import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { LOCALE_MESSAGES } from '../i18n/locales';
 
 /**
  * The exact search route `SearchPage.vue:70` requests.
@@ -401,6 +402,48 @@ describe('SearchPage — error classification (ui__webux M6)', () => {
     const empty = w.findComponent(EmptyState);
     expect(empty.props('title')).toBe('Search failed');
     expect(empty.props('description')).toBe('search boom');
+    w.unmount();
+  });
+
+  // phlix-ui-pages-049 — the generic card's DESCRIPTION was the thrown
+  // `errMessage(e)`: for an `ApiError` that is the server's verbatim `{error}`
+  // text, which the wire-errors doctrine (src/utils/wireErrors.ts header) says
+  // "must never be user-facing copy" — it can carry `SQLSTATE[...]`-style
+  // debug prose. The fallback is now a static t() line from the UI catalog;
+  // these legs convict the leak at the parent and pin the cure.
+  it('renders a localized static line — never the server text — for an unregistered-code ApiError', async () => {
+    const serverText = 'SQLSTATE[HY000] [2002] Connection refused on /var/run/mysqld.4711.sock';
+    stubFetchErrorBody(500, { error: serverText, code: 'server.brand_new' });
+    const w = await mountAt({ query: { q: 'dune' } });
+    await flushPromises();
+    const empty = w.findComponent(EmptyState);
+    expect(empty.exists()).toBe(true);
+    expect(empty.props('title')).toBe('Search failed');
+    expect(empty.props('description')).toBe(DEFAULT_MESSAGES.search.requestFailed);
+    expect(w.text()).not.toContain('SQLSTATE');
+    w.unmount();
+  });
+
+  it('renders the same static line for an ApiError whose body carries no code', async () => {
+    const serverText = 'Fatal error: unknown column “created_by” in field list (trace #8812)';
+    stubFetchErrorBody(500, { error: serverText });
+    const w = await mountAt({ query: { q: 'dune' } });
+    await flushPromises();
+    const empty = w.findComponent(EmptyState);
+    expect(empty.props('title')).toBe('Search failed');
+    expect(empty.props('description')).toBe(DEFAULT_MESSAGES.search.requestFailed);
+    expect(w.text()).not.toContain('unknown column');
+    w.unmount();
+  });
+
+  it('the error-card fallback follows the host message catalog (fr override)', async () => {
+    const serverText = 'boom from the relay proxy';
+    stubFetchErrorBody(503, { error: serverText, code: 'server.brand_new' });
+    const w = await mountAt({ query: { q: 'dune' }, config: { messages: LOCALE_MESSAGES.fr } });
+    await flushPromises();
+    const empty = w.findComponent(EmptyState);
+    expect(empty.props('description')).toBe(LOCALE_MESSAGES.fr.search.requestFailed);
+    expect(w.text()).not.toContain('boom from the relay proxy');
     w.unmount();
   });
 

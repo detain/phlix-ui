@@ -665,6 +665,7 @@ export const PT_BR_MESSAGES = {
   search: {
     showingOf: 'Exibindo {shown} de {total} resultados',
     inputLabel: 'Pesquisar filmes, séries, música, livros',
+    requestFailed: 'Não foi possível concluir a pesquisa. Verifique a conexão e tente novamente.',
   },
   settings: {
     theme: 'Tema',
