@@ -220,3 +220,97 @@ describe('Admin DuplicatesPage — merge', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-005 — the duplicate-groups load was unsequenced: switching
+ * from library A to library B while A's list was in flight let A's late
+ * response replace `groups` and re-run seedChecked under B's heading, wiping
+ * B's freshly-seeded checkboxes (and A's rejection could toast under B).
+ * loadGroups now routes through useSequencedFetch; only the newest run lands.
+ */
+describe('Admin DuplicatesPage — sequenced loads (admin-005)', () => {
+  const lib1 = lib;
+  const lib2 = { ...lib, id: 'lib-2', name: 'Shows' };
+  const groupOne = group({ canonical_key: 'from-lib-one', library_id: 'lib-1' });
+  const groupTwo = group({ canonical_key: 'from-lib-two', library_id: 'lib-2' });
+
+  /**
+   * lib-2's group list is held pending on the first request for it (while the
+   * admin flips back to lib-1); lib-1 resolves immediately. A second flip to
+   * lib-2 resolves without holding so follow-up flows are not blocked.
+   */
+  function makeSequencedClient() {
+    let settleTwo: ((value: unknown) => void) | undefined;
+    let failTwo: ((error: unknown) => void) | undefined;
+    let heldOnce = false;
+    const get = vi.fn((endpoint: string): Promise<unknown> => {
+      if (endpoint === '/api/v1/libraries') return Promise.resolve({ libraries: [lib1, lib2] });
+      if (endpoint === '/api/v1/admin/libraries/lib-1/duplicates') {
+        return Promise.resolve({ groups: [groupOne] });
+      }
+      if (endpoint === '/api/v1/admin/libraries/lib-2/duplicates') {
+        if (!heldOnce) {
+          heldOnce = true;
+          return new Promise((resolve, reject) => {
+            settleTwo = resolve;
+            failTwo = reject;
+          });
+        }
+        return Promise.resolve({ groups: [groupTwo] });
+      }
+      return Promise.reject(new Error(`unexpected GET ${endpoint}`));
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    return { client, landTwo: () => settleTwo!, rejectTwo: () => failTwo! };
+  }
+
+  it('a late library-B list cannot replace library-A groups + seedChecked (admin-005)', async () => {
+    const { client, landTwo } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises(); // lib-1 auto-selected and its list already landed
+
+    expect(w.find('[data-testid="group-from-lib-one"]').exists()).toBe(true);
+
+    // Pick lib-2 (its response is held), then flip back to lib-1 — lib-1's
+    // fresher list lands while B's is still in flight.
+    w.findComponent(Select).vm.$emit('update:modelValue', 'lib-2');
+    await flushPromises();
+    w.findComponent(Select).vm.$emit('update:modelValue', 'lib-1');
+    await flushPromises();
+
+    expect(w.find('[data-testid="group-from-lib-one"]').exists()).toBe(true);
+    const checkbox = w.find<HTMLInputElement>('[data-testid="dup-from-lib-one-d1"]');
+    expect(checkbox.element.checked).toBe(true); // A's checkboxes seeded
+
+    // …then B lands late. It must not replace groups or re-seed checkboxes.
+    landTwo()({ groups: [groupTwo] });
+    await flushPromises();
+
+    expect(w.find('[data-testid="group-from-lib-two"]').exists()).toBe(false);
+    expect(w.find('[data-testid="group-from-lib-one"]').exists()).toBe(true);
+    // A stale seedChecked would have rebuilt `checked` from groupTwo and wiped
+    // this checkbox's identity entirely — it must still be checked.
+    expect(w.find<HTMLInputElement>('[data-testid="dup-from-lib-one-d1"]').element.checked).toBe(true);
+    w.unmount();
+  });
+
+  it('a stale library-B rejection must not toast nor error-state under library A (admin-005)', async () => {
+    const { client, rejectTwo } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    w.findComponent(Select).vm.$emit('update:modelValue', 'lib-2');
+    await flushPromises();
+    w.findComponent(Select).vm.$emit('update:modelValue', 'lib-1');
+    await flushPromises();
+
+    rejectTwo()(new Error('late finder boom'));
+    await flushPromises();
+
+    expect(w.text()).not.toContain('Couldn’t load duplicates');
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'late finder boom')).toBe(false);
+    expect(w.find('[data-testid="group-from-lib-one"]').exists()).toBe(true);
+    w.unmount();
+  });
+});

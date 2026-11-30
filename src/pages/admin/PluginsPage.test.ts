@@ -1977,3 +1977,133 @@ describe('Admin PluginsPage — theme-plugin per-user hint', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-005 — openConfigure fired `api.get(A)` unsequenced: opening
+ * plugin B before A's response landed let A's payload overwrite detail /
+ * formValues while the modal named B (Save would then PUT A's values against
+ * B), and A's rejection arm set configuring=null, slamming B's modal shut.
+ * The fix routes the load through useSequencedFetch: only the newest
+ * generation's continuation may write state, toast, or release the spinner.
+ */
+describe('Admin PluginsPage — configure sequencing (admin-005)', () => {
+  const DETAIL_B = {
+    ...PLUGIN_B,
+    settings_schema: {
+      client_id: {
+        type: 'string',
+        required: false,
+        secret: false,
+        label: 'Client ID unique to mal',
+        description: '',
+      },
+    },
+    settings: { client_id: 'typed-by-admin' },
+  };
+
+  /**
+   * Client whose anidb-detail GET stays pending until the test settles or
+   * rejects it; the mal-detail GET resolves immediately.
+   */
+  function makeSequencedClient() {
+    let settleA: ((value: unknown) => void) | undefined;
+    let failA: ((error: unknown) => void) | undefined;
+    const get = vi.fn((endpoint: string): Promise<unknown> => {
+      if (endpoint === '/api/v1/admin/plugins') return Promise.resolve({ plugins: [PLUGIN_A, PLUGIN_B] });
+      if (endpoint === '/api/v1/admin/plugins/catalog') return Promise.resolve(EMPTY_CATALOG);
+      if (endpoint === '/api/v1/admin/plugins/updates') return Promise.resolve(NO_UPDATES);
+      if (endpoint === '/api/v1/admin/plugins/auto-update') return Promise.resolve({ auto_update: false });
+      if (endpoint === '/api/v1/admin/plugins/catalog/channel') return Promise.resolve(CHANNEL_INFO);
+      if (endpoint.endsWith('/anidb')) {
+        return new Promise((resolve, reject) => {
+          settleA = resolve;
+          failA = reject;
+        });
+      }
+      if (endpoint.endsWith('/mal')) return Promise.resolve({ plugin: DETAIL_B });
+      return Promise.reject(new Error(`unexpected GET ${endpoint}`));
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const configureBtn = (w: VueWrapper, name: string) =>
+      w.findAllComponents(Button).find((b) => b.attributes('aria-label') === `Configure ${name}`)!;
+    return { client, configureBtn, landA: () => settleA!, rejectA: () => failA! };
+  }
+
+  it('a late plugin-A response cannot overwrite the B form (admin-005)', async () => {
+    const { client, configureBtn, landA } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    // Open A, then switch to B while A is still in flight.
+    await configureBtn(w, 'anidb').trigger('click');
+    await flushPromises();
+    await configureBtn(w, 'mal').trigger('click');
+    await flushPromises();
+
+    // B's fresh form is in place…
+    expect(modalPanel().textContent).toContain('Client ID unique to mal');
+    expect(modalPanel().querySelector<HTMLInputElement>('#plugin-setting-client_id')!.value).toBe(
+      'typed-by-admin',
+    );
+
+    // …then A's stale payload lands late. It must write nothing.
+    landA()({ plugin: DETAIL_A });
+    await flushPromises();
+
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('Client ID unique to mal');
+    expect(panel.textContent).toContain('Configure — mal');
+    expect(panel.textContent).not.toContain('API Key');
+    expect(panel.textContent).not.toContain('Page size');
+    expect(panel.querySelector<HTMLInputElement>('#plugin-setting-client_id')!.value).toBe(
+      'typed-by-admin',
+    );
+    w.unmount();
+  });
+
+  it('a stale A rejection must not close B’s modal or toast (admin-005)', async () => {
+    const { client, configureBtn, rejectA } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    await configureBtn(w, 'anidb').trigger('click');
+    await flushPromises();
+    await configureBtn(w, 'mal').trigger('click');
+    await flushPromises();
+
+    // A rejects after B superseded it — the modal belongs to B now.
+    rejectA()(new Error('late stale boom'));
+    await flushPromises();
+
+    const panels = document.querySelectorAll<HTMLElement>('.phlix-modal__panel');
+    expect(panels).toHaveLength(1);
+    expect(panels[0].textContent).toContain('Client ID unique to mal');
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'late stale boom')).toBe(false);
+    w.unmount();
+  });
+
+  it('a same-generation failure still closes the modal + toasts (unchanged arm kept)', async () => {
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/plugins') return { plugins: [PLUGIN_A] };
+      if (endpoint === '/api/v1/admin/plugins/catalog') return EMPTY_CATALOG;
+      if (endpoint === '/api/v1/admin/plugins/updates') return NO_UPDATES;
+      if (endpoint === '/api/v1/admin/plugins/auto-update') return { auto_update: false };
+      if (endpoint === '/api/v1/admin/plugins/catalog/channel') return CHANNEL_INFO;
+      throw new Error('detail boom');
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Configure anidb')!
+      .trigger('click');
+    await flushPromises();
+    // Current-generation failure keeps the parent behavior: modal closed.
+    expect(document.querySelectorAll('.phlix-modal__panel')).toHaveLength(0);
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'detail boom')).toBe(true);
+    w.unmount();
+  });
+});

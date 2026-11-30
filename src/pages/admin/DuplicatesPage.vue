@@ -33,6 +33,7 @@ import {
 } from '../../api/admin/duplicates';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -98,6 +99,12 @@ const groupsError = ref<string | null>(null);
 const checked = ref<Record<string, Set<string>>>({});
 /** canonical_key currently being merged (drives the per-group button spinner). */
 const merging = ref<string | null>(null);
+/**
+ * Sequencing lane for the groups load (admin-005). Switching libraries while
+ * a list request is in flight must not let the older library's response
+ * replace groups/seedChecked under the newer library's heading.
+ */
+const groupsFetch = useSequencedFetch();
 
 /** Display label for a member row (prefer `title`, fall back to `name`/id). */
 function memberLabel(member: DuplicateMember): string {
@@ -131,22 +138,30 @@ function seedChecked(list: DuplicateGroup[]): void {
 }
 
 async function loadGroups(): Promise<void> {
-  if (!selectedLibraryId.value) {
+  // Identity snapshot (admin-005): capture the library this load is FOR at
+  // entry so the continuation is judged against the request it belongs to,
+  // not against a selectedLibraryId that may have moved on. The sequencing
+  // lane discards the whole continuation if a newer load has started.
+  const requestedLibraryId = selectedLibraryId.value;
+  if (!requestedLibraryId) {
     groups.value = [];
     return;
   }
   groupsLoading.value = true;
   groupsError.value = null;
-  try {
-    const list = await duplicatesApi.listDuplicates(selectedLibraryId.value);
-    groups.value = list;
-    seedChecked(list);
-  } catch (e) {
-    groupsError.value = errMessage(e, 'Failed to load duplicates.');
-    toasts.error(groupsError.value);
-  } finally {
-    groupsLoading.value = false;
-  }
+  await groupsFetch.run(() => duplicatesApi.listDuplicates(requestedLibraryId), {
+    apply: (list) => {
+      groups.value = list;
+      seedChecked(list);
+    },
+    fail: (e) => {
+      groupsError.value = errMessage(e, 'Failed to load duplicates.');
+      toasts.error(groupsError.value);
+    },
+    settle: () => {
+      groupsLoading.value = false;
+    },
+  });
 }
 
 async function mergeGroup(group: DuplicateGroup): Promise<void> {

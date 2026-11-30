@@ -1888,13 +1888,13 @@ var Vo = /*#__PURE__*/ x(/* @__PURE__ */ W({
 	path: "duplicates",
 	label: "Duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-BKl8oOet.js")
+	component: () => import("./DuplicatesPage-CAVdF_Ay.js")
 }, _s = {
 	name: "admin-plugins",
 	path: "plugins",
 	label: "Plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-BA-1HEyn.js")
+	component: () => import("./PluginsPage-Cy6U0kj0.js")
 }, vs = {
 	name: "admin-tasks",
 	path: "tasks",

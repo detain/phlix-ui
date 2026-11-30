@@ -69,6 +69,7 @@ import EmptyState from '../../components/ui/EmptyState.vue';
 import HelpText from '../../components/ui/HelpText.vue';
 import { pluralCount } from '../../utils/plural';
 import { safeHref } from '../../utils/safeHref';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 
 const props = defineProps<{
   /** Inject a pre-built API client for tests; otherwise one is built from `apiBase`. */
@@ -580,6 +581,14 @@ async function confirmUninstall(): Promise<void> {
 const configuring = ref<Plugin | null>(null);
 const detail = ref<PluginDetail | null>(null);
 const detailLoading = ref(false);
+/**
+ * Sequencing lane for the configure-modal load (admin-005). Switching from
+ * plugin A to plugin B while A's GET is in flight must not let A's response
+ * write detail/formValues under B's header, nor let A's rejection close B's
+ * modal. The latest run owns the state and the spinner; stale continuations
+ * are discarded by useSequencedFetch's generation counter.
+ */
+const configureFetch = useSequencedFetch();
 const configSubmitting = ref(false);
 /** Current form values, keyed by setting key. */
 const formValues = ref<Record<string, unknown>>({});
@@ -809,21 +818,27 @@ async function openConfigure(plugin: Plugin): Promise<void> {
   secretRemoval.value = {};
   clearTestResult();
   detailLoading.value = true;
-  try {
-    const d = await api.get(plugin.name);
-    detail.value = d;
-    const values: Record<string, unknown> = {};
-    for (const [key, descriptor] of Object.entries(d.settings_schema)) {
-      values[key] = seedValue(descriptor, d.settings[key]);
-    }
-    formValues.value = values;
-    pristineValues.value = { ...values };
-  } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load plugin settings.'));
-    configuring.value = null;
-  } finally {
-    detailLoading.value = false;
-  }
+  // admin-005: route the load through the sequencing lane so a superseded
+  // request (admin opened plugin A, then switched to B before A answered)
+  // discards its own continuation instead of corrupting the fresh view.
+  await configureFetch.run(async () => api.get(plugin.name), {
+    apply: (d) => {
+      detail.value = d;
+      const values: Record<string, unknown> = {};
+      for (const [key, descriptor] of Object.entries(d.settings_schema)) {
+        values[key] = seedValue(descriptor, d.settings[key]);
+      }
+      formValues.value = values;
+      pristineValues.value = { ...values };
+    },
+    fail: (e) => {
+      toasts.error(errMessage(e, 'Failed to load plugin settings.'));
+      configuring.value = null;
+    },
+    settle: () => {
+      detailLoading.value = false;
+    },
+  });
 }
 
 function closeConfigure(): void {
