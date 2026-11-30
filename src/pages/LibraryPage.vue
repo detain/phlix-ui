@@ -219,21 +219,35 @@ const isMusic = computed(() => libraries.byId(libraryId.value)?.type === 'music'
 // type becoming known — but never override a sort the viewer has since changed.
 // Non-music libraries never keep the (music-only) artist sort left over from a
 // previously-viewed music library.
-watch(
-  [libraryId, isMusic],
-  () => {
-    if (isMusic.value && store.sort === 'name') {
-      store.setSort('artist');
-      store.reset();
-      void store.fetchMedia(apiBase.value);
-    } else if (!isMusic.value && store.sort === 'artist') {
-      store.setSort('name');
-      store.reset();
-      void store.fetchMedia(apiBase.value);
-    }
-  },
-  { immediate: true },
-);
+//
+// phlix-ui-pages-017: the normalization used to live in a
+// `watch([libraryId, isMusic], …, { immediate: true })` that issued its own
+// `fetchMedia` — but that watcher runs BEFORE `watch(libraryId, scope)` below, so
+// on a library switch it fetched while the store still held the PREVIOUS library
+// (the stale response could land last under a different dedupe key). The decision
+// is now a mutation-only helper folded into `scope()` — the one re-scoped fetcher —
+// and the watcher here covers ONLY the late-type-resolved case, guarded to runs
+// where the store already carries this route's scope.
+function normalizeSortForLibrary(): void {
+  if (isMusic.value && store.sort === 'name') {
+    store.setSort('artist');
+  } else if (!isMusic.value && store.sort === 'artist') {
+    store.setSort('name');
+  }
+}
+
+watch(isMusic, () => {
+  if (!libraryId.value) return;
+  // A library switch flips `isMusic` and `libraryId` in the same flush; `scope()`
+  // owns that fetch (it re-scopes, then normalizes), so never race it here.
+  if (store.libraryId !== libraryId.value) return;
+  const sortBefore = store.sort;
+  normalizeSortForLibrary();
+  if (store.sort !== sortBefore) {
+    store.reset();
+    void store.fetchMedia(apiBase.value);
+  }
+});
 
 /** Enter (or switch to) a library: start from a clean filter slate, scope the
  *  shared store, and load page 0. Clearing filters here is what stops one
@@ -248,6 +262,10 @@ function scope(): void {
   // so searching still finds episodes. Series cards drill into their detail tree.
   store.setTopLevel(true);
   applyIncomingFilters();
+  // phlix-ui-pages-017: music/default-sort normalization happens HERE — inside
+  // the one re-scoped fetcher, after the store carries the new library — so no
+  // store-backed fetch can ever run pre-rescope.
+  normalizeSortForLibrary();
   store.reset();
   store.fetchMedia(apiBase.value);
   void loadBuckets();

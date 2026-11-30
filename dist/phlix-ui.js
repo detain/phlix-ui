@@ -1425,7 +1425,7 @@ function Ro(e) {
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-BqDIU2-J.js")
+			component: () => import("./LibraryPage-BKVf67u6.js")
 		},
 		{
 			path: `${t}/player/:id`,

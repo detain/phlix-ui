@@ -1467,3 +1467,150 @@ describe('LibraryPage — top-spacing CSS contract (S08/S09)', () => {
     expect(selectors.filter((s) => s.includes('shell__main'))).toEqual([]);
   });
 });
+
+/**
+ * S-ui-pages-06 (phlix-ui-pages-017) — LibraryPage must never issue a store-backed
+ * fetch from a watcher that can run before the store is re-scoped. The old wiring
+ * kept the music/default-sort normalization in a `watch([libraryId, isMusic], …,
+ * { immediate: true })` registered BEFORE `watch(libraryId, scope)`, so on a
+ * library switch the normalization's `fetchMedia` fired while `store.libraryId`
+ * still held the PREVIOUS library (the scope watcher ran later in the same flush).
+ * The cure folds the normalization into `scope()` so exactly one re-scoped fetcher
+ * exists; the guarded `isMusic` watcher only covers the late-type-resolved path
+ * where the store already holds this route's scope.
+ */
+describe('LibraryPage scope/ordering contract (phlix-ui-pages-017)', () => {
+  it('never issues a fetchMedia while the store still holds the previous library on a library switch', async () => {
+    const SWITCH_LIBS: LibrarySummary[] = [
+      { id: 'm-lib', name: 'Music', type: 'music' },
+      { id: 'mv-lib', name: 'Movies', type: 'movie' },
+    ];
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({ libraries: SWITCH_LIBS }));
+      }
+      return Promise.resolve(jsonResponse({ items: [media()], total: 1 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const { router } = await mountAt('m-lib');
+    await flushPromises();
+    const store = useMediaStore();
+    // Preservation (green on both wirings): the deep-link music library
+    // renormalizes to the artist sort once its list resolves, under the
+    // ALREADY-correct store scope.
+    expect(store.libraryId).toBe('m-lib');
+    expect(store.sort).toBe('artist');
+
+    // The finding's discriminator: record the STORE SCOPE AT CALL TIME for every
+    // fetchMedia the page issues during a music→movie library switch.
+    const scopesAtCall: (string | undefined)[] = [];
+    const realFetchMedia = store.fetchMedia.bind(store);
+    vi.spyOn(store, 'fetchMedia').mockImplementation((base, append) => {
+      scopesAtCall.push(store.libraryId);
+      return realFetchMedia(base, append);
+    });
+    fn.mockClear();
+
+    await router.push('/app/library/mv-lib');
+    await flushPromises();
+
+    // No fetch may run pre-rescope: every call sees the NEW library in the store.
+    expect(scopesAtCall.length).toBeGreaterThan(0);
+    expect(scopesAtCall.filter((s) => s !== 'mv-lib')).toEqual([]);
+    // Exactly one re-scoped fetcher per change (the old wiring issued a second,
+    // stale-scope fetch ahead of scope() whenever the sort normalization fired).
+    expect(scopesAtCall).toHaveLength(1);
+    const mediaCalls = fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH));
+    expect(mediaCalls).toHaveLength(1);
+    expect(String(mediaCalls[0][0])).toContain('libraryId=mv-lib');
+    // The non-music library no longer keeps the music-only artist sort.
+    expect(store.sort).toBe('name');
+  });
+
+  it('refetches with the normalized sort when the type becomes known AFTER the initial scope', async () => {
+    let releaseLibs!: (v: Response) => void;
+    const libsGate = new Promise<Response>((res) => {
+      releaseLibs = res;
+    });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return libsGate;
+      }
+      return Promise.resolve(jsonResponse({ items: [media()], total: 1 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    await mountAt('m-lib');
+    await flushPromises();
+    const store = useMediaStore();
+    // Type not yet known: the initial scope fetches un-normalized, once.
+    expect(store.sort).toBe('name');
+    const firstCount = fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH)).length;
+    expect(firstCount).toBe(1);
+    const MUSIC_ONLY: LibrarySummary[] = [{ id: 'm-lib', name: 'Music', type: 'music' }];
+    releaseLibs(jsonResponse({ libraries: MUSIC_ONLY }));
+    await flushPromises();
+    // Late type: renormalize + refetch the CURRENT (correctly-scoped) library.
+    expect(store.libraryId).toBe('m-lib');
+    expect(store.sort).toBe('artist');
+    const calls = fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH));
+    expect(calls.length).toBeGreaterThan(firstCount);
+    expect(String(calls[calls.length - 1][0])).toContain('libraryId=m-lib');
+    expect(String(calls[calls.length - 1][0])).toContain('sort=artist');
+  });
+
+  it('a sort change on the current library does not issue a media refetch (buckets only)', async () => {
+    const fn = stubFetch();
+    await mountAt('lib1');
+    await flushPromises();
+    const store = useMediaStore();
+    const before = fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH)).length;
+    const fetchMedia = vi.spyOn(store, 'fetchMedia');
+    store.setSort('year');
+    await flushPromises();
+    expect(fetchMedia).not.toHaveBeenCalled();
+    expect(
+      fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH)).length,
+    ).toBe(before);
+  });
+
+  it('issues exactly one fetch when switching to a library whose type is already known', async () => {
+    // phlix-ui-pages-017 companion pin: when the switch target's type is known
+    // the moment scope() runs (the libraries list is already cached — the plain
+    // Movies → Music browse), the normalization must happen INSIDE the one
+    // re-scoped fetcher. The old early-watcher wiring issued a stale-scope
+    // fetch first; wiring that normalizes only in the isMusic watcher leaves
+    // this path un-normalized (its watcher races ahead of scope() and its
+    // pre-rescope guard skips the one flush where the type actually changed).
+    const TWO_LIBS: LibrarySummary[] = [
+      { id: 'm-lib', name: 'Music', type: 'music' },
+      { id: 'mv-lib', name: 'Movies', type: 'movie' },
+    ];
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({ libraries: TWO_LIBS }));
+      }
+      return Promise.resolve(jsonResponse({ items: [media()], total: 1 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const { router } = await mountAt('mv-lib');
+    await flushPromises();
+    const store = useMediaStore();
+    expect(store.libraryId).toBe('mv-lib');
+    expect(store.sort).toBe('name');
+
+    fn.mockClear();
+    await router.push('/app/library/m-lib');
+    await flushPromises();
+
+    expect(store.libraryId).toBe('m-lib');
+    const mediaCalls = fn.mock.calls.filter(([u]) => isRoute(u, MEDIA_PATH));
+    // ONE fetch for the switch — and it ALREADY carries the normalized sort.
+    expect(mediaCalls).toHaveLength(1);
+    expect(String(mediaCalls[0][0])).toContain('libraryId=m-lib');
+    expect(String(mediaCalls[0][0])).toContain('sort=artist');
+    expect(store.sort).toBe('artist');
+  });
+});

@@ -1,3 +1,32 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-06)
+
+### Fixed
+
+- LibraryPage sort normalization no longer fetches pre-rescope
+  (phlix-ui-pages-017): the `watch([libraryId, isMusic], …, { immediate: true })`
+  normalization block ran BEFORE `watch(libraryId, scope)` in the same flush, so a
+  music↔default-sort library switch issued its own `store.fetchMedia` while the
+  store still carried the PREVIOUS library — a stale-scope request whose response,
+  under a different dedupe-key ordering, could land last and paint old-library
+  rows under the new heading. The normalization is now the mutation-only
+  `normalizeSortForLibrary()` helper folded into `scope()` — the one re-scoped
+  fetcher — and the remaining `isMusic` watcher covers only the late-type-resolved
+  deep-link case, guarded to runs where the store already carries this route's
+  scope. No store-backed fetch can run pre-rescope; first mount, late type
+  resolution, and sort-picker changes (buckets-only refetch) keep their behavior.
+
+### Tests
+
+- `src/pages/LibraryPage.test.ts`: four new scope/ordering contract pins — a
+  `fetchMedia` spy recording the store scope at call time proves the library
+  switch never fetches pre-rescope and lands exactly once with the new
+  `libraryId`; a type-known-at-switch (cached libraries list) pin requires the
+  single re-scoped fetch to ALREADY carry the normalized sort (kills a
+  normalization-out-of-`scope()` mutant); the late-type refetch and the
+  sort-change-does-not-refetch preservers lock the untouched paths. Red-first
+  against the pre-cure wiring reproduced the stale-scope call deterministically
+  (jsdom): `expected [ 'm-lib' ] to deeply equal []`.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-32)
 
 ### Tests
