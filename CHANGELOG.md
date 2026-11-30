@@ -1,3 +1,29 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-03)
+
+### Changed
+
+- `SearchPage` `doSearch` gained sequence discipline (finding
+  phlix-ui-pages-013): the 300 ms debounce limited WHEN a search fired, not
+  HOW LATE an older response could land — type 'hello' (H in flight), type
+  'hello world' (W fires); when H resolved after W it rewrote `items`/
+  `serverTotal` and re-ran the store hydrate pass with 'hello' rows while the
+  input and URL said 'hello world', and H's unguarded `finally` closed W's
+  spinner. `doSearch` now mirrors this file's pinned-controller supersede
+  idiom (`playController`, the CU-089 law): each call swaps a module-level
+  `searchController` pin, aborts the superseded request at the wire
+  (ApiClient forwards the caller `AbortSignal` to fetch), and gates EVERY
+  state write — items, serverTotal, the hydrate pass, the error branch —
+  plus the loading-flag `finally` behind a `stale()` check (single finally
+  discipline: only the pinned request lowers the spinner). The swap happens
+  ahead of the cleared-query return too, and that empty branch now also
+  re-owns the spinner it inherits, so clearing the input mid-flight resets
+  the state, stops the skeleton and voids the older response. The route
+  watcher's empty arm routes through `doSearch` for the same reason — the
+  inline reset could not supersede. The debounce window and the S524
+  no-unmount-cancel status quo are untouched (pin file stays green).
+  `SearchPage.test.ts` gains a five-test red-at-parent supersede suite
+  driving the real fetch seam with manually-settled responses.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-02)
 
 ### Changed

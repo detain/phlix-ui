@@ -829,3 +829,214 @@ describe('SearchPage — spatial autofocus gate + D-pad escape hatch (phlix-ui-p
     w.unmount();
   });
 });
+
+// phlix-ui-pages-013 (Medium): the 300 ms debounce limits WHEN a search fires,
+// not HOW LATE an older response may land. doSearch had zero sequence
+// discipline: type 'hello' (H in flight), type 'hello world' (W fires); if H
+// resolved AFTER W it rewrote items/serverTotal and re-ran the hydrate pass
+// with 'hello' rows while the input/URL said 'hello world', and its finally
+// closed W's spinner. The cure mirrors this file's pinned-controller supersede
+// idiom (playController / the CU-089 pin above): abort-previous + a stale()
+// gate before EVERY state write, with single finally discipline. These tests
+// drive the real ApiClient/fetch seam with manually-settled responses, so each
+// assertion convicts the exact interleaving the finding names.
+describe('SearchPage — doSearch supersede (phlix-ui-pages-013)', () => {
+  interface PendingSearch {
+    resolve: (res: Response) => void;
+    reject: (err: Error) => void;
+    signal: AbortSignal | undefined;
+  }
+
+  /**
+   * fetch stub keyed by the requested `q`, recording each call's init.signal.
+   * Nothing settles automatically — the test decides who lands first, and the
+   * same handle serves both cure orders: settling AFTER the supersede models a
+   * response racing the cancellation reaching the wire.
+   */
+  function stubGatedFetch() {
+    const pending = new Map<string, PendingSearch>();
+    const fn = vi.fn((url: unknown, init?: { signal?: AbortSignal }) => {
+      const u = typeof url === 'string' ? url : '';
+      const q = new URL(u, 'http://localhost').searchParams.get('q') ?? '';
+      let resolve!: (res: Response) => void;
+      let reject!: (err: Error) => void;
+      const promise = new Promise<Response>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      pending.set(q, { resolve, reject, signal: init?.signal });
+      return promise;
+    });
+    vi.stubGlobal('fetch', fn);
+    return { fn, pending };
+  }
+
+  function settle(
+    pending: Map<string, PendingSearch>,
+    q: string,
+    items: MediaItem[],
+    total: number,
+  ): void {
+    pending.get(q)?.resolve(jsonResponse({ items, query: q, total }));
+  }
+
+  it('H fires, W fires, H resolves LAST — grid/URL/input/hydrate stay on W', async () => {
+    vi.useFakeTimers();
+    const { pending } = stubGatedFetch();
+    const router = makeRouter();
+    const w = await mountAt({ router });
+    await flushPromises();
+
+    const input = w.find('input[type="search"]');
+    await input.setValue('hello');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(pending.has('hello'), 'H request issued').toBe(true);
+
+    await input.setValue('hello world');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(pending.has('hello world'), 'W request issued').toBe(true);
+    // Abort-previous leg: W supersedes H at the network seam the instant it
+    // fires (ApiClient forwards the caller signal to fetch, so a real wire
+    // cancels — the recorded init.signal is the observable).
+    expect(pending.get('hello')?.signal?.aborted, 'H aborted by W').toBe(true);
+
+    const hydrate = vi.spyOn(useUserItemDataStore(), 'hydrate');
+
+    // W lands first — it is the sole legitimate writer.
+    settle(pending, 'hello world', [media({ id: 'w1', name: 'Hello World' })], 40);
+    await flushPromises();
+    const grid = w.findComponent(MediaGrid);
+    expect(grid.exists()).toBe(true);
+    expect((grid.props('items') as MediaItem[]).map((i) => i.id)).toEqual(['w1']);
+    expect(grid.props('total')).toBe(40);
+    expect(hydrate.mock.calls.map(([i]) => i?.id)).toEqual(['w1']);
+    expect(w.find('.search-loading').exists(), 'W owns and closes the spinner').toBe(false);
+
+    // H lands LAST. Nothing of it may reach state: not items, not serverTotal,
+    // not the hydrate pass, not the finally.
+    settle(pending, 'hello', [media({ id: 'h1', name: 'Hello' })], 1);
+    await flushPromises();
+    expect(
+      (w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.id),
+      'stale H rows never land',
+    ).toEqual(['w1']);
+    expect(w.findComponent(MediaGrid).props('total'), 'stale total never lands').toBe(40);
+    expect(hydrate, 'stale hydrate never runs').not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'h1' }),
+    );
+    expect(w.find('.search-loading').exists(), 'H cannot re-open or re-close the spinner').toBe(false);
+    expect((input.element as HTMLInputElement).value).toBe('hello world');
+    expect(router.currentRoute.value.query.q).toBe('hello world');
+    w.unmount();
+  });
+
+  it('older H settling WHILE W is in flight may not close W spinner or show its grid', async () => {
+    vi.useFakeTimers();
+    const { pending } = stubGatedFetch();
+    const w = await mountAt({ router: makeRouter() });
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+
+    await input.setValue('hello');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    await input.setValue('hello world');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(w.find('.search-loading').exists(), 'spinner up for W').toBe(true);
+
+    // H's response races the abort and lands while W is still in flight.
+    settle(pending, 'hello', [media({ id: 'h1', name: 'Hello' })], 1);
+    await flushPromises();
+    expect(w.find('.search-loading').exists(), 'single finally: W still owns the spinner').toBe(true);
+    expect(w.findComponent(MediaGrid).exists(), 'stale H grid never appears').toBe(false);
+
+    settle(pending, 'hello world', [media({ id: 'w1', name: 'Hello World' })], 2);
+    await flushPromises();
+    expect(w.find('.search-loading').exists(), 'W closes its own spinner').toBe(false);
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.id)).toEqual(['w1']);
+    w.unmount();
+  });
+
+  it('older H FAILING while W is in flight may not surface an error card', async () => {
+    vi.useFakeTimers();
+    const { pending } = stubGatedFetch();
+    const w = await mountAt({ router: makeRouter() });
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+
+    await input.setValue('hello');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    await input.setValue('hello world');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    pending.get('hello')?.reject(new Error('boom-after-supersede'));
+    await flushPromises();
+    const empty = w.findComponent(EmptyState);
+    expect(
+      empty.exists() && String(empty.props('title')) === 'Search failed',
+      'stale H failure never becomes the user’s headline',
+    ).toBe(false);
+    expect(w.find('.search-loading').exists(), 'spinner still W-owned').toBe(true);
+
+    settle(pending, 'hello world', [media({ id: 'w1', name: 'Hello World' })], 2);
+    await flushPromises();
+    expect(w.findComponent(MediaGrid).exists(), 'W still lands after stale H failure').toBe(true);
+    w.unmount();
+  });
+
+  it('clearing the input while H is in flight aborts it, stops the spinner, and H never lands after', async () => {
+    vi.useFakeTimers();
+    const { pending } = stubGatedFetch();
+    const w = await mountAt({ router: makeRouter() });
+    await flushPromises();
+    const input = w.find('input[type="search"]');
+
+    await input.setValue('hello');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(w.find('.search-loading').exists(), 'spinner up for H').toBe(true);
+
+    await input.setValue('');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    // The cleared query is a superseding state write too: it must cancel the
+    // in-flight request and take spinner ownership from it (the gated finally
+    // of the aborted request will not close the skeleton).
+    expect(pending.get('hello')?.signal?.aborted, 'clear aborts in-flight H').toBe(true);
+    expect(w.find('.search-loading').exists(), 'clear owns the spinner').toBe(false);
+    expect(w.findComponent(EmptyState).props('title')).toBe('Search your library');
+
+    settle(pending, 'hello', [media({ id: 'h1', name: 'Hello' })], 1);
+    await flushPromises();
+    expect(w.findComponent(MediaGrid).exists(), 'stale H never repopulates a cleared search').toBe(false);
+    expect(w.findComponent(EmptyState).props('title')).toBe('Search your library');
+    w.unmount();
+  });
+
+  it('external navigation to an empty ?q= while H is in flight supersedes the same way', async () => {
+    vi.useFakeTimers();
+    const { pending } = stubGatedFetch();
+    const router = makeRouter();
+    const w = await mountAt({ router });
+    await flushPromises();
+
+    await w.find('input[type="search"]').setValue('hello');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    await router.replace({ path: '/app/search', query: {} });
+    await flushPromises();
+    expect(pending.get('hello')?.signal?.aborted, 'URL clear aborts H').toBe(true);
+    expect(w.find('.search-loading').exists(), 'URL clear stops the spinner').toBe(false);
+
+    settle(pending, 'hello', [media({ id: 'h1', name: 'Hello' })], 1);
+    await flushPromises();
+    expect(w.findComponent(MediaGrid).exists(), 'stale H never lands behind the cleared URL').toBe(false);
+    w.unmount();
+  });
+});

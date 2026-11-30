@@ -99,8 +99,34 @@ const scheduleSearch = debounce(() => {
     void doSearch();
 }, 300);
 
+// phlix-ui-pages-013 — doSearch sequence discipline. The 300 ms debounce
+// limits WHEN a search fires, not HOW LATE an older response may land: type
+// 'hello' (H in flight), type 'hello world' (W fires); if H resolved AFTER W it
+// rewrote items/serverTotal and re-ran the hydrate pass with 'hello' rows while
+// input/URL said 'hello world', and its finally closed W's spinner. Supersede,
+// not just throttle, in this file's pinned-controller idiom (verbatim shape of
+// playController below): swap the pin, abort the previous request at the wire,
+// and gate EVERY state write — items, serverTotal, the hydrate pass, the error
+// branch — plus the loading-flag finally, behind stale(). The controller pin is
+// deliberately chosen over a bare sequence counter: ApiClient honours a caller
+// AbortSignal (its request() forwards it to fetch), so one token both
+// identifies the current request AND cancels the loser — two mechanisms would
+// need to agree; a pin cannot drift. Single finally discipline: only the
+// non-stale request lowers the spinner, and every superseding path (a newer
+// query AND the cleared-query reset) takes spinner ownership with it. The
+// debounce window and its S524 no-unmount-cancel status quo stay untouched.
+let searchController: AbortController | null = null;
+
 async function doSearch(): Promise<void> {
     const q = query.value.trim();
+
+    // Supersede FIRST, ahead of the empty-check return too: a cleared input is
+    // a state write like any other, and an in-flight older query must not land
+    // after it.
+    searchController?.abort();
+    const myController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    searchController = myController;
+    const stale = (): boolean => myController !== searchController;
 
     // Reset when query is cleared
     if (q === '') {
@@ -108,6 +134,9 @@ async function doSearch(): Promise<void> {
         serverTotal.value = null;
         hasSearched.value = false;
         error.value = null;
+        // The superseded request's finally is gated below, so this path owns
+        // the spinner it inherited: lower it here or the skeleton sticks on.
+        loading.value = false;
         return;
     }
 
@@ -120,7 +149,12 @@ async function doSearch(): Promise<void> {
         const result = await client.get<{ items: MediaItem[]; query: string; total: number }>(
             '/api/v1/media/search',
             { q },
+            myController?.signal,
         );
+        // One gate covers the three consecutive writes that follow (items,
+        // serverTotal, hydrate): only the pinned request is a legitimate
+        // writer.
+        if (stale()) return;
         items.value = result.items ?? [];
         // ui__webux M5: trust-but-verify the wire count — a non-number (stale
         // proxy, changed shape) degrades to null instead of rendering "NaN".
@@ -129,13 +163,19 @@ async function doSearch(): Promise<void> {
         // Hydrate user item data so cards show favorite/watched state
         items.value.forEach((item) => userItemData.hydrate(item));
     } catch (e) {
-        // ui__webux M6: classify through the contracts error catalog (see
-        // searchErrors.ts) — raw wire/SQL text is never the user's headline.
+        // A superseded request (including our own abort of the previous one)
+        // is not a user-facing failure — the current search is still landing.
+        // ui__webux M6: the live failure still classifies through the
+        // contracts error catalog (see searchErrors.ts); raw wire/SQL text is
+        // never the user's headline.
+        if (stale() || isAbort(e)) return;
         error.value = searchErrorInfo(searchErrorCode(e), errMessage(e), config?.locale);
         items.value = [];
         serverTotal.value = null;
     } finally {
-        loading.value = false;
+        if (!stale()) {
+            loading.value = false;
+        }
     }
 }
 
@@ -171,13 +211,13 @@ watch(
         const q = typeof first === 'string' ? first : '';
         if (q !== query.value) {
             query.value = q;
-            if (q.trim() !== '') {
-                void doSearch();
-            } else {
-                items.value = [];
-                serverTotal.value = null;
-                hasSearched.value = false;
-            }
+            // phlix-ui-pages-013: BOTH arms route through doSearch. The empty
+            // arm used to inline the reset without superseding — an in-flight
+            // older query stayed free to repopulate the grid behind the
+            // cleared URL (and its finally closed whatever spinner was up).
+            // doSearch's empty branch now performs the same reset plus the
+            // abort and spinner ownership the inline writes could not express.
+            void doSearch();
         }
     },
 );
