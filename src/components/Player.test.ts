@@ -20,6 +20,7 @@ import Modal from './ui/Modal.vue';
 import { ApiClient } from '../api/client';
 import AmbientCanvas from './player/AmbientCanvas.vue';
 import SkipButton from './player/SkipButton.vue';
+import SkipControls from './player/SkipControls.vue';
 import ThumbRating from './ThumbRating.vue';
 import Icon from './Icon.vue';
 import QualityMenu from './player/QualityMenu.vue';
@@ -4085,5 +4086,160 @@ describe('Player — SyncPlay transport broadcast (S-ui-player-05)', () => {
     await nextTick();
 
     expect(w.emitted('pending-media')).toEqual([['media-remount-1', 'Interstellar']]);
+  });
+});
+
+// ── S-ui-player-23: quantized tick render isolation (phlix-ui-player-030) ────
+//
+// The media element fires timeupdate ~4Hz; every raw store write used to
+// invalidate the WHOLE root template (chrome, menus, overlays) plus all five
+// :position child bindings — precision nothing renders at (formatTime floors;
+// skip windows are second-granular). Player now feeds displayPosition =
+// Math.floor(position): between second edges the computed holds its identity,
+// Vue never queues the root render, and children see the same prop. These pins
+// hold the quantized line; raw transport math (seeks, drift) stays on the
+// store's untouched raw position.
+describe('Player — quantized tick render isolation (phlix-ui-player-030)', () => {
+  const mkMarkers = () => [
+    { id: 'a', type: 'intro' as const, startMs: 5000, endMs: 35000, label: 'Intro' },
+    { id: 'ad', type: 'ad' as const, startMs: 10000, endMs: 12000, label: 'Ad' },
+    { id: 'c', type: 'outro' as const, startMs: 200000, endMs: 215000, label: 'Outro' },
+  ];
+
+  /** Seed the store position via a REAL timeupdate (house idiom, cf. center-transport). */
+  async function seed(video: HTMLVideoElement, state: Record<string, number | boolean>, position: number, duration = 1000) {
+    state.duration = duration;
+    state.currentTime = position;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+  }
+
+  it('every rendered :position child binding receives the second-quantized value, not raw ticks', async () => {
+    const { w, video, state } = mountPlayer({ markers: mkMarkers() });
+    await seed(video, state, 10.25);
+    expect(w.findComponent(Scrubber).props('position')).toBe(10);
+    expect(w.findComponent(MarkerTimeline).props('position')).toBe(10);
+    expect(w.findComponent(SkipButton).props('position')).toBe(10);
+    expect(w.findComponent(SkipControls).props('position')).toBe(10);
+    await seed(video, state, 10.9); // raw in-second tick
+    expect(w.findComponent(Scrubber).props('position')).toBe(10); // child props unchanged
+    expect(w.findComponent(SkipControls).props('position')).toBe(10);
+    await seed(video, state, 11.05); // second edge
+    expect(w.findComponent(Scrubber).props('position')).toBe(11); // advances exactly once
+  });
+
+  it('the ticking readout + root template render are NOT invalidated by raw in-second ticks', async () => {
+    const { w, video, state } = mountPlayer();
+    await seed(video, state, 10.25);
+    expect(w.find('.player__time').text()).toContain('0:10');
+    const rendered = w.vm.$.subTree; // the root render's vdom: identity proves NO re-render ran
+    await seed(video, state, 10.55); // same-second raw store write
+    expect(w.vm.$.subTree).toBe(rendered); // no render invalidation reached the root
+    expect(w.find('.player__time').text()).toContain('0:10');
+    await seed(video, state, 11.25); // second edge
+    expect(w.vm.$.subTree).not.toBe(rendered); // the edge DOES re-render (once)
+    expect(w.find('.player__time').text()).toContain('0:11');
+  });
+
+  it('template law: all FIVE position bindings read the shared displayPosition computed', () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Player.vue'), 'utf8');
+    const template = source.slice(source.indexOf('<template>'));
+    expect((template.match(/:position="displayPosition"/g) ?? []).length).toBe(5);
+    expect(template.includes(':position="player.position"')).toBe(false);
+  });
+});
+
+// ── S-ui-player-23: edge-triggered chrome hide-timer (phlix-ui-player-057) ────
+describe('Player — edge-triggered chrome hide-timer re-arm (phlix-ui-player-057)', () => {
+  it('pointer moves never clear+re-arm per event: one re-arm per activity window, same deadline', async () => {
+    vi.useFakeTimers();
+    const { w, video } = mountPlayer({ idleTimeout: 1000 });
+    video.dispatchEvent(new Event('play')); // playing edge arms the first window
+    await nextTick();
+    expect(w.classes()).not.toContain('is-chrome-hidden');
+
+    // Count fresh setTimeout ARMS — but only in the SYNCHRONOUS dispatch window
+    // of each move (background timer chains unrelated to the idle path may arm
+    // during advance() and would pollute a global counter). The old handler
+    // cleared+armed inside the pointermove handler itself.
+    const realSetTimeout = globalThis.setTimeout;
+    let arms = 0;
+    globalThis.setTimeout = ((...args: Parameters<typeof realSetTimeout>) => {
+      arms++;
+      return realSetTimeout(...args);
+    }) as typeof globalThis.setTimeout;
+    try {
+      let mark = arms;
+      w.vm.$el.dispatchEvent(new Event('pointermove')); // @0: shown + timer live → stamp only
+      expect(arms - mark).toBe(0); // old code re-armed INSIDE the handler (delta 1)
+      vi.advanceTimersByTime(500);
+      mark = arms;
+      w.vm.$el.dispatchEvent(new Event('pointermove')); // @500: stamp only again
+      expect(arms - mark).toBe(0); // old code: one clear+arm PER move
+      // Window end @1000: the timer must NOT hide (recent activity) — it
+      // reschedules for the remainder. Deadline assertions convict an
+      // implementation that hides at the ORIGINAL window end regardless.
+      vi.advanceTimersByTime(500); // @1000: window fires, sees idleFor=500<1000 → reschedules @1500
+      await nextTick();
+      expect(w.classes()).not.toContain('is-chrome-hidden');
+      vi.advanceTimersByTime(499);
+      await nextTick();
+      expect(w.classes()).not.toContain('is-chrome-hidden'); // 1499: still within last-move+1000
+      vi.advanceTimersByTime(1); // hides at 1500 = 500 (last activity) + 1000 (idleTimeout)
+      await nextTick();
+      expect(w.classes()).toContain('is-chrome-hidden'); // identical deadline to the old clear+arm law
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+  });
+});
+
+// ── S-ui-player-23: SkipControls position-independent projection (phlix-ui-player-030) ──
+describe('SkipControls — position-independent skipable projection (phlix-ui-player-030)', () => {
+  const fixture = [
+    { id: 'a', type: 'intro' as const, startMs: 5000, endMs: 35000, label: 'Intro' },
+    { id: 'ad', type: 'ad' as const, startMs: 10000, endMs: 12000, label: 'Ad' },
+    { id: 'b', type: 'outro' as const, startMs: 200000, endMs: 215000, label: 'Outro' },
+  ];
+  function mountSkip(position: number) {
+    const w = mount(SkipControls, { props: { position, markers: fixture } });
+    mounted.push(w);
+    return w;
+  }
+  // script-setup internals ride instance.setupState (proxyRefs-unwrapped) without a public seam.
+  const setup = (w: ReturnType<typeof mountSkip>) =>
+    (w.vm.$ as unknown as {
+      setupState: {
+        skipableMarkers: typeof fixture;
+        visibleMarkers: typeof fixture;
+      };
+    }).setupState;
+
+  it('hoists the skipable filter+sort: stable projection identity across every raw position tick', async () => {
+    const w = mountSkip(2.5);
+    const projected = setup(w).skipableMarkers;
+    expect(projected.map((m) => m.id)).toEqual(['a', 'b']); // ad dropped, sorted by start — old code had NO such binding (conviction)
+    await w.setProps({ position: 2.9 }); // raw in-second tick
+    expect(setup(w).skipableMarkers).toBe(projected); // projection did not recompute
+    await w.setProps({ position: 36 }); // crosses the intro window end — visibility flips…
+    expect(setup(w).skipableMarkers).toBe(projected); // …but the projection itself never touched
+    expect(setup(w).visibleMarkers.map((m) => m.id)).toEqual([]);
+  });
+
+  it('visibleMarkers keeps array identity for in-second ticks and re-derives on second edges', async () => {
+    const w = mountSkip(2.5);
+    const first = setup(w).visibleMarkers;
+    expect(first.map((m) => m.id)).toEqual(['a']);
+    await w.setProps({ position: 2.8 }); // same quantized second
+    expect(setup(w).visibleMarkers).toBe(first); // old code rebuilt (filter+sort) every raw tick — NEW array (conviction)
+    await w.setProps({ position: 100 }); // edge past the window
+    expect(setup(w).visibleMarkers).not.toBe(first);
+    expect(setup(w).visibleMarkers.map((m) => m.id)).toEqual([]);
+  });
+
+  it('renders the same skip buttons the quantization feeds (behavior preserved at second granularity)', async () => {
+    const w = mountSkip(3); // intro window [0,35)
+    expect(w.findAll('.skip-controls__btn').length).toBe(1);
+    expect(w.text()).toContain('Skip intro');
   });
 });

@@ -2,7 +2,7 @@ import { n as e, t } from "./Icon-55iG1rR7.js";
 import { t as n } from "./useMessages-DSxCHSss.js";
 import { b as r, t as i } from "./client-CYiLOVY3.js";
 import { n as a } from "./useApiBase-DXTBY90j.js";
-import { s as o, t as s } from "./useSyncPlayStore-Ck1YXPnp.js";
+import { s as o, t as s } from "./useSyncPlayStore-DzV3G_ci.js";
 import { t as c } from "./useToastStore-C4gUSEOn.js";
 import { Fragment as l, computed as u, createCommentVNode as d, createElementBlock as f, createElementVNode as p, createVNode as m, defineComponent as h, inject as g, normalizeClass as _, normalizeStyle as v, onBeforeUnmount as y, onMounted as b, onScopeDispose as x, openBlock as S, ref as C, renderList as w, toDisplayString as T, unref as E, watch as D } from "vue";
 import { defineStore as O } from "pinia";
@@ -106,14 +106,21 @@ async function L(e, t, n = {}) {
 		};
 		F.add(o), o.interval = setInterval(() => I(o), 3e4);
 		function s() {
-			F.has(o) && (M(a.bandwidthEstimate), F.delete(o), o.interval !== null && clearInterval(o.interval));
+			F.has(o) && (u(), M(a.bandwidthEstimate), F.delete(o), o.interval !== null && clearInterval(o.interval));
 		}
-		a.on(r.Events.MANIFEST_PARSED, () => n.onReady?.()), a.on(r.Events.ERROR, (e, t) => {
+		let c = null, l = null;
+		function u() {
+			c = null, l = null;
+		}
+		a.on(r.Events.MANIFEST_PARSED, () => {
+			u(), n.onReady?.();
+		}), a.on(r.Events.ERROR, (e, t) => {
 			t?.fatal && (n.onError?.(t.details ?? "fatal hls error"), s(), a.destroy());
 		});
-		let c = [];
+		let d = [];
 		return a.on(r.Events.LEVEL_LOADED, () => {
-			for (let e of [...c]) e();
+			u();
+			for (let e of [...d]) e();
 		}), a.loadSource(t), a.attachMedia(e), {
 			destroy() {
 				s();
@@ -122,13 +129,13 @@ async function L(e, t, n = {}) {
 				} catch {}
 			},
 			get levels() {
-				return a.levels.map((e, t) => ({
+				return c || (c = a.levels.map((e, t) => ({
 					index: t,
 					height: e.height,
 					width: e.width,
 					bitrate: e.bitrate,
 					name: e.name
-				}));
+				})), c);
 			},
 			getCurrentLevel() {
 				return a.currentLevel;
@@ -150,13 +157,13 @@ async function L(e, t, n = {}) {
 				return a.on(r.Events.LEVEL_SWITCHED, t), () => a.off(r.Events.LEVEL_SWITCHED, t);
 			},
 			get audioTracks() {
-				return (a.audioTracks ?? []).map((e, t) => ({
+				return l || (l = (a.audioTracks ?? []).map((e, t) => ({
 					index: t,
 					name: e.name ?? "",
 					lang: e.lang ?? "",
 					default: e.default ?? !1,
 					autoselect: e.autoselect ?? !1
-				}));
+				})), l);
 			},
 			getCurrentAudioTrack() {
 				return a.audioTrack ?? -1;
@@ -169,9 +176,9 @@ async function L(e, t, n = {}) {
 				return a.on(r.Events.AUDIO_TRACK_SWITCHED, t), () => a.off(r.Events.AUDIO_TRACK_SWITCHED, t);
 			},
 			onLevelLoaded(e) {
-				return c.push(e), () => {
-					let t = c.indexOf(e);
-					t >= 0 && c.splice(t, 1);
+				return d.push(e), () => {
+					let t = d.indexOf(e);
+					t >= 0 && d.splice(t, 1);
 				};
 			},
 			hasAudio() {
@@ -740,4 +747,4 @@ function ve(e, t = {}) {
 }
 export { $ as a, oe as c, R as d, L as f, ge as i, Z as l, he as n, ve as o, pe as r, fe as s, me as t, X as u };
 
-//# sourceMappingURL=shortcuts-ASj2_7QJ.js.map
+//# sourceMappingURL=shortcuts-DMWbHrEP.js.map

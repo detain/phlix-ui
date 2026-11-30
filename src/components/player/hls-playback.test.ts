@@ -364,6 +364,43 @@ describe('hls-playback', () => {
       expect(b).toHaveBeenCalledTimes(2);
       expect(b).toHaveBeenLastCalledWith(0);
     });
+
+    // phlix-ui-player-057: the levels/audioTracks getters mapped a FRESH array on
+    // every access; consumers re-publishing watchers compare by identity, so the
+    // churn defeated every downstream memo. The getters now memoize and
+    // invalidate only on the real events that can change those lists.
+    it('serves the mapped levels array with a STABLE IDENTITY between real HLS events (phlix-ui-player-057)', async () => {
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      inst.levels = [
+        { height: 720, width: 1280, bitrate: 2_800_000, name: '720p' },
+        { height: 1080, width: 1920, bitrate: 5_000_000, name: '1080p' },
+      ];
+      inst.emit('manifestParsed');
+      const first = handle.levels;
+      expect(first.map((l) => l.height)).toEqual([720, 1080]);
+      expect(handle.levels).toBe(first); // repeated read: memoized (old code mapped fresh — conviction)
+
+      inst.emit('levelLoaded');
+      const after = handle.levels;
+      expect(after).not.toBe(first); // a real event invalidates the memo…
+      expect(after).toEqual(first); // …and the re-derived content is identical
+      expect(handle.levels).toBe(after); // …then re-memoizes
+    });
+
+    it('serves the mapped audioTracks array with a STABLE IDENTITY between real HLS events', async () => {
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      inst.audioTracks = [{ index: 0, name: 'English', lang: 'en', default: true, autoselect: true }];
+      inst.emit('manifestParsed');
+      const first = handle.audioTracks;
+      expect(first.map((t) => t.lang)).toEqual(['en']);
+      expect(handle.audioTracks).toBe(first); // memoized (old code mapped fresh — conviction)
+      inst.emit('levelLoaded');
+      const after = handle.audioTracks;
+      expect(after).not.toBe(first); // event-invalidation applies to the audio memo too
+      expect(after).toEqual(first);
+    });
   });
 
   describe('hasAudio / onLevelLoaded — muxed-audio signal (L2)', () => {

@@ -436,6 +436,7 @@ export async function attachHls(
       if (!_persistenceSlots.has(slot)) {
         return;
       }
+      invalidateTrackCaches();
       persistBandwidth(hls.bandwidthEstimate);
       _persistenceSlots.delete(slot);
       if (slot.interval !== null) {
@@ -443,7 +444,24 @@ export async function attachHls(
       }
     }
 
-    hls.on(Hls.Events.MANIFEST_PARSED, () => opts.onReady?.());
+    // phlix-ui-player-057: the levels/audioTracks getters below mapped a FRESH
+    // array on every property access, and the consumers' re-publishing watchers
+    // read them on each tick (~6s LEVEL_LOADED) — the constant identity churn
+    // defeated every downstream memo. The mapped arrays are cached here and
+    // invalidated on the real HLS events that can change those lists: a manifest
+    // (re-)parse, a level-details load (bitrate/resolution merge), and session
+    // release. Repeated reads between events return the SAME array identity.
+    let levelsCache: HlsLevel[] | null = null;
+    let audioTracksCache: HlsAudioTrack[] | null = null;
+    function invalidateTrackCaches(): void {
+      levelsCache = null;
+      audioTracksCache = null;
+    }
+
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      invalidateTrackCaches();
+      opts.onReady?.();
+    });
     hls.on(Hls.Events.ERROR, (_event: unknown, data: { fatal?: boolean; details?: string }) => {
       if (data?.fatal) {
         opts.onError?.(data.details ?? 'fatal hls error');
@@ -458,6 +476,7 @@ export async function attachHls(
     // unsubscribe that runs DURING a notify from skipping a sibling listener.
     const levelLoadedListeners: Array<() => void> = [];
     hls.on(Hls.Events.LEVEL_LOADED, () => {
+      invalidateTrackCaches();
       for (const notify of [...levelLoadedListeners]) notify();
     });
 
@@ -476,14 +495,18 @@ export async function attachHls(
           /* already torn down */
         }
       },
+      // phlix-ui-player-057: memoized with the MANIFEST_PARSED/LEVEL_LOADED/
+      // release invalidation above — stable identity between real events.
       get levels(): HlsLevel[] {
-        return hls.levels.map((lvl, index) => ({
+        if (levelsCache) return levelsCache;
+        levelsCache = hls.levels.map((lvl, index) => ({
           index,
           height: lvl.height,
           width: lvl.width,
           bitrate: lvl.bitrate,
           name: lvl.name,
         }));
+        return levelsCache;
       },
       getCurrentLevel(): number {
         return hls.currentLevel;
@@ -505,14 +528,18 @@ export async function attachHls(
         hls.on(Hls.Events.LEVEL_SWITCHED, listener);
         return (): void => hls.off(Hls.Events.LEVEL_SWITCHED, listener);
       },
+      // phlix-ui-player-057: memoized with the MANIFEST_PARSED/LEVEL_LOADED/
+      // release invalidation above — stable identity between real events.
       get audioTracks(): HlsAudioTrack[] {
-        return (hls.audioTracks ?? []).map((t, index) => ({
+        if (audioTracksCache) return audioTracksCache;
+        audioTracksCache = (hls.audioTracks ?? []).map((t, index) => ({
           index,
           name: t.name ?? '',
           lang: t.lang ?? '',
           default: t.default ?? false,
           autoselect: t.autoselect ?? false,
         }));
+        return audioTracksCache;
       },
       getCurrentAudioTrack(): number {
         return hls.audioTrack ?? -1;

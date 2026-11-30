@@ -236,6 +236,21 @@ const containerRef = ref<HTMLElement | null>(null);
  *  captions must clear (S504) instead of a fixed lift. */
 const controlsRef = ref<HTMLElement | null>(null);
 const showChrome = ref(true);
+
+/**
+ * phlix-ui-player-030: the media element fires `timeupdate` ~4Hz and every tick
+ * used to invalidate the WHOLE root template (chrome, menus, overlays) plus the
+ * five `:position` child bindings, which only ever render at second granularity
+ * (formatTime floors; marker windows are second-based). This computed quantizes
+ * the playhead to whole seconds: Vue compares computed output by identity, so
+ * raw position writes between second edges never re-render the readout nor
+ * re-feed the child props — one invalidation per second instead of per tick.
+ * The time readout renders from here, and the Scrubber / MarkerTimeline /
+ * SkipButton / SkipControls / SyncPlayControls bindings receive this quantized
+ * value (the scrubber DRAG path never consumes it — dragRatio drives the thumb
+ * — and the store keeps the RAW position for every seek/transport computation).
+ */
+const displayPosition = computed(() => Math.floor(player.position));
 /**
  * webux M1: the media element fires `waiting`/`stalled` when the buffer runs dry
  * mid-playback — but the store's `playing` mirror (play/pause events only) keeps
@@ -1688,23 +1703,57 @@ function onLeavePip(): void {
 }
 
 // ---- chrome auto-hide -------------------------------------------------------
+// phlix-ui-player-057: the pointermove path used to clear+re-arm the hide timer on
+// EVERY movement event. Activity is now an edge-triggered clock: a move only stamps
+// `lastActivityMs`, and the armed timer decides at FIRE time — one re-arm for the
+// remaining quiet window, then hide. Observable behavior is identical to the old
+// per-move reset: chrome still fades exactly idleTimeout ms after the LAST activity
+// (old: re-armed to t_move+W; new: fires at window-end and re-arms W-idleFor = the
+// same deadline) while steady playback hides after one window from the play edge.
+let lastActivityMs = 0;
 function clearIdle(): void {
   if (idleTimer) {
     clearTimeout(idleTimer);
     idleTimer = undefined;
   }
 }
+function armHide(delay: number): void {
+  idleTimer = setTimeout(onIdleTimerFired, delay);
+}
+function onIdleTimerFired(): void {
+  idleTimer = undefined;
+  // never hide while paused, scrubbing, or waiting on data (webux M1)
+  if (!player.playing || scrubbing.value || buffering.value) return;
+  const timeout = props.idleTimeout ?? 3000;
+  const idleFor = Date.now() - lastActivityMs;
+  if (idleFor < timeout) {
+    // A move landed inside the window since this timer was armed: reschedule ONCE
+    // for the remaining quiet time instead of the old clear+arm per movement.
+    armHide(timeout - idleFor);
+    return;
+  }
+  showChrome.value = false;
+}
 function scheduleHide(): void {
   clearIdle();
   // never hide while paused, scrubbing, or waiting on data (webux M1)
   if (!player.playing || scrubbing.value || buffering.value) return;
-  idleTimer = setTimeout(() => {
-    if (player.playing && !scrubbing.value && !buffering.value) showChrome.value = false;
-  }, props.idleTimeout ?? 3000);
+  armHide(props.idleTimeout ?? 3000);
 }
 function revealChrome(): void {
+  lastActivityMs = Date.now();
   showChrome.value = true;
   scheduleHide();
+}
+/**
+ * phlix-ui-player-057: pointer activity while the chrome is shown with a hide timer
+ * already in flight only stamps the activity clock. The full reveal path still runs
+ * on state transitions — chrome hidden (reveal edge) or no timer armed (paused /
+ * buffering / scrub guards) — matching the old handler's behavior at every edge.
+ */
+function onPointerActivity(): void {
+  lastActivityMs = Date.now();
+  if (!showChrome.value || idleTimer === undefined) revealChrome();
 }
 // phlix-ui-player-009: pointerless OSD reveal. The template's @focusin path cannot fire
 // for a TV remote: S512's blur-on-hide parks focus on <body> (focusin needs a MOVE into
@@ -1948,7 +1997,7 @@ onBeforeUnmount(() => {
     class="player"
     data-player-surface=""
     :class="{ 'is-chrome-hidden': !showChrome, 'is-theater': theater }"
-    @pointermove="revealChrome"
+    @pointermove="onPointerActivity"
     @pointerdown="revealChrome"
     @focusin="revealChrome"
   >
@@ -2094,7 +2143,7 @@ onBeforeUnmount(() => {
       <!-- controls (hidden when the file can't be direct-played) -->
       <div ref="controlsRef" v-if="!transcodeBlocking" class="player__controls" @click.stop>
         <Scrubber
-          :position="player.position"
+          :position="displayPosition"
           :duration="player.duration"
           :buffered="player.buffered"
           :chapters="chapters"
@@ -2107,7 +2156,7 @@ onBeforeUnmount(() => {
         <!-- Marker timeline bar (chapter/ad markers) — visible only when markers exist and user hasn't hidden it -->
         <MarkerTimeline
           v-if="prefs.showMarkerTimeline && markers && markers.length > 0"
-          :position="player.position"
+          :position="displayPosition"
           :duration="player.duration"
           :markers="markers"
           @seek="onSeek"
@@ -2145,7 +2194,7 @@ onBeforeUnmount(() => {
           </button>
 
           <span class="player__time numeric">
-            {{ formatTime(player.position) }}<span class="player__sep"> / </span>{{ formatTime(player.duration) }}
+            {{ formatTime(displayPosition) }}<span class="player__sep"> / </span>{{ formatTime(player.duration) }}
           </span>
 
           <span class="player__grow" />
@@ -2263,7 +2312,7 @@ onBeforeUnmount(() => {
       <!-- skip intro/outro (R3.10) — above the controls, stays visible while chrome hides -->
       <SkipButton
         v-if="!transcodeBlocking"
-        :position="player.position"
+        :position="displayPosition"
         :intro-marker="introMarker"
         :outro-marker="outroMarker"
         @skip="onSeek"
@@ -2272,7 +2321,7 @@ onBeforeUnmount(() => {
       <!-- upcoming skip markers (R3.10) — shows skip buttons before markers are reached -->
       <SkipControls
         v-if="!transcodeBlocking"
-        :position="player.position"
+        :position="displayPosition"
         :markers="markers"
         @skip="onSeek"
       />
@@ -2366,7 +2415,7 @@ onBeforeUnmount(() => {
       <!-- SyncPlay controls: synced transport buttons when in a SyncPlay room -->
       <SyncPlayControls
         v-if="syncPlay.isInRoom"
-        :position="player.position"
+        :position="displayPosition"
         :duration="player.duration"
         :is-playing="player.playing"
         @seek="onSeek"

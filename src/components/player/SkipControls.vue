@@ -99,14 +99,28 @@ function labelFor(type: SkipType): string {
   }
 }
 
-/** The markers that should currently be shown, sorted by start time. */
-const visibleMarkers = computed<(SkipMarker & { type: SkipType })[]>(() => {
+/**
+ * phlix-ui-player-030: the position-independent projection — skipable narrowing +
+ * start-time sort — is computed ONCE per markers change instead of re-filtering
+ * and re-sorting the whole list on every position tick. The raw wire position
+ * arrives ~4Hz while the skip windows are second-granular, so the position is
+ * quantized at this component edge too (Player already feeds a floored value —
+ * double flooring is a no-op — and this keeps any other host honest). Sorting
+ * before the visibility filter preserves the old output exactly: filtering
+ * cannot reorder, and the sort key is start-time.
+ */
+const displayPosition = computed(() => Math.floor(props.position));
+
+/** Skipable markers sorted by start time — independent of the playhead. */
+const skipableMarkers = computed<(SkipMarker & { type: SkipType })[]>(() => {
   if (!props.markers || props.markers.length === 0) return [];
-  return props.markers
-    .filter(isSkipMarker)
-    .filter((m) => isVisible(m, props.position))
-    .sort((a, b) => a.startMs - b.startMs);
+  return props.markers.filter(isSkipMarker).sort((a, b) => a.startMs - b.startMs);
 });
+
+/** The markers that should currently be shown, sorted by start time. */
+const visibleMarkers = computed<(SkipMarker & { type: SkipType })[]>(() =>
+  skipableMarkers.value.filter((m) => isVisible(m, displayPosition.value)),
+);
 
 function onSkip(marker: SkipMarker): void {
   emit('skip', toSeconds(marker.startMs));

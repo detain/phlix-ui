@@ -1507,7 +1507,7 @@ var Ze = class extends Error {
 		return Oe();
 	}
 	function I(e) {
-		p.value = e;
+		Object.is(p.value, e) || (p.value = e);
 	}
 	return {
 		currentRoom: n,
@@ -1541,4 +1541,4 @@ var Ze = class extends Error {
 });
 export { fe as a, x as c, Ue as i, $ as n, pe as o, We as r, _e as s, Qe as t };
 
-//# sourceMappingURL=useSyncPlayStore-Ck1YXPnp.js.map
+//# sourceMappingURL=useSyncPlayStore-DzV3G_ci.js.map

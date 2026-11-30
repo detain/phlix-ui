@@ -966,8 +966,16 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   /**
    * Update the local playback position reported by the Player.
    * Called by Player.vue after each sync round so drift can be computed.
+   * phlix-ui-player-057: Player feeds this from two call sites per tick (the
+   * timeupdate handler and the session watcher) with the same value — an
+   * explicit same-value guard coalesces the duplicate write at the function
+   * boundary instead of relying solely on the ref setter's identity check.
+   * The value itself is deliberately NOT quantized: the drift measurement
+   * consumes raw seconds and rounding it would flip out-of-sync edges up to a
+   * second late (S287 law — user-visible).
    */
   function updateLocalPosition(position: number): void {
+    if (Object.is(localPlaybackPosition.value, position)) return;
     localPlaybackPosition.value = position;
   }
 

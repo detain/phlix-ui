@@ -1,3 +1,22 @@
+## Unreleased — phlix-ui 2026-11-29 (S-ui-player-23)
+
+### Performance
+- Per-tick render cost (findings phlix-ui-player-030 + phlix-ui-player-057):
+  the ~4 Hz timeupdate position write no longer invalidates the whole Player
+  template or the five `:position` child bindings between second edges.
+  Player.vue now derives a `displayPosition` computed (floor to whole seconds)
+  and feeds it to the ticking readout and every child binding, so raw in-second
+  ticks produce no re-render and no child-prop change; SkipControls hoists the
+  skipable filter+sort into a position-independent `skipableMarkers` computed
+  and re-filters only on the quantized value. Chrome auto-hide is edge-
+  triggered: pointer moves stamp activity instead of clearing+re-arming the
+  hide timer per event (one re-arm per activity window, same hide deadline).
+  hls-playback.ts memoizes the mapped `levels`/`audioTracks` getter arrays and
+  invalidates only on MANIFEST_PARSED/LEVEL_LOADED/session release, so
+  repeated reads return a stable identity between real HLS events.
+  useSyncPlayStore.updateLocalPosition skips no-op same-value writes
+  (in-room tick coalesce; the drift signal itself stays raw).
+
 ## Unreleased — phlix-ui 2026-11-29 (S-ui-player-06)
 
 ### Fixed

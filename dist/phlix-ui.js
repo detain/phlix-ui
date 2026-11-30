@@ -8,10 +8,10 @@ import { t as D } from "./useAuthStore-C68zHJHs.js";
 import { n as ee, r as te, t as ne } from "./useProfileStore-j-7tu-Ja.js";
 import { i as re, n as ie, r as ae, t as O } from "./useImageSrc-CSM61b-l.js";
 import { a as oe, i as se, n as ce, r as le } from "./usePlayerStore-DLCeV7xv.js";
-import { c as ue, i as de, r as fe, t as pe } from "./useSyncPlayStore-Ck1YXPnp.js";
+import { c as ue, i as de, r as fe, t as pe } from "./useSyncPlayStore-DzV3G_ci.js";
 import { n as me, t as he } from "./ThumbRating-Ce4xt-n7.js";
 import { n as k, r as ge, t as _e } from "./useApiBase-DXTBY90j.js";
-import { a as ve, d as ye, f as be, s as xe, u as Se } from "./shortcuts-ASj2_7QJ.js";
+import { a as ve, d as ye, f as be, s as xe, u as Se } from "./shortcuts-DMWbHrEP.js";
 import { t as Ce } from "./NetworkHealthIndicator-BI9bfmjN.js";
 import { t as we } from "./useToastStore-C4gUSEOn.js";
 import { C as Te, E as Ee, S as De, T as Oe, _ as ke, a as Ae, b as je, c as Me, d as Ne, f as Pe, g as Fe, h as Ie, i as Le, l as Re, m as ze, n as Be, o as Ve, p as He, r as Ue, s as We, t as Ge, u as Ke, v as qe, w as Je, x as Ye, y as Xe } from "./DeviceSessionsPage-CNXjABnG.js";
@@ -1431,7 +1431,7 @@ function Lo(e) {
 			path: `${t}/player/:id`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-eBeBkstb.js")
+			component: () => import("./PlayerPage-CSF76YM2.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1479,7 +1479,7 @@ function Lo(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-CoVKkhCW.js")
+			component: () => import("./SyncPlayPage-DDBHHrTb.js")
 		},
 		{
 			path: `${t}/music`,
