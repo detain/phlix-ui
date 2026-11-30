@@ -1,0 +1,15 @@
+{
+  "schema": "phlix-ui/dual-entry-consumer-census/v1",
+  "consumer": "phlix-server-web-ui",
+  "upstream_repo": "phlix-server",
+  "manifests_scanned": ["web-ui/package.json", "web-ui/package-lock.json"],
+  "repo_sha": "262f01d3785f9a674ab18293809f3462c64ea077",
+  "snapshot_date": "2026-11-30",
+  "phlix_ui_lines": [
+    "  \"description\": \"Thin Vue 3 + Vite consumer of @phlix/ui, serving the shared Phlix SPA at /app/*\",",
+    "    \"@phlix/ui\": \"https://github.com/detain/phlix-ui/archive/refs/tags/v1.0.3.tar.gz\"",
+    "        \"@phlix/ui\": \"https://github.com/detain/phlix-ui/archive/refs/tags/v1.0.3.tar.gz\"",
+    "    \"node_modules/@phlix/ui\": {"
+  ],
+  "player_entry_lines": []
+}

@@ -30,6 +30,16 @@
  * estate consumer census (none exists today); if that decision lands, update
  * this header and re-baseline the guard in the same change.
  *
+ * CENSUS TEETH (S-ui-once-43, finding phlix-ui-once-009): the "none exists
+ * today" premise is no longer prose-only. The guard's consumer-census arm
+ * reads the committed snapshots under src/test/fixtures/consumer-lock-census/
+ * (one JSON per known @phlix/ui consumer: phlix-server/hub web-ui, tizen,
+ * windows) and fails the build if any recorded manifest line references the
+ * `'@phlix/ui/player'` subpath — so the first real consumer cannot appear
+ * without a red suite pointing at this header and the owner call above.
+ * Consumer repos stay off-limits to this CI; the snapshots carry `repo_sha` +
+ * `snapshot_date`, and the census README documents the re-snapshot ritual.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */

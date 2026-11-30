@@ -1,3 +1,47 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-43)
+
+### Added
+
+- Dual-entry duplication law teeth (finding phlix-ui-once-009, step
+  S-ui-once-43): the 'DUPPLICATION REALITY' header of src/player.ts asserts
+  that the `@phlix/ui/player` entry has zero estate consumers, but only the
+  repo-side half of that law was machine-checked — an external consumer
+  manifest adopting the './player' subpath (two module identities per pinia
+  store id, live) carried no CI teeth at all. The S-ui-player-34 dual-bundle
+  guard in src/test/dist-build-gate.test.ts gains a consumer-census arm
+  reading committed snapshots under src/test/fixtures/consumer-lock-census/
+  (phlix-server/hub web-ui, tizen, windows — the four known @phlix/ui
+  consumers, full-40 `repo_sha` + `snapshot_date` provenance each; the
+  README.md there carries the re-snapshot ritual). Law: no recorded
+  manifest line may reference '@phlix/ui/player' while the duplication
+  stands; the census file set must equal the known-consumer list exactly
+  (silent additions and deletions are both red by design); malformed
+  snapshots fail loud instead of reading green. Chosen enforcement shape
+  is ENFORCE-OF-ABSENCE, not a sharing rewrite: routing the player-graph
+  shared imports through the self-referencing '@phlix/ui' external (which
+  would make the external real and the state shared) stays gated on the
+  same OWNER consolidate/retire call named in src/player.ts, so
+  vite.player.config.ts is untouched and the aspirational external stays
+  declared; retiring the published './player' entry outright is BREAKING
+  and remains an owner REEL proposal, not a build-time law.
+  Mutation-convicted at landing: planting a consumer-lock row referencing
+  '@phlix/ui/player' reddens the new arm; deleting the aspirational
+  '@phlix/ui' external reddens the existing config-text leg, and a rebuilt
+  sharing-plant in the player graph reddens the existing dist-state
+  'unmatched seam' leg (all green again on restore). Out-of-queue paths
+  touched with written basis: the guard file and the census fixtures dir
+  are the enforcement surfaces the law's own single-home discipline
+  requires (src/__tests__/dist-player-split.test.ts was re-read and is a
+  different concern — UI-3.1 boot-graph purity — so it stays untouched);
+  dist/phlix-ui.js + dist/player.js stay byte-identical (enforcement-only;
+  proven by `npm run build` x2 with clean `git status -- dist` after the
+  commit). The single dist rotation is dist/player.d.ts, whose generated
+  header carries the src/player.ts docblock verbatim — committed as the
+  rebuild companion of this step's docblock currency edit; src/player.ts
+  gains the CENSUS TEETH header paragraph keeping the guard enumeration
+  current. No new i18n keys.
+
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-04)
 
 ### Added

@@ -1,0 +1,14 @@
+{
+  "schema": "phlix-ui/dual-entry-consumer-census/v1",
+  "consumer": "phlix-tizen-client",
+  "upstream_repo": "phlix-tizen-client",
+  "manifests_scanned": ["package.json", "package-lock.json"],
+  "repo_sha": "4f1ffad15df4292f0b22ca0b4545ce82ff64be81",
+  "snapshot_date": "2026-11-30",
+  "phlix_ui_lines": [
+    "    \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
+    "        \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
+    "    \"node_modules/@phlix/ui\": {"
+  ],
+  "player_entry_lines": []
+}
