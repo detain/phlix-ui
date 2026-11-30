@@ -267,7 +267,7 @@ function scope(): void {
   // store-backed fetch can ever run pre-rescope.
   normalizeSortForLibrary();
   store.reset();
-  store.fetchMedia(apiBase.value);
+  void store.fetchMedia(apiBase.value);
   void loadBuckets();
 }
 
@@ -291,7 +291,7 @@ function applyIncomingFilters(): void {
 /** Reload the current scope + filters (api base resolved/changed, or Retry). */
 function reload(): void {
   store.reset();
-  store.fetchMedia(apiBase.value);
+  void store.fetchMedia(apiBase.value);
   void loadBuckets();
 }
 

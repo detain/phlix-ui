@@ -1,3 +1,17 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-53)
+
+### Fixed
+
+- LibraryPage `fetchMedia` call sites are now uniformly `void`-marked
+  (phlix-ui-pages-038): `scope()` and `reload()` fired `store.fetchMedia`
+  bare while the late-type-resolved watcher already used `void`, so one
+  and the same fire-and-forget contract read two different ways across
+  the file's three call sites. Both bare calls now carry the explicit
+  `void` operator, matching the store's internal catch (`fetchMedia`
+  never rejects) and the house promise-discipline convention; every
+  site is now grep-uniform. Behavior-invariant by construction, and no
+  test asserted the bare shape.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-06)
 
 ### Fixed

@@ -773,7 +773,7 @@ var nt = { class: "library-page" }, rt = {
 			}, null, 8, ["modelValue", "item"])) : _("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-19ffaab7"]]);
+}), [["__scopeId", "data-v-bd265ede"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-BKVf67u6.js.map
+//# sourceMappingURL=LibraryPage-EGcDpxV6.js.map
