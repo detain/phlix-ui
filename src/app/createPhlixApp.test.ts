@@ -31,6 +31,10 @@ beforeEach(() => {
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.removeAttribute('data-density');
   document.documentElement.removeAttribute('data-tv');
+  // phlix-ui-shell-020 — lang/dir are boot-written too; reset them for
+  // deterministic pins (additive hygiene, mirrors the data-* lines above).
+  document.documentElement.removeAttribute('lang');
+  document.documentElement.removeAttribute('dir');
   delete (window as { __PHLIX__?: unknown }).__PHLIX__;
   vi.stubGlobal(
     'matchMedia',
@@ -1013,5 +1017,57 @@ describe('createPhlixApp — TV default reaches boot-time store hydration (phlix
     expect(stored.tv).toBe(true);
     expect(stored.atmosphere).toBe(false);
     app.unmount?.();
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * phlix-ui-shell-020 — boot wiring conviction: createPhlixApp() ITSELF must
+ * publish the DOM language pair (before any component mounts), so hosted SPA
+ * shells get a correct <html lang> on first paint. Mirrors the synchronous
+ * documentElement-probe idiom of the theme/density pins in this file — the
+ * app is not mounted here, which is exactly the point: boot does the write.
+ * ------------------------------------------------------------------------- */
+describe('createPhlixApp — <html lang>/dir boot sync (phlix-ui-shell-020)', () => {
+  it('defaults <html lang> to English when config.locale is absent', () => {
+    createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    expect(document.documentElement.getAttribute('lang')).toBe('en');
+    expect(document.documentElement.getAttribute('dir')).toBe('ltr');
+  });
+
+  it('flips <html lang> to the configured locale at boot', () => {
+    createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', locale: 'de' });
+    expect(document.documentElement.getAttribute('lang')).toBe('de');
+    expect(document.documentElement.getAttribute('dir')).toBe('ltr');
+  });
+
+  it('emits the BCP-47 hyphen form for pt_BR at boot', () => {
+    createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', locale: 'pt_BR' });
+    expect(document.documentElement.getAttribute('lang')).toBe('pt-BR');
+    expect(document.documentElement.getAttribute('dir')).toBe('ltr');
+  });
+
+  it('reads a window.__PHLIX__ locale through the same boot seam', () => {
+    (window as { __PHLIX__?: unknown }).__PHLIX__ = {
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      locale: 'ja',
+    };
+    createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    expect(document.documentElement.getAttribute('lang')).toBe('ja');
+    delete (window as { __PHLIX__?: unknown }).__PHLIX__;
+  });
+
+  it('is idempotent across boots — a second boot with the same locale writes nothing', () => {
+    createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', locale: 'fr' });
+    expect(document.documentElement.getAttribute('lang')).toBe('fr');
+    const spy = vi.spyOn(document.documentElement, 'setAttribute');
+    try {
+      createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', locale: 'fr' });
+      const writes = spy.mock.calls.filter(([name]) => name === 'lang' || name === 'dir');
+      expect(writes).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

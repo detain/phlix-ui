@@ -36,6 +36,7 @@ import { useConnectionStore } from '../stores/useConnectionStore';
 import { PHLIX_COMMANDS_INJECTION_KEY } from '../stores/useCommandStore';
 import { openHubRelayConnection } from '../api/hubRelay';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
+import { syncHtmlLocaleAttributes } from '../composables/useMessages';
 import { adminLabelFor } from './admin-registry';
 import { createTranslator, type Translate, type MessageKey } from '../i18n/messages';
 import type { MenuItem, PhlixAppConfig } from './types';
@@ -584,6 +585,16 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // so every `setPageTitle()` (the afterEach hook + the data-driven pages) uses
     // the same suffix without threading it through each call site.
     setAppName(fullConfig.branding?.wordmark);
+
+    // phlix-ui-shell-020 — publish the active UI locale into the DOM contract
+    // at boot: <html lang> (BCP-47 form) and <html dir> (LTR/RTL table) follow
+    // fullConfig.locale so screen readers, lang-aware hyphenation and host CSS
+    // font fallback resolve the right resources from the first paint. The
+    // writer is owned by the i18n composable (useMessages re-asserts the same
+    // pair per setup) and is idempotent + SSR-guarded, so a boot whose tag
+    // already matches the host template (e.g. '<html lang="en">' + no locale)
+    // writes nothing.
+    syncHtmlLocaleAttributes(fullConfig.locale);
 
     // Translator for STATIC route titles, built from the consumer's message
     // overrides. Pure data (no Vue context needed), so it resolves titles inside
