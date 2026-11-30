@@ -788,7 +788,7 @@ function askDeleteTag(tag: ProfileTag): void {
     <!-- Schedule form modal -->
     <Modal v-model="showScheduleForm" :title="editingSchedule ? t('parental.editSchedule') : t('parental.createSchedule')" size="sm">
       <form class="parental-form" @submit.prevent="submitScheduleForm">
-        <p v-if="formError" class="parental-form__error">{{ formError }}</p>
+        <p v-if="formError" class="parental-form__error" role="alert">{{ formError }}</p>
 
         <Input
           v-model="scheduleForm.name"
@@ -836,7 +836,7 @@ function askDeleteTag(tag: ProfileTag): void {
     <!-- Tag form modal -->
     <Modal v-model="showTagForm" :title="t('parental.addTag')" size="sm">
       <form class="parental-form" @submit.prevent="submitTagForm">
-        <p v-if="tagFormError" class="parental-form__error">{{ tagFormError }}</p>
+        <p v-if="tagFormError" class="parental-form__error" role="alert">{{ tagFormError }}</p>
 
         <Input
           v-model="tagForm.tag"
@@ -860,7 +860,7 @@ function askDeleteTag(tag: ProfileTag): void {
     <!-- Stream limits form modal -->
     <Modal v-model="showStreamLimitsForm" title="Update stream limits" size="sm">
       <form class="parental-form" @submit.prevent="submitStreamLimitsForm">
-        <p v-if="streamLimitsFormError" class="parental-form__error">{{ streamLimitsFormError }}</p>
+        <p v-if="streamLimitsFormError" class="parental-form__error" role="alert">{{ streamLimitsFormError }}</p>
 
         <Input
           v-model.number="streamLimitsForm.maxConcurrentStreams"

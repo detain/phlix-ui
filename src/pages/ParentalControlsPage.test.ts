@@ -2064,3 +2064,72 @@ describe('ParentalControlsPage — picker rows are keyboard-selectable buttons (
     );
   });
 });
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 10. Form-level error banners are announced (phlix-ui-pages-024)            */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+describe('ParentalControlsPage — validation banners carry role="alert" (phlix-ui-pages-024)', () => {
+  /**
+   * The three `<p class="parental-form__error">` banners are the page's ONLY error
+   * surface, and they are FORM-level: the page binds `error` on no Input anywhere
+   * (zero `:error` bindings in the SFC — checked, not assumed), so Input.vue's
+   * sanctioned `aria-live="polite"` field channel never carries these messages and
+   * a screen-reader user hears nothing when an invalid submit makes the text
+   * appear. `role="alert"` is the repo's own form-level idiom — McpTokensPage.vue
+   * (:506, the page the finding names) and SignupForm.vue's submission banner both
+   * wear it on exactly this shape of `<p v-if="error">`.
+   *
+   * Each test below drives the SAME real validation refusal the guard sections
+   * above already exercise, then asserts the ATTRIBUTE on the rendered banner —
+   * behaviour-visible in the DOM, so stripping `role="alert"` from any banner
+   * reddens exactly its own pin. The pre-existing text/API assertions are carried
+   * into each test deliberately: a role pin that only proves the banner exists
+   * would pass on an empty paragraph.
+   */
+
+  it('the schedule banner announces the refusal to assistive tech (role="alert")', async () => {
+    const { client, post } = makeClient();
+    const w = await mountPage(client);
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await submitForm();
+    expect(formError()).toBe('Name is required.');
+    expect(post).not.toHaveBeenCalled();
+    const banner = modalPanel().querySelector('.parental-form__error');
+    expect(banner).not.toBeNull();
+    expect(banner!.getAttribute('role')).toBe('alert');
+    w.unmount();
+  });
+
+  it('the tag banner announces the refusal to assistive tech (role="alert")', async () => {
+    const { client, post } = makeClient();
+    const w = await mountPage(client);
+    await clickTab(w, 'Tags');
+    await findBtn(w, 'Add tag')!.trigger('click');
+    await flushPromises();
+    await submitForm();
+    expect(formError()).toBe('Tag name is required.');
+    expect(post).not.toHaveBeenCalled();
+    const banner = modalPanel().querySelector('.parental-form__error');
+    expect(banner).not.toBeNull();
+    expect(banner!.getAttribute('role')).toBe('alert');
+    w.unmount();
+  });
+
+  it('the stream-limits banner announces the refusal to assistive tech (role="alert")', async () => {
+    const { client, put } = makeClient();
+    const w = await mountPage(client);
+    await clickTab(w, 'Stream limits');
+    await findBtn(w, 'Update limits')!.trigger('click');
+    await flushPromises();
+    await setInput(0, '0');
+    await submitForm();
+    expect(formError()).toBe('Max concurrent streams must be at least 1.');
+    expect(put).not.toHaveBeenCalled();
+    const banner = modalPanel().querySelector('.parental-form__error');
+    expect(banner).not.toBeNull();
+    expect(banner!.getAttribute('role')).toBe('alert');
+    w.unmount();
+  });
+});

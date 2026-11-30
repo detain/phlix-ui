@@ -51,13 +51,16 @@ var _e = { class: "parental-page" }, ve = { class: "parental-page__head" }, ye =
 	class: "parental-section__loading"
 }, Ue = { class: "parental-section__limits-row" }, We = { class: "parental-section__limits-label" }, Ge = { class: "parental-section__limits-value" }, Ke = { class: "parental-section__limits-row" }, qe = { class: "parental-section__limits-label" }, Je = { class: "parental-section__limits-value" }, Ye = {
 	key: 0,
-	class: "parental-form__error"
+	class: "parental-form__error",
+	role: "alert"
 }, Xe = { class: "parental-form__row" }, Ze = { class: "parental-form__days" }, Qe = { class: "parental-form__label" }, $e = { class: "parental-form__day-buttons" }, et = { class: "parental-form__actions" }, tt = {
 	key: 0,
-	class: "parental-form__error"
+	class: "parental-form__error",
+	role: "alert"
 }, nt = { class: "parental-form__actions" }, rt = {
 	key: 0,
-	class: "parental-form__error"
+	class: "parental-form__error",
+	role: "alert"
 }, it = { class: "parental-form__actions" }, at = { key: 0 }, ot = { class: "parental-form__actions" }, st = { key: 0 }, ct = { class: "parental-form__actions" }, S = /*#__PURE__*/ ce(/* @__PURE__ */ de({
 	__name: "ParentalControlsPage",
 	props: { client: {} },
@@ -709,7 +712,7 @@ var _e = { class: "parental-page" }, ve = { class: "parental-page__head" }, ye =
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-a9cdd376"]]);
+}), [["__scopeId", "data-v-c046d05c"]]);
 export { S as default };
 
-//# sourceMappingURL=ParentalControlsPage-C16kmBE-.js.map
+//# sourceMappingURL=ParentalControlsPage-BkyGjIN_.js.map

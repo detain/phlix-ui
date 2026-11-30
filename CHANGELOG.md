@@ -1,3 +1,20 @@
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-27)
+
+### Fixed
+
+- The three form-level validation banners announce themselves to screen
+  readers (phlix-ui-pages-024): the schedule, tag and stream-limit modals
+  each render their error as a plain `<p v-if="…">` with no `role` and no
+  `aria-live` — the text appeared silently, so a keyboard/SR user got no
+  feedback where the refusal landed. The page binds `error` on no Input,
+  so the field-bound `aria-live` channel never carries these messages;
+  `role="alert"` is the honest fit and joins the repo's own form-level
+  banner idiom (the McpTokensPage reveal warning and SignupForm's
+  submission banner both wear it on the same `<p v-if="error">` shape).
+  Three additive pins drive each real validation refusal and assert the
+  role attribute on the rendered banner, reddening per-banner if the
+  attribute is stripped.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-20)
 
 ### Fixed
