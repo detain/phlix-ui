@@ -5,9 +5,10 @@
  * convicts any reintroduced British spelling in the English catalog source or
  * the README, pins the single dated key hold (settings.themeCatalogueUnavailable
  * — renaming it rides the next MAJOR per the release policy), and fails if an
- * alias key ever appears (that would be undeclared new public API). Locale
- * bundles are deliberately NOT scanned: a French -ogue form there is correct
- * French, not contamination (locale-language-integrity law).
+ * undeclared British-spelled key id appears; a US-spelled alias is convicted
+ * not here but by the locales.test.ts mirror-parity and measured-leaf-count
+ * pins. Locale bundles are deliberately NOT scanned: a French -ogue form there
+ * is correct French, not contamination (locale-language-integrity law).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
