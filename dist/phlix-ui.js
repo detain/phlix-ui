@@ -1610,19 +1610,19 @@ function Yo(e) {
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-BkkQ7rGm.js")
+			component: () => import("./ExplorePage-CYoKj56W.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-BpSfdHxG.js")
+			component: () => import("./RecommendationsPage-Bl6hlr4p.js")
 		},
 		{
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-D_BdjSzc.js")
+			component: () => import("./WatchHistoryPage-BP3gw9qv.js")
 		},
 		{
 			path: `${t}/syncplay`,

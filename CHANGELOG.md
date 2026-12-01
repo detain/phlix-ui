@@ -1,5 +1,29 @@
 ## [Unreleased]
 
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-07)
+
+### Fixed
+
+- **Explore/Recommendations/WatchHistory onPlay: real supersede + abort control
+  (step S-ui-pages-07, finding phlix-ui-pages-032).** The three pages called
+  `resolvePlayable` without a signal and without a stale-check, so a fast
+  card-A-to-card-B click let A's late resolution navigate AFTER B won, and
+  their `isAbort` catch arms were unreachable dead code (no request could ever
+  be aborted). Each `onPlay` now goes through the new internal composable
+  `usePlaySupersedator`: `begin()` aborts the previous attempt, hands the
+  winner's `AbortSignal` to `resolvePlayable`, and `stale()` gates both the
+  success path and the catch before any navigation; page disposal aborts the
+  in-flight attempt at the wire, making the `isAbort` arm live and also
+  preventing navigate-after-destroy. This lifts BrowsePage/SearchPage/
+  PlaylistDetailPage's playController idiom into a shared composable so the
+  three remaining pages cannot drift again. Winning-path behavior is
+  unchanged; only stale-supersede and wire-cancel were added. Red-first at
+  the parent convicted the stale navigation in all three pages; mutations
+  (strip-supersede, gut-disposal) each re-convicted their named tests.
+  Covered by fast A-then-B race tests plus unmount-abort arm-reachability
+  tests added to ExplorePage/RecommendationsPage/WatchHistoryPage suites.
+
+
 ## 2026-11-30 erratum for 1.0.3 and 0.99.23
 
 ### Fixed

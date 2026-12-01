@@ -24,6 +24,7 @@ import Icon from '../components/Icon.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import type { MediaItem } from '../types/media-item';
 import { mediaTypeIcon } from '../utils/mediaTypeIcon';
@@ -45,6 +46,7 @@ const { imgSrc } = useImageSrc();
 const toasts = useToastStore();
 const { t } = useMessages();
 const player = usePlayerStore();
+const supersede = usePlaySupersedator();
 const profiles = useProfileStore();
 
 /** Returns the provided client prop or creates a new ApiClient from the injected apiBase. */
@@ -138,7 +140,17 @@ function isAbort(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
 }
 
+/**
+ * Play a row (phlix-ui-pages-032): a series resolve may still be in flight when
+ * a second card is pressed, so begin() aborts the previous attempt at the wire
+ * and the stale() guard before navigation discards any late arrival — a superseded
+ * A can never navigate after B won. The isAbort arm is a live path: leaving the
+ * page mid-play aborts the request without superseding it (usePlaySupersedator's
+ * dispose leg), so the AbortError it raises is swallowed here rather than
+ * toast-noise onto the page the user already left.
+ */
 async function onPlay(item: MediaItem): Promise<void> {
+  const attempt = supersede.begin();
   try {
     const client = getClient();
     const resolved = await resolvePlayable(
@@ -146,14 +158,16 @@ async function onPlay(item: MediaItem): Promise<void> {
       injectedClient.value,
       item,
       player.resumeMap,
+      attempt.signal,
     );
+    if (attempt.stale()) return;
     if (!resolved) {
       toasts.info(t('library.nothingToPlay'));
       return;
     }
     go('player', resolved.id);
   } catch (e) {
-    if (isAbort(e)) return;
+    if (attempt.stale() || isAbort(e)) return;
     toasts.info(t('library.nothingToPlay'));
   }
 }

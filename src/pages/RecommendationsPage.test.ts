@@ -20,6 +20,7 @@ import ItemDataInspector from '../components/ItemDataInspector.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useToastStore } from '../stores/useToastStore';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig } from '../app/types';
 
@@ -245,5 +246,124 @@ describe('RecommendationsPage — nothingToPlay catalog routing (review ui__copy
 
   it('carries no raw copy of the catalog sentence', () => {
     expect(src).not.toContain("'Nothing to play yet.'");
+  });
+});
+
+/**
+ * S-ui-pages-07 — phlix-ui-pages-032: RecommendationsPage's onPlay gains the same
+ * real A→B supersede + wire-abort control as its BrowsePage donor (now shared via
+ * usePlaySupersedator). Series cards resolve through the wire (children load), so
+ * the race is observable: fire A, fire B, release B first and A last — B wins the
+ * navigation, A's stale resolve must be discarded. And a play still in flight when
+ * the page unmounts is aborted at the wire; its late arrival navigates nothing,
+ * swallowed through the isAbort arm (live, not theater).
+ */
+describe('RecommendationsPage — play supersede + abort control (phlix-ui-pages-032)', () => {
+  function seriesItem(id: string): MediaItem {
+    return { id, name: `Series ${id}`, type: 'series', poster_url: null } as MediaItem;
+  }
+  function episodeItem(id: string): MediaItem {
+    return {
+      id,
+      name: `Episode ${id}`,
+      type: 'episode',
+      poster_url: null,
+      season_number: 1,
+      episode_number: 1,
+    } as MediaItem;
+  }
+
+  /** Children loads latch per parentId; an aborted fetch rejects AbortError. */
+  function gatedFetch() {
+    const gates = new Map<string, { promise: Promise<MediaItem[]>; release: (eps: MediaItem[]) => void }>();
+    const fn = vi.fn((url: unknown, init?: { signal?: AbortSignal }) => {
+      const u = typeof url === 'string' ? url : '';
+      const parentId = /[?&]parentId=([^&]+)/.exec(u)?.[1];
+      if (parentId) {
+        let gate = gates.get(parentId);
+        if (!gate) {
+          let release!: (eps: MediaItem[]) => void;
+          const promise = new Promise<MediaItem[]>((res) => {
+            release = res;
+          });
+          gate = { promise, release };
+          gates.set(parentId, gate);
+        }
+        const { promise } = gate;
+        return new Promise<Response>((resolve, reject) => {
+          promise.then((eps) => resolve(jsonResponse({ items: eps, total: eps.length })));
+          const signal = init?.signal;
+          if (signal) {
+            const onAbort = (): void =>
+              reject(Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }));
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+      if (isRoute(u, RECOMMENDATIONS_PATH)) {
+        return Promise.resolve(
+          jsonResponse({
+            recommendations: [
+              { id: 'r1', title: 'Rec Movie 1', posterUrl: null, year: 2024, score: 0.85, reason: 'because_you_watched', computedAt: '2026-07-09T00:00:00Z' },
+              { id: 'r2', title: 'Rec Movie 2', posterUrl: null, year: 2023, score: 0.72, reason: 'because_you_watched', computedAt: '2026-07-09T00:00:00Z' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ recommendations: [] }));
+    });
+    vi.stubGlobal('fetch', fn);
+    return {
+      release(parentId: string, eps: MediaItem[]): void {
+        const gate = gates.get(parentId);
+        if (!gate) throw new Error(`gatedFetch: no pending children load for parentId=${parentId}`);
+        gate.release(eps);
+      },
+    };
+  }
+
+  it('a stale card-A resolve cannot navigate after card-B won', async () => {
+    const harness = gatedFetch();
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ router });
+    await flushPromises();
+    const grid = w.findComponent(MediaGrid);
+
+    grid.vm.$emit('play', seriesItem('sA'));
+    await flushPromises();
+    grid.vm.$emit('play', seriesItem('sB'));
+    await flushPromises();
+
+    harness.release('sB', [episodeItem('eB')]);
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith({ name: 'player', params: { id: 'eB' } });
+
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+  });
+
+  it('a play in flight at unmount is aborted at the wire (isAbort arm is live)', async () => {
+    const harness = gatedFetch();
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ router });
+    await flushPromises();
+
+    w.findComponent(MediaGrid).vm.$emit('play', seriesItem('sA'));
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+
+    // Nothing supersedes A after unmount (stale() is false) — the swallow is the
+    // isAbort arm's doing; a theater-free proof the arm is a real path.
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 });

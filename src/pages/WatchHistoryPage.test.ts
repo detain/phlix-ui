@@ -14,6 +14,7 @@ import WatchHistoryPage from './WatchHistoryPage.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { useProfileStore } from '../stores/useProfileStore';
+import { useToastStore } from '../stores/useToastStore';
 import type { PhlixAppConfig } from '../app/types';
 import type { MediaItem } from '../types/media-item';
 import type { ApiClient } from '../api/client';
@@ -307,5 +308,124 @@ describe('WatchHistoryPage — profile switch re-reads history (S82)', () => {
     await nextTick();
     // No second, different id — epoch stays put, so no reload fires.
     expect(get.mock.calls.length).toBe(before);
+  });
+});
+
+/**
+ * S-ui-pages-07 — phlix-ui-pages-032: WatchHistoryPage's onPlay gains the same
+ * real A→B supersede + wire-abort control as the BrowsePage donor (now shared via
+ * usePlaySupersedator). History rows carry SERIES media here, so Play resolves
+ * through the wire (children load) — the fake client gates each parentId fetch
+ * and honours the caller signal as its third argument, exactly as ApiClient
+ * forwards it. Fire A, fire B, release B first and A last: only B navigates; A's
+ * stale resolve is discarded. A play still in flight at unmount is aborted at the
+ * wire — its late arrival navigates nothing, swallowed through the isAbort arm
+ * (a live path, not theater).
+ */
+describe('WatchHistoryPage — play supersede + abort control (phlix-ui-pages-032)', () => {
+  function seriesItem(id: string): MediaItem {
+    return media({ id, name: `Series ${id}`, type: 'series' });
+  }
+  function episodeItem(id: string): MediaItem {
+    return media({ id, name: `Episode ${id}`, type: 'episode', season_number: 1, episode_number: 1 });
+  }
+  function histRow(id: string, mediaItem: MediaItem): HistoryItem {
+    return { id, media: mediaItem, progress: 0.5, updated_at: '2026-07-09T10:00:00Z' };
+  }
+
+  /** Fake client: history rows immediately, children loads gated per parentId. */
+  function gatedClient(historyItems: HistoryItem[]) {
+    const gates = new Map<string, { promise: Promise<MediaItem[]>; release: (eps: MediaItem[]) => void }>();
+    const get = vi.fn((endpoint: string, _params?: unknown, signal?: AbortSignal) => {
+      const parentId = /[?&]parentId=([^&]+)/.exec(endpoint)?.[1];
+      if (parentId) {
+        let gate = gates.get(parentId);
+        if (!gate) {
+          let release!: (eps: MediaItem[]) => void;
+          const promise = new Promise<MediaItem[]>((res) => {
+            release = res;
+          });
+          gate = { promise, release };
+          gates.set(parentId, gate);
+        }
+        const { promise } = gate;
+        return new Promise<unknown>((resolve, reject) => {
+          promise.then((eps) => resolve({ items: eps, total: eps.length }));
+          if (signal) {
+            const onAbort = (): void =>
+              reject(Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }));
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+      if (endpoint.startsWith('/api/v1/me/history')) {
+        return Promise.resolve({ items: historyItems });
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    return {
+      client,
+      release(parentId: string, eps: MediaItem[]): void {
+        const gate = gates.get(parentId);
+        if (!gate) throw new Error(`gatedClient: no pending children load for parentId=${parentId}`);
+        gate.release(eps);
+      },
+    };
+  }
+
+  function playButton(w: ReturnType<typeof mountPage>, row: number) {
+    // Each history row renders [Play, Info]; the Play button is the first.
+    return w.findAll('.history-item')[row].findAll('.history-item__btn')[0];
+  }
+
+  it('a stale card-A resolve cannot navigate after card-B won', async () => {
+    const harness = gatedClient([histRow('ha', seriesItem('sA')), histRow('hb', seriesItem('sB'))]);
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ client: harness.client, router });
+    await flushPromises();
+
+    await playButton(w, 0).trigger('click'); // series A — children load stays pending
+    await flushPromises();
+    await playButton(w, 1).trigger('click'); // series B — supersedes A
+
+    harness.release('sB', [episodeItem('eB')]);
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith({ name: 'player', params: { id: 'eB' } });
+
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+  });
+
+  it('a play in flight at unmount is aborted at the wire (isAbort arm is live)', async () => {
+    const harness = gatedClient([histRow('ha', seriesItem('sA'))]);
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ client: harness.client, router });
+    await flushPromises();
+
+    await playButton(w, 0).trigger('click');
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+
+    // Late arrival after the page died: must not yank the user to the player.
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+
+    // Nothing superseded A post-unmount (stale() is false) — the silent swallow
+    // IS the isAbort arm executing on a real wire cancellation.
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 });

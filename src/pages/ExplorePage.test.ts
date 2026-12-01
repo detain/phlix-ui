@@ -20,6 +20,7 @@ import ItemDataInspector from '../components/ItemDataInspector.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useToastStore } from '../stores/useToastStore';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig } from '../app/types';
 import { ERROR_MESSAGES } from '../i18n/errors';
@@ -318,5 +319,139 @@ describe('ExplorePage — wire-error survivor law', () => {
     await flushPromises();
     expect(w.findComponent(EmptyState).props('description')).toBe('Failed to load similar items');
     expect(w.text()).not.toContain('SQLSTATE');
+  });
+});
+
+/**
+ * S-ui-pages-07 — phlix-ui-pages-032: the onPlay path gains real A→B supersede +
+ * wire-abort control (usePlaySupersedator; BrowsePage's playController idiom).
+ *
+ * Race leg: both plays are SERIES items so resolvePlayable actually hits the wire
+ * (GET /api/v1/media?parentId=…); the mock holds each parent's children pending
+ * until the test releases them, in a chosen order. Fire A, fire B, let B resolve
+ * first and A LAST: B navigates, A must not — the stale resolve loses both the
+ * supersede guard and (in a wire-honest mock) its own aborted fetch.
+ *
+ * Abort leg: leaving the page mid-play aborts the in-flight request at the wire
+ * (the composable disposes its controller with the component scope). The late
+ * release must navigate nothing, and the swallow happens through the isAbort arm
+ * (nothing supersedes it after unmount — stale() is false there), which is what
+ * makes that arm a live path rather than the dead defense the finding named.
+ */
+describe('ExplorePage — play supersede + abort control (phlix-ui-pages-032)', () => {
+  function seriesItem(id: string): MediaItem {
+    return { id, name: `Series ${id}`, type: 'series', poster_url: null } as MediaItem;
+  }
+  function episodeItem(id: string): MediaItem {
+    return {
+      id,
+      name: `Episode ${id}`,
+      type: 'episode',
+      poster_url: null,
+      season_number: 1,
+      episode_number: 1,
+    } as MediaItem;
+  }
+
+  /**
+   * Fetch stub gating every parentId children-load behind its own latch; the
+   * fetch-level signal (the internal controller's, wired by ApiClient from the
+   * caller's abort signal) rejects with an AbortError when aborted, mirroring
+   * the real fetch contract.
+   */
+  function gatedFetch() {
+    const gates = new Map<string, { promise: Promise<MediaItem[]>; release: (eps: MediaItem[]) => void }>();
+    const fn = vi.fn((url: unknown, init?: { signal?: AbortSignal }) => {
+      const u = typeof url === 'string' ? url : '';
+      const parentId = /[?&]parentId=([^&]+)/.exec(u)?.[1];
+      if (parentId) {
+        let gate = gates.get(parentId);
+        if (!gate) {
+          let release!: (eps: MediaItem[]) => void;
+          const promise = new Promise<MediaItem[]>((res) => {
+            release = res;
+          });
+          gate = { promise, release };
+          gates.set(parentId, gate);
+        }
+        const { promise } = gate;
+        return new Promise<Response>((resolve, reject) => {
+          promise.then((eps) => resolve(jsonResponse({ items: eps, total: eps.length })));
+          const signal = init?.signal;
+          if (signal) {
+            const onAbort = (): void =>
+              reject(Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }));
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+      if (isRoute(u, SIMILAR_PATH)) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [
+              { id: 's1', title: 'Similar Movie 1', posterUrl: null, year: 2024, score: 0.85, reason: 'genre' },
+              { id: 's2', title: 'Similar Movie 2', posterUrl: null, year: 2023, score: 0.72, reason: 'actor' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ items: [] }));
+    });
+    vi.stubGlobal('fetch', fn);
+    return {
+      release(parentId: string, eps: MediaItem[]): void {
+        const gate = gates.get(parentId);
+        if (!gate) throw new Error(`gatedFetch: no pending children load for parentId=${parentId}`);
+        gate.release(eps);
+      },
+    };
+  }
+
+  it('a stale card-A resolve cannot navigate after card-B won', async () => {
+    const harness = gatedFetch();
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = await mountPage({ router, query: { item: 'm1' } });
+    await flushPromises();
+    const grid = w.findComponent(MediaGrid);
+
+    grid.vm.$emit('play', seriesItem('sA'));
+    await flushPromises();
+    grid.vm.$emit('play', seriesItem('sB'));
+    await flushPromises();
+
+    // B wins the wire first and navigates.
+    harness.release('sB', [episodeItem('eB')]);
+    await flushPromises();
+    expect(push).toHaveBeenCalledWith({ name: 'player', params: { id: 'eB' } });
+
+    // A lands LAST — superseded at the wire; its navigation must never fire.
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+  });
+
+  it('a play in flight at unmount is aborted at the wire (isAbort arm is live)', async () => {
+    const harness = gatedFetch();
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = await mountPage({ router, query: { item: 'm1' } });
+    await flushPromises();
+
+    w.findComponent(MediaGrid).vm.$emit('play', seriesItem('sA'));
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+
+    // Even a late arrival must not yank the user to the player after the page died.
+    harness.release('sA', [episodeItem('eA')]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'eA' } });
+
+    // The rejection is swallowed by the isAbort arm — nothing supersedes A after
+    // unmount (stale() is false), so an arm that toasted would show up here.
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 });
