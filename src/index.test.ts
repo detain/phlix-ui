@@ -209,3 +209,47 @@ describe('S263 — the newly exported components', () => {
     expect(new Set([RatingBadge, UserRatingPicker, ProfileImageSettings]).size).toBe(3);
   });
 });
+
+// S-ui-once-14 (phlix-ui-once-018) — the exported route seams. Same three-leg
+// conviction design as the S-ui-once-13 barrel smoke above: literal value pins
+// so a constant drift reddens directly, a live-use leg proving `buildRoutes`
+// actually applies the seam (exporting a value nothing consumes would pin
+// theater), and a package-root barrel leg so a barrel-only regression reddens
+// specifically.
+import { buildRoutes, ROUTER_BASE_DEFAULT, PLAYER_ROUTE_PATH } from './app/createPhlixApp';
+import { ROUTER_BASE_DEFAULT as RootRouterBaseDefault, PLAYER_ROUTE_PATH as RootPlayerRoutePath } from './index';
+
+describe('exported route seams (S-ui-once-14 / phlix-ui-once-018)', () => {
+  it('ROUTER_BASE_DEFAULT is exported as the /app default buildRoutes applies', () => {
+    expect(ROUTER_BASE_DEFAULT).toBe('/app');
+    // Live-use leg: omitting routerBase (the CU-112 `??` law at buildRoutes)
+    // still mounts the route table at the default — the browse root carries
+    // the base itself.
+    const routes = buildRoutes({ app: 'server', apiBase: '' });
+    expect(routes.find((r) => r.name === 'browse')?.path).toBe(ROUTER_BASE_DEFAULT);
+  });
+
+  it('PLAYER_ROUTE_PATH is the /player/:id template buildRoutes actually mounts', () => {
+    expect(PLAYER_ROUTE_PATH).toBe('/player/:id');
+    // The consumer-side shape windows needs: the full path rebuilt from the
+    // seams equals the literal the minified-text pin used to chase.
+    const routes = buildRoutes({ app: 'server', apiBase: '' });
+    expect(routes.find((r) => r.name === 'player')?.path).toBe('/app/player/:id');
+    expect(routes.find((r) => r.name === 'player')?.path).toBe(
+      `${ROUTER_BASE_DEFAULT}${PLAYER_ROUTE_PATH}`,
+    );
+  });
+
+  it('the two seam values are distinct and compose byte-exactly', () => {
+    // Anti-vacuity: aliasing both exports to one string must not pass silently.
+    expect(ROUTER_BASE_DEFAULT).not.toBe(PLAYER_ROUTE_PATH);
+    expect(`${ROUTER_BASE_DEFAULT}${PLAYER_ROUTE_PATH}`).toBe('/app/player/:id');
+  });
+
+  it('the package root barrel re-exports both route seams', () => {
+    expect(RootRouterBaseDefault).toBe('/app');
+    expect(RootPlayerRoutePath).toBe('/player/:id');
+    expect(RootRouterBaseDefault).toBe(ROUTER_BASE_DEFAULT);
+    expect(RootPlayerRoutePath).toBe(PLAYER_ROUTE_PATH);
+  });
+});

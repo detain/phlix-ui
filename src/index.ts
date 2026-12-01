@@ -14,6 +14,13 @@ export { phlixUiVersion } from './version';
 // same reason as the other built-in pages); what a host needs is the nav entry,
 // because menus in this library are entirely consumer-supplied.
 export { mcpTokensMenuItem, MCP_TOKENS_ROUTE_NAME, MCP_TOKENS_ROUTE_PATH } from './app/createPhlixApp';
+// S-ui-once-14 (phlix-ui-once-018) — the routerBase default and the player
+// route template, named at the root for the same reason as the MCP_TOKENS_*
+// trio above: `phlix-windows-client`'s electronBridge tests pinned the
+// MINIFIED TEXT of these values in `dist/phlix-ui.js`, so every ui minifier
+// change forced a windows test edit. Consumers assert against THESE module
+// exports; the windows re-point legs ride the next ui pin wave.
+export { ROUTER_BASE_DEFAULT, PLAYER_ROUTE_PATH } from './app/createPhlixApp';
 export type { PhlixAppConfig, MenuItem, BrandingConfig, HomeRow, ConnectCandidate } from './app/types';
 
 export { default as PhlixApp } from './app/PhlixApp.vue';

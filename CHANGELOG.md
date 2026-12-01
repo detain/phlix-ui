@@ -29,6 +29,36 @@
   it uses, and the single-top-`## [Unreleased]`-anchor convention are documented in
   README.md — “CHANGELOG conventions”.
 
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-14)
+
+### Added
+
+- **Exported route seams replacing minified-text pins (finding
+  phlix-ui-once-018, step S-ui-once-14).** `ROUTER_BASE_DEFAULT` (`'/app'`)
+  and `PLAYER_ROUTE_PATH` (`'/player/:id'`), both exported from
+  `src/app/createPhlixApp.ts` and named at the package-root barrel.
+  `phlix-windows-client`'s electronBridge tests pinned the MINIFIED TEXT of
+  these values inside `dist/phlix-ui.js` — `toContain('let t = e.routerBase
+  ?? "/app"')` and the `${t}/player/:id` route template — so every minifier
+  or bundler change in this package turned into a windows test edit;
+  consumers now assert against the module exports and rebuild the full path
+  from stable values (`${ROUTER_BASE_DEFAULT}${PLAYER_ROUTE_PATH}`). Every
+  `/app` default inside `createPhlixApp.ts` — the `mcpTokensMenuItem()`
+  parameter default, the `readConfig()` fallback, the `buildRoutes()` `??`
+  arm and the `loginPath` provide — now routes through the constant, and the
+  player route is composed from the template constant; byte-exact values,
+  behavior-preserving, zero DOM-output change. Adjudicated the constant
+  shape over the finding's tiny-pure-helper alternative: the
+  `MCP_TOKENS_ROUTE_*` pair is the house precedent for a literal value seam,
+  and consumers need the values, not a call. In-package readers with their
+  own separate `?? '/app'` / parameter defaults (`safeRedirect.ts`,
+  `admin.ts`, `AdminLayout.vue`, `PhlixApp.vue`, the login/signup forms and
+  friends) stay as they are — they are distinct call-site defaults, not this
+  seam. The windows half — the `electronBridge.test.ts` :497–508 re-point
+  legs and the `lockwalk.mjs` era-rotation-guards-not-behavioral-oracle
+  legs — rides the next ui pin wave per the step body's execution-split
+  authorization (REEL row, not done here).
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-once-13)
 
 ### Added

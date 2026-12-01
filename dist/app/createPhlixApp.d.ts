@@ -56,6 +56,26 @@ export declare const MCP_TOKENS_ROUTE_NAME = "mcp-tokens";
 /** URL segment the MCP token manager mounts at, under the app's `routerBase`. */
 export declare const MCP_TOKENS_ROUTE_PATH = "mcp-tokens";
 /**
+ * S-ui-once-14 (phlix-ui-once-018) — the app's default router base, exported as
+ * the stable seam consumers pin against. `phlix-windows-client`'s electronBridge
+ * tests pinned the MINIFIED TEXT of this default in `dist/phlix-ui.js`, which
+ * turned every minifier change into a windows test edit; assert against this
+ * export instead. It is the SAME `/app` default `readConfig()`, `buildRoutes`
+ * and the `loginPath` provide below apply (all now route through it).
+ * Adjudication: constant, not the tiny-helper alternative the finding also
+ * allowed — the `MCP_TOKENS_ROUTE_*` pair above is the house precedent for a
+ * literal value seam.
+ */
+export declare const ROUTER_BASE_DEFAULT = "/app";
+/**
+ * S-ui-once-14 (phlix-ui-once-018) — the player route's path template RELATIVE
+ * to `routerBase`, composed as `${routerBase}${PLAYER_ROUTE_PATH}` by
+ * `buildRoutes`. Byte-exact equal to the template segment it replaces; exported
+ * alongside {@link ROUTER_BASE_DEFAULT} so consumers rebuild the full route
+ * path from stable values instead of chasing minified bundle text.
+ */
+export declare const PLAYER_ROUTE_PATH = "/player/:id";
+/**
  * The nav entry for the MCP token manager (S243).
  *
  * Menus are entirely consumer-owned in this library — `PhlixAppConfig.menu` is

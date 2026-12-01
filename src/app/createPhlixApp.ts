@@ -125,6 +125,28 @@ export const MCP_TOKENS_ROUTE_NAME = 'mcp-tokens';
 export const MCP_TOKENS_ROUTE_PATH = 'mcp-tokens';
 
 /**
+ * S-ui-once-14 (phlix-ui-once-018) — the app's default router base, exported as
+ * the stable seam consumers pin against. `phlix-windows-client`'s electronBridge
+ * tests pinned the MINIFIED TEXT of this default in `dist/phlix-ui.js`, which
+ * turned every minifier change into a windows test edit; assert against this
+ * export instead. It is the SAME `/app` default `readConfig()`, `buildRoutes`
+ * and the `loginPath` provide below apply (all now route through it).
+ * Adjudication: constant, not the tiny-helper alternative the finding also
+ * allowed — the `MCP_TOKENS_ROUTE_*` pair above is the house precedent for a
+ * literal value seam.
+ */
+export const ROUTER_BASE_DEFAULT = '/app';
+
+/**
+ * S-ui-once-14 (phlix-ui-once-018) — the player route's path template RELATIVE
+ * to `routerBase`, composed as `${routerBase}${PLAYER_ROUTE_PATH}` by
+ * `buildRoutes`. Byte-exact equal to the template segment it replaces; exported
+ * alongside {@link ROUTER_BASE_DEFAULT} so consumers rebuild the full route
+ * path from stable values instead of chasing minified bundle text.
+ */
+export const PLAYER_ROUTE_PATH = '/player/:id';
+
+/**
  * The nav entry for the MCP token manager (S243).
  *
  * Menus are entirely consumer-owned in this library — `PhlixAppConfig.menu` is
@@ -142,7 +164,7 @@ export const MCP_TOKENS_ROUTE_PATH = 'mcp-tokens';
  *
  * @param base Router base prefix the app mounts under (default `/app`).
  */
-export function mcpTokensMenuItem(base = '/app'): MenuItem {
+export function mcpTokensMenuItem(base = ROUTER_BASE_DEFAULT): MenuItem {
     return {
         id: MCP_TOKENS_ROUTE_NAME,
         label: 'MCP tokens',
@@ -347,7 +369,7 @@ function readConfig(): PhlixAppConfig {
     return {
         app: 'server',
         apiBase: '',
-        routerBase: '/app',
+        routerBase: ROUTER_BASE_DEFAULT,
         menu: [],
         extraRoutes: [],
         features: {},
@@ -364,7 +386,7 @@ export function buildRoutes(config: PhlixAppConfig): RouteRecordRaw[] {
     // CU-112: `??` not `||` — an explicit '' means "mounted at the document
     // root" and must survive to the route table (mirrors the loginPath law at
     // the provide site). Absent config still defaults to '/app'.
-    const base = config.routerBase ?? '/app';
+    const base = config.routerBase ?? ROUTER_BASE_DEFAULT;
 
     // `meta.title` carries the STATIC page title for each built-in route. Where a
     // translatable string already exists in the i18n catalog the value is that
@@ -408,7 +430,7 @@ export function buildRoutes(config: PhlixAppConfig): RouteRecordRaw[] {
             // the in-window player owns the whole viewport — see PhlixApp.vue +
             // AppLayout.vue. The video still shows at 16:9/90vh until the in-player
             // "theater" toggle grows it to 100dvh; native OS fullscreen is separate.
-            path: `${base}/player/:id`,
+            path: `${base}${PLAYER_ROUTE_PATH}`,
             name: 'player',
             meta: { fullBleed: true },
             component: () => import('../pages/PlayerPage.vue'),
@@ -830,7 +852,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // loginPath: the redirect target for logout. Uses config.routerBase when set
     // (e.g. '/app' → '/app/login' on the hub), falling back to '/login' for the
     // media server. Provided as a ComputedRef for API consistency with apiBase.
-    app.provide('loginPath', computed(() => `${fullConfig.routerBase ?? '/app'}/login`));
+    app.provide('loginPath', computed(() => `${fullConfig.routerBase ?? ROUTER_BASE_DEFAULT}/login`));
     app.provide(PHLIX_COMMANDS_INJECTION_KEY, fullConfig.commands ?? []);
     app.provide('phlixConfig', fullConfig);
     app.use(pinia);
