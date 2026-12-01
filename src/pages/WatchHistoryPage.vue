@@ -47,6 +47,13 @@ const toasts = useToastStore();
 const { t } = useMessages();
 const player = usePlayerStore();
 const supersede = usePlaySupersedator();
+// phlix-ui-pages-34 composes WITH the S-ui-pages-07 play supersede, it does
+// not merge into it: the list pager runs on its OWN control, so pressing
+// "load more" can never abort a Play resolve in flight (that would break the
+// phlix-ui-pages-032 contract) and a late card click can never abort a page.
+// Each seam cancels only its own kind — both under the same begin()/stale()
+// /dispose-aborts discipline the shared composable carries.
+const loadControl = usePlaySupersedator();
 const profiles = useProfileStore();
 
 /** Returns the provided client prop or creates a new ApiClient from the injected apiBase. */
@@ -70,6 +77,39 @@ interface GroupedHistory {
 const allItems = ref<HistoryItem[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
+
+/**
+ * phlix-ui-pages-046: the history route serves a bounded RAW-ROW page. The
+ * server clamps `limit` to PageLimit::MAX = 100 (WebPortalRouter
+ * ::getWatchHistory + Http/Request::queryPageSize — the finding's suggested
+ * "e.g. 200" is impossible on the wire: it would silently arrive as 100 rows
+ * while a 200-advance would skip half the next window), and the response
+ * echoes NO total. The pager therefore steps by the REQUESTED raw page size
+ * and treats only a page that adds nothing new as the end (see loadMore).
+ */
+const HISTORY_PAGE_SIZE = 100;
+/** Raw rows consumed from the server so far — advances by HISTORY_PAGE_SIZE
+ *  per FETCHED page, never by rendered-item count: server-side pruning
+ *  (deleted media, rating cap) can shorten a full raw page, and stepping by
+ *  the display count would then re-offer or skip rows. */
+let nextOffset = 0;
+const loadingMore = ref(false);
+/** Load-more failure keeps the shown rows and the offset (the
+ *  MusicLibraryPage page-failure law): this ref renders the error NEXT TO
+ *  the pager instead of replacing the list with the first-load error state. */
+const moreError = ref<string | null>(null);
+/** True once a fetched page added NOTHING new — the only exhaustion signal
+ *  the total-less wire can carry honestly without losing rows (loadMore
+ *  docblock), at the cost of one cheap empty GET at the true end. */
+const exhausted = ref(false);
+/** Ids already rendered — offset paging can re-offer a row whose
+ *  last_watched_at moved between requests (or a legacy server that ignores
+ *  offset and returns the same set); a repeated row must never render twice. */
+const seenIds = new Set<string>();
+/** Which endpoint the active page-run reads — decided once per load()
+ *  (history first, progress fallback) and REUSED by every load-more so a
+ *  page 2 cannot silently switch endpoints and re-number the offsets. */
+let pageSource: 'history' | 'progress' | null = null;
 
 /** Group history items by date string (YYYY-MM-DD). */
 const groupedHistory = computed<GroupedHistory[]>(() => {
@@ -97,26 +137,24 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-async function load(): Promise<void> {
-  loading.value = true;
-  error.value = null;
-  try {
-    const client = getClient();
+/**
+ * Fetch one raw page of the ACTIVE listing ({@link pageSource}) at `offset`.
+ * limit/offset ride the wire as ApiClient.get's string params map, and the
+ * attempt signal reaches the fetch layer so supersede/dispose can cancel it
+ * — the same three-arg call shape the play path uses.
+ */
+async function fetchPage(offset: number, signal?: AbortSignal): Promise<HistoryItem[]> {
+  const client = getClient();
+  const params = { limit: String(HISTORY_PAGE_SIZE), offset: String(offset) };
 
-    // Try the dedicated history endpoint first
-    try {
-      const data = await client.get<{ items: HistoryItem[] }>('/api/v1/me/history');
-      allItems.value = data.items ?? [];
-      return;
-    } catch {
-      // Fall back to progress endpoint
-    }
-
+  if (pageSource === 'progress') {
     // Fallback: GET /api/v1/me/progress, filter to progress > 0
     const progressData = await client.get<{ items: Array<{ id: string; progress: number; updated_at: string; media: MediaItem }> }>(
       '/api/v1/me/progress',
+      params,
+      signal,
     );
-    allItems.value = (progressData.items ?? [])
+    return (progressData.items ?? [])
       .filter((item) => item.progress > 0)
       .map((item) => ({
         id: item.id,
@@ -124,10 +162,98 @@ async function load(): Promise<void> {
         progress: item.progress,
         updated_at: item.updated_at,
       }));
+  }
+
+  // Dedicated history endpoint (the pageSource default chosen by load()).
+  const data = await client.get<{ items: HistoryItem[] }>(
+    '/api/v1/me/history',
+    params,
+    signal,
+  );
+  return data.items ?? [];
+}
+
+/** Merge one page into the list: advance the RAW window by the requested
+ *  page size (whatever the server chose to render), dedupe by id, and let a
+ *  page that adds NOTHING new mark the end. */
+function appendPage(page: HistoryItem[]): void {
+  nextOffset += HISTORY_PAGE_SIZE;
+  const fresh = page.filter((item) => !seenIds.has(item.id));
+  for (const item of fresh) seenIds.add(item.id);
+  if (fresh.length > 0) allItems.value = [...allItems.value, ...fresh];
+  if (fresh.length === 0) exhausted.value = true;
+}
+
+/**
+ * First page / full reset: drop everything — rows, dedupe set, offset,
+ * exhaustion — and re-read at offset 0 with the history-first,
+ * progress-fallback endpoint law preserved. Mount, retry and profile swaps
+ * all come through here, so reset semantics live in exactly one place.
+ * One supersede attempt covers both endpoint legs: a newer load() aborts the
+ * whole old attempt at the wire and its late arrival writes nothing.
+ */
+async function load(): Promise<void> {
+  const attempt = loadControl.begin();
+  loading.value = true;
+  error.value = null;
+  moreError.value = null;
+  allItems.value = [];
+  seenIds.clear();
+  exhausted.value = false;
+  nextOffset = 0;
+  pageSource = null;
+  try {
+    let page: HistoryItem[];
+    // Try the dedicated history endpoint first
+    pageSource = 'history';
+    try {
+      page = await fetchPage(0, attempt.signal);
+    } catch (e) {
+      if (attempt.stale() || isAbort(e)) return;
+      // Fall back to progress endpoint
+      pageSource = 'progress';
+      page = await fetchPage(0, attempt.signal);
+    }
+    if (attempt.stale()) return;
+    appendPage(page);
   } catch (e) {
+    if (attempt.stale() || isAbort(e)) return;
     error.value = e instanceof Error ? e.message : 'Failed to load watch history';
   } finally {
-    loading.value = false;
+    // Generation-gated clear (MusicLibraryPage law): a superseded attempt
+    // never takes the NEWER load's skeleton down mid-flight.
+    if (!attempt.stale()) loading.value = false;
+  }
+}
+
+/**
+ * Append the next page — the finding's "load more". Two wire realities
+ * shape the exhaustion rule (both read off phlix-server
+ * WebPortalRouter::getWatchHistory): the route echoes no total, and its
+ * deleted-media/rating-cap pruning means a page SHORTER than the limit does
+ * NOT prove the end — stopping there would recreate the silent truncation
+ * this step cures, just with a new cap. The only honest client-side end
+ * signal is a page that adds nothing new: raw-offset stepping makes rows
+ * provably visited-once, so repeats can only mean the data ran out (or a
+ * legacy server ignored the paging params — same convergence). Cost: one
+ * cheap empty GET when the user clicks past the final partial page.
+ */
+async function loadMore(): Promise<void> {
+  if (loading.value || loadingMore.value || exhausted.value) return;
+  const attempt = loadControl.begin();
+  loadingMore.value = true;
+  moreError.value = null;
+  try {
+    const page = await fetchPage(nextOffset, attempt.signal);
+    if (attempt.stale()) return;
+    appendPage(page);
+  } catch (e) {
+    if (attempt.stale() || isAbort(e)) return;
+    // Page-failure policy: keep the rows AND the offset — the control below
+    // then retries the exact window that failed, never a skipped one.
+    moreError.value = e instanceof Error ? e.message : 'Failed to load more history';
+  } finally {
+    if (!attempt.stale()) loadingMore.value = false;
   }
 }
 
@@ -297,6 +423,18 @@ watch(
           </article>
         </div>
       </section>
+
+      <!-- phlix-ui-pages-046: load-more pager. Copy here is literal English
+           to match this page's template posture (every string above is a
+           literal — partial i18n adoption); ZERO new i18n keys minted. -->
+      <div class="history-pager">
+        <Spinner v-if="loadingMore" label="Loading more" />
+        <template v-else-if="!exhausted">
+          <p v-if="moreError" class="history-pager__error">{{ moreError }}</p>
+          <Button variant="outline" size="sm" @click="loadMore">Load more</Button>
+        </template>
+        <p v-else class="history-pager__done">No more history to load.</p>
+      </div>
     </div>
   </div>
 </template>
@@ -435,5 +573,27 @@ watch(
 .history-item__btn:hover {
   background: var(--accent);
   color: var(--accent-contrast);
+}
+
+/* phlix-ui-pages-046 pager seam. --error is the DEFINED theme token
+   (--danger/--red-400 are undefined-token folklore flagged by the design
+   review — not copied here). */
+.history-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+.history-pager__error {
+  font-size: var(--text-sm);
+  color: var(--error);
+  margin: 0;
+}
+
+.history-pager__done {
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  margin: 0;
 }
 </style>

@@ -1622,7 +1622,7 @@ function Yo(e) {
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-BP3gw9qv.js")
+			component: () => import("./WatchHistoryPage-D8eRGSHu.js")
 		},
 		{
 			path: `${t}/syncplay`,

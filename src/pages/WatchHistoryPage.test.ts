@@ -429,3 +429,171 @@ describe('WatchHistoryPage — play supersede + abort control (phlix-ui-pages-03
     expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 });
+
+/**
+ * S-ui-pages-34 — phlix-ui-pages-046: the page must pass an explicit limit +
+ * offset and offer a "load more" control, so history beyond the server's
+ * default 50-row page is reachable. limit ships as 100 — the server's hard
+ * PageLimit::MAX ceiling (the finding's "e.g. 200" would arrive CLAMPED to
+ * 100 while a 200-step skipped every second block of rows unseen). The
+ * history route echoes no total and its server-side pruning (deleted media,
+ * rating cap) can shorten a full raw page, so exhaustion is decided by the
+ * only honest signal that wire can carry: a page that adds nothing new.
+ */
+describe('WatchHistoryPage — limit + offset load-more (phlix-ui-pages-046)', () => {
+  function histRow(id: string): HistoryItem {
+    return {
+      id,
+      media: media({ id, name: `History ${id}` }),
+      progress: 0.5,
+      updated_at: '2026-07-09T10:00:00Z',
+    };
+  }
+
+  /** Fake history endpoint keyed by the REQUESTED offset param; records the
+   *  params map each call rode, so the stepping law is observable. A call
+   *  WITHOUT params (the pre-fix shape) lands on the 'default' key — empty —
+   *  which is exactly how these legs convict the parent's 50-cap. */
+  function pagedClient(pages: Record<string, HistoryItem[]>) {
+    const calls: Array<{ endpoint: string; params?: Record<string, string> }> = [];
+    const get = vi.fn((endpoint: string, params?: Record<string, string>) => {
+      if (!endpoint.startsWith('/api/v1/me/history')) {
+        throw new Error(`unexpected GET ${endpoint}`);
+      }
+      calls.push({ endpoint, params });
+      return Promise.resolve({ items: pages[params?.offset ?? 'default'] ?? [] });
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    return { client, calls };
+  }
+
+  function pagerButton(w: ReturnType<typeof mountPage>) {
+    return w.find('.history-pager button');
+  }
+
+  const rowTitles = (w: ReturnType<typeof mountPage>) =>
+    w.findAll('.history-item__title').map((n) => n.text());
+
+  it('requests the first page with explicit limit + offset (wire no longer defaults to 50)', async () => {
+    const { client, calls } = pagedClient({
+      '0': [histRow('a1'), histRow('a2')],
+      '100': [histRow('b1')],
+      '200': [],
+    });
+    const w = mountPage({ client });
+    await flushPromises();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.params).toEqual({ limit: '100', offset: '0' });
+
+    const btn = pagerButton(w);
+    expect(btn.exists()).toBe(true);
+    await btn.trigger('click');
+    await flushPromises();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.params).toEqual({ limit: '100', offset: '100' });
+
+    // History beyond the first server page is now on screen.
+    const titles = rowTitles(w);
+    expect(titles).toContain('History a1');
+    expect(titles).toContain('History b1');
+  });
+
+  it('load-more appends with NO duplicates when the server repeats a seen row', async () => {
+    const { client } = pagedClient({
+      '0': [histRow('a1'), histRow('a2')],
+      // window overlap: a1 comes back already on screen next to one new row
+      '100': [histRow('a1'), histRow('b1')],
+      '200': [],
+    });
+    const w = mountPage({ client });
+    await flushPromises();
+    await pagerButton(w).trigger('click');
+    await flushPromises();
+    expect(rowTitles(w)).toEqual(['History a1', 'History a2', 'History b1']);
+  });
+
+  it('exhausted state shows the no-more note and fires no third request', async () => {
+    const { client, calls } = pagedClient({ '0': [histRow('a1')], '100': [] });
+    const w = mountPage({ client });
+    await flushPromises();
+    await pagerButton(w).trigger('click'); // the terminal page adds nothing new
+    await flushPromises();
+
+    expect(calls.map((c) => c.params?.offset)).toEqual(['0', '100']);
+    expect(w.find('.history-pager__done').exists()).toBe(true);
+    expect(pagerButton(w).exists()).toBe(false); // no control left to fire with
+    expect(calls).toHaveLength(2); // and no third request was made
+  });
+
+  it('a profile swap resets the window: refetch at offset 0, rows replaced not appended', async () => {
+    const { client, calls } = pagedClient({
+      '0': [histRow('a1'), histRow('a2')],
+      '100': [histRow('b1')],
+      '200': [],
+    });
+    const w = mountPage({ client });
+    await flushPromises();
+    await pagerButton(w).trigger('click');
+    await flushPromises();
+    expect(w.findAll('.history-item')).toHaveLength(3);
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2'; // confirmed swap ⇒ the full-reset load()
+    await flushPromises();
+
+    expect(calls[calls.length - 1]!.params).toEqual({ limit: '100', offset: '0' });
+    expect(rowTitles(w)).toEqual(['History a1', 'History a2']); // b1 dropped with the old scope
+  });
+
+  it('a failed page keeps the shown rows and retries the SAME window', async () => {
+    const pages: Record<string, HistoryItem[]> = {
+      '0': [histRow('a1')],
+      '100': [histRow('b1')],
+      '200': [],
+    };
+    let failNext = true;
+    const calls: Array<{ params?: Record<string, string> }> = [];
+    const get = vi.fn((endpoint: string, params?: Record<string, string>) => {
+      if (!endpoint.startsWith('/api/v1/me/history')) {
+        throw new Error(`unexpected GET ${endpoint}`);
+      }
+      calls.push({ params });
+      if (params?.offset === '100' && failNext) {
+        failNext = false;
+        return Promise.reject(new Error('page 2 dropped'));
+      }
+      return Promise.resolve({ items: pages[params?.offset ?? 'default'] ?? [] });
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+
+    const w = mountPage({ client });
+    await flushPromises();
+    await pagerButton(w).trigger('click');
+    await flushPromises();
+
+    // The rows survive the failed page; the error is inline, the control live.
+    expect(rowTitles(w)).toEqual(['History a1']);
+    expect(w.find('.history-pager__error').text()).toContain('page 2 dropped');
+    expect(pagerButton(w).exists()).toBe(true);
+
+    await pagerButton(w).trigger('click'); // retry ⇒ the SAME offset, not the next
+    await flushPromises();
+    expect(calls.map((c) => c.params?.offset)).toEqual(['0', '100', '100']);
+    expect(rowTitles(w)).toEqual(['History a1', 'History b1']);
+    expect(w.find('.history-pager__error').exists()).toBe(false);
+  });
+});

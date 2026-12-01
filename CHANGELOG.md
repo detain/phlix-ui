@@ -1,5 +1,36 @@
 ## [Unreleased]
 
+## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-34)
+
+### Fixed
+
+- **WatchHistoryPage: explicit limit + offset "load more" (step S-ui-pages-34,
+  finding phlix-ui-pages-046).** The page fetched `/api/v1/me/history` with no
+  paging params, so the server's `queryPageSize('limit', 50)` default silently
+  capped watch history at the newest 50 rows forever — no pager, no signal,
+  history beyond row 50 unreachable. The page now fetches 100-row pages (the
+  server's hard `PageLimit::MAX` ceiling; the finding's suggested 200 would
+  arrive clamped to 100 while a 200-advance skipped unseen rows) and offers a
+  "Load more" control stepping the RAW offset by the requested page size —
+  never by rendered count, because the route's deleted-media and rating-cap
+  pruning can shorten a full page. The history wire echoes no total, so
+  exhaustion is decided by the only honest signal it can carry: a page that
+  adds nothing new (dedupe by id makes repeats provably end-of-data), costing
+  one empty GET past the final partial page; a pruned page therefore cannot
+  recreate a silent cap. Load-more failures keep the shown rows and retry the
+  same window (MusicLibraryPage page-failure law); profile swaps and retries
+  run the full-reset path back to offset 0. Pagination runs on its OWN
+  `usePlaySupersedator` instance beside the S-ui-pages-07 play control —
+  "load more" never aborts a Play resolve and vice versa — and late or
+  unmounted page fetches are aborted at the wire with stale-guarded writes.
+  i18n key-creep outcome: ZERO new keys (census-first: this page's template is
+  entirely literal English at tip — partial-adoption posture — so the new
+  controls match their neighbors' form; `errors.ts`/`errors.test.ts`/README
+  count trio and `messages.ts` stayed byte-identical). Red-first at the parent
+  convicted all five new legs (no pager control, no params on the wire);
+  mutations (strip-control, drop-offset) each re-convicted their named legs.
+
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-07)
 
 ### Fixed
