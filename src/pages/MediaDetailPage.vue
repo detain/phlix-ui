@@ -372,6 +372,9 @@ function onMatch(m?: MediaItem): void {
 function onMatchApplied(updated: MediaItem): void {
   item.value = updated;
   matchTarget.value = updated;
+  // pages-015 (S-ui-pages-11): write the edited payload back into the shared SWR
+  // cache so a revisit inside the TTL renders the EDIT, not the pre-edit item.
+  cacheMediaItem(currentId.value, updated);
   toasts.success(`Updated metadata for “${updated.name}”.`);
   if (updated.type === 'series') {
     const client = new ApiClient({ baseUrl: apiBase.value });
@@ -398,6 +401,9 @@ function onChoosePoster(m: MediaItem): void {
 function onPosterApplied(updated: MediaItem): void {
   item.value = updated;
   matchTarget.value = updated;
+  // pages-015 (S-ui-pages-11): same write-back law as onMatchApplied — the poster
+  // edit must survive a revisit within the cache TTL.
+  cacheMediaItem(currentId.value, updated);
   toasts.success(`Updated poster for “${updated.name}”.`);
 }
 

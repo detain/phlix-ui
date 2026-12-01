@@ -1,4 +1,53 @@
 ## [Unreleased]
+## Unreleased — phlix-ui 2026-12-01 (S-ui-pages-11)
+
+### Fixed
+
+- **Media-item SWR cache is now profile-scoped (finding phlix-ui-pages-002
+  [High]).** `useMediaItemCache` is a module-level `Map` keyed by bare media
+  item id with a 60 s TTL, and `clearMediaItemCache()` had zero production
+  callers — an in-SPA profile switch (`useProfileStore` bumps its `epoch` on
+  `activeProfileId` change) left the previous profile's cached items live, so
+  a fresh cache hit hydrated the OLD profile's per-user `user_data` (favorite
+  / rating / like_level / watched) onto the new profile. Fix: the composable
+  now mirrors the S82 epoch law of `useUserItemDataStore` — the first cache
+  touch lazily binds (pinia may not exist at import time) a module-scope
+  watcher on `useProfileStore().epoch` that clears the whole map on every
+  real profile switch. Binding at module scope covers all consumers
+  (MediaDetailPage, PlayerPage, PlaylistDetailPage) without any page having
+  to remember to invalidate, and every exported signature is unchanged
+  (source-compatible). Red-first convictions at parent: (a1) a real profile
+  switch clears the shared module map, (a2) after a switch the detail page
+  RE-FETCHES — never hydrates the prior profile, (a3) playlist row
+  enrichments are NOT reused across a profile switch; mutation M1 (parent
+  composable restored) re-convicts exactly those three legs.
+
+- **Admin match/poster edits write back into the cache (finding
+  phlix-ui-pages-015 [Medium]).** `MediaDetailPage.vue`'s `onMatchApplied` /
+  `onPosterApplied` mutated `item.value` locally but never called
+  `cacheMediaItem()`, so a revisit inside the 60 s TTL re-rendered the
+  PRE-edit payload. Both handlers now write the edited item back under
+  `currentId.value`. Red-first legs: "a metadata match write-back survives a
+  revisit inside the TTL" and "a poster selection write-back survives a
+  revisit inside the TTL" (both convict at parent); mutation M2 (write-back
+  stripped) re-convicts exactly those two.
+
+- **Venue cure (test-pin drift, not a product bug):** the pre-existing
+  media-item-cache leg "a hard access block is NOT masked by a stale cache"
+  was red at the parent tip — its `toContain('Stream limit reached')` pin
+  predates the S-ui-player-14 localization wave, which moved that rail onto
+  the contracts-catalog copy ("You have reached this server's limit on
+  simultaneous streams …") and never rotated the test. Pin re-anchored to
+  the live localized copy with the assertion's intent (block surfaces, Player
+  not mounted, stale cache did not mask it) unchanged.
+
+i18n: ZERO new keys (behavior-only step) — key-creep canary green;
+`errors.ts` / `errors.test.ts` / `README.md` / `messages.ts` byte-held.
+`dist/style.css` holds committed bytes modulo the one lawful `data-v` scope-id
+rotation of the edited `MediaDetailPage.vue` (replace-equality proven:
+mapping the single rotated hash back reproduces the committed file byte-for-
+byte); dist rebuilt deterministically x2 and committed with src.
+
 
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-34)
 

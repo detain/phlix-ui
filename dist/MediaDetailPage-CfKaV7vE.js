@@ -6,28 +6,28 @@ import { a as i } from "./usePlayerStore-02-VMJgj.js";
 import { t as a } from "./useToastStore-C4gUSEOn.js";
 import { t as o } from "./useAuthStore-liZeaTnN.js";
 import { n as s } from "./ThumbRating-lLbBkhUz.js";
-import { t as c } from "./MediaDetail-D5-O3Gin.js";
-import { s as ee } from "./episode-order-DBEVgrOE.js";
-import { t as l } from "./MediaCard-DWbzEfHK.js";
-import { a as te } from "./usePreferencesStore-DpCTZhsN.js";
-import { n as u } from "./Icon-55iG1rR7.js";
-import { t as ne } from "./MetadataMatchModal-DcuTAtHf.js";
-import { t as re } from "./PosterPicker-BE169dXo.js";
-import { t as ie } from "./ConfirmDialog-z9Azwrij.js";
-import { n as d, t as ae } from "./useItemInspector-BF3-qwuO.js";
-import { i as oe, n as se, t as ce } from "./useResolvePlayable-C1Fgbq2a.js";
-import { t as le } from "./EmptyState-DjfWh3kt.js";
-import { t as ue } from "./Button-BQPTR6UK.js";
-import { t as f } from "./Skeleton-GS8NHLEh.js";
-import { i as de } from "./usePageTitle-j6j9gAmo.js";
-import { n as fe, r as pe, t as me } from "./useMediaItemCache-B7dWHUPS.js";
+import { t as ee } from "./MediaDetail-D5-O3Gin.js";
+import { s as te } from "./episode-order-DBEVgrOE.js";
+import { t as c } from "./MediaCard-DWbzEfHK.js";
+import { a as ne } from "./usePreferencesStore-DpCTZhsN.js";
+import { n as l } from "./Icon-55iG1rR7.js";
+import { t as re } from "./MetadataMatchModal-DcuTAtHf.js";
+import { t as ie } from "./PosterPicker-BE169dXo.js";
+import { t as ae } from "./ConfirmDialog-z9Azwrij.js";
+import { n as u, t as oe } from "./useItemInspector-BF3-qwuO.js";
+import { i as se, n as ce, t as le } from "./useResolvePlayable-C1Fgbq2a.js";
+import { t as ue } from "./EmptyState-DjfWh3kt.js";
+import { t as de } from "./Button-BQPTR6UK.js";
+import { t as d } from "./Skeleton-GS8NHLEh.js";
+import { i as fe } from "./usePageTitle-j6j9gAmo.js";
+import { n as pe, r as me, t as f } from "./useMediaItemCache-qgg0DAH5.js";
 import { Fragment as he, computed as p, createBlock as m, createCommentVNode as h, createElementBlock as g, createElementVNode as _, createTextVNode as ge, createVNode as v, defineComponent as y, inject as _e, isRef as ve, normalizeStyle as b, onBeforeUnmount as ye, onMounted as be, openBlock as x, ref as S, renderList as C, toDisplayString as w, unref as T, watch as xe, withCtx as E } from "vue";
 import { useRoute as Se, useRouter as Ce } from "vue-router";
 // src/components/SeriesDetail.vue?vue&type=script&setup=true&lang.ts
 var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-detail__seasons-title" }, A = ["aria-label"], j = {
 	key: 2,
 	class: "series-detail__empty"
-}, we = /*#__PURE__*/ u(/* @__PURE__ */ y({
+}, we = /*#__PURE__*/ l(/* @__PURE__ */ y({
 	__name: "SeriesDetail",
 	props: {
 		item: {},
@@ -61,15 +61,15 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 	setup(e, { emit: t }) {
 		let { t: r } = n(), i = e, a = t;
 		function o(e) {
-			return `${i.routerBase}/media/${i.item.id}/season/${ee(e)}`;
+			return `${i.routerBase}/media/${i.item.id}/season/${te(e)}`;
 		}
 		function s(e) {
 			return e.seasonPoster ?? i.item.poster_url ?? null;
 		}
-		function u(e) {
+		function l(e) {
 			return r("series.episodeCount", { count: e.episodes.length });
 		}
-		function ne(e) {
+		function re(e) {
 			return e.seasonItem ? {
 				...e.seasonItem,
 				name: e.label,
@@ -90,8 +90,8 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				updated_at: null
 			};
 		}
-		let re = p(() => i.seasons.length > 0), ie = te(), d = p(() => ie.cardSize ?? 200);
-		return (t, n) => (x(), g("div", D, [v(c, {
+		let ie = p(() => i.seasons.length > 0), ae = ne(), u = p(() => ae.cardSize ?? 200);
+		return (t, n) => (x(), g("div", D, [v(ee, {
 			item: e.item,
 			"resume-seconds": e.resumeSeconds,
 			similar: [],
@@ -122,17 +122,17 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			role: "status",
 			"aria-busy": "true",
 			"aria-label": T(r)("series.loadingSeasons")
-		}, null, 8, A)) : re.value ? (x(), g("ul", {
+		}, null, 8, A)) : ie.value ? (x(), g("ul", {
 			key: 1,
 			class: "series-detail__grid",
-			style: b({ gridTemplateColumns: `repeat(auto-fill, minmax(${d.value}px, 1fr))` })
+			style: b({ gridTemplateColumns: `repeat(auto-fill, minmax(${u.value}px, 1fr))` })
 		}, [(x(!0), g(he, null, C(e.seasons, (e) => (x(), g("li", {
 			key: e.key,
 			class: "series-detail__cell"
-		}, [v(l, {
-			item: ne(e),
+		}, [v(c, {
+			item: re(e),
 			to: o(e),
-			subtitle: u(e),
+			subtitle: l(e),
 			"play-only": "",
 			onPlay: (t) => a("play-season", e)
 		}, null, 8, [
@@ -148,11 +148,11 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 	role: "status",
 	"aria-busy": "true",
 	"aria-label": "Loading title"
-}, De = { class: "media-detail-page__loading-hero" }, Oe = { class: "media-detail-page__loading-info" }, M = /*#__PURE__*/ u(/* @__PURE__ */ y({
+}, De = { class: "media-detail-page__loading-hero" }, Oe = { class: "media-detail-page__loading-info" }, M = /*#__PURE__*/ l(/* @__PURE__ */ y({
 	__name: "MediaDetailPage",
-	setup(ee) {
-		let l = t(), te = _e("phlixConfig", void 0), u = p(() => te?.routerBase || "/app"), y = Se(), b = Ce(), C = i(), w = a(), { t: D } = n(), O = o(), k = s(), A = S(null), j = S([]), M = S([]), N = S(!0), P = S(!1), F = S(!1), I = S(null), L = p(() => String(y.params.id ?? "")), ke = p(() => C.resumePositionFor(L.value)), Ae = p(() => A.value?.type === "series");
-		de(() => A.value?.name);
+	setup(te) {
+		let c = t(), ne = _e("phlixConfig", void 0), l = p(() => ne?.routerBase || "/app"), y = Se(), b = Ce(), C = i(), w = a(), { t: D } = n(), O = o(), k = s(), A = S(null), j = S([]), M = S([]), N = S(!0), P = S(!1), F = S(!1), I = S(null), L = p(() => String(y.params.id ?? "")), ke = p(() => C.resumePositionFor(L.value)), Ae = p(() => A.value?.type === "series");
+		fe(() => A.value?.name);
 		let R = null, z = !1;
 		function B(e) {
 			return typeof e == "object" && !!e && e.name === "AbortError";
@@ -166,7 +166,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			let i = R, a = () => z || i !== R;
 			P.value = !0;
 			try {
-				let o = r(l.value, {
+				let o = r(c.value, {
 					genres: [n],
 					limit: 13,
 					sort: "rating",
@@ -185,7 +185,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			let n = R, r = () => z || n !== R;
 			F.value = !0, M.value = [];
 			try {
-				let i = await oe(e, l.value, t.id, n?.signal);
+				let i = await se(e, c.value, t.id, n?.signal);
 				if (r()) return;
 				M.value = i;
 			} catch (e) {
@@ -203,19 +203,19 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				I.value = D("common.missingMediaId"), N.value = !1;
 				return;
 			}
-			let r = fe(t), i = Date.now(), a = pe(r, i);
+			let r = pe(t), i = Date.now(), a = me(r, i);
 			if (r && a) {
 				if (z || n !== R) return;
-				A.value = r.item, q.value = r.item, N.value = !1, k.hydrate(r.item), r.item.type === "series" ? H(new e({ baseUrl: l.value }), r.item) : V(new e({ baseUrl: l.value }), r.item);
+				A.value = r.item, q.value = r.item, N.value = !1, k.hydrate(r.item), r.item.type === "series" ? H(new e({ baseUrl: c.value }), r.item) : V(new e({ baseUrl: c.value }), r.item);
 			} else try {
-				let n = new e({ baseUrl: l.value }), r = await n.get(`/api/v1/media/${encodeURIComponent(t)}`, void 0, R?.signal);
+				let n = new e({ baseUrl: c.value }), r = await n.get(`/api/v1/media/${encodeURIComponent(t)}`, void 0, R?.signal);
 				if (z) return;
 				let a = r.item;
-				A.value = a, q.value = a, me(t, a, i), N.value = !1, k.hydrate(a), a.type === "series" ? H(n, a) : V(n, a);
+				A.value = a, q.value = a, f(t, a, i), N.value = !1, k.hydrate(a), a.type === "series" ? H(n, a) : V(n, a);
 			} catch (t) {
 				if (z || B(t)) return;
 				if (r) {
-					A.value = r.item, q.value = r.item, N.value = !1, k.hydrate(r.item), r.item.type === "series" ? H(new e({ baseUrl: l.value }), r.item) : V(new e({ baseUrl: l.value }), r.item);
+					A.value = r.item, q.value = r.item, N.value = !1, k.hydrate(r.item), r.item.type === "series" ? H(new e({ baseUrl: c.value }), r.item) : V(new e({ baseUrl: c.value }), r.item);
 					return;
 				}
 				I.value = t instanceof Error ? t.message : "Failed to load title", N.value = !1;
@@ -232,12 +232,12 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 		}
 		function G(e) {
 			if (e.type === "series") {
-				let e = ce(M.value, C.resumeMap);
+				let e = le(M.value, C.resumeMap);
 				e ? W("player", e.id) : w.info(D("library.nothingToPlay"));
 			} else W("player", e.id);
 		}
 		function je(e) {
-			let t = se(e, C.resumeMap);
+			let t = ce(e, C.resumeMap);
 			t ? W("player", t.id) : w.info(D("library.nothingToPlay"));
 		}
 		function Me(e) {
@@ -277,13 +277,13 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				query: { companies: e }
 			});
 		}
-		let q = S(null), J = S(!1), Y = S(!1), { inspectorItem: ze, inspectorOpen: X, openInspector: Be } = ae();
+		let q = S(null), J = S(!1), Y = S(!1), { inspectorItem: ze, inspectorOpen: X, openInspector: Be } = oe();
 		function Z(e) {
 			let t = e ?? A.value;
 			t && (q.value = t, J.value = !0);
 		}
 		function Ve(t) {
-			A.value = t, q.value = t, w.success(`Updated metadata for “${t.name}”.`), t.type === "series" && H(new e({ baseUrl: l.value }), t);
+			A.value = t, q.value = t, f(L.value, t), w.success(`Updated metadata for “${t.name}”.`), t.type === "series" && H(new e({ baseUrl: c.value }), t);
 		}
 		function He(e) {
 			k.isWatched(e.id) ? w.success(`Marked “${e.name}” as watched.`) : w.info(`Marked “${e.name}” as unwatched.`);
@@ -292,7 +292,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			q.value = e, Y.value = !0;
 		}
 		function We(e) {
-			A.value = e, q.value = e, w.success(`Updated poster for “${e.name}”.`);
+			A.value = e, q.value = e, f(L.value, e), w.success(`Updated poster for “${e.name}”.`);
 		}
 		let Q = null, $ = S(null);
 		function Ge(e) {
@@ -306,7 +306,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			Q = n;
 			let r = () => n !== Q;
 			try {
-				if (await new e({ baseUrl: l.value }).deleteMediaItem(t.id), r()) return;
+				if (await new e({ baseUrl: c.value }).deleteMediaItem(t.id), r()) return;
 				A.value = null, w.success(`Removed “${t.name}”.`), Pe();
 			} catch (e) {
 				if (r() || B(e)) return;
@@ -314,39 +314,39 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			}
 		}
 		return (e, t) => (x(), g("div", Te, [
-			N.value ? (x(), g("div", Ee, [_("div", De, [v(f, {
+			N.value ? (x(), g("div", Ee, [_("div", De, [v(d, {
 				variant: "rect",
 				radius: "var(--radius-lg)",
 				height: "420px"
 			}), _("div", Oe, [
-				v(f, {
+				v(d, {
 					variant: "text",
 					width: "60%",
 					height: "2rem"
 				}),
-				v(f, {
+				v(d, {
 					variant: "text",
 					lines: 4
 				}),
-				v(f, {
+				v(d, {
 					variant: "rect",
 					width: "9rem",
 					height: "2.5rem",
 					radius: "var(--radius-md)"
 				})
-			])])])) : I.value ? (x(), m(le, {
+			])])])) : I.value ? (x(), m(ue, {
 				key: 1,
 				icon: "alert",
 				title: "Couldn’t load this title",
 				description: I.value
 			}, {
-				actions: E(() => [v(ue, {
+				actions: E(() => [v(de, {
 					variant: "solid",
 					onClick: U
 				}, {
 					default: E(() => [...t[4] ||= [ge("Retry", -1)]]),
 					_: 1
-				}), v(ue, {
+				}), v(de, {
 					variant: "ghost",
 					onClick: K
 				}, {
@@ -360,7 +360,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				seasons: M.value,
 				loading: F.value,
 				"resume-seconds": ke.value,
-				"router-base": u.value,
+				"router-base": l.value,
 				"can-match": T(O).isAdmin,
 				onPlay: G,
 				onResume: G,
@@ -383,7 +383,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				"router-base",
 				"can-match",
 				"onExploreData"
-			])) : (x(), m(c, {
+			])) : (x(), m(ee, {
 				key: 1,
 				item: A.value,
 				"chips-clickable": Ie.value,
@@ -415,21 +415,21 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				"can-match",
 				"onExploreData"
 			]))], 64)) : h("", !0),
-			T(O).isAdmin ? (x(), m(ne, {
+			T(O).isAdmin ? (x(), m(re, {
 				key: 3,
 				modelValue: J.value,
 				"onUpdate:modelValue": t[0] ||= (e) => J.value = e,
 				item: q.value,
 				onApplied: Ve
 			}, null, 8, ["modelValue", "item"])) : h("", !0),
-			T(O).isAdmin ? (x(), m(re, {
+			T(O).isAdmin ? (x(), m(ie, {
 				key: 4,
 				modelValue: Y.value,
 				"onUpdate:modelValue": t[1] ||= (e) => Y.value = e,
 				item: q.value,
 				onApplied: We
 			}, null, 8, ["modelValue", "item"])) : h("", !0),
-			v(ie, {
+			v(ae, {
 				open: $.value !== null,
 				message: $.value ? `Remove “${$.value.name}” from the library? This cannot be undone.` : "",
 				"confirm-label": "Remove",
@@ -439,7 +439,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 				},
 				onConfirm: Ke
 			}, null, 8, ["open", "message"]),
-			T(O).isAdmin ? (x(), m(d, {
+			T(O).isAdmin ? (x(), m(u, {
 				key: 5,
 				modelValue: T(X),
 				"onUpdate:modelValue": t[3] ||= (e) => ve(X) ? X.value = e : null,
@@ -447,7 +447,7 @@ var D = { class: "series-detail" }, O = ["aria-label"], k = { class: "series-det
 			}, null, 8, ["modelValue", "item"])) : h("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-48df87fc"]]);
+}), [["__scopeId", "data-v-cc7a83fd"]]);
 export { M as default };
 
-//# sourceMappingURL=MediaDetailPage-6A_E2P-h.js.map
+//# sourceMappingURL=MediaDetailPage-CfKaV7vE.js.map

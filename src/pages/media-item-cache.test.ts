@@ -15,6 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
@@ -24,6 +25,8 @@ import MediaDetail from '../components/MediaDetail.vue';
 import Player from '../components/Player.vue';
 import type { MediaItem } from '../types/media-item';
 import { isRoute } from '../test/route-match';
+import { useProfileStore } from '../stores/useProfileStore';
+import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import {
   MEDIA_CACHE_TTL_MS,
   getMediaItemCacheEntry,
@@ -307,7 +310,12 @@ describe('PlayerPage — SWR item cache (UI-2.1)', () => {
     // The block wins — no player is mounted from the stale cache.
     expect(w.findComponent(Player).exists()).toBe(false);
     // The blocking notice renders in a teleported Modal (mounted to document.body).
-    expect(document.body.textContent).toContain('Stream limit reached');
+    // S-ui-pages-11 venue cure: the S-ui-player-14 localization wave moved this rail
+    // off the literal 'Stream limit reached. Stop another stream...' text onto the
+    // contracts catalog copy below and never rotated this pin. The shipped block is
+    // asserted in its current wording (intent unchanged: the hard block must surface
+    // in the modal instead of the stale cache silently playing).
+    expect(document.body.textContent).toContain('reached this server\u2019s limit on simultaneous streams');
   });
 });
 
@@ -326,5 +334,116 @@ describe('shared cache — cross-page reuse (browse→detail→player)', () => {
     await flushPromises();
     expect(byIdCallCount(fetchPlayer)).toBe(0);
     expect((p.w.findComponent(Player).props('media') as MediaItem).name).toBe('Crossed');
+  });
+});
+
+// --- S-ui-pages-11 / phlix-ui-pages-002: profile-scope invalidation ------------
+// The map is keyed by the BARE item id, but `user_data` (favorite / rating /
+// like_level / watched) inside every cached item is PER-PROFILE state. The fix
+// mirrors the S82 epoch law of `useUserItemDataStore` (store source :50-61):
+// a real profile switch must drop the whole cache. These legs pin both halves
+// — the module-level map (a1) and what a rendered MediaDetailPage actually
+// shows after the switch (a2). At the parent commit every one of them is RED
+// (the prior cache outlived the profile it was written under).
+
+const profilesListJson = (active: string): Response =>
+  jsonResponse({
+    profiles: [
+      { id: 'p1', name: 'Alice', is_active: active === 'p1' },
+      { id: 'p2', name: 'Kids', is_active: active === 'p2' },
+    ],
+  });
+
+const switchP2Json: Response = jsonResponse({
+  access_token: 'AT2',
+  refresh_token: 'RT2',
+  profile_id: 'p2',
+  token_type: 'Bearer',
+  expires_in: 3600,
+  user: { id: 'u1', is_admin: false },
+});
+
+/**
+ * Fetch stub answering the two self-service profile routes; `extra` may answer
+ * further routes (the detail page's by-id call) BEFORE the unstubbed-URL throw,
+ * so a profile mock can coexist with a mounted page (mountDetail re-stubs the
+ * global fetch with whatever mock it is handed).
+ */
+function profilesFetch(extra?: (url: string) => Promise<Response> | undefined) {
+  return vi.fn(async (rawUrl: unknown): Promise<Response> => {
+    const s = String(rawUrl);
+    if (isRoute(s, '/api/v1/profiles/p2/switch')) return switchP2Json;
+    if (isRoute(s, '/api/v1/profiles')) return profilesListJson('p1');
+    const routed = extra?.(s);
+    if (routed) return routed;
+    throw new Error(`profilesFetch: unstubbed URL ${s}`);
+  });
+}
+
+async function startProfiles(): Promise<ReturnType<typeof useProfileStore>> {
+  localStorage.setItem('access_token', 'AT');
+  localStorage.setItem('refresh_token', 'RT');
+  vi.stubGlobal('fetch', profilesFetch());
+  const profiles = useProfileStore();
+  await profiles.load();
+  await nextTick();
+  return profiles;
+}
+
+describe('media-item cache — profile-scope invalidation (pages-002) [S-ui-pages-11]', () => {
+  it('(a1) a real profile switch clears the shared module map', async () => {
+    const profiles = await startProfiles();
+
+    // Prime an entry under the active profile, then genuinely switch.
+    cacheMediaItem('m1', media({ name: 'ProfileA-Dune' }));
+    expect(getMediaItemCacheEntry('m1')).toBeDefined();
+
+    await profiles.switchTo('p2');
+    await nextTick();
+
+    expect(getMediaItemCacheEntry('m1')).toBeUndefined();
+  });
+
+  it('(a1b) the local no-op re-activation (same id, NO epoch bump) keeps entries', async () => {
+    const profiles = await startProfiles();
+    cacheMediaItem('m1', media());
+    await profiles.switchTo('p1'); // already active — documented local no-op
+    await nextTick();
+    expect(getMediaItemCacheEntry('m1')).toBeDefined();
+  });
+
+  it('(a2) after a switch the detail page RE-FETCHES — never hydrates the prior profile', async () => {
+    const profiles = await startProfiles();
+
+    const fetchA = profilesFetch((s) =>
+      isByIdCall(s)
+        ? Promise.resolve(byId(media({ name: 'ProfileA-Dune', user_data: { favorite: true, rating: 8 } })))
+        : undefined,
+    );
+    const a = await mountDetail('m1', fetchA);
+    await flushPromises();
+    expect(byIdCallCount(fetchA)).toBe(1);
+    expect((a.w.findComponent(MediaDetail).props('item') as MediaItem).name).toBe('ProfileA-Dune');
+    expect(useUserItemDataStore().isFavorite('m1')).toBe(true);
+    a.w.unmount();
+    wrappers.pop();
+
+    await profiles.switchTo('p2');
+    await nextTick();
+    expect(getMediaItemCacheEntry('m1')).toBeUndefined(); // module-level law (a1)
+
+    const fetchB = profilesFetch((s) =>
+      isByIdCall(s)
+        ? Promise.resolve(byId(media({ name: 'ProfileB-Dune', user_data: { favorite: false, rating: null } })))
+        : undefined,
+    );
+    const b = await mountDetail('m1', fetchB);
+    await flushPromises();
+    // Convicted at the parent: the untouched 60s-fresh entry answered with the
+    // OLD profile's payload — zero fetches, ProfileA's name, and favorite=true
+    // painted through `userItemData.hydrate` onto the NEW profile.
+    expect(byIdCallCount(fetchB)).toBe(1);
+    expect((b.w.findComponent(MediaDetail).props('item') as MediaItem).name).toBe('ProfileB-Dune');
+    expect(useUserItemDataStore().isFavorite('m1')).toBe(false);
   });
 });

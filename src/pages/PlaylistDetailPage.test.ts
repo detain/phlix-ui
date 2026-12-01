@@ -13,7 +13,8 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
@@ -22,6 +23,7 @@ import type { ApiClient } from '../api/client';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import { clearMediaItemCache } from '../composables/useMediaItemCache';
 import type { MediaItem } from '../types/media-item';
 
@@ -510,5 +512,85 @@ describe('PlaylistDetailPage', () => {
     // parsePlaylistMediaRow (api/client.ts), which coerces a non-string type
     // the same way, not a policy this page invents.
     expect(tiles[2].type).toBe('movie');
+  });
+});
+
+// --- S-ui-pages-11 / phlix-ui-pages-002: third-consumer invalidation -----------
+// PlaylistDetailPage enriches its raw rows through the SAME shared map
+// (`PlaylistDetailPage.vue` load(): fresh cache hit skips `client.get`). The
+// module-level epoch binding must therefore drop row enrichments on a profile
+// switch exactly as it does detail payloads — the page itself changed nothing.
+
+describe('PlaylistDetailPage — profile-scope cache invalidation (pages-002) [S-ui-pages-11]', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    clearMediaItemCache();
+    signIn({ id: 'u1' });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('(a3) playlist row enrichments are NOT reused across a profile switch', async () => {
+    localStorage.setItem('access_token', 'AT');
+    localStorage.setItem('refresh_token', 'RT');
+    const profilesFetch = vi.fn(async (rawUrl: unknown): Promise<Response> => {
+      const s = String(rawUrl);
+      if (s.endsWith('/api/v1/profiles/p2/switch')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            access_token: 'AT2',
+            refresh_token: 'RT2',
+            profile_id: 'p2',
+            token_type: 'Bearer',
+            expires_in: 3600,
+            user: { id: 'u1', is_admin: false },
+          }),
+        } as unknown as Response;
+      }
+      if (s.endsWith('/api/v1/profiles')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            profiles: [
+              { id: 'p1', name: 'Alice', is_active: true },
+              { id: 'p2', name: 'Kids', is_active: false },
+            ],
+          }),
+        } as unknown as Response;
+      }
+      throw new Error(`profilesFetch: unstubbed URL ${s}`);
+    });
+    vi.stubGlobal('fetch', profilesFetch);
+
+    const profiles = useProfileStore();
+    await profiles.load();
+    await nextTick();
+
+    const client1 = fakeClient();
+    const w = await mountPage(client1, makeRouter());
+    await flushPromises();
+    expect(client1.get).toHaveBeenCalledTimes(2); // m1 + m2 enriched under p1, cached
+    w.unmount();
+
+    await profiles.switchTo('p2');
+    await nextTick();
+
+    const client2 = fakeClient();
+    const w2 = await mountPage(client2, makeRouter());
+    await flushPromises();
+    // Convicted at the parent: p1's entries were still TTL-fresh, so the new
+    // profile's mount answered BOTH rows from the stale-profile cache — zero
+    // `get` calls (and the OLD profile's user_data silently painted the tiles).
+    expect(client2.get).toHaveBeenCalledTimes(2);
+    expect(client2.getPlaylist).toHaveBeenCalledTimes(1);
+    expect(w2.findAllComponents(MediaCardStub).length).toBe(2);
+    w2.unmount();
   });
 });

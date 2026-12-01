@@ -16,7 +16,7 @@ import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useAuthStore } from '../stores/useAuthStore';
-import { clearMediaItemCache } from '../composables/useMediaItemCache';
+import { clearMediaItemCache, getMediaItemCacheEntry } from '../composables/useMediaItemCache';
 import type { MediaItem } from '../types/media-item';
 import { isRoute } from '../test/route-match';
 
@@ -847,5 +847,109 @@ describe('MediaDetailPage — resume', () => {
     const { w } = await mountAt('m1', fetchMock);
     await flushPromises();
     expect(w.findComponent(MediaDetail).props('resumeSeconds')).toBe(500);
+  });
+});
+
+// --- S-ui-pages-11 / phlix-ui-pages-015: SWR write-back on admin edits ---------
+// onMatchApplied / onPosterApplied mutate `item.value` locally and (at the
+// parent) never touch the shared cacheMediaItem map — a revisit within the
+// 60s TTL re-renders the PRE-EDIT payload the first mount cached. These legs
+// apply each edit through the modal stubs, unmount, and REVISIT with a fetch
+// stub that would answer with a stale server copy: the revisit must render
+// the EDIT (served from the write-back-updated cache, zero by-id refetches).
+
+describe('MediaDetailPage — SWR cache write-back on admin edits (pages-015) [S-ui-pages-11]', () => {
+  const MatchModalStub = {
+    name: 'MetadataMatchModal',
+    props: ['modelValue', 'item'],
+    template: '<div class="match-modal-stub" />',
+  };
+  const PosterPickerStub = {
+    name: 'PosterPicker',
+    props: ['modelValue', 'item'],
+    template: '<div class="poster-picker-stub" />',
+  };
+
+  async function mountAdminBoth(id: string, fetchMock: ReturnType<typeof vi.fn>) {
+    vi.stubGlobal('fetch', fetchMock);
+    const auth = useAuthStore();
+    auth.user = { id: 'admin', is_admin: true } as unknown as (typeof auth)['user'];
+    const router = makeRouter();
+    router.push(`/app/media/${id}`);
+    await router.isReady();
+    const w = mount(MediaDetailPage, {
+      global: {
+        plugins: [router],
+        stubs: { MetadataMatchModal: MatchModalStub, PosterPicker: PosterPickerStub },
+      },
+    });
+    return { w, router };
+  }
+
+  /** Count calls the page makes to the by-id detail route on a given mock. */
+  function byIdCalls(mock: ReturnType<typeof vi.fn>): number {
+    return mock.mock.calls.filter((c) => isRoute(String(c[0]), byIdPath('m1'))).length;
+  }
+
+  it('a metadata match write-back survives a revisit inside the TTL', async () => {
+    const fetchA = vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1', name: 'Dune PRE-EDIT' })))
+      .mockResolvedValue(jsonResponse({ items: [], total: 0 }));
+    const { w } = await mountAdminBoth('m1', fetchA);
+    await flushPromises();
+    expect(getMediaItemCacheEntry('m1')?.item.name).toBe('Dune PRE-EDIT');
+
+    w.findComponent({ name: 'MetadataMatchModal' }).vm.$emit(
+      'applied',
+      media({ id: 'm1', name: 'Dune REMASTERED' }),
+    );
+    await flushPromises();
+    expect(getMediaItemCacheEntry('m1')?.item.name).toBe('Dune REMASTERED'); // parent: PRE-EDIT
+    w.unmount();
+
+    // Revisit — even the (deliberately behind) server payload must NOT surface.
+    const fetchB = vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1', name: 'SERVER-BEHIND' })))
+      .mockResolvedValue(jsonResponse({ items: [], total: 0 }));
+    const second = await mountAdminBoth('m1', fetchB);
+    await flushPromises();
+    expect(byIdCalls(fetchB)).toBe(0); // renders from cache, within the TTL
+    expect(getMediaItemCacheEntry('m1')?.item.name).toBe('Dune REMASTERED');
+    expect((second.w.findComponent(MediaDetail).props('item') as MediaItem).name).toBe(
+      'Dune REMASTERED',
+    );
+    second.w.unmount();
+  });
+
+  it('a poster selection write-back survives a revisit inside the TTL', async () => {
+    const fetchA = vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1', poster_url: null })))
+      .mockResolvedValue(jsonResponse({ items: [], total: 0 }));
+    const { w } = await mountAdminBoth('m1', fetchA);
+    await flushPromises();
+    expect(getMediaItemCacheEntry('m1')?.item.poster_url).toBeNull();
+
+    w.findComponent({ name: 'PosterPicker' }).vm.$emit(
+      'applied',
+      media({ id: 'm1', poster_url: '/posters/selected.jpg' }),
+    );
+    await flushPromises();
+    expect(getMediaItemCacheEntry('m1')?.item.poster_url).toBe('/posters/selected.jpg'); // parent: null
+    w.unmount();
+
+    const fetchB = vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1', poster_url: '/posters/server-old.jpg' })))
+      .mockResolvedValue(jsonResponse({ items: [], total: 0 }));
+    const second = await mountAdminBoth('m1', fetchB);
+    await flushPromises();
+    expect(byIdCalls(fetchB)).toBe(0);
+    expect(
+      (second.w.findComponent(MediaDetail).props('item') as MediaItem).poster_url,
+    ).toBe('/posters/selected.jpg');
+    second.w.unmount();
   });
 });

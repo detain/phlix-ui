@@ -24,6 +24,16 @@ import type { MediaItem } from '../types/media-item';
  * Lifetime = the SPA session. The map is small (one entry per distinct title opened) and
  * naturally bounded by how many titles a user visits; UI-2.2 covers unbounded-growth
  * concerns for the separate list-store cache.
+ *
+ * Profile scope (finding phlix-ui-pages-002, step S-ui-pages-11): `user_data` inside each
+ * cached item is PER-PROFILE state (favorite / rating / like_level / watched), so the
+ * cache must never outlive a profile switch. This module mirrors the S82 epoch law of
+ * `useUserItemDataStore`: the first cache touch (bind-on-use, lazy because the pinia
+ * instance may not exist at import time) attaches a watcher on `useProfileStore().epoch`
+ * that clears the whole map whenever the active profile changes. Binding at module scope
+ * covers every consumer — MediaDetailPage, PlayerPage and PlaylistDetailPage alike —
+ * without any page having to remember to invalidate, and without changing the exported
+ * function signatures (source-compatible for all call sites).
  */
 export interface CachedMediaItem {
     /** The cached media item payload as returned by `GET /api/v1/media/:id`. */

@@ -1564,7 +1564,7 @@ function Yo(e) {
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-6A_E2P-h.js")
+			component: () => import("./MediaDetailPage-CfKaV7vE.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
@@ -1580,7 +1580,7 @@ function Yo(e) {
 			path: `${t}${zo}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-DsYZXucl.js")
+			component: () => import("./PlayerPage-filJp8tq.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1656,7 +1656,7 @@ function Yo(e) {
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-CIPaDUM6.js")
+			component: () => import("./PlaylistDetailPage-CxExo9Lq.js")
 		}
 	];
 	return e.app === "hub" && n.push({
