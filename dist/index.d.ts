@@ -249,6 +249,8 @@ export { useSpatialNav } from './composables/useSpatialNav';
 export type { SpatialNavOptions, SpatialNavHandle } from './composables/useSpatialNav';
 export { bestCandidate, rectCenter } from './composables/spatial-nav';
 export type { Dir, Rect, Candidate } from './composables/spatial-nav';
+export { FOCUS_TRAP_ATTR } from './components/ui/useFocusTrap';
+export { THEME_TV_ATTR } from './composables/useTheme';
 export { focusable, installFocusable, focusableRegistry } from './directives/focusable';
 export type { FocusableOptions } from './directives/focusable';
 export { useCommandStore, fuzzyScore, matchCommand } from './stores/useCommandStore';

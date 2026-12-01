@@ -1,10 +1,45 @@
 /**
  * Focus-trap composable — focus-layer accounting for dialogs and modal overlays.
  *
+ * ## Exported DOM contract (S-ui-once-13 / phlix-ui-once-017)
+ *
+ * `phlix-tizen-client`'s TV back-button closes the topmost ui overlay by
+ * locating the live trap surface (`document.querySelector('[data-focus-trap]')`)
+ * and dispatching a synthetic bubbling `keydown` with `key === 'Escape'` at it.
+ * That event reaches this file's capture-phase document listener, whose CU-106
+ * top-layer gate routes it to exactly the innermost live layer's `onEscape`.
+ * The attribute name is therefore CROSS-REPO WIRE TRUTH, not a private detail:
+ * it ships as `FOCUS_TRAP_ATTR` (re-exported at the package-root barrel) so
+ * consumers import the name instead of re-declaring a copy a rename here would
+ * silently orphan. Every attribute write in this file goes through the
+ * constant; its value is pinned by `useFocusTrap.test.ts` from BOTH the module
+ * export and the barrel leg.
+ *
+ * A `closeTopmostModal()` seam was considered and adjudicated NOT cheap (the
+ * step body's condition): the close vocabulary is PER-INSTANCE — each real
+ * trap's Escape handling lives inside its `useFocusTrap` closure (`onKeydown`
+ * + the CU-106 gate), while a teleport trap-zone (phlix-ui-design-009) has NO
+ * ui-side close callback at all — key handling stays the widget's own contract
+ * by the phlix-ui-design-017 no-yank law. A module-level seam would reach
+ * either only half the live stack (Modal/Sheet) or re-implement the
+ * synthetic-Escape dispatch inside the package: new machinery creating a
+ * second close path that diverges from real key input. The consumer's existing
+ * query + dispatch flow is the honest single seam; the constant removes the
+ * drift risk that motivated the ask.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
 import { type Ref } from 'vue';
+/**
+ * The trap-surface DOM attribute (S-ui-once-13 / phlix-ui-once-017). Written
+ * by `useFocusTrap` (activate/deactivate/unmount) and `useTeleportTrapZone`
+ * (engage/release); read externally by the spatial engine's trap-scope
+ * `closest()` and by host apps — tizen's back-button among them (see the
+ * module-header contract note). The string is wire truth pinned in
+ * `useFocusTrap.test.ts` (module + package-root barrel legs).
+ */
+export declare const FOCUS_TRAP_ATTR = "data-focus-trap";
 /** How many focus layers are currently open (0 = base screen). */
 export declare function layerFocusDepth(): number;
 /** Orphan-recovery teardown: forget all remembered openers at once. */

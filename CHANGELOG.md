@@ -29,6 +29,30 @@
   it uses, and the single-top-`## [Unreleased]`-anchor convention are documented in
   README.md — “CHANGELOG conventions”.
 
+## Unreleased — phlix-ui 2026-11-30 (S-ui-once-13)
+
+### Added
+
+- **Exported DOM contract for cross-repo consumers (finding phlix-ui-once-017,
+  step S-ui-once-13).** `FOCUS_TRAP_ATTR` (`'data-focus-trap'`, exported from
+  `src/components/ui/useFocusTrap.ts`) and `THEME_TV_ATTR` (`'data-tv'`,
+  exported from `src/composables/useTheme.ts`) are now named at the
+  package-root barrel. `phlix-tizen-client`'s TV back-button locates closeable
+  overlays by the trap attribute and drives them with its synthetic Escape, and
+  its 10-foot typography layer keys off the tv attribute; both names were
+  private details the consumer had to re-declare, so a rename inside this
+  package would silently break the remote. Every attribute write in both files
+  now routes through the constant — behavior-preserving, zero DOM-output
+  change — and `useFocusTrap.test.ts` pins the values from the module export
+  AND a package-root barrel smoke leg (barrel-export regressions redden there
+  specifically). The `closeTopmostModal()` seam was adjudicated NOT cheap — the
+  close vocabulary is per-trap-closure and a teleport trap-zone owns its keys
+  by the phlix-ui-design-017 law, so a module seam would either reach half the
+  live stack or re-implement the synthetic-Escape dispatch as new machinery;
+  the reasoning stands in the `useFocusTrap.ts` module header. The tizen half
+  rides the next ui pin wave per the step body's execution-split
+  authorization.
+
 ## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-09)
 
 ### Changed

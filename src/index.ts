@@ -561,6 +561,14 @@ export { useSpatialNav } from './composables/useSpatialNav';
 export type { SpatialNavOptions, SpatialNavHandle } from './composables/useSpatialNav';
 export { bestCandidate, rectCenter } from './composables/spatial-nav';
 export type { Dir, Rect, Candidate } from './composables/spatial-nav';
+// S-ui-once-13 (phlix-ui-once-017) — the exported DOM contract. The focus-trap
+// surface attribute (tizen's TV back-button locates closeable overlays by it;
+// see the module-header note in './components/ui/useFocusTrap') and the theme
+// module's TV-mode attribute are cross-repo wire truth: consumers IMPORT them
+// instead of re-declaring private details. Named explicitly at the root — the
+// PageHint law: transitive star reachability is not a public contract.
+export { FOCUS_TRAP_ATTR } from './components/ui/useFocusTrap';
+export { THEME_TV_ATTR } from './composables/useTheme';
 export { focusable, installFocusable, focusableRegistry } from './directives/focusable';
 export type { FocusableOptions } from './directives/focusable';
 export { useCommandStore, fuzzyScore, matchCommand } from './stores/useCommandStore';

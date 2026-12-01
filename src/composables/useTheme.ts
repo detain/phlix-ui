@@ -28,6 +28,18 @@ import {
 } from './themeTokens';
 
 /**
+ * The TV-mode DOM attribute on `<html>` — exported cross-repo contract
+ * (S-ui-once-13 / phlix-ui-once-017), sibling of `FOCUS_TRAP_ATTR`. TV mode is
+ * a device/mode flag, mirrored as a boolean exactly like `data-reduced-motion`
+ * (see `applyToRoot`); tizen's 10-foot typography layer keys off it, so the
+ * name is wire truth a consumer IMPORTS rather than re-declares — a rename
+ * here must not silently orphan external CSS/TS readers. Written only by
+ * `applyToRoot` below; value pinned by `useFocusTrap.test.ts` (module +
+ * package-root barrel legs).
+ */
+export const THEME_TV_ATTR = 'data-tv';
+
+/**
  * Apply a flat prefs object to <html> (data-theme/density + plugin-theme token
  * map + accent override + reduced-motion attr). Used both by useTheme
  * (reactive) and the early bootstrap.
@@ -72,8 +84,8 @@ function applyToRoot(
   else el.removeAttribute('data-reduced-motion');
   // TV mode is a device/mode flag, orthogonal to theme/density — mirrored as a
   // `data-tv` boolean exactly like `data-reduced-motion`.
-  if (p.tv) el.setAttribute('data-tv', 'true');
-  else el.removeAttribute('data-tv');
+  if (p.tv) el.setAttribute(THEME_TV_ATTR, 'true');
+  else el.removeAttribute(THEME_TV_ATTR);
 
   // 3. Plugin/server theme tokens.
   if (active !== null) applyThemeTokens(el, active.tokens);

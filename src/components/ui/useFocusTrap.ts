@@ -1,6 +1,32 @@
 /**
  * Focus-trap composable — focus-layer accounting for dialogs and modal overlays.
  *
+ * ## Exported DOM contract (S-ui-once-13 / phlix-ui-once-017)
+ *
+ * `phlix-tizen-client`'s TV back-button closes the topmost ui overlay by
+ * locating the live trap surface (`document.querySelector('[data-focus-trap]')`)
+ * and dispatching a synthetic bubbling `keydown` with `key === 'Escape'` at it.
+ * That event reaches this file's capture-phase document listener, whose CU-106
+ * top-layer gate routes it to exactly the innermost live layer's `onEscape`.
+ * The attribute name is therefore CROSS-REPO WIRE TRUTH, not a private detail:
+ * it ships as `FOCUS_TRAP_ATTR` (re-exported at the package-root barrel) so
+ * consumers import the name instead of re-declaring a copy a rename here would
+ * silently orphan. Every attribute write in this file goes through the
+ * constant; its value is pinned by `useFocusTrap.test.ts` from BOTH the module
+ * export and the barrel leg.
+ *
+ * A `closeTopmostModal()` seam was considered and adjudicated NOT cheap (the
+ * step body's condition): the close vocabulary is PER-INSTANCE — each real
+ * trap's Escape handling lives inside its `useFocusTrap` closure (`onKeydown`
+ * + the CU-106 gate), while a teleport trap-zone (phlix-ui-design-009) has NO
+ * ui-side close callback at all — key handling stays the widget's own contract
+ * by the phlix-ui-design-017 no-yank law. A module-level seam would reach
+ * either only half the live stack (Modal/Sheet) or re-implement the
+ * synthetic-Escape dispatch inside the package: new machinery creating a
+ * second close path that diverges from real key input. The consumer's existing
+ * query + dispatch flow is the honest single seam; the constant removes the
+ * drift risk that motivated the ask.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
@@ -8,6 +34,16 @@
 import { onBeforeUnmount, watch, nextTick, type Ref } from 'vue';
 import { sharedLayerFocusStack } from '../../composables/layerFocusStack';
 import { focusableRegistry } from '../../directives/focusable';
+
+/**
+ * The trap-surface DOM attribute (S-ui-once-13 / phlix-ui-once-017). Written
+ * by `useFocusTrap` (activate/deactivate/unmount) and `useTeleportTrapZone`
+ * (engage/release); read externally by the spatial engine's trap-scope
+ * `closest()` and by host apps — tizen's back-button among them (see the
+ * module-header contract note). The string is wire truth pinned in
+ * `useFocusTrap.test.ts` (module + package-root barrel legs).
+ */
+export const FOCUS_TRAP_ATTR = 'data-focus-trap';
 
 const FOCUSABLE = [
   'a[href]',
@@ -277,7 +313,7 @@ export function useFocusTrap(
       liveTrapHandles.add(myHandle);
       layerPushed = true;
     }
-    container.value?.setAttribute('data-focus-trap', '');
+    container.value?.setAttribute(FOCUS_TRAP_ATTR, '');
     if (lockScroll) {
       lockBodyScroll();
       locked = true;
@@ -287,14 +323,14 @@ export function useFocusTrap(
       // Re-assert once the container ref is bound (e.g. mounted already-active,
       // where it was still null synchronously above) so the spatial-nav engine
       // can detect the active trap.
-      container.value?.setAttribute('data-focus-trap', '');
+      container.value?.setAttribute(FOCUS_TRAP_ATTR, '');
       const items = focusables();
       (items[0] ?? container.value)?.focus();
     });
   }
 
   function deactivate() {
-    container.value?.removeAttribute('data-focus-trap');
+    container.value?.removeAttribute(FOCUS_TRAP_ATTR);
     document.removeEventListener('keydown', onKeydown, true);
     if (locked) {
       unlockBodyScroll();
@@ -342,7 +378,7 @@ export function useFocusTrap(
 
   watch(active, (v) => (v ? activate() : deactivate()), { immediate: true });
   onBeforeUnmount(() => {
-    container.value?.removeAttribute('data-focus-trap');
+    container.value?.removeAttribute(FOCUS_TRAP_ATTR);
     document.removeEventListener('keydown', onKeydown, true);
     if (locked) {
       unlockBodyScroll();
@@ -392,7 +428,7 @@ export function useTeleportTrapZone(
     const el = container.value;
     if (el) {
       zoneEl = el;
-      el.setAttribute('data-focus-trap', '');
+      el.setAttribute(FOCUS_TRAP_ATTR, '');
     }
     // v-if/Teleport mount timing: re-assert on the post-flush tick, mirroring
     // trap activate()'s nextTick re-assert, so a container swapped between the
@@ -402,13 +438,13 @@ export function useTeleportTrapZone(
       const cur = container.value ?? zoneEl;
       if (cur) {
         zoneEl = cur;
-        cur.setAttribute('data-focus-trap', '');
+        cur.setAttribute(FOCUS_TRAP_ATTR, '');
       }
     });
   }
 
   function release() {
-    (zoneEl ?? container.value)?.removeAttribute('data-focus-trap');
+    (zoneEl ?? container.value)?.removeAttribute(FOCUS_TRAP_ATTR);
     zoneEl = null;
     if (myHandle !== null) liveTrapHandles.delete(myHandle);
     popHandleAndRestoreAbove(myHandle);

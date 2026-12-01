@@ -8,9 +8,20 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { useFocusTrap, layerFocusDepth, clearLayerFocus, useTeleportTrapZone } from './useFocusTrap';
+import {
+  useFocusTrap,
+  layerFocusDepth,
+  clearLayerFocus,
+  useTeleportTrapZone,
+  FOCUS_TRAP_ATTR,
+} from './useFocusTrap';
 import { focusableRegistry } from '../../directives/focusable';
 import Modal from './Modal.vue';
+import { THEME_TV_ATTR } from '../../composables/useTheme';
+import {
+  FOCUS_TRAP_ATTR as RootFocusTrapAttr,
+  THEME_TV_ATTR as RootThemeTvAttr,
+} from '../../index';
 
 function makeHarness(startActive = false) {
   const active = ref(startActive);
@@ -993,5 +1004,51 @@ describe('teleport trap zone seam (phlix-ui-design-009)', () => {
     expect(escapeCalls.length).toBe(1);
     expect(esc.defaultPrevented).toBe(true);
     w.unmount();
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-ui-once-13 / phlix-ui-once-017 — the EXPORTED DOM CONTRACT. tizen's TV
+ * back-button locates the closeable surface by the trap attribute (then
+ * dispatches its synthetic Escape — see the module-header contract note in
+ * useFocusTrap.ts); its 10-foot typography layer keys off the theme module's
+ * tv attribute. Both names ship as constants so the consumer IMPORTS wire
+ * truth instead of re-declaring a private detail a rename could silently
+ * orphan. The pins convict from both sides of the seam:
+ *  - value equality against the literal (the constant IS the wire value);
+ *  - a live trap matched through a selector built FROM the constant (a rename
+ *    of the write-side string without the constant reddens this AND the
+ *    literal-based DOM assertions above — which deliberately stay literals:
+ *    they are the wire-level truth the constant is pinned against);
+ *  - the package-root barrel leg: drop either export line from src/index.ts
+ *    and these bindings resolve `undefined` (this leg reddens, everything
+ *    above stays green — the leg isolates a barrel regression exactly) and
+ *    vue-tsc fails at typecheck.
+ * ------------------------------------------------------------------------- */
+describe('exported DOM contract (S-ui-once-13 / phlix-ui-once-017)', () => {
+  it('FOCUS_TRAP_ATTR is exported and is the attribute the trap actually writes', async () => {
+    expect(FOCUS_TRAP_ATTR).toBe('data-focus-trap');
+    const { w, active, el } = makeHarness(false);
+    active.value = true;
+    await w.vm.$nextTick();
+    expect(el().hasAttribute(FOCUS_TRAP_ATTR)).toBe(true);
+    // The consumer-side shapes: attribute-name match + selector construction.
+    expect(el().matches(`[${FOCUS_TRAP_ATTR}]`)).toBe(true);
+    expect(document.querySelector(`[${FOCUS_TRAP_ATTR}]`)).not.toBeNull();
+    active.value = false;
+    await w.vm.$nextTick();
+    expect(el().hasAttribute(FOCUS_TRAP_ATTR)).toBe(false);
+    w.unmount();
+  });
+
+  it('THEME_TV_ATTR is exported as the tv-mode flag name useTheme owns', () => {
+    expect(THEME_TV_ATTR).toBe('data-tv');
+  });
+
+  it('the package root barrel re-exports both contract constants', () => {
+    expect(RootFocusTrapAttr).toBe('data-focus-trap');
+    expect(RootThemeTvAttr).toBe('data-tv');
+    expect(RootFocusTrapAttr).toBe(FOCUS_TRAP_ATTR);
+    expect(RootThemeTvAttr).toBe(THEME_TV_ATTR);
   });
 });

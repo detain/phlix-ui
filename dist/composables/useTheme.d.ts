@@ -6,6 +6,17 @@
  */
 import { type Preferences, type ThemeName } from '../stores/usePreferencesStore';
 /**
+ * The TV-mode DOM attribute on `<html>` — exported cross-repo contract
+ * (S-ui-once-13 / phlix-ui-once-017), sibling of `FOCUS_TRAP_ATTR`. TV mode is
+ * a device/mode flag, mirrored as a boolean exactly like `data-reduced-motion`
+ * (see `applyToRoot`); tizen's 10-foot typography layer keys off it, so the
+ * name is wire truth a consumer IMPORTS rather than re-declares — a rename
+ * here must not silently orphan external CSS/TS readers. Written only by
+ * `applyToRoot` below; value pinned by `useFocusTrap.test.ts` (module +
+ * package-root barrel legs).
+ */
+export declare const THEME_TV_ATTR = "data-tv";
+/**
  * applyStoredThemeEarly (R1.1) — call ONCE before mount (in createPhlixApp) to set
  * <html> from persisted prefs synchronously, avoiding a theme flash on load.
  *
