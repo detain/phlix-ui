@@ -468,7 +468,7 @@ export const JA_MESSAGES = {
   mcpTokens: {
     title: 'MCPトークン',
     revokeSuccess: '「{name}」を取り消しました。',
-    revokeFailed: 'トークンを取り消せませんでした。',
+    revokeFailed: 'トークンの取り消しに失敗しました。',
   },
   syncplay: {
     syncPlay: 'SyncPlay',

@@ -467,7 +467,7 @@ export const PT_BR_MESSAGES = {
   mcpTokens: {
     title: 'Tokens MCP',
     revokeSuccess: '“{name}” revogado.',
-    revokeFailed: 'Não foi possível revogar o token.',
+    revokeFailed: 'Falha ao revogar o token.',
   },
   syncplay: {
     syncPlay: 'SyncPlay',

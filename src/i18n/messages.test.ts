@@ -14,6 +14,15 @@ import {
   type MessageKey,
   type PhlixMessagesConfig,
 } from './messages';
+import {
+  DE_MESSAGES,
+  ES_MESSAGES,
+  FR_MESSAGES,
+  IT_MESSAGES,
+  JA_MESSAGES,
+  PT_BR_MESSAGES,
+  type PhlixLocaleCode,
+} from './locales';
 
 describe('i18n message catalog (R6.5c)', () => {
   describe('DEFAULT_MESSAGES', () => {
@@ -218,6 +227,65 @@ describe('i18n message catalog (R6.5c)', () => {
       expect(t('player.play')).toBe('Play');
       expect(t('player.resumeFrom', { time: '4:01' })).toBe('Resume from 4:01?');
       expect(t('common.retry', { count: 2 })).toBe('Retry');
+    });
+  });
+
+  /**
+   * phlix-ui-shell-057 — revoke-failure catalog voice.
+   *
+   * The three English revoke-failure rows share one construction,
+   * `Couldn’t revoke the <noun>.`; the mcpTokens row had dropped the article
+   * ('Couldn’t revoke token.') and its mirror had drifted to a one-off
+   * construction in each locale. The walk below holds the English voice
+   * mechanically (any `Couldn’t revoke …` value must carry the article, so a
+   * future bare noun in any key is red, not just a re-pin of these three), and
+   * the pinned table holds the seven shipped lines — the exact strings, so
+   * silent drift in either direction rotates a pin loudly (the same
+   * rotate-and-pin posture the copy-law tripwires use in locales.test.ts).
+   */
+  describe('revoke-failure voice (phlix-ui-shell-057)', () => {
+    it('every English “Couldn’t revoke …” line carries the definite article', () => {
+      for (const [group, entries] of Object.entries(DEFAULT_MESSAGES)) {
+        for (const [key, value] of Object.entries(entries as Record<string, string>)) {
+          if (value.startsWith('Couldn’t revoke')) {
+            expect(value, `${group}.${key}`).toMatch(/^Couldn’t revoke the /);
+          }
+        }
+      }
+    });
+
+    it('pins the three English revoke-failure rows to the uniform voice', () => {
+      expect(DEFAULT_MESSAGES.invite.revokeFailed).toBe('Couldn’t revoke the invite link.');
+      expect(DEFAULT_MESSAGES.shares.revokeFailed).toBe('Couldn’t revoke the share.');
+      expect(DEFAULT_MESSAGES.mcpTokens.revokeFailed).toBe('Couldn’t revoke the token.');
+    });
+
+    it('pins each mirror bundle’s mcpTokens.revokeFailed to its sibling construction', () => {
+      // Every expected value mirrors the construction its own bundle's
+      // invite/shares revokeFailed rows already use (article-carrying in the
+      // five Latin languages — where es already complied and was left
+      // unchanged — and the 'Xの取り消しに失敗しました。' noun form in ja).
+      const mirrors: Record<PhlixLocaleCode, string> = {
+        es: 'No se pudo revocar el token.',
+        fr: 'Échec de la révocation du jeton.',
+        de: 'Widerrufen des Tokens fehlgeschlagen.',
+        it: 'Revoca del token non riuscita.',
+        pt_BR: 'Falha ao revogar o token.',
+        ja: 'トークンの取り消しに失敗しました。',
+      };
+      const bundles: Record<PhlixLocaleCode, { mcpTokens: { revokeFailed: string } }> = {
+        es: ES_MESSAGES,
+        fr: FR_MESSAGES,
+        de: DE_MESSAGES,
+        it: IT_MESSAGES,
+        pt_BR: PT_BR_MESSAGES,
+        ja: JA_MESSAGES,
+      };
+      for (const tag of Object.keys(mirrors) as PhlixLocaleCode[]) {
+        expect(bundles[tag].mcpTokens.revokeFailed, `${tag}.mcpTokens.revokeFailed`).toBe(
+          mirrors[tag],
+        );
+      }
     });
   });
 });

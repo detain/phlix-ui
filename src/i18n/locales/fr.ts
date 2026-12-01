@@ -471,7 +471,7 @@ export const FR_MESSAGES = {
   mcpTokens: {
     title: 'Jetons MCP',
     revokeSuccess: '« {name} » révoqué.',
-    revokeFailed: 'Impossible de révoquer le jeton.',
+    revokeFailed: 'Échec de la révocation du jeton.',
   },
   syncplay: {
     syncPlay: 'SyncPlay',

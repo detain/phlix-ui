@@ -564,7 +564,7 @@ export const DEFAULT_MESSAGES = {
   mcpTokens: {
     title: 'MCP tokens',
     revokeSuccess: 'Revoked “{name}”.',
-    revokeFailed: 'Couldn’t revoke token.',
+    revokeFailed: 'Couldn’t revoke the token.',
   },
   syncplay: {
     syncPlay: 'SyncPlay',
