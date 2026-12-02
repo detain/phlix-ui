@@ -7,8 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useMediaStore } from './useMediaStore';
 import { useToastStore } from './useToastStore';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { MediaItem } from '../types/media-item';
 import { isRoute } from '../test/route-match';
 
@@ -444,6 +448,9 @@ describe('useMediaStore — ensureRange (random-access paging / A-Z jump)', () =
     expect(at9).toBe(3); // ENSURE_RANGE_MAX_ATTEMPTS — bounded, never infinite
     expect(s.items[9]).toBeUndefined(); // still a skeleton (nothing loaded)
     expect(errSpy).toHaveBeenCalledTimes(1);
+    // S-ui-shell-03: payload, not just count — the toast must carry the exact
+    // catalog copy, so reverting t('media.titlesLoadFailed') to raw English reddens BY NAME.
+    expect(errSpy).toHaveBeenCalledWith(DEFAULT_MESSAGES.media.titlesLoadFailed);
   });
 
   // ── S224 ────────────────────────────────────────────────────────────────
@@ -818,5 +825,30 @@ describe('useMediaStore — a superseded append is dropped (audit #4)', () => {
       'p1-0', 'p1-1', 'p1-2', 'p2-0', 'p2-1', 'p2-2',
     ]);
     expect(s.loading).toBe(false);
+  });
+});
+
+// ── S-ui-shell-03 fix ─────────────────────────────────────────────────────
+// The store's failure copy is catalog-backed, not raw English. Runtime pins
+// assert the EXACT DEFAULT_MESSAGES value on the message-less reject path
+// (an Error with an empty message → errMessage() returns the t() fallback);
+// the source pins mirror the catalogRouting ROUTING_PINS idiom so a re-inline
+// that happens to reuse the catalog string verbatim still reddens BY NAME.
+describe('useMediaStore — localized failure copy (S-ui-shell-03)', () => {
+  it('surfaces the exact catalog copy when a reject carries no message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('')));
+    const s = useMediaStore();
+    await s.fetchMedia('');
+    expect(s.error).toBe(DEFAULT_MESSAGES.media.loadFailed);
+  });
+
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useMediaStore.ts'), 'utf8');
+
+  it('routes the load-failure fallback through t(\'media.loadFailed\')', () => {
+    expect((source.match(/t\('media\.loadFailed'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('routes the range-exhaustion toast through t(\'media.titlesLoadFailed\')', () => {
+    expect((source.match(/t\('media\.titlesLoadFailed'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 });

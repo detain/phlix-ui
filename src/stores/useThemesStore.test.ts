@@ -7,7 +7,11 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useThemesStore } from './useThemesStore';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return {
@@ -170,5 +174,26 @@ describe('useThemesStore selectors', () => {
   it('styleFor is null before the catalogue lands', () => {
     const store = useThemesStore();
     expect(store.styleFor('sample-dusk')).toBeNull();
+  });
+});
+
+// ── S-ui-shell-03 fix ─────────────────────────────────────────────────────
+// The store's failure copy is catalog-backed, not raw English. The runtime pin
+// asserts the EXACT DEFAULT_MESSAGES value on the message-less reject path
+// (errMessage() returns the t() fallback when the Error carries none); the
+// source pin mirrors the catalogRouting ROUTING_PINS idiom so a silent
+// re-inline back to a raw literal reddens BY NAME.
+describe('useThemesStore — localized failure copy (S-ui-shell-03)', () => {
+  it('surfaces the exact catalog copy when a reject carries no message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('')));
+    const store = useThemesStore();
+    await store.load('https://media.example');
+    expect(store.error).toBe(DEFAULT_MESSAGES.settings.themeLoadFailed);
+  });
+
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useThemesStore.ts'), 'utf8');
+
+  it('routes the load-failure fallback through t(\'settings.themeLoadFailed\')', () => {
+    expect((source.match(/t\('settings\.themeLoadFailed'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 });

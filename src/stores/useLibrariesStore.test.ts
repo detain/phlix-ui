@@ -7,9 +7,13 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useLibrariesStore } from './useLibrariesStore';
 import { ApiError } from '../api/errors';
 import * as librariesApi from '../api/libraries';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { LibrarySummary } from '../api/libraries';
 
 function jsonResponse(body: unknown): Response {
@@ -127,5 +131,26 @@ describe('useLibrariesStore — errorCode (relay 503 codes)', () => {
     expect(store.errorCode).toBeNull();
     expect(store.error).toBeNull();
     expect(store.loaded).toBe(true);
+  });
+});
+
+// ── S-ui-shell-03 fix ─────────────────────────────────────────────────────
+// The store's failure copy is catalog-backed, not raw English. The runtime pin
+// asserts the EXACT DEFAULT_MESSAGES value on the message-less reject path
+// (errMessage() returns the t() fallback when the Error carries none); the
+// source pin mirrors the catalogRouting ROUTING_PINS idiom so a silent
+// re-inline back to a raw literal reddens BY NAME.
+describe('useLibrariesStore — localized failure copy (S-ui-shell-03)', () => {
+  it('surfaces the exact catalog copy when a reject carries no message', async () => {
+    vi.spyOn(librariesApi, 'fetchLibraries').mockRejectedValue(new Error(''));
+    const store = useLibrariesStore();
+    await store.load('');
+    expect(store.error).toBe(DEFAULT_MESSAGES.browse.loadLibrariesError);
+  });
+
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useLibrariesStore.ts'), 'utf8');
+
+  it('routes the load-failure fallback through t(\'browse.loadLibrariesError\')', () => {
+    expect((source.match(/t\('browse\.loadLibrariesError'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 });
