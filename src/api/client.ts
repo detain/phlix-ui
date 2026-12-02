@@ -882,6 +882,20 @@ export class ApiClient {
         }
     }
 
+    /**
+     * THE shared response guard — every verb on this class reads a response
+     * through exactly this method: {@link request}, {@link postFormData} and
+     * {@link deleteAvatar} all route here (phlix-ui-shell-011; the belt the
+     * hand-rolled avatar legs used to carry in their own error-only reader is
+     * now part of this single path). Contract:
+     *
+     * - A JSON-advertised body that does not parse surfaces as an {@link
+     * ApiError} CARRYING THE HTTP STATUS — never the raw `SyntaxError` that
+     * `response.json()` rejects with. This holds on the success leg (a proxy
+     * can serve an error page under a 200) exactly as on the failure leg.
+     * - Any other body is read as text; non-ok answers go through
+     * {@link extractError} into the shared {@link ApiError}.
+     */
     private async handleResponse<T>(response: Response): Promise<T> {
         // Empty-body success responses (204 No Content / 205 Reset Content) have
         // no JSON to parse — calling `response.json()` on them throws. Some
@@ -892,9 +906,21 @@ export class ApiClient {
         }
         const contentType = response.headers.get('content-type') ?? '';
         const isJson = contentType.includes('application/json');
-        const payload: unknown = isJson
-            ? await response.json()
-            : await response.text();
+        let payload: unknown;
+        if (isJson) {
+            try {
+                payload = await response.json();
+            } catch {
+                // JSON advertised, garbage delivered: the transport verdict and
+                // the body disagree — fail loud with the typed error carrying
+                // the status so stores' parseErrorCode/telemetry stay intact
+                // (phlix-ui-shell-011). A raw SyntaxError escaping here used to
+                // look like a client bug to every caller.
+                throw new ApiError('Invalid JSON in response body', response.status, null);
+            }
+        } else {
+            payload = await response.text();
+        }
 
         if (!response.ok) {
             const message = this.extractError(payload);
@@ -1337,26 +1363,6 @@ export class ApiClient {
     }
 
     /**
-     * Parse a non-ok response into the shared {@link ApiError} — the same
-     * contract every other method on this class promises its callers (and what
-     * `useAuthStore.parseErrorCode` reads via `body.code`). Used by the
-     * hand-rolled multipart/DELETE avatar paths on the response their shared
-     * {@link fetchWithRefreshRetry} arm hands back (phlix-ui-once-035).
-     */
-    private async toApiError(response: Response): Promise<ApiError> {
-        const contentType = response.headers.get('content-type') ?? '';
-        let payload: unknown = null;
-        try {
-            payload = contentType.includes('application/json')
-                ? await response.json()
-                : await response.text();
-        } catch {
-            /* unreadable body — the status alone still identifies the failure */
-        }
-        return new ApiError(this.extractError(payload), response.status, payload);
-    }
-
-    /**
      * Shared 401→refresh→retry arm for the hand-rolled avatar verbs
      * ({@link postFormData} / {@link deleteAvatar}) — phlix-ui-once-035.
      *
@@ -1367,7 +1373,16 @@ export class ApiClient {
      * RE-INVOKING `buildInit` so the retry picks up the rotated bearer the
      * same way `request()` re-runs its `build()`. A failed refresh, or a
      * second 401, returns the response unchanged for the callers to surface
-     * via {@link toApiError} — no loop, no swallowing.
+     * through the shared {@link handleResponse} guard — no loop, no swallowing.
+     *
+     * Timeout discipline (phlix-ui-shell-012): the arm carries the SAME
+     * `timeoutMs` AbortController as {@link request} — a hung upload or delete
+     * aborts the in-flight fetch and rejects with {@link TimeoutError} (and a
+     * network-level reject maps to {@link NetworkError}, matching the
+     * {@link request} contract), so a caller's `uploading` flag is released
+     * through its own catch/finally instead of parking forever. The signal is
+     * handed to `buildInit` so BOTH the first issue and the post-refresh
+     * retry run under one deadline covering the whole arm.
      *
      * Retry legality: FormData bodies are re-serializable (a Request rebuilt
      * from the same FormData carries the same file/field set — pinned in
@@ -1376,36 +1391,64 @@ export class ApiClient {
      */
     private async fetchWithRefreshRetry(
         url: string,
-        buildInit: () => RequestInit,
+        buildInit: (signal: AbortSignal) => RequestInit,
     ): Promise<Response> {
-        let response = await this.doFetch(url, buildInit());
+        const controller = new AbortController();
+        let timedOut = false;
+        const timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, this.timeoutMs);
+        try {
+            let response = await this.doFetch(url, buildInit(controller.signal));
 
-        if (response.status === 401) {
-            const refreshed = await this.refreshToken();
-            if (refreshed) {
-                response = await this.doFetch(url, buildInit());
+            if (response.status === 401) {
+                const refreshed = await this.refreshToken();
+                if (refreshed) {
+                    response = await this.doFetch(url, buildInit(controller.signal));
+                }
             }
-        }
 
-        return response;
+            return response;
+        } catch (e) {
+            if (timedOut) {
+                throw new TimeoutError();
+            }
+            // fetch() rejects with a TypeError on a network failure — surface
+            // it as the friendly NetworkError, exactly like request() does.
+            if (e instanceof TypeError || isOffline()) {
+                throw new NetworkError();
+            }
+            throw e;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     /**
      * POST multipart/form-data to an endpoint. Used for file uploads like avatar
      * images. The Content-Type header is deliberately omitted so the browser
      * sets `Content-Type: multipart/form-data; boundary=...` with the correct
-     * boundary automatically.
+     * boundary automatically. FormData support is EXPLICIT: the body passes
+     * through untouched and no Content-Type is asserted client-side — the
+     * platform must own the boundary.
      *
      * Expired-token handling (phlix-ui-once-035): routed through {@link
      * fetchWithRefreshRetry} — a 401 runs the central refresh exactly once
      * (shared single-flight, bearer or cookie custody) and the upload is
      * re-issued once from the same re-serializable FormData, now carrying the
-     * rotated bearer. Non-401 failures surface as the shared {@link ApiError}
-     * unchanged.
+     * rotated bearer.
+     *
+     * Response handling (phlix-ui-shell-011/012): the answer goes through the
+     * SAME {@link handleResponse} guard as every JSON verb — a non-ok surface
+     * (an HTML 502 included) and a JSON-advertised garbage 200 both surface as
+     * an {@link ApiError} carrying the status, never a raw SyntaxError; the
+     * arm's timeout aborts a hung upload with {@link TimeoutError} so the
+     * caller's uploading flag is always released.
      */
     async postFormData(endpoint: string, body: FormData): Promise<unknown> {
         const uploadUrl = `${this.baseUrl}${endpoint}`;
-        const build = (): RequestInit => {
+        const build = (signal: AbortSignal): RequestInit => {
             const headers: Record<string, string> = {
                 ...defaultHeaders,
                 ...this.instanceHeaders,
@@ -1420,11 +1463,11 @@ export class ApiClient {
                 headers,
                 credentials: credentialsPolicy(this.tokens, uploadUrl),
                 body,
+                signal,
             };
         };
         const response = await this.fetchWithRefreshRetry(uploadUrl, build);
-        if (!response.ok) throw await this.toApiError(response);
-        return response.json();
+        return this.handleResponse<unknown>(response);
     }
 
     /**
@@ -1441,11 +1484,15 @@ export class ApiClient {
      * Delete the authenticated user's avatar (`DELETE /api/v1/users/me/avatar`).
      * Expired tokens refresh and retry exactly once through {@link
      * fetchWithRefreshRetry} (phlix-ui-once-035); DELETE is idempotent so the
-     * single reissue is safe. Failures surface as the shared {@link ApiError}.
+     * single reissue is safe. The answer is read through the shared {@link
+     * handleResponse} guard (phlix-ui-shell-011/012) — non-ok surfaces, a
+     * JSON-advertised garbage body, and the timeout abort all reject with the
+     * shared typed errors, so the verb shares one contract with every other
+     * method on this class.
      */
     async deleteAvatar(): Promise<void> {
         const avatarUrl = `${this.baseUrl}/api/v1/users/me/avatar`;
-        const build = (): RequestInit => {
+        const build = (signal: AbortSignal): RequestInit => {
             const headers: Record<string, string> = {
                 ...defaultHeaders,
                 ...this.instanceHeaders,
@@ -1458,10 +1505,11 @@ export class ApiClient {
                 method: 'DELETE',
                 headers,
                 credentials: credentialsPolicy(this.tokens, avatarUrl),
+                signal,
             };
         };
         const response = await this.fetchWithRefreshRetry(avatarUrl, build);
-        if (!response.ok) throw await this.toApiError(response);
+        await this.handleResponse<void>(response);
     }
 
     /**

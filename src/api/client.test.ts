@@ -2187,3 +2187,157 @@ describe('ApiClient avatar verbs 401→refresh→retry (phlix-ui-once-035)', () 
         expect(refreshHeaders['Authorization']).toBeUndefined();
     });
 });
+
+// S-ui-shell-12 (phlix-ui-shell-011/012): the upload/delete legs share ONE
+// response guard with every JSON verb, and the same timeout discipline.
+// Observations pinned here (the plan's acceptance list):
+//  - an HTML-502 upload surfaces ApiError (not SyntaxError);
+//  - a hung upload aborts on timeout and the caller's uploading flag is released;
+//  - a JSON-advertised garbage body throws ApiError carrying the status.
+describe('ApiClient upload/delete guard parity (S-ui-shell-12)', () => {
+    function makeClient(fetchImpl: typeof fetch, timeoutMs?: number): ApiClient {
+        return new ApiClient({
+            baseUrl: 'https://h',
+            tokenStore: new MemoryTokenStore({ access: 't' }),
+            fetchImpl,
+            timeoutMs,
+        });
+    }
+
+    /**
+     * A Response double whose `json()` rejects the way a real one does when the
+     * body bytes are not parseable — the `makeFetch` helper can never produce
+     * this shape (its json() always resolves), so the garbage-advertised pins
+     * below carry their own stub.
+     */
+    function unparseableJsonResponse(status: number, contentType: string, body: string): Response {
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            headers: new Headers({ 'content-type': contentType }),
+            json: () => Promise.reject(new SyntaxError("Unexpected token '<', \"<html>…\" is not valid JSON")),
+            text: () => Promise.resolve(body),
+        } as unknown as Response;
+    }
+
+    function fetchReturning(response: Response): typeof fetch {
+        return (async () => response) as unknown as typeof fetch;
+    }
+
+    it('JSON-advertised garbage on a 200 upload surfaces ApiError with status 200 (not raw SyntaxError)', async () => {
+        // A hub-relay/proxy quirk can deliver an error page UNDER a 200 with the
+        // JSON label still on it; the old `response.json()` escape hatch threw
+        // the raw SyntaxError out of postFormData.
+        const client = makeClient(fetchReturning(unparseableJsonResponse(200, 'application/json', '<html>oops</html>')));
+        const err = await client.postFormData('/api/v1/users/me/avatar', new FormData()).catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).not.toBeInstanceOf(SyntaxError);
+        expect(err).toMatchObject({ status: 200 });
+    });
+
+    it('JSON-advertised garbage on a delete surfaces ApiError carrying the status', async () => {
+        const client = makeClient(fetchReturning(unparseableJsonResponse(500, 'application/json', '<html>boom</html>')));
+        const err = await client.deleteAvatar().catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).not.toBeInstanceOf(SyntaxError);
+        expect(err).toMatchObject({ status: 500 });
+    });
+
+    it('HTML-502 upload surfaces the shared ApiError with status (error leg of the same guard)', async () => {
+        const { fetch } = makeFetch([{ status: 502, body: '<html>502 Bad Gateway</html>', json: false }]);
+        const client = makeClient(fetch);
+        const err = await client.postFormData('/api/v1/users/me/avatar', new FormData()).catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).not.toBeInstanceOf(SyntaxError);
+        expect(err).toMatchObject({ status: 502 });
+    });
+
+    it('guard parity: the JSON path reads garbage-advertised 200 through the SAME shared handleResponse', async () => {
+        // The plan says the upload/delete legs REUSE the common guard — so the
+        // request() verb and postFormData must convict the identical body shape
+        // with the identical typed outcome.
+        const response = unparseableJsonResponse(200, 'application/json', '<html>oops</html>');
+        const jsonErr = (await makeClient(fetchReturning(response)).get('/api/v1/x').catch((e) => e)) as ApiError;
+        const uploadErr = (await makeClient(fetchReturning(response))
+            .postFormData('/api/v1/users/me/avatar', new FormData())
+            .catch((e) => e)) as ApiError;
+        expect(jsonErr).toBeInstanceOf(ApiError);
+        expect(uploadErr).toBeInstanceOf(ApiError);
+        expect(uploadErr.constructor).toBe(jsonErr.constructor);
+        expect(uploadErr).toMatchObject({ status: jsonErr.status, message: jsonErr.message });
+    });
+
+    it('hung upload aborts on timeout with TimeoutError and releases the caller uploading flag', async () => {
+        vi.useFakeTimers();
+        try {
+            let sawSignal: AbortSignal | null = null;
+            const hangingFetch = ((_url: string, init?: RequestInit): Promise<Response> =>
+                new Promise<Response>((_resolve, reject) => {
+                    sawSignal = init?.signal ?? null;
+                    init?.signal?.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError')),
+                    );
+                })) as unknown as typeof fetch;
+            const client = makeClient(hangingFetch, 50);
+
+            // Mirrors the ProfileImageSettings/uploading-flag consumer shape:
+            // the flag lives until the promise SETLESSES. A client that never
+            // times out parks it forever — this pin convicts that.
+            let uploading = false;
+            uploading = true;
+            const attempt = client
+                .uploadAvatar(new File(['x'], 'a.png'))
+                .catch((e) => {
+                    expect(e).toBeInstanceOf(TimeoutError);
+                })
+                .finally(() => {
+                    uploading = false;
+                });
+
+            await vi.advanceTimersByTimeAsync(49);
+            expect(uploading).toBe(true); // still hung at 49ms — no premature abort
+            await vi.advanceTimersByTimeAsync(1);
+            await attempt;
+
+            expect(uploading).toBe(false);
+            // The timeout must CANCEL the in-flight upload, not just abandon it.
+            expect(sawSignal).not.toBeNull();
+            expect(sawSignal!.aborted).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('hung delete aborts on timeout with TimeoutError too (shared arm covers both verbs)', async () => {
+        vi.useFakeTimers();
+        try {
+            const hangingFetch = ((_url: string, init?: RequestInit): Promise<Response> =>
+                new Promise<Response>((_resolve, reject) => {
+                    init?.signal?.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError')),
+                    );
+                })) as unknown as typeof fetch;
+            const client = makeClient(hangingFetch, 50);
+            const expectation = expect(client.deleteAvatar()).rejects.toBeInstanceOf(TimeoutError);
+            await vi.advanceTimersByTimeAsync(50);
+            await expectation;
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a settling upload is NOT aborted by the timer (deadline is cleared on success)', async () => {
+        vi.useFakeTimers();
+        try {
+            const client = makeClient(
+                makeFetch([{ status: 200, body: { avatar_url: '/a.png' } }]).fetch,
+                50,
+            );
+            const result = await client.uploadAvatar(new File(['x'], 'a.png'));
+            expect(result).toMatchObject({ avatar_url: '/a.png' });
+            await vi.advanceTimersByTimeAsync(100); // past the deadline — settled request stays settled
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
