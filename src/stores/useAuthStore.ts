@@ -240,6 +240,40 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     /**
+     * S-ui-shell-05 (phlix-ui-shell-004, the WIRE arm): boot hydration under
+     * cookie custody. A bearer boot never comes here — a JS-held token (or its
+     * absence) already knows its own shape, and every pre-cookie consumer keeps
+     * its zero-added-network law (probe short-circuits for bearer custody).
+     * A cookie boot has NO bearer to restore: the HttpOnly session is invisible
+     * to JS, so `isLoggedIn` is false even when the server would happily accept
+     * the request — without this probe the app booted logged-out forever and
+     * the shell-040 ladder guard never saw evidence (its set fills only from
+     * probe verdicts). So ask the server once — COOKIE-DESIGN §4.3 boot
+     * detection — and hand the 'session' witness to {@link fetchUser}, which
+     * hydrates `user` exactly as the bearer path does. Cost, documented on
+     * purpose: ONE `GET /api/v1/auth/me` per cookie boot, and the router guard
+     * awaits it; every later boot attempt rides the probe memo (S-39 owns the
+     * reset-seam half, this step the map-growth half).
+     */
+    async function hydrateSession(): Promise<'valid' | 'invalid' | 'unreachable'> {
+        if (accessToken.value === null && resolveTokenStoreMode(tokenStore) === 'cookie') {
+            const verdict = await client.probeCookieSession();
+            if (verdict === 'session') {
+                // Not via setTokens — there is nothing to store; the boolean
+                // witness IS the verdict (phlix-ui-once-033: no secret in JS).
+                accessToken.value = true;
+            } else if (verdict === 'unreachable') {
+                // M4: not a verdict. Do not settle `initialized`; the next
+                // protected navigation retries (the probe memo itself drops
+                // the unreachable attempt inside the client).
+                return 'unreachable';
+            }
+            // 'none' is conclusive: stay logged out and let init() settle.
+        }
+        return fetchUser();
+    }
+
+    /**
      * One-shot session bootstrap, run once from the router guard before the first
      * protected route resolves. A token restored from localStorage only makes
      * `isLoggedIn` true by its mere presence — it is NOT proof the session is still
@@ -248,7 +282,9 @@ export const useAuthStore = defineStore('auth', () => {
      * the account badge are correct after a reload), and an invalid/expired token
      * is cleared by fetchUser() — which flips `isLoggedIn` to false so the guard
      * redirects to login instead of rendering protected/admin pages off a stale
-     * token. A NETWORK failure is not a verdict (M4): the tokens are kept and the
+     * token. A cookie-custody boot (no bearer to restore) first learns whether it
+     * HAS a session via {@link hydrateSession}'s one probe — S-ui-shell-05.
+     * A NETWORK failure is not a verdict (M4): the tokens are kept and the
      * memo is dropped so the next protected navigation retries. Memoised: the
      * validation runs at most once per conclusive outcome, and concurrent callers
      * await the same in-flight promise.
@@ -256,9 +292,10 @@ export const useAuthStore = defineStore('auth', () => {
     async function init(): Promise<void> {
         if (initialized.value) return;
         if (initPromise === null) {
-            // fetchUser() is a no-op when there is no token; on a definitive
-            // outcome it either populates `user` or clears the tokens.
-            initPromise = fetchUser().then((outcome) => {
+            // hydrateSession() is a no-op when the boot is conclusively logged
+            // out (bearer with no token; cookie probe answered 'none'); on a
+            // definitive outcome it either populates `user` or clears the tokens.
+            initPromise = hydrateSession().then((outcome) => {
                 if (outcome === 'unreachable') {
                     // M4: an offline boot is NOT a verdict. Drop the memo so the
                     // next protected navigation re-validates, instead of the

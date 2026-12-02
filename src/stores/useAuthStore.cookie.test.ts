@@ -207,3 +207,117 @@ describe('phlix-ui-once-033 — cookie custody stores a boolean witness, never t
         expect(s.isLoggedIn).toBe(false);
     });
 });
+
+describe('S-ui-shell-05 — cookie-custody boot hydrates via the probe (phlix-ui-shell-004, WIRE arm)', () => {
+    // The finding's survivor: the probe shipped with no internal caller, so a
+    // bearer-less cookie boot started LOGGED OUT until some request 401-probed —
+    // a documented hydration path that never ran. The cure wires init() to the
+    // §4.3(1) boot probe: one `GET /api/v1/auth/me` decides, the 'session'
+    // witness hands off to fetchUser(), and neither the bearer boot (zero added
+    // network) nor the M4 "unreachable is not a verdict" law may move.
+
+    function bootFetch(me: () => Promise<Response>) {
+        const calls: CapturedCall[] = [];
+        const fetchImpl = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            if (url.endsWith('/api/v1/auth/me')) {
+                return me();
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        });
+        vi.stubGlobal('fetch', fetchImpl);
+        return calls;
+    }
+    const meCalls = (calls: CapturedCall[]) => calls.filter((c) => c.url.endsWith('/api/v1/auth/me'));
+
+    it('B1 a cookie boot with a live HttpOnly session hydrates: witness, user, isAdmin — probe + hydrate, then settles', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const calls = bootFetch(() =>
+            Promise.resolve(
+                jsonResponse({
+                    user: { id: 'u-9', username: 'booty', email: 'b@example.com', is_admin: true },
+                }),
+            ),
+        );
+        const s = useAuthStore();
+
+        await s.init();
+
+        expect(s.isLoggedIn).toBe(true);
+        expect(s.accessToken).toBe(true); // witness, never a secret
+        expect(s.user?.username).toBe('booty');
+        expect(s.isAdmin).toBe(true);
+
+        // The documented boot cost: ONE probe leg (credentials ride the cookie,
+        // no Authorization header exists) plus fetchUser()'s hydrate read.
+        const probeLeg = meCalls(calls)[0];
+        expect(probeLeg).toBeDefined();
+        expect(probeLeg!.init.credentials).toBe('include');
+        expect((probeLeg!.init.headers as Record<string, string>)?.Authorization).toBeUndefined();
+        // The second init() is memo-settled: conclusive answers do not re-probe.
+        const before = calls.length;
+        await s.init();
+        expect(calls.length).toBe(before);
+    });
+
+    it('B2 a conclusive "none" boot stays logged out and settles (no repeat traffic)', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const calls = bootFetch(() =>
+            Promise.resolve(jsonResponse({ error: 'no session', code: 'auth.invalid_token' }, 401)),
+        );
+        const s = useAuthStore();
+
+        await s.init();
+
+        expect(s.isLoggedIn).toBe(false);
+        expect(s.user).toBeNull();
+        // 'none' short-circuits BEFORE any hydrate read: fetchUser()'s
+        // logged-out guard still answers it without network.
+        expect(meCalls(calls)).toHaveLength(1);
+
+        await s.init();
+        expect(meCalls(calls)).toHaveLength(1);
+    });
+
+    it('B3 the bearer boot never probes: zero added network for every pre-cookie consumer', async () => {
+        // No registration → the localStorage default (every shipped host).
+        const calls = bootFetch(() =>
+            Promise.resolve(jsonResponse({ user: { id: 'u-1', username: 'x', is_admin: false } })),
+        );
+        const s = useAuthStore();
+
+        await s.init();
+
+        expect(calls).toHaveLength(0);
+        expect(s.isLoggedIn).toBe(false);
+    });
+
+    it('B4 an unreachable probe is NOT a verdict (M4): the next init() retries and hydrates', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        let down = true;
+        const calls = bootFetch(() => {
+            if (down) {
+                down = false;
+                return Promise.reject(new TypeError('offline'));
+            }
+            return Promise.resolve(
+                jsonResponse({ user: { id: 'u-9', username: 'booty', is_admin: false } }),
+            );
+        });
+        const s = useAuthStore();
+
+        await s.init();
+
+        // Nothing was trusted from a failed probe… and the memo did NOT settle:
+        expect(s.isLoggedIn).toBe(false);
+        expect(meCalls(calls)).toHaveLength(1);
+
+        await s.init();
+
+        // retry: probe (2xx) + hydrate read land the session
+        expect(s.isLoggedIn).toBe(true);
+        expect(s.accessToken).toBe(true);
+        expect(s.user?.username).toBe('booty');
+        expect(meCalls(calls)).toHaveLength(3);
+    });
+});

@@ -188,3 +188,88 @@ describe('TokenStoreMode mirror — the contracts custody-flip sentinel (CP-017 
         expect(resolveTokenStoreMode(new CookieTokenStore())).toBe('cookie');
     });
 });
+
+describe('S-ui-shell-05 — probe memo growth is BOUNDED (phlix-ui-shell-004)', () => {
+    // The finding's third survivor: the probe map grew one entry per distinct
+    // resolved base FOREVER (each pinning a settled promise for module life).
+    // The cure caps both probe structures at MAX_COOKIE_PROBE_TARGETS (16)
+    // with oldest-insertion eviction. Pins are behavioral: an evicted memo
+    // must cost a fresh round-trip when asked again, and evicted 'none'
+    // evidence must let the 401 ladder run again — while non-evicted targets
+    // keep their zero-network memo-hit law (anti-over-eviction half).
+    const CAP = 16;
+
+    function roamingClients(fetchImpl: typeof fetch): ApiClient[] {
+        return Array.from(
+            { length: CAP + 1 },
+            (_, i) =>
+                new ApiClient({
+                    baseUrl: `https://h${i}.example.test`,
+                    tokenStore: new CookieTokenStore(),
+                    fetchImpl,
+                }),
+        );
+    }
+
+    it('the (cap+1)-th distinct conclusive target evicts the oldest: its re-probe costs network, a survivor memo-hits', async () => {
+        const urls: string[] = [];
+        const fetchImpl = (async (url: string) => {
+            urls.push(url);
+            return respond(401, { error: 'no session' });
+        }) as unknown as typeof fetch;
+        const clients = roamingClients(fetchImpl);
+
+        for (const client of clients) {
+            await client.probeCookieSession();
+        }
+        expect(urls).toHaveLength(CAP + 1); // every distinct base probed once
+
+        // h1 survived the first eviction window: still a conclusive memo, zero
+        // added network. (Over-eager eviction — say a cap of 1 — reddens THIS
+        // leg. It must be asserted BEFORE h0's re-insertion, which evicts the
+        // then-oldest survivor.)
+        await clients[1]!.probeCookieSession();
+        expect(urls.filter((u) => u.startsWith('https://h1.example.test'))).toHaveLength(1);
+
+        // h0 was the oldest at the bound — inserting h16 evicted its memo, so
+        // asking again is a NEW round trip (without the bound this would be a
+        // module-life memo hit and the second call would never happen).
+        await clients[0]!.probeCookieSession();
+        expect(urls.filter((u) => u.startsWith('https://h0.example.test'))).toHaveLength(2);
+
+        // …and h0's re-insertion evicted the next-oldest (h1) — the bound is
+        // kept at CAP under churn (no overshoot), walking the insertion ladder.
+        await clients[1]!.probeCookieSession();
+        expect(urls.filter((u) => u.startsWith('https://h1.example.test'))).toHaveLength(2);
+    });
+
+    it('none-evidence is bounded too: an evicted absence record lets the ladder run again while survivors still skip it', async () => {
+        const refreshUrls: string[] = [];
+        const fetchImpl = (async (url: string) => {
+            if (url.endsWith('/api/v1/auth/me')) {
+                return respond(401, { error: 'no session' });
+            }
+            if (url.endsWith('/api/v1/auth/refresh')) {
+                refreshUrls.push(url);
+                return respond(401, { error: 'no session either' });
+            }
+            return respond(401, { error: 'anonymous' });
+        }) as unknown as typeof fetch;
+        const clients = roamingClients(fetchImpl);
+
+        for (const client of clients) {
+            await client.probeCookieSession(); // CAP conclusive 'none' evidence records + 1 evicted
+        }
+        expect(refreshUrls).toHaveLength(0); // probes never touch the ladder
+
+        // h0's 'none' evidence was evicted with its memo, so its anonymous 401
+        // no longer has absence proof: the ladder runs (and fails) as designed.
+        await expect(clients[0]!.get<{ ok: boolean }>('/api/v1/media')).rejects.toThrowError();
+        expect(refreshUrls).toHaveLength(1);
+
+        // h1's evidence stands: same anonymous 401, zero refresh ceremony —
+        // the shell-040 guard is intact below the bound.
+        await expect(clients[1]!.get<{ ok: boolean }>('/api/v1/media')).rejects.toThrowError();
+        expect(refreshUrls).toHaveLength(1);
+    });
+});
