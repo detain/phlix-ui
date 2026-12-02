@@ -338,6 +338,7 @@ exposes most of it; where a field has a different writer — or none yet — the
 | `crossfadeFadeIn` / `crossfadeFadeOut` | `0.5` / `0.5` | crossfade curve fractions (0–1) |
 | `gaplessEnabled` | `true` | gapless album playback |
 | `preferredAudioQuality` | `'high'` | audio tier — `'low' \| 'medium' \| 'high' \| 'lossless'` |
+| `loudnessNormalization` | `false` | opt-in client DynamicsCompressorNode leveler (S-ui-once-40 stopgap; server-side loudnorm is an operator global, no per-request wire field yet) |
 
 To prevent a flash of the wrong theme, `createPhlixApp` calls `applyStoredThemeEarly()` synchronously
 before mount. If you mount `PhlixApp.vue` yourself, call it first.

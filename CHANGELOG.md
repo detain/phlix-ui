@@ -1,4 +1,20 @@
 ## [Unreleased]
+## Unreleased — phlix-ui 2026-12-01 (S-ui-once-40)
+
+### Added
+
+- **Loudness-normalization preference (finding phlix-ui-once-049 [Low], step
+  S-ui-once-40).** New persisted `loudnessNormalization` (`Preferences` contract +
+  `DEFAULT_PREFERENCES`, default `false`) with an `AppearanceSettings` switch drives
+  the new `useLoudnessNormalization` client DynamicsCompressorNode leveler in
+  `Player.vue` — the step's explicitly-recorded stopgap, server-side loudnorm being
+  an operator global (config/ffmpeg.php) with no per-request wire field yet (gate
+  disclosed in the store docblock, composable header, and the 2 new keys across all
+  7 locales). Pinned by the composable suite (graph wiring/bypass/dispose legs + the
+  byte-strict `mode: 'client-compressor'` payload shape kept for the future
+  server-leg swap), the 6 store persist/hydrate/reset legs, and the
+  `AppearanceSettings` switch-count pin rotation (2→3).
+
 ## Unreleased — phlix-ui 2026-12-01 (S-ui-pages-11)
 
 ### Fixed
