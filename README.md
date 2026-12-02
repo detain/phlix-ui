@@ -338,6 +338,8 @@ exposes most of it; where a field has a different writer — or none yet — the
 | `crossfadeFadeIn` / `crossfadeFadeOut` | `0.5` / `0.5` | crossfade curve fractions (0–1) |
 | `gaplessEnabled` | `true` | gapless album playback |
 | `preferredAudioQuality` | `'high'` | audio tier — `'low' \| 'medium' \| 'high' \| 'lossless'` |
+| `subtitleOffsetSeconds` | `0` | subtitle render delay in seconds, positive = captions paint later (S-ui-once-16 steppers; readers clamp ±10 s) |
+| `audioOffsetSeconds` | `0` | audio-track delay in seconds (S-ui-once-16; the captions overlay takes the paired compensation delta from this carrier) |
 | `loudnessNormalization` | `false` | opt-in client DynamicsCompressorNode leveler (S-ui-once-40 stopgap; server-side loudnorm is an operator global, no per-request wire field yet) |
 
 To prevent a flash of the wrong theme, `createPhlixApp` calls `applyStoredThemeEarly()` synchronously
