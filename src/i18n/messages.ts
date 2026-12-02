@@ -539,6 +539,8 @@ export const DEFAULT_MESSAGES = {
     loadingMedia: 'Loading media',
     loadingMore: 'Loading more…',
     backToTop: 'Back to top',
+    loadFailed: 'Couldn’t load media.',
+    titlesLoadFailed: 'Some titles failed to load. Scroll to try again.',
     choosePoster: 'Choose poster',
     posterSubject: 'Select a poster for {name}',
     loadingPosters: 'Loading posters',
@@ -674,6 +676,7 @@ export const DEFAULT_MESSAGES = {
     loadRecommendationsError: 'Couldn’t load recommendations.',
     loadMostWatchedError: 'Couldn’t load most watched.',
     loadingLibraries: 'Loading libraries',
+    loadLibrariesError: 'Couldn’t load libraries.',
     removeConfirm: 'Remove “{name}” from the library? This cannot be undone.',
     // S-ui-design-22 (design-026): HomeRow shelf load-failure toast.
     rowLoadError: 'Couldn’t load “{name}”.',
@@ -864,6 +867,7 @@ export const DEFAULT_MESSAGES = {
     // per the README release policy it rides the next MAJOR; no alias ships —
     // an alias key would be new public API (no alias machinery exists here).
     themeCatalogueUnavailable: 'Theme catalog unavailable — showing the built-in themes.',
+    themeLoadFailed: 'Couldn’t load themes.',
     themeSavedLocally: 'Saved on this device only — the server could not store it.',
     accent: 'Accent',
     accentColor: 'Accent color',

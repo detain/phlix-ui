@@ -9,6 +9,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { fetchLibraries, type LibrarySummary } from '../api/libraries';
 import { errMessage, ApiError } from '../api/errors';
+import { useMessages } from '../composables/useMessages';
 
 /**
  * useLibrariesStore — a tiny shared cache of the viewer's libraries (already
@@ -35,6 +36,11 @@ export const useLibrariesStore = defineStore('libraries', () => {
 
   let inflight: Promise<void> | null = null;
 
+  // Failure copy resolves through the same PhlixAppConfig.messages seam
+  // useAuthStore/useUserItemDataStore adopted — honored inside an app
+  // context, English DEFAULT_MESSAGES fallbacks outside one.
+  const { t } = useMessages();
+
   async function load(apiBase: string, force = false): Promise<void> {
     if (loaded.value && !force) return;
     if (inflight) return inflight;
@@ -47,7 +53,7 @@ export const useLibrariesStore = defineStore('libraries', () => {
         items.value = await fetchLibraries(apiBase);
         loaded.value = true;
       } catch (e) {
-        error.value = errMessage(e, 'Failed to load libraries');
+        error.value = errMessage(e, t('browse.loadLibrariesError'));
         errorCode.value =
           e instanceof ApiError && e.body && typeof e.body === 'object' && 'code' in e.body
             ? String((e.body as { code?: unknown }).code ?? '') || null

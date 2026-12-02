@@ -12,6 +12,7 @@ import type { LibraryQueryParams } from '../types/library-query';
 import { ApiClient } from '../api/client';
 import { ApiError, errMessage } from '../api/errors';
 import { buildMediaQuery, buildMediaUrl } from '../api/media-query';
+import { useMessages } from '../composables/useMessages';
 import { useToastStore } from './useToastStore';
 
 export type SortField = 'name' | 'year' | 'rating' | 'date_added' | 'runtime' | 'genre' | 'artist';
@@ -85,6 +86,11 @@ export const useMediaStore = defineStore('media', () => {
     const error = ref<string | null>(null);
     /** Server-provided facets (populated by loadFacets when the endpoint exists). */
     const serverFacets = ref<MediaFacets | null>(null);
+
+    // Failure copy resolves through the same PhlixAppConfig.messages seam
+    // useAuthStore/useUserItemDataStore adopted — honored inside an app
+    // context, English DEFAULT_MESSAGES fallbacks outside one.
+    const { t } = useMessages();
 
     /** Lazily-constructed, long-lived ApiClient — reused across all fetch calls.
      *  When apiBase changes between calls we call setBaseUrl() instead of
@@ -365,7 +371,7 @@ export const useMediaStore = defineStore('media', () => {
         // stranded skeleton. Only while this query is still the active one.
         if (gen === generation && results.some((ok) => !ok) && !rangeErrorNotified) {
             rangeErrorNotified = true;
-            useToastStore().error('Some titles failed to load. Scroll to try again.');
+            useToastStore().error(t('media.titlesLoadFailed'));
         }
     }
 
@@ -398,7 +404,7 @@ export const useMediaStore = defineStore('media', () => {
             applyResult(res, append);
         } catch (e) {
             if (isAbort(e)) return; // superseded — newer request owns the state
-            if (!superseded()) error.value = errMessage(e, 'Failed to load media');
+            if (!superseded()) error.value = errMessage(e, t('media.loadFailed'));
         } finally {
             if (!superseded()) loading.value = false;
         }

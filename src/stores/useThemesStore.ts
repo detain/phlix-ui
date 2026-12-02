@@ -9,6 +9,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { fetchThemes } from '../api/themes';
 import { errMessage } from '../api/errors';
+import { useMessages } from '../composables/useMessages';
 import { activeThemeStyle, type ActiveThemeStyle, type ServerTheme } from '../composables/themeTokens';
 
 /**
@@ -32,6 +33,11 @@ export const useThemesStore = defineStore('themes', () => {
   const error = ref<string | null>(null);
 
   let inflight: Promise<void> | null = null;
+
+  // Failure copy resolves through the same PhlixAppConfig.messages seam
+  // useAuthStore/useUserItemDataStore adopted — honored inside an app
+  // context, English DEFAULT_MESSAGES fallbacks outside one.
+  const { t } = useMessages();
 
   /**
    * Fetch the catalogue. No-ops once loaded (pass `force` after enabling or
@@ -60,7 +66,7 @@ export const useThemesStore = defineStore('themes', () => {
         items.value = await fetchThemes(apiBase);
         loaded.value = true;
       } catch (e) {
-        error.value = errMessage(e, 'Failed to load themes');
+        error.value = errMessage(e, t('settings.themeLoadFailed'));
       } finally {
         loading.value = false;
         inflight = null;

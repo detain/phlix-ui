@@ -524,8 +524,8 @@ correct French, not contamination).
 
 The wire carries stable error codes (the registry lives in `@phlix/contracts`
 — `ERROR_CODES`, 205 codes at the current `#v0.5.8` pin: 129 dotted names plus 76 flat.
-A code's domain is its dotted path up to the final segment; the 129 dotted names collapse
-into 37 distinct domains); clients localize
+A code's domain is its dotted path up to the final segment; the 129 dotted names that collapse into
+37 distinct domains); clients localize
 code→message and the server's English `error` text is debug fallback only. This
 file is that localization layer: one flat `Record<ErrorCode, string>` per locale
 (`en` + the six locale tags), plus `ERROR_TITLES` (the three Browse EmptyState
@@ -534,7 +534,7 @@ nothing-matched label).
 
 It is a **separate map**, not `errors.*` keys folded into `DEFAULT_MESSAGES`,
 for two reasons: (1) every locale bundle is `satisfies PhlixMessages` with exact
-854-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
+858-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
 equality on every ui tag since the `v0.99.5` era (now `v1.0.3`-era) — the catalog's
 205 error strings per locale (129 dotted registry entries plus 76 flat generic-message
 entries; 1,435 across the seven error catalogs) would churn every equality pin
