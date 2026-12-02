@@ -335,3 +335,100 @@ describe('UserMenu — parental controls arm (S-ui-once-19)', () => {
     expect(w.find('[data-testid="usermenu-parental"]').exists()).toBe(false);
   });
 });
+
+// S-ui-shell-32 (phlix-ui-shell-048) — "Switch profile" with a RESOLVED read of
+// exactly one profile was an inert arm: openGate() could never surface a screen
+// whose condition needs >1 profile. It is now HIDDEN for that state, while the
+// unresolved-read case keeps rendering it — that is the failed-boot recovery
+// entry the S82 fix r1 law depends on (click → error + Retry pane). "Manage
+// profiles" is independent of the profile count.
+describe('UserMenu — switch-profile visibility (phlix-ui-shell-048)', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        ({
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ profiles: [] }),
+          text: async () => '{"profiles":[]}',
+        }) as unknown as Response,
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function profileRow(id: string, name: string, isActive = false) {
+    return { id, user_id: 'u1', name, avatar_url: null, is_active: isActive, is_admin: false };
+  }
+
+  it('hides "Switch profile" once a loaded read shows exactly one profile', async () => {
+    // Store mutations happen AFTER mountMenu: useProfileStore() eagerly
+    // instantiates useAuthStore (useProfileStore.ts:130) and that auth boot
+    // reads the token from localStorage — touching the profile store before
+    // mountMenu sets the token would freeze it logged-out (the file's existing
+    // profile-state tests all mount first for this reason).
+    const { w } = mountMenu(true);
+    const profiles = useProfileStore();
+    profiles.profiles = [profileRow('p1', 'Solo', true)] as never;
+    profiles.loaded = true;
+    await flushPromises();
+    await w.get('.usermenu__trigger').trigger('click');
+    const panel = w.get('.usermenu__panel');
+    expect(panel.find('[data-testid="usermenu-switch-profile"]').exists()).toBe(false);
+    expect(panel.text()).not.toContain('Switch profile');
+    // The management arm is about the account's profile SET, not the switch
+    // ceremony — it stays even with a single profile.
+    expect(panel.find('[data-testid="usermenu-manage-profiles"]').exists()).toBe(true);
+  });
+
+  it('keeps the arm for a loaded multi-profile account and the click re-arms the gate', async () => {
+    const { w } = mountMenu(true);
+    const profiles = useProfileStore();
+    profiles.profiles = [profileRow('p1', 'Alice', true), profileRow('p2', 'Kids')] as never;
+    profiles.loaded = true;
+    profiles.acknowledgeChoice(); // gate already answered → choiceMade true
+    await flushPromises();
+    await w.get('.usermenu__trigger').trigger('click');
+    await w.get('[data-testid="usermenu-switch-profile"]').trigger('click');
+    expect(profiles.choiceMade).toBe(false); // gate re-armed, not inert
+  });
+
+  it('renders the arm while the boot read is unresolved — the recovery entry stays', async () => {
+    // Fresh store: loaded=false (nothing read yet / a failed read keeps it
+    // false). Hiding in THIS state would strand the S82 failed-boot retry.
+    const { w } = mountMenu(true);
+    const profiles = useProfileStore();
+    profiles.profiles = [profileRow('p1', 'Solo', true)] as never; // even with a row staged
+    expect(profiles.loaded).toBe(false);
+    await flushPromises();
+    await w.get('.usermenu__trigger').trigger('click');
+    expect(w.get('.usermenu__panel').find('[data-testid="usermenu-switch-profile"]').exists()).toBe(true);
+  });
+});
+
+// S-ui-shell-32 (phlix-ui-shell-006) — UserMenu's arms must resolve off the
+// ROUTE-TABLE base (shared shellBase helper), never off `home`: on a host that
+// sets a home outside the base, `${home}/settings` composes a path no route
+// answers. The server app carrying a hub-style `home` pins the split.
+describe('UserMenu — arms hang off routerBase, not home (phlix-ui-shell-006)', () => {
+  it('routes arms under routerBase when a host sets home elsewhere', async () => {
+    const { w, push } = mountMenu(true, { id: '1', username: 'Ada' }, false, {
+      routerBase: '/app',
+      app: 'server',
+      home: '/app/servers',
+    });
+    await w.get('.usermenu__trigger').trigger('click');
+    const panel = w.get('.usermenu__panel');
+    await panel.findAll('.usermenu__item')[0].trigger('click'); // Watch history
+    expect(push).toHaveBeenCalledWith('/app/history');
+    await w.get('.usermenu__trigger').trigger('click');
+    const items = w.get('.usermenu__panel').findAll('.usermenu__item');
+    await items[4].trigger('click'); // Settings — order: History, Playlists, Switch, Manage, Settings, Sign out
+    expect(push).toHaveBeenLastCalledWith('/app/settings');
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/app/servers'));
+  });
+});
