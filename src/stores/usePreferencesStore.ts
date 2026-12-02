@@ -195,6 +195,16 @@ export interface Preferences {
    *  with a real audio graph (MediaSource/element pairs) can delay audio directly
    *  from this channel. */
   audioOffsetSeconds: number;
+  /** Loudness normalization (S-ui-once-40, finding phlix-ui-once-049). The
+   *  server-side `loudnorm` BS.1771 pass exists only as an OPERATOR global
+   *  config (`config/ffmpeg.php` → `loudness.enabled`) and has no per-request
+   *  wire field yet — the step's gate forbids shipping a toggle the server
+   *  would ignore (the once-019 dead-control class), so this carrier drives the
+   *  client `DynamicsCompressorNode` stopgap the step records as the
+   *  alternative (see `composables/useLoudnessNormalization`, whose header
+   *  carries the full disclosure). Default OFF: an opt-in leveler, never a
+   *  silent change to everyone's audio. */
+  loudnessNormalization: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -223,6 +233,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   preferredAudioQuality: 'high',
   subtitleOffsetSeconds: 0,
   audioOffsetSeconds: 0,
+  loudnessNormalization: false,
 };
 
 /** Stable id from a preset name (so re-saving the same name overwrites it). */
@@ -351,6 +362,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
   // consumption normalises through the player store's parse channel.
   const subtitleOffsetSeconds = ref<number>(initial.subtitleOffsetSeconds);
   const audioOffsetSeconds = ref<number>(initial.audioOffsetSeconds);
+  const loudnessNormalization = ref<boolean>(initial.loudnessNormalization);
 
   const systemReduced = ref(systemPrefersReduced());
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -389,6 +401,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
       preferredAudioQuality: preferredAudioQuality.value,
       subtitleOffsetSeconds: subtitleOffsetSeconds.value,
       audioOffsetSeconds: audioOffsetSeconds.value,
+      loudnessNormalization: loudnessNormalization.value,
     };
   }
 
@@ -497,6 +510,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     preferredAudioQuality.value = d.preferredAudioQuality;
     subtitleOffsetSeconds.value = d.subtitleOffsetSeconds;
     audioOffsetSeconds.value = d.audioOffsetSeconds;
+    loudnessNormalization.value = d.loudnessNormalization;
   }
 
   return {
@@ -525,6 +539,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     preferredAudioQuality,
     subtitleOffsetSeconds,
     audioOffsetSeconds,
+    loudnessNormalization,
     systemReduced,
     effectiveReducedMotion,
     snapshot,

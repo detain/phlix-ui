@@ -257,6 +257,50 @@ describe('usePreferencesStore', () => {
     });
   });
 
+  describe('loudnessNormalization (S-ui-once-40)', () => {
+    it('defaults to false (an opt-in leveler, never a silent change)', () => {
+      expect(DEFAULT_PREFERENCES.loudnessNormalization).toBe(false);
+      expect(usePreferencesStore().loudnessNormalization).toBe(false);
+    });
+
+    it('persists into the prefs blob', async () => {
+      vi.useFakeTimers();
+      const s = usePreferencesStore();
+      s.loudnessNormalization = true;
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.runAllTimersAsync();
+      const raw = JSON.parse(localStorage.getItem('phlix.prefs')!);
+      expect(raw.loudnessNormalization).toBe(true);
+    });
+
+    it('hydrates from storage', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ loudnessNormalization: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.loudnessNormalization).toBe(true);
+    });
+
+    it('a pre-S-ui-once-40 blob (no key) hydrates the default, not undefined', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.loudnessNormalization).toBe(false);
+    });
+
+    it('is included in snapshot()', () => {
+      const s = usePreferencesStore();
+      s.loudnessNormalization = true;
+      expect(s.snapshot().loudnessNormalization).toBe(true);
+    });
+
+    it('reset() clears it back to false', () => {
+      const s = usePreferencesStore();
+      s.loudnessNormalization = true;
+      s.reset();
+      expect(s.loudnessNormalization).toBe(false);
+    });
+  });
+
   describe('viewMode (S67 — alternate section views)', () => {
     it('defaults to the poster grid', () => {
       expect(DEFAULT_PREFERENCES.viewMode).toBe('grid');

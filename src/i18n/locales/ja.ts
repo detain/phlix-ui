@@ -690,6 +690,9 @@ export const JA_MESSAGES = {
     crossfadeDuration: 'クロスフェード時間',
     gaplessEnabled: 'ギャップレス再生',
     preferredAudioQuality: '音質',
+    loudnessNormalization: 'ラウドネス正規化',
+    loudnessNormalizationHelp:
+      'このブラウザでの再生中に項目間の音量差をならします。サーバー側の放送規格に準拠した正規化は運用者別の設定です。',
     defaultLanguage: '標準言語',
     defaultSubtitleLanguage: '字幕の標準言語',
     captionSize: '字幕サイズ',

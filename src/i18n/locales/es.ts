@@ -691,6 +691,9 @@ export const ES_MESSAGES = {
     crossfadeDuration: 'Duración del fundido cruzado',
     gaplessEnabled: 'Reproducción sin pausas',
     preferredAudioQuality: 'Calidad de audio',
+    loudnessNormalization: 'Normalización de volumen',
+    loudnessNormalizationHelp:
+      'Suaviza los saltos de volumen entre contenidos mientras se reproduce en este navegador. La normalización según el estándar de radiodifusión es un ajuste del servidor aparte.',
     defaultLanguage: 'Idioma predeterminado',
     defaultSubtitleLanguage: 'Idioma de subtítulos predeterminado',
     captionSize: 'Tamaño de subtítulos',

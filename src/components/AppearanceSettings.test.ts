@@ -184,15 +184,30 @@ describe('AppearanceSettings — playback panel', () => {
     expect(prefs.autoplay).toBe(false);
   });
 
-  it('exposes autoplay + gaplessEnabled switches in playback panel', () => {
-    // Playback panel has autoplay (autoplay next episode) and gaplessEnabled switches.
+  it('exposes autoplay + gaplessEnabled + loudnessNormalization switches in playback panel', () => {
+    // Playback panel carries the three audio-affecting switches; S-ui-once-40
+    // added the loudness one after gapless, so the count pin rotates with it.
     const w = mountPanel('playback');
     const switches = w.findAllComponents(Switch);
-    expect(switches).toHaveLength(2);
+    expect(switches).toHaveLength(3);
     // First switch is autoplay
     expect(switches[0].props('label')).toBe('Autoplay next episode');
     // Second switch is gaplessEnabled
-    expect(switches[1].props('label')).toBeTruthy();
+    expect(switches[1].props('label')).toBe('Gapless playback');
+    // Third is the loudness-normalization stopgap (S-ui-once-40)
+    expect(switches[2].props('label')).toBe('Loudness normalization');
+  });
+
+  it('writes loudnessNormalization via its switch (S-ui-once-40)', async () => {
+    const w = mountPanel('playback');
+    const prefs = usePreferencesStore();
+    expect(prefs.loudnessNormalization).toBe(false);
+    const sw = w.findAllComponents(Switch).find((s) => s.props('label') === 'Loudness normalization')!;
+    sw.vm.$emit('update:modelValue', true);
+    expect(prefs.loudnessNormalization).toBe(true);
+    // The help row discloses where the boundary is (client stopgap vs operator
+    // server-side normalization) — pin the copy exists and is rendered.
+    expect(w.text()).toContain('Smooths volume jumps between items');
   });
 
   it('writes default volume via the slider', async () => {

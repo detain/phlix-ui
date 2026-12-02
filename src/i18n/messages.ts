@@ -886,6 +886,9 @@ export const DEFAULT_MESSAGES = {
     crossfadeDuration: 'Crossfade duration',
     gaplessEnabled: 'Gapless playback',
     preferredAudioQuality: 'Audio quality',
+    loudnessNormalization: 'Loudness normalization',
+    loudnessNormalizationHelp:
+      'Smooths volume jumps between items while playing in this browser. Server-side broadcast-standard normalization is a separate operator setting.',
     // Subtitles rows
     defaultLanguage: 'Default language',
     defaultSubtitleLanguage: 'Default subtitle language',

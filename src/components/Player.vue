@@ -45,6 +45,7 @@ import type { SyncPlayRoom } from '../types/syncplay';
 import type { PhlixAppConfig } from '../app/types';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { useLoudnessNormalization } from '../composables/useLoudnessNormalization';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useToastStore } from '../stores/useToastStore';
 import Icon from './Icon.vue';
@@ -1862,6 +1863,9 @@ watch(
     }
   },
 );
+
+// ---- Loudness normalization (S-ui-once-40) — client compressor stopgap -------
+useLoudnessNormalization(videoRef);
 
 // ---- Media Session (R3.7) — OS / lock-screen transport ----------------------
 let mediaSessionTeardown: (() => void) | null = null;

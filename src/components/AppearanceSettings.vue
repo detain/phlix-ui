@@ -453,6 +453,14 @@ onBeforeUnmount(() => clearTimeout(resetTimer));
           @update:model-value="(v) => (prefs.preferredAudioQuality = v as 'low' | 'medium' | 'high' | 'lossless')"
         />
       </div>
+      <!-- S-ui-once-40: loudness normalization. Realized client-side by the
+           useLoudnessNormalization stopgap (the server `loudnorm` wire field
+           has not landed — see the composable header for the gate disclosure);
+           the help copy tells the user where the boundary is. -->
+      <div class="aps__row aps__row--switch">
+        <Switch :model-value="prefs.loudnessNormalization" :label="t('settings.loudnessNormalization')" @update:model-value="(v) => (prefs.loudnessNormalization = v)" />
+      </div>
+      <p class="aps__hint">{{ t('settings.loudnessNormalizationHelp') }}</p>
     </section>
 
     <section class="aps__group">

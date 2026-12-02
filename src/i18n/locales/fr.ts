@@ -693,6 +693,9 @@ export const FR_MESSAGES = {
     crossfadeDuration: 'Durée du fondu enchaîné',
     gaplessEnabled: 'Lecture sans intervalle',
     preferredAudioQuality: 'Qualité audio',
+    loudnessNormalization: 'Normalisation du volume',
+    loudnessNormalizationHelp:
+      'Lisse les écarts de volume entre les contenus lors de la lecture dans ce navigateur. La normalisation selon la norme de radiodiffusion côté serveur est un réglage distinct de l’opérateur.',
     defaultLanguage: 'Langue par défaut',
     defaultSubtitleLanguage: 'Langue de sous-titres par défaut',
     captionSize: 'Taille des sous-titres',

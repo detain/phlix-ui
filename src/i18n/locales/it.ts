@@ -689,6 +689,9 @@ export const IT_MESSAGES = {
     crossfadeDuration: 'Durata crossfade',
     gaplessEnabled: 'Riproduzione senza intervalli',
     preferredAudioQuality: 'Qualità audio',
+    loudnessNormalization: 'Normalizzazione del volume',
+    loudnessNormalizationHelp:
+      'Uniforma i salti di volume tra i contenuti durante la riproduzione in questo browser. La normalizzazione secondo lo standard di radiodiffusione lato server è un’impostazione separata dell’operatore.',
     defaultLanguage: 'Lingua predefinita',
     defaultSubtitleLanguage: 'Lingua sottotitoli predefinita',
     captionSize: 'Dimensione sottotitoli',

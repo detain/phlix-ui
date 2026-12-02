@@ -689,6 +689,9 @@ export const PT_BR_MESSAGES = {
     crossfadeDuration: 'Duração da transição suave',
     gaplessEnabled: 'Reprodução sem intervalos',
     preferredAudioQuality: 'Qualidade de áudio',
+    loudnessNormalization: 'Normalização de volume',
+    loudnessNormalizationHelp:
+      'Suaviza os saltos de volume entre itens durante a reprodução neste navegador. A normalização no padrão de radiodifusão no servidor é uma configuração separada do operador.',
     defaultLanguage: 'Idioma padrão',
     defaultSubtitleLanguage: 'Idioma de legenda padrão',
     captionSize: 'Tamanho das legendas',
