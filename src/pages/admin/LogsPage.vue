@@ -360,11 +360,14 @@ function contentFingerprint(text: string): string {
 
 /**
  * ui-admin-028 render-cost cure: a line's parse + decorate result depends
- * only on the raw text and the view context (selected file / combined mode),
- * so each distinct line is processed once per context. A background poll
- * mostly re-delivers the same window — cache hits skip the regex/Date/
- * escapeHtml/highlightJson walk entirely. Size-evicted so a long-lived tail
- * cannot grow it unbounded; rebuilt whenever the context changes.
+ * only on the raw text and the view context (selected file / combined mode,
+ * plus the viewer's LOCAL calendar day — `formatLocalTimestamp` bakes a
+ * "today or not" date prefix into every row, so the context rolls over once
+ * per day and cached rows re-render after local midnight), so each distinct
+ * line is processed once per context. A background poll mostly re-delivers
+ * the same window — cache hits skip the regex/Date/escapeHtml/highlightJson
+ * walk entirely. Size-evicted so a long-lived tail cannot grow it unbounded;
+ * rebuilt whenever the context changes.
  */
 interface RenderedLine {
   info: RawLine;
@@ -419,7 +422,14 @@ const processedLines = computed<ProcessedLine[]>(() => {
   const isCombined = selected.value === ALL_LOGS;
   const fallbackSource =
     selected.value && selected.value !== ALL_LOGS ? stripDateFromFilename(selected.value) : '';
-  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}`;
+  // Fold the viewer's LOCAL calendar day into the context: formatLocalTimestamp
+  // prepends the compact date only to non-today rows, so a cached line's HTML
+  // goes stale at local midnight (a tab left open across midnight would keep
+  // rendering yesterday's lines date-less). Local components, NOT toISOString
+  // (UTC), so the rebuild lands on the same boundary the formatter uses.
+  const now = new Date();
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}|${dayKey}`;
   if (context !== renderCacheContext) {
     renderCache = new Map();
     renderCacheContext = context;
