@@ -1683,8 +1683,26 @@ describe('Admin SettingsPage — restart banner (§3.35)', () => {
     w2.unmount();
   });
 
-  it('POSTs the restart, waits for the server, then clears the banner', async () => {
-    const { client, post } = makeClient();
+  it('POSTs the restart, waits for an OBSERVED down-and-back cycle, then clears the banner', async () => {
+    // phlix-ui-admin-048: "back online" is earned only by a failed probe
+    // followed by a successful one. Call 1 is the page load; the first poll
+    // after the signal sees the server genuinely down; the next is recovery.
+    let calls = 0;
+    const getImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1 || calls > 2) {
+        return {
+          data: {
+            settings: { ...SETTINGS },
+            overridden: [],
+            types: { ...TYPES },
+            meta: { ...META },
+          },
+        };
+      }
+      throw new Error('ECONNREFUSED');
+    });
+    const { client, post } = makeClient({ getImpl });
     const w = mountPage(client);
     await flushPromises();
     await selectTab(w, 'Subsystem');
@@ -1700,9 +1718,83 @@ describe('Admin SettingsPage — restart banner (§3.35)', () => {
     // `src/__tests__/vitest-timeout-budgets.test.ts`.
     await vi.waitFor(() => expect(restartBanner(w).exists()).toBe(false), { timeout: 15_000 });
     expect(post).toHaveBeenCalledWith('/api/v1/admin/restart', {});
+    expect(calls, 'a dip must be observed before recovery is claimed').toBeGreaterThanOrEqual(3);
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'Server is back online.')).toBe(true);
     w.unmount();
+  });
+
+  it('never claims "back online" without a down-observation — warns and keeps the banner armed', async () => {
+    // phlix-ui-admin-048: a server that answers every probe may have no-oped
+    // the restart. The old code toasted "Server is back online." and cleared
+    // the pending banner on that first happy probe — the truth arm is the
+    // exact opposite: nothing is claimed, nothing is cleared.
+    const { client } = makeClient(); // GET answers happily forever
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Subsystem');
+    await fieldSwitch(w, 'Enable library scanner').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    await w.find('.settings-restart-banner__btn').trigger('click');
+    const toasts = useToastStore();
+    // S136 — explicit poller ceiling, same reason as the sibling test.
+    await vi.waitFor(
+      () =>
+        expect(
+          toasts.toasts.some((t) => t.tone === 'warning' && t.message.includes('no restart was observed')),
+        ).toBe(true),
+      { timeout: 15_000 },
+    );
+    expect(toasts.toasts.some((t) => t.message === 'Server is back online.')).toBe(false);
+    expect(restartBanner(w).exists(), 'unproven restart keeps the banner armed').toBe(true);
+    w.unmount();
+  });
+
+  it('stops polling and stays silent when the page unmounts mid-restart', async () => {
+    // phlix-ui-admin-040: the wait belongs to the page. Once unmounted it must
+    // stop hitting the API and skip its toast side effects entirely; the
+    // localStorage-backed banner re-arms the honest state on the next visit.
+    let calls = 0;
+    const getImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          data: {
+            settings: { ...SETTINGS },
+            overridden: [],
+            types: { ...TYPES },
+            meta: { ...META },
+          },
+        };
+      }
+      throw new Error('ECONNREFUSED'); // server stays down: within budget the loop polls forever
+    });
+    const { client } = makeClient({ getImpl });
+    // A generous budget so the loop is mid-flight at unmount time, unlike the
+    // 60 ms harness other restart tests use.
+    const w = mount(SettingsPage, {
+      props: { client, restartPollIntervalMs: 20, restartPollTimeoutMs: 5000 },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await selectTab(w, 'Subsystem');
+    await fieldSwitch(w, 'Enable library scanner').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    await w.find('.settings-restart-banner__btn').trigger('click');
+    // Let a few backoff probes fire against the down server, then navigate away.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(calls, 'the poller must have been running before unmount').toBeGreaterThan(1);
+    const callsAtUnmount = calls;
+    w.unmount();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls, 'poll loop must die with the page').toBe(callsAtUnmount);
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message.includes('did not respond'))).toBe(false);
+    expect(toasts.toasts.some((t) => t.message === 'Server is back online.')).toBe(false);
   });
 
   it('keeps the banner and reports a timeout when the server never comes back', async () => {
