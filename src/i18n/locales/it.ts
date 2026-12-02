@@ -84,6 +84,8 @@ export const IT_MESSAGES = {
     manageProfiles: 'Gestisci profili',
     playlists: 'Playlist',
     parentalControls: 'Controllo parentale',
+    chunkLoadFailed: 'Impossibile caricare la pagina. L’app potrebbe essere stata aggiornata.',
+    reload: 'Ricarica',
   },
   profiles: {
     whoIsWatching: 'Chi sta guardando?',

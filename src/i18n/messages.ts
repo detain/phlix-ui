@@ -109,6 +109,10 @@ export const DEFAULT_MESSAGES = {
     manageProfiles: 'Manage profiles',
     playlists: 'Playlists',
     parentalControls: 'Parental controls',
+    // S-ui-shell-17 (phlix-ui-shell-019) — the chunk-load failure toast: the
+    // status sentence carries the period, the one-tap button label never does.
+    chunkLoadFailed: 'Couldn’t load a page. The app may have been updated.',
+    reload: 'Reload',
   },
   // S82 — the Who's-watching gate + the self-service profiles surface.
   profiles: {

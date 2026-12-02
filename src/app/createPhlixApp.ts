@@ -33,6 +33,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
 import { useConnectionStore } from '../stores/useConnectionStore';
+import { useToastStore } from '../stores/useToastStore';
 import { PHLIX_COMMANDS_INJECTION_KEY } from '../stores/useCommandStore';
 import { openHubRelayConnection } from '../api/hubRelay';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
@@ -47,6 +48,29 @@ import type { MenuItem, PhlixAppConfig } from './types';
  * route can also opt out by setting `meta: { public: true }`.
  */
 export const PUBLIC_ROUTE_NAMES: readonly string[] = ['login', 'signup', 'connect'];
+
+/**
+ * phlix-ui-shell-019 (S-ui-shell-17) — the message signatures the JS engines
+ * emit when a dynamic `import()` of a lazy route chunk fails: Chrome/Edge and
+ * Firefox "… dynamically imported module", Safari "Importing a module script
+ * failed.", Vite's CSS preload helper "Unable to preload CSS for …", webpack's
+ * "Loading chunk … failed"/ChunkLoadError. The deploy-hash-rotation class the
+ * lazy chunks make real. Pure match on the error shape — exported so the
+ * classification is testable without a router; NOT a judge of any other
+ * navigation error (auth redirects, guard throws and the vue-router failure
+ * objects all stay outside this class).
+ */
+const CHUNK_LOAD_FAILURE = /dynamically imported module|importing a module script failed|preload css|loading chunk|chunkloaderror/i;
+
+export function isChunkLoadFailure(error: unknown): boolean {
+    if (typeof error === 'string') {
+        return CHUNK_LOAD_FAILURE.test(error);
+    }
+    if (error instanceof Error) {
+        return CHUNK_LOAD_FAILURE.test(error.message);
+    }
+    return false;
+}
 
 /**
  * Navigation guard. Pure (the auth state is passed in) so it unit-tests without a
@@ -848,6 +872,45 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // no resolvable title falls back to the bare app name (`setPageTitle(null)`).
     router.afterEach((to) => {
         setPageTitle(resolveRouteTitle(to, translate));
+    });
+
+    // phlix-ui-shell-019 (S-ui-shell-17) — chunk-load failure surfacing. Route
+    // components are lazy chunks, so a deploy that rotates content hashes while
+    // a session is open makes the NEXT navigation reject inside `import()` —
+    // and the shell used to swallow it: no console attribution, no user-facing
+    // word, just a view that silently never changes. Now: signature-matched
+    // failures (see {@link isChunkLoadFailure}; every other router error stays
+    // untouched) warn ONCE per boot — a stuck user tapping the same link must
+    // not spam the console — and raise one sticky reload affordance. The copy
+    // is catalog-keyed through the same translator static route titles use, so
+    // consumer `messages` overrides (and locale bundles) re-word it like any
+    // other shell string. The toast is browser-only (SSR has nothing to reload
+    //); the actionable-toast law in useToastStore keeps the button alive until
+    // it is used or dismissed, and `chunkReloadToastShown` makes a second
+    // failure reuse the first affordance instead of stacking twins.
+    let chunkFailureLogged = false;
+    let chunkReloadToastShown = false;
+    router.onError((error) => {
+        if (!isChunkLoadFailure(error)) {
+            return;
+        }
+        if (!chunkFailureLogged) {
+            chunkFailureLogged = true;
+            console.warn('[phlix-ui] Route chunk failed to load — a reload fetches the current version.', error);
+        }
+        if (typeof window === 'undefined' || chunkReloadToastShown) {
+            return;
+        }
+        chunkReloadToastShown = true;
+        useToastStore(pinia).show({
+            message: translate('shell.chunkLoadFailed'),
+            tone: 'warning',
+            duration: 0,
+            action: {
+                label: translate('shell.reload'),
+                onClick: () => window.location.reload(),
+            },
+        });
     });
 
     const app: VueApp = createApp(PhlixApp);

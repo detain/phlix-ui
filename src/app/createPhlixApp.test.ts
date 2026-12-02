@@ -8,7 +8,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { createRouter, createWebHistory, type RouteLocationNormalized, type Router, type RouteRecordRaw } from 'vue-router';
-import { createPhlixApp, buildRoutes, authGuard, connectGuard, mediaApiBaseFor, mediaDirectBaseFor, musicLibraryRedirect, mcpTokensMenuItem, MCP_TOKENS_ROUTE_NAME, PUBLIC_ROUTE_NAMES } from './createPhlixApp';
+import { createPhlixApp, buildRoutes, authGuard, connectGuard, mediaApiBaseFor, mediaDirectBaseFor, musicLibraryRedirect, mcpTokensMenuItem, MCP_TOKENS_ROUTE_NAME, PUBLIC_ROUTE_NAMES, isChunkLoadFailure } from './createPhlixApp';
+import { useToastStore } from '../stores/useToastStore';
+import type { Pinia } from 'pinia';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { isRoute } from '../test/route-match';
 import { readSocketHint } from '../api/socketHint';
@@ -1228,5 +1230,156 @@ describe('createPhlixApp — config wsUrl/wsPath bind into the mirrored global (
     const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', wsUrl: 'wss://early.example.com:9097' });
     expect(readSocketHint()).toEqual({ wsUrl: 'wss://early.example.com:9097', wsPath: null });
     app.unmount?.();
+  });
+});
+
+/**
+ * S-ui-shell-17 (phlix-ui-shell-019) — chunk-load failure surfacing. The
+ * classification half is pure (no app, no router); the wiring half drives the
+ * REAL router through a component factory that rejects with the engine's
+ * dynamic-import wording and asserts the two laws the finding asked for:
+ * warn EXACTLY ONCE (never silence, never spam) and ONE sticky reload toast
+ * whose copy rides the catalog seam (never hardcoded).
+ */
+describe('isChunkLoadFailure — chunk-failure classification (S-ui-shell-17)', () => {
+  it('matches the dynamic-import failure wording of every engine', () => {
+    expect(isChunkLoadFailure(new Error('Failed to fetch dynamically imported module: http://localhost/app/assets/Late-abc123.js'))).toBe(true);
+    expect(isChunkLoadFailure(new Error('error loading dynamically imported module: http://localhost/app/assets/Late-abc123.js'))).toBe(true);
+    expect(isChunkLoadFailure(new Error('Importing a module script failed.'))).toBe(true);
+    expect(isChunkLoadFailure(new Error('Unable to preload CSS for /assets/Late-abc123.css'))).toBe(true);
+    expect(isChunkLoadFailure(new Error('Loading chunk 7 failed.\n(error: /assets/7.js)'))).toBe(true);
+    expect(isChunkLoadFailure('ChunkLoadError: Loading chunk 3 failed')).toBe(true);
+  });
+
+  it('declines unrelated rejections — they are not this failure class', () => {
+    expect(isChunkLoadFailure(new Error('user rejected the form'))).toBe(false);
+    expect(isChunkLoadFailure(new TypeError('Cannot read properties of undefined'))).toBe(false);
+    expect(isChunkLoadFailure({ to: '/app/settings', from: '/', failure: undefined })).toBe(false);
+    expect(isChunkLoadFailure(undefined)).toBe(false);
+    expect(isChunkLoadFailure(null)).toBe(false);
+    expect(isChunkLoadFailure(42)).toBe(false);
+  });
+});
+
+describe('router.onError — chunk-load failure surfacing (phlix-ui-shell-019 / S-ui-shell-17)', () => {
+  /** A route whose lazy chunk never lands: the deploy-hash-rotation class the
+   *  finding is about, simulated with the engine-accurate rejection wording. */
+  const chunkFailureRoute: RouteRecordRaw = {
+    path: '/app/late',
+    name: 'late',
+    meta: { public: true },
+    component: () => Promise.reject(new Error('Failed to fetch dynamically imported module: http://localhost/app/assets/Late-abc123.js')),
+  };
+  /** A route that rejects with something that is NOT a chunk failure — the
+   *  handler must leave it exactly as silent (or as loudly owned elsewhere) as
+   *  it was before this step. */
+  const genericFailureRoute: RouteRecordRaw = {
+    path: '/app/boom',
+    name: 'boom',
+    meta: { public: true },
+    component: () => Promise.reject(new Error('something exploded during setup')),
+  };
+
+  function routerOf(app: ReturnType<typeof createPhlixApp>): Router {
+    const r = (app.config.globalProperties as { $router?: Router }).$router;
+    if (!r) throw new Error('vue-router did not install $router on the app');
+    return r;
+  }
+
+  function toastStoreOf(app: ReturnType<typeof createPhlixApp>) {
+    const pinia = (app.config.globalProperties as { $pinia?: Pinia }).$pinia;
+    if (!pinia) throw new Error('pinia did not install $pinia on the app');
+    return useToastStore(pinia);
+  }
+
+  function shellWarns(warnSpy: { mock: { calls: readonly (readonly unknown[])[] } }): readonly (readonly unknown[])[] {
+    return warnSpy.mock.calls.filter(([first]) => typeof first === 'string' && first.includes('[phlix-ui] Route chunk failed to load'));
+  }
+
+  beforeEach(() => {
+    // Normalise the history so the initial navigation lands on a known route
+    // regardless of where a prior test left window.location (shared-tree law).
+    window.history.replaceState({}, '', '/app');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          status: 200,
+          ok: true,
+          headers: { get: (k: string) => (k.toLowerCase() === 'content-type' ? 'application/json' : null) },
+          json: async () => ({}),
+          text: async () => '{}',
+        } as unknown as Response),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('a dynamic-import failure warns ONCE across repeated failures and raises one sticky catalog-keyed reload toast', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [chunkFailureRoute] });
+    const router = routerOf(app);
+
+    // Both navigations reject — the router contract. The finding's defect was
+    // that nothing AT ALL happened besides that rejection.
+    await expect(router.push('/app/late')).rejects.toThrow('dynamically imported module');
+    await expect(router.push('/app/late')).rejects.toThrow('dynamically imported module');
+
+    expect(shellWarns(warnSpy), 'console attribution must fire exactly once across two failures').toHaveLength(1);
+
+    const toasts = toastStoreOf(app);
+    expect(toasts.toasts).toHaveLength(1); // deduped — a second failure never stacks a twin
+    const toast = toasts.toasts[0];
+    expect(toast?.message).toBe(DEFAULT_MESSAGES.shell.chunkLoadFailed);
+    expect(toast?.tone).toBe('warning');
+    expect(toast?.duration).toBe(0); // sticky: the actionable button must not evaporate
+    expect(toast?.action?.label).toBe(DEFAULT_MESSAGES.shell.reload);
+
+    // One-tap recovery: pressing the action reloads the app so it re-fetches
+    // the CURRENT manifest and lands on the chunks this deploy actually ships.
+    // jsdom's Location owns `reload` non-configurably, so the affordance is
+    // exercised through the repo's established whole-location stub (the socket
+    // tests' idiom) — the handler reads window.location lazily at click time.
+    const reloadSpy = vi.fn();
+    vi.stubGlobal('location', { href: 'http://localhost/app', reload: reloadSpy });
+    toast?.action?.onClick();
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('non-chunk navigation errors stay untouched — no shell warn, no toast', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [genericFailureRoute] });
+    const router = routerOf(app);
+
+    await expect(router.push('/app/boom')).rejects.toThrow('something exploded');
+
+    expect(shellWarns(warnSpy)).toHaveLength(0);
+    expect(toastStoreOf(app).toasts).toHaveLength(0);
+  });
+
+  it('the toast copy rides the messages override seam — consumers re-word it like any other catalog key', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      extraRoutes: [chunkFailureRoute],
+      messages: { shell: { chunkLoadFailed: 'Custom stale copy', reload: 'Custom button' } },
+    });
+    const router = routerOf(app);
+
+    await expect(router.push('/app/late')).rejects.toThrow('dynamically imported module');
+
+    // Same console law applies with overridden copy: attributed once, never
+    // silent, never per-tap spam.
+    expect(shellWarns(warnSpy)).toHaveLength(1);
+
+    const toast = toastStoreOf(app).toasts[0];
+    expect(toast?.message).toBe('Custom stale copy');
+    expect(toast?.action?.label).toBe('Custom button');
   });
 });

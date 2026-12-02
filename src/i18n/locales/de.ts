@@ -84,6 +84,8 @@ export const DE_MESSAGES = {
     manageProfiles: 'Profile verwalten',
     playlists: 'Playlists',
     parentalControls: 'Kindersicherung',
+    chunkLoadFailed: 'Die Seite konnte nicht geladen werden. Möglicherweise wurde die App aktualisiert.',
+    reload: 'Neu laden',
   },
   profiles: {
     whoIsWatching: 'Wer schaut zu?',

@@ -85,6 +85,8 @@ export const JA_MESSAGES = {
     manageProfiles: 'プロフィールの管理',
     playlists: 'プレイリスト',
     parentalControls: 'ペアレンタルコントロール',
+    chunkLoadFailed: 'ページを読み込めませんでした。アプリが更新された可能性があります。',
+    reload: '再読み込み',
   },
   profiles: {
     whoIsWatching: 'だれが視聴していますか？',
