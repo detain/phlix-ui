@@ -40,6 +40,7 @@ import { usePageTitle } from '../composables/usePageTitle';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
 import { canManagePlaylist } from '../utils/playlistPermissions';
@@ -69,6 +70,7 @@ const apiBase = useMediaApiBase();
 const toasts = useToastStore();
 const auth = useAuthStore();
 const userItemData = useUserItemDataStore();
+const profiles = useProfileStore();
 const player = usePlayerStore();
 
 /**
@@ -215,14 +217,23 @@ function cardItemFor(tile: PlaylistTile): MediaItem {
  *  A computed keeps card identity stable across `removingIds` churn. */
 const grid = computed(() => items.value.map((tile) => ({ tile, card: cardItemFor(tile) })));
 
+/** S-ui-pages-12 / phlix-ui-pages-040: profile-scope generation. An epoch
+ *  reload (or rapid id change) supersedes the previous load; every write in
+ *  the in-flight body below — tiles AND the bounded enrichments — is gated on
+ *  being current, so an old-profile response can neither paint stale tiles nor
+ *  repopulate the cache the epoch watcher just cleared. */
+let loadGen = 0;
+
 async function load(): Promise<void> {
   const id = playlistId.value;
   if (!id) return;
+  const myGen = ++loadGen;
   loading.value = true;
   error.value = null;
   try {
     const client = getClient();
     const detail = await client.getPlaylist(id);
+    if (myGen !== loadGen) return;
     collection.value = detail.collection;
     // Paint names immediately from the raw rows; posters/years fill in as the
     // bounded detail fetches land.
@@ -230,6 +241,7 @@ async function load(): Promise<void> {
     loading.value = false;
 
     await mapLimit(detail.items, DETAIL_CONCURRENCY, async (row) => {
+      if (myGen !== loadGen) return;
       const entry = getMediaItemCacheEntry(row.id);
       if (entry && isMediaItemCacheFresh(entry)) {
         replaceItem(row.id, entry.item);
@@ -240,6 +252,7 @@ async function load(): Promise<void> {
         const res = await client.get<{ item: MediaItem }>(
           `/api/v1/media/${encodeURIComponent(row.id)}`,
         );
+        if (myGen !== loadGen) return;
         cacheMediaItem(row.id, res.item);
         replaceItem(row.id, res.item);
         userItemData.hydrate(res.item);
@@ -248,7 +261,7 @@ async function load(): Promise<void> {
       }
     });
   } catch (e) {
-    if (loading.value) {
+    if (myGen === loadGen && loading.value) {
       error.value = errMessage(e, t('playlist.loadError'));
       loading.value = false;
     }
@@ -389,6 +402,12 @@ async function confirmDeletePlaylist(): Promise<void> {
 }
 
 watch(playlistId, () => void load());
+// S-ui-pages-12 / phlix-ui-pages-040: playlist visibility is per-actor
+// (server Option A), so a real profile switch (epoch bumps only on id →
+// different id) re-reads the collection and re-enriches every row under the
+// new token. The S-ui-pages-11 module watcher already cleared the shared
+// media-item cache on the same bump, so nothing new-profile is skipped.
+watch(() => profiles.epoch, () => void load());
 onMounted(() => void load());
 </script>
 

@@ -5,11 +5,13 @@
  * @license MIT
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
 import PlaylistsPage from './PlaylistsPage.vue';
 import type { ApiClient, PlaylistSummary } from '../api/client';
+import { useProfileStore } from '../stores/useProfileStore';
 
 function playlist(over: Partial<PlaylistSummary> = {}): PlaylistSummary {
   return {
@@ -112,5 +114,78 @@ describe('PlaylistsPage — free-text dir seam (phlix-ui-pages-044)', () => {
     const w = await mountPage(fakeClient([playlist()]), makeRouter());
     await flushPromises();
     expect(w.findAll('input, textarea')).toHaveLength(0);
+  });
+});
+
+// --- S-ui-pages-12 / phlix-ui-pages-040: subscribe to the profile epoch ---------
+// The list is exactly THIS actor's rows plus shared heritage (server Option-A
+// visibility), so one mounted page must re-read under the new token when a real
+// profile switch bumps the epoch; the load generation guard keeps a slow old-
+// profile response from painting over the new profile's list.
+
+describe('PlaylistsPage — profile-switch reload [S-ui-pages-12]', () => {
+  beforeEach(() => {
+    // Strip any persisted active-profile mirror so store boot adoption starts
+    // from a null scope (a leaked id would make the first test write a real
+    // switch and double the fetch count).
+    localStorage.clear();
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+  });
+
+  it('a profile switch re-reads the list and renders the new profile rows', async () => {
+    let call = 0;
+    const getPlaylists = vi.fn().mockImplementation(() => {
+      call += 1;
+      return Promise.resolve(
+        call === 1
+          ? [playlist({ id: 'a', name: 'P1 List' })]
+          : [playlist({ id: 'b', name: 'P2 List' })],
+      );
+    });
+    const w = await mountPage({ getPlaylists } as unknown as ApiClient, makeRouter());
+    await flushPromises();
+    expect(w.findAll('.playlist-tile__name').map((n) => n.text())).toEqual(['P1 List']);
+
+    const profiles = useProfileStore();
+    // Boot adoption of the server-active row (null → id) never bumps the epoch
+    // (useProfileStore law) — no refetch may fire for it.
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    expect(getPlaylists).toHaveBeenCalledTimes(1);
+    // A real id → different-id switch bumps it.
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    expect(getPlaylists).toHaveBeenCalledTimes(2);
+    expect(w.findAll('.playlist-tile__name').map((n) => n.text())).toEqual(['P2 List']);
+  });
+
+  it('a late old-profile response cannot repaint the list after the switch', async () => {
+    let releaseFirst: (rows: PlaylistSummary[]) => void = () => {};
+    let call = 0;
+    const getPlaylists = vi.fn().mockImplementation(() => {
+      call += 1;
+      if (call === 1) {
+        return new Promise<PlaylistSummary[]>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve([playlist({ id: 'b', name: 'P2 List' })]);
+    });
+    const w = await mountPage({ getPlaylists } as unknown as ApiClient, makeRouter());
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+    expect(getPlaylists).toHaveBeenCalledTimes(2);
+    expect(w.findAll('.playlist-tile__name').map((n) => n.text())).toEqual(['P2 List']);
+
+    // The abandoned first read (old scope) lands late — its writes are inert.
+    releaseFirst([playlist({ id: 'stale', name: 'STALE LIST' })]);
+    await flushPromises();
+    expect(w.findAll('.playlist-tile__name').map((n) => n.text())).toEqual(['P2 List']);
   });
 });

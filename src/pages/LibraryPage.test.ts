@@ -21,6 +21,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
 import MediaCard from '../components/MediaCard.vue';
 import MediaListRow from '../components/MediaListRow.vue';
@@ -1657,5 +1658,50 @@ describe('library load-titles error/title pair (phlix-ui-once-058)', () => {
         `${locale}: library.loadTitlesErrorTitle is a :title-bound value and must stay periodless`,
       ).not.toMatch(/[.!。！？…]$/);
     }
+  });
+});
+
+// --- S-ui-pages-12 / phlix-ui-pages-040: subscribe to the profile epoch ---------
+// The grid rows carry the ACTOR's user_data badges and useMediaStore answers a
+// 60s query-keyed cache, so a profile switch that does not drop that cache
+// re-reads the OLD profile's rows from memory. The page's epoch watcher runs
+// cancelScheduled + clearCache + reload; this pins the observable law.
+
+describe('LibraryPage — profile-switch reload [S-ui-pages-12]', () => {
+  it('re-fetches the grid past the query cache on a real switch and renders new rows', async () => {
+    const p1 = { items: [media({ id: 'a', name: 'P1 Row' })], total: 1 };
+    const p2 = { items: [media({ id: 'b', name: 'P2 Row' })], total: 1 };
+    let mediaCall = 0;
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) return Promise.resolve(jsonResponse({ libraries: LIBS }));
+      if (isRoute(u, MEDIA_PATH)) {
+        mediaCall += 1;
+        return Promise.resolve(jsonResponse(mediaCall === 1 ? p1 : p2));
+      }
+      // facets / index-rail reads: empty payloads keep the page quiet (bucket
+      // counts are library aggregates — the epoch law does not require them).
+      return Promise.resolve(jsonResponse({ buckets: [], facets: {}, items: [], total: 0 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const { w } = await mountAt('lib1');
+    await flushPromises();
+    expect(useMediaStore().items.map((i) => i.name)).toEqual(['P1 Row']);
+    expect(mediaCall).toBe(1);
+
+    const profiles = useProfileStore();
+    // Boot adoption (null → id) never bumps the epoch (useProfileStore law).
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    expect(mediaCall).toBe(1);
+    // A real id → different-id switch bumps it.
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    // Without the clearCache arm the store would answer call 2 from the
+    // retained query cache and the grid would keep painting P1's rows.
+    expect(mediaCall).toBe(2);
+    expect(useMediaStore().items.map((i) => i.name)).toEqual(['P2 Row']);
+    w.unmount();
   });
 });

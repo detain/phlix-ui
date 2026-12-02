@@ -19,11 +19,12 @@
  * toasts this page complements were never cataloged; the ⋯ menu labels now are —
  * see itemActions.* / mediaItemMenu.ts).
  */
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ApiClient, type PlaylistSummary } from '../api/client';
 import { errMessage } from '../api/errors';
 import { useMediaApiBase } from '../composables/useApiBase';
+import { useProfileStore } from '../stores/useProfileStore';
 import { usePageTitle } from '../composables/usePageTitle';
 import Button from '../components/ui/Button.vue';
 import Icon from '../components/Icon.vue';
@@ -36,6 +37,7 @@ const props = defineProps<{
 }>();
 
 const apiBase = useMediaApiBase();
+const profiles = useProfileStore();
 
 /** Same seam + base convention as the sibling member pages (WatchHistoryPage). */
 function getClient(): ApiClient {
@@ -49,18 +51,25 @@ const playlists = ref<PlaylistSummary[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 
+/** S-ui-pages-12 / phlix-ui-pages-040: profile-scope generation — a response
+ *  that lands after a newer load began (or an epoch reload began) is inert. */
+let loadGen = 0;
+
 async function load(): Promise<void> {
+  const myGen = ++loadGen;
   loading.value = true;
   error.value = null;
   try {
+    const list = await getClient().getPlaylists();
+    if (myGen !== loadGen) return;
     // Newest activity first — the server returns repository order.
-    playlists.value = (await getClient().getPlaylists()).sort((a, b) =>
+    playlists.value = list.sort((a, b) =>
       (b.updated_at ?? '').localeCompare(a.updated_at ?? ''),
     );
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load playlists.');
+    if (myGen === loadGen) error.value = errMessage(e, 'Failed to load playlists.');
   } finally {
-    loading.value = false;
+    if (myGen === loadGen) loading.value = false;
   }
 }
 
@@ -75,6 +84,12 @@ function emptyActionTarget(): void {
 }
 
 onMounted(() => void load());
+
+// S-ui-pages-12 / phlix-ui-pages-040: the list is exactly this actor's rows
+// plus shared heritage (server Option-A visibility), so a real profile switch
+// (epoch bumps only on id → different id) must re-read under the new token —
+// otherwise the previous profile's playlists stay painted until a remount.
+watch(() => profiles.epoch, () => void load());
 </script>
 
 <template>

@@ -24,6 +24,7 @@ import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import MediaGrid from '../components/MediaGrid.vue';
 import MediaCard from '../components/MediaCard.vue';
 import MediaListRow from '../components/MediaListRow.vue';
@@ -71,6 +72,7 @@ const userItemData = useUserItemDataStore();
 // Persisted view mode (S67). The FilterBar owns the toggle; this page only
 // reflects the chosen mode onto the single MediaGrid mount (see the template).
 const prefs = usePreferencesStore();
+const profiles = useProfileStore();
 
 /**
  * True while the persisted view mode selects the S68 list renderer / the S69
@@ -307,6 +309,21 @@ onMounted(() => {
 watch(libraryId, scope);
 watch(apiBase, reload);
 watch(() => store.sort, () => { void loadBuckets(); });
+// S-ui-pages-12 / phlix-ui-pages-040: a real profile switch (epoch bumps only
+// on id → different id, per useProfileStore) re-reads the grid under the new
+// token. The store's 60s query cache would otherwise hand the previous
+// profile's rows straight back, so drop it (and any debounced fetch scheduled
+// under the old scope) before the reload. userItemData badges and the media
+// item cache self-invalidate via their own epoch watchers (S82,
+// S-ui-pages-11); bucket counts are library aggregates, safe to serve cached.
+// Named residual: a same-query fetch already in flight is shared by the
+// store's cacheKey dedupe and cannot be aborted from here; permanent fix is
+// profile-scoping the store cache keys via the declared-unused `scopeKey`.
+watch(() => profiles.epoch, () => {
+  store.cancelScheduled();
+  store.clearCache();
+  reload();
+});
 
 onBeforeUnmount(() => {
   // Drop the scope, the top-level restriction, and the filter state so the next

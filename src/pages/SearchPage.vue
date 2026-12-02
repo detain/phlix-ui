@@ -14,6 +14,7 @@ import { onMounted, watch, ref, computed, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import MediaGrid from '../components/MediaGrid.vue';
 import MetadataMatchModal from '../components/MetadataMatchModal.vue';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
@@ -42,6 +43,7 @@ const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const userItemData = useUserItemDataStore();
 const toasts = useToastStore();
 const auth = useAuthStore();
+const profiles = useProfileStore();
 const player = usePlayerStore();
 const { t } = useMessages();
 
@@ -232,6 +234,20 @@ watch(
             // cleared URL (and its finally closed whatever spinner was up).
             // doSearch's empty branch now performs the same reset plus the
             // abort and spinner ownership the inline writes could not express.
+            void doSearch();
+        }
+    },
+);
+
+// S-ui-pages-12 / phlix-ui-pages-040: results carry the actor's favorite/
+// watched badges (item user_data), so a real profile switch (epoch bumps only
+// on id → different id) re-runs the current query under the new token.
+// doSearch supersedes-and-aborts its predecessor first, so an in-flight old-
+// profile response cannot repopulate the grid; an empty query needs nothing.
+watch(
+    () => profiles.epoch,
+    () => {
+        if (query.value.trim() !== '') {
             void doSearch();
         }
     },

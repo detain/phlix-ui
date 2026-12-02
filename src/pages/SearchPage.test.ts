@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
@@ -19,6 +20,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import type { MediaItem } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
 import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
@@ -1080,6 +1082,64 @@ describe('SearchPage — doSearch supersede (phlix-ui-pages-013)', () => {
     settle(pending, 'hello', [media({ id: 'h1', name: 'Hello' })], 1);
     await flushPromises();
     expect(w.findComponent(MediaGrid).exists(), 'stale H never lands behind the cleared URL').toBe(false);
+    w.unmount();
+  });
+});
+
+// --- S-ui-pages-12 / phlix-ui-pages-040: subscribe to the profile epoch ---------
+// Result rows carry the ACTOR's favorite/watched badges (item user_data), so a
+// real profile switch must re-run the current query under the new token.
+// doSearch supersedes-and-aborts its predecessor first, which is also what
+// keeps an in-flight old-profile response from repopulating the grid.
+
+describe('SearchPage — profile-switch re-search [S-ui-pages-12]', () => {
+  it('re-runs the current query on a switch and renders the new profile rows', async () => {
+    let call = 0;
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, SEARCH_PATH)) {
+        call += 1;
+        return Promise.resolve(
+          jsonResponse(
+            call === 1
+              ? { items: [media({ id: 'a', name: 'P1 Match' })], query: 'dune', total: 1 }
+              : { items: [media({ id: 'b', name: 'P2 Match' })], query: 'dune', total: 1 },
+          ),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    const w = await mountAt({ query: { q: 'dune' } });
+    await flushPromises();
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual([
+      'P1 Match',
+    ]);
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1'; // boot adoption — no epoch bump (store law)
+    await nextTick();
+    expect(call).toBe(1);
+    profiles.activeProfileId = 'p2'; // real switch — bumps the epoch
+    await flushPromises();
+
+    expect(call).toBe(2);
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual([
+      'P2 Match',
+    ]);
+    w.unmount();
+  });
+
+  it('an empty prompt state refetches nothing on a switch', async () => {
+    const fn = stubFetch();
+    const w = await mountAt({});
+    await flushPromises();
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+    expect(fn).not.toHaveBeenCalled();
     w.unmount();
   });
 });

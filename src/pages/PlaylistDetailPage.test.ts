@@ -594,3 +594,109 @@ describe('PlaylistDetailPage — profile-scope cache invalidation (pages-002) [S
     w2.unmount();
   });
 });
+
+// --- S-ui-pages-12 / phlix-ui-pages-040: subscribe to the profile epoch ---------
+// Playlists are per-actor (server Option A), and the page used to re-read only
+// on remount or playlistId change. The epoch watcher now reloads ONE mounted
+// page on a real switch; the load generation makes every write of a superseded
+// load — tiles AND bounded enrichments — inert.
+
+describe('PlaylistDetailPage — profile-switch reload [S-ui-pages-12]', () => {
+  beforeEach(() => {
+    // Prior suites persist phlix.active_profile ids to localStorage; the store
+    // boot-adoption (null → id, no epoch bump) would otherwise mount these
+    // tests on a leaked 'p2' scope and turn the first write into a real switch.
+    localStorage.clear();
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    // The enrichment cache is module-level — a previous test's rows would make
+    // these mounts resolve enrichments from cache and starve the wire counts.
+    clearMediaItemCache();
+    useAuthStore().user = { id: 'u1' };
+  });
+
+  it('a mounted page re-reads the collection and re-enriches under the new profile', async () => {
+    const p2detail = {
+      collection: { ...detail.collection, name: 'Second Faves' },
+      items: [
+        { id: 'm3', name: 'Third', type: 'movie' },
+        { id: 'm4', name: 'Fourth', type: 'movie' },
+      ],
+      total: 2,
+    };
+    let detailCall = 0;
+    const client = {
+      ...fakeClient(),
+      getPlaylist: vi.fn().mockImplementation(() => {
+        detailCall += 1;
+        return Promise.resolve(detailCall === 1 ? detail : p2detail);
+      }),
+      get: vi.fn().mockImplementation((url: string) => {
+        const id = String(url).split('/').pop() ?? '';
+        return Promise.resolve({ item: shaped({ id, name: `ENRICH ${id}` }) });
+      }),
+    } as unknown as ApiClient;
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+    expect(w.text()).toContain('Faves');
+    expect(client.getPlaylist).toHaveBeenCalledTimes(1);
+    // m1 + m2 enriched under the first profile (and written to the cache).
+    expect(client.get).toHaveBeenCalledTimes(2);
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1'; // boot adoption — no epoch bump (store law)
+    await nextTick();
+    expect(client.getPlaylist).toHaveBeenCalledTimes(1);
+    profiles.activeProfileId = 'p2'; // real switch — bumps the epoch
+    await flushPromises();
+
+    // The page re-read the collection itself (new-profile rows), and because
+    // the S-ui-pages-11 module watcher cleared the enrichment cache on the
+    // same bump, both new rows re-enriched from the wire.
+    expect(client.getPlaylist).toHaveBeenCalledTimes(2);
+    expect(client.get).toHaveBeenCalledTimes(4);
+    expect(w.text()).toContain('Second Faves');
+    expect(w.text()).toContain('ENRICH m3');
+    expect(w.text()).not.toContain('ENRICH m1');
+    expect(w.text()).not.toContain('Arrival');
+  });
+
+  it('a late old-profile enrichment cannot paint the new profile rows', async () => {
+    let releaseStale: (res: { item: MediaItem }) => void = () => {};
+    let getCall = 0;
+    const client = {
+      ...fakeClient(),
+      get: vi.fn().mockImplementation((url: string) => {
+        getCall += 1;
+        const id = String(url).split('/').pop() ?? '';
+        if (getCall === 1) {
+          // Hold the first load's m1 enrichment across the profile switch.
+          return new Promise<{ item: MediaItem }>((resolve) => {
+            releaseStale = resolve;
+          });
+        }
+        return Promise.resolve({ item: shaped({ id, name: `NEW ${id}` }) });
+      }),
+    } as unknown as ApiClient;
+    const w = await mountPage(client, makeRouter());
+    await flushPromises(); // getCall 1 parked, getCall 2 (m2) landed
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    // The switch reloaded (same rows) and re-enriched m1/m2 under the new load.
+    expect(client.getPlaylist).toHaveBeenCalledTimes(2);
+    expect(getCall).toBe(4);
+    expect(w.text()).toContain('NEW m1');
+
+    // The abandoned first-load response for m1 lands late — the generation
+    // guard drops its write and keeps it out of the cache.
+    releaseStale({ item: shaped({ id: 'm1', name: 'STALE M1' }) });
+    await flushPromises();
+    expect(w.text()).not.toContain('STALE M1');
+    expect(w.text()).toContain('NEW m1');
+  });
+});
