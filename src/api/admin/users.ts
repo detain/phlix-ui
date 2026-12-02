@@ -312,7 +312,7 @@ export const RATING_LABELS: Record<RatingCode, string> = {
 
 /**
  * Mirror of the server's `ContentRating::RANKS` (phlix-server
- * `src/Common/Media/ContentRating.php:49-64`): the LOSSY 0–7 maturity rank the
+ * `src/Media/Library/ContentRating.php:49-63`): the LOSSY 0–7 maturity rank the
  * admin read-back (`hydrateProfile`'s `rating` field) carries. Several codes
  * share a rank (G/TV-Y/TV-G = 0, PG/TV-PG = 2, PG-13/TV-14 = 3, R/TV-MA = 4),
  * which is exactly why the rank can display and write nothing — it exists here

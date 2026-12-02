@@ -438,7 +438,7 @@ describe('AdminUsersApi — profile access schedules', () => {
 
 describe('rating tables — server drift pins (phlix-ui-once-001)', () => {
   // Verbatim re-state of phlix-server AdminProfileController::RATING_MAP
-  // (src/Controllers/Admin/AdminProfileController.php:51-65): write integer →
+  // (src/Server/Http/Controllers/Admin/AdminProfileController.php:51-65): write integer →
   // stored code. If the server ever reorders or retitles this map, the pins
   // below MUST redden and the ui maps get re-derived — never the other way
   // (a silently re-ordered picker stores the wrong cap on every save).
@@ -458,7 +458,7 @@ describe('rating tables — server drift pins (phlix-ui-once-001)', () => {
     12: 'TV-MA',
   };
   // Verbatim re-state of phlix-server ContentRating::RANKS
-  // (src/Common/Media/ContentRating.php:49-64): code → lossy read-back rank
+  // (src/Media/Library/ContentRating.php:49-63): code → lossy read-back rank
   // emitted by UserProfileManager::hydrateProfile() as the `rating` field.
   const SERVER_RANKS: Record<string, number> = {
     G: 0,
