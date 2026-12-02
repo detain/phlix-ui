@@ -64,6 +64,8 @@ export const JA_MESSAGES = {
   },
   errors: {
     network: 'サーバーに接続できませんでした。接続を確認してもう一度お試しください。',
+    timeout: 'リクエストがタイムアウトしました。もう一度お試しください。',
+    requestFailed: 'リクエストに失敗しました。',
   },
   shell: {
     skipToContent: '本文へスキップ',

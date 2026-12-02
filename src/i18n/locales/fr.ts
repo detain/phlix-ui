@@ -67,6 +67,8 @@ export const FR_MESSAGES = {
   },
   errors: {
     network: 'Impossible de joindre le serveur. Vérifiez la connexion et réessayez.',
+    timeout: 'La requête a expiré. Veuillez réessayer.',
+    requestFailed: 'La requête a échoué.',
   },
   shell: {
     skipToContent: 'Aller au contenu',

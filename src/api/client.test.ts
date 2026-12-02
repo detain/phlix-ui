@@ -25,6 +25,7 @@ import * as clientModule from './client';
 import { NetworkError, TimeoutError } from './errors';
 import { ERROR_MESSAGES } from '../i18n/errors';
 import { MemoryTokenStore, makeFetch } from './test/memoryTokenStore';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 // S-ui-once-25: separate declaration (additive-only law) — cookie-custody store
 // for the avatar-verbs refresh-parity pin below.
 import { CookieTokenStore } from './tokenStore';
@@ -565,14 +566,33 @@ describe('ApiClient', () => {
                 tokenStore: new MemoryTokenStore(),
                 fetchImpl: makeFetch([{ status: 500, body: {} }]).fetch,
             });
-            await expect(c2.get('/x')).rejects.toMatchObject({ message: 'Request failed' });
+            await expect(c2.get('/x')).rejects.toMatchObject({
+                message: DEFAULT_MESSAGES.errors.requestFailed,
+            });
         });
 
         it('handles non-JSON (text) error bodies', async () => {
             const { fetch } = makeFetch([{ status: 502, body: 'gateway', json: false }]);
             const client = new ApiClient({ baseUrl: '', tokenStore: new MemoryTokenStore(), fetchImpl: fetch });
 
-            await expect(client.get('/x')).rejects.toMatchObject({ message: 'Request failed', status: 502 });
+            await expect(client.get('/x')).rejects.toMatchObject({
+                message: DEFAULT_MESSAGES.errors.requestFailed,
+                status: 502,
+            });
+        });
+
+        // S-ui-shell-04 (phlix-ui-shell-014): the last-resort label must stay
+        // catalog-routed. The runtime pins above prove the VALUE (an inline
+        // re-copy that drifts reddens them); this scan proves the SOURCE (an
+        // inline re-copy with a byte-identical string reddens it while the
+        // runtime stays green — the two-sided mutation guard).
+        it('extractError routes its generic label through the errors catalog', () => {
+            const source = readFileSync(
+                join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+                'utf8',
+            );
+            expect(source).toContain('return DEFAULT_MESSAGES.errors.requestFailed;');
+            expect(source).not.toMatch(/return 'Request failed[.']/);
         });
 
         // R12-06 — error-envelope split-brain: machine tokens in the `error`

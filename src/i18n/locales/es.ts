@@ -65,6 +65,8 @@ export const ES_MESSAGES = {
   },
   errors: {
     network: 'No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.',
+    timeout: 'La solicitud agotó el tiempo de espera. Inténtalo de nuevo.',
+    requestFailed: 'La solicitud falló.',
   },
   shell: {
     skipToContent: 'Saltar al contenido',

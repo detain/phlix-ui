@@ -8,7 +8,8 @@
 import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 import { ApiClient } from '../api/client';
-import { errMessage } from '../api/errors';
+import { ApiError, NetworkError, TimeoutError, errMessage } from '../api/errors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { useToastStore } from './useToastStore';
 import { useProfileStore } from './useProfileStore';
 import { useMessages } from '../composables/useMessages';
@@ -64,6 +65,26 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
   // seam useAuthStore adopted under M-UI-10 (PhlixAppConfig.messages honored
   // inside an app context, English defaults outside one).
   const { t } = useMessages();
+
+  /**
+   * S-ui-shell-04 (phlix-ui-shell-014): the detail half of a failure toast is
+   * classified, never spliced raw after a localized prefix. Transport failures
+   * (NetworkError/TimeoutError) carry client-authored English defaults on the
+   * thrown object; rendering them verbatim gives mixed-language toasts, so
+   * their copy is re-resolved from the `errors` catalog through t(). The
+   * client's own generic request-failure label (extractError's last resort)
+   * re-localizes the same way. Everything else — a server-supplied ApiError
+   * message, any other Error — stays on the raw errMessage channel: that text
+   * is the server's, and this layer cannot re-author it.
+   */
+  function failureDetail(e: unknown): string {
+    if (e instanceof NetworkError) return t('errors.network');
+    if (e instanceof TimeoutError) return t('errors.timeout');
+    if (e instanceof ApiError && e.message === DEFAULT_MESSAGES.errors.requestFailed) {
+      return t('errors.requestFailed');
+    }
+    return errMessage(e, t('errors.requestFailed'));
+  }
 
   /**
    * Lazily-constructed, long-lived ApiClient — reused across all calls (mirrors
@@ -163,12 +184,12 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       // Roll back to the last value the SERVER confirmed — never this flip's
       // own pre-op snapshot, which overlapping writes can make stale (UI-m48);
       // with no server record yet the snapshot is the best-known fallback.
-      // UI-m49: the action context rides the catalog ('my list' worded, both
-      // arms); the appended error detail stays the raw errMessage channel.
+      // UI-m49 + S-04: both halves of the toast ride the catalog for client-
+      // authored transport failures; server text still arrives raw.
       const truth = serverTruth.get(id);
       setEntry(id, { favorite: truth ? truth.favorite : previous });
       const copy = next ? t('itemActions.favoriteAddError') : t('itemActions.favoriteRemoveError');
-      useToastStore().error(`${copy}: ${errMessage(e)}`);
+      useToastStore().error(`${copy}: ${failureDetail(e)}`);
     }
   }
 
@@ -194,11 +215,11 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       recordServerTruth(id, { watched: next }); // UI-m48
     } catch (e) {
       // UI-m48: roll back to server truth (snapshot fallback when unseen);
-      // UI-m49: catalog copy both arms (see toggleFavorite).
+      // UI-m49 + S-04: catalog copy both arms, transport detail classified.
       const truth = serverTruth.get(id);
       setEntry(id, { watched: truth ? truth.watched : previous });
       const copy = next ? t('itemActions.markWatchedError') : t('itemActions.markUnwatchedError');
-      useToastStore().error(`${copy}: ${errMessage(e)}`);
+      useToastStore().error(`${copy}: ${failureDetail(e)}`);
     }
   }
 
@@ -228,11 +249,11 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
     } catch (e) {
       // Roll back to the last level the SERVER confirmed (UI-m48; the prior
       // level is the fallback only when the server never spoke about the
-      // item). UI-m49: the action context rides the catalog; errMessage
-      // detail stays on the raw channel (INFO-UI-33's own wave).
+      // item). UI-m49 + S-04: the action context and the client-authored
+      // transport detail both ride the catalog; server text stays raw.
       const truth = serverTruth.get(id);
       setEntry(id, { like_level: truth ? truth.like_level : previous });
-      useToastStore().error(`${t('itemActions.ratingSaveError')}: ${errMessage(e)}`);
+      useToastStore().error(`${t('itemActions.ratingSaveError')}: ${failureDetail(e)}`);
     }
   }
 

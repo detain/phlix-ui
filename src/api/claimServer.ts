@@ -6,6 +6,7 @@
  */
 
 import { credentialsPolicy, defaultTokenStore } from './client';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 /**
  * Links ("claims") a media server to the signed-in hub user by posting the
@@ -72,10 +73,14 @@ const KIND_BY_HTTP_STATUS: Record<number, ClaimErrorKind> = {
  * Legacy per-kind English copy (the pre-code UI strings). Kept byte-identical
  * so un-localized consumers see exactly what they saw before the `code` field
  * existed; localizing consumers use `errorCodeMessage(error.code, …)` instead.
+ * The one exception is `network` (S-ui-shell-04 / phlix-ui-shell-014): client-
+ * authored transport copy has no server code to re-localize from, so it is
+ * single-sourced from the localized UI-chrome catalog instead of an inline
+ * English literal — the `kind` stays the consumer's routing key for `t()`.
  */
 const LEGACY_KIND_MESSAGE: Record<ClaimErrorKind, string> = {
   empty: 'Enter the claim code shown on your server.',
-  network: 'Network error — check your connection and try again.',
+  network: DEFAULT_MESSAGES.errors.network,
   unauthorized: 'Your session expired — please sign in again.',
   not_found: 'That claim code was not found. Double-check it and try again.',
   expired: 'That claim code has expired. Generate a new one on your server.',
@@ -126,7 +131,9 @@ export async function claimServer(
       signal,
     });
   } catch {
-    throw new ClaimError('network', 'Network error — check your connection and try again.');
+    // Transport failures carry the catalog-sourced copy (S-ui-shell-04); the
+    // `kind` is what localized consumers route on.
+    throw new ClaimError('network', LEGACY_KIND_MESSAGE.network);
   }
 
   if (res.ok) {

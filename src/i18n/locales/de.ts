@@ -63,6 +63,8 @@ export const DE_MESSAGES = {
   },
   errors: {
     network: 'Der Server konnte nicht erreicht werden. Verbindung prüfen und erneut versuchen.',
+    timeout: 'Die Anfrage hat das Zeitlimit überschritten. Bitte versuche es erneut.',
+    requestFailed: 'Die Anfrage ist fehlgeschlagen.',
   },
   shell: {
     skipToContent: 'Zum Inhalt springen',
