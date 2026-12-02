@@ -189,7 +189,7 @@ function focusTabAt(index: number): void {
 function onTabKeydown(event: KeyboardEvent): void {
   const current = TABS.findIndex((t) => t.id === activeTab.value);
   const options = TABS.map((t) => ({ value: t.id, label: t.label }));
-  let to = -1;
+  let to: number;
   switch (event.key) {
     case 'ArrowRight':
     case 'ArrowDown':
