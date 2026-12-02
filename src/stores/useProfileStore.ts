@@ -211,7 +211,9 @@ export const useProfileStore = defineStore('profile', () => {
   /**
    * The read currently in flight, shared by every caller that arrives before it
    * settles (phlix-ui-shell-046 / S-ui-shell-31 — the themes/libraries join
-   * pattern). Cleared in the flight's `finally`, so the next call starts fresh.
+   * pattern). Cleared in the flight's `finally`, so the next call starts
+   * fresh, and by `reset()`, so a flight from a signed-out session is never
+   * handed to the next one.
    */
   let inflight: Promise<void> | null = null;
 
@@ -440,6 +442,11 @@ export const useProfileStore = defineStore('profile', () => {
   function reset(): void {
     profiles.value = [];
     loading.value = false;
+    // The join slot is the dedup authority now (S-ui-shell-31): it must die at
+    // the logout boundary too, or a read still in flight at sign-out is handed
+    // to the NEXT session's load() — zero requests for the new account and the
+    // stale flight's rows repopulating a freshly reset store.
+    inflight = null;
     loaded.value = false;
     error.value = null;
     switchingId.value = null;

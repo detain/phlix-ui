@@ -196,12 +196,30 @@ describe('useProfileStore', () => {
       const store = useProfileStore();
       const boot = store.load(); // boot read in flight when the mutation lands
       await nextTick();
-      const created = store.createProfile('Newbie'); // POST succeeds, then awaits load(true)
+      // The JOIN moment is the observation point, not a post-hoc rows check:
+      // under the old early-exit createProfile resolved at the `loading`
+      // return while the boot flight's outcome was still unknown, so `created`
+      // was already settled BEFORE the release below. A join cannot settle
+      // until the flight it awaits has written its fresh rows — falsifiable
+      // against the parent commit's load() (red on the settled-flag pin),
+      // and the rows snapshot additionally proves it settles ON fresh rows.
+      let rowsAtCreated: string[] = [];
+      let createdSettledBeforeRelease = false;
+      const created = store.createProfile('Newbie').then((r) => { // POST succeeds, then awaits load(true)
+        createdSettledBeforeRelease = true;
+        rowsAtCreated = store.profiles.map((p) => p.id);
+        return r;
+      });
       await nextTick();
+      // One macrotask turn drains the ENTIRE POST chain under the old shape
+      // (where load(true) early-returns), yet cannot settle a joined promise
+      // parked on the unreleased flight — so the flag below is a deterministic
+      // conviction, not a hop-count race.
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      expect(createdSettledBeforeRelease).toBe(false); // old early-exit: TRUE → red
       release(jsonResponse({ profiles: serverRows })); // boot read answers WITH the created row
       expect(await created).toBe(true);
-      // Old behavior: createProfile resolved at the early-exit while the store
-      // was still the pre-mutation empty list. Join: it settles on fresh rows.
+      expect(rowsAtCreated).toEqual(['p1', 'p3']); // settled on fresh rows, not stale
       expect(store.profiles.map((p) => p.id)).toEqual(['p1', 'p3']);
       await boot;
     });
@@ -578,6 +596,47 @@ describe('useProfileStore', () => {
       expect(store.activeProfileId).toBeNull();
       expect(store.gateOpen).toBe(false);
       expect(localStorage.getItem(activeProfileStorageKey('u1'))).toBeNull();
+    });
+
+    // S-ui-shell-31 r1 fix (MAJOR) — reset() must drop the join slot. `inflight`
+    // is the dedup authority since the cure, so a read still in flight at
+    // sign-out was handed to the NEXT session's load(): zero requests for the
+    // new account, and the stale flight's rows repopulating the fresh store.
+    // The parent commit's old shape (reset cleared `loading`, the then-authority)
+    // passes this vector; the pre-fix cure fails it on the request count.
+    it('a load in flight at sign-out does not swallow the next session’s load', async () => {
+      login('u1');
+      let releaseOld!: (v: Response) => void;
+      const oldRows = [row('pOld', 'Old Account', true)];
+      const newRows = [row('pNew', 'New Account', true)];
+      let listCalls = 0;
+      stub([
+        {
+          match: LIST,
+          handle: () => {
+            listCalls += 1;
+            if (listCalls === 1) return new Promise<Response>((res) => { releaseOld = res; });
+            return jsonResponse({ profiles: newRows });
+          },
+        },
+      ]);
+      const store = useProfileStore();
+      const auth = useAuthStore();
+      const oldFlight = store.load(); // session u1's boot read, held pending…
+      await nextTick();
+      auth.logout(); // …sign-out mid-flight; reset() must drop the slot
+      await nextTick();
+      login('u2');
+      await nextTick();
+      const next = store.load();
+      expect(listCalls).toBe(2); // its OWN request — not the dead session's promise
+      await next;
+      // At the new session's settle moment the stale flight has not even been
+      // answered yet, so these rows can only be the new session's own.
+      expect(store.profiles.map((p) => p.id)).toEqual(['pNew']);
+      expect(store.activeProfileId).toBe('pNew');
+      releaseOld(jsonResponse({ profiles: oldRows })); // drain the stale flight
+      await oldFlight;
     });
   });
 
