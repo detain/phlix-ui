@@ -634,7 +634,7 @@ describe('route gate — admin/transcoding.ts (AdminTranscodingApi)', () => {
         const api = new AdminTranscodingApi(makeClient(server));
         await driveGated(server, 'getAccelerators', () => api.getAccelerators());
         await driveGated(server, 'getToneMapping', () => api.getToneMapping());
-        await driveGated(server, 'setToneMapping', () => api.setToneMapping({ prefer_hdr_output: false, tone_map_mode: 'zscale' }));
+        await driveGated(server, 'setToneMapping', () => api.setToneMapping({ prefer_hdr_output: false, tone_mapping_mode: 'zscale' }));
         expectGateClean(server, EXPECTED, 3);
         // `setPreferredAccelerator` PUTs /api/v1/admin/transcoding/accelerators —
         // a route the server does not register (no setter exists server-side);

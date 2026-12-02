@@ -44,7 +44,6 @@ import { ERROR_MESSAGES } from '../../i18n/errors';
 import { useToastStore } from '../../stores/useToastStore';
 import type { ApiClient } from '../../api/client';
 import type {
-  AcceleratorsResponse,
   HardwareAccelerator,
   ToneMappingSettings,
 } from '../../api/admin/transcoding';
@@ -72,29 +71,34 @@ interface ClientOpts {
 }
 
 function makeClient(opts: ClientOpts = {}) {
-  const data: AcceleratorsResponse = {
+  // FLAT wire bodies — exactly what `AdminTranscodingController` replies at the
+  // ApiClient seam (S-ui-admin-06 / phlix-ui-admin-002): no `{ success, data }`
+  // envelope, snake_case accelerators keys, and the tone GET uses the wire field
+  // `tone_mapping_mode`.
+  const accelWire = {
     accelerators: opts.accelerators ?? [
       accel(),
       accel({ name: 'software', encoders: ['libx264'], isHardware: false }),
     ],
-    ffmpegVersion: opts.ffmpegVersion ?? '6.1.1',
-    preferredAccelerator:
+    auto_detected: true,
+    ffmpeg_version: opts.ffmpegVersion ?? '6.1.1',
+    preferred_accelerator:
       opts.preferredAccelerator === undefined ? 'cuda' : opts.preferredAccelerator,
   };
   const tone: ToneMappingSettings = {
     prefer_hdr_output: false,
-    tone_map_mode: 'none',
+    tone_mapping_mode: 'none',
     ...(opts.tone ?? {}),
   };
 
   const get = vi.fn(async (url: string) => {
     if (url === ACCEL_URL) {
       if (opts.getAccelError) throw opts.getAccelError;
-      return { success: true, data };
+      return accelWire;
     }
     if (url === TONE_URL) {
       if (opts.getToneError) throw opts.getToneError;
-      return { success: true, data: tone };
+      return tone;
     }
     throw new Error(`unexpected GET ${url}`);
   });
@@ -219,7 +223,7 @@ describe('TranscodingSettingsPage — load', () => {
   });
 
   it('hydrates the tone-mapping controls from the tone-mapping GET, not from defaults', async () => {
-    const { client } = makeClient({ tone: { prefer_hdr_output: true, tone_map_mode: 'libplacebo' } });
+    const { client } = makeClient({ tone: { prefer_hdr_output: true, tone_mapping_mode: 'libplacebo' } });
     const w = await mountPage(client);
     expect(w.findComponent(Switch).props('modelValue')).toBe(true);
     expect(w.findComponent(Select).props('modelValue')).toBe('libplacebo');
@@ -290,11 +294,13 @@ describe('TranscodingSettingsPage — load failure', () => {
       if (fail) throw new ApiError('down', 503);
       if (url === ACCEL_URL) {
         return {
-          success: true,
-          data: { accelerators: [accel()], ffmpegVersion: '6.0', preferredAccelerator: 'cuda' },
+          accelerators: [accel()],
+          auto_detected: true,
+          ffmpeg_version: '6.0',
+          preferred_accelerator: 'cuda',
         };
       }
-      return { success: true, data: { prefer_hdr_output: false, tone_map_mode: 'none' } };
+      return { prefer_hdr_output: false, tone_mapping_mode: 'none' };
     });
     const client = { get, put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
 
@@ -392,7 +398,7 @@ describe('TranscodingSettingsPage — save fan-out', () => {
 
     expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([
-      { prefer_hdr_output: true, tone_map_mode: 'none' },
+      { prefer_hdr_output: true, tone_mapping_mode: 'none' },
     ]);
   });
 
@@ -407,7 +413,7 @@ describe('TranscodingSettingsPage — save fan-out', () => {
 
     expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([
-      { prefer_hdr_output: false, tone_map_mode: 'zscale' },
+      { prefer_hdr_output: false, tone_mapping_mode: 'zscale' },
     ]);
   });
 
@@ -431,7 +437,7 @@ describe('TranscodingSettingsPage — save fan-out', () => {
 
     expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([
-      { prefer_hdr_output: true, tone_map_mode: 'libplacebo' },
+      { prefer_hdr_output: true, tone_mapping_mode: 'libplacebo' },
     ]);
   });
 
@@ -537,7 +543,7 @@ describe('TranscodingSettingsPage — save failure', () => {
 
     expect(putsTo(put, ACCEL_URL)).toEqual([]);
     expect(putsTo(put, TONE_URL)).toEqual([
-      { prefer_hdr_output: true, tone_map_mode: 'none' },
+      { prefer_hdr_output: true, tone_mapping_mode: 'none' },
     ]);
     const toasts = useToastStore();
     expect(toasts.toasts.map((t) => t.tone)).toEqual(['success']);
@@ -712,7 +718,7 @@ describe('TranscodingSettingsPage — accelerator save gate (phlix-ui-admin-001)
     await flushPromises();
 
     expect(putsTo(put, TONE_URL)).toEqual([
-      { prefer_hdr_output: true, tone_map_mode: 'libplacebo' },
+      { prefer_hdr_output: true, tone_mapping_mode: 'libplacebo' },
     ]);
     expect(putsTo(put, ACCEL_URL)).toEqual([]);
   });

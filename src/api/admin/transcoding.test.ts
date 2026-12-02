@@ -1,6 +1,13 @@
 /**
  * AdminTranscodingApi tests.
  *
+ * Fixtures carry the server's FLAT wire shape (S-ui-admin-06 / phlix-ui-admin-002):
+ * `AdminTranscodingController` json-encodes `{ accelerators, auto_detected,
+ * ffmpeg_version, preferred_accelerator }` and `{ tone_mapping_mode,
+ * prefer_hdr_output }` directly — there is no `{ success, data }` envelope in
+ * any of these replies. `transcoding.fixtures.test.ts` pins these bytes against
+ * the server sources; this file pins the reader/writer behavior over them.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
@@ -21,20 +28,18 @@ describe('AdminTranscodingApi', () => {
   }
 
   describe('getAccelerators', () => {
-    it('GETs /api/v1/admin/transcoding/accelerators and returns AcceleratorsResponse', async () => {
+    it('GETs the flat accelerators body and normalizes it into AcceleratorsResponse', async () => {
       const { fetch, calls } = makeFetch([
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              accelerators: [
-                { name: 'cuda', encoders: ['h264_nvenc', 'hevc_nvenc'], isHardware: true },
-                { name: 'qsv', encoders: ['h264_qsv', 'hevc_qsv'], isHardware: true },
-              ],
-              ffmpegVersion: '6.0',
-              preferredAccelerator: 'cuda',
-            },
+            accelerators: [
+              { name: 'cuda', encoders: ['h264_nvenc', 'hevc_nvenc'], isHardware: true },
+              { name: 'qsv', encoders: ['h264_qsv', 'hevc_qsv'], isHardware: true },
+            ],
+            auto_detected: true,
+            ffmpeg_version: '6.0',
+            preferred_accelerator: 'cuda',
           },
         },
       ]);
@@ -51,17 +56,15 @@ describe('AdminTranscodingApi', () => {
       expect(response.preferredAccelerator).toBe('cuda');
     });
 
-    it('handles null preferredAccelerator', async () => {
+    it('handles null preferred_accelerator (the server sends null when none is set)', async () => {
       const { fetch } = makeFetch([
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              accelerators: [{ name: 'cpu', encoders: ['libx264'], isHardware: false }],
-              ffmpegVersion: '5.0',
-              preferredAccelerator: null,
-            },
+            accelerators: [{ name: 'cpu', encoders: ['libx264'], isHardware: false }],
+            auto_detected: true,
+            ffmpeg_version: '5.0',
+            preferred_accelerator: null,
           },
         },
       ]);
@@ -74,7 +77,7 @@ describe('AdminTranscodingApi', () => {
 
     it('handles missing accelerators array gracefully', async () => {
       const { fetch } = makeFetch([
-        { status: 200, body: { success: true, data: { ffmpegVersion: '6.0' } } },
+        { status: 200, body: { auto_detected: true, ffmpeg_version: '6.0' } },
       ]);
       const api = makeTestClient(fetch);
 
@@ -86,13 +89,25 @@ describe('AdminTranscodingApi', () => {
 
     it('handles non-array accelerators payload gracefully', async () => {
       const { fetch } = makeFetch([
-        { status: 200, body: { success: true, data: { accelerators: 'not-an-array', ffmpegVersion: '6.0' } } },
+        { status: 200, body: { accelerators: 'not-an-array', ffmpeg_version: '6.0' } },
       ]);
       const api = makeTestClient(fetch);
 
       const response = await api.getAccelerators();
 
       expect(response.accelerators).toEqual([]);
+    });
+
+    it('normalizes a missing or non-string ffmpeg_version to the empty string', async () => {
+      const missing = makeTestClient(
+        makeFetch([{ status: 200, body: { accelerators: [] } }]).fetch,
+      );
+      expect((await missing.getAccelerators()).ffmpegVersion).toBe('');
+
+      const numeric = makeTestClient(
+        makeFetch([{ status: 200, body: { ffmpeg_version: 8 } }]).fetch,
+      );
+      expect((await numeric.getAccelerators()).ffmpegVersion).toBe('');
     });
   });
 
@@ -119,16 +134,13 @@ describe('AdminTranscodingApi', () => {
   });
 
   describe('getToneMapping', () => {
-    it('GETs /api/v1/admin/transcoding/tone-mapping and returns ToneMappingSettings', async () => {
+    it('GETs the flat tone-mapping body and returns ToneMappingSettings', async () => {
       const { fetch, calls } = makeFetch([
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              prefer_hdr_output: true,
-              tone_map_mode: 'zscale',
-            },
+            prefer_hdr_output: true,
+            tone_mapping_mode: 'zscale',
           },
         },
       ]);
@@ -139,19 +151,16 @@ describe('AdminTranscodingApi', () => {
       expect(calls[0]!.url).toBe('https://hub.example.com/api/v1/admin/transcoding/tone-mapping');
       expect(calls[0]!.init!.method).toBe('GET');
       expect(settings.prefer_hdr_output).toBe(true);
-      expect(settings.tone_map_mode).toBe('zscale');
+      expect(settings.tone_mapping_mode).toBe('zscale');
     });
 
-    it('handles tone_map_mode=libplacebo', async () => {
+    it('handles tone_mapping_mode=libplacebo', async () => {
       const { fetch } = makeFetch([
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              prefer_hdr_output: false,
-              tone_map_mode: 'libplacebo',
-            },
+            prefer_hdr_output: false,
+            tone_mapping_mode: 'libplacebo',
           },
         },
       ]);
@@ -159,19 +168,16 @@ describe('AdminTranscodingApi', () => {
 
       const settings = await api.getToneMapping();
 
-      expect(settings.tone_map_mode).toBe('libplacebo');
+      expect(settings.tone_mapping_mode).toBe('libplacebo');
     });
 
-    it('degrades invalid tone_map_mode to none (whitelist-then-cast, S-ui-admin-05)', async () => {
+    it('degrades invalid tone_mapping_mode to none (whitelist-then-cast, S-ui-admin-05)', async () => {
       const { fetch } = makeFetch([
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              prefer_hdr_output: false,
-              tone_map_mode: 'invalid_mode',
-            },
+            prefer_hdr_output: false,
+            tone_mapping_mode: 'invalid_mode',
           },
         },
       ]);
@@ -182,7 +188,7 @@ describe('AdminTranscodingApi', () => {
       // Inverted by S-ui-admin-05 (phlix-ui-admin-013): the old body pinned the
       // defect — a bare `as` cast handed any string through typed as the union.
       // A non-member now degrades to 'none', the same posture as a missing one.
-      expect(settings.tone_map_mode).toBe('none');
+      expect(settings.tone_mapping_mode).toBe('none');
     });
 
     it('handles prefer_hdr_output as non-boolean truthy value', async () => {
@@ -190,11 +196,8 @@ describe('AdminTranscodingApi', () => {
         {
           status: 200,
           body: {
-            success: true,
-            data: {
-              prefer_hdr_output: 'yes' as unknown as boolean,
-              tone_map_mode: 'none',
-            },
+            prefer_hdr_output: 'yes' as unknown as boolean,
+            tone_mapping_mode: 'none',
           },
         },
       ]);
@@ -207,7 +210,7 @@ describe('AdminTranscodingApi', () => {
 
     it('defaults to prefer_hdr_output=false when missing', async () => {
       const { fetch } = makeFetch([
-        { status: 200, body: { success: true, data: { tone_map_mode: 'none' } } },
+        { status: 200, body: { tone_mapping_mode: 'none' } },
       ]);
       const api = makeTestClient(fetch);
 
@@ -216,45 +219,45 @@ describe('AdminTranscodingApi', () => {
       expect(settings.prefer_hdr_output).toBe(false);
     });
 
-    it('defaults to tone_map_mode=none when missing', async () => {
+    it('defaults to tone_mapping_mode=none when missing', async () => {
       const { fetch } = makeFetch([
-        { status: 200, body: { success: true, data: { prefer_hdr_output: true } } },
+        { status: 200, body: { prefer_hdr_output: true } },
       ]);
       const api = makeTestClient(fetch);
 
       const settings = await api.getToneMapping();
 
-      expect(settings.tone_map_mode).toBe('none');
+      expect(settings.tone_mapping_mode).toBe('none');
     });
 
-    it('degrades a non-string tone_map_mode (e.g. a number) to none', async () => {
+    it('degrades a non-string tone_mapping_mode (e.g. a number) to none', async () => {
       // phlix-ui-admin-013: the old `as …?? 'none'` chain only caught nullish
       // values — 7 is neither null nor undefined, so it was cast into the union.
       const { fetch } = makeFetch([
         {
           status: 200,
-          body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: 7 } },
+          body: { prefer_hdr_output: false, tone_mapping_mode: 7 },
         },
       ]);
       const api = makeTestClient(fetch);
 
       const settings = await api.getToneMapping();
 
-      expect(settings.tone_map_mode).toBe('none');
+      expect(settings.tone_mapping_mode).toBe('none');
     });
 
     it('degrades a case-mismatched mode string to none (whitelist is exact)', async () => {
       const { fetch } = makeFetch([
         {
           status: 200,
-          body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: 'ZSCALE' } },
+          body: { prefer_hdr_output: false, tone_mapping_mode: 'ZSCALE' },
         },
       ]);
       const api = makeTestClient(fetch);
 
       const settings = await api.getToneMapping();
 
-      expect(settings.tone_map_mode).toBe('none');
+      expect(settings.tone_mapping_mode).toBe('none');
     });
 
     it('keeps recognised members verbatim (happy path unchanged by the whitelist)', async () => {
@@ -262,14 +265,14 @@ describe('AdminTranscodingApi', () => {
         const { fetch } = makeFetch([
           {
             status: 200,
-            body: { success: true, data: { prefer_hdr_output: false, tone_map_mode: mode } },
+            body: { prefer_hdr_output: false, tone_mapping_mode: mode },
           },
         ]);
         const api = makeTestClient(fetch);
 
         const settings = await api.getToneMapping();
 
-        expect(settings.tone_map_mode).toBe(mode);
+        expect(settings.tone_mapping_mode).toBe(mode);
       }
     });
   });
@@ -279,28 +282,42 @@ describe('AdminTranscodingApi', () => {
       const { fetch, calls } = makeFetch([{ status: 200, body: { success: true, message: 'Updated' } }]);
       const api = makeTestClient(fetch);
 
-      await api.setToneMapping({ prefer_hdr_output: true, tone_map_mode: 'zscale' });
+      await api.setToneMapping({ prefer_hdr_output: true, tone_mapping_mode: 'zscale' });
 
       expect(calls[0]!.url).toBe('https://hub.example.com/api/v1/admin/transcoding/tone-mapping');
       expect(calls[0]!.init!.method).toBe('PUT');
-      expect(calls[0]!.init!.body).toBe(JSON.stringify({ prefer_hdr_output: true, tone_map_mode: 'zscale' }));
+      expect(calls[0]!.init!.body).toBe(JSON.stringify({ prefer_hdr_output: true, tone_mapping_mode: 'zscale' }));
     });
 
-    it('sends tone_map_mode=libplacebo correctly', async () => {
+    it('sends tone_mapping_mode=libplacebo correctly', async () => {
       const { fetch, calls } = makeFetch([{ status: 200, body: { success: true, message: 'Done' } }]);
       const api = makeTestClient(fetch);
 
-      await api.setToneMapping({ prefer_hdr_output: false, tone_map_mode: 'libplacebo' });
+      await api.setToneMapping({ prefer_hdr_output: false, tone_mapping_mode: 'libplacebo' });
 
       const body = JSON.parse(calls[0]!.init!.body as string);
-      expect(body.tone_map_mode).toBe('libplacebo');
+      expect(body.tone_mapping_mode).toBe('libplacebo');
+    });
+
+    it('PUTs exactly the key set the server reads — never the retired tone_map_mode alias', async () => {
+      // phlix-ui-admin-002 (c): the defect PUT `tone_map_mode`, which
+      // AdminTranscodingController never reads, so the admin's mode choice was
+      // discarded behind a 200. The body's keys must mirror the server's
+      // `$body['tone_mapping_mode']` / `$body['prefer_hdr_output']` reads exactly.
+      const { fetch, calls } = makeFetch([{ status: 200, body: { success: true, message: 'Updated' } }]);
+      const api = makeTestClient(fetch);
+
+      await api.setToneMapping({ prefer_hdr_output: true, tone_mapping_mode: 'none' });
+
+      const body = JSON.parse(calls[0]!.init!.body as string);
+      expect(Object.keys(body).sort()).toEqual(['prefer_hdr_output', 'tone_mapping_mode']);
     });
 
     it('does not return anything (void)', async () => {
       const { fetch } = makeFetch([{ status: 200, body: { success: true, message: 'Done' } }]);
       const api = makeTestClient(fetch);
 
-      const result = await api.setToneMapping({ prefer_hdr_output: true, tone_map_mode: 'none' });
+      const result = await api.setToneMapping({ prefer_hdr_output: true, tone_mapping_mode: 'none' });
 
       expect(result).toBeUndefined();
     });

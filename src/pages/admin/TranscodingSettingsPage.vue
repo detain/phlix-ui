@@ -74,7 +74,7 @@ const accelerators = ref<HardwareAccelerator[]>([]);
 const ffmpegVersion = ref<string>('');
 const preferredAccelerator = ref<string | null>(null);
 const preferHdrOutput = ref(false);
-const toneMapMode = ref<ToneMappingSettings['tone_map_mode']>('none');
+const toneMapMode = ref<ToneMappingSettings['tone_mapping_mode']>('none');
 
 const loading = ref(true);
 const submitting = ref(false);
@@ -83,7 +83,7 @@ const error = ref<string | null>(null);
 // ── Dirty tracking ──────────────────────────────────────────────────────────────
 const originalPreferred = ref<string | null>(null);
 const originalPreferHdr = ref(false);
-const originalToneMapMode = ref<ToneMappingSettings['tone_map_mode']>('none');
+const originalToneMapMode = ref<ToneMappingSettings['tone_mapping_mode']>('none');
 
 const isAcceleratorDirty = computed(
   () => preferredAccelerator.value !== originalPreferred.value,
@@ -97,7 +97,7 @@ const hasAnyChanges = computed(
 function syncOriginals(
   accel: string | null,
   hdr: boolean,
-  toneMap: ToneMappingSettings['tone_map_mode'],
+  toneMap: ToneMappingSettings['tone_mapping_mode'],
 ): void {
   originalPreferred.value = accel;
   originalPreferHdr.value = hdr;
@@ -117,11 +117,11 @@ async function loadData(): Promise<void> {
     ffmpegVersion.value = accelData.ffmpegVersion;
     preferredAccelerator.value = accelData.preferredAccelerator;
     preferHdrOutput.value = toneData.prefer_hdr_output;
-    toneMapMode.value = toneData.tone_map_mode;
+    toneMapMode.value = toneData.tone_mapping_mode;
     syncOriginals(
       accelData.preferredAccelerator,
       toneData.prefer_hdr_output,
-      toneData.tone_map_mode,
+      toneData.tone_mapping_mode,
     );
   } catch (e) {
     error.value = wireErrorLine(e, 'Failed to load transcoding settings.', config?.locale);
@@ -142,7 +142,7 @@ async function handleSubmit(): Promise<void> {
     if (isHdrDirty.value || isToneMapDirty.value) {
       await api.setToneMapping({
         prefer_hdr_output: preferHdrOutput.value,
-        tone_map_mode: toneMapMode.value,
+        tone_mapping_mode: toneMapMode.value,
       });
     }
     toasts.success('Transcoding settings saved.');
@@ -271,7 +271,7 @@ onMounted(loadData);
               :model-value="toneMapMode"
               :options="TONE_MAP_OPTIONS"
               :label="t('admin.transcoding.toneMapMode')"
-              @update:model-value="(v) => { toneMapMode = v as ToneMappingSettings['tone_map_mode']; }"
+              @update:model-value="(v) => { toneMapMode = v as ToneMappingSettings['tone_mapping_mode']; }"
             />
           </div>
         </fieldset>

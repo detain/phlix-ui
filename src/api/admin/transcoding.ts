@@ -9,6 +9,8 @@ import type { ApiClient } from '../client';
 
 /**
  * A hardware accelerator as detected by the server's FFmpeg probe.
+ * Item keys arrive camelCase straight from `HardwareAccelerator::toArray()`
+ * (`{ name, encoders, isHardware }`), so wire and type already agree here.
  */
 export interface HardwareAccelerator {
   /** Display name, e.g. `cuda`, `qsv`, `videotoolbox`, `amf`. */
@@ -19,7 +21,11 @@ export interface HardwareAccelerator {
   isHardware: boolean;
 }
 
-/** Response shape from `GET /api/v1/admin/transcoding/accelerators`. */
+/**
+ * Normalized client-side view of the accelerators probe. The snake_case wire
+ * names (`ffmpeg_version`, `preferred_accelerator`) are translated here once;
+ * consumers never touch the raw body (S-ui-admin-06 / phlix-ui-admin-002).
+ */
 export interface AcceleratorsResponse {
   accelerators: HardwareAccelerator[];
   ffmpegVersion: string;
@@ -27,36 +33,61 @@ export interface AcceleratorsResponse {
   preferredAccelerator: string | null;
 }
 
-/** Body accepted by `PUT /api/v1/admin/transcoding/accelerators`. */
+/** Body accepted by `PUT /api/v1/admin/transcoding/accelerators` (UNROUTED, W18). */
 export interface SetPreferredAcceleratorInput {
   name: string;
 }
 
-/** Body accepted by `PUT /api/v1/admin/transcoding/tone-mapping`. */
+/**
+ * Tone-mapping settings — the PUT body of `/api/v1/admin/transcoding/tone-mapping`
+ * AND the normalized GET result. Field names are the server's wire keys verbatim
+ * (`tone_mapping_mode`, `prefer_hdr_output`), so a settings object can never carry
+ * a key the server's `$body[...]` reads would silently ignore — the retired
+ * `tone_map_mode` alias was exactly that defect (S-ui-admin-06).
+ */
 export interface ToneMappingSettings {
   /** Whether to prefer HDR output when available. */
   prefer_hdr_output: boolean;
   /** Tone-mapping mode: `none`, `zscale`, or `libplacebo`. */
-  tone_map_mode: 'none' | 'zscale' | 'libplacebo';
+  tone_mapping_mode: 'none' | 'zscale' | 'libplacebo';
 }
 
 /**
- * The wire vocabulary of `tone_map_mode`, tied to the {@link ToneMappingSettings}
+ * The wire vocabulary of `tone_mapping_mode`, tied to the {@link ToneMappingSettings}
  * union by exhaustive `Record` — adding a union member without a key here is a
  * compile error, so the whitelist can never silently lag the type (S-ui-admin-05).
- * The three literals mirror the server's documented modes: the
+ * The three literals mirror the server's `in_array($mode, ['none', 'zscale',
+ * 'libplacebo'], true)` validation in `AdminTranscodingController`, the
  * `'none', 'zscale', 'libplacebo'` vocabulary in `src/Config/HwAccelConfig.php`
  * and the `zscale` / `libplacebo` match arms in
  * `src/Media/Transcoding/FfmpegRunner.php`.
  */
-const TONE_MAP_MODE_MEMBERS: Record<ToneMappingSettings['tone_map_mode'], true> = {
+const TONE_MAP_MODE_MEMBERS: Record<ToneMappingSettings['tone_mapping_mode'], true> = {
   none: true,
   zscale: true,
   libplacebo: true,
 };
 
-function isToneMapMode(value: unknown): value is ToneMappingSettings['tone_map_mode'] {
+function isToneMapMode(value: unknown): value is ToneMappingSettings['tone_mapping_mode'] {
   return typeof value === 'string' && Object.hasOwn(TONE_MAP_MODE_MEMBERS, value);
+}
+
+/**
+ * The FLAT body `GET /api/v1/admin/transcoding/accelerators` replies with.
+ * Declared `unknown`-valued on purpose: every field is parsed at this boundary,
+ * never trusted (graceful-normalizer posture unchanged from the pre-fix reader).
+ */
+interface WireAcceleratorsResponse {
+  accelerators?: unknown;
+  auto_detected?: unknown;
+  ffmpeg_version?: unknown;
+  preferred_accelerator?: unknown;
+}
+
+/** The FLAT body `GET /api/v1/admin/transcoding/tone-mapping` replies with. */
+interface WireToneMappingResponse {
+  tone_mapping_mode?: unknown;
+  prefer_hdr_output?: unknown;
 }
 
 /**
@@ -64,39 +95,44 @@ function isToneMapMode(value: unknown): value is ToneMappingSettings['tone_map_m
  * (`/api/v1/admin/transcoding/*`), covering hardware accelerator detection and
  * HDR tone-mapping configuration.
  *
- * Contract (traced from P6-S1 / P6-S2):
- *  - `getAccelerators()` replies
- *    `{ success, data: { accelerators, ffmpegVersion, preferredAccelerator } }`
+ * Contract (traced from the server and corrected by S-ui-admin-06 /
+ * phlix-ui-admin-002 — `Response::json()` encodes these bodies verbatim, there is
+ * NO `{ success, data }` envelope on any of them):
+ *  - `getAccelerators()` reads the FLAT body
+ *    `{ accelerators, auto_detected, ffmpeg_version, preferred_accelerator }`
+ *    (items are `HardwareAccelerator::toArray()`) and normalizes the snake_case
+ *    wire keys into {@link AcceleratorsResponse}; `auto_detected` is not consumed.
  *  - `setPreferredAccelerator()` is UNROUTED (W18): the server registers only GET
  *    at `/api/v1/admin/transcoding/accelerators` — the PUT half of the P6 design
  *    was never wired server-side, and no ui caller issues it any more (the page
  *    renders the selection read-only per phlix-ui-admin-001). Kept exported for
  *    the eventual W18 route; before rewiring, re-verify `isRegisteredRoute('PUT',
  *    …)` and the UNSERVED_URLS partition in `src/api/test/routeGate.admin.test.ts`.
- *  - `getToneMapping()` replies `{ success, data: ToneMappingSettings }`
- *  - `setToneMapping()` posts `ToneMappingSettings` and replies `{ success, message }`
+ *  - `getToneMapping()` reads the FLAT body `{ tone_mapping_mode,
+ *    prefer_hdr_output }` (server default mode `zscale`) and whitelists the
+ *    mode into the union, degrading anything else to `none` (S-ui-admin-05).
+ *  - `setToneMapping()` PUTs {@link ToneMappingSettings}, whose keys are the
+ *    server's `$body['tone_mapping_mode']` / `$body['prefer_hdr_output']` reads
+ *    verbatim.
  */
 export class AdminTranscodingApi {
   constructor(private readonly client: ApiClient) {}
 
   /**
-   * `GET /api/v1/admin/transcoding/accelerators` → unwraps `{ data }`.
+   * `GET /api/v1/admin/transcoding/accelerators` → flat body normalized into
+   * {@link AcceleratorsResponse}.
    */
   async getAccelerators(): Promise<AcceleratorsResponse> {
-    const response = await this.client.get<{
-      success: boolean;
-      data: Partial<AcceleratorsResponse>;
-    }>('/api/v1/admin/transcoding/accelerators');
+    const body = await this.client.get<WireAcceleratorsResponse>(
+      '/api/v1/admin/transcoding/accelerators',
+    );
+    const rawAccelerators = body?.accelerators;
+    const rawVersion = body?.ffmpeg_version;
+    const rawPreferred = body?.preferred_accelerator;
     return {
-      accelerators: Array.isArray(response.data?.accelerators)
-        ? response.data.accelerators
-        : [],
-      ffmpegVersion:
-        typeof response.data?.ffmpegVersion === 'string'
-          ? response.data.ffmpegVersion
-          : '',
-      preferredAccelerator:
-        response.data?.preferredAccelerator ?? null,
+      accelerators: Array.isArray(rawAccelerators) ? rawAccelerators : [],
+      ffmpegVersion: typeof rawVersion === 'string' ? rawVersion : '',
+      preferredAccelerator: typeof rawPreferred === 'string' ? rawPreferred : null,
     };
   }
 
@@ -114,23 +150,23 @@ export class AdminTranscodingApi {
   }
 
   /**
-   * `GET /api/v1/admin/transcoding/tone-mapping` → unwraps `{ data }`.
+   * `GET /api/v1/admin/transcoding/tone-mapping` → flat body normalized into
+   * {@link ToneMappingSettings}.
    */
   async getToneMapping(): Promise<ToneMappingSettings> {
-    const response = await this.client.get<{
-      success: boolean;
-      data: Partial<ToneMappingSettings>;
-    }>('/api/v1/admin/transcoding/tone-mapping');
-    const mode = response.data?.tone_map_mode;
+    const body = await this.client.get<WireToneMappingResponse>(
+      '/api/v1/admin/transcoding/tone-mapping',
+    );
+    const mode = body?.tone_mapping_mode;
     return {
-      prefer_hdr_output:
-        response.data?.prefer_hdr_output === true,
-      tone_map_mode: isToneMapMode(mode) ? mode : 'none',
+      prefer_hdr_output: body?.prefer_hdr_output === true,
+      tone_mapping_mode: isToneMapMode(mode) ? mode : 'none',
     };
   }
 
   /**
    * `PUT /api/v1/admin/transcoding/tone-mapping` → `{ success, message }`.
+   * The settings object travels verbatim — its keys are the wire keys.
    */
   async setToneMapping(settings: ToneMappingSettings): Promise<void> {
     await this.client.put<{ success: boolean; message: string }>(
