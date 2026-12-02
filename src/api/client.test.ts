@@ -2341,3 +2341,156 @@ describe('ApiClient upload/delete guard parity (S-ui-shell-12)', () => {
         }
     });
 });
+
+// ── S-ui-shell-13 (phlix-ui-shell-034 / 035 / 040) ───────────────────────────
+// The 401→refresh→retry ladder under per-leg discipline:
+//  034 — each leg of the ladder gets its OWN deadline; a slow refresh must
+//        not eat the retry leg's budget (pre-fix the single shared timer made
+//        a healthy retry abort instantly and the caller saw a TimeoutError
+//        for a FAST endpoint);
+//  035 — a transient refresh failure (429/5xx) keeps the session: the hub
+//        sneezing is not a verdict, the tokens survive and no
+//        phlix:auth-expired fires (fetchUser doctrine, mirrored on the
+//        refresh leg);
+//  040 — an anonymous 401 (no session artifact at all) skips the ceremony:
+//        no refresh POST that is certain to fail, no spurious expiry event
+//        for a visitor who never had a session — the original ApiError just
+//        throws.
+// Every conviction below is red-first at c3e81f58-era client.ts.
+describe('ApiClient 401-refresh ladder per-leg discipline (S-ui-shell-13)', () => {
+    function respond(status: number, body: unknown): Response {
+        return {
+            ok: status >= 200 && status < 300,
+            status,
+            headers: new Headers({ 'content-type': 'application/json' }),
+            json: () => Promise.resolve(body),
+            text: () => Promise.resolve(JSON.stringify(body)),
+        } as unknown as Response;
+    }
+
+    function abortableDelay(ms: number, signal: AbortSignal | null | undefined, value: Response): Promise<Response> {
+        return new Promise<Response>((resolve, reject) => {
+            const timer = setTimeout(() => resolve(value), ms);
+            signal?.addEventListener('abort', () => {
+                clearTimeout(timer);
+                reject(new DOMException('Aborted', 'AbortError'));
+            });
+        });
+    }
+
+    it('034 a 90ms refresh inside a 100ms budget still leaves the retry leg its full window', async () => {
+        vi.useFakeTimers();
+        try {
+            const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r' });
+            const calls: { url: string; init: RequestInit }[] = [];
+            let protectedHits = 0;
+            const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
+                calls.push({ url, init: init ?? {} });
+                if (url.endsWith('/api/v1/auth/refresh')) {
+                    // The refresh spends 90 of the 100ms per-leg deadline.
+                    return abortableDelay(90, init?.signal, respond(200, { access_token: 'new' }));
+                }
+                protectedHits += 1;
+                if (protectedHits === 1) {
+                    return Promise.resolve(respond(401, { error: 'expired' }));
+                }
+                // The retry itself takes 50ms (global t=140). Under the single
+                // shared timer the outer deadline fired at t=100, aborted the
+                // in-flight retry and the caller saw TimeoutError — the 034
+                // ambiguity this commit removes.
+                return abortableDelay(50, init?.signal, respond(200, { ok: true }));
+            }) as unknown as typeof fetch;
+            const client = new ApiClient({
+                baseUrl: 'https://h',
+                tokenStore: tokens,
+                fetchImpl,
+                timeoutMs: 100,
+            });
+
+            const pending = client.get<{ ok: boolean }>('/api/v1/media');
+            await vi.advanceTimersByTimeAsync(200);
+
+            await expect(pending).resolves.toEqual({ ok: true });
+            expect(calls.map((c) => c.url)).toEqual([
+                'https://h/api/v1/media',
+                'https://h/api/v1/auth/refresh',
+                'https://h/api/v1/media',
+            ]);
+            const retryHeaders = (calls[2]!.init.headers ?? {}) as Record<string, string>;
+            expect(retryHeaders['Authorization']).toBe('Bearer new');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('035 a 5xx refresh failure KEEPS the session: no expiry, no event, caller faces the original 401', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r' });
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 503, body: { error: 'maintenance' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+        let expiredEvents = 0;
+        const onExpire = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpire);
+        try {
+            await expect(client.get('/api/v1/media')).rejects.toMatchObject({ status: 401 });
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpire);
+        }
+        expect(calls).toHaveLength(2);
+        expect(tokens.getAccessToken()).toBe('old');
+        expect(tokens.getRefreshToken()).toBe('r');
+        expect(expiredEvents).toBe(0);
+    });
+
+    it('035 a 429 on the refresh leg is rate-limit, not session death (same keep-session law)', async () => {
+        const tokens = new MemoryTokenStore({ access: 'old', refresh: 'r' });
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'expired' } },
+            { status: 429, body: { error: 'slow down' } },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+        let expiredEvents = 0;
+        const onExpire = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpire);
+        try {
+            await expect(client.get('/api/v1/media')).rejects.toMatchObject({ status: 401 });
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpire);
+        }
+        expect(calls).toHaveLength(2);
+        expect(tokens.getAccessToken()).toBe('old');
+        expect(tokens.getRefreshToken()).toBe('r');
+        expect(expiredEvents).toBe(0);
+    });
+
+    it('040 an anonymous bearer 401 skips the ceremony: no event, no clear, original 401 thrown', async () => {
+        // Zero artifacts in the store. Pre-fix the no-refresh-token arm of
+        // performBearerRefresh still ran (via refreshToken) and its
+        // expireSession() dispatched phlix:auth-expired for a visitor who
+        // never had a session. The request()-level guard now short-circuits
+        // the whole ladder; direct refreshToken() semantics are unchanged
+        // (M-UI-26 pins below stay green).
+        const tokens = new MemoryTokenStore();
+        const { fetch, calls } = makeFetch([{ status: 401, body: { error: 'nope' } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+        let expiredEvents = 0;
+        const onExpire = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpire);
+        try {
+            await expect(client.get('/api/v1/media')).rejects.toMatchObject({ status: 401 });
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpire);
+        }
+        expect(calls).toHaveLength(1);
+        expect(expiredEvents).toBe(0);
+        expect(tokens.getAccessToken()).toBeNull();
+    });
+});

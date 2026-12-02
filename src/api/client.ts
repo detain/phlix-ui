@@ -729,12 +729,40 @@ export type CookieSessionVerdict = 'session' | 'none' | 'unreachable';
 const cookieProbeByTarget = new Map<string, Promise<CookieSessionVerdict>>();
 
 /**
+ * Targets whose boot probe answered a CONCLUSIVE `'none'` (phlix-ui-shell-040):
+ * session-ABSENCE evidence feeding the 401-ladder guard in
+ * {@link ApiClient.request}. A `'none'` verdict is recorded when the probe
+ * settles; a `'session'` verdict, a 200 on the probe target itself (the
+ * login→fetchUser path), a successful cookie rotation, and
+ * {@link resetCookieSessionProbe} (login/logout doctrine + test pristine) all
+ * erase it. An unprobed target is NOT absence evidence — the ladder still
+ * runs for a cookie boot that 401s before any probe (R1 law).
+ */
+const cookieProbeNoneTargets = new Set<string>();
+
+/**
  * Drop the cookie-boot probe memo. Login/logout transitions flip the answer
  * server-side (the cookie is minted/revoked), so a boot after either must ask
- * again; tests use it to restore pristine module state.
+ * again — and the conclusive-`'none'` evidence keyed to the memo (phlix-ui-
+ * shell-040) is dropped with it. Tests use it to restore pristine module state.
  */
 export function resetCookieSessionProbe(): void {
     cookieProbeByTarget.clear();
+    cookieProbeNoneTargets.clear();
+}
+
+/**
+ * Is a failed refresh answer NOT a verdict about the session (phlix-ui-shell-
+ * 035)? 429 says the server is alive and throttling; 5xx says the hub sneezed.
+ * Neither proves the credential dead, so the fetchUser doctrine — "unreachable
+ * is not a verdict" — governs the refresh leg too: the session SURVIVES,
+ * {@link ApiClient.refreshToken} answers false, the caller's original 401
+ * surfaces, and the next 401 retries the ladder naturally. Determinative
+ * death stays 4xx-shaped (400/401/403 and friends): the server answered and
+ * rejected the credential itself.
+ */
+function isTransientRefreshFailure(status: number): boolean {
+    return status === 429 || status >= 500;
 }
 
 export class ApiClient {
@@ -828,37 +856,99 @@ export class ApiClient {
 
         // Drive every request through our own controller so we can enforce a
         // timeout AND honour a caller's abort signal (e.g. a superseded media
-        // request). The timeout sets `timedOut` before aborting so we can tell
-        // it apart from a caller-initiated cancellation.
-        const controller = new AbortController();
-        let timedOut = false;
-        const timer = setTimeout(() => {
-            timedOut = true;
-            controller.abort();
-        }, this.timeoutMs);
-        const onCallerAbort = (): void => controller.abort();
+        // request). S-ui-shell-13 (phlix-ui-shell-034): the deadline is now
+        // armed PER LEG — the initial fetch and the post-refresh retry each
+        // get a FRESH controller and a FULL `timeoutMs` window of their own.
+        // The old single controller/timer spanned the whole 401-refresh
+        // ceremony: a slow refresh ate the retry's budget (a 9s refresh inside
+        // a 10s timeout left the retried fetch of a FAST endpoint aborting
+        // instantly), and the abort it produced was ambiguous — the caller
+        // saw TimeoutError for an endpoint that never ran slow. The timeout
+        // now measures one fetch, not the ladder around it. A caller-initiated
+        // cancellation still aborts whichever leg is in flight and still
+        // surfaces as the raw AbortError below (supersede logic depends on it).
+        let callerAborted = false;
+        let activeController: AbortController | null = null;
+        const onCallerAbort = (): void => {
+            callerAborted = true;
+            activeController?.abort();
+        };
         if (signal) {
             if (signal.aborted) {
-                controller.abort();
+                callerAborted = true;
             } else {
                 signal.addEventListener('abort', onCallerAbort, { once: true });
             }
         }
 
+        /** One fetch under its own controller + its own deadline. */
+        const fetchLeg = async (): Promise<Response> => {
+            const controller = new AbortController();
+            let legTimedOut = false;
+            const timer = setTimeout(() => {
+                legTimedOut = true;
+                controller.abort();
+            }, this.timeoutMs);
+            activeController = controller;
+            if (callerAborted) {
+                controller.abort();
+            }
+            try {
+                return await this.doFetch(url, build(controller.signal));
+            } catch (e) {
+                // The timeout sets its flag before aborting so it is told
+                // apart from a caller-initiated cancellation.
+                if (legTimedOut) {
+                    throw new TimeoutError();
+                }
+                throw e;
+            } finally {
+                clearTimeout(timer);
+                if (activeController === controller) {
+                    activeController = null;
+                }
+            }
+        };
+
         try {
-            let response = await this.doFetch(url, build(controller.signal));
+            let response = await fetchLeg();
+
+            if (
+                response.ok &&
+                resolveTokenStoreMode(this.tokens) === 'cookie' &&
+                url === this.probeTarget()
+            ) {
+                // A 200 on the probe target IS session evidence (phlix-ui-
+                // shell-040): a conclusive-'none' record predating it — e.g. a
+                // boot probe from before this very login — is stale from here
+                // on, and the next 401 must run the ladder again.
+                cookieProbeNoneTargets.delete(url);
+            }
 
             if (response.status === 401) {
-                const refreshed = await this.refreshToken();
-                if (refreshed) {
-                    response = await this.doFetch(url, build(controller.signal));
+                // phlix-ui-shell-040: the ladder only runs for a client that
+                // holds a session ARTIFACT to spend (see hasSessionArtifact).
+                // An anonymous 401 skips the ceremony entirely — no refresh
+                // POST that is certain to fail, no `phlix:auth-expired` for a
+                // visitor who never had a session — and `handleResponse`
+                // below throws the original ApiError unchanged.
+                if (this.hasSessionArtifact()) {
+                    const refreshed = await this.refreshToken();
+                    if (refreshed) {
+                        // Retry leg gets its OWN fresh deadline (034): the
+                        // refresh spent none of this window.
+                        response = await fetchLeg();
+                    }
                 }
             }
 
             return await this.handleResponse<T>(response);
         } catch (e) {
-            if (timedOut) {
-                throw new TimeoutError();
+            // Order preserved from the single-timer era: our own TimeoutError
+            // outranks every other arm; then the caller's AbortError surfaces
+            // raw; then ApiError passes through; network failures wrap.
+            if (e instanceof TimeoutError) {
+                throw e;
             }
             // A caller-initiated cancellation must stay an AbortError so the
             // store's supersede logic still recognises it.
@@ -875,11 +965,40 @@ export class ApiClient {
             }
             throw e;
         } finally {
-            clearTimeout(timer);
             if (signal) {
                 signal.removeEventListener('abort', onCallerAbort);
             }
         }
+    }
+
+    /**
+     * The boot-probe target for this client's base — the exact URL {@link
+     * probeCookieSession} asks, shared by the phlix-ui-shell-040 evidence
+     * bookkeeping (record, erase, and the ladder guard all key to it).
+     */
+    private probeTarget(): string {
+        return `${this.baseUrl}/api/v1/auth/me`;
+    }
+
+    /**
+     * Does any session ARTIFACT exist for the 401 ladder to spend (phlix-ui-
+     * shell-040)? Bearer custody: a stored token of either kind — the refresh
+     * may still die, but the attempt is legitimate (the no-refresh-token arm
+     * inside the bearer leg stays the one place that expires such a store,
+     * pinned by the M-UI-26 direct-`refreshToken()` suite). Cookie custody:
+     * legitimate UNLESS a boot probe recorded a conclusive `'none'` for this
+     * client's probe target — the visitor-never-had-session case, whose 401
+     * must surface as a plain ApiError: no doomed `'{}'` refresh POST, and no
+     * `phlix:auth-expired` dispatch (hosts toast/log on that event, and an
+     * anonymous browsing 401 has no session to have expired). An unprobed or
+     * in-flight verdict is NOT absence evidence — R1 law keeps a pre-probe
+     * cookie boot refreshing.
+     */
+    private hasSessionArtifact(): boolean {
+        if (resolveTokenStoreMode(this.tokens) === 'cookie') {
+            return !cookieProbeNoneTargets.has(this.probeTarget());
+        }
+        return this.tokens.getAccessToken() !== null || this.tokens.getRefreshToken() !== null;
     }
 
     /**
@@ -1006,15 +1125,15 @@ export class ApiClient {
      * never run a second refresh in the same document while one is in flight.
      *
      * M-UI-26 (seceng: failed refresh kept the tokens): a DETERMINED failure —
-     * no refresh token to try, a non-2xx answer, or (bearer) a payload that
+     * no refresh token to try, a determinative non-2xx answer, or (bearer)
      * carries no access_token — means the persisted pair can never authenticate
      * again, so
      * the session expires ({@link expireSessionUnlessRotated} — clear +
      * `phlix:auth-expired` event, which the auth store mirrors into reactive
      * state) UNLESS a sibling caller already rotated the pair out from under
-     * this attempt. A NETWORK error is deliberately NOT determinative: the
-     * pair may still be valid server-side, so tokens survive and the next
-     * attempt retries.
+     * this attempt. Neither a NETWORK error nor a 429/5xx refresh answer is
+     * determinative (phlix-ui-shell-035): the pair may still be valid
+     * server-side, so tokens survive and the next attempt retries.
      */
     async refreshToken(): Promise<boolean> {
         const store = this.tokens;
@@ -1066,9 +1185,11 @@ export class ApiClient {
      * required`, or 401). That IS determinative — expire the session (the
      * store clear is a no-op under this custody; the `phlix:auth-expired`
      * event is the substance) and surface the caller's original 401 exactly
-     * once: no retry, no storm, no hard dependency. A network-level failure
-     * stays unknown, not rejected — the M-UI-26 asymmetry, shared verbatim
-     * with the bearer leg.
+     * once: no retry, no storm, no hard dependency. A 429/5xx answer is NOT
+     * determinative (phlix-ui-shell-035 — throttling or a hub outage says
+     * nothing about the pair: the session survives and the next 401 retries
+     * the ladder), and a network-level failure stays unknown, not rejected —
+     * the M-UI-26 asymmetry, shared verbatim with the bearer leg.
      */
     private async performCookieRefresh(store: TokenStore): Promise<boolean> {
         const controller = new AbortController();
@@ -1088,9 +1209,20 @@ export class ApiClient {
                 signal: controller.signal,
             });
             if (!response.ok) {
-                this.expireSession();
+                // phlix-ui-shell-035: only a determinative answer (the 400/401
+                // feature-detect rejection above, or any other 4xx) expires.
+                // A 429/5xx means the server is throttling or sneezing — not
+                // a verdict about the cookie pair — so the session survives,
+                // this answers false, and the caller's original 401 surfaces
+                // untouched (the next 401 retries the ladder naturally).
+                if (!isTransientRefreshFailure(response.status)) {
+                    this.expireSession();
+                }
                 return false;
             }
+            // A rotation success IS session evidence (phlix-ui-shell-040): any
+            // stale conclusive-'none' record is contradicted and dropped.
+            cookieProbeNoneTargets.delete(this.probeTarget());
             return true;
         } catch {
             return false;
@@ -1104,14 +1236,15 @@ export class ApiClient {
      * `performRefresh`; behavior is byte-identical on the wire.
      *
      * M-UI-26 (seceng: failed refresh kept the tokens): a DETERMINED failure —
-     * no refresh token to try, a non-2xx answer, or a payload that carries no
-     * access_token — means the persisted pair can never authenticate again, so
-     * the session expires ({@link expireSessionUnlessRotated} — clear +
-     * `phlix:auth-expired` event, which the auth store mirrors into reactive
-     * state) UNLESS a sibling caller already rotated the pair out from under
-     * this attempt. A NETWORK error is deliberately NOT determinative: the
-     * pair may still be valid server-side, so tokens survive and the next
-     * attempt retries.
+     * no refresh token to try, a determinative (non-transient) non-2xx answer,
+     * or a payload that carries no access_token — means the persisted pair can
+     * never authenticate again, so the session expires ({@link
+     * expireSessionUnlessRotated} — clear + `phlix:auth-expired` event, which
+     * the auth store mirrors into reactive state) UNLESS a sibling caller
+     * already rotated the pair out from under this attempt. Neither a NETWORK
+     * error nor a 429/5xx answer is determinative (phlix-ui-shell-035: the
+     * hub sneezing says nothing about the pair): tokens survive, the caller
+     * keeps their original 401, and the next 401 retries the ladder.
      */
     private async performBearerRefresh(store: TokenStore): Promise<boolean> {
         const refreshToken = store.getRefreshToken();
@@ -1131,7 +1264,14 @@ export class ApiClient {
                 signal: controller.signal,
             });
             if (!response.ok) {
-                this.expireSessionUnlessRotated(refreshToken);
+                // phlix-ui-shell-035: 429/5xx is NOT a verdict about the pair
+                // — the session survives (no expire, no event), this answers
+                // false, and the caller's original 401 surfaces; the next 401
+                // retries the ladder. Determinative 4xx deaths keep the
+                // sibling-rotation-aware expiry.
+                if (!isTransientRefreshFailure(response.status)) {
+                    this.expireSessionUnlessRotated(refreshToken);
+                }
                 return false;
             }
             const data = (await response.json()) as {
@@ -1540,6 +1680,13 @@ export class ApiClient {
         const attempt = this.performCookieProbe(target).then((verdict) => {
             if (verdict === 'unreachable') {
                 cookieProbeByTarget.delete(target);
+            } else if (verdict === 'none') {
+                // phlix-ui-shell-040: conclusive absence becomes ladder-blocking
+                // evidence (a later 'session', a 2xx on the target, a successful
+                // rotation, or resetCookieSessionProbe erases it).
+                cookieProbeNoneTargets.add(target);
+            } else {
+                cookieProbeNoneTargets.delete(target);
             }
             return verdict;
         });

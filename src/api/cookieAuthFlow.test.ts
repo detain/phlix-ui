@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, resetCookieSessionProbe } from './client';
 import { CookieTokenStore } from './tokenStore';
 import { MemoryTokenStore, makeFetch } from './test/memoryTokenStore';
-import { ApiError, TimeoutError } from './errors';
+import { ApiError } from './errors';
 import { setActivePinia, createPinia } from 'pinia';
 import { setDefaultTokenStore } from './client';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -308,7 +308,13 @@ describe('cookie custody 401 refresh (§4.3(2): one cookie-bearing POST, body ne
         const calls: CapturedCall[] = [];
         const client = cookieClient(hangingRefreshFetch(calls), { timeoutMs: 10 });
 
-        await expect(client.get('/api/v1/a')).rejects.toBeInstanceOf(TimeoutError);
+        // S-ui-shell-13 (phlix-ui-shell-034) re-pin: with per-leg deadlines the
+        // INITIAL leg answers its instant 401 well inside the window, the hung
+        // refresh leg is killed by its OWN M7 timer, and the caller faces the
+        // original 401. Pre-fix the shared outer timer surfaced a TimeoutError
+        // for a FAST endpoint — exactly the 034 ambiguity. The parked-waiter
+        // law itself still holds: the refresh is attempted and aborted, once.
+        await expect(client.get('/api/v1/a')).rejects.toMatchObject({ status: 401 });
         expect(calls.filter((c) => c.url.endsWith('/api/v1/auth/refresh'))).toHaveLength(1);
     });
 
@@ -530,6 +536,105 @@ describe('phlix-ui-once-033 — store-level cookie custody end to end (wire AND 
         } finally {
             setDefaultTokenStore(null);
             vi.unstubAllGlobals();
+        }
+    });
+});
+
+// ── S-ui-shell-13 (phlix-ui-shell-035 / 040), cookie custody ─────────────────
+// R5/R7 pinned the network-error and timeout halves of the refresh legs; the
+// two describes below convict what the single-flighted pre-fix era did with
+// every OTHER refresh outcome: any non-2xx (502 outage included) expired the
+// session outright — the hub sneezing killed the user — and an anonymous
+// visitor's 401 fired a '{}' POST that was certain to fail, then dispatched
+// phlix:auth-expired anyway. Red-first at c3e81f58-era client.ts.
+describe('cookie custody 401 refresh per-leg law (S-ui-shell-13)', () => {
+    it('R5b (phlix-ui-shell-035) a 502 on the refresh leg KEEPS the session: zero expiry events, and a LATER 401 runs the ladder again', async () => {
+        let expiredEvents = 0;
+        const onExpired = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpired);
+        try {
+            const { fetch, calls, refreshCalls } = makeFlowFetch({ refresh: { status: 502 } });
+            const client = cookieClient(fetch);
+
+            await expect(client.get('/api/v1/a')).rejects.toMatchObject({ status: 401 });
+            expect(refreshCalls).toHaveLength(1);
+            expect(calls).toHaveLength(2);
+            expect(expiredEvents).toBe(0);
+
+            // Session kept, not parked: the next protected 401 spends the
+            // ladder again — an outage is not a verdict.
+            await expect(client.get('/api/v1/b')).rejects.toMatchObject({ status: 401 });
+            expect(refreshCalls).toHaveLength(2);
+            expect(calls).toHaveLength(4);
+            expect(expiredEvents).toBe(0);
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpired);
+        }
+    });
+
+    it('O40 (phlix-ui-shell-040) a conclusive cookie-none probe silences the ceremony: no refresh POST, no event, the original 401 throws', async () => {
+        let expiredEvents = 0;
+        const onExpired = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpired);
+        try {
+            const { fetch, calls, refreshCalls } = makeFlowFetch();
+            const client = cookieClient(fetch);
+
+            // The boot probe sees a hard 'none': /auth/me 401s (makeFlowFetch
+            // first-hit rule) — conclusive absence evidence, not unreachable.
+            await expect(client.probeCookieSession()).resolves.toBe('none');
+            expect(calls).toHaveLength(1);
+
+            await expect(client.get('/api/v1/media')).rejects.toMatchObject({ status: 401 });
+            expect(refreshCalls).toHaveLength(0); // the '{}' POST would be certain to fail
+            expect(calls).toHaveLength(2); // probe + protected hit, nothing more
+            expect(expiredEvents).toBe(0);
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpired);
+        }
+    });
+
+    it('O40b a conclusive cookie-session probe keeps the ceremony alive: the 401 posts {} and the retry lands', async () => {
+        // Companion to O40 — the guard must not strand a REAL session. A
+        // 'session' probe verdict (and, per O40's delete-on-200 law, a later
+        // 200 on the probe target) leaves the ladder running exactly as R1.
+        let expiredEvents = 0;
+        const onExpired = (): void => {
+            expiredEvents += 1;
+        };
+        window.addEventListener('phlix:auth-expired', onExpired);
+        try {
+            const calls: CapturedCall[] = [];
+            const refreshCalls: CapturedCall[] = [];
+            const seenTargets = new Set<string>();
+            const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+                calls.push({ url, init: init ?? {} });
+                if (url.endsWith('/api/v1/auth/refresh')) {
+                    refreshCalls.push({ url, init: init ?? {} });
+                    return respond(200, { server: 'rotated the cookie pair' });
+                }
+                if (url.endsWith('/api/v1/auth/me')) {
+                    return respond(200, { user: 'me' });
+                }
+                if (!seenTargets.has(url)) {
+                    seenTargets.add(url);
+                    return respond(401, { error: 'expired' });
+                }
+                return respond(200, { ok: true });
+            };
+            const client = cookieClient(fetchImpl as unknown as typeof fetch);
+
+            await expect(client.probeCookieSession()).resolves.toBe('session');
+            await expect(client.get<{ ok: boolean }>('/api/v1/media')).resolves.toEqual({ ok: true });
+            expect(refreshCalls).toHaveLength(1);
+            expect(calls).toHaveLength(4); // probe + protected + refresh + retry
+            expect(expiredEvents).toBe(0);
+        } finally {
+            window.removeEventListener('phlix:auth-expired', onExpired);
         }
     });
 });
