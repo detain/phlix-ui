@@ -85,9 +85,16 @@ export const DEFAULT_MESSAGES = {
    * alert regions — mapped copy shown in place of raw transport text, which
    * stays console-only. This is NOT the wire-code catalog: server error codes
    * keep living in ./errors.ts.
+   *
+   * S-ui-shell-04 (phlix-ui-shell-014): the transport family grew timeout +
+   * requestFailed so client-authored failure copy is never an English literal
+   * spliced after a localized prefix — display sites resolve these keys with
+   * t(), and the api layer names the catalog as its single source.
    */
   errors: {
     network: 'Couldn’t reach the server. Check your connection and try again.',
+    timeout: 'The request timed out. Please try again.',
+    requestFailed: 'Request failed.',
   },
   shell: {
     skipToContent: 'Skip to content',

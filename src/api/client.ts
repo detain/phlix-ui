@@ -7,6 +7,7 @@
 
 import { ApiError, NetworkError, TimeoutError, isOffline } from './errors';
 import { isRegisteredErrorCode, ERROR_MESSAGES } from '../i18n/errors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { LocalStorageTokenStore, resolveTokenStoreMode, type TokenStore } from './tokenStore';
 import type { MediaItem, PosterCandidatesResponse } from '../types/media-item';
 import type { MusicArtist, MusicAlbum, MusicTrack } from '../types/music';
@@ -1082,7 +1083,12 @@ export class ApiClient {
             const codeOnly = localizeWireCode(code);
             if (codeOnly !== null) return codeOnly;
         }
-        return 'Request failed';
+        // S-ui-shell-04 (phlix-ui-shell-014): the generic label is catalog-
+        // sourced, not an inline English literal — locale-aware consumers
+        // classify by error identity (NetworkError/TimeoutError/ApiError) and
+        // re-resolve `errors.*` keys through t(); the English default here stays
+        // the raw-message fallback for everything else.
+        return DEFAULT_MESSAGES.errors.requestFailed;
     }
 
     /**

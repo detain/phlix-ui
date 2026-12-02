@@ -7,11 +7,17 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { nextTick } from 'vue';
+import { defineComponent, nextTick } from 'vue';
+import { mount } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useUserItemDataStore } from './useUserItemDataStore';
 import { useProfileStore } from './useProfileStore';
 import { useToastStore } from './useToastStore';
+import { NetworkError, TimeoutError } from '../api/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
+import type { PhlixAppConfig } from '../app/types';
 import type { MediaDetail } from '../types/media-item';
 import { isRoute } from '../test/route-match';
 
@@ -537,6 +543,164 @@ describe('useUserItemDataStore', () => {
       await store.toggleFavorite('m1', '');
 
       expect(store.isFavorite('m1')).toBe(false);
+    });
+  });
+
+  // S-ui-shell-04 (phlix-ui-shell-014): transport failures used to splice the
+  // ENGLISH default carried on NetworkError/TimeoutError (or the client's own
+  // generic label) after a localized prefix — the exact toast half the review
+  // convicts. The store now classifies the error identity and re-resolves the
+  // detail half through the `errors` catalog; only server-supplied text stays
+  // raw (this layer cannot re-author the server's message).
+  describe('transport classification (S-ui-shell-04 / phlix-ui-shell-014)', () => {
+    /**
+     * Mounts a throwaway host with a `phlixConfig` provide so useMessages()
+     * inside the store setup resolves the overrides (the EN-half tests instantiate
+     * the store directly, which falls back to catalog defaults). The pinia the
+     * wrapper installs stays ACTIVE, so the test-scope useToastStore() below is
+     * the SAME instance the store's actions toast through.
+     */
+    function localizedStore(config: PhlixAppConfig): ReturnType<typeof useUserItemDataStore> {
+      let captured: ReturnType<typeof useUserItemDataStore> | null = null;
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            captured = useUserItemDataStore();
+            return () => null;
+          },
+        }),
+        { global: { plugins: [createPinia()], provide: { phlixConfig: config } } },
+      );
+      wrapper.unmount();
+      return captured!;
+    }
+
+    it('routes a NetworkError through t(errors.network), not its English default', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new NetworkError()));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+      const store = useUserItemDataStore();
+      store.hydrate(detail('m1'));
+
+      await store.toggleFavorite('m1', '');
+
+      // The thrown object's own message ('You appear to be offline. …') must
+      // NOT appear — the toast carries the catalog value on both halves.
+      expect(toastSpy.mock.calls[0]![0]).toBe(
+        `${DEFAULT_MESSAGES.itemActions.favoriteAddError}: ${DEFAULT_MESSAGES.errors.network}`,
+      );
+      expect(toastSpy.mock.calls[0]![0]).not.toContain('You appear to be offline');
+    });
+
+    it('routes a TimeoutError through t(errors.timeout)', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TimeoutError()));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+      const store = useUserItemDataStore();
+
+      await store.toggleFavorite('m1', '');
+
+      // (No anti-string here: the TimeoutError default and the catalog entry
+      // are the same sentence BY DESIGN — the toBe pins that it arrives via
+      // t(), and test (f)/(g) below prove the locale routing with overrides.)
+      expect(toastSpy.mock.calls[0]![0]).toBe(
+        `${DEFAULT_MESSAGES.itemActions.favoriteAddError}: ${DEFAULT_MESSAGES.errors.timeout}`,
+      );
+    });
+
+    it('re-localizes the client generic label on a codeless ApiError', async () => {
+      // extractError's last resort now equals the catalog entry; the store
+      // classifies the identity and renders it through t().
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 500)));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+      const store = useUserItemDataStore();
+
+      await store.toggleWatched('m1', '');
+
+      expect(toastSpy.mock.calls[0]![0]).toBe(
+        `${DEFAULT_MESSAGES.itemActions.markWatchedError}: ${DEFAULT_MESSAGES.errors.requestFailed}`,
+      );
+    });
+
+    it('keeps a server-supplied ApiError message raw (not our text to author)', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(jsonResponse({ message: 'Server says no' }, false, 500)),
+      );
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+      const store = useUserItemDataStore();
+
+      await store.setLike('m1', 1, '');
+
+      expect(toastSpy.mock.calls[0]![0]).toBe(
+        `${DEFAULT_MESSAGES.itemActions.ratingSaveError}: Server says no`,
+      );
+    });
+
+    it('degrades a non-Error rejection to the localized generic (no EN errMessage fallback)', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue('boom'));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+      const store = useUserItemDataStore();
+
+      await store.setLike('m1', 1, '');
+
+      expect(toastSpy.mock.calls[0]![0]).toBe(
+        `${DEFAULT_MESSAGES.itemActions.ratingSaveError}: ${DEFAULT_MESSAGES.errors.requestFailed}`,
+      );
+    });
+
+    it('renders BOTH toast halves in the user locale — no English spliced after a localized prefix', async () => {
+      const store = localizedStore({
+        app: 'server',
+        apiBase: '',
+        messages: {
+          errors: { network: 'DE_NETWORK', timeout: 'DE_TIMEOUT', requestFailed: 'DE_GENERIC' },
+          itemActions: { favoriteAddError: 'DE_PREFIX' },
+        },
+      });
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new NetworkError()));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+
+      await store.toggleFavorite('m1', '');
+
+      expect(toastSpy.mock.calls[0]![0]).toBe('DE_PREFIX: DE_NETWORK');
+    });
+
+    it('classifies the client generic in the user locale too', async () => {
+      const store = localizedStore({
+        app: 'server',
+        apiBase: '',
+        messages: {
+          errors: { network: 'DE_NETWORK', timeout: 'DE_TIMEOUT', requestFailed: 'DE_GENERIC' },
+          itemActions: { markWatchedError: 'DE_WATCH' },
+        },
+      });
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 500)));
+      const toasts = useToastStore();
+      const toastSpy = vi.spyOn(toasts, 'error');
+
+      await store.toggleWatched('m1', '');
+
+      expect(toastSpy.mock.calls[0]![0]).toBe('DE_WATCH: DE_GENERIC');
+    });
+
+    it('the store composes both halves via t() — no raw-errMessage splice remains', () => {
+      const source = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'useUserItemDataStore.ts'),
+        'utf8',
+      );
+      expect(source).toContain("t('errors.network')");
+      expect(source).toContain("t('errors.timeout')");
+      expect(source).toContain("t('errors.requestFailed')");
+      // Every toast site now classifies: a silent re-inline of the raw channel
+      // (errMessage(e) with no localized fallback) reddens this pin even when
+      // the EN runtime strings still match by identity.
+      expect(source).not.toMatch(/errMessage\(e\)/);
+      expect(source).toMatch(/errMessage\(e, t\('errors\.requestFailed'\)\)/);
     });
   });
 });

@@ -6,9 +6,13 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { claimServer, ClaimError } from './claimServer';
 import { ACCESS_TOKEN_KEY, CookieTokenStore } from './tokenStore';
 import { setDefaultTokenStore } from './client';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,6 +68,30 @@ describe('claimServer', () => {
   it('maps a fetch rejection to a network error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('boom')));
     await expect(claimServer('', 'code')).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  // S-ui-shell-04 (phlix-ui-shell-014): transport copy is catalog-sourced, not
+  // an inline English literal — the value pin proves the shipped text equals
+  // the errors.network entry (drift reddens it), and the source scan below
+  // proves it stays routed there even if someone re-inlines the same string.
+  it('carries the catalog network copy on transport failures', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('boom')));
+    const err = await claimServer('', 'code').catch((e) => e);
+    expect(err).toBeInstanceOf(ClaimError);
+    expect(err.kind).toBe('network');
+    expect(err.message).toBe(DEFAULT_MESSAGES.errors.network);
+    // No machine code can exist on a transport failure.
+    expect(err.code).toBeNull();
+  });
+
+  it('claimServer.ts has no inline network literal and routes through the catalog', () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'claimServer.ts'),
+      'utf8',
+    );
+    expect(source).not.toContain('Network error — check your connection and try again.');
+    expect(source).toContain('network: DEFAULT_MESSAGES.errors.network,');
+    expect(source).toContain("new ClaimError('network', LEGACY_KIND_MESSAGE.network)");
   });
 
   // Regression [audit #15]: the server's machine code must ride along on the

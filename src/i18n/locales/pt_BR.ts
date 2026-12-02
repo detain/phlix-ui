@@ -63,6 +63,8 @@ export const PT_BR_MESSAGES = {
   },
   errors: {
     network: 'Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.',
+    timeout: 'A solicitação expirou. Tente novamente.',
+    requestFailed: 'A solicitação falhou.',
   },
   shell: {
     skipToContent: 'Pular para o conteúdo',

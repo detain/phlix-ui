@@ -63,6 +63,8 @@ export const IT_MESSAGES = {
   },
   errors: {
     network: 'Impossibile raggiungere il server. Controlla la connessione e riprova.',
+    timeout: 'La richiesta è scaduta. Riprova.',
+    requestFailed: 'La richiesta non è riuscita.',
   },
   shell: {
     skipToContent: 'Vai al contenuto',
