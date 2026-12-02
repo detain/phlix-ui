@@ -780,6 +780,27 @@ export const DEFAULT_MESSAGES = {
     emptyDeleteFailed: 'Couldn’t delete the empty playlist.',
     confirmDelete: 'Delete',
   },
+  // S-ui-once-18 (phlix-ui-once-022): multi-select + bulk actions on the
+  // library/playlist grids. Labels carry no period; status sentences do (copy
+  // law). The {total} display param mirrors library.titlesCount: the numeric
+  // {count} at the call sites selects the plural segment and never renders, so
+  // locale-grouped digits never reach Number().
+  bulk: {
+    selected: '{total} selected',
+    selectAll: 'Select all',
+    clear: 'Clear selection',
+    selectMode: 'Select',
+    done: 'Done',
+    selectItem: 'Select “{name}”',
+    deselectItem: 'Deselect “{name}”',
+    removeFromPlaylist: 'Remove from playlist',
+    pickPlaylist: 'Choose a playlist',
+    addedCount: 'Added {total} title to “{name}”. | Added {total} titles to “{name}”.',
+    markWatchedCount: 'Marked {total} title as watched. | Marked {total} titles as watched.',
+    alreadyWatched: 'All selected titles are already watched.',
+    removedCount: 'Removed {total} title from the playlist. | Removed {total} titles from the playlist.',
+    failedCount: '{total} title couldn’t be saved. | {total} titles couldn’t be saved.',
+  },
   music: {
     title: 'Music library',
     // C1 (copywriter review): the Tracks table's title-column header must not

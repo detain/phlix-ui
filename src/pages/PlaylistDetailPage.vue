@@ -50,6 +50,8 @@ import Modal from '../components/ui/Modal.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Icon from '../components/Icon.vue';
+import { mapLimit, useGridSelection } from '../composables/useGridSelection';
+import BulkActionBar from '../components/ui/BulkActionBar.vue';
 
 const { t } = useMessages();
 const props = defineProps<{
@@ -95,26 +97,97 @@ const removingIds = ref<Set<string>>(new Set());
 const deleteOpen = ref(false);
 const deleting = ref(false);
 
+/**
+ * S-ui-once-18 (finding phlix-ui-once-022) — multi-select + bulk actions for the
+ * playlist grid. The library page documents the shared model; here the bar adds
+ * the remove-from-playlist command for manageable playlists. The local
+ * mapLimit helper was promoted to ../composables/useGridSelection (the bulk
+ * paths and the enrichment fan-out now share one bounded runner).
+ *
+ * Bounded choice: BULK removal intentionally carries no Undo affordance — the
+ * per-item remove keeps its undo toast (the machinery exists for one tile);
+ * bulk paths report counts instead. Recorded as a follow-on row.
+ */
+const selection = useGridSelection();
+const selectionBusy = ref(false);
+const visibleIds = computed(() => items.value.map((tile) => tile.id));
+const selectionActions = computed(() =>
+  canManage.value ? (['mark-watched', 'remove-from-playlist'] as const) : (['mark-watched'] as const),
+);
+watch(visibleIds, (ids) => selection.prune(ids), { flush: 'post' });
+
+/** Checkbox click in a cell (shift extends the range from the anchor). */
+function onSelectCell(id: string, index: number, event: Event): void {
+  selection.toggle(id, index, event instanceof MouseEvent && event.shiftKey, visibleIds.value);
+}
+
+/** Mark every UNwatched selected tile watched (see the library page notes: the
+ *  store write never rejects; the post-flight flag is the success oracle). */
+async function bulkMarkWatched(): Promise<void> {
+  if (selectionBusy.value) return;
+  const targets = selection.order(visibleIds.value).filter((id) => !userItemData.isWatched(id));
+  if (targets.length === 0) {
+    toasts.info(t('bulk.alreadyWatched'));
+    return;
+  }
+  selectionBusy.value = true;
+  try {
+    await mapLimit(targets, DETAIL_CONCURRENCY, (id) => userItemData.toggleWatched(id, apiBase.value));
+  } finally {
+    selectionBusy.value = false;
+  }
+  const done = targets.filter((id) => userItemData.isWatched(id)).length;
+  const failed = targets.length - done;
+  if (done > 0) toasts.success(t('bulk.markWatchedCount', { count: done, total: String(done) }));
+  if (failed > 0) toasts.error(t('bulk.failedCount', { count: failed, total: String(failed) }));
+  // Completion exits selection entirely — the bar retires with the checkboxes.
+  if (selection.mode.value) {
+    selection.toggleMode();
+  } else {
+    selection.clear();
+  }
+}
+
+/** Remove every selected tile from THIS playlist through the client seam. */
+async function bulkRemove(): Promise<void> {
+  if (selectionBusy.value) return;
+  const playlist = collection.value;
+  if (!playlist || !canManage.value) return;
+  const targets = selection.order(visibleIds.value);
+  if (targets.length === 0) return;
+  selectionBusy.value = true;
+  const client = getClient();
+  const removedOk = new Set<string>();
+  let failed = 0;
+  try {
+    await mapLimit(targets, DETAIL_CONCURRENCY, async (id) => {
+      try {
+        await client.removeFromPlaylist(playlist.id, id);
+        removedOk.add(id);
+      } catch {
+        failed += 1;
+      }
+    });
+  } finally {
+    selectionBusy.value = false;
+  }
+  if (removedOk.size > 0) {
+    items.value = items.value.filter((tile) => !removedOk.has(tile.id));
+    toasts.success(t('bulk.removedCount', { count: removedOk.size, total: String(removedOk.size) }));
+  }
+  if (failed > 0) toasts.error(t('bulk.failedCount', { count: failed, total: String(failed) }));
+  if (selection.mode.value) {
+    selection.toggleMode();
+  } else {
+    selection.clear();
+  }
+}
+
 usePageTitle(() => (collection.value ? `${collection.value.name} · Playlists` : null));
 
 /** Up to six in-flight detail fetches; the rest queue. Keeps a 500-item
  *  playlist from opening 500 parallel connections on one page load. */
 const DETAIL_CONCURRENCY = 6;
-
-async function mapLimit<T>(
-  values: T[],
-  limit: number,
-  worker: (value: T) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  const runners = Array.from({ length: Math.min(limit, values.length) }, async () => {
-    while (next < values.length) {
-      const index = next++;
-      await worker(values[index]);
-    }
-  });
-  await Promise.all(runners);
-}
 
 /**
  * Structural truth for grid state (phlix-ui-pages-014). A raw playlist row
@@ -435,6 +508,9 @@ onMounted(() => void load());
           </p>
         </div>
         <div class="playlist-detail__actions">
+          <Button v-if="items.length" size="sm" variant="ghost" @click="selection.toggleMode()">{{
+            selection.mode.value ? t('bulk.done') : t('bulk.selectMode')
+          }}</Button>
           <Button v-if="items.length" variant="solid" size="sm" left-icon="play" @click="playPlaylist">{{ t('playlist.play') }}</Button>
           <Button v-if="canManage" variant="ghost" size="sm" @click="deleteOpen = true">{{ t('playlist.delete') }}</Button>
           <p v-else class="playlist-detail__readonly">{{ t('playlist.readOnly') }}</p>
@@ -453,7 +529,19 @@ onMounted(() => void load());
       />
 
       <ul v-else class="playlist-detail__grid">
-        <li v-for="row in grid" :key="row.tile.id" class="playlist-detail__cell">
+        <li v-for="(row, idx) in grid" :key="row.tile.id" class="playlist-detail__cell">
+          <input
+            v-if="selection.active.value"
+            type="checkbox"
+            class="playlist-detail__select"
+            :checked="selection.has(row.tile.id)"
+            :aria-label="
+              selection.has(row.tile.id)
+                ? t('bulk.deselectItem', { name: row.tile.name })
+                : t('bulk.selectItem', { name: row.tile.name })
+            "
+            @click.stop="onSelectCell(row.tile.id, idx, $event)"
+          />
           <MediaCard
             :item="row.card"
             @play="onPlay"
@@ -474,6 +562,18 @@ onMounted(() => void load());
           </button>
         </li>
       </ul>
+
+      <BulkActionBar
+        v-if="selection.active.value"
+        :count="selection.count.value"
+        :total="items.length"
+        :busy="selectionBusy"
+        :actions="selectionActions"
+        @select-all="selection.selectAll(visibleIds)"
+        @clear="selection.clear()"
+        @mark-watched="bulkMarkWatched"
+        @remove-from-playlist="bulkRemove"
+      />
     </template>
 
     <!-- Delete-playlist confirm (UsersPage inline-modal precedent). Owner/admin
@@ -538,6 +638,20 @@ onMounted(() => void load());
   display: flex;
   flex-direction: column;
   gap: var(--space-1, 0.25rem);
+}
+/* S-ui-once-18: overlay checkbox anchored to the cell corner (was position-static). */
+.playlist-detail__cell {
+  position: relative;
+}
+.playlist-detail__select {
+  position: absolute;
+  top: var(--space-2, 8px);
+  left: var(--space-2, 8px);
+  z-index: 15;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
 }
 .playlist-detail__remove {
   align-items: center;

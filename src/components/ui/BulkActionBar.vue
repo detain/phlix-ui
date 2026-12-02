@@ -1,0 +1,194 @@
+<script setup lang="ts">
+/**
+ * BulkActionBar (S-ui-once-18, finding phlix-ui-once-022) — the sticky
+ * command strip the library and playlist grids surface while a multi-select
+ * is in flight. Presentational: it never touches the store or the wire. The
+ * owning page decides WHICH actions apply (`actions`), supplies the playlist
+ * rows for the add-to-playlist disclosure (lazy — the bar only asks via
+ * `request-playlists` when the user actually opens it), and executes every
+ * fan-out. The bar reports intent and renders count/busy state.
+ *
+ * The add-to-playlist flow lives INSIDE the bar (disclosure + picker) on
+ * purpose: PlaylistPickerModal is a single-item surface (modelValue + item)
+ * and teaching it a bulk mode would reshape a component this step does not
+ * own. Inline Select here keeps the bulk path independent of it.
+ *
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ * @license MIT
+ */
+import { computed, ref, watch } from 'vue';
+import { useMessages } from '../../composables/useMessages';
+import type { PlaylistSummary } from '../../api/client';
+import Button from './Button.vue';
+import Select from './Select.vue';
+import Spinner from './Spinner.vue';
+
+type BulkAction = 'add-to-playlist' | 'mark-watched' | 'remove-from-playlist';
+
+const props = withDefaults(
+  defineProps<{
+    /** Selected ids (drives the count text and the disabled floor). */
+    count: number;
+    /** Ids currently visible — “Select all” is a no-op when this is exhausted. */
+    total: number;
+    /** A fan-out is running: every control locks until it settles. */
+    busy?: boolean;
+    /** Which commands the owning page supports for this surface. */
+    actions: readonly BulkAction[];
+    /** Manageable playlists for the add disclosure; null = never fetched yet. */
+    playlists?: readonly PlaylistSummary[] | null;
+    /** The page is fetching `playlists` right now. */
+    playlistsLoading?: boolean;
+  }>(),
+  { busy: false, playlists: null, playlistsLoading: false },
+);
+
+const emit = defineEmits<{
+  (e: 'select-all'): void;
+  (e: 'clear'): void;
+  (e: 'mark-watched'): void;
+  (e: 'remove-from-playlist'): void;
+  /** The user opened the picker — the page should fetch playlists once. */
+  (e: 'request-playlists'): void;
+  /** Confirmed bulk add: the page fans `addToPlaylist(playlistId, …)` out. */
+  (e: 'add-to-playlist', playlistId: string): void;
+}>();
+
+const { t } = useMessages();
+
+const pickOpen = ref(false);
+const pickedId = ref<string | null>(null);
+
+const selectedLabel = computed(() =>
+  t('bulk.selected', { total: String(props.count), count: props.count }),
+);
+const hasSelection = computed(() => props.count > 0);
+const allSelected = computed(() => props.total > 0 && props.count >= props.total);
+const playlistOptions = computed(() => (props.playlists ?? []).map((p) => ({ value: p.id, label: p.name })));
+const playlistsLoaded = computed(() => props.playlists !== null);
+
+function openPicker(): void {
+  pickOpen.value = true;
+  if (!props.playlistsLoading && !playlistsLoaded.value) emit('request-playlists');
+}
+function closePicker(): void {
+  pickOpen.value = false;
+}
+function confirmAdd(): void {
+  if (pickedId.value === null) return;
+  emit('add-to-playlist', pickedId.value);
+  pickOpen.value = false;
+  pickedId.value = null;
+}
+
+// A cleared/refreshed playlist list must not leave a stale pick selected.
+watch(
+  () => props.playlists,
+  (rows) => {
+    if (pickedId.value !== null && !rows?.some((p) => p.id === pickedId.value)) {
+      pickedId.value = null;
+    }
+  },
+);
+// Leaving selection mode (the bar unmounts under us) can strand a disclosure
+// mid-session on a remount; reset whenever the selection drops to nothing.
+watch(hasSelection, (on) => {
+  if (!on) {
+    pickOpen.value = false;
+    pickedId.value = null;
+  }
+});
+</script>
+
+<template>
+  <div class="bulk-action-bar" role="group" :aria-label="t('bulk.selectMode')">
+    <span class="bulk-action-bar__count numeric" aria-live="polite">{{ selectedLabel }}</span>
+
+    <Button
+      size="sm"
+      variant="ghost"
+      :disabled="busy || total === 0 || allSelected"
+      @click="emit('select-all')"
+    >{{ t('bulk.selectAll') }}</Button>
+
+    <span class="bulk-action-bar__spacer" aria-hidden="true" />
+
+    <template v-if="actions.includes('add-to-playlist')">
+      <Button
+        size="sm"
+        :disabled="!hasSelection || busy"
+        :aria-expanded="pickOpen"
+        @click="openPicker"
+      >{{ t('itemActions.addToPlaylist') }}</Button>
+      <span v-if="pickOpen" class="bulk-action-bar__pick">
+        <Spinner v-if="playlistsLoading" :label="t('playlist.loading')" size="sm" />
+        <template v-else-if="playlistOptions.length > 0">
+          <Select
+            v-model="pickedId"
+            :label="t('bulk.pickPlaylist')"
+            :options="playlistOptions"
+            :placeholder="t('common.selectPlaceholder')"
+          />
+          <Button size="sm" :disabled="pickedId === null" @click="confirmAdd">
+            {{ t('itemActions.addToPlaylist') }}
+          </Button>
+          <Button size="sm" variant="ghost" @click="closePicker">{{ t('common.close') }}</Button>
+        </template>
+        <span v-else class="bulk-action-bar__empty">{{ t('playlist.noPlaylistsHint') }}</span>
+      </span>
+    </template>
+
+    <Button
+      v-if="actions.includes('mark-watched')"
+      size="sm"
+      :disabled="!hasSelection || busy"
+      @click="emit('mark-watched')"
+    >{{ t('itemActions.markWatched') }}</Button>
+
+    <Button
+      v-if="actions.includes('remove-from-playlist')"
+      size="sm"
+      variant="danger"
+      :disabled="!hasSelection || busy"
+      @click="emit('remove-from-playlist')"
+    >{{ t('bulk.removeFromPlaylist') }}</Button>
+
+    <Button size="sm" variant="ghost" :disabled="busy" @click="emit('clear')">
+      {{ t('bulk.clear') }}
+    </Button>
+  </div>
+</template>
+
+<style scoped>
+.bulk-action-bar {
+  position: sticky;
+  bottom: var(--space-4, 16px);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+  border: 1px solid var(--border-strong, #3f3f46);
+  box-shadow: var(--shadow-3, 0 8px 24px rgba(0, 0, 0, 0.4));
+}
+.bulk-action-bar__count {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-1, #e4e4e7);
+  white-space: nowrap;
+}
+.bulk-action-bar__spacer {
+  flex: 1 1 auto;
+}
+.bulk-action-bar__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.bulk-action-bar__empty {
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--text-2, #a1a1aa);
+}
+</style>

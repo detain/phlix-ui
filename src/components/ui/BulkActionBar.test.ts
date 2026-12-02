@@ -1,0 +1,173 @@
+/**
+ * BulkActionBar unit pins (S-ui-once-18). The bar is presentational: these
+ * tests hold the contract the pages rely on — count text, the disabled floor,
+ * action gating, the lazy playlist request (fired ONCE), and the confirm
+ * payload of the add-to-playlist disclosure. No store, no fetch: the bar
+ * never touches either.
+ *
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ * @license MIT
+ */
+import { describe, it, expect } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import BulkActionBar from './BulkActionBar.vue';
+import type { PlaylistSummary } from '../../api/client';
+import { DEFAULT_MESSAGES } from '../../i18n/messages';
+
+/** Catalog-truth helpers: the bar renders `t()` output — assert against the
+ *  en catalog, never a re-typed literal (locale copy is release territory). */
+const selectedLabel = (n: number) => DEFAULT_MESSAGES.bulk.selected.replace('{total}', String(n));
+const noPlaylistsCopy = DEFAULT_MESSAGES.playlist.noPlaylistsHint;
+
+const ROWS: PlaylistSummary[] = [
+  {
+    id: 'pl1',
+    name: 'Faves',
+    library_id: 'lib-1',
+    created_by: 'u1',
+    created_at: '2026-10-01 10:00:00',
+    updated_at: '2026-10-02 10:00:00',
+    smart_playlist_id: null,
+  },
+];
+
+function mountBar(props: Record<string, unknown> = {}) {
+  return mount(BulkActionBar, {
+    props: {
+      count: 2,
+      total: 10,
+      actions: ['add-to-playlist', 'mark-watched', 'remove-from-playlist'],
+      ...props,
+    },
+    global: { provide: { apiBase: '', mediaApiBase: '' } },
+  });
+}
+
+const btn = (w: ReturnType<typeof mountBar>, label: string) =>
+  w.findAll('button').find((b) => b.text() === label);
+
+describe('BulkActionBar', () => {
+  it('renders the selected count and every offered action', () => {
+    const w = mountBar();
+    expect(w.find('.bulk-action-bar__count').text()).toBe(selectedLabel(2));
+    expect(btn(w, 'Mark watched')).toBeTruthy();
+    expect(btn(w, 'Remove from playlist')).toBeTruthy();
+  });
+
+  it('disables the action buttons with nothing selected and enables them with a selection', async () => {
+    const w = mountBar({ count: 0 });
+    expect(btn(w, 'Mark watched')?.attributes('disabled')).toBeDefined();
+    expect(btn(w, 'Remove from playlist')?.attributes('disabled')).toBeDefined();
+    expect(btn(w, 'Select all')?.attributes('disabled')).toBeUndefined();
+    await w.setProps({ count: 1 });
+    expect(btn(w, 'Mark watched')?.attributes('disabled')).toBeUndefined();
+  });
+
+  it('gates offered actions: remove-from-playlist is absent when not in `actions`', () => {
+    const w = mountBar({ actions: ['add-to-playlist', 'mark-watched'] });
+    expect(btn(w, 'Remove from playlist')).toBeUndefined();
+    expect(btn(w, 'Mark watched')).toBeTruthy();
+  });
+
+  it('Select all emits once; clear emits', async () => {
+    const w = mountBar();
+    await btn(w, 'Select all')?.trigger('click');
+    expect(w.emitted('select-all')).toHaveLength(1);
+    await btn(w, 'Clear selection')?.trigger('click');
+    expect(w.emitted('clear')).toHaveLength(1);
+  });
+
+  it('Select all is disabled when the selection already covers the list', () => {
+    const w = mountBar({ count: 10, total: 10 });
+    expect(btn(w, 'Select all')?.attributes('disabled')).toBeDefined();
+  });
+
+  it('busy locks every control', () => {
+    const w = mountBar({ busy: true });
+    for (const b of w.findAll('button')) {
+      expect(b.attributes('disabled')).toBeDefined();
+    }
+  });
+
+  it('re-asks for playlists on every open while unloaded; the page dedupes', async () => {
+    // The bar is honest about intent: each open with no list in hand emits.
+    // `onRequestPlaylists` on the pages carries the once-guard (loading/null
+    // check), so a double-open is one fetch — the contract lives at the page.
+    const w = mountBar();
+    await btn(w, 'Add to playlist')?.trigger('click');
+    await btn(w, 'Add to playlist')?.trigger('click');
+    expect(w.emitted('request-playlists')).toHaveLength(2);
+  });
+
+  it('a loaded playlist list renders the picker; confirming emits the picked id', async () => {
+    const w = mountBar({ playlists: ROWS });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    expect(w.emitted('request-playlists')).toBeUndefined();
+    expect(w.find('.phlix-select').exists()).toBe(true);
+    // Confirm is dead until a pick exists.
+    const confirms = () => w.findAll('button').filter((b) => b.text() === 'Add to playlist');
+    expect(confirms()[1]?.attributes('disabled')).toBeDefined();
+    // ui/Select is a custom combobox, not a native select: open, click the option.
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    const option = w.findAll('.phlix-select__option').find((o) => o.text() === 'Faves');
+    expect(option).toBeTruthy();
+    await option?.trigger('click');
+    await nextTick();
+    expect(confirms()[1]?.attributes('disabled')).toBeUndefined();
+    await confirms()[1]?.trigger('click');
+    expect(w.emitted('add-to-playlist')).toEqual([['pl1']]);
+  });
+
+  it('an empty loaded list shows the no-playlists hint instead of a picker', async () => {
+    const w = mountBar({ playlists: [] });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    expect(w.find('.phlix-select').exists()).toBe(false);
+    expect(w.find('.bulk-action-bar__empty').text()).toBe(noPlaylistsCopy);
+  });
+
+  it('Close hides the disclosure and the bar resets when the selection drops', async () => {
+    const w = mountBar({ playlists: ROWS });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    expect(w.find('.phlix-select').exists()).toBe(true);
+    await btn(w, 'Close')?.trigger('click');
+    expect(w.find('.phlix-select').exists()).toBe(false);
+
+    await btn(w, 'Add to playlist')?.trigger('click');
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    await w
+      .findAll('.phlix-select__option')
+      .find((o) => o.text() === 'Faves')
+      ?.trigger('click');
+    await nextTick();
+    await w.setProps({ count: 0 });
+    await nextTick();
+    // An emptied selection RESETS the disclosure (watch closes it and drops the
+    // stale pick). Restoring a selection and reopening must therefore start
+    // un-picked: the confirm sits disabled until a new option is chosen.
+    await w.setProps({ count: 1 });
+    await nextTick();
+    // Reopening after an emptied selection must not remember the old pick.
+    await btn(w, 'Add to playlist')?.trigger('click');
+    const confirms = w.findAll('button').filter((b) => b.text() === 'Add to playlist');
+    expect(confirms[1]?.attributes('disabled')).toBeDefined();
+  });
+
+  it('a playlist list refresh drops a stale picked id', async () => {
+    const w = mountBar({ playlists: ROWS });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    await w
+      .findAll('.phlix-select__option')
+      .find((o) => o.text() === 'Faves')
+      ?.trigger('click');
+    await nextTick();
+    await w.setProps({ playlists: [{ ...ROWS[0], id: 'pl2', name: 'Other' }] });
+    await nextTick();
+    const confirms = w.findAll('button').filter((b) => b.text() === 'Add to playlist');
+    expect(confirms[1]?.attributes('disabled')).toBeDefined();
+  });
+});

@@ -47,7 +47,7 @@ import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
-import { ApiClient } from '../api/client';
+import { ApiClient, type PlaylistSummary } from '../api/client';
 import { resolvePlayable } from '../composables/useResolvePlayable';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { useToastStore } from '../stores/useToastStore';
@@ -55,6 +55,9 @@ import type { MediaItem } from '../types/media-item';
 import { fetchIndexBuckets, type IndexBucket } from '../api/index-buckets';
 import { usePageTitle } from '../composables/usePageTitle';
 import { useMessages } from '../composables/useMessages';
+import { mapLimit, useGridSelection } from '../composables/useGridSelection';
+import BulkActionBar from '../components/ui/BulkActionBar.vue';
+import { canManagePlaylist } from '../utils/playlistPermissions';
 
 // On the hub this is the relay-proxy base for the selected server (so the grid
 // browses that paired server inline); on the media server it is the app's own base.
@@ -73,6 +76,132 @@ const userItemData = useUserItemDataStore();
 // reflects the chosen mode onto the single MediaGrid mount (see the template).
 const prefs = usePreferencesStore();
 const profiles = useProfileStore();
+
+/**
+ * S-ui-once-18 (finding phlix-ui-once-022) — grid multi-select + bulk actions.
+ * The selection model lives in `useGridSelection`; the bar is presentational.
+ * Every bulk command fans the EXISTING per-item endpoints out under a bounded
+ * concurrency ceiling — the wire has no batch routes and contracts are frozen
+ * — so one 200-title selection never opens 200 connections.
+ */
+const BULK_CONCURRENCY = 6;
+const selection = useGridSelection();
+const selectionBusy = ref(false);
+const visibleIds = computed(() => store.items.map((item) => item.id));
+const bulkActions = ['add-to-playlist', 'mark-watched'] as const;
+/** Manageable playlist rows for the bar's add disclosure; null = never fetched. */
+const bulkPlaylists = ref<PlaylistSummary[] | null>(null);
+const bulkPlaylistsLoading = ref(false);
+
+// Filter change / reset / page churn can drop tiles from the visible list
+// underneath the selection — a selected-but-invisible id is a ghost vote, so
+// the set is pruned to what the grid can still show.
+watch(visibleIds, (ids) => selection.prune(ids), { flush: 'post' });
+
+/** Shared client construction for the bulk handlers — same inline idiom as the
+ *  poster/remove surfaces above (the page takes no client prop). */
+function bulkClient(): ApiClient {
+  return new ApiClient({ baseUrl: apiBase.value });
+}
+
+/**
+ * The bar asked for playlists (first opening of the picker). Fetched once per
+ * mount; only rows the actor can actually write to ({@link canManagePlaylist},
+ * Option-A law) are offered. A failed fetch lands on the honest empty state
+ * (the bar's no-playlists hint) rather than an error modal — retry happens by
+ * clearing the selection or remounting; per-item adds still fail-closed with
+ * their own summary toast if the list is stale.
+ */
+async function onRequestPlaylists(): Promise<void> {
+  if (bulkPlaylistsLoading.value || bulkPlaylists.value !== null) return;
+  bulkPlaylistsLoading.value = true;
+  try {
+    const rows = await bulkClient().getPlaylists();
+    bulkPlaylists.value = rows
+      .filter((p) => canManagePlaylist(p.created_by, auth.user?.id ?? null, auth.isAdmin))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    bulkPlaylists.value = [];
+  } finally {
+    bulkPlaylistsLoading.value = false;
+  }
+}
+
+/**
+ * Mark every selected title watched. Only UNwatched targets are dispatched —
+ * `toggleWatched` blind-flips, so pre-filtering is what makes the bulk action
+ * idempotent. The store write never rejects (it rolls back + toasts per item
+ * on failure), so the post-flight `isWatched` map is the success oracle.
+ */
+async function bulkMarkWatched(): Promise<void> {
+  if (selectionBusy.value) return;
+  const targets = selection.order(visibleIds.value).filter((id) => !userItemData.isWatched(id));
+  if (targets.length === 0) {
+    toasts.info(t('bulk.alreadyWatched'));
+    return;
+  }
+  selectionBusy.value = true;
+  try {
+    await mapLimit(targets, BULK_CONCURRENCY, (id) => userItemData.toggleWatched(id, apiBase.value));
+  } finally {
+    selectionBusy.value = false;
+  }
+  const done = targets.filter((id) => userItemData.isWatched(id)).length;
+  const failed = targets.length - done;
+  if (done > 0) {
+    toasts.success(t('bulk.markWatchedCount', { count: done, total: String(done) }));
+  }
+  if (failed > 0) {
+    toasts.error(t('bulk.failedCount', { count: failed, total: String(failed) }));
+  }
+  // Completion exits selection entirely — the bar retires with the checkboxes
+  // instead of lingering empty above the grid.
+  if (selection.mode.value) {
+    selection.toggleMode();
+  } else {
+    selection.clear();
+  }
+}
+
+/** Add every selected title to the picked playlist, per-item under the cap. */
+async function bulkAddToPlaylist(playlistId: string): Promise<void> {
+  if (selectionBusy.value) return;
+  const target = (bulkPlaylists.value ?? []).find((p) => p.id === playlistId);
+  const ids = selection.order(visibleIds.value);
+  if (!target || ids.length === 0) return;
+  selectionBusy.value = true;
+  const client = bulkClient();
+  let added = 0;
+  try {
+    await mapLimit(ids, BULK_CONCURRENCY, async (id) => {
+      try {
+        await client.addToPlaylist(target.id, id);
+        added += 1;
+      } catch {
+        // counted below in the summary — no per-item modal for a fan-out
+      }
+    });
+  } finally {
+    selectionBusy.value = false;
+  }
+  const failed = ids.length - added;
+  if (added > 0) {
+    toasts.success(t('bulk.addedCount', { count: added, total: String(added), name: target.name }));
+  }
+  if (failed > 0) {
+    toasts.error(t('bulk.failedCount', { count: failed, total: String(failed) }));
+  }
+  if (selection.mode.value) {
+    selection.toggleMode();
+  } else {
+    selection.clear();
+  }
+}
+
+/** Checkbox click in a grid cell (shift extends the range from the anchor). */
+function onSelectCell(id: string, index: number, event: Event): void {
+  selection.toggle(id, index, event instanceof MouseEvent && event.shiftKey, visibleIds.value);
+}
 
 /**
  * True while the persisted view mode selects the S68 list renderer / the S69
@@ -458,6 +587,13 @@ async function confirmRemove(): Promise<void> {
       <div class="library-header">
         <h1 class="library-title">{{ libraryName }}</h1>
         <span class="library-count numeric">{{ t('library.titlesCount', { count: store.total, total: store.total.toLocaleString() }) }}</span>
+        <Button
+          v-if="store.items.length > 0 || selection.active.value"
+          class="library-select-toggle"
+          size="sm"
+          variant="ghost"
+          @click="selection.toggleMode()"
+        >{{ selection.mode.value ? t('bulk.done') : t('bulk.selectMode') }}</Button>
       </div>
 
       <FilterBar :show-artist-sort="isMusic" @change="onFilterChange" />
@@ -629,76 +765,111 @@ async function confirmRemove(): Promise<void> {
                table row needs it for `aria-rowindex`, since a virtualized rowgroup
                holds only a window and AT would otherwise count "row 3 of 7". -->
           <template #card="{ item, index }">
-            <MediaListRow
-              v-if="listMode"
-              :item="item"
-              :can-match="auth.isAdmin"
-              @play="onPlay"
-              @watchlist="onWatchlist"
-              @info="onInfo"
-              @match="onMatch"
-              @mark-watched="onMarkWatched"
-              @refresh="onRefresh"
-              @choose-poster="onChoosePoster"
-              @remove="onRemove"
-              @edit-metadata="onMatch"
-              @explore-data="openInspector"
+           <div class="grid-cell" role="presentation">
+            <!-- S-ui-once-18: selection layer. The checkbox rides ON TOP of the
+            renderer — its click stops propagating so a pick never activates
+            the card underneath — and exists only while the surface is
+            active. `role="presentation"` is the same flattening the grid
+            root uses in table mode: the wrapper must not interpose a
+            generic box between the rowgroup and the row. -->
+            <input
+             v-if="selection.active.value"
+             type="checkbox"
+             class="grid-cell__select"
+             :checked="selection.has(item.id)"
+             :aria-label="
+              selection.has(item.id)
+               ? t('bulk.deselectItem', { name: item.name })
+               : t('bulk.selectItem', { name: item.name })
+              "
+             @click.stop="onSelectCell(item.id, index, $event)"
             />
-            <MediaBackdropRow
-              v-else-if="backdropMode"
-              :item="item"
-              :can-match="auth.isAdmin"
-              @play="onPlay"
-              @watchlist="onWatchlist"
-              @info="onInfo"
-              @match="onMatch"
-              @mark-watched="onMarkWatched"
-              @refresh="onRefresh"
-              @choose-poster="onChoosePoster"
-              @remove="onRemove"
-              @edit-metadata="onMatch"
-              @explore-data="openInspector"
-            />
-            <MediaTableRow
-              v-else-if="tableMode"
-              :item="item"
-              :index="index"
-              :can-match="auth.isAdmin"
-              @play="onPlay"
-              @watchlist="onWatchlist"
-              @info="onInfo"
-              @match="onMatch"
-              @mark-watched="onMarkWatched"
-              @refresh="onRefresh"
-              @choose-poster="onChoosePoster"
-              @remove="onRemove"
-              @edit-metadata="onMatch"
-              @explore-data="openInspector"
-            />
-            <!-- UNCONDITIONAL fallback — see the note above; never make this a
-                 `v-else-if`. S223 removed the `:lazy="false"` this used to mirror from
-                 MediaGrid's default card: the S35 rationale it copied was never observed
-                 in a browser, and a real capture measured the opt-out costing first-paint
-                 requests with no benefit (MediaCard.vue's `lazy` prop docblock has the
-                 numbers). The native default is what ships. -->
-            <MediaCard
-              v-else
-              :item="item"
-              :can-match="auth.isAdmin"
-              @play="onPlay"
-              @watchlist="onWatchlist"
-              @info="onInfo"
-              @match="onMatch"
-              @mark-watched="onMarkWatched"
-              @refresh="onRefresh"
-              @choose-poster="onChoosePoster"
-              @remove="onRemove"
-              @edit-metadata="onMatch"
-              @explore-data="openInspector"
-            />
+              <MediaListRow
+                v-if="listMode"
+                :item="item"
+                :can-match="auth.isAdmin"
+                @play="onPlay"
+                @watchlist="onWatchlist"
+                @info="onInfo"
+                @match="onMatch"
+                @mark-watched="onMarkWatched"
+                @refresh="onRefresh"
+                @choose-poster="onChoosePoster"
+                @remove="onRemove"
+                @edit-metadata="onMatch"
+                @explore-data="openInspector"
+              />
+              <MediaBackdropRow
+                v-else-if="backdropMode"
+                :item="item"
+                :can-match="auth.isAdmin"
+                @play="onPlay"
+                @watchlist="onWatchlist"
+                @info="onInfo"
+                @match="onMatch"
+                @mark-watched="onMarkWatched"
+                @refresh="onRefresh"
+                @choose-poster="onChoosePoster"
+                @remove="onRemove"
+                @edit-metadata="onMatch"
+                @explore-data="openInspector"
+              />
+              <MediaTableRow
+                v-else-if="tableMode"
+                :item="item"
+                :index="index"
+                :can-match="auth.isAdmin"
+                @play="onPlay"
+                @watchlist="onWatchlist"
+                @info="onInfo"
+                @match="onMatch"
+                @mark-watched="onMarkWatched"
+                @refresh="onRefresh"
+                @choose-poster="onChoosePoster"
+                @remove="onRemove"
+                @edit-metadata="onMatch"
+                @explore-data="openInspector"
+              />
+              <!-- UNCONDITIONAL fallback — see the note above; never make this a
+                   `v-else-if`. S223 removed the `:lazy="false"` this used to mirror from
+                   MediaGrid's default card: the S35 rationale it copied was never observed
+                   in a browser, and a real capture measured the opt-out costing first-paint
+                   requests with no benefit (MediaCard.vue's `lazy` prop docblock has the
+                   numbers). The native default is what ships. -->
+              <MediaCard
+                v-else
+                :item="item"
+                :can-match="auth.isAdmin"
+                @play="onPlay"
+                @watchlist="onWatchlist"
+                @info="onInfo"
+                @match="onMatch"
+                @mark-watched="onMarkWatched"
+                @refresh="onRefresh"
+                @choose-poster="onChoosePoster"
+                @remove="onRemove"
+                @edit-metadata="onMatch"
+                @explore-data="openInspector"
+              />
+           </div>
           </template>
         </MediaGrid>
       </div>
+
+      <BulkActionBar
+        v-if="selection.active.value"
+        :count="selection.count.value"
+        :total="store.items.length"
+        :busy="selectionBusy"
+        :actions="bulkActions"
+        :playlists="bulkPlaylists"
+        :playlists-loading="bulkPlaylistsLoading"
+        @select-all="selection.selectAll(visibleIds)"
+        @clear="selection.clear()"
+        @request-playlists="onRequestPlaylists"
+        @mark-watched="bulkMarkWatched"
+        @add-to-playlist="bulkAddToPlaylist"
+      />
 
       <IndexRail v-if="showRail" :buckets="buckets" @jump="onJump" />
     </section>
@@ -795,5 +966,26 @@ async function confirmRemove(): Promise<void> {
 .library-table__head-cell--hidden {
   clip-path: inset(50%);
   color: transparent;
+}
+
+/* S-ui-once-18 selection layer: the wrapper is the positioning context for the
+   overlay checkbox; the toggle sits flush-right in the header. */
+.grid-cell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.grid-cell__select {
+  position: absolute;
+  top: var(--space-2, 8px);
+  left: var(--space-2, 8px);
+  z-index: 15;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+.library-select-toggle {
+  margin-left: auto;
 }
 </style>

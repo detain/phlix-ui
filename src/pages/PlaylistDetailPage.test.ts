@@ -700,3 +700,102 @@ describe('PlaylistDetailPage — profile-switch reload [S-ui-pages-12]', () => {
     expect(w.text()).toContain('NEW m1');
   });
 });
+
+/**
+ * S-ui-once-18 — bulk selection on the playlist grid. The fake client's
+ * `detail` fixture seeds two tiles (m1, m2) owned by the signed-in user, so
+ * the bar offers BOTH mark-watched and remove-from-playlist; the read-only
+ * case flips the collection owner and re-checks the action set. English
+ * literals below mirror the bulk catalog copy (same precedent as the
+ * hardcoded 'Undo' label above).
+ */
+describe('PlaylistDetailPage bulk selection (S-ui-once-18)', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        document.body.innerHTML = '';
+        clearMediaItemCache();
+        signIn({ id: 'u1' });
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+        vi.unstubAllGlobals();
+    });
+
+    function btnBar(w: VueWrapper, label: string) {
+        return w.findAll('button').find((b) => b.text() === label);
+    }
+
+    function toastHas(fragment: string) {
+        return useToastStore().toasts.some((x) => x.message.includes(fragment));
+    }
+
+    /** Enter selection mode and pick BOTH tiles (second via shift range). */
+    async function selectBoth(w: VueWrapper) {
+        const toggle = btnBar(w, 'Select');
+        expect(toggle).toBeDefined();
+        await toggle!.trigger('click');
+        const cbs = w.findAll('.playlist-detail__select');
+        expect(cbs).toHaveLength(2);
+        await cbs[0]!.trigger('click');
+        await cbs[1]!.trigger('click', { shiftKey: true });
+    }
+
+    it('the Select toggle reveals checkboxes and the bar counts them', async () => {
+        const w = await mountPage(fakeClient(), makeRouter());
+        await flushPromises();
+        await selectBoth(w);
+        expect(w.find('.bulk-action-bar').text()).toContain('2 selected');
+    });
+
+    it('bulk remove fans DELETEs through the client seam, drops tiles, retires the bar', async () => {
+        const client = fakeClient();
+        const w = await mountPage(client, makeRouter());
+        await flushPromises();
+        await selectBoth(w);
+        await btnBar(w, 'Remove from playlist')!.trigger('click');
+        await flushPromises();
+        expect(client.removeFromPlaylist).toHaveBeenCalledWith('pl1', 'm1');
+        expect(client.removeFromPlaylist).toHaveBeenCalledWith('pl1', 'm2');
+        expect(w.findAll('.media-card-stub')).toHaveLength(0);
+        expect(toastHas('Removed 2 titles from the playlist.')).toBe(true);
+        expect(w.find('.bulk-action-bar').exists()).toBe(false);
+    });
+
+    it('bulk mark-watched fans watched POSTs through the item-data store', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: unknown) => {
+                const u = String(url);
+                urls.push(u);
+                if (u.endsWith('/watched')) {
+                    return Promise.resolve({
+                        ok: true,
+                        status: 200,
+                        headers: { get: () => 'application/json' },
+                        json: async () => ({ message: 'ok' }),
+                    } as unknown as Response);
+                }
+                return Promise.reject(new Error('unexpected fetch: ' + u));
+            })
+        );
+        const w = await mountPage(fakeClient(), makeRouter());
+        await flushPromises();
+        await selectBoth(w);
+        await btnBar(w, 'Mark watched')!.trigger('click');
+        await flushPromises();
+        expect(urls.some((u) => u.includes('/api/v1/media/m1/watched'))).toBe(true);
+        expect(urls.some((u) => u.includes('/api/v1/media/m2/watched'))).toBe(true);
+        expect(toastHas('Marked 2 titles as watched.')).toBe(true);
+    });
+
+    it('read-only playlists keep mark-watched but hide bulk removal', async () => {
+        const w = await mountPage(fakeClient({ createdBy: 'u9' }), makeRouter());
+        await flushPromises();
+        await selectBoth(w);
+        expect(w.find('.bulk-action-bar').text()).toContain('2 selected');
+        expect(btnBar(w, 'Mark watched')).toBeDefined();
+        expect(btnBar(w, 'Remove from playlist')).toBeUndefined();
+    });
+});

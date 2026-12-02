@@ -546,11 +546,19 @@ function slotRenderers(w: Awaited<ReturnType<typeof mountAt>>['w'], item: MediaI
     | undefined;
   expect(slot, 'LibraryPage no longer fills MediaGrid’s #card slot').toBeTypeOf('function');
   // The compiled slot wraps its branch in a Fragment; keep only the real
-  // component vnodes (a `v-if` placeholder is a Comment).
+  // component vnodes (a `v-if` placeholder is a Comment). S-ui-once-18 added a
+  // presentational `.grid-cell` ELEMENT wrapper around the branches (the
+  // checkbox host) — descend through it exactly the way the DOM does, and drop
+  // its non-component children (the checkbox input is an `input` vnode).
   const flatten = (nodes: VNode[]): VNode[] =>
-    nodes.flatMap((n) =>
-      n.type === Fragment ? flatten((n.children ?? []) as VNode[]) : n.type === Comment ? [] : [n],
-    );
+    nodes.flatMap((n) => {
+      if (n.type === Fragment) return flatten((n.children ?? []) as VNode[]);
+      if (n.type === Comment) return [];
+      if (typeof n.type === 'string') {
+        return n.type === 'div' ? flatten((n.children ?? []) as VNode[]) : [];
+      }
+      return [n];
+    });
   return flatten(slot!({ item, index: 0 }) ?? []);
 }
 
@@ -996,9 +1004,16 @@ describe('LibraryPage — table view (S70)', () => {
     }) => VNode[];
     const [row] = slotRenderers(w, media({ id: 'lr1' }));
     expect(row.props?.index).toBe(0);
-    const flat = slot({ item: media({ id: 'lr1' }), index: 41 }).flatMap((n) =>
-      n.type === Fragment ? ((n.children ?? []) as VNode[]) : [n],
-    );
+    // S-ui-once-18: same unwrap as slotRenderers — the checkbox-host div sits
+    // between the slot call and the row component.
+    const flat = slot({ item: media({ id: 'lr1' }), index: 41 }).flatMap((n) => {
+      if (n.type === Fragment) return (n.children ?? []) as VNode[];
+      if (n.type === 'div') {
+        const kids = n.children as VNode[] | VNode | undefined;
+        return (Array.isArray(kids) ? kids : kids ? [kids] : []) as VNode[];
+      }
+      return [n];
+    });
     expect(flat.find((n) => n.type === MediaTableRow)?.props?.index).toBe(41);
   });
 
@@ -1053,6 +1068,10 @@ describe('LibraryPage — table view (S70)', () => {
     // a rowgroup or presentational, or `table` does not own the row. Asserting the
     // three roles independently would pass with a `generic` div still in the chain,
     // which is precisely the defect MediaGrid's `grid-role` prop exists to fix.
+    // S-ui-once-18 adds one MORE presentation hop nearest the row — the
+    // `.grid-cell` checkbox host — which `role="presentation"` removes from the
+    // accessibility tree, promoting the row through it exactly like the sizer and
+    // root boxes already are (same house flattening idiom as the `grid-role` prop).
     const rowEl = w.find('.media-table-row').element;
     expect(rowEl.getAttribute('role')).toBe('row');
     const chain: string[] = [];
@@ -1060,6 +1079,7 @@ describe('LibraryPage — table view (S70)', () => {
       chain.push(el.getAttribute('role') ?? 'GENERIC');
     }
     expect(chain, `unowned box between the row and the table: ${chain.join(' < ')}`).toEqual([
+      'presentation', // .grid-cell (checkbox host, S-ui-once-18)
       'rowgroup', // .media-grid
       'presentation', // .media-grid-sizer
       'presentation', // .media-grid-root
@@ -1704,4 +1724,145 @@ describe('LibraryPage — profile-switch reload [S-ui-pages-12]', () => {
     expect(useMediaStore().items.map((i) => i.name)).toEqual(['P2 Row']);
     w.unmount();
   });
+});
+
+/**
+ * S-ui-once-18 — bulk selection on the library grid: the header toggle
+ * reveals the per-cell checkbox, shift extends the range from the anchor,
+ * and the bulk action bar fans per-item watched / playlist endpoints.
+ * Seeded with two titles so the range math is exact.
+ */
+describe('LibraryPage bulk selection (S-ui-once-18)', () => {
+    type PageWrapper = Awaited<ReturnType<typeof mountAt>>['w'];
+
+    const COLLECTION_ROW = {
+        id: 'pl1',
+        name: 'Faves',
+        library_id: 'lib-1',
+        created_by: 'u1',
+        created_at: '2026-10-01 10:00:00',
+        updated_at: '2026-10-02 10:00:00',
+        smart_playlist_id: null,
+    };
+
+    /** Route the bulk surface's endpoints; everything else serves the grid seed. */
+    function bulkFetch(rows: readonly Record<string, unknown>[] = [COLLECTION_ROW]) {
+        const fn = vi.fn((url: unknown) => {
+            const u = typeof url === 'string' ? url : '';
+            if (isRoute(u, LIBRARIES_PATH)) {
+                return Promise.resolve(jsonResponse({ libraries: LIBS }));
+            }
+            if (u.includes('/api/v1/collections/') && u.includes('/items/')) {
+                return Promise.resolve(jsonResponse({ message: 'ok' }));
+            }
+            if (isRoute(u, '/api/v1/collections')) {
+                return Promise.resolve(jsonResponse({ collections: rows }));
+            }
+            if (u.endsWith('/watched')) {
+                return Promise.resolve(jsonResponse({ message: 'ok' }));
+            }
+            return Promise.resolve(
+                jsonResponse({
+                    items: [media({ id: 'm1', name: 'Dune' }), media({ id: 'm2', name: 'Arrival' })],
+                    total: 2,
+                })
+            );
+        });
+        vi.stubGlobal('fetch', fn);
+        return fn;
+    }
+
+    async function mountSeeded(rows?: readonly Record<string, unknown>[]) {
+        const fn = bulkFetch(rows);
+        useAuthStore().user = { id: 'u1' } as never;
+        const { w } = await mountAt('lib1');
+        await flushPromises();
+        return { w, fn };
+    }
+
+    function btnBar(w: PageWrapper, label: string) {
+        return w.findAll('button').find((b) => b.text() === label);
+    }
+
+    function selectedLabel(n: number) {
+        return DEFAULT_MESSAGES.bulk.selected.replace('{total}', String(n));
+    }
+
+    function toastHas(fragment: string) {
+        return useToastStore().toasts.some((x) => x.message.includes(fragment));
+    }
+
+    /** Enter selection mode and select BOTH titles (the second via shift range). */
+    async function selectTwo(w: PageWrapper) {
+        const toggle = btnBar(w, DEFAULT_MESSAGES.bulk.selectMode);
+        expect(toggle).toBeDefined();
+        await toggle!.trigger('click');
+        const cbs = w.findAll('.grid-cell__select');
+        expect(cbs).toHaveLength(2);
+        await cbs[0]!.trigger('click');
+        await cbs[1]!.trigger('click', { shiftKey: true });
+        return cbs;
+    }
+
+    it('the Select toggle reveals checkboxes and shift extends the range', async () => {
+        const { w } = await mountSeeded();
+        const cbs = await selectTwo(w);
+        expect((cbs[0]!.element as HTMLInputElement).checked).toBe(true);
+        const bar = w.find('.bulk-action-bar');
+        expect(bar.exists()).toBe(true);
+        expect(bar.text()).toContain(selectedLabel(2));
+    });
+
+    it('mark-watched fans watched POSTs, toasts a summary, and retires the bar', async () => {
+        const { w, fn } = await mountSeeded();
+        await selectTwo(w);
+        await btnBar(w, DEFAULT_MESSAGES.itemActions.markWatched)!.trigger('click');
+        await flushPromises();
+        const urls = fn.mock.calls.map((c) => String(c[0]));
+        expect(urls.some((x) => x.includes('/api/v1/media/m1/watched'))).toBe(true);
+        expect(urls.some((x) => x.includes('/api/v1/media/m2/watched'))).toBe(true);
+        expect(toastHas('Marked 2 titles as watched.')).toBe(true);
+        // Completion exits selection entirely — the bar does not linger empty.
+        expect(w.find('.bulk-action-bar').exists()).toBe(false);
+    });
+
+    it('add-to-playlist lazy-fetches and the combobox pick fans item POSTs', async () => {
+        const { w, fn } = await mountSeeded();
+        await btnBar(w, DEFAULT_MESSAGES.bulk.selectMode)!.trigger('click');
+        await w.findAll('.grid-cell__select')[0]!.trigger('click');
+        await btnBar(w, DEFAULT_MESSAGES.itemActions.addToPlaylist)!.trigger('click');
+        await flushPromises();
+        const urls = fn.mock.calls.map((c) => String(c[0]));
+        expect(urls.some((x) => isRoute(x, '/api/v1/collections'))).toBe(true);
+        await w.find('.phlix-select__trigger').trigger('click');
+        await nextTick();
+        const option = w.findAll('.phlix-select__option').find((o) => o.text() === 'Faves');
+        expect(option).toBeDefined();
+        await option!.trigger('click');
+        await nextTick();
+        // With the disclosure open TWO 'Add to playlist' buttons exist; the LAST
+        // one is the confirm inside the disclosure (the first is the bar action).
+        const confirms = w
+            .findAll('button')
+            .filter((b) => b.text() === DEFAULT_MESSAGES.itemActions.addToPlaylist);
+        await confirms[confirms.length - 1]!.trigger('click');
+        await flushPromises();
+        const after = fn.mock.calls.map((c) => String(c[0]));
+        expect(after.some((x) => x.includes('/api/v1/collections/pl1/items/m1'))).toBe(true);
+        expect(toastHas('Added 1 title to “Faves”.')).toBe(true);
+    });
+
+    it('the picker hides playlists the member cannot manage', async () => {
+        const { w } = await mountSeeded([{ ...COLLECTION_ROW, id: 'pl9', name: 'Theirs', created_by: 'u2' }]);
+        await btnBar(w, DEFAULT_MESSAGES.bulk.selectMode)!.trigger('click');
+        await w.findAll('.grid-cell__select')[0]!.trigger('click');
+        await btnBar(w, DEFAULT_MESSAGES.itemActions.addToPlaylist)!.trigger('click');
+        await flushPromises();
+        // Every row was filtered out: the disclosure shows the hint and no
+        // combobox. Scoped to the bar — the FilterBar owns its own ui/Select,
+        // which a document-wide find would hit (S-ui-once-18).
+        expect(w.find('.bulk-action-bar .phlix-select').exists()).toBe(false);
+        expect(w.find('.bulk-action-bar__empty').exists()).toBe(true);
+        expect(w.find('.bulk-action-bar__empty').text()).toBe(DEFAULT_MESSAGES.playlist.noPlaylistsHint);
+    });
 });
