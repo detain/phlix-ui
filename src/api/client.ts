@@ -726,8 +726,34 @@ export type CookieSessionVerdict = 'session' | 'none' | 'unreachable';
  * ('session' | 'none') memo stands for the module's life: the no-blocking-
  * round-trip law says the designed ONE probe per boot never fans out into a
  * probe per client. 'unreachable' memos evict themselves (M4).
+ * Growth is BOUNDED (phlix-ui-shell-004): see {@link MAX_COOKIE_PROBE_TARGETS}.
  */
 const cookieProbeByTarget = new Map<string, Promise<CookieSessionVerdict>>();
+
+/**
+ * phlix-ui-shell-004 (S-ui-shell-05, the probe-map growth half of the memo
+ * bound shared with S-ui-shell-39): every distinct resolved base ever probed
+ * used to hold a memo entry for the module's life — a long-lived client that
+ * roams bases (a Connect screen, a portal that re-points) grew the map without
+ * bound, each entry pinning a settled promise forever. An estate boot probes
+ * the ONE origin it belongs to; entries past this ceiling are stale roaming
+ * residue, never pending verdicts, so the map evicts oldest-insertion-first
+ * (Map iteration order) at the bound. Chosen generously above any real
+ * estate-host cardinality (server/hub same-origin SPA: one target) while
+ * keeping the eviction path outside every normal flow.
+ */
+const MAX_COOKIE_PROBE_TARGETS = 16;
+
+/** Memo a probe attempt, evicting the oldest target when at the bound. */
+function rememberProbeMemo(target: string, attempt: Promise<CookieSessionVerdict>): void {
+    if (cookieProbeByTarget.size >= MAX_COOKIE_PROBE_TARGETS) {
+        const oldest = cookieProbeByTarget.keys().next();
+        if (!oldest.done && oldest.value !== target) {
+            cookieProbeByTarget.delete(oldest.value);
+        }
+    }
+    cookieProbeByTarget.set(target, attempt);
+}
 
 /**
  * Targets whose boot probe answered a CONCLUSIVE `'none'` (phlix-ui-shell-040):
@@ -738,8 +764,25 @@ const cookieProbeByTarget = new Map<string, Promise<CookieSessionVerdict>>();
  * {@link resetCookieSessionProbe} (login/logout doctrine + test pristine) all
  * erase it. An unprobed target is NOT absence evidence — the ladder still
  * runs for a cookie boot that 401s before any probe (R1 law).
+ * Growth is BOUNDED (phlix-ui-shell-004): same ceiling and eviction law as
+ * the memo map ({@link MAX_COOKIE_PROBE_TARGETS}) — a roamed-past base's stale
+ * evidence must not live forever either, and re-establishing it is one probe.
  */
 const cookieProbeNoneTargets = new Set<string>();
+
+/** Record conclusive-'none' evidence, evicting the oldest target at the bound. */
+function rememberNoneEvidence(target: string): void {
+    if (
+        cookieProbeNoneTargets.size >= MAX_COOKIE_PROBE_TARGETS &&
+        !cookieProbeNoneTargets.has(target)
+    ) {
+        const oldest = cookieProbeNoneTargets.values().next();
+        if (!oldest.done) {
+            cookieProbeNoneTargets.delete(oldest.value);
+        }
+    }
+    cookieProbeNoneTargets.add(target);
+}
 
 /**
  * Drop the cookie-boot probe memo. Login/logout transitions flip the answer
@@ -1690,13 +1733,13 @@ export class ApiClient {
                 // phlix-ui-shell-040: conclusive absence becomes ladder-blocking
                 // evidence (a later 'session', a 2xx on the target, a successful
                 // rotation, or resetCookieSessionProbe erases it).
-                cookieProbeNoneTargets.add(target);
+                rememberNoneEvidence(target);
             } else {
                 cookieProbeNoneTargets.delete(target);
             }
             return verdict;
         });
-        cookieProbeByTarget.set(target, attempt);
+        rememberProbeMemo(target, attempt);
         return attempt;
     }
 

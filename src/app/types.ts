@@ -214,7 +214,10 @@ export interface PhlixAppConfig {
      * cookie boot passes `new CookieTokenStore()` (reads null, writes no-op,
      * `mode: 'cookie'`) and the client then rides HttpOnly cookies —
      * same-origin requests attach them and the boot probe verdict comes from
-     * `api.probeCookieSession()`. No new config field exists for it on
+     * `api.probeCookieSession()`, asked for automatically by
+     * `useAuthStore.init()` on the first protected navigation (S-ui-shell-05:
+     * a hidden cookie session hydrates the store instead of waiting for a 401).
+     * No new config field exists for it on
      * purpose: §4.3(6) "Mode flip is config-time (PhlixAppConfig) — NO new
      * runtime locale-style switching machinery", and a mode field alongside a
      * store that already declares its own `mode` would be a second truth to
