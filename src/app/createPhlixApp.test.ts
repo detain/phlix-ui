@@ -15,6 +15,9 @@ import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { DE_MESSAGES } from '../i18n/locales/de';
 import { isRoute } from '../test/route-match';
 import { readSocketHint } from '../api/socketHint';
+import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
+import { useAuthStore } from '../stores/useAuthStore';
+import { nextTick } from 'vue';
 
 /**
  * The exact routes the bootstrap reads: the session probe
@@ -1389,5 +1392,218 @@ describe('router.onError — chunk-load failure surfacing (phlix-ui-shell-019 / 
     const toast = toastStoreOf(app).toasts[0];
     expect(toast?.message).toBe('Custom stale copy');
     expect(toast?.action?.label).toBe('Custom button');
+  });
+});
+
+// ── S-ui-shell-01 — hub-relay boot safety + lifecycle ownership ───────────────
+//
+// phlix-ui-shell-010: a typo'd hubBaseUrl used to abort createPhlixApp()
+// entirely (HubRelayConfigError thrown through the unguarded boot open). The
+// module now validates at the open entry (warn + skip) and the boot site adds
+// a belt so ANY open-time throw degrades instead of killing the SPA.
+//
+// phlix-ui-shell-001/017: the relay was fire-and-forget — open at boot, never
+// closed, never re-armed. The factory now OWNS the lifecycle: a watcher on the
+// auth store's accessToken closes on logout (token → null), re-opens whenever
+// the socket is down and a session exists (login, or a post-401-ladder refresh
+// landing on a fresh token), and app.unmount() stops the watcher + closes the
+// socket so no timer outlives the app. These pins convict the ABSENCE of that
+// wiring — every one of them is red until the lifecycle exists.
+
+class FakeRelaySocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSED = 3;
+  static instances: FakeRelaySocket[] = [];
+
+  readyState = FakeRelaySocket.OPEN;
+  closeCalls = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: ((e: unknown) => void) | null = null;
+
+  constructor(
+    readonly url: string,
+    readonly protocols?: string | string[],
+  ) {
+    FakeRelaySocket.instances.push(this);
+  }
+
+  send(): void {}
+
+  close(): void {
+    this.closeCalls++;
+    this.readyState = FakeRelaySocket.CLOSED;
+  }
+
+  connect(): void {
+    this.readyState = FakeRelaySocket.OPEN;
+    this.onopen?.();
+  }
+}
+
+function relaySocket(): FakeRelaySocket {
+  const s = FakeRelaySocket.instances.at(-1);
+  if (!s) throw new Error('no relay socket was constructed');
+  return s;
+}
+
+function relayConfig(over: Partial<HubRelayConfig> = {}): HubRelayConfig {
+  return {
+    serverId: 'srv-relay-1',
+    tokenProvider: () => 'tok-boot',
+    hubBaseUrl: 'http://hub.test.local',
+    onPendingCommand: () => {},
+    ...over,
+  };
+}
+
+function authStoreOf(app: ReturnType<typeof createPhlixApp>) {
+  const pinia = (app.config.globalProperties as { $pinia?: Pinia }).$pinia;
+  if (!pinia) throw new Error('pinia did not install $pinia on the app');
+  return useAuthStore(pinia);
+}
+
+describe('createPhlixApp — hub-relay boot safety and lifecycle (S-ui-shell-01)', () => {
+  beforeEach(() => {
+    FakeRelaySocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeRelaySocket as unknown as typeof WebSocket);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    closeHubRelayConnection(); // reset the module singleton between tests
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('a schemeless hubBaseUrl degrades at boot — no throw, no dial, warning names it (phlix-ui-shell-010)', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const make = () =>
+      createPhlixApp({ apiBase: '', app: 'server', hubRelay: relayConfig({ hubBaseUrl: 'hub.example.com' }) });
+    expect(make).not.toThrow();
+    expect(FakeRelaySocket.instances).toHaveLength(0);
+    expect(getHubRelaySocket()).toBeNull();
+    expect(
+      warnSpy.mock.calls.some(([first]) => typeof first === 'string' && first.includes('hub.example.com')),
+    ).toBe(true);
+    make().unmount();
+  });
+
+  it('a throwing tokenProvider is caught by the boot belt — app survives, no dial', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const make = () =>
+      createPhlixApp({
+        apiBase: '',
+        app: 'server',
+        hubRelay: relayConfig({
+          tokenProvider: () => {
+            throw new Error('token store exploded');
+          },
+        }),
+      });
+    expect(make).not.toThrow();
+    expect(FakeRelaySocket.instances).toHaveLength(0);
+    expect(
+      warnSpy.mock.calls.some(
+        ([first]) => typeof first === 'string' && first.includes('hub relay bootstrap failed'),
+      ),
+    ).toBe(true);
+    make().unmount();
+  });
+
+  it('arms the relay on login after an anonymous boot, and a live socket adopts without a second dial (phlix-ui-shell-001)', async () => {
+    const statuses: string[] = [];
+    let token: string | null = null;
+    const app = createPhlixApp({
+      apiBase: '',
+      app: 'server',
+      hubRelay: relayConfig({ tokenProvider: () => token, onStatusChange: (s) => statuses.push(s) }),
+    });
+    // Anonymous boot: nothing to dial with; the module reports its closed state.
+    expect(FakeRelaySocket.instances).toHaveLength(0);
+    expect(statuses).toEqual(['closed']);
+    // Login — the previously-dead relay must come alive on the fresh token.
+    token = 'tok-login';
+    authStoreOf(app).setTokens('tok-login', 'refresh-1');
+    await flushPromises();
+    expect(FakeRelaySocket.instances).toHaveLength(1);
+    expect(relaySocket().protocols).toEqual(['bearer', 'tok-login']);
+    expect(statuses.at(-1)).toBe('connecting');
+    // Another token change while a socket is LIVE: adopt, never redial
+    // (audit #9 law asserted at the app level).
+    token = 'tok-refresh';
+    authStoreOf(app).setTokens('tok-refresh', 'refresh-2');
+    await flushPromises();
+    expect(FakeRelaySocket.instances).toHaveLength(1);
+    app.unmount();
+  });
+
+  it('an auth-expired logout closes the live socket and the host sees closed (phlix-ui-shell-001/017)', async () => {
+    const statuses: string[] = [];
+    const app = createPhlixApp({
+      apiBase: '',
+      app: 'server',
+      hubRelay: relayConfig({ tokenProvider: () => 'tok-1', onStatusChange: (s) => statuses.push(s) }),
+    });
+    relaySocket().connect();
+    expect(statuses.at(-1)).toBe('open');
+    authStoreOf(app).setTokens('tok-1', 'r-1'); // sync the store with the live session
+    await flushPromises();
+    expect(FakeRelaySocket.instances).toHaveLength(1); // live socket → adopt, no redial
+    // The auth store's public logout signal nulls accessToken; the lifecycle
+    // owner must turn that into a real socket close + terminal 'closed'.
+    window.dispatchEvent(new Event('phlix:auth-expired'));
+    await flushPromises();
+    expect(relaySocket().closeCalls).toBe(1);
+    expect(getHubRelaySocket()).toBeNull();
+    expect(statuses.at(-1)).toBe('closed');
+    app.unmount();
+  });
+
+  it('after the capped ladder gives up, a refresh-minted token re-opens a fresh session (post-ladder re-open, phlix-ui-shell-001)', async () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    let token: string | null = 'tok-1';
+    const app = createPhlixApp({
+      apiBase: '',
+      app: 'server',
+      hubRelay: relayConfig({ tokenProvider: () => token, onStatusChange: (s) => statuses.push(s) }),
+    });
+    expect(FakeRelaySocket.instances).toHaveLength(1);
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      relaySocket().onclose?.();
+      vi.advanceTimersByTime(1000 * 2 ** (attempt - 1));
+    }
+    relaySocket().onclose?.();
+    vi.advanceTimersByTime(64_000);
+    expect(FakeRelaySocket.instances).toHaveLength(6); // capped ladder gave up
+    expect(statuses.at(-1)).toBe('closed');
+    // A 401 lands; client.ts's ladder mints a new token into the store.
+    token = 'tok-2';
+    authStoreOf(app).setTokens('tok-2', 'r-2');
+    await nextTick(); // the watcher runs on Vue's microtask queue, not setTimeout
+    expect(FakeRelaySocket.instances).toHaveLength(7); // re-armed, not a silent no-op
+    expect(relaySocket().protocols).toEqual(['bearer', 'tok-2']);
+    expect(statuses.at(-1)).toBe('connecting');
+    app.unmount();
+  });
+
+  it('unmount stops the watcher and closes the relay — no reconnect after teardown (phlix-ui-shell-001)', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    const app = createPhlixApp({
+      apiBase: '',
+      app: 'server',
+      hubRelay: relayConfig({ tokenProvider: () => 'tok-1', onStatusChange: (s) => statuses.push(s) }),
+    });
+    expect(FakeRelaySocket.instances).toHaveLength(1);
+    relaySocket().onclose?.(); // arm the ladder right before teardown
+    app.unmount();
+    expect(getHubRelaySocket()).toBeNull();
+    expect(statuses.at(-1)).toBe('closed');
+    vi.advanceTimersByTime(60_000);
+    expect(FakeRelaySocket.instances).toHaveLength(1); // dead app dials nothing
   });
 });

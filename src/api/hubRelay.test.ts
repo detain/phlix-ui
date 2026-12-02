@@ -552,3 +552,163 @@ describe('buildHubRelayUrl — https page escalates to wss: even on a non-https 
     });
   });
 });
+
+// ── S-ui-shell-01 — boot resilience, close notification, re-open restart ──────
+//
+// phlix-ui-shell-010: a typo'd hubBaseUrl ('hub.example.com', no scheme) used
+// to throw HubRelayConfigError out of the reconnect path and take the whole
+// createPhlixApp() boot down with it. The module now VALIDATES at the open
+// entry: warn (naming the offending value) and skip — no state touched, no
+// dial, no status claimed. The typed `buildHubRelayUrl` error stays intact for
+// direct callers (phlix-ui-once-034 pins above).
+//
+// phlix-ui-shell-017: closeHubRelayConnection nulled hubConfig BEFORE
+// setStatus('closed'), so the host's onStatusChange NEVER fired on an explicit
+// close. The capture goes first and the notification goes out AFTER the state
+// is torn down (re-entrancy safe) — the host must always see the terminal
+// state of a session it was told was 'connecting'.
+//
+// phlix-ui-shell-001: three token-seam laws. (a) A throw inside the
+// reconnect-timer callback (e.g. a token provider reading storage that just
+// died) left the status stuck at 'reconnecting' with a dead ladder; it now
+// demotes to 'closed' and stops. (b) A caller-initiated re-open FALLING THROUGH
+// to a fresh connect (hubWs null) restarts the attempt budget — the mid-ladder
+// truncated-budget case is what pin 'mid-ladder re-open resets' convicts.
+// (c) Post-ladder re-open law: after the capped ladder gives up, opening again
+// on a fresh token starts a genuinely new session (dials immediately, reports
+// 'connecting').
+
+describe('openHubRelayConnection — a malformed hubBaseUrl degrades to warn + skip (phlix-ui-shell-010)', () => {
+  it('does NOT throw out of open — a schemeless hubBaseUrl survives the boot', () => {
+    expect(() =>
+      openHubRelayConnection({
+        serverId: SERVER_ID,
+        tokenProvider: () => 'tok-1',
+        hubBaseUrl: 'hub.example.com',
+        onPendingCommand: () => {},
+      }),
+    ).not.toThrow();
+  });
+
+  it('warns naming the offending value, dials nothing, and never claims connecting', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const statuses: string[] = [];
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      hubBaseUrl: 'hub.example.com',
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(getHubRelaySocket()).toBeNull();
+    expect(statuses).toEqual([]);
+    const named = warnSpy.mock.calls.filter(
+      ([first]) => typeof first === 'string' && first.includes('hub.example.com'),
+    );
+    expect(named).toHaveLength(1);
+  });
+});
+
+describe('closeHubRelayConnection — the host sees the terminal close (phlix-ui-shell-017)', () => {
+  it('fires onStatusChange("closed") on an explicit close', () => {
+    const statuses: string[] = [];
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    socket().connect();
+    expect(statuses).toEqual(['connecting', 'open']);
+    closeHubRelayConnection();
+    expect(statuses.at(-1)).toBe('closed');
+    expect(getHubRelaySocket()).toBeNull();
+  });
+});
+
+describe('hub relay — a throwing reconnect leg demotes to closed (phlix-ui-shell-001)', () => {
+  it('swallows a tokenProvider throw inside the timer, ends at closed, and stops the ladder', () => {
+    vi.useFakeTimers();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const statuses: string[] = [];
+    let fail = false;
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => {
+        if (fail) {
+          throw new Error('token store exploded');
+        }
+        return 'tok-1';
+      },
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    socket().onclose?.(); // arms the 1000ms ladder, status 'reconnecting'
+    fail = true; // the provider now explodes — the reconnect leg must not take the app with it
+    expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+    expect(statuses.at(-1)).toBe('closed');
+    expect(getHubRelaySocket()).toBeNull();
+    // Demotion STOPS the ladder: no zombie re-arming behind the host's back.
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
+describe('hub relay — re-open restarts the session (phlix-ui-shell-001)', () => {
+  it('mid-ladder re-open resets the attempt budget and re-dials on the new token', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    let token = 'tok-1';
+    const open = () =>
+      openHubRelayConnection({
+        serverId: SERVER_ID,
+        tokenProvider: () => token,
+        onPendingCommand: () => {},
+        onStatusChange: (s) => statuses.push(s),
+      });
+    open(); // #1
+    socket().onclose?.();
+    vi.advanceTimersByTime(1000); // #2 (budget now consumed 2)
+    socket().onclose?.();
+    vi.advanceTimersByTime(2000); // #3 (3 consumed)
+    socket().onclose?.(); // ladder armed at 8000ms, hubWs null
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    token = 'tok-9'; // a 401 refresh just minted a fresh token
+    open(); // falls through to a fresh connect — with the fix, budget RESET
+    expect(FakeWebSocket.instances).toHaveLength(4);
+    expect(socket().protocols).toEqual(['bearer', 'tok-9']);
+    expect(statuses.at(-1)).toBe('connecting'); // fresh session, not mid-ladder 'reconnecting'
+    socket().onclose?.();
+    vi.advanceTimersByTime(1000); // FRESH budget → next dial at 1000ms, not 8000ms
+    expect(FakeWebSocket.instances).toHaveLength(5);
+  });
+
+  it('post-ladder re-open: after the capped ladder gives up, a fresh token starts a new session', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    let token = 'tok-1';
+    const open = () =>
+      openHubRelayConnection({
+        serverId: SERVER_ID,
+        tokenProvider: () => token,
+        onPendingCommand: () => {},
+        onStatusChange: (s) => statuses.push(s),
+      });
+    open();
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      socket().onclose?.();
+      vi.advanceTimersByTime(1000 * 2 ** (attempt - 1));
+    }
+    socket().onclose?.();
+    vi.advanceTimersByTime(64_000);
+    expect(FakeWebSocket.instances).toHaveLength(6); // 1 initial + 5 reconnects, then give-up
+    expect(statuses.at(-1)).toBe('closed');
+    token = 'tok-fresh'; // the refresh ladder eventually lands a new session
+    open(); // law: this re-arms a GENUINE new session, not a silent no-op
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    expect(socket().protocols).toEqual(['bearer', 'tok-fresh']);
+    expect(statuses.at(-1)).toBe('connecting');
+  });
+});

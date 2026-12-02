@@ -23,7 +23,7 @@ import NotFoundPage from './placeholder/NotFoundPage.vue';
 // are also intentionally NOT re-exported from `index.ts` (same reason as the admin
 // pages); a static re-export would re-merge them into the main chunk and defeat the
 // split (Rollup's INEFFECTIVE_DYNAMIC_IMPORT warning).
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { setDefaultApiHeaders, setDefaultTokenStore } from '../api/client';
 import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
@@ -35,7 +35,7 @@ import { useServerStore } from '../stores/useServerStore';
 import { useConnectionStore } from '../stores/useConnectionStore';
 import { useToastStore } from '../stores/useToastStore';
 import { PHLIX_COMMANDS_INJECTION_KEY } from '../stores/useCommandStore';
-import { openHubRelayConnection } from '../api/hubRelay';
+import { openHubRelayConnection, closeHubRelayConnection, getHubRelaySocket } from '../api/hubRelay';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
 import { syncHtmlLocaleAttributes } from '../composables/useMessages';
 import { adminLabelFor } from './admin-registry';
@@ -741,8 +741,16 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // to an authenticated (user, server) socket regardless of room membership;
     // the primary case has NO room. The host supplies serverId + a token
     // provider (re-read per reconnect — relay tokens expire hourly).
+    //
+    // phlix-ui-shell-010 — belt: the module itself degrades a malformed
+    // hubBaseUrl to warn + skip; ANY other open-time throw must not abort the
+    // SPA boot either. The relay is an enhancement, never a boot dependency.
     if (fullConfig.hubRelay) {
-      openHubRelayConnection(fullConfig.hubRelay);
+      try {
+        openHubRelayConnection(fullConfig.hubRelay);
+      } catch (err) {
+        console.warn('[phlix-ui] hub relay bootstrap failed — continuing without the relay.', err);
+      }
     }
 
     /** The app's own API base: the runtime connection if set, else the seeded config base. */
@@ -942,6 +950,48 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // Register `v-focusable` globally so consumers get the spatial-nav directive
     // (used by TV mode's D-pad engine) without manual registration.
     installFocusable(app);
+
+    // phlix-ui-shell-001 — the factory OWNS the relay lifecycle. Opening once
+    // at boot was fire-and-forget: nothing closed the socket (a dead app's
+    // ladder kept dialing) and nothing re-armed it (after the capped ladder
+    // gave up, a later login or a 401-refresh-minted token left the app deaf to
+    // `pending_command` forever). Watch the auth store's token seam:
+    //   • token → null (logout / auth-expired): close the socket, stop the
+    //     ladder, and the host sees the terminal 'closed' (shell-017 order);
+    //   • token set while the socket is DOWN (login, or the post-ladder
+    //     re-open law): a caller-initiated open dials a FRESH session on the
+    //     new token with a restarted attempt budget;
+    //   • token set while a socket is LIVE: the module's same-server adopt path
+    //     swaps closures without a redial (audit #9 law — never regress it).
+    // app.unmount() tears the watcher down and closes the relay. Wiring is
+    // installed whenever a hubRelay config exists, even if the boot open was
+    // degraded — a later good token must still come up.
+    const relayCfg = fullConfig.hubRelay;
+    if (relayCfg) {
+      const auth = useAuthStore(pinia); // the same store instance provided above
+      const stopTokenWatch = watch(
+        () => auth.accessToken,
+        (token) => {
+          if (token === null) {
+            closeHubRelayConnection();
+            return;
+          }
+          if (getHubRelaySocket() === null) {
+            try {
+              openHubRelayConnection(relayCfg);
+            } catch (err) {
+              console.warn('[phlix-ui] hub relay re-open failed — continuing without the relay.', err);
+            }
+          }
+        },
+      );
+      const originalUnmount = app.unmount;
+      app.unmount = () => {
+        stopTokenWatch();
+        closeHubRelayConnection();
+        originalUnmount();
+      };
+    }
 
     return app;
 }

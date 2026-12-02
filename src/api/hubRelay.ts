@@ -232,6 +232,24 @@ function setStatus(status: HubRelayStatus): void {
  * auth is available.
  */
 export function openHubRelayConnection(config: HubRelayConfig): void {
+  // phlix-ui-shell-010 — validate the host-supplied base BEFORE anything else.
+  // `buildHubRelayUrl` throws its typed error by design (phlix-ui-once-034 pins
+  // that contract for direct callers), but a typo'd hubBaseUrl must not take
+  // the app boot down: a bad config degrades to warn + skip — the module state
+  // stays exactly as it was (a live session is never poisoned by a rejected
+  // reopen, and nothing dials on a URL that cannot parse).
+  if (config.hubBaseUrl !== undefined) {
+    try {
+      parseHubBaseUrl(config.hubBaseUrl);
+    } catch (err) {
+      console.warn(
+        `[phlix-ui] hubRelay: hubBaseUrl ${JSON.stringify(config.hubBaseUrl)} is not a valid absolute URL ` +
+          `(a scheme is required, e.g. 'https://hub.example.com') — relay disabled, app boot continues.`,
+        err,
+      );
+      return;
+    }
+  }
   if (hubWs && hubConfig?.serverId === config.serverId) {
     if (hubConfig?.hubBaseUrl === config.hubBaseUrl) {
       // Same live socket serving the same (server, hub) — but the CALLER's
@@ -265,6 +283,12 @@ export function openHubRelayConnection(config: HubRelayConfig): void {
     clearTimeout(hubReconnectTimer);
     hubReconnectTimer = null;
   }
+  // phlix-ui-shell-001 — a CALLER-initiated open (this fall-through path; the
+  // adopt path above returns early) restarts the attempt budget: the previous
+  // session's dead ladder must not leave the new one with a truncated backoff.
+  // The reconnect timer must NOT do this (see `connectHubRelaySocket`'s note);
+  // only the entry point a human/token event drives.
+  hubReconnectAttempts = 0;
   connectHubRelaySocket();
 }
 
@@ -346,7 +370,18 @@ function scheduleHubReconnect(): void {
   setStatus('reconnecting');
   hubReconnectTimer = setTimeout(() => {
     hubReconnectTimer = null;
-    connectHubRelaySocket();
+    // phlix-ui-shell-001 — the timer callback is a bare async context: a throw
+    // here (e.g. a tokenProvider reading storage that just died) surfaced as an
+    // unhandled error and left the status stuck at 'reconnecting' forever with
+    // a dead ladder behind it. Demote loudly and STOP; the caller-initiated
+    // re-open law above re-arms on the next real token event.
+    try {
+      connectHubRelaySocket();
+    } catch (err) {
+      console.warn('[phlix-ui] hub relay reconnect attempt threw — status demoted to closed.', err);
+      hubReconnectAttempts = 0;
+      setStatus('closed');
+    }
   }, delay);
 }
 
@@ -364,8 +399,14 @@ export function closeHubRelayConnection(): void {
     hubWs = null;
   }
   hubReconnectAttempts = 0;
+  // phlix-ui-shell-017 — capture the config, drop state, THEN notify: the old
+  // order set hubConfig=null before setStatus('closed'), and setStatus reads
+  // hubConfig — so the host's onStatusChange NEVER fired on an explicit close.
+  // The notification is a direct call (not setStatus) so a re-entrant open from
+  // inside the host callback can't be clobbered by a late state write.
+  const captured = hubConfig;
   hubConfig = null;
-  setStatus('closed');
+  captured?.onStatusChange?.('closed');
 }
 
 /** The open socket, or null. Exported for the app's status UI / tests. */
