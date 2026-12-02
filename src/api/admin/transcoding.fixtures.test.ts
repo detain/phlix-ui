@@ -143,5 +143,10 @@ describe('transcoding wire-fixture parity (phlix-ui-admin-002)', () => {
     expect(ACCEL_WIRE).not.toHaveProperty('data');
     expect(TONE_WIRE_DEFAULT).not.toHaveProperty('success');
     expect(TONE_WIRE_DEFAULT).not.toHaveProperty('data');
+    // The PUT tone-mapping reply is the SAME flat echo body (used as the 200
+    // fixture above): `setToneMapping()` never carries `{ success, message }`
+    // either — AdminTranscodingController::setToneMapping() json-encodes only
+    // the validated `tone_mapping_mode` / `prefer_hdr_output` pair.
+    expect(TONE_WIRE_DEFAULT).not.toHaveProperty('message');
   });
 });
