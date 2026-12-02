@@ -652,6 +652,32 @@ describe('useMusicPlayer — controls & transitions (S-ui-player-03)', () => {
     vi.advanceTimersByTime(1000); // the stale ramp ticks — its first must cancel
     expect(player.crossfading.value).toBe(false);
     expect(created[1].volume).toBe(0); // no ramp writes after the cancel
+    expect(created[1].pause).toHaveBeenCalled(); // cancel-and-pause-BOTH (finding 005)
+  });
+
+  it('a new track selection during a crossfade silences the old fade-in', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+    vi.useFakeTimers();
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    await player.next();
+    await flushPromises();
+    expect(player.crossfading.value).toBe(true);
+    expect(created[1].play).toHaveBeenCalled(); // the fade-in is live
+
+    // Mid-fade, the user picks track a again (current is b → hard-switch).
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+
+    expect(created[1].pause).toHaveBeenCalled(); // (finding 005) no ghost behind the switch
+    expect(player.crossfading.value).toBe(false);
+    expect(player.currentTrack.value?.id).toBe('a');
+    expect(created[0].play).toHaveBeenCalledTimes(2);
   });
 
   it('repeat one replays the current track at the boundary (no crossfade, no advance)', async () => {
