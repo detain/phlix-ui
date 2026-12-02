@@ -19,14 +19,15 @@
  * `client` is an injectable test seam; it defaults to the shared `api` singleton
  * (which now carries the session token, so the listing loads for a logged-in user).
  */
-import { ref, inject, onMounted } from 'vue';
+import { ref, computed, watch, inject, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiClient } from '../api/client';
 import { claimServer, ClaimError } from '../api/claimServer';
 import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useServerStore } from '../stores/useServerStore';
-import { errMessage } from '../api/errors';
+import { errMessage, NetworkError } from '../api/errors';
+import { useOnline } from '../composables/useOnline';
 import { unixToIso } from '../api/normalize';
 import { safeHref } from '../utils/safeHref';
 import Badge from '../components/ui/Badge.vue';
@@ -87,6 +88,29 @@ const loading = ref(true);
 const error = ref<string | null>(null);
 const removing = ref<string | null>(null);
 
+// phlix-ui-pages-019 — offline/stale-data minimum. The status badges mirror the
+// LAST successful poll; while offline, or after a failed refetch, they must say
+// so ("unavailable" / "since HH:MM") instead of continuing to look live.
+const online = useOnline();
+const lastSuccessAt = ref<number | null>(null);
+const refetchFailed = ref(false);
+const dataStale = computed(() => !online.value || refetchFailed.value);
+
+function formatSince(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+const staleBadgeText = computed(() =>
+  online.value && lastSuccessAt.value !== null ? `since ${formatSince(lastSuccessAt.value)}` : 'unavailable',
+);
+
+const staleNote = computed(() => {
+  const since = lastSuccessAt.value !== null ? ` since ${formatSince(lastSuccessAt.value)}` : '';
+  return online.value
+    ? `Could not refresh — showing last known status${since}.`
+    : `You appear to be offline — showing last known status${since}.`;
+});
+
 // "Add server" claim flow: the user pastes the claim code shown on their media
 // server; we POST it to the hub (POST /api/v1/server-claims/claim) to link it.
 const addOpen = ref(false);
@@ -117,6 +141,17 @@ async function submitClaim(): Promise<void> {
 }
 
 async function loadServers(): Promise<void> {
+  // Gated on connectivity: while offline a doomed request never fires — the
+  // user gets the offline line instead (phlix-ui-pages-019).
+  if (!online.value) {
+    const message = new NetworkError().message;
+    toasts.error(message);
+    if (servers.value.length === 0) {
+      error.value = message;
+      loading.value = false;
+    }
+    return;
+  }
   loading.value = true;
   error.value = null;
   try {
@@ -137,13 +172,29 @@ async function loadServers(): Promise<void> {
       // older hubs that don't report it → the table renders "—".
       library_count: typeof s.libraryCount === 'number' ? s.libraryCount : undefined,
     }));
+    lastSuccessAt.value = Date.now();
+    refetchFailed.value = false;
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load servers.');
-    toasts.error(error.value);
+    const message = errMessage(e, 'Failed to load servers.');
+    toasts.error(message);
+    if (servers.value.length > 0) {
+      // Rows from the last good poll stay usable — the table keeps its data and
+      // the stale badges/note label it. Blankening to the error state here would
+      // throw away information the user can still act on.
+      refetchFailed.value = true;
+    } else {
+      error.value = message;
+    }
   } finally {
     loading.value = false;
   }
 }
+
+// Reconnect revalidates at once: stale rows must not resume looking live until
+// a fetch actually lands (phlix-ui-pages-019).
+watch(online, (up) => {
+  if (up) void loadServers();
+});
 
 function formatDate(dateStr: string | undefined): string {
   if (!dateStr) return 'Never';
@@ -293,6 +344,12 @@ onMounted(loadServers);
     </EmptyState>
 
     <div v-else class="my-servers__table-wrap">
+      <!-- phlix-ui-pages-019: the badges below mirror the last good poll; when
+           offline or after a failed refetch, say so instead of looking live. -->
+      <p v-if="dataStale" class="my-servers__stale" role="status" data-testid="servers-stale-note">
+        {{ staleNote }}
+        <Button variant="ghost" size="sm" left-icon="rewind" @click="loadServers">Retry</Button>
+      </p>
       <table class="my-servers__table" aria-label="Connected servers">
         <thead>
           <tr>
@@ -317,8 +374,11 @@ onMounted(loadServers);
             <td class="my-servers__date">{{ formatDate(server.last_seen) }}</td>
             <td>
               <span class="my-servers__status" :data-testid="`status-${server.id}`">
-                <Badge :tone="statusTone(server.status)">{{ statusLabel(server.status) }}</Badge>
-                <Badge v-if="relayPending(server)" tone="warning">Relay connecting</Badge>
+                <Badge v-if="dataStale" tone="neutral">{{ staleBadgeText }}</Badge>
+                <template v-else>
+                  <Badge :tone="statusTone(server.status)">{{ statusLabel(server.status) }}</Badge>
+                  <Badge v-if="relayPending(server)" tone="warning">Relay connecting</Badge>
+                </template>
               </span>
             </td>
             <td>
@@ -441,6 +501,19 @@ onMounted(loadServers);
 }
 .my-servers__table-wrap {
   overflow-x: auto;
+}
+.my-servers__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  background: var(--color-surface-raised, var(--color-surface));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 .my-servers__table {
   width: 100%;

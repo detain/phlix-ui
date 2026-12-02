@@ -431,3 +431,178 @@ describe('MyServersPage — hostile server url (M-UI-11)', () => {
     w.unmount();
   });
 });
+
+// phlix-ui-pages-019 / S-ui-pages-17 — page-side offline/stale-data minimum.
+// The status badges mirror the LAST successful poll; when the browser is offline
+// or a refetch failed, the rows must say so ("since HH:MM" / "unavailable")
+// instead of continuing to look live, and refetches must be gated on useOnline
+// so a doomed request never fires (nor wipes a usable table to an error state).
+describe('MyServersPage — offline / stale data (phlix-ui-pages-019)', () => {
+  let onLineValue = true;
+  let restoreOnLine: (() => void) | null = null;
+
+  beforeEach(() => {
+    onLineValue = true;
+    const orig = Object.getOwnPropertyDescriptor(navigator, 'onLine');
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => onLineValue });
+    restoreOnLine = () => {
+      if (orig) Object.defineProperty(navigator, 'onLine', orig);
+    };
+  });
+  afterEach(() => {
+    restoreOnLine?.();
+    restoreOnLine = null;
+    vi.unstubAllGlobals();
+  });
+
+  /** Flip connectivity the way a browser does: mutate navigator.onLine, then
+   *  fire the window event useOnline listens for. */
+  function setOnline(value: boolean): void {
+    onLineValue = value;
+    window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  }
+
+  /** Drive the claim modal to completion with a stubbed hub fetch. */
+  async function claimThroughModal(w: VueWrapper): Promise<void> {
+    await findBtnByText(w, 'Add server')!.trigger('click');
+    await flushPromises();
+    const input = document.querySelector('#claim-code') as HTMLInputElement;
+    input.value = 'ABC-123';
+    input.dispatchEvent(new Event('input'));
+    await flushPromises();
+    (document.querySelector('.my-servers__add-form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { cancelable: true, bubbles: true }),
+    );
+    await flushPromises();
+  }
+
+  it('a failed refetch keeps the rows and swaps the live-looking badge for a "since HH:MM" stamp', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ servers: [hubServer] })
+      .mockRejectedValueOnce(new Error('hub unreachable'));
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(w.find('[data-testid="status-srv-1"]').text()).toContain('Online');
+
+    // The post-claim list refresh is the user-visible refetch: make the claim
+    // succeed but the follow-up GET fail.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ server_id: 'srv-9' }) }));
+    await claimThroughModal(w);
+    expect(get).toHaveBeenCalledTimes(2);
+
+    // Rows survive (no wipe to the error state) and no badge may look live.
+    expect(w.find('.my-servers__table').exists()).toBe(true);
+    expect(w.text()).toContain('Home Theater');
+    expect(w.find('[data-testid="status-srv-1"]').text()).not.toContain('Online');
+    expect(w.find('[data-testid="status-srv-1"]').text()).toMatch(/since \d{1,2}:\d{2}/);
+    const note = w.find('[data-testid="servers-stale-note"]');
+    expect(note.exists()).toBe(true);
+    expect(note.text()).toContain('Could not refresh');
+    expect(note.attributes('role')).toBe('status');
+    w.unmount();
+  });
+
+  it('going offline swaps the badges for "unavailable" instead of letting stale data look live', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('[data-testid="status-srv-1"]').text()).toContain('Online');
+
+    setOnline(false);
+    await flushPromises();
+    const status = w.find('[data-testid="status-srv-1"]').text();
+    expect(status).not.toContain('Online');
+    expect(status).toContain('unavailable');
+    expect(w.find('[data-testid="servers-stale-note"]').text()).toContain('offline');
+    w.unmount();
+  });
+
+  it('does not issue a doomed refetch while offline; the stale-note Retry only surfaces the offline line', async () => {
+    const get = vi.fn().mockResolvedValue({ servers: [hubServer] });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(1);
+
+    setOnline(false);
+    await flushPromises();
+    await findBtnByText(w, 'Retry')!.trigger('click');
+    await flushPromises();
+    // Gated on useOnline: the request is never made, the user is told why.
+    expect(get).toHaveBeenCalledTimes(1);
+    const toasts = useToastStore();
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message.includes('You appear to be offline')),
+    ).toBe(true);
+    w.unmount();
+  });
+
+  it('mounting while offline shows the error state without calling the API', async () => {
+    onLineValue = false; // before mount, so useOnline's initial read is offline
+    const get = vi.fn().mockResolvedValue({ servers: [hubServer] });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    expect(get).not.toHaveBeenCalled();
+    expect(w.text()).toContain('Couldn’t load servers');
+    expect(w.text()).toContain('You appear to be offline');
+    w.unmount();
+  });
+
+  it('reconnecting revalidates at once: a landing fetch restores live badges and clears the stale note', async () => {
+    const get = vi.fn().mockResolvedValue({ servers: [hubServer] });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    setOnline(false);
+    await flushPromises();
+    expect(w.find('[data-testid="status-srv-1"]').text()).toContain('unavailable');
+
+    setOnline(true);
+    await flushPromises();
+    // The reconnect itself revalidates (gated fetch now allowed): stale rows
+    // must not resume looking live until a fetch actually lands.
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(w.find('[data-testid="status-srv-1"]').text()).toContain('Online');
+    expect(w.find('[data-testid="servers-stale-note"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('a revalidation that fails on reconnect leaves the "since HH:MM" stamp, not a live look', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ servers: [hubServer] })
+      .mockRejectedValueOnce(new Error('down'));
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    setOnline(false);
+    await flushPromises();
+    setOnline(true); // reconnect triggers revalidation, which fails
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(w.find('.my-servers__table').exists()).toBe(true);
+    expect(w.find('[data-testid="status-srv-1"]').text()).not.toContain('Online');
+    expect(w.find('[data-testid="status-srv-1"]').text()).toMatch(/since \d{1,2}:\d{2}/);
+    w.unmount();
+  });
+
+  it('the per-row "Relay connecting" transient badge is hidden while data is stale', async () => {
+    const { client } = makeClient({
+      servers: [
+        {
+          serverId: 'srv-pending',
+          serverName: 'Connecting Box',
+          status: 'online',
+          relayActive: false,
+          hostnameCandidates: ['http://x'],
+          lastSeenAt: 1748304000,
+        },
+      ],
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('[data-testid="status-srv-pending"]').text()).toContain('Relay connecting');
+    setOnline(false);
+    await flushPromises();
+    expect(w.find('[data-testid="status-srv-pending"]').text()).not.toContain('Relay connecting');
+    w.unmount();
+  });
+});
