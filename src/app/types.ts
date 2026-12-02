@@ -25,6 +25,16 @@ export interface MenuItem {
     href?: string;
     /** Open target for `href` links; `_blank` gets `rel="noopener noreferrer"`. */
     target?: '_self' | '_blank';
+    /** Nested nav entries, rendered by the shell ONE level deep as a dropdown
+     *  (the same accessible `Menu` primitive used for item actions — keyboard
+     *  navigation, roving focus, Escape and outside-click all included): the item
+     *  becomes the dropdown trigger and its own `to`/`href` are NOT used. A
+     *  child renders as a plain dropdown entry, so a child's OWN `children` are
+     *  not rendered (one level only). Children re-run through the same
+     *  fail-closed `requiresAdmin` / `requiresLibraryType` gates as top-level
+     *  items, and a group whose children are all gated out renders nothing.
+     *  Empty/absent keeps the flat nav-link behavior unchanged. This is the
+     *  shape `adminMenu()` produces (an "Admin" group over the admin pages). */
     children?: MenuItem[];
     /** When true, the shell renders this item only for an authenticated admin
      *  (`useAuthStore().isAdmin`). Best-effort progressive disclosure for chrome

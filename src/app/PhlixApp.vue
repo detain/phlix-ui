@@ -16,27 +16,49 @@
         <template #nav>
             <template v-if="menu.length">
                 <template v-for="item in menu" :key="item.id">
-                    <component
-                        :is="item.href ? 'a' : RouterLink"
-                        :to="item.href ? undefined : item.to"
-                        :href="item.href ? safeHref(item.href) : undefined"
-                        :target="item.href ? item.target : undefined"
-                        :rel="item.href && item.target === '_blank' ? 'noopener noreferrer' : undefined"
-                        class="nav-link"
-                    >
-                        <Icon v-if="item.icon" :name="item.icon" class="nav-link-icon" />
-                        {{ item.label }}
-                    </component>
-                    <!-- Expand a `libraryLinks` item into one link per library
-                         (the media server's "Browse"); the hub never sets it. -->
-                    <RouterLink
-                        v-for="lib in (item.libraryLinks ? libraries.items : [])"
-                        :key="`${item.id}-${lib.id}`"
-                        :to="{ name: 'library', params: { id: lib.id } }"
-                        class="nav-link nav-link--sub"
-                    >
-                        {{ lib.name }}
-                    </RouterLink>
+                    <!-- S-ui-shell-36: a non-empty `children` turns the item into a
+                         dropdown GROUP (the accessible Menu primitive — arrows /
+                         Enter / Escape / outside-close included). The parent is the
+                         trigger; its children render ONE level deep. The parent's own
+                         `to`/`href` are deliberately unused here (see the field
+                         docblock in types.ts). -->
+                    <Menu v-if="visibleChildren(item).length" :items="navMenuItems(item)">
+                        <template #default="{ open }">
+                            <button
+                                type="button"
+                                class="nav-link nav-link--group"
+                                :class="{ 'nav-link--group-open': open }"
+                                aria-haspopup="menu"
+                                :aria-expanded="open ? 'true' : 'false'"
+                            >
+                                <Icon v-if="item.icon" :name="item.icon" class="nav-link-icon" />
+                                {{ item.label }}
+                            </button>
+                        </template>
+                    </Menu>
+                    <template v-else-if="!isMenuGroup(item)">
+                        <component
+                            :is="item.href ? 'a' : RouterLink"
+                            :to="item.href ? undefined : item.to"
+                            :href="item.href ? safeHref(item.href) : undefined"
+                            :target="item.href ? item.target : undefined"
+                            :rel="item.href && item.target === '_blank' ? 'noopener noreferrer' : undefined"
+                            class="nav-link"
+                        >
+                            <Icon v-if="item.icon" :name="item.icon" class="nav-link-icon" />
+                            {{ item.label }}
+                        </component>
+                        <!-- Expand a `libraryLinks` item into one link per library
+                             (the media server's "Browse"); the hub never sets it. -->
+                        <RouterLink
+                            v-for="lib in (item.libraryLinks ? libraries.items : [])"
+                            :key="`${item.id}-${lib.id}`"
+                            :to="{ name: 'library', params: { id: lib.id } }"
+                            class="nav-link nav-link--sub"
+                        >
+                            {{ lib.name }}
+                        </RouterLink>
+                    </template>
                 </template>
             </template>
             <template v-else>
@@ -93,6 +115,7 @@ import UserMenu from './UserMenu.vue';
 import WhoIsWatching from './WhoIsWatching.vue';
 import Icon from '../components/Icon.vue';
 import IconButton from '../components/ui/IconButton.vue';
+import Menu from '../components/ui/Menu.vue';
 import MiniPlayer from '../components/MiniPlayer.vue';
 import NetworkHealthIndicator from '../components/NetworkHealthIndicator.vue';
 import ToastHost from '../components/ui/ToastHost.vue';
@@ -112,6 +135,7 @@ import { safeHref } from '../utils/safeHref';
 import { commandPaletteChord } from '../utils/commandPaletteChord';
 import { profilesFeatureEnabled } from './profilesFeature';
 import type { PhlixAppConfig, MenuItem, BrandingConfig } from './types';
+import type { MenuItem as UiMenuItem } from '../components/ui/Menu.vue';
 
 // Reflect the preferences store onto <html> (theme / accent / density / motion).
 useTheme();
@@ -251,14 +275,56 @@ function hasMatchingLibrary(required: NonNullable<MenuItem['requiresLibraryType'
 // `requiresAdmin` items (e.g. the "Admin" entry) show only for an authenticated
 // admin; `requiresLibraryType` items (Books/Audiobooks/Photos/Music) show only
 // when a library of that kind exists. Best-effort progressive disclosure — the
-// server API still authorizes.
-const menu = computed<MenuItem[]>(() =>
-    (config?.menu ?? []).filter(
-        (item) =>
-            (!item.requiresAdmin || auth.isAdmin) &&
-            (!item.requiresLibraryType || hasMatchingLibrary(item.requiresLibraryType)),
-    ),
-);
+// server API still authorizes. One predicate, so a nested `children` entry
+// re-runs through exactly the same fail-closed gates as a top-level item.
+function menuVisible(item: MenuItem): boolean {
+    return (
+        (!item.requiresAdmin || auth.isAdmin) &&
+        (!item.requiresLibraryType || hasMatchingLibrary(item.requiresLibraryType))
+    );
+}
+
+const menu = computed<MenuItem[]>(() => (config?.menu ?? []).filter((item) => menuVisible(item)));
+
+/** The `children` of a nav item that pass the visibility gates. One level only
+ *  (S-ui-shell-36): a child's OWN children are deliberately not rendered. */
+function visibleChildren(item: MenuItem): MenuItem[] {
+    return (item.children ?? []).filter((child) => menuVisible(child));
+}
+
+/** Does this config item DECLARE children (a group), regardless of gating?
+ *  A declared group with all children gated out renders nothing — it must not
+ *  fall through to the flat branch (empty/absent `children` stays flat). */
+function isMenuGroup(item: MenuItem): boolean {
+    return !!item.children?.length;
+}
+
+/** A `children` item's own target is never used (it becomes the dropdown
+ *  trigger); an entry is only actionable when it has a route or a safe href —
+ *  anything else (e.g. a `javascript:` href) renders inert/disabled. */
+function navMenuItems(item: MenuItem): UiMenuItem[] {
+    return visibleChildren(item).map((child) => ({
+        key: child.id,
+        label: child.label,
+        disabled: !(child.to || (child.href ? safeHref(child.href) : undefined)),
+        onClick: () => navigateChild(child),
+    }));
+}
+
+/** Navigate a dropdown child: internal route via the router; external href via
+ *  the same `_blank` + `noopener` law the flat nav `<a>` rendering applies.
+ *  `safeHref` gates the URL before anything opens it. */
+function navigateChild(child: MenuItem): void {
+    if (child.to) {
+        void router.push(child.to);
+        return;
+    }
+    const href = child.href ? safeHref(child.href) : undefined;
+    if (!href) return;
+    if (child.target === '_blank') window.open(href, '_blank', 'noopener,noreferrer');
+    else window.location.assign(href);
+}
+
 const homePath = computed(() => config?.home ?? config?.routerBase ?? '/app');
 
 // Load the library list once authenticated whenever the nav needs it — to expand
@@ -266,11 +332,19 @@ const homePath = computed(() => config?.home ?? config?.routerBase ?? '/app');
 // `requiresLibraryType` filter (the raw config menu is consulted, not the filtered
 // `menu`, so a `requiresLibraryType` entry — hidden until the list loads — still
 // triggers the load that reveals it, avoiding a chicken-and-egg deadlock). The
-// store dedupes/caches, so this shares the Browse page's fetch and never
-// double-loads. The hub sets neither, so it never hits the server-only
+// scan reaches one `children` level deep (S-ui-shell-36): nested entries run the
+// same gates, and rendering is one level only, so a one-level scan is exactly
+// sufficient — without it a group's `requiresLibraryType` child could never
+// resolve. The store dedupes/caches, so this shares the Browse page's fetch and
+// never double-loads. The hub sets neither, so it never hits the server-only
 // `/api/v1/libraries` (which 404s there).
 const needsLibraries = computed(() =>
-    (config?.menu ?? []).some((item) => item.libraryLinks || item.requiresLibraryType),
+    (config?.menu ?? []).some(
+        (item) =>
+            item.libraryLinks ||
+            item.requiresLibraryType ||
+            (item.children ?? []).some((child) => child.requiresLibraryType),
+    ),
 );
 watch(
     () => auth.isLoggedIn && needsLibraries.value,
@@ -333,6 +407,19 @@ watch(
 }
 .shell__drawer .nav-link--sub {
     padding-left: var(--space-6);
+}
+/* `children` group trigger (S-ui-shell-36): a button wearing the nav-link
+   metrics so it reads as a sibling of the flat links. No active underline —
+   a group is not a route; the open state highlights instead. */
+.nav-link--group {
+    border: none;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+.nav-link--group-open {
+    color: var(--text);
+    background: var(--surface-2);
 }
 .nav-link:hover {
     color: var(--text);

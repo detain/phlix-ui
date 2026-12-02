@@ -805,3 +805,164 @@ describe('PhlixApp — session-expiry broadcast (CU-107)', () => {
     expect(router.currentRoute.value.query.redirect).toBeUndefined();
   });
 });
+
+describe('PhlixApp — MenuItem.children renders one nesting level (S-ui-shell-36 / phlix-ui-shell-052)', () => {
+  /** The dropdown rides the shipped Menu primitive, whose panel teleports to
+   *  <body> — query it through the document, exactly like Menu.test.ts. */
+  async function openDropdown(w: VueWrapper): Promise<void> {
+    w.find('.phlix-menu').trigger('click');
+    await nextTick();
+    await flushPromises();
+  }
+  function dropdownItems(): HTMLElement[] {
+    return Array.from(document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'));
+  }
+
+  it('renders a `children` item as a dropdown trigger — the parent `to` is unused, the child is never flat-dropped', async () => {
+    // Before this step `children` was a typed config field NO renderer consumed:
+    // a group like `adminMenu()`'s rendered its label as a dead flat link (when
+    // it had a `to`) or simply vanished its children (when it had none — the
+    // exact adminMenu shape rendered an "Admin" link that dropped nowhere).
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        {
+          id: 'g',
+          label: 'Group',
+          to: '/app/settings', // deliberately ignored once children render
+          children: [{ id: 'c1', label: 'Child one', to: '/app/movies' }],
+        },
+      ],
+    });
+    const trigger = wrapper.find('.nav-link--group');
+    expect(trigger.exists()).toBe(true);
+    expect((trigger.element as HTMLElement).tagName).toBe('BUTTON');
+    expect(trigger.attributes('aria-haspopup')).toBe('menu');
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+    expect(trigger.text()).toContain('Group');
+    // the parent renders as the trigger, never as an anchor…
+    expect(wrapper.findAll('a.nav-link').map((a) => a.text())).not.toContain('Group');
+    // …and the child is not silently flattened onto the bar (the 052 symptom).
+    expect(wrapper.text()).not.toContain('Child one');
+
+    await openDropdown(wrapper);
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+    expect(dropdownItems().map((el) => el.textContent?.trim())).toEqual(['Child one']);
+  });
+
+  it('navigates a `to` child on selection and closes the panel', async () => {
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [{ id: 'g', label: 'Group', children: [{ id: 'c1', label: 'Child one', to: '/app/movies' }] }],
+    });
+    await openDropdown(wrapper);
+    dropdownItems()[0]?.click();
+    await nextTick();
+    await flushPromises();
+
+    expect(router.currentRoute.value.fullPath).toBe('/app/movies');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(wrapper.find('.nav-link--group').attributes('aria-expanded')).toBe('false');
+  });
+
+  it('gates children through the same fail-closed rules; a group whose children are all gated out renders nothing', async () => {
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        {
+          id: 'g',
+          label: 'Group',
+          children: [{ id: 'c', label: 'Admin child', to: '/app/movies', requiresAdmin: true }],
+        },
+      ],
+    });
+    // Non-admin: the only child is gated out — the declared group renders NEITHER
+    // a trigger nor a dead flat fallback.
+    expect(wrapper.find('.nav-link--group').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Group');
+
+    useAuthStore().user = { id: 'u1', is_admin: true };
+    await nextTick();
+    expect(wrapper.find('.nav-link--group').exists()).toBe(true);
+    await openDropdown(wrapper);
+    expect(dropdownItems().map((el) => el.textContent?.trim())).toEqual(['Admin child']);
+  });
+
+  it('renders one level only — a child’s own `children` never appear', async () => {
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        {
+          id: 'g',
+          label: 'Group',
+          children: [
+            {
+              id: 'c',
+              label: 'Child',
+              to: '/app/movies',
+              children: [{ id: 'gc', label: 'Grandchild', to: '/app/settings' }],
+            },
+          ],
+        },
+      ],
+    });
+    await openDropdown(wrapper);
+    expect(dropdownItems().map((el) => el.textContent?.trim())).toEqual(['Child']);
+    // the panel is teleported to <body> — check the whole document, not just the shell
+    expect(document.body.textContent).not.toContain('Grandchild');
+  });
+
+  it('keeps unsafe/target-less children inert and honors the safe-href noopener law for href children', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        {
+          id: 'g',
+          label: 'Group',
+          children: [
+            { id: 'bad', label: 'Unsafe', href: 'javascript:alert(1)' },
+            { id: 'noway', label: 'No target' },
+            { id: 'ok', label: 'Docs', href: 'https://example.com', target: '_blank' },
+          ],
+        },
+      ],
+    });
+    // Pin the baseline explicitly (the beforeEach push is not awaited through
+    // isReady) so "the disabled click navigates nowhere" is a real assertion.
+    await router.push('/app');
+    await flushPromises();
+    await openDropdown(wrapper);
+    const items = dropdownItems();
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['Unsafe', 'No target', 'Docs']);
+    expect(items[0]?.classList.contains('is-disabled')).toBe(true);
+    expect(items[0]?.getAttribute('aria-disabled')).toBe('true');
+    expect(items[1]?.classList.contains('is-disabled')).toBe(true);
+    expect(items[2]?.classList.contains('is-disabled')).toBe(false);
+
+    // A disabled entry is inert even when clicked programmatically: Menu's
+    // selectItem guard must hold, and the panel stays open.
+    items[0]?.click();
+    await nextTick();
+    expect(router.currentRoute.value.fullPath).toBe('/app');
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+
+    items[2]?.click();
+    await nextTick();
+    await flushPromises();
+    expect(openSpy).toHaveBeenCalledWith('https://example.com', '_blank', 'noopener,noreferrer');
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    openSpy.mockRestore();
+  });
+});

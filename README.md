@@ -173,6 +173,13 @@ disclosure; the routes and the server API remain the real authorization boundary
   still loading (or failed to load), so it never flashes then disappears — the Books/Audiobooks/
   Photos/Music nav entries ride this gate.
 
+**MenuItem nesting.** `children?: MenuItem[]` renders ONE level deep as a dropdown (the accessible
+`Menu` primitive: arrows / Enter / Escape / outside-close included). The parent becomes the dropdown
+trigger and its own `to`/`href` are not used; a child's own `children` are not rendered (one level
+only). Children re-run through the same fail-closed gates above, and a group whose children are all
+gated out renders nothing. This is the shape `adminMenu()` produces (an "Admin" group over the admin
+pages); empty/absent `children` keeps the flat nav-link behavior.
+
 ```ts
 import { createPhlixApp, buildAdminRoutes, adminMenu } from '@phlix/ui';
 
