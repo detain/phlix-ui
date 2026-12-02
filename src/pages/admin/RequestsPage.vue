@@ -9,6 +9,11 @@
  * queue.  Allows moderators to inspect pending/available requests and approve or
  * deny them one at a time.
  *
+ * Denying opens an in-app modal (phlix-ui-admin-021 — the browser's blocking
+ * `window.prompt` is never invoked), and the status tab strip implements the
+ * full ARIA tablist contract (phlix-ui-admin-044): roving tabindex, per-tab
+ * ids, `aria-controls` on the active tab, and Arrow/Home/End navigation.
+ *
  * API surface (read-only):
  *   GET  /api/v1/admin/requests?status=pending|available
  *   POST /api/v1/admin/requests/{id}/approve
@@ -25,6 +30,9 @@ import Button from '../../components/ui/Button.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import PageHint from '../../components/ui/PageHint.vue';
+import Modal from '../../components/ui/Modal.vue';
+import Input from '../../components/ui/Input.vue';
+import { nextEnabledIndex } from '../../components/ui/listbox';
 import { adminPageHelp } from './helpLinks';
 
 /** Raw entry shape from the hub's GET /api/v1/admin/requests (snake_case). */
@@ -51,11 +59,22 @@ const props = defineProps<{
 const http: Pick<ApiClient, 'get' | 'post'> = props.client ?? api;
 const toasts = useToastStore();
 
+/** Tab definitions — drive the strip rendering and keyboard navigation. */
+const TABS = [
+  { id: 'pending', label: 'Pending' },
+  { id: 'available', label: 'Available' },
+] as const;
+
 const requests = ref<AdminRequest[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const activeTab = ref<'pending' | 'available'>('pending');
 const processingIds = ref(new Set<string>());
+const tablistEl = ref<HTMLElement | null>(null);
+
+/** The request awaiting a deny decision (null = modal closed) and its draft reason. */
+const denying = ref<AdminRequest | null>(null);
+const denyReason = ref('');
 
 /** Map a raw server row to our local interface (identity in this case). */
 function mapRow(r: Record<string, unknown>): AdminRequest {
@@ -128,15 +147,72 @@ async function denyRequest(id: string, reason = ''): Promise<void> {
   }
 }
 
-function confirmDeny(id: string): void {
-  const reason = window.prompt('Rejection reason (optional):');
-  if (reason === null) return; // user cancelled
-  void denyRequest(id, reason);
+/** Open the in-app deny dialog (phlix-ui-admin-021 — no window.prompt). */
+function confirmDeny(req: AdminRequest): void {
+  denying.value = req;
+  denyReason.value = '';
+}
+
+function closeDenyModal(): void {
+  denying.value = null;
+  denyReason.value = '';
+}
+
+/** Modal dismiss paths (Esc / backdrop / close button) emit update:modelValue(false). */
+function onDenyDismiss(open: boolean): void {
+  if (!open) closeDenyModal();
+}
+
+function submitDeny(): void {
+  const req = denying.value;
+  if (!req) return;
+  const reason = denyReason.value;
+  closeDenyModal();
+  void denyRequest(req.id, reason);
 }
 
 function setTab(tab: 'pending' | 'available'): void {
   activeTab.value = tab;
   void loadRequests(tab);
+}
+
+function focusTabAt(index: number): void {
+  tablistEl.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]?.focus();
+}
+
+/**
+ * Roving-tabindex keyboard navigation (phlix-ui-admin-044). Arrow keys wrap
+ * within the strip, Home/End jump to the ends; per the Tabs.vue law
+ * (phlix-ui-design-008) a move that lands on the already-active tab is a
+ * no-op that releases the key instead of swallowing it.
+ */
+function onTabKeydown(event: KeyboardEvent): void {
+  const current = TABS.findIndex((t) => t.id === activeTab.value);
+  const options = TABS.map((t) => ({ value: t.id, label: t.label }));
+  let to = -1;
+  switch (event.key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      to = nextEnabledIndex(options, current, 1);
+      break;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      to = nextEnabledIndex(options, current, -1);
+      break;
+    case 'Home':
+      to = nextEnabledIndex(options, -1, 1);
+      break;
+    case 'End':
+      to = nextEnabledIndex(options, 0, -1);
+      break;
+    default:
+      return;
+  }
+  if (to >= 0 && to !== current) {
+    event.preventDefault();
+    setTab(TABS[to].id);
+    focusTabAt(to);
+  }
 }
 
 function formatDate(dateStr: string): string {
@@ -161,117 +237,152 @@ onMounted(() => void loadRequests(activeTab.value));
       Review and act on content requests from your users.
     </PageHint>
 
-    <div class="requests__tabs" role="tablist" aria-label="Request status filter">
+    <div
+      ref="tablistEl"
+      class="requests__tabs"
+      role="tablist"
+      aria-label="Request status filter"
+      @keydown="onTabKeydown"
+    >
       <button
+        v-for="tab in TABS"
+        :id="`requests-tab-${tab.id}`"
+        :key="tab.id"
+        type="button"
         role="tab"
         class="requests__tab"
-        :class="{ 'requests__tab--active': activeTab === 'pending' }"
-        :aria-selected="activeTab === 'pending'"
-        @click="setTab('pending')"
+        :class="{ 'requests__tab--active': activeTab === tab.id }"
+        :aria-selected="activeTab === tab.id"
+        :aria-controls="activeTab === tab.id ? `requests-panel-${tab.id}` : undefined"
+        :tabindex="activeTab === tab.id ? 0 : -1"
+        @click="setTab(tab.id)"
       >
-        Pending
-      </button>
-      <button
-        role="tab"
-        class="requests__tab"
-        :class="{ 'requests__tab--active': activeTab === 'available' }"
-        :aria-selected="activeTab === 'available'"
-        @click="setTab('available')"
-      >
-        Available
+        {{ tab.label }}
       </button>
     </div>
 
-    <div v-if="loading" class="requests__skel"><Skeleton variant="text" :lines="8" /></div>
-
-    <EmptyState
-      v-else-if="error"
-      icon="alert"
-      title="Couldn’t load requests"
-      :description="error"
+    <div
+      :id="`requests-panel-${activeTab}`"
+      class="requests__panel"
+      role="tabpanel"
+      :aria-labelledby="`requests-tab-${activeTab}`"
+      tabindex="0"
     >
-      <template #actions>
-        <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(activeTab)">Retry</Button>
-      </template>
-    </EmptyState>
+      <div v-if="loading" class="requests__skel"><Skeleton variant="text" :lines="8" /></div>
 
-    <EmptyState
-      v-else-if="requests.length === 0"
-      icon="list"
-      title="No requests"
-      description="No requests found for this status."
-    />
+      <EmptyState
+        v-else-if="error"
+        icon="alert"
+        title="Couldn’t load requests"
+        :description="error"
+      >
+        <template #actions>
+          <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(activeTab)">Retry</Button>
+        </template>
+      </EmptyState>
 
-    <div v-else class="requests__content">
-      <div class="requests__table-wrap">
-        <table class="requests__table" aria-label="Content requests">
-          <thead>
-            <tr>
-              <th scope="col">Title</th>
-              <th scope="col">Type</th>
-              <th scope="col">TMDB ID</th>
-              <th scope="col">Submitted</th>
-              <th scope="col">Status</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="req in requests" :key="req.id">
-              <td class="requests__title-cell">
-                <span class="requests__title-text">{{ req.title }}</span>
-                <span v-if="req.type === 'series' && req.season !== null" class="requests__episode">
-                  S{{ req.season }}<span v-if="req.episode !== null">E{{ req.episode }}</span>
-                </span>
-              </td>
-              <td>
-                <Badge :tone="typeTone(req.type)">{{ typeLabel(req.type) }}</Badge>
-              </td>
-              <td class="requests__tmdb">{{ req.tmdb_id }}</td>
-              <td class="requests__date">{{ formatDate(req.created_at) }}</td>
-              <td>
-                <Badge
-                  :tone="
-                    req.status === 'pending'
-                      ? 'warning'
-                      : req.status === 'available'
-                        ? 'success'
-                        : req.status === 'approved'
-                          ? 'info'
-                          : 'error'
-                  "
-                >{{ req.status }}</Badge>
-              </td>
-              <td class="requests__actions">
-                <Button
-                  v-if="activeTab === 'pending'"
-                  variant="solid"
-                  size="sm"
-                  left-icon="check"
-                  :loading="processingIds.has(req.id)"
-                  :disabled="processingIds.has(req.id)"
-                  @click="approveRequest(req.id)"
-                >
-                  Approve
-                </Button>
-                <Button
-                  v-if="activeTab === 'pending'"
-                  variant="ghost"
-                  size="sm"
-                  left-icon="x"
-                  :loading="processingIds.has(req.id)"
-                  :disabled="processingIds.has(req.id)"
-                  class="requests__deny-btn"
-                  @click="confirmDeny(req.id)"
-                >
-                  Deny
-                </Button>
-                <span v-if="activeTab === 'available'" class="requests__action-note">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <EmptyState
+        v-else-if="requests.length === 0"
+        icon="list"
+        title="No requests"
+        description="No requests found for this status."
+      />
+
+      <div v-else class="requests__content">
+        <div class="requests__table-wrap">
+          <table class="requests__table" aria-label="Content requests">
+            <thead>
+              <tr>
+                <th scope="col">Title</th>
+                <th scope="col">Type</th>
+                <th scope="col">TMDB ID</th>
+                <th scope="col">Submitted</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="req in requests" :key="req.id">
+                <td class="requests__title-cell">
+                  <span class="requests__title-text">{{ req.title }}</span>
+                  <span v-if="req.type === 'series' && req.season !== null" class="requests__episode">
+                    S{{ req.season }}<span v-if="req.episode !== null">E{{ req.episode }}</span>
+                  </span>
+                </td>
+                <td>
+                  <Badge :tone="typeTone(req.type)">{{ typeLabel(req.type) }}</Badge>
+                </td>
+                <td class="requests__tmdb">{{ req.tmdb_id }}</td>
+                <td class="requests__date">{{ formatDate(req.created_at) }}</td>
+                <td>
+                  <Badge
+                    :tone="
+                      req.status === 'pending'
+                        ? 'warning'
+                        : req.status === 'available'
+                          ? 'success'
+                          : req.status === 'approved'
+                            ? 'info'
+                            : 'error'
+                    "
+                  >{{ req.status }}</Badge>
+                </td>
+                <td class="requests__actions">
+                  <Button
+                    v-if="activeTab === 'pending'"
+                    variant="solid"
+                    size="sm"
+                    left-icon="check"
+                    :loading="processingIds.has(req.id)"
+                    :disabled="processingIds.has(req.id)"
+                    @click="approveRequest(req.id)"
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    v-if="activeTab === 'pending'"
+                    variant="ghost"
+                    size="sm"
+                    left-icon="x"
+                    :loading="processingIds.has(req.id)"
+                    :disabled="processingIds.has(req.id)"
+                    class="requests__deny-btn"
+                    @click="confirmDeny(req)"
+                  >
+                    Deny
+                  </Button>
+                  <span v-if="activeTab === 'available'" class="requests__action-note">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
+
+    <Modal
+      :model-value="denying !== null"
+      title="Deny request"
+      size="sm"
+      @update:model-value="onDenyDismiss"
+    >
+      <p class="requests__deny-text">
+        Deny <strong>{{ denying?.title }}</strong>
+        <template v-if="denying?.type === 'series' && denying?.season !== null">
+          (S{{ denying?.season }}<template v-if="denying?.episode !== null">E{{ denying?.episode }}</template>)
+        </template>
+        ?
+      </p>
+      <Input
+        v-model="denyReason"
+        label="Rejection reason (optional)"
+        placeholder="Shared with the requester"
+      />
+      <template #footer>
+        <Button variant="ghost" size="sm" @click="closeDenyModal">Cancel</Button>
+        <Button variant="danger" size="sm" @click="submitDeny">Deny</Button>
+      </template>
+    </Modal>
   </section>
 </template>
 
@@ -321,6 +432,17 @@ onMounted(() => void loadRequests(activeTab.value));
 .requests__tab--active {
   color: var(--accent);
   border-bottom-color: var(--accent);
+}
+.requests__panel {
+  padding-top: var(--space-2);
+}
+/* CU-119: the tabpanel is tabindex=0, so it must keep a visible focus cue.
+   Inset ring = the house :focus-visible idiom (see Tabs.vue), drawn inside so
+   panel overflow never clips it. */
+.requests__panel:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-ring);
+  border-radius: var(--radius-sm);
 }
 .requests__skel {
   padding-block: var(--space-2);
@@ -391,5 +513,13 @@ onMounted(() => void loadRequests(activeTab.value));
 }
 .requests__deny-btn:hover {
   background: var(--error-bg);
+}
+.requests__deny-text {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.requests__deny-text strong {
+  color: var(--text);
 }
 </style>

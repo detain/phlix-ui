@@ -43,6 +43,26 @@ function findBtnByText(w: VueWrapper, text: string) {
   return w.findAllComponents(Button).find((b) => b.text().trim() === text);
 }
 
+/** The currently-open modal panel teleported to body (null = no modal). */
+function modalPanel(): HTMLElement | null {
+  const panels = document.querySelectorAll<HTMLElement>('.phlix-modal__panel');
+  return panels.length ? panels[panels.length - 1]! : null;
+}
+
+/** Find a Button component whose element lives inside `root` (teleported modals included). */
+function findBtnIn(w: VueWrapper, root: Element, text: string) {
+  return w.findAllComponents(Button).find((b) => b.text().trim() === text && root.contains(b.element));
+}
+
+/** Open the deny modal for the first (pending) row. */
+async function openDenyModal(w: VueWrapper): Promise<HTMLElement> {
+  await findBtnByText(w, 'Deny')!.trigger('click');
+  await flushPromises();
+  const panel = modalPanel();
+  expect(panel).not.toBeNull();
+  return panel!;
+}
+
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
@@ -108,6 +128,78 @@ describe('admin/RequestsPage — tab switch', () => {
   });
 });
 
+describe('admin/RequestsPage — tab wiring (phlix-ui-admin-044)', () => {
+  it('active tab owns the panel: roving tabindex + aria-controls/labelledby resolve', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    const tabs = w.findAll('[role="tab"]');
+    expect(tabs).toHaveLength(2);
+    const pending = tabs[0]!;
+    const available = tabs[1]!;
+
+    expect(pending.attributes('aria-selected')).toBe('true');
+    expect(pending.attributes('tabindex')).toBe('0');
+    expect(available.attributes('aria-selected')).toBe('false');
+    expect(available.attributes('tabindex')).toBe('-1');
+
+    // Exactly one panel is rendered, so only the active tab carries
+    // aria-controls (phlix-ui-design-045); the inactive tab drops the attribute.
+    const controls = pending.attributes('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(available.attributes('aria-controls')).toBeUndefined();
+
+    const panel = w.find('[role="tabpanel"]');
+    expect(panel.exists()).toBe(true);
+    expect(panel.attributes('id')).toBe(controls);
+    expect(panel.attributes('aria-labelledby')).toBe(pending.attributes('id'));
+    expect(document.getElementById(controls!)).not.toBeNull();
+    w.unmount();
+  });
+
+  it('ArrowRight moves activation + focus to Available, re-queries, and swaps the panel ids', async () => {
+    const { client, get } = makeClient([{ ...pendingRow, status: 'available' }]);
+    const w = mountPage(client);
+    await flushPromises();
+    const tabs = w.findAll('[role="tab"]');
+
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+
+    expect(get).toHaveBeenLastCalledWith('/api/v1/admin/requests', { status: 'available' });
+    expect(document.activeElement).toBe(tabs[1]!.element);
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true');
+    expect(tabs[1]!.attributes('tabindex')).toBe('0');
+    expect(tabs[0]!.attributes('tabindex')).toBe('-1');
+
+    const panel = w.find('[role="tabpanel"]');
+    expect(panel.attributes('id')).toBe('requests-panel-available');
+    expect(panel.attributes('aria-labelledby')).toBe('requests-tab-available');
+    w.unmount();
+  });
+
+  it('Home jumps to the first tab and End to the last, wrapping via roving focus', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const tabs = w.findAll('[role="tab"]');
+
+    await tabs[0]!.trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    await tabs[1]!.trigger('keydown', { key: 'Home' });
+    await flushPromises();
+    expect(document.activeElement).toBe(tabs[0]!.element);
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true');
+
+    await tabs[0]!.trigger('keydown', { key: 'End' });
+    await flushPromises();
+    expect(document.activeElement).toBe(tabs[1]!.element);
+    expect(tabs[1]!.attributes('aria-selected')).toBe('true');
+    w.unmount();
+  });
+});
+
 describe('admin/RequestsPage — approve', () => {
   it('Approve → POSTs the approve endpoint, toasts, and reloads', async () => {
     const { client, post, get } = makeClient();
@@ -134,39 +226,83 @@ describe('admin/RequestsPage — approve', () => {
   });
 });
 
-describe('admin/RequestsPage — deny with reason', () => {
-  it('Deny prompts for a reason and POSTs it in the body', async () => {
-    const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Not available anywhere');
+describe('admin/RequestsPage — deny with reason (in-app modal, phlix-ui-admin-021)', () => {
+  it('Deny opens a modal instead of window.prompt, and a typed reason is POSTed', async () => {
+    const promptSpy = vi.spyOn(window, 'prompt');
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await findBtnByText(w, 'Deny')!.trigger('click');
+
+    const panel = await openDenyModal(w);
+    expect(promptSpy).not.toHaveBeenCalled();
+
+    const text = panel.textContent ?? '';
+    expect(text).toContain('Deny request');
+    expect(text).toContain('Fight Club');
+    expect(text).toContain('Rejection reason');
+
+    const field = panel.querySelector('input')!;
+    field.value = 'Not available anywhere';
+    field.dispatchEvent(new Event('input'));
     await flushPromises();
-    expect(promptSpy).toHaveBeenCalled();
+
+    await findBtnIn(w, panel, 'Deny')!.trigger('click');
+    await flushPromises();
+
     expect(post).toHaveBeenCalledWith('/api/v1/admin/requests/a1/deny', { reason: 'Not available anywhere' });
     expect(useToastStore().toasts.some((t) => t.tone === 'success' && t.message === 'Request denied.')).toBe(true);
+    // Modal dismissed on confirm; nothing left blocking the queue.
+    expect(findBtnByText(w, 'Cancel')).toBeUndefined();
+    expect(modalPanel()).toBeNull();
     w.unmount();
   });
 
-  it('Deny with an empty reason POSTs an empty body', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('');
+  it('confirming with an empty reason POSTs an empty body', async () => {
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await findBtnByText(w, 'Deny')!.trigger('click');
+    const panel = await openDenyModal(w);
+    await findBtnIn(w, panel, 'Deny')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/requests/a1/deny', {});
     w.unmount();
   });
 
-  it('Cancelling the deny prompt does not POST', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue(null);
+  it('the modal names the series episode being denied', async () => {
+    const { client } = makeClient([
+      { ...pendingRow, type: 'series', title: 'Hellsing', season: 1, episode: 3 },
+    ]);
+    const w = mountPage(client);
+    await flushPromises();
+    const panel = await openDenyModal(w);
+    expect(panel.textContent).toContain('Hellsing');
+    expect(panel.textContent).toContain('S1E3');
+    w.unmount();
+  });
+
+  it('Cancel closes the modal without POSTing', async () => {
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await findBtnByText(w, 'Deny')!.trigger('click');
+    const panel = await openDenyModal(w);
+    await findBtnIn(w, panel, 'Cancel')!.trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalled();
+    expect(findBtnByText(w, 'Cancel')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('Escape closes the modal without POSTing', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openDenyModal(w);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(findBtnByText(w, 'Cancel')).toBeUndefined();
     w.unmount();
   });
 });
