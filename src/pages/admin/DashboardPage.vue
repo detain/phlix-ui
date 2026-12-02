@@ -452,24 +452,26 @@ onBeforeUnmount(() => {
           </template>
         </EmptyState>
         <EmptyState v-else-if="topUsers.length === 0" icon="user" title="No user data yet" />
-        <table v-else class="admin-dash__table" aria-label="Top users leaderboard">
-          <thead>
-            <tr>
-              <th scope="col" class="admin-dash__rank">#</th>
-              <th scope="col">User</th>
-              <th scope="col">Watch Time</th>
-              <th scope="col">Plays</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(u, i) in topUsers" :key="u.user_id">
-              <td class="admin-dash__rank">{{ i + 1 }}</td>
-              <td>{{ u.user_name }}</td>
-              <td>{{ formatDuration(u.total_watch_time_seconds) }}</td>
-              <td>{{ u.play_count }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="admin__table-wrap">
+          <table class="admin-dash__table" aria-label="Top users leaderboard">
+            <thead>
+              <tr>
+                <th scope="col" class="admin-dash__rank">#</th>
+                <th scope="col">User</th>
+                <th scope="col">Watch Time</th>
+                <th scope="col">Plays</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(u, i) in topUsers" :key="u.user_id">
+                <td class="admin-dash__rank">{{ i + 1 }}</td>
+                <td>{{ u.user_name }}</td>
+                <td>{{ formatDuration(u.total_watch_time_seconds) }}</td>
+                <td>{{ u.play_count }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <!-- Top Media -->

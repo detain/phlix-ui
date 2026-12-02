@@ -795,161 +795,165 @@ onMounted(loadUsers);
           Pending approval
           <Badge tone="warning">{{ pendingUsers.length }}</Badge>
         </h2>
-        <table class="admin-users__table" aria-label="Pending users">
-          <thead>
-            <tr>
-              <th scope="col">Username</th>
-              <th scope="col">Email</th>
-              <th scope="col">Requested</th>
-              <th scope="col" class="admin-users__actions-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="user in pendingUsers" :key="user.id">
-              <td>{{ user.username }}</td>
-              <td>{{ user.email }}</td>
-              <td class="admin-users__date">{{ user.created_at.slice(0, 10) }}</td>
-              <td>
-                <div class="admin-users__actions">
-                  <Button
-                    variant="solid"
-                    size="sm"
-                    :aria-label="`Approve ${user.username}`"
-                    @click="handleApprove(user)"
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`Reject ${user.username}`"
-                    @click="rejectingUser = user"
-                  >
-                    Reject
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="admin__table-wrap">
+          <table class="admin-users__table" aria-label="Pending users">
+            <thead>
+              <tr>
+                <th scope="col">Username</th>
+                <th scope="col">Email</th>
+                <th scope="col">Requested</th>
+                <th scope="col" class="admin-users__actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="user in pendingUsers" :key="user.id">
+                <td>{{ user.username }}</td>
+                <td>{{ user.email }}</td>
+                <td class="admin-users__date">{{ user.created_at.slice(0, 10) }}</td>
+                <td>
+                  <div class="admin-users__actions">
+                    <Button
+                      variant="solid"
+                      size="sm"
+                      :aria-label="`Approve ${user.username}`"
+                      @click="handleApprove(user)"
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Reject ${user.username}`"
+                      @click="rejectingUser = user"
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
-    <table class="admin-users__table" aria-label="Users">
-      <thead>
-        <tr>
-          <th scope="col">Username</th>
-          <th scope="col">Email</th>
-          <th scope="col">Role</th>
-          <th scope="col">Status</th>
-          <th scope="col">Created</th>
-          <th scope="col" class="admin-users__actions-col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="user in users" :key="user.id">
-          <td>{{ user.username }}</td>
-          <td>{{ user.email }}</td>
-          <td>
-            <Badge :tone="user.is_admin ? 'accent' : 'neutral'">
-              {{ user.is_admin ? 'Admin' : 'User' }}
-            </Badge>
-          </td>
-          <td>
-            <Badge :tone="statusTone(user)">{{ statusLabel(user) }}</Badge>
-          </td>
-          <td class="admin-users__date">{{ user.created_at.slice(0, 10) }}</td>
-          <td>
-            <div class="admin-users__actions">
-              <Button
-                v-if="userStatus(user) === 'pending'"
-                variant="solid"
-                size="sm"
-                :aria-label="`Approve ${user.username}`"
-                @click="handleApprove(user)"
-              >
-                Approve
-              </Button>
-              <Button
-                v-else-if="userStatus(user) === 'disabled'"
-                variant="ghost"
-                size="sm"
-                :aria-label="`Enable ${user.username}`"
-                @click="handleApprove(user)"
-              >
-                Enable
-              </Button>
-              <Button
-                v-else
-                variant="ghost"
-                size="sm"
-                :aria-label="`Disable ${user.username}`"
-                @click="disablingUser = user"
-              >
-                Disable
-              </Button>
-              <Button
-                v-if="userStatus(user) === 'pending'"
-                variant="ghost"
-                size="sm"
-                :aria-label="`Reject ${user.username}`"
-                @click="rejectingUser = user"
-              >
-                Reject
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`Edit ${user.username}`"
-                @click="openEditUser(user)"
-              >
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`${user.is_admin ? 'Demote' : 'Promote'} ${user.username}`"
-                @click="handleSetAdmin(user, !user.is_admin)"
-              >
-                {{ user.is_admin ? 'Demote' : 'Set Admin' }}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`Reset password for ${user.username}`"
-                @click="handleResetPassword(user)"
-              >
-                Reset Password
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`Manage profiles for ${user.username}`"
-                @click="openProfilesModal(user)"
-              >
-                Profiles
-              </Button>
-              <Button
-                v-if="isHub"
-                variant="ghost"
-                size="sm"
-                :aria-label="`Relay limits for ${user.username}`"
-                @click="openRelayModal(user)"
-              >
-                Relay
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`Delete ${user.username}`"
-                @click="deletingUser = user"
-              >
-                Delete
-              </Button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="admin__table-wrap">
+      <table class="admin-users__table" aria-label="Users">
+        <thead>
+          <tr>
+            <th scope="col">Username</th>
+            <th scope="col">Email</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+            <th scope="col">Created</th>
+            <th scope="col" class="admin-users__actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="user in users" :key="user.id">
+            <td>{{ user.username }}</td>
+            <td>{{ user.email }}</td>
+            <td>
+              <Badge :tone="user.is_admin ? 'accent' : 'neutral'">
+                {{ user.is_admin ? 'Admin' : 'User' }}
+              </Badge>
+            </td>
+            <td>
+              <Badge :tone="statusTone(user)">{{ statusLabel(user) }}</Badge>
+            </td>
+            <td class="admin-users__date">{{ user.created_at.slice(0, 10) }}</td>
+            <td>
+              <div class="admin-users__actions">
+                <Button
+                  v-if="userStatus(user) === 'pending'"
+                  variant="solid"
+                  size="sm"
+                  :aria-label="`Approve ${user.username}`"
+                  @click="handleApprove(user)"
+                >
+                  Approve
+                </Button>
+                <Button
+                  v-else-if="userStatus(user) === 'disabled'"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Enable ${user.username}`"
+                  @click="handleApprove(user)"
+                >
+                  Enable
+                </Button>
+                <Button
+                  v-else
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Disable ${user.username}`"
+                  @click="disablingUser = user"
+                >
+                  Disable
+                </Button>
+                <Button
+                  v-if="userStatus(user) === 'pending'"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Reject ${user.username}`"
+                  @click="rejectingUser = user"
+                >
+                  Reject
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Edit ${user.username}`"
+                  @click="openEditUser(user)"
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`${user.is_admin ? 'Demote' : 'Promote'} ${user.username}`"
+                  @click="handleSetAdmin(user, !user.is_admin)"
+                >
+                  {{ user.is_admin ? 'Demote' : 'Set Admin' }}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Reset password for ${user.username}`"
+                  @click="handleResetPassword(user)"
+                >
+                  Reset Password
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Manage profiles for ${user.username}`"
+                  @click="openProfilesModal(user)"
+                >
+                  Profiles
+                </Button>
+                <Button
+                  v-if="isHub"
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Relay limits for ${user.username}`"
+                  @click="openRelayModal(user)"
+                >
+                  Relay
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Delete ${user.username}`"
+                  @click="deletingUser = user"
+                >
+                  Delete
+                </Button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     </template>
 
     <!-- Add / edit user modal -->
@@ -1104,73 +1108,75 @@ onMounted(loadUsers);
         </div>
 
         <EmptyState v-if="profiles.length === 0" icon="user" title="No profiles yet" />
-        <table v-else class="admin-users__table" aria-label="Profiles">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Rating</th>
-              <th scope="col">PIN</th>
-              <th scope="col" class="admin-users__actions-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="profile in profiles" :key="profile.id">
-              <td>{{ profile.name }}</td>
-              <td><Badge tone="info">{{ ratingDisplayLabel(profile) }}</Badge></td>
-              <td>
-                <Badge :tone="profile.pin_hash !== null ? 'success' : 'neutral'">
-                  {{ profile.pin_hash !== null ? 'Has PIN' : 'No PIN' }}
-                </Badge>
-              </td>
-              <td>
-                <div class="admin-users__actions">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`Edit profile ${profile.name}`"
-                    @click="openEditProfile(profile)"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`Set PIN for ${profile.name}`"
-                    @click="openSetPin(profile)"
-                  >
-                    Set PIN
-                  </Button>
-                  <Button
-                    v-if="profile.pin_hash !== null"
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`Clear PIN for ${profile.name}`"
-                    @click="handleClearPin(profile)"
-                  >
-                    Clear PIN
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid="users-parental"
-                    :aria-label="`Parental controls for ${profile.name}`"
-                    @click="openParental(profile)"
-                  >
-                    Controls
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :aria-label="`Delete profile ${profile.name}`"
-                    @click="deletingProfile = profile"
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="admin__table-wrap">
+          <table class="admin-users__table" aria-label="Profiles">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Rating</th>
+                <th scope="col">PIN</th>
+                <th scope="col" class="admin-users__actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="profile in profiles" :key="profile.id">
+                <td>{{ profile.name }}</td>
+                <td><Badge tone="info">{{ ratingDisplayLabel(profile) }}</Badge></td>
+                <td>
+                  <Badge :tone="profile.pin_hash !== null ? 'success' : 'neutral'">
+                    {{ profile.pin_hash !== null ? 'Has PIN' : 'No PIN' }}
+                  </Badge>
+                </td>
+                <td>
+                  <div class="admin-users__actions">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Edit profile ${profile.name}`"
+                      @click="openEditProfile(profile)"
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Set PIN for ${profile.name}`"
+                      @click="openSetPin(profile)"
+                    >
+                      Set PIN
+                    </Button>
+                    <Button
+                      v-if="profile.pin_hash !== null"
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Clear PIN for ${profile.name}`"
+                      @click="handleClearPin(profile)"
+                    >
+                      Clear PIN
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid="users-parental"
+                      :aria-label="`Parental controls for ${profile.name}`"
+                      @click="openParental(profile)"
+                    >
+                      Controls
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Delete profile ${profile.name}`"
+                      @click="deletingProfile = profile"
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <!-- Add / edit profile -->
         <div v-if="profileFormOpen" class="admin-users__subform">

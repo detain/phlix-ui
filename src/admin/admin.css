@@ -86,6 +86,14 @@
   min-width: 0;
 }
 
+/* Horizontal-scroll wrapper for wide admin tables (phlix-ui-admin-020).
+   Mirrors the per-page .requests__table-wrap convention: the table keeps its
+   width:100% rule and the wrapper scrolls sideways when the columns are wider
+   than the content rail, instead of pushing the whole page out of shape. */
+.admin__table-wrap {
+  overflow-x: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .admin__link {
     transition: none;

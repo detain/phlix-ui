@@ -293,60 +293,62 @@ onMounted(loadCollections);
         </Button>
       </template>
     </EmptyState>
-    <table v-else class="admin-collections__table" aria-label="Collections">
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Items</th>
-          <th scope="col" class="admin-collections__actions-col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="col in collections" :key="col.id">
-          <td>{{ col.name }}</td>
-          <td><Badge tone="neutral" mono>{{ col.item_count ?? 0 }}</Badge></td>
-          <td>
-            <div class="admin-collections__actions">
-              <Button
-                variant="ghost"
-                size="sm"
-                left-icon="film"
-                :aria-label="`View items in ${col.name}`"
-                @click="openItemsModal(col)"
-              >
-                Items
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                left-icon="rewind"
-                :aria-label="`Refresh ${col.name}`"
-                @click="handleRefresh(col)"
-              >
-                Refresh
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                :aria-label="`Edit ${col.name}`"
-                @click="openEditCollection(col)"
-              >
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                left-icon="x"
-                :aria-label="`Delete ${col.name}`"
-                @click="deletingCollection = col"
-              >
-                Delete
-              </Button>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="admin__table-wrap">
+      <table class="admin-collections__table" aria-label="Collections">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Items</th>
+            <th scope="col" class="admin-collections__actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="col in collections" :key="col.id">
+            <td>{{ col.name }}</td>
+            <td><Badge tone="neutral" mono>{{ col.item_count ?? 0 }}</Badge></td>
+            <td>
+              <div class="admin-collections__actions">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  left-icon="film"
+                  :aria-label="`View items in ${col.name}`"
+                  @click="openItemsModal(col)"
+                >
+                  Items
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  left-icon="rewind"
+                  :aria-label="`Refresh ${col.name}`"
+                  @click="handleRefresh(col)"
+                >
+                  Refresh
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  :aria-label="`Edit ${col.name}`"
+                  @click="openEditCollection(col)"
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  left-icon="x"
+                  :aria-label="`Delete ${col.name}`"
+                  @click="deletingCollection = col"
+                >
+                  Delete
+                </Button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <!-- Add / edit collection modal -->
     <Modal v-model="formOpen" :title="formTitle" @close="closeForm">
@@ -411,30 +413,32 @@ onMounted(loadCollections);
         </form>
 
         <EmptyState v-if="items.length === 0" icon="image" title="No items in this collection." />
-        <table v-else class="admin-collections__table" aria-label="Collection items">
-          <thead>
-            <tr>
-              <th scope="col">Title</th>
-              <th scope="col" class="admin-collections__actions-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in items" :key="item.id">
-              <td>{{ itemLabel(item) }}</td>
-              <td>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  left-icon="x"
-                  :aria-label="`Remove ${itemLabel(item)}`"
-                  @click="handleRemoveItem(item)"
-                >
-                  Remove
-                </Button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="admin__table-wrap">
+          <table class="admin-collections__table" aria-label="Collection items">
+            <thead>
+              <tr>
+                <th scope="col">Title</th>
+                <th scope="col" class="admin-collections__actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in items" :key="item.id">
+                <td>{{ itemLabel(item) }}</td>
+                <td>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    left-icon="x"
+                    :aria-label="`Remove ${itemLabel(item)}`"
+                    @click="handleRemoveItem(item)"
+                  >
+                    Remove
+                  </Button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </template>
       <template #footer>
         <Button variant="solid" size="sm" @click="closeItemsModal">Close</Button>

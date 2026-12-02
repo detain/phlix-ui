@@ -190,42 +190,44 @@ onMounted(loadGroups);
         </Button>
       </template>
     </EmptyState>
-    <table v-else class="admin-syncplay__table" aria-label="SyncPlay groups">
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Members</th>
-          <th scope="col">Status</th>
-          <th scope="col">Media</th>
-          <th scope="col" class="admin-syncplay__actions-col">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="group in groups" :key="group.id">
-          <td>
-            <span class="admin-syncplay__name">{{ group.name }}</span>
-            <Badge v-if="group.has_password" tone="warning">Password</Badge>
-          </td>
-          <td>{{ memberLabel(group.member_count) }}</td>
-          <td>
-            <Badge :tone="group.is_playing ? 'accent' : 'neutral'">
-              {{ group.is_playing ? 'Playing' : 'Idle' }}
-            </Badge>
-          </td>
-          <td class="admin-syncplay__media">{{ group.current_media ?? '—' }}</td>
-          <td>
-            <Button
-              variant="ghost"
-              size="sm"
-              :aria-label="`Join ${group.name}`"
-              @click="openJoinModal(group.id)"
-            >
-              Join
-            </Button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="admin__table-wrap">
+      <table class="admin-syncplay__table" aria-label="SyncPlay groups">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Members</th>
+            <th scope="col">Status</th>
+            <th scope="col">Media</th>
+            <th scope="col" class="admin-syncplay__actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="group in groups" :key="group.id">
+            <td>
+              <span class="admin-syncplay__name">{{ group.name }}</span>
+              <Badge v-if="group.has_password" tone="warning">Password</Badge>
+            </td>
+            <td>{{ memberLabel(group.member_count) }}</td>
+            <td>
+              <Badge :tone="group.is_playing ? 'accent' : 'neutral'">
+                {{ group.is_playing ? 'Playing' : 'Idle' }}
+              </Badge>
+            </td>
+            <td class="admin-syncplay__media">{{ group.current_media ?? '—' }}</td>
+            <td>
+              <Button
+                variant="ghost"
+                size="sm"
+                :aria-label="`Join ${group.name}`"
+                @click="openJoinModal(group.id)"
+              >
+                Join
+              </Button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <!-- Create group modal -->
     <Modal v-model="createModalOpen" title="Create SyncPlay group" @close="closeCreateModal">

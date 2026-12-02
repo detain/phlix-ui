@@ -683,26 +683,28 @@ onBeforeUnmount(() => {
              replacing the whole card with the error state. -->
         <template v-else>
           <p v-if="jobsError" class="admin-tasks__poll-failure" role="alert">{{ jobsError }}</p>
-          <table class="admin-tasks__table" aria-label="Recent maintenance jobs">
-            <thead>
-              <tr>
-                <th scope="col">Task</th>
-                <th scope="col">Status</th>
-                <th scope="col">Queued</th>
-                <th scope="col">Finished</th>
-                <th scope="col">Error</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="job in jobs" :key="job.id">
-                <td>{{ job.task }}</td>
-                <td><Badge :tone="jobTone(job.status)">{{ job.status }}</Badge></td>
-                <td class="admin-tasks__date">{{ job.queued_at ?? '—' }}</td>
-                <td class="admin-tasks__date">{{ job.completed_at ?? '—' }}</td>
-                <td class="admin-tasks__err">{{ job.error ?? '' }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="admin__table-wrap">
+            <table class="admin-tasks__table" aria-label="Recent maintenance jobs">
+              <thead>
+                <tr>
+                  <th scope="col">Task</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Queued</th>
+                  <th scope="col">Finished</th>
+                  <th scope="col">Error</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="job in jobs" :key="job.id">
+                  <td>{{ job.task }}</td>
+                  <td><Badge :tone="jobTone(job.status)">{{ job.status }}</Badge></td>
+                  <td class="admin-tasks__date">{{ job.queued_at ?? '—' }}</td>
+                  <td class="admin-tasks__date">{{ job.completed_at ?? '—' }}</td>
+                  <td class="admin-tasks__err">{{ job.error ?? '' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </template>
       </div>
     </section>

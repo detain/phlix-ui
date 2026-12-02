@@ -1244,59 +1244,61 @@ onMounted(() => {
     <section v-if="orphanPlugins.length" class="admin-plugins__orphans" aria-labelledby="orphans-heading">
       <h2 id="orphans-heading" class="admin-plugins__subtitle">Other installed plugins</h2>
       <p class="admin-plugins__subnote">Installed directly from a URL and not listed in any catalog.</p>
-      <table class="admin-plugins__table" aria-label="Other installed plugins">
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Version</th>
-            <th scope="col">Type</th>
-            <th scope="col">Enabled</th>
-            <th scope="col" class="admin-plugins__actions-col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="plugin in orphanPlugins" :key="plugin.name">
-            <td>{{ plugin.name }}</td>
-            <td class="admin-plugins__mono">
-              {{ plugin.version }}
-              <Badge v-if="updateFor(plugin.name)" tone="warning" class="admin-plugins__update-badge">
-                → v{{ updateFor(plugin.name)?.latest_version }}
-              </Badge>
-            </td>
-            <td><Badge tone="info">{{ plugin.type }}</Badge></td>
-            <td>
-              <Switch
-                :model-value="plugin.enabled"
-                :label="plugin.enabled ? 'Enabled' : 'Disabled'"
-                :aria-label="`Toggle ${plugin.name}`"
-                :disabled="togglingName === plugin.name"
-                @update:model-value="(v) => toggleEnabled(plugin, v)"
-              />
-            </td>
-            <td>
-              <div class="admin-plugins__actions">
-                <Button
-                  v-if="updateFor(plugin.name)"
-                  variant="solid"
-                  size="sm"
-                  left-icon="forward"
-                  :loading="updatingName === plugin.name"
-                  :aria-label="`Update ${plugin.name}`"
-                  @click="updatePlugin(plugin)"
-                >
-                  Update
-                </Button>
-                <Button variant="ghost" size="sm" :aria-label="`Configure ${plugin.name}`" @click="openConfigure(plugin)">
-                  Configure
-                </Button>
-                <Button variant="ghost" size="sm" :aria-label="`Uninstall ${plugin.name}`" @click="uninstalling = plugin">
-                  Uninstall
-                </Button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="admin__table-wrap">
+        <table class="admin-plugins__table" aria-label="Other installed plugins">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Version</th>
+              <th scope="col">Type</th>
+              <th scope="col">Enabled</th>
+              <th scope="col" class="admin-plugins__actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="plugin in orphanPlugins" :key="plugin.name">
+              <td>{{ plugin.name }}</td>
+              <td class="admin-plugins__mono">
+                {{ plugin.version }}
+                <Badge v-if="updateFor(plugin.name)" tone="warning" class="admin-plugins__update-badge">
+                  → v{{ updateFor(plugin.name)?.latest_version }}
+                </Badge>
+              </td>
+              <td><Badge tone="info">{{ plugin.type }}</Badge></td>
+              <td>
+                <Switch
+                  :model-value="plugin.enabled"
+                  :label="plugin.enabled ? 'Enabled' : 'Disabled'"
+                  :aria-label="`Toggle ${plugin.name}`"
+                  :disabled="togglingName === plugin.name"
+                  @update:model-value="(v) => toggleEnabled(plugin, v)"
+                />
+              </td>
+              <td>
+                <div class="admin-plugins__actions">
+                  <Button
+                    v-if="updateFor(plugin.name)"
+                    variant="solid"
+                    size="sm"
+                    left-icon="forward"
+                    :loading="updatingName === plugin.name"
+                    :aria-label="`Update ${plugin.name}`"
+                    @click="updatePlugin(plugin)"
+                  >
+                    Update
+                  </Button>
+                  <Button variant="ghost" size="sm" :aria-label="`Configure ${plugin.name}`" @click="openConfigure(plugin)">
+                    Configure
+                  </Button>
+                  <Button variant="ghost" size="sm" :aria-label="`Uninstall ${plugin.name}`" @click="uninstalling = plugin">
+                    Uninstall
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- list-load error (installed list) -->

@@ -294,64 +294,66 @@ onMounted(() => {
           <Button variant="solid" size="sm" left-icon="plus" @click="openCreate">Create backup</Button>
         </template>
       </EmptyState>
-      <table v-else class="admin-backup__table" aria-label="Backups">
-        <thead>
-          <tr>
-            <th scope="col">Label</th>
-            <th scope="col">Size</th>
-            <th scope="col">Created</th>
-            <th scope="col">Storage</th>
-            <th scope="col" class="admin-backup__actions-col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="backup in backups" :key="backup.id">
-            <td>
-              <span v-if="backup.label">{{ backup.label }}</span>
-              <span v-else class="admin-backup__muted">Unnamed</span>
-            </td>
-            <td class="admin-backup__num">{{ formatBytes(backup.size_bytes) }}</td>
-            <td class="admin-backup__date">
-              <span :title="backup.created_at">{{ relativeTime(backup.created_at) }}</span>
-            </td>
-            <td>
-              <Badge :tone="backup.is_s3 ? 'success' : 'neutral'">
-                {{ backup.is_s3 ? 'S3' : 'Local' }}
-              </Badge>
-            </td>
-            <td>
-              <div class="admin-backup__actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  :aria-label="`Restore ${backup.label || backup.id}`"
-                  @click="restoring = backup"
-                >
-                  Restore
-                </Button>
-                <Button
-                  v-if="!backup.is_s3"
-                  variant="ghost"
-                  size="sm"
-                  :loading="s3Uploading === backup.id"
-                  :aria-label="`Upload ${backup.label || backup.id} to S3`"
-                  @click="uploadToS3(backup)"
-                >
-                  Upload to S3
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  :aria-label="`Delete ${backup.label || backup.id}`"
-                  @click="deleteTarget = backup"
-                >
-                  Delete
-                </Button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="admin__table-wrap">
+        <table class="admin-backup__table" aria-label="Backups">
+          <thead>
+            <tr>
+              <th scope="col">Label</th>
+              <th scope="col">Size</th>
+              <th scope="col">Created</th>
+              <th scope="col">Storage</th>
+              <th scope="col" class="admin-backup__actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="backup in backups" :key="backup.id">
+              <td>
+                <span v-if="backup.label">{{ backup.label }}</span>
+                <span v-else class="admin-backup__muted">Unnamed</span>
+              </td>
+              <td class="admin-backup__num">{{ formatBytes(backup.size_bytes) }}</td>
+              <td class="admin-backup__date">
+                <span :title="backup.created_at">{{ relativeTime(backup.created_at) }}</span>
+              </td>
+              <td>
+                <Badge :tone="backup.is_s3 ? 'success' : 'neutral'">
+                  {{ backup.is_s3 ? 'S3' : 'Local' }}
+                </Badge>
+              </td>
+              <td>
+                <div class="admin-backup__actions">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="`Restore ${backup.label || backup.id}`"
+                    @click="restoring = backup"
+                  >
+                    Restore
+                  </Button>
+                  <Button
+                    v-if="!backup.is_s3"
+                    variant="ghost"
+                    size="sm"
+                    :loading="s3Uploading === backup.id"
+                    :aria-label="`Upload ${backup.label || backup.id} to S3`"
+                    @click="uploadToS3(backup)"
+                  >
+                    Upload to S3
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="`Delete ${backup.label || backup.id}`"
+                    @click="deleteTarget = backup"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- Section 2: Schedule settings -->
