@@ -144,6 +144,12 @@ export const JA_MESSAGES = {
     pinHint: '続行するには「{name}」の PIN を入力してください。',
     pinLabel: '暗証番号',
     pinUnlock: 'ロック解除',
+    loadError: 'プロフィールを読み込めませんでした。',
+    switchError: 'プロフィールを切り替えられませんでした。',
+    unknownProfileError: '不明なプロフィールには切り替えできません。',
+    createError: 'プロフィールを作成できませんでした。',
+    renameError: 'プロフィール名を変更できませんでした。',
+    deleteError: 'プロフィールを削除できませんでした。',
   },
   palette: {
     title: 'コマンドパレット',

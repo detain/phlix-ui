@@ -143,6 +143,12 @@ export const IT_MESSAGES = {
     pinHint: 'Inserisci il PIN di “{name}” per continuare.',
     pinLabel: 'Codice PIN',
     pinUnlock: 'Sblocca',
+    loadError: 'Impossibile caricare i tuoi profili.',
+    switchError: 'Impossibile cambiare profilo.',
+    unknownProfileError: 'Impossibile passare a un profilo sconosciuto.',
+    createError: 'Impossibile creare il profilo.',
+    renameError: 'Impossibile rinominare il profilo.',
+    deleteError: 'Impossibile eliminare il profilo.',
   },
   palette: {
     title: 'Riquadro comandi',

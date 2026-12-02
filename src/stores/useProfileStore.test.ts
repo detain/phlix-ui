@@ -8,11 +8,15 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setActivePinia, createPinia } from 'pinia';
 import { nextTick, watch } from 'vue';
 import { useProfileStore, ACTIVE_PROFILE_KEY, activeProfileStorageKey } from './useProfileStore';
 import { PROFILE_LAST_ERROR_CODE, PROFILE_LAST_ERROR_TEXT, type LastProfileConflictBody } from '../api/admin/users';
 import { ERROR_MESSAGES } from '../i18n/errors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { useAuthStore } from './useAuthStore';
 import { isRoute } from '../test/route-match';
 
@@ -578,6 +582,169 @@ describe('useProfileStore', () => {
       expect(store.error).not.toContain(PROFILE_LAST_ERROR_CODE);
       expect(store.activeProfileId).toBe('p1'); // untouched
       expect(calls.filter((c) => c.method === 'GET')).toHaveLength(1); // no relist
+    });
+  });
+
+  // phlix-ui-shell-002 — every profile failure lands in TWO slots: `error`
+  // keeps the human string (server passthrough or the localized catalog
+  // default), `errorCode` exposes the machine value a render site localizes:
+  // the server's registered `{error, code}` value when the refusal carried
+  // one, otherwise the store's OWN `profiles.*Error` catalog key. The English
+  // sentences behind those keys live in `DEFAULT_MESSAGES` (same commit as
+  // the six locale mirrors), so the identity pins below read the catalog,
+  // not a duplicated literal.
+  describe('failure CODE seam (phlix-ui-shell-002)', () => {
+    /** A reject with NO usable message — `errMessage` falls to the catalog key. */
+    function silent(): never {
+      throw new Error('');
+    }
+
+    it('a message-less list-read failure surfaces the load catalog sentence', async () => {
+      login();
+      stub([{ match: LIST, handle: silent }]);
+      const store = useProfileStore();
+      await store.load();
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.loadError);
+      expect(store.errorCode).toBe('profiles.loadError');
+    });
+
+    it('a message-less switch failure surfaces the switch catalog sentence', async () => {
+      login();
+      stub([
+        { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'A', true), row('p2', 'B', false)] }) },
+        { match: SWITCH_TO('p2'), handle: silent },
+      ]);
+      const store = useProfileStore();
+      await store.load();
+      expect(await store.switchTo('p2')).toBe(false);
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.switchError);
+      expect(store.errorCode).toBe('profiles.switchError');
+    });
+
+    it('the empty-id guard reports its own catalog key, never a raw literal', async () => {
+      login();
+      const store = useProfileStore();
+      expect(await store.switchTo('')).toBe(false);
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.unknownProfileError);
+      expect(store.errorCode).toBe('profiles.unknownProfileError');
+    });
+
+    it('message-less create/rename/delete failures surface their catalog sentences', async () => {
+      login();
+      stub([
+        { match: CREATE, handle: silent },
+        { match: RENAME('p1'), handle: silent },
+        { match: REMOVE('p1'), handle: silent },
+      ]);
+      const store = useProfileStore();
+      expect(await store.createProfile('Kids')).toBe(false);
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.createError);
+      expect(store.errorCode).toBe('profiles.createError');
+      expect(await store.rename('p1', 'Kid')).toBe(false);
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.renameError);
+      expect(store.errorCode).toBe('profiles.renameError');
+      expect(await store.removeProfile('p1')).toBe(false);
+      expect(store.error).toBe(DEFAULT_MESSAGES.profiles.deleteError);
+      expect(store.errorCode).toBe('profiles.deleteError');
+    });
+
+    it('a registered error-slot code rides the errorCode slot on switch', async () => {
+      login();
+      stub([
+        { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'A', true), row('p2', 'B', false)] }) },
+        // The server's switch refusal shape: machine code in `error`, human
+        // text in `message` (S465-verified contract — the code lives in the
+        // ERROR slot, so wireErrorCode's body.code read misses it; the store
+        // checks both slots before falling back to its own key).
+        {
+          match: SWITCH_TO('p2'),
+          handle: () => jsonResponse({ error: 'profile.use_switch', message: 'The profile switch failed.' }, false, 409),
+        },
+      ]);
+      const store = useProfileStore();
+      await store.load();
+      expect(await store.switchTo('p2')).toBe(false);
+      expect(store.errorCode).toBe('profile.use_switch');
+      // The human slot keeps a display-safe string (never the raw token).
+      expect(store.error).not.toContain('profile.use_switch');
+    });
+
+    it('the 409 last-profile refusal exposes profile.last_profile in errorCode', async () => {
+      login();
+      const refusal: LastProfileConflictBody = { error: PROFILE_LAST_ERROR_CODE, message: PROFILE_LAST_ERROR_TEXT };
+      stub([
+        { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'A', true)] }) },
+        { match: REMOVE('p1'), handle: () => jsonResponse(refusal, false, 409) },
+      ]);
+      const store = useProfileStore();
+      await store.load();
+      expect(await store.removeProfile('p1')).toBe(false);
+      expect(store.errorCode).toBe(PROFILE_LAST_ERROR_CODE);
+      expect(store.error).toBe(ERROR_MESSAGES.en[PROFILE_LAST_ERROR_CODE]);
+    });
+
+    it('a SERVER-authored 500 with a human message keeps passthrough, code falls to the key', async () => {
+      login();
+      stub([{ match: LIST, handle: () => jsonResponse({ error: 'Internal relay trouble.' }, false, 500) }]);
+      const store = useProfileStore();
+      await store.load();
+      // extractError law: a human `error` slot is display text and wins.
+      expect(store.error).toBe('Internal relay trouble.');
+      // It is not a registered code, so the machine slot carries the store's
+      // own catalog key — never the raw server sentence.
+      expect(store.errorCode).toBe('profiles.loadError');
+    });
+
+    it('errorCode clears when a later attempt succeeds and on reset', async () => {
+      login();
+      let fail = true;
+      stub([
+        {
+          match: LIST,
+          handle: () => (fail ? silent() : jsonResponse({ profiles: [row('p1', 'A', true), row('p2', 'B', false)] })),
+        },
+      ]);
+      const store = useProfileStore();
+      await store.load();
+      expect(store.errorCode).toBe('profiles.loadError');
+      fail = false;
+      await store.retry();
+      expect(store.error).toBeNull();
+      expect(store.errorCode).toBeNull();
+      store.reset();
+      expect(store.errorCode).toBeNull();
+    });
+
+    // Source-level tripwire (the 1112eed4 idiom): the verbs must resolve their
+    // copy through the translator — a regression to a raw literal would keep
+    // every EN identity pin green while silently de-localizing the surfaces.
+    it('the store resolves every failure sentence through the message catalog', () => {
+      const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useProfileStore.ts'), 'utf8');
+      for (const key of [
+        'profiles.loadError',
+        'profiles.switchError',
+        'profiles.unknownProfileError',
+        'profiles.createError',
+        'profiles.renameError',
+        'profiles.deleteError',
+      ]) {
+        expect(
+          (source.match(new RegExp(`setFailure\\('${key}'`, 'g')) ?? []).length,
+          `setFailure('${key}') site count`,
+        ).toBeGreaterThanOrEqual(1);
+      }
+      // And the six English sentences the catalog now owns must NOT survive as
+      // store-source literals (they would drift from the catalog silently).
+      for (const literal of [
+        'Could not load your profiles.',
+        'Could not switch profiles.',
+        'Cannot switch to an unknown profile.',
+        'Could not create the profile.',
+        'Could not rename the profile.',
+        'Could not delete the profile.',
+      ]) {
+        expect(source, `raw literal '${literal}'` ).not.toContain(literal);
+      }
     });
   });
 

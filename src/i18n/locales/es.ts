@@ -145,6 +145,12 @@ export const ES_MESSAGES = {
     pinHint: 'Introduce el PIN de “{name}” para continuar.',
     pinLabel: 'Código PIN',
     pinUnlock: 'Desbloquear',
+    loadError: 'No se pudieron cargar tus perfiles.',
+    switchError: 'No se pudo cambiar de perfil.',
+    unknownProfileError: 'No se puede cambiar a un perfil desconocido.',
+    createError: 'No se pudo crear el perfil.',
+    renameError: 'No se pudo renombrar el perfil.',
+    deleteError: 'No se pudo eliminar el perfil.',
   },
   palette: {
     title: 'Paleta de comandos',

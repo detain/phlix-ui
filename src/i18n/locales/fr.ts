@@ -147,6 +147,12 @@ export const FR_MESSAGES = {
     pinHint: 'Saisissez le code PIN de « {name} » pour continuer.',
     pinLabel: 'Code PIN',
     pinUnlock: 'Déverrouiller',
+    loadError: 'Impossible de charger vos profils.',
+    switchError: 'Impossible de changer de profil.',
+    unknownProfileError: 'Impossible de basculer vers un profil inconnu.',
+    createError: 'Impossible de créer le profil.',
+    renameError: 'Impossible de renommer le profil.',
+    deleteError: 'Impossible de supprimer le profil.',
   },
   palette: {
     title: 'Palette de commandes',

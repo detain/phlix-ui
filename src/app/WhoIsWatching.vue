@@ -35,17 +35,38 @@
  * — it gates every non-active pick as a UX pre-step, exactly what finding
  * phlix-ui-once-006 asked the client to wire.
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useProfileStore } from '../stores/useProfileStore';
 import { useMessages } from '../composables/useMessages';
+import { errorCodeMessage, isRegisteredErrorCode } from '../i18n/errors';
+import type { MessageKey } from '../i18n/messages';
 import { useImageSrc } from '../composables/useImageSrc';
 import { useFocusTrap } from '../components/ui/useFocusTrap';
+import type { PhlixAppConfig } from './types';
 import PinPrompt from '../components/profile/PinPrompt.vue';
 
 const profiles = useProfileStore();
 const router = useRouter();
 const { t } = useMessages();
+// phlix-ui-shell-002: locale for CODE-resolved copy (the wire-code arm reads
+// the error catalog, which `t` does not cover); same inject shape as BrowsePage.
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+/**
+ * The store failure as localized copy (finding phlix-ui-shell-002): a
+ * registered wire code resolves through the error catalog at the app locale;
+ * the store's own catalog key resolves through `t` (the message seam, consumer
+ * overrides honored); an unregistered token never reaches the screen — the
+ * human `error` fallback carries those arms.
+ */
+const profileErrorText = computed(() => {
+  const fallback = profiles.error ?? '';
+  const code = profiles.errorCode;
+  if (code === null) return fallback;
+  if (isRegisteredErrorCode(code)) return errorCodeMessage(code, config?.locale, fallback);
+  const copy = t(code as MessageKey);
+  return copy === code ? fallback : copy;
+});
 // S241 seam: `avatar_url` arrives as a ROOT-RELATIVE server path and must be
 // resolved against the media base (the hub renders it through the relay proxy).
 const { imgSrc } = useImageSrc();
@@ -153,7 +174,7 @@ function onCeremonyNoPin(): void {
       </div>
 
       <div v-else-if="showError" class="whos__states" data-testid="whos-error" role="alert">
-        <p class="whos__state-text">{{ profiles.error }}</p>
+        <p class="whos__state-text">{{ profileErrorText }}</p>
         <button type="button" class="whos__retry" @click="profiles.retry()">
           {{ t('common.retry') }}
         </button>
@@ -184,7 +205,7 @@ function onCeremonyNoPin(): void {
       </ul>
 
       <p v-if="profiles.error && profiles.loaded" class="whos__inline-error" role="alert">
-        {{ profiles.error }}
+        {{ profileErrorText }}
       </p>
 
       <!-- S-ui-once-04: the PIN ceremony (finding phlix-ui-once-006). Modal

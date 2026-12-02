@@ -143,6 +143,12 @@ export const DE_MESSAGES = {
     pinHint: 'Gib die PIN für „{name}“ ein, um fortzufahren.',
     pinLabel: 'PIN-Code',
     pinUnlock: 'Entsperren',
+    loadError: 'Deine Profile konnten nicht geladen werden.',
+    switchError: 'Der Profilwechsel konnte nicht durchgeführt werden.',
+    unknownProfileError: 'Es kann nicht zu einem unbekannten Profil gewechselt werden.',
+    createError: 'Das Profil konnte nicht erstellt werden.',
+    renameError: 'Das Profil konnte nicht umbenannt werden.',
+    deleteError: 'Das Profil konnte nicht gelöscht werden.',
   },
   palette: {
     title: 'Befehlspalette',

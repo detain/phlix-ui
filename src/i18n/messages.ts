@@ -182,6 +182,17 @@ export const DEFAULT_MESSAGES = {
     pinHint: 'Enter the PIN for “{name}” to continue.',
     pinLabel: 'PIN',
     pinUnlock: 'Unlock',
+    // phlix-ui-shell-02 (finding phlix-ui-shell-002): the profile store's
+    // failure copy. The store's five catch fallbacks plus its empty-id guard
+    // used to be raw-English literals in `useProfileStore.ts`; they live here
+    // now, verbatim, and the store resolves them through `t()` — the exposed
+    // `errorCode` carries the wire code, falling back to these keys.
+    loadError: 'Could not load your profiles.',
+    switchError: 'Could not switch profiles.',
+    unknownProfileError: 'Cannot switch to an unknown profile.',
+    createError: 'Could not create the profile.',
+    renameError: 'Could not rename the profile.',
+    deleteError: 'Could not delete the profile.',
   },
   palette: {
     title: 'Command palette',

@@ -36,6 +36,10 @@ import { ApiError, errMessage } from '../api/errors';
 import { AdminUsersApi, type OwnProfile } from '../api/admin/users';
 import { ProfilesApi } from '../api/profiles';
 import { useApiBase } from '../composables/useApiBase';
+import { useMessages } from '../composables/useMessages';
+import { isRegisteredErrorCode } from '../i18n/errors';
+import type { MessageKey } from '../i18n/messages';
+import { wireErrorCode } from '../utils/wireErrors';
 import { useAuthStore } from './useAuthStore';
 
 /**
@@ -146,6 +150,15 @@ export const useProfileStore = defineStore('profile', () => {
   /** Has the list read completed at least once since boot / after `reset()`? */
   const loaded = ref(false);
   const error = ref<string | null>(null);
+  /**
+   * phlix-ui-shell-002 — the machine-readable failure slot, mirroring the
+   * `useLibrariesStore` seam: the server's registered `{error, code}` envelope
+   * code when the refusal carries one, otherwise the store's OWN catalog key
+   * for this failure (`profiles.*Error`). Render sites localize by this slot
+   * (see WhoIsWatching); `error` stays the human fallback. Null on success and
+   * whenever an action re-enters.
+   */
+  const errorCode = ref<string | null>(null);
   /** The session's active profile id (server `is_active` once loaded). */
   const activeProfileId = ref<string | null>(readStoredActiveProfileId(mirrorAccount));
   /** Id of the profile whose switch request is in flight (per-tile busy flag). */
@@ -186,6 +199,27 @@ export const useProfileStore = defineStore('profile', () => {
   }
   function api(base: string): AdminUsersApi {
     return new AdminUsersApi(client(base));
+  }
+
+  // Failure copy resolves through the same PhlixAppConfig.messages seam
+  // useLibrariesStore adopted — honored inside an app context, English
+  // DEFAULT_MESSAGES fallbacks outside one.
+  const { t } = useMessages();
+
+  /** The registered code a server refusal carried, else `key` (phlix-ui-shell-002). */
+  function failureCode(e: unknown, key: MessageKey): string {
+    const code = wireErrorCode(e);
+    if (code !== null && isRegisteredErrorCode(code)) return code;
+    const body = e instanceof ApiError ? e.body : null;
+    const slot =
+      body && typeof body === 'object' ? (body as { error?: unknown }).error : undefined;
+    return typeof slot === 'string' && isRegisteredErrorCode(slot) ? slot : key;
+  }
+
+  /** Record a failed verb: localized fallback copy plus its machine code. */
+  function setFailure(key: MessageKey, e?: unknown): void {
+    error.value = errMessage(e, t(key));
+    errorCode.value = failureCode(e, key);
   }
 
   // ---- derived state ----------------------------------------------------------
@@ -236,6 +270,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (loaded.value && !force) return;
     loading.value = true;
     error.value = null;
+    errorCode.value = null;
     inflight = (async () => {
       try {
         const rows = await api(apiBase.value).listOwnProfiles();
@@ -247,7 +282,7 @@ export const useProfileStore = defineStore('profile', () => {
           persistActiveProfileId(mirrorAccount, serverActive);
         }
       } catch (e) {
-        error.value = errMessage(e, 'Could not load your profiles.');
+        setFailure('profiles.loadError', e);
       } finally {
         loading.value = false;
         inflight = null;
@@ -276,7 +311,7 @@ export const useProfileStore = defineStore('profile', () => {
    */
   async function switchTo(profileId: string): Promise<boolean> {
     if (profileId === '') {
-      error.value = 'Cannot switch to an unknown profile.';
+      setFailure('profiles.unknownProfileError');
       return false;
     }
     if (profileId === activeProfileId.value) {
@@ -286,6 +321,7 @@ export const useProfileStore = defineStore('profile', () => {
     }
     switchingId.value = profileId;
     error.value = null;
+    errorCode.value = null;
     try {
       const result = await api(apiBase.value).switchProfile(profileId);
       // The switch response IS the new session (S81 blocker record: tokens are
@@ -301,7 +337,7 @@ export const useProfileStore = defineStore('profile', () => {
       profiles.value = profiles.value.map((p) => ({ ...p, is_active: p.id === activeProfileId.value }));
       return true;
     } catch (e) {
-      error.value = errMessage(e, 'Could not switch profiles.');
+      setFailure('profiles.switchError', e);
       return false;
     } finally {
       switchingId.value = null;
@@ -371,19 +407,23 @@ export const useProfileStore = defineStore('profile', () => {
 
   // ── Self-service mutations (Manage Profiles surface) ─────────────────────────
   // Each write goes to the real endpoint, then RE-LISTS: the row set the UI
-  // shows is always the server's, never a locally-patched guess. `error`
-  // carries the server's refusal (400 name, 409 last-profile, …) verbatim via
-  // errMessage so the page can surface it inline.
+  // shows is always the server's, never a locally-patched guess. A refusal
+  // lands in two slots (phlix-ui-shell-002): `errorCode` carries the machine
+  // code (the server's registered `{error, code}` value, else this store's
+  // `profiles.*Error` catalog key) for render-site localization, and `error`
+  // keeps the human string (server `errMessage` passthrough or the localized
+  // catalog default) as the display fallback.
 
   /** `POST /api/v1/profiles` → re-lists on success. Resolves true when created. */
   async function createProfile(name: string): Promise<boolean> {
     error.value = null;
+    errorCode.value = null;
     try {
       await api(apiBase.value).createOwnProfile({ name });
       await load(true);
       return true;
     } catch (e) {
-      error.value = errMessage(e, 'Could not create the profile.');
+      setFailure('profiles.createError', e);
       return false;
     }
   }
@@ -391,12 +431,13 @@ export const useProfileStore = defineStore('profile', () => {
   /** `PUT /api/v1/profiles/{id}` (rename only — activation is switch-only). */
   async function rename(profileId: string, name: string): Promise<boolean> {
     error.value = null;
+    errorCode.value = null;
     try {
       await api(apiBase.value).updateOwnProfile(profileId, { name });
       await load(true);
       return true;
     } catch (e) {
-      error.value = errMessage(e, 'Could not rename the profile.');
+      setFailure('profiles.renameError', e);
       return false;
     }
   }
@@ -411,6 +452,7 @@ export const useProfileStore = defineStore('profile', () => {
    */
   async function removeProfile(profileId: string): Promise<boolean> {
     error.value = null;
+    errorCode.value = null;
     try {
       await api(apiBase.value).removeOwnProfile(profileId);
       const wasActive = profileId === activeProfileId.value;
@@ -430,7 +472,7 @@ export const useProfileStore = defineStore('profile', () => {
       }
       return true;
     } catch (e) {
-      error.value = errMessage(e, 'Could not delete the profile.');
+      setFailure('profiles.deleteError', e);
       return false;
     }
   }
@@ -449,6 +491,7 @@ export const useProfileStore = defineStore('profile', () => {
     inflight = null;
     loaded.value = false;
     error.value = null;
+    errorCode.value = null;
     switchingId.value = null;
     choiceMade.value = false;
     arming.value = false;
@@ -497,6 +540,7 @@ export const useProfileStore = defineStore('profile', () => {
     loading,
     loaded,
     error,
+    errorCode,
     activeProfileId,
     switchingId,
     choiceMade,

@@ -23,6 +23,10 @@ import type { Router } from 'vue-router';
 import WhoIsWatching from './WhoIsWatching.vue';
 import { useProfileStore } from '../stores/useProfileStore';
 import { isRoute } from '../test/route-match';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { ERROR_MESSAGES } from '../i18n/errors';
+import { ES_MESSAGES } from '../i18n/locales/es';
+import type { PhlixAppConfig } from './types';
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {
@@ -90,9 +94,12 @@ function makeRouter(): Router {
   });
 }
 
-function mountScreen(router?: Router) {
+function mountScreen(router?: Router, config?: Pick<PhlixAppConfig, 'messages' | 'locale'>) {
   return mount(WhoIsWatching, {
-    global: { plugins: router ? [createPinia(), router] : [createPinia()] },
+    global: {
+      plugins: router ? [createPinia(), router] : [createPinia()],
+      provide: config ? { phlixConfig: config } : {},
+    },
   });
 }
 
@@ -190,7 +197,12 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
     const err = w.find('[data-testid="whos-error"]');
     expect(err.exists()).toBe(true);
-    expect(err.text()).toContain('profiles offline');
+    // phlix-ui-shell-002: the raw server debug text ('profiles offline') is no
+    // longer user-facing — an unregistered failure falls to the store's catalog
+    // key, rendered through t(). (Pin flipped from the pre-fix raw-render law;
+    // wireErrors arm-2 doctrine, same move as the S-ui-shell-03 flips.)
+    expect(err.text()).toContain(DEFAULT_MESSAGES.profiles.loadError);
+    expect(err.text()).not.toContain('profiles offline');
 
     fail = false;
     await err.find('button').trigger('click');
@@ -241,7 +253,7 @@ describe('WhoIsWatching (S82)', () => {
     expect(store.gateOpen).toBe(false); // a server-confirmed switch closes the screen
   });
 
-  it('a failed switch (after a verified PIN) keeps the screen open and surfaces the server error', async () => {
+  it('a failed switch (after a verified PIN) keeps the screen open and surfaces the localized switch failure', async () => {
     stub([
       { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
       { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
@@ -253,7 +265,11 @@ describe('WhoIsWatching (S82)', () => {
     await w.find('[data-testid="whos-tile-p2"]').trigger('click');
     await flushPromises();
     await completeCeremony();
-    expect(w.find('.whos__inline-error').text()).toContain('that profile is gone');
+    // phlix-ui-shell-002: a 404 with no registered code is unclassified — the
+    // raw server text is dropped (wireErrors arm-2) and the store's catalog key
+    // renders through t(). Pin flipped from the pre-fix raw-render law.
+    expect(w.find('.whos__inline-error').text()).toContain(DEFAULT_MESSAGES.profiles.switchError);
+    expect(w.find('.whos__inline-error').text()).not.toContain('that profile is gone');
     expect(store.gateOpen).toBe(true); // never closes on a lie
     expect(localStorage.getItem('access_token')).toBe('AT'); // old token kept
   });
@@ -493,5 +509,74 @@ describe('WhoIsWatching PIN ceremony (S-ui-once-04 / phlix-ui-once-006)', () => 
     expect(error?.textContent).toContain('Too Many Requests');
     expect(calls.some((c) => SWITCH('p2')(c.url, c.method))).toBe(false);
     expect(promptOpen()).toBe(true);
+  });
+});
+
+/**
+ * phlix-ui-shell-002 (S-ui-shell-02) — the two-slot failure seam at the render
+ * site. `useProfileStore` now exposes `errorCode` (registered wire code when
+ * present, else the store's own catalog key); WhoIsWatching resolves it to
+ * localized copy before display: chrome-key arms through `t()` (honoring a
+ * consumer-supplied locale bundle), registered-code arms through
+ * `errorCodeMessage` at the configured locale. Raw server text and raw machine
+ * tokens never reach the pane — the flipped pins above convict the pre-fix
+ * render law, the cases below convict the classification seam itself.
+ */
+describe('phlix-ui-shell-002 — WhoIsWatching renders failure copy by code', () => {
+  it('the load-error pane renders the ES chrome copy when the app supplies the ES messages bundle', async () => {
+    // Empty-message Error → errMessage falls back to the store's catalog key
+    // copy, which resolves through the provided bundle: the pane must show the
+    // Spanish sentence, never the English default.
+    stub([{ match: LIST, handle: () => { throw new Error(''); } }]);
+    const w = mountScreen(undefined, { messages: ES_MESSAGES });
+    await flushPromises();
+    const text = w.find('[data-testid="whos-error"] .whos__state-text').text();
+    expect(text).toBe(ES_MESSAGES.profiles.loadError);
+    expect(text).not.toBe(DEFAULT_MESSAGES.profiles.loadError);
+  });
+
+  it('the inline error renders the ES chrome copy for a silent switch failure', async () => {
+    stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
+      { match: SWITCH('p2'), handle: () => { throw new Error(''); } },
+    ]);
+    const w = mountScreen(undefined, { messages: ES_MESSAGES });
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    await completeCeremony();
+    expect(w.find('.whos__inline-error').text()).toBe(ES_MESSAGES.profiles.switchError);
+  });
+
+  it('a registered wire code renders the error-catalog copy at the configured locale, not the raw token', async () => {
+    // 409 `profile.use_switch` (registered): the store keeps the EN server word
+    // as the display fallback, but the pane classifies the code FIRST and
+    // resolves it through the locale catalog — no English server sentence, no
+    // token string.
+    stub([
+      { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }) },
+      { match: VERIFY('p2'), handle: () => jsonResponse({ verified: true }) },
+      { match: SWITCH('p2'), handle: () => jsonResponse({ error: 'profile.use_switch', message: 'Raw refusal text.' }, false, 409) },
+    ]);
+    const w = mountScreen(undefined, { locale: 'es' });
+    await flushPromises();
+    await w.find('[data-testid="whos-tile-p2"]').trigger('click');
+    await flushPromises();
+    await completeCeremony();
+    const text = w.find('.whos__inline-error').text();
+    expect(text).toBe(ERROR_MESSAGES.es['profile.use_switch']);
+    expect(text).not.toContain('profile.use_switch');
+    expect(text).not.toContain('Raw refusal text.');
+  });
+
+  it('without any config the pane still renders the English catalog sentence (DEFAULT_MESSAGES identity)', async () => {
+    // The acceptance law 'English message stays the DEFAULT_MESSAGES literal'
+    // at the surface: outside an override the t() chain lands on the exact
+    // sentence the store used to hard-code.
+    stub([{ match: LIST, handle: () => { throw new Error(''); } }]);
+    const w = mountScreen();
+    await flushPromises();
+    expect(w.find('[data-testid="whos-error"] .whos__state-text').text()).toBe(DEFAULT_MESSAGES.profiles.loadError);
   });
 });
