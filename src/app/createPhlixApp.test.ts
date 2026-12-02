@@ -832,12 +832,38 @@ describe('musicLibraryRedirect (S97)', () => {
 
 /**
  * S97 — the same redirect through the REAL router, which is what proves it is a
- * router-level guard: the decision happens during `beforeEach`, so `LibraryPage`
- * never mounts and the wrong grid is never painted-then-bounced.
+ * router-level guard: on the WARM path the decision happens during
+ * `beforeEach`, so `LibraryPage` never mounts and the wrong grid is never
+ * painted-then-bounced.
+ *
+ * phlix-ui-shell-022 narrowed the COLD path: the guard resolves on local
+ * decision-state only and never awaits the libraries fetch inside navigation.
+ * The load is kicked off fire-and-forget for the page side to join (the
+ * store-load-in-setup pattern `LibraryPage` already runs); the first deep link
+ * renders the generic grid and every later `library` navigation bounces.
  */
 describe('router.beforeEach — music library redirect (S97, wired)', () => {
   const MUSIC_LIB = { id: 'edb235ae-197f-4d68-9d95-8362e23cd18e', name: 'Music', type: 'music' };
   const MOVIE_LIB = { id: 'c374163e-0000-4000-8000-000000000001', name: 'Movies', type: 'movie' };
+
+  interface Deferred<T> {
+    promise: Promise<T>;
+    resolve: (v: T) => void;
+  }
+  function deferred<T>(): Deferred<T> {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  /** Let every in-flight microtask chain (router + fetch) drain. */
+  async function waitUntil(cond: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !cond(); i++) {
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
 
   /** A minimal fetch `Response` stand-in the ApiClient can parse. */
   function jsonResponse(status: number, body: unknown): Response {
@@ -886,15 +912,81 @@ describe('router.beforeEach — music library redirect (S97, wired)', () => {
     localStorage.setItem('access_token', 'present-token');
   });
 
-  it('lands a MUSIC library on /app/music instead of the flat generic grid', async () => {
+  // phlix-ui-shell-022: the awaited-fetch cold path this test used to pin is
+  // retired — deep links resolve on local decision-state. The bounce law
+  // survives on the warm path (list already local).
+  it('bounces a MUSIC library navigation to /app/music when the list is already local (warm path)', async () => {
     stubFetch();
     const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
     const router = routerOf(app);
 
+    // Cold link first: resolves immediately (new law) and the kick-off load
+    // settles during these awaits, latching `loaded`.
+    await router.push(`/app/library/${MOVIE_LIB.id}`);
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('library');
+
+    // Warm: the decision is local, so the guard still redirects DURING
+    // `beforeEach` — the wrong grid is never painted and bounced (S97).
     await router.push(`/app/library/${MUSIC_LIB.id}`);
 
     expect(router.currentRoute.value.name).toBe('music');
     expect(router.currentRoute.value.path).toBe('/app/music');
+  });
+
+  // THE phlix-ui-shell-022 pin: navigation must resolve while the libraries
+  // fetch is STILL in flight. Red at the parent commit, where the gate awaited
+  // the pending response inside beforeEach and `router.push` never settled.
+  it('resolves a deep-link navigation on local state WITHOUT awaiting the libraries fetch', async () => {
+    const libs = deferred<Response>();
+    const spy = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (isRoute(url, AUTH_ME_PATH)) {
+        return Promise.resolve(jsonResponse(200, { user: { id: 'u1', is_admin: false } }));
+      }
+      if (isRoute(url, LIBRARIES_PATH)) {
+        return libs.promise; // never settles until WE release it, below
+      }
+      return Promise.resolve(jsonResponse(200, {}));
+    });
+    vi.stubGlobal('fetch', spy);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const router = routerOf(app);
+
+    let navigationSettled = false;
+    const pushed = router
+      .push(`/app/library/${MUSIC_LIB.id}`)
+      .finally(() => {
+        navigationSettled = true;
+      });
+
+    await waitUntil(() => navigationSettled);
+
+    // The navigation resolved while the list was STILL in flight — no
+    // serialization behind the fetch (this is the whole finding).
+    expect(navigationSettled).toBe(true);
+    // The cold link lands on the generic grid: `music` was not locally
+    // knowable, and the guard decides on local state only.
+    expect(router.currentRoute.value.name).toBe('library');
+    // It did kick off the shared load the page side joins (idempotent,
+    // in-flight dedupe) — the navigation is not allowed to lose the fetch.
+    expect(libraryCalls(spy)).toBe(1);
+
+    libs.resolve(jsonResponse(200, { libraries: [MUSIC_LIB, MOVIE_LIB] }));
+    await pushed;
+    await flushPromises();
+
+    // The settled list does NOT retroactively bounce the cold navigation: the
+    // redirect law is local-state-at-navigation-time; the page owns the await.
+    expect(router.currentRoute.value.name).toBe('library');
+
+    // Warm path holds from here: with the type local, the next library
+    // navigation bounces during beforeEach, and the session still paid ONE
+    // libraries round trip.
+    await router.push('/app/settings');
+    await router.push(`/app/library/${MUSIC_LIB.id}`);
+    expect(router.currentRoute.value.name).toBe('music');
+    expect(libraryCalls(spy)).toBe(1);
   });
 
   // This one holds BOTH before and after the change — it is the no-regression

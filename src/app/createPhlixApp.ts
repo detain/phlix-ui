@@ -743,28 +743,37 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
 
     /**
      * S97 — route a MUSIC library to `/app/music` instead of the generic grid.
-     * Runs INSIDE `beforeEach` (never on the page), so the wrong grid is never
-     * painted and bounced; a visible flash of a flat artist+album+track dump is
-     * the outcome this exists to prevent.
      *
-     * The library `type` is not known synchronously on a deep link, so the list
-     * is loaded first. `useLibrariesStore.load()` is idempotent and dedupes an
-     * in-flight call, and `LibraryPage` loads the very same list on mount, so on
-     * the SUCCESS path this adds at most ONE round trip per session, not one per
-     * navigation: `loaded` latches true and every later gate run is a no-op.
+     * phlix-ui-shell-022 — the guard resolves on LOCAL decision-state only: it
+     * never awaits a network fetch inside `beforeEach`. A cold deep link used to
+     * serialize the whole navigation behind a pending `/api/v1/libraries` round
+     * trip (worst case: its timeout, with zero feedback while the router simply
+     * did not navigate). The store load is shared, idempotent and dedupes an
+     * in-flight call, and `LibraryPage` loads the very same list in its own
+     * setup with a skeleton — the guard's job is only to re-shape a navigation
+     * whose answer is ALREADY local.
      *
-     * ⚠ On the FAILURE path the cost claim above does NOT hold. `load()` records
-     * `error` and leaves `loaded` false, so while `/api/v1/libraries` is erroring
-     * the gate retries: ONE failing request per `library` navigation (and
-     * `LibraryPage` then issues its own, the in-flight dedupe having already
-     * settled). That is the price of not caching a failure — one blip must not
-     * leave a music library stuck on the generic grid for the rest of the session.
+     * - `loaded` (warm path: Browse rails, the shell nav, or any earlier page
+     *   visit latched it): the redirect fires synchronously DURING
+     *   `beforeEach` (never on the page), so the wrong grid is still never
+     *   painted and bounced — the S97 guarantee, unchanged.
+     * - not `loaded` (cold deep link): the shared load is KICKED OFF
+     *   fire-and-forget for the page side to join, and navigation proceeds.
+     *   Accepted trade-off (the finding's ruling): that first navigation
+     *   renders the generic grid; every later `library` navigation bounces.
+     *   One extra paint on a cold link buys back the full RTT every deep link
+     *   used to pay.
      *
-     * `load()` never rejects (it records `error` internally) — the try/catch is
-     * belt-and-braces, and every failure path falls through to the existing
-     * behaviour via {@link musicLibraryRedirect} returning `null`.
+     * FAILURE path: `load()` records `error` and leaves `loaded` false, so
+     * while `/api/v1/libraries` is erroring each `library` navigation retries —
+     * but off the navigation path now, never serialized. One blip still must
+     * not leave a music library stuck on the generic grid for the session, and
+     * a failed cold lookup still falls through to the existing behaviour,
+     * never a blank page. The trailing `.catch` is belt-and-braces so an
+     * unexpected rejection cannot surface as an unhandled error on a
+     * navigation the guard has already resolved.
      */
-    async function musicLibraryGate(to: RouteLocationNormalized): Promise<true | RouteLocationRaw> {
+    function musicLibraryGate(to: RouteLocationNormalized): true | RouteLocationRaw {
         // Cheap exit for every other route: no store touch, no fetch.
         if (to.name !== LIBRARY_ROUTE_NAME) {
             return true;
@@ -776,11 +785,10 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         }
         const libraries = useLibrariesStore(pinia);
         if (!libraries.loaded) {
-            try {
-                await libraries.load(mediaApiBase.value);
-            } catch {
-                return true; // unknown type → existing behaviour, never a blank page.
-            }
+            // Local state cannot decide; resolve navigation and let the page
+            // join this load in its own setup — never await it here.
+            void libraries.load(mediaApiBase.value).catch(() => undefined);
+            return true; // unknown locally → existing behaviour, never a blank page.
         }
         return (
             musicLibraryRedirect(to, libraries.byId(id)?.type, router.hasRoute(MUSIC_ROUTE_NAME)) ??
