@@ -113,7 +113,8 @@ interface WireToneMappingResponse {
  *    mode into the union, degrading anything else to `none` (S-ui-admin-05).
  *  - `setToneMapping()` PUTs {@link ToneMappingSettings}, whose keys are the
  *    server's `$body['tone_mapping_mode']` / `$body['prefer_hdr_output']` reads
- *    verbatim.
+ *    verbatim, and receives back the flat `{ tone_mapping_mode,
+ *    prefer_hdr_output }` echo of the validated values (no envelope).
  */
 export class AdminTranscodingApi {
   constructor(private readonly client: ApiClient) {}
@@ -165,11 +166,13 @@ export class AdminTranscodingApi {
   }
 
   /**
-   * `PUT /api/v1/admin/transcoding/tone-mapping` → `{ success, message }`.
+   * `PUT /api/v1/admin/transcoding/tone-mapping` → flat `{ tone_mapping_mode,
+   * prefer_hdr_output }` echo (no envelope) — `AdminTranscodingController::
+   * setToneMapping()` json-encodes exactly what it validated and stored.
    * The settings object travels verbatim — its keys are the wire keys.
    */
   async setToneMapping(settings: ToneMappingSettings): Promise<void> {
-    await this.client.put<{ success: boolean; message: string }>(
+    await this.client.put<ToneMappingSettings>(
       '/api/v1/admin/transcoding/tone-mapping',
       settings,
     );
