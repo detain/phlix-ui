@@ -29,7 +29,6 @@ onUnmounted(() => player.dispose());
 
 // --- playback controls ---
 const shuffleOn = ref(false);
-const repeatMode = ref<'off' | 'all' | 'one'>('off');
 
 function toggleShuffle(): void {
   shuffleOn.value = !shuffleOn.value;
@@ -43,19 +42,20 @@ function toggleShuffle(): void {
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
     if (current) {
+      // loadTracks retires live audio (finding 005), so resume the (unchanged)
+      // first track — shuffling the queue must not act as a pause.
+      const wasPlaying = player.playing.value;
       player.loadTracks([current, ...rest]);
+      if (wasPlaying) void player.play();
     }
   }
 }
 
 function toggleRepeat(): void {
-  if (repeatMode.value === 'off') {
-    repeatMode.value = 'all';
-  } else if (repeatMode.value === 'all') {
-    repeatMode.value = 'one';
-  } else {
-    repeatMode.value = 'off';
-  }
+  // The cycle lives in the composable's repeatMode ref so it actually reaches
+  // playback (finding 004: the page-local ref was decorative).
+  const mode = player.repeatMode.value;
+  player.setRepeatMode(mode === 'off' ? 'all' : mode === 'all' ? 'one' : 'off');
 }
 
 // --- formatting ---
@@ -73,22 +73,19 @@ function onSeek(event: Event): void {
 
 function onVolumeChange(event: Event): void {
   const value = Number((event.target as HTMLInputElement).value) / 100;
-  // Volume is controlled via the audio elements directly
-  const audioEl = document.querySelector('audio');
-  if (audioEl) {
-    audioEl.volume = Math.max(0, Math.min(1, value));
-  }
+  // The elements are `new Audio()` objects that never enter the DOM — a
+  // document.querySelector can never reach them (finding 004). The composable
+  // owns the level and applies it to every live element.
+  player.setVolume(value);
 }
 
-const repeatIcon = computed(() => {
-  if (repeatMode.value === 'one') return 'repeat-1';
-  if (repeatMode.value === 'all') return 'repeat';
-  return 'repeat';
-});
+const repeatIcon = computed<IconName>(() =>
+  player.repeatMode.value === 'one' ? 'repeat-1' : 'repeat',
+);
 
 const volumeIcon = computed<IconName>(() => {
-  // Volume state would need to be tracked separately
-  return 'volume';
+  if (player.muted.value || player.volume.value === 0) return 'mute';
+  return player.volume.value < 0.5 ? 'volume-low' : 'volume';
 });
 </script>
 
@@ -188,7 +185,7 @@ const volumeIcon = computed<IconName>(() => {
           <button
             type="button"
             class="control-btn"
-            :class="{ 'is-active': repeatMode !== 'off' }"
+            :class="{ 'is-active': player.repeatMode.value !== 'off' }"
             :aria-label="t('player.repeat')"
             :title="t('player.repeat')"
             @click="toggleRepeat"
@@ -202,8 +199,9 @@ const volumeIcon = computed<IconName>(() => {
           <button
             type="button"
             class="volume-btn"
-            :aria-label="t('player.volume')"
-            @click="() => {}"
+            :aria-label="player.muted.value ? t('player.unmute') : t('player.mute')"
+            :title="player.muted.value ? t('player.unmute') : t('player.mute')"
+            @click="player.toggleMute()"
           >
             <Icon :name="volumeIcon" class="volume-btn__icon" />
           </button>
@@ -212,7 +210,7 @@ const volumeIcon = computed<IconName>(() => {
             class="volume-slider"
             min="0"
             max="100"
-            value="80"
+            :value="Math.round(player.volume.value * 100)"
             :aria-label="t('player.volume')"
             @input="onVolumeChange"
           >
@@ -252,7 +250,7 @@ const volumeIcon = computed<IconName>(() => {
               type="button"
               class="queue-item__remove"
               :aria-label="t('player.removeFromQueue')"
-              @click="() => {}"
+              @click="player.removeTrack(track.id)"
             >
               <Icon name="x" class="queue-item__remove-icon" />
             </button>

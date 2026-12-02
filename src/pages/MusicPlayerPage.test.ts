@@ -33,6 +33,9 @@ function makeFakePlayer(over: Record<string, unknown> = {}) {
     loading: ref(false),
     error: ref<string | null>(null),
     crossfading: ref(false),
+    volume: ref(0.8),
+    muted: ref(false),
+    repeatMode: ref<'off' | 'all' | 'one'>('off'),
     hasNext: ref(false),
     hasPrev: ref(false),
     loadTracks: vi.fn(),
@@ -42,7 +45,11 @@ function makeFakePlayer(over: Record<string, unknown> = {}) {
     stop: vi.fn(),
     next: vi.fn(),
     previous: vi.fn(),
+    removeTrack: vi.fn(),
     seek: vi.fn(),
+    setVolume: vi.fn(),
+    toggleMute: vi.fn(),
+    setRepeatMode: vi.fn(),
     dispose: vi.fn(),
     ...over,
   };
@@ -128,6 +135,110 @@ describe('MusicPlayerPage', () => {
     holder.player = makeFakePlayer({ loading: ref(true) });
     const w = mountPage();
     expect(w.find('.player-loading').exists()).toBe(true);
+    w.unmount();
+  });
+
+  // ── S-ui-player-03: controls drive the composable, not DOM fiction ──────────
+
+  it('volume slider is controlled by the player ref and drives setVolume', async () => {
+    holder.player = makeFakePlayer({ volume: ref(0.8) });
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    expect((w.find('.volume-slider').element as HTMLInputElement).value).toBe('80');
+    await w.find('.volume-slider').setValue('42');
+    expect(player.setVolume).toHaveBeenCalledWith(0.42);
+    w.unmount();
+  });
+
+  it('mute button toggles the player and reflects the muted state', async () => {
+    holder.player = makeFakePlayer({ muted: ref(true), volume: ref(0.5) });
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    expect(w.find('.volume-btn').attributes('aria-label')).toBe('Unmute');
+    expect(w.find('.volume-btn .icon').attributes('data-icon')).toBe('mute');
+    await w.find('.volume-btn').trigger('click');
+    expect(player.toggleMute).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  it('volume icon reflects the level when unmuted (full and low)', () => {
+    holder.player = makeFakePlayer({ volume: ref(0.8), muted: ref(false) });
+    const w = mountPage();
+    expect(w.find('.volume-btn .icon').attributes('data-icon')).toBe('volume');
+    expect(w.find('.volume-btn').attributes('aria-label')).toBe('Mute');
+    w.unmount();
+
+    holder.player = makeFakePlayer({ volume: ref(0.2), muted: ref(false) });
+    const low = mountPage();
+    expect(low.find('.volume-btn .icon').attributes('data-icon')).toBe('volume-low');
+    low.unmount();
+  });
+
+  it('repeat button cycles off → all → one through the composable', async () => {
+    holder.player = makeFakePlayer();
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    const repeatBtn = w.findAll('.player-controls .control-btn')[4];
+
+    await repeatBtn.trigger('click');
+    expect(player.setRepeatMode).toHaveBeenLastCalledWith('all');
+    player.repeatMode.value = 'all';
+    await w.vm.$nextTick();
+    expect(repeatBtn.classes()).toContain('is-active');
+
+    await repeatBtn.trigger('click');
+    expect(player.setRepeatMode).toHaveBeenLastCalledWith('one');
+    player.repeatMode.value = 'one';
+    await w.vm.$nextTick();
+    expect(repeatBtn.find('.icon').attributes('data-icon')).toBe('repeat-1');
+
+    await repeatBtn.trigger('click');
+    expect(player.setRepeatMode).toHaveBeenLastCalledWith('off');
+    w.unmount();
+  });
+
+  it('queue remove button calls removeTrack with the track id', async () => {
+    holder.player = makeFakePlayer({
+      queue: ref([track('t1', 'A'), track('t2', 'B')]),
+    });
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    const removes = w.findAll('.queue-item__remove');
+    expect(removes).toHaveLength(2);
+    await removes[1].trigger('click');
+    expect(player.removeTrack).toHaveBeenCalledWith('t2');
+    w.unmount();
+  });
+
+  it('shuffle keeps the current track first and resumes a playing queue', async () => {
+    holder.player = makeFakePlayer({
+      currentTrack: ref(track('t1', 'A')),
+      currentIndex: ref(0),
+      playing: ref(true),
+      queue: ref([track('t1', 'A'), track('t2', 'B')]),
+    });
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    await w.findAll('.player-controls .control-btn')[0].trigger('click');
+    expect(player.loadTracks).toHaveBeenCalledTimes(1);
+    const loaded = (player.loadTracks as ReturnType<typeof vi.fn>).mock.calls[0][0] as MusicTrack[];
+    expect(loaded[0].id).toBe('t1');
+    expect(player.play).toHaveBeenCalledTimes(1); // was playing → shuffle must not pause
+    w.unmount();
+  });
+
+  it('shuffle while paused does not start playback', async () => {
+    holder.player = makeFakePlayer({
+      currentTrack: ref(track('t1', 'A')),
+      currentIndex: ref(0),
+      playing: ref(false),
+      queue: ref([track('t1', 'A'), track('t2', 'B')]),
+    });
+    const w = mountPage();
+    const player = holder.player as ReturnType<typeof makeFakePlayer>;
+    await w.findAll('.player-controls .control-btn')[0].trigger('click');
+    expect(player.loadTracks).toHaveBeenCalledTimes(1);
+    expect(player.play).not.toHaveBeenCalled();
     w.unmount();
   });
 });

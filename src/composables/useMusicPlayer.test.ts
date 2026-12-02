@@ -62,6 +62,13 @@ function makePlayer() {
   return useMusicPlayer({ apiBase: () => '', streamBase: () => '' });
 }
 
+/** Invoke the listener the composable registered on `el` for `event`. */
+function fire(el: FakeAudioElement, event: string): void {
+  const call = el.addEventListener.mock.calls.find(([name]) => name === event);
+  expect(call, `registered listener for '${event}'`).toBeTruthy();
+  (call as unknown as [string, () => void])[1]();
+}
+
 describe('useMusicPlayer', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -393,5 +400,357 @@ describe('audit #10 — play() rejection / supersession', () => {
     // back to playing although the user had just paused.
     expect(player.playing.value).toBe(false);
     expect(created[0].paused).toBe(true);
+  });
+});
+
+// ── S-ui-player-03: live volume/mute/repeat + generation-guarded transitions ──
+
+describe('useMusicPlayer — controls & transitions (S-ui-player-03)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    created = [];
+    function AudioMock(this: unknown) {
+      const el = new FakeAudioElement();
+      created.push(el);
+      return el;
+    }
+    vi.stubGlobal('Audio', AudioMock as unknown as typeof Audio);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const A = '/media/a/stream?sig=1';
+  const B = '/media/b/stream?sig=2';
+  const C = '/media/c/stream?sig=3';
+
+  it('exposes live volume/mute/repeat refs with honest defaults', () => {
+    const player = makePlayer();
+    expect(player.volume.value).toBe(0.8);
+    expect(player.muted.value).toBe(false);
+    expect(player.repeatMode.value).toBe('off');
+  });
+
+  it('setVolume() clamps and applies the level to every live element', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = true;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    expect(created.length).toBe(2); // active + preloaded idle — both live
+
+    player.setVolume(0.4);
+    expect(player.volume.value).toBe(0.4);
+    expect(created[0].volume).toBe(0.4);
+    expect(created[1].volume).toBe(0.4);
+
+    player.setVolume(5);
+    expect(player.volume.value).toBe(1);
+    player.setVolume(-2);
+    expect(player.volume.value).toBe(0);
+    expect(created[0].volume).toBe(0);
+    expect(created[1].volume).toBe(0);
+  });
+
+  it('toggleMute() silences both live elements and restores the level on unmute', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = true;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+
+    player.setVolume(0.4);
+    player.toggleMute();
+    expect(player.muted.value).toBe(true);
+    expect(created[0].volume).toBe(0);
+    expect(created[1].volume).toBe(0);
+
+    player.toggleMute();
+    expect(player.muted.value).toBe(false);
+    expect(created[0].volume).toBe(0.4);
+    expect(created[1].volume).toBe(0.4);
+    expect(player.volume.value).toBe(0.4); // the level was never lost
+  });
+
+  it('a fresh playback starts at the stored level, not full scale', async () => {
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A)]);
+    player.setVolume(0.25);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    expect(created[0].volume).toBe(0.25);
+  });
+
+  it('mute before play keeps the element silent; unmuting restores the level', async () => {
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A)]);
+    player.setVolume(0.3);
+    player.toggleMute();
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    expect(created[0].volume).toBe(0);
+    player.toggleMute();
+    expect(created[0].volume).toBe(0.3);
+  });
+
+  it('crossfade ramps scale with the level and settle at it (not at 1)', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+    vi.useFakeTimers();
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    player.setVolume(0.5);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+
+    await player.next();
+    await flushPromises();
+    expect(player.crossfading.value).toBe(true);
+
+    vi.advanceTimersByTime(2500); // halfway (20 steps × 250 ms)
+    expect(created[0].volume).toBeCloseTo(0.25); // 0.5 × (1 − 0.5)
+    expect(created[1].volume).toBeCloseTo(0.25); // 0.5 × 0.5
+
+    vi.advanceTimersByTime(2500); // completes the ramp
+    expect(player.crossfading.value).toBe(false);
+    expect(player.currentTrack.value?.id).toBe('b');
+    expect(created[1].volume).toBeCloseTo(0.5); // active side sits at the level
+    expect(created[0].volume).toBeCloseTo(0.5); // settled side too (was pinned 1)
+    expect(created[0].pause).toHaveBeenCalled();
+  });
+
+  it('pause() during a crossfade silences BOTH elements — no audible ghost', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+    vi.useFakeTimers();
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    await player.next();
+    await flushPromises();
+    expect(created[1].play).toHaveBeenCalled(); // fade-in is live
+
+    player.pause();
+    expect(created[0].pause).toHaveBeenCalled(); // outgoing
+    expect(created[1].pause).toHaveBeenCalled(); // incoming — the old ghost
+    expect(player.crossfading.value).toBe(false);
+    expect(player.playing.value).toBe(false);
+
+    // The retired interval must never write volumes again.
+    const ghostVolume = created[1].volume;
+    vi.advanceTimersByTime(5000);
+    expect(created[1].volume).toBe(ghostVolume);
+    expect(player.crossfading.value).toBe(false);
+  });
+
+  it('loadTracks() / stop() during a crossfade silence the fade-in too', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    await player.next();
+    await flushPromises();
+
+    player.loadTracks([]);
+    expect(created[0].pause).toHaveBeenCalled();
+    expect(created[1].pause).toHaveBeenCalled(); // (finding 005) the ghost side
+    expect(player.crossfading.value).toBe(false);
+    expect(player.loading.value).toBe(false); // retired intent must not strand the spinner
+    player.dispose();
+
+    const player2 = makePlayer();
+    created = [];
+    player2.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player2.play(player2.queue.value[0]);
+    await flushPromises();
+    await player2.next();
+    await flushPromises();
+    player2.stop();
+    expect(created[1].pause).toHaveBeenCalled();
+    expect(created[1].src).toBe('');
+    player2.dispose();
+  });
+
+  it('a late-resolving play intent that was superseded cannot write state (generation guard)', async () => {
+    // Track b resolves via a DEFERRED fetch — the play intent hangs mid-await
+    // while a newer intent (loadTracks) retires it.
+    let resolveFetch!: (r: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((res) => {
+            resolveFetch = res;
+          }),
+      ),
+    );
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', null)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    expect(player.currentTrack.value?.id).toBe('a');
+
+    const pendingPlay = player.play(player.queue.value[1]); // stuck on the fetch
+    player.loadTracks([mkTrack('a', A)]); // supersedes it mid-await
+    resolveFetch(
+      jsonResponse({
+        track: { id: 'b', name: 'B', duration_secs: 100, track_number: 2, stream_url: B },
+      }),
+    );
+    await pendingPlay;
+    await flushPromises();
+
+    // Pre-fix the stale intent wrote src + currentTrack + playing onto the
+    // retired run: the queue pointer and the element must stay as loadTracks
+    // left them, and nothing may auto-start.
+    expect(player.currentTrack.value).toBeNull();
+    expect(created[0].src).not.toContain('media/b');
+    expect(created.length).toBe(1);
+    expect(player.playing.value).toBe(false);
+  });
+
+  it('a crossfade interval self-cancels once a newer generation supersedes it', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+    vi.useFakeTimers();
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+    await player.next();
+    await flushPromises();
+    expect(player.crossfading.value).toBe(true);
+
+    // A newer generation WITHOUT an explicit fade teardown: resume the current
+    // (already-advanced) track bumps the token, retiring the ramp.
+    await player.play(player.queue.value[1]);
+    await flushPromises();
+
+    vi.advanceTimersByTime(1000); // the stale ramp ticks — its first must cancel
+    expect(player.crossfading.value).toBe(false);
+    expect(created[1].volume).toBe(0); // no ramp writes after the cancel
+  });
+
+  it('repeat one replays the current track at the boundary (no crossfade, no advance)', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+
+    player.setRepeatMode('one');
+    expect(player.repeatMode.value).toBe('one');
+
+    // Near-end timeupdate must NOT start a crossfade under repeat-one.
+    prefs.crossfadeDuration = 5;
+    created[0].currentTime = 98;
+    fire(created[0], 'timeupdate');
+    expect(player.crossfading.value).toBe(false);
+    expect(created.length).toBe(1);
+
+    created[0].currentTime = 100;
+    fire(created[0], 'ended');
+    await flushPromises();
+    expect(created[0].currentTime).toBe(0);
+    expect(created[0].play).toHaveBeenCalledTimes(2); // initial + replay
+    expect(player.currentTrack.value?.id).toBe('a');
+    expect(player.currentIndex.value).toBe(0);
+    expect(player.playing.value).toBe(true);
+  });
+
+  it('repeat all wraps to the top when the last track ends', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[1]); // start on the LAST track
+    await flushPromises();
+    expect(player.currentIndex.value).toBe(1);
+
+    player.setRepeatMode('all');
+    fire(created[0], 'ended');
+    await flushPromises();
+
+    // Pre-fix: end of queue → playing=false. Repeat-all must wrap instead.
+    expect(player.currentTrack.value?.id).toBe('a');
+    expect(player.currentIndex.value).toBe(0);
+    expect(player.playing.value).toBe(true);
+  });
+
+  it('repeat off stops at the end of the queue (regression pin)', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[1]);
+    await flushPromises();
+
+    fire(created[0], 'ended');
+    expect(player.playing.value).toBe(false);
+    expect(player.currentTrack.value?.id).toBe('b'); // unchanged
+  });
+
+  it('removeTrack() drops queued items and advances when the CURRENT one goes', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B), mkTrack('c', C)]);
+    await player.play(player.queue.value[1]); // playing b
+    await flushPromises();
+
+    player.removeTrack('a'); // not current — just shrinks + shifts the pointer
+    expect(player.queue.value.map((t) => t.id)).toEqual(['b', 'c']);
+    expect(player.currentIndex.value).toBe(0);
+    expect(created[0].play).toHaveBeenCalledTimes(1); // playback untouched
+    expect(player.currentTrack.value?.id).toBe('b');
+
+    player.removeTrack('b'); // current — retire + advance into the freed slot
+    await flushPromises();
+    expect(created[0].pause).toHaveBeenCalled();
+    expect(player.queue.value.map((t) => t.id)).toEqual(['c']);
+    expect(player.currentTrack.value?.id).toBe('c');
+    expect(player.playing.value).toBe(true);
+
+    player.removeTrack('nope'); // unknown id — no-op
+    expect(player.queue.value).toHaveLength(1);
+
+    player.removeTrack('c'); // empties the queue — full stop
+    await flushPromises();
+    expect(player.currentTrack.value).toBeNull();
+    expect(player.currentIndex.value).toBe(-1);
+    expect(player.playing.value).toBe(false);
+    expect(player.queue.value).toHaveLength(0);
   });
 });
