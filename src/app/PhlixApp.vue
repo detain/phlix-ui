@@ -63,12 +63,12 @@
             </template>
             <template v-else>
                 <RouterLink :to="homePath" class="nav-link">{{ t('shell.browse') }}</RouterLink>
-                <RouterLink :to="`${homePath}/recommendations`" class="nav-link">{{ t('shell.recommendations') }}</RouterLink>
-                <RouterLink :to="`${homePath}/explore`" class="nav-link">{{ t('shell.explore') }}</RouterLink>
-                <RouterLink :to="`${homePath}/syncplay`" class="nav-link">{{ t('syncplay.syncPlay') }}</RouterLink>
-                <RouterLink :to="`${homePath}/music`" class="nav-link">{{ t('music.nav') }}</RouterLink>
-                <RouterLink :to="`${homePath}/playlists`" class="nav-link">{{ t('shell.playlists') }}</RouterLink>
-                <RouterLink :to="`${homePath}/settings`" class="nav-link">{{ t('shell.settings') }}</RouterLink>
+                <RouterLink :to="`${navBase}/recommendations`" class="nav-link">{{ t('shell.recommendations') }}</RouterLink>
+                <RouterLink :to="`${navBase}/explore`" class="nav-link">{{ t('shell.explore') }}</RouterLink>
+                <RouterLink :to="`${navBase}/syncplay`" class="nav-link">{{ t('syncplay.syncPlay') }}</RouterLink>
+                <RouterLink :to="`${navBase}/music`" class="nav-link">{{ t('music.nav') }}</RouterLink>
+                <RouterLink :to="`${navBase}/playlists`" class="nav-link">{{ t('shell.playlists') }}</RouterLink>
+                <RouterLink :to="`${navBase}/settings`" class="nav-link">{{ t('shell.settings') }}</RouterLink>
             </template>
         </template>
 
@@ -132,6 +132,7 @@ import { useResumeSync } from '../composables/useResumeSync';
 import { useResumeReporter } from '../composables/useResumeReporter';
 import { useMessages } from '../composables/useMessages';
 import { safeHref } from '../utils/safeHref';
+import { shellBase, shellHome } from './shellPaths';
 import { commandPaletteChord } from '../utils/commandPaletteChord';
 import { profilesFeatureEnabled } from './profilesFeature';
 import type { PhlixAppConfig, MenuItem, BrandingConfig } from './types';
@@ -197,9 +198,14 @@ watch(
   },
 );
 
-/** Expanding the persistent mini-player navigates to the full player route. */
+/** Expanding the persistent mini-player navigates to the full player route.
+ *  Resolved through the ROUTE TABLE (S-ui-shell-32): a `${home}/player/...`
+ *  string broke on hosts whose `home` is not the route base (hub '/app/servers'
+ *  minted '/app/servers/player/...' — a catchall 404). Named resolution lands
+ *  on `${routerBase}/player/:id` whatever the host sets, and plain push keeps
+ *  back-navigation returning to the prior view. */
 function onExpandMini(id: string): void {
-  void router.push(`${homePath.value}/player/${id}`);
+  void router.push({ name: 'player', params: { id } });
 }
 
 // Branding, menu and home path all come from config — never `if (app === 'hub')`.
@@ -325,7 +331,13 @@ function navigateChild(child: MenuItem): void {
     else window.location.assign(href);
 }
 
-const homePath = computed(() => config?.home ?? config?.routerBase ?? '/app');
+// Both shell coordinates resolve through shellPaths (phlix-ui-shell-006):
+// `homePath` is the brand/home destination (`config.home`, e.g. hub's
+// '/app/servers'); `navBase` is the route-table base every section link hangs
+// off (`config.routerBase`). The fallback-nav section strings must use navBase
+// — building them from homePath 404s on hosts where the two differ.
+const homePath = computed(() => shellHome(config));
+const navBase = computed(() => shellBase(config));
 
 // Load the library list once authenticated whenever the nav needs it — to expand
 // a `libraryLinks` item into per-library links, OR to evaluate a

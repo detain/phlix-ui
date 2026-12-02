@@ -19,6 +19,7 @@ import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { useToastStore } from '../stores/useToastStore';
 import { isRoute } from '../test/route-match';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { PhlixAppConfig } from './types';
 
 /**
@@ -175,6 +176,20 @@ describe('PhlixApp — menu from config', () => {
     const labels = wrapper.findAll('.nav-link').map((l) => l.text());
     // Default menu includes Browse, For you, Explore, SyncPlay, Music, Settings
     expect(labels).toEqual(['Browse', 'For you', 'Explore', 'SyncPlay', 'Music', 'Playlists', 'Settings']);
+  });
+
+  it('fallback section links hang off routerBase while brand/Browse keep `home` (phlix-ui-shell-006)', async () => {
+    // Hub shape: home '/app/servers' (the brand/login-land surface) and route
+    // base '/app'. The six section routes live under the BASE; deriving their
+    // strings from home minted '/app/servers/settings'-style dead paths.
+    wrapper = await mountApp({ app: 'hub', apiBase: '', routerBase: '/app', home: '/app/servers' });
+    const links = wrapper.findAll('.nav-link');
+    expect(links.map((l) => l.text())).toEqual(['Browse', 'For you', 'Explore', 'SyncPlay', 'Music', 'Playlists', 'Settings']);
+    expect(links[0].attributes('href')).toBe('/app/servers'); // Browse IS the home destination
+    expect(links[1].attributes('href')).toBe('/app/recommendations');
+    expect(links[4].attributes('href')).toBe('/app/music');
+    expect(links[6].attributes('href')).toBe('/app/settings');
+    expect(wrapper.get('.brand').attributes('href')).toBe('/app/servers'); // brand follows home too
   });
 
   it('marks the active nav link with aria-current="page" (R6.5a — exact-active only)', async () => {
@@ -457,6 +472,22 @@ describe('PhlixApp — persistent mini-player', () => {
     expect(router.currentRoute.value.path).toBe('/app/player/m1');
   });
 
+  it('expands through the ROUTE TABLE — a host `home` outside the route base still lands on /player/:id (phlix-ui-shell-006)', async () => {
+    // Hub shape: home '/app/servers' is an extraRoute surface while every app
+    // route (player included) lives under routerBase '/app'. The old string
+    // composition minted '/app/servers/player/m1' — a path no route answers,
+    // landing on the host's catchall. Named resolution ignores `home`.
+    localStorage.setItem('access_token', 'test-token');
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ profiles: [] })));
+    wrapper = await mountApp({ app: 'hub', apiBase: '', routerBase: '/app', home: '/app/servers' });
+    const mini = wrapper.findComponent(MiniPlayer);
+    expect(mini.exists()).toBe(true);
+    mini.vm.$emit('expand', 'm1');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/app/player/m1');
+    expect(router.currentRoute.value.path.startsWith('/app/servers')).toBe(false);
+  });
+
   it('does NOT mount the MiniPlayer or NetworkHealthIndicator for a logged-out non-admin (U-B5/U-N1)', async () => {
     // No access token and no admin user → the login-page shell must not spin up the
     // persistent mini-player (isLoggedIn) nor the admin health poller (isAdmin).
@@ -726,7 +757,12 @@ describe('PhlixApp — Who’s-watching gate after login (S82)', () => {
     // carries the error with a Retry button — before the fix this click was dead.
     const dialog = wrapper.get('[role="dialog"]');
     const errorPane = dialog.get('[data-testid="whos-error"]');
-    expect(errorPane.text()).toContain('profiles offline');
+    // Currency (S-ui-shell-32): phlix-ui-shell-002 (2fc3de26) retired the raw
+    // server-debug passthrough — the pane now carries the localized failure
+    // copy, exactly as the sibling law pins it in WhoIsWatching.test.ts. The
+    // recovery law itself is untouched: error + working Retry over a failed boot.
+    expect(errorPane.text()).toContain(DEFAULT_MESSAGES.profiles.loadError);
+    expect(errorPane.text()).not.toContain('profiles offline');
     expect(errorPane.find('button').text()).toContain('Retry');
 
     // Retry is not decorative: with the endpoint back, the SAME surface becomes

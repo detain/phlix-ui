@@ -20,13 +20,18 @@ import { useProfileStore } from '../stores/useProfileStore';
 import { useMessages } from '../composables/useMessages';
 import { useImageSrc } from '../composables/useImageSrc';
 import { profilesFeatureEnabled } from './profilesFeature';
+import { shellBase } from './shellPaths';
 import type { PhlixAppConfig } from './types';
 
 const auth = useAuthStore();
 const profiles = useProfileStore();
 const router = useRouter();
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
-const homePath = computed(() => config?.routerBase ?? '/app');
+// S-ui-shell-32 (phlix-ui-shell-006): every section arm hangs off the
+// ROUTE-TABLE base (`config.routerBase`) resolved through the shared
+// shellBase helper — the same source PhlixApp's fallback nav now uses, so the
+// two surfaces cannot diverge into dead paths on hosts where `home` differs.
+const navBase = computed(() => shellBase(config));
 /** S462: same flag PhlixApp gates the Who's-watching mount on — when profiles
  *  are off for this app, the switch/manage arms must not render at all. */
 const profilesEnabled = computed(() => profilesFeatureEnabled(config));
@@ -72,12 +77,19 @@ function signOut(): void {
   // (ui review webux #14, CU-118).
   auth.logout();
 }
-/** Re-arms the Who's-watching gate (S82). With one profile the gate's own
- *  condition keeps it closed — nothing to switch to, nothing shown. */
+/** Re-arms the Who's-watching gate (S82). Hidden — not left inert — once a
+ *  boot read lands with a single profile (phlix-ui-shell-048: nothing to
+ *  switch to); still rendered before `loaded`, where the arm doubles as the
+ *  failed-read recovery entry the S82 law-click depends on. */
 function switchProfile(): void {
   close();
   profiles.openGate();
 }
+/** (phlix-ui-shell-048) Gate the switch arm's visibility: meaningful whenever
+ *  the gate can actually open (more than one profile) OR the boot read has not
+ *  resolved yet (loading or failed — hiding then would strand the retry path);
+ *  exactly one loaded profile hides the arm instead of rendering it inert. */
+const switchProfileVisible = computed(() => !profiles.loaded || profiles.hasMultipleProfiles);
 /** S-ui-once-19 (phlix-ui-once-023) — the /parental route was orphaned: zero
  *  nav entries in src. ParentalControlsPage speaks only the ADMIN api and its
  *  docblock requires a `?profile=<id>` handoff (without it the page renders
@@ -87,7 +99,7 @@ function switchProfile(): void {
 const parentalPath = computed(() =>
   profiles.activeProfileId === null
     ? null
-    : `${homePath.value}/parental?profile=${profiles.activeProfileId}`,
+    : `${navBase.value}/parental?profile=${profiles.activeProfileId}`,
 );
 const showParental = computed(() => auth.isAdmin && parentalPath.value !== null);
 function goParental(): void {
@@ -201,25 +213,28 @@ onBeforeUnmount(() => {
           </span>
           <span class="usermenu__name">{{ displayName }}</span>
         </div>
-        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${homePath}/history`)">
+        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${navBase}/history`)">
           <Icon name="film" /> {{ t('shell.watchHistory') }}
         </button>
         <button type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-playlists"
-          @click="go(`${homePath}/playlists`)">
+          @click="go(`${navBase}/playlists`)">
           <Icon name="list" /> {{ t('shell.playlists') }}
         </button>
         <!-- S82 profile entries, S462-gated on the profiles feature flag. "Switch
-             Profile" re-arms the Who's-watching gate (its own >1-profile condition
-             decides whether it actually shows); "Manage Profiles" routes to the
-             self-service management page. With profiles off for this app the arms
-             must not render at all — no dead entry into a gate that can never open. -->
+             Profile" re-arms the Who's-watching gate; per phlix-ui-shell-048 it
+             is HIDDEN once a loaded read shows a single profile (rendering it
+             inert was the defect), and shown while the read is unresolved so the
+             failed-boot recovery path keeps its entry. "Manage Profiles" routes
+             to the self-service management page. With profiles off for this app
+             the arms must not render at all — no dead entry into a gate that can
+             never open. -->
         <template v-if="profilesEnabled">
-          <button type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-switch-profile"
-            @click="switchProfile">
+          <button v-if="switchProfileVisible" type="button" class="usermenu__item" role="menuitem"
+            data-testid="usermenu-switch-profile" @click="switchProfile">
             <Icon name="users" /> {{ t('shell.switchProfile') }}
           </button>
           <button type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-manage-profiles"
-            @click="go(`${homePath}/profiles`)">
+            @click="go(`${navBase}/profiles`)">
             <Icon name="settings" /> {{ t('shell.manageProfiles') }}
           </button>
           <button v-if="showParental" type="button" class="usermenu__item" role="menuitem" data-testid="usermenu-parental"
@@ -227,7 +242,7 @@ onBeforeUnmount(() => {
             <Icon name="lock" /> {{ t('shell.parentalControls') }}
           </button>
         </template>
-        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${homePath}/settings`)">
+        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${navBase}/settings`)">
           <Icon name="settings" /> {{ t('shell.settings') }}
         </button>
         <button type="button" class="usermenu__item" role="menuitem" @click="signOut">
@@ -235,7 +250,7 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else>
-        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${homePath}/login`)">
+        <button type="button" class="usermenu__item" role="menuitem" @click="go(`${navBase}/login`)">
           <Icon name="user" /> {{ t('shell.signIn') }}
         </button>
       </template>
