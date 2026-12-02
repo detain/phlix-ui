@@ -145,6 +145,14 @@ function highlightJson(text: string): string {
 export interface ProcessedLine {
   level: LogLevel | null;
   content: string;
+  /**
+   * Stable v-for render key (ui-admin-028): a content fingerprint, with an
+   * ordinal suffix only when two identical rows collide in the same pass.
+   * Content-derived, so a row keeps its key across polls even after the
+   * tail window slides — the keyed diff reuses DOM nodes instead of
+   * re-patching every v-html row on every 5s refresh.
+   */
+  key: string;
 }
 
 interface RawLine {
@@ -336,6 +344,39 @@ function formatLine(info: RawLine, combinedSources?: string): string {
   return `${sourceHtml}${timeHtml}${channelHtml}${levelHtml}${messageHtml}`;
 }
 
+/**
+ * 32-bit FNV-1a content fingerprint in base36, salted with the length so
+ * distinct rows practically never collide. Cheap enough to run over every
+ * rendered row; the per-line pass caches the result on the rendered entry.
+ */
+function contentFingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(36)}:${text.length}`;
+}
+
+/**
+ * ui-admin-028 render-cost cure: a line's parse + decorate result depends
+ * only on the raw text and the view context (selected file / combined mode),
+ * so each distinct line is processed once per context. A background poll
+ * mostly re-delivers the same window — cache hits skip the regex/Date/
+ * escapeHtml/highlightJson walk entirely. Size-evicted so a long-lived tail
+ * cannot grow it unbounded; rebuilt whenever the context changes.
+ */
+interface RenderedLine {
+  info: RawLine;
+  /** `formatLine(info)` — this line's row HTML when it stands alone. */
+  single: string;
+  /** {@link contentFingerprint} of {@link single}. */
+  fingerprint: string;
+}
+const RENDER_CACHE_MAX = 6000; // headroom over the 2000-line window ceiling
+let renderCache = new Map<string, RenderedLine>();
+let renderCacheContext = '';
+
 const props = defineProps<{
   /** Inject a pre-built API for tests; otherwise one is built from `apiBase`. */
   client?: ApiClient;
@@ -378,40 +419,68 @@ const processedLines = computed<ProcessedLine[]>(() => {
   const isCombined = selected.value === ALL_LOGS;
   const fallbackSource =
     selected.value && selected.value !== ALL_LOGS ? stripDateFromFilename(selected.value) : '';
-  const rawLines = lines.value.map((l) => processLine(l, fallbackSource, isCombined));
+  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}`;
+  if (context !== renderCacheContext) {
+    renderCache = new Map();
+    renderCacheContext = context;
+  }
+  const render = (l: string): RenderedLine => {
+    const hit = renderCache.get(l);
+    if (hit) return hit;
+    const info = processLine(l, fallbackSource, isCombined);
+    const single = formatLine(info);
+    const entry: RenderedLine = { info, single, fingerprint: contentFingerprint(single) };
+    if (renderCache.size >= RENDER_CACHE_MAX) renderCache.clear();
+    renderCache.set(l, entry);
+    return entry;
+  };
+  const rawLines = lines.value.map(render);
   const result: ProcessedLine[] = [];
+  const ordinals = new Map<string, number>();
+  const pushRow = (line: RenderedLine, combinedSources?: string): void => {
+    const standalone = combinedSources === undefined;
+    const content = standalone ? line.single : formatLine(line.info, combinedSources);
+    const base = standalone ? line.fingerprint : contentFingerprint(content);
+    const seen = ordinals.get(base) ?? 0;
+    ordinals.set(base, seen + 1);
+    result.push({
+      level: line.info.level,
+      content,
+      key: seen === 0 ? base : `${base}#${seen}`,
+    });
+  };
   let i = 0;
   while (i < rawLines.length) {
     const line = rawLines[i];
-    if (Number.isNaN(line.timestamp) && line.source === '') {
-      result.push({ level: line.level, content: formatLine(line) });
+    if (Number.isNaN(line.info.timestamp) && line.info.source === '') {
+      pushRow(line);
       i++;
       continue;
     }
-    const group: RawLine[] = [line];
-    const groupSources = new Set<string>([line.source]);
-    let lastTs = line.timestamp;
+    const group: RenderedLine[] = [line];
+    const groupSources = new Set<string>([line.info.source]);
+    let lastTs = line.info.timestamp;
     let j = i + 1;
     while (j < rawLines.length) {
       const next = rawLines[j];
       if (
-        Math.abs(next.timestamp - lastTs) <= 1000 &&
-        next.message === line.message &&
-        !groupSources.has(next.source)
+        Math.abs(next.info.timestamp - lastTs) <= 1000 &&
+        next.info.message === line.info.message &&
+        !groupSources.has(next.info.source)
       ) {
         group.push(next);
-        groupSources.add(next.source);
-        lastTs = next.timestamp;
+        groupSources.add(next.info.source);
+        lastTs = next.info.timestamp;
         j++;
       } else {
         break;
       }
     }
     if (group.length === 1) {
-      result.push({ level: line.level, content: formatLine(line) });
+      pushRow(line);
     } else {
-      const sources = [...new Set(group.map((l) => l.source))].sort().join(', ');
-      result.push({ level: line.level, content: formatLine(line, sources) });
+      const sources = [...new Set(group.map((l) => l.info.source))].sort().join(', ');
+      pushRow(line, sources);
     }
     i = j;
   }
@@ -426,6 +495,17 @@ async function loadList(): Promise<void> {
     const list = await api.list();
     files.value = list;
     if (list.length > 0 && selected.value === '') selected.value = ALL_LOGS;
+    // ui-admin-039: after a server log rotation the selected file can vanish
+    // from the list while the dropdown still points at it and the pane keeps
+    // a stale tail. Prune a stale selection back to the combined view (the
+    // selection watcher then re-tails so the pane stays truthful).
+    if (
+      selected.value !== '' &&
+      selected.value !== ALL_LOGS &&
+      !list.some((f) => f.name === selected.value)
+    ) {
+      selected.value = ALL_LOGS;
+    }
   } catch (e) {
     listError.value = errMessage(e, 'Failed to list logs.');
     toasts.error(listError.value);
@@ -517,10 +597,10 @@ function handleVisibilityChange(): void {
   if (document.hidden) {
     stopTimer();
   } else {
-    // Restart timer if auto-refresh is still enabled and a file is selected
-    if (autoRefresh.value && selected.value !== '') {
-      timer = setInterval(() => void refresh(), AUTO_REFRESH_MS);
-    }
+    // ui-admin-039: resume through syncTimer, which stops any live interval
+    // before arming — the bare re-arm used to stack a second 5s interval
+    // whenever the tab flipped visible while one was still running.
+    syncTimer();
   }
 }
 
@@ -620,7 +700,7 @@ onBeforeUnmount(() => {
     <!-- CU-116 (webux #12): the WHOLE tail used to carry aria-live="polite",
        so every 5s tick re-announced every visible byte. The delta note below is
        the announcement channel now. -->
-    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output"><template v-if="processedLines.length === 0">(no output)</template><template v-else v-for="(line, i) in processedLines" :key="i"><span v-html="line.content"></span>&#10;</template></pre>
+    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output"><template v-if="processedLines.length === 0">(no output)</template><template v-else v-for="line in processedLines" :key="line.key"><span v-html="line.content"></span>&#10;</template></pre>
   </section>
 </template>
 
