@@ -354,6 +354,15 @@ function clearRestartPending(): void {
   persistRestartPending();
 }
 
+/**
+ * Set once the page unmounts (phlix-ui-admin-040). The restart wait and the
+ * toasts it feeds are page-scoped side effects: a restarted server belongs to
+ * the deployment, not to the abandoned view, so an unmounted page must stop
+ * polling and stay silent. The pending-restart banner is localStorage-backed,
+ * so the next visit picks the wait up honestly.
+ */
+let disposed = false;
+
 function isOverridden(key: string): boolean {
   return overridden.value.includes(key);
 }
@@ -660,31 +669,58 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * Outcome of {@link waitForServer} — four states so `restartServer` can tell
+ * the truth in each (phlix-ui-admin-048):
+ * - `recovered` — a failed probe was FOLLOWED by a successful one: the restart
+ *   was observed down and back up, so pending restart-gated settings are done.
+ * - `no-dip` — the budget ran out while the endpoint kept answering: nothing
+ *   proves the server actually restarted (systemd may have no-oped, or the dip
+ *   fell entirely between two probes), so recovery must not be claimed.
+ * - `timeout` — the server went down and never came back within the budget.
+ * - `disposed` — the page unmounted mid-wait; report nothing (phlix-ui-admin-040).
+ */
+type ServerWaitOutcome = 'recovered' | 'no-dip' | 'timeout' | 'disposed';
+
+/**
  * Poll the settings endpoint until the server answers again, with a linear
  * backoff capped at 3× the base interval and a hard budget. The previously
  * loaded settings stay on screen throughout, so the page never blanks while the
  * server is coming back.
  *
- * @returns true when the server answered within the budget.
+ * Recovery must be OBSERVED, never assumed (phlix-ui-admin-048): this endpoint
+ * answers just as happily after a no-op "restart" as after a fresh boot, and
+ * the settings response carries no boot marker to tell the two apart — so the
+ * only evidence available from here is at least one FAILED probe before the
+ * success that ends the wait. A first success with no down-observation does
+ * NOT end the loop; polling continues until the budget settles whether a dip
+ * was merely missed or genuinely never happened.
+ *
+ * The loop is page-scoped (phlix-ui-admin-040): once `disposed` is set by the
+ * unmount hook it stops making requests and writing refs.
  */
-async function waitForServer(): Promise<boolean> {
+async function waitForServer(): Promise<ServerWaitOutcome> {
   const start = Date.now();
   let wait = props.restartPollIntervalMs;
+  let sawDown = false;
   while (Date.now() - start < props.restartPollTimeoutMs) {
     await sleep(wait);
+    if (disposed) return 'disposed';
     wait = Math.min(wait + props.restartPollIntervalMs / 2, props.restartPollIntervalMs * 3);
     try {
       const data = await api.get();
+      if (disposed) return 'disposed'; // unmounted mid-request — no post-unmount writes
       types.value = data.types;
       serverMeta.value = data.meta;
       applySettings(data);
       fieldErrors.value = {};
-      return true;
+      if (sawDown) return 'recovered';
+      // Still no down-observation: keep waiting — only the budget can tell a
+      // missed dip from a restart that never happened.
     } catch {
-      /* not back yet — keep polling */
+      sawDown = true; // the restart is finally visible — now wait for the return
     }
   }
-  return false;
+  return sawDown ? 'timeout' : 'no-dip';
 }
 
 async function restartServer(): Promise<void> {
@@ -692,18 +728,35 @@ async function restartServer(): Promise<void> {
   restarting.value = true;
   try {
     await api.restartServer();
+    if (disposed) return; // unmounted before the signal even completed
     toasts.success('Restart signal sent — waiting for the server to come back…');
-    if (await waitForServer()) {
-      clearRestartPending();
-      toasts.success('Server is back online.');
-    } else {
-      toasts.error(
-        `The server did not respond within ${Math.round(props.restartPollTimeoutMs / 1000)}s. ` +
-          'It may still be starting — reload this page in a moment.',
-      );
+    switch (await waitForServer()) {
+      case 'recovered':
+        clearRestartPending();
+        toasts.success('Server is back online.');
+        break;
+      case 'no-dip':
+        // Truth law (phlix-ui-admin-048): an unobserved restart is an
+        // unconfirmed one — claim nothing, clear nothing, keep the banner armed
+        // so the operator can retry or restart out-of-band.
+        toasts.warning(
+          'The server kept answering throughout the wait — no restart was observed. ' +
+            'Changes that need a restart may not be in effect yet.',
+        );
+        break;
+      case 'timeout':
+        toasts.error(
+          `The server did not respond within ${Math.round(props.restartPollTimeoutMs / 1000)}s. ` +
+            'It may still be starting — reload this page in a moment.',
+        );
+        break;
+      case 'disposed':
+        // phlix-ui-admin-040: the operator navigated away mid-wait; the
+        // localStorage-backed banner re-arms the honest state on next visit.
+        break;
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to restart server.', config?.locale));
+    if (!disposed) toasts.error(wireErrorLine(e, 'Failed to restart server.', config?.locale));
   } finally {
     restarting.value = false;
   }
@@ -938,11 +991,16 @@ async function handleSubmit(): Promise<void> {
  */
 if (inject(matchedRouteKey, null)?.value) {
   onBeforeRouteLeave(() =>
-    // Stays window.confirm on purpose (review #3): the shared ConfirmDialog is
-    // event-driven, not promise-based — wiring it in a route-leave guard needs a
-    // pending-resolver state machine (leak on re-nav/unmount, weaker jsdom
-    // determinism) for a dialog seen once. Native confirm returns the leave
-    // decision synchronously, which is exactly what this guard consumes.
+    // Stays window.confirm on purpose (review #3; re-adjudicated by
+    // phlix-ui-admin-042): the shared ConfirmDialog is event-driven, not
+    // promise-based — wiring it in a route-leave guard needs a pending-resolver
+    // state machine (leak on re-nav/unmount, weaker jsdom determinism) for a
+    // dialog seen once. Native confirm returns the leave decision
+    // synchronously, which is exactly what this guard consumes.
+    // DIRECTIVE (phlix-ui-admin-042): if ConfirmDialog ever gains a
+    // promise-based API, move this confirm into the route-leave promise, stub
+    // the resolved decision in tests, and drop the native call — do NOT build
+    // a second bespoke confirm dialog for this page.
     hasAnyChanges.value
       ? window.confirm('You have unsaved settings changes. Leave without saving them?')
       : true,
@@ -961,7 +1019,10 @@ function onWindowBeforeUnload(event: BeforeUnloadEvent): void {
   event.returnValue = '';
 }
 onMounted(() => window.addEventListener('beforeunload', onWindowBeforeUnload));
-onBeforeUnmount(() => window.removeEventListener('beforeunload', onWindowBeforeUnload));
+onBeforeUnmount(() => {
+  disposed = true; // stops the restart poller mid-flight (phlix-ui-admin-040)
+  window.removeEventListener('beforeunload', onWindowBeforeUnload);
+});
 
 onMounted(() => {
   loadRestartPending();
