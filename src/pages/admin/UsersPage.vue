@@ -18,14 +18,15 @@ import { useRouter } from 'vue-router';
 import { ApiClient } from '../../api/client';
 import {
   AdminUsersApi,
-  RATING_LABELS,
-  RATING_MAX,
   RATING_OPTIONS,
+  ratingDisplayLabel,
+  resolveRatingCode,
   DEFAULT_THROTTLE_BPS,
   THROTTLE_BPS_OPTIONS,
   type CreateProfileInput,
   type CreateUserInput,
   type Profile,
+  type RatingCode,
   type SetQuotaInput,
   type UpdateProfileInput,
   type UpdateUserInput,
@@ -429,14 +430,16 @@ function closeProfilesModal(): void {
 const profileFormOpen = ref(false);
 const editingProfile = ref<Profile | null>(null);
 const profileName = ref('');
-const profileRating = ref(0);
+// The picker's canonical value is a RatingCode string ('G' is the most
+// restrictive default); the admin write integer is derived in the API layer.
+const profileRating = ref<RatingCode>('G');
 const profileSubmitting = ref(false);
 const profileNameError = ref<string | null>(null);
 
 function openAddProfile(): void {
   editingProfile.value = null;
   profileName.value = '';
-  profileRating.value = 0;
+  profileRating.value = 'G';
   profileNameError.value = null;
   profileFormOpen.value = true;
 }
@@ -444,7 +447,10 @@ function openAddProfile(): void {
 function openEditProfile(profile: Profile): void {
   editingProfile.value = profile;
   profileName.value = profile.name;
-  profileRating.value = profile.rating;
+  // Seed from the authoritative settings string, never the lossy rank integer:
+  // rows without a settings block fall back to the most-restrictive 'G'
+  // (same default as create) — a no-op save must not loosen the cap.
+  profileRating.value = resolveRatingCode(profile) ?? 'G';
   profileNameError.value = null;
   profileFormOpen.value = true;
 }
@@ -453,7 +459,7 @@ function closeProfileForm(): void {
   profileFormOpen.value = false;
   editingProfile.value = null;
   profileName.value = '';
-  profileRating.value = 0;
+  profileRating.value = 'G';
   profileNameError.value = null;
 }
 
@@ -742,9 +748,6 @@ async function submitRelay(): Promise<void> {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-function ratingLabel(rating: number): string {
-  return RATING_LABELS[rating] ?? RATING_LABELS[RATING_MAX];
-}
 
 onMounted(loadUsers);
 </script>
@@ -1113,7 +1116,7 @@ onMounted(loadUsers);
           <tbody>
             <tr v-for="profile in profiles" :key="profile.id">
               <td>{{ profile.name }}</td>
-              <td><Badge tone="info">{{ ratingLabel(profile.rating) }}</Badge></td>
+              <td><Badge tone="info">{{ ratingDisplayLabel(profile) }}</Badge></td>
               <td>
                 <Badge :tone="profile.pin_hash !== null ? 'success' : 'neutral'">
                   {{ profile.pin_hash !== null ? 'Has PIN' : 'No PIN' }}
@@ -1190,7 +1193,7 @@ onMounted(loadUsers);
                 :model-value="profileRating"
                 :options="ratingOptions"
                 label="Rating"
-                @update:model-value="(v) => (profileRating = Number(v))"
+                @update:model-value="(v) => (profileRating = String(v) as RatingCode)"
               />
             </label>
             <div class="admin-users__subform-actions">

@@ -20,7 +20,7 @@ import { useRoute } from 'vue-router';
 import { ApiClient } from '../api/client';
 import {
   AdminUsersApi,
-  RATING_LABELS,
+  ratingDisplayLabel,
   type AccessSchedule,
   type Profile,
   type ProfileStreamLimit,
@@ -571,7 +571,7 @@ function askDeleteTag(tag: ProfileTag): void {
       <div v-if="selectedProfile" class="parental-page__profile-badge">
         <Icon name="user" size="sm" />
         {{ selectedProfile.name }}
-        <Badge tone="neutral">{{ RATING_LABELS[selectedProfile.rating] ?? 'Unknown' }}</Badge>
+        <Badge tone="neutral">{{ ratingDisplayLabel(selectedProfile) }}</Badge>
       </div>
       <!--
         The identity could not be established (S203). Never render nothing here:

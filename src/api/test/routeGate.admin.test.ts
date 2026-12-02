@@ -711,9 +711,9 @@ describe('route gate — admin/users.ts (AdminUsersApi, server-addressed half)',
         await driveGated(server, 'setAdmin', () => api.setAdmin(1, true));
         await driveGated(server, 'resetPassword', () => api.resetPassword(1));
         await driveGated(server, 'listProfiles', () => api.listProfiles(1));
-        await driveGated(server, 'createProfile', () => api.createProfile(1, { name: 'Kids', rating: 3 }));
+        await driveGated(server, 'createProfile', () => api.createProfile(1, { name: 'Kids', rating: 'R' }));
         await driveGated(server, 'getProfile', () => api.getProfile(7));
-        await driveGated(server, 'updateProfile', () => api.updateProfile(7, { name: 'Kids 2', rating: 3 }));
+        await driveGated(server, 'updateProfile', () => api.updateProfile(7, { name: 'Kids 2', rating: 'R' }));
         await driveGated(server, 'removeProfile', () => api.removeProfile(7));
         await driveGated(server, 'setPin', () => api.setPin(7, '1234'));
         await driveGated(server, 'clearPin', () => api.clearPin(7));

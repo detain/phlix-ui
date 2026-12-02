@@ -58,7 +58,15 @@ const profileNoPin = {
   user_id: 1,
   name: 'Kids',
   pin_hash: null,
-  rating: 1,
+  // Honest hydrated wire (phlix-ui-once-001): `rating` is the lossy 0-7 rank
+  // (PG → 2); the authoritative string rides in `settings.content_rating`.
+  rating: 2,
+  settings: {
+    content_rating: 'PG',
+    pin_required_for_admin: false,
+    max_daily_watch_time: 0,
+    allow_unrated: false,
+  },
   created_at: '2026-05-27T00:00:00Z',
 };
 const profileWithPin = { ...profileNoPin, id: 8, name: 'Adults', pin_hash: 'x' as unknown as null };
@@ -655,11 +663,12 @@ describe('Admin UsersPage — profiles modal', () => {
     const nameInput = document.querySelector<HTMLInputElement>('.admin-users__subform .admin-users__input')!;
     nameInput.value = 'Guest'; nameInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    // Pick a rating via the Select.
-    w.findAllComponents(Select).forEach((s) => s.vm.$emit('update:modelValue', 2));
+    // Pick a rating via the Select — the model value is a RatingCode string.
+    w.findAllComponents(Select).forEach((s) => s.vm.$emit('update:modelValue', 'PG-13'));
     await flushPromises();
     await findBtn(w, 'Create')!.trigger('click');
     await flushPromises();
+    // 'PG-13' is the server's write index 2; the page sends no free integer.
     expect(post).toHaveBeenCalledWith('/api/v1/admin/users/1/profiles', { name: 'Guest', rating: 2 });
     w.unmount();
   });
@@ -685,7 +694,41 @@ describe('Admin UsersPage — profiles modal', () => {
     await flushPromises();
     await findBtn(w, 'Save')!.trigger('click');
     await flushPromises();
+    // Kids' authoritative rating is 'PG' (settings) — PG is the server's write
+    // index 1. Under the retired rank-as-index bug this same no-op save PUT 2
+    // (which the server maps to PG-13 — cap loosened silently). The pin below
+    // catches a regression either direction.
     expect(put).toHaveBeenCalledWith('/api/v1/admin/profiles/7', { name: 'Kids', rating: 1 });
+    w.unmount();
+  });
+
+  it('CRIT phlix-ui-once-001: an R-rated profile shows R and a no-op save keeps the cap', async () => {
+    // The read-back rank for R is 4; the OLD numeric label table rendered
+    // index 4 as 'PG — Parental Guidance (Movies)' — a child rating on an
+    // adult profile — and re-sent 4, which the server maps to NC-17.
+    const rProfile = {
+      ...profileNoPin,
+      id: 9,
+      name: 'Movies',
+      rating: 4, // lossy rank — must never be read as a label/write index
+      settings: { ...profileNoPin.settings!, content_rating: 'R' },
+    };
+    const { client, put } = makeClient({ profiles: [rProfile] });
+    const w = mountPage(client);
+    await flushPromises();
+    await openProfiles(w);
+    // Table badge: the CODE label, not the rank's accidental table entry.
+    expect(document.body.textContent).toContain('R — Restricted');
+    expect(document.body.textContent).not.toContain('PG — Parental Guidance');
+    // Open the edit dialog — the picker must be seeded with 'R'.
+    await w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Edit profile Movies')!.trigger('click');
+    await flushPromises();
+    const dialogSelect = w.findAllComponents(Select).find((s) => s.props('modelValue') === 'R');
+    expect(dialogSelect, 'edit dialog Select seeded with R').toBeDefined();
+    // No-op save: PUT must carry R's server write index 3 — NOT 4 (NC-17).
+    await findBtn(w, 'Save')!.trigger('click');
+    await flushPromises();
+    expect(put).toHaveBeenCalledWith('/api/v1/admin/profiles/9', { name: 'Movies', rating: 3 });
     w.unmount();
   });
 
@@ -931,13 +974,24 @@ describe('Admin UsersPage — profile mutation error & branch paths', () => {
     await flushPromises();
   }
 
-  it('renders the UNRATED fallback label for an out-of-range rating', async () => {
-    const oddProfile = { ...profileNoPin, id: 9, name: 'Weird', rating: 99 };
+  it('renders Unknown (never a guessed rating) for a rank-only row with no settings', async () => {
+    // Old behavior: ratingLabel(99) fell through to RATING_LABELS[RATING_MAX],
+    // rendering the MOST PERMISSIVE label ('UNRATED — Unrated Content') for a
+    // corrupt/absent rating — masking. New law: display derives only from the
+    // authoritative settings string; without it the badge says Unknown.
+    const oddProfile = {
+      ...profileNoPin,
+      id: 9,
+      name: 'Weird',
+      rating: 99,
+      settings: undefined,
+    };
     const { client } = makeClient({ profiles: [oddProfile] });
     const w = mountPage(client);
     await flushPromises();
     await openProfiles(w);
-    expect(document.body.textContent).toContain('UNRATED');
+    expect(document.body.textContent).toContain('Unknown');
+    expect(document.body.textContent).not.toContain('UNRATED — Unrated Content');
     w.unmount();
   });
 

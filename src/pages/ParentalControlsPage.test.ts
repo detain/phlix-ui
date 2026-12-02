@@ -120,7 +120,16 @@ const profileRow: Profile = {
   user_id: '6b1e0f2a-7c3d-4e5f-9a0b-1c2d3e4f5a6b',
   name: 'Robin',
   pin_hash: null,
-  rating: 5,
+  // Honest hydrated wire (phlix-ui-once-001): `rating` is the lossy 0–7 rank
+  // (TV-PG → 2 per ContentRating::RANKS); the authoritative string travels in
+  // `settings.content_rating`, which is what the badge label now renders from.
+  rating: 2,
+  settings: {
+    content_rating: 'TV-PG',
+    pin_required_for_admin: false,
+    max_daily_watch_time: 0,
+    allow_unrated: false,
+  },
   created_at: '2026-01-02 03:04:05',
 };
 
@@ -1754,7 +1763,7 @@ describe('ParentalControlsPage — profile identity badge', () => {
     const badge = w.find('.parental-page__profile-badge');
     expect(badge.exists()).toBe(true);
     expect(badge.text()).toContain('Robin');
-    // rating 5 → the TV-PG label, not the raw index.
+    // The settings string 'TV-PG' (rank 2) renders its label — not the raw index.
     expect(badge.text()).toContain('TV-PG');
     expect(badge.classes()).not.toContain('parental-page__profile-badge--unknown');
   });
@@ -1766,7 +1775,7 @@ describe('ParentalControlsPage — profile identity badge', () => {
    */
   it('fails if profiles is populated but no badge appears', async () => {
     const { client } = makeClient({
-      profile: { ...profileRow, name: 'Sam', rating: 0 },
+      profile: { ...profileRow, name: 'Sam', rating: 0, settings: { ...profileRow.settings!, content_rating: 'G' } },
     });
     const w = await mountPage(client);
     const vm = w.vm as unknown as { profiles: Profile[] };
@@ -1802,8 +1811,11 @@ describe('ParentalControlsPage — profile identity badge', () => {
     expect(w.find('.parental-page__profile-badge').text()).toContain('Robin');
   });
 
-  it('labels an out-of-range rating Unknown rather than rendering a bare number', async () => {
-    const { client } = makeClient({ profile: { ...profileRow, rating: 99 } });
+  it('labels a rank-only row with no settings string Unknown rather than guessing', async () => {
+    // A bare integer carries no authoritative rating: the out-of-range rank must
+    // never be looked up as if it were an index into the label table (the old
+    // defect class), so an honest row WITHOUT settings renders 'Unknown'.
+    const { client } = makeClient({ profile: { ...profileRow, rating: 99, settings: undefined } });
     const w = await mountPage(client);
     expect(w.find('.parental-page__profile-badge').text()).toContain('Unknown');
   });

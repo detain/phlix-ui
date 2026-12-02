@@ -11,12 +11,19 @@ import {
   RATING_LABELS,
   RATING_MAX,
   RATING_OPTIONS,
+  RATING_RANKS,
+  RATING_WRITE_ORDER,
+  ratingWriteIndex,
+  normalizeRatingCode,
+  resolveRatingCode,
+  ratingDisplayLabel,
   USER_STATUSES,
   DEFAULT_THROTTLE_BPS,
   THROTTLE_BPS_OPTIONS,
   THROTTLE_BPS_LEVELS,
 } from './users';
 import type { ApiClient } from '../client';
+import type { RatingCode } from './users';
 
 /** A mock ApiClient whose verbs are vi.fn()s the test can assert on. */
 function makeClient() {
@@ -44,7 +51,15 @@ const sampleProfile = {
   user_id: 1,
   name: 'Kids',
   pin_hash: null,
-  rating: 1,
+  // Honest hydrated wire: `rating` is the LOSSY 0-7 ContentRating::RANKS rank
+  // (PG → 2), and the authoritative string rides in `settings.content_rating`.
+  rating: 2,
+  settings: {
+    content_rating: 'PG',
+    pin_required_for_admin: false,
+    max_daily_watch_time: 0,
+    allow_unrated: false,
+  },
   created_at: '2026-05-27T00:00:00Z',
 };
 
@@ -241,10 +256,12 @@ describe('AdminUsersApi — profiles', () => {
     expect(await api.listProfiles(1)).toEqual([]);
   });
 
-  it('createProfile() POSTs the body and returns { profile_id, message }', async () => {
+  it('createProfile() converts the code to the server write integer and POSTs it', async () => {
     const { api, post } = makeClient();
     post.mockResolvedValue({ profile_id: 12, message: 'Profile created.' });
-    const res = await api.createProfile(1, { name: 'Kids', rating: 1 });
+    const res = await api.createProfile(1, { name: 'Kids', rating: 'PG' });
+    // PG is index 1 in the server's RATING_MAP ('G'=0, 'PG'=1) — the boundary
+    // converts; the page never sends a free integer.
     expect(post).toHaveBeenCalledWith('/api/v1/admin/users/1/profiles', { name: 'Kids', rating: 1 });
     expect(res).toEqual({ profile_id: 12, message: 'Profile created.' });
   });
@@ -271,12 +288,19 @@ describe('AdminUsersApi — profiles', () => {
     await expect(api.getProfile(7)).rejects.toThrow('Profile not found');
   });
 
-  it('updateProfile() PUTs /profiles/{id}', async () => {
+  it('updateProfile() converts the code and PUTs only the defined fields', async () => {
     const { api, put } = makeClient();
     put.mockResolvedValue({ message: 'updated' });
-    const res = await api.updateProfile(7, { name: 'Teens', rating: 2 });
+    const res = await api.updateProfile(7, { name: 'Teens', rating: 'PG-13' });
+    // PG-13 is the server's write index 2 ('G'=0, 'PG'=1, 'PG-13'=2).
     expect(put).toHaveBeenCalledWith('/api/v1/admin/profiles/7', { name: 'Teens', rating: 2 });
     expect(res).toEqual({ message: 'updated' });
+    const res2 = await api.updateProfile(7, { name: 'Teens' });
+    expect(put).toHaveBeenLastCalledWith('/api/v1/admin/profiles/7', { name: 'Teens' });
+    expect(res2).toEqual({ message: 'updated' });
+    const res3 = await api.updateProfile(7, { rating: 'R' });
+    expect(put).toHaveBeenLastCalledWith('/api/v1/admin/profiles/7', { rating: 3 });
+    expect(res3).toEqual({ message: 'updated' });
   });
 
   it('removeProfile() DELETEs /profiles/{id}', async () => {
@@ -412,36 +436,118 @@ describe('AdminUsersApi — profile access schedules', () => {
   });
 });
 
-describe('rating tables', () => {
-  it('RATING_LABELS covers the full 0-12 scale (movies + TV)', () => {
-    expect(Object.keys(RATING_LABELS)).toHaveLength(13);
-    expect(RATING_MAX).toBe(12);
-    expect(RATING_LABELS[0]).toContain('G');
-    expect(RATING_LABELS[RATING_MAX]).toContain('UNRATED');
+describe('rating tables — server drift pins (phlix-ui-once-001)', () => {
+  // Verbatim re-state of phlix-server AdminProfileController::RATING_MAP
+  // (src/Controllers/Admin/AdminProfileController.php:51-65): write integer →
+  // stored code. If the server ever reorders or retitles this map, the pins
+  // below MUST redden and the ui maps get re-derived — never the other way
+  // (a silently re-ordered picker stores the wrong cap on every save).
+  const SERVER_RATING_MAP: Record<number, string> = {
+    0: 'G',
+    1: 'PG',
+    2: 'PG-13',
+    3: 'R',
+    4: 'NC-17',
+    5: 'X',
+    6: 'UNRATED',
+    7: 'TV-Y',
+    8: 'TV-G',
+    9: 'TV-Y7',
+    10: 'TV-PG',
+    11: 'TV-14',
+    12: 'TV-MA',
+  };
+  // Verbatim re-state of phlix-server ContentRating::RANKS
+  // (src/Common/Media/ContentRating.php:49-64): code → lossy read-back rank
+  // emitted by UserProfileManager::hydrateProfile() as the `rating` field.
+  const SERVER_RANKS: Record<string, number> = {
+    G: 0,
+    'TV-Y': 0,
+    'TV-G': 0,
+    'TV-Y7': 1,
+    PG: 2,
+    'TV-PG': 2,
+    'PG-13': 3,
+    'TV-14': 3,
+    R: 4,
+    'TV-MA': 4,
+    'NC-17': 5,
+    X: 6,
+    UNRATED: 7,
+  };
+
+  it('RATING_WRITE_ORDER equals the server RATING_MAP read index-order', () => {
+    expect([...RATING_WRITE_ORDER]).toEqual(
+      Object.keys(SERVER_RATING_MAP)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map((i) => SERVER_RATING_MAP[i]),
+    );
   });
 
-  it('RATING_LABELS includes the expanded US TV vocabulary in age order', () => {
-    // Each TV rating is present exactly once, labelled as TV.
-    for (const tv of ['TV-Y', 'TV-Y7', 'TV-G', 'TV-PG', 'TV-14', 'TV-MA']) {
-      const hits = Object.values(RATING_LABELS).filter((l) => l.startsWith(`${tv} `));
-      expect(hits, `expected one label for ${tv}`).toHaveLength(1);
+  it('every write-order code has a label led by the code and a matching write index', () => {
+    for (const [i, code] of RATING_WRITE_ORDER.entries()) {
+      expect(RATING_LABELS[code].startsWith(`${code} —`), `label for ${code}`).toBe(true);
+      expect(ratingWriteIndex(code), `write index for ${code}`).toBe(i);
     }
-    // Ascending age order: G < PG < PG-13 < R < NC-17, and TV siblings sit
-    // alongside their movie peers (TV-14 after PG-13, TV-MA after R).
-    const indexOf = (prefix: string) =>
-      Number(Object.entries(RATING_LABELS).find(([, l]) => l.startsWith(`${prefix} `))![0]);
-    expect(indexOf('G')).toBeLessThan(indexOf('PG'));
-    expect(indexOf('PG')).toBeLessThan(indexOf('PG-13'));
-    expect(indexOf('PG-13')).toBeLessThan(indexOf('R'));
-    expect(indexOf('R')).toBeLessThan(indexOf('NC-17'));
-    expect(indexOf('PG-13')).toBeLessThan(indexOf('TV-14'));
-    expect(indexOf('R')).toBeLessThan(indexOf('TV-MA'));
+    expect(Object.keys(RATING_LABELS).sort()).toEqual([...RATING_WRITE_ORDER].sort());
   });
 
-  it('RATING_OPTIONS mirrors RATING_LABELS with numeric values', () => {
-    expect(RATING_OPTIONS).toHaveLength(13);
-    expect(RATING_OPTIONS[0]).toEqual({ value: 0, label: RATING_LABELS[0] });
-    expect(RATING_OPTIONS.every((o) => typeof o.value === 'number')).toBe(true);
+  it('RATING_RANKS mirrors the server ContentRating::RANKS exactly', () => {
+    expect(RATING_RANKS).toEqual(SERVER_RANKS);
+  });
+
+  it('RATING_MAX is the highest server write index', () => {
+    expect(RATING_MAX).toBe(Math.max(...Object.keys(SERVER_RATING_MAP).map(Number)));
+  });
+
+  it('RATING_OPTIONS carries codes (not free ints) in write order with matching labels', () => {
+    expect(RATING_OPTIONS.map((o) => o.value)).toEqual([...RATING_WRITE_ORDER]);
+    expect(RATING_OPTIONS.map((o) => o.label)).toEqual(
+      RATING_WRITE_ORDER.map((c) => RATING_LABELS[c]),
+    );
+  });
+
+  it('ratingWriteIndex rejects non-codes loudly — legacy numerics included', () => {
+    // `4` meant PG on the retired numeric table but is NC-17 on the server:
+    // any stale-integer caller must fail LOUD, never silently pick a cap.
+    expect(() => ratingWriteIndex(4 as unknown as RatingCode)).toThrow(/Unknown content rating/);
+    expect(() => ratingWriteIndex('MA-17' as unknown as RatingCode)).toThrow(/Unknown content rating/);
+  });
+
+  it('resolveRatingCode reads the settings string, never the lossy rank', () => {
+    expect(resolveRatingCode(sampleProfile as never)).toBe('PG');
+    // A rank-only row (settings absent — legacy shape) resolves to null and
+    // renders Unknown: rank 1 must NOT be trusted as label index TV-G… or PG.
+    expect(resolveRatingCode({ ...sampleProfile, settings: undefined } as never)).toBeNull();
+    expect(resolveRatingCode({ ...sampleProfile, settings: { content_rating: 'R' } } as never)).toBe('R');
+    // R is rank 4 in the read-back; 4 was 'TV-14' on the old numeric table.
+    // Display must follow the string, proving the rank is not consulted.
+    expect(ratingDisplayLabel({ ...sampleProfile, rating: 4, settings: { content_rating: 'R' } } as never)).toContain('R — Restricted');
+  });
+
+  it('normalizeRatingCode mirrors the server normalize posture (trim/upper/alias)', () => {
+    expect(normalizeRatingCode(' tv-y7-fv ')).toBe('TV-Y7');
+    expect(normalizeRatingCode('NR')).toBe('UNRATED');
+    expect(normalizeRatingCode('not rated')).toBe('UNRATED');
+    expect(normalizeRatingCode('ur')).toBe('UNRATED');
+    expect(normalizeRatingCode('pg-13')).toBe('PG-13');
+    expect(normalizeRatingCode('')).toBeNull();
+    expect(normalizeRatingCode('   ')).toBeNull();
+    expect(normalizeRatingCode('nope')).toBeNull();
+    expect(normalizeRatingCode('constructor')).toBeNull();
+    expect(normalizeRatingCode(null)).toBeNull();
+    expect(normalizeRatingCode(undefined)).toBeNull();
+  });
+
+  it('ratingDisplayLabel falls back to Unknown, never a guessed real rating', () => {
+    expect(ratingDisplayLabel({ ...sampleProfile, settings: undefined } as never)).toBe('Unknown');
+    expect(
+      ratingDisplayLabel({
+        ...sampleProfile,
+        settings: { content_rating: 'MA-17' },
+      } as never),
+    ).toBe('Unknown');
   });
 });
 
