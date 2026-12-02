@@ -209,33 +209,49 @@ export const useProfileStore = defineStore('profile', () => {
   // ---- actions ----------------------------------------------------------------
 
   /**
-   * Fetch the caller's profiles (`GET /api/v1/profiles`). Concurrent-safe: a
-   * second call while one is in flight returns immediately WITHOUT issuing a
-   * request — it does not await the in-flight outcome; the flight in progress
-   * writes the shared state, so nobody needs a second copy of it.
+   * The read currently in flight, shared by every caller that arrives before it
+   * settles (phlix-ui-shell-046 / S-ui-shell-31 — the themes/libraries join
+   * pattern). Cleared in the flight's `finally`, so the next call starts fresh.
+   */
+  let inflight: Promise<void> | null = null;
+
+  /**
+   * Fetch the caller's profiles (`GET /api/v1/profiles`). Concurrent-safe by
+   * JOINING (S-ui-shell-31, phlix-ui-shell-046): a call that arrives while a
+   * read is in flight returns the in-flight promise — same single request as
+   * the old `loading` early-exit, but it RESOLVES WITH THE FLIGHT'S FRESH DATA
+   * instead of returning while the outcome is still unknown. The early-exit
+   * made `await load(true)` after a create/rename/delete a lie whenever a
+   * boot (or another mutation's) read overlapped: the caller proceeded on
+   * pre-mutation rows. `useThemesStore` / `useLibrariesStore` already join;
+   * this store now matches them.
    * On success the row with `is_active` true becomes `activeProfileId` — the
    * server is the authority; the localStorage mirror only pre-fills the very
    * first paint.
    */
   async function load(force = false): Promise<void> {
-    if (loading.value) return;
+    if (inflight) return inflight;
     if (loaded.value && !force) return;
     loading.value = true;
     error.value = null;
-    try {
-      const rows = await api(apiBase.value).listOwnProfiles();
-      profiles.value = rows;
-      loaded.value = true;
-      const serverActive = rows.find((p) => p.is_active)?.id ?? null;
-      if (serverActive !== null && serverActive !== activeProfileId.value) {
-        activeProfileId.value = serverActive;
-        persistActiveProfileId(mirrorAccount, serverActive);
+    inflight = (async () => {
+      try {
+        const rows = await api(apiBase.value).listOwnProfiles();
+        profiles.value = rows;
+        loaded.value = true;
+        const serverActive = rows.find((p) => p.is_active)?.id ?? null;
+        if (serverActive !== null && serverActive !== activeProfileId.value) {
+          activeProfileId.value = serverActive;
+          persistActiveProfileId(mirrorAccount, serverActive);
+        }
+      } catch (e) {
+        error.value = errMessage(e, 'Could not load your profiles.');
+      } finally {
+        loading.value = false;
+        inflight = null;
       }
-    } catch (e) {
-      error.value = errMessage(e, 'Could not load your profiles.');
-    } finally {
-      loading.value = false;
-    }
+    })();
+    return inflight;
   }
 
   /** Retry after a failed list read (the screen's Retry button). */

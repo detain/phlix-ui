@@ -139,6 +139,73 @@ describe('useProfileStore', () => {
       expect(calls).toHaveLength(1);
     });
 
+    // S-ui-shell-31 (phlix-ui-shell-046) — the early-exit made `await load(true)`
+    // resolve while the flight's outcome was still unknown. Both call shapes now
+    // JOIN the in-flight promise (themes/libraries pattern): the caller's promise
+    // settles only after the flight has written its fresh rows. The `settled`
+    // snapshots make this falsifiable against the old behavior — under the
+    // early-exit each promise resolved before the release below, observing the
+    // still-empty list.
+    it('load(true) during flight resolves WITH the in-flight fetch’s fresh data (join)', async () => {
+      login();
+      let release!: (v: Response) => void;
+      const calls = stub([{ match: LIST, handle: () => new Promise<Response>((res) => { release = res; }) }]);
+      const store = useProfileStore();
+      const first = store.load(); // GET in flight; server answer not yet released
+      await nextTick();
+      let rowsWhenJoinerSettled: string[] = [];
+      const joiner = store.load(true);
+      joiner.then(() => { rowsWhenJoinerSettled = store.profiles.map((p) => p.id); });
+      release(jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }));
+      await Promise.all([first, joiner]);
+      expect(rowsWhenJoinerSettled).toEqual(['p1', 'p2']); // settled AFTER the fresh write
+      expect(store.activeProfileId).toBe('p1');
+      expect(calls.filter((c) => LIST(c.url, c.method))).toHaveLength(1); // joined, not a second request
+    });
+
+    it('a plain concurrent load joins too (resolves after the fresh data lands)', async () => {
+      login();
+      let release!: (v: Response) => void;
+      const calls = stub([{ match: LIST, handle: () => new Promise<Response>((res) => { release = res; }) }]);
+      const store = useProfileStore();
+      const first = store.load();
+      await nextTick();
+      let rowsWhenSecondSettled: string[] = [];
+      const second = store.load();
+      second.then(() => { rowsWhenSecondSettled = store.profiles.map((p) => p.id); });
+      release(jsonResponse({ profiles: [row('p1', 'Alice', true)] }));
+      await Promise.all([first, second]);
+      expect(rowsWhenSecondSettled).toEqual(['p1']);
+      expect(calls).toHaveLength(1);
+    });
+
+    it('a mutation re-list overlapping an in-flight read joins it — createProfile never resolves on stale rows', async () => {
+      login();
+      let release!: (v: Response) => void;
+      const serverRows: Record<string, unknown>[] = [row('p1', 'Alice', true)];
+      stub([
+        { match: LIST, handle: () => new Promise<Response>((res) => { release = res; }) },
+        {
+          match: CREATE,
+          handle: () => {
+            serverRows.push(row('p3', 'Newbie', false));
+            return jsonResponse({ profile_id: 'p3', message: 'ok' }, true, 201);
+          },
+        },
+      ]);
+      const store = useProfileStore();
+      const boot = store.load(); // boot read in flight when the mutation lands
+      await nextTick();
+      const created = store.createProfile('Newbie'); // POST succeeds, then awaits load(true)
+      await nextTick();
+      release(jsonResponse({ profiles: serverRows })); // boot read answers WITH the created row
+      expect(await created).toBe(true);
+      // Old behavior: createProfile resolved at the early-exit while the store
+      // was still the pre-mutation empty list. Join: it settles on fresh rows.
+      expect(store.profiles.map((p) => p.id)).toEqual(['p1', 'p3']);
+      await boot;
+    });
+
     it('failed list read sets error, keeps loaded=false (gate never opens — no lockout)', async () => {
       login();
       stub([{ match: LIST, handle: () => jsonResponse({ message: 'boom' }, false, 500) }]);
