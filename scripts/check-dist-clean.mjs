@@ -50,6 +50,23 @@
  * first, and fix it by comparing something stable (declaration files + the file
  * name manifest) rather than by deleting the gate.
  *
+ * PUBLISH SHAPE vs COMMITTED BYTES (S-ui-shell-37)
+ * ---------------------------------------------------------------------------
+ * `package.json` `files` carries a negation entry excluding every `.map` under
+ * `dist/` from npm pack/publish artifacts (measured 2026-12-02: 290 maps /
+ * 23,506,568 B; pack 916 -> 626 files, 32.3 -> 8.8 MB unpacked). That is a
+ * packaging posture, not a build change — every `.map` stays in `dist/` and
+ * stays under this gate's byte-exact comparison. Do not "align" the two by
+ * untracking or deleting maps:
+ *   • git-tag distribution (`github:…#vX`, codeload `refs/tags/vX.tar.gz` — the
+ *     estate's actual install path) applies no `files[]` filter, so consumers
+ *     keep receiving maps from the tag regardless of this exclusion;
+ *   • dropping tracked maps would itself be dist-byte drift, which is exactly
+ *     what this gate exists to police.
+ * If a future step changes map EMISSION (`build.sourcemap` in the vite
+ * configs), dist bytes move — rebuild, commit `dist/` in that same step, and
+ * rotate this paragraph with it.
+ *
  * FAIL-CLOSED BY DESIGN
  * ---------------------------------------------------------------------------
  * A gate that cannot fail is the original defect one level up, so this script

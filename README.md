@@ -947,6 +947,26 @@ most consequential currency defect when it silently lags (it did: `v0.99.10` sat
 | `dist/index.d.ts` + per-module `.d.ts` | Type declarations. |
 | `dist/<Chunk>-<hash>.js` | On-demand chunks (each route page, the player surface, the palette). |
 
+### Source maps and the publish shape
+
+Every generated `.map` stays **committed and tracked** in `dist/` — 290 files,
+23,506,568 B measured on master 2026-12-02 — and remains under `npm run dist:check`'s
+byte-exact comparison. The **npm pack/publish shape excludes them**: `package.json`
+carries `files: ["dist", "!dist/**/*.map"]`, cutting a pack artifact from 916 files /
+32.3 MB unpacked to 626 / 8.8 MB (measured by `npm pack --dry-run`, same date).
+
+What that does **not** change: `@phlix/ui` ships by **git tag**, and npm applies no
+`files[]` filter to git archives — the `github:`-pinned install and a codeload
+`refs/tags/vX.tar.gz` download still deliver the full tracked tree, maps included (the
+tizen/windows `node_modules` carried 284 maps at `v1.0.3` when this posture was decided).
+Only registry/`npm pack` consumers get the slimmed shape.
+
+Error tooling: the built JS keeps its `//# sourceMappingURL=` references — emission policy
+is unchanged. Where a map is absent (a pack-only install), devtools and error reporters
+simply degrade to unmapped frames; never a runtime failure. Consumers that need mapped
+stack traces take the git-tag install (maps ride it) or fetch `dist/*.map` from the tag
+archive directly. (Finding `phlix-ui-shell-053`.)
+
 ---
 
 ## Compatibility & notes
