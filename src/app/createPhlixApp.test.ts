@@ -12,6 +12,7 @@ import { createPhlixApp, buildRoutes, authGuard, connectGuard, mediaApiBaseFor, 
 import { useToastStore } from '../stores/useToastStore';
 import type { Pinia } from 'pinia';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { DE_MESSAGES } from '../i18n/locales/de';
 import { isRoute } from '../test/route-match';
 import { readSocketHint } from '../api/socketHint';
 
@@ -289,6 +290,13 @@ describe('buildRoutes — R6.1a lazy route chunks', () => {
     }
     // Default base matches the default `routerBase`.
     expect(mcpTokensMenuItem().to).toBe('/app/mcp-tokens');
+  });
+
+  it('mcpTokensMenuItem resolves its label through the bundle (S-ui-shell-16 / shell-026)', () => {
+    // One key (nav.mcpTokens) now backs BOTH the menu chrome and the page title;
+    // the English default is byte-identical to the retired literal.
+    expect(mcpTokensMenuItem().label).toBe('MCP tokens');
+    expect(mcpTokensMenuItem('/app', DE_MESSAGES).label).toBe('MCP-Token');
   });
 
   it('resolves /app/mcp-tokens through a real hub router', () => {

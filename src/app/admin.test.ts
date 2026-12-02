@@ -12,11 +12,14 @@ import {
   buildServerAdminRoutes,
   buildHubAdminRoutes,
   adminMenu,
+  adminPageLabel,
   commonAdminPages,
   serverAdminPages,
   hubAdminPages,
   type AdminPage,
 } from './admin';
+import { adminLabelFor } from './admin-registry';
+import { DE_MESSAGES } from '../i18n/locales/de';
 
 /** name → URL segment under `<base>/admin/`. Locks every server page's name + URL
  *  in its historical sidebar order (the byte-identical server default). */
@@ -308,5 +311,53 @@ describe('adminMenu', () => {
       'admin-requests',
     ]);
     expect(group.children?.find((c) => c.id === 'admin-hub-dashboard')?.to).toBe('/app/admin/dashboard');
+  });
+});
+
+describe('S-ui-shell-16 — nav labels are i18n keys resolved through the bundle (phlix-ui-shell-025/026)', () => {
+  it('page descriptors store nav.* message keys, not display text', () => {
+    for (const p of [...commonAdminPages, ...serverAdminPages, ...hubAdminPages]) {
+      expect(p.label, `${p.name} label is a nav.* key`).toMatch(/^nav\.[A-Za-z][A-Za-z0-9]*$/);
+    }
+  });
+
+  it('the DEFAULT bundle resolves every key back to its historical display string', () => {
+    // Frozen-pin law: t('nav.*') over the English defaults is byte-identical to
+    // the literals this step replaced, so AdminLayout/mount suites stay green.
+    const routes = buildAdminRoutes();
+    const props = routes[0] as unknown as { props?: { pages?: AdminPage[] } };
+    const pages = props.props?.pages ?? [];
+    const labelOf = (name: string) => pages.find((p) => p.name === name)?.label;
+    expect(labelOf('admin-dashboard')).toBe('Dashboard');
+    expect(labelOf('admin-metrics')).toBe('Server Traffic');
+    expect(labelOf('admin-cast')).toBe('Cast Devices');
+    expect(labelOf('admin-livetv')).toBe('Live TV / DVR');
+    expect(labelOf('admin-history')).toBe('Watch history');
+    expect(labelOf('admin-syncplay')).toBe('SyncPlay');
+    expect(labelOf('admin-transcoding')).toBe('Transcoding');
+  });
+
+  it('adminMenu resolves the group label + children through a DE bundle', () => {
+    const [group] = adminMenu('/app', undefined, DE_MESSAGES);
+    expect(group.label).toBe('Verwaltung');
+    expect(group.children?.find((c) => c.id === 'admin-users')?.label).toBe('Benutzer');
+    expect(group.children?.find((c) => c.id === 'admin-metrics')?.label).toBe('Server-Auslastung');
+    expect(group.children?.find((c) => c.id === 'admin-dashboard')?.label).toBe('Übersicht');
+    // No raw keys may leak into rendered menu chrome.
+    expect(group.children?.every((c) => !String(c.label).startsWith('nav.'))).toBe(true);
+  });
+
+  it('buildAdminRoutes binds the shell title seam to the bundle it was given', () => {
+    buildAdminRoutes('/app', undefined, DE_MESSAGES);
+    expect(adminLabelFor('admin-users')).toBe('Benutzer');
+    // Restore the default-English resolver so later suites see legacy behavior.
+    buildAdminRoutes();
+    expect(adminLabelFor('admin-users')).toBe('Users');
+  });
+
+  it('adminPageLabel takes an optional bundle; the default stays English', () => {
+    expect(adminPageLabel('admin-settings')).toBe('Settings');
+    expect(adminPageLabel('admin-settings', DE_MESSAGES)).toBe('Einstellungen');
+    expect(adminPageLabel('admin-nope')).toBeNull();
   });
 });

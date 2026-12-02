@@ -113,6 +113,47 @@ export const DEFAULT_MESSAGES = {
     // status sentence carries the period, the one-tap button label never does.
     chunkLoadFailed: 'Couldn’t load a page. The app may have been updated.',
     reload: 'Reload',
+    // S-ui-shell-16 (phlix-ui-shell-032) — the admin chrome's group prefix. The
+    // separator lives HERE, not in code: resolveRouteTitle used to concatenate
+    // `Admin · ${label}` with a hard-coded English prefix, so every locale saw
+    // English chrome. Copy law: the frozen title-case display strings stay as-is
+    // (adminLazy.test.ts/AdminLayout.test.ts pin them verbatim); the casing
+    // normalization half of shell-025 is deferred with those pins' owners.
+    navAdminGroup: 'Admin · {label}',
+  },
+  // S-ui-shell-16 (phlix-ui-shell-025/026) — the navigation chrome catalog:
+  // admin sidebar/menu labels and the MCP-token manager entry. The admin
+  // descriptors (src/app/admin.ts) store THESE keys; the builders resolve them
+  // through the configured bundle at mount/menu-build time, so the admin chrome
+  // localizes like every other t()-bound surface instead of shipping English.
+  // Values repeat the established display strings verbatim (frozen-pin law,
+  // see the shell.navAdminGroup note).
+  nav: {
+    admin: 'Admin',
+    dashboard: 'Dashboard',
+    users: 'Users',
+    logs: 'Logs',
+    webhooks: 'Webhooks',
+    services: 'Services',
+    integrations: 'Integrations',
+    backup: 'Backup',
+    castDevices: 'Cast Devices',
+    dlnaServer: 'DLNA Server',
+    remoteAccess: 'Remote Access',
+    liveTv: 'Live TV / DVR',
+    collections: 'Collections',
+    watchHistory: 'Watch history',
+    syncPlay: 'SyncPlay',
+    libraries: 'Libraries',
+    duplicates: 'Duplicates',
+    plugins: 'Plugins',
+    tasks: 'Tasks',
+    transcoding: 'Transcoding',
+    settings: 'Settings',
+    serverTraffic: 'Server Traffic',
+    auditLogs: 'Audit Logs',
+    requestQueue: 'Request Queue',
+    mcpTokens: 'MCP tokens',
   },
   // S82 — the Who's-watching gate + the self-service profiles surface.
   profiles: {

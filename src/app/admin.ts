@@ -9,6 +9,7 @@ import type { RouteRecordRaw } from 'vue-router';
 import type { MenuItem } from './types';
 import type { IconName } from '../components/Icon.vue';
 import { setAdminLabelResolver } from './admin-registry';
+import { createTranslator, type MessageKey, type PhlixMessagesConfig, type Translate } from '../i18n/messages';
 
 /**
  * Admin routes + menu seam (RA — admin port; H0 — composable page groups).
@@ -49,7 +50,8 @@ export interface AdminPage {
   name: string;
   /** URL segment under `<base>/admin/`, e.g. `users`. Relative (no leading slash). */
   path: string;
-  /** Sidebar / menu label. */
+  /** Sidebar / menu label — a `nav.*` i18n message key (S-ui-shell-16), resolved
+   *  to display text by {@link buildAdminRoutes}/{@link adminMenu}/{@link adminPageLabel}. */
   label: string;
   /** Sidebar / menu icon. */
   icon: IconName;
@@ -66,168 +68,168 @@ export interface AdminPage {
 const dashboardPage: AdminPage = {
   name: 'admin-dashboard',
   path: 'dashboard',
-  label: 'Dashboard',
+  label: 'nav.dashboard',
   icon: 'speed',
   component: () => import('../pages/admin/DashboardPage.vue'),
 };
 const usersPage: AdminPage = {
   name: 'admin-users',
   path: 'users',
-  label: 'Users',
+  label: 'nav.users',
   icon: 'user',
   component: () => import('../pages/admin/UsersPage.vue'),
 };
 const logsPage: AdminPage = {
   name: 'admin-logs',
   path: 'logs',
-  label: 'Logs',
+  label: 'nav.logs',
   icon: 'list',
   component: () => import('../pages/admin/LogsPage.vue'),
 };
 const webhooksPage: AdminPage = {
   name: 'admin-webhooks',
   path: 'webhooks',
-  label: 'Webhooks',
+  label: 'nav.webhooks',
   icon: 'settings',
   component: () => import('../pages/admin/WebhooksPage.vue'),
 };
 const servicesPage: AdminPage = {
   name: 'admin-services',
   path: 'services',
-  label: 'Services',
+  label: 'nav.services',
   icon: 'star',
   component: () => import('../pages/admin/ServicesPage.vue'),
 };
 const integrationsPage: AdminPage = {
   name: 'admin-integrations',
   path: 'integrations',
-  label: 'Integrations',
+  label: 'nav.integrations',
   icon: 'settings',
   component: () => import('../pages/admin/IntegrationsPage.vue'),
 };
 const backupPage: AdminPage = {
   name: 'admin-backup',
   path: 'backup',
-  label: 'Backup',
+  label: 'nav.backup',
   icon: 'bookmark',
   component: () => import('../pages/admin/BackupPage.vue'),
 };
 const castPage: AdminPage = {
   name: 'admin-cast',
   path: 'cast-devices',
-  label: 'Cast Devices',
+  label: 'nav.castDevices',
   icon: 'cast',
   component: () => import('../pages/admin/CastDevicesPage.vue'),
 };
 const dlnaPage: AdminPage = {
   name: 'admin-dlna',
   path: 'dlna',
-  label: 'DLNA Server',
+  label: 'nav.dlnaServer',
   icon: 'monitor',
   component: () => import('../pages/admin/DlnaServerPage.vue'),
 };
 const remoteAccessPage: AdminPage = {
   name: 'admin-remote-access',
   path: 'remote-access',
-  label: 'Remote Access',
+  label: 'nav.remoteAccess',
   icon: 'expand',
   component: () => import('../pages/admin/RemoteAccessPage.vue'),
 };
 const livetvPage: AdminPage = {
   name: 'admin-livetv',
   path: 'livetv',
-  label: 'Live TV / DVR',
+  label: 'nav.liveTv',
   icon: 'tv',
   component: () => import('../pages/admin/LiveTvPage.vue'),
 };
 const collectionsPage: AdminPage = {
   name: 'admin-collections',
   path: 'collections',
-  label: 'Collections',
+  label: 'nav.collections',
   icon: 'list',
   component: () => import('../pages/admin/CollectionsPage.vue'),
 };
 const historyPage: AdminPage = {
   name: 'admin-history',
   path: 'history',
-  label: 'Watch history',
+  label: 'nav.watchHistory',
   icon: 'film',
   component: () => import('../pages/admin/HistoryPage.vue'),
 };
 const syncplayPage: AdminPage = {
   name: 'admin-syncplay',
   path: 'syncplay',
-  label: 'SyncPlay',
+  label: 'nav.syncPlay',
   icon: 'play',
   component: () => import('../pages/admin/SyncPlayPage.vue'),
 };
 const librariesPage: AdminPage = {
   name: 'admin-libraries',
   path: 'libraries',
-  label: 'Libraries',
+  label: 'nav.libraries',
   icon: 'image',
   component: () => import('../pages/admin/LibrariesPage.vue'),
 };
 const duplicatesPage: AdminPage = {
   name: 'admin-duplicates',
   path: 'duplicates',
-  label: 'Duplicates',
+  label: 'nav.duplicates',
   icon: 'filter',
   component: () => import('../pages/admin/DuplicatesPage.vue'),
 };
 const pluginsPage: AdminPage = {
   name: 'admin-plugins',
   path: 'plugins',
-  label: 'Plugins',
+  label: 'nav.plugins',
   icon: 'settings',
   component: () => import('../pages/admin/PluginsPage.vue'),
 };
 const tasksPage: AdminPage = {
   name: 'admin-tasks',
   path: 'tasks',
-  label: 'Tasks',
+  label: 'nav.tasks',
   icon: 'refresh',
   component: () => import('../pages/admin/TasksPage.vue'),
 };
 const transcodingPage: AdminPage = {
   name: 'admin-transcoding',
   path: 'transcoding',
-  label: 'Transcoding',
+  label: 'nav.transcoding',
   icon: 'play',
   component: () => import('../pages/admin/TranscodingSettingsPage.vue'),
 };
 const settingsPage: AdminPage = {
   name: 'admin-settings',
   path: 'settings',
-  label: 'Settings',
+  label: 'nav.settings',
   icon: 'settings',
   component: () => import('../pages/admin/SettingsPage.vue'),
 };
 const hubDashboardPage: AdminPage = {
   name: 'admin-hub-dashboard',
   path: 'dashboard',
-  label: 'Dashboard',
+  label: 'nav.dashboard',
   icon: 'speed',
   component: () => import('../pages/admin/HubDashboardPage.vue'),
 };
 const metricsPage: AdminPage = {
   name: 'admin-metrics',
   path: 'metrics',
-  label: 'Server Traffic',
+  label: 'nav.serverTraffic',
   icon: 'speed',
   component: () => import('../pages/admin/MetricsPage.vue'),
 };
 const auditLogsPage: AdminPage = {
   name: 'admin-audit-logs',
   path: 'audit-logs',
-  label: 'Audit Logs',
+  label: 'nav.auditLogs',
   icon: 'eye',
   component: () => import('../pages/AuditLogsPage.vue'),
 };
 const requestsPage: AdminPage = {
   name: 'admin-requests',
   path: 'requests',
-  label: 'Request Queue',
+  label: 'nav.requestQueue',
   icon: 'list',
   component: () => import('../pages/admin/RequestsPage.vue'),
 };
@@ -277,16 +279,36 @@ const ALL_ADMIN_PAGES: AdminPage[] = [
 let adminLabels: Record<string, string> | null = null;
 
 /**
- * Resolve the sidebar label for an `admin-*` route name (e.g. `admin-users` →
- * `Users`), or `null` when the name is not a known admin page. Lets the page-
- * title hook reuse the canonical labels rather than re-deriving them. The shell
- * reaches this only through the `./admin-registry` seam, installed by
- * {@link buildAdminRoutes} — never via a static import (S528).
+ * S-ui-shell-16 (phlix-ui-shell-025) — the descriptors above store `nav.*`
+ * message KEYS; the builders resolve them to display text here. The default-
+ * bundle translator is LAZY (module-local, first-use memo): calling
+ * `createTranslator()` at module top level would violate the S528 purity law
+ * this barrel lives under and pin translator machinery into graphs that merely
+ * reach {@link adminPageLabel}. A consumer's configured bundle is threaded in
+ * explicitly via the builders' optional `messages` parameter.
  */
-export function adminPageLabel(name: string | null | undefined): string | null {
+let navDefaultT: Translate | null = null;
+
+/** Resolve a `nav.*` key to display text, via the default or consumer bundle. */
+function resolveNavLabel(key: string, messages?: PhlixMessagesConfig): string {
+  const t = messages ? createTranslator(messages) : (navDefaultT ??= createTranslator());
+  return t(key as MessageKey);
+}
+
+/**
+ * Resolve the sidebar label for an `admin-*` route name (e.g. `admin-users` →
+ * the `nav.users` entry, `Users` in the default bundle), or `null` when the name
+ * is not a known admin page. Lets the page-title hook reuse the canonical labels
+ * rather than re-deriving them. The shell reaches this only through the
+ * `./admin-registry` seam, installed by {@link buildAdminRoutes} — never via a
+ * static import (S528). `messages` (S-ui-shell-16) resolves against the
+ * consumer's configured bundle; omit it for the English defaults.
+ */
+export function adminPageLabel(name: string | null | undefined, messages?: PhlixMessagesConfig): string | null {
   if (!name) return null;
   adminLabels ??= Object.fromEntries(ALL_ADMIN_PAGES.map((page) => [page.name, page.label]));
-  return adminLabels[name] ?? null;
+  const key = adminLabels[name];
+  return key === undefined ? null : resolveNavLabel(key, messages);
 }
 
 /** Admin pages portable to BOTH apps (they hit endpoints both backends serve). */
@@ -359,13 +381,23 @@ const hubAdminSet: AdminPage[] = [hubDashboardPage, metricsPage, ...commonAdminP
  * @param pages Ordered admin pages to mount (default = the legacy server set,
  *   keeping the server byte-identical). The bare `<base>/admin` index redirects
  *   to the first page in this list (the dashboard for both shipped apps).
+ * @param messages Consumer bundle (S-ui-shell-16): the sidebar prop receives the
+ *   page labels RESOLVED from their `nav.*` keys through this bundle; omit it to
+ *   resolve against the English defaults (frozen-pin behavior).
  */
-export function buildAdminRoutes(base = '/app', pages: AdminPage[] = defaultAdminPages): RouteRecordRaw[] {
+export function buildAdminRoutes(
+  base = '/app',
+  pages: AdminPage[] = defaultAdminPages,
+  messages?: PhlixMessagesConfig,
+): RouteRecordRaw[] {
   // S528 self-registration: an admin section now exists in this app, so wire the
-  // shell's title seam to these canonical labels. Idempotent; every builder
-  // variant (server/hub/delegating) passes through here.
-  setAdminLabelResolver(adminPageLabel);
+  // shell's title seam to these canonical labels. Idempotent (last builder
+  // wins); every builder variant (server/hub/delegating) passes through here.
+  // The resolver is bound to this call's bundle (S-ui-shell-16) so route titles
+  // localize with the same messages the sidebar renders.
+  setAdminLabelResolver((name) => adminPageLabel(name, messages));
   const root = `${base}/admin`;
+  const resolved: AdminPage[] = pages.map((page) => ({ ...page, label: resolveNavLabel(page.label, messages) }));
   const children: RouteRecordRaw[] = pages.map((page) => ({
     path: page.path,
     name: page.name,
@@ -386,38 +418,49 @@ export function buildAdminRoutes(base = '/app', pages: AdminPage[] = defaultAdmi
       meta: { requiresAdmin: true },
       // Lazy section shell: sidebar + <RouterView>. `base`/`pages` props let the
       // sidebar build its links for whatever router base + page set the host uses.
+      // `pages` is the RESOLVED copy (S-ui-shell-16) so the sidebar renders display
+      // text — the descriptors themselves keep their `nav.*` keys.
       component: () => import('./AdminLayout.vue'),
-      props: { base, pages },
+      props: { base, pages: resolved },
       children,
     },
   ];
 }
 
 /** Server admin routes — the canonical default page set in the legacy sidebar order
- *  (explicit synonym for {@link buildAdminRoutes} with no `pages`). */
-export function buildServerAdminRoutes(base = '/app'): RouteRecordRaw[] {
-  return buildAdminRoutes(base, defaultAdminPages);
+ *  (explicit synonym for {@link buildAdminRoutes} with no `pages`). `messages`
+ *  (S-ui-shell-16) localizes the sidebar labels + the shell's title seam. */
+export function buildServerAdminRoutes(base = '/app', messages?: PhlixMessagesConfig): RouteRecordRaw[] {
+  return buildAdminRoutes(base, defaultAdminPages, messages);
 }
 
-/** Hub admin routes — Hub Dashboard (landing), Users, Logs, Settings, Audit Logs. */
-export function buildHubAdminRoutes(base = '/app'): RouteRecordRaw[] {
-  return buildAdminRoutes(base, hubAdminSet);
+/** Hub admin routes — Hub Dashboard (landing), Users, Logs, Settings, Audit Logs.
+ *  `messages` (S-ui-shell-16) localizes the sidebar labels + the shell's title seam. */
+export function buildHubAdminRoutes(base = '/app', messages?: PhlixMessagesConfig): RouteRecordRaw[] {
+  return buildAdminRoutes(base, hubAdminSet, messages);
 }
 
-/** Admin navigation entries, parented under an "Admin" group. Feeds any consumer
+/** Admin navigation entries, parented under the `nav.admin` group label
+ *  (S-ui-shell-16 — previously a hard-coded 'Admin' literal). Feeds any consumer
  *  that renders a grouped menu (the {@link AdminLayout} sidebar builds its links
  *  directly from the page list it is handed). `pages` defaults to the legacy
- *  server set so existing callers are unaffected. */
-export function adminMenu(base = '/app', pages: AdminPage[] = defaultAdminPages): MenuItem[] {
+ *  server set so existing callers are unaffected. `messages` resolves the group
+ *  and child labels from their `nav.*` keys against the consumer bundle; omit it
+ *  for the English defaults (frozen-pin behavior). */
+export function adminMenu(
+  base = '/app',
+  pages: AdminPage[] = defaultAdminPages,
+  messages?: PhlixMessagesConfig,
+): MenuItem[] {
   const root = `${base}/admin`;
   return [
     {
       id: 'admin',
-      label: 'Admin',
+      label: resolveNavLabel('nav.admin', messages),
       icon: 'settings',
       children: pages.map((page) => ({
         id: page.name,
-        label: page.label,
+        label: resolveNavLabel(page.label, messages),
         icon: page.icon,
         to: `${root}/${page.path}`,
       })),

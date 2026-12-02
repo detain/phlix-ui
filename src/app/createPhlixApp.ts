@@ -39,7 +39,7 @@ import { openHubRelayConnection } from '../api/hubRelay';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
 import { syncHtmlLocaleAttributes } from '../composables/useMessages';
 import { adminLabelFor } from './admin-registry';
-import { createTranslator, type Translate, type MessageKey } from '../i18n/messages';
+import { createTranslator, type Translate, type MessageKey, type PhlixMessagesConfig } from '../i18n/messages';
 import type { MenuItem, PhlixAppConfig } from './types';
 
 /**
@@ -187,11 +187,15 @@ export const PLAYER_ROUTE_PATH = '/player/:id';
  * `app: 'hub'` consumer.
  *
  * @param base Router base prefix the app mounts under (default `/app`).
+ * @param messages Consumer bundle (S-ui-shell-16, phlix-ui-shell-026): the label
+ *   resolves from the shared `nav.mcpTokens` key — the same key the page's
+ *   `mcpTokens.title` catalog entry backs — so menu chrome localizes with the
+ *   rest of the nav; omit it for the English default ('MCP tokens').
  */
-export function mcpTokensMenuItem(base = ROUTER_BASE_DEFAULT): MenuItem {
+export function mcpTokensMenuItem(base = ROUTER_BASE_DEFAULT, messages?: PhlixMessagesConfig): MenuItem {
     return {
         id: MCP_TOKENS_ROUTE_NAME,
-        label: 'MCP tokens',
+        label: createTranslator(messages)('nav.mcpTokens'),
         icon: 'key',
         to: `${base}/${MCP_TOKENS_ROUTE_PATH}`,
     };
@@ -264,12 +268,15 @@ export function musicLibraryRedirect(
  *    `shell.browse`) resolves to its (possibly overridden) translation; an
  *    unknown key / plain literal echoes back unchanged, so a literal title also
  *    works.
- * 2. An `admin-*` route name → `Admin · <label>` from the admin-label seam
- *    (`./admin-registry`). S528: the shell resolves labels through this seam —
- *    never a static `./admin` import — so consumers that don't build admin
- *    routes don't pull the admin page graph into their bundle. Before
- *    `buildAdminRoutes()` has run the seam is unset and admin names fall through
- *    like unknown routes (no mounted section can be titled anyway).
+ * 2. An `admin-*` route name → the `shell.navAdminGroup` template (default
+ *    `Admin · {label}`, S-ui-shell-16/phlix-ui-shell-032 — the separator lives in
+ *    the catalog so every locale gets its own grouping grammar) rendered with the
+ *    label from the admin-label seam (`./admin-registry`). S528: the shell
+ *    resolves labels through this seam — never a static `./admin` import — so
+ *    consumers that don't build admin routes don't pull the admin page graph into
+ *    their bundle. Before `buildAdminRoutes()` has run the seam is unset and
+ *    admin names fall through like unknown routes (no mounted section can be
+ *    titled anyway).
  * 3. Otherwise `null` — the page either sets its own title from async data
  *    (media/library/player) or keeps the app-name-only default (catchall, whose
  *    NotFoundPage body carries its own heading but no document title).
@@ -282,7 +289,7 @@ export function resolveRouteTitle(to: RouteLocationNormalized, t: Translate): st
     const name = typeof to.name === 'string' ? to.name : '';
     const label = adminLabelFor(name);
     if (label) {
-        return `Admin · ${label}`;
+        return t('shell.navAdminGroup', { label });
     }
     return null;
 }

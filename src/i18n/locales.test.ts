@@ -108,6 +108,9 @@ const ADDITIVE_PLURAL_KEYS: readonly string[] = ['player.subtitleDownloads'];
 const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
   es: [
     'auth.emailPlaceholder',
+    // S-ui-shell-16: 'Webhooks' is the Spanish tech loanword; SyncPlay is a product name.
+    'nav.syncPlay',
+    'nav.webhooks',
     'player.audio',
     'player.audioOriginal',
     'player.color',
@@ -129,6 +132,12 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'music.albumsTotal',
     'music.pagination',
     'music.pause',
+    // S-ui-shell-16: fr keeps the identical-spelling cognates 'Services'/
+    // 'Collections', the 'Webhooks' loanword and the SyncPlay product name.
+    'nav.collections',
+    'nav.services',
+    'nav.syncPlay',
+    'nav.webhooks',
     'palette.groupNavigation',
     'player.audio',
     'player.audioOriginal',
@@ -156,6 +165,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'music.album',
     'music.crossfade',
     'music.pause',
+    // S-ui-shell-16: German media UI keeps the loanwords 'Webhooks'/'Plugins'
+    // and the SyncPlay product name verbatim.
+    'nav.plugins',
+    'nav.syncPlay',
+    'nav.webhooks',
     'palette.groupNavigation',
     'palette.groupTheme',
     'palette.themeDaylight',
@@ -195,6 +209,12 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'syncplay.roomPassword',
     'music.album',
     'music.crossfade',
+    // S-ui-shell-16: Italian borrows 'Backup'/'Transcoding'/'Webhooks' in tech
+    // UI; SyncPlay is a product name.
+    'nav.backup',
+    'nav.syncPlay',
+    'nav.transcoding',
+    'nav.webhooks',
     'player.audio',
     'player.miniPlayer',
     'player.qualityAuto',
@@ -215,6 +235,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // design-026 sweep: Portuguese uses the 'Links' loanword verbatim.
     'detail.links',
     'auth.emailPlaceholder',
+    // S-ui-shell-16: Portuguese borrows 'Backup'/'Webhooks' in tech UI;
+    // SyncPlay is a product name.
+    'nav.backup',
+    'nav.syncPlay',
+    'nav.webhooks',
     'player.audioOriginal',
     'player.miniPlayer',
     'player.qualityAuto',
@@ -236,6 +261,10 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
   ja: [
     'auth.emailPlaceholder',
     'connect.addressPlaceholder',
+    // S-ui-shell-16: ja keeps the Latin-script tech terms 'Webhooks' and the
+    // SyncPlay product name.
+    'nav.syncPlay',
+    'nav.webhooks',
     'player.subtitleHearingImpaired',
     'syncplay.syncPlay',
     'syncplay.title',

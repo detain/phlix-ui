@@ -10,6 +10,7 @@ import { createRouter, createMemoryHistory, type RouteLocationNormalized } from 
 import { buildRoutes, resolveRouteTitle } from './createPhlixApp';
 import { buildAdminRoutes } from './admin';
 import { createTranslator } from '../i18n/messages';
+import { DE_MESSAGES } from '../i18n/locales/de';
 import { setAppName, setPageTitle } from '../composables/usePageTitle';
 
 beforeEach(() => {
@@ -50,6 +51,20 @@ describe('resolveRouteTitle (U1)', () => {
     expect(resolveRouteTitle(route('admin-users'), t)).toBe('Admin · Users');
     expect(resolveRouteTitle(route('admin-settings'), t)).toBe('Admin · Settings');
     expect(resolveRouteTitle(route('admin-audit-logs'), t)).toBe('Admin · Audit Logs');
+  });
+
+  it('renders the DE group prefix + label through the catalog (S-ui-shell-16 / shell-032)', () => {
+    // The builder binds the seam to the bundle it received; the template —
+    // separator and word order included — lives in shell.navAdminGroup, so the
+    // title function itself carries no hard-coded 'Admin · ' literal.
+    buildAdminRoutes('/app', undefined, DE_MESSAGES);
+    const tDe = createTranslator(DE_MESSAGES);
+    expect(resolveRouteTitle(route('admin-users'), tDe)).toBe('Verwaltung · Benutzer');
+    expect(resolveRouteTitle(route('admin-settings'), tDe)).toBe('Verwaltung · Einstellungen');
+    expect(resolveRouteTitle(route('admin-audit-logs'), tDe)).toBe('Verwaltung · Audit-Protokolle');
+    // Restore the default-English seam for the rest of the file.
+    buildAdminRoutes();
+    expect(resolveRouteTitle(route('admin-users'), t)).toBe('Admin · Users');
   });
 
   it('returns null for a data-driven / unknown route (page sets its own title)', () => {
