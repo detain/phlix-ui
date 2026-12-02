@@ -14,6 +14,10 @@
  *   5. Slow-routes table — top N routes by max latency
  *
  * Polling: snapshot + connections every 5s; history + routes every 15s.
+ * Scope (S-ui-admin-15): the server's /admin/metrics/* endpoints take no
+ * server_id parameter, so every number here describes the backend instance
+ * answering the request — the page states that label instead of offering a
+ * server picker that could not affect the charts (phlix-ui-admin-015).
  * ApexCharts and vue3-apexcharts are lazy-imported so they stay in their
  * own chunk and do not bloat the main bundle for users who never visit this page.
  *
@@ -36,7 +40,6 @@ import {
   type MetricsConnection,
   type MetricsRoute,
 } from '../../api/admin/metrics';
-import { AdminServersApi, type ServerListItem, type ServerInfo } from '../../api/admin/servers';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -45,8 +48,6 @@ import Button from '../../components/ui/Button.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Badge from '../../components/ui/Badge.vue';
-import ServerInfoCard from '../../components/admin/ServerInfo.vue';
-import ServerSelector from '../../components/admin/ServerSelector.vue';
 import NetworkHealthIndicator from '../../components/NetworkHealthIndicator.vue';
 import { defineAsyncComponent } from 'vue';
 
@@ -91,9 +92,6 @@ const apiBase = computed(() =>
 const api = new AdminMetricsApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
-const serversApi = new AdminServersApi(
-  props.client ?? new ApiClient({ baseUrl: apiBase.value }),
-);
 const toasts = useToastStore();
 
 // ---------------------------------------------------------------------------
@@ -126,15 +124,6 @@ const snapshotError = ref<string | null>(null);
 const historyError = ref<string | null>(null);
 const connectionsError = ref<string | null>(null);
 const routesError = ref<string | null>(null);
-
-// Server list + selection (for multi-server setups)
-const servers = ref<ServerListItem[]>([]);
-const serverInfo = ref<ServerInfo | null>(null);
-const selectedServerId = ref<string | null>(null);
-const loadingServers = ref(true);
-const loadingServerInfo = ref(true);
-const serversError = ref<string | null>(null);
-const serverInfoError = ref<string | null>(null);
 
 // ---------------------------------------------------------------------------
 // Chart series helpers
@@ -257,21 +246,17 @@ function methodTone(method: string): BadgeTone {
  *     its own ref at entry and re-set it a request later, so the error
  *     EmptyState unmounted and remounted every cycle — last-good data and
  *     the error message now stay stable across failed ticks;
- *   • user-triggered calls pass `manual = true` (the Retry buttons and the
- *     server selector) and always toast — the operator asked, the answer must
+ *   • user-triggered calls pass `manual = true` (the Retry buttons; the
+ *     server selector this arm also drove was removed by S-ui-admin-15) and
+ *     always toast — the operator asked, the answer must
  *     be seen, matching LogsPage's manual arm.
  * Success resets the streak, so the NEXT outage announces itself again.
  */
-const failureStreak: Record<
-  'snapshot' | 'history' | 'connections' | 'routes' | 'servers' | 'serverInfo',
-  number
-> = {
+const failureStreak: Record<'snapshot' | 'history' | 'connections' | 'routes', number> = {
   snapshot: 0,
   history: 0,
   connections: 0,
   routes: 0,
-  servers: 0,
-  serverInfo: 0,
 };
 
 async function fetchSnapshot(manual = false): Promise<void> {
@@ -338,58 +323,6 @@ async function fetchRoutes(manual = false): Promise<void> {
   }
 }
 
-/** Mount-only lister (background path — first failure toasts naturally via the streak). */
-async function fetchServers(manual = false): Promise<void> {
-  try {
-    servers.value = await serversApi.listServers();
-    serversError.value = null;
-    failureStreak.servers = 0;
-  } catch (e) {
-    serversError.value = errMessage(e, 'Failed to load servers.');
-    if (manual || failureStreak.servers === 0) {
-      toasts.error(serversError.value);
-    }
-    failureStreak.servers++;
-  } finally {
-    loadingServers.value = false;
-  }
-}
-
-/**
- * Server info is fetched solely from `handleServerChange` (a user gesture →
- * manual arm), where every failure toasts; a hypothetical background caller
- * would pass `manual = false` and get the same streak-gated silence as polls.
- */
-async function fetchServerInfo(id: string | null, manual = false): Promise<void> {
-  if (!id) {
-    serverInfo.value = null;
-    serverInfoError.value = null;
-    failureStreak.serverInfo = 0;
-    loadingServerInfo.value = false;
-    return;
-  }
-  try {
-    serverInfo.value = await serversApi.getServerInfo(id);
-    serverInfoError.value = null;
-    failureStreak.serverInfo = 0;
-  } catch (e) {
-    serverInfoError.value = errMessage(e, 'Failed to load server info.');
-    if (manual || failureStreak.serverInfo === 0) {
-      toasts.error(serverInfoError.value);
-    }
-    failureStreak.serverInfo++;
-  } finally {
-    loadingServerInfo.value = false;
-  }
-}
-
-/** Watcher to re-fetch server info when the selected server changes (user-triggered = manual). */
-function handleServerChange(id: string | null): void {
-  selectedServerId.value = id;
-  loadingServerInfo.value = true;
-  void fetchServerInfo(id, true);
-}
-
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -422,7 +355,6 @@ function handleVisibilityChange(): void {
 }
 
 onMounted(() => {
-  void fetchServers();
   void fetchSnapshot();
   void fetchHistory();
   void fetchConnections();
@@ -483,12 +415,7 @@ const gridDefaults = {
     <header class="metrics__head">
       <div class="metrics__title-row">
         <h1 id="metrics-heading" class="metrics__title">Server Traffic</h1>
-        <ServerSelector
-          v-model="selectedServerId"
-          :servers="servers"
-          :loading="loadingServers"
-          @change="handleServerChange"
-        />
+        <Badge tone="neutral" title="Admin metrics endpoints have no server_id scoping — these numbers always describe the backend instance you are connected to.">This server</Badge>
         <NetworkHealthIndicator />
       </div>
       <div class="metrics__snapshot" v-if="snapshot !== null && !loadingSnapshot">
@@ -514,16 +441,10 @@ const gridDefaults = {
       Real-time server traffic graphs. <strong>Bandwidth</strong> shows in/out throughput,
       <strong>Latency</strong> shows response-time percentiles, and
       <strong>Request Rate</strong> shows requests vs. errors over time. Data refreshes
-      automatically — snapshot every 5s, history every 15s.
+      automatically — snapshot every 5s, history every 15s. Every figure describes
+      <strong>this server</strong>: the admin metrics endpoints report per backend instance and
+      accept no server selector.
     </PageHint>
-
-    <!-- Server Info Card -->
-    <div v-if="servers.length > 0" class="metrics__server-info">
-      <ServerInfoCard
-        :server-info="serverInfo"
-        :loading="loadingServerInfo"
-      />
-    </div>
 
     <!-- Snapshot loading skeleton -->
     <div v-if="loadingSnapshot" class="metrics__snapshot-skel">
@@ -809,9 +730,6 @@ const gridDefaults = {
 .metrics__snapshot-skel {
   margin-bottom: var(--space-4);
   max-width: 400px;
-}
-.metrics__server-info {
-  margin-bottom: var(--space-6);
 }
 .metrics__grid {
   display: grid;

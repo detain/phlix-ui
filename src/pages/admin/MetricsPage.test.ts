@@ -11,7 +11,6 @@ import { nextTick } from 'vue';
 import { setActivePinia, createPinia } from 'pinia';
 import MetricsPage from './MetricsPage.vue';
 import Button from '../../components/ui/Button.vue';
-import ServerSelector from '../../components/admin/ServerSelector.vue';
 import { useToastStore } from '../../stores/useToastStore';
 import type { ApiClient } from '../../api/client';
 
@@ -246,6 +245,25 @@ describe('Admin MetricsPage', () => {
     expect(w.find('.metrics__snapshot').exists()).toBe(true);
     w.unmount();
   });
+
+  it('labels its scope as this server instead of offering a server picker (S-ui-admin-15)', async () => {
+    // phlix-ui-admin-015: the server's /admin/metrics/* endpoints accept no
+    // server_id parameter, so the old selector could only ever refresh the
+    // info card while every chart stayed on backend defaults — a decorative
+    // affordance. The page now states the scope and never queries the
+    // server-list endpoints at all.
+    const { client, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await nextTick();
+
+    expect(w.find('select').exists()).toBe(false);
+    expect(w.text()).not.toContain('All servers');
+    expect(w.text()).toContain('This server');
+    const called = get.mock.calls.map((call) => String(call[0]));
+    expect(called.some((endpoint) => endpoint.startsWith('/api/v1/servers'))).toBe(false);
+    w.unmount();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -262,7 +280,6 @@ const ENDPOINT = {
   history: '/api/v1/admin/metrics/history',
   connections: '/api/v1/admin/metrics/connections',
   routes: '/api/v1/admin/metrics/routes',
-  servers: '/api/v1/servers',
 } as const;
 
 /** Happy-path payload per endpoint; any other endpoint is a hard test error. */
@@ -271,7 +288,6 @@ function okData(endpoint: string): { data: unknown } {
   if (endpoint === ENDPOINT.history) return { data: [historyBucket] };
   if (endpoint === ENDPOINT.connections) return { data: [connection] };
   if (endpoint === ENDPOINT.routes) return { data: [route] };
-  if (endpoint === ENDPOINT.servers) return { data: [] };
   throw new Error(`unexpected ${endpoint}`);
 }
 
@@ -366,7 +382,6 @@ describe('Admin MetricsPage failure-streak tolerance (phlix-ui-admin-010)', () =
     const error = spyErrorToasts();
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === ENDPOINT.history) throw new Error('history down');
-      if (endpoint.startsWith(`${ENDPOINT.servers}/`)) throw new Error('server info down');
       return okData(endpoint);
     });
     const w = mountPage({ get } as unknown as ApiClient);
@@ -376,21 +391,18 @@ describe('Admin MetricsPage failure-streak tolerance (phlix-ui-admin-010)', () =
     await vi.advanceTimersByTimeAsync(15_000); // background retries: silent
     expect(error).toHaveBeenCalledTimes(1);
 
-    // Picking a server is an interactive attempt — the answer must be seen.
-    const selector = w.findComponent(ServerSelector);
-    selector.vm.$emit('change', 'srv-1');
-    await flushPromises();
-    expect(error).toHaveBeenCalledWith('server info down');
-    expect(error).toHaveBeenCalledTimes(2);
-
-    selector.vm.$emit('change', 'srv-2'); // again mid serverInfo streak — manual still toasts
-    await flushPromises();
-    expect(error).toHaveBeenCalledTimes(3);
-
     // Retry button inside the bandwidth banner = manual refresh mid history streak.
     await w.findComponent(Button).trigger('click');
     await flushPromises();
-    expect(error).toHaveBeenCalledTimes(4);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenLastCalledWith('history down');
+
+    // A second click still toasts: the manual arm ignores the streak
+    // (S-ui-admin-15 retired the selector that provided the earlier
+    // second manual gesture; the streak-gated Retry path carries the law).
+    await w.findComponent(Button).trigger('click');
+    await flushPromises();
+    expect(error).toHaveBeenCalledTimes(3);
     expect(error).toHaveBeenLastCalledWith('history down');
     w.unmount();
   });
