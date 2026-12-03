@@ -7,7 +7,7 @@
 
 import { defineStore } from 'pinia';
 import { ref, computed, watch, inject, onScopeDispose, type ComputedRef } from 'vue';
-import { ApiClient, defaultTokenStore, type AuthUser } from '../api/client';
+import { ApiClient, defaultTokenStore, resetCookieSessionProbe, type AuthUser } from '../api/client';
 import { ApiError } from '../api/errors';
 import { resolveTokenStoreMode } from '../api/tokenStore';
 import { useApiBase } from '../composables/useApiBase';
@@ -131,11 +131,19 @@ export const useAuthStore = defineStore('auth', () => {
      * deliberate no-op (the HttpOnly cookie is the credential) and the reactive
      * mirror stores only a boolean witness — the raw bearer must never
      * resurface in store state ($state, devtools, anything that serializes it).
+     *
+     * S-ui-once-35 law: adopting a session also
+     * FORGETS the boot probe's answer for this target — minting a cookie
+     * server-side invalidates any conclusive `'none'` (or evicted-evidence)
+     * memo learned before it, and a stale memo would boot the next page signed
+     * OUT through a live session. Paired with `ApiClient.logout()` clearing the
+     * same memo; the reset is inert under bearer custody.
      */
     function setTokens(access: string, refresh: string): void {
         tokenStore.setAccessToken(access);
         tokenStore.setRefreshToken(refresh);
         accessToken.value = resolveTokenStoreMode(tokenStore) === 'cookie' ? true : access;
+        resetCookieSessionProbe();
     }
 
     /**

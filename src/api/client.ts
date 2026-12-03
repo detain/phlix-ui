@@ -788,7 +788,10 @@ function rememberNoneEvidence(target: string): void {
  * Drop the cookie-boot probe memo. Login/logout transitions flip the answer
  * server-side (the cookie is minted/revoked), so a boot after either must ask
  * again — and the conclusive-`'none'` evidence keyed to the memo (phlix-ui-
- * shell-040) is dropped with it. Tests use it to restore pristine module state.
+ * shell-040) is dropped with it. Production call sites are the two transition
+ * seams (S-ui-once-35, phlix-ui-once-004): the auth store's `setTokens()`
+ * adoption path and {@link ApiClient.logout}; tests also call it to restore
+ * pristine module state.
  */
 export function resetCookieSessionProbe(): void {
     cookieProbeByTarget.clear();
@@ -2246,6 +2249,14 @@ export class ApiClient {
      * there was no leg to deliver at all.
      */
     logout(redirect = true): Promise<void> {
+        // S-ui-once-35 (phlix-ui-once-004): the boot probe memo (§4.3(1)) is
+        // evidence about THIS cookie; the cookie is ending right here, so the
+        // evidence dies first — synchronously, before even the local teardown,
+        // so no re-entrant probe can ride a verdict learned pre-revocation.
+        // Bearer custody pays nothing (the memo is cookie-keyed; clearing an
+        // empty map is inert). The login twin of this seam is the store's
+        // setTokens(); tests may call resetCookieSessionProbe() directly.
+        resetCookieSessionProbe();
         this.tokens.clear();
         if (resolveTokenStoreMode(this.tokens) !== 'cookie') {
             // Bearer custody: nothing to revoke server-side beyond what the

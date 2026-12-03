@@ -17,6 +17,8 @@ import { isRoute } from '../test/route-match';
 import { readSocketHint } from '../api/socketHint';
 import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
 import { useAuthStore } from '../stores/useAuthStore';
+import { setDefaultTokenStore, resetCookieSessionProbe } from '../api/client';
+import { CookieTokenStore } from '../api/tokenStore';
 import { nextTick } from 'vue';
 
 /**
@@ -753,6 +755,73 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
     await router.push('/app/parental');
     expect(router.currentRoute.value.name).toBe('login');
     expect(router.currentRoute.value.query).toMatchObject({ redirect: '/app/parental' });
+  });
+
+  it('cookie-custody boot: a live HttpOnly session hydrates through the guard and renders the protected route (S-ui-once-35 acceptance (a))', async () => {
+    // The finding's headline consumer path: an EMPTY bearer store is the NORMAL
+    // cookie-custody state, so the guard's null-token branch must NOT settle
+    // logged-out — it awaits auth.init(), whose hydrateSession() probe decides.
+    // Custody rides the config seam (createPhlixApp re-registers the default
+    // token store from it). Stub the wire BEFORE createPhlixApp: the store's
+    // ApiClient binds global fetch at construction.
+    resetCookieSessionProbe();
+    let meLegs = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (isRoute(url, AUTH_ME_PATH)) {
+          meLegs += 1;
+          return Promise.resolve(
+            jsonResponse(200, { user: { id: 'u-9', username: 'booty', email: 'b@example.com', is_admin: false } }),
+          );
+        }
+        return Promise.resolve(jsonResponse(200, {}));
+      }),
+    );
+
+    try {
+      // No access_token in localStorage — pre-cure this boot rendered LOGIN.
+      const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', tokenStore: new CookieTokenStore() });
+      const router = routerOf(app);
+
+      await router.push('/app/settings');
+
+      expect(router.currentRoute.value.name).toBe('settings'); // signed-in render
+      expect(meLegs).toBeGreaterThanOrEqual(2); // probe leg + fetchUser hydrate read
+    } finally {
+      setDefaultTokenStore(null);
+      resetCookieSessionProbe();
+    }
+  });
+
+  it('cookie-custody boot: a conclusive 401 probe still redirects to login — hydration is one-way (S-ui-once-35)', async () => {
+    resetCookieSessionProbe();
+    let meLegs = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (isRoute(url, AUTH_ME_PATH)) {
+          meLegs += 1;
+          return Promise.resolve(jsonResponse(401, { error: 'no session', code: 'auth.invalid_token' }));
+        }
+        return Promise.resolve(jsonResponse(200, {}));
+      }),
+    );
+
+    try {
+      const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', tokenStore: new CookieTokenStore() });
+      const router = routerOf(app);
+
+      await router.push('/app/settings');
+
+      expect(router.currentRoute.value.name).toBe('login');
+      expect(meLegs).toBe(1); // 'none' short-circuits before any hydrate read (B2 law)
+    } finally {
+      setDefaultTokenStore(null);
+      resetCookieSessionProbe();
+    }
   });
 });
 

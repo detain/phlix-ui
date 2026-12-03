@@ -638,3 +638,52 @@ describe('cookie custody 401 refresh per-leg law (S-ui-shell-13)', () => {
         }
     });
 });
+
+describe('S-ui-once-35 — logout resets the cookie-boot probe memo (§4.3(1): a transition flips the answer server-side)', () => {
+    // The shell-05 boot memo (S-ui-shell-004) settled that a probe verdict is
+    // asked ONCE per target; S-39's deferred half is that the memo must DIE with
+    // the transition it was learned before — a `logout()` revokes the very
+    // cookie whose 'session' verdict is still parked in the map, and the next
+    // boot would hydrate off a revoked session. Effect-convicted (the memo is
+    // module-global state; its clearing is observable as a paid re-probe):
+    // after `client.logout()` the next `probeCookieSession()` costs a fresh
+    // /auth/me leg instead of riding the stale answer.
+    it('U1 a cookie logout drops the memo: the next probe pays a fresh /auth/me leg', async () => {
+        let meLegs = 0;
+        const fetchImpl = ((url: string): Promise<Response> => {
+            if (url.endsWith('/api/v1/auth/me')) {
+                meLegs += 1;
+                return Promise.resolve(respond(200, { user: { id: 'u-1', username: 'alice', is_admin: false } }));
+            }
+            return Promise.resolve(respond(200, { ok: true }));
+        }) as unknown as typeof fetch;
+        const client = cookieClient(fetchImpl);
+
+        await expect(client.probeCookieSession()).resolves.toBe('session');
+        expect(meLegs).toBe(1);
+        // B1's law restated at client level: a settled answer is NOT re-asked.
+        await expect(client.probeCookieSession()).resolves.toBe('session');
+        expect(meLegs).toBe(1);
+
+        await client.logout(false);
+
+        // The transition must have forgotten the verdict: the probe asks again.
+        await expect(client.probeCookieSession()).resolves.toBe('session');
+        expect(meLegs).toBe(2);
+    });
+
+    it('U2 the logout leg count stays exactly one: the reset is memo-state only, no new network', async () => {
+        const calls: CapturedCall[] = [];
+        const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            return Promise.resolve(respond(200, { ok: true }));
+        }) as unknown as typeof fetch;
+        const client = cookieClient(fetchImpl);
+
+        await client.probeCookieSession(); // pays the /auth/me leg
+        const before = calls.length;
+        await client.logout(false);
+
+        expect(calls.slice(before).map((c) => c.url)).toEqual([`${SAME_ORIGIN}/api/v1/auth/logout`]);
+    });
+});

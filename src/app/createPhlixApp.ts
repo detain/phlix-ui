@@ -723,6 +723,14 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // pages off an invalid session, and `user` would never be rehydrated (so the
     // account badge fell back to a generic "A"). It is memoised, so after the first
     // navigation this awaits an already-resolved promise.
+    //
+    // Cookie-custody hosts (phlix-ui-once-004): an empty bearer store is the
+    // NORMAL boot state, so init() first learns whether a session EXISTS via the
+    // three-valued `GET /auth/me` probe (`CookieSessionVerdict`) and hydrates
+    // through it — rendering protected/admin routes signed-in on the cookie alone.
+    // The probe memo is dropped on both session transitions (S-ui-once-35:
+    // `setTokens()` adoption and `ApiClient.logout()`), so no boot ever trusts a
+    // verdict learned before the cookie was minted or revoked.
     // The home a logged-in non-admin is bounced to from an admin-only route: the
     // hub points this at its servers list (`/app/servers`) so the bounce never
     // lands on the media-server Browse page (server-only endpoints 404 on the hub).

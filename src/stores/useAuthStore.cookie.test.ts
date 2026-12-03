@@ -321,3 +321,100 @@ describe('S-ui-shell-05 — cookie-custody boot hydrates via the probe (phlix-ui
         expect(meCalls(calls)).toHaveLength(3);
     });
 });
+
+describe('S-ui-once-35 — the reset-seam half the shell-05 pins deferred (phlix-ui-once-004)', () => {
+    // hydrateSession()'s comment names the split: shell-05 shipped the
+    // map-growth half, "S-39 owns the reset-seam half". Until this lane the
+    // probe memo survived every session transition in production — logout
+    // parked a dead 'session' verdict, and login parked a stale 'none' that
+    // boots the NEXT store instance logged out despite the live cookie. The
+    // pins below convict by effect (memo clearing is module state; it is
+    // observable as a paid re-probe / a hydrate that actually runs), against
+    // a fake server whose answer flips with the transition like a real one.
+
+    interface CapturedCall {
+        url: string;
+        init: RequestInit;
+    }
+
+    it('R1 store.logout() drops the memo: the next boot pays the full two-leg hydrate again', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const calls: CapturedCall[] = [];
+        const fetchImpl = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            if (url.endsWith('/api/v1/auth/me')) {
+                return Promise.resolve(
+                    jsonResponse({ user: { id: 'u-9', username: 'booty', email: 'b@example.com', is_admin: false } }),
+                );
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        });
+        vi.stubGlobal('fetch', fetchImpl);
+        const locationSpy = vi
+            .spyOn(window, 'location', 'get')
+            .mockReturnValue({ href: '' } as Location);
+
+        try {
+            const s = useAuthStore();
+            await s.init();
+            expect(s.isLoggedIn).toBe(true);
+            const meBefore = calls.filter((c) => c.url.endsWith('/api/v1/auth/me')).length;
+
+            await s.logout();
+
+            // Fresh pinia = fresh store = the next page boot against the SAME
+            // module-global memo. Without the reset it rides 'session' and only
+            // pays fetchUser's read (1 leg); the reset re-prices the whole boot.
+            // Count ONLY /auth/me legs — the logout POST itself is a separate
+            // wire event (S1) and must not paper over a memo hit.
+            setActivePinia(createPinia());
+            const s2 = useAuthStore();
+            await s2.init();
+
+            expect(s2.isLoggedIn).toBe(true);
+            expect(calls.filter((c) => c.url.endsWith('/api/v1/auth/me')).length - meBefore).toBe(2); // probe + hydrate read, again
+        } finally {
+            locationSpy.mockRestore();
+        }
+    });
+
+    it('R2 a login clears a stale conclusive-none memo: the post-login boot RENDERS SIGNED-IN', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const calls: CapturedCall[] = [];
+        // The fake server mints the session cookie ON the login leg — exactly
+        // what the real one does — so every /auth/me answer after login is 200.
+        let minted = false;
+        const fetchImpl = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            if (url.endsWith('/api/v1/auth/login')) {
+                minted = true;
+                return Promise.resolve(jsonResponse({ access_token: 'a', refresh_token: 'r' }));
+            }
+            if (url.endsWith('/api/v1/auth/me')) {
+                if (!minted) {
+                    return Promise.resolve(jsonResponse({ error: 'no session', code: 'auth.invalid_token' }, 401));
+                }
+                return Promise.resolve(
+                    jsonResponse({ user: { id: 'u-1', username: 'alice', email: 'a@example.com', is_admin: false } }),
+                );
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        });
+        vi.stubGlobal('fetch', fetchImpl);
+
+        const s = useAuthStore();
+        await s.init();
+        expect(s.isLoggedIn).toBe(false); // B2's conclusive-none boot
+
+        await expect(s.login('alice', 'correct-horse')).resolves.toBe(true);
+
+        // The next boot must NOT inherit the pre-login 'none'.
+        setActivePinia(createPinia());
+        const s2 = useAuthStore();
+        await s2.init();
+
+        expect(s2.isLoggedIn).toBe(true);
+        expect(s2.user?.username).toBe('alice');
+        expect(s2.accessToken).toBe(true); // witness, never the secret (once-033 law)
+    });
+});

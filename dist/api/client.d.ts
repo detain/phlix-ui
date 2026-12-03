@@ -344,7 +344,10 @@ export type CookieSessionVerdict = 'session' | 'none' | 'unreachable';
  * Drop the cookie-boot probe memo. Login/logout transitions flip the answer
  * server-side (the cookie is minted/revoked), so a boot after either must ask
  * again — and the conclusive-`'none'` evidence keyed to the memo (phlix-ui-
- * shell-040) is dropped with it. Tests use it to restore pristine module state.
+ * shell-040) is dropped with it. Production call sites are the two transition
+ * seams (S-ui-once-35, phlix-ui-once-004): the auth store's `setTokens()`
+ * adoption path and {@link ApiClient.logout}; tests also call it to restore
+ * pristine module state.
  */
 export declare function resetCookieSessionProbe(): void;
 export declare class ApiClient {
