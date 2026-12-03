@@ -763,6 +763,20 @@ export declare const IT_MESSAGES: {
         emptyDescription: string;
         noResultsTitle: string;
         noResultsDescription: string;
+        kindMovie: string;
+        kindSeries: string;
+        kindSeason: string;
+        kindEpisode: string;
+        kindTrack: string;
+        kindMusic: string;
+        kindAlbum: string;
+        kindArtist: string;
+        kindVideo: string;
+        kindAudio: string;
+        kindBook: string;
+        kindPhoto: string;
+        kindAudiobook: string;
+        kindOther: string;
     };
     settings: {
         theme: string;

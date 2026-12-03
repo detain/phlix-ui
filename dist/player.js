@@ -2120,7 +2120,21 @@ var pn = {
 		emptyTitle: "Search your library",
 		emptyDescription: "Enter a query above to find movies, shows, music, books, and more.",
 		noResultsTitle: "No results for “{query}”",
-		noResultsDescription: "Try a different spelling or fewer words."
+		noResultsDescription: "Try a different spelling or fewer words.",
+		kindMovie: "Movies",
+		kindSeries: "Series",
+		kindSeason: "Seasons",
+		kindEpisode: "Episodes",
+		kindTrack: "Tracks",
+		kindMusic: "Music",
+		kindAlbum: "Albums",
+		kindArtist: "Artists",
+		kindVideo: "Videos",
+		kindAudio: "Audio",
+		kindBook: "Books",
+		kindPhoto: "Photos",
+		kindAudiobook: "Audiobooks",
+		kindOther: "Other"
 	},
 	settings: {
 		theme: "Theme",

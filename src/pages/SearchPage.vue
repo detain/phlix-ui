@@ -34,7 +34,7 @@ import { useMessages } from '../composables/useMessages';
 import { debounce } from '../utils/debounce';
 import { searchErrorCode, searchErrorInfo } from './searchErrors';
 import type { PhlixAppConfig } from '../app/types';
-import type { MediaItem } from '../types/media-item';
+import type { MediaItem, MediaType } from '../types/media-item';
 
 const route = useRoute();
 const router = useRouter();
@@ -278,6 +278,63 @@ const capNotice = computed(() =>
           }),
 );
 
+// S-ui-once-38 (finding phlix-ui-once-047) — results are grouped by media kind
+// under sticky section headers instead of one flat wall. Sections follow the
+// canonical MediaType declaration order from @phlix/contracts (NOT the server's
+// mixed order), so the page reads the same across queries, locales and
+// refreshes. The Record<MediaType, …> title map mirrors mediaTypeIcon.ts: the
+// compiler rejects a missing key if the union ever grows, and anything the map
+// does not name (unknown wire value) lands in the `Other` catch-all.
+const KIND_ORDER: readonly MediaType[] = [
+    'movie',
+    'series',
+    'season',
+    'episode',
+    'track',
+    'music',
+    'album',
+    'artist',
+    'video',
+    'audio',
+    'book',
+    'photo',
+    'audiobook',
+];
+const resultGroups = computed(() => {
+    const kindTitles: Record<MediaType, string> = {
+        movie: t('search.kindMovie'),
+        series: t('search.kindSeries'),
+        season: t('search.kindSeason'),
+        episode: t('search.kindEpisode'),
+        track: t('search.kindTrack'),
+        music: t('search.kindMusic'),
+        album: t('search.kindAlbum'),
+        artist: t('search.kindArtist'),
+        video: t('search.kindVideo'),
+        audio: t('search.kindAudio'),
+        book: t('search.kindBook'),
+        photo: t('search.kindPhoto'),
+        audiobook: t('search.kindAudiobook'),
+    };
+    const byKind = new Map<string, MediaItem[]>();
+    for (const item of items.value) {
+        const bucket = byKind.get(item.type);
+        if (bucket) bucket.push(item);
+        else byKind.set(item.type, [item]);
+    }
+    const groups: { key: string; title: string; items: MediaItem[] }[] = [];
+    for (const type of KIND_ORDER) {
+        const bucket = byKind.get(type);
+        if (bucket) {
+            groups.push({ key: type, title: kindTitles[type], items: bucket });
+            byKind.delete(type);
+        }
+    }
+    const rest = [...byKind.values()].flat();
+    if (rest.length > 0) groups.push({ key: 'other', title: t('search.kindOther'), items: rest });
+    return groups;
+});
+
 // phlix-ui-pages-010 — D-pad escape hatch: with the caret parked in the search
 // field on a spatial host, arrow keys never reach the grid (the spatial engine
 // yields to the typing target and a remote has no Tab). ArrowDown on the input
@@ -485,24 +542,36 @@ async function confirmRemove(): Promise<void> {
             :description="t('search.noResultsDescription')"
         />
 
-        <!-- Results grid -->
+        <!-- S-ui-once-38 (phlix-ui-once-047): results grouped by kind under
+             sticky section headers. The cap notice carries the server total;
+             the grids size to their own section (the old pre-sized flat grid
+             padded phantom skeleton rows for matches this page never loads). -->
         <template v-else-if="showResults">
             <p v-if="showCapNotice" class="search-cap-notice">{{ capNotice }}</p>
-            <MediaGrid
-                :items="items"
-                :total="serverTotal"
-                :can-match="auth.isAdmin"
-                @play="onPlay"
-                @info="onInfo"
-                @watchlist="onWatchlist"
-                @mark-watched="onMarkWatched"
-                @match="onMatch"
-                @refresh="onMatch"
-                @edit-metadata="onMatch"
-                @explore-data="openInspector"
-                @choose-poster="onChoosePoster"
-                @remove="onRemove"
-            />
+            <section
+                v-for="group in resultGroups"
+                :key="group.key"
+                class="search-section"
+                :aria-labelledby="`search-section-${group.key}`"
+            >
+                <h2 :id="`search-section-${group.key}`" class="search-section__title">
+                    {{ group.title }}
+                </h2>
+                <MediaGrid
+                    :items="group.items"
+                    :can-match="auth.isAdmin"
+                    @play="onPlay"
+                    @info="onInfo"
+                    @watchlist="onWatchlist"
+                    @mark-watched="onMarkWatched"
+                    @match="onMatch"
+                    @refresh="onMatch"
+                    @edit-metadata="onMatch"
+                    @explore-data="openInspector"
+                    @choose-poster="onChoosePoster"
+                    @remove="onRemove"
+                />
+            </section>
         </template>
 
         <MetadataMatchModal
@@ -599,5 +668,28 @@ async function confirmRemove(): Promise<void> {
     margin: 0 0 var(--space-4);
     font-size: var(--text-sm);
     color: var(--text-muted);
+}
+
+/* S-ui-once-38 — grouped results: section rhythm + sticky kind header. The
+   offset/z-index idiom mirrors FilterBar's sticky row (top 8, z 10) so titles
+   park under the z-50 shell bar. */
+.search-section {
+    margin-bottom: var(--space-8);
+}
+.search-section:last-child {
+    margin-bottom: 0;
+}
+.search-section__title {
+    position: sticky;
+    top: var(--space-2, 8px);
+    z-index: 10;
+    margin: 0 0 var(--space-4);
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--font-semibold);
+    color: var(--text);
+    background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
 }
 </style>

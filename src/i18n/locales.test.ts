@@ -131,6 +131,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'syncplay.syncPlay',
     'syncplay.title',
     'syncplay.roleEditor',
+    // S-ui-once-38: Spanish uses the identical-spelling 'Series' plus the
+    // 'Videos'/'Audio' media loanwords for the search section headings.
+    'search.kindSeries',
+    'search.kindVideo',
+    'search.kindAudio',
   ],
   fr: [
     'auth.emailPlaceholder',
@@ -166,6 +171,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'shell.playlists',
     'syncplay.syncPlay',
     'syncplay.title',
+    // S-ui-once-38: French keeps the identical-spelling cognates 'Albums'/
+    // 'Photos' and the 'Audio' loanword for the search section headings.
+    'search.kindAlbum',
+    'search.kindAudio',
+    'search.kindPhoto',
   ],
   de: [
     // design-026 sweep: German uses the English loanwords verbatim in media UI.
@@ -203,6 +213,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'shell.playlists',
     'syncplay.syncPlay',
     'syncplay.title',
+    // S-ui-once-38: German keeps the 'Videos'/'Audio' media loanwords verbatim.
+    'search.kindVideo',
+    'search.kindAudio',
   ],
   it: [
     // design-026 sweep: Italian media UI loanwords ('Crew', 'Cast', 'Trailer —').
@@ -240,6 +253,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'shell.menu',
     'syncplay.syncPlay',
     'syncplay.title',
+    // S-ui-once-38: Italian keeps the 'Audio' loanword (and, in the singular
+    // house style, 'Album'/'Video'/'Foto' differ from the English values).
+    'search.kindAudio',
   ],
   pt_BR: [
     // design-026 sweep: Portuguese uses the 'Links' loanword verbatim.

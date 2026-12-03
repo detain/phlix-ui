@@ -21,7 +21,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useProfileStore } from '../stores/useProfileStore';
-import type { MediaItem } from '../types/media-item';
+import type { MediaItem, MediaType } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
 import { ERROR_MESSAGES, ERROR_TITLES, loadErrorCatalog } from '../i18n/errors';
 
@@ -198,11 +198,16 @@ describe('SearchPage — states', () => {
 // slice. Before the cure the grid was bound to `items.length` and the list
 // read like the complete answer: 25-of-400 rendered as "25 results".
 describe('SearchPage — server total vs capped page (ui__webux M5)', () => {
-  it('binds the server total to the grid, not the loaded page length', async () => {
+  it('routes the server total through the cap notice, not the grid [S-ui-once-38 supersede]', async () => {
+    // S-ui-once-38 replaced the flat grid with kind-grouped sections. Section
+    // grids no longer take a `total` pre-size — each sizes to its own loaded
+    // rows (the old max(loaded,total) padding drew phantom skeleton rows for
+    // matches the capped page never loads). The total stays honest in the cap.
     stubFetch({ items: [media({ id: 'a' }), media({ id: 'b' })], total: 25 });
     const w = await mountAt({ query: { q: 'dune' } });
     await flushPromises();
-    expect(w.findComponent(MediaGrid).props('total')).toBe(25);
+    expect(w.findComponent(MediaGrid).props('total')).toBeUndefined();
+    expect(w.find('.search-cap-notice').text()).toBe('Showing 2 of 25 results');
     w.unmount();
   });
 
@@ -219,7 +224,8 @@ describe('SearchPage — server total vs capped page (ui__webux M5)', () => {
     const w = await mountAt({ query: { q: 'dune' } });
     await flushPromises();
     expect(w.find('.search-cap-notice').exists()).toBe(false);
-    expect(w.findComponent(MediaGrid).props('total')).toBe(1);
+    // S-ui-once-38: the grid is not pre-sized at all anymore.
+    expect(w.findComponent(MediaGrid).props('total')).toBeUndefined();
     w.unmount();
   });
 
@@ -236,8 +242,137 @@ describe('SearchPage — server total vs capped page (ui__webux M5)', () => {
     vi.stubGlobal('fetch', fn);
     const w = await mountAt({ query: { q: 'dune' } });
     await flushPromises();
+    // S-ui-once-38: with the cap line absent (no total), the section grids size
+    // to their loaded rows — `total` is not bound to them at all.
     expect(w.find('.search-cap-notice').exists()).toBe(false);
-    expect(w.findComponent(MediaGrid).props('total')).toBeNull();
+    expect(w.findComponent(MediaGrid).props('total')).toBeUndefined();
+    w.unmount();
+  });
+});
+
+// S-ui-once-38 (finding phlix-ui-once-047) — the flat wall is gone: results
+// group by media kind under sticky section headers in canonical contract
+// order, whatever interleaving the capped page carries.
+describe('SearchPage — grouped by kind [S-ui-once-38]', () => {
+  function anyKind(type: string, over: Partial<MediaItem> = {}): MediaItem {
+    return { ...media(over), type: type as MediaType };
+  }
+
+  const mixed = (): MediaItem[] => [
+    anyKind('game', { id: 'g1', name: 'Odd Game' }),
+    media({ id: 'e1', name: 'Ep One', type: 'episode' }),
+    media({ id: 'm1', name: 'Dune', type: 'movie' }),
+    media({ id: 't1', name: 'Track One', type: 'track' }),
+    media({ id: 'm2', name: 'Arrival', type: 'movie' }),
+    media({ id: 'a1', name: 'Album One', type: 'album' }),
+    anyKind('game', { id: 'g2', name: 'Other Game' }),
+    media({ id: 'p1', name: 'Photo One', type: 'photo' }),
+    media({ id: 'e2', name: 'Ep Two', type: 'episode' }),
+  ];
+
+  it('renders one titled section per kind, in canonical order — not server order', async () => {
+    stubFetch({ items: mixed() });
+    const w = await mountAt({ query: { q: 'x' } });
+    await flushPromises();
+    expect(w.findAll('.search-section__title').map((h) => h.text())).toEqual([
+      'Movies',
+      'Episodes',
+      'Tracks',
+      'Albums',
+      'Photos',
+      'Other',
+    ]);
+    w.unmount();
+  });
+
+  it('partitions every item into its kind section and keeps server order inside it', async () => {
+    stubFetch({ items: mixed() });
+    const w = await mountAt({ query: { q: 'x' } });
+    await flushPromises();
+    const grids = w.findAllComponents(MediaGrid);
+    expect(w.findAll('.search-section').length).toBe(grids.length);
+    const bySection = grids.map((g) => (g.props('items') as MediaItem[]).map((i) => i.id));
+    expect(bySection).toEqual([
+      ['m1', 'm2'],
+      ['e1', 'e2'],
+      ['t1'],
+      ['a1'],
+      ['p1'],
+      ['g1', 'g2'],
+    ]);
+    // No item is dropped or duplicated across sections.
+    expect(bySection.flat().slice().sort()).toEqual(mixed().map((i) => i.id).sort());
+    w.unmount();
+  });
+
+  it('a single-kind result page still reads as one titled section', async () => {
+    stubFetch({ items: [media({ id: 'm1' }), media({ id: 'm2', name: 'Arrival' })] });
+    const w = await mountAt({ query: { q: 'dune' } });
+    await flushPromises();
+    expect(w.findAll('.search-section__title').map((h) => h.text())).toEqual(['Movies']);
+    expect(w.findAllComponents(MediaGrid).length).toBe(1);
+    w.unmount();
+  });
+
+  it('section headings come from the host message catalog (fr override)', async () => {
+    stubFetch({ items: mixed() });
+    const w = await mountAt({ query: { q: 'x' }, config: { messages: FR_MESSAGES } });
+    await flushPromises();
+    expect(w.findAll('.search-section__title').map((h) => h.text())).toEqual([
+      FR_MESSAGES.search.kindMovie,
+      FR_MESSAGES.search.kindEpisode,
+      FR_MESSAGES.search.kindTrack,
+      FR_MESSAGES.search.kindAlbum,
+      FR_MESSAGES.search.kindPhoto,
+      FR_MESSAGES.search.kindOther,
+    ]);
+    w.unmount();
+  });
+
+  it('removing the last row of a section drops the section itself', async () => {
+    // The Albums section holds exactly one row (a1) — deleting it must dissolve
+    // the section, not leave an empty titled shelf.
+    const fetchFn = vi.fn((url: unknown, init?: { method?: string }) => {
+      const u = typeof url === 'string' ? url : '';
+      if (init?.method === 'DELETE' && isRoute(u, '/api/v1/media/a1')) {
+        return Promise.resolve(jsonResponse({ id: 'a1' }));
+      }
+      if (isRoute(u, SEARCH_PATH)) {
+        return Promise.resolve(jsonResponse({ items: mixed(), query: 'q', total: mixed().length }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fetchFn);
+    const auth = useAuthStore();
+    auth.user = { id: 'admin', is_admin: true } as unknown as (typeof auth)['user'];
+    const w = await mountAt({ query: { q: 'x' } });
+    await flushPromises();
+    expect(w.findAll('.search-section__title').map((h) => h.text())).toContain('Albums');
+    const albumGrid = w.findAllComponents(MediaGrid)[3];
+    albumGrid.vm.$emit('remove', media({ id: 'a1', name: 'Album One', type: 'album' }));
+    await flushPromises();
+    const dialog = w.findComponent(ConfirmDialog);
+    expect(dialog.props('open')).toBe(true);
+    dialog.vm.$emit('confirm');
+    await flushPromises();
+    const headings = w.findAll('.search-section__title').map((h) => h.text());
+    expect(headings).not.toContain('Albums');
+    expect(headings).toEqual(['Movies', 'Episodes', 'Tracks', 'Photos', 'Other']);
+    expect(
+      w.findAllComponents(MediaGrid).map((g) => (g.props('items') as MediaItem[]).length),
+    ).toEqual([2, 2, 1, 1, 2]);
+    w.unmount();
+  });
+
+  it('each section is labelled by its own heading (aria wiring)', async () => {
+    stubFetch({ items: mixed() });
+    const w = await mountAt({ query: { q: 'x' } });
+    await flushPromises();
+    for (const section of w.findAll('.search-section')) {
+      const heading = section.find('h2');
+      expect(heading.exists()).toBe(true);
+      expect(section.attributes('aria-labelledby')).toBe(heading.attributes('id'));
+    }
     w.unmount();
   });
 });
@@ -961,7 +1096,8 @@ describe('SearchPage — doSearch supersede (phlix-ui-pages-013)', () => {
     const grid = w.findComponent(MediaGrid);
     expect(grid.exists()).toBe(true);
     expect((grid.props('items') as MediaItem[]).map((i) => i.id)).toEqual(['w1']);
-    expect(grid.props('total')).toBe(40);
+    // S-ui-once-38 supersede: the total lands in the cap notice, not the grid.
+    expect(w.find('.search-cap-notice').text()).toBe('Showing 1 of 40 results');
     expect(hydrate.mock.calls.map(([i]) => i?.id)).toEqual(['w1']);
     expect(w.find('.search-loading').exists(), 'W owns and closes the spinner').toBe(false);
 
@@ -973,7 +1109,11 @@ describe('SearchPage — doSearch supersede (phlix-ui-pages-013)', () => {
       (w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.id),
       'stale H rows never land',
     ).toEqual(['w1']);
-    expect(w.findComponent(MediaGrid).props('total'), 'stale total never lands').toBe(40);
+    // S-ui-once-38 supersede: totals now surface through the cap notice; the
+    // stale H total (1) must not rewrite the cap either.
+    expect(w.find('.search-cap-notice').text(), 'stale total never lands').toBe(
+      'Showing 1 of 40 results',
+    );
     expect(hydrate, 'stale hydrate never runs').not.toHaveBeenCalledWith(
       expect.objectContaining({ id: 'h1' }),
     );

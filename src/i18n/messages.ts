@@ -1020,6 +1020,28 @@ export const DEFAULT_MESSAGES = {
     emptyDescription: 'Enter a query above to find movies, shows, music, books, and more.',
     noResultsTitle: 'No results for “{query}”',
     noResultsDescription: 'Try a different spelling or fewer words.',
+    /**
+     * S-ui-once-38 (finding phlix-ui-once-047): results are grouped by media
+     * kind under sticky section headings. The keys mirror the canonical
+     * MediaType union from @phlix/contracts in declaration order — the union
+     * grows, the missing key is a compile error on SearchPage's Record.
+     * Headings are period-less per the copy law; `kindOther` is the catch-all
+     * for kinds the catalog has not named (or unknown wire values).
+     */
+    kindMovie: 'Movies',
+    kindSeries: 'Series',
+    kindSeason: 'Seasons',
+    kindEpisode: 'Episodes',
+    kindTrack: 'Tracks',
+    kindMusic: 'Music',
+    kindAlbum: 'Albums',
+    kindArtist: 'Artists',
+    kindVideo: 'Videos',
+    kindAudio: 'Audio',
+    kindBook: 'Books',
+    kindPhoto: 'Photos',
+    kindAudiobook: 'Audiobooks',
+    kindOther: 'Other',
   },
   settings: {
     // Appearance section titles + radiogroup labels

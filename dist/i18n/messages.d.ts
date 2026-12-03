@@ -891,6 +891,28 @@ export declare const DEFAULT_MESSAGES: {
         emptyDescription: string;
         noResultsTitle: string;
         noResultsDescription: string;
+        /**
+         * S-ui-once-38 (finding phlix-ui-once-047): results are grouped by media
+         * kind under sticky section headings. The keys mirror the canonical
+         * MediaType union from @phlix/contracts in declaration order — the union
+         * grows, the missing key is a compile error on SearchPage's Record.
+         * Headings are period-less per the copy law; `kindOther` is the catch-all
+         * for kinds the catalog has not named (or unknown wire values).
+         */
+        kindMovie: string;
+        kindSeries: string;
+        kindSeason: string;
+        kindEpisode: string;
+        kindTrack: string;
+        kindMusic: string;
+        kindAlbum: string;
+        kindArtist: string;
+        kindVideo: string;
+        kindAudio: string;
+        kindBook: string;
+        kindPhoto: string;
+        kindAudiobook: string;
+        kindOther: string;
     };
     settings: {
         theme: string;
