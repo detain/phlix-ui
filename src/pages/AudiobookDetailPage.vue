@@ -12,7 +12,7 @@
  *
  * Data: `GET /api/v1/audiobooks/{id}` via {@link ApiClient}.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
@@ -47,31 +47,55 @@ function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
+/**
+ * pages-016 — generation guard (SeasonPage / S-ui-pages-01 idiom), the same shape
+ * as {@link BookDetailPage}: `/app/audiobooks/:id` reuses this component when the id
+ * changes, so the mount-only load left the OLD audiobook's metadata on screen, and an
+ * unguarded reload would let the later ARRIVAL (not the later route) win the pane.
+ */
+let loadGen = 0;
+
 async function loadAudiobook(): Promise<void> {
     if (!currentId.value) {
+        loadGen += 1; // the key is gone — nothing in flight may paint
         error.value = 'Invalid audiobook ID';
+        audiobook.value = null;
         loading.value = false;
         return;
     }
 
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
         const res = await getClient().get<{ audiobook: AudiobookDetail }>(`/api/v1/audiobooks/${currentId.value}`);
+        if (gen !== loadGen) return; // superseded — the newer id owns the pane
         audiobook.value = res.audiobook ?? null;
         if (!audiobook.value) {
             error.value = 'Audiobook not found';
         }
     } catch {
+        if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         error.value = 'Could not load audiobook';
         audiobook.value = null;
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
 onMounted(() => {
     void loadAudiobook();
+});
+
+/**
+ * pages-016: re-load on in-route `:id` changes.
+ */
+watch(currentId, () => {
+    void loadAudiobook();
+});
+
+onBeforeUnmount(() => {
+    loadGen += 1; // nothing in flight may paint into an unmounted shell
 });
 
 function goToPlayer(): void {

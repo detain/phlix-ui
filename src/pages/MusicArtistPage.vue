@@ -23,7 +23,7 @@
  * rendered an EMPTY album list. The `?artist=` filter is both correct and ~140×
  * cheaper server-side (0.95 ms vs 134 ms, measured on production).
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { type RouteLocationRaw } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
@@ -68,16 +68,39 @@ function getClient(): ApiClient {
 }
 
 /**
- * Load ONE album page for this artist. The single loader for both entry points —
- * `loadArtist` (mount) and `goToAlbumOffset` (pager) — because when they were two
- * copies they immediately drifted in their failure handling.
+ * pages-016 — generation counter (the SeasonPage / S-ui-pages-01 idiom), covering
+ * BOTH race classes this page had:
+ *
+ *  1. vue-router REUSES this component when only `:name` changes, and the load ran
+ *     once at mount — artist A to artist B left A's header and A's album grid on
+ *     screen permanently.
+ *  2. `goToAlbumOffset` fired a page load with no sequence check: two quick pager
+ *     commits left the RENDERED page to whichever response happened to arrive LAST,
+ *     not the page the user asked for last.
+ *
+ * Every load entry bumps the counter and captures it; a response (success or
+ * failure) whose generation was superseded is discarded, and `loading` is only
+ * lowered by the newest in-flight load — so the final paint is always the last
+ * committed intent, whatever order the network resolves in.
  */
-async function loadAlbumPage(offset: number): Promise<void> {
+let loadGen = 0;
+
+/**
+ * Load ONE album page for this artist. The single loader for both entry points —
+ * `loadArtist` (mount/param-change) and `goToAlbumOffset` (pager) — because when
+ * they were two copies they immediately drifted in their failure handling.
+ *
+ * `gen` is the caller's captured generation: the grid writes ONLY while it is still
+ * current, which is what makes a superseded page fetch (stale offset, or the old
+ * artist after a `:name` change) unable to repaint underneath the newer load.
+ */
+async function loadAlbumPage(offset: number, gen: number): Promise<void> {
     const page = await getClient().listAlbums({
         artist: props.name,
         limit: MUSIC_PAGE_SIZE,
         offset,
     });
+    if (gen !== loadGen) return; // superseded — the newer load owns the grid
     albums.value = page.albums;
     albumTotal.value = page.total;
     albumLimit.value = page.limit;
@@ -86,16 +109,19 @@ async function loadAlbumPage(offset: number): Promise<void> {
 
 async function loadArtist(): Promise<void> {
     if (!props.name) return;
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
         // Artist info and the artist's first album page, in parallel.
         const [artistData] = await Promise.all([
             getClient().getArtist(props.name),
-            loadAlbumPage(0),
+            loadAlbumPage(0, gen),
         ]);
+        if (gen !== loadGen) return; // superseded — newer route owns the pane
         artist.value = artistData;
     } catch {
+        if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         // A FIRST load has nothing to preserve, so this is the whole-page error.
         error.value = t('music.artistNotFound');
         artist.value = null;
@@ -103,7 +129,7 @@ async function loadArtist(): Promise<void> {
         albumTotal.value = 0;
         albumOffset.value = 0;
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
@@ -124,19 +150,35 @@ async function loadArtist(): Promise<void> {
  */
 async function goToAlbumOffset(offset: number): Promise<void> {
     if (offset === albumOffset.value) return;
+    const gen = ++loadGen;
     loading.value = true;
     pageError.value = null;
     try {
-        await loadAlbumPage(offset);
+        await loadAlbumPage(offset, gen);
     } catch {
+        if (gen !== loadGen) return; // superseded — the newer page owns the grid
         pageError.value = t('music.pageLoadFailed');
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
 onMounted(() => {
     void loadArtist();
+});
+
+/**
+ * pages-016: re-load when `:name` changes IN-ROUTE (artist A to artist B — the same
+ * component instance is reused, so the mount load alone left B showing A). A full
+ * `loadArtist()` deliberately, not a paging refresh: page 2 of the OLD artist must
+ * not be inherited by the new one — the header and page 1 are a single unit.
+ */
+watch(() => props.name, () => {
+    void loadArtist();
+});
+
+onBeforeUnmount(() => {
+    loadGen += 1; // nothing in flight may paint into an unmounted shell
 });
 
 /**

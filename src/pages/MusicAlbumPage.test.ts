@@ -534,3 +534,76 @@ describe('MusicAlbumPage', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — vue-router REUSES this component when only the :name param
+ * changes (same route record), so a param-only change never re-mounts and the
+ * old one-shot load left the pane permanently showing the abandoned album.
+ * The page now watches its name/artist identity and carries a generation guard
+ * so a slower earlier response can neither repaint nor error the newer one.
+ */
+describe('MusicAlbumPage — same-route album change (S-ui-pages-04)', () => {
+  function albumPayload(name: string, artist: string) {
+    return {
+      album: {
+        name,
+        artist,
+        year: 1979,
+        track_count: 1,
+        tracks: [{ id: `${name}-t1`, metadata: { title: `${name} Track`, duration_secs: 200, track_number: 1 } }],
+      },
+    };
+  }
+
+  it('re-fetches when the same route changes album and a stale success cannot repaint', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isAlbumDetail(u, ALBUM_TITLE)) return stalePromise; // parked until released
+      if (isAlbumDetail(u, 'The Wall')) return Promise.resolve(jsonResponse(albumPayload('The Wall', 'Pink Floyd')));
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = mountPage(makeRouter(), ALBUM_TITLE);
+    await flushPromises(); // OK Computer parked in flight — nothing has painted
+
+    await w.setProps({ name: 'The Wall' });
+    await flushPromises();
+    expect(w.find('.album-header__title').text()).toBe('The Wall');
+    expect(w.find('.album-header__artist').text()).toBe('Pink Floyd');
+
+    releaseStale(jsonResponse(albumPayload(ALBUM_TITLE, 'Radiohead')));
+    await flushPromises();
+    // The stale arrival must not repaint the newer album.
+    expect(w.find('.album-header__title').text()).toBe('The Wall');
+    expect(w.find('.album-header__artist').text()).toBe('Pink Floyd');
+    w.unmount();
+  });
+
+  it('a superseded REJECTION never surfaces an error over the newer album', async () => {
+    let rejectStale: (e: Error) => void = () => {};
+    const stalePromise = new Promise<Response>((_resolve, reject) => { rejectStale = reject; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isAlbumDetail(u, ALBUM_TITLE)) return stalePromise;
+      if (isAlbumDetail(u, 'The Wall')) return Promise.resolve(jsonResponse(albumPayload('The Wall', 'Pink Floyd')));
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = mountPage(makeRouter(), ALBUM_TITLE);
+    await flushPromises();
+
+    await w.setProps({ name: 'The Wall' });
+    await flushPromises();
+    expect(w.find('.album-header__title').text()).toBe('The Wall');
+
+    rejectStale(new Error('album down'));
+    await flushPromises();
+    expect(w.find('.album-page__error').exists()).toBe(false);
+    expect(w.find('.album-header__title').text()).toBe('The Wall');
+    w.unmount();
+  });
+});

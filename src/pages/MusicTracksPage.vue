@@ -20,7 +20,7 @@
  *
  * Playback is driven by the shared {@link useMusicPlayer} composable.
  */
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, onBeforeUnmount } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { useMusicPlayer } from '../composables/useMusicPlayer';
@@ -65,8 +65,13 @@ onMounted(async () => {
 });
 
 /**
- * Load one page. `nextOffset` is passed in rather than read off the ref so a failed
- * page cannot leave the pager pointing at rows that were never rendered.
+ * pages-016 — the generation guard of the SeasonPage / S-ui-pages-01 idiom. This
+ * page's route (`/app/music/tracks`) carries NO params, so there is no in-route
+ * param change to re-load on here; what the finding's superseded-load race
+ * materialises as on this page is PAGER supersession: two `goToOffset` commits in
+ * one tick both pass the `next === offset.value` no-op check (the ref only moves
+ * when a response writes it), and without a sequence check whichever response
+ * happened to ARRIVE last — not the page the user asked for last — owned the table.
  *
  * **Shared PAGE-failure policy — identical in all four music listings** (canonical
  * note: `MusicLibraryPage.loadArtists`): a failed page keeps the rows, the `total` and
@@ -78,21 +83,36 @@ onMounted(async () => {
  * deliberate — see the canonical note). This page takes the same shape as
  * `MusicLibraryPage`: the banner, with a blank listing area and no empty state.
  */
+let loadGen = 0;
+
+/**
+ * Load one page. `nextOffset` is passed in rather than read off the ref so a failed
+ * page cannot leave the pager pointing at rows that were never rendered. A response
+ * whose generation was superseded is discarded (success AND failure), so the final
+ * paint is always the last committed page regardless of resolution order.
+ */
 async function loadTracks(nextOffset: number): Promise<void> {
+  const gen = ++loadGen;
   loading.value = true;
   error.value = null;
   try {
     const page = await getClient().listTracks({ limit: MUSIC_PAGE_SIZE, offset: nextOffset });
+    if (gen !== loadGen) return; // superseded — the newer page owns the table
     tracks.value = page.tracks;
     total.value = page.total;
     limit.value = page.limit;
     offset.value = page.offset;
   } catch {
+    if (gen !== loadGen) return; // a stale failure must not banner a newer page
     error.value = t('music.pageLoadFailed');
   } finally {
-    loading.value = false;
+    if (gen === loadGen) loading.value = false;
   }
 }
+
+onBeforeUnmount(() => {
+  loadGen += 1; // nothing in flight may paint into an unmounted shell
+});
 
 // --- search/filter ---
 // ⚠ This filters the LOADED PAGE, not the library — 100 of 29,245 rows. Library-wide

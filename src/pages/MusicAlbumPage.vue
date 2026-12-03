@@ -22,7 +22,7 @@
  * artist, so artist+title is exact. It is optional so a bare
  * `/app/music/album/:name` deep link still works (with the old ambiguity).
  */
-import { ref, computed, onUnmounted } from 'vue';
+import { ref, computed, onUnmounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
@@ -82,26 +82,62 @@ function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
+/**
+ * pages-016 — vue-router REUSES this component when only the route params change,
+ * so the mount-time load below was the only load that ever ran: navigating album A
+ * to album B (same `/app/music/album/:name` route) left A's pane permanently on
+ * screen. Standardised on the generation idiom the SeasonPage template and S-ui-pages-01
+ * use: every load (and unmount) bumps a counter, and a response whose generation was
+ * superseded is discarded, so the newest route always wins regardless of the order
+ * responses happen to arrive in.
+ */
+let loadGen = 0;
+
 // Load album by title + artist (the server keys albums by title, which is NOT
 // unique — see the ⚠ above; `artistKey` is what makes the lookup exact).
 async function loadAlbum(): Promise<void> {
-    if (!props.name) return;
+    if (!props.name) {
+        // The key is gone: drop any in-flight fetch's right to paint at all.
+        loadGen += 1;
+        album.value = null;
+        tracks.value = [];
+        loading.value = false;
+        return;
+    }
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
-        album.value = await getClient().getAlbum(props.name, artistKey.value);
-        tracks.value = album.value?.tracks ?? [];
+        const data = await getClient().getAlbum(props.name, artistKey.value);
+        if (gen !== loadGen) return; // superseded — newer route owns the pane
+        album.value = data;
+        tracks.value = data?.tracks ?? [];
     } catch {
+        if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         error.value = t('music.albumNotFound');
         album.value = null;
         tracks.value = [];
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
 // Initial load
 void loadAlbum();
+
+/**
+ * pages-016: re-load on in-route changes of EITHER half of the album lookup — the
+ * title (`props.name`, router `props: true`) and the `?artist=` disambiguator,
+ * which is load-bearing for shared titles (two different albums exist for the same
+ * `:name` when the artist differs; a query-only change is a different album).
+ */
+watch([() => props.name, artistKey], () => {
+    void loadAlbum();
+});
+
+onBeforeUnmount(() => {
+    loadGen += 1; // nothing in flight may paint into an unmounted shell
+});
 
 /**
  * "17 tracks" / "1 track" through the i18n catalog with thousands separators. Was a

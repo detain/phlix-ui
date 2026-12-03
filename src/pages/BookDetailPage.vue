@@ -12,7 +12,7 @@
  *
  * Data: `GET /api/v1/books/{id}` via {@link ApiClient}.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
@@ -47,31 +47,56 @@ function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
+/**
+ * pages-016 — generation guard (SeasonPage / S-ui-pages-01 idiom). `/app/books/:id`
+ * reuses this component when the id changes (book-to-book navigation from related
+ * lists leaves the OLD book's metadata permanently on screen — the mount load never
+ * re-runs), and a guard-less reload would then let the two in-flight fetches paint in
+ * whatever order the network returns: the last ARRIVAL would win, not the last route.
+ */
+let loadGen = 0;
+
 async function loadBook(): Promise<void> {
     if (!currentId.value) {
+        loadGen += 1; // the key is gone — nothing in flight may paint
         error.value = 'Invalid book ID';
+        book.value = null;
         loading.value = false;
         return;
     }
 
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
         const res = await getClient().get<{ book: BookDetail }>(`/api/v1/books/${currentId.value}`);
+        if (gen !== loadGen) return; // superseded — the newer id owns the pane
         book.value = res.book ?? null;
         if (!book.value) {
             error.value = 'Book not found';
         }
     } catch {
+        if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         error.value = 'Could not load book';
         book.value = null;
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
 onMounted(() => {
     void loadBook();
+});
+
+/**
+ * pages-016: re-load on in-route `:id` changes — the whole point of this fix.
+ */
+watch(currentId, () => {
+    void loadBook();
+});
+
+onBeforeUnmount(() => {
+    loadGen += 1; // nothing in flight may paint into an unmounted shell
 });
 
 function goToReader(): void {

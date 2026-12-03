@@ -314,3 +314,49 @@ describe('ServerDetailPage — hub wire truth (UI-M22)', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — the server detail pane takes its id as a PROP; a parent that
+ * swaps servers without re-mounting (the router reuses the component across
+ * :id changes) used to keep showing the first server. The page now watches
+ * props.id with a generation guard, so a slow original response can never
+ * paint over the newer one.
+ */
+describe('ServerDetailPage — same-route id change (S-ui-pages-04)', () => {
+  it('re-fetches when the id prop changes and a stale success cannot repaint', async () => {
+    const office = makeDetail({
+      server: {
+        id: 'srv-2',
+        server_name: 'Office Box',
+        version: '2.0.0',
+        status: 'online',
+        last_seen_at: NOW,
+        hostname_candidates: ['office.local'],
+        relay_active: false,
+        subdomain: 'office',
+        fqdn: 'office.phlix.tv',
+      },
+    });
+    let releaseStale: (d: unknown) => void = () => {};
+    const stalePromise = new Promise<unknown>((resolve) => { releaseStale = resolve; });
+    const get = vi.fn((url: unknown) => {
+      if (String(url).endsWith('/srv-1')) return stalePromise; // first server parks
+      return Promise.resolve(office);
+    });
+    const client = { get } as unknown as ApiClient;
+
+    const { w } = await mountPage(client, 'srv-1');
+    await flushPromises();
+
+    await w.setProps({ id: 'srv-2' });
+    await flushPromises();
+    expect(get).toHaveBeenCalledWith('/api/v1/me/servers/srv-2');
+    expect(w.text()).toContain('Office Box');
+
+    releaseStale(makeDetail()); // late srv-1 arrival
+    await flushPromises();
+    expect(w.text()).not.toContain('Home Theater');
+    expect(w.text()).toContain('Office Box');
+    w.unmount();
+  });
+});

@@ -18,7 +18,7 @@
  * for a future release. The current implementation shows book metadata
  * and basic reading progress tracking.
  */
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
@@ -54,17 +54,44 @@ const fontSize = ref(16);
 
 let saveProgressTimeout: ReturnType<typeof setTimeout> | null = null;
 
+/** The POST body {@link saveProgress} sends to `/api/v1/books/{id}/progress`. */
+interface ProgressPayload {
+    position_ms: number;
+    current_page: number;
+    total_pages: number;
+    percent_complete: number;
+}
+
+/**
+ * pages-016: the debounced save's target id AND payload, snapshotted at SCHEDULE
+ * time. With in-route reload now live, `book.value` may name a different book by
+ * the time a 2-second-old timer fires — every save must be attributed to the book
+ * it was scheduled for, and a pending save must be flushable when the pane reloads.
+ */
+let pendingSave: { bookId: string; payload: ProgressPayload } | null = null;
+
 function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
 }
 
+/**
+ * pages-016 — generation guard (SeasonPage / S-ui-pages-01 idiom).
+ * `/app/books/:id/read` reuses this component when the id changes, so the mount-only
+ * load left the OLD book's text and progress on screen, and an unguarded reload would
+ * let the later ARRIVAL (not the later route) win the pane.
+ */
+let loadGen = 0;
+
 async function loadBook(): Promise<void> {
     if (!currentId.value) {
+        loadGen += 1; // the key is gone — nothing in flight may paint
         error.value = 'Invalid book ID';
+        book.value = null;
         loading.value = false;
         return;
     }
 
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
@@ -76,6 +103,7 @@ async function loadBook(): Promise<void> {
             progress: BookProgress | null;
         }>(`/api/v1/books/${currentId.value}/read`);
 
+        if (gen !== loadGen) return; // superseded — the newer id owns the pane
         book.value = res.book ?? null;
         chapters.value = res.chapters ?? [];
         currentPage.value = res.current_page ?? 1;
@@ -86,10 +114,11 @@ async function loadBook(): Promise<void> {
             error.value = 'Book not found';
         }
     } catch {
+        if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         error.value = 'Could not load book';
         book.value = null;
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
@@ -97,7 +126,38 @@ onMounted(() => {
     void loadBook();
 });
 
+/**
+ * POST one progress snapshot to the book it was scheduled for. Fire-and-forget by
+ * contract (progress is non-critical); the id is the SNAPSHOT's, never the live
+ * `book.value`'s — see {@link pendingSave}.
+ */
+async function postProgress(bookId: string, payload: ProgressPayload): Promise<void> {
+    try {
+        await getClient().post(`/api/v1/books/${bookId}/progress`, payload);
+    } catch {
+        // Silently fail progress saves - non-critical
+    }
+}
+
+/**
+ * pages-016: re-load on in-route `:id` changes. Before the new book's pane replaces
+ * this one, FLUSH any debounced save still waiting — it belongs to the OLD book (id
+ * and payload were snapshotted at schedule time), and dropping it would silently lose
+ * the reader's last page turns.
+ */
+watch(currentId, () => {
+    if (saveProgressTimeout) {
+        clearTimeout(saveProgressTimeout);
+        saveProgressTimeout = null;
+    }
+    const saved = pendingSave;
+    pendingSave = null;
+    if (saved) void postProgress(saved.bookId, saved.payload);
+    void loadBook();
+});
+
 onBeforeUnmount(() => {
+    loadGen += 1; // nothing in flight may paint into an unmounted shell
     if (saveProgressTimeout) {
         clearTimeout(saveProgressTimeout);
     }
@@ -110,7 +170,9 @@ onBeforeUnmount(() => {
 async function saveProgress(immediate = false): Promise<void> {
     if (!book.value || !progress.value) return;
 
-    const payload = {
+    // The id and payload are snapshotted HERE, not inside the timer (pages-016).
+    const bookId = book.value.id;
+    const payload: ProgressPayload = {
         position_ms: progress.value.position_ms + (currentPage.value - 1) * 60000,
         current_page: currentPage.value,
         total_pages: totalPages.value,
@@ -119,23 +181,21 @@ async function saveProgress(immediate = false): Promise<void> {
             : 0,
     };
 
-    if (!immediate && saveProgressTimeout) {
+    if (immediate) {
+        await postProgress(bookId, payload);
+        return;
+    }
+
+    if (saveProgressTimeout) {
         clearTimeout(saveProgressTimeout);
     }
-
-    const doSave = async () => {
-        try {
-            await getClient().post(`/api/v1/books/${book.value!.id}/progress`, payload);
-        } catch {
-            // Silently fail progress saves - non-critical
-        }
-    };
-
-    if (immediate) {
-        await doSave();
-    } else {
-        saveProgressTimeout = setTimeout(doSave, 2000);
-    }
+    pendingSave = { bookId, payload };
+    saveProgressTimeout = setTimeout(() => {
+        saveProgressTimeout = null;
+        const saved = pendingSave;
+        pendingSave = null;
+        if (saved) void postProgress(saved.bookId, saved.payload);
+    }, 2000);
 }
 
 function goToPreviousPage(): void {

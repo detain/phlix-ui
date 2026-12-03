@@ -15,7 +15,7 @@
  *
  * `client` is an injectable test seam; `id` is the route param.
  */
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, onBeforeUnmount, watch } from 'vue';
 import { api, ApiClient } from '../api/client';
 import { errMessage } from '../api/errors';
 import Badge from '../components/ui/Badge.vue';
@@ -164,21 +164,48 @@ function statusTone(status: string): 'success' | 'warning' | 'error' | 'neutral'
 // Data loading
 // ---------------------------------------------------------------------------
 
+/**
+ * pages-016 — generation guard (SeasonPage / S-ui-pages-01 idiom). The consumer's
+ * route (`/app/servers/:id`) reuses this component when only `:id` changes, so the
+ * mount-time load was the only load that ran: server A to server B left A's relay
+ * session, heartbeats and TLS state permanently on screen — and B's pane was one
+ * Retry click away from showing A's data under B's URL. Every load (and unmount)
+ * bumps the counter; a superseded response (success or failure) is discarded, so the
+ * newest id owns the pane regardless of arrival order.
+ */
+let loadGen = 0;
+
 async function loadServer(initial = false): Promise<void> {
+  const gen = ++loadGen;
   if (initial) loading.value = true;
   error.value = null;
   try {
     const data = await http.get<ServerDetailResponse>(`/api/v1/me/servers/${props.id}`);
+    if (gen !== loadGen) return; // superseded — the newer id owns the pane
     server.value = data.server;
     relaySession.value = data.relay_session ?? null;
     heartbeats.value = data.heartbeat_history ?? [];
     tlsStatus.value = data.tls_status ?? null;
   } catch (e) {
+    if (gen !== loadGen) return; // a stale failure must not banner a newer pane
     error.value = errMessage(e, 'Failed to load server details.');
   } finally {
-    if (initial) loading.value = false;
+    if (initial && gen === loadGen) loading.value = false;
   }
 }
+
+/**
+ * pages-016: re-load on in-route `:id` changes. `initial: true` — the pane is being
+ * re-keyed to a different server, so it re-skeletons exactly like a cold mount
+ * instead of quietly swapping content with the old server still painted.
+ */
+watch(() => props.id, () => {
+  void loadServer(true);
+});
+
+onBeforeUnmount(() => {
+  loadGen += 1; // nothing in flight may paint into an unmounted shell
+});
 
 // ---------------------------------------------------------------------------
 // Computed

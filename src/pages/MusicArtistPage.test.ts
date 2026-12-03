@@ -552,3 +552,91 @@ describe('MusicArtistPage', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — two races the unguarded pager used to lose:
+ * (1) goToAlbumOffset applied whatever resolved LAST, so a slow page-2 request
+ * still landing after a fast page-3 response rewound the visible grid;
+ * (2) the reused component never re-loaded on a same-route artist change.
+ * The page now carries a generation guard on every grid write and watches the
+ * artist prop. The `offset === albumOffset` dedupe and the failed-page ref
+ * behaviour (ui__webux :502) are untouched by design.
+ */
+describe('MusicArtistPage — pager supersession + artist change (S-ui-pages-04)', () => {
+  it('a slower earlier album page cannot overwrite a faster newer one', async () => {
+    const library = albumsFor(ARTIST_NAME, 250);
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ARTIST_PATH)) {
+        return Promise.resolve(jsonResponse({ artist: { name: ARTIST_NAME, album_count: library.length } }));
+      }
+      if (isRoute(u, ALBUMS_PATH)) {
+        const parsed = new URL(u, 'http://server.test');
+        const limit = Number(parsed.searchParams.get('limit') ?? 100);
+        const offset = Number(parsed.searchParams.get('offset') ?? 0);
+        const payload = { albums: library.slice(offset, offset + limit), total: library.length, limit, offset, artist: ARTIST_NAME };
+        // The server answers page 3 before page 2 has finished (out-of-order).
+        if (offset === 100) return stalePromise;
+        return Promise.resolve(jsonResponse(payload));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    expect(w.findAll('.album-card')).toHaveLength(100); // page 1
+
+    const pager = w.findComponent(MusicPager);
+    pager.vm.$emit('go', 100); // parks
+    pager.vm.$emit('go', 200); // resolves first — must own the grid
+    await flushPromises();
+    const cards = w.findAll('.album-card');
+    expect(cards).toHaveLength(50);
+    expect(cards[0]!.text()).toContain(`${ARTIST_NAME} Album 201`);
+
+    releaseStale(jsonResponse({ albums: library.slice(100, 200), total: library.length, limit: 100, offset: 100, artist: ARTIST_NAME }));
+    await flushPromises();
+    // The late page-2 arrival must not rewind the grid.
+    expect(w.findAll('.album-card')[0]!.text()).toContain(`${ARTIST_NAME} Album 201`);
+    expect(w.text()).not.toContain(`${ARTIST_NAME} Album 101`);
+    w.unmount();
+  });
+
+  it('re-fetches when the same route changes artist and a stale success cannot repaint', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const staleArtistPromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ARTIST_PATH)) {
+        const name = new URL(u, 'http://server.test').searchParams.get('name');
+        if (name === ARTIST_NAME) return staleArtistPromise; // old artist parks
+        return Promise.resolve(jsonResponse({ artist: { name, album_count: 1 } }));
+      }
+      if (isRoute(u, ALBUMS_PATH)) {
+        const artist = (new URL(u, 'http://server.test').searchParams.get('artist') ?? '').trim();
+        const rows = artist === ARTIST_NAME
+          ? [{ name: 'OK Computer', artist: ARTIST_NAME, track_count: 12 }]
+          : [{ name: 'Homework', artist, track_count: 16 }];
+        return Promise.resolve(jsonResponse({ albums: rows, total: rows.length, limit: 100, offset: 0, artist }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = mountPage(makeRouter(), ARTIST_NAME);
+    await flushPromises(); // old artist parked in flight
+
+    await w.setProps({ name: 'Daft Punk' });
+    await flushPromises();
+    expect(w.find('.artist-header__name').text()).toBe('Daft Punk');
+
+    releaseStale(jsonResponse({ artist: { name: ARTIST_NAME, album_count: 1 } }));
+    await flushPromises();
+    expect(w.find('.artist-header__name').text()).toBe('Daft Punk');
+    expect(w.findAll('.album-card')[0]!.text()).toContain('Homework');
+    w.unmount();
+  });
+});

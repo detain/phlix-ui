@@ -502,3 +502,47 @@ describe('MusicTracksPage', () => {
     });
   });
 });
+
+/**
+ * S-ui-pages-04 — the tracks grid had the same last-resolved-wins pager race as
+ * the artist page (no route params here, so supersession is the materializable
+ * class): a slow page-2 fetch that lands after a fast page-3 response used to
+ * rewind the grid. loadTracks now carries the generation guard.
+ */
+describe('MusicTracksPage — pager supersession (S-ui-pages-04)', () => {
+  it('a slower earlier track page cannot overwrite a faster newer one', async () => {
+    const row = (id: string, name: string): RawTrack =>
+      ({ id, name, duration_secs: 200, track_number: 1, stream_url: `/media/${id}/stream?sig=x` });
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, TRACKS_PATH)) {
+        const parsed = new URL(u, 'http://server.test');
+        const offset = Number(parsed.searchParams.get('offset') ?? 0);
+        if (offset === 100) return stalePromise; // page 2 parks; page 3 answers first
+        const label = offset === 0 ? 'Base Track' : 'Fresh Track';
+        return Promise.resolve(jsonResponse({ tracks: [row(`t${offset}`, label)], total: 250, limit: 100, offset }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = mountPage();
+    await flushPromises();
+    expect(w.text()).toContain('Base Track');
+
+    const pager = w.findComponent(MusicPager);
+    pager.vm.$emit('go', 100); // parked
+    pager.vm.$emit('go', 200); // resolves first
+    await flushPromises();
+    expect(w.text()).toContain('Fresh Track');
+
+    releaseStale(jsonResponse({ tracks: [row('t100', 'Stale Track')], total: 250, limit: 100, offset: 100 }));
+    await flushPromises();
+    // The late page-2 arrival must not rewind the grid.
+    expect(w.text()).not.toContain('Stale Track');
+    expect(w.text()).toContain('Fresh Track');
+    w.unmount();
+  });
+});

@@ -232,3 +232,71 @@ describe('BookReaderPage — progress persistence', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — the reader is the sharpest case of the reused-component
+ * class: a page turn debounces a progress save, and a same-route :id change
+ * used to leave the pane on the old book while the pending save eventually
+ * fired with whatever state refs had become. The page now watches currentId,
+ * snapshots book id + payload at SCHEDULE time, flushes the pending save
+ * against the ORIGINAL book, cancels the stale timer, and re-loads guarded.
+ */
+describe('BookReaderPage — same-route :id change (S-ui-pages-04)', () => {
+  it('a pending page turn is saved to the ORIGINAL book, and the new book loads', async () => {
+    vi.useFakeTimers();
+    const post = vi.fn((_url: unknown, _init: RequestInit) => Promise.resolve(jsonResponse({ progress: progress() })));
+    const readB2 = {
+      book: { ...bookDetail(), id: 'b2', name: 'Dune' },
+      chapters: [{ index: 0, title: 'Chapter One', start_ms: 0, end_ms: 1000, href: '' }],
+      current_page: 1,
+      total_pages: 8,
+      progress: progress(),
+    };
+    const fn = vi.fn((url: unknown, init?: RequestInit) => {
+      const u = typeof url === 'string' ? url : '';
+      if (init && init.method === 'POST') return post(url, init);
+      if (isRoute(u, READ_PATH)) {
+        return Promise.resolve(jsonResponse({
+          book: bookDetail(),
+          chapters: [{ index: 0, title: 'Chapter One', start_ms: 0, end_ms: 1000, href: '' }],
+          current_page: 1,
+          total_pages: 5,
+          progress: progress(),
+        }));
+      }
+      if (isRoute(u, '/api/v1/books/b2/read')) return Promise.resolve(jsonResponse(readB2));
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const router = makeRouter();
+    const w = await mountAt(router);
+    await flushPromises();
+    expect(w.find('.reader-toolbar__title').text()).toBe('Hyperion');
+
+    await findBtnByText(w, 'Next')!.trigger('click'); // schedules the b1 page-2 save
+    expect(post).not.toHaveBeenCalled(); // debounced
+
+    await router.push('/app/books/b2/read'); // same route record — component REUSED
+    await vi.advanceTimersByTimeAsync(0); // drain the navigation→watcher→reload chain
+    await flushPromises();
+
+    // The turn made in b1 must be persisted against b1 — never dropped, never
+    // misattributed to b2 — with the payload snapshotted at schedule time.
+    expect(post).toHaveBeenCalledTimes(1);
+    const [saveUrl, saveInit] = post.mock.calls[0]!;
+    expect(isRoute(String(saveUrl), PROGRESS_PATH)).toBe(true);
+    const body = JSON.parse(saveInit.body as string);
+    expect(body.current_page).toBe(2);
+    expect(body.total_pages).toBe(5);
+    expect(body.position_ms).toBe(60000);
+
+    // And the pane now belongs to the NEW book.
+    expect(w.find('.reader-toolbar__title').text()).toBe('Dune');
+    expect(w.find('.reader-pagination__indicator').text()).toContain('/ 8');
+
+    await vi.advanceTimersByTimeAsync(2500); // the cancelled debounce never refires
+    expect(post).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+});

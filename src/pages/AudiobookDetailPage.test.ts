@@ -155,3 +155,37 @@ describe('AudiobookDetailPage — actions', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — same reused-component class as the book detail page: a
+ * same-route :id change must re-load, and a stale arrival must not repaint.
+ */
+describe('AudiobookDetailPage — same-route :id change (S-ui-pages-04)', () => {
+  it('re-fetches when the route id changes and a stale success cannot repaint', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, DETAIL_PATH)) return stalePromise; // a1 parks in flight
+      if (isRoute(u, '/api/v1/audiobooks/a2')) {
+        return Promise.resolve(jsonResponse({ audiobook: detail({ id: 'a2', name: 'Children of Time' }) }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const router = makeRouter();
+    const w = await mountAt(router);
+    await flushPromises();
+
+    await router.push('/app/audiobooks/a2'); // same route record — component REUSED
+    await flushPromises();
+    expect(w.find('.audiobook-title').text()).toBe('Children of Time');
+
+    releaseStale(jsonResponse({ audiobook: detail() })); // late a1 arrival
+    await flushPromises();
+    expect(w.find('.audiobook-title').text()).toBe('Children of Time');
+    expect(w.text()).not.toContain('The Three-Body Problem');
+    w.unmount();
+  });
+});

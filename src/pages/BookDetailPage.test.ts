@@ -195,3 +195,39 @@ describe('BookDetailPage — hostile download_url (M-UI-11)', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-04 — the router reuses this component across same-route :id
+ * changes (book → book), so the old mount-only load left the pane showing the
+ * abandoned book forever. The page now watches currentId and guards writes by
+ * load generation; a late response for the previous id can never paint.
+ */
+describe('BookDetailPage — same-route :id change (S-ui-pages-04)', () => {
+  it('re-fetches when the route id changes and a stale success cannot repaint', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, DETAIL_PATH)) return stalePromise; // b1 parks in flight
+      if (isRoute(u, '/api/v1/books/b2')) {
+        return Promise.resolve(jsonResponse({ book: bookDetail({ id: 'b2', name: 'Dune' }) }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const router = makeRouter();
+    const w = await mountAt(router);
+    await flushPromises();
+
+    await router.push('/app/books/b2'); // same route record — component REUSED
+    await flushPromises();
+    expect(w.find('.book-title').text()).toBe('Dune');
+
+    releaseStale(jsonResponse({ book: bookDetail() })); // late b1 arrival
+    await flushPromises();
+    expect(w.find('.book-title').text()).toBe('Dune');
+    expect(w.text()).not.toContain('Snow Crash');
+    w.unmount();
+  });
+});
