@@ -721,6 +721,11 @@ export const PT_BR_MESSAGES = {
     searchTracksAria: 'Buscar faixas',
     musicTracksAria: 'Faixas de música',
   },
+  books: {
+    loadFailed: 'Não foi possível carregar seus livros. Tente novamente.',
+    invalidId: 'ID do livro inválido',
+    notFound: 'Livro não encontrado',
+  },
   search: {
     showingOf: 'Exibindo {shown} de {total} resultados',
     inputLabel: 'Pesquisar filmes, séries, música, livros',

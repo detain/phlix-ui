@@ -20,11 +20,13 @@
  *
  * Playback is driven by the shared {@link useMusicPlayer} composable.
  */
-import { ref, computed, onMounted, onUnmounted, onBeforeUnmount } from 'vue';
+import { ref, computed, inject, onMounted, onUnmounted, onBeforeUnmount } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { useMusicPlayer } from '../composables/useMusicPlayer';
 import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import Button from '../components/ui/Button.vue';
 import Icon from '../components/Icon.vue';
 import MusicPager from '../components/MusicPager.vue';
@@ -41,6 +43,7 @@ const offset = ref(0);
 const total = ref(0);
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 const directBase = useMediaDirectBase();
 
@@ -102,9 +105,9 @@ async function loadTracks(nextOffset: number): Promise<void> {
     total.value = page.total;
     limit.value = page.limit;
     offset.value = page.offset;
-  } catch {
+  } catch (e) {
     if (gen !== loadGen) return; // a stale failure must not banner a newer page
-    error.value = t('music.pageLoadFailed');
+    error.value = wireErrorLine(e, t('music.pageLoadFailed'), config?.locale);
   } finally {
     if (gen === loadGen) loading.value = false;
   }

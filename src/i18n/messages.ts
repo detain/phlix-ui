@@ -915,6 +915,12 @@ export const DEFAULT_MESSAGES = {
     searchTracksAria: 'Search tracks',
     musicTracksAria: 'Music tracks',
   },
+  /** Books list/detail surfaces (S-ui-pages-18, phlix-ui-pages-050). */
+  books: {
+    loadFailed: 'Couldn’t load your books. Please try again.',
+    invalidId: 'Invalid book ID',
+    notFound: 'Book not found',
+  },
   /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
   search: {
     /**

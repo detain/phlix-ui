@@ -433,6 +433,7 @@ function mountPage() {
 // Tests
 // ---------------------------------------------------------------------------
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('MusicLibraryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1865,5 +1866,68 @@ describe('MusicLibraryPage — pager spacing, built stylesheet (S-ui-once-33)', 
       (t) => t.includes('.music-page__grid') && t.includes('.music-pager'),
     );
     expect(paired).toEqual([]);
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification', () => {
+  it('a 401 on the first load renders the classified error with a retry', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(authRejected())));
+    const w = mountPage();
+    await flushPromises();
+    const err = w.find('.music-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="music-retry"]').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('a failed album-detail completion keeps the embedded prefix AND signals the truncation; retry completes the list', async () => {
+    const lib: FakeLibrary = {
+      artists: [{ name: artistName(1), albumCount: 1 }],
+      albums: [{ name: `${artistName(1)} Album 001`, artist: artistName(1), year: 1994, trackCount: 125 }],
+    };
+    const server = stubMusicServer(lib);
+    const good = server.fetchImpl;
+    // Break ONLY the detail route: the LIST row embeds the 100-track cap and flags
+    // tracks_truncated, so reaching the tracks view must fetch the detail — and fail.
+    vi.stubGlobal('fetch', vi.fn((url: Parameters<typeof fetch>[0]) => {
+      const raw = typeof url === 'string' ? url : '';
+      if (new URL(raw, 'http://server.test').pathname === ALBUM_DETAIL_PATH) {
+        return Promise.resolve(authRejected());
+      }
+      return good(url as never);
+    }));
+    const w = mountPage();
+    await flushPromises();
+    await w.find('.artist-card').trigger('click');
+    await flushPromises();
+    await w.find('.album-card').trigger('click');
+    await flushPromises();
+    // The prefix stays on screen (the list is NOT thrown away) ...
+    expect(w.findAll('.track-play')).toHaveLength(EMBED_CAP);
+    // ... but the truncation is now VISIBLE with a classified message + retry.
+    const err = w.find('.music-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    // Retry re-runs the completion: restore the detail route, click, list fills out.
+    vi.stubGlobal('fetch', good);
+    await w.find('[data-testid="music-retry"]').trigger('click');
+    await flushPromises();
+    expect(w.find('.music-page__error').exists()).toBe(false);
+    expect(w.findAll('.track-play')).toHaveLength(125);
+    w.unmount();
   });
 });

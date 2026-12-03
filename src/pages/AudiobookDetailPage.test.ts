@@ -111,6 +111,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('AudiobookDetailPage — load + render', () => {
   it('loads by :id from GET /api/v1/audiobooks/{id} and renders metadata + chapters', async () => {
     const fetchFn = stubFetch();
@@ -138,7 +139,8 @@ describe('AudiobookDetailPage — load + render', () => {
     stubFetch({ error: true });
     const w = await mountAt(makeRouter());
     await flushPromises();
-    expect(w.find('.audiobook-detail-page__error').text()).toContain('Could not load audiobook');
+    // S-ui-pages-18: a non-ApiError failure renders its own message (wireErrorLine arm 3).
+    expect(w.find('.audiobook-detail-page__error').text()).toContain('detail down');
     w.unmount();
   });
 });
@@ -186,6 +188,36 @@ describe('AudiobookDetailPage — same-route :id change (S-ui-pages-04)', () => 
     await flushPromises();
     expect(w.find('.audiobook-title').text()).toBe('Children of Time');
     expect(w.text()).not.toContain('The Three-Body Problem');
+    w.unmount();
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification', () => {
+  it('a 401 renders the classified error with a retry — distinct from the not-found arm', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, DETAIL_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    const err = w.find('.audiobook-detail-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(err.text()).not.toContain('Audiobook not found');
+    expect(w.find('button').exists()).toBe(true);
     w.unmount();
   });
 });

@@ -93,6 +93,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('BooksPage — states', () => {
   it('loads books on mount from GET /api/v1/books and renders a card', async () => {
     const fetchFn = stubFetch({ books: [book({ name: 'Dune' })] });
@@ -130,7 +131,8 @@ describe('BooksPage — states', () => {
     await flushPromises();
     const err = w.find('.books-page__error');
     expect(err.exists()).toBe(true);
-    expect(err.text()).toContain('Could not load books');
+    // S-ui-pages-18: a non-ApiError failure renders its own message (wireErrorLine arm 3).
+    expect(err.text()).toContain('books down');
     w.unmount();
   });
 });
@@ -298,7 +300,7 @@ describe('BooksPage — S-ui-pages-33: paged library_id listing + pager', () => 
     expect(w.findAll('.book-card')).toHaveLength(UP_G33_PAGE);
     expect(w.find('[data-pager="books"]').exists()).toBe(true);
     const banner = w.findAll('.books-page__error');
-    expect(banner.some((b) => b.text().includes('Could not load books'))).toBe(true);
+    expect(banner.some((b) => b.text().includes('page down'))).toBe(true);
     void fetchFn;
     w.unmount();
   });
@@ -314,6 +316,59 @@ describe('BooksPage — S-ui-pages-33: paged library_id listing + pager', () => 
     expect(w.text()).toContain('Legacy Probe');
     expect(w.find('[data-pager="books"]').exists()).toBe(false);
     expect(w.find('[data-testid="books-library"]').exists()).toBe(false);
+    w.unmount();
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification + retry affordance', () => {
+  it('a 401 on the list renders the classified error with a retry — a failed list is never the empty shelf', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, '/api/v1/libraries')) return Promise.resolve(jsonResponse({ libraries: [] }));
+      if (isRoute(u, LIST_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const err = w.find('.books-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.attributes('role')).toBe('alert');
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="books-retry"]').exists()).toBe(true);
+    expect(w.find('.books-page__empty').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('the banner retry re-issues the FAILED page offset, not page one', async () => {
+    const fetchFn = stubPagedFetch({ failOffset: '100' });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    await w.find('[data-pager="books"] [data-nav="next"]').trigger('click');
+    await flushPromises();
+    expect(w.find('.books-page__error').exists()).toBe(true);
+    const before = upG33BookCalls(fetchFn).length;
+    await w.find('.books-page__error').find('[data-testid="books-retry"]').trigger('click');
+    await flushPromises();
+    const calls = upG33BookCalls(fetchFn);
+    // The retry re-issued the FAILED page (not page one), and the stub keeps that
+    // offset failing — so the signal stays visible (failed != silent truncation).
+    expect(calls.length).toBe(before + 1);
+    const params = upG33SearchParams(calls[calls.length - 1]![0]);
+    expect(params.get('offset')).toBe('100');
+    expect(params.get('library_id')).toBe('lib1');
+    expect(w.find('.books-page__error').text()).toContain('page down');
     w.unmount();
   });
 });

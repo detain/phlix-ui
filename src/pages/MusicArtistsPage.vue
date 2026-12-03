@@ -18,18 +18,21 @@
  * this listing is offset-paged and shows the server's TRUE `total` (S110). Without
  * that, a 2,197-artist library looked like a 100-artist library.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, inject, onMounted } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import Button from '../components/ui/Button.vue';
 import Icon from '../components/Icon.vue';
 import MusicPager from '../components/MusicPager.vue';
 import type { MusicArtist } from '../types/music';
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -71,10 +74,10 @@ async function loadArtists(nextOffset: number): Promise<void> {
         total.value = page.total;
         limit.value = page.limit;
         offset.value = page.offset;
-    } catch {
+    } catch (e) {
         error.value = artists.value.length > 0
-            ? t('music.pageLoadFailed')
-            : t('music.artistsNotFound');
+            ? wireErrorLine(e, t('music.pageLoadFailed'), config?.locale)
+            : wireErrorLine(e, t('music.artistsNotFound'), config?.locale);
     } finally {
         loading.value = false;
     }

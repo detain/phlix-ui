@@ -103,6 +103,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('MusicTracksPage', () => {
   it('loads tracks from GET /api/v1/music/tracks and renders rows', async () => {
     const fetchFn = stubFetch();
@@ -543,6 +544,37 @@ describe('MusicTracksPage — pager supersession (S-ui-pages-04)', () => {
     // The late page-2 arrival must not rewind the grid.
     expect(w.text()).not.toContain('Stale Track');
     expect(w.text()).toContain('Fresh Track');
+    w.unmount();
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification', () => {
+  it('a 401 renders the classified error with a retry — distinct from the empty track list', async () => {
+    holder.player = makeFakePlayer();
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, TRACKS_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = mountPage();
+    await flushPromises();
+    const err = w.find('.tracks-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="tracks-retry"]').exists()).toBe(true);
+    expect(w.find('.tracks-page__empty').exists()).toBe(false);
     w.unmount();
   });
 });

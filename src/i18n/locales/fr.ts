@@ -725,6 +725,11 @@ export const FR_MESSAGES = {
     searchTracksAria: 'Rechercher des pistes',
     musicTracksAria: 'Pistes de musique',
   },
+  books: {
+    loadFailed: 'Impossible de charger vos livres. Veuillez réessayer.',
+    invalidId: 'ID de livre non valide',
+    notFound: 'Livre introuvable',
+  },
   search: {
     showingOf: 'Affichage de {shown} résultats sur {total}',
     inputLabel: 'Rechercher des films, des séries, de la musique, des livres',

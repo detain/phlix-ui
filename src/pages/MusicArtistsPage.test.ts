@@ -108,6 +108,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('MusicArtistsPage', () => {
   it('loads artists on mount and renders a grid of artist cards', async () => {
     const fetchFn = stubFetch({ artists: [{ name: 'Radiohead', album_count: 9 }, { name: 'Bjork', album_count: 10 }] });
@@ -417,5 +418,35 @@ describe('MusicArtistsPage', () => {
       ).toBe(true);
       w.unmount();
     });
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification', () => {
+  it('a 401 renders the classified error with a retry — a failed list is never the empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ARTISTS_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const err = w.find('.artists-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="artists-retry"]').exists()).toBe(true);
+    expect(w.find('.artists-page__empty').exists()).toBe(false);
+    w.unmount();
   });
 });

@@ -721,6 +721,11 @@ export const DE_MESSAGES = {
     searchTracksAria: 'Titel durchsuchen',
     musicTracksAria: 'Musiktitel',
   },
+  books: {
+    loadFailed: 'Deine Bücher konnten nicht geladen werden. Bitte versuche es erneut.',
+    invalidId: 'Ungültige Buch-ID',
+    notFound: 'Buch nicht gefunden',
+  },
   search: {
     showingOf: '{shown} von {total} Ergebnissen werden angezeigt',
     inputLabel: 'Filme, Serien, Musik, Bücher durchsuchen',

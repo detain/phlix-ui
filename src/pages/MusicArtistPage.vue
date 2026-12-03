@@ -23,12 +23,14 @@
  * rendered an EMPTY album list. The `?artist=` filter is both correct and ~140×
  * cheaper server-side (0.95 ms vs 134 ms, measured on production).
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, inject, onMounted, onBeforeUnmount, watch } from 'vue';
 import { type RouteLocationRaw } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import Button from '../components/ui/Button.vue';
 import MusicAlbumCard from '../components/MusicAlbumCard.vue';
 import MusicPager from '../components/MusicPager.vue';
@@ -41,6 +43,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -120,10 +123,10 @@ async function loadArtist(): Promise<void> {
         ]);
         if (gen !== loadGen) return; // superseded — newer route owns the pane
         artist.value = artistData;
-    } catch {
+    } catch (e) {
         if (gen !== loadGen) return; // a stale failure must not blank a newer pane
         // A FIRST load has nothing to preserve, so this is the whole-page error.
-        error.value = t('music.artistNotFound');
+        error.value = wireErrorLine(e, t('music.artistNotFound'), config?.locale);
         artist.value = null;
         albums.value = [];
         albumTotal.value = 0;
@@ -155,9 +158,9 @@ async function goToAlbumOffset(offset: number): Promise<void> {
     pageError.value = null;
     try {
         await loadAlbumPage(offset, gen);
-    } catch {
+    } catch (e) {
         if (gen !== loadGen) return; // superseded — the newer page owns the grid
-        pageError.value = t('music.pageLoadFailed');
+        pageError.value = wireErrorLine(e, t('music.pageLoadFailed'), config?.locale);
     } finally {
         if (gen === loadGen) loading.value = false;
     }

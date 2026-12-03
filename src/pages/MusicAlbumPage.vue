@@ -22,13 +22,15 @@
  * artist, so artist+title is exact. It is optional so a bare
  * `/app/music/album/:name` deep link still works (with the old ambiguity).
  */
-import { ref, computed, onUnmounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, inject, onUnmounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { useMusicPlayer } from '../composables/useMusicPlayer';
 import { ApiClient } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import MusicTrackList from '../components/MusicTrackList.vue';
 import Icon from '../components/Icon.vue';
 import Button from '../components/ui/Button.vue';
@@ -46,6 +48,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const route = useRoute();
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
@@ -112,9 +115,9 @@ async function loadAlbum(): Promise<void> {
         if (gen !== loadGen) return; // superseded — newer route owns the pane
         album.value = data;
         tracks.value = data?.tracks ?? [];
-    } catch {
+    } catch (e) {
         if (gen !== loadGen) return; // a stale failure must not blank a newer pane
-        error.value = t('music.albumNotFound');
+        error.value = wireErrorLine(e, t('music.albumNotFound'), config?.locale);
         album.value = null;
         tracks.value = [];
     } finally {

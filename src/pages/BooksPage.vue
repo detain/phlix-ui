@@ -23,17 +23,23 @@
  * endpoint fails or lists no book library, the page degrades honestly to the
  * legacy unscoped listing with NO pager — never a fake one.
  */
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, inject, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { fetchLibraries, type LibrarySummary } from '../api/libraries';
 import type { BookListItem } from '../types/book';
 import Icon from '../components/Icon.vue';
+import Button from '../components/ui/Button.vue';
 import MusicPager from '../components/MusicPager.vue';
 
 const router = useRouter();
+const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -74,6 +80,7 @@ async function loadScoped(targetOffset: number): Promise<void> {
     if (libraryId === null) return;
     loading.value = true;
     error.value = null;
+    failedPageOffset.value = null;
     try {
         const res = await getClient().get<{ books?: BookListItem[]; limit?: number; offset?: number }>(
             '/api/v1/books',
@@ -84,8 +91,11 @@ async function loadScoped(targetOffset: number): Promise<void> {
         limit.value = typeof res.limit === 'number' && res.limit > 0 ? res.limit : MUSIC_PAGE_SIZE;
         offset.value = typeof res.offset === 'number' ? res.offset : targetOffset;
         total.value = typeof first?.item_count === 'number' && first.item_count > 0 ? first.item_count : 0;
-    } catch {
-        error.value = 'Could not load books';
+    } catch (e) {
+        error.value = wireErrorLine(e, t('books.loadFailed'), config?.locale);
+        failedPageOffset.value = targetOffset;
+        // Donor discipline (S-ui-pages-33): keep the rows, the total AND the
+        // offset — the banner above the grid is the signal, the pager stays put.
     } finally {
         loading.value = false;
     }
@@ -110,10 +120,12 @@ async function bootstrap(): Promise<void> {
     const libs = fetchLibraries(apiBase.value);
     let probeBooks: BookListItem[] = [];
     let probeFailed = false;
+    let probeErr: unknown = null;
     try {
         probeBooks = (await probe).books ?? [];
-    } catch {
+    } catch (e) {
         probeFailed = true;
+        probeErr = e;
     }
     let matching: LibrarySummary[] = [];
     try {
@@ -131,7 +143,7 @@ async function bootstrap(): Promise<void> {
         return;
     }
     if (probeFailed) {
-        error.value = 'Could not load books';
+        error.value = wireErrorLine(probeErr, t('books.loadFailed'), config?.locale);
         books.value = [];
         return;
     }
@@ -139,6 +151,25 @@ async function bootstrap(): Promise<void> {
     offset.value = 0;
     limit.value = MUSIC_PAGE_SIZE;
     total.value = 0;
+}
+
+/** The page whose last load FAILED (donor discipline keeps `offset` on the
+ *  good page, so the banner retry needs its own record of the failed target). */
+const failedPageOffset = ref<number | null>(null);
+
+/**
+ * S-ui-pages-18 (phlix-ui-pages-050): the retry affordance for BOTH failure arms.
+ * With rows already shown (a paged failure) it re-runs the SAME page that failed
+ * so the grid, total and offset stay put; with nothing loaded (a bootstrap/probe
+ * failure) it re-bootstraps. Either way a failed load is now a retriable state,
+ * never a dead end and never silently confusable with an empty library.
+ */
+function retryLoad(): void {
+    if (selectedLibraryId.value !== null) {
+        void loadScoped(failedPageOffset.value ?? offset.value);
+    } else {
+        void bootstrap();
+    }
 }
 
 onMounted(() => {
@@ -197,6 +228,7 @@ function goToBook(book: BookListItem): void {
         <div v-if="!loading && error && books.length > 0" class="books-page__error" role="alert">
             <Icon name="alert-circle" class="books-page__error-icon" />
             <p>{{ error }}</p>
+            <Button variant="outline" size="sm" data-testid="books-retry" @click="retryLoad">{{ t('common.retry') }}</Button>
         </div>
 
         <!-- Loading skeleton -->
@@ -213,6 +245,7 @@ function goToBook(book: BookListItem): void {
         <div v-else-if="error && books.length === 0" class="books-page__error" role="alert">
             <Icon name="alert-circle" class="books-page__error-icon" />
             <p>{{ error }}</p>
+            <Button variant="outline" size="sm" data-testid="books-retry" @click="retryLoad">{{ t('common.retry') }}</Button>
         </div>
 
         <!-- Empty state -->

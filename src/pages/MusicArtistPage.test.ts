@@ -185,6 +185,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
 describe('MusicArtistPage', () => {
   it('loads the artist and asks the SERVER to filter its albums (?artist=)', async () => {
     const fetchFn = stubFetch();
@@ -637,6 +638,36 @@ describe('MusicArtistPage — pager supersession + artist change (S-ui-pages-04)
     await flushPromises();
     expect(w.find('.artist-header__name').text()).toBe('Daft Punk');
     expect(w.findAll('.album-card')[0]!.text()).toContain('Homework');
+    w.unmount();
+  });
+});
+
+/** S-ui-pages-18: a 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-ui-pages-18: wire-error classification', () => {
+  it('a 401 on the first load renders the classified error with a retry — distinct from the empty state', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ARTIST_PATH) || isRoute(u, ALBUMS_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const err = w.find('.artist-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="artist-retry"]').exists()).toBe(true);
+    expect(w.find('.artist-albums__empty').exists()).toBe(false);
     w.unmount();
   });
 });

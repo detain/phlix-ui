@@ -723,6 +723,11 @@ export const ES_MESSAGES = {
     searchTracksAria: 'Buscar canciones',
     musicTracksAria: 'Canciones',
   },
+  books: {
+    loadFailed: 'No se pudieron cargar tus libros. Inténtalo de nuevo.',
+    invalidId: 'ID de libro no válido',
+    notFound: 'Libro no encontrado',
+  },
   search: {
     showingOf: 'Mostrando {shown} de {total} resultados',
     inputLabel: 'Buscar películas, series, música, libros',

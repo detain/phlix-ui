@@ -32,11 +32,13 @@
  * client-side (dual `<audio>` volume-fade + next-track preload) driven by the
  * usePreferencesStore settings. See performance_worklog_ui.md.
  */
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, inject, onMounted, onUnmounted } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { useMusicPlayer } from '../composables/useMusicPlayer';
 import { ApiClient, MUSIC_PAGE_SIZE } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import Button from '../components/ui/Button.vue';
 import MusicArtistCard from '../components/MusicArtistCard.vue';
 import MusicAlbumCard from '../components/MusicAlbumCard.vue';
@@ -116,6 +118,7 @@ const albumLimit = ref(MUSIC_PAGE_SIZE);
 const albumOffset = ref(0);
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 const directBase = useMediaDirectBase();
 
@@ -199,9 +202,9 @@ async function loadArtists(offset: number): Promise<void> {
     artistTotal.value = page.total;
     artistLimit.value = page.limit;
     artistOffset.value = page.offset;
-  } catch {
+  } catch (e) {
     if (!isCurrent(gen)) return;
-    error.value = t('music.pageLoadFailed');
+    error.value = wireErrorLine(e, t('music.pageLoadFailed'), config?.locale);
   } finally {
     if (isCurrent(gen)) loading.value = false;
   }
@@ -231,9 +234,9 @@ async function loadAlbums(artist: MusicArtist, offset: number): Promise<void> {
     albumTotal.value = page.total;
     albumLimit.value = page.limit;
     albumOffset.value = page.offset;
-  } catch {
+  } catch (e) {
     if (!isCurrent(gen)) return;
-    error.value = t('music.pageLoadFailed');
+    error.value = wireErrorLine(e, t('music.pageLoadFailed'), config?.locale);
   } finally {
     if (isCurrent(gen)) loading.value = false;
   }
@@ -244,13 +247,15 @@ async function loadAlbums(artist: MusicArtist, offset: number): Promise<void> {
  * loader at the offset that failed (each loader clears `error` at entry, so a
  * recovery replaces the banner with its grid). The albums arm needs the still-
  * selected artist; the artists view never had one, so the artists arm is the
- * total fallback. The tracks view does not set this banner today (its embedded
- * detail catch keeps its own prefix silent — see the banner's comment), and the
- * fallback reloads artists honestly if that ever changes without a new arm.
+ * total fallback. The tracks arm (S-ui-pages-18) re-runs the album-detail
+ * completion that failed — keeping the embedded prefix, replacing the banner on
+ * success.
  */
 function retryCurrentView(): void {
   if (view.value === 'albums' && selectedArtist.value) {
     void loadAlbums(selectedArtist.value, albumOffset.value);
+  } else if (view.value === 'tracks' && selectedAlbum.value) {
+    void loadAlbumTracks(selectedAlbum.value);
   } else {
     void loadArtists(artistOffset.value);
   }
@@ -328,41 +333,52 @@ async function goToAlbumOffset(offset: number): Promise<void> {
   await loadAlbums(artist, offset);
 }
 
-async function selectAlbum(album: MusicAlbum): Promise<void> {
-  selectedAlbum.value = album;
-  setView('tracks');
-  // Fast-path: an album LIST row carries its embedded track list, so no extra
-  // fetch is needed — unless the server flagged that list as a truncated prefix
-  // (`tracks_truncated`, S99: 100 tracks max per album on a list row) or sent
-  // none at all. The album DETAIL route is exempt from that cap and returns the
-  // whole thing; `artist` disambiguates a title shared by several artists (2,622
-  // of production's 5,091 album titles are). Note what is NOT used here: the
-  // `/tracks` listing, which has no album filter and would return nothing for any
-  // album outside its own first page.
+/**
+ * S99: 100 tracks max per album on a LIST row, so an embedded list flagged
+ * `tracks_truncated` (or absent) must be completed from the album DETAIL route,
+ * which is exempt from the cap; `artist` disambiguates a title shared by several
+ * artists (2,622 of production's 5,091 album titles are). Note what is NOT used
+ * here: the `/tracks` listing, which has no album filter and would return nothing
+ * for any album outside its own first page.
+ *
+ * The generation is captured AFTER the caller's `setView('tracks')`, so this reads
+ * the generation this track list belongs to. `goBack()` is one click away while the
+ * detail request is in flight, and a resolve landing afterwards would repopulate
+ * `tracks` for an album the user has already left. That is not visible on screen
+ * today — every entry to the tracks view reassigns `tracks` first, and `loading`
+ * keeps the album cards hidden until this settles — so this is state hygiene rather
+ * than a fixed rendering bug: it keeps `tracks` meaning "the tracks of the album on
+ * screen", full stop.
+ *
+ * S-ui-pages-18 (phlix-ui-pages-050): the detail catch used to stay SILENT, which
+ * let a failed completion leave a truncated prefix rendered as if it were the whole
+ * album. The prefix is still kept — better than blanking the view — but the shared
+ * banner now carries the classified failure, and {@link retryCurrentView} has a
+ * tracks arm that re-runs this completion.
+ */
+async function loadAlbumTracks(album: MusicAlbum): Promise<void> {
+  error.value = null;
   const embedded = album.tracks ?? [];
-  if (embedded.length > 0 && album.tracksTruncated !== true) {
-    tracks.value = embedded;
-    return;
-  }
   tracks.value = embedded;
-  // Captured AFTER `setView('tracks')` above, so this reads the generation this track
-  // list belongs to. `goBack()` is one click away while the detail request is in
-  // flight, and a resolve landing afterwards would repopulate `tracks` for an album
-  // the user has already left. That is not visible on screen today — every entry to
-  // the tracks view reassigns `tracks` first, and `loading` keeps the album cards
-  // hidden until this settles — so this is state hygiene rather than a fixed rendering
-  // bug: it keeps `tracks` meaning "the tracks of the album on screen", full stop.
+  if (embedded.length > 0 && album.tracksTruncated !== true) return; // fast path
   const gen = navGen;
   loading.value = true;
   try {
     const full = await getClient().getAlbum(album.title, album.artist ?? selectedArtist.value?.name);
     if (!isCurrent(gen)) return;
     if (full.tracks && full.tracks.length > 0) tracks.value = full.tracks;
-  } catch {
-    // Keep whatever prefix the list row gave us rather than blanking the view.
+  } catch (e) {
+    if (!isCurrent(gen)) return;
+    error.value = wireErrorLine(e, t('music.pageLoadFailed'), config?.locale);
   } finally {
     if (isCurrent(gen)) loading.value = false;
   }
+}
+
+async function selectAlbum(album: MusicAlbum): Promise<void> {
+  selectedAlbum.value = album;
+  setView('tracks');
+  await loadAlbumTracks(album);
 }
 
 function playTrack(track: MusicTrack): void {
@@ -462,9 +478,9 @@ function goBack(): void {
          to the view on screen, and it takes BOTH halves of `setView` to say that —
          it clears `error` on every view change AND bumps the generation, so a load
          that was already in flight cannot re-arm the banner after the fact.
-         (Nothing currently sets it on the tracks view — the album-detail catch keeps
-         the embedded prefix silently — but if that ever changes, the banner showing
-         is the CORRECT behaviour rather than something to suppress.) -->
+         On the tracks view a failed album-detail completion keeps its embedded
+         prefix AND sets this banner (S-ui-pages-18) — the truncation must be
+         visible, and `music-retry` re-runs the completion. -->
     <div v-if="error" class="music-page__error" role="alert">
       <Icon name="alert-circle" class="music-page__error-icon" />
       <p class="music-page__error-text">{{ error }}</p>

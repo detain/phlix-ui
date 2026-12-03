@@ -721,6 +721,11 @@ export const IT_MESSAGES = {
     searchTracksAria: 'Cerca brani',
     musicTracksAria: 'Brani musicali',
   },
+  books: {
+    loadFailed: 'Impossibile caricare i libri. Riprova.',
+    invalidId: 'ID libro non valido',
+    notFound: 'Libro non trovato',
+  },
   search: {
     showingOf: 'Visualizzazione di {shown} risultati su {total}',
     inputLabel: 'Cerca film, serie, musica, libri',

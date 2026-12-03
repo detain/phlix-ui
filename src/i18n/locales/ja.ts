@@ -722,6 +722,11 @@ export const JA_MESSAGES = {
     searchTracksAria: 'トラックを検索',
     musicTracksAria: '音楽のトラック',
   },
+  books: {
+    loadFailed: '本を読み込めませんでした。もう一度お試しください。',
+    invalidId: '無効な本ID',
+    notFound: '本が見つかりません',
+  },
   search: {
     showingOf: '{total}件中 {shown}件を表示',
     inputLabel: '映画・番組・音楽・本を検索',

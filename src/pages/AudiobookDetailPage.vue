@@ -12,12 +12,14 @@
  *
  * Data: `GET /api/v1/audiobooks/{id}` via {@link ApiClient}.
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { ApiClient } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import type { AudiobookDetail, AudiobookChapter } from '../types/audiobook';
 import Icon from '../components/Icon.vue';
 import Button from '../components/ui/Button.vue';
@@ -25,6 +27,7 @@ import Skeleton from '../components/ui/Skeleton.vue';
 import { usePageTitle } from '../composables/usePageTitle';
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const route = useRoute();
 const router = useRouter();
 const apiBase = useMediaApiBase();
@@ -58,7 +61,7 @@ let loadGen = 0;
 async function loadAudiobook(): Promise<void> {
     if (!currentId.value) {
         loadGen += 1; // the key is gone — nothing in flight may paint
-        error.value = 'Invalid audiobook ID';
+        error.value = t('player.audiobookInvalidId');
         audiobook.value = null;
         loading.value = false;
         return;
@@ -72,11 +75,11 @@ async function loadAudiobook(): Promise<void> {
         if (gen !== loadGen) return; // superseded — the newer id owns the pane
         audiobook.value = res.audiobook ?? null;
         if (!audiobook.value) {
-            error.value = 'Audiobook not found';
+            error.value = t('player.audiobookNotFound');
         }
-    } catch {
+    } catch (e) {
         if (gen !== loadGen) return; // a stale failure must not blank a newer pane
-        error.value = 'Could not load audiobook';
+        error.value = wireErrorLine(e, t('player.audiobookLoadFailed'), config?.locale);
         audiobook.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;
