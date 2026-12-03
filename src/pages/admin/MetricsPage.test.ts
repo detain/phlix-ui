@@ -12,6 +12,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import MetricsPage from './MetricsPage.vue';
 import Button from '../../components/ui/Button.vue';
 import { useToastStore } from '../../stores/useToastStore';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import type { ApiClient } from '../../api/client';
 
 // jsdom does not implement ResizeObserver — stub it globally so ApexCharts
@@ -404,6 +405,144 @@ describe('Admin MetricsPage failure-streak tolerance (phlix-ui-admin-010)', () =
     await flushPromises();
     expect(error).toHaveBeenCalledTimes(3);
     expect(error).toHaveBeenLastCalledWith('history down');
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S-ui-admin-13 — chart options: stable identity + theme-aware colors
+// (phlix-ui-admin-008 / phlix-ui-admin-018 / phlix-ui-admin-019)
+// ---------------------------------------------------------------------------
+
+describe('MetricsPage chart options (phlix-ui-admin-008/-018/-019)', () => {
+  interface ChartOptions {
+    theme: { mode: 'light' | 'dark' };
+    foreColor: string;
+    colors: string[];
+    grid: { borderColor: string };
+    xaxis: { categories: string[] };
+    [key: string]: unknown;
+  }
+
+  function pageOptions(w: ReturnType<typeof mountPage>) {
+    return w.vm as unknown as {
+      bandwidthOptions: ChartOptions;
+      latencyOptions: ChartOptions;
+      requestOptions: ChartOptions;
+    };
+  }
+
+  // jsdom persists <html> inline styles across tests — never leak tokens.
+  afterEach(() => {
+    document.documentElement.removeAttribute('style');
+  });
+
+  it('keeps option identity across snapshot-only polls and refreshes it when history changes', async () => {
+    vi.useFakeTimers();
+    const { client, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    const vm = pageOptions(w);
+    const bandwidthBefore = vm.bandwidthOptions;
+    const latencyBefore = vm.latencyOptions;
+
+    // The 5s snapshot poll re-renders the page — the charts' option inputs
+    // did not change, so the objects handed to apex keep their identity
+    // (the old inline literals re-minted them every render: admin-008).
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(
+      get.mock.calls.filter((c) => c[0] === '/api/v1/admin/metrics/snapshot').length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(vm.bandwidthOptions).toBe(bandwidthBefore);
+    expect(vm.latencyOptions).toBe(latencyBefore);
+
+    // The 15s history poll replaces the buckets — labels are option input,
+    // so the options refresh to a new identity on real data change.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(vm.bandwidthOptions).not.toBe(bandwidthBefore);
+    expect(vm.bandwidthOptions.xaxis.categories.length).toBe(1);
+    w.unmount();
+  });
+
+  it('builds colors from concrete token values, never a CSS var() (admin-018/-019)', async () => {
+    document.documentElement.style.setProperty('--text-muted', '#6b5d49');
+    document.documentElement.style.setProperty('--border-subtle', '#efe6d6');
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    const vm = pageOptions(w);
+    expect(vm.latencyOptions.foreColor).toBe('#6b5d49');
+    expect(vm.latencyOptions.grid.borderColor).toBe('#efe6d6');
+    // Unset tokens fall back to the nocturne literals from @phlix/tokens.
+    expect(vm.bandwidthOptions.colors).toEqual(['#61c073', '#5aa9d6']);
+    expect(vm.requestOptions.colors).toEqual(['#5aa9d6', '#ef5e57']);
+    expect(JSON.stringify(vm.bandwidthOptions)).not.toContain('var(');
+    expect(JSON.stringify(vm.latencyOptions)).not.toContain('var(');
+    expect(JSON.stringify(vm.requestOptions)).not.toContain('var(');
+    w.unmount();
+  });
+
+  it('recomputes on theme swap: light mode for daylight plus new token colors (admin-018)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    const vm = pageOptions(w);
+    expect(vm.requestOptions.theme.mode).toBe('dark'); // default nocturne
+    const before = vm.latencyOptions;
+
+    const prefs = usePreferencesStore();
+    document.documentElement.style.setProperty('--text-muted', '#6b5d49');
+    document.documentElement.style.setProperty('--border-subtle', '#efe6d6');
+    prefs.theme = 'daylight';
+    await nextTick();
+
+    const after = vm.latencyOptions;
+    expect(after).not.toBe(before);
+    expect(after.theme.mode).toBe('light');
+    expect(after.foreColor).toBe('#6b5d49');
+    expect(after.grid.borderColor).toBe('#efe6d6');
+    w.unmount();
+  });
+
+  it('follows the accent override in the latency series (admin-018)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    const vm = pageOptions(w);
+    expect(vm.latencyOptions.colors[0]).toBe('#f5a524'); // theme amber default
+
+    const prefs = usePreferencesStore();
+    prefs.accent = '#00ff00';
+
+    expect(vm.latencyOptions.colors).toEqual(['#00ff00', '#e8a33d']);
+    // The accent feeds the latency pair only — other series keep their tokens.
+    expect(vm.bandwidthOptions.colors).toEqual(['#61c073', '#5aa9d6']);
+    w.unmount();
+  });
+
+  it('hands the rendered chart components a stable options reference across re-renders', async () => {
+    vi.useFakeTimers();
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    // Root-cause leg: the vue3-apexcharts wrapper watches `options` BY
+    // REFERENCE, so the object the CHART itself receives — not just the page
+    // computed — must survive a snapshot-poll render untouched.
+    const received = () =>
+      w.findAllComponents(ApexChartsStub).map((c) => c.vm.$attrs.options);
+    const first = received();
+    expect(first).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const second = received();
+    expect(second).toHaveLength(3);
+    expect(second[0]).toBe(first[0]);
+    expect(second[1]).toBe(first[1]);
+    expect(second[2]).toBe(first[2]);
     w.unmount();
   });
 });

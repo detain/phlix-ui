@@ -41,6 +41,9 @@ import {
   type MetricsRoute,
 } from '../../api/admin/metrics';
 import { useToastStore } from '../../stores/useToastStore';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
+import { useThemesStore } from '../../stores/useThemesStore';
+import { isBuiltInThemeId } from '../../composables/themeTokens';
 import { errMessage } from '../../api/errors';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -375,8 +378,86 @@ onBeforeUnmount(() => {
 });
 
 // ---------------------------------------------------------------------------
-// Chart config (reusable options objects)
+// Chart config — stable option identity + theme-aware colors
+// (phlix-ui-admin-008 / phlix-ui-admin-018 / phlix-ui-admin-019)
+//
+// admin-008: the vue3-apexcharts `/core` wrapper watches `options` BY REFERENCE
+// (its dist does `watch(props.options, …)` with no `deep`), so an inline
+// `:options="{ … }"` literal hands the wrapper a brand-new object on EVERY
+// re-render — and the 5s snapshot poll re-renders this page — making all three
+// charts run a full option diff and animation cycle every tick. Each chart's
+// options are now computeds, so identity changes only when the data they are
+// built from changes (history labels, resolved theme palette).
+//
+// admin-018/-019: ApexCharts bakes text/grid/series colors into SVG
+// presentation attributes at option-build time — a CSS `var()` is invalid
+// there and never resolves, and without an explicit foreColor apex ships its
+// dark-charcoal default on light themes. The active theme's semantic tokens
+// are therefore resolved to concrete colors here and recomputed on theme /
+// accent / token-catalog changes. Reading `prefs.theme`, `prefs.accent` and
+// `themes.styleFor()` is what makes that reactive: those are the inputs
+// `useTheme` writes to `<html>`, and its app-root effect is registered before
+// this component's render, so on the same flush this computed reads
+// post-swap tokens.
 // ---------------------------------------------------------------------------
+
+/**
+ * Nocturne token literals from `@phlix/tokens` `colors.css`, used only when
+ * `<html>` carries no token value (pre-style first paint, or a jsdom test).
+ * `--accent` is amber-500, the value its token declaration resolves to.
+ */
+const TOKEN_FALLBACK = {
+  'text-muted': '#b8ab98',
+  'border-subtle': '#1d1810',
+  success: '#61c073',
+  info: '#5aa9d6',
+  warning: '#e8a33d',
+  error: '#ef5e57',
+  accent: '#f5a524',
+} as const;
+
+/**
+ * Read the live value of semantic token `--name` from `<html>`; fall back to
+ * `override` (e.g. the store's accent hex) and then the nocturne literal.
+ */
+function resolveToken(name: keyof typeof TOKEN_FALLBACK, override = ''): string {
+  const fallback = override !== '' ? override : TOKEN_FALLBACK[name];
+  if (typeof document === 'undefined') return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+  return value !== '' ? value : fallback;
+}
+
+const prefs = usePreferencesStore();
+const themes = useThemesStore();
+
+/**
+ * The concrete colors every chart option derives from, resolved from the
+ * active theme. Series pairs: bandwidth in/out = success/info, latency
+ * percentiles = accent/warning, requests/errors = info/error.
+ */
+const chartPalette = computed(() => {
+  const themeId = prefs.theme;
+  const accentOverride = prefs.accent;
+  const pluginStyle = themes.styleFor(themeId);
+  // A plugin theme names the built-in block it layers on; a built-in is its own
+  // base; an id the server does not serve degrades to nocturne (same posture
+  // as useTheme's data-theme write).
+  const base = pluginStyle !== null
+    ? pluginStyle.base
+    : (isBuiltInThemeId(themeId) ? themeId : 'nocturne');
+  return {
+    // apex's mode picks its light/dark canvas + tooltip defaults; our colors
+    // are all explicit, so this only keeps that backdrop coherent.
+    mode: base === 'daylight' ? ('light' as const) : ('dark' as const),
+    foreColor: resolveToken('text-muted'),
+    gridBorderColor: resolveToken('border-subtle'),
+    bandwidth: [resolveToken('success'), resolveToken('info')],
+    // When set, the accent override is written to <html> as --accent by
+    // useTheme; off-DOM the store hex is the truthful fallback.
+    latency: [resolveToken('accent', accentOverride ?? ''), resolveToken('warning')],
+    requests: [resolveToken('info'), resolveToken('error')],
+  };
+});
 
 const chartDefaults = {
   toolbar: { show: false },
@@ -387,27 +468,81 @@ const chartDefaults = {
   tooltip: { x: { show: true } },
 } as const;
 
-const xaxisDefaults = computed(() => ({
-  categories: historyLabels.value,
+// Axis fragments carry no data (categories and colors are merged in by the
+// per-chart computeds), so as plain constants they are built once — the old
+// xaxisDefaults computed / yaxisDefaults(unit) call-from-template pair minted
+// fresh objects on every render (phlix-ui-admin-008).
+const xaxisBase = {
   labels: { show: true, rotate: -30, style: { fontSize: '11px' } },
   axisBorder: { show: false },
   axisTicks: { show: false },
-}));
+} as const;
 
-const yaxisDefaults = (unit: string) =>
-  ({
-    labels: {
-      formatter: (v: number) => `${v}${unit}`,
-      style: { fontSize: '11px' },
-    },
-  }) as const;
+const yaxisMbps = {
+  labels: { formatter: (v: number) => `${v} Mbps`, style: { fontSize: '11px' } },
+} as const;
 
-const gridDefaults = {
-  borderColor: 'var(--border-subtle)',
+const yaxisMs = {
+  labels: { formatter: (v: number) => `${v} ms`, style: { fontSize: '11px' } },
+} as const;
+
+const yaxisCount = {
+  labels: { formatter: (v: number) => `${v}`, style: { fontSize: '11px' } },
+} as const;
+
+// Grid border is theme-derived (admin-019) but changes only with the palette,
+// so a computed keeps it stable across data renders.
+const gridDefaults = computed(() => ({
+  borderColor: chartPalette.value.gridBorderColor,
   strokeDashArray: 3,
   xaxis: { lines: { show: false } },
   yaxis: { lines: { show: true } },
+}));
+
+const topLegend = { show: true, position: 'top', horizontalAlign: 'right' } as const;
+
+const areaFill = {
+  type: 'gradient',
+  gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1 },
 } as const;
+
+const bandwidthOptions = computed(() => ({
+  ...chartDefaults,
+  theme: { mode: chartPalette.value.mode },
+  foreColor: chartPalette.value.foreColor,
+  chart: { id: 'bandwidth', group: 'metrics', type: 'area' as const },
+  colors: chartPalette.value.bandwidth,
+  fill: areaFill,
+  legend: topLegend,
+  xaxis: { categories: historyLabels.value, ...xaxisBase },
+  yaxis: yaxisMbps,
+  grid: gridDefaults.value,
+}));
+
+const latencyOptions = computed(() => ({
+  ...chartDefaults,
+  theme: { mode: chartPalette.value.mode },
+  foreColor: chartPalette.value.foreColor,
+  chart: { id: 'latency', group: 'metrics', type: 'line' as const },
+  colors: chartPalette.value.latency,
+  legend: topLegend,
+  xaxis: { categories: historyLabels.value, ...xaxisBase },
+  yaxis: yaxisMs,
+  grid: gridDefaults.value,
+}));
+
+const requestOptions = computed(() => ({
+  ...chartDefaults,
+  theme: { mode: chartPalette.value.mode },
+  foreColor: chartPalette.value.foreColor,
+  chart: { id: 'requests', group: 'metrics', type: 'line' as const },
+  colors: chartPalette.value.requests,
+  legend: topLegend,
+  xaxis: { categories: historyLabels.value, ...xaxisBase },
+  yaxis: yaxisCount,
+  grid: gridDefaults.value,
+  markers: { size: 0 },
+}));
 </script>
 
 <template>
@@ -479,16 +614,7 @@ const gridDefaults = {
           v-else
           type="area"
           height="220"
-          :options="{
-            ...chartDefaults,
-            chart: { id: 'bandwidth', group: 'metrics', type: 'area' },
-            colors: ['#22c55e', '#3b82f6'],
-            fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1 } },
-            xaxis: xaxisDefaults,
-            yaxis: yaxisDefaults(' Mbps'),
-            grid: gridDefaults,
-            legend: { show: true, position: 'top', horizontalAlign: 'right' },
-          }"
+          :options="bandwidthOptions"
           :series="bandwidthSeries"
         />
       </section>
@@ -515,15 +641,7 @@ const gridDefaults = {
           v-else
           type="line"
           height="200"
-          :options="{
-            ...chartDefaults,
-            chart: { id: 'latency', group: 'metrics', type: 'line' },
-            colors: ['#a78bfa', '#f97316'],
-            xaxis: xaxisDefaults,
-            yaxis: yaxisDefaults(' ms'),
-            grid: gridDefaults,
-            legend: { show: true, position: 'top', horizontalAlign: 'right' },
-          }"
+          :options="latencyOptions"
           :series="latencySeries"
         />
       </section>
@@ -554,16 +672,7 @@ const gridDefaults = {
           v-else
           type="line"
           height="200"
-          :options="{
-            ...chartDefaults,
-            chart: { id: 'requests', group: 'metrics', type: 'line' },
-            colors: ['#06b6d4', '#ef4444'],
-            xaxis: xaxisDefaults,
-            yaxis: yaxisDefaults(''),
-            grid: gridDefaults,
-            legend: { show: true, position: 'top', horizontalAlign: 'right' },
-            markers: { size: 0 },
-          }"
+          :options="requestOptions"
           :series="requestSeries"
         />
       </section>
