@@ -994,3 +994,151 @@ describe('PlaylistDetailPage — play transport errors classify (S-ui-pages-08)'
     expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
   });
 });
+
+describe('S-ui-pages-31 — windowed rendering + visible-range detail fan-out (phlix-ui-pages-008)', () => {
+  // The reveal window is viewport-derived: computeWindow({scrollTop: 0,
+  // viewportHeight: 768, rowHeight: 250, columns: 12, overscan: 2}) yields
+  // ceil(768/250) + 1 = 5 visible rows and end row min(ceil(1000/12), 0 + 5 + 2)
+  // = 7, so a 1,000-row playlist reveals 7 * 12 = 84 cards on mount — not 1,000.
+  const REVEAL_AT_768 = 84;
+  // Deeper scroll: scrollTop 5000 / row 250 puts first visible row at 20,
+  // end row min(84, 20 + 5 + 2) = 27 → reveal 27 * 12 = 324.
+  const REVEAL_AT_5000 = 324;
+
+  function bigDetail(count: number) {
+    return {
+      collection: detail.collection,
+      items: Array.from({ length: count }, (_, i) => ({
+        id: `n${i}`,
+        name: `Raw ${i}`,
+        type: 'movie',
+      })),
+      total: count,
+    };
+  }
+
+  function fakeBigClient(count: number, opts: { hold?: boolean } = {}) {
+    const big = bigDetail(count);
+    return {
+      getPlaylist: vi.fn().mockResolvedValue(big),
+      get: vi.fn().mockImplementation((url: string) => {
+        const id = url.split('/').pop() ?? '';
+        const payload = { item: shaped({ id, name: `Enriched ${id}` }) };
+        // `hold` parks every detail answer forever, so the raw paint
+        // (progressive hydration) is observable before any enrichment lands.
+        return opts.hold ? new Promise(() => undefined) : Promise.resolve(payload);
+      }),
+      removeFromPlaylist: vi.fn().mockResolvedValue({}),
+      deletePlaylist: vi.fn().mockResolvedValue({}),
+      addToPlaylist: vi.fn().mockResolvedValue({}),
+    } as unknown as ApiClient;
+  }
+
+  const mediaIds = (client: ApiClient): string[] =>
+    (client.get as ReturnType<typeof vi.fn>).mock.calls
+      .map((call) => String(call[0]))
+      .filter((url) => url.includes('/api/v1/media/'))
+      .map((url) => decodeURIComponent(url.split('/').pop() ?? ''));
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    clearMediaItemCache();
+    signIn({ id: 'u1' });
+    window.innerHeight = 768;
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
+  it('mounts a BOUNDED card set and fetches details only for the visible range (1,000 rows → 84)', async () => {
+    const client = fakeBigClient(1000);
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+
+    const cards = w.findAll('.media-card-stub');
+    expect(cards.length).toBe(REVEAL_AT_768);
+    const texts = cards.map((card) => card.text());
+    expect(texts).toContain('Enriched n0');
+    // The row just past the window is not mounted at all — its raw tile lives
+    // in state only, so the 916 hidden rows cost no DOM and no GET.
+    expect(texts).not.toContain('Raw 84');
+    expect(texts).not.toContain('Enriched n84');
+
+    const fetched = mediaIds(client);
+    expect(fetched.length).toBe(REVEAL_AT_768);
+    expect(new Set(fetched).size).toBe(REVEAL_AT_768);
+    expect(fetched).toContain('n0');
+    expect(fetched).toContain(`n${REVEAL_AT_768 - 1}`);
+    expect(fetched).not.toContain(`n${REVEAL_AT_768}`);
+    w.unmount();
+  });
+
+  it('paints raw tiles for the whole window while the detail fan-out is in flight (progressive hydration)', async () => {
+    const client = fakeBigClient(1000, { hold: true });
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+
+    const texts = w.findAll('.media-card-stub').map((card) => card.text());
+    expect(texts.length).toBe(REVEAL_AT_768);
+    expect(texts).toContain('Raw 0');
+    expect(texts).not.toContain('Enriched n0');
+    w.unmount();
+  });
+
+  it('scroll grows the window: the new band is fetched once, rows above it are never re-fetched', async () => {
+    const client = fakeBigClient(1000);
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+    expect(w.findAll('.media-card-stub').length).toBe(REVEAL_AT_768);
+
+    Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+
+    const cards = w.findAll('.media-card-stub');
+    expect(cards.length).toBe(REVEAL_AT_5000);
+    expect(cards.length).toBeLessThan(1000);
+
+    const fetched = mediaIds(client);
+    // Claim-before-await watermark: one GET per revealed row, ever.
+    expect(fetched.length).toBe(REVEAL_AT_5000);
+    expect(new Set(fetched).size).toBe(REVEAL_AT_5000);
+    expect(fetched).toContain('n84');
+    expect(fetched).toContain(`n${REVEAL_AT_5000 - 1}`);
+    expect(fetched).not.toContain(`n${REVEAL_AT_5000}`);
+    expect(cards.map((card) => card.text())).toContain('Enriched n200');
+
+    // Scrolling back up does not shrink the reveal (it is monotonic per load)
+    // and above all does not re-fire the fan-out for rows already claimed.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(mediaIds(client).length).toBe(REVEAL_AT_5000);
+    expect(w.findAll('.media-card-stub').length).toBe(REVEAL_AT_5000);
+    w.unmount();
+  });
+
+  it('removing a row below the frontier keeps the window FULL and fetches exactly one replacement', async () => {
+    const client = fakeBigClient(200);
+    const w = await mountPage(client, makeRouter());
+    await flushPromises();
+    const firstCount = (client.get as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect(w.findAll('.media-card-stub').length).toBe(REVEAL_AT_768);
+
+    // Remove the revealed row n5 → the 199-item list shifts up; the window
+    // must refill with n84 (previously unclaimed) and nothing else.
+    const removeButtons = w.findAll('.playlist-detail__remove');
+    expect(removeButtons.length).toBe(REVEAL_AT_768);
+    await removeButtons[5].trigger('click');
+    await flushPromises();
+
+    expect(w.findAll('.playlist-detail__remove').length).toBe(REVEAL_AT_768);
+    const fetched = mediaIds(client);
+    expect(fetched.length).toBe(firstCount + 1);
+    expect(fetched[fetched.length - 1]).toBe('n84');
+    w.unmount();
+  });
+});

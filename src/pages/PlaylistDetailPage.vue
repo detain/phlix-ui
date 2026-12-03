@@ -14,7 +14,11 @@
  * routes). This page therefore resolves each row through
  * `GET /api/v1/media/{id}` with bounded concurrency, riding the shared
  * `useMediaItemCache` SWR singleton so revisits and browse→detail hops cost
- * zero requests. A row whose detail fetch fails still renders from its raw
+ * zero requests. Since phlix-ui-pages-008 that resolution (and the DOM) is
+ * bounded to a scroll-revealed WINDOW of the list, not the whole list: a
+ * 10,000-row playlist no longer mounts 10,000 cards or issues 10,000 GETs on
+ * open — the window grows as the curator scrolls, and rows outside it stay
+ * three-field raw tiles until revealed. A row whose detail fetch fails still renders from its raw
  * `{id, name, type}` (poster-less tile) — an item vanished from the library
  * between list and detail fetch, so the remove affordance stays reachable.
  *
@@ -54,6 +58,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import Icon from '../components/Icon.vue';
 import { mapLimit, useGridSelection } from '../composables/useGridSelection';
 import BulkActionBar from '../components/ui/BulkActionBar.vue';
+import { computeWindow } from '../components/virtual-grid';
 
 const { t } = useMessages();
 const props = defineProps<{
@@ -176,7 +181,20 @@ async function bulkRemove(): Promise<void> {
     selectionBusy.value = false;
   }
   if (removedOk.size > 0) {
-    items.value = items.value.filter((tile) => !removedOk.has(tile.id));
+    const frontierBefore = enrichedTo;
+    let droppedBelowFrontier = 0;
+    items.value = items.value.filter((tile, idx) => {
+      if (!removedOk.has(tile.id)) return true;
+      if (idx < frontierBefore) droppedBelowFrontier += 1;
+      return false;
+    });
+    // Frontier law (phlix-ui-pages-008): every removed row below the claimed
+    // watermark drags one never-claimed row INTO the claimed band, where the
+    // old pass could never reach it. Retract the watermark by that count and
+    // run the pass — already-fetched survivors re-enter as fresh cache hits
+    // (zero GETs), the shifted-in tail row gets the detail it was owed.
+    enrichedTo = frontierBefore - droppedBelowFrontier;
+    if (droppedBelowFrontier > 0) void ensureWindowEnriched(getClient(), loadGen);
     toasts.success(t('bulk.removedCount', { count: removedOk.size, total: String(removedOk.size) }));
   }
   if (failed > 0) toasts.error(t('bulk.failedCount', { count: failed, total: String(failed) }));
@@ -290,9 +308,127 @@ function cardItemFor(tile: PlaylistTile): MediaItem {
   };
 }
 
+/* ── Scroll-revealed window (phlix-ui-pages-008, high) ──────────────────────
+ * The page used to render EVERY row of a playlist that the server allows up
+ * to 10,000 rows long, AND to fan out one `GET /api/v1/media/{id}` per row on
+ * open. Both are now bounded to a window that grows with scrolling — the
+ * plan's "slice to a visible window + show-more", with scroll as the
+ * show-more so no extra chrome or copy enters the surface.
+ *
+ * The window reuses the estate's one pure windowing helper, `computeWindow`
+ * (MediaGrid and the pages-30 strip consume the same arithmetic), fed with
+ * FIXED conservative geometry rather than measurement: these cells are page
+ * CSS (`auto-fill minmax(150px, 1fr)`), the same reason jsdom can never see
+ * MediaGrid virtualize (a zero-width container degrades it to render-all,
+ * which is exactly the shape this finding is about). 12 columns is about the
+ * widest auto-fill the 1400px shell produces at the 150px minimum, and 250px
+ * UNDER-states a poster row (min-width card ≈ 225px poster + caption + gap),
+ * so the two errors cancel in the safe direction: the window over-reveals
+ * rows rather than showing a blank band, and the DOM stays bounded by scroll
+ * depth no matter the constants. Overscan front-runs the scroll by two rows.
+ *
+ * The window is TOP-ANCHORED and monotonic per load (`windowCap` never
+ * shrinks while the list stands): the curator's order starts at row 0,
+ * scrolling back is free, and skipping bands out of the front (a sliding
+ * window) would strand `playPlaylist`'s first tile, shift the selection
+ * range-anchor indices, and need pad-top spacers this page's grid CSS does
+ * not have. Raw tiles for ALL rows still exist after one list GET — they are
+ * three-field objects; only mounted DOM and detail fan-out are windowed.
+ */
+const WINDOW_COLUMNS = 12;
+const WINDOW_ROW_HEIGHT = 250;
+const WINDOW_OVERSCAN_ROWS = 2;
+
+/** Exclusive upper index of the revealed window (render slice length AND the
+ *  enrichment frontier). Reset by `load()`; grows on scroll/resize. */
+const windowCap = ref(0);
+/** Rows claimed by an enrichment pass for the CURRENT load generation
+ *  (landed, cache-hit, failed, or superseded — one claim per row per load).
+ *  A plain let: never rendered, only read when scheduling the next pass. */
+let enrichedTo = 0;
+let windowScrollTop = 0;
+let windowViewportHeight = 0;
+
+function measureWindowViewport(): void {
+  windowViewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+  windowScrollTop = typeof window !== 'undefined' ? window.scrollY : 0;
+}
+
+/** The revealed end for the CURRENT scroll position and list length. */
+function computeRevealEnd(): number {
+  return computeWindow({
+    scrollTop: windowScrollTop,
+    viewportHeight: windowViewportHeight,
+    rowHeight: WINDOW_ROW_HEIGHT,
+    columns: WINDOW_COLUMNS,
+    itemCount: items.value.length,
+    overscan: WINDOW_OVERSCAN_ROWS,
+  }).endIndex;
+}
+
+/**
+ * Fetch details for the window rows claimed since the last pass. The slice is
+ * CLAIMED (`enrichedTo` moved) BEFORE the first await, so overlapping grow
+ * ticks — a scroll landing while the load pass is still in flight — can never
+ * enqueue a row twice; the cache short-circuit keeps a re-claim after a splice
+ * (below) at most one extra cache read. Supersede law unchanged
+ * (S-ui-pages-01/12): every response is gated on `myGen`, so a late arrival
+ * from a dead generation writes nothing.
+ */
+async function ensureWindowEnriched(client: ApiClient, myGen: number): Promise<void> {
+  const to = windowCap.value;
+  const from = Math.min(enrichedTo, to);
+  if (from >= to) return;
+  enrichedTo = to;
+  await mapLimit(items.value.slice(from, to), DETAIL_CONCURRENCY, async (tile) => {
+    if (myGen !== loadGen) return;
+    const entry = getMediaItemCacheEntry(tile.id);
+    if (entry && isMediaItemCacheFresh(entry)) {
+      replaceItem(tile.id, entry.item);
+      userItemData.hydrate(entry.item);
+      return;
+    }
+    try {
+      const res = await client.get<{ item: MediaItem }>(
+        `/api/v1/media/${encodeURIComponent(tile.id)}`,
+      );
+      if (myGen !== loadGen) return;
+      cacheMediaItem(tile.id, res.item);
+      replaceItem(tile.id, res.item);
+      userItemData.hydrate(res.item);
+    } catch {
+      /* raw tile stands — see header truth note */
+    }
+  });
+}
+
+/** Grow the reveal window to the current scroll position and enrich the
+ *  newly revealed rows (no-op when nothing new is revealed). */
+function growWindow(): void {
+  const end = computeRevealEnd();
+  if (end > windowCap.value) {
+    windowCap.value = end;
+    void ensureWindowEnriched(getClient(), loadGen);
+  }
+}
+
+function onWindowScroll(): void {
+  windowScrollTop = typeof window !== 'undefined' ? window.scrollY : 0;
+  growWindow();
+}
+
+function onWindowResize(): void {
+  measureWindowViewport();
+  growWindow();
+}
+
 /** One template row per tile: the state tile plus its card-facing adapter.
- *  A computed keeps card identity stable across `removingIds` churn. */
-const grid = computed(() => items.value.map((tile) => ({ tile, card: cardItemFor(tile) })));
+ *  A computed keeps card identity stable across `removingIds` churn.
+ *  phlix-ui-pages-008: only the revealed window mounts — the slice, not the
+ *  list, is the DOM bound; raw tiles for every row exist well before this. */
+const grid = computed(() =>
+  items.value.slice(0, windowCap.value).map((tile) => ({ tile, card: cardItemFor(tile) })),
+);
 
 /** S-ui-pages-12 / phlix-ui-pages-040: profile-scope generation. An epoch
  *  reload (or rapid id change) supersedes the previous load; every write in
@@ -307,36 +443,25 @@ async function load(): Promise<void> {
   const myGen = ++loadGen;
   loading.value = true;
   error.value = null;
+  windowCap.value = 0;
+  enrichedTo = 0;
   try {
     const client = getClient();
     const detail = await client.getPlaylist(id);
     if (myGen !== loadGen) return;
     collection.value = detail.collection;
     // Paint names immediately from the raw rows; posters/years fill in as the
-    // bounded detail fetches land.
+    // bounded detail fetches land — for the revealed window only
+    // (phlix-ui-pages-008; rows beyond it stay cheap raw tiles).
     items.value = detail.items.map(rawTileFromRow);
     loading.value = false;
 
-    await mapLimit(detail.items, DETAIL_CONCURRENCY, async (row) => {
-      if (myGen !== loadGen) return;
-      const entry = getMediaItemCacheEntry(row.id);
-      if (entry && isMediaItemCacheFresh(entry)) {
-        replaceItem(row.id, entry.item);
-        userItemData.hydrate(entry.item);
-        return;
-      }
-      try {
-        const res = await client.get<{ item: MediaItem }>(
-          `/api/v1/media/${encodeURIComponent(row.id)}`,
-        );
-        if (myGen !== loadGen) return;
-        cacheMediaItem(row.id, res.item);
-        replaceItem(row.id, res.item);
-        userItemData.hydrate(res.item);
-      } catch {
-        /* raw tile stands — see header truth note */
-      }
-    });
+    // Re-read scroll position: navigating into this page can land mid-document
+    // (or restore a saved position), and the window must cover what the user
+    // can actually see at that moment, not just the top band.
+    windowScrollTop = typeof window !== 'undefined' ? window.scrollY : 0;
+    windowCap.value = computeRevealEnd();
+    await ensureWindowEnriched(client, myGen);
   } catch (e) {
     if (myGen === loadGen && loading.value) {
       error.value = errMessage(e, t('playlist.loadError'));
@@ -441,6 +566,13 @@ async function removeItem(item: PlaylistTile): Promise<void> {
     await getClient().removeFromPlaylist(playlist.id, item.id);
     const index = items.value.findIndex((i) => i.id === item.id);
     items.value = items.value.filter((i) => i.id !== item.id);
+    // Frontier shift (phlix-ui-pages-008): a removal inside the claimed band
+    // drags one never-claimed row into it — retract, then let the pass
+    // re-enter the shifted rows (fresh-cache hits cost zero GETs).
+    if (index >= 0 && index < enrichedTo) {
+      enrichedTo -= 1;
+      void ensureWindowEnriched(getClient(), loadGen);
+    }
     // UI-56: single-item removal is one tap with no confirm dialog; the toast
     // carries an Undo that re-adds through the same add path (addToPlaylist)
     // and puts the tile back at its old position.
@@ -461,8 +593,13 @@ async function undoRemove(playlistId: string, item: PlaylistTile, index: number)
     await getClient().addToPlaylist(playlistId, item.id);
     if (collection.value?.id !== playlistId || items.value.some((i) => i.id === item.id)) return;
     const next = items.value.slice();
-    next.splice(Math.min(Math.max(index, 0), next.length), 0, item);
+    const at = Math.min(Math.max(index, 0), next.length);
+    next.splice(at, 0, item);
     items.value = next;
+    // Mirror of the removal-side frontier shift (phlix-ui-pages-008): the
+    // re-inserted tile object arrives already enriched, so it re-claims its
+    // band slot with no pass needed — rows above it were never de-claimed.
+    if (at < enrichedTo) enrichedTo += 1;
   } catch (e) {
     toasts.error(t('playlist.restoreFailed'), { message: errMessage(e) });
   }
@@ -491,13 +628,21 @@ watch(playlistId, () => void load());
 // new token. The S-ui-pages-11 module watcher already cleared the shared
 // media-item cache on the same bump, so nothing new-profile is skipped.
 watch(() => profiles.epoch, () => void load());
-onMounted(() => void load());
+onMounted(() => {
+  measureWindowViewport();
+  window.addEventListener('scroll', onWindowScroll, { passive: true });
+  window.addEventListener('resize', onWindowResize);
+  void load();
+});
 // S-ui-pages-01 / phlix-ui-pages-005 — leaving the page mid-load supersedes the
 // in-flight detail fetch AND its bounded enrichment fan-out: the generation
-// checks in load() make every late arrival (state writes and per-item cache /
-// tile patches alike) write nothing.
+// checks in load()/ensureWindowEnriched make every late arrival (state writes
+// and per-item cache / tile patches alike) write nothing. The window listeners
+// die with the page, so a background scroll can never grow a dead instance.
 onBeforeUnmount(() => {
   loadGen += 1;
+  window.removeEventListener('scroll', onWindowScroll);
+  window.removeEventListener('resize', onWindowResize);
 });
 </script>
 
