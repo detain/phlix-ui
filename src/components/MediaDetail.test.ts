@@ -54,15 +54,22 @@ beforeEach(() => {
  * SFC-source CSS assertions (S18/S19).
  *
  * S18's and S19's acceptance criteria were both written as a MANUAL per-theme
- * visual check. That is not executable here: `npm run test:visual` is not part of
- * the deterministic gate, and vitest runs with `css` disabled (see
- * vite.config.ts), so a scoped `<style>` block is NEVER injected into jsdom —
+ * visual check. That deferral now has a gate to point at: the `visual` job in
+ * `.github/workflows/ui-ci.yml` is LIVE on push/PR (promoted by S-ui-once-05,
+ * 2026-11-29) and compares this surface against the committed baselines
+ * `e2e/__screenshots__/desktop/media-detail-nocturne-linux.png`,
+ * `…/media-detail-daylight-linux.png`, `…/media-detail-midnight-linux.png`
+ * (and the `mobile/` triple). What the promotion did NOT do is make raster
+ * checks part of the deterministic static/test legs — the visual job stays its
+ * own leg by design (playwright.config.ts), and vitest runs with `css` disabled
+ * (see vite.config.ts), so a scoped `<style>` block is NEVER injected into
+ * jsdom —
  * `getComputedStyle('.media-detail__title').textShadow` reads '' for every rule
- * below no matter what the SFC says. Asserting on the SFC source is therefore the
- * only executable proof available, and it is what pins the CSS half of both
- * steps: before these, deleting the whole `.media-detail__ambient-scrim` rule or
- * every hero `text-shadow` failed NO test (the DOM-level S19 tests only check
- * that the scrim ELEMENT renders).
+ * below no matter what the SFC says. Asserting on the SFC source is therefore
+ * the deterministic-gate proof this suite can execute, and it is what pins the
+ * CSS half of both steps: before these, deleting the whole
+ * `.media-detail__ambient-scrim` rule or every hero `text-shadow` failed NO
+ * test (the DOM-level S19 tests only check that the scrim ELEMENT renders).
  *
  * `topLevelCss()` strips comments and every at-rule block, so a declaration that
  * exists only inside `@media (...)` can never satisfy an assertion about the

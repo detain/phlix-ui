@@ -415,8 +415,14 @@ describe('MediaRow — arrow wrapper CSS contract, built stylesheet (S221)', () 
  * single mistaken premise is the whole of S222.
  *
  * Placement is behaviourally load-bearing, measured in real headless Chromium
- * against this same `dist/style.css` (bundled playwright build; `test:visual`
- * never run) — a probe positioned 30px outside `.media-row`'s left edge is NOT
+ * against this same `dist/style.css` (bundled playwright build). The manual
+ * probe predates the visual gate's promotion: `npm run test:visual` is now its
+ * own LIVE `visual` job on push/PR (S-ui-once-05), and this rail renders inside
+ * the committed baselines — `e2e/__screenshots__/desktop/browse-nocturne-linux.png`
+ * and its daylight/midnight siblings, plus the mobile/ triple (BrowseHarness and
+ * ShellHarness both mount the real `MediaRow`). The static capture pins the
+ * layout; the halo probe itself stays a one-off measurement. A probe positioned
+ * 30px outside `.media-row`'s left edge is NOT
  * painted with `content-visibility: auto` and IS painted without it. So the
  * property decides whether the arrows' halo survives, and moving it to the rail
  * would silently move that clip edge.

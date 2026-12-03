@@ -10,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import MusicLibraryPage from './MusicLibraryPage.vue';
 import { isRoute, searchOf } from '../test/route-match';
+import { readBuiltCss, scopedRuleBodies, builtCssSelectorTokens } from '../test/builtCss';
 import MusicPager from '../components/MusicPager.vue';
 
 // ---------------------------------------------------------------------------
@@ -1571,8 +1572,14 @@ describe('MusicLibraryPage', () => {
 
     it('mounts each pager as a SIBLING of the grid it controls, never inside it', async () => {
       // The structural half of the geometry change, which IS assertable in jsdom (the
-      // 20px gap itself is not — see the GEOMETRY RECORD comment in the SFC and the
-      // note in the worklog: `test:visual` is banned here, so spacing has no gate).
+      // 20px gap itself is not — the SFC's GEOMETRY RECORD comment owns the spacing
+      // arithmetic). `test:visual` is NO LONGER banned: its `visual` job went LIVE on
+      // push/PR with S-ui-once-05, and the committed baselines under
+      // e2e/__screenshots__/ cover gallery-, browse-, media-detail-, player-,
+      // quality-menu-, auth-, settings- and shell-* per theme/project — none of them
+      // the music library, so this spacing has no raster gate. It now has a
+      // built-stylesheet gate instead: see the S-ui-once-33 pins at the foot of this
+      // file.
       // `aria-controls` pointing at its own ANCESTOR is meaningless to AT, so this is
       // the pin that stops someone re-nesting the pager back into the grid.
       const server = stubMusicServer(prodLibrary());
@@ -1819,5 +1826,42 @@ describe('MusicLibraryPage', () => {
       ).toBe(false);
       wrapper.unmount();
     });
+  });
+});
+
+/**
+ * S-ui-once-33 — the GEOMETRY RECORD's spacing arithmetic, pinned against the
+ * BUILT stylesheet (the MediaRow S222 pattern, extended to this case).
+ *
+ * The record in `MusicLibraryPage.vue` states the deliberate sibling spacing in
+ * declarations, not pixels: the grid keeps `gap: var(--space-5, 20px)` and
+ * `.music-pager`'s own `margin-top: var(--space-6, 24px)` is the ONLY page gap
+ * below the grid — there is deliberately no page-level `margin-top` override
+ * that would fight the component at equal specificity. The visual gate is live
+ * (S-ui-once-05) but baselines no music-library surface, so these three
+ * assertions are what stand between that record and a silent 44px regression —
+ * checked against the shipped bytes, per the S232 lesson that a source-level
+ * regex survives minification changes it should not.
+ */
+describe('MusicLibraryPage — pager spacing, built stylesheet (S-ui-once-33)', () => {
+  const css = readBuiltCss('style.css');
+  const bodies = (sel: string) => scopedRuleBodies(css, sel).join(';');
+
+  it('keeps the 20px grid gap in the shipped sheet', () => {
+    expect(bodies('.music-page__grid')).toMatch(/gap:\s*var\(--space-5,\s*20px\)/);
+  });
+
+  it('keeps the pager-owned 24px margin-top as the sole page gap', () => {
+    expect(bodies('.music-pager')).toMatch(/margin-top:\s*var\(--space-6,\s*24px\)/);
+  });
+
+  it('carries NO page-scoped override pairing the grid with the pager', () => {
+    // The record forbids a compound `.music-page__grid .music-pager` rule (it
+    // would add the collapsed 20px back, or win a specificity fight by
+    // stylesheet order). Walk every selector token, at any at-rule depth.
+    const paired = builtCssSelectorTokens(css).filter(
+      (t) => t.includes('.music-page__grid') && t.includes('.music-pager'),
+    );
+    expect(paired).toEqual([]);
   });
 });

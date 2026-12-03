@@ -24,9 +24,16 @@
  *      lesson: a minifier can delete correct source CSS and every source-level
  *      regex stays green).
  *
- * The pixel result was verified by hand in headless Chromium (the repo's
- * `test:visual` gate is banned), rendering the real `MediaCard` at a 160px rail
- * width against the real `dist/style.css` + `@phlix/tokens`. A/B, same harness:
+ * The pixel result was verified by hand in headless Chromium — a deferral that
+ * has since gained a live gate: the repo's `visual` job is LIVE on push/PR
+ * (promoted by S-ui-once-05, 2026-11-29), and the tooltip primitive rides into
+ * the committed baselines `e2e/__screenshots__/desktop/gallery-nocturne-linux.png`
+ * (plus the daylight/midnight and mobile/ gallery set) via the Gallery's
+ * "Overlays & Tooltip" section. No baseline force-opens a tip, so the CLIPPED
+ * hover geometry above stays pinned by items 1 and 2, not by raster. The hand
+ * measurement that produced this record rendered the real `MediaCard` at a
+ * 160px rail width against the real `dist/style.css` + `@phlix/tokens`.
+ * A/B, same harness:
  *
  *   BEFORE  Play                    tip  50.4px   1.2px past the poster's LEFT edge
  *           Remove from favorites   tip 159.7px  51.9px past the RIGHT edge
