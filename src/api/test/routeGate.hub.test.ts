@@ -22,6 +22,15 @@
  * When a contracts-side hub manifest export ships, swap the vendor out and
  * drop the walker — the drives below are transport-agnostic.
  *
+ * S-ui-admin-32 (phlix-ui-admin-056) extends the same walk to the HUB-ADDRESSED
+ * ADMIN surface: `AdminUsersApi`'s relay bandwidth trio (S41/S42/S43, hub-only
+ * per the module docblock) and `AdminHubDashboardApi`'s summary + activity pair
+ * (activity is SHARED — it stays registered server-side and gates there too).
+ * These calls used to be enumerated only as UNSERVED in `routeGate.admin.test.ts`
+ * because no hub manifest was vendored; the vendored bytes above already carry
+ * every one of their tuples, so the documented blind spot is executable
+ * hub-gate coverage now.
+ *
  * Extraction law (why the pins can be trusted): the vendored bytes are
  * immutable (md5), the walker is deterministic, so `130 tuples / 104 distinct
  * paths` is a property OF THE PINNED BYTES. Refreshing the vendor means
@@ -43,6 +52,8 @@ import { MemoryTokenStore } from './memoryTokenStore';
 import { InviteLinksApi, LibrariesApi, ServersApi } from '../invite-links';
 import { McpTokensApi } from '../mcp-tokens';
 import { claimServer } from '../claimServer';
+import { AdminUsersApi } from '../admin/users';
+import { AdminHubDashboardApi } from '../admin/hubDashboard';
 import { driveGated, expectGateClean, isRegisteredRoute, makeRouteGateServer, type RouteGateServer } from './routeGateServer';
 
 const BASE = 'https://hub.example.test';
@@ -212,6 +223,88 @@ describe('hub route gate — the three modules drive clean (M-UI-24)', () => {
             }),
         );
         await expect(api.list()).rejects.toThrow();
+        expect(gated.requests.some((r) => r.status === 404)).toBe(true);
+    });
+});
+
+describe('hub route gate — hub-addressed admin surface (S-ui-admin-32 / phlix-ui-admin-056)', () => {
+    /**
+     * The five hub-registered urls minted by the two mixed-surface admin
+     * modules: `AdminUsersApi`'s relay bandwidth trio (hub-only, S41/S42/S43)
+     * and `AdminHubDashboardApi`'s summary + activity pair. `activity` is the
+     * shared surface — it is ALSO a registered server route and keeps gating
+     * in `routeGate.admin.test.ts`; the other four are hub-only and were
+     * pinned as UNSERVED there until this gate covered them.
+     */
+    const ADMIN_SURFACE: ReadonlyArray<readonly [string, string]> = [
+        ['GET', '/api/v1/admin/users/{id}/bandwidth'],
+        ['PUT', '/api/v1/admin/users/{id}/throttle'],
+        ['PUT', '/api/v1/admin/users/{id}/quota'],
+        ['GET', '/api/v1/admin/dashboard/summary'],
+        ['GET', '/api/v1/admin/dashboard/activity'],
+    ];
+
+    /** The four hub-only members of {@link ADMIN_SURFACE} (activity is shared). */
+    const ADMIN_SURFACE_HUB_ONLY = ADMIN_SURFACE.filter(
+        ([method, template]) => !(method === 'GET' && template === '/api/v1/admin/dashboard/activity'),
+    );
+
+    /** Property of the pinned vendor: every admin url the two modules emit is registered hub-side. */
+    it('every hub-addressed admin url is registered on the hub contract', () => {
+        for (const [method, template] of ADMIN_SURFACE) {
+            expect(hubKey(method, template), `hub spec: ${method} ${template}`).toBe(true);
+        }
+    });
+
+    it('…and the hub-only four are NOT server routes; activity stays shared (the partition law)', () => {
+        for (const [method, template] of ADMIN_SURFACE_HUB_ONLY) {
+            expect(isRegisteredRoute(method, template), `server manifest: ${method} ${template}`).toBe(false);
+        }
+        expect(isRegisteredRoute('GET', '/api/v1/admin/dashboard/activity')).toBe(true);
+    });
+
+    const ADMIN_EXPECTED: ReadonlyArray<string> = [
+        'GET /api/v1/admin/dashboard/activity',
+        'GET /api/v1/admin/dashboard/summary',
+        'GET /api/v1/admin/users/{id}/bandwidth',
+        'PUT /api/v1/admin/users/{id}/quota',
+        'PUT /api/v1/admin/users/{id}/throttle',
+    ];
+
+    it('issues 5 distinct urls, every one a registered hub route', async () => {
+        const server = makeRouteGateServer(BASE, { routes: HUB_ROUTES });
+        const client = new ApiClient({
+            baseUrl: BASE,
+            fetchImpl: server.fetch,
+            tokenStore: new MemoryTokenStore({ access: 'access-token', refresh: 'refresh-token' }),
+        });
+        const users = new AdminUsersApi(client);
+        const dashboard = new AdminHubDashboardApi(client);
+
+        await driveGated(server, 'AdminUsersApi.getBandwidth', () => users.getBandwidth(42));
+        await driveGated(server, 'AdminUsersApi.setThrottle', () => users.setThrottle(42, 3000000));
+        await driveGated(server, 'AdminUsersApi.setQuota', () =>
+            users.setQuota(42, { quota_bytes_in: 1073741824, quota_bytes_out: 536870912, max_concurrent_streams: 2 }),
+        );
+        await driveGated(server, 'AdminHubDashboardApi.getSummary', () => dashboard.getSummary());
+        await driveGated(server, 'AdminHubDashboardApi.getRecentActivity', () => dashboard.getRecentActivity(20));
+
+        expectGateClean(server, ADMIN_EXPECTED, 5);
+    });
+
+    it('a hub-side 404 control fires on the admin trio (omit bandwidth from the hub tuple set)', async () => {
+        const gated = makeRouteGateServer(BASE, {
+            routes: HUB_ROUTES,
+            omit: ['GET /api/v1/admin/users/{id}/bandwidth'],
+        });
+        const api = new AdminUsersApi(
+            new ApiClient({
+                baseUrl: BASE,
+                fetchImpl: gated.fetch,
+                tokenStore: new MemoryTokenStore({ access: 'access-token', refresh: 'refresh-token' }),
+            }),
+        );
+        await expect(api.getBandwidth(42)).rejects.toThrow();
         expect(gated.requests.some((r) => r.status === 404)).toBe(true);
     });
 });

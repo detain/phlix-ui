@@ -10,14 +10,15 @@
  * URL-by-URL:
  * - `users.ts` — the CRUD surface is server-addressed; the relay bandwidth
  *   trio (`GET …/{id}/bandwidth`, `PUT …/{id}/throttle`, `PUT …/{id}/quota`)
- *   is hub-only by the module's own docblock (S41/S42/S43) and is asserted in
- *   the hub partition.
+ *   is hub-only by the module's own docblock (S41/S42/S43) and is gated in
+ *   the hub partition (`routeGate.hub.test.ts`, S-ui-admin-32).
  * - `servers.ts` — `GET /api/v1/servers` is server-registered; the fleet
  *   detail `GET /api/v1/servers/{id}` joined the server surface at contracts
  *   regen #36 (the server answers ONLY its own id — xrepo__server-ui cure) and
  *   is gated with the list below.
  * - `hubDashboard.ts` — the hub app's dashboard page: `activity` is a shared
- *   server route, `summary` is hub-only.
+ *   server route (gated on both contracts), `summary` is hub-only (gated in
+ *   `routeGate.hub.test.ts`).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -232,7 +233,7 @@ describe('route gate — admin/hubDashboard.ts (server-addressed half)', () => {
         const api = new AdminHubDashboardApi(makeClient(server));
         await driveGated(server, 'getRecentActivity', () => api.getRecentActivity(20));
         expectGateClean(server, ['GET /api/v1/admin/dashboard/activity'], 1);
-        // getSummary's URL is hub-only — enumerated in the unserved partition.
+        // getSummary's URL is hub-only — gated in routeGate.hub.test.ts.
         expect(isRegisteredRoute('GET', '/api/v1/admin/dashboard/summary')).toBe(false);
     });
 });
@@ -757,37 +758,28 @@ describe('route gate — admin/webhooks.ts (AdminWebhooksApi)', () => {
     });
 });
 
-// ── hub-addressed + known-unserved admin surfaces — enumerated, W18 ───────────
+// ── server-addressed but known-unserved admin surfaces — enumerated, W18 ─────
 
-describe('route gate — hub-addressed + unserved admin URLs (enumerated; W18 follow-up)', () => {
+describe('route gate — unserved server admin URLs (enumerated; W18 follow-up)', () => {
     /**
-     * URLs minted by admin modules that the phlix-server does NOT serve, in two
-     * flavours:
+     * URLs minted by admin modules that the phlix-server addresses but does NOT
+     * register: `transcoding.ts` `setPreferredAccelerator` PUTs a route the
+     * server never registered (no setter exists server-side), and
+     * `webhooks.ts`'s `AdminWebhookLogsApi` targets delivery-log routes the
+     * server does not implement (documented in `src/pages/admin/helpLinks.ts`:
+     * the page is routed by nothing and all three calls hit unimplemented
+     * endpoints). Both are pinned here so the S280 defect stays enumerated and
+     * loud — the moment the server gains the routes, these assertions red and
+     * the methods move into the gated set above.
      *
-     * 1. HUB-addressed — the HUB's HTTP surface, not the media server's:
-     *    `users.ts` relay bandwidth trio (hub-only per the module docblock,
-     *    S41/S42/S43), `hubDashboard.ts` summary. (`servers.ts` fleet detail
-     *    lived here until the regen #36 manifest registered
-     *    `GET /api/v1/servers/{id}` server-side (xrepo__server-ui: the server
-     *    answers ONLY its own id) — the W18 law fired exactly as written and
-     *    the method moved into the gated set above.)
-     *    Their gate is the HUB's route contract, a named W18 follow-up.
-     * 2. Server-addressed but UNREGISTERED — `transcoding.ts`
-     *    `setPreferredAccelerator` PUTs a route the server never registered (no
-     *    setter exists server-side), and `webhooks.ts`'s `AdminWebhookLogsApi`
-     *    targets delivery-log routes the server does not implement (documented
-     *    in `src/pages/admin/helpLinks.ts`: the page is routed by nothing and
-     *    all three calls hit unimplemented endpoints). Both are pinned here so
-     *    the S280 defect stays enumerated and loud — the moment the server
-     *    gains the routes, these assertions red and the methods move into the
-     *    gated set above.
+     * The former HUB-addressed flavour of this list — `users.ts` relay
+     * bandwidth trio (S41/S42/S43) and `hubDashboard.ts` summary — is no
+     * longer documented-blind: the hub's route contract is vendored and the
+     * tuples are gated executably in `routeGate.hub.test.ts` (S-ui-admin-32,
+     * closing the named W18 follow-up). `hubDashboard.ts` activity is the
+     * shared surface and gates on both contracts.
      */
     const UNSERVED_URLS: ReadonlyArray<string> = [
-        // hub-addressed
-        'GET /api/v1/admin/users/{id}/bandwidth',
-        'PUT /api/v1/admin/users/{id}/throttle',
-        'PUT /api/v1/admin/users/{id}/quota',
-        'GET /api/v1/admin/dashboard/summary',
         // server-addressed but unregistered (W18: server gains the routes)
         'PUT /api/v1/admin/transcoding/accelerators',
         'GET /api/v1/admin/webhooks/logs',
