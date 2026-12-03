@@ -537,9 +537,11 @@ A code's domain is its dotted path up to the final segment; the 129 dotted names
 37 distinct domains); clients localize
 code→message and the server's English `error` text is debug fallback only. This
 file is that localization layer: one flat `Record<ErrorCode, string>` per locale
-(`en` + the six locale tags), plus `ERROR_TITLES` (the three Browse EmptyState
-codes that render as a headline + body) and `GENERIC_ERROR_MESSAGE` (the
-nothing-matched label).
+(`en` + the six locale tags) — the seven catalogs live as leaf modules under
+`src/i18n/locales/error-catalogs/` (phlix-ui-shell-026), the English one imported
+eagerly and the six translated ones riding a loader seam — plus `ERROR_TITLES`
+(the three Browse EmptyState codes that render as a headline + body) and
+`GENERIC_ERROR_MESSAGE` (the nothing-matched label).
 
 It is a **separate map**, not `errors.*` keys folded into `DEFAULT_MESSAGES`,
 for two reasons: (1) every locale bundle is `satisfies PhlixMessages` with exact
@@ -558,10 +560,34 @@ import { errorCodeMessage, errorCodeTitle } from '@phlix/ui';
 // registry code → locale sentence → en → caller fallback → generic. Never throws:
 // unknown/empty/non-string codes degrade, they do not crash.
 errorCodeMessage('auth.required');                          // en catalog hit
-errorCodeMessage('unauthorized', 'es', serverText);         // es hit; serverText ignored
+errorCodeMessage('unauthorized', 'es', serverText);         // es hit once primed (below); serverText ignored
 errorCodeMessage('some.future.code', 'fr', serverText);     // unregistered → serverText
 errorCodeMessage(null, 'ja');                               // → GENERIC_ERROR_MESSAGE.ja
 ```
+
+**Error-catalog loader seam** (phlix-ui-shell-026, the error-copy twin of
+`loadLocaleMessages`): the six translated catalogs are not in the static entry
+graph — each `ERROR_CATALOG_LOADERS` entry is a dynamic `import()` Vite cuts
+into its own chunk. Until a locale is primed, its `ERROR_MESSAGES` view and
+`errorCodeMessage(code, tag)` synchronously resolve **English** (the eager
+degradation floor); titles and the generic label stay locale-complete. Prime
+alongside the message bundle at boot:
+
+```ts
+import { createPhlixApp, loadLocaleMessages, loadErrorCatalog } from '@phlix/ui';
+
+const [messages] = await Promise.all([loadLocaleMessages('ja'), loadErrorCatalog('ja')]);
+createPhlixApp({ /* … */ locale: 'ja', messages });
+```
+
+| Export | Purpose |
+| --- | --- |
+| `loadErrorCatalog(code)` | Prime one error catalog by tag; `'en'` resolves synchronously (eager floor); memoised promise, identical repeats share one catalog; unknown tag throws `RangeError` synchronously; failures evict so a dropped chunk stays retryable. |
+| `ERROR_CATALOG_LOADERS` | `Record<PhlixLocaleCode, ErrorCatalogLoader>` tag→loader registry (each loader is its own dynamic chunk). |
+| `ERROR_CATALOG_CODES` | `readonly PhlixErrorLocale[]` — all seven tags, English first. |
+| `isErrorCatalogLoaded(tag)` | Has the tag's catalog been primed? (`'en'` is always true.) |
+| `isPhlixErrorLocaleCode(tag)` | Runtime membership for all seven error-locale tags (own keys only). |
+| `ErrorCatalogLoader` | `() => Promise<PhlixErrorCatalog>` — the loader signature. |
 
 The active locale arrives config-time, like `messages`: `PhlixAppConfig.locale?:
 PhlixErrorLocale`. Wired consumers today: `LoginForm` (banner + toast resolve

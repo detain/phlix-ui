@@ -5,10 +5,16 @@
  * @license MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { searchErrorCode, searchErrorInfo } from './searchErrors';
 import { ApiError } from '../api/errors';
-import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
+import { ERROR_MESSAGES, ERROR_TITLES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectations below read the `es`/`ja`
+// error catalogs through the loader seam — prime them before any test runs.
+beforeAll(async () => {
+  await Promise.all(['es', 'ja'].map((tag) => loadErrorCatalog(tag)));
+});
 import { wireErrorLine } from '../utils/wireErrors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 

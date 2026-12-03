@@ -18,7 +18,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DE_MESSAGES } from './locales/de';
-import { ERROR_MESSAGES, ERROR_TITLES, GENERIC_ERROR_MESSAGE } from './errors';
+import { ERROR_TITLES, GENERIC_ERROR_MESSAGE } from './errors';
+import { DE_ERROR_CATALOG } from './locales/error-catalogs/de';
 
 /** Capitalized Sie-family address words (pronoun + possessive declensions). */
 const SIE_FORM = /\b(Sie|Ihr|Ihre|Ihren|Ihrem|Ihres|Ihnen)\b/;
@@ -39,8 +40,8 @@ describe('German catalogs speak one register (Du) end to end', () => {
     expect(sieFormPaths(DE_MESSAGES)).toEqual([]);
   });
 
-  it('the DE error catalog (errors.ts) carries zero formal Sie-address', () => {
-    expect(sieFormPaths(ERROR_MESSAGES.de)).toEqual([]);
+  it('the DE error catalog (locales/error-catalogs/de.ts) carries zero formal Sie-address', () => {
+    expect(sieFormPaths(DE_ERROR_CATALOG)).toEqual([]);
   });
 
   it('the DE error TITLES and the DE generic fallback carry zero formal Sie-address', () => {

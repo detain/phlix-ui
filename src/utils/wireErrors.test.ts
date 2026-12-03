@@ -11,9 +11,15 @@
  * @license MIT
  */
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, NetworkError, TimeoutError } from '../api/errors';
-import { ERROR_MESSAGES } from '../i18n/errors';
+import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectations below read the `de` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['de'].map((tag) => loadErrorCatalog(tag)));
+});
 import { wireErrorCode, wireErrorInfo, wireErrorLine } from './wireErrors';
 
 /** A catalog code WITH an EmptyState title (Browse/Search card arm). */

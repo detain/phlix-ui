@@ -340,6 +340,6 @@ export { DEFAULT_MESSAGES, createTranslator, mergeMessages } from './i18n/messag
 export type { PhlixMessages, PhlixMessagesConfig, MessageGroup, MessageKey, TranslateParams, Translate, } from './i18n/messages';
 export { LOCALE_LOADERS, LOCALE_CODES, isPhlixLocaleCode, loadLocaleMessages, } from './i18n/locales';
 export type { PhlixLocaleCode, LocaleLoader } from './i18n/locales';
-export { ERROR_MESSAGES, ERROR_TITLES, GENERIC_ERROR_MESSAGE, errorCodeMessage, errorCodeTitle, isRegisteredErrorCode, } from './i18n/errors';
-export type { PhlixErrorLocale, PhlixErrorCatalog } from './i18n/errors';
+export { ERROR_MESSAGES, ERROR_TITLES, GENERIC_ERROR_MESSAGE, errorCodeMessage, errorCodeTitle, isRegisteredErrorCode, ERROR_CATALOG_LOADERS, ERROR_CATALOG_CODES, loadErrorCatalog, isErrorCatalogLoaded, isPhlixErrorLocaleCode, } from './i18n/errors';
+export type { PhlixErrorLocale, PhlixErrorCatalog, ErrorCatalogLoader, } from './i18n/errors';
 export * from './tokens';

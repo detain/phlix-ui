@@ -63,7 +63,14 @@ import {
   loadLocaleMessages,
   type PhlixLocaleCode,
 } from './locales';
-import { ERROR_TITLES, GENERIC_ERROR_MESSAGE, ERROR_MESSAGES } from './errors';
+import { ERROR_TITLES, GENERIC_ERROR_MESSAGE } from './errors';
+import { EN_ERROR_CATALOG } from './locales/error-catalogs/en';
+import { ES_ERROR_CATALOG } from './locales/error-catalogs/es';
+import { FR_ERROR_CATALOG } from './locales/error-catalogs/fr';
+import { DE_ERROR_CATALOG } from './locales/error-catalogs/de';
+import { IT_ERROR_CATALOG } from './locales/error-catalogs/it';
+import { PT_BR_ERROR_CATALOG } from './locales/error-catalogs/pt_BR';
+import { JA_ERROR_CATALOG } from './locales/error-catalogs/ja';
 
 /** Catalog viewed as plain nested string maps (leaf access in tests). */
 type Nested = Record<string, Record<string, string>>;
@@ -499,6 +506,23 @@ describe('locale registry (loader seam, phlix-ui-shell-009)', () => {
     const root = readFileSync(new URL(rootRel, import.meta.url), 'utf8');
     expect(/\b(?:ES|FR|DE|IT|PT_BR|JA)_MESSAGES\b/.test(root)).toBe(false);
     expect(/\bLOCALE_MESSAGES\b/.test(root)).toBe(false);
+    // Error-catalog census (phlix-ui-shell-026): same law for the seven
+    // error catalogs — the six translated leaves live behind `errors.ts`'s
+    // dynamic seam, English is its eager baseline, and the root barrel
+    // re-exports behaviour and loaders only, never catalog data.
+    const errorsRel = './errors.ts';
+    const errorsUnit = readFileSync(new URL(errorsRel, import.meta.url), 'utf8');
+    expect(
+      /import\s*(?:type\s*)?\{[^}]*\}\s*from\s*'\.\/locales\/error-catalogs\/(?:es|fr|de|it|pt_BR|ja)'/.test(
+        errorsUnit,
+      ),
+    ).toBe(false);
+    const errorLoads =
+      errorsUnit.match(
+        /import\('\.\/locales\/error-catalogs\/(?:es|fr|de|it|pt_BR|ja)'\)/g,
+      ) ?? [];
+    expect(errorLoads).toHaveLength(6);
+    expect(/\b(?:EN|ES|FR|DE|IT|PT_BR|JA)_ERROR_CATALOG\b/.test(root)).toBe(false);
   });
 });
 
@@ -540,7 +564,15 @@ describe('copy law tripwires (W-min187)', () => {
       ['PT_BR_MESSAGES', PT_BR_MESSAGES],
       ['ERROR_TITLES', ERROR_TITLES],
       ['GENERIC_ERROR_MESSAGE', GENERIC_ERROR_MESSAGE],
-      ['ERROR_MESSAGES', ERROR_MESSAGES],
+      // The error catalogs deep-imported (phlix-ui-shell-026): the walk must
+      // still see all seven — the barrel no longer carries them as one object.
+      ['EN_ERROR_CATALOG', EN_ERROR_CATALOG],
+      ['ES_ERROR_CATALOG', ES_ERROR_CATALOG],
+      ['FR_ERROR_CATALOG', FR_ERROR_CATALOG],
+      ['DE_ERROR_CATALOG', DE_ERROR_CATALOG],
+      ['IT_ERROR_CATALOG', IT_ERROR_CATALOG],
+      ['PT_BR_ERROR_CATALOG', PT_BR_ERROR_CATALOG],
+      ['JA_ERROR_CATALOG', JA_ERROR_CATALOG],
     ] as const;
     for (const [name, catalog] of catalogs) {
       for (const value of collectStrings(catalog)) {

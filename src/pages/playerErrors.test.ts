@@ -8,10 +8,16 @@
  * @license MIT
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { playbackBlockingMessage, mediaLoadErrorMessage, localizedFailureMessage } from './playerErrors';
 import { ApiError } from '../api/errors';
-import { ERROR_MESSAGES, GENERIC_ERROR_MESSAGE } from '../i18n/errors';
+import { ERROR_MESSAGES, GENERIC_ERROR_MESSAGE, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectations below read the `ja`/`fr`
+// error catalogs through the loader seam — prime them before any test runs.
+beforeAll(async () => {
+  await Promise.all(['ja', 'fr'].map((tag) => loadErrorCatalog(tag)));
+});
 
 describe('playbackBlockingMessage', () => {
   it('matches the legacy AccessScheduled pseudo-code in the error TEXT (pre-W2 era) [phlix-ui-player-029]', () => {

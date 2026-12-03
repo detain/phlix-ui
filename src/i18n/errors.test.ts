@@ -36,7 +36,7 @@
  * @license MIT
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ERROR_CODES, type ErrorCode } from '@phlix/contracts';
 import {
@@ -46,8 +46,21 @@ import {
   errorCodeMessage,
   errorCodeTitle,
   isRegisteredErrorCode,
+  ERROR_CATALOG_LOADERS,
+  ERROR_CATALOG_CODES,
+  loadErrorCatalog,
+  isErrorCatalogLoaded,
+  isPhlixErrorLocaleCode,
   type PhlixErrorLocale,
+  type PhlixErrorCatalog,
 } from './errors';
+import { EN_ERROR_CATALOG } from './locales/error-catalogs/en';
+import { ES_ERROR_CATALOG } from './locales/error-catalogs/es';
+import { FR_ERROR_CATALOG } from './locales/error-catalogs/fr';
+import { DE_ERROR_CATALOG } from './locales/error-catalogs/de';
+import { IT_ERROR_CATALOG } from './locales/error-catalogs/it';
+import { PT_BR_ERROR_CATALOG } from './locales/error-catalogs/pt_BR';
+import { JA_ERROR_CATALOG } from './locales/error-catalogs/ja';
 
 /** Plain string-map view (the union-keyed types would fight dynamic indexing in tests). */
 type Flat = Record<string, string>;
@@ -62,7 +75,23 @@ const TRANSLATED_LOCALES: readonly Exclude<PhlixErrorLocale, 'en'>[] = [
   'ja',
 ];
 
-const en = ERROR_MESSAGES.en as unknown as Flat;
+/**
+ * The authored catalogs via deep import (phlix-ui-shell-026): the structural
+ * law suite sweeps the DATA, which always lives in the leaf files regardless
+ * of loader state — the seam's load/prime/degradation laws are pinned in
+ * their own describe below, and the accessor matrix primes first.
+ */
+const CATALOGS: Record<PhlixErrorLocale, PhlixErrorCatalog> = {
+  en: EN_ERROR_CATALOG,
+  es: ES_ERROR_CATALOG,
+  fr: FR_ERROR_CATALOG,
+  de: DE_ERROR_CATALOG,
+  it: IT_ERROR_CATALOG,
+  pt_BR: PT_BR_ERROR_CATALOG,
+  ja: JA_ERROR_CATALOG,
+};
+
+const en = CATALOGS.en as unknown as Flat;
 
 /** The registry as a sorted key list — the single completeness denominator. */
 const REGISTRY_KEYS = [...ERROR_CODES].sort();
@@ -129,7 +158,7 @@ describe('error catalog registry parity', () => {
 
   for (const locale of LOCALES) {
     it(`${locale} carries EXACTLY the registered codes (no gaps, no extras)`, () => {
-      expect(Object.keys(ERROR_MESSAGES[locale] as unknown as Flat).sort()).toEqual(REGISTRY_KEYS);
+      expect(Object.keys(CATALOGS[locale] as unknown as Flat).sort()).toEqual(REGISTRY_KEYS);
     });
   }
 });
@@ -137,7 +166,7 @@ describe('error catalog registry parity', () => {
 describe('error catalog value laws', () => {
   for (const locale of LOCALES) {
     describe(locale, () => {
-      const catalog = ERROR_MESSAGES[locale] as unknown as Flat;
+      const catalog = CATALOGS[locale] as unknown as Flat;
 
       it('has only non-empty, trimmed string values', () => {
         for (const [code, value] of Object.entries(catalog)) {
@@ -157,7 +186,7 @@ describe('error catalog value laws', () => {
   }
 
   for (const locale of TRANSLATED_LOCALES) {
-    const catalog = ERROR_MESSAGES[locale] as unknown as Flat;
+    const catalog = CATALOGS[locale] as unknown as Flat;
 
     // The allow-list is deliberately EMPTY: unlike the UI-chrome bundle (brand
     // badges, `{fps}` templates), every error sentence is translatable prose.
@@ -178,7 +207,7 @@ describe('error catalog value laws', () => {
   }
 
   it('ja renders every value in CJK (empty allow-list)', () => {
-    const nonCjk = Object.entries(ERROR_MESSAGES.ja as unknown as Flat)
+    const nonCjk = Object.entries(CATALOGS.ja as unknown as Flat)
       .filter(([, value]) => !CJK.test(value))
       .map(([code]) => code);
     expect(nonCjk).toEqual([]);
@@ -188,7 +217,7 @@ describe('error catalog value laws', () => {
     it(`${locale} carries target-language diacriticals in an aggregate of values`, () => {
       const spec = LATIN_SPECS[locale];
       let count = 0;
-      for (const value of Object.values(ERROR_MESSAGES[locale] as unknown as Flat)) {
+      for (const value of Object.values(CATALOGS[locale] as unknown as Flat)) {
         if (spec.diacritics.test(value)) count++;
       }
       expect(count).toBeGreaterThanOrEqual(spec.minValues);
@@ -307,7 +336,7 @@ const SERVER_FACT_SEMANTICS: ReadonlyArray<{
 describe('error catalog server-fact semantics', () => {
   for (const pin of SERVER_FACT_SEMANTICS) {
     it(`${pin.locale}/${pin.code} names the true server subject${pin.mustNotClaim ? ' and not the false reading' : ''}`, () => {
-      const value = (ERROR_MESSAGES[pin.locale] as unknown as Flat)[pin.code];
+      const value = (CATALOGS[pin.locale] as unknown as Flat)[pin.code];
       expect(typeof value, `${pin.locale}/${pin.code} missing`).toBe('string');
       expect(value, `${pin.locale}/${pin.code} must name ${String(pin.mustName)} — ${pin.serverFact}`).toMatch(pin.mustName);
       if (pin.mustNotClaim) {
@@ -349,21 +378,102 @@ describe('error catalog side tables', () => {
   });
 
   it('every locale catalog is a distinct object (no shared reference aliases)', () => {
+    // Sweeps the AUTHORED leaf objects (phlix-ui-shell-026): the loader's
+    // degradation aliasing (unprimed views all yield English) is a SEPARATE
+    // law pinned in the seam describe below, never a reference-sharing defect.
     const seen = new Set<object>();
     for (const locale of LOCALES) {
-      const catalog = ERROR_MESSAGES[locale];
+      const catalog = CATALOGS[locale];
       expect(seen.has(catalog), locale).toBe(false);
       seen.add(catalog);
     }
   });
 });
 
+/**
+ * The loader seam (phlix-ui-shell-026): the error-copy twin of the
+ * `loadLocaleMessages` law in `locales/index.ts`. Pins the fresh-module
+ * degradation floor FIRST (vitest runs file-isolated and describes in
+ * order, so nothing has primed yet here), then the loaders, then loads —
+ * identity, memoisation, and the synchronous RangeError on unknown tags.
+ */
+describe('error catalog loader seam (phlix-ui-shell-026)', () => {
+  it('unprimed translated views synchronously degrade to the eager English catalog', () => {
+    for (const tag of TRANSLATED_LOCALES) {
+      expect(isErrorCatalogLoaded(tag), tag).toBe(false);
+      // Own-key shape survives the getters (resolveErrorLocale's probe law).
+      expect(Object.prototype.hasOwnProperty.call(ERROR_MESSAGES, tag), tag).toBe(true);
+      // Identity, not equality: the pre-load view IS the English object.
+      expect(ERROR_MESSAGES[tag], tag).toBe(EN_ERROR_CATALOG);
+      // The resolver rides that view: localized locale + registered code
+      // still answers with the EN sentence before priming (never throws,
+      // never stalls — the whole point of the sync floor).
+      expect(errorCodeMessage('auth.required', tag)).toBe(en['auth.required']!);
+    }
+    expect(isErrorCatalogLoaded('en')).toBe(true);
+    expect(ERROR_MESSAGES.en).toBe(EN_ERROR_CATALOG);
+  });
+
+  it('ERROR_CATALOG_LOADERS registers exactly the six translated tags; codes list is en-first', () => {
+    expect(Object.keys(ERROR_CATALOG_LOADERS).sort()).toEqual([...TRANSLATED_LOCALES].sort());
+    expect(ERROR_CATALOG_CODES).toEqual(['en', ...Object.keys(ERROR_CATALOG_LOADERS)]);
+  });
+
+  it('loadErrorCatalog("en") resolves the eager catalog without a chunk', async () => {
+    await expect(loadErrorCatalog('en')).resolves.toBe(EN_ERROR_CATALOG);
+  });
+
+  it('each translated tag loads its leaf catalog by identity — no copies', async () => {
+    for (const tag of TRANSLATED_LOCALES) {
+      const catalog = await loadErrorCatalog(tag);
+      expect(catalog, tag).toBe(CATALOGS[tag]);
+      expect(isErrorCatalogLoaded(tag), tag).toBe(true);
+    }
+  });
+
+  it('repeat loads share one memoised promise (no second chunk)', async () => {
+    for (const tag of TRANSLATED_LOCALES) {
+      expect(loadErrorCatalog(tag)).toBe(loadErrorCatalog(tag));
+    }
+  });
+
+  it('unknown tags throw RangeError synchronously, message pinned', () => {
+    for (const junk of ['xx', '', 'ES', 'constructor', 'toString', '__proto__']) {
+      expect(() => loadErrorCatalog(junk), junk).toThrow(RangeError);
+      expect(() => loadErrorCatalog(junk), junk).toThrow(
+        'phlix-ui: no error catalog registered for tag ' + JSON.stringify(junk),
+      );
+    }
+  });
+
+  it('isPhlixErrorLocaleCode accepts all seven own tags, rejects everything else', () => {
+    for (const tag of LOCALES) expect(isPhlixErrorLocaleCode(tag), tag).toBe(true);
+    for (const junk of ['xx', '', 'EN', 'constructor', 'toString', '__proto__', 'pt-br']) {
+      expect(isPhlixErrorLocaleCode(junk), junk).toBe(false);
+    }
+  });
+
+  it('after priming, the sync views are the real catalogs (getter flips with the load)', async () => {
+    await Promise.all(TRANSLATED_LOCALES.map((tag) => loadErrorCatalog(tag)));
+    for (const tag of TRANSLATED_LOCALES) {
+      expect(ERROR_MESSAGES[tag], tag).toBe(CATALOGS[tag]);
+    }
+  });
+});
+
 describe('errorCodeMessage — degradation matrix', () => {
+  // The localized legs of this matrix require the seam primed — the expected
+  // side reads the authored CATALOGS, so the real side must resolve through
+  // loaded views. The unprimed floor is pinned by the seam describe above.
+  beforeAll(async () => {
+    await Promise.all(TRANSLATED_LOCALES.map((tag) => loadErrorCatalog(tag)));
+  });
+
   it('resolves a registered code per locale, and from en when no locale is given', () => {
     const code: ErrorCode = 'auth.required';
     expect(errorCodeMessage(code)).toBe(en[code]!);
     for (const locale of TRANSLATED_LOCALES) {
-      expect(errorCodeMessage(code, locale)).toBe((ERROR_MESSAGES[locale] as unknown as Flat)[code]);
+      expect(errorCodeMessage(code, locale)).toBe((CATALOGS[locale] as unknown as Flat)[code]);
     }
   });
 
@@ -419,7 +529,7 @@ describe('errorCodeMessage — degradation matrix', () => {
     const code: ErrorCode = 'rate_limited';
     expect(errorCodeMessage(code, 'en', 'STALE SERVER TEXT')).toBe(en[code]!);
     expect(errorCodeMessage(code, 'pt_BR', 'STALE SERVER TEXT')).toBe(
-      (ERROR_MESSAGES.pt_BR as unknown as Flat)[code],
+      (CATALOGS.pt_BR as unknown as Flat)[code],
     );
   });
 
@@ -427,7 +537,7 @@ describe('errorCodeMessage — degradation matrix', () => {
     for (const code of ERROR_CODES) {
       for (const locale of LOCALES) {
         const message = errorCodeMessage(code, locale, 'IGNORED');
-        expect(message, `${locale}:${code}`).toBe((ERROR_MESSAGES[locale] as unknown as Flat)[code]!);
+        expect(message, `${locale}:${code}`).toBe((CATALOGS[locale] as unknown as Flat)[code]!);
       }
     }
   });

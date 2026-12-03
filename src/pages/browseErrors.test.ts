@@ -5,9 +5,15 @@
  * @license MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { libraryLoadErrorInfo } from './browseErrors';
-import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
+import { ERROR_MESSAGES, ERROR_TITLES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectations below read the `es`/`ja`
+// error catalogs through the loader seam — prime them before any test runs.
+beforeAll(async () => {
+  await Promise.all(['es', 'ja'].map((tag) => loadErrorCatalog(tag)));
+});
 
 describe('libraryLoadErrorInfo', () => {
   it('maps server.relay_unavailable to the "relay not connected" copy', () => {

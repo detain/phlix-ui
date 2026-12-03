@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +23,13 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig } from '../app/types';
-import { ERROR_MESSAGES } from '../i18n/errors';
+import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectation below reads the `de` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['de'].map((tag) => loadErrorCatalog(tag)));
+});
 
 /**
  * The seed item every test here explores from (`?item=`), and the exact

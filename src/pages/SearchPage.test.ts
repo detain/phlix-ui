@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
@@ -23,7 +23,13 @@ import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import type { MediaItem } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
-import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
+import { ERROR_MESSAGES, ERROR_TITLES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectation below reads the `de` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['de'].map((tag) => loadErrorCatalog(tag)));
+});
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { FR_MESSAGES } from '../i18n/locales/fr';
 

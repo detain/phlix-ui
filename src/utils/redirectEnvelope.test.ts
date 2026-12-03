@@ -2,8 +2,15 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { resolveRedirectEnvelope } from './redirectEnvelope';
+import { loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectation below reads the `es` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['es'].map((tag) => loadErrorCatalog(tag)));
+});
 
 describe('resolveRedirectEnvelope', () => {
   it('returns null with no envelope', () => {

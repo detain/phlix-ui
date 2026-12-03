@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import AuditLogsPage from './AuditLogsPage.vue';
@@ -14,7 +14,13 @@ import Badge from '../components/ui/Badge.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { api, type ApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
-import { ERROR_MESSAGES } from '../i18n/errors';
+import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectation below reads the `de` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['de'].map((tag) => loadErrorCatalog(tag)));
+});
 
 // Matches the page's PAGE_SIZE constant.
 const PAGE_SIZE = 50;

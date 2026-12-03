@@ -5,14 +5,20 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import SignupForm from './SignupForm.vue';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
-import { ERROR_MESSAGES } from '../i18n/errors';
+import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
+
+// phlix-ui-shell-026: the localized expectations below read the `es` error
+// catalog through the loader seam — prime it before any test runs.
+beforeAll(async () => {
+  await Promise.all(['es'].map((tag) => loadErrorCatalog(tag)));
+});
 import type { PhlixAppConfig } from '../app/types';
 
 const stub = { template: '<div />' };

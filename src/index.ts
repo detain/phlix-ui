@@ -694,6 +694,9 @@ export type { PhlixLocaleCode, LocaleLoader } from './i18n/locales';
 // churn never breaks the `satisfies PhlixMessages` bundle pins downstream.
 // `errorCodeMessage(code, locale?, fallback?)` resolves locale catalog → en →
 // caller fallback (server debug text) → generic label; it never throws.
+// The six translated catalogs ride a loader seam (phlix-ui-shell-026), the
+// same shape as `loadLocaleMessages` above: sync access resolve English until
+// a host primes a locale with `await loadErrorCatalog(tag)`.
 export {
   ERROR_MESSAGES,
   ERROR_TITLES,
@@ -701,7 +704,16 @@ export {
   errorCodeMessage,
   errorCodeTitle,
   isRegisteredErrorCode,
+  ERROR_CATALOG_LOADERS,
+  ERROR_CATALOG_CODES,
+  loadErrorCatalog,
+  isErrorCatalogLoaded,
+  isPhlixErrorLocaleCode,
 } from './i18n/errors';
-export type { PhlixErrorLocale, PhlixErrorCatalog } from './i18n/errors';
+export type {
+  PhlixErrorLocale,
+  PhlixErrorCatalog,
+  ErrorCatalogLoader,
+} from './i18n/errors';
 
 export * from './tokens';
