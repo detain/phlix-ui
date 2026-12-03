@@ -61,6 +61,8 @@ export declare const JA_MESSAGES: {
     };
     errors: {
         network: string;
+        timeout: string;
+        requestFailed: string;
     };
     shell: {
         skipToContent: string;
@@ -82,6 +84,36 @@ export declare const JA_MESSAGES: {
         manageProfiles: string;
         playlists: string;
         parentalControls: string;
+        chunkLoadFailed: string;
+        reload: string;
+        navAdminGroup: string;
+    };
+    nav: {
+        admin: string;
+        dashboard: string;
+        users: string;
+        logs: string;
+        webhooks: string;
+        services: string;
+        integrations: string;
+        backup: string;
+        castDevices: string;
+        dlnaServer: string;
+        remoteAccess: string;
+        liveTv: string;
+        collections: string;
+        watchHistory: string;
+        syncPlay: string;
+        libraries: string;
+        duplicates: string;
+        plugins: string;
+        tasks: string;
+        transcoding: string;
+        settings: string;
+        serverTraffic: string;
+        auditLogs: string;
+        requestQueue: string;
+        mcpTokens: string;
     };
     profiles: {
         whoIsWatching: string;
@@ -109,6 +141,12 @@ export declare const JA_MESSAGES: {
         pinHint: string;
         pinLabel: string;
         pinUnlock: string;
+        loadError: string;
+        switchError: string;
+        unknownProfileError: string;
+        createError: string;
+        renameError: string;
+        deleteError: string;
     };
     palette: {
         title: string;
@@ -435,6 +473,8 @@ export declare const JA_MESSAGES: {
         loadingMedia: string;
         loadingMore: string;
         backToTop: string;
+        loadFailed: string;
+        titlesLoadFailed: string;
         choosePoster: string;
         posterSubject: string;
         loadingPosters: string;
@@ -541,6 +581,7 @@ export declare const JA_MESSAGES: {
         loadRecommendationsError: string;
         loadMostWatchedError: string;
         loadingLibraries: string;
+        loadLibrariesError: string;
         removeConfirm: string;
         rowLoadError: string;
     };
@@ -586,6 +627,22 @@ export declare const JA_MESSAGES: {
         emptyDeleted: string;
         emptyDeleteFailed: string;
         confirmDelete: string;
+    };
+    bulk: {
+        selected: string;
+        selectAll: string;
+        clear: string;
+        selectMode: string;
+        done: string;
+        selectItem: string;
+        deselectItem: string;
+        removeFromPlaylist: string;
+        pickPlaylist: string;
+        addedCount: string;
+        markWatchedCount: string;
+        alreadyWatched: string;
+        removedCount: string;
+        failedCount: string;
     };
     music: {
         title: string;
@@ -661,6 +718,7 @@ export declare const JA_MESSAGES: {
     settings: {
         theme: string;
         themeCatalogueUnavailable: string;
+        themeLoadFailed: string;
         themeSavedLocally: string;
         accent: string;
         accentColor: string;
@@ -680,6 +738,8 @@ export declare const JA_MESSAGES: {
         crossfadeDuration: string;
         gaplessEnabled: string;
         preferredAudioQuality: string;
+        loudnessNormalization: string;
+        loudnessNormalizationHelp: string;
         defaultLanguage: string;
         defaultSubtitleLanguage: string;
         captionSize: string;

@@ -146,8 +146,8 @@ export { AdminLogsApi, ALL_LOGS } from './api/admin/logs';
 export type { LogFile, LogTail, LogTailAll } from './api/admin/logs';
 export { AdminDashboardApi } from './api/admin/dashboard';
 export type { NowPlayingItem, TopUser, TopMedia, StorageSummary, ActivityEvent, } from './api/admin/dashboard';
-export { AdminUsersApi, RATING_LABELS, RATING_MAX, RATING_OPTIONS, DEFAULT_THROTTLE_BPS, THROTTLE_BPS_OPTIONS, THROTTLE_BPS_LEVELS, PROFILE_LAST_ERROR_CODE, PROFILE_LAST_ERROR_TEXT, } from './api/admin/users';
-export type { User, CreateUserInput, UpdateUserInput, Profile, CreateProfileInput, UpdateProfileInput, UserBandwidth, SetQuotaInput, LastProfileConflictBody, } from './api/admin/users';
+export { AdminUsersApi, RATING_LABELS, RATING_MAX, RATING_OPTIONS, RATING_WRITE_ORDER, RATING_RANKS, ratingWriteIndex, normalizeRatingCode, resolveRatingCode, ratingDisplayLabel, DEFAULT_THROTTLE_BPS, THROTTLE_BPS_OPTIONS, THROTTLE_BPS_LEVELS, PROFILE_LAST_ERROR_CODE, PROFILE_LAST_ERROR_TEXT, } from './api/admin/users';
+export type { User, CreateUserInput, UpdateUserInput, Profile, RatingCode, CreateProfileInput, UpdateProfileInput, UserBandwidth, SetQuotaInput, LastProfileConflictBody, } from './api/admin/users';
 export { AdminWebhooksApi, WEBHOOK_EVENT_CATEGORIES, SUBSCRIBABLE_EVENTS } from './api/admin/webhooks';
 export type { Webhook, CreateWebhookInput, UpdateWebhookInput, TestResult } from './api/admin/webhooks';
 export { AdminServicesApi } from './api/admin/services';
@@ -187,34 +187,96 @@ export { buildMediaQuery, buildMediaUrl } from './api/media-query';
 export { default as LoginForm } from './components/LoginForm.vue';
 export { default as SignupForm } from './components/SignupForm.vue';
 export { default as ProfileImageSettings } from './components/ProfileImageSettings.vue';
-export { default as LibraryScanPage } from './pages/LibraryScanPage.vue';
-export { default as MyServersPage } from './pages/MyServersPage.vue';
-export { default as ServerDetailPage } from './pages/ServerDetailPage.vue';
-export { default as FederationPage } from './pages/FederationPage.vue';
-export { default as FederationSharesPage } from './pages/FederationSharesPage.vue';
-export { default as ManageSharesPage } from './pages/ManageSharesPage.vue';
-export { default as SharedWithMePage } from './pages/SharedWithMePage.vue';
-export { default as RequestsPage } from './pages/RequestsPage.vue';
-export { default as InviteLinksPage } from './pages/InviteLinksPage.vue';
-export { default as AcceptInvitePage } from './pages/AcceptInvitePage.vue';
+export declare const LibraryScanPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const MyServersPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const ServerDetailPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+    id: string;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+    id: string;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const FederationPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const FederationSharesPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const ManageSharesPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const SharedWithMePage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const RequestsPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const InviteLinksPage: import("vue").DefineComponent<{
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const AcceptInvitePage: import("vue").DefineComponent<{
+    token: string;
+    client?: import("./index.ts").ApiClient;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    token: string;
+    client?: import("./index.ts").ApiClient;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const SearchPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
-export { default as SecuritySettingsPage } from './pages/SecuritySettingsPage.vue';
-export { default as DeviceSessionsPage } from './pages/DeviceSessionsPage.vue';
-export { default as MusicAlbumPage } from './pages/MusicAlbumPage.vue';
-export { default as MusicArtistsPage } from './pages/MusicArtistsPage.vue';
-export { default as MusicArtistPage } from './pages/MusicArtistPage.vue';
-export { default as MusicTracksPage } from './pages/MusicTracksPage.vue';
-export { default as MusicPlayerPage } from './pages/MusicPlayerPage.vue';
-export { default as BooksPage } from './pages/BooksPage.vue';
-export { default as BookDetailPage } from './pages/BookDetailPage.vue';
-export { default as BookReaderPage } from './pages/BookReaderPage.vue';
-export { default as AudiobooksPage } from './pages/AudiobooksPage.vue';
-export { default as AudiobookDetailPage } from './pages/AudiobookDetailPage.vue';
-export { default as AudiobookPlayerPage } from './pages/AudiobookPlayerPage.vue';
-export { default as PhotoAlbumsPage } from './pages/PhotoAlbumsPage.vue';
-export { default as PhotoAlbumPage } from './pages/PhotoAlbumPage.vue';
-export { default as PhotoViewPage } from './pages/PhotoViewPage.vue';
-export { default as PhotoSlideshowPage } from './pages/PhotoSlideshowPage.vue';
+export declare const SecuritySettingsPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const DeviceSessionsPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const MusicAlbumPage: import("vue").DefineComponent<{
+    name: string;
+    artist?: string;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    name: string;
+    artist?: string;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const MusicArtistsPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const MusicArtistPage: import("vue").DefineComponent<{
+    name: string;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    name: string;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const MusicTracksPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const MusicPlayerPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const BooksPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const BookDetailPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const BookReaderPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const AudiobooksPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const AudiobookDetailPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const AudiobookPlayerPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const PhotoAlbumsPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export declare const PhotoAlbumPage: import("vue").DefineComponent<{
+    id: string;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    id: string;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const PhotoViewPage: import("vue").DefineComponent<{
+    id: string;
+}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
+    id: string;
+}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+export declare const PhotoSlideshowPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 export { useAuthStore } from './stores/useAuthStore';
 export { useMediaStore } from './stores/useMediaStore';
 export type { SortField, SortOrder } from './stores/useMediaStore';

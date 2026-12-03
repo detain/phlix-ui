@@ -7,6 +7,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 import type { MenuItem } from './types';
 import type { IconName } from '../components/Icon.vue';
+import { type PhlixMessagesConfig } from '../i18n/messages';
 /**
  * Admin routes + menu seam (RA — admin port; H0 — composable page groups).
  *
@@ -46,7 +47,8 @@ export interface AdminPage {
     name: string;
     /** URL segment under `<base>/admin/`, e.g. `users`. Relative (no leading slash). */
     path: string;
-    /** Sidebar / menu label. */
+    /** Sidebar / menu label — a `nav.*` i18n message key (S-ui-shell-16), resolved
+     *  to display text by {@link buildAdminRoutes}/{@link adminMenu}/{@link adminPageLabel}. */
     label: string;
     /** Sidebar / menu icon. */
     icon: IconName;
@@ -55,12 +57,14 @@ export interface AdminPage {
 }
 /**
  * Resolve the sidebar label for an `admin-*` route name (e.g. `admin-users` →
- * `Users`), or `null` when the name is not a known admin page. Lets the page-
- * title hook reuse the canonical labels rather than re-deriving them. The shell
- * reaches this only through the `./admin-registry` seam, installed by
- * {@link buildAdminRoutes} — never via a static import (S528).
+ * the `nav.users` entry, `Users` in the default bundle), or `null` when the name
+ * is not a known admin page. Lets the page-title hook reuse the canonical labels
+ * rather than re-deriving them. The shell reaches this only through the
+ * `./admin-registry` seam, installed by {@link buildAdminRoutes} — never via a
+ * static import (S528). `messages` (S-ui-shell-16) resolves against the
+ * consumer's configured bundle; omit it for the English defaults.
  */
-export declare function adminPageLabel(name: string | null | undefined): string | null;
+export declare function adminPageLabel(name: string | null | undefined, messages?: PhlixMessagesConfig): string | null;
 /** Admin pages portable to BOTH apps (they hit endpoints both backends serve). */
 export declare const commonAdminPages: AdminPage[];
 /** Media-server-only admin pages (the surfaces that depend on a media backend). */
@@ -74,15 +78,23 @@ export declare const hubAdminPages: AdminPage[];
  * @param pages Ordered admin pages to mount (default = the legacy server set,
  *   keeping the server byte-identical). The bare `<base>/admin` index redirects
  *   to the first page in this list (the dashboard for both shipped apps).
+ * @param messages Consumer bundle (S-ui-shell-16): the sidebar prop receives the
+ *   page labels RESOLVED from their `nav.*` keys through this bundle; omit it to
+ *   resolve against the English defaults (frozen-pin behavior).
  */
-export declare function buildAdminRoutes(base?: string, pages?: AdminPage[]): RouteRecordRaw[];
+export declare function buildAdminRoutes(base?: string, pages?: AdminPage[], messages?: PhlixMessagesConfig): RouteRecordRaw[];
 /** Server admin routes — the canonical default page set in the legacy sidebar order
- *  (explicit synonym for {@link buildAdminRoutes} with no `pages`). */
-export declare function buildServerAdminRoutes(base?: string): RouteRecordRaw[];
-/** Hub admin routes — Hub Dashboard (landing), Users, Logs, Settings, Audit Logs. */
-export declare function buildHubAdminRoutes(base?: string): RouteRecordRaw[];
-/** Admin navigation entries, parented under an "Admin" group. Feeds any consumer
+ *  (explicit synonym for {@link buildAdminRoutes} with no `pages`). `messages`
+ *  (S-ui-shell-16) localizes the sidebar labels + the shell's title seam. */
+export declare function buildServerAdminRoutes(base?: string, messages?: PhlixMessagesConfig): RouteRecordRaw[];
+/** Hub admin routes — Hub Dashboard (landing), Users, Logs, Settings, Audit Logs.
+ *  `messages` (S-ui-shell-16) localizes the sidebar labels + the shell's title seam. */
+export declare function buildHubAdminRoutes(base?: string, messages?: PhlixMessagesConfig): RouteRecordRaw[];
+/** Admin navigation entries, parented under the `nav.admin` group label
+ *  (S-ui-shell-16 — previously a hard-coded 'Admin' literal). Feeds any consumer
  *  that renders a grouped menu (the {@link AdminLayout} sidebar builds its links
  *  directly from the page list it is handed). `pages` defaults to the legacy
- *  server set so existing callers are unaffected. */
-export declare function adminMenu(base?: string, pages?: AdminPage[]): MenuItem[];
+ *  server set so existing callers are unaffected. `messages` resolves the group
+ *  and child labels from their `nav.*` keys against the consumer bundle; omit it
+ *  for the English defaults (frozen-pin behavior). */
+export declare function adminMenu(base?: string, pages?: AdminPage[], messages?: PhlixMessagesConfig): MenuItem[];

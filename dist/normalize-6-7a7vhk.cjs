@@ -1,0 +1,2 @@
+function e(e){if(e!=null&&e!==``){if(typeof e==`string`)return/^\d+$/.test(e)?new Date(Number(e)*1e3).toISOString():e;if(typeof e==`number`&&Number.isFinite(e))return new Date(e*1e3).toISOString()}}Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return e}});
+//# sourceMappingURL=normalize-6-7a7vhk.cjs.map

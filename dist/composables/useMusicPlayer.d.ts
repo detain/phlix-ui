@@ -17,6 +17,13 @@
  * Both settings are read live from {@link usePreferencesStore}, so the existing
  * crossfade/gapless settings UI finally takes effect.
  *
+ * Volume, mute and repeat live HERE as refs (client-local posture — never sent
+ * on the wire), because the two elements are `new Audio()` objects that never
+ * enter the DOM: DOM queries can never reach them, so the controls must drive
+ * this composable (finding 004). Every post-await write to shared state is
+ * generation-guarded, and an interrupted crossfade pauses BOTH elements so no
+ * ghost audio survives a mid-fade pause/stop/reload (finding 005).
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
@@ -36,6 +43,8 @@ export interface MusicPlayerOptions {
      */
     streamBase: () => string;
 }
+/** Repeat posture applied at the end of a track: stop, wrap the queue, replay current. */
+export type MusicRepeatMode = 'off' | 'all' | 'one';
 /**
  * useMusicPlayer — dual-`<audio>` gapless + crossfade playback.
  *
@@ -75,6 +84,9 @@ export declare function useMusicPlayer(opts: MusicPlayerOptions): {
     loading: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;
     crossfading: import("vue").Ref<boolean, boolean>;
+    volume: import("vue").Ref<number, number>;
+    muted: import("vue").Ref<boolean, boolean>;
+    repeatMode: import("vue").Ref<MusicRepeatMode, MusicRepeatMode>;
     hasNext: import("vue").ComputedRef<boolean>;
     hasPrev: import("vue").ComputedRef<boolean>;
     loadTracks: (tracks: MusicTrack[]) => void;
@@ -84,6 +96,10 @@ export declare function useMusicPlayer(opts: MusicPlayerOptions): {
     stop: () => void;
     next: () => Promise<void>;
     previous: () => Promise<void>;
+    removeTrack: (id: string) => void;
     seek: (seconds: number) => void;
+    setVolume: (next: number) => void;
+    toggleMute: () => void;
+    setRepeatMode: (mode: MusicRepeatMode) => void;
     dispose: () => void;
 };

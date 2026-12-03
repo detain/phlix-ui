@@ -133,6 +133,7 @@ export declare const useProfileStore: import("pinia").SetupStoreDefinition<"prof
     loading: import("vue").Ref<boolean, boolean>;
     loaded: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;
+    errorCode: import("vue").Ref<string | null, string | null>;
     activeProfileId: import("vue").Ref<string | null, string | null>;
     switchingId: import("vue").Ref<string | null, string | null>;
     choiceMade: import("vue").Ref<boolean, boolean>;

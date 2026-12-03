@@ -124,6 +124,16 @@ export interface Preferences {
      *  with a real audio graph (MediaSource/element pairs) can delay audio directly
      *  from this channel. */
     audioOffsetSeconds: number;
+    /** Loudness normalization (S-ui-once-40, finding phlix-ui-once-049). The
+     *  server-side `loudnorm` BS.1771 pass exists only as an OPERATOR global
+     *  config (`config/ffmpeg.php` → `loudness.enabled`) and has no per-request
+     *  wire field yet — the step's gate forbids shipping a toggle the server
+     *  would ignore (the once-019 dead-control class), so this carrier drives the
+     *  client `DynamicsCompressorNode` stopgap the step records as the
+     *  alternative (see `composables/useLoudnessNormalization`, whose header
+     *  carries the full disclosure). Default OFF: an opt-in leveler, never a
+     *  silent change to everyone's audio. */
+    loudnessNormalization: boolean;
 }
 export declare const DEFAULT_PREFERENCES: Preferences;
 /** Read persisted prefs synchronously (used both by the store and the early
@@ -181,6 +191,7 @@ export declare const usePreferencesStore: import("pinia").SetupStoreDefinition<"
     preferredAudioQuality: import("vue").Ref<"medium" | "low" | "high" | "lossless", "medium" | "low" | "high" | "lossless">;
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
+    loudnessNormalization: import("vue").Ref<boolean, boolean>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;

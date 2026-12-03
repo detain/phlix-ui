@@ -154,40 +154,119 @@ export interface Profile {
     /** Always null in GET responses — PIN is write-only. */
     pin_hash: null;
     /**
-     * Parental content-rating cap on the expanded 0–12 age scale that interleaves
-     * the MPAA movie ratings with the US TV vocabulary (see {@link RATING_LABELS}).
+     * LOSSY numeric rank from `UserProfileManager::hydrateProfile()` — the value
+     * of `ContentRating::RANKS[$row['content_rating']]` (0–7, several codes share
+     * a rank; see {@link RATING_RANKS}). It is NEVER a {@link RATING_LABELS} index
+     * and NEVER the 0–12 admin write index ({@link RATING_WRITE_ORDER}) — reading
+     * it as one silently mismaps the rating (phlix-ui-once-001). The authoritative
+     * rating string lives in {@link ProfileSettings.content_rating}; resolve it
+     * with {@link resolveRatingCode}. Attached only when a `profile_settings` row
+     * exists, like {@link settings}.
      */
-    rating: number;
+    rating?: number;
+    /** Attached only when a `profile_settings` row exists — the same server-side
+     *  condition that attaches {@link rating}, so rating-present ⇔ settings-present. */
+    settings?: ProfileSettings;
     created_at: string;
 }
 /**
- * Rating display labels for the parental content-rating cap on the expanded
- * 0–12 age scale. The scale interleaves the MPAA movie ratings with the US TV
- * vocabulary in ascending age/maturity order so a single numeric cap gates both
- * movies and TV consistently:
+ * The canonical content-rating CODE vocabulary — exactly the strings the server
+ * stores in `user_profiles.content_rating` and accepts on the self-service
+ * surface. Rating CAPS travel through this module (and the admin pages that
+ * consume it) as these codes; the wire integer the admin endpoints demand is
+ * derived at the boundary via {@link ratingWriteIndex}.
  *
- *   0 G · 1 TV-Y · 2 TV-G · 3 TV-Y7 · 4 PG · 5 TV-PG · 6 PG-13 · 7 TV-14 ·
- *   8 R · 9 TV-MA · 10 NC-17 · 11 X · 12 UNRATED
- *
- * Matches the server's expanded content-rating vocabulary. Values are stable
- * indices; the label text carries a "(Movies)"/"(TV)" hint so the two families
- * are distinguishable in flat pickers.
+ * History (phlix-ui-once-001, Critical): this module once exposed a numeric
+ * 0–12 `Record<number, string>` whose ordering was the UI's own invented
+ * "interleaved age scale" — NOT the server's map. Writing a picker index
+ * verbatim stored the wrong rating (PG→NC-17, PG-13→UNRATED), and reading the
+ * server's 0–7 lossy rank as a label index displayed the wrong rating (R→"PG")
+ * and re-saved it wrong on a no-op edit. Both classes are structurally dead
+ * once the code string is the only thing that travels: there is no free
+ * integer left to misinterpret.
  */
-export declare const RATING_LABELS: Record<number, string>;
-/** Highest cap index (UNRATED) — the safe fallback when a value is unknown. */
-export declare const RATING_MAX = 12;
-/** Rating options for select elements (age-ordered, 0–12). */
+export type RatingCode = 'G' | 'PG' | 'PG-13' | 'R' | 'NC-17' | 'X' | 'UNRATED' | 'TV-Y' | 'TV-G' | 'TV-Y7' | 'TV-PG' | 'TV-14' | 'TV-MA';
+/**
+ * The admin WRITE order: index N of this array is the integer the server's
+ * `AdminProfileController::RATING_MAP` (phlix-server, :51-65) maps to code N —
+ * 0 G · 1 PG · 2 PG-13 · 3 R · 4 NC-17 · 5 X · 6 UNRATED · 7 TV-Y · 8 TV-G ·
+ * 9 TV-Y7 · 10 TV-PG · 11 TV-14 · 12 TV-MA.
+ *
+ * The order is deliberately the SERVER's (grouped by family), NOT an age
+ * ladder — the picker shows these labels in this order, and pinning the exact
+ * sequence is what makes {@link ratingWriteIndex} safe. The drift pin in
+ * `users.test.ts` re-states the server map verbatim so any server-side reorder
+ * reddens the suite instead of silently mis-storing caps. (Lifting the map to
+ * a phlix-contracts SSOT fixture is a funded follow-on — until then this is
+ * the ui-local canonical copy, mirror of server truth.)
+ */
+export declare const RATING_WRITE_ORDER: readonly RatingCode[];
+/**
+ * Display labels keyed by {@link RatingCode}. The "(Movies)"/"(TV)" family
+ * hint distinguishes the two vocabularies in a flat picker. Keyed by code —
+ * NOT by integer — so there is no index to confuse with the write order or
+ * with the server's lossy read-back rank.
+ */
+export declare const RATING_LABELS: Record<RatingCode, string>;
+/**
+ * Mirror of the server's `ContentRating::RANKS` (phlix-server
+ * `src/Media/Library/ContentRating.php:49-63`): the LOSSY 0–7 maturity rank the
+ * admin read-back (`hydrateProfile`'s `rating` field) carries. Several codes
+ * share a rank (G/TV-Y/TV-G = 0, PG/TV-PG = 2, PG-13/TV-14 = 3, R/TV-MA = 4),
+ * which is exactly why the rank can display and write nothing — it exists here
+ * only so the drift pin can assert the server's read-back and this module's
+ * vocabulary agree.
+ */
+export declare const RATING_RANKS: Record<RatingCode, number>;
+/** Highest valid admin WRITE index (0-based) — the server's `MAX_RATING_INT`. */
+export declare const RATING_MAX: number;
+/** Rating options for select elements, in {@link RATING_WRITE_ORDER} order. */
 export declare const RATING_OPTIONS: ReadonlyArray<{
-    value: number;
+    value: RatingCode;
     label: string;
 }>;
+/**
+ * Convert a {@link RatingCode} to the integer the admin endpoints demand
+ * (position in {@link RATING_WRITE_ORDER} — the server's `RATING_MAP` key).
+ * Fails LOUD on anything else, including legacy numeric call sites: the old
+ * `Record<number, …>` table let `4` mean PG, while the server maps 4 to NC-17
+ * — passing a stale integer through silently would recreate phlix-ui-once-001,
+ * so unknowns throw at the boundary instead.
+ */
+export declare function ratingWriteIndex(code: RatingCode): number;
+/**
+ * Normalize a wire/alias rating STRING to a canonical {@link RatingCode},
+ * mirroring the server's `ContentRating::normalize()` posture (trim, uppercase,
+ * alias map). Returns `null` for unknown/empty input — callers decide the
+ * fallback; nothing here guesses. The own-property guard keeps prototype keys
+ * (`constructor`…) from resolving.
+ */
+export declare function normalizeRatingCode(raw: string | null | undefined): RatingCode | null;
+/**
+ * The AUTHORITATIVE rating of a hydrated profile row: the settings
+ * `content_rating` string, normalized. NEVER derived from the numeric
+ * `rating` rank field — the rank is lossy (R and TV-MA are both 4) and is not
+ * a label index. `null` when the row has no settings block or an
+ * unrecognized value; the read-back emits `rating` and `settings` under the
+ * same server-side condition, so a rating-present/settings-absent row should
+ * not occur — but nothing in here depends on that.
+ */
+export declare function resolveRatingCode(row: Profile): RatingCode | null;
+/**
+ * Badge/table label for a hydrated profile row: the {@link RATING_LABELS}
+ * entry for its resolved code, or `'Unknown'` when no authoritative rating is
+ * present. An out-of-range/absent rank NEVER renders a real rating label.
+ */
+export declare function ratingDisplayLabel(row: Profile): string;
 /**
  * The joined `profile_settings` block a hydrated profile row carries WHEN the
  * settings row exists (`UserProfileManager::hydrateProfile()` attaches it under
  * that condition only, so the field is genuinely optional on the wire).
  */
 export interface ProfileSettings {
-    /** The rating STRING vocabulary (`G`, `PG-13`, `TV-MA`, …) — NOT the 0–12 rank. */
+    /** The rating STRING vocabulary (`G`, `PG-13`, `TV-MA`, …) — NOT the lossy
+     *  0–7 rank and NOT the 0–12 admin write index. Authoritative: resolve it
+     *  with {@link normalizeRatingCode}. */
     content_rating: string;
     pin_required_for_admin: boolean;
     max_daily_watch_time: number;
@@ -225,7 +304,9 @@ export interface OwnProfile {
     is_admin: boolean;
     created_at: string;
     updated_at: string;
-    /** Numeric 0–12 rank — attached only when a settings row exists. */
+    /** LOSSY 0–7 maturity rank (`ContentRating::RANKS`, see {@link RATING_RANKS});
+     *  attached only when a settings row exists — same as {@link settings}. Not a
+     *  label index and not a write index; read {@link settings} instead. */
     rating?: number;
     /** Attached only when a `profile_settings` row exists. */
     settings?: ProfileSettings;
@@ -254,20 +335,23 @@ export interface SwitchProfileResponse {
 /** Body accepted by {@link AdminUsersApi.createProfile}. */
 export interface CreateProfileInput {
     name: string;
-    /** Content-rating cap on the 0–12 age scale (0=G … 12=UNRATED). */
-    rating: number;
+    /** Content-rating cap as a canonical {@link RatingCode}; converted to the
+     *  server's 0–12 admin write integer at the boundary ({@link ratingWriteIndex}). */
+    rating: RatingCode;
 }
 /** Body accepted by {@link AdminUsersApi.updateProfile}. */
 export interface UpdateProfileInput {
     name?: string;
-    rating?: number;
+    /** Canonical {@link RatingCode}; converted at the boundary. */
+    rating?: RatingCode;
 }
 /**
  * Body accepted by {@link AdminUsersApi.createOwnProfile} (self-service
  * `POST /api/v1/profiles`). The name is required and validated 3-50 chars
- * server-side; `content_rating` travels as the RATING STRING (`G`, `PG-13`, …),
- * not the 0-12 rank — the 0-12 {@link RATING_LABELS} scale is the admin
- * surface's shape.
+ * server-side; `content_rating` travels as the RATING STRING (`G`, `PG-13`, …)
+ * — the same canonical {@link RatingCode} vocabulary the admin surface now
+ * uses; the admin endpoints convert it to their 0-12 write integer at the
+ * boundary ({@link ratingWriteIndex}), this one sends the string directly.
  */
 export interface CreateOwnProfileInput {
     name: string;
@@ -374,7 +458,10 @@ export interface ProfileStreamLimit {
  *    0/1); the controller casts it server-side.
  *  - `resetPassword()` returns `{ message, new_password }` — the plaintext
  *    password is only available in that response.
- *  - `rating` is an integer 0-12 (see {@link RATING_LABELS}).
+ *  - `rating` travels as a canonical {@link RatingCode}; create/update convert
+ *    it to the server's 0-12 admin write integer via {@link ratingWriteIndex}
+ *    at the boundary, and an unknown value throws there instead of silently
+ *    selecting a different rating (phlix-ui-once-001).
  *  - `POST /profiles/{id}/pin` accepts `{ pin: "1234" }` — 4 or 6 digits.
  *  - Max 5 profiles per user is enforced server-side.
  */
@@ -504,7 +591,9 @@ export declare class AdminUsersApi {
      * with `{ error: 'Profile not found' }` for an unknown id.
      */
     getProfile(id: number | string): Promise<Profile>;
-    /** `PUT /api/v1/admin/profiles/{id}` → `{ message }`. */
+    /** `PUT /api/v1/admin/profiles/{id}` → `{ message }`. Only defined fields
+     *  travel; `rating` converts to the server's 0-12 write integer at the
+     *  boundary ({@link ratingWriteIndex}) and throws on an unknown code. */
     updateProfile(id: string | number, input: UpdateProfileInput): Promise<{
         message: string;
     }>;

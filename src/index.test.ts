@@ -1,24 +1,33 @@
 /**
- * `src/index.ts` — the library entry's three lazy component exports, plus the
- * S263 pin on the three components exported here for the first time.
+ * `src/index.ts` — the library entry's lazy component exports (three building
+ * blocks + the 28 long-tail pages, S-ui-shell-24) and the S263 pin on the three
+ * components exported here for the first time.
  *
  * The barrel is almost entirely `export { … } from` re-exports, which v8 does not
- * instrument. Its only executable lines are the three `defineAsyncComponent`
- * LOADER ARROWS at lines 117-121, and they were measured at `LF:4 LH:0` on
- * 2026-08-07 (S182 re-enumeration) — nothing in the suite had ever resolved one.
+ * instrument. Its executable lines are the `defineAsyncComponent` LOADER ARROWS
+ * (three component arrows at the MediaDetail seam plus, since S-ui-shell-24, the
+ * 28 page arrows for the long-tail consumer pages), and they were measured at
+ * `LF:4 LH:0` on 2026-08-07 (S182 re-enumeration) — nothing in the suite had ever
+ * resolved one.
  *
  * 🔴 That gap is not cosmetic. UI-3.1/U-H2 deliberately converted `MediaDetail`,
  * `MetadataMatchModal` and `FilterBar` from static default re-exports into async
- * factories to keep ~56 KB out of every consumer's eager boot bundle. A typo in a
- * path, or a chunk the build fails to emit, produces a module that imports and
- * type-checks cleanly and then throws at RUNTIME the first time a consumer renders
- * the component. Executing each loader is the only thing that catches it.
+ * factories to keep ~56 KB out of every consumer's eager boot bundle, and
+ * S-ui-shell-24 (phlix-ui-shell-008) extends the same treatment to all 28 page
+ * exports so `import { BrowsePage } from '@phlix/ui'` no longer pulls the whole
+ * app. A typo in a path, or a chunk the build fails to emit, produces a module
+ * that imports and type-checks cleanly and then throws at RUNTIME the first time
+ * a consumer renders the component. Executing each loader is the only thing that
+ * catches it.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import {
@@ -29,6 +38,34 @@ import {
   UserRatingPicker,
   ProfileImageSettings,
   SyncPlayControls,
+  LibraryScanPage,
+  MyServersPage,
+  ServerDetailPage,
+  FederationPage,
+  FederationSharesPage,
+  ManageSharesPage,
+  SharedWithMePage,
+  RequestsPage,
+  InviteLinksPage,
+  AcceptInvitePage,
+  SearchPage,
+  SecuritySettingsPage,
+  DeviceSessionsPage,
+  MusicAlbumPage,
+  MusicArtistsPage,
+  MusicArtistPage,
+  MusicTracksPage,
+  MusicPlayerPage,
+  BooksPage,
+  BookDetailPage,
+  BookReaderPage,
+  AudiobooksPage,
+  AudiobookDetailPage,
+  AudiobookPlayerPage,
+  PhotoAlbumsPage,
+  PhotoAlbumPage,
+  PhotoViewPage,
+  PhotoSlideshowPage,
 } from './index';
 import { useAuthStore } from './stores/useAuthStore';
 import { useSyncPlayStore } from './stores/useSyncPlayStore';
@@ -77,6 +114,108 @@ describe('src/index.ts — the lazy component exports', () => {
     );
     expect(new Set(names).size).toBe(3);
     expect(names).toEqual(['MediaDetail', 'MetadataMatchModal', 'FilterBar']);
+  });
+});
+
+/* ---------------------------------------------------------------------------- *
+ * S-ui-shell-24 (phlix-ui-shell-008) — the 28 long-tail page exports are lazy
+ * `defineAsyncComponent` factories, not static re-exports.
+ *
+ * WHY THIS IS A RUNTIME PIN AND NOT JUST A TEXT GREP. Reverting one line back to
+ * `export { default as X } from './pages/X.vue'` keeps the named export alive and
+ * keeps `vue-tsc` green — every consumer still type-checks and the app still
+ * renders. The ONLY observable damage is that the page's whole module graph
+ * re-merges into the consumer's eager entry chunk: exactly the regression
+ * phlix-ui-shell-008 was filed for. The wrapper-shape assertion below catches the
+ * revert (a raw `<script setup>` SFC carries no `__asyncLoader`), the loader
+ * resolution catches a wrong path, and the source census pins the file-wide
+ * invariant the note in `index.ts` claims.
+ * ---------------------------------------------------------------------------- */
+
+/** Every long-tail page export: [public name, barrel binding, SFC `__name`]. */
+const PAGES: ReadonlyArray<[string, unknown, string]> = [
+  ['LibraryScanPage', LibraryScanPage, 'LibraryScanPage'],
+  ['MyServersPage', MyServersPage, 'MyServersPage'],
+  ['ServerDetailPage', ServerDetailPage, 'ServerDetailPage'],
+  ['FederationPage', FederationPage, 'FederationPage'],
+  ['FederationSharesPage', FederationSharesPage, 'FederationSharesPage'],
+  ['ManageSharesPage', ManageSharesPage, 'ManageSharesPage'],
+  ['SharedWithMePage', SharedWithMePage, 'SharedWithMePage'],
+  ['RequestsPage', RequestsPage, 'RequestsPage'],
+  ['InviteLinksPage', InviteLinksPage, 'InviteLinksPage'],
+  ['AcceptInvitePage', AcceptInvitePage, 'AcceptInvitePage'],
+  ['SearchPage', SearchPage, 'SearchPage'],
+  ['SecuritySettingsPage', SecuritySettingsPage, 'SecuritySettingsPage'],
+  ['DeviceSessionsPage', DeviceSessionsPage, 'DeviceSessionsPage'],
+  ['MusicAlbumPage', MusicAlbumPage, 'MusicAlbumPage'],
+  ['MusicArtistsPage', MusicArtistsPage, 'MusicArtistsPage'],
+  ['MusicArtistPage', MusicArtistPage, 'MusicArtistPage'],
+  ['MusicTracksPage', MusicTracksPage, 'MusicTracksPage'],
+  ['MusicPlayerPage', MusicPlayerPage, 'MusicPlayerPage'],
+  ['BooksPage', BooksPage, 'BooksPage'],
+  ['BookDetailPage', BookDetailPage, 'BookDetailPage'],
+  ['BookReaderPage', BookReaderPage, 'BookReaderPage'],
+  ['AudiobooksPage', AudiobooksPage, 'AudiobooksPage'],
+  ['AudiobookDetailPage', AudiobookDetailPage, 'AudiobookDetailPage'],
+  ['AudiobookPlayerPage', AudiobookPlayerPage, 'AudiobookPlayerPage'],
+  ['PhotoAlbumsPage', PhotoAlbumsPage, 'PhotoAlbumsPage'],
+  ['PhotoAlbumPage', PhotoAlbumPage, 'PhotoAlbumPage'],
+  ['PhotoViewPage', PhotoViewPage, 'PhotoViewPage'],
+  ['PhotoSlideshowPage', PhotoSlideshowPage, 'PhotoSlideshowPage'],
+];
+
+describe('S-ui-shell-24 — the long-tail page exports are lazy factories', () => {
+  it('the page-export roster is exactly the 28 names phlix-ui-shell-008 counted', () => {
+    // Guards the loops below against silently shrinking: a page dropped from
+    // PAGES would make "all pages are lazy" vacuously easier to satisfy.
+    expect(PAGES).toHaveLength(28);
+    expect(new Set(PAGES.map(([name]) => name)).size).toBe(28);
+  });
+
+  it.each(PAGES)('%s is an ASYNC wrapper, not a static page re-export', (_name, comp) => {
+    // loaderOf THROWS on a raw SFC (no `__asyncLoader`) — the one assertion that
+    // convicts a revert to a static re-export, which is otherwise invisible.
+    expect(typeof comp).toBe('object');
+    expect(loaderOf(comp)).toBeTypeOf('function');
+  });
+
+  it.each(PAGES)('%s\'s loader RESOLVES to the real page SFC', async (_name, comp, expected) => {
+    // Executes each loader arrow. A mistyped path rejects here instead of at a
+    // consumer's first render; the exact `__name` compare convicts a factory
+    // repointed at the wrong page module.
+    const mod = (await loaderOf(comp)()) as { default?: { __name?: string } } | { __name?: string };
+    const sfc = (mod as { default?: { __name?: string } }).default ?? (mod as { __name?: string });
+    expect(sfc).toBeTruthy();
+    expect(sfc.__name).toBe(expected);
+  });
+
+  it('the 28 page loaders resolve to 28 DISTINCT page modules', async () => {
+    // Anti-vacuity for the loop above: N factories all pointing at the same
+    // module would satisfy "each resolves to its own name" only if that module
+    // were named N things — this pins one-to-one across the roster.
+    const mods = await Promise.all(PAGES.map(([, c]) => loaderOf(c)()));
+    const names = mods.map(
+      (m) => ((m as { default?: { __name?: string } }).default ?? (m as { __name?: string })).__name,
+    );
+    expect(new Set(names).size).toBe(28);
+    expect([...names].sort()).toEqual(PAGES.map(([, , expected]) => expected).sort());
+  });
+
+  it('src/index.ts source census: zero STATIC page imports/re-exports survive the barrel', () => {
+    // Pins the invariant the index.ts note CLAIMS. Comments are stripped first:
+    // the S-ui-shell-24 note itself quotes the forbidden `export { default as X }
+    // from './pages/X.vue'` form, and must not false-convict. The dynamic
+    // `import('./pages/X.vue')` form is the ALLOWED shape and is not matched.
+    const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'index.ts'), 'utf8');
+    const code = source
+      .split('\n')
+      .map((line) => line.replace(/\/\/.*$/, ''))
+      .filter((line) => !/^\s*\*/.test(line) && !/^\s*\/\*/.test(line))
+      .join('\n');
+    expect(code).not.toMatch(/(?:export|import)[^;\n]*from\s*['"]\.\/pages\/[^'"]+['"]/);
+    // And the POSITIVE half: 3 component factories + 28 page factories. A page
+    // export deleted outright (rather than reverted) reddens this census.
+    expect(code.match(/defineAsyncComponent\(/g) ?? []).toHaveLength(31);
   });
 });
 

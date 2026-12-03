@@ -343,7 +343,8 @@ export type CookieSessionVerdict = 'session' | 'none' | 'unreachable';
 /**
  * Drop the cookie-boot probe memo. Login/logout transitions flip the answer
  * server-side (the cookie is minted/revoked), so a boot after either must ask
- * again; tests use it to restore pristine module state.
+ * again — and the conclusive-`'none'` evidence keyed to the memo (phlix-ui-
+ * shell-040) is dropped with it. Tests use it to restore pristine module state.
  */
 export declare function resetCookieSessionProbe(): void;
 export declare class ApiClient {
@@ -377,6 +378,41 @@ export declare class ApiClient {
      */
     setBaseUrl(baseUrl: string): void;
     request<T = unknown>(method: string, endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
+    /**
+     * The boot-probe target for this client's base — the exact URL {@link
+     * probeCookieSession} asks, shared by the phlix-ui-shell-040 evidence
+     * bookkeeping (record, erase, and the ladder guard all key to it).
+     */
+    private probeTarget;
+    /**
+     * Does any session ARTIFACT exist for the 401 ladder to spend (phlix-ui-
+     * shell-040)? Bearer custody: a stored token of either kind — the refresh
+     * may still die, but the attempt is legitimate (the no-refresh-token arm
+     * inside the bearer leg stays the one place that expires such a store,
+     * pinned by the M-UI-26 direct-`refreshToken()` suite). Cookie custody:
+     * legitimate UNLESS a boot probe recorded a conclusive `'none'` for this
+     * client's probe target — the visitor-never-had-session case, whose 401
+     * must surface as a plain ApiError: no doomed `'{}'` refresh POST, and no
+     * `phlix:auth-expired` dispatch (hosts toast/log on that event, and an
+     * anonymous browsing 401 has no session to have expired). An unprobed or
+     * in-flight verdict is NOT absence evidence — R1 law keeps a pre-probe
+     * cookie boot refreshing.
+     */
+    private hasSessionArtifact;
+    /**
+     * THE shared response guard — every verb on this class reads a response
+     * through exactly this method: {@link request}, {@link postFormData} and
+     * {@link deleteAvatar} all route here (phlix-ui-shell-011; the belt the
+     * hand-rolled avatar legs used to carry in their own error-only reader is
+     * now part of this single path). Contract:
+     *
+     * - A JSON-advertised body that does not parse surfaces as an {@link
+     * ApiError} CARRYING THE HTTP STATUS — never the raw `SyntaxError` that
+     * `response.json()` rejects with. This holds on the success leg (a proxy
+     * can serve an error page under a 200) exactly as on the failure leg.
+     * - Any other body is read as text; non-ok answers go through
+     * {@link extractError} into the shared {@link ApiError}.
+     */
     private handleResponse;
     private extractError;
     /**
@@ -406,15 +442,15 @@ export declare class ApiClient {
      * never run a second refresh in the same document while one is in flight.
      *
      * M-UI-26 (seceng: failed refresh kept the tokens): a DETERMINED failure —
-     * no refresh token to try, a non-2xx answer, or (bearer) a payload that
+     * no refresh token to try, a determinative non-2xx answer, or (bearer)
      * carries no access_token — means the persisted pair can never authenticate
      * again, so
      * the session expires ({@link expireSessionUnlessRotated} — clear +
      * `phlix:auth-expired` event, which the auth store mirrors into reactive
      * state) UNLESS a sibling caller already rotated the pair out from under
-     * this attempt. A NETWORK error is deliberately NOT determinative: the
-     * pair may still be valid server-side, so tokens survive and the next
-     * attempt retries.
+     * this attempt. Neither a NETWORK error nor a 429/5xx refresh answer is
+     * determinative (phlix-ui-shell-035): the pair may still be valid
+     * server-side, so tokens survive and the next attempt retries.
      */
     refreshToken(): Promise<boolean>;
     /**
@@ -449,9 +485,11 @@ export declare class ApiClient {
      * required`, or 401). That IS determinative — expire the session (the
      * store clear is a no-op under this custody; the `phlix:auth-expired`
      * event is the substance) and surface the caller's original 401 exactly
-     * once: no retry, no storm, no hard dependency. A network-level failure
-     * stays unknown, not rejected — the M-UI-26 asymmetry, shared verbatim
-     * with the bearer leg.
+     * once: no retry, no storm, no hard dependency. A 429/5xx answer is NOT
+     * determinative (phlix-ui-shell-035 — throttling or a hub outage says
+     * nothing about the pair: the session survives and the next 401 retries
+     * the ladder), and a network-level failure stays unknown, not rejected —
+     * the M-UI-26 asymmetry, shared verbatim with the bearer leg.
      */
     private performCookieRefresh;
     /**
@@ -459,14 +497,15 @@ export declare class ApiClient {
      * `performRefresh`; behavior is byte-identical on the wire.
      *
      * M-UI-26 (seceng: failed refresh kept the tokens): a DETERMINED failure —
-     * no refresh token to try, a non-2xx answer, or a payload that carries no
-     * access_token — means the persisted pair can never authenticate again, so
-     * the session expires ({@link expireSessionUnlessRotated} — clear +
-     * `phlix:auth-expired` event, which the auth store mirrors into reactive
-     * state) UNLESS a sibling caller already rotated the pair out from under
-     * this attempt. A NETWORK error is deliberately NOT determinative: the
-     * pair may still be valid server-side, so tokens survive and the next
-     * attempt retries.
+     * no refresh token to try, a determinative (non-transient) non-2xx answer,
+     * or a payload that carries no access_token — means the persisted pair can
+     * never authenticate again, so the session expires ({@link
+     * expireSessionUnlessRotated} — clear + `phlix:auth-expired` event, which
+     * the auth store mirrors into reactive state) UNLESS a sibling caller
+     * already rotated the pair out from under this attempt. Neither a NETWORK
+     * error nor a 429/5xx answer is determinative (phlix-ui-shell-035: the
+     * hub sneezing says nothing about the pair): tokens survive, the caller
+     * keeps their original 401, and the next 401 retries the ladder.
      */
     private performBearerRefresh;
     get<T = unknown>(endpoint: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T>;
@@ -584,14 +623,6 @@ export declare class ApiClient {
      */
     setPoster(id: string, posterUrl: string): Promise<MediaItem>;
     /**
-     * Parse a non-ok response into the shared {@link ApiError} — the same
-     * contract every other method on this class promises its callers (and what
-     * `useAuthStore.parseErrorCode` reads via `body.code`). Used by the
-     * hand-rolled multipart/DELETE avatar paths on the response their shared
-     * {@link fetchWithRefreshRetry} arm hands back (phlix-ui-once-035).
-     */
-    private toApiError;
-    /**
      * Shared 401→refresh→retry arm for the hand-rolled avatar verbs
      * ({@link postFormData} / {@link deleteAvatar}) — phlix-ui-once-035.
      *
@@ -602,7 +633,16 @@ export declare class ApiClient {
      * RE-INVOKING `buildInit` so the retry picks up the rotated bearer the
      * same way `request()` re-runs its `build()`. A failed refresh, or a
      * second 401, returns the response unchanged for the callers to surface
-     * via {@link toApiError} — no loop, no swallowing.
+     * through the shared {@link handleResponse} guard — no loop, no swallowing.
+     *
+     * Timeout discipline (phlix-ui-shell-012): the arm carries the SAME
+     * `timeoutMs` AbortController as {@link request} — a hung upload or delete
+     * aborts the in-flight fetch and rejects with {@link TimeoutError} (and a
+     * network-level reject maps to {@link NetworkError}, matching the
+     * {@link request} contract), so a caller's `uploading` flag is released
+     * through its own catch/finally instead of parking forever. The signal is
+     * handed to `buildInit` so BOTH the first issue and the post-refresh
+     * retry run under one deadline covering the whole arm.
      *
      * Retry legality: FormData bodies are re-serializable (a Request rebuilt
      * from the same FormData carries the same file/field set — pinned in
@@ -614,14 +654,22 @@ export declare class ApiClient {
      * POST multipart/form-data to an endpoint. Used for file uploads like avatar
      * images. The Content-Type header is deliberately omitted so the browser
      * sets `Content-Type: multipart/form-data; boundary=...` with the correct
-     * boundary automatically.
+     * boundary automatically. FormData support is EXPLICIT: the body passes
+     * through untouched and no Content-Type is asserted client-side — the
+     * platform must own the boundary.
      *
      * Expired-token handling (phlix-ui-once-035): routed through {@link
      * fetchWithRefreshRetry} — a 401 runs the central refresh exactly once
      * (shared single-flight, bearer or cookie custody) and the upload is
      * re-issued once from the same re-serializable FormData, now carrying the
-     * rotated bearer. Non-401 failures surface as the shared {@link ApiError}
-     * unchanged.
+     * rotated bearer.
+     *
+     * Response handling (phlix-ui-shell-011/012): the answer goes through the
+     * SAME {@link handleResponse} guard as every JSON verb — a non-ok surface
+     * (an HTML 502 included) and a JSON-advertised garbage 200 both surface as
+     * an {@link ApiError} carrying the status, never a raw SyntaxError; the
+     * arm's timeout aborts a hung upload with {@link TimeoutError} so the
+     * caller's uploading flag is always released.
      */
     postFormData(endpoint: string, body: FormData): Promise<unknown>;
     /**
@@ -635,7 +683,11 @@ export declare class ApiClient {
      * Delete the authenticated user's avatar (`DELETE /api/v1/users/me/avatar`).
      * Expired tokens refresh and retry exactly once through {@link
      * fetchWithRefreshRetry} (phlix-ui-once-035); DELETE is idempotent so the
-     * single reissue is safe. Failures surface as the shared {@link ApiError}.
+     * single reissue is safe. The answer is read through the shared {@link
+     * handleResponse} guard (phlix-ui-shell-011/012) — non-ok surfaces, a
+     * JSON-advertised garbage body, and the timeout abort all reject with the
+     * shared typed errors, so the verb shares one contract with every other
+     * method on this class.
      */
     deleteAvatar(): Promise<void>;
     /**

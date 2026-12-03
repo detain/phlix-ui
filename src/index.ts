@@ -431,23 +431,35 @@ export { default as SignupForm } from './components/SignupForm.vue';
 export { default as ProfileImageSettings } from './components/ProfileImageSettings.vue';
 // NOTE (R6.1a): PlayerPage / LoginPage / SignupPage / SettingsPage are lazy route chunks
 // mounted by `createPhlixApp` (see the built-in-pages note near MediaDetail) — not
-// re-exported. The long-tail consumer pages below ARE still exported because the
-// server/hub consumers import them directly for `extraRoutes`; those move behind a
-// dynamic-import builder seam at R6.6.
+// re-exported.
+// NOTE (S-ui-shell-24 / phlix-ui-shell-008): the long-tail consumer pages below are
+// exported as lazy `defineAsyncComponent` factories, not static re-exports. A static
+// `export { default as X } from './pages/X.vue'` pulls each page's whole module graph
+// into every host that imports ANY name from this barrel — the server/hub web-ui
+// entries eagerly parsed all 28 pages just to register their `extraRoutes`. The
+// factories keep the SAME named value exports (each wrapper is a valid route
+// component; consumers mount them unchanged — the S324 SearchPage precedent proved
+// the seam), while each page's real module now loads as its own chunk on first
+// render. Census: zero static `from './pages/*.vue'` forms remain in this file
+// (pinned by src/index.test.ts). The alternative arm — a `@phlix/ui/pages` subpath
+// entry — was DECLINED: a second static bundle mints duplicate module identities for
+// the shared stores/ApiClient, exactly the dual-entry caveat owner-gated in
+// S-ui-player-34 (src/test/dist-build-gate.test.ts); consolidating that is an owner
+// call, not this step.
 // NOTE (H0): AuditLogsPage is intentionally NOT re-exported here — it is now a lazy
 // chunk owned by the hub admin registry (`hubAdminPages` in app/admin.ts, mounted
 // via `buildHubAdminRoutes`). A static re-export here would re-merge it into the
 // main bundle (Rollup INEFFECTIVE_DYNAMIC_IMPORT) and defeat the code-split.
-export { default as LibraryScanPage } from './pages/LibraryScanPage.vue';
-export { default as MyServersPage } from './pages/MyServersPage.vue';
-export { default as ServerDetailPage } from './pages/ServerDetailPage.vue';
-export { default as FederationPage } from './pages/FederationPage.vue';
-export { default as FederationSharesPage } from './pages/FederationSharesPage.vue';
-export { default as ManageSharesPage } from './pages/ManageSharesPage.vue';
-export { default as SharedWithMePage } from './pages/SharedWithMePage.vue';
-export { default as RequestsPage } from './pages/RequestsPage.vue';
-export { default as InviteLinksPage } from './pages/InviteLinksPage.vue';
-export { default as AcceptInvitePage } from './pages/AcceptInvitePage.vue';
+export const LibraryScanPage = defineAsyncComponent(() => import('./pages/LibraryScanPage.vue'));
+export const MyServersPage = defineAsyncComponent(() => import('./pages/MyServersPage.vue'));
+export const ServerDetailPage = defineAsyncComponent(() => import('./pages/ServerDetailPage.vue'));
+export const FederationPage = defineAsyncComponent(() => import('./pages/FederationPage.vue'));
+export const FederationSharesPage = defineAsyncComponent(() => import('./pages/FederationSharesPage.vue'));
+export const ManageSharesPage = defineAsyncComponent(() => import('./pages/ManageSharesPage.vue'));
+export const SharedWithMePage = defineAsyncComponent(() => import('./pages/SharedWithMePage.vue'));
+export const RequestsPage = defineAsyncComponent(() => import('./pages/RequestsPage.vue'));
+export const InviteLinksPage = defineAsyncComponent(() => import('./pages/InviteLinksPage.vue'));
+export const AcceptInvitePage = defineAsyncComponent(() => import('./pages/AcceptInvitePage.vue'));
 // S324: SearchPage is the ONE long-tail page that statically imports a deferred
 // surface (MetadataMatchModal — the ⋯-menu "Edit metadata" host action this step
 // wired). As a STATIC default re-export it pulled that ~56 KB chunk back into the
@@ -457,23 +469,23 @@ export { default as AcceptInvitePage } from './pages/AcceptInvitePage.vue';
 // EXTENDS the R6.1a built-in-pages precedent noted above — the first long-tail page
 // exported as a lazy factory instead of a static re-export.
 export const SearchPage = defineAsyncComponent(() => import('./pages/SearchPage.vue'));
-export { default as SecuritySettingsPage } from './pages/SecuritySettingsPage.vue';
-export { default as DeviceSessionsPage } from './pages/DeviceSessionsPage.vue';
-export { default as MusicAlbumPage } from './pages/MusicAlbumPage.vue';
-export { default as MusicArtistsPage } from './pages/MusicArtistsPage.vue';
-export { default as MusicArtistPage } from './pages/MusicArtistPage.vue';
-export { default as MusicTracksPage } from './pages/MusicTracksPage.vue';
-export { default as MusicPlayerPage } from './pages/MusicPlayerPage.vue';
-export { default as BooksPage } from './pages/BooksPage.vue';
-export { default as BookDetailPage } from './pages/BookDetailPage.vue';
-export { default as BookReaderPage } from './pages/BookReaderPage.vue';
-export { default as AudiobooksPage } from './pages/AudiobooksPage.vue';
-export { default as AudiobookDetailPage } from './pages/AudiobookDetailPage.vue';
-export { default as AudiobookPlayerPage } from './pages/AudiobookPlayerPage.vue';
-export { default as PhotoAlbumsPage } from './pages/PhotoAlbumsPage.vue';
-export { default as PhotoAlbumPage } from './pages/PhotoAlbumPage.vue';
-export { default as PhotoViewPage } from './pages/PhotoViewPage.vue';
-export { default as PhotoSlideshowPage } from './pages/PhotoSlideshowPage.vue';
+export const SecuritySettingsPage = defineAsyncComponent(() => import('./pages/SecuritySettingsPage.vue'));
+export const DeviceSessionsPage = defineAsyncComponent(() => import('./pages/DeviceSessionsPage.vue'));
+export const MusicAlbumPage = defineAsyncComponent(() => import('./pages/MusicAlbumPage.vue'));
+export const MusicArtistsPage = defineAsyncComponent(() => import('./pages/MusicArtistsPage.vue'));
+export const MusicArtistPage = defineAsyncComponent(() => import('./pages/MusicArtistPage.vue'));
+export const MusicTracksPage = defineAsyncComponent(() => import('./pages/MusicTracksPage.vue'));
+export const MusicPlayerPage = defineAsyncComponent(() => import('./pages/MusicPlayerPage.vue'));
+export const BooksPage = defineAsyncComponent(() => import('./pages/BooksPage.vue'));
+export const BookDetailPage = defineAsyncComponent(() => import('./pages/BookDetailPage.vue'));
+export const BookReaderPage = defineAsyncComponent(() => import('./pages/BookReaderPage.vue'));
+export const AudiobooksPage = defineAsyncComponent(() => import('./pages/AudiobooksPage.vue'));
+export const AudiobookDetailPage = defineAsyncComponent(() => import('./pages/AudiobookDetailPage.vue'));
+export const AudiobookPlayerPage = defineAsyncComponent(() => import('./pages/AudiobookPlayerPage.vue'));
+export const PhotoAlbumsPage = defineAsyncComponent(() => import('./pages/PhotoAlbumsPage.vue'));
+export const PhotoAlbumPage = defineAsyncComponent(() => import('./pages/PhotoAlbumPage.vue'));
+export const PhotoViewPage = defineAsyncComponent(() => import('./pages/PhotoViewPage.vue'));
+export const PhotoSlideshowPage = defineAsyncComponent(() => import('./pages/PhotoSlideshowPage.vue'));
 
 export { useAuthStore } from './stores/useAuthStore';
 

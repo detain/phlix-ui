@@ -3,6 +3,14 @@ type LogLevel = 'debug' | 'info' | 'notice' | 'warning' | 'error' | 'critical' |
 export interface ProcessedLine {
     level: LogLevel | null;
     content: string;
+    /**
+     * Stable v-for render key (ui-admin-028): a content fingerprint, with an
+     * ordinal suffix only when two identical rows collide in the same pass.
+     * Content-derived, so a row keeps its key across polls even after the
+     * tail window slides — the keyed diff reuses DOM nodes instead of
+     * re-patching every v-html row on every 5s refresh.
+     */
+    key: string;
 }
 type __VLS_Props = {
     /** Inject a pre-built API for tests; otherwise one is built from `apiBase`. */

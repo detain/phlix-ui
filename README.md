@@ -685,7 +685,8 @@ cells under a header row, via `MediaGrid`'s `gridRole` prop) for `'table'`. Thos
 ### Music surfaces
 
 `MusicArtistsPage` · `MusicArtistPage` · `MusicAlbumPage` · `MusicTracksPage` · `MusicPlayerPage` are
-exported page components — mount them yourself under `/app/music/*` via `extraRoutes` (that is what
+exported page components — lazy `defineAsyncComponent` factories since S-ui-shell-24 — mount them
+yourself under `/app/music/*` via `extraRoutes` (that is what
 `phlix-server/web-ui` does). The drill-down page behind the **built-in `/app/music` route**
 (`MusicLibraryPage`: artists → albums → tracks) is a lazy chunk mounted by `createPhlixApp` and, like
 the other built-in route pages, is **not** re-exported. It is also where a `type: 'music'` library is
@@ -753,14 +754,24 @@ server transcode is decided in
 
 ### Forms & long-tail pages
 
-`LoginForm` · `SignupForm`, plus the directly-exported consumer pages
+`LoginForm` · `SignupForm`, plus the consumer pages
 `LibraryScanPage` · `MyServersPage` · `ServerDetailPage` · `FederationPage` · `FederationSharesPage` ·
 `ManageSharesPage` · `SharedWithMePage` · `RequestsPage` · `InviteLinksPage` · `AcceptInvitePage` ·
 `SecuritySettingsPage` · `DeviceSessionsPage`, the photo family `PhotoAlbumsPage` · `PhotoAlbumPage` · `PhotoViewPage` ·
 `PhotoSlideshowPage`, the book family `BooksPage` · `BookDetailPage` · `BookReaderPage`, the audiobook
-family `AudiobooksPage` · `AudiobookDetailPage` · `AudiobookPlayerPage`, and `SearchPage` (a lazy
-`defineAsyncComponent` factory, not a static re-export). The `Music*` pages are listed under
+family `AudiobooksPage` · `AudiobookDetailPage` · `AudiobookPlayerPage`, and `SearchPage`. The `Music*` pages are listed under
 Music surfaces above.
+
+> **All 28 page exports are lazy `defineAsyncComponent` factories (S-ui-shell-24 /
+> phlix-ui-shell-008), not static re-exports.** Every named export keeps the same import
+> site and stays a valid route component for `extraRoutes`, but each page's real module now
+> loads as its own chunk on first render instead of merging the entire page graph into
+> every host's eager entry. *Type-level surface:* the barrel's value type for each name is
+> Vue's async-component wrapper (as it already was for `SearchPage` since S324), not the
+> concrete SFC instance type — import the SFC from its source path if you need the exact
+> prop types. A `@phlix/ui/pages` subpath entry was **declined**: a second static bundle
+> duplicates the shared stores/ApiClient module identities, the dual-entry caveat
+> owner-gated in S-ui-player-34 (see `src/test/dist-build-gate.test.ts`).
 
 > `AuditLogsPage` is intentionally **not** re-exported: it ships as a lazy admin chunk through
 > `hubAdminPages` / `buildHubAdminRoutes()` — a static root re-export

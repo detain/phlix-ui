@@ -6,7 +6,7 @@
  */
 import { type App as VueApp } from 'vue';
 import { type RouteRecordRaw, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router';
-import { type Translate } from '../i18n/messages';
+import { type Translate, type PhlixMessagesConfig } from '../i18n/messages';
 import type { MenuItem, PhlixAppConfig } from './types';
 /**
  * Route names reachable WITHOUT authentication. Everything else is gated by
@@ -14,6 +14,7 @@ import type { MenuItem, PhlixAppConfig } from './types';
  * route can also opt out by setting `meta: { public: true }`.
  */
 export declare const PUBLIC_ROUTE_NAMES: readonly string[];
+export declare function isChunkLoadFailure(error: unknown): boolean;
 /**
  * Navigation guard. Pure (the auth state is passed in) so it unit-tests without a
  * live router/store. Returns `true` to allow, or a redirect location.
@@ -92,8 +93,12 @@ export declare const PLAYER_ROUTE_PATH = "/player/:id";
  * `app: 'hub'` consumer.
  *
  * @param base Router base prefix the app mounts under (default `/app`).
+ * @param messages Consumer bundle (S-ui-shell-16, phlix-ui-shell-026): the label
+ *   resolves from the shared `nav.mcpTokens` key — the same key the page's
+ *   `mcpTokens.title` catalog entry backs — so menu chrome localizes with the
+ *   rest of the nav; omit it for the English default ('MCP tokens').
  */
-export declare function mcpTokensMenuItem(base?: string): MenuItem;
+export declare function mcpTokensMenuItem(base?: string, messages?: PhlixMessagesConfig): MenuItem;
 /**
  * S97 — a library whose `type` is `music` must NOT render the generic
  * per-library grid; it belongs on the dedicated music surface (`/app/music`).
@@ -134,12 +139,15 @@ export declare function musicLibraryRedirect(to: RouteLocationNormalized, librar
  *    `shell.browse`) resolves to its (possibly overridden) translation; an
  *    unknown key / plain literal echoes back unchanged, so a literal title also
  *    works.
- * 2. An `admin-*` route name → `Admin · <label>` from the admin-label seam
- *    (`./admin-registry`). S528: the shell resolves labels through this seam —
- *    never a static `./admin` import — so consumers that don't build admin
- *    routes don't pull the admin page graph into their bundle. Before
- *    `buildAdminRoutes()` has run the seam is unset and admin names fall through
- *    like unknown routes (no mounted section can be titled anyway).
+ * 2. An `admin-*` route name → the `shell.navAdminGroup` template (default
+ *    `Admin · {label}`, S-ui-shell-16/phlix-ui-shell-032 — the separator lives in
+ *    the catalog so every locale gets its own grouping grammar) rendered with the
+ *    label from the admin-label seam (`./admin-registry`). S528: the shell
+ *    resolves labels through this seam — never a static `./admin` import — so
+ *    consumers that don't build admin routes don't pull the admin page graph into
+ *    their bundle. Before `buildAdminRoutes()` has run the seam is unset and
+ *    admin names fall through like unknown routes (no mounted section can be
+ *    titled anyway).
  * 3. Otherwise `null` — the page either sets its own title from async data
  *    (media/library/player) or keeps the app-name-only default (catchall, whose
  *    NotFoundPage body carries its own heading but no document title).

@@ -55,6 +55,13 @@ export interface MetricsRoute {
  * and slow-route data consumed by `MetricsPage`. Defensively unwraps `{ data }`
  * and normalises field names so a malformed payload degrades to empty rather
  * than throwing.
+ *
+ * S-ui-admin-15 / phlix-ui-admin-015: these endpoints accept only the
+ * time-window parameters below (`window`, `minutes`, `resolution`, `ttl`,
+ * `limit`) — there is NO `server_id` scoping, and every response describes
+ * the backend instance that answered the request. Until the server grows
+ * that scoping, `MetricsPage` labels its scope as "this server" and must not
+ * ship a server picker that could not affect these calls.
  */
 export declare class AdminMetricsApi {
     private readonly client;

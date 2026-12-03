@@ -23,6 +23,16 @@ export interface MenuItem {
     href?: string;
     /** Open target for `href` links; `_blank` gets `rel="noopener noreferrer"`. */
     target?: '_self' | '_blank';
+    /** Nested nav entries, rendered by the shell ONE level deep as a dropdown
+     *  (the same accessible `Menu` primitive used for item actions — keyboard
+     *  navigation, roving focus, Escape and outside-click all included): the item
+     *  becomes the dropdown trigger and its own `to`/`href` are NOT used. A
+     *  child renders as a plain dropdown entry, so a child's OWN `children` are
+     *  not rendered (one level only). Children re-run through the same
+     *  fail-closed `requiresAdmin` / `requiresLibraryType` gates as top-level
+     *  items, and a group whose children are all gated out renders nothing.
+     *  Empty/absent keeps the flat nav-link behavior unchanged. This is the
+     *  shape `adminMenu()` produces (an "Admin" group over the admin pages). */
     children?: MenuItem[];
     /** When true, the shell renders this item only for an authenticated admin
      *  (`useAuthStore().isAdmin`). Best-effort progressive disclosure for chrome
@@ -198,7 +208,10 @@ export interface PhlixAppConfig {
      * cookie boot passes `new CookieTokenStore()` (reads null, writes no-op,
      * `mode: 'cookie'`) and the client then rides HttpOnly cookies —
      * same-origin requests attach them and the boot probe verdict comes from
-     * `api.probeCookieSession()`. No new config field exists for it on
+     * `api.probeCookieSession()`, asked for automatically by
+     * `useAuthStore.init()` on the first protected navigation (S-ui-shell-05:
+     * a hidden cookie session hydrates the store instead of waiting for a 401).
+     * No new config field exists for it on
      * purpose: §4.3(6) "Mode flip is config-time (PhlixAppConfig) — NO new
      * runtime locale-style switching machinery", and a mode field alongside a
      * store that already declares its own `mode` would be a second truth to
