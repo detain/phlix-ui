@@ -151,6 +151,42 @@ function stubSeriesFetch(episodes: MediaItem[]) {
   return fn;
 }
 
+/** A non-2xx JSON response (so ApiClient throws an ApiError carrying `body`). */
+function errorResponse(status: number, body: unknown): Response {
+  return {
+    ok: false,
+    status,
+    headers: { get: () => 'application/json' },
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  } as unknown as Response;
+}
+
+/**
+ * Like {@link stubSeriesFetch} but the `parentId=` children fetch never
+ * resolves: `server` answers with a 500 carrying raw server text and NO
+ * registered `{error, code}` slot; `network` rejects with the TypeError fetch
+ * throws offline (ApiClient wraps it into a friendly NetworkError). Backs the
+ * S-ui-pages-08 (phlix-ui-pages-048) transport-error-classification legs.
+ */
+function failingSeriesFetch(mode: 'server' | 'network') {
+  const fn = vi.fn((url: unknown) => {
+    const u = typeof url === 'string' ? url : '';
+    if (isRoute(u, LIBRARIES_PATH)) {
+      return Promise.resolve(jsonResponse({ libraries: LIBS }));
+    }
+    if (hasQuery(u, 'parentId')) {
+      if (mode === 'server') {
+        return Promise.resolve(errorResponse(500, { error: 'SQLSTATE[HY000] base table exploded' }));
+      }
+      return Promise.reject(new TypeError('Failed to fetch'));
+    }
+    return Promise.resolve(jsonResponse({ items: [media({ id: 's1', type: 'series' })], total: 1 }));
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
 /**
  * A series-children fetch whose `parentId=` response is held until
  * `resolveWith(episodes)` — lets a test start a slow series resolve, supersede
@@ -383,6 +419,37 @@ describe('LibraryPage', () => {
     await flushPromises();
     expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 's1' } });
     expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(true);
+  });
+
+  // S-ui-pages-08 / phlix-ui-pages-048: a series Play whose children fetch
+  // FAILS must not borrow the empty-resolve "nothing to play" info copy.
+  it('toasts an error (not "nothing to play") when the series children fetch returns a server failure', async () => {
+    failingSeriesFetch('server');
+    const { w, router } = await mountAt('lib2');
+    const push = vi.spyOn(router, 'push');
+    const toasts = useToastStore();
+    await flushPromises();
+    w.findComponent({ name: 'MediaGrid' }).vm.$emit('play', media({ id: 's1', type: 'series' }));
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 's1' } });
+    const errs = toasts.toasts.filter((t) => t.tone === 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0].message).toMatch(/something went wrong/i);
+    expect(errs[0].message).not.toContain('SQLSTATE');
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('toasts the offline copy as an error when the series children fetch never reaches the server', async () => {
+    failingSeriesFetch('network');
+    const { w, router } = await mountAt('lib2');
+    const push = vi.spyOn(router, 'push');
+    const toasts = useToastStore();
+    await flushPromises();
+    w.findComponent({ name: 'MediaGrid' }).vm.$emit('play', media({ id: 's1', type: 'series' }));
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 's1' } });
+    expect(toasts.toasts.some((t) => t.tone === 'error' && /offline/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 
   it('a rapid second Play supersedes the first (stale resolve is discarded)', async () => {

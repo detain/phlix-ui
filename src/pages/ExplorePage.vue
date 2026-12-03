@@ -143,7 +143,9 @@ function isAbort(e: unknown): boolean {
  * A can never navigate after B won. The isAbort arm is a live path: leaving the
  * page mid-play aborts the request without superseding it (usePlaySupersedator's
  * dispose leg), so the AbortError it raises is swallowed here rather than
- * toast-noise onto the page the user already left.
+ * toast-noise onto the page the user already left. S-ui-pages-08 (phlix-ui-pages-048):
+ * a THROWN resolve is not "nothing to play" — it surfaces as an error-classified
+ * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
   const attempt = supersede.begin();
@@ -164,7 +166,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 

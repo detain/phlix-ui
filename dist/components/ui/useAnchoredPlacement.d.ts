@@ -1,0 +1,63 @@
+/**
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ * @license MIT
+ */
+import { type Ref } from 'vue';
+/**
+ * Shared anchored-panel placement (phlix-ui-design-014 / S-ui-design-12).
+ *
+ * Menu.vue and HelpPopover.vue teleport a `position: fixed` panel to
+ * `<body>` and anchor it to their trigger by measuring the trigger rect
+ * once on open. Fixed positioning means the panel does NOT move with page
+ * or container scroll afterwards: scrolling a Modal body (or resizing the
+ * window) while the panel is open strands it at stale coordinates, away
+ * from its trigger. This module owns both halves of the cure:
+ *
+ *  1. `computeAnchoredBox` — the pure flip/clamp math, lifted verbatim from
+ *     the two components so the shape stays a single source of truth.
+ *  2. `useAnchoredPlacement` — the reactive wrapper: keeps `flipped`/`style`
+ *     refs, re-measures on scroll/resize while open, and detaches every
+ *     listener on close/unmount (the S178 leak class).
+ *
+ * S-ui-design-14 builds on the same helper; keep the signature stable.
+ */
+export interface AnchoredPlacementOptions {
+    /** Vertical gap between the trigger edge and the panel (px). */
+    gap: number;
+    /** Width assumed while the panel is not yet measurable (px). */
+    fallbackWidth: number;
+    /** Height assumed while the panel is not yet measurable (px). */
+    fallbackHeight: number;
+}
+export interface AnchoredBox {
+    left: number;
+    top: number;
+    flipped: boolean;
+}
+/**
+ * Pure anchor math: place the panel below the trigger, flipped above when
+ * the space below cannot fit it AND the space above is larger; clamp the
+ * left edge so the panel stays inside the viewport gutter.
+ */
+export declare function computeAnchoredBox(rect: Pick<DOMRect, 'top' | 'bottom' | 'left'>, panelW: number, panelH: number, viewportW: number, viewportH: number, gap: number): AnchoredBox;
+/**
+ * Reactive anchored placement for a teleported `position: fixed` panel.
+ *
+ * Returns the refs/components consume directly: `flipped` (class wiring),
+ * `style` (the inline `top`/`left` binding) and `updatePosition` (called in
+ * the `nextTick` after the panel mounts, exactly as before). While
+ * `isOpen` is true, scroll anywhere in the document and window resize
+ * re-measure the anchor; both listeners are removed on close and on
+ * unmount. Scroll is captured on `window` because scroll events do not
+ * bubble — every element's dispatch path still passes through `window`,
+ * which is what makes a Modal body's `overflow` scroll visible here.
+ *
+ * Each tracked event re-measures synchronously: one `getBoundingClientRect`
+ * per panel per frame is cheap, and skipping the rAF hop keeps placement
+ * (and its tests) free of an extra async layer.
+ */
+export declare function useAnchoredPlacement<T extends HTMLElement, P extends HTMLElement>(triggerEl: Ref<T | null>, panelEl: Ref<P | null>, options: AnchoredPlacementOptions, isOpen: Ref<boolean>): {
+    flipped: Ref<boolean>;
+    style: Ref<Record<string, string>>;
+    updatePosition: () => void;
+};

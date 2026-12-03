@@ -10,7 +10,7 @@
  * Fetches from GET /api/v1/me/history if available, otherwise falls back to
  * GET /api/v1/me/progress and shows items with progress > 0.
  */
-import { onMounted, computed, ref, watch } from 'vue';
+import { onMounted, computed, ref, watch, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -24,6 +24,8 @@ import Icon from '../components/Icon.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import type { MediaItem } from '../types/media-item';
@@ -47,6 +49,8 @@ const toasts = useToastStore();
 const { t } = useMessages();
 const player = usePlayerStore();
 const supersede = usePlaySupersedator();
+// Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 // phlix-ui-pages-34 composes WITH the S-ui-pages-07 play supersede, it does
 // not merge into it: the list pager runs on its OWN control, so pressing
 // "load more" can never abort a Play resolve in flight (that would break the
@@ -273,7 +277,9 @@ function isAbort(e: unknown): boolean {
  * A can never navigate after B won. The isAbort arm is a live path: leaving the
  * page mid-play aborts the request without superseding it (usePlaySupersedator's
  * dispose leg), so the AbortError it raises is swallowed here rather than
- * toast-noise onto the page the user already left.
+ * toast-noise onto the page the user already left. S-ui-pages-08 (phlix-ui-pages-048):
+ * a THROWN resolve is not "nothing to play" — it surfaces as an error-classified
+ * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
   const attempt = supersede.begin();
@@ -294,7 +300,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 

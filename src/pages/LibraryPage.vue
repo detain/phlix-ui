@@ -16,7 +16,7 @@
  * to this library. The title comes from `useLibrariesStore` (loading the list if
  * a deep link landed here first).
  */
-import { onMounted, onBeforeUnmount, watch, computed, ref } from 'vue';
+import { onMounted, onBeforeUnmount, watch, computed, ref, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMediaStore } from '../stores/useMediaStore';
@@ -49,6 +49,8 @@ import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
 import { ApiClient, type PlaylistSummary } from '../api/client';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { useToastStore } from '../stores/useToastStore';
 import type { MediaItem } from '../types/media-item';
@@ -71,6 +73,8 @@ const auth = useAuthStore();
 const player = usePlayerStore();
 const toasts = useToastStore();
 const { t } = useMessages();
+// Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const userItemData = useUserItemDataStore();
 // Persisted view mode (S67). The FilterBar owns the toggle; this page only
 // reflects the chosen mode onto the single MediaGrid mount (see the template).
@@ -490,6 +494,9 @@ function isAbort(e: unknown): boolean {
  * with an `AbortError` we swallow and discards its navigation. Nothing playable
  * (e.g. a series with no episodes) toasts rather than navigating. The poster
  * CLICK still routes to detail — only this Play action resolves-then-plays.
+ * S-ui-pages-08 (phlix-ui-pages-048): a THROWN resolve (ApiError/NetworkError/
+ * TimeoutError) is not "nothing to play" — it surfaces as an error-classified
+ * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
   playController?.abort();
@@ -513,7 +520,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 function onWatchlist(): void {

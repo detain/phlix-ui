@@ -70,14 +70,38 @@ const ALLOW_LIST: Array<{ file: string; value: string; reason: string }> = [
  * Routed call-sites the copy/docs lane + the F1 cure established, per page:
  * key → minimum expected t('key') invocations. Re-inlining any site drops the
  * count and reddens the pin.
+ *
+ * S-ui-pages-08 (phlix-ui-pages-048) rotated the play-toast pins: on the five
+ * resolve-then-play pages here, a series that resolves to NOTHING keeps the
+ * info copy (one site) while a THROWN transport error routes through
+ * wireErrorLine(e, t('library.unknownError'), ...) instead — so the
+ * nothingToPlay minimum drops 2→1 and the unknownError minimum pins the new
+ * error arm at 1. MediaDetailPage keeps its two nothingToPlay sites (its play
+ * path has no transport-error resolve to mislabel).
  */
 const ROUTING_PINS: Record<string, Array<[string, number]>> = {
-  'BrowsePage.vue': [['library.nothingToPlay', 2], ['common.detailsUnavailable', 1]],
+  'BrowsePage.vue': [
+    ['library.nothingToPlay', 1],
+    ['library.unknownError', 1],
+    ['common.detailsUnavailable', 1],
+  ],
   'MediaDetailPage.vue': [['library.nothingToPlay', 2]],
-  'WatchHistoryPage.vue': [['library.nothingToPlay', 2], ['common.detailsUnavailable', 1]],
-  'LibraryPage.vue': [['library.nothingToPlay', 2]],
-  'ExplorePage.vue': [['library.nothingToPlay', 2], ['common.detailsUnavailable', 1]],
-  'RecommendationsPage.vue': [['library.nothingToPlay', 2], ['common.detailsUnavailable', 1]],
+  'WatchHistoryPage.vue': [
+    ['library.nothingToPlay', 1],
+    ['library.unknownError', 1],
+    ['common.detailsUnavailable', 1],
+  ],
+  'LibraryPage.vue': [['library.nothingToPlay', 1], ['library.unknownError', 1]],
+  'ExplorePage.vue': [
+    ['library.nothingToPlay', 1],
+    ['library.unknownError', 1],
+    ['common.detailsUnavailable', 1],
+  ],
+  'RecommendationsPage.vue': [
+    ['library.nothingToPlay', 1],
+    ['library.unknownError', 1],
+    ['common.detailsUnavailable', 1],
+  ],
 };
 
 /** Every multi-word DEFAULT_MESSAGES value, keyed by the exact string. */

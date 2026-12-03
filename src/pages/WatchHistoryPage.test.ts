@@ -18,6 +18,7 @@ import { useToastStore } from '../stores/useToastStore';
 import type { PhlixAppConfig } from '../app/types';
 import type { MediaItem } from '../types/media-item';
 import type { ApiClient } from '../api/client';
+import { ApiError, NetworkError } from '../api/errors';
 
 function media(over: Partial<MediaItem> = {}): MediaItem {
   return {
@@ -595,5 +596,90 @@ describe('WatchHistoryPage — limit + offset load-more (phlix-ui-pages-046)', (
     expect(calls.map((c) => c.params?.offset)).toEqual(['0', '100', '100']);
     expect(rowTitles(w)).toEqual(['History a1', 'History b1']);
     expect(w.find('.history-pager__error').exists()).toBe(false);
+  });
+});
+
+/**
+ * S-ui-pages-08 / phlix-ui-pages-048 — the history rows resolve through the
+ * injected client, so the failure arrives there directly as the typed client
+ * error ApiClient throws for it (the same objects the fetch-level pages'
+ * catches see). A failed children fetch must not borrow the empty-resolve
+ * "nothing to play" info toast: errors classify through wireErrorLine into an
+ * error toast (unregistered ApiError body → generic catalog line, raw server
+ * text dropped; NetworkError → its friendly offline copy).
+ */
+describe('WatchHistoryPage — play transport errors classify (S-ui-pages-08)', () => {
+  function seriesItem(id: string): MediaItem {
+    return media({ id, name: `Series ${id}`, type: 'series' });
+  }
+  function histRow(id: string, mediaItem: MediaItem): HistoryItem {
+    return { id, media: mediaItem, progress: 0.5, updated_at: '2026-07-09T10:00:00Z' };
+  }
+
+  /** Fake client: the history list loads; parentId children fetch per mode. */
+  function childrenClient(mode: 'server' | 'network' | 'empty'): ApiClient {
+    const get = vi.fn((endpoint: string) => {
+      if (/[?&]parentId=/.test(endpoint)) {
+        if (mode === 'server') {
+          return Promise.reject(
+            new ApiError('SQLSTATE[HY000] base table exploded', 500, {
+              error: 'SQLSTATE[HY000] base table exploded',
+            }),
+          );
+        }
+        if (mode === 'network') return Promise.reject(new NetworkError());
+        return Promise.resolve({ items: [], total: 0 });
+      }
+      if (endpoint.startsWith('/api/v1/me/history')) {
+        return Promise.resolve({ items: [histRow('ha', seriesItem('sA'))] });
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    return {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+  }
+
+  function playButton(w: ReturnType<typeof mountPage>) {
+    // Each history row renders [Play, Info]; the Play button is the first.
+    return w.findAll('.history-item')[0].findAll('.history-item__btn')[0];
+  }
+
+  async function playSeries(mode: 'server' | 'network' | 'empty') {
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ client: childrenClient(mode), router });
+    await flushPromises();
+    await playButton(w).trigger('click');
+    await flushPromises();
+    return { push, toasts: useToastStore() };
+  }
+
+  it('server failure toasts the generic error line, never raw text or "nothing to play"', async () => {
+    const { push, toasts } = await playSeries('server');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sA' } });
+    const errs = toasts.toasts.filter((t) => t.tone === 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0].message).toMatch(/something went wrong/i);
+    expect(errs[0].message).not.toContain('SQLSTATE');
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('offline failure toasts the friendly network copy as an error', async () => {
+    const { push, toasts } = await playSeries('network');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sA' } });
+    expect(toasts.toasts.some((t) => t.tone === 'error' && /offline/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('an empty children resolve still routes the info "nothing to play" copy', async () => {
+    const { push, toasts } = await playSeries('empty');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sA' } });
+    expect(toasts.toasts.some((t) => t.tone === 'info' && /nothing to play/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
   });
 });

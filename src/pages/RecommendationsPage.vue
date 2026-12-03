@@ -9,7 +9,7 @@
  * Route: /app/recommendations
  * Calls GET /api/v1/me/recommendations?limit=20 and displays "Because you watched X" cards.
  */
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
@@ -25,6 +25,8 @@ import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { fetchRecommendations } from '../api/recommendations';
@@ -34,6 +36,8 @@ const router = useRouter();
 const apiBase = useMediaApiBase();
 const toasts = useToastStore();
 const { t } = useMessages();
+// Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const auth = useAuthStore();
 const userItemData = useUserItemDataStore();
 const player = usePlayerStore();
@@ -77,7 +81,9 @@ function isAbort(e: unknown): boolean {
  * A can never navigate after B won. The isAbort arm is a live path: leaving the
  * page mid-play aborts the request without superseding it (usePlaySupersedator's
  * dispose leg), so the AbortError it raises is swallowed here rather than
- * toast-noise onto the page the user already left.
+ * toast-noise onto the page the user already left. S-ui-pages-08 (phlix-ui-pages-048):
+ * a THROWN resolve is not "nothing to play" — it surfaces as an error-classified
+ * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
   const attempt = supersede.begin();
@@ -98,7 +104,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 

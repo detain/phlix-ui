@@ -456,6 +456,9 @@ function isAbort(e: unknown): boolean {
  * with an `AbortError` we swallow and discards its navigation. Nothing playable
  * (e.g. a series with no episodes) toasts rather than navigating. The poster
  * CLICK still routes to detail — only this Play action resolves-then-plays.
+ * S-ui-pages-08 (phlix-ui-pages-048): a THROWN resolve (ApiError/NetworkError/
+ * TimeoutError) is not "nothing to play" — it surfaces as an error-classified
+ * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
   playController?.abort();
@@ -479,7 +482,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 // The card's favorite/bookmark button ALREADY toggled the store optimistically

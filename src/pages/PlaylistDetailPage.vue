@@ -24,7 +24,7 @@
  * prop is satisfied at the render boundary by `cardItemFor`, which fills
  * absent fields with the wire's own absence markers. No unsafe cast.
  */
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch, inject } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiClient, type PlaylistMediaRow, type PlaylistSummary } from '../api/client';
@@ -43,6 +43,8 @@ import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { canManagePlaylist } from '../utils/playlistPermissions';
 import MediaCard from '../components/MediaCard.vue';
 import Button from '../components/ui/Button.vue';
@@ -74,6 +76,8 @@ const auth = useAuthStore();
 const userItemData = useUserItemDataStore();
 const profiles = useProfileStore();
 const player = usePlayerStore();
+// Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 
 /**
  * Server Option-A law (utils/playlistPermissions): visibility ≠ manageability.
@@ -363,6 +367,12 @@ function isAbort(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
 }
 
+/**
+ * Resolve-then-play with BrowsePage's semantics. Nothing playable (a series with
+ * no episodes) toasts the info copy; S-ui-pages-08 (phlix-ui-pages-048): a THROWN
+ * resolve (ApiError/NetworkError/TimeoutError) is not "nothing to play" — it
+ * surfaces as an error-classified toast via `wireErrorLine`.
+ */
 async function onPlay(item: MediaItem): Promise<void> {
   playController?.abort();
   const myController = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -385,7 +395,7 @@ async function onPlay(item: MediaItem): Promise<void> {
     go('player', resolved.id);
   } catch (e) {
     if (stale() || isAbort(e)) return;
-    toasts.info(t('library.nothingToPlay'));
+    toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }
 

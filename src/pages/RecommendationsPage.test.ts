@@ -232,6 +232,11 @@ describe('RecommendationsPage — Edit metadata / Explore item data (S15)', () =
  * while routing the WatchHistory/Browse/MediaDetail siblings. Both are routed
  * to library.nothingToPlay now; a re-inline reddens these pins (measured on the
  * pre-fix source: 0 routed / literal present).
+ *
+ * S-ui-pages-08 (phlix-ui-pages-048) re-pinned the count: an EMPTY resolution
+ * keeps the info copy, but a THROWN transport error now routes through
+ * wireErrorLine with the generic library.unknownError copy. Measured-from-red
+ * 2026-12-03 at this lane's tip.
  */
 describe('RecommendationsPage — nothingToPlay catalog routing (review ui__copywriter F1)', () => {
   const src = readFileSync(
@@ -239,9 +244,15 @@ describe('RecommendationsPage — nothingToPlay catalog routing (review ui__copy
     'utf8',
   );
 
-  it('routes both onPlay toast sites through t(\'library.nothingToPlay\')', () => {
+  it('routes the empty-resolution toast through t(\'library.nothingToPlay\') (S-ui-pages-08 law)', () => {
     const routed = src.split("t('library.nothingToPlay')").length - 1;
-    expect(routed).toBe(2);
+    expect(routed).toBe(1);
+  });
+
+  it('routes the thrown-error arm through wireErrorLine with the generic catalog copy', () => {
+    const errs = src.split("t('library.unknownError')").length - 1;
+    expect(errs).toBe(1);
+    expect(src).toContain('toasts.error(wireErrorLine(e, t(\'library.unknownError\'), config?.locale))');
   });
 
   it('carries no raw copy of the catalog sentence', () => {
@@ -365,5 +376,86 @@ describe('RecommendationsPage — play supersede + abort control (phlix-ui-pages
     // isAbort arm's doing; a theater-free proof the arm is a real path.
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+});
+
+/**
+ * S-ui-pages-08 / phlix-ui-pages-048: companion to the ExplorePage legs — a
+ * THROWN play resolve (server failure, offline) no longer borrows the empty
+ * resolve's "nothing to play" info copy. Empty keeps info; thrown errors
+ * classify through `wireErrorLine` (unregistered ApiError body → generic
+ * catalog line with raw server text dropped; NetworkError → its friendly
+ * offline copy), matching the page's toasts.error(wireErrorLine(...)) catch.
+ */
+describe('RecommendationsPage — play transport errors classify (S-ui-pages-08)', () => {
+  function seriesItem(id: string): MediaItem {
+    return { id, name: `Series ${id}`, type: 'series', poster_url: null } as MediaItem;
+  }
+
+  /** parentId children fetch fails per `mode`; the recommendations rail loads. */
+  function failChildrenFetch(mode: 'server' | 'network' | 'empty') {
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (/[?&]parentId=/.test(u)) {
+        if (mode === 'server') {
+          return Promise.resolve({
+            ok: false,
+            status: 500,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ error: 'SQLSTATE[HY000] base table exploded' }),
+            text: async () => 'SQLSTATE[HY000] base table exploded',
+          } as unknown as Response);
+        }
+        if (mode === 'network') return Promise.reject(new TypeError('Failed to fetch'));
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      }
+      if (isRoute(u, RECOMMENDATIONS_PATH)) {
+        return Promise.resolve(
+          jsonResponse({
+            recommendations: [
+              { id: 'r1', title: 'Rec Movie 1', posterUrl: null, year: 2024, score: 0.85, reason: 'because_you_watched', computedAt: '2026-07-09T00:00:00Z' },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ recommendations: [] }));
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  async function playSeries(mode: 'server' | 'network' | 'empty') {
+    failChildrenFetch(mode);
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ router });
+    await flushPromises();
+    w.findComponent(MediaGrid).vm.$emit('play', seriesItem('sX'));
+    await flushPromises();
+    return { push, toasts: useToastStore() };
+  }
+
+  it('server failure toasts the generic error line, never raw text or "nothing to play"', async () => {
+    const { push, toasts } = await playSeries('server');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    const errs = toasts.toasts.filter((t) => t.tone === 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0].message).toMatch(/something went wrong/i);
+    expect(errs[0].message).not.toContain('SQLSTATE');
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('offline failure toasts the friendly network copy as an error', async () => {
+    const { push, toasts } = await playSeries('network');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    expect(toasts.toasts.some((t) => t.tone === 'error' && /offline/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('an empty children resolve still routes the info "nothing to play" copy', async () => {
+    const { push, toasts } = await playSeries('empty');
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    expect(toasts.toasts.some((t) => t.tone === 'info' && /nothing to play/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
   });
 });

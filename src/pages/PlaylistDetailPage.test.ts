@@ -20,6 +20,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
 import PlaylistDetailPage from './PlaylistDetailPage.vue';
 import type { ApiClient } from '../api/client';
+import { ApiError, NetworkError } from '../api/errors';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
@@ -65,7 +66,13 @@ const detail = {
 };
 
 function fakeClient(
-  opts: { detailError?: Error; detailFetchFails?: boolean; createdBy?: string | null } = {},
+  opts: {
+    detailError?: Error;
+    detailFetchFails?: boolean;
+    createdBy?: string | null;
+    /** S-ui-pages-08: how the parentId children fetch (a Play resolve) behaves. */
+    children?: { reject?: Error; empty?: boolean };
+  } = {},
 ) {
   const collection =
     'createdBy' in opts
@@ -79,6 +86,10 @@ function fakeClient(
     ),
     get: vi.fn().mockImplementation((url: string) => {
       if (opts.detailFetchFails) return Promise.reject(new Error('media down'));
+      if (url.includes('parentId=')) {
+        if (opts.children?.reject) return Promise.reject(opts.children.reject);
+        if (opts.children?.empty) return Promise.resolve({ items: [], total: 0 });
+      }
       const id = url.split('/').pop() ?? '';
       return Promise.resolve({ item: shaped({ id, name: id === 'm2' ? 'Arrival' : 'Dune' }) });
     }),
@@ -919,5 +930,67 @@ describe('PlaylistDetailPage — id-change supersede [S-ui-pages-01]', () => {
     // The worker gate also keeps the stale payload out of the shared cache.
     expect(getMediaItemCacheEntry('m1')?.item.name).toBe('B m1');
     w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-08 / phlix-ui-pages-048 — the playlist tiles resolve through the
+ * injected client: a THROWN Play resolve (server failure, offline) must no
+ * longer wear the empty-resolve "nothing to play" info copy. Errors classify
+ * through wireErrorLine into an error toast (unregistered ApiError body →
+ * generic catalog line with raw server text dropped; NetworkError → friendly
+ * offline copy); an empty children resolve keeps the info toast.
+ */
+describe('PlaylistDetailPage — play transport errors classify (S-ui-pages-08)', () => {
+  beforeEach(() => {
+    // Same activation contract as the main describe: fresh pinia per test and
+    // the fixture owner's session (the page reads auth through stores).
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    clearMediaItemCache();
+    useAuthStore().user = { id: 'u1' };
+  });
+
+  function seriesItem(id: string): MediaItem {
+    return { id, name: `Series ${id}`, type: 'series', poster_url: null } as MediaItem;
+  }
+
+  async function playSeries(children: { reject?: Error; empty?: boolean }) {
+    const client = fakeClient({ children });
+    const router = makeRouter();
+    const w = await mountPage(client, router);
+    const push = vi.spyOn(router, 'push');
+    await flushPromises();
+    w.findComponent({ name: 'MediaCard' }).vm.$emit('play', seriesItem('sX'));
+    await flushPromises();
+    return { push, toasts: useToastStore() };
+  }
+
+  it('server failure toasts the generic error line, never raw text or "nothing to play"', async () => {
+    const { push, toasts } = await playSeries({
+      reject: new ApiError('SQLSTATE[HY000] base table exploded', 500, {
+        error: 'SQLSTATE[HY000] base table exploded',
+      }),
+    });
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    const errs = toasts.toasts.filter((t) => t.tone === 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0].message).toMatch(/something went wrong/i);
+    expect(errs[0].message).not.toContain('SQLSTATE');
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('offline failure toasts the friendly network copy as an error', async () => {
+    const { push, toasts } = await playSeries({ reject: new NetworkError() });
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    expect(toasts.toasts.some((t) => t.tone === 'error' && /offline/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
+  it('an empty children resolve still routes the info "nothing to play" copy', async () => {
+    const { push, toasts } = await playSeries({ empty: true });
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
+    expect(toasts.toasts.some((t) => t.tone === 'info' && /nothing to play/i.test(t.message))).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
   });
 });

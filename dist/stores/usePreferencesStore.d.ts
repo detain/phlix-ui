@@ -34,9 +34,11 @@ export type MotionPref = 'auto' | 'on' | 'off';
 /** How a library/section renders its items (S67). ALL FOUR now have real
  *  renderers, wired through `MediaGrid`'s `#card` slot: 'grid' (poster grid),
  *  'list' (S68 `MediaListRow`), 'backdrop' (S69 `MediaBackdropRow`) and 'table'
- *  (S70 `MediaTableRow`). This union is deliberately NOT sanitized on read, so a
- *  stale/out-of-union persisted value still hydrates verbatim — `LibraryPage`'s
- *  unconditional `v-else` renders it as the poster grid rather than dropping it. */
+ *  (S70 `MediaTableRow`). Union MEMBERSHIP is deliberately not enforced on read
+ *  (since S-ui-shell-11 hydration is a type gate: a stale/out-of-union persisted
+ *  STRING still hydrates verbatim, only non-string values are dropped to the
+ *  default) — `LibraryPage`'s unconditional `v-else` renders an out-of-union
+ *  string as the poster grid rather than dropping it. */
 export type ViewMode = 'grid' | 'list' | 'backdrop' | 'table';
 /** A saved Browse filter set — `query` is the `useMediaStore.toQuery()` shape. */
 export interface FilterPreset {
@@ -71,9 +73,10 @@ export interface Preferences {
     /** grid density hint — cozy = larger cards, dense = more columns. */
     gridDensity: 'cozy' | 'comfy' | 'dense';
     /** Which renderer a library/section uses (S67); 'grid' is the poster grid.
-     *  NOT sanitized on hydration (same tolerance as `density`/`defaultQuality`
-     *  below): a persisted blob carrying `null` or a removed/renamed mode
-     *  hydrates verbatim, which leaves the FilterBar toggle with no pressed
+     *  Hydration is a type gate (S-ui-shell-11): a persisted non-string is dropped
+     *  to the 'grid' default, but an out-of-union string (a removed/renamed mode)
+     *  still hydrates verbatim — same tolerance as `density`/`defaultQuality` —
+     *  which leaves the FilterBar toggle with no pressed
      *  button until the user clicks one (that click self-heals and re-persists).
      *  Accepted deliberately, so every renderer host MUST keep an unconditional
      *  (`v-else`) grid branch — that fallback is load-bearing for S68-S70, not
@@ -120,8 +123,9 @@ export interface Preferences {
     preferredAudioQuality: AudioQualityTier;
     /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
      *  later than the audio. The persisted carrier for the player store's session
-     *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because hydration is
-     *  verbatim, like every other numeric preference. */
+     *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because the read gate
+     *  is type-only — a stored finite number hydrates untouched, like every other
+     *  numeric preference. */
     subtitleOffsetSeconds: number;
     /** Audio-track delay in seconds (S-ui-once-16). Captions are custom-painted, so
      *  the menu applies this as a paired compensation delta to the overlay; hosts
