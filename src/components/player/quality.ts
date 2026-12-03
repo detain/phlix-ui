@@ -207,9 +207,9 @@ export type AudioQualityTier = 'low' | 'medium' | 'high' | 'lossless';
  * rides on rung quality: the low rungs spend their whole slim budget on video
  * and remux a hard-transcoded track, while the untouched 'original' copy — and
  * only it — carries the source's own full-fidelity audio. `lossless` demands
- * the top rung class (whenever an original copy is advertised it always
- * out-bitrates every floor, so it stays selectable); `low` says "trade my
- * audio for bandwidth".
+ * the top rung class (an original copy from a source at or above the tier
+ * floor stays selectable; a sub-floor original is excluded from auto — manual
+ * pin still reaches it); `low` says "trade my audio for bandwidth".
  *
  * Anchored to the server's canonical ladder (phlix-server AbrLadder: video
  * targets 400/800/1400/2800/5000/9000/16000 kbps; advertised BANDWIDTH =

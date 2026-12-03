@@ -112,17 +112,18 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     crossfadeFadeIn: import("vue").Ref<number, number>;
     crossfadeFadeOut: import("vue").Ref<number, number>;
     gaplessEnabled: import("vue").Ref<boolean, boolean>;
-    preferredAudioQuality: import("vue").Ref<"medium" | "low" | "high" | "lossless", "medium" | "low" | "high" | "lossless">;
+    preferredAudioQuality: import("vue").Ref<import("../components/player/quality").AudioQualityTier, import("../components/player/quality").AudioQualityTier>;
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
+    audioQualityMinAutoBitrate: () => number;
     saveFilterPreset: (name: string, query: Record<string, string | string[]>) => import("..").FilterPreset;
     removeFilterPreset: (id: string) => void;
     reset: () => void;
-}, "tv" | "theme" | "accent" | "density" | "cardSize" | "gridDensity" | "viewMode" | "reducedMotion" | "autoplay" | "defaultVolume" | "defaultQuality" | "defaultSubtitleLang" | "defaultAudioLang" | "subtitlePreferenceSet" | "captionStyle" | "atmosphere" | "filterPresets" | "showMarkerTimeline" | "crossfadeDuration" | "crossfadeFadeIn" | "crossfadeFadeOut" | "gaplessEnabled" | "preferredAudioQuality" | "subtitleOffsetSeconds" | "audioOffsetSeconds" | "loudnessNormalization" | "systemReduced">, Pick<{
+}, "tv" | "gridDensity" | "preferredAudioQuality" | "theme" | "accent" | "density" | "cardSize" | "viewMode" | "reducedMotion" | "autoplay" | "defaultVolume" | "defaultQuality" | "defaultSubtitleLang" | "defaultAudioLang" | "subtitlePreferenceSet" | "captionStyle" | "atmosphere" | "filterPresets" | "showMarkerTimeline" | "crossfadeDuration" | "crossfadeFadeIn" | "crossfadeFadeOut" | "gaplessEnabled" | "subtitleOffsetSeconds" | "audioOffsetSeconds" | "loudnessNormalization" | "systemReduced">, Pick<{
     theme: import("vue").Ref<string, string>;
     accent: import("vue").Ref<string | null, string | null>;
     density: import("vue").Ref<import("..").Density, import("..").Density>;
@@ -163,13 +164,14 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     crossfadeFadeIn: import("vue").Ref<number, number>;
     crossfadeFadeOut: import("vue").Ref<number, number>;
     gaplessEnabled: import("vue").Ref<boolean, boolean>;
-    preferredAudioQuality: import("vue").Ref<"medium" | "low" | "high" | "lossless", "medium" | "low" | "high" | "lossless">;
+    preferredAudioQuality: import("vue").Ref<import("../components/player/quality").AudioQualityTier, import("../components/player/quality").AudioQualityTier>;
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
+    audioQualityMinAutoBitrate: () => number;
     saveFilterPreset: (name: string, query: Record<string, string | string[]>) => import("..").FilterPreset;
     removeFilterPreset: (id: string) => void;
     reset: () => void;
@@ -214,14 +216,15 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     crossfadeFadeIn: import("vue").Ref<number, number>;
     crossfadeFadeOut: import("vue").Ref<number, number>;
     gaplessEnabled: import("vue").Ref<boolean, boolean>;
-    preferredAudioQuality: import("vue").Ref<"medium" | "low" | "high" | "lossless", "medium" | "low" | "high" | "lossless">;
+    preferredAudioQuality: import("vue").Ref<import("../components/player/quality").AudioQualityTier, import("../components/player/quality").AudioQualityTier>;
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
+    audioQualityMinAutoBitrate: () => number;
     saveFilterPreset: (name: string, query: Record<string, string | string[]>) => import("..").FilterPreset;
     removeFilterPreset: (id: string) => void;
     reset: () => void;
-}, "reset" | "snapshot" | "saveFilterPreset" | "removeFilterPreset">>;
+}, "reset" | "snapshot" | "audioQualityMinAutoBitrate" | "saveFilterPreset" | "removeFilterPreset">>;

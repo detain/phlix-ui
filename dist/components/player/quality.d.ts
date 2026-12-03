@@ -99,3 +99,16 @@ export declare function originalVariantAvailable(levels: readonly HlsLevel[], va
  * pinned index is no longer in the ladder.
  */
 export declare function qualityForLevel(levels: readonly HlsLevel[], currentLevel: number): string;
+/**
+ * Audio-quality tier — mirror of `Preferences['preferredAudioQuality']` in
+ * `stores/usePreferencesStore`. This module owns the ladder semantics (it is
+ * the DOM-free quality vocabulary), so the store imports the union from here
+ * instead of carrying a duplicate literal.
+ */
+export type AudioQualityTier = 'low' | 'medium' | 'high' | 'lossless';
+/**
+ * Resolve a stored tier to the hls.js `minAutoBitrate` floor. Unknown or
+ * missing values (e.g. a stale verbatim-hydrated storage blob) fall back to
+ * the default tier (`high`), matching `DEFAULT_PREFERENCES.preferredAudioQuality`.
+ */
+export declare function minAutoBitrateForAudioQuality(tier: string | null | undefined): number;

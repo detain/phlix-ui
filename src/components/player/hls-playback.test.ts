@@ -7,6 +7,8 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Hls from 'hls.js';
+import { createPinia, setActivePinia, disposePinia, type Pinia } from 'pinia';
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { attachHls, clampBandwidth, codecStringCarriesAudio, isNativeHlsSupported } from './hls-playback';
 
 // Fake hls.js: controllable isSupported, captured instances, manual event firing.
@@ -101,6 +103,21 @@ type FakeHlsCtor = typeof Hls & {
 };
 
 const FakeHls = Hls as unknown as FakeHlsCtor;
+
+/**
+ * Local pinia lifecycle for the S-ui-once-15 tier-floor pins — same discipline
+ * as usePreferencesStore.test.ts: the store persists on a 250 ms debounce and
+ * leaves a `pagehide` listener, so the pinia must be DISPOSED (which stops the
+ * store's scope via onScopeDispose), not merely swapped out, or a late flush
+ * from this suite leaks into a later one.
+ */
+let activePinia: Pinia | null = null;
+function freshPinia(): Pinia {
+  if (activePinia) disposePinia(activePinia);
+  activePinia = createPinia();
+  setActivePinia(activePinia);
+  return activePinia;
+}
 
 function fakeVideo(canPlay: '' | 'maybe' | 'probably' = '', readyState = 0): HTMLVideoElement {
   return {
@@ -279,6 +296,52 @@ describe('hls-playback', () => {
       (FakeHls.instances[0].config.xhrSetup as (x: unknown) => void)(xhr);
       expect(rogue).not.toHaveBeenCalled();
       expect(xhr.setRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer tokABC');
+    });
+  });
+
+  // S-ui-once-15 r1 (review finding 2): the landing's mapping and store pins all
+  // stayed green when the single wiring line inside `new Hls({...})` was deleted.
+  // These pins convict the ATTACH ITSELF — the config hls.js actually receives.
+  describe('preferredAudioQuality ABR floor at attach (S-ui-once-15)', () => {
+    afterEach(() => {
+      setActivePinia(undefined);
+      if (activePinia) {
+        disposePinia(activePinia);
+        activePinia = null;
+      }
+      // The store persists on change; keep the blob the lossless pin wrote from
+      // being hydrated by any later suite in this file.
+      localStorage.removeItem('phlix.prefs');
+    });
+
+    it('floors auto-ABR at the live store tier (lossless → 5 Mbps)', async () => {
+      freshPinia();
+      usePreferencesStore().preferredAudioQuality = 'lossless';
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      expect(FakeHls.instances[0].config.minAutoBitrate).toBe(5_000_000);
+      handle.destroy();
+    });
+
+    it('degrades to the default-tier floor (1.4 Mbps) with no Pinia context', async () => {
+      // The try/catch arm in audioQualityFloorBps(): a store-less harness (e.g.
+      // the pre-existing suites in this file) must still ship the default tier's
+      // floor, never an unfloored 0.
+      setActivePinia(undefined);
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      expect(FakeHls.instances[0].config.minAutoBitrate).toBe(1_400_000);
+      handle.destroy();
+    });
+
+    it('lets a consumer hlsConfig.minAutoBitrate override the tier floor', async () => {
+      freshPinia();
+      usePreferencesStore().preferredAudioQuality = 'lossless';
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {
+        hlsConfig: { minAutoBitrate: 300_000 },
+      });
+      // Spread order: the floor is set BEFORE ...opts.hlsConfig, so an explicit
+      // consumer value wins — same precedence law as every other default here.
+      expect(FakeHls.instances[0].config.minAutoBitrate).toBe(300_000);
+      handle.destroy();
     });
   });
 

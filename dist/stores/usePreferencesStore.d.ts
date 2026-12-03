@@ -4,6 +4,7 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
+import { type AudioQualityTier } from '../components/player/quality';
 /**
  * The id of the active theme.
  *
@@ -112,8 +113,11 @@ export interface Preferences {
     crossfadeFadeOut: number;
     /** Enable gapless playback. */
     gaplessEnabled: boolean;
-    /** Preferred audio quality tier. */
-    preferredAudioQuality: 'low' | 'medium' | 'high' | 'lossless';
+    /** Preferred audio quality tier. S-ui-once-15 (finding phlix-ui-once-019):
+     *  read at every hls.js attach to floor the rungs ABR may auto-select —
+     *  see `minAutoBitrateForAudioQuality` in `components/player/quality` for
+     *  the honest ladder semantics. */
+    preferredAudioQuality: AudioQualityTier;
     /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
      *  later than the audio. The persisted carrier for the player store's session
      *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because hydration is
@@ -188,13 +192,14 @@ export declare const usePreferencesStore: import("pinia").SetupStoreDefinition<"
     crossfadeFadeIn: import("vue").Ref<number, number>;
     crossfadeFadeOut: import("vue").Ref<number, number>;
     gaplessEnabled: import("vue").Ref<boolean, boolean>;
-    preferredAudioQuality: import("vue").Ref<"medium" | "low" | "high" | "lossless", "medium" | "low" | "high" | "lossless">;
+    preferredAudioQuality: import("vue").Ref<AudioQualityTier, AudioQualityTier>;
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
+    audioQualityMinAutoBitrate: () => number;
     saveFilterPreset: (name: string, query: Record<string, string | string[]>) => FilterPreset;
     removeFilterPreset: (id: string) => void;
     reset: () => void;
