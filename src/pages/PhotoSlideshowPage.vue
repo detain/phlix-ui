@@ -13,8 +13,11 @@
  *
  * Data: `GET /api/v1/photo/slideshow?library_id=&album_id=&interval=` via photoApi.getSlideshow.
  * Note: `url` (stream_url) is a signed URL that can expire — an image error
- * triggers ONE silent position-keeping re-fetch (latch in `handleImageError`),
- * then the placeholder.
+ * triggers ONE silent position-keeping re-fetch per URL attempt (latch in
+ * `handleImageError`, re-armed by every fresh slide), then the placeholder.
+ * S-ui-pages-36: the auto-advance timer is torn down while the tab is hidden
+ * (no full-size downloads in a background tab) and re-armed on return;
+ * user-driven navigation keeps working while hidden.
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -68,9 +71,12 @@ const interval = ref(requestedInterval.value);
 let timer: ReturnType<typeof setInterval> | null = null;
 /**
  * Signed stream URLs expire mid-show. `urlRefetchAttempted` latches ONE silent
- * re-fetch per error episode (a genuinely broken URL must not turn every slide
+ * re-fetch per URL attempt (a genuinely broken URL must not turn every slide
  * into a refetch storm); the in-flight flag keeps a burst of error events from
- * firing parallel fetches. Both re-arm on a full reload and on user navigation.
+ * firing parallel fetches. The latch re-arms on a full reload, on user
+ * navigation, on every auto-advance, and when the tab returns to the
+ * foreground — one expiry can never poison the rest of the auto-run
+ * (S-ui-pages-36 / phlix-ui-pages-026).
  */
 let urlRefetchAttempted = false;
 let urlRefetchInFlight = false;
@@ -127,8 +133,10 @@ async function loadSlideshow(): Promise<void> {
         slides.value = response.slideshow;
         interval.value = response.interval;
         currentIndex.value = 0;
-        // Start playing if we have slides
-        if (slides.value.length > 0) {
+        // Start playing if we have slides — but a show that lands while the
+        // tab is backgrounded must NOT arm the burner; the visibilitychange
+        // handler arms it on return (S-ui-pages-36).
+        if (slides.value.length > 0 && !document.hidden) {
             startTimer();
         }
     } catch (e) {
@@ -163,7 +171,9 @@ async function refetchSlideshow(): Promise<void> {
         const idx = anchorId === null ? -1 : slides.value.findIndex((s) => s.id === anchorId);
         currentIndex.value = idx >= 0 ? idx : Math.min(keptIndex, Math.max(0, slides.value.length - 1));
         imageError.value = false;
-        startTimer();
+        // Same rule as loadSlideshow: a refresh that lands in a backgrounded
+        // tab leaves the show parked; the visibility handler re-arms it (S-ui-pages-36).
+        if (!document.hidden) startTimer();
     } catch {
         if (gen === loadGen) imageError.value = true; // stale failure must not poison the current show
     } finally {
@@ -192,6 +202,10 @@ function advance(): void {
     if (slides.value.length === 0) return;
     currentIndex.value = (currentIndex.value + 1) % slides.value.length;
     imageError.value = false;
+    // S-ui-pages-36 / phlix-ui-pages-026: every fresh slide is a fresh URL
+    // attempt — re-arm the refetch latch so one expiry cannot poison the rest
+    // of the auto-run (previously only reload/user-nav re-armed it).
+    urlRefetchAttempted = false;
 }
 
 function goPrev(): void {
@@ -239,13 +253,33 @@ function exit(): void {
 function handleImageError(): void {
     // A failed image is usually an expired signed URL, not a dead photo: refresh
     // the show ONCE (silently, position-keeping) before falling back to the
-    // placeholder. The latch only re-arms on a full reload or user navigation.
+    // placeholder. The latch re-arms on a full reload, user navigation, every
+    // auto-advance, and on return from a hidden tab.
     if (!urlRefetchAttempted && !urlRefetchInFlight && libraryId.value) {
         urlRefetchAttempted = true;
         void refetchSlideshow();
         return;
     }
     imageError.value = true;
+}
+
+/**
+ * S-ui-pages-36 / phlix-ui-pages-026 — backgrounded-tab discipline, same house
+ * shape as admin TasksPage/MetricsPage: hidden tears the interval down (the
+ * auto-run was pulling FULL-SIZE photos with nobody watching); visible re-arms
+ * it and gives the current slide a fresh refetch chance — the typical case
+ * after a long hide is exactly one expired signed URL on screen, and recovery
+ * used to need a keypress. startTimer's own guards keep a user-paused or
+ * single-slide show parked across the return.
+ */
+function handleVisibilityChange(): void {
+    if (document.hidden) {
+        stopTimer();
+        return;
+    }
+    urlRefetchAttempted = false;
+    imageError.value = false;
+    startTimer();
 }
 
 /**
@@ -332,12 +366,18 @@ function handleKeydown(e: KeyboardEvent): void {
 onMounted(() => {
     void loadSlideshow();
     window.addEventListener('keydown', handleKeydown);
+    if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 });
 
 onBeforeUnmount(() => {
     loadGen += 1; // leaving mid-load supersedes the in-flight show — late arrival writes nothing
     stopTimer();
     window.removeEventListener('keydown', handleKeydown);
+    if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
 });
 
 watch([libraryId, albumId], () => {

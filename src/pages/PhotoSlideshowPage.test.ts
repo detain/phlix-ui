@@ -553,3 +553,153 @@ describe('PhotoSlideshowPage — stale slideshow supersede [S-ui-pages-01]', () 
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-36 / phlix-ui-pages-026 — backgrounded-tab burn + poisoned auto-run.
+ *
+ * (a) document.hidden must tear the auto-advance interval down (the show was
+ *     pulling full-size photos with nobody watching); user-driven navigation
+ *     stays alive while hidden and the timer re-arms on return. Loads that
+ *     LAND while hidden must not arm it either.
+ * (b) `urlRefetchAttempted` re-arms per fresh slide (and per tab return) so
+ *     consecutive signed-URL expiries each get their own silent refetch —
+ *     previously the one-shot latch poisoned every later AUTO slide until a
+ *     keypress. At most ONE refetch per slide still holds (no storm).
+ *
+ * setDocHidden/teardown follow the house idiom (NetworkHealthIndicator.test.ts).
+ */
+describe('PhotoSlideshowPage — hidden-tab pause + per-slide refetch latch [S-ui-pages-36]', () => {
+  function setDocHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).hidden;
+  });
+
+  function counter(w: VueWrapper): string {
+    return w.find('.slide-counter').text();
+  }
+
+  it('hidden stops auto-advance, user nav still works, visible resumes', async () => {
+    vi.useFakeTimers();
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(counter(w)).toContain('1 / 3');
+
+    setDocHidden(true);
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    expect(counter(w)).toContain('1 / 3'); // RED at anchor: advanced in the background
+
+    // User-driven navigation stays alive while hidden (finding: keep nav).
+    await w.findAll('.main-controls button')[2].trigger('click'); // next
+    expect(counter(w)).toContain('2 / 3');
+
+    setDocHidden(false);
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    expect(counter(w)).toContain('3 / 3'); // timer re-armed on return
+    w.unmount();
+  });
+
+  it('a slideshow response that lands while hidden does not arm advancement', async () => {
+    vi.useFakeTimers();
+    let release: (r: Response) => void = () => {};
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, SLIDESHOW_PATH)) {
+        return new Promise<Response>((resolve) => { release = resolve; });
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+
+    const w = await mountPage(makeRouter()); // initial load parked in flight
+    setDocHidden(true);
+    release(jsonResponse({ slideshow: [slide('s1'), slide('s2'), slide('s3')], interval: 5 }));
+    await flushPromises();
+    expect(counter(w)).toContain('1 / 3');
+
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    expect(counter(w)).toContain('1 / 3'); // RED at anchor: late arrival armed the timer
+
+    setDocHidden(false);
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    expect(counter(w)).toContain('2 / 3'); // return arms it
+    w.unmount();
+  });
+
+  it('each auto-advanced slide gets its own refetch chance (no poisoned run)', async () => {
+    vi.useFakeTimers();
+    const fetchFn = stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1); // initial load only
+
+    // Slide 1 expiry: one silent refetch, position kept, no placeholder.
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(w.find('.slide-image').exists()).toBe(true);
+
+    // AUTO-advance to slide 2 re-arms the latch: its expiry refetches too.
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    expect(counter(w)).toContain('2 / 3');
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    // RED at anchor: the spent one-shot latch landed slide 2 on the placeholder
+    // instead of refetching — this is the poisoning cure.
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(w.find('.slide-image').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('two errors on the same slide still produce only one refetch (no storm)', async () => {
+    const fetchFn = stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')] });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(2); // the one silent chance fired
+
+    // Same slide failing again = genuinely broken file: placeholder, no storm.
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(w.text()).toContain('Couldn’t load image');
+    w.unmount();
+  });
+
+  it('returning to the tab re-arms the current slide (expired-while-hidden recovers unprompted)', async () => {
+    const fetchFn = stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')] });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    await w.find('.slide-image').trigger('error');
+    await flushPromises();
+    expect(w.find('.slide-placeholder').exists()).toBe(true); // latch spent this slide
+
+    setDocHidden(true); // walked away
+    setDocHidden(false); // came back: fresh URL attempt for the slide on screen
+    await flushPromises();
+    // RED at anchor: the placeholder stayed until a keypress (the finding's symptom).
+    expect(w.find('.slide-image').exists()).toBe(true);
+
+    await w.find('.slide-image').trigger('error'); // URL still dead on this attempt
+    await flushPromises();
+    expect(fetchFn).toHaveBeenCalledTimes(3); // exactly one more refetch, not a storm
+    expect(w.find('.slide-image').exists()).toBe(true); // it landed silent, position kept
+    w.unmount();
+  });
+});
