@@ -109,15 +109,31 @@ watch(
   { immediate: true },
 );
 
-function openList() {
-  if (props.disabled || open.value) return;
-  open.value = true;
-  active.value = filtered.value.findIndex((o) => o.value === props.modelValue);
+/**
+ * Open-side init extracted from openList (phlix-ui-design-035 / S-ui-design-27)
+ * so the `immediate` watcher below owns it: a list that is open initializes
+ * identically whether the open came from a caller today or from a future
+ * mounted-open path — outside-pointer listener armed, active row seeded,
+ * placement measured, active option scrolled into view. All current callers
+ * (openList, onInput) seed `active` synchronously before this watcher's flush,
+ * so the seed guard is a forward seam, not live behavior.
+ */
+function initOpenList() {
+  document.addEventListener('pointerdown', onDocPointer, true);
   if (active.value < 0) active.value = filtered.value.findIndex((o) => !o.disabled);
   nextTick(() => {
     syncPlacement();
     scrollActiveIntoView();
   });
+}
+function teardownOpenList() {
+  document.removeEventListener('pointerdown', onDocPointer, true);
+}
+function openList() {
+  if (props.disabled || open.value) return;
+  open.value = true;
+  active.value = filtered.value.findIndex((o) => o.value === props.modelValue);
+  if (active.value < 0) active.value = filtered.value.findIndex((o) => !o.disabled);
 }
 function revertAndClose() {
   query.value = selectedLabel.value;
@@ -198,11 +214,8 @@ function onDocPointer(e: PointerEvent) {
   if (rootEl.value?.contains(target) || listEl.value?.contains(target)) return;
   revertAndClose();
 }
-watch(open, (v) => {
-  if (v) document.addEventListener('pointerdown', onDocPointer, true);
-  else document.removeEventListener('pointerdown', onDocPointer, true);
-});
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer, true));
+watch(open, (v) => (v ? initOpenList() : teardownOpenList()), { immediate: true });
+onBeforeUnmount(teardownOpenList);
 </script>
 
 <template>

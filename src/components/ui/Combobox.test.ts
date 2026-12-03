@@ -392,3 +392,38 @@ function stubPanelMetrics(): () => void {
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['year']);
   });
 });
+
+// phlix-ui-design-035 / S-ui-design-27 — open-side init law. Menu.vue proves
+// this behaviorally (its open state can arrive via prop at mount); Combobox
+// cannot: `open` is internal (only openList/onInput set it), so a mounted-open
+// list is not constructible today. Pin the STRUCTURE instead — the same law
+// the shared watcher carries for a future `open` prop: immediate + the init
+// body extracted once, no per-caller copies.
+describe('Combobox — open-side init is watcher-driven (phlix-ui-design-035)', () => {
+  const sfc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'Combobox.vue'),
+    'utf8',
+  );
+
+  it('the open watcher is immediate and owns the extracted init body', () => {
+    expect(sfc, 'open watcher must run its body at mount (immediate: true)').toMatch(
+      /watch\(open,[^\n]*\{ immediate: true \}\);/,
+    );
+    const initBody = sfc.slice(
+      sfc.indexOf('function initOpenList'),
+      sfc.indexOf('}', sfc.indexOf('function initOpenList')),
+    );
+    expect(initBody).toContain("document.addEventListener('pointerdown', onDocPointer, true)");
+    expect(initBody).toContain('syncPlacement()');
+    expect(initBody).toContain('scrollActiveIntoView()');
+    // openList is a pure state transition now: no listener/placement copy of
+    // its own — that is what makes the mount-open path equivalent to a
+    // toggle-open path.
+    const openListBody = sfc.slice(
+      sfc.indexOf('function openList'),
+      sfc.indexOf('\n}', sfc.indexOf('function openList')),
+    );
+    expect(openListBody).not.toContain('addEventListener');
+    expect(openListBody).not.toContain('nextTick');
+  });
+});

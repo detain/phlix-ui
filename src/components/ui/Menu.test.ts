@@ -1005,6 +1005,43 @@ describe('Menu — anchored panel tracks scroll/resize while open (phlix-ui-desi
     }
   });
 
+  // phlix-ui-design-035 / S-ui-design-27: the open-side init (listener arm +
+  // roving-tabindex seed + placement measure) lives in an `immediate` watcher,
+  // so a panel mounted already-open (deep link, restored state) is initialized
+  // without waiting for a toggle cycle. Red at base: the old watcher was
+  // change-only and the init body sat in openMenu/openMenuAtEdge.
+  it('initializes a mounted-already-open panel without a toggle cycle (phlix-ui-design-035)', async () => {
+    stubMetrics({ rect: { top: 100, bottom: 130, left: 200 }, panelW: 180, panelH: 120, innerWidth: 1024, innerHeight: 768 });
+    const w = mount(Menu, {
+      props: { items, open: true },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await nextTick();
+    const menu = getMenuEl() as HTMLElement;
+    // placement init: anchored at the trigger, NOT left at the CSS `top: 0;
+    // left: 0` default a fixed teleported panel without a measurement shows.
+    expect(menu.style.top, 'mounted-open panel must be measured, not stranded at 0/0').toBe('134px');
+    expect(menu.style.left).toBe('200px');
+    expect(menu.classList.contains('is-flipped')).toBe(false);
+    // aria/keyboard init: exactly one tabbable row — the first enabled item
+    // (index 0; 'Refresh' is disabled and must never be seeded).
+    const tabbable = getMenuItems().filter((el) => el.getAttribute('tabindex') === '0');
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0]?.textContent).toContain('Watched');
+    // focus discipline: a mount-open panel must not steal focus (the panel is
+    // teleported into <body>, so ask whether focus is INSIDE the panel —
+    // activeElement itself containing the panel would be true of <body>).
+    expect(menu.contains(document.activeElement)).toBe(false);
+    // listener init: outside pointerdown closes without any prior toggle.
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    w.unmount();
+  });
+
   it('recomputes placement through the shared pure box math (helper is not a parallel implementation)', () => {
     const menuSrc = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'),

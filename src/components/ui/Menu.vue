@@ -93,14 +93,21 @@ const { flipped, style: menuStyle, updatePosition } = useAnchoredPlacement(
   isOpen,
 );
 
+/**
+ * Focus discipline (phlix-ui-design-035): user-action opens (trigger click,
+ * ArrowUp/Down) move focus into the panel; an open that arrives via props at
+ * mount (deep link, restored state) must NOT steal it. The toggle paths set
+ * this before flipping `isOpen`; {@link initOpenPanel} consumes it inside the
+ * same nextTick so focus still lands AFTER the placement measure, exactly as
+ * when both lines sat in openMenu.
+ */
+let pendingOpenFocus = false;
+
 function openMenu() {
   if (isOpen.value) return;
+  pendingOpenFocus = true;
   isOpen.value = true;
-      activeIndex.value = edgeMenuIndex(props.items, 'first');
-  nextTick(() => {
-    updatePosition();
-    menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
-  });
+  activeIndex.value = edgeMenuIndex(props.items, 'first');
 }
 
 /**
@@ -138,12 +145,9 @@ function selectItem(index: number) {
 
 function openMenuAtEdge(edge: 'first' | 'last') {
   if (isOpen.value) return;
+  pendingOpenFocus = true;
   isOpen.value = true;
   activeIndex.value = edgeMenuIndex(props.items, edge);
-  nextTick(() => {
-    updatePosition();
-    menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
-  });
 }
 
 function onTriggerKeydown(e: KeyboardEvent) {
@@ -223,17 +227,32 @@ function onDocPointer(e: PointerEvent) {
   }
 }
 
-watch(isOpen, (v) => {
-  if (v) {
-    document.addEventListener('pointerdown', onDocPointer, true);
-  } else {
-    document.removeEventListener('pointerdown', onDocPointer, true);
-  }
-});
-
-onBeforeUnmount(() => {
+/**
+ * Open-side init, extracted from the toggle paths and driven by an
+ * `immediate` watcher (phlix-ui-design-035 / S-ui-design-27): a panel that is
+ * already open at mount (deep link, restored state) gets the SAME
+ * initialization as one opened by a toggle — outside-pointer listener armed,
+ * roving tabindex seeded to the first enabled row, placement measured. The
+ * toggle paths seed `activeIndex` synchronously before this runs, so the
+ * seed guard is inert for them; it exists for the mount-open path.
+ */
+function initOpenPanel() {
+  document.addEventListener('pointerdown', onDocPointer, true);
+  if (activeIndex.value < 0) activeIndex.value = edgeMenuIndex(props.items, 'first');
+  const focus = pendingOpenFocus;
+  pendingOpenFocus = false;
+  nextTick(() => {
+    updatePosition();
+    if (focus) menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+  });
+}
+function teardownOpenPanel() {
   document.removeEventListener('pointerdown', onDocPointer, true);
-});
+}
+
+watch(isOpen, (v) => (v ? initOpenPanel() : teardownOpenPanel()), { immediate: true });
+
+onBeforeUnmount(teardownOpenPanel);
 
 // phlix-ui-design-009: the list teleports to <body>, escaping the
 // [data-focus-trap] subtree of any Modal/Sheet that hosts the trigger. The
