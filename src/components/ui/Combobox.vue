@@ -13,10 +13,22 @@
  * activedescendant) over a filtered listbox. Type to filter; Up/Down move;
  * Enter selects; Esc reverts + closes; click-outside / blur closes. The query
  * reverts to the selected label when no choice is committed. Reduced-motion aware.
+ *
+ * Listbox teleport (phlix-ui-design-016 / S-ui-design-14): the list renders in a
+ * `<Teleport to="body">` so a scrolling or overflow-hidden ancestor can never
+ * clip it, anchored viewport-fixed through the shared `useAnchoredPlacement`
+ * seam (flip-aware near the viewport edge, live re-anchor on scroll/resize while
+ * open — same helper as Select.vue / Menu.vue) and wrapped in a zero-weight
+ * `useTeleportTrapZone` for the S-07 trap-membership law. The list stays `v-show`
+ * (NOT v-if): it remains in the DOM while closed — consumers (PlaylistPickerModal)
+ * query its options with the combobox shut, and that contract survives the
+ * teleport because a teleported element still lives on <body> when hidden.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
 import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOptionInput } from './listbox';
+import { useAnchoredPlacement } from './useAnchoredPlacement';
+import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
 
 const props = withDefaults(
@@ -56,6 +68,35 @@ const filtered = computed(() => {
 });
 const activeId = computed(() => (active.value >= 0 ? `${baseId}-opt-${active.value}` : undefined));
 
+/**
+ * Anchored placement (phlix-ui-design-016). Teleported to <body>, the list is a
+ * viewport-fixed panel measured against the field box (rootEl wraps exactly the
+ * field once the list leaves); flip-aware placement and scroll/resize re-anchoring
+ * come from the same seam Select.vue / Menu.vue use. The field's measured width
+ * feeds an inline `min-width`, preserving the old `min-width: 100%` contract.
+ */
+const { flipped, style: anchoredStyle, updatePosition } = useAnchoredPlacement(
+  rootEl,
+  listEl,
+  { gap: 4, fallbackWidth: 200, fallbackHeight: 280 },
+  open,
+);
+const listWidth = ref('');
+const listStyle = computed(() =>
+  listWidth.value ? { ...anchoredStyle.value, minWidth: listWidth.value } : anchoredStyle.value,
+);
+
+/** Zero-weight teleport trap-zone while open (S-07 trap-membership law). */
+useTeleportTrapZone(listEl, open);
+
+/** Measure the field and anchor the (mounted) panel — one step after opening
+ *  or re-filtering so the fixed listbox never drifts from its trigger. */
+function syncPlacement() {
+  const rect = rootEl.value?.getBoundingClientRect();
+  if (rect) listWidth.value = `${rect.width}px`;
+  updatePosition();
+}
+
 watch(
   () => props.modelValue,
   // phlix-ui-design-037: `dirty` encodes query ownership. While the query only
@@ -73,7 +114,10 @@ function openList() {
   open.value = true;
   active.value = filtered.value.findIndex((o) => o.value === props.modelValue);
   if (active.value < 0) active.value = filtered.value.findIndex((o) => !o.disabled);
-  nextTick(scrollActiveIntoView);
+  nextTick(() => {
+    syncPlacement();
+    scrollActiveIntoView();
+  });
 }
 function revertAndClose() {
   query.value = selectedLabel.value;
@@ -106,6 +150,9 @@ function onInput(e: Event) {
   dirty.value = true;
   open.value = true;
   active.value = edgeEnabledIndex(filtered.value, 'first');
+  // Filtering changes the panel height; a flipped panel would overflow upward
+  // past its anchor, so re-measure/re-anchor in the same tick the rows change.
+  nextTick(syncPlacement);
 }
 function onKeydown(e: KeyboardEvent) {
   if (props.disabled) return;
@@ -144,7 +191,12 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 function onDocPointer(e: PointerEvent) {
-  if (open.value && rootEl.value && !rootEl.value.contains(e.target as Node)) revertAndClose();
+  if (!open.value) return;
+  const target = e.target as Node;
+  // The list is teleported to <body> and no longer inside rootEl, so a click on
+  // an option is not "outside" — both subtrees count as inside (design-016).
+  if (rootEl.value?.contains(target) || listEl.value?.contains(target)) return;
+  revertAndClose();
 }
 watch(open, (v) => {
   if (v) document.addEventListener('pointerdown', onDocPointer, true);
@@ -178,31 +230,35 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer, 
       <Icon name="chevron-down" class="phlix-combobox__caret" />
     </div>
 
-    <ul
-      v-show="open"
-      :id="`${baseId}-list`"
-      ref="listEl"
-      class="phlix-combobox__list"
-      role="listbox"
-      :aria-label="label"
-    >
-      <li
-        v-for="(o, i) in filtered"
-        :id="`${baseId}-opt-${i}`"
-        :key="o.value"
-        class="phlix-combobox__option"
-        :class="{ 'is-active': i === active, 'is-disabled': o.disabled }"
-        role="option"
-        :aria-selected="o.value === modelValue"
-        :aria-disabled="o.disabled || undefined"
-        @click="selectIndex(i)"
-        @pointermove="!o.disabled && (active = i)"
+    <Teleport to="body">
+      <ul
+        v-show="open"
+        :id="`${baseId}-list`"
+        ref="listEl"
+        class="phlix-combobox__list"
+        :class="{ 'is-flipped': flipped }"
+        :style="listStyle"
+        role="listbox"
+        :aria-label="label"
       >
-        <span class="phlix-combobox__check"><Icon v-if="o.value === modelValue" name="check" /></span>
-        {{ o.label }}
-      </li>
-      <li v-if="filtered.length === 0" class="phlix-combobox__empty" role="presentation">{{ t('common.noMatches') }}</li>
-    </ul>
+        <li
+          v-for="(o, i) in filtered"
+          :id="`${baseId}-opt-${i}`"
+          :key="o.value"
+          class="phlix-combobox__option"
+          :class="{ 'is-active': i === active, 'is-disabled': o.disabled }"
+          role="option"
+          :aria-selected="o.value === modelValue"
+          :aria-disabled="o.disabled || undefined"
+          @click="selectIndex(i)"
+          @pointermove="!o.disabled && (active = i)"
+        >
+          <span class="phlix-combobox__check"><Icon v-if="o.value === modelValue" name="check" /></span>
+          {{ o.label }}
+        </li>
+        <li v-if="filtered.length === 0" class="phlix-combobox__empty" role="presentation">{{ t('common.noMatches') }}</li>
+      </ul>
+    </Teleport>
   </div>
 </template>
 
@@ -235,8 +291,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer, 
 .phlix-combobox.is-open .phlix-combobox__caret { transform: rotate(180deg); }
 
 .phlix-combobox__list {
-  position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; min-width: 100%;
-  max-height: 280px; overflow-y: auto; padding: var(--space-1);
+  position: fixed;
+  /* Overlay z-scale SSOT (shared with Menu/Modal/CommandPalette, trio ordering
+     pinned by Menu.test.ts): modal 1000 < menu 1050 < listbox 1060 < palette
+     1100. The teleported listbox must float above the modal it was opened from;
+     named token + literal fallback, same shape as the sibling tiers. */
+  z-index: var(--phlix-z-listbox, 1060);
+  top: 0;
+  left: 0; /* real position is the inline top/left from useAnchoredPlacement */
+  max-height: min(280px, calc(100dvh - 16px));
+  overflow-y: auto; padding: var(--space-1);
   border-radius: var(--radius-md); background: var(--surface-2);
   border: 1px solid var(--border-strong); box-shadow: var(--shadow-3);
 }

@@ -106,12 +106,18 @@ function mountBar() {
 }
 
 describe('FilterBar — artist sort (music libraries)', () => {
-  it('omits the Artist sort option by default and includes it when showArtistSort', () => {
+  it('omits the Artist sort option by default and includes it when showArtistSort', async () => {
     const off = mount(FilterBar);
+    await nextTick(); // design-016: Select lists teleport to <body> while closed
+    // The sort listbox (Name / Artist) is no longer inside the wrapper, so the
+    // omitted-vs-included contract is measured at document scope.
     expect(off.text()).not.toContain('Artist');
+    expect(document.body.textContent).not.toContain('Artist');
+    off.unmount();
 
-    const on = mount(FilterBar, { props: { showArtistSort: true } });
-    expect(on.text()).toContain('Artist');
+    mount(FilterBar, { props: { showArtistSort: true } });
+    await nextTick();
+    expect(document.body.textContent).toContain('Artist');
   });
 });
 

@@ -7,12 +7,21 @@
 
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import Combobox from './Combobox.vue';
+import { layerFocusDepth } from './useFocusTrap';
+// phlix-ui-design-016: teleported lists live on document.body. @vue/test-utils
+// (v2) has no `screen` export, so bind document-scope queries through DOMWrapper —
+// same chain API (text/classes/attributes/trigger/exists) works on body-level nodes.
+type ScreenFn = ((sel: string) => DOMWrapper<Element>) & { findAll: (sel: string) => DOMWrapper<Element>[] };
+const screen = ((sel: string) =>
+  new DOMWrapper(document.querySelector(sel) ?? document.body)) as ScreenFn;
+screen.findAll = (sel: string) =>
+  Array.from(document.querySelectorAll(sel)).map((el) => new DOMWrapper(el));
 
 /** Component style text, comments stripped — same source-structure read as media-card-hover-guards.test.ts (the house precedent for this shape). */
 const comboboxCss = (() => {
@@ -161,7 +170,7 @@ describe('Combobox — external model change heals the query while open (S-ui-de
 
     // Select 'Year' from the list: emits, commits query 'Year', closes.
     await input.trigger('focus');
-    await w.findAll('.phlix-combobox__option')[1].trigger('click');
+    await screen.findAll('.phlix-combobox__option')[1].trigger('click');
     expect((input.element as HTMLInputElement).value).toBe('Year');
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['year']);
     // The parent v-model adopts the emit (VTU does not wire it, so mirror it).
@@ -179,7 +188,7 @@ describe('Combobox — external model change heals the query while open (S-ui-de
     // The input text must heal to the committed label — query and value agree after settle.
     expect((input.element as HTMLInputElement).value).toBe('Name');
     // And the listbox check-mark follows the same committed value (no split state).
-    const selected = w.findAll('.phlix-combobox__option').filter((o) => o.attributes('aria-selected') === 'true');
+    const selected = screen.findAll('.phlix-combobox__option').filter((o) => o.attributes('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0].text()).toContain('Name');
   });
@@ -278,5 +287,108 @@ describe('Combobox — arrows release at the list edges (S-ui-design-06 / design
     expect(esc.defaultPrevented).toBe(true);
     expect(document.activeElement).not.toBe(input.element);
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui-design-016 — the Combobox listbox teleports to <body> (S-ui-design-14).
+ *
+ * Same clipping cure as Select: a combobox inside a scrollable/modal container used
+ * to render its absolute list inside that overflow ancestor, so the list was clipped
+ * (and z-ordered under) the panel. The list now lives on document.body, `position:
+ * fixed`, anchored to the root via the shared useAnchoredPlacement helper, flips near
+ * the viewport bottom, and joins the S-07 focus-trap layer as a zero-weight zone.
+ * The Combobox keeps v-show (NOT v-if): PlaylistPickerModal queries the CLOSED list
+ * off the document ("the list stays in the DOM while closed") — that contract is
+ * pinned below in its post-teleport shape.
+ */
+describe('Combobox — teleported listbox (phlix-ui-design-016)', () => {
+  it('the rendered list lives on document.body, outside the component tree', async () => {
+    const w = mount(Combobox, { props: { modelValue: null, options: opts } });
+    await rawFocus(w.find('input[role="combobox"]').element);
+    const list = document.querySelector('.phlix-combobox__list');
+    expect(list).not.toBeNull();
+    expect(list!.parentElement).toBe(document.body);
+    expect(w.element.contains(list!)).toBe(false);
+    // Scroll-clipping is now structurally impossible: no ancestor between the list
+    // and <body> can carry an overflow that would cut the panel.
+  });
+
+  it('the CLOSED combobox keeps its options in the document (PlaylistPickerModal contract, post-teleport shape)', async () => {
+    mount(Combobox, { props: { modelValue: null, options: opts } });
+    // Never opened — v-show keeps the teleported list mounted on body, hidden.
+    expect(document.querySelectorAll('.phlix-combobox__option')).toHaveLength(4);
+  });
+
+  it('the open list is a focus-trap zone member; closing releases the slot', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts } });
+    const input = w.find('input[role="combobox"]');
+    const before = layerFocusDepth();
+    await rawFocus(input.element);
+    expect(document.querySelector('.phlix-combobox__list')!.hasAttribute('data-focus-trap')).toBe(true);
+    expect(layerFocusDepth()).toBe(before + 1);
+    await rawKeydown(input.element, 'Escape'); // revert + close
+    await nextTick();
+    expect(document.querySelector('.phlix-combobox__list')!.hasAttribute('data-focus-trap')).toBe(false);
+    expect(layerFocusDepth()).toBe(before);
+  });
+
+function stubPanelMetrics(): () => void {
+    // jsdom reports layout metrics as 0, and useAnchoredPlacement's
+    // `?? fallback` only fires on null — stub what a real browser measures
+    // (a 280px-max-height panel at the trigger's 120px width).
+    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    const ow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { value: 280, configurable: true });
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { value: 120, configurable: true });
+    return () => {
+      if (oh) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', oh);
+      if (ow) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', ow);
+    };
+  }
+
+    it('flip-aware placement near the viewport bottom, trigger-width min sizing (shared helper)', async () => {
+    const proto = HTMLElement.prototype as unknown as { getBoundingClientRect: () => DOMRect };
+    const original = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = () =>
+      ({ top: 700, bottom: 740, left: 16, width: 120, height: 40, x: 16, y: 700, right: 136, toJSON: () => ({}) }) as DOMRect;
+    const ih = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true, writable: true });
+    const restoreMetrics = stubPanelMetrics();
+    try {
+      const w = mount(Combobox, { props: { modelValue: null, options: opts } });
+      await rawFocus(w.find('input[role="combobox"]').element);
+      await nextTick();
+      const list = document.querySelector('.phlix-combobox__list')!;
+      expect(list.className).toContain('is-flipped');
+      expect(list.getAttribute('style')).toContain('top: 416px');
+      expect(list.getAttribute('style')).toContain('min-width: 120px');
+    } finally {
+      proto.getBoundingClientRect = original;
+      restoreMetrics();
+      Object.defineProperty(window, 'innerHeight', { value: ih, configurable: true, writable: true });
+    }
+  });
+
+  it('the listbox tier floats above modal surfaces and below the palette (source pin)', () => {
+    const zIndex = (css: string, selector: string): number => {
+      const rule = css.match(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*z-index:\\s*(?:var\\([^,]+,\\s*)?(\\d+)'));
+      if (!rule) throw new Error(`no z-index for ${selector}`);
+      return Number(rule[1]);
+    };
+    expect(comboboxCss).toContain('position: fixed');
+    expect(zIndex(comboboxCss, '.phlix-combobox__list')).toBe(1060);
+  });
+
+  it('a pointerdown on the teleported option is not "outside" — the list survives it and the click selects', async () => {
+    const w = mount(Combobox, { props: { modelValue: null, options: opts } });
+    const input = w.find('input[role="combobox"]');
+    await rawFocus(input.element);
+    const year = screen.findAll('.phlix-combobox__option')[1]; // "Year"
+    year.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(input.attributes('aria-expanded')).toBe('true');
+    await year.trigger('click');
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['year']);
   });
 });

@@ -1071,7 +1071,9 @@ describe('ParentalControlsPage — tags', () => {
     await setInput(0, 'documentary');
     modalPanel().querySelector<HTMLElement>('.phlix-select__trigger')!.click();
     await flushPromises();
-    const options = modalPanel().querySelectorAll<HTMLElement>('.phlix-select__option');
+    // phlix-ui-design-016: the tag-type listbox teleports to <body>, so it is no
+    // longer inside the modal panel — query the document (trigger stays in-panel).
+    const options = document.querySelectorAll<HTMLElement>('.phlix-select__option');
     [...options].find((o) => o.textContent?.includes('Allowed'))!.click();
     await flushPromises();
     await submitForm();

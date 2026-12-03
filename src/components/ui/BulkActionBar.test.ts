@@ -9,11 +9,19 @@
  * @license MIT
  */
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import BulkActionBar from './BulkActionBar.vue';
 import type { PlaylistSummary } from '../../api/client';
 import { DEFAULT_MESSAGES } from '../../i18n/messages';
+// phlix-ui-design-016: teleported lists live on document.body. @vue/test-utils
+// (v2) has no `screen` export, so bind document-scope queries through DOMWrapper —
+// same chain API (text/classes/attributes/trigger/exists) works on body-level nodes.
+type ScreenFn = ((sel: string) => DOMWrapper<Element>) & { findAll: (sel: string) => DOMWrapper<Element>[] };
+const screen = ((sel: string) =>
+  new DOMWrapper(document.querySelector(sel) ?? document.body)) as ScreenFn;
+screen.findAll = (sel: string) =>
+  Array.from(document.querySelectorAll(sel)).map((el) => new DOMWrapper(el));
 
 /** Catalog-truth helpers: the bar renders `t()` output — assert against the
  *  en catalog, never a re-typed literal (locale copy is release territory). */
@@ -111,7 +119,7 @@ describe('BulkActionBar', () => {
     // ui/Select is a custom combobox, not a native select: open, click the option.
     await w.find('.phlix-select__trigger').trigger('click');
     await nextTick();
-    const option = w.findAll('.phlix-select__option').find((o) => o.text() === 'Faves');
+    const option = screen.findAll('.phlix-select__option').find((o) => o.text() === 'Faves');
     expect(option).toBeTruthy();
     await option?.trigger('click');
     await nextTick();
@@ -137,7 +145,7 @@ describe('BulkActionBar', () => {
     await btn(w, 'Add to playlist')?.trigger('click');
     await w.find('.phlix-select__trigger').trigger('click');
     await nextTick();
-    await w
+    await screen
       .findAll('.phlix-select__option')
       .find((o) => o.text() === 'Faves')
       ?.trigger('click');
@@ -160,7 +168,7 @@ describe('BulkActionBar', () => {
     await btn(w, 'Add to playlist')?.trigger('click');
     await w.find('.phlix-select__trigger').trigger('click');
     await nextTick();
-    await w
+    await screen
       .findAll('.phlix-select__option')
       .find((o) => o.text() === 'Faves')
       ?.trigger('click');

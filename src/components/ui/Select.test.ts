@@ -6,11 +6,19 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import Select from './Select.vue';
 import Combobox from './Combobox.vue';
 import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex } from './listbox';
+// phlix-ui-design-016: teleported lists live on document.body. @vue/test-utils
+// (v2) has no `screen` export, so bind document-scope queries through DOMWrapper —
+// same chain API (text/classes/attributes/trigger/exists) works on body-level nodes.
+type ScreenFn = ((sel: string) => DOMWrapper<Element>) & { findAll: (sel: string) => DOMWrapper<Element>[] };
+const screen = ((sel: string) =>
+  new DOMWrapper(document.querySelector(sel) ?? document.body)) as ScreenFn;
+screen.findAll = (sel: string) =>
+  Array.from(document.querySelectorAll(sel)).map((el) => new DOMWrapper(el));
 
 const opts = [
   { value: 'name', label: 'Name' },
@@ -32,6 +40,15 @@ async function rawKeydown(el: Element, key: string): Promise<KeyboardEvent> {
   await nextTick();
   return ev;
 }
+
+/**
+ * phlix-ui-design-016: the listbox teleports to <body>, so option/listbox queries
+ * must run at document level. Every test that queries the list mounts exactly one
+ * instance, and each instance's option ids carry its own useId prefix, so the
+ * body-wide lookups stay unambiguous.
+ */
+const bodyListbox = () => screen('[role="listbox"]');
+const bodyOptions = () => screen.findAll('[role="option"]');
 
 describe('listbox helpers', () => {
   it('normalizes strings/numbers to options', () => {
@@ -96,14 +113,14 @@ describe('Select', () => {
     expect(trigger.attributes('aria-expanded')).toBe('false');
     await trigger.trigger('click');
     expect(trigger.attributes('aria-expanded')).toBe('true');
-    expect(w.find('[role="listbox"]').exists()).toBe(true);
-    expect(w.findAll('[role="option"]').length).toBe(4);
+    expect(bodyListbox().exists()).toBe(true);
+    expect(bodyOptions().length).toBe(4);
   });
 
   it('selects an option on click and emits value + change', async () => {
     const w = mount(Select, { props: { modelValue: null, options: opts } });
     await w.find('.phlix-select__trigger').trigger('click');
-    await w.findAll('[role="option"]')[1].trigger('click');
+    await bodyOptions()[1].trigger('click');
     expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['year']);
     expect(w.emitted('change')!.at(-1)).toEqual(['year']);
   });
@@ -125,8 +142,8 @@ describe('Select', () => {
     await trigger.trigger('keydown', { key: 'ArrowDown' }); // -> year(1)
     const activeId = trigger.attributes('aria-activedescendant');
     expect(activeId).toBeTruthy();
-    expect(w.find(`#${activeId}`).classes()).toContain('is-active');
-    expect(w.find(`#${activeId}`).text()).toContain('Year');
+    expect(screen(`#${activeId}`).classes()).toContain('is-active');
+    expect(screen(`#${activeId}`).text()).toContain('Year');
   });
 
   it('type-to-jump highlights the matching option', async () => {
@@ -135,7 +152,7 @@ describe('Select', () => {
     await trigger.trigger('click');
     await trigger.trigger('keydown', { key: 'r' }); // -> "Runtime" (rating is disabled)
     const activeId = trigger.attributes('aria-activedescendant');
-    expect(w.find(`#${activeId}`).text()).toContain('Runtime');
+    expect(screen(`#${activeId}`).text()).toContain('Runtime');
   });
 
   it('typeahead: a no-match keystroke resets the buffer — the next search runs from the typed suffix (design-036)', async () => {
@@ -147,9 +164,9 @@ describe('Select', () => {
     const trigger = w.find('.phlix-select__trigger');
     await trigger.trigger('click'); // open, active=Name(0)
     await trigger.trigger('keydown', { key: 'z' }); // miss — no option starts with 'z'
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name'); // miss moves nothing
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name'); // miss moves nothing
     await trigger.trigger('keydown', { key: 'y' }); // fresh search: only 'Year' starts with 'y'
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Year');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Year');
   });
 
   it('typeahead: the reset fires on a miss mid-prefix and the suffix search starts fresh (design-036)', async () => {
@@ -168,7 +185,7 @@ describe('Select', () => {
     await trigger.trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
     await trigger.trigger('keydown', { key: 'q' }); // 'apq' -> miss, buffer resets
     await trigger.trigger('keydown', { key: 'b' }); // fresh 'b' -> Banana(2)
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Banana');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Banana');
   });
 
   it('typeahead: a matching multi-char prefix still accumulates — the reset is miss-only (design-036 companion guard)', async () => {
@@ -186,13 +203,13 @@ describe('Select', () => {
     const trigger = w.find('.phlix-select__trigger');
     await trigger.trigger('click');
     await trigger.trigger('keydown', { key: 'a' }); // 'a' -> Apple(0)
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
     await trigger.trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apple');
     await trigger.trigger('keydown', { key: 'r' }); // 'apr' -> Apricot(1)
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
     await trigger.trigger('keydown', { key: 'i' }); // 'apri' -> still Apricot(1)
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Apricot');
   });
 
   it('Tab closes the listbox', async () => {
@@ -262,17 +279,17 @@ describe('Select', () => {
     await trigger.trigger('keydown', { key: ' ' }); // open
     expect(trigger.attributes('aria-expanded')).toBe('true');
     await trigger.trigger('keydown', { key: 'End' });
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Runtime');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Runtime');
     await trigger.trigger('keydown', { key: 'Home' });
-    expect(w.find(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name');
-    await w.findAll('[role="option"]')[3].trigger('pointermove');
-    expect(w.findAll('[role="option"]')[3].classes()).toContain('is-active');
+    expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name');
+    await bodyOptions()[3].trigger('pointermove');
+    expect(bodyOptions()[3].classes()).toContain('is-active');
   });
 
   it('clicking a disabled option does not select', async () => {
     const w = mount(Select, { props: { modelValue: null, options: opts } });
     await w.find('.phlix-select__trigger').trigger('click');
-    await w.findAll('[role="option"]')[2].trigger('click'); // rating (disabled)
+    await bodyOptions()[2].trigger('click'); // rating (disabled)
     expect(w.emitted('update:modelValue')).toBeFalsy();
   });
 
@@ -347,7 +364,7 @@ describe('Select — v-model:open write-back (phlix-ui-design-010)', () => {
     await nextTick();
     await nextTick();
     expect(open.value).toBe(true);
-    await w.findAll('[role="option"]')[1].trigger('click'); // select Year
+    await bodyOptions()[1].trigger('click'); // select Year
     expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('false'); // control
     expect(open.value).toBe(false); // dead seam: ref stays true at base
   });
@@ -422,7 +439,7 @@ describe('Combobox', () => {
     const input = w.find('input[role="combobox"]');
     await input.trigger('focus');
     expect(input.attributes('aria-expanded')).toBe('true');
-    expect(w.findAll('[role="option"]').length).toBe(4);
+    expect(bodyOptions().length).toBe(4);
   });
 
   it('filters options as the user types', async () => {
@@ -430,7 +447,7 @@ describe('Combobox', () => {
     const input = w.find('input[role="combobox"]');
     await input.trigger('focus');
     await input.setValue('ru');
-    const labels = w.findAll('[role="option"]').map((o) => o.text());
+    const labels = bodyOptions().map((o) => o.text());
     expect(labels).toEqual(['Runtime']);
   });
 
@@ -439,7 +456,7 @@ describe('Combobox', () => {
     const input = w.find('input[role="combobox"]');
     await input.trigger('focus');
     await input.setValue('year');
-    await w.findAll('[role="option"]')[0].trigger('click');
+    await bodyOptions()[0].trigger('click');
     expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['year']);
     expect((input.element as HTMLInputElement).value).toBe('Year');
   });
@@ -449,8 +466,8 @@ describe('Combobox', () => {
     const input = w.find('input[role="combobox"]');
     await input.trigger('focus');
     await input.setValue('zzz');
-    expect(w.findAll('[role="option"]').length).toBe(0);
-    expect(w.find('.phlix-combobox__empty').exists()).toBe(true);
+    expect(bodyOptions().length).toBe(0);
+    expect(screen('.phlix-combobox__empty').exists()).toBe(true); // design-016: the empty row rides the teleported list
   });
 
   it('Escape reverts the query to the selected label', async () => {
@@ -512,6 +529,147 @@ describe('Select — arrows release at the list edges (S-ui-design-06 / design-0
     const ev = await rawKeydown(trigger.element, 'Escape');
     expect(ev.defaultPrevented).toBe(true);
     expect(document.activeElement).not.toBe(trigger.element);
+    w.unmount();
+  });
+});
+
+/**
+ * phlix-ui-design-016 (S-ui-design-14) — the listbox teleports to <body>.
+ *
+ * RED at the un-teleported base: there the <ul> lives INSIDE the component root,
+ * so a scrolling/overflow:hidden ancestor (the modal body, the canonical victim)
+ * clips it, and the body-level assertions below cannot see it at all. The cure:
+ * `<Teleport to="body">` + shared useAnchoredPlacement (flip-aware fixed
+ * positioning) + a zero-weight teleport trap-zone for the S-07 membership law.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { layerFocusDepth } from './useFocusTrap';
+
+const selectSfc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Select.vue'), 'utf8');
+const modalSfc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Modal.vue'), 'utf8');
+
+/** Numeric z-index of a selector's rule body (handles `var(--token, N)` — same
+ *  extraction shape as the Menu.test.ts z-scale trio pin). */
+function zIndex(sfc: string, selector: string): number {
+  const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([\\s\\S]*?)\\}`);
+  const body = rule.exec(sfc)?.[1];
+  if (!body) throw new Error(`no rule for ${selector}`);
+  const m = /z-index:\s*(?:var\([^,]+,\s*)?(\d+)/.exec(body);
+  if (!m) throw new Error(`no z-index on ${selector}`);
+  return Number(m[1]);
+}
+
+describe('Select — teleported listbox (phlix-ui-design-016)', () => {
+  it('the open list mounts on <body>, OUTSIDE any ancestor subtree', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const w = mount(Select, { props: { modelValue: null, options: opts }, attachTo: host });
+    await w.find('.phlix-select__trigger').trigger('click');
+    // The list is no longer inside the component root…
+    expect(w.find('[role="listbox"]').exists()).toBe(false);
+    // …it is a direct child of <body> — an ancestor's overflow can never clip it.
+    const list = document.body.querySelector('.phlix-select__list');
+    expect(list).not.toBeNull();
+    expect(list!.parentElement).toBe(document.body);
+    expect(host.contains(list!)).toBe(false);
+    w.unmount();
+    host.remove();
+  });
+
+  it('the open list is a trap-zone member and the slot releases on close (S-07 law)', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick(); // the zone re-asserts one tick after (open) mount
+    expect(bodyListbox().attributes('data-focus-trap')).toBeDefined();
+    const trigger = w.find('.phlix-select__trigger');
+    await rawKeydown(trigger.element, 'Escape');
+    expect(bodyListbox().attributes('data-focus-trap')).toBeUndefined();
+    w.unmount();
+  });
+
+function stubPanelMetrics(): () => void {
+    // jsdom reports layout metrics as 0, and useAnchoredPlacement's
+    // `?? fallback` only fires on null — stub what a real browser measures
+    // (a 280px-max-height panel at the trigger's 120px width).
+    const oh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    const ow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { value: 280, configurable: true });
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { value: 120, configurable: true });
+    return () => {
+      if (oh) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', oh);
+      if (ow) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', ow);
+    };
+  }
+
+    it('a trigger near the viewport bottom flips the list ABOVE it', async () => {
+    // jsdom knows no layout — drive the pure seam by stubbing the trigger's
+    // geometry: bottom edge at y=740 of a 768-high viewport leaves 28px below,
+    // far under the panel's fallback height (280 + 4 gap), so the panel flips:
+    // top = max(8, rect.top - panelH - gap) = 700 - 280 - 4 = 416.
+    const proto = HTMLElement.prototype;
+    const original = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function () {
+      return {
+        x: 16, y: 700, top: 700, left: 16, bottom: 740, right: 136, width: 120, height: 40,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    const restoreMetrics = stubPanelMetrics();
+    try {
+      const w = mount(Select, { props: { modelValue: null, options: opts } });
+      await w.find('.phlix-select__trigger').trigger('click');
+      await nextTick();
+      await nextTick();
+      const list = bodyListbox();
+      expect(list.classes()).toContain('is-flipped');
+      expect(list.attributes('style')).toContain('top: 416px');
+      // The old min-width:100% contract survives the teleport as an inline
+      // measurement of the trigger box.
+      expect(list.attributes('style')).toContain('min-width: 120px');
+      w.unmount();
+    } finally {
+      proto.getBoundingClientRect = original;
+      restoreMetrics();
+    }
+  });
+
+  it('the listbox tier floats above the modal overlay it escapes (z-scale)', () => {
+    const listZ = zIndex(selectSfc, '.phlix-select__list');
+    const modalZ = zIndex(modalSfc, '.phlix-modal');
+    expect(listZ, `listbox (${listZ}) must sit above the modal overlay (${modalZ})`).toBeGreaterThan(modalZ);
+    expect(listZ).toBeLessThan(1100); // stays below the command palette (Menu.test.ts trio pin)
+  });
+
+  it('glass tone marks the teleported list itself (descendant rules need the class on-body)', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts, tone: 'glass' } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    expect(bodyListbox().classes()).toContain('is-glass');
+    expect(w.classes()).toContain('is-glass'); // trigger styling keeps the root class
+    w.unmount();
+  });
+
+  it('an option click on the BODY-LEVEL list is not an outside click', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    const opt = bodyOptions()[1]!;
+    opt.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('true');
+    await opt.trigger('click');
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['year']);
+    w.unmount();
+  });
+
+  it('the layer-focus stack returns to its resting depth after close', async () => {
+    const before = layerFocusDepth();
+    const w = mount(Select, { props: { modelValue: null, options: opts } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    expect(layerFocusDepth()).toBe(before + 1);
+    await rawKeydown(w.find('.phlix-select__trigger').element, 'Escape');
+    expect(layerFocusDepth()).toBe(before);
     w.unmount();
   });
 });

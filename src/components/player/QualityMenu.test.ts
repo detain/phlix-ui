@@ -6,13 +6,21 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, DOMWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import QualityMenu from './QualityMenu.vue';
 import Select from '../ui/Select.vue';
 import { usePlayerStore } from '../../stores/usePlayerStore';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import type { HlsLevel } from './hls-playback';
+// phlix-ui-design-016: teleported lists live on document.body. @vue/test-utils
+// (v2) has no `screen` export, so bind document-scope queries through DOMWrapper —
+// same chain API (text/classes/attributes/trigger/exists) works on body-level nodes.
+type ScreenFn = ((sel: string) => DOMWrapper<Element>) & { findAll: (sel: string) => DOMWrapper<Element>[] };
+const screen = ((sel: string) =>
+  new DOMWrapper(document.querySelector(sel) ?? document.body)) as ScreenFn;
+screen.findAll = (sel: string) =>
+  Array.from(document.querySelectorAll(sel)).map((el) => new DOMWrapper(el));
 
 function level(index: number, height: number, width: number, bitrate: number): HlsLevel {
   return { index, height, width, bitrate, name: `${height}p` };
@@ -204,10 +212,10 @@ describe('QualityMenu — a11y (ARIA + keyboard)', () => {
   it('opens a named listbox of role=option rungs (Auto + one per resolution)', async () => {
     const w = mount(QualityMenu, { props: { levels: ladder } });
     await w.find('.phlix-select__trigger').trigger('click');
-    const list = w.find('[role="listbox"]');
+    const list = screen('[role="listbox"]');
     expect(list.exists()).toBe(true);
     expect(list.attributes('aria-label')).toBe('Quality');
-    const options = w.findAll('[role="option"]');
+    const options = screen.findAll('[role="option"]');
     expect(options).toHaveLength(4); // auto + 1080p + 720p + 480p
     expect(options.map((o) => o.text().trim())).toEqual(['Auto', '1080p', '720p', '480p']);
   });
@@ -215,7 +223,7 @@ describe('QualityMenu — a11y (ARIA + keyboard)', () => {
   it('marks the Auto option aria-selected while ABR owns the choice', async () => {
     const w = mount(QualityMenu, { props: { levels: ladder, autoEnabled: true, activeHeight: 720 } });
     await w.find('.phlix-select__trigger').trigger('click');
-    const selected = w.findAll('[role="option"]').filter((o) => o.attributes('aria-selected') === 'true');
+    const selected = screen.findAll('[role="option"]').filter((o) => o.attributes('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0].text()).toContain('Auto');
   });
@@ -223,7 +231,7 @@ describe('QualityMenu — a11y (ARIA + keyboard)', () => {
   it('marks the pinned rung aria-selected when ABR is off', async () => {
     const w = mount(QualityMenu, { props: { levels: ladder, autoEnabled: false, currentLevel: 2 } });
     await w.find('.phlix-select__trigger').trigger('click');
-    const selected = w.findAll('[role="option"]').filter((o) => o.attributes('aria-selected') === 'true');
+    const selected = screen.findAll('[role="option"]').filter((o) => o.attributes('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0].text()).toContain('480p');
   });
@@ -235,8 +243,8 @@ describe('QualityMenu — a11y (ARIA + keyboard)', () => {
     await trigger.trigger('keydown', { key: 'ArrowDown' }); // -> 1080p (1)
     const activeId = trigger.attributes('aria-activedescendant');
     expect(activeId).toBeTruthy();
-    expect(w.find(`#${activeId}`).attributes('role')).toBe('option');
-    expect(w.find(`#${activeId}`).text()).toContain('1080p');
+    expect(screen(`#${activeId}`).attributes('role')).toBe('option');
+    expect(screen(`#${activeId}`).text()).toContain('1080p');
     await trigger.trigger('keydown', { key: 'Enter' });
     expect(w.emitted('select')?.at(-1)).toEqual([0]); // hls.js level index for 1080p
     expect(trigger.attributes('aria-expanded')).toBe('false'); // Enter closes + returns focus

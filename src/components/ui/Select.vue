@@ -16,10 +16,22 @@
  * `aria-activedescendant`/`aria-controls` (axe `aria-allowed-attr`).
  * Keyboard: Up/Down move, Home/End edges, Enter/Space select-or-open, Esc close,
  * type-to-jump. Click-outside closes. Reduced-motion aware.
+ *
+ * Listbox teleport (phlix-ui-design-016 / S-ui-design-14): the list renders in a
+ * `<Teleport to="body">` so a scrolling or overflow-hidden ancestor — the modal
+ * body was the canonical victim — can never clip it again. As a body-level fixed
+ * panel it anchors through the shared `useAnchoredPlacement` seam (Menu.vue /
+ * HelpPopover.vue use the same one): flip-aware placement near the viewport edge,
+ * live re-anchoring on scroll/resize while open. The list carries a zero-weight
+ * teleport trap-zone (`useTeleportTrapZone`) so the S-07 trap-membership law holds
+ * for teleported surfaces; focus stays on the trigger (aria-activedescendant
+ * model) — opening or closing the list never moves focus.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
 import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOptionInput } from './listbox';
+import { useAnchoredPlacement } from './useAnchoredPlacement';
+import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
 
 const props = withDefaults(
@@ -60,6 +72,7 @@ const baseId = useId();
 const isOpen = ref(false);
 const active = ref(-1);
 const rootEl = ref<HTMLElement | null>(null);
+const triggerEl = ref<HTMLElement | null>(null);
 const listEl = ref<HTMLElement | null>(null);
 
 /** Toggle the dropdown open/closed — exposed for programmatic control (e.g. QualityMenu Q-key). */
@@ -83,34 +96,51 @@ watch(openModel, (v) => {
 const selectedLabel = computed(() => opts.value[selectedIndex.value]?.label ?? '');
 const activeId = computed(() => (active.value >= 0 ? `${baseId}-opt-${active.value}` : undefined));
 
-/** True when the list should open ABOVE the trigger. The list is absolutely
- *  positioned below by default; for triggers near the bottom of the viewport
- *  (the player's control bar is the canonical case) a downward list runs past
- *  the screen edge — only the first option is visible and the rest are
- *  unreachable clipped pixels. Flip up when the space below can't fit the
- *  list's max-height (280px + margin) and there's more room above. */
-const dropUp = ref(false);
+/**
+ * Anchored placement (phlix-ui-design-016). The list teleports to <body>, so it
+ * can no longer ride `position: absolute` inside the trigger box; instead it is a
+ * viewport-fixed panel measured against the trigger through the shared
+ * `useAnchoredPlacement` seam (flip near the bottom edge, gutter clamp, live
+ * scroll/resize re-anchoring while open — the same helper Menu.vue uses).
+ * The trigger's measured width feeds an inline `min-width` so the list keeps its
+ * old container-relative sizing ("at least as wide as the control") that
+ * `min-width: 100%` provided before the teleport.
+ */
+const { flipped, style: anchoredStyle, updatePosition } = useAnchoredPlacement(
+  triggerEl,
+  listEl,
+  { gap: 4, fallbackWidth: 200, fallbackHeight: 280 },
+  isOpen,
+);
+const listWidth = ref('');
+const listStyle = computed(() =>
+  listWidth.value ? { ...anchoredStyle.value, minWidth: listWidth.value } : anchoredStyle.value,
+);
 
-function updatePlacement() {
-  const root = rootEl.value;
-  if (!root) return;
-  const rect = root.getBoundingClientRect();
-  const viewport = window.innerHeight || document.documentElement.clientHeight;
-  const spaceBelow = viewport - rect.bottom;
-  const spaceAbove = rect.top;
-  const needed = 284; // list max-height (280px) + 4px gap
-  dropUp.value = spaceBelow < needed && spaceAbove > spaceBelow;
-}
+/**
+ * Zero-weight teleport trap-zone (S-07 trap-membership law): while the list is
+ * open it occupies one slot on the shared layer-focus stack and carries
+ * `data-focus-trap`, so platform surfaces (e.g. the Tizen back-button route) can
+ * find it — without the list ever grabbing focus or installing its own keys.
+ */
+useTeleportTrapZone(listEl, isOpen);
 
 function openList() {
   if (props.disabled || isOpen.value) return;
-  updatePlacement();
   isOpen.value = true;
   // phlix-ui-design-010: write the model back at the choke point so the parent
   // (e.g. QualityMenu's v-model:open relay) observes every open path.
   openModel.value = true;
   active.value = selectedIndex.value >= 0 ? selectedIndex.value : edgeEnabledIndex(opts.value, 'first');
-  nextTick(scrollActiveIntoView);
+  nextTick(() => {
+    // The teleported panel is only measurable once mounted and visible — take
+    // the trigger's width (min-width contract) and anchor the box in the same
+    // tick, then keep the active option scrolled into view.
+    const rect = triggerEl.value?.getBoundingClientRect();
+    if (rect) listWidth.value = `${rect.width}px`;
+    updatePosition();
+    scrollActiveIntoView();
+  });
 }
 function closeList() {
   isOpen.value = false;
@@ -198,7 +228,12 @@ function onTypeahead(ch: string) {
 }
 
 function onDocPointer(e: PointerEvent) {
-  if (isOpen.value && rootEl.value && !rootEl.value.contains(e.target as Node)) closeList();
+  if (!isOpen.value) return;
+  const target = e.target as Node;
+  // The list is teleported to <body> and is no longer inside rootEl, so a click
+  // on an option is not "outside" — test both subtrees (phlix-ui-design-016).
+  if (rootEl.value?.contains(target) || listEl.value?.contains(target)) return;
+  closeList();
 }
 watch(isOpen, (v) => {
   if (v) document.addEventListener('pointerdown', onDocPointer, true);
@@ -213,6 +248,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="rootEl" class="phlix-select" :class="{ 'is-open': isOpen, 'is-disabled': disabled, 'is-glass': tone === 'glass' }">
     <button
+      ref="triggerEl"
       type="button"
       class="phlix-select__trigger"
       role="combobox"
@@ -231,31 +267,34 @@ onBeforeUnmount(() => {
       <Icon name="chevron-down" class="phlix-select__caret" />
     </button>
 
-    <ul
-      v-show="isOpen"
-      :id="`${baseId}-list`"
-      ref="listEl"
-      class="phlix-select__list"
-      :class="{ 'is-up': dropUp }"
-      role="listbox"
-      :aria-label="label"
-    >
-      <li
-        v-for="(o, i) in opts"
-        :id="`${baseId}-opt-${i}`"
-        :key="o.value"
-        class="phlix-select__option"
-        :class="{ 'is-active': i === active, 'is-disabled': o.disabled }"
-        role="option"
-        :aria-selected="o.value === modelValue"
-        :aria-disabled="o.disabled || undefined"
-        @click="selectIndex(i)"
-        @pointermove="!o.disabled && (active = i)"
+    <Teleport to="body">
+      <ul
+        v-show="isOpen"
+        :id="`${baseId}-list`"
+        ref="listEl"
+        class="phlix-select__list"
+        :class="{ 'is-flipped': flipped, 'is-glass': tone === 'glass' }"
+        :style="listStyle"
+        role="listbox"
+        :aria-label="label"
       >
-        <span class="phlix-select__check"><Icon v-if="o.value === modelValue" name="check" /></span>
-        {{ o.label }}
-      </li>
-    </ul>
+        <li
+          v-for="(o, i) in opts"
+          :id="`${baseId}-opt-${i}`"
+          :key="o.value"
+          class="phlix-select__option"
+          :class="{ 'is-active': i === active, 'is-disabled': o.disabled }"
+          role="option"
+          :aria-selected="o.value === modelValue"
+          :aria-disabled="o.disabled || undefined"
+          @click="selectIndex(i)"
+          @pointermove="!o.disabled && (active = i)"
+        >
+          <span class="phlix-select__check"><Icon v-if="o.value === modelValue" name="check" /></span>
+          {{ o.label }}
+        </li>
+      </ul>
+    </Teleport>
   </div>
 </template>
 
@@ -288,18 +327,17 @@ onBeforeUnmount(() => {
 .phlix-select.is-open .phlix-select__caret { transform: rotate(180deg); }
 
 .phlix-select__list {
-  position: absolute;
-  z-index: 50;
-  top: calc(100% + 4px);
-  left: 0;
-}
-.phlix-select__list.is-up {
-  top: auto;
-  bottom: calc(100% + 4px);
-}
-.phlix-select__list {
-  min-width: 100%;
-  max-height: 280px;
+  position: fixed;
+  /* Overlay z-scale SSOT (shared with Menu/Modal/CommandPalette, whose trio
+     ordering is pinned by Menu.test.ts): modal 1000 < menu 1050 < listbox 1060
+     < palette 1100. A teleported listbox must float ABOVE the modal it was
+     opened from — that is the whole point of the teleport — and stay below the
+     command palette. Declared as a named token + literal fallback so the tier
+     survives without the token layer, same shape as its siblings. */
+  z-index: var(--phlix-z-listbox, 1060);
+  top: 0;
+  left: 0; /* real position is the inline top/left from useAnchoredPlacement */
+  max-height: min(280px, calc(100dvh - 16px));
   overflow-y: auto;
   padding: var(--space-1);
   border-radius: var(--radius-md);
@@ -326,7 +364,9 @@ onBeforeUnmount(() => {
    Scoped to `.is-glass` so the default Select (used across the app) is untouched.
    Uses literal rgba()/#fff rather than the light surface tokens so the menus read
    correctly against the dark, transparent player. Hover/active/selected stay
-   legible; the focus ring still uses the accent token. */
+   legible; the focus ring still uses the accent token. The trigger keeps the
+   root-level `.phlix-select.is-glass` selector, but the LIST now lives on <body>
+   (phlix-ui-design-016) — its rule binds the class on the list itself. */
 .phlix-select.is-glass .phlix-select__trigger {
   background: rgba(20, 20, 20, 0.55);
   color: rgba(255, 255, 255, 0.92);
@@ -339,17 +379,17 @@ onBeforeUnmount(() => {
 }
 .phlix-select.is-glass .phlix-select__caret { color: rgba(255, 255, 255, 0.6); }
 .phlix-select.is-glass .phlix-select__value.is-placeholder { color: rgba(255, 255, 255, 0.55); }
-.phlix-select.is-glass .phlix-select__list {
+.phlix-select__list.is-glass {
   background: rgba(20, 20, 20, 0.92);
   border-color: rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(16px);
 }
-.phlix-select.is-glass .phlix-select__option { color: rgba(255, 255, 255, 0.72); }
-.phlix-select.is-glass .phlix-select__option.is-active {
+.phlix-select__list.is-glass .phlix-select__option { color: rgba(255, 255, 255, 0.72); }
+.phlix-select__list.is-glass .phlix-select__option.is-active {
   background: rgba(255, 255, 255, 0.14);
   color: #fff;
 }
-.phlix-select.is-glass .phlix-select__option[aria-selected='true'] {
+.phlix-select__list.is-glass .phlix-select__option[aria-selected='true'] {
   color: var(--amber-300, var(--accent));
 }
 
