@@ -2266,3 +2266,84 @@ describe('Admin LibrariesPage — poll failure ladder + dispose guard (S-ui-admi
     expect(scanStatusCalls(get)).toBe(callsAtUnmount);
   });
 });
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-023): runOp had no in-flight guard — a fast
+ * double-click of Scan (or an overflow menu op clicked while its POST was still
+ * pending) queued the same operation twice. The per-library/per-op key set
+ * blocks re-entry until the request settles.
+ */
+describe('Admin LibrariesPage — operation double-fire guard (S-ui-admin-20)', () => {
+  it('does not queue the same scan twice while a request is in flight', async () => {
+    const { client, post } = makeClient();
+    let settlePost:
+      | ((value: { job_id: string; status: string; message: string }) => void)
+      | undefined;
+    post.mockImplementationOnce(
+      () =>
+        new Promise<{ job_id: string; status: string; message: string }>((resolve) => {
+          settlePost = resolve;
+        }),
+    );
+    const w = mountPage(client, 100000);
+    await flushPromises();
+    const scan = () =>
+      w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Scan Movies')!;
+    await scan().trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/api/v1/libraries/lib-1/scan');
+    // The row control reads disabled while the queue POST is pending...
+    expect(scan().attributes('disabled')).toBeDefined();
+    // ...and the handler-level guard rejects the re-trigger no matter what.
+    await scan().trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    settlePost!({ job_id: 'job-1', status: 'queued', message: 'Scan queued.' });
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    // The key released: a later scan queues again (guard did not latch).
+    post.mockImplementationOnce(async () => ({
+      job_id: 'job-2',
+      status: 'queued',
+      message: 'Scan queued.',
+    }));
+    await scan().trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  it('blocks a second DELETE while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { message: string }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ message: string }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client, 100000);
+    await flushPromises();
+    const openDeleteModal = async () => {
+      const items = await openMoreMenu(w);
+      menuItem(items, 'Delete').click();
+      await flushPromises();
+    };
+    await openDeleteModal();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/v1/libraries/lib-1');
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ message: 'ok' });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    await openDeleteModal();
+    await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});

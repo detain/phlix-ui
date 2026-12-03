@@ -524,3 +524,43 @@ describe('Admin CollectionsPage — items modal', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-023): the delete confirm's danger button must
+ * not fire a second DELETE while the first is pending — the double remove's 404
+ * used to raise a false failure toast after the collection was already gone.
+ */
+describe('Admin CollectionsPage — delete double-click guard (S-ui-admin-20)', () => {
+  it('blocks a second DELETE while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { message: string }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ message: string }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const rowDelete = () =>
+      w
+        .findAllComponents(Button)
+        .find((b) => b.attributes('aria-label') === 'Delete Action Movies')!;
+    await rowDelete().trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ message: 'ok' });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    await rowDelete().trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});

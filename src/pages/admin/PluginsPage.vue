@@ -562,10 +562,14 @@ async function toggleEnabled(plugin: Plugin, enabled: boolean): Promise<void> {
 
 // ── Uninstall confirm ────────────────────────────────────────────────────────
 const uninstalling = ref<Plugin | null>(null);
+// admin-023: in-flight guard so a double-click cannot fire a second uninstall
+// request while the first is still pending.
+const uninstallConfirming = ref(false);
 
 async function confirmUninstall(): Promise<void> {
   const target = uninstalling.value;
-  if (!target) return;
+  if (!target || uninstallConfirming.value) return;
+  uninstallConfirming.value = true;
   try {
     await api.uninstall(target.name);
     toasts.success(`${target.name} uninstalled.`);
@@ -574,6 +578,8 @@ async function confirmUninstall(): Promise<void> {
   } catch (e) {
     reportOpError(`Couldn’t uninstall ${target.name}`, e, 'Failed to uninstall plugin.');
     uninstalling.value = null;
+  } finally {
+    uninstallConfirming.value = false;
   }
 }
 
@@ -1374,7 +1380,7 @@ onMounted(() => {
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="uninstalling = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmUninstall">Uninstall</Button>
+        <Button variant="danger" size="sm" :loading="uninstallConfirming" @click="confirmUninstall">Uninstall</Button>
       </template>
     </Modal>
 

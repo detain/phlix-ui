@@ -824,6 +824,9 @@ async function submitForm(): Promise<void> {
 
 // ── Delete confirm ─────────────────────────────────────────────────────────────
 const deleting = ref<Library | null>(null);
+// admin-023: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the delete succeeded).
+const deleteConfirming = ref(false);
 
 /**
  * ui__webux m26: the server enriches GET /api/v1/libraries rows with
@@ -840,7 +843,8 @@ const deletingItemCount = computed(() => {
 
 async function confirmDelete(): Promise<void> {
   const target = deleting.value;
-  if (!target) return;
+  if (!target || deleteConfirming.value) return;
+  deleteConfirming.value = true;
   try {
     await api.remove(target.id);
     toasts.success('Library deleted.');
@@ -849,6 +853,8 @@ async function confirmDelete(): Promise<void> {
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to delete library.'));
     deleting.value = null;
+  } finally {
+    deleteConfirming.value = false;
   }
 }
 
@@ -915,8 +921,28 @@ function opFallback(op: LibraryOp, jobId: string): string {
   }
 }
 
+/**
+ * admin-023: per-library/per-operation in-flight guards. A fast double-trigger
+ * of the same op (double-clicked Scan, menu click while a request is pending)
+ * would otherwise queue the POST twice; the key set blocks re-entry until the
+ * request settles. The Set is replaced (not mutated) so Vue sees the change.
+ */
+const opsInFlight = ref<Set<string>>(new Set());
+
+function opInFlightKey(lib: Library, op: LibraryOp): string {
+  return `${lib.id}:${op}`;
+}
+
+/** Whether `op` is currently queued-and-pending for `lib` (template binding). */
+function isOpInFlight(lib: Library, op: LibraryOp): boolean {
+  return opsInFlight.value.has(opInFlightKey(lib, op));
+}
+
 /** Fire an op, toast the result, reflect the queued state, and start polling. */
 async function runOp(lib: Library, op: LibraryOp): Promise<void> {
+  const key = opInFlightKey(lib, op);
+  if (opsInFlight.value.has(key)) return;
+  opsInFlight.value = new Set(opsInFlight.value).add(key);
   try {
     const result = await callOp(lib, op);
     if (disposed) return; // response landed across an unmount — arm nothing
@@ -938,6 +964,10 @@ async function runOp(lib: Library, op: LibraryOp): Promise<void> {
   } catch (e) {
     if (disposed) return;
     toasts.error(errMessage(e, 'Failed to queue operation.'));
+  } finally {
+    const next = new Set(opsInFlight.value);
+    next.delete(key);
+    opsInFlight.value = next;
   }
 }
 
@@ -1013,10 +1043,10 @@ async function runConfirmedOp(): Promise<void> {
  */
 function moreMenuItems(lib: Library): MenuItem[] {
   return [
-    { label: 'Rescan', onClick: () => void runOp(lib, 'rescan') },
-    { label: 'Recheck all metadata', onClick: () => void runOp(lib, 'refresh-metadata') },
+    { label: 'Rescan', disabled: isOpInFlight(lib, 'rescan'), onClick: () => void runOp(lib, 'rescan') },
+    { label: 'Recheck all metadata', disabled: isOpInFlight(lib, 'refresh-metadata'), onClick: () => void runOp(lib, 'refresh-metadata') },
     { label: 'Prune removed', onClick: () => askConfirm(lib, 'prune') },
-    { label: 'Regenerate media assets', onClick: () => void runOp(lib, 'regenerate-assets') },
+    { label: 'Regenerate media assets', disabled: isOpInFlight(lib, 'regenerate-assets'), onClick: () => void runOp(lib, 'regenerate-assets') },
     { label: 'Clear metadata', onClick: () => askConfirm(lib, 'clear-metadata') },
     { label: 'Clear cached artwork', onClick: () => askConfirm(lib, 'clear-artwork') },
     { label: 'Delete all items', danger: true, onClick: () => askConfirm(lib, 'delete-all') },
@@ -1269,6 +1299,7 @@ onBeforeUnmount(() => {
                 variant="ghost"
                 size="sm"
                 :aria-label="`Scan ${lib.name}`"
+                :disabled="isOpInFlight(lib, 'scan')"
                 @click="runOp(lib, 'scan')"
               >
                 Scan
@@ -1277,6 +1308,7 @@ onBeforeUnmount(() => {
                 variant="ghost"
                 size="sm"
                 :aria-label="`Match metadata for ${lib.name}`"
+                :disabled="isOpInFlight(lib, 'metadata')"
                 @click="runOp(lib, 'metadata')"
               >
                 Match metadata
@@ -1426,7 +1458,7 @@ onBeforeUnmount(() => {
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deleting = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDelete">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteConfirming" @click="confirmDelete">Delete</Button>
       </template>
     </Modal>
 

@@ -560,3 +560,71 @@ describe('Admin WebhooksPage — anti-autofill hints on the secret input (S06)',
     w.unmount();
   });
 });
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-043): submitForm reports EVERY failed check in
+ * one pass instead of bailing at the first — the old top-down `return`s forced
+ * an operator with several invalid fields to click Save once per error. The
+ * single banner now concatenates all messages (existing per-message toContain
+ * pins stay valid; this proves the simultaneous ones).
+ */
+describe('Admin WebhooksPage — consolidated validation banner (S-ui-admin-20)', () => {
+  it('shows all failed-field messages in one pass (admin-043)', async () => {
+    const { client, post } = makeClient({ webhooks: [] });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Add webhook')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Create')!.trigger('click');
+    await flushPromises();
+    const alert = modalPanel().querySelector('[role="alert"]')!.textContent ?? '';
+    // Empty create form fails four independent checks; the old code showed
+    // only the first. All four now ride in the single banner.
+    expect(alert).toContain('Name is required');
+    expect(alert).toContain('URL is required');
+    expect(alert).toContain('Secret is required when creating a webhook');
+    expect(alert).toContain('Select at least one event');
+    expect(post).not.toHaveBeenCalled();
+    w.unmount();
+  });
+});
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-023): delete-confirm double-click guard — a
+ * second DELETE must not fire while the first is pending (its 404 would raise
+ * a false failure toast after the webhook was already removed).
+ */
+describe('Admin WebhooksPage — delete double-click guard (S-ui-admin-20)', () => {
+  it('blocks a second DELETE while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { message: string }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ message: string }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const rowDelete = () =>
+      w
+        .findAllComponents(Button)
+        .find((b) => b.attributes('aria-label') === 'Delete My Webhook')!;
+    await rowDelete().trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ message: 'ok' });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    await rowDelete().trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});

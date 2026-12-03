@@ -1673,3 +1673,45 @@ describe('Admin UsersPage — parental handoff (S-ui-once-19)', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-023): the delete confirm's danger button must
+ * not fire a second DELETE while the first is in flight — the old handler kept
+ * `deletingUser` set across the await, so a double-click sent two removes and
+ * the second (404) raised a false failure toast after the delete succeeded.
+ */
+describe('Admin UsersPage — delete double-click guard (S-ui-admin-20)', () => {
+  it('blocks a second DELETE while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { message: string }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ message: string }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const rowDelete = () =>
+      w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Delete alice')!;
+    await rowDelete().trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    // One DELETE is in flight and the button reads as busy.
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    // A second click while pending must not queue another remove.
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ message: 'ok' });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    // The guard released: a fresh confirm flow fires again normally.
+    await rowDelete().trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});
