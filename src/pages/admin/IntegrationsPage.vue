@@ -74,6 +74,10 @@ const toasts = useToastStore();
 // ── Arr sync state ────────────────────────────────────────────────────────────
 const syncStatus = ref<ArrSyncStatus | null>(null);
 const syncLoading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const SYNC_LOAD_ERROR = "Couldn’t load sync status";
+const PROVIDERS_LOAD_ERROR = "Couldn’t load auth providers";
 const syncError = ref<string | null>(null);
 const syncing = ref(false);
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -91,7 +95,7 @@ async function loadSyncStatus(): Promise<void> {
   try {
     syncStatus.value = await api.getSyncStatus();
   } catch (e) {
-    syncError.value = wireErrorLine(e, 'Failed to load sync status.', config?.locale);
+    syncError.value = wireErrorLine(e, SYNC_LOAD_ERROR, config?.locale);
     toasts.error(syncError.value);
   } finally {
     syncLoading.value = false;
@@ -134,7 +138,7 @@ async function toggleSyncEnabled(enabled: boolean): Promise<void> {
     toasts.success(enabled ? 'Auto-sync enabled.' : 'Auto-sync disabled.');
     await loadSyncStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to update sync setting.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t update sync setting.', config?.locale));
   }
 }
 
@@ -152,7 +156,7 @@ async function loadProviders(): Promise<void> {
   try {
     providers.value = await api.listProviders();
   } catch (e) {
-    providersError.value = wireErrorLine(e, 'Failed to load auth providers.', config?.locale);
+    providersError.value = wireErrorLine(e, PROVIDERS_LOAD_ERROR, config?.locale);
     toasts.error(providersError.value);
   } finally {
     providersLoading.value = false;
@@ -194,7 +198,7 @@ async function toggleProvider(name: ProviderName, currentEnabled: boolean): Prom
     }
     await loadProviders();
   } catch (e) {
-    toasts.error(wireErrorLine(e, `Failed to update ${PROVIDER_LABELS[name]}.`, config?.locale));
+    toasts.error(wireErrorLine(e, `Couldn’t update ${PROVIDER_LABELS[name]}.`, config?.locale));
   }
 }
 
@@ -218,7 +222,7 @@ async function openOidcConfig(): Promise<void> {
       scopes: settings.scopes ?? DEFAULT_SCOPES,
     };
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load OIDC settings.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load OIDC settings.', config?.locale));
   }
   oidcModalOpen.value = true;
 }
@@ -258,7 +262,7 @@ async function saveOidc(): Promise<void> {
     oidcSettings.value = await api.getOidcSettings();
     await loadProviders();
   } catch (e) {
-    oidcFormError.value = wireErrorLine(e, 'Failed to save OIDC settings.', config?.locale);
+    oidcFormError.value = wireErrorLine(e, 'Couldn’t save OIDC settings.', config?.locale);
   } finally {
     oidcSaving.value = false;
   }
@@ -298,7 +302,7 @@ async function openLdapConfig(): Promise<void> {
       admin_group: settings.admin_group ?? '',
     };
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load LDAP settings.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load LDAP settings.', config?.locale));
   }
   ldapModalOpen.value = true;
 }
@@ -346,7 +350,7 @@ async function saveLdap(): Promise<void> {
     ldapSettings.value = await api.getLdapSettings();
     await loadProviders();
   } catch (e) {
-    ldapFormError.value = wireErrorLine(e, 'Failed to save LDAP settings.', config?.locale);
+    ldapFormError.value = wireErrorLine(e, 'Couldn’t save LDAP settings.', config?.locale);
   } finally {
     ldapSaving.value = false;
   }
@@ -420,8 +424,8 @@ onBeforeUnmount(clearSyncTimer);
         <EmptyState
           v-else-if="syncError"
           icon="alert"
-          title="Couldn’t load sync status"
-          :description="syncError"
+          :title="SYNC_LOAD_ERROR"
+          :description="syncError && syncError !== SYNC_LOAD_ERROR ? syncError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadSyncStatus">Retry</Button>
@@ -464,8 +468,8 @@ onBeforeUnmount(clearSyncTimer);
       <EmptyState
         v-else-if="providersError"
         icon="alert"
-        title="Couldn’t load auth providers"
-        :description="providersError"
+        :title="PROVIDERS_LOAD_ERROR"
+        :description="providersError && providersError !== PROVIDERS_LOAD_ERROR ? providersError : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadProviders">Retry</Button>

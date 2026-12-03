@@ -67,6 +67,9 @@ const libraryOptions = computed(() =>
 // ── Collection list state ────────────────────────────────────────────────────
 const collections = ref<Collection[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const COLLECTIONS_LOAD_ERROR = "Couldn’t load collections";
 const error = ref<string | null>(null);
 
 async function loadCollections(): Promise<void> {
@@ -75,7 +78,7 @@ async function loadCollections(): Promise<void> {
   try {
     collections.value = await api.list();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load collections.', config?.locale);
+    error.value = wireErrorLine(e, COLLECTIONS_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -143,7 +146,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadCollections();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save collection.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save collection.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -165,7 +168,7 @@ async function confirmDelete(): Promise<void> {
     deletingCollection.value = null;
     await loadCollections();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete collection.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete collection.', config?.locale));
     deletingCollection.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -195,7 +198,7 @@ async function loadItems(collectionId: string): Promise<void> {
     const result = await api.get(collectionId);
     items.value = result.items;
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load items.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load items.', config?.locale));
   } finally {
     itemsLoading.value = false;
   }
@@ -222,7 +225,7 @@ async function handleRemoveItem(item: MediaItem): Promise<void> {
     toasts.success('Item removed.');
     await loadItems(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to remove item.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t remove item.', config?.locale));
   }
 }
 
@@ -240,7 +243,7 @@ async function submitBulkAdd(): Promise<void> {
     bulkQuery.value = '';
     await loadItems(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to bulk-add items.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t bulk-add items.', config?.locale));
   } finally {
     bulkSubmitting.value = false;
   }
@@ -253,7 +256,7 @@ async function handleRefresh(col: Collection): Promise<void> {
     toasts.success('Collection refreshed.');
     await loadCollections();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to refresh collection.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t refresh collection.', config?.locale));
   }
 }
 
@@ -287,8 +290,8 @@ onMounted(loadCollections);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load collections"
-      :description="error"
+      :title="COLLECTIONS_LOAD_ERROR"
+      :description="error && error !== COLLECTIONS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadCollections">Retry</Button>

@@ -99,6 +99,9 @@ const ratingOptions = computed<SelectOptionInput[]>(() =>
 // ── User list state ─────────────────────────────────────────────────────────
 const users = ref<User[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const USERS_LOAD_ERROR = "Couldn’t load users";
 const error = ref<string | null>(null);
 
 async function loadUsers(): Promise<void> {
@@ -107,7 +110,7 @@ async function loadUsers(): Promise<void> {
   try {
     users.value = await api.list();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load users.', phlixConfig?.locale);
+    error.value = wireErrorLine(e, USERS_LOAD_ERROR, phlixConfig?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -149,7 +152,7 @@ async function handleApprove(user: User): Promise<void> {
     toasts.success(`${user.username} approved.`);
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to approve user.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t approve user.', phlixConfig?.locale));
   }
 }
 
@@ -164,7 +167,7 @@ async function confirmDisableUser(): Promise<void> {
     disablingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to disable user.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t disable user.', phlixConfig?.locale));
     disablingUser.value = null;
   }
 }
@@ -180,7 +183,7 @@ async function confirmRejectUser(): Promise<void> {
     rejectingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to reject user.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t reject user.', phlixConfig?.locale));
     rejectingUser.value = null;
   }
 }
@@ -316,7 +319,7 @@ async function submitUserForm(): Promise<void> {
     closeUserForm();
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save user.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save user.', phlixConfig?.locale));
   } finally {
     userSubmitting.value = false;
   }
@@ -339,7 +342,7 @@ async function confirmDeleteUser(): Promise<void> {
     deletingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete user.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete user.', phlixConfig?.locale));
     deletingUser.value = null;
   } finally {
     deleteUserConfirming.value = false;
@@ -353,7 +356,7 @@ async function handleSetAdmin(user: User, makeAdmin: boolean): Promise<void> {
     toasts.success(makeAdmin ? 'User promoted to admin.' : 'Admin status removed.');
     await loadUsers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to update admin status.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t update admin status.', phlixConfig?.locale));
   }
 }
 
@@ -367,7 +370,7 @@ async function handleResetPassword(user: User): Promise<void> {
   try {
     resetResult.value = await api.resetPassword(user.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to reset password.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t reset password.', phlixConfig?.locale));
     resettingPassword.value = null;
   }
 }
@@ -414,7 +417,7 @@ async function loadProfiles(userId: string): Promise<void> {
   try {
     profiles.value = await api.listProfiles(userId);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load profiles.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load profiles.', phlixConfig?.locale));
   } finally {
     profilesLoading.value = false;
   }
@@ -498,7 +501,7 @@ async function submitProfileForm(): Promise<void> {
     closeProfileForm();
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save profile.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save profile.', phlixConfig?.locale));
   } finally {
     profileSubmitting.value = false;
   }
@@ -517,7 +520,7 @@ async function confirmDeleteProfile(): Promise<void> {
     deletingProfile.value = null;
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete profile.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete profile.', phlixConfig?.locale));
     deletingProfile.value = null;
   }
 }
@@ -558,7 +561,7 @@ async function submitSetPin(): Promise<void> {
     closePinForm();
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to set PIN.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t set PIN.', phlixConfig?.locale));
   } finally {
     pinSubmitting.value = false;
   }
@@ -572,7 +575,7 @@ async function handleClearPin(profile: Profile): Promise<void> {
     toasts.success('PIN cleared.');
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to clear PIN.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t clear PIN.', phlixConfig?.locale));
   }
 }
 
@@ -679,7 +682,7 @@ async function openRelayModal(user: User): Promise<void> {
       maxStreams: String(maxStreams.value),
     };
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load relay limits.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load relay limits.', phlixConfig?.locale));
     relayUser.value = null;
   } finally {
     relayLoading.value = false;
@@ -748,7 +751,7 @@ async function submitRelay(): Promise<void> {
     toasts.success('Relay limits saved.');
     closeRelayModal();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save relay limits.', phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save relay limits.', phlixConfig?.locale));
   } finally {
     relaySubmitting.value = false;
   }
@@ -779,8 +782,8 @@ onMounted(loadUsers);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load users"
-      :description="error"
+      :title="USERS_LOAD_ERROR"
+      :description="error && error !== USERS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadUsers">Retry</Button>

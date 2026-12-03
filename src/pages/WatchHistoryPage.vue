@@ -80,6 +80,9 @@ interface GroupedHistory {
 
 const allItems = ref<HistoryItem[]>([]);
 const loading = ref(false);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const WATCH_HISTORY_LOAD_ERROR = "Couldn’t load watch history";
 const error = ref<string | null>(null);
 
 /**
@@ -222,7 +225,7 @@ async function load(): Promise<void> {
     appendPage(page);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    error.value = wireErrorLine(e, 'Failed to load watch history', config?.locale);
+    error.value = wireErrorLine(e, WATCH_HISTORY_LOAD_ERROR, config?.locale);
   } finally {
     // Generation-gated clear (MusicLibraryPage law): a superseded attempt
     // never takes the NEWER load's skeleton down mid-flight.
@@ -255,7 +258,7 @@ async function loadMore(): Promise<void> {
     if (attempt.stale() || isAbort(e)) return;
     // Page-failure policy: keep the rows AND the offset — the control below
     // then retries the exact window that failed, never a skipped one.
-    moreError.value = wireErrorLine(e, 'Failed to load more history', config?.locale);
+    moreError.value = wireErrorLine(e, 'Couldn’t load more history', config?.locale);
   } finally {
     if (!attempt.stale()) loadingMore.value = false;
   }
@@ -342,8 +345,8 @@ watch(
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load watch history"
-      :description="error"
+      :title="WATCH_HISTORY_LOAD_ERROR"
+      :description="error && error !== WATCH_HISTORY_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

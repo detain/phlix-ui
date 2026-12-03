@@ -47,6 +47,9 @@ const toasts = useToastStore();
 
 const items = ref<AdminWatchHistoryItem[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const HISTORY_LOAD_ERROR = "Couldn’t load watch history";
 const error = ref<string | null>(null);
 
 async function loadHistory(): Promise<void> {
@@ -55,7 +58,7 @@ async function loadHistory(): Promise<void> {
   try {
     items.value = await api.getAllWatchHistory();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load watch history.', config?.locale);
+    error.value = wireErrorLine(e, HISTORY_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -118,8 +121,8 @@ onMounted(loadHistory);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load watch history"
-      :description="error"
+      :title="HISTORY_LOAD_ERROR"
+      :description="error && error !== HISTORY_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadHistory">Retry</Button>

@@ -59,6 +59,9 @@ const albumId = computed<string | null>(() => {
 const photo = ref<PhotoDetail | null>(null);
 const albumPhotos = ref<Photo[]>([]);
 const loading = ref(false);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const PHOTO_VIEW_LOAD_ERROR = "Couldn’t load photo";
 const error = ref<string | null>(null);
 const imageError = ref(false);
 
@@ -110,7 +113,7 @@ async function loadPhoto(): Promise<void> {
         }
     } catch (e) {
         if (seq !== loadSeq) return;
-        error.value = wireErrorLine(e, 'Failed to load photo', config?.locale);
+        error.value = wireErrorLine(e, PHOTO_VIEW_LOAD_ERROR, config?.locale);
         photo.value = null;
     } finally {
         if (seq === loadSeq) loading.value = false;
@@ -248,7 +251,7 @@ watch(() => props.id, () => {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" title="Couldn’t load photo" :description="error">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_VIEW_LOAD_ERROR" :description="error && error !== PHOTO_VIEW_LOAD_ERROR ? error : undefined">
             <template #actions>
                 <Button variant="solid" @click="loadPhoto">Retry</Button>
             </template>

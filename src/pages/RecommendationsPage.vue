@@ -48,6 +48,9 @@ const loading = ref(false);
 const loadingMore = ref(false);
 const hasMore = ref(false);
 const total = ref<number | null>(null);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const RECOMMENDATIONS_LOAD_ERROR = "Couldn’t load recommendations";
 const error = ref<string | null>(null);
 
 async function load(): Promise<void> {
@@ -59,7 +62,7 @@ async function load(): Promise<void> {
     total.value = items.value.length;
     hasMore.value = false;
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load recommendations', config?.locale);
+    error.value = wireErrorLine(e, RECOMMENDATIONS_LOAD_ERROR, config?.locale);
   } finally {
     loading.value = false;
   }
@@ -167,8 +170,8 @@ onMounted(() => {
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load recommendations"
-      :description="error"
+      :title="RECOMMENDATIONS_LOAD_ERROR"
+      :description="error && error !== RECOMMENDATIONS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

@@ -86,7 +86,7 @@ async function loadScoped(targetOffset: number): Promise<void> {
         offset.value = typeof res.offset === 'number' ? res.offset : targetOffset;
         total.value = typeof first?.item_count === 'number' && first.item_count > 0 ? first.item_count : 0;
     } catch {
-        error.value = 'Could not load audiobooks';
+        error.value = 'Couldn’t load audiobooks';
     } finally {
         loading.value = false;
     }
@@ -133,7 +133,7 @@ async function bootstrap(): Promise<void> {
         return;
     }
     if (probeFailed) {
-        error.value = 'Could not load audiobooks';
+        error.value = 'Couldn’t load audiobooks';
         audiobooks.value = [];
         return;
     }

@@ -71,6 +71,9 @@ const TABS = [
 
 const requests = ref<AdminRequest[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const REQUESTS_LOAD_ERROR = "Couldn’t load requests";
 const error = ref<string | null>(null);
 const activeTab = ref<'pending' | 'available'>('pending');
 const processingIds = ref(new Set<string>());
@@ -123,7 +126,7 @@ async function loadRequests(tab: string): Promise<void> {
         requests.value = (data.requests || []).map(mapRow);
       },
       fail: (e) => {
-        error.value = wireErrorLine(e, 'Failed to load requests.', config?.locale);
+        error.value = wireErrorLine(e, REQUESTS_LOAD_ERROR, config?.locale);
         toasts.error(error.value);
       },
       settle: () => {
@@ -143,7 +146,7 @@ async function approveRequest(id: string): Promise<void> {
     toasts.success('Request approved.');
     await loadRequests(activeTab.value);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to approve request.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t approve request.', config?.locale));
   } finally {
     processingIds.value = new Set([...processingIds.value].filter((i) => i !== id));
   }
@@ -161,7 +164,7 @@ async function denyRequest(id: string, reason = ''): Promise<void> {
     toasts.success('Request denied.');
     await loadRequests(activeTab.value);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to deny request.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t deny request.', config?.locale));
   } finally {
     processingIds.value = new Set([...processingIds.value].filter((i) => i !== id));
   }
@@ -293,8 +296,8 @@ onMounted(() => void loadRequests(activeTab.value));
       <EmptyState
         v-else-if="error"
         icon="alert"
-        title="Couldn’t load requests"
-        :description="error"
+        :title="REQUESTS_LOAD_ERROR"
+        :description="error && error !== REQUESTS_LOAD_ERROR ? error : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(activeTab)">Retry</Button>

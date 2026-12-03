@@ -123,7 +123,7 @@ describe('AudiobooksPage — states', () => {
     await flushPromises();
     const err = w.find('.audiobooks-page__error');
     expect(err.exists()).toBe(true);
-    expect(err.text()).toContain('Could not load audiobooks');
+    expect(err.text()).toContain('Couldn’t load audiobooks');
     w.unmount();
   });
 });
@@ -288,7 +288,7 @@ describe('AudiobooksPage — S-ui-pages-33: paged library_id listing + pager', (
     expect(w.findAll('.audiobook-card')).toHaveLength(UP_G33_PAGE);
     expect(w.find('[data-pager="audiobooks"]').exists()).toBe(true);
     const banner = w.findAll('.audiobooks-page__error');
-    expect(banner.some((b) => b.text().includes('Could not load audiobooks'))).toBe(true);
+    expect(banner.some((b) => b.text().includes('Couldn’t load audiobooks'))).toBe(true);
     void fetchFn;
     w.unmount();
   });

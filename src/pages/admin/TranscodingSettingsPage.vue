@@ -78,6 +78,9 @@ const toneMapMode = ref<ToneMappingSettings['tone_mapping_mode']>('none');
 
 const loading = ref(true);
 const submitting = ref(false);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const TRANSCODING_SETTINGS_LOAD_ERROR = "Couldn’t load transcoding settings";
 const error = ref<string | null>(null);
 
 // ── Dirty tracking ──────────────────────────────────────────────────────────────
@@ -124,7 +127,7 @@ async function loadData(): Promise<void> {
       toneData.tone_mapping_mode,
     );
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load transcoding settings.', config?.locale);
+    error.value = wireErrorLine(e, TRANSCODING_SETTINGS_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -151,7 +154,7 @@ async function handleSubmit(): Promise<void> {
   } catch (e) {
     // Survivor class: registered codes localize, code-less ApiError text is
     // dropped for the generic; non-ApiError throws keep the prior generic arm.
-    toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, 'Failed to save transcoding settings.'));
+    toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, 'Couldn’t save transcoding settings.'));
   } finally {
     submitting.value = false;
   }
@@ -180,8 +183,8 @@ onMounted(loadData);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load transcoding settings"
-      :description="error"
+      :title="TRANSCODING_SETTINGS_LOAD_ERROR"
+      :description="error && error !== TRANSCODING_SETTINGS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadData">

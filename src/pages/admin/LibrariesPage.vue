@@ -271,6 +271,9 @@ function progressFile(job: ScanJob | null | undefined): string {
 // ── List + status state ───────────────────────────────────────────────────────
 const libraries = ref<Library[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const LIBRARIES_LOAD_ERROR = "Couldn’t load libraries";
 const error = ref<string | null>(null);
 const statuses = ref<Record<string, ScanJob | null>>({});
 
@@ -457,7 +460,7 @@ async function loadLibraries(): Promise<void> {
     );
   } catch (e) {
     if (disposed) return; // load failed across an unmount — no state, no toast
-    error.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
+    error.value = wireErrorLine(e, LIBRARIES_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     if (!disposed) {
@@ -819,7 +822,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadLibraries();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save library.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save library.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -854,7 +857,7 @@ async function confirmDelete(): Promise<void> {
     deleting.value = null;
     await loadLibraries();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete library.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete library.', config?.locale));
     deleting.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -966,7 +969,7 @@ async function runOp(lib: Library, op: LibraryOp): Promise<void> {
     void pollOnce(lib.id);
   } catch (e) {
     if (disposed) return;
-    toasts.error(wireErrorLine(e, 'Failed to queue operation.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t queue operation.', config?.locale));
   } finally {
     const next = new Set(opsInFlight.value);
     next.delete(key);
@@ -1092,7 +1095,7 @@ async function openHistory(lib: Library): Promise<void> {
       history.value = data;
     },
     fail: (e) => {
-      toasts.error(wireErrorLine(e, 'Failed to load history.', config?.locale));
+      toasts.error(wireErrorLine(e, 'Couldn’t load history.', config?.locale));
     },
     settle: () => {
       historyLoading.value = false;
@@ -1215,8 +1218,8 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load libraries"
-      :description="error"
+      :title="LIBRARIES_LOAD_ERROR"
+      :description="error && error !== LIBRARIES_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>

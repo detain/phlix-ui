@@ -64,6 +64,10 @@ const toasts = useToastStore();
 // ── Library picker ──────────────────────────────────────────────────────────
 const libraries = ref<Library[]>([]);
 const librariesLoading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const LIBRARIES_LOAD_ERROR = "Couldn’t load libraries";
+const GROUPS_LOAD_ERROR = "Couldn’t load duplicates";
 const librariesError = ref<string | null>(null);
 const selectedLibraryId = ref<string>('');
 
@@ -82,7 +86,7 @@ async function loadLibraries(): Promise<void> {
       await loadGroups();
     }
   } catch (e) {
-    librariesError.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
+    librariesError.value = wireErrorLine(e, LIBRARIES_LOAD_ERROR, config?.locale);
     toasts.error(librariesError.value);
   } finally {
     librariesLoading.value = false;
@@ -158,7 +162,7 @@ async function loadGroups(): Promise<void> {
       seedChecked(list);
     },
     fail: (e) => {
-      groupsError.value = wireErrorLine(e, 'Failed to load duplicates.', config?.locale);
+      groupsError.value = wireErrorLine(e, GROUPS_LOAD_ERROR, config?.locale);
       toasts.error(groupsError.value);
     },
     settle: () => {
@@ -180,7 +184,7 @@ async function mergeGroup(group: DuplicateGroup): Promise<void> {
     // Refresh so a cleaned group disappears from the list.
     await loadGroups();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to merge duplicates.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t merge duplicates.', config?.locale));
   } finally {
     merging.value = null;
   }
@@ -214,8 +218,8 @@ onMounted(loadLibraries);
     <EmptyState
       v-else-if="librariesError"
       icon="alert"
-      title="Couldn’t load libraries"
-      :description="librariesError"
+      :title="LIBRARIES_LOAD_ERROR"
+      :description="librariesError && librariesError !== LIBRARIES_LOAD_ERROR ? librariesError : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>
@@ -241,8 +245,8 @@ onMounted(loadLibraries);
       <EmptyState
         v-else-if="groupsError"
         icon="alert"
-        title="Couldn’t load duplicates"
-        :description="groupsError"
+        :title="GROUPS_LOAD_ERROR"
+        :description="groupsError && groupsError !== GROUPS_LOAD_ERROR ? groupsError : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadGroups">Retry</Button>

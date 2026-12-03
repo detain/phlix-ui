@@ -570,7 +570,7 @@ describe('WebhookLogsPage — retry action', () => {
   });
 
   it('falls back to generic copy when success:false carries an EMPTY message', async () => {
-    // `result.message || 'Failed to re-queue delivery.'` — `??` would toast ''.
+    // `result.message || 'Couldn’t re-queue delivery.'` — `??` would toast ''.
     const { client } = makeRichClient({
       logs: [logRow({ status: 'failed' })],
       retryResult: { success: false, message: '' },
@@ -579,7 +579,7 @@ describe('WebhookLogsPage — retry action', () => {
     await rowButton(w, 0, 'Retry').trigger('click');
     await flushPromises();
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-      'Failed to re-queue delivery.',
+      'Couldn’t re-queue delivery.',
     ]);
   });
 
@@ -594,7 +594,7 @@ describe('WebhookLogsPage — retry action', () => {
 
     expect(logUrls).toHaveLength(1);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to re-queue delivery.'],
+      ['error', 'Couldn’t re-queue delivery.'],
     ]);
   });
 
@@ -670,7 +670,7 @@ describe('WebhookLogsPage — delete action', () => {
     await flushPromises();
     expect(logUrls).toHaveLength(1);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to delete log entry.'],
+      ['error', 'Couldn’t delete log entry.'],
     ]);
   });
 
@@ -680,7 +680,7 @@ describe('WebhookLogsPage — delete action', () => {
     await rowButton(w, 0, 'Delete').trigger('click');
     await flushPromises();
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-      'Failed to delete log entry.',
+      'Couldn’t delete log entry.',
     ]);
   });
 
@@ -722,7 +722,7 @@ describe('WebhookLogsPage — list states', () => {
     expect(w.findComponent(EmptyState).props('title')).toBe("Couldn’t load webhook logs");
     expect(w.find('.admin-webhook-logs__table').exists()).toBe(false);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to load webhook logs.'],
+      ['error', 'Couldn’t load webhook logs'],
     ]);
   });
 
@@ -730,7 +730,7 @@ describe('WebhookLogsPage — list states', () => {
     const { client } = makeRichClient({ listLogsError: { status: 500 } });
     await mountRich(client);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual([
-      'Failed to load webhook logs.',
+      'Couldn’t load webhook logs',
     ]);
   });
 
@@ -878,10 +878,12 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
     const empty = w.findComponent(EmptyState);
 
     expect(empty.find('.phlix-empty__title').text()).toBe(S262_STRINGS.errorTitle);
-    // S-ui-pages-14: the raw server text is dropped — the operator sees the
-    // classified action-failure line instead (S262's EMPTY-state law still holds).
-    expect(empty.find('.phlix-empty__desc').text()).toBe('Failed to load webhook logs.');
-    expect(empty.find('.phlix-empty__desc').text()).not.toContain(S262_STRINGS.errorReason);
+    // S-ui-pages-14: the raw server text never reaches the card; S-ui-pages-15:
+    // with the card’s own fallback line the description channel stays EMPTY —
+    // the title already speaks the event (pages-029, one voice per event).
+    // S262's EMPTY-state law (a populated body below) still holds.
+    expect(empty.find('.phlix-empty__desc').exists()).toBe(false);
+    expect(empty.text()).not.toContain(S262_STRINGS.errorReason);
   });
 
   it('the ERROR state leaves NO stray `message` attribute on the EmptyState root', async () => {
@@ -902,7 +904,10 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
     // description — a button left in the default slot would swallow the reason
     // even with the prop correctly named.
     const { client } = makeRichClient({
-      listLogsError: new ApiError(S262_STRINGS.errorReason, 503),
+      // A real Error keeps its own message through wireErrorLine, so the
+      // description carries the reason (a code-less ApiError would collapse to
+      // the generic fallback — which the in-body guard now hides as title echo).
+      listLogsError: new Error(S262_STRINGS.errorReason),
     });
     const w = await mountRich(client);
     const empty = w.findComponent(EmptyState);
@@ -939,9 +944,9 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
     );
     const emptied = await mountRich(makeRichClient({ logs: [], total: 0 }).client);
 
-    const a = errored.findComponent(EmptyState).find('.phlix-empty__desc').text();
+    const a = errored.findComponent(EmptyState).find('.phlix-empty__title').text();
     const b = emptied.findComponent(EmptyState).find('.phlix-empty__desc').text();
-    expect(a).toBe('Failed to load webhook logs.');
+    expect(a).toBe(S262_STRINGS.errorTitle);
     expect(b).toBe(S262_STRINGS.emptyBody);
     expect(a).not.toBe(b);
   });

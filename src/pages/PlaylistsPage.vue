@@ -52,6 +52,9 @@ usePageTitle(() => 'Playlists');
 
 const playlists = ref<PlaylistSummary[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const PLAYLISTS_LOAD_ERROR = "Couldn’t load playlists";
 const error = ref<string | null>(null);
 
 /** S-ui-pages-12 / phlix-ui-pages-040: profile-scope generation — a response
@@ -70,7 +73,7 @@ async function load(): Promise<void> {
       (b.updated_at ?? '').localeCompare(a.updated_at ?? ''),
     );
   } catch (e) {
-    if (myGen === loadGen) error.value = wireErrorLine(e, 'Failed to load playlists.', config?.locale);
+    if (myGen === loadGen) error.value = wireErrorLine(e, PLAYLISTS_LOAD_ERROR, config?.locale);
   } finally {
     if (myGen === loadGen) loading.value = false;
   }
@@ -109,8 +112,8 @@ watch(() => profiles.epoch, () => void load());
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load playlists"
-      :description="error"
+      :title="PLAYLISTS_LOAD_ERROR"
+      :description="error && error !== PLAYLISTS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="load">Retry</Button>

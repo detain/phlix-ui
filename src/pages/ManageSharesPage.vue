@@ -64,6 +64,9 @@ const toasts = useToastStore();
 
 const shares = ref<Share[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const MANAGE_SHARES_LOAD_ERROR = "Couldn’t load shares";
 const error = ref<string | null>(null);
 const { t } = useMessages();
 
@@ -95,7 +98,7 @@ async function loadShares(initial = false): Promise<void> {
       expires_at: unixToIso(s.expires_at),
     }));
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load shares.', config?.locale);
+    error.value = wireErrorLine(e, MANAGE_SHARES_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial) loading.value = false;
@@ -164,8 +167,8 @@ onMounted(() => loadShares(true));
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load shares"
-      :description="error"
+      :title="MANAGE_SHARES_LOAD_ERROR"
+      :description="error && error !== MANAGE_SHARES_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadShares(true)">Retry</Button>

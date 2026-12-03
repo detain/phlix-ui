@@ -181,7 +181,7 @@ async function loadCredentials(): Promise<void> {
         // Wire-error survivor law: the server's `error` text is debug prose
         // (relay/SQL flavored); registered codes localize through the contracts
         // catalog, everything else keeps the generic line.
-        error.value = wireErrorLine(e, 'Failed to load credentials', config?.locale);
+        error.value = wireErrorLine(e, 'Couldn’t load credentials', config?.locale);
     } finally {
         loading.value = false;
     }
@@ -207,7 +207,7 @@ async function confirmDelete(): Promise<void> {
         toasts.success('Passkey deleted.');
         await loadCredentials();
     } catch (e) {
-        toasts.error(wireErrorLine(e, 'Failed to delete passkey', config?.locale));
+        toasts.error(wireErrorLine(e, 'Couldn’t delete passkey', config?.locale));
     } finally {
         deletingId.value = null;
     }

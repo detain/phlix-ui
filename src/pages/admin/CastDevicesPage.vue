@@ -113,11 +113,18 @@ const currentDevices = computed<Array<CastDevice | AirPlayDevice>>(() =>
 const currentLoading = computed(() =>
   activeTab.value === 'chromecast' ? loadingCast.value : loadingAirPlay.value,
 );
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line per tab; the description hides itself when that line would echo
+ * the title. */
+const CAST_LOAD_ERROR = "Couldn’t load Chromecast devices";
+const AIRPLAY_LOAD_ERROR = "Couldn’t load AirPlay devices";
 const currentError = computed(() =>
   activeTab.value === 'chromecast' ? castError.value : airplayError.value,
 );
 const activeLabel = computed(() => TABS.find((t) => t.id === activeTab.value)?.label ?? '');
 const activeIcon = computed<IconName>(() => TABS.find((t) => t.id === activeTab.value)?.icon ?? 'cast');
+/** Same words as the generic load line for the active tab (pages-029). */
+const loadErrorTitle = computed(() => `Couldn’t load ${activeLabel.value} devices`);
 const hasSeek = computed(() => activeTab.value === 'chromecast');
 
 const selectedDeviceName = computed(() => {
@@ -133,7 +140,7 @@ async function fetchCastDevices(): Promise<void> {
   try {
     castDevices.value = await api.listCastDevices();
   } catch (e) {
-    castError.value = wireErrorLine(e, 'Failed to load Chromecast devices.', config?.locale);
+    castError.value = wireErrorLine(e, CAST_LOAD_ERROR, config?.locale);
     toasts.error(castError.value);
   } finally {
     loadingCast.value = false;
@@ -146,7 +153,7 @@ async function fetchAirPlayDevices(): Promise<void> {
   try {
     airplayDevices.value = await api.listAirPlayDevices();
   } catch (e) {
-    airplayError.value = wireErrorLine(e, 'Failed to load AirPlay devices.', config?.locale);
+    airplayError.value = wireErrorLine(e, AIRPLAY_LOAD_ERROR, config?.locale);
     toasts.error(airplayError.value);
   } finally {
     loadingAirPlay.value = false;
@@ -188,7 +195,7 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
       };
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load playback state.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load playback state.', config?.locale));
   } finally {
     loadingTransport.value = false;
   }
@@ -425,8 +432,8 @@ onMounted(() => {
       <EmptyState
         v-else-if="currentError"
         icon="alert"
-        :title="`Couldn’t load ${activeLabel} devices`"
-        :description="currentError"
+        :title="loadErrorTitle"
+        :description="currentError && currentError !== loadErrorTitle ? currentError : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="retryDevices">Retry</Button>

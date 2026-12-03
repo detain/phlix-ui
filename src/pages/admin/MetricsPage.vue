@@ -128,6 +128,10 @@ const loadingRoutes = ref(true);
 
 const snapshotError = ref<string | null>(null);
 const historyError = ref<string | null>(null);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const CONNECTIONS_LOAD_ERROR = "Couldn’t load connections";
+const ROUTES_LOAD_ERROR = "Couldn’t load routes";
 const connectionsError = ref<string | null>(null);
 const routesError = ref<string | null>(null);
 
@@ -288,7 +292,7 @@ async function fetchSnapshot(manual = false): Promise<void> {
       failureStreak.snapshot = 0;
     },
     fail: (e) => {
-      snapshotError.value = wireErrorLine(e, 'Failed to load metrics snapshot.', config?.locale);
+      snapshotError.value = wireErrorLine(e, 'Couldn’t load metrics snapshot.', config?.locale);
       if (manual || failureStreak.snapshot === 0) {
         toasts.error(snapshotError.value);
       }
@@ -308,7 +312,7 @@ async function fetchHistory(manual = false): Promise<void> {
       failureStreak.history = 0;
     },
     fail: (e) => {
-      historyError.value = wireErrorLine(e, 'Failed to load history.', config?.locale);
+      historyError.value = wireErrorLine(e, 'Couldn’t load history.', config?.locale);
       if (manual || failureStreak.history === 0) {
         toasts.error(historyError.value);
       }
@@ -328,7 +332,7 @@ async function fetchConnections(manual = false): Promise<void> {
       failureStreak.connections = 0;
     },
     fail: (e) => {
-      connectionsError.value = wireErrorLine(e, 'Failed to load connections.', config?.locale);
+      connectionsError.value = wireErrorLine(e, CONNECTIONS_LOAD_ERROR, config?.locale);
       if (manual || failureStreak.connections === 0) {
         toasts.error(connectionsError.value);
       }
@@ -348,7 +352,7 @@ async function fetchRoutes(manual = false): Promise<void> {
       failureStreak.routes = 0;
     },
     fail: (e) => {
-      routesError.value = wireErrorLine(e, 'Failed to load routes.', config?.locale);
+      routesError.value = wireErrorLine(e, ROUTES_LOAD_ERROR, config?.locale);
       if (manual || failureStreak.routes === 0) {
         toasts.error(routesError.value);
       }
@@ -723,8 +727,8 @@ const requestOptions = computed(() => ({
         <EmptyState
           v-else-if="connectionsError"
           icon="alert"
-          title="Couldn’t load connections"
-          :description="connectionsError"
+          :title="CONNECTIONS_LOAD_ERROR"
+          :description="connectionsError && connectionsError !== CONNECTIONS_LOAD_ERROR ? connectionsError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchConnections(true)">Retry</Button>
@@ -787,8 +791,8 @@ const requestOptions = computed(() => ({
         <EmptyState
           v-else-if="routesError"
           icon="alert"
-          title="Couldn’t load routes"
-          :description="routesError"
+          :title="ROUTES_LOAD_ERROR"
+          :description="routesError && routesError !== ROUTES_LOAD_ERROR ? routesError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchRoutes(true)">Retry</Button>

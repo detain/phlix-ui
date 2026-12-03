@@ -65,6 +65,8 @@ function stubFetch(opts: {
   libraries?: Array<{ id: string; name: string; type: string }>;
   albums?: PhotoAlbum[];
   error?: boolean;
+  /** Non-Error rejection: the page's generic fallback line is what renders. */
+  errorString?: boolean;
   hang?: boolean;
 } = {}) {
   const fn = vi.fn((url: unknown) => {
@@ -77,6 +79,7 @@ function stubFetch(opts: {
     if (isRoute(u, ALBUMS_PATH)) {
       if (opts.hang) return new Promise<Response>(() => {});
       if (opts.error) return Promise.reject(new Error('albums down'));
+      if (opts.errorString) return Promise.reject('albums boom');
       return Promise.resolve(jsonResponse({ albums: opts.albums ?? [album()] }));
     }
     return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
@@ -155,6 +158,20 @@ describe('PhotoAlbumsPage', () => {
     const w = mountPage(makeRouter());
     await flushPromises();
     expect(w.text()).toContain('albums down');
+    w.unmount();
+  });
+
+  it('renders the load failure in ONE voice: the card title, with the echo suppressed off the description', async () => {
+    // pages-029: the title used to read "Couldn't load albums" while the
+    // description fallback said "Failed to load albums" — one card, two
+    // voices. The fallback now IS the title string, and the description
+    // channel hides itself whenever it would merely echo the title.
+    stubFetch({ errorString: true });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    expect(w.find('.phlix-empty__title').text()).toBe('Couldn’t load albums');
+    expect(w.find('.phlix-empty__desc').exists()).toBe(false);
+    expect(w.text().split('Couldn’t load albums').length - 1).toBe(1);
     w.unmount();
   });
 

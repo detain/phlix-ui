@@ -55,6 +55,9 @@ const library = computed(() => libraryId.value ? libraries.byId(libraryId.value)
 // Album data
 const albums = ref<PhotoAlbum[]>([]);
 const loading = ref(false);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const PHOTO_ALBUMS_LOAD_ERROR = "Couldn’t load albums";
 const error = ref<string | null>(null);
 /** Generation stamp for loadAlbums — see the phlix-ui-pages-005 note there. */
 let loadGen = 0;
@@ -111,7 +114,7 @@ async function loadAlbums(): Promise<void> {
         albums.value = fetched;
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = wireErrorLine(e, 'Failed to load albums', config?.locale);
+        error.value = wireErrorLine(e, PHOTO_ALBUMS_LOAD_ERROR, config?.locale);
         albums.value = [];
     } finally {
         if (gen === loadGen) loading.value = false;
@@ -187,7 +190,7 @@ function selectLibrary(id: string): void {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" title="Couldn’t load albums" :description="error">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_ALBUMS_LOAD_ERROR" :description="error && error !== PHOTO_ALBUMS_LOAD_ERROR ? error : undefined">
             <template #actions>
                 <Button variant="solid" @click="loadAlbums">Retry</Button>
             </template>

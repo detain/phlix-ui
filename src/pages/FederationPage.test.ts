@@ -164,7 +164,7 @@ describe('FederationPage — load errors', () => {
     const get = vi.fn().mockRejectedValue('weird');
     const w = mountPage({ get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
-    expect(w.text()).toContain('Failed to load federation peers.');
+    expect(w.text()).toContain('Couldn’t load federation peers');
     w.unmount();
   });
 
@@ -255,7 +255,7 @@ describe('FederationPage — status + remove', () => {
     await flushPromises();
     affirmConfirmDialog();
     await flushPromises();
-    expect(useToastStore().toasts.some((t) => t.message === 'Failed to remove peer.')).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.message === 'Couldn’t remove peer.')).toBe(true);
     w.unmount();
   });
 
@@ -341,7 +341,7 @@ describe('FederationPage — add peer (createPeer)', () => {
     await fillAddPeer(w);
     await w.find('.federation__form').trigger('submit');
     await flushPromises();
-    expect(useToastStore().toasts.some((t) => t.message === 'Failed to add peer.')).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.message === 'Couldn’t add peer.')).toBe(true);
     w.unmount();
   });
 });
@@ -367,7 +367,7 @@ describe('FederationPage — wire-error survivor law', () => {
     const get = vi.fn().mockRejectedValue(new ApiError(RAW, 500, { error: RAW }));
     const w = mountPage({ get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
-    expect(w.text()).toContain('Failed to load federation peers.');
+    expect(w.text()).toContain('Couldn’t load federation peers');
     expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });

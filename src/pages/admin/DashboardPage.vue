@@ -151,6 +151,13 @@ const activityHasMore = ref(true);
 
 // Per-section in-body error state (null = no error). On a load failure each
 // section shows a recoverable EmptyState instead of going blank/silent.
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const NOW_PLAYING_LOAD_ERROR = "Couldn’t load now playing";
+const TOP_USERS_LOAD_ERROR = "Couldn’t load top users";
+const TOP_MEDIA_LOAD_ERROR = "Couldn’t load top media";
+const STORAGE_LOAD_ERROR = "Couldn’t load storage";
+const ACTIVITY_LOAD_ERROR = "Couldn’t load activity";
 const nowPlayingError = ref<string | null>(null);
 const topUsersError = ref<string | null>(null);
 const topMediaError = ref<string | null>(null);
@@ -218,10 +225,10 @@ async function fetchNowPlaying(quiet = false): Promise<void> {
         // the failure through the card's in-body error state instead.
         nowPlayingFailureStreak += 1;
         if (nowPlayingFailureStreak >= NOW_PLAYING_ERROR_STREAK) {
-          nowPlayingError.value = wireErrorLine(e, 'Failed to load now playing.', config?.locale);
+          nowPlayingError.value = wireErrorLine(e, NOW_PLAYING_LOAD_ERROR, config?.locale);
         }
       } else {
-        nowPlayingError.value = wireErrorLine(e, 'Failed to load now playing.', config?.locale);
+        nowPlayingError.value = wireErrorLine(e, NOW_PLAYING_LOAD_ERROR, config?.locale);
         toasts.error(nowPlayingError.value);
       }
     },
@@ -239,7 +246,7 @@ async function fetchTopUsers(days: number): Promise<void> {
       topUsers.value = data;
     },
     fail: (e) => {
-      topUsersError.value = wireErrorLine(e, 'Failed to load top users.', config?.locale);
+      topUsersError.value = wireErrorLine(e, TOP_USERS_LOAD_ERROR, config?.locale);
       toasts.error(topUsersError.value);
     },
     settle: () => {
@@ -256,7 +263,7 @@ async function fetchTopMedia(days: number): Promise<void> {
       topMedia.value = data;
     },
     fail: (e) => {
-      topMediaError.value = wireErrorLine(e, 'Failed to load top media.', config?.locale);
+      topMediaError.value = wireErrorLine(e, TOP_MEDIA_LOAD_ERROR, config?.locale);
       toasts.error(topMediaError.value);
     },
     settle: () => {
@@ -272,7 +279,7 @@ async function fetchStorage(): Promise<void> {
       storage.value = data;
     },
     fail: (e) => {
-      storageError.value = wireErrorLine(e, 'Failed to load storage.', config?.locale);
+      storageError.value = wireErrorLine(e, STORAGE_LOAD_ERROR, config?.locale);
       toasts.error(storageError.value);
     },
     settle: () => {
@@ -335,7 +342,7 @@ async function fetchActivity(limit: number, append = false): Promise<void> {
       activityWindow = requested;
     },
     fail: (e) => {
-      const msg = wireErrorLine(e, 'Failed to load activity.', config?.locale);
+      const msg = wireErrorLine(e, ACTIVITY_LOAD_ERROR, config?.locale);
       // A failed "load more" keeps the already-loaded list (toast only); only an
       // initial-load failure replaces the body with the in-body error state.
       if (!append) activityError.value = msg;
@@ -467,7 +474,7 @@ onBeforeUnmount(() => {
           </Badge>
         </header>
         <div v-if="loadingNowPlaying" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
-        <EmptyState v-else-if="nowPlayingError" icon="alert" title="Couldn’t load now playing" :description="nowPlayingError">
+        <EmptyState v-else-if="nowPlayingError" icon="alert" :title="NOW_PLAYING_LOAD_ERROR" :description="nowPlayingError && nowPlayingError !== NOW_PLAYING_LOAD_ERROR ? nowPlayingError : undefined">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchNowPlaying()">Retry</Button>
           </template>
@@ -502,7 +509,7 @@ onBeforeUnmount(() => {
           <h2 id="tu-heading" class="admin-dash__card-title">Top users</h2>
         </header>
         <div v-if="loadingTopUsers" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
-        <EmptyState v-else-if="topUsersError" icon="alert" title="Couldn’t load top users" :description="topUsersError">
+        <EmptyState v-else-if="topUsersError" icon="alert" :title="TOP_USERS_LOAD_ERROR" :description="topUsersError && topUsersError !== TOP_USERS_LOAD_ERROR ? topUsersError : undefined">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchTopUsers(dateRange)">Retry</Button>
           </template>
@@ -536,7 +543,7 @@ onBeforeUnmount(() => {
           <h2 id="tm-heading" class="admin-dash__card-title">Top media</h2>
         </header>
         <div v-if="loadingTopMedia" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
-        <EmptyState v-else-if="topMediaError" icon="alert" title="Couldn’t load top media" :description="topMediaError">
+        <EmptyState v-else-if="topMediaError" icon="alert" :title="TOP_MEDIA_LOAD_ERROR" :description="topMediaError && topMediaError !== TOP_MEDIA_LOAD_ERROR ? topMediaError : undefined">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchTopMedia(dateRange)">Retry</Button>
           </template>
@@ -571,7 +578,7 @@ onBeforeUnmount(() => {
           <h2 id="st-heading" class="admin-dash__card-title">Storage</h2>
         </header>
         <div v-if="loadingStorage" class="admin-dash__skel"><Skeleton variant="text" :lines="3" /></div>
-        <EmptyState v-else-if="storageError" icon="alert" title="Couldn’t load storage" :description="storageError">
+        <EmptyState v-else-if="storageError" icon="alert" :title="STORAGE_LOAD_ERROR" :description="storageError && storageError !== STORAGE_LOAD_ERROR ? storageError : undefined">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchStorage">Retry</Button>
           </template>
@@ -597,7 +604,7 @@ onBeforeUnmount(() => {
           <h2 id="act-heading" class="admin-dash__card-title">Recent activity</h2>
         </header>
         <div v-if="loadingActivity" class="admin-dash__skel"><Skeleton variant="text" :lines="5" /></div>
-        <EmptyState v-else-if="activityError" icon="alert" title="Couldn’t load activity" :description="activityError">
+        <EmptyState v-else-if="activityError" icon="alert" :title="ACTIVITY_LOAD_ERROR" :description="activityError && activityError !== ACTIVITY_LOAD_ERROR ? activityError : undefined">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchActivity(ACTIVITY_PAGE_SIZE)">Retry</Button>
           </template>

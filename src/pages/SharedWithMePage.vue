@@ -72,6 +72,9 @@ const http: Pick<ApiClient, 'get'> = props.client ?? api;
 
 const shares = ref<HubIncomingShare[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const SHARED_WITH_ME_LOAD_ERROR = "Couldn’t load shared libraries";
 const error = ref<string | null>(null);
 
 /**
@@ -93,7 +96,7 @@ async function loadShares(initial = false): Promise<void> {
             (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
         );
     } catch (e) {
-        error.value = wireErrorLine(e, 'Failed to load shared libraries.', config?.locale);
+        error.value = wireErrorLine(e, SHARED_WITH_ME_LOAD_ERROR, config?.locale);
     } finally {
         if (initial) loading.value = false;
     }
@@ -180,8 +183,8 @@ onMounted(() => loadShares(true));
         <EmptyState
             v-else-if="error"
             icon="alert"
-            title="Couldn’t load shared libraries"
-            :description="error"
+            :title="SHARED_WITH_ME_LOAD_ERROR"
+            :description="error && error !== SHARED_WITH_ME_LOAD_ERROR ? error : undefined"
         >
             <template #actions>
                 <Button variant="solid" size="sm" left-icon="rewind" @click="loadShares(true)">

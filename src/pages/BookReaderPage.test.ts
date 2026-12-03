@@ -162,7 +162,7 @@ describe('BookReaderPage — load', () => {
     stubFetch({ error: true });
     const w = await mountAt(makeRouter());
     await flushPromises();
-    expect(w.find('.reader-error').text()).toContain('Could not load book');
+    expect(w.find('.reader-error').text()).toContain('Couldn’t load book');
     w.unmount();
   });
 });

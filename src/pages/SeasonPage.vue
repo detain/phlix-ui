@@ -112,7 +112,7 @@ async function load(): Promise<void> {
         loading.value = false;
     } catch (e) {
         if (stale() || isAbort(e)) return;
-        error.value = wireErrorLine(e, 'Failed to load season', config?.locale);
+        error.value = wireErrorLine(e, 'Couldn’t load season', config?.locale);
         loading.value = false;
     }
 }

@@ -177,7 +177,7 @@ describe('Admin SyncPlayPage — list', () => {
     const w = mountPage({ get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load groups.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load groups')).toBe(true);
     w.unmount();
   });
 });

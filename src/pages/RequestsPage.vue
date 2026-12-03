@@ -58,6 +58,9 @@ const toasts = useToastStore();
 
 const requests = ref<HubRequest[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const REQUESTS_LOAD_ERROR = "Couldn’t load requests";
 const error = ref<string | null>(null);
 const showCreateModal = ref(false);
 
@@ -140,7 +143,7 @@ async function loadRequests(initial = false): Promise<void> {
     requests.value = data.requests ?? [];
   } catch (e) {
     if (seq !== loadSeq) return; // a newer load owns the UI now — don't surface a stale error
-    error.value = wireErrorLine(e, 'Failed to load requests.', config?.locale);
+    error.value = wireErrorLine(e, REQUESTS_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial && seq === loadSeq) loading.value = false;
@@ -170,7 +173,7 @@ async function createRequest(): Promise<void> {
     showCreateModal.value = false;
     await loadRequests();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to submit request.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t submit request.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -183,7 +186,7 @@ async function deleteRequest(id: string): Promise<void> {
     toasts.success('Request deleted.');
     await loadRequests();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete request.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete request.', config?.locale));
   }
 }
 
@@ -252,8 +255,8 @@ onUnmounted(() => applySearch.cancel());
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load requests"
-      :description="error"
+      :title="REQUESTS_LOAD_ERROR"
+      :description="error && error !== REQUESTS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(true)">Retry</Button>

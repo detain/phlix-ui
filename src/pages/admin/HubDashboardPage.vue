@@ -56,6 +56,9 @@ const activity = ref<HubAuditEvent[]>([]);
 const loadingSummary = ref(true);
 const loadingActivity = ref(true);
 
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const SUMMARY_LOAD_ERROR = "Couldn’t load hub summary";
 const summaryError = ref<string | null>(null);
 const activityError = ref<string | null>(null);
 
@@ -101,7 +104,7 @@ async function fetchSummary(): Promise<void> {
   try {
     summary.value = await api.getSummary();
   } catch (e) {
-    summaryError.value = wireErrorLine(e, 'Failed to load hub summary.', config?.locale);
+    summaryError.value = wireErrorLine(e, SUMMARY_LOAD_ERROR, config?.locale);
     toasts.error(summaryError.value);
   } finally {
     loadingSummary.value = false;
@@ -114,7 +117,7 @@ async function fetchActivity(): Promise<void> {
   try {
     activity.value = await api.getRecentActivity(ACTIVITY_LIMIT);
   } catch (e) {
-    activityError.value = wireErrorLine(e, 'Failed to load recent activity.', config?.locale);
+    activityError.value = wireErrorLine(e, 'Couldn’t load recent activity.', config?.locale);
     toasts.error(activityError.value);
   } finally {
     loadingActivity.value = false;
@@ -159,8 +162,8 @@ onMounted(() => {
     <EmptyState
       v-else-if="summaryError"
       icon="alert"
-      title="Couldn’t load hub summary"
-      :description="summaryError"
+      :title="SUMMARY_LOAD_ERROR"
+      :description="summaryError && summaryError !== SUMMARY_LOAD_ERROR ? summaryError : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="fetchSummary">Retry</Button>

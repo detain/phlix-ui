@@ -64,6 +64,9 @@ const loading = ref(false);
 const loadingMore = ref(false);
 const hasMore = ref(false);
 const total = ref<number | null>(null);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const EXPLORE_LOAD_ERROR = "Couldn’t load similar items";
 const error = ref<string | null>(null);
 
 /** Convert a SimilarItem (from @phlix/contracts) to a MediaItem for MediaCard. */
@@ -121,7 +124,7 @@ async function load(): Promise<void> {
     if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
     // Wire-error law (review ui__webux survivor class): registered codes
     // localize through the contracts catalog, raw server text never renders.
-    error.value = wireErrorLine(e, 'Failed to load similar items', config?.locale);
+    error.value = wireErrorLine(e, EXPLORE_LOAD_ERROR, config?.locale);
   } finally {
     if (gen === loadGen) loading.value = false;
   }
@@ -242,8 +245,8 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load similar items"
-      :description="error"
+      :title="EXPLORE_LOAD_ERROR"
+      :description="error && error !== EXPLORE_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

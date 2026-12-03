@@ -1402,7 +1402,7 @@ describe('Admin SettingsPage — save error paths', () => {
     const toasts = useToastStore();
     // Formerly pinned the RAW passthrough ('Internal server error' — server
     // debug prose, the exact class REVIEW-UI-MIN2W survivor law expunges).
-    expect(toasts.toasts.some((t) => t.message === 'Failed to save settings.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t save settings.')).toBe(true);
     expect(toasts.toasts.some((t) => t.message === 'Internal server error')).toBe(false);
     w.unmount();
   });
@@ -1418,7 +1418,7 @@ describe('Admin SettingsPage — save error paths', () => {
     await saveBtn(w).trigger('click');
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message === 'Failed to save settings.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t save settings.')).toBe(true);
     w.unmount();
   });
 });
@@ -1852,7 +1852,7 @@ describe('Admin SettingsPage — restart banner (§3.35)', () => {
     const toasts = useToastStore();
     // Wire-error survivor law: a code-less ApiError never reaches the toast as
     // raw server text — the generic restart line renders and the banner stands.
-    expect(toasts.toasts.some((t) => t.message === 'Failed to restart server.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t restart server.')).toBe(true);
     expect(toasts.toasts.some((t) => t.message === 'Restart not permitted')).toBe(false);
     expect(restartBanner(w).exists()).toBe(true);
     w.unmount();
@@ -2445,7 +2445,7 @@ describe('Admin SettingsPage — wire-error survivor law', () => {
     await saveBtn(w).trigger('click');
     await flushPromises();
     const errorToast = useToastStore().toasts.find((t) => t.tone === 'error');
-    expect(errorToast?.message).toBe('Failed to save settings.');
+    expect(errorToast?.message).toBe('Couldn’t save settings.');
     expect(errorToast?.message).not.toContain('fetch exploded');
     w.unmount();
   });

@@ -85,6 +85,10 @@ function nextBackupRelative(timestamp: number | null): string {
 // ── Section 1: Backup list state ──────────────────────────────────────────────
 const backups = ref<Backup[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const BACKUPS_LOAD_ERROR = "Couldn’t load backups";
+const SCHEDULE_LOAD_ERROR = "Couldn’t load schedule";
 const backupsError = ref<string | null>(null);
 const s3Uploading = ref<string | null>(null);
 
@@ -94,7 +98,7 @@ async function loadBackups(): Promise<void> {
   try {
     backups.value = await api.list();
   } catch (e) {
-    backupsError.value = wireErrorLine(e, 'Failed to load backups.', config?.locale);
+    backupsError.value = wireErrorLine(e, BACKUPS_LOAD_ERROR, config?.locale);
     toasts.error(backupsError.value);
   } finally {
     loading.value = false;
@@ -125,7 +129,7 @@ async function submitCreate(): Promise<void> {
     closeCreate();
     await loadBackups();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to create backup.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t create backup.', config?.locale));
   } finally {
     creating.value = false;
   }
@@ -173,7 +177,7 @@ async function confirmDelete(): Promise<void> {
     closeDelete();
     await loadBackups();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete backup.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete backup.', config?.locale));
     closeDelete();
   }
 }
@@ -209,7 +213,7 @@ async function loadSchedule(): Promise<void> {
     intervalDays.value = String(data.auto_backup_interval_days);
     retentionCount.value = String(data.retention_count);
   } catch (e) {
-    scheduleError.value = wireErrorLine(e, 'Failed to load schedule.', config?.locale);
+    scheduleError.value = wireErrorLine(e, SCHEDULE_LOAD_ERROR, config?.locale);
     toasts.error(scheduleError.value);
   } finally {
     scheduleLoading.value = false;
@@ -244,7 +248,7 @@ async function saveSchedule(): Promise<void> {
       };
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to save schedule.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t save schedule.', config?.locale));
   } finally {
     savingSchedule.value = false;
   }
@@ -279,8 +283,8 @@ onMounted(() => {
       <EmptyState
         v-else-if="backupsError"
         icon="alert"
-        title="Couldn’t load backups"
-        :description="backupsError"
+        :title="BACKUPS_LOAD_ERROR"
+        :description="backupsError && backupsError !== BACKUPS_LOAD_ERROR ? backupsError : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadBackups">Retry</Button>
@@ -368,8 +372,8 @@ onMounted(() => {
       <EmptyState
         v-else-if="scheduleError"
         icon="alert"
-        title="Couldn’t load schedule"
-        :description="scheduleError"
+        :title="SCHEDULE_LOAD_ERROR"
+        :description="scheduleError && scheduleError !== SCHEDULE_LOAD_ERROR ? scheduleError : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadSchedule">Retry</Button>

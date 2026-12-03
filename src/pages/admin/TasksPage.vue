@@ -202,6 +202,9 @@ async function loadCatalogue(): Promise<void> {
 // ── Job list (GET …/jobs) + polling ──────────────────────────────────────────
 const jobs = ref<MaintenanceJob[]>([]);
 const jobsLoading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const JOBS_LOAD_ERROR = "Couldn’t load maintenance jobs";
 const jobsError = ref<string | null>(null);
 
 /** The drainer polls every 5 s; matching it keeps the table at most one tick stale. */
@@ -262,7 +265,7 @@ async function refreshJobs(manual = false): Promise<void> {
     failureStreak = 0;
     clearRetry();
   } catch (e) {
-    jobsError.value = wireErrorLine(e, 'Failed to load maintenance jobs.', config?.locale);
+    jobsError.value = wireErrorLine(e, JOBS_LOAD_ERROR, config?.locale);
     if (!manual) {
       failureStreak += 1;
     }
@@ -345,7 +348,7 @@ async function runDedupe(): Promise<void> {
     const result = await api.dedupePaths({ apply: applying });
     applyQueuedResult('dedupe-paths', result, applying ? 'Merge duplicate paths (APPLY)' : 'Merge duplicate paths (dry run)');
   } catch (e) {
-    fail('dedupe-paths', e, 'Failed to start the duplicate-path merge.');
+    fail('dedupe-paths', e, 'Couldn’t start the duplicate-path merge.');
   } finally {
     busy['dedupe-paths'] = false;
   }
@@ -371,7 +374,7 @@ async function runStorageSnapshot(): Promise<void> {
   try {
     applyQueuedResult('storage-snapshot', await api.storageSnapshot(), 'Storage snapshot');
   } catch (e) {
-    fail('storage-snapshot', e, 'Failed to start the storage snapshot.');
+    fail('storage-snapshot', e, 'Couldn’t start the storage snapshot.');
   } finally {
     busy['storage-snapshot'] = false;
   }
@@ -390,7 +393,7 @@ async function runCleanup(): Promise<void> {
       : '';
     ok('cleanup-orphaned-stats', `Deleted ${data.total} orphaned statistics rows.${suffix}`);
   } catch (e) {
-    fail('cleanup-orphaned-stats', e, 'Failed to clean up orphaned statistics.');
+    fail('cleanup-orphaned-stats', e, 'Couldn’t clean up orphaned statistics.');
   } finally {
     busy['cleanup-orphaned-stats'] = false;
   }
@@ -409,7 +412,7 @@ async function runReapScanJobs(): Promise<void> {
       : '';
     ok('reap-scan-jobs', `Reaped ${data.reaped} stale scan jobs.${note}`);
   } catch (e) {
-    fail('reap-scan-jobs', e, 'Failed to reap stale scan jobs.');
+    fail('reap-scan-jobs', e, 'Couldn’t reap stale scan jobs.');
   } finally {
     busy['reap-scan-jobs'] = false;
   }
@@ -421,7 +424,7 @@ async function runReapTranscodeJobs(): Promise<void> {
     const { data } = await api.reapTranscodeJobs();
     ok('reap-transcode-jobs', `Reaped ${data.reaped} stale transcode jobs.`);
   } catch (e) {
-    fail('reap-transcode-jobs', e, 'Failed to reap stale transcode jobs.');
+    fail('reap-transcode-jobs', e, 'Couldn’t reap stale transcode jobs.');
   } finally {
     busy['reap-transcode-jobs'] = false;
   }
@@ -434,7 +437,7 @@ async function runBackupNow(): Promise<void> {
     const result = await backupApi.create({});
     ok('backup-create', result.message || 'Backup created.');
   } catch (e) {
-    fail('backup-create', e, 'Failed to create a backup.');
+    fail('backup-create', e, 'Couldn’t create a backup.');
   } finally {
     busy['backup-create'] = false;
   }
@@ -466,7 +469,7 @@ async function checkForUpdates(): Promise<void> {
         : `Check dispatched. Up to date on ${status.currentVersion}.`,
     );
   } catch (e) {
-    fail('update-status', e, 'Failed to trigger the update check.');
+    fail('update-status', e, 'Couldn’t trigger the update check.');
   } finally {
     busy['update-status'] = false;
   }
@@ -671,8 +674,8 @@ onBeforeUnmount(() => {
           <EmptyState
             v-if="jobsError"
             icon="alert"
-            title="Couldn’t load maintenance jobs"
-            :description="jobsError"
+            :title="JOBS_LOAD_ERROR"
+            :description="jobsError && jobsError !== JOBS_LOAD_ERROR ? jobsError : undefined"
           >
             <template #actions>
               <Button variant="solid" size="sm" left-icon="rewind" @click="refreshJobs(true)">Retry jobs</Button>

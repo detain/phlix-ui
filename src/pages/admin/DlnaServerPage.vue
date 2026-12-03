@@ -66,6 +66,9 @@ const toasts = useToastStore();
 
 const status = ref<DlnaServerStatus | null>(null);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const DLNA_SERVER_LOAD_ERROR = "Couldn’t load DLNA server status";
 const error = ref<string | null>(null);
 const acting = ref(false);
 
@@ -80,7 +83,7 @@ async function loadStatus(): Promise<void> {
   try {
     status.value = await api.getStatus();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load DLNA server status.', config?.locale);
+    error.value = wireErrorLine(e, DLNA_SERVER_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -112,13 +115,13 @@ async function handleStart(): Promise<void> {
   try {
     const result = await api.start();
     if (!result.success) {
-      toasts.error(result.message || 'Failed to start DLNA server.');
+      toasts.error(result.message || 'Couldn’t start DLNA server.');
       return;
     }
     announceApplied(result, 'DLNA server started.');
     await loadStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to start DLNA server.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t start DLNA server.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -130,13 +133,13 @@ async function handleStop(): Promise<void> {
   try {
     const result = await api.stop();
     if (!result.success) {
-      toasts.error(result.message || 'Failed to stop DLNA server.');
+      toasts.error(result.message || 'Couldn’t stop DLNA server.');
       return;
     }
     announceApplied(result, 'DLNA server stopped.');
     await loadStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to stop DLNA server.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t stop DLNA server.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -167,8 +170,8 @@ onMounted(loadStatus);
       <EmptyState
         v-else-if="error"
         icon="alert"
-        title="Couldn’t load DLNA server status"
-        :description="error"
+        :title="DLNA_SERVER_LOAD_ERROR"
+        :description="error && error !== DLNA_SERVER_LOAD_ERROR ? error : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadStatus">Retry</Button>

@@ -63,6 +63,9 @@ function isValidUrl(value: string): boolean {
 // ── List state ────────────────────────────────────────────────────────────────
 const webhooks = ref<Webhook[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const WEBHOOKS_LOAD_ERROR = "Couldn’t load webhooks";
 const error = ref<string | null>(null);
 
 async function loadWebhooks(): Promise<void> {
@@ -71,7 +74,7 @@ async function loadWebhooks(): Promise<void> {
   try {
     webhooks.value = await api.list();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load webhooks.', config?.locale);
+    error.value = wireErrorLine(e, WEBHOOKS_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -180,7 +183,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadWebhooks();
   } catch (e) {
-    formError.value = wireErrorLine(e, 'Failed to save webhook.', config?.locale);
+    formError.value = wireErrorLine(e, 'Couldn’t save webhook.', config?.locale);
   } finally {
     submitting.value = false;
   }
@@ -202,7 +205,7 @@ async function confirmDelete(): Promise<void> {
     deleting.value = null;
     await loadWebhooks();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete webhook.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete webhook.', config?.locale));
     deleting.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -237,7 +240,7 @@ async function triggerTest(wh: Webhook): Promise<void> {
         : `Delivery failed — ${result.failure_count} of ${pluralCount(total, 'webhook', 'webhooks')} failed`;
     testResult.value = { success: result.success, message };
   } catch (e) {
-    testResult.value = { success: false, message: wireErrorLine(e, 'Failed to test webhook.', config?.locale) };
+    testResult.value = { success: false, message: wireErrorLine(e, 'Couldn’t test webhook.', config?.locale) };
   } finally {
     testing.value = false;
   }
@@ -270,8 +273,8 @@ onMounted(loadWebhooks);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load webhooks"
-      :description="error"
+      :title="WEBHOOKS_LOAD_ERROR"
+      :description="error && error !== WEBHOOKS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadWebhooks">Retry</Button>

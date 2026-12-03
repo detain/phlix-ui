@@ -52,6 +52,9 @@ const outgoing = ref<OutgoingShare[]>([]);
 const loadingIncoming = ref(false);
 const loadingOutgoing = ref(false);
 const errorIncoming = ref<string | null>(null);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const ERROR_OUTGOING_LOAD_ERROR = "Couldn’t load outgoing shares";
 const errorOutgoing = ref<string | null>(null);
 const processingIds = ref(new Set<string>());
 
@@ -135,7 +138,7 @@ async function loadIncoming(): Promise<void> {
   } catch (e) {
     // Wire-error law (review ui__webux survivor class): registered codes
     // localize through the contracts catalog, raw server text never renders.
-    errorIncoming.value = wireErrorLine(e, 'Failed to load incoming share offers.', config?.locale);
+    errorIncoming.value = wireErrorLine(e, 'Couldn’t load incoming share offers.', config?.locale);
     toasts.error(errorIncoming.value);
   } finally {
     loadingIncoming.value = false;
@@ -160,7 +163,7 @@ async function loadOutgoing(): Promise<void> {
       revoked_at: s.revoked_at ?? null,
     }));
   } catch (e) {
-    errorOutgoing.value = wireErrorLine(e, 'Failed to load outgoing shares.', config?.locale);
+    errorOutgoing.value = wireErrorLine(e, ERROR_OUTGOING_LOAD_ERROR, config?.locale);
     toasts.error(errorOutgoing.value);
   } finally {
     loadingOutgoing.value = false;
@@ -179,7 +182,7 @@ async function acceptOffer(id: string): Promise<void> {
     toasts.success('Share offer accepted.');
     await loadAll();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to accept share offer.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t accept share offer.', config?.locale));
   } finally {
     processingIds.value.delete(id);
   }
@@ -193,7 +196,7 @@ async function rejectOffer(id: string): Promise<void> {
     toasts.success('Share offer rejected.');
     await loadAll();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to reject share offer.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t reject share offer.', config?.locale));
   } finally {
     processingIds.value.delete(id);
   }
@@ -408,8 +411,8 @@ onMounted(() => loadAll());
       <EmptyState
         v-else-if="errorOutgoing"
         icon="alert"
-        title="Couldn’t load outgoing shares"
-        :description="errorOutgoing"
+        :title="ERROR_OUTGOING_LOAD_ERROR"
+        :description="errorOutgoing && errorOutgoing !== ERROR_OUTGOING_LOAD_ERROR ? errorOutgoing : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadOutgoing">Retry</Button>

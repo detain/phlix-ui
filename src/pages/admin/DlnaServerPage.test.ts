@@ -300,7 +300,7 @@ describe('Admin DlnaServerPage', () => {
     await flushPromises();
     await w.findComponent(Button).trigger('click');
     await flushPromises();
-    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Failed to stop DLNA server.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Couldn’t stop DLNA server.')).toBe(true);
     w.unmount();
   });
 
@@ -351,7 +351,7 @@ describe('Admin DlnaServerPage', () => {
     const w = mountPage({ get, post: vi.fn() } as unknown as ApiClient);
     const toasts = useToastStore();
     await flushPromises();
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load DLNA server status.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load DLNA server status')).toBe(true);
     w.unmount();
   });
 

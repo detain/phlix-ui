@@ -167,7 +167,7 @@ describe('AuditLogsPage — load errors', () => {
     const get = vi.fn().mockRejectedValue('weird');
     const w = mountPage({ get } as unknown as ApiClient);
     await flushPromises();
-    expect(w.text()).toContain('Failed to load audit logs.');
+    expect(w.text()).toContain('Couldn’t load audit logs');
     w.unmount();
   });
 
@@ -265,7 +265,7 @@ describe('AuditLogsPage — wire-error survivor law', () => {
     const get = vi.fn().mockRejectedValue(new ApiError(RAW, 500, { error: RAW }));
     const w = mountPage({ get } as unknown as ApiClient);
     await flushPromises();
-    expect(w.text()).toContain('Failed to load audit logs.');
+    expect(w.text()).toContain('Couldn’t load audit logs');
     expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });

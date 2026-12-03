@@ -184,7 +184,7 @@ describe('AudiobookPlayerPage — i18n adoption and error rail (phlix-ui-player-
     // playbackBlockingMessage returns null (unknown code, no legacy text match);
     // [phlix-ui-player-015] the rail now shows the localized generic copy —
     // the raw server-side 'mystery-text' is developer-channel only. What must
-    // NOT appear is the base page's swallow-everything 'Could not load audiobook'.
+    // NOT appear is the base page's swallow-everything 'Couldn’t load audiobook'.
     expect(w.find('.player-error').text()).toBe('Something went wrong.');
     expect(w.find('.player-error').text()).not.toContain('mystery-text');
     w.unmount();

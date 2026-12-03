@@ -178,7 +178,7 @@ async function loadBook(): Promise<void> {
         }
     } catch {
         if (gen !== loadGen) return; // a stale failure must not blank a newer pane
-        error.value = 'Could not load book';
+        error.value = 'Couldn’t load book';
         book.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;

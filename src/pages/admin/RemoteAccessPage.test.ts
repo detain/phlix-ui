@@ -1465,7 +1465,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     const w = await pairWith({ success: false });
     const toasts = useToastStore();
     expect(
-      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Failed to initiate pairing.'),
+      toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Couldn’t initiate pairing.'),
     ).toBe(true);
     w.unmount();
   });
@@ -1479,7 +1479,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     await flushPromises();
     const toasts = useToastStore();
     // Honest default: the request completed (transport errors take the catch
-    // arm's 'Failed to send heartbeat.'), the hub simply refused.
+    // arm's 'Couldn’t send heartbeat.'), the hub simply refused.
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Heartbeat failed.')).toBe(true);
     expect(toasts.toasts.some((t) => t.message === 'Heartbeat sent.')).toBe(false);
     w.unmount();

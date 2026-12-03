@@ -74,6 +74,9 @@ const total = ref(0);
 const page = ref(1);
 const perPage = ref(50);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const WEBHOOK_LOGS_LOAD_ERROR = "Couldn’t load webhook logs";
 const error = ref<string | null>(null);
 
 /**
@@ -120,7 +123,7 @@ async function loadLogs(): Promise<void> {
       perPage.value = result.per_page;
     },
     fail: (e) => {
-      error.value = wireErrorLine(e, 'Failed to load webhook logs.', config?.locale);
+      error.value = wireErrorLine(e, WEBHOOK_LOGS_LOAD_ERROR, config?.locale);
       toasts.error(error.value);
       logs.value = [];
     },
@@ -154,11 +157,11 @@ async function handleRetry(logId: string): Promise<void> {
     if (result.success) {
       toasts.success('Delivery re-queued successfully.');
     } else {
-      toasts.error(result.message || 'Failed to re-queue delivery.');
+      toasts.error(result.message || 'Couldn’t re-queue delivery.');
     }
     await loadLogs();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to re-queue delivery.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t re-queue delivery.', config?.locale));
   } finally {
     retryingId.value = null;
   }
@@ -175,7 +178,7 @@ async function handleDelete(logId: string): Promise<void> {
     toasts.success('Log entry deleted.');
     await loadLogs();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete log entry.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete log entry.', config?.locale));
   } finally {
     deletingId.value = null;
   }
@@ -273,8 +276,8 @@ onMounted(async () => {
       -->
       <EmptyState
         v-else-if="error"
-        title="Couldn’t load webhook logs"
-        :description="error"
+        :title="WEBHOOK_LOGS_LOAD_ERROR"
+        :description="error && error !== WEBHOOK_LOGS_LOAD_ERROR ? error : undefined"
       >
         <template #actions>
           <Button variant="solid" size="sm" @click="loadLogs">Retry</Button>

@@ -50,6 +50,9 @@ const toasts = useToastStore();
 // ── Groups list state ─────────────────────────────────────────────────────────
 const groups = ref<SyncPlayGroup[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const SYNC_PLAY_LOAD_ERROR = "Couldn’t load groups";
 const error = ref<string | null>(null);
 
 async function loadGroups(): Promise<void> {
@@ -58,7 +61,7 @@ async function loadGroups(): Promise<void> {
   try {
     groups.value = await api.listGroups();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load groups.', config?.locale);
+    error.value = wireErrorLine(e, SYNC_PLAY_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -97,7 +100,7 @@ async function submitCreateForm(): Promise<void> {
     closeCreateModal();
     await loadGroups();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to create group.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t create group.', config?.locale));
   } finally {
     submittingCreate.value = false;
   }
@@ -134,7 +137,7 @@ async function submitJoinForm(): Promise<void> {
     toasts.success('Joined group.');
     closeJoinModal();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to join group.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t join group.', config?.locale));
   } finally {
     submittingJoin.value = false;
   }
@@ -173,8 +176,8 @@ onMounted(loadGroups);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load groups"
-      :description="error"
+      :title="SYNC_PLAY_LOAD_ERROR"
+      :description="error && error !== SYNC_PLAY_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadGroups">Retry</Button>

@@ -74,6 +74,9 @@ const toasts = useToastStore();
 const libraries = ref<Library[]>([]);
 const scanStatuses = ref<Record<string, ScanStatus>>({});
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const LIBRARY_SCAN_LOAD_ERROR = "Couldn’t load libraries";
 const error = ref<string | null>(null);
 
 /**
@@ -105,7 +108,7 @@ async function loadLibraries(): Promise<void> {
       void loadScanStatus(lib.id);
     }
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
+    error.value = wireErrorLine(e, LIBRARY_SCAN_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -150,7 +153,7 @@ async function triggerScan(libraryId: string): Promise<void> {
     toasts.success('Scan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to trigger scan.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t trigger scan.', config?.locale));
   } finally {
     triggering.value.delete(libraryId);
   }
@@ -164,7 +167,7 @@ async function triggerRescan(libraryId: string): Promise<void> {
     toasts.success('Rescan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to trigger rescan.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t trigger rescan.', config?.locale));
   } finally {
     triggering.value.delete(libraryId);
   }
@@ -247,8 +250,8 @@ onMounted(loadLibraries);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load libraries"
-      :description="error"
+      :title="LIBRARY_SCAN_LOAD_ERROR"
+      :description="error && error !== LIBRARY_SCAN_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>

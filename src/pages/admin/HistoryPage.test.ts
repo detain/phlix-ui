@@ -163,7 +163,7 @@ describe('Admin HistoryPage — all-users list', () => {
     const w = mountPage({ get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     const toasts = useToastStore();
     await flushPromises();
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load watch history.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load watch history')).toBe(true);
     w.unmount();
   });
 

@@ -138,7 +138,7 @@ describe('ManageSharesPage — load errors', () => {
     const get = vi.fn().mockRejectedValue('weird');
     const w = mountPage({ get, delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
-    expect(w.text()).toContain('Failed to load shares.');
+    expect(w.text()).toContain('Couldn’t load shares');
     w.unmount();
   });
 

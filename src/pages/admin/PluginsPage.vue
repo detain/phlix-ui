@@ -98,7 +98,7 @@ async function loadPlugins(): Promise<void> {
   try {
     plugins.value = await api.list();
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load plugins.', config?.locale);
+    error.value = wireErrorLine(e, 'Couldn’t load plugins.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -114,7 +114,7 @@ async function loadCatalog(): Promise<void> {
   try {
     catalog.value = await api.catalog();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load the plugin catalog.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load the plugin catalog.', config?.locale));
   } finally {
     catalogLoading.value = false;
   }
@@ -188,7 +188,7 @@ async function onSelectChannel(value: string | number): Promise<void> {
     await loadCatalog();
   } catch (e) {
     channel.value = previous;
-    toasts.error(wireErrorLine(e, 'Failed to change the catalog channel.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t change the catalog channel.', config?.locale));
   } finally {
     channelSaving.value = false;
   }
@@ -257,7 +257,7 @@ function installErrorMessage(e: unknown): string {
       // permissions issue the operator needs to see verbatim.
       return wireErrorLine(e, 'Install failed — the plugin could not be downloaded or read.', config?.locale);
     default:
-      return wireErrorLine(e, 'Failed to install plugin.', config?.locale);
+      return wireErrorLine(e, 'Couldn’t install plugin.', config?.locale);
   }
 }
 
@@ -356,7 +356,7 @@ async function submitAddSource(): Promise<void> {
     toasts.error(
       code === 'plugin.catalog.url.invalid'
         ? 'That catalog URL is not valid (use an http(s):// URL).'
-        : wireErrorLine(e, 'Failed to add catalog.', config?.locale),
+        : wireErrorLine(e, 'Couldn’t add catalog.', config?.locale),
     );
   } finally {
     addingSource.value = false;
@@ -371,7 +371,7 @@ async function removeCatalogSource(url: string): Promise<void> {
     toasts.success('Catalog removed.');
     await loadCatalog();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to remove catalog.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t remove catalog.', config?.locale));
   } finally {
     removingSource.value = null;
   }
@@ -433,7 +433,7 @@ async function checkForUpdates(): Promise<void> {
         : 'All plugins are up to date.',
     );
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to check for updates.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t check for updates.', config?.locale));
   } finally {
     checkingUpdates.value = false;
   }
@@ -452,7 +452,7 @@ function updateErrorMessage(e: unknown): string {
     case 'plugin.update.failed':
       return wireErrorLine(e, 'Update failed — the new version could not be downloaded or read.', config?.locale);
     default:
-      return wireErrorLine(e, 'Failed to update plugin.', config?.locale);
+      return wireErrorLine(e, 'Couldn’t update plugin.', config?.locale);
   }
 }
 
@@ -492,7 +492,7 @@ async function updateAll(): Promise<void> {
     indexUpdates(check.updates);
     autoUpdate.value = check.auto_update;
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to apply updates.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t apply updates.', config?.locale));
   } finally {
     updatingAll.value = false;
   }
@@ -507,7 +507,7 @@ async function onToggleAutoUpdate(value: boolean): Promise<void> {
     toasts.success(value ? 'Auto-update enabled.' : 'Auto-update disabled.');
   } catch (e) {
     autoUpdate.value = previous;
-    toasts.error(wireErrorLine(e, 'Failed to change auto-update.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t change auto-update.', config?.locale));
   }
 }
 
@@ -555,7 +555,7 @@ async function toggleEnabled(plugin: Plugin, enabled: boolean): Promise<void> {
     reportOpError(
       enabled ? `Couldn’t enable ${plugin.name}` : `Couldn’t disable ${plugin.name}`,
       e,
-      'Failed to update plugin.',
+      'Couldn’t update plugin.',
     );
   } finally {
     togglingName.value = null;
@@ -578,7 +578,7 @@ async function confirmUninstall(): Promise<void> {
     uninstalling.value = null;
     await refreshAll();
   } catch (e) {
-    reportOpError(`Couldn’t uninstall ${target.name}`, e, 'Failed to uninstall plugin.');
+    reportOpError(`Couldn’t uninstall ${target.name}`, e, 'Couldn’t uninstall plugin.');
     uninstalling.value = null;
   } finally {
     uninstallConfirming.value = false;
@@ -689,8 +689,8 @@ async function copyRedirectUrl(): Promise<void> {
     copyAnnouncement.value = 'Redirect URL copied to clipboard.';
     toasts.success('Redirect URL copied to clipboard.');
   } catch {
-    copyAnnouncement.value = 'Could not copy the redirect URL. Copy it manually instead.';
-    toasts.error('Failed to copy the redirect URL.');
+    copyAnnouncement.value = 'Couldn’t copy the redirect URL. Copy it manually instead.';
+    toasts.error('Couldn’t copy the redirect URL.');
   }
 }
 
@@ -840,7 +840,7 @@ async function openConfigure(plugin: Plugin): Promise<void> {
       pristineValues.value = { ...values };
     },
     fail: (e) => {
-      toasts.error(wireErrorLine(e, 'Failed to load plugin settings.', config?.locale));
+      toasts.error(wireErrorLine(e, 'Couldn’t load plugin settings.', config?.locale));
       configuring.value = null;
     },
     settle: () => {
@@ -941,7 +941,7 @@ async function submitConfigure(): Promise<void> {
       configError.value = 'Fix the errors below and try again.';
       toasts.error('Some settings could not be saved — check the highlighted fields.');
     } else {
-      configError.value = wireErrorLine(e, 'Failed to save settings.', config?.locale);
+      configError.value = wireErrorLine(e, 'Couldn’t save settings.', config?.locale);
       toasts.error(configError.value);
     }
   } finally {
@@ -988,7 +988,7 @@ async function testCredentials(): Promise<void> {
     } else {
       testResult.value = {
         tone: 'failure',
-        message: wireErrorLine(e, 'Could not run the credential test.', config?.locale),
+        message: wireErrorLine(e, 'Couldn’t run the credential test.', config?.locale),
       };
     }
   } finally {

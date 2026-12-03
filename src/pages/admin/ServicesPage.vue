@@ -63,7 +63,7 @@ async function loadTraktStatus(): Promise<void> {
   try {
     traktStatus.value = await api.getTraktStatus();
   } catch (e) {
-    traktError.value = wireErrorLine(e, 'Failed to load Trakt status.', config?.locale);
+    traktError.value = wireErrorLine(e, 'Couldn’t load Trakt status.', config?.locale);
     toasts.error(traktError.value);
   } finally {
     traktLoading.value = false;
@@ -82,7 +82,7 @@ async function disconnectTrakt(): Promise<void> {
     toasts.success('Trakt disconnected.');
     await loadTraktStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to disconnect Trakt.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t disconnect Trakt.', config?.locale));
   } finally {
     traktDisconnecting.value = false;
   }
@@ -102,7 +102,7 @@ async function loadLastfmStatus(): Promise<void> {
   try {
     lastfmStatus.value = await api.getLastfmStatus();
   } catch (e) {
-    lastfmError.value = wireErrorLine(e, 'Failed to load Last.fm status.', config?.locale);
+    lastfmError.value = wireErrorLine(e, 'Couldn’t load Last.fm status.', config?.locale);
     toasts.error(lastfmError.value);
   } finally {
     lastfmLoading.value = false;
@@ -121,7 +121,7 @@ async function disconnectLastfm(): Promise<void> {
     toasts.success('Last.fm disconnected.');
     await loadLastfmStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to disconnect Last.fm.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t disconnect Last.fm.', config?.locale));
   } finally {
     lastfmDisconnecting.value = false;
   }

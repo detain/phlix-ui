@@ -174,8 +174,8 @@ describe('LibraryScanPage — load errors', () => {
     const w = mountPage({ get, post: vi.fn() } as unknown as ApiClient);
     const toasts = useToastStore();
     await flushPromises();
-    expect(w.text()).toContain('Failed to load libraries.');
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load libraries.')).toBe(true);
+    expect(w.text()).toContain('Couldn’t load libraries');
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load libraries')).toBe(true);
     w.unmount();
   });
 
@@ -310,7 +310,7 @@ describe('LibraryScanPage — scan / rescan', () => {
     await flushPromises();
     await findBtn(w, 'Scan Movies')!.trigger('click');
     await flushPromises();
-    expect(useToastStore().toasts.some((t) => t.message === 'Failed to trigger scan.')).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.message === 'Couldn’t trigger scan.')).toBe(true);
     w.unmount();
   });
 
@@ -321,7 +321,7 @@ describe('LibraryScanPage — scan / rescan', () => {
     await flushPromises();
     await findBtn(w, 'Rescan Movies')!.trigger('click');
     await flushPromises();
-    expect(useToastStore().toasts.some((t) => t.message === 'Failed to trigger rescan.')).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.message === 'Couldn’t trigger rescan.')).toBe(true);
     w.unmount();
   });
 

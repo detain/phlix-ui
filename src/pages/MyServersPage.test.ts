@@ -302,8 +302,8 @@ describe('MyServersPage — load errors', () => {
     const w = mountPage({ get } as unknown as ApiClient);
     const toasts = useToastStore();
     await flushPromises();
-    expect(w.text()).toContain('Failed to load servers.');
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load servers.')).toBe(true);
+    expect(w.text()).toContain('Couldn’t load servers');
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load servers')).toBe(true);
     w.unmount();
   });
 
@@ -498,7 +498,7 @@ describe('MyServersPage — offline / stale data (phlix-ui-pages-019)', () => {
     expect(w.find('[data-testid="status-srv-1"]').text()).toMatch(/since \d{1,2}:\d{2}/);
     const note = w.find('[data-testid="servers-stale-note"]');
     expect(note.exists()).toBe(true);
-    expect(note.text()).toContain('Could not refresh');
+    expect(note.text()).toContain('Couldn’t refresh');
     expect(note.attributes('role')).toBe('status');
     w.unmount();
   });

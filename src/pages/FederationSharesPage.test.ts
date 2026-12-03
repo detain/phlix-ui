@@ -293,7 +293,7 @@ describe('FederationSharesPage — wire-error survivor law', () => {
     const w = mountPage({ get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
     await openOutgoingTab(w);
-    expect(w.text()).toContain('Failed to load outgoing shares.');
+    expect(w.text()).toContain('Couldn’t load outgoing shares');
     expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });

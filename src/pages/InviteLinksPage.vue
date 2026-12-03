@@ -82,6 +82,9 @@ const toasts = useToastStore();
 const links = ref<InviteLink[]>([]);
 const servers = ref<Server[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const INVITE_LINKS_LOAD_ERROR = "Couldn’t load invite links";
 const error = ref<string | null>(null);
 const { t } = useMessages();
 
@@ -168,7 +171,7 @@ async function loadLinks(initial = false): Promise<void> {
     const data = await inviteLinksApi.list();
     links.value = data.invite_links ?? [];
   } catch (e) {
-    error.value = wireErrorLine(e, 'Failed to load invite links.', config?.locale);
+    error.value = wireErrorLine(e, INVITE_LINKS_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial) loading.value = false;
@@ -180,7 +183,7 @@ async function loadServers(): Promise<void> {
     const data = await serversApi.list();
     servers.value = data.servers ?? [];
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load servers.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load servers.', config?.locale));
   }
 }
 
@@ -191,7 +194,7 @@ async function loadLibraries(serverId: string): Promise<void> {
     const data = await librariesApi.listByServer(serverId);
     libraries.value = data.libraries ?? [];
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to load libraries.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t load libraries.', config?.locale));
   } finally {
     librariesLoading.value = false;
   }
@@ -225,7 +228,7 @@ async function createLink(): Promise<void> {
     }
     await loadLinks();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to create invite link.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t create invite link.', config?.locale));
   } finally {
     creating.value = false;
   }
@@ -409,8 +412,8 @@ onMounted(() => loadLinks(true));
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load invite links"
-      :description="error"
+      :title="INVITE_LINKS_LOAD_ERROR"
+      :description="error && error !== INVITE_LINKS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLinks(true)">Retry</Button>

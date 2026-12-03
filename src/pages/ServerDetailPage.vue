@@ -105,6 +105,9 @@ const relaySession = ref<RelaySession | null>(null);
 const heartbeats = ref<HeartbeatEntry[]>([]);
 const tlsStatus = ref<TlsStatus | null>(null);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const SERVER_DETAIL_LOAD_ERROR = "Couldn’t load server details";
 const error = ref<string | null>(null);
 const heartbeatExpanded = ref(false);
 
@@ -191,7 +194,7 @@ async function loadServer(initial = false): Promise<void> {
     tlsStatus.value = data.tls_status ?? null;
   } catch (e) {
     if (gen !== loadGen) return; // a stale failure must not banner a newer pane
-    error.value = wireErrorLine(e, 'Failed to load server details.', config?.locale);
+    error.value = wireErrorLine(e, SERVER_DETAIL_LOAD_ERROR, config?.locale);
   } finally {
     if (initial && gen === loadGen) loading.value = false;
   }
@@ -257,8 +260,8 @@ onMounted(() => loadServer(true));
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load server details"
-      :description="error"
+      :title="SERVER_DETAIL_LOAD_ERROR"
+      :description="error && error !== SERVER_DETAIL_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadServer(true)">Retry</Button>

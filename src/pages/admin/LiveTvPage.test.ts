@@ -913,7 +913,7 @@ describe('LiveTvPage — mutation failure toasts', () => {
     await findBtnIn(w, modalPanel(), 'Remove')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Failed to delete tuner.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Couldn’t delete tuner.')).toBe(true);
     // The confirm modal is dismissed (deletingTuner reset to null) on failure too.
     expect(w.text()).toContain('Front Room');
   });

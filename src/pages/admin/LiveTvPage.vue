@@ -109,7 +109,7 @@ async function loadChannels(): Promise<void> {
     // refill it, but surface the failure beside the pickers — silently
     // saving into 'Channel is required.' punished admins for a backend
     // error they could not see.
-    channelsError.value = wireErrorLine(e, 'Failed to load channels.', config?.locale);
+    channelsError.value = wireErrorLine(e, 'Couldn’t load channels.', config?.locale);
     toasts.error(channelsError.value);
   }
 }
@@ -130,6 +130,12 @@ const tunersLoaded = ref(false);
 const scanning = ref(false);
 const tunerBusy = reactive<Record<string, boolean>>({});
 
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const TUNERS_LOAD_ERROR = "Couldn’t load tuners";
+const PROGRAMS_LOAD_ERROR = "Couldn’t load guide";
+const RECORDINGS_LOAD_ERROR = "Couldn’t load recordings";
+const RULES_LOAD_ERROR = "Couldn’t load series rules";
 const tunersError = ref<string | null>(null);
 
 async function loadTuners(): Promise<void> {
@@ -139,7 +145,7 @@ async function loadTuners(): Promise<void> {
     tuners.value = await api.listTuners();
     tunersLoaded.value = true;
   } catch (e) {
-    tunersError.value = wireErrorLine(e, 'Failed to load tuners.', config?.locale);
+    tunersError.value = wireErrorLine(e, TUNERS_LOAD_ERROR, config?.locale);
     toasts.error(tunersError.value);
   } finally {
     tunersLoading.value = false;
@@ -168,7 +174,7 @@ async function handleToggleTuner(tuner: Tuner): Promise<void> {
     const updated = await api.updateTuner(tuner.tuner_id, { enabled: !tuner.enabled });
     tuners.value = tuners.value.map((t) => (t.tuner_id === tuner.tuner_id ? { ...t, ...updated } : t));
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to update tuner.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t update tuner.', config?.locale));
   } finally {
     tunerBusy[tuner.tuner_id] = false;
   }
@@ -185,7 +191,7 @@ async function confirmDeleteTuner(): Promise<void> {
     toasts.success('Tuner removed.');
     deletingTuner.value = null;
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete tuner.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete tuner.', config?.locale));
     deletingTuner.value = null;
   }
 }
@@ -235,7 +241,7 @@ async function loadGuide(offset: number): Promise<void> {
       programsLoaded.value = true;
     },
     fail: (e) => {
-      programsError.value = wireErrorLine(e, 'Failed to load guide.', config?.locale);
+      programsError.value = wireErrorLine(e, PROGRAMS_LOAD_ERROR, config?.locale);
       toasts.error(programsError.value);
     },
     settle: () => {
@@ -330,7 +336,7 @@ async function loadRecordings(): Promise<void> {
     recordings.value = await api.listRecordings();
     recordingsLoaded.value = true;
   } catch (e) {
-    recordingsError.value = wireErrorLine(e, 'Failed to load recordings.', config?.locale);
+    recordingsError.value = wireErrorLine(e, RECORDINGS_LOAD_ERROR, config?.locale);
     toasts.error(recordingsError.value);
   } finally {
     recordingsLoading.value = false;
@@ -348,7 +354,7 @@ async function confirmDeleteRecording(): Promise<void> {
     toasts.success('Recording deleted.');
     deletingRecording.value = null;
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete recording.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete recording.', config?.locale));
     deletingRecording.value = null;
   }
 }
@@ -426,7 +432,7 @@ async function submitSchedule(): Promise<void> {
     toasts.success('Recording scheduled.');
     closeScheduleModal();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to schedule recording.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t schedule recording.', config?.locale));
   } finally {
     schedSubmitting.value = false;
   }
@@ -446,7 +452,7 @@ async function loadRules(): Promise<void> {
     rules.value = await api.listSeriesRules();
     rulesLoaded.value = true;
   } catch (e) {
-    rulesError.value = wireErrorLine(e, 'Failed to load series rules.', config?.locale);
+    rulesError.value = wireErrorLine(e, RULES_LOAD_ERROR, config?.locale);
     toasts.error(rulesError.value);
   } finally {
     rulesLoading.value = false;
@@ -464,7 +470,7 @@ async function confirmDeleteRule(): Promise<void> {
     toasts.success('Series rule deleted.');
     deletingRule.value = null;
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to delete rule.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t delete rule.', config?.locale));
     deletingRule.value = null;
   }
 }
@@ -522,7 +528,7 @@ async function submitRule(): Promise<void> {
     toasts.success('Series rule created.');
     closeRuleModal();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to create rule.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t create rule.', config?.locale));
   } finally {
     ruleSubmitting.value = false;
   }
@@ -615,8 +621,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="tunersError"
           icon="alert"
-          title="Couldn’t load tuners"
-          :description="tunersError"
+          :title="TUNERS_LOAD_ERROR"
+          :description="tunersError && tunersError !== TUNERS_LOAD_ERROR ? tunersError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadTuners">Retry</Button>
@@ -720,8 +726,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="programsError"
           icon="alert"
-          title="Couldn’t load guide"
-          :description="programsError"
+          :title="PROGRAMS_LOAD_ERROR"
+          :description="programsError && programsError !== PROGRAMS_LOAD_ERROR ? programsError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadGuide(guideOffset)">Retry</Button>
@@ -829,8 +835,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="recordingsError"
           icon="alert"
-          title="Couldn’t load recordings"
-          :description="recordingsError"
+          :title="RECORDINGS_LOAD_ERROR"
+          :description="recordingsError && recordingsError !== RECORDINGS_LOAD_ERROR ? recordingsError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRecordings">Retry</Button>
@@ -902,8 +908,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="rulesError"
           icon="alert"
-          title="Couldn’t load series rules"
-          :description="rulesError"
+          :title="RULES_LOAD_ERROR"
+          :description="rulesError && rulesError !== RULES_LOAD_ERROR ? rulesError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRules">Retry</Button>

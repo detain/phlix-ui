@@ -243,11 +243,11 @@ describe('Admin DashboardPage', () => {
     const toasts = useToastStore();
     await flushPromises();
     const messages = toasts.toasts.map((t) => t.message);
-    expect(messages).toContain('Failed to load now playing.');
-    expect(messages).toContain('Failed to load top users.');
-    expect(messages).toContain('Failed to load top media.');
-    expect(messages).toContain('Failed to load storage.');
-    expect(messages).toContain('Failed to load activity.');
+    expect(messages).toContain('Couldn’t load now playing');
+    expect(messages).toContain('Couldn’t load top users');
+    expect(messages).toContain('Couldn’t load top media');
+    expect(messages).toContain('Couldn’t load storage');
+    expect(messages).toContain('Couldn’t load activity');
     w.unmount();
   });
 
@@ -372,7 +372,7 @@ describe('Admin DashboardPage', () => {
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(30_000);
     // The rejected refresh is swallowed: no "now playing" error toast.
-    expect(toasts.toasts.some((t) => t.message === 'Failed to load now playing.')).toBe(false);
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t load now playing')).toBe(false);
     w.unmount();
   });
 
@@ -553,7 +553,7 @@ describe('Admin DashboardPage', () => {
 
     // The background timer NEVER toasts, at any streak length (anti-spam rule).
     expect(
-      toasts.toasts.some((t) => t.message === 'refresh boom' || t.message === 'Failed to load now playing.'),
+      toasts.toasts.some((t) => t.message === 'refresh boom' || t.message === 'Couldn’t load now playing'),
       'the refresh timer stays silent on the toast channel',
     ).toBe(false);
     w.unmount();

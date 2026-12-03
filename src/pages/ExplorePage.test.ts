@@ -334,7 +334,8 @@ describe('ExplorePage — wire-error survivor law', () => {
     stubFetchErrorBody(500, { error: RAW });
     const w = await mountPage({ query: { item: 'm1' } });
     await flushPromises();
-    expect(w.findComponent(EmptyState).props('description')).toBe('Failed to load similar items');
+    expect(w.findComponent(EmptyState).props('description')).toBeUndefined();
+    expect(w.findComponent(EmptyState).props('title')).toBe('Couldn’t load similar items');
     expect(w.text()).not.toContain('SQLSTATE');
   });
 });

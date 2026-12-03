@@ -80,6 +80,9 @@ const requestedInterval = computed<number>(() => {
 // Slideshow state
 const slides = ref<SlideshowItem[]>([]);
 const loading = ref(false);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const PHOTO_SLIDESHOW_LOAD_ERROR = "Couldn’t load slideshow";
 const error = ref<string | null>(null);
 const imageError = ref(false);
 
@@ -189,7 +192,7 @@ async function loadSlideshow(): Promise<void> {
         warmNextSlide();
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = wireErrorLine(e, 'Failed to load slideshow', config?.locale);
+        error.value = wireErrorLine(e, PHOTO_SLIDESHOW_LOAD_ERROR, config?.locale);
         slides.value = [];
     } finally {
         if (gen === loadGen) loading.value = false;
@@ -509,7 +512,7 @@ watch([libraryId, albumId], () => {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" title="Couldn’t load slideshow" :description="error">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_SLIDESHOW_LOAD_ERROR" :description="error && error !== PHOTO_SLIDESHOW_LOAD_ERROR ? error : undefined">
             <template #actions>
                 <Button variant="solid" @click="loadSlideshow">Retry</Button>
                 <Button variant="subtle" @click="exit">Exit</Button>

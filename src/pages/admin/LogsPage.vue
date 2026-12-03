@@ -405,6 +405,9 @@ const truncated = ref(false);
 const loading = ref(false);
 const listLoading = ref(true);
 const listError = ref<string | null>(null);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const CONTENT_LOAD_ERROR = "Couldn’t read log";
 const contentError = ref<string | null>(null);
 
 const preEl = ref<HTMLElement | null>(null);
@@ -535,7 +538,7 @@ async function loadList(): Promise<void> {
       }
     },
     fail: (e) => {
-      listError.value = wireErrorLine(e, 'Failed to list logs.', config?.locale);
+      listError.value = wireErrorLine(e, 'Couldn’t list logs.', config?.locale);
       toasts.error(listError.value);
     },
     settle: () => {
@@ -600,7 +603,7 @@ async function refresh(manual = false): Promise<void> {
         });
       },
       fail: (e) => {
-        const msg = wireErrorLine(e, 'Failed to read log.', config?.locale);
+        const msg = wireErrorLine(e, CONTENT_LOAD_ERROR, config?.locale);
         if (lines.value.length === 0) {
           // Nothing to preserve — the pane-level error state is the honest view.
           contentError.value = msg;
@@ -735,8 +738,8 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else-if="contentError"
       icon="alert"
-      title="Couldn’t read log"
-      :description="contentError"
+      :title="CONTENT_LOAD_ERROR"
+      :description="contentError && contentError !== CONTENT_LOAD_ERROR ? contentError : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="() => void refresh(true)">Retry</Button>

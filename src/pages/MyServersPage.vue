@@ -87,6 +87,9 @@ const browseHome = phlixConfig?.routerBase || '/app';
 
 const servers = ref<Server[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const MY_SERVERS_LOAD_ERROR = "Couldn’t load servers";
 const error = ref<string | null>(null);
 const removing = ref<string | null>(null);
 
@@ -109,7 +112,7 @@ const staleBadgeText = computed(() =>
 const staleNote = computed(() => {
   const since = lastSuccessAt.value !== null ? ` since ${formatSince(lastSuccessAt.value)}` : '';
   return online.value
-    ? `Could not refresh — showing last known status${since}.`
+    ? `Couldn’t refresh — showing last known status${since}.`
     : `You appear to be offline — showing last known status${since}.`;
 });
 
@@ -136,7 +139,7 @@ async function submitClaim(): Promise<void> {
     toasts.success('Server added.');
     await loadServers();
   } catch (e) {
-    claimError.value = e instanceof ClaimError ? e.message : wireErrorLine(e, 'Could not add the server.', phlixConfig?.locale);
+    claimError.value = e instanceof ClaimError ? e.message : wireErrorLine(e, 'Couldn’t add the server.', phlixConfig?.locale);
   } finally {
     claiming.value = false;
   }
@@ -177,7 +180,7 @@ async function loadServers(): Promise<void> {
     lastSuccessAt.value = Date.now();
     refetchFailed.value = false;
   } catch (e) {
-    const message = wireErrorLine(e, 'Failed to load servers.', phlixConfig?.locale);
+    const message = wireErrorLine(e, MY_SERVERS_LOAD_ERROR, phlixConfig?.locale);
     toasts.error(message);
     if (servers.value.length > 0) {
       // Rows from the last good poll stay usable — the table keeps its data and
@@ -295,7 +298,7 @@ async function confirmRemove(): Promise<void> {
     servers.value = servers.value.filter((s) => s.id !== server.id);
     toasts.success(`“${server.name}” removed.`);
   } catch (e) {
-    toasts.error(wireErrorLine(e, `Failed to remove “${server.name}”.`, phlixConfig?.locale));
+    toasts.error(wireErrorLine(e, `Couldn’t remove “${server.name}”.`, phlixConfig?.locale));
   } finally {
     removing.value = null;
   }
@@ -326,8 +329,8 @@ onMounted(loadServers);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load servers"
-      :description="error"
+      :title="MY_SERVERS_LOAD_ERROR"
+      :description="error && error !== MY_SERVERS_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadServers">Retry</Button>

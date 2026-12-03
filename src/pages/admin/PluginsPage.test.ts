@@ -989,7 +989,7 @@ describe('Admin PluginsPage — configure', () => {
     await findBtnIn(w, panel, 'Save')!.trigger('click');
     await flushPromises();
     expect(modalPanel().querySelector('.admin-plugins__config-error')!.textContent).toContain(
-      'Failed to save settings.',
+      'Couldn’t save settings.',
     );
     w.unmount();
   });
@@ -1272,7 +1272,7 @@ describe('Admin PluginsPage — configure', () => {
     const el = testResultEl()!;
     expect(el.textContent).toContain('Failed');
     // S-ui-pages-14: the 502 ApiError is classified to the caller's generic line.
-    expect(el.textContent).toContain('Could not run the credential test.');
+    expect(el.textContent).toContain('Couldn’t run the credential test.');
     expect(el.textContent).not.toContain('upstream timed out');
     expect(el.textContent).not.toContain('Not supported');
     w.unmount();

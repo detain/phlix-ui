@@ -228,7 +228,7 @@ async function load(): Promise<void> {
       }
       return;
     }
-    error.value = wireErrorLine(e, 'Failed to load title', phlixConfig?.locale);
+    error.value = wireErrorLine(e, 'Couldn’t load title', phlixConfig?.locale);
     loading.value = false;
   }
 }
@@ -432,7 +432,7 @@ async function confirmRemove(): Promise<void> {
     backOrHome(); // R13-08: deleting from a cold deep-link needs a home, not a dead back
   } catch (e) {
     if (stale() || isAbort(e)) return;
-    toasts.error(`Failed to remove “${m.name}”.`, {
+    toasts.error(`Couldn’t remove “${m.name}”.`, {
       message: wireErrorLine(e, 'Unknown error', phlixConfig?.locale),
     });
   }

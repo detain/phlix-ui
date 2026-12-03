@@ -67,6 +67,9 @@ const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 
 const peers = ref<FederationPeer[]>([]);
 const loading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const FEDERATION_LOAD_ERROR = "Couldn’t load federation peers";
 const error = ref<string | null>(null);
 // The hub's createPeer requires url + name + public_key (all mandatory).
 const peerUrl = ref('');
@@ -95,7 +98,7 @@ async function loadPeers(initial = false): Promise<void> {
   } catch (e) {
     // Wire-error law (review ui__webux survivor class): registered codes
     // localize through the contracts catalog, raw server text never renders.
-    error.value = wireErrorLine(e, 'Failed to load federation peers.', config?.locale);
+    error.value = wireErrorLine(e, FEDERATION_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial) loading.value = false;
@@ -117,7 +120,7 @@ async function connectPeer(): Promise<void> {
     peerPublicKey.value = '';
     await loadPeers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to add peer.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t add peer.', config?.locale));
   } finally {
     connecting.value = false;
   }
@@ -147,7 +150,7 @@ async function confirmRemovePeer(): Promise<void> {
     toasts.success('Peer removed.');
     await loadPeers();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to remove peer.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t remove peer.', config?.locale));
   }
 }
 
@@ -224,8 +227,8 @@ onMounted(() => loadPeers(true));
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load federation peers"
-      :description="error"
+      :title="FEDERATION_LOAD_ERROR"
+      :description="error && error !== FEDERATION_LOAD_ERROR ? error : undefined"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadPeers(true)">Retry</Button>

@@ -756,7 +756,7 @@ async function restartServer(): Promise<void> {
         break;
     }
   } catch (e) {
-    if (!disposed) toasts.error(wireErrorLine(e, 'Failed to restart server.', config?.locale));
+    if (!disposed) toasts.error(wireErrorLine(e, 'Couldn’t restart server.', config?.locale));
   } finally {
     restarting.value = false;
   }
@@ -975,7 +975,7 @@ async function handleSubmit(): Promise<void> {
       // never show raw server debug text — a registered code localizes, a
       // code-less ApiError gets the generic line (the response stays in the
       // server log), and non-ApiError throws keep this page's prior generic.
-      toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, 'Failed to save settings.'));
+      toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, 'Couldn’t save settings.'));
     }
   } finally {
     submitting.value = false;

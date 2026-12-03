@@ -440,7 +440,7 @@ describe('SecuritySettingsPage — wire-error survivor law', () => {
     stubFetch({ listErrorBody: { status: 500, body: { error: RAW } } });
     const w = mountPage();
     await flushPromises();
-    expect(w.text()).toContain('Failed to load credentials');
+    expect(w.text()).toContain('Couldn’t load credentials');
     expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });

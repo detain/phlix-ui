@@ -84,6 +84,13 @@ function toggleSection(section: string): void {
 // ── Hub pairing state ────────────────────────────────────────────────────────
 const hubStatus = ref<HubStatus | null>(null);
 const hubLoading = ref(true);
+/** One voice per event (pages-029): the card title doubles as the generic
+ * wire line; the description hides itself when that line would echo the title. */
+const HUB_LOAD_ERROR = "Couldn’t load hub status";
+const SUBDOMAIN_LOAD_ERROR = "Couldn’t load subdomain status";
+const RELAY_LOAD_ERROR = "Couldn’t load relay status";
+const PORT_FORWARD_LOAD_ERROR = "Couldn’t load port-forward status";
+const NETWORK_HEALTH_LOAD_ERROR = "Couldn’t load network health";
 const hubError = ref<string | null>(null);
 const hubUnenrolling = ref(false);
 const hubHeartbeating = ref(false);
@@ -111,7 +118,7 @@ async function loadHubStatus(): Promise<void> {
   try {
     hubStatus.value = await api.hubStatus();
   } catch (e) {
-    hubError.value = wireErrorLine(e, 'Failed to load hub status.', config?.locale);
+    hubError.value = wireErrorLine(e, HUB_LOAD_ERROR, config?.locale);
     toasts.error(hubError.value);
   } finally {
     hubLoading.value = false;
@@ -147,11 +154,11 @@ async function initiatePairing(): Promise<void> {
       // not on the HubPairResponse wire type, so it is read runtime-checked;
       // the default repeats the catch arm's honest wording.
       const message = (result as { message?: unknown }).message;
-      const fallback = 'Failed to initiate pairing.';
+      const fallback = 'Couldn’t initiate pairing.';
       toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to initiate pairing.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t initiate pairing.', config?.locale));
   } finally {
     hubPairing.value = false;
   }
@@ -172,7 +179,7 @@ async function pollPairing(): Promise<void> {
       toasts.error(result.message);
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to poll pairing status.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t poll pairing status.', config?.locale));
   } finally {
     pairingPolling.value = false;
   }
@@ -186,7 +193,7 @@ async function unenrollHub(): Promise<void> {
     toasts.success('Hub unenrolled.');
     await loadHubStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to unenroll.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t unenroll.', config?.locale));
   } finally {
     hubUnenrolling.value = false;
   }
@@ -201,7 +208,7 @@ async function sendHeartbeat(): Promise<void> {
       toasts.success('Heartbeat sent.');
     } else {
       // phlix-ui-admin-022: same 200-with-success:false shape as initiatePairing
-      // above. A transport throw reaches the catch arm's 'Failed to send
+      // above. A transport throw reaches the catch arm's 'Couldn’t send
       // heartbeat.'; this arm means the beat reached the hub and was refused,
       // so the truthful default is 'Heartbeat failed.'.
       const message = (result as { message?: unknown }).message;
@@ -209,7 +216,7 @@ async function sendHeartbeat(): Promise<void> {
       toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to send heartbeat.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t send heartbeat.', config?.locale));
   } finally {
     hubHeartbeating.value = false;
   }
@@ -237,7 +244,7 @@ async function loadSubdomainStatus(): Promise<void> {
   try {
     subdomainStatus.value = await api.subdomainStatus();
   } catch (e) {
-    subdomainError.value = wireErrorLine(e, 'Failed to load subdomain status.', config?.locale);
+    subdomainError.value = wireErrorLine(e, SUBDOMAIN_LOAD_ERROR, config?.locale);
     toasts.error(subdomainError.value);
   } finally {
     subdomainLoading.value = false;
@@ -252,7 +259,7 @@ async function claimSubdomain(): Promise<void> {
     toasts.success('Subdomain claimed.');
     await loadSubdomainStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to claim subdomain.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t claim subdomain.', config?.locale));
   } finally {
     subdomainClaiming.value = false;
   }
@@ -266,7 +273,7 @@ async function releaseSubdomain(): Promise<void> {
     toasts.success('Subdomain released.');
     await loadSubdomainStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to release subdomain.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t release subdomain.', config?.locale));
   } finally {
     subdomainReleasing.value = false;
   }
@@ -314,7 +321,7 @@ async function loadRelayStatus(): Promise<void> {
     relayStatus.value = await api.relayStatus();
     relayPing.value = null;
   } catch (e) {
-    relayError.value = wireErrorLine(e, 'Failed to load relay status.', config?.locale);
+    relayError.value = wireErrorLine(e, RELAY_LOAD_ERROR, config?.locale);
     toasts.error(relayError.value);
   } finally {
     relayLoading.value = false;
@@ -335,7 +342,7 @@ async function enableRelay(): Promise<void> {
     );
     await loadRelayStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to enable relay.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t enable relay.', config?.locale));
   } finally {
     relayEnabling.value = false;
   }
@@ -351,7 +358,7 @@ async function disableRelay(): Promise<void> {
     toasts.success(result.message || 'Relay disabled; takes effect on the next server reload.');
     await loadRelayStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to disable relay.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t disable relay.', config?.locale));
   } finally {
     relayDisabling.value = false;
   }
@@ -401,7 +408,7 @@ async function pingRelay(): Promise<void> {
       // Refresh so the panel reflects the current not-connected state + reason.
       await loadRelayStatus();
     } else {
-      toasts.error(wireErrorLine(e, 'Failed to ping relay.', config?.locale));
+      toasts.error(wireErrorLine(e, 'Couldn’t ping relay.', config?.locale));
     }
   } finally {
     relayPinging.value = false;
@@ -441,7 +448,7 @@ async function loadPortForwardStatus(): Promise<void> {
     portForwardStatus.value = status;
     candidates.value = candidatesResult.candidates;
   } catch (e) {
-    portForwardError.value = wireErrorLine(e, 'Failed to load port-forward status.', config?.locale);
+    portForwardError.value = wireErrorLine(e, PORT_FORWARD_LOAD_ERROR, config?.locale);
     toasts.error(portForwardError.value);
   } finally {
     portForwardLoading.value = false;
@@ -456,7 +463,7 @@ async function enablePortForward(): Promise<void> {
     toasts.success('Port forwarding enabled.');
     await loadPortForwardStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to enable port forwarding.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t enable port forwarding.', config?.locale));
   } finally {
     portForwardEnabling.value = false;
   }
@@ -470,7 +477,7 @@ async function disablePortForward(): Promise<void> {
     toasts.success('Port forwarding disabled.');
     await loadPortForwardStatus();
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Failed to disable port forwarding.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t disable port forwarding.', config?.locale));
   } finally {
     portForwardDisabling.value = false;
   }
@@ -570,7 +577,7 @@ async function loadNetworkHealth(): Promise<void> {
       }
     }
   } catch (e) {
-    networkHealthError.value = wireErrorLine(e, 'Failed to load network health.', config?.locale);
+    networkHealthError.value = wireErrorLine(e, NETWORK_HEALTH_LOAD_ERROR, config?.locale);
     toasts.error(networkHealthError.value);
   } finally {
     networkHealthLoading.value = false;
@@ -645,8 +652,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="hubError"
           icon="alert"
-          title="Couldn’t load hub status"
-          :description="hubError"
+          :title="HUB_LOAD_ERROR"
+          :description="hubError && hubError !== HUB_LOAD_ERROR ? hubError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadHubStatus">Retry</Button>
@@ -705,8 +712,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="subdomainError"
           icon="alert"
-          title="Couldn’t load subdomain status"
-          :description="subdomainError"
+          :title="SUBDOMAIN_LOAD_ERROR"
+          :description="subdomainError && subdomainError !== SUBDOMAIN_LOAD_ERROR ? subdomainError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadSubdomainStatus">Retry</Button>
@@ -760,8 +767,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="relayError"
           icon="alert"
-          title="Couldn’t load relay status"
-          :description="relayError"
+          :title="RELAY_LOAD_ERROR"
+          :description="relayError && relayError !== RELAY_LOAD_ERROR ? relayError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRelayStatus">Retry</Button>
@@ -880,8 +887,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="portForwardError"
           icon="alert"
-          title="Couldn’t load port-forward status"
-          :description="portForwardError"
+          :title="PORT_FORWARD_LOAD_ERROR"
+          :description="portForwardError && portForwardError !== PORT_FORWARD_LOAD_ERROR ? portForwardError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadPortForwardStatus">Retry</Button>
@@ -960,8 +967,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="networkHealthError"
           icon="alert"
-          title="Couldn’t load network health"
-          :description="networkHealthError ?? undefined"
+          :title="NETWORK_HEALTH_LOAD_ERROR"
+          :description="networkHealthError && networkHealthError !== NETWORK_HEALTH_LOAD_ERROR ? networkHealthError : undefined"
         >
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadNetworkHealth">Retry</Button>

@@ -260,24 +260,24 @@ describe('TranscodingSettingsPage — load failure', () => {
     // Wire-error survivor law: the raw relay/server sentence (formerly pinned
     // verbatim here) is dropped for the generic line; registered codes, not
     // statuses, decide localization.
-    expect(empty.props('description')).toBe('Failed to load transcoding settings.');
+    expect(empty.props('description')).toBeUndefined();
+    expect(empty.props('title')).toBe('Couldn’t load transcoding settings');
     expect(w.find('form').exists()).toBe(false);
 
     const toasts = useToastStore();
     expect(toasts.toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to load transcoding settings.'],
+      ['error', 'Couldn’t load transcoding settings'],
     ]);
   });
 
   it('uses the FALLBACK copy when the thrown value carries no message', async () => {
-    // Distinguishes the two arms of `errMessage(e, 'Failed to load…')`: a control
+    // Distinguishes the two arms of `errMessage(e, 'Couldn’t load…')`: a control
     // with a real message is asserted above, so a mutation that hard-codes either
     // string reds one of the two.
     const { client } = makeClient({ getToneError: { notAnError: true } });
     const w = await mountPage(client);
-    expect(w.findComponent(EmptyState).props('description')).toBe(
-      'Failed to load transcoding settings.',
-    );
+    expect(w.findComponent(EmptyState).props('description')).toBeUndefined();
+    expect(w.findComponent(EmptyState).props('title')).toBe('Couldn’t load transcoding settings');
   });
 
   it('a FAILING tone-mapping GET fails the whole load — Promise.all, not allSettled', async () => {
@@ -506,7 +506,7 @@ describe('TranscodingSettingsPage — save failure', () => {
     // Formerly pinned the raw passthrough ('accelerator is busy'). With no
     // machine code to route on, the server sentence is dropped for the generic.
     expect(toasts.toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to save transcoding settings.'],
+      ['error', 'Couldn’t save transcoding settings.'],
     ]);
   });
 
@@ -522,7 +522,7 @@ describe('TranscodingSettingsPage — save failure', () => {
 
     const toasts = useToastStore();
     expect(toasts.toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'Failed to save transcoding settings.'],
+      ['error', 'Couldn’t save transcoding settings.'],
     ]);
     expect(toasts.toasts[0].message).not.toBe('fetch exploded');
   });
@@ -626,7 +626,8 @@ describe('TranscodingSettingsPage — wire-error survivor law', () => {
   it('loader: a code-less ApiError drops the raw text (generic line)', async () => {
     const { client } = makeClient({ getAccelError: new ApiError(RAW, 500, { error: RAW }) });
     const w = await mountPage(client);
-    expect(w.findComponent(EmptyState).props('description')).toBe('Failed to load transcoding settings.');
+    expect(w.findComponent(EmptyState).props('description')).toBeUndefined();
+    expect(w.findComponent(EmptyState).props('title')).toBe('Couldn’t load transcoding settings');
     expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });

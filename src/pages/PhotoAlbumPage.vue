@@ -72,7 +72,7 @@ async function loadAlbum(): Promise<void> {
         album.value = fetched;
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = wireErrorLine(e, 'Failed to load album', config?.locale);
+        error.value = wireErrorLine(e, 'Couldn’t load album', config?.locale);
         album.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;
