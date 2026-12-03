@@ -7,7 +7,13 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia, disposePinia, type Pinia } from 'pinia';
-import { usePreferencesStore, readStoredPreferences, DEFAULT_PREFERENCES, DEFAULT_CAPTION_STYLE } from './usePreferencesStore';
+import {
+  usePreferencesStore,
+  readStoredPreferences,
+  DEFAULT_PREFERENCES,
+  DEFAULT_CAPTION_STYLE,
+  type Preferences,
+} from './usePreferencesStore';
 // S-ui-once-21: the emit boundary lives in the player module; its hostile-color
 // pin rides THIS file because the lane's locked scope forbids new test files
 // (cross-module assert is deliberate: the read gate and the emit gate must agree).
@@ -386,11 +392,13 @@ describe('usePreferencesStore', () => {
   });
 
   describe('filter presets', () => {
-    it('saves a preset, persists it, and overwrites by name (stable id)', async () => {
+    it('saves a preset, persists it, and overwrites by name (id minted once)', async () => {
       vi.useFakeTimers();
       const s = usePreferencesStore();
       const p = s.saveFilterPreset('Sci-Fi Nights', { genres: ['Sci-Fi'], ratings: ['R'] });
-      expect(p.id).toBe('sci-fi-nights');
+      // S-ui-shell-11 (phlix-ui-shell-021): ids are no longer name-derived — the
+      // old ASCII fold collided distinct labels onto one id. Random, prefixed.
+      expect(p.id).toMatch(/^preset-/);
       expect(s.filterPresets).toHaveLength(1);
       expect(s.filterPresets[0].query).toEqual({ genres: ['Sci-Fi'], ratings: ['R'] });
 
@@ -400,18 +408,20 @@ describe('usePreferencesStore', () => {
       const stored = JSON.parse(localStorage.getItem('phlix.prefs') as string);
       expect(stored.filterPresets[0].name).toBe('Sci-Fi Nights');
 
-      // re-saving the same name overwrites rather than duplicating
-      s.saveFilterPreset('Sci-Fi Nights', { genres: ['Sci-Fi'] });
+      // re-saving the same name overwrites in place (no duplicate) and KEEPS the
+      // row's original id — consumers key on it (FilterBar `:key`, remove call).
+      const again = s.saveFilterPreset('Sci-Fi Nights', { genres: ['Sci-Fi'] });
+      expect(again.id).toBe(p.id);
       expect(s.filterPresets).toHaveLength(1);
       expect(s.filterPresets[0].query).toEqual({ genres: ['Sci-Fi'] });
     });
 
     it('removes a preset by id', () => {
       const s = usePreferencesStore();
-      s.saveFilterPreset('A', { genres: ['Action'] });
+      const a = s.saveFilterPreset('A', { genres: ['Action'] });
       s.saveFilterPreset('B', { genres: ['Drama'] });
       expect(s.filterPresets).toHaveLength(2);
-      s.removeFilterPreset('a');
+      s.removeFilterPreset(a.id);
       expect(s.filterPresets.map((p) => p.name)).toEqual(['B']);
     });
 
@@ -432,6 +442,170 @@ describe('usePreferencesStore', () => {
       freshPinia();
       const s = usePreferencesStore();
       expect(s.filterPresets[0].name).toBe('X');
+    });
+  });
+
+  /**
+   * S-ui-shell-11 (finding phlix-ui-shell-018) — hydration is a per-field TYPE
+   * gate derived from the base shape, not an unguarded spread. Hostile or
+   * future-shaped stored values fall back to that field's default; valid
+   * siblings survive byte-stable; the store must BOOT regardless.
+   */
+  describe('corrupt stored blob is type-gated on read (phlix-ui-shell-018)', () => {
+    it('hostile-typed fields fall back per field and the store boots without throwing', () => {
+      localStorage.setItem(
+        'phlix.prefs',
+        JSON.stringify({
+          defaultVolume: '11', // string where a number belongs — old code: NaN downstream
+          cardSize: 'big',
+          autoplay: 'yes',
+          theme: 42,
+          crossfadeFadeIn: null, // null on a non-nullable number default
+          subtitleOffsetSeconds: null,
+          accent: 7, // non-string AND non-null on a nullable-string field
+        }),
+      );
+      const p = readStoredPreferences();
+      expect(p.defaultVolume).toBe(DEFAULT_PREFERENCES.defaultVolume);
+      expect(p.cardSize).toBe(DEFAULT_PREFERENCES.cardSize);
+      expect(p.autoplay).toBe(DEFAULT_PREFERENCES.autoplay);
+      expect(p.theme).toBe(DEFAULT_PREFERENCES.theme);
+      expect(p.crossfadeFadeIn).toBe(DEFAULT_PREFERENCES.crossfadeFadeIn);
+      expect(p.subtitleOffsetSeconds).toBe(DEFAULT_PREFERENCES.subtitleOffsetSeconds);
+      expect(p.accent).toBe(DEFAULT_PREFERENCES.accent);
+      freshPinia();
+      expect(() => usePreferencesStore()).not.toThrow();
+    });
+
+    it('valid siblings survive next to dropped junk; unknown keys are not carried', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 'daylight', cardSize: 'big', bogus: 'x' }));
+      const p = readStoredPreferences() as Preferences & Record<string, unknown>;
+      expect(p.theme).toBe('daylight');
+      expect(p.cardSize).toBe(DEFAULT_PREFERENCES.cardSize);
+      expect('bogus' in p).toBe(false);
+    });
+
+    it('a non-array stored filterPresets hydrates as [] (never crashes the settings render)', () => {
+      for (const junk of ['nope', 42, { 0: 'x' }, null, true]) {
+        localStorage.setItem('phlix.prefs', JSON.stringify({ filterPresets: junk }));
+        expect(readStoredPreferences().filterPresets).toEqual([]);
+      }
+      localStorage.setItem('phlix.prefs', JSON.stringify({ filterPresets: 42 }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.filterPresets).toEqual([]);
+    });
+
+    it('malformed preset entries drop per entry; an id-less survivor is minted one; junk query params drop', () => {
+      localStorage.setItem(
+        'phlix.prefs',
+        JSON.stringify({
+          filterPresets: [
+            { id: 'keep-me', name: 'Keep', query: { genres: ['Sci-Fi'], ok: 'yes', page: 2, nested: { a: 1 }, mixed: ['a', 1] } },
+            'garbage',
+            null,
+            { id: 'no-name' },
+            { id: 'bad-name', name: 5 },
+            { name: 'NoId' },
+          ],
+        }),
+      );
+      const p = readStoredPreferences();
+      expect(p.filterPresets.map((x) => x.name)).toEqual(['Keep', 'NoId']);
+      expect(p.filterPresets[0].id).toBe('keep-me');
+      expect(p.filterPresets[0].query).toEqual({ genres: ['Sci-Fi'], ok: 'yes' });
+      expect(p.filterPresets[1].id).toMatch(/^preset-/);
+    });
+
+    it('stored entries sharing one id collapse to their first occurrence on read', () => {
+      localStorage.setItem(
+        'phlix.prefs',
+        JSON.stringify({
+          filterPresets: [
+            { id: 'dup', name: 'First', query: {} },
+            { id: 'dup', name: 'Second', query: {} },
+          ],
+        }),
+      );
+      expect(readStoredPreferences().filterPresets.map((x) => x.name)).toEqual(['First']);
+    });
+
+    it('a stored partial captionStyle still keeps sibling defaults (S-ui-once-21 law, unchanged)', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ captionStyle: { size: 'xl' } }));
+      expect(readStoredPreferences().captionStyle).toEqual({ ...DEFAULT_CAPTION_STYLE, size: 'xl' });
+    });
+  });
+
+  /**
+   * S-ui-shell-11 (finding phlix-ui-shell-021) — the name-derived id ASCII-folded
+   * distinct non-ASCII labels onto ONE id, so saving one silently destroyed the
+   * other. Ids are now random: the name is purely a label, exact trimmed-name
+   * match is the only overwrite path, and fold/case-distinct labels coexist.
+   */
+  describe('preset ids are random, names are labels (phlix-ui-shell-021)', () => {
+    it('two distinct non-ASCII labels that used to fold alike survive separately', () => {
+      const s = usePreferencesStore();
+      s.saveFilterPreset('Жарке', { genres: ['Action'] });
+      s.saveFilterPreset('Æði', { genres: ['Drama'] });
+      // RED AT THE PARENT: old presetId() folded BOTH to 'preset' —
+      // length was 1 and the Drama query silently replaced the Action one.
+      expect(s.filterPresets).toHaveLength(2);
+      expect(s.filterPresets[0].id).not.toBe(s.filterPresets[1].id);
+      expect(s.filterPresets.map((p) => p.name)).toEqual(['Жарке', 'Æði']);
+    });
+
+    it('case/fold-distinct labels are separate presets; exact re-save keeps the id across reload', async () => {
+      vi.useFakeTimers();
+      const s = usePreferencesStore();
+      const upper = s.saveFilterPreset('Mix', { genres: ['Action'] });
+      s.saveFilterPreset('mix', { genres: ['Drama'] });
+      expect(s.filterPresets).toHaveLength(2); // old fold: both id 'mix', length 1
+
+      const resaved = s.saveFilterPreset('Mix', { genres: ['Comedy'] });
+      expect(resaved.id).toBe(upper.id);
+      expect(s.filterPresets).toHaveLength(2);
+
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.runAllTimersAsync();
+      freshPinia();
+      const reloaded = usePreferencesStore();
+      expect(reloaded.filterPresets.map((p) => p.name)).toEqual(['Mix', 'mix']);
+      expect(reloaded.filterPresets[0].id).toBe(upper.id);
+    });
+
+    it('plain ASCII names no longer get the slug id — ids carry the random prefix', () => {
+      const s = usePreferencesStore();
+      const p = s.saveFilterPreset('sci fi nights!!', {});
+      expect(p.id).toMatch(/^preset-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(p.id).not.toBe('sci-fi-nights');
+    });
+  });
+
+  /**
+   * S-ui-shell-11 (finding phlix-ui-shell-031) — the `(prefers-reduced-motion:
+   * reduce)` change listener is now a named handler removed in onScopeDispose,
+   * so a disposed store stops touching its dead refs (the same test-isolation
+   * leak class the persist timer and pagehide listener were fixed for).
+   */
+  describe('reduced-motion listener is removed on scope dispose (phlix-ui-shell-031)', () => {
+    it('one named change listener is added at init and removed when the scope disposes', () => {
+      const added: Array<{ type: string; fn: unknown }> = [];
+      const removed: Array<{ type: string; fn: unknown }> = [];
+      window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+        matches: false,
+        media: q,
+        addEventListener: (type: string, fn: unknown) => added.push({ type, fn }),
+        removeEventListener: (type: string, fn: unknown) => removed.push({ type, fn }),
+      }));
+      freshPinia();
+      usePreferencesStore();
+      expect(added.filter((l) => l.type === 'change')).toHaveLength(1);
+      expect(removed.filter((l) => l.type === 'change')).toHaveLength(0);
+
+      freshPinia(); // disposes the previous pinia → the store's effect scope
+      const dropped = removed.filter((l) => l.type === 'change');
+      expect(dropped).toHaveLength(1);
+      expect(dropped[0].fn).toBe(added.filter((l) => l.type === 'change')[0].fn);
     });
   });
 

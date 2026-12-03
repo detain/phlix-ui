@@ -39,9 +39,11 @@ export type MotionPref = 'auto' | 'on' | 'off';
 /** How a library/section renders its items (S67). ALL FOUR now have real
  *  renderers, wired through `MediaGrid`'s `#card` slot: 'grid' (poster grid),
  *  'list' (S68 `MediaListRow`), 'backdrop' (S69 `MediaBackdropRow`) and 'table'
- *  (S70 `MediaTableRow`). This union is deliberately NOT sanitized on read, so a
- *  stale/out-of-union persisted value still hydrates verbatim — `LibraryPage`'s
- *  unconditional `v-else` renders it as the poster grid rather than dropping it. */
+ *  (S70 `MediaTableRow`). Union MEMBERSHIP is deliberately not enforced on read
+ *  (since S-ui-shell-11 hydration is a type gate: a stale/out-of-union persisted
+ *  STRING still hydrates verbatim, only non-string values are dropped to the
+ *  default) — `LibraryPage`'s unconditional `v-else` renders an out-of-union
+ *  string as the poster grid rather than dropping it. */
 export type ViewMode = 'grid' | 'list' | 'backdrop' | 'table';
 
 /** A saved Browse filter set — `query` is the `useMediaStore.toQuery()` shape. */
@@ -139,9 +141,10 @@ export interface Preferences {
   /** grid density hint — cozy = larger cards, dense = more columns. */
   gridDensity: 'cozy' | 'comfy' | 'dense';
   /** Which renderer a library/section uses (S67); 'grid' is the poster grid.
-   *  NOT sanitized on hydration (same tolerance as `density`/`defaultQuality`
-   *  below): a persisted blob carrying `null` or a removed/renamed mode
-   *  hydrates verbatim, which leaves the FilterBar toggle with no pressed
+   *  Hydration is a type gate (S-ui-shell-11): a persisted non-string is dropped
+   *  to the 'grid' default, but an out-of-union string (a removed/renamed mode)
+   *  still hydrates verbatim — same tolerance as `density`/`defaultQuality` —
+   *  which leaves the FilterBar toggle with no pressed
    *  button until the user clicks one (that click self-heals and re-persists).
    *  Accepted deliberately, so every renderer host MUST keep an unconditional
    *  (`v-else`) grid branch — that fallback is load-bearing for S68-S70, not
@@ -191,8 +194,9 @@ export interface Preferences {
   preferredAudioQuality: AudioQualityTier;
   /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
    *  later than the audio. The persisted carrier for the player store's session
-   *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because hydration is
-   *  verbatim, like every other numeric preference. */
+   *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because the read gate
+   *  is type-only — a stored finite number hydrates untouched, like every other
+   *  numeric preference. */
   subtitleOffsetSeconds: number;
   /** Audio-track delay in seconds (S-ui-once-16). Captions are custom-painted, so
    *  the menu applies this as a paired compensation delta to the overlay; hosts
@@ -240,15 +244,75 @@ export const DEFAULT_PREFERENCES: Preferences = {
   loudnessNormalization: false,
 };
 
-/** Stable id from a preset name (so re-saving the same name overwrites it). */
-function presetId(name: string): string {
-  return (
-    name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'preset'
-  );
+/** True for a plain object payload (not null, not an array). */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * UUID string, best-available randomness: crypto.randomUUID (secure contexts)
+ * → crypto.getRandomValues hand-rolled v4 → Math.random hex groups. The last
+ * arm exists for plaintext-http TV shells where the WebCrypto getters are
+ * restricted; a collision among a handful of device-local presets is
+ * astronomically unlikely either way.
+ */
+function randomUuid(): string {
+  const cryptoApi = (globalThis as { crypto?: Crypto }).crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  const group = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return `${group()}${group()}-${group()}-${group()}-${group()}-${group()}${group()}${group()}`;
+}
+
+/**
+ * Fresh id for a new filter preset (S-ui-shell-11, finding phlix-ui-shell-021).
+ *
+ * The id used to be derived from the NAME by ASCII-folding, so distinct
+ * non-ASCII labels ('Жарке' / 'Æði') both folded to 'preset' and silently
+ * overwrote each other on save. Ids are now random and the name is purely a
+ * label; overwrite-by-name remains as a deliberate save-time lookup on the
+ * exact trimmed name, never as an id collision.
+ */
+function makeNewPresetId(): string {
+  return `preset-${randomUuid()}`;
+}
+
+/**
+ * Sanitize a persisted `filterPresets` value (S-ui-shell-11, finding
+ * phlix-ui-shell-018). A non-array hydrates as `[]` (a bare `42` previously
+ * rode through and died in the settings render's `.map()`); every entry must
+ * be a plain object with a string `name` or it is dropped; an entry with no
+ * usable id (pre-UUID legacy rows, or a hostile one) is minted a fresh one;
+ * duplicate ids — the wreck the old name-fold used to mint — collapse to
+ * their FIRST occurrence on read (no migration write). `query` keeps only
+ * the parameter shapes `toQuery()` produces (string / array-of-strings);
+ * junk params are dropped field-by-field.
+ */
+function normalizeFilterPresets(raw: unknown): FilterPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const presets: FilterPreset[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (!isPlainObject(entry) || typeof entry.name !== 'string') continue;
+    const id = typeof entry.id === 'string' && entry.id !== '' ? entry.id : makeNewPresetId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const query: Record<string, string | string[]> = {};
+    if (isPlainObject(entry.query)) {
+      for (const [key, value] of Object.entries(entry.query)) {
+        if (typeof value === 'string') query[key] = value;
+        else if (Array.isArray(value) && value.every((v) => typeof v === 'string')) query[key] = [...value];
+      }
+    }
+    presets.push({ id, name: entry.name, query });
+  }
+  return presets;
 }
 
 const STORAGE_KEY = 'phlix.prefs';
@@ -295,6 +359,53 @@ function envBasePreferences(): Preferences {
   return { ...DEFAULT_PREFERENCES, atmosphere: defaultAtmosphere() };
 }
 
+/**
+ * Per-field type gate over a persisted blob (S-ui-shell-11, finding
+ * phlix-ui-shell-018). `readStoredPreferences` used to spread the parsed JSON
+ * over the defaults with NO validation, so `defaultVolume: '11'` became a NaN
+ * through the numeric consumers, a non-array `filterPresets` crashed the
+ * settings render, and unknown keys rode along in the hydrated object that every
+ * consumer receives.
+ * The SHAPE of `base` (a complete `Preferences`) is the whole schema: a key is
+ * adopted only when its stored value matches the default's type — string and
+ * boolean exact, number finite, a field whose default is `null` (the nullable
+ * language/accent carriers) accepts string or null, and the two structured
+ * fields run their own normalizers. Passing values are NOT rewritten:
+ * out-of-union strings (`viewMode: 'carousel'`) and odd-but-finite numbers
+ * hydrate verbatim on purpose, because the existing read-tolerance docblocks
+ * (the `v-else` grid law, player-side offset clamps) rely on this being a
+ * TYPE gate, not a value policy. Unknown keys are dropped.
+ */
+function sanitizeStoredPreferences(raw: unknown, base: Preferences): Partial<Preferences> {
+  if (!isPlainObject(raw)) return {};
+  const clean: Record<string, unknown> = {};
+  for (const key of Object.keys(base) as (keyof Preferences)[]) {
+    const value = raw[key];
+    if (value === undefined) continue;
+    const def = base[key];
+    if (def === null) {
+      if (typeof value === 'string' || value === null) clean[key] = value;
+      continue;
+    }
+    switch (typeof def) {
+      case 'string':
+        if (typeof value === 'string') clean[key] = value;
+        continue;
+      case 'number':
+        if (typeof value === 'number' && Number.isFinite(value)) clean[key] = value;
+        continue;
+      case 'boolean':
+        if (typeof value === 'boolean') clean[key] = value;
+        continue;
+      default:
+        break;
+    }
+    if (key === 'captionStyle') clean[key] = normalizeCaptionStyle(value);
+    else if (key === 'filterPresets') clean[key] = normalizeFilterPresets(value);
+  }
+  return clean as Partial<Preferences>;
+}
+
 /** Read persisted prefs synchronously (used both by the store and the early
  *  pre-mount theme bootstrap to avoid a flash). Safe on SSR / bad JSON. */
 export function readStoredPreferences(): Preferences {
@@ -303,12 +414,11 @@ export function readStoredPreferences(): Preferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<Preferences>;
-    // S-ui-once-21: every field hydrates verbatim EXCEPT captionStyle, the one
-    // whose hostile value could reach CSS verbatim ('--cap-color'). Normalize
-    // it per field (see `normalizeCaptionStyle`); `base.captionStyle` needs no
-    // re-check — the env layer only rebuilds the defaults, never a stored value.
-    return { ...base, ...parsed, captionStyle: normalizeCaptionStyle(parsed.captionStyle ?? base.captionStyle) };
+    // S-ui-shell-11: every stored key passes the type gate above before merging;
+    // captionStyle/filterPresets additionally run their normalizers (S-ui-once-21
+    // hostility law, kept). `base`'s own captionStyle never needs a re-check —
+    // the env layer only rebuilds defaults, never a stored value.
+    return { ...base, ...sanitizeStoredPreferences(JSON.parse(raw), base) };
   } catch {
     return base;
   }
@@ -369,9 +479,17 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
   const loudnessNormalization = ref<boolean>(initial.loudnessNormalization);
 
   const systemReduced = ref(systemPrefersReduced());
+  // S-ui-shell-11 (finding phlix-ui-shell-031): the change listener used to be an
+  // anonymous closure that stayed on the MediaQueryList forever — every disposed
+  // scope (test isolation) and every HMR swap left another one writing a dead
+  // store's `systemReduced`. Named now so `onScopeDispose` can remove it below.
+  let reducedMotionMq: MediaQueryList | null = null;
+  const onSystemReducedChange = (event: MediaQueryListEvent) => {
+    systemReduced.value = event.matches;
+  };
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    mq.addEventListener?.('change', (e) => (systemReduced.value = e.matches));
+    reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionMq.addEventListener?.('change', onSystemReducedChange);
   }
 
   const effectiveReducedMotion = computed(() =>
@@ -409,10 +527,19 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     };
   }
 
-  /** Save the current filters as a named preset (re-saving a name overwrites it). */
+  /**
+   * Save the current filters as a named preset. The overwrite-by-name law is
+   * kept (re-saving a label replaces that row in place, id preserved), but the
+   * row's id is now minted ONCE at creation (S-ui-shell-11, finding
+   * phlix-ui-shell-021): the old name-fold derived the id, so two labels that
+   * folded alike (any pair of distinct non-ASCII names) silently overwrote each
+   * other. With random ids only an exact trimmed-name match overwrites, and
+   * case/fold-distinct labels now correctly coexist as separate presets.
+   */
   function saveFilterPreset(name: string, query: Record<string, string | string[]>): FilterPreset {
-    const preset: FilterPreset = { id: presetId(name), name: name.trim(), query };
-    const i = filterPresets.value.findIndex((p) => p.id === preset.id);
+    const label = name.trim();
+    const i = filterPresets.value.findIndex((p) => p.name === label);
+    const preset: FilterPreset = { id: i >= 0 ? filterPresets.value[i].id : makeNewPresetId(), name: label, query };
     if (i >= 0) filterPresets.value.splice(i, 1, preset);
     else filterPresets.value.push(preset);
     return preset;
@@ -462,7 +589,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
    * lives as long as the page), but it is load-bearing for TEST ISOLATION, and
    * that is the reason it exists. `watch(snapshot, …)` above is owned by the
    * store's scope, so `disposePinia()` / `store.$dispose()` stops it — but neither
-   * of those can reach these two, and a suite that replaces its pinia between
+   * of those can reach these three, and a suite that replaces its pinia between
    * tests leaks them:
    *   - a PENDING 250 ms debounce timer still fires afterwards and writes the OLD
    *     store's snapshot into `localStorage`, landing in whichever test happens to
@@ -472,7 +599,10 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
    *     wrote, sees the stale write instead;
    *   - every discarded store leaves a `pagehide` listener on `window`, so one
    *     dispatched `pagehide` makes N stale stores all write their own snapshots
-   *     and the winner is registration order.
+   *     and the winner is registration order;
+   *   - every discarded store leaves a `change` listener on the
+   *     `(prefers-reduced-motion: reduce)` MediaQueryList (S-ui-shell-11, finding
+   *     phlix-ui-shell-031), each one still writing its dead store's `systemReduced`.
    * Clearing the timer here also means a disposed store can never write again.
    */
   onScopeDispose(() => {
@@ -482,6 +612,10 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     }
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', flushPersist);
+    }
+    if (reducedMotionMq) {
+      reducedMotionMq.removeEventListener?.('change', onSystemReducedChange);
+      reducedMotionMq = null;
     }
   });
 
