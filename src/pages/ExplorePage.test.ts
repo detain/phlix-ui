@@ -461,3 +461,64 @@ describe('ExplorePage — play supersede + abort control (phlix-ui-pages-032)', 
     expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
   });
 });
+
+// S-ui-pages-01 / phlix-ui-pages-005 — the `?item=` watcher refires load()
+// while a previous selection's similar-items fetch may still be in flight.
+// Without a generation stamp the slower response repaints the grid with the
+// OLD seed's recommendations under the NEW seed's URL.
+describe('ExplorePage — stale similar list supersede [S-ui-pages-01]', () => {
+  function similarItem(id: string, title: string): SimilarItem {
+    return { id, title, posterUrl: null, year: 2024, score: 0.9, reason: 'genre' };
+  }
+
+  it('discards a slower ?item= response after a newer one has painted', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, '/api/v1/media/m1/similar')) return stalePromise;
+      if (isRoute(u, '/api/v1/media/m2/similar')) {
+        return Promise.resolve(jsonResponse({ items: [similarItem('b1', 'Similar B1')] }));
+      }
+      return Promise.resolve(jsonResponse({ items: [] }));
+    }));
+    const router = makeRouter();
+    const w = await mountPage({ router, query: { item: 'm1' } });
+    await flushPromises(); // m1 parked in flight
+
+    await router.push({ path: '/app/explore', query: { item: 'm2' } });
+    await flushPromises();
+    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem) => i.name)).toEqual(['Similar B1']);
+
+    releaseStale(jsonResponse({ items: [similarItem('a1', 'Similar A1')] }));
+    await flushPromises();
+    // The stale m1 arrival must not touch the grid — m2 owns it.
+    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem) => i.name)).toEqual(['Similar B1']);
+  });
+
+  it('a superseded REJECTION never surfaces an error over the newer result', async () => {
+    let rejectStale: (e: Error) => void = () => {};
+    const stalePromise = new Promise<Response>((_resolve, reject) => { rejectStale = reject; });
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, '/api/v1/media/m1/similar')) return stalePromise;
+      if (isRoute(u, '/api/v1/media/m2/similar')) {
+        return Promise.resolve(jsonResponse({ items: [similarItem('b1', 'Similar B1')] }));
+      }
+      return Promise.resolve(jsonResponse({ items: [] }));
+    }));
+    const router = makeRouter();
+    const w = await mountPage({ router, query: { item: 'm1' } });
+    await flushPromises();
+
+    await router.push({ path: '/app/explore', query: { item: 'm2' } });
+    await flushPromises();
+    expect(w.findComponent(MediaGrid).exists()).toBe(true);
+
+    rejectStale(new Error('server error'));
+    await flushPromises();
+    // Grid still there; no wire-error EmptyState replaced it.
+    expect(w.findComponent(MediaGrid).exists()).toBe(true);
+    expect(w.text()).not.toContain('server error');
+  });
+});

@@ -240,3 +240,80 @@ describe('PhotoAlbumsPage — album cards are real buttons (S-ui-pages-19 / page
     w.unmount();
   });
 });
+
+// S-ui-pages-01 / phlix-ui-pages-005 — the libraryId watcher refires loadAlbums
+// while the previous library's list may still be in flight; the slower response
+// must never repaint the OLD library's albums under the NEW library's URL.
+describe('PhotoAlbumsPage — stale album list supersede [S-ui-pages-01]', () => {
+  function stubLibraryScopedFetch(
+    lib1: Promise<Response> | (() => Promise<Response>),
+  ) {
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({
+          libraries: [
+            { id: 'lib1', name: 'Photos A', type: 'photo' },
+            { id: 'lib2', name: 'Photos B', type: 'photo' },
+          ],
+        }));
+      }
+      if (isRoute(u, ALBUMS_PATH)) {
+        if (u.includes('library_id=lib2')) {
+          return Promise.resolve(jsonResponse({
+            albums: [album({ id: 'b1', date: '2021-06-06', photo_count: 7 })],
+          }));
+        }
+        return typeof lib1 === 'function' ? lib1() : lib1;
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('discards a slower library response after the newer library has painted', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    stubLibraryScopedFetch(stalePromise);
+
+    const router = makeRouter();
+    await router.push({ path: '/app/photo/albums', query: { library_id: 'lib1' } });
+    const w = mountPage(router);
+    await flushPromises(); // libraries land, lib1 albums parked
+
+    await router.push({ path: '/app/photo/albums', query: { library_id: 'lib2' } });
+    await flushPromises();
+    expect(w.text()).toContain('June 2021');
+    expect(w.findAll('.album-card')).toHaveLength(1);
+
+    releaseStale(jsonResponse({ albums: [album({ id: 'a1', date: '2020-01-01', photo_count: 999 })] }));
+    await flushPromises();
+    // The stale lib1 arrival must not repaint: no January 2020 group, no 999-photo card.
+    expect(w.text()).not.toContain('January 2020');
+    expect(w.text()).not.toContain('999 photos');
+    expect(w.text()).toContain('June 2021');
+    w.unmount();
+  });
+
+  it('a superseded REJECTION never surfaces an error over the newer library', async () => {
+    let rejectStale: (e: Error) => void = () => {};
+    const stalePromise = new Promise<Response>((_resolve, reject) => { rejectStale = reject; });
+    stubLibraryScopedFetch(stalePromise);
+
+    const router = makeRouter();
+    await router.push({ path: '/app/photo/albums', query: { library_id: 'lib1' } });
+    const w = mountPage(router);
+    await flushPromises();
+
+    await router.push({ path: '/app/photo/albums', query: { library_id: 'lib2' } });
+    await flushPromises();
+    expect(w.text()).toContain('June 2021');
+
+    rejectStale(new Error('albums down'));
+    await flushPromises();
+    expect(w.text()).not.toContain('albums down');
+    expect(w.text()).toContain('June 2021');
+    w.unmount();
+  });
+});

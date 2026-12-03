@@ -24,7 +24,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useProfileStore } from '../stores/useProfileStore';
-import { clearMediaItemCache } from '../composables/useMediaItemCache';
+import { clearMediaItemCache, getMediaItemCacheEntry } from '../composables/useMediaItemCache';
 import type { MediaItem } from '../types/media-item';
 
 function shaped(over: Partial<MediaItem> = {}): MediaItem {
@@ -798,4 +798,126 @@ describe('PlaylistDetailPage bulk selection (S-ui-once-18)', () => {
         expect(btnBar(w, 'Mark watched')).toBeDefined();
         expect(btnBar(w, 'Remove from playlist')).toBeUndefined();
     });
+});
+
+describe('PlaylistDetailPage — id-change supersede [S-ui-pages-01]', () => {
+  function detailFor(
+    id: string,
+    name: string,
+    items: Array<{ id: string; name: string; type: string }>,
+  ) {
+    return {
+      collection: {
+        id,
+        name,
+        library_id: 'lib-1',
+        smart_playlist_id: null,
+        created_at: '2026-10-01 10:00:00',
+        updated_at: '2026-10-02 10:00:00',
+        created_by: 'u1',
+      },
+      items,
+      total: items.length,
+    };
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    clearMediaItemCache();
+    signIn({ id: 'u1' });
+  });
+
+  it('discards a slower pl1 detail after pl2 takes over, and the stale fan-out never starts', async () => {
+    let releasePl1: ((d: unknown) => void) | undefined;
+    const client = {
+      getPlaylist: vi.fn((id: string) => {
+        if (id === 'pl2') {
+          return Promise.resolve(detailFor('pl2', 'Second Faves', [
+            { id: 'n1', name: 'Ninety', type: 'movie' },
+            { id: 'n2', name: 'Nova', type: 'movie' },
+          ]));
+        }
+        return new Promise((resolve) => {
+          releasePl1 = resolve;
+        });
+      }),
+      get: vi.fn((url: string) => {
+        const id = String(url).split('/').pop() ?? '';
+        return Promise.resolve({ item: shaped({ id, name: 'B ' + id }) });
+      }),
+      removeFromPlaylist: vi.fn().mockResolvedValue({}),
+      deletePlaylist: vi.fn().mockResolvedValue({}),
+      addToPlaylist: vi.fn().mockResolvedValue({}),
+    } as unknown as ApiClient;
+
+    const router = makeRouter();
+    const w = await mountPage(client, router);
+    await flushPromises();
+    expect(w.text()).not.toContain('Second Faves');
+
+    await router.push('/app/playlists/pl2');
+    await flushPromises();
+    expect(w.text()).toContain('Second Faves');
+    expect(w.findAll('.media-card-stub').map((n) => n.text())).toEqual(['B n1', 'B n2']);
+
+    // The parked pl1 response now lands — it must not touch title, tiles, or
+    // spawn its enrichment fan-out (generation superseded at [S-ui-pages-01]).
+    releasePl1?.(detailFor('pl1', 'First Faves', [
+      { id: 'm1', name: 'Dune', type: 'movie' },
+      { id: 'm2', name: 'Arrival', type: 'movie' },
+    ]));
+    await flushPromises();
+    expect(w.text()).not.toContain('First Faves');
+    expect(w.text()).not.toContain('Dune');
+    expect(w.findAll('.media-card-stub').map((n) => n.text())).toEqual(['B n1', 'B n2']);
+    expect(client.get).toHaveBeenCalledTimes(2); // only pl2's rows were enriched
+    w.unmount();
+  });
+
+  it('rejects a late enrichment response for an id shared with the newer playlist', async () => {
+    let switched = false;
+    let releaseStaleM1: ((r: { item: MediaItem }) => void) | undefined;
+    const rows = [
+      { id: 'm1', name: 'Dune', type: 'movie' },
+      { id: 'm2', name: 'Arrival', type: 'movie' },
+    ];
+    const client = {
+      getPlaylist: vi.fn((id: string) =>
+        Promise.resolve(detailFor(id, id === 'pl2' ? 'Second Faves' : 'Faves', rows)),
+      ),
+      get: vi.fn((url: string) => {
+        const id = String(url).split('/').pop() ?? '';
+        if (id === 'm1' && !switched) {
+          return new Promise((resolve) => {
+            releaseStaleM1 = resolve;
+          });
+        }
+        return Promise.resolve({ item: shaped({ id, name: 'B ' + id }) });
+      }),
+      removeFromPlaylist: vi.fn().mockResolvedValue({}),
+      deletePlaylist: vi.fn().mockResolvedValue({}),
+      addToPlaylist: vi.fn().mockResolvedValue({}),
+    } as unknown as ApiClient;
+
+    const router = makeRouter();
+    const w = await mountPage(client, router);
+    await flushPromises();
+    expect(releaseStaleM1).toBeDefined(); // pl1's m1 enrichment is parked
+
+    switched = true;
+    await router.push('/app/playlists/pl2');
+    await flushPromises();
+    // pl2 re-fetches m1 (fresh 'B m1'); the stale pl1 answer is still parked.
+    expect(w.findAll('.media-card-stub').map((n) => n.text())).toContain('B m1');
+
+    releaseStaleM1?.({ item: shaped({ id: 'm1', name: 'STALE M1' }) });
+    await flushPromises();
+    const texts = w.findAll('.media-card-stub').map((n) => n.text());
+    expect(texts).not.toContain('STALE M1');
+    expect(texts).toContain('B m1');
+    // The worker gate also keeps the stale payload out of the shared cache.
+    expect(getMediaItemCacheEntry('m1')?.item.name).toBe('B m1');
+    w.unmount();
+  });
 });

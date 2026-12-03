@@ -9,7 +9,7 @@
  * Route: /app/explore?item={mediaId}
  * Calls GET /api/v1/media/{id}/similar?limit=20 and displays as a MediaGrid.
  */
-import { onMounted, watch, computed, ref, inject } from 'vue';
+import { onMounted, onBeforeUnmount, watch, computed, ref, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
@@ -87,10 +87,24 @@ function similarToMediaItem(s: SimilarItem): MediaItem {
   };
 }
 
+/**
+ * S-ui-pages-01 / phlix-ui-pages-005 — supersede guard on the watch-triggered
+ * loader. Clicking related cards quickly re-runs `load()` for a new `?item=`
+ * while the previous similar-items request is still in flight; without a stamp
+ * the slower A response lands after B's and unconditionally overwrites the
+ * grid the user navigated to. Repo idiom (RequestsPage `seq`,
+ * MusicLibraryPage `navGen`/`isCurrent`): every call stamps a generation and
+ * EVERY write below — success, failure, and the loading flag — is applied only
+ * while it is still the latest. Unmount bumps the generation so an in-flight
+ * response can never write into a torn-down page.
+ */
+let loadGen = 0;
+
 async function load(): Promise<void> {
   const id = selectedId.value;
   if (!id) return;
 
+  const gen = ++loadGen;
   loading.value = true;
   error.value = null;
   try {
@@ -99,15 +113,17 @@ async function load(): Promise<void> {
       `/api/v1/media/${encodeURIComponent(id)}/similar`,
       { limit: '20' },
     );
+    if (gen !== loadGen) return; // superseded by a newer selection — discard the late arrival
     items.value = (data.items ?? []).map(similarToMediaItem);
     total.value = items.value.length;
     hasMore.value = false;
   } catch (e) {
+    if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
     // Wire-error law (review ui__webux survivor class): registered codes
     // localize through the contracts catalog, raw server text never renders.
     error.value = wireErrorLine(e, 'Failed to load similar items', config?.locale);
   } finally {
-    loading.value = false;
+    if (gen === loadGen) loading.value = false;
   }
 }
 
@@ -200,6 +216,12 @@ onMounted(() => {
 
 watch(selectedId, (id) => {
   if (id) void load();
+});
+
+// phlix-ui-pages-005: leaving the page mid-load supersedes the in-flight
+// request — its late arrival must write nothing (see loadGen note above).
+onBeforeUnmount(() => {
+  loadGen += 1;
 });
 </script>
 

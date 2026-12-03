@@ -287,3 +287,65 @@ describe('PhotoAlbumPage — photo cards are real buttons (S-ui-pages-19 / pages
     w.unmount();
   });
 });
+
+// S-ui-pages-01 / phlix-ui-pages-005 — navigating to a different album fires
+// the [id, libraryId] watcher while the previous album's detail may still be in
+// flight; the slower response must never repaint the OLD album under the NEW
+// album's URL.
+describe('PhotoAlbumPage — stale album detail supersede [S-ui-pages-01]', () => {
+  const ALBUM2_PATH = '/api/v1/photo/albums/alb2';
+
+  function dispatchScopedFetch(alb1: Promise<Response>) {
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ALBUM_PATH)) return alb1;
+      if (isRoute(u, ALBUM2_PATH)) {
+        return Promise.resolve(jsonResponse({
+          album: album({ id: 'alb2', photos: [photo({ id: 'q1', name: 'q1.jpg' }), photo({ id: 'q2', name: 'q2.jpg' })] }),
+        }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('discards a slower album response after the newer album has painted', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    dispatchScopedFetch(stalePromise);
+
+    const w = await mountPage(makeRouter(), 'alb1');
+    await flushPromises(); // alb1 parked in flight — nothing has painted
+
+    await w.setProps({ id: 'alb2' });
+    await flushPromises();
+    expect(w.findAll('.photo-name').map((n) => n.text())).toEqual(['q1.jpg', 'q2.jpg']);
+
+    releaseStale(jsonResponse({ album: album() })); // p1.jpg/p2.jpg
+    await flushPromises();
+    // The stale alb1 arrival must not repaint the grid.
+    expect(w.findAll('.photo-name').map((n) => n.text())).toEqual(['q1.jpg', 'q2.jpg']);
+    expect(w.text()).not.toContain('p1.jpg');
+    w.unmount();
+  });
+
+  it('a superseded REJECTION never surfaces an error over the newer album', async () => {
+    let rejectStale: (e: Error) => void = () => {};
+    const stalePromise = new Promise<Response>((_resolve, reject) => { rejectStale = reject; });
+    dispatchScopedFetch(stalePromise);
+
+    const w = await mountPage(makeRouter(), 'alb1');
+    await flushPromises();
+
+    await w.setProps({ id: 'alb2' });
+    await flushPromises();
+    expect(w.findAll('.photo-card')).toHaveLength(2);
+
+    rejectStale(new Error('album down'));
+    await flushPromises();
+    expect(w.text()).not.toContain('album down');
+    expect(w.findAll('.photo-name').map((n) => n.text())).toEqual(['q1.jpg', 'q2.jpg']);
+    w.unmount();
+  });
+});

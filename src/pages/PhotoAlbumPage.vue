@@ -12,7 +12,7 @@
  *
  * Data: `GET /api/v1/photo/albums/{id}?library_id=` via photoApi.getAlbum.
  */
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -47,17 +47,31 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const imageErrors = ref<Set<string>>(new Set());
 
+/** Generation stamp for loadAlbum (S-ui-pages-01 / phlix-ui-pages-005). */
+let loadGen = 0;
+
 async function loadAlbum(): Promise<void> {
     if (!props.id || !libraryId.value) return;
+    // S-ui-pages-01 / phlix-ui-pages-005 — supersede guard: navigating to a
+    // different album (or library) fires the watcher while the previous
+    // album's detail may still be in flight; without a generation stamp the
+    // slower response repaints the OLD album under the NEW album's URL.
+    // Repo idiom (RequestsPage `seq`, MusicLibraryPage `navGen`): stamp at
+    // entry, apply only while current. Unmount bumps it so a late arrival
+    // writes nothing.
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
-        album.value = await photoApi.getAlbum(apiBase.value, props.id, libraryId.value);
+        const fetched = await photoApi.getAlbum(apiBase.value, props.id, libraryId.value);
+        if (gen !== loadGen) return; // superseded — discard the late arrival
+        album.value = fetched;
     } catch (e) {
+        if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
         error.value = e instanceof Error ? e.message : 'Failed to load album';
         album.value = null;
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
@@ -105,6 +119,12 @@ watch([() => props.id, libraryId], () => {
     if (props.id && libraryId.value) {
         void loadAlbum();
     }
+});
+
+// Leaving the page mid-load supersedes the in-flight request — its late
+// arrival must write nothing (see loadGen note above).
+onBeforeUnmount(() => {
+    loadGen += 1;
 });
 </script>
 

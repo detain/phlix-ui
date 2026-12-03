@@ -74,6 +74,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
  */
 let urlRefetchAttempted = false;
 let urlRefetchInFlight = false;
+/**
+ * Generation stamp for loadSlideshow (S-ui-pages-01 / phlix-ui-pages-005):
+ * switching library/album in the route fires the watcher while the previous
+ * show may still be in flight; without the stamp the slower response would
+ * repaint the OLD album's slides (and start its timer) under the NEW route.
+ * Repo idiom (RequestsPage `seq`, MusicLibraryPage `navGen`): stamp at entry,
+ * apply only while current — writes, error arm and loading flag alike. A
+ * same-view URL refetch (refetchSlideshow) does NOT bump: it joins the
+ * generation it started in. Unmount bumps so a late arrival writes nothing.
+ */
+let loadGen = 0;
 
 const currentSlide = computed<SlideshowItem | null>(() => {
     return slides.value[currentIndex.value] ?? null;
@@ -91,7 +102,9 @@ async function loadSlideshow(): Promise<void> {
     if (!libraryId.value) {
         // No library in the route: the PREVIOUS album's slides are stale and must
         // not keep auto-advancing (or hold their expiring URLs) behind the
-        // empty-state screen. Tear the show down before returning.
+        // empty-state screen. Tear the show down before returning. Bumping the
+        // generation first also discards any in-flight fetch for the old show.
+        loadGen += 1;
         stopTimer();
         slides.value = [];
         currentIndex.value = 0;
@@ -100,6 +113,7 @@ async function loadSlideshow(): Promise<void> {
         urlRefetchAttempted = false;
         return;
     }
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     imageError.value = false;
@@ -109,6 +123,7 @@ async function loadSlideshow(): Promise<void> {
             albumId: albumId.value ?? undefined,
             interval: requestedInterval.value,
         });
+        if (gen !== loadGen) return; // superseded — discard the late arrival
         slides.value = response.slideshow;
         interval.value = response.interval;
         currentIndex.value = 0;
@@ -117,10 +132,11 @@ async function loadSlideshow(): Promise<void> {
             startTimer();
         }
     } catch (e) {
+        if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
         error.value = e instanceof Error ? e.message : 'Failed to load slideshow';
         slides.value = [];
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
@@ -133,6 +149,7 @@ async function loadSlideshow(): Promise<void> {
 async function refetchSlideshow(): Promise<void> {
     if (!libraryId.value) return;
     urlRefetchInFlight = true;
+    const gen = loadGen; // same-view refresh: joins the current generation, never bumps
     try {
         const anchorId = currentSlide.value?.id ?? null;
         const keptIndex = currentIndex.value;
@@ -140,6 +157,7 @@ async function refetchSlideshow(): Promise<void> {
             albumId: albumId.value ?? undefined,
             interval: requestedInterval.value,
         });
+        if (gen !== loadGen) return; // a real reload took over mid-flight — discard
         slides.value = response.slideshow;
         interval.value = response.interval;
         const idx = anchorId === null ? -1 : slides.value.findIndex((s) => s.id === anchorId);
@@ -147,7 +165,7 @@ async function refetchSlideshow(): Promise<void> {
         imageError.value = false;
         startTimer();
     } catch {
-        imageError.value = true;
+        if (gen === loadGen) imageError.value = true; // stale failure must not poison the current show
     } finally {
         urlRefetchInFlight = false;
     }
@@ -317,6 +335,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    loadGen += 1; // leaving mid-load supersedes the in-flight show — late arrival writes nothing
     stopTimer();
     window.removeEventListener('keydown', handleKeydown);
 });

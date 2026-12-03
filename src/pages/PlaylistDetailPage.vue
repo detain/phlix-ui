@@ -24,7 +24,7 @@
  * prop is satisfied at the render boundary by `cardItemFor`, which fills
  * absent fields with the wire's own absence markers. No unsafe cast.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiClient, type PlaylistMediaRow, type PlaylistSummary } from '../api/client';
@@ -482,6 +482,13 @@ watch(playlistId, () => void load());
 // media-item cache on the same bump, so nothing new-profile is skipped.
 watch(() => profiles.epoch, () => void load());
 onMounted(() => void load());
+// S-ui-pages-01 / phlix-ui-pages-005 — leaving the page mid-load supersedes the
+// in-flight detail fetch AND its bounded enrichment fan-out: the generation
+// checks in load() make every late arrival (state writes and per-item cache /
+// tile patches alike) write nothing.
+onBeforeUnmount(() => {
+  loadGen += 1;
+});
 </script>
 
 <template>

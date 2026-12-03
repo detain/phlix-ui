@@ -487,3 +487,69 @@ describe('PhotoSlideshowPage — media-transport keys (phlix-ui-pages-059)', () 
     w.unmount();
   });
 });
+
+// S-ui-pages-01 / phlix-ui-pages-005 — the [libraryId, albumId] watcher refires
+// loadSlideshow while the previous show may still be in flight; the slower
+// response must never repaint the OLD album's slides (nor start its timer)
+// under the NEW route.
+describe('PhotoSlideshowPage — stale slideshow supersede [S-ui-pages-01]', () => {
+  function dispatchScopedFetch(lib1: Promise<Response>) {
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, SLIDESHOW_PATH)) {
+        if (u.includes('library_id=lib2')) {
+          return Promise.resolve(jsonResponse({
+            slideshow: [slide('t1'), slide('t2'), slide('t3'), slide('t4'), slide('t5')],
+            interval: 5,
+          }));
+        }
+        return lib1;
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('discards a slower slideshow response after the newer show has painted', async () => {
+    let releaseStale: (r: Response) => void = () => {};
+    const stalePromise = new Promise<Response>((resolve) => { releaseStale = resolve; });
+    dispatchScopedFetch(stalePromise);
+
+    const router = makeRouter();
+    const w = await mountPage(router);
+    await flushPromises(); // lib1 parked in flight
+
+    await router.push({ path: '/app/photo/slideshow', query: { library_id: 'lib2', album: 'alb2', interval: '5' } });
+    await flushPromises();
+    expect(w.find('.slide-counter').text()).toBe('1 / 5');
+    expect(w.find('.slide-image').attributes('src')).toContain('full-t1.jpg');
+
+    releaseStale(jsonResponse({ slideshow: [slide('s1'), slide('s2')], interval: 5 }));
+    await flushPromises();
+    // Stale lib1 arrival must not repaint the current show.
+    expect(w.find('.slide-counter').text()).toBe('1 / 5');
+    expect(w.find('.slide-image').attributes('src')).toContain('full-t1.jpg');
+    w.unmount(); // kills the interval timer
+  });
+
+  it('a superseded REJECTION never surfaces an error over the newer show', async () => {
+    let rejectStale: (e: Error) => void = () => {};
+    const stalePromise = new Promise<Response>((_resolve, reject) => { rejectStale = reject; });
+    dispatchScopedFetch(stalePromise);
+
+    const router = makeRouter();
+    const w = await mountPage(router);
+    await flushPromises();
+
+    await router.push({ path: '/app/photo/slideshow', query: { library_id: 'lib2', album: 'alb2', interval: '5' } });
+    await flushPromises();
+    expect(w.find('.slide-counter').text()).toBe('1 / 5');
+
+    rejectStale(new Error('slideshow down'));
+    await flushPromises();
+    expect(w.text()).not.toContain('slideshow down');
+    expect(w.find('.slide-counter').text()).toBe('1 / 5');
+    w.unmount();
+  });
+});

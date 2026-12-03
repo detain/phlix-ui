@@ -15,7 +15,7 @@
  * Requires a `library_id` query param to identify which library to browse.
  * If no library is selected, prompts user to select one from their libraries.
  */
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -52,6 +52,8 @@ const library = computed(() => libraryId.value ? libraries.byId(libraryId.value)
 const albums = ref<PhotoAlbum[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
+/** Generation stamp for loadAlbums — see the phlix-ui-pages-005 note there. */
+let loadGen = 0;
 
 // Group albums by month/year for section headers
 interface AlbumGroup {
@@ -89,15 +91,26 @@ const groupedAlbums = computed<AlbumGroup[]>(() => {
 
 async function loadAlbums(): Promise<void> {
     if (!libraryId.value) return;
+    // S-ui-pages-01 / phlix-ui-pages-005 — supersede guard: switching photo
+    // libraries fires the watcher while the previous library's list may still
+    // be in flight; without a generation stamp the slower response repaints the
+    // OLD library's albums under the NEW library's URL. Repo idiom
+    // (RequestsPage `seq`, MusicLibraryPage `navGen`): stamp at entry, apply
+    // only while current — success, failure and the loading flag alike.
+    // Unmount bumps the generation so a late arrival writes nothing.
+    const gen = ++loadGen;
     loading.value = true;
     error.value = null;
     try {
-        albums.value = await photoApi.getAlbums(apiBase.value, libraryId.value);
+        const fetched = await photoApi.getAlbums(apiBase.value, libraryId.value);
+        if (gen !== loadGen) return; // superseded — discard the late arrival
+        albums.value = fetched;
     } catch (e) {
+        if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
         error.value = e instanceof Error ? e.message : 'Failed to load albums';
         albums.value = [];
     } finally {
-        loading.value = false;
+        if (gen === loadGen) loading.value = false;
     }
 }
 
@@ -134,6 +147,12 @@ watch(libraryId, () => {
     if (libraryId.value) {
         void loadAlbums();
     }
+});
+
+// Leaving the page mid-load supersedes the in-flight request — its late
+// arrival must write nothing (see loadGen note above).
+onBeforeUnmount(() => {
+    loadGen += 1;
 });
 
 // If no library selected, show library picker
