@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { computed, nextTick } from 'vue';
 import { setActivePinia, createPinia, type Pinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import PhlixApp from './PhlixApp.vue';
@@ -16,8 +16,10 @@ import NetworkHealthIndicator from '../components/NetworkHealthIndicator.vue';
 import { useCommandStore } from '../stores/useCommandStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
+import { useServerStore } from '../stores/useServerStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { useToastStore } from '../stores/useToastStore';
+import { mediaApiBaseFor } from './createPhlixApp';
 import { isRoute } from '../test/route-match';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { PhlixAppConfig } from './types';
@@ -64,7 +66,7 @@ let pinia: Pinia;
 let router: Router;
 let wrapper: VueWrapper | null = null;
 
-async function mountApp(config: Partial<PhlixAppConfig> | null) {
+async function mountApp(config: Partial<PhlixAppConfig> | null, extraProvide: Record<string, unknown> = {}) {
   const w = mount(PhlixApp, {
     global: {
       plugins: [pinia, router],
@@ -72,6 +74,7 @@ async function mountApp(config: Partial<PhlixAppConfig> | null) {
         phlixConfig: config,
         phlixCommands: [],
         apiBase: '',
+        ...extraProvide,
       },
     },
   });
@@ -298,6 +301,96 @@ describe('PhlixApp — dynamic library nav (libraryLinks)', () => {
     // `/api/v1/libraries-typo`, whereas a suffix-exact matcher would quietly accept
     // that as "no library fetch". Deliberately left as substring (S193).
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes(LIBRARIES_PATH))).toBe(false);
+  });
+});
+
+/**
+ * S-ui-shell-07 / finding phlix-ui-shell-027: the shell's library load must key
+ * on the RESOLVED EFFECTIVE MEDIA BASE (the same reactive input the media layer
+ * and the pages use via `useMediaApiBase`), not a boolean over a boot-frozen
+ * `config.apiBase`. A hub server switch keeps the boolean true, so the old watch
+ * never re-fired and the nav kept rendering the OLD server's listing.
+ */
+describe('PhlixApp — libraries nav keyed on the effective media base (S-ui-shell-07)', () => {
+  it('loads libraries through the provided reactive media base, not the boot-frozen config.apiBase', async () => {
+    localStorage.setItem('access_token', 'tok'); // isLoggedIn = token presence
+    const fetchMock = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (u.startsWith('/media') && isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(
+          jsonResponse({ libraries: [{ id: 'mv', name: 'Movies', type: 'movie', display_order: 0 }] }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    wrapper = await mountApp(
+      {
+        app: 'server',
+        apiBase: '/boot-frozen',
+        routerBase: '/app',
+        menu: [
+          { id: 'browse', label: 'Browse', to: '/app', libraryLinks: true },
+          { id: 'settings', label: 'Settings', to: '/app/settings' },
+        ],
+      },
+      // The reactive media layer's base — what the pages key through; the shell
+      // must use the SAME input (mirrors the createPhlixApp provides).
+      { mediaApiBase: computed(() => '/media') },
+    );
+    await flushPromises();
+
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).startsWith('/media') && isRoute(u, LIBRARIES_PATH)),
+    ).toBe(true);
+    expect(wrapper.findAll('.nav-link').map((l) => l.text())).toEqual(['Browse', 'Movies', 'Settings']);
+  });
+
+  it('refetches libraries against the newly selected server on a mid-session switch', async () => {
+    localStorage.setItem('access_token', 'tok');
+    const serverStore = useServerStore();
+    serverStore.setCurrent('A', 'Server A');
+    // Exactly what createPhlixApp provides on the hub: the relay-proxy base of
+    // the selected server, computed over useServerStore.
+    const mediaBase = computed(() => mediaApiBaseFor('hub', '/hub', serverStore.currentServerId));
+    const fetchMock = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (!isRoute(u, LIBRARIES_PATH)) return Promise.resolve(jsonResponse({}));
+      // Different datasets per proxied server — a stale nav renders the old one.
+      const libraries = u.startsWith('/hub/api/v1/servers/B/proxy')
+        ? [{ id: 'sh', name: 'Shows', type: 'series', display_order: 0 }]
+        : [{ id: 'mv', name: 'Movies', type: 'movie', display_order: 0 }];
+      return Promise.resolve(jsonResponse({ libraries }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    wrapper = await mountApp(
+      {
+        app: 'hub',
+        apiBase: '/hub',
+        routerBase: '/app',
+        menu: [{ id: 'browse', label: 'Browse', to: '/app', libraryLinks: true }],
+      },
+      { mediaApiBase: mediaBase },
+    );
+    await flushPromises();
+    expect(wrapper.findAll('.nav-link').map((l) => l.text())).toEqual(['Browse', 'Movies']);
+
+    // Pick a DIFFERENT server while staying logged in: `isLoggedIn &&
+    // needsLibraries` never flips, but the effective base does — the store's
+    // epoch watcher (S-ui-shell-06) resets the latch and the keyed watch
+    // re-enters load() against server B's proxy base.
+    serverStore.setCurrent('B', 'Server B');
+    await flushPromises();
+
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).startsWith('/hub/api/v1/servers/B/proxy') && isRoute(u, LIBRARIES_PATH)),
+    ).toBe(true);
+    const store = useLibrariesStore();
+    expect(store.loaded).toBe(true); // re-resolved for the new scope, not stale-cached
+    expect(store.items.map((l) => l.id)).toEqual(['sh']);
+    expect(wrapper.findAll('.nav-link').map((l) => l.text())).toEqual(['Browse', 'Shows']);
   });
 });
 

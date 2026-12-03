@@ -131,6 +131,7 @@ import { usePreconnect, resolveImageOrigin } from '../composables/usePreconnect'
 import { useResumeSync } from '../composables/useResumeSync';
 import { useResumeReporter } from '../composables/useResumeReporter';
 import { useMessages } from '../composables/useMessages';
+import { useMediaApiBase } from '../composables/useApiBase';
 import { safeHref } from '../utils/safeHref';
 import { shellBase, shellHome } from './shellPaths';
 import { commandPaletteChord } from '../utils/commandPaletteChord';
@@ -358,10 +359,21 @@ const needsLibraries = computed(() =>
             (item.children ?? []).some((child) => child.requiresLibraryType),
     ),
 );
+// The load keys on the RESOLVED EFFECTIVE MEDIA BASE (finding phlix-ui-shell-027),
+// not a boolean: a hub server switch leaves `isLoggedIn && needsLibraries` true,
+// so a boolean source never re-fires — and boot-freezing `config.apiBase` would
+// keep every fetch pointed at the OLD server's listing. `useMediaApiBase()` is the
+// same reactive input the media layer and the library-consuming pages key through,
+// so the shell now refetches whenever that base changes. The store's epoch watcher
+// (S-ui-shell-06) clears the loaded latch in the same flush: the store is
+// instantiated above this watch, so its reset() runs before this callback re-enters
+// load(). `null` marks "not ready" because the empty string is a legitimate
+// same-origin base.
+const mediaBase = useMediaApiBase();
 watch(
-    () => auth.isLoggedIn && needsLibraries.value,
-    (ready) => {
-        if (ready) void libraries.load(config?.apiBase ?? '');
+    () => (auth.isLoggedIn && needsLibraries.value ? mediaBase.value : null),
+    (base) => {
+        if (base !== null) void libraries.load(base);
     },
     { immediate: true },
 );

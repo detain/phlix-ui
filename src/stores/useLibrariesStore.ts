@@ -88,6 +88,12 @@ export const useLibrariesStore = defineStore('libraries', () => {
    * Called on server switch via the epoch watcher below, and exported for pages
    * that need an explicit reset; the next `load()` re-fetches. An in-flight
    * response is discarded by the identity guard in `load()`.
+   *
+   * Consumed by the shell's library-nav watch (finding phlix-ui-shell-027): that
+   * watch is keyed on the effective media base, so a server switch flips the
+   * epoch (this reset) AND re-fires the watch with the new base — the nav
+   * re-enters `load()` against the newly selected server in the same flush
+   * instead of keeping the old server's listing behind the loaded latch.
    */
   function reset(): void {
     loadSeq += 1; // invalidate any in-flight payload (token guard in load())
