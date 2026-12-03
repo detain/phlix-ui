@@ -378,6 +378,98 @@ describe('LiveTvPage — Guide', () => {
   });
 });
 
+/**
+ * phlix-ui-admin-017 — the guide read was unsequenced: toggling the day
+ * picker while an older window was still in flight let the superseded
+ * response land on top of the newer day (and a late rejection toasted over
+ * the healthy view). loadGuide now runs through a useSequencedFetch lane
+ * with the day window captured at entry — only the newest run may write
+ * programs/error state, toast, or release the spinner.
+ */
+describe('LiveTvPage — sequenced guide loads (admin-017)', () => {
+  const todayProgram = { ...programA, id: 'prog-today', title: 'Today Late Show' };
+  const tomorrowProgram = { ...programA, id: 'prog-tomorrow', title: 'Tomorrow Special' };
+
+  /**
+   * The first guide call (the Today window started by the section expand) is
+   * held pending; the second (the +1 Day click) resolves immediately, so by
+   * the time the held response lands it belongs to a superseded window.
+   */
+  function makeSequencedGuideClient() {
+    let landToday: ((value: unknown) => void) | undefined;
+    let rejectToday: ((error: unknown) => void) | undefined;
+    let guideCalls = 0;
+    const get = vi.fn((endpoint: string): Promise<unknown> => {
+      if (endpoint === '/api/v1/admin/livetv/tuners') return Promise.resolve({ tuners: [tunerA] });
+      if (endpoint === '/api/v1/admin/livetv/guide') {
+        guideCalls += 1;
+        if (guideCalls === 1) {
+          return new Promise((resolve, reject) => {
+            landToday = resolve;
+            rejectToday = reject;
+          });
+        }
+        return Promise.resolve({ programs: [tomorrowProgram] });
+      }
+      return Promise.reject(new Error(`unexpected GET ${endpoint}`));
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    return { client, landToday: () => landToday!, rejectToday: () => rejectToday! };
+  }
+
+  /** Expand the guide (held Today run) then click +1 Day (fresher run). */
+  async function raceGuideDays(w: VueWrapper): Promise<void> {
+    await expandSection(w, 'Guide / EPG');
+    const dayBtns = w.findAll('.admin-livetv__segmented .admin-livetv__seg-btn');
+    await dayBtns[1]!.trigger('click');
+    await flushPromises();
+  }
+
+  it('a superseded Today window cannot replace the newer day rows (admin-017)', async () => {
+    const { client, landToday } = makeSequencedGuideClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    await raceGuideDays(w);
+    expect(w.text()).toContain('Tomorrow Special');
+
+    // The Today read lands LATE — unsequenced it wrote its programmes over
+    // the +1 Day view the admin is now looking at.
+    landToday()({ programs: [todayProgram] });
+    await flushPromises();
+
+    expect(w.text(), 'newest day kept').toContain('Tomorrow Special');
+    expect(w.text(), 'stale window discarded').not.toContain('Today Late Show');
+    w.unmount();
+  });
+
+  it('a stale Today rejection must not toast or error-pane over the newer day (admin-017)', async () => {
+    const { client, rejectToday } = makeSequencedGuideClient();
+    const w = mountPage(client);
+    const toasts = useToastStore();
+    await flushPromises();
+
+    await raceGuideDays(w);
+
+    rejectToday()(new Error('late guide boom'));
+    await flushPromises();
+
+    expect(
+      toasts.toasts.some((t) => t.message === 'late guide boom'),
+      'stale rejection silenced',
+    ).toBe(false);
+    expect(w.text(), 'no error pane over the healthy view').not.toContain("Couldn’t load guide");
+    expect(w.text()).toContain('Tomorrow Special');
+    w.unmount();
+  });
+});
+
 describe('LiveTvPage — Recordings', () => {
   it('lazy-loads recordings on first expand and renders cards', async () => {
     const { client, get } = makeClient();

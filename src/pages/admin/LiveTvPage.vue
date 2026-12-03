@@ -30,6 +30,7 @@ import {
 } from '../../api/admin/liveTv';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -205,21 +206,40 @@ const GUIDE_DAYS = ['Today', '+1 Day', '+2 Days'];
 
 const programsError = ref<string | null>(null);
 
+/**
+ * phlix-ui-admin-017 — sequencing lane for the programme-guide read. The
+ * Today/+1/+2 day picker, the post-refresh refetch, and the error-pane Retry
+ * can each start a load while an older window is still in flight; a late
+ * arrival used to overwrite the newer day's programmes (and its rejection
+ * toasted over the healthy view). Only the newest run's continuation may
+ * write state, toast, or release the spinner.
+ */
+const guideFetch = useSequencedFetch();
+
 async function loadGuide(offset: number): Promise<void> {
   programsLoading.value = true;
   programsError.value = null;
-  try {
-    const now = Math.floor(Date.now() / 1000);
-    const from = now + offset * 86400;
-    const to = from + 86400;
-    programs.value = await api.listGuide({ from, to });
-    programsLoaded.value = true;
-  } catch (e) {
-    programsError.value = errMessage(e, 'Failed to load guide.');
-    toasts.error(programsError.value);
-  } finally {
-    programsLoading.value = false;
-  }
+
+  // Snapshot the day window at entry: the request belongs to the offset it
+  // was started for, not to whichever day is selected when it lands
+  // (admin-017 identity-snapshot discipline).
+  const now = Math.floor(Date.now() / 1000);
+  const from = now + offset * 86400;
+  const to = from + 86400;
+
+  await guideFetch.run(() => api.listGuide({ from, to }), {
+    apply: (list) => {
+      programs.value = list;
+      programsLoaded.value = true;
+    },
+    fail: (e) => {
+      programsError.value = errMessage(e, 'Failed to load guide.');
+      toasts.error(programsError.value);
+    },
+    settle: () => {
+      programsLoading.value = false;
+    },
+  });
 }
 
 function selectGuideDay(offset: number): void {
