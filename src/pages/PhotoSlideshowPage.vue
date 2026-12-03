@@ -31,6 +31,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { isTypingTarget } from '../components/player/shortcuts';
 import { layerFocusDepth } from '../components/ui/useFocusTrap';
+import { computeStripWindow, STRIP_WINDOW_RADIUS } from '../components/virtual-grid';
 
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
@@ -102,6 +103,32 @@ const hasNext = computed(() => currentIndex.value < slides.value.length - 1);
 const progress = computed(() => {
     if (slides.value.length === 0) return 0;
     return ((currentIndex.value + 1) / slides.value.length) * 100;
+});
+
+/**
+ * S-ui-pages-30 / phlix-ui-pages-007 — the thumbnail strip renders a bounded
+ * sliding window, not the whole show. The old plain `v-for="(slide, idx) in
+ * slides"` mounted one button+img per photo in the library (server ceiling:
+ * 10,000) and Vue re-diffed all of them on every 5-second auto-advance — the
+ * render storm this cures on TV/Raspberry-class clients. The window is the
+ * shared virtual-grid pure math (`computeStripWindow`, ±STRIP_WINDOW_RADIUS,
+ * fixed size, flush at the head/tail); the `slides` array itself stays whole,
+ * so position-keeping refetch, prev/next clamping and the counter are
+ * untouched. Each entry carries its ABSOLUTE index — aria labels, the active
+ * marker and `goToSlide` all keep speaking global slide numbers.
+ */
+const stripEntries = computed(() => {
+    const { startIndex, endIndex } = computeStripWindow({
+        index: currentIndex.value,
+        itemCount: slides.value.length,
+        radius: STRIP_WINDOW_RADIUS,
+    });
+    const entries: { slide: SlideshowItem; index: number }[] = [];
+    for (let i = startIndex; i < endIndex; i++) {
+        const slide = slides.value[i];
+        if (slide) entries.push({ slide, index: i });
+    }
+    return entries;
 });
 
 async function loadSlideshow(): Promise<void> {
@@ -482,21 +509,25 @@ watch([libraryId, albumId], () => {
                     </Button>
                 </div>
 
-                <!-- Thumbnail strip — real buttons: every slide is reachable by
-                     Tab and activatable by Enter/Space, each named for SRs. -->
+                <!-- Thumbnail strip — real buttons: every VISIBLE slide is
+                     reachable by Tab and activatable by Enter/Space, each named
+                     for SRs. Windowed (S-ui-pages-30): only the slides around
+                     the current index are mounted; the counter/progress and
+                     prev/next carry the user past the window edge, and the
+                     window slides with the index. -->
                 <div class="thumbnail-strip" role="group" aria-label="Slides">
                     <button
-                        v-for="(slide, idx) in slides"
-                        :key="slide.id"
+                        v-for="thumb in stripEntries"
+                        :key="thumb.slide.id"
                         type="button"
                         class="thumbnail"
-                        :class="{ active: idx === currentIndex }"
-                        :aria-label="slide.caption ? `Photo ${idx + 1}: ${slide.caption}` : `Photo ${idx + 1}`"
-                        :aria-current="idx === currentIndex ? 'true' : undefined"
-                        @click.stop="goToSlide(idx)"
+                        :class="{ active: thumb.index === currentIndex }"
+                        :aria-label="thumb.slide.caption ? `Photo ${thumb.index + 1}: ${thumb.slide.caption}` : `Photo ${thumb.index + 1}`"
+                        :aria-current="thumb.index === currentIndex ? 'true' : undefined"
+                        @click.stop="goToSlide(thumb.index)"
                     >
                         <img
-                            :src="imgSrc(slide.thumbnail_url)"
+                            :src="imgSrc(thumb.slide.thumbnail_url)"
                             :alt="''"
                             loading="lazy"
                         />

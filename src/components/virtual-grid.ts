@@ -1,5 +1,6 @@
 /**
- * virtual-grid (R2.2) — pure windowing math for `MediaGrid.vue`.
+ * virtual-grid (R2.2) — pure windowing math for `MediaGrid.vue` (and, since
+ * S-ui-pages-30, the `PhotoSlideshowPage` thumbnail strip).
  *
  * These helpers contain no DOM access so they can be unit-tested directly
  * (jsdom has no layout, so the component gates measurement and delegates the
@@ -595,4 +596,74 @@ export function computeWindow(input: WindowInput): WindowResult {
     padTop: startRow * rowHeight,
     totalHeight,
   };
+}
+
+/**
+ * Radius (items on each side of the active index) of the sliding strip window
+ * {@link computeStripWindow} produces — `STRIP_WINDOW_RADIUS` kept as an
+ * exported constant so the consumer (PhotoSlideshowPage) and its test pins
+ * quote one number, the same way the grid geometry constants are consumed.
+ *
+ * 30 per side is the sizing the finding (phlix-ui-pages-007) proposed: at the
+ * strip's 60px + gap thumbnails a window of 61 covers a 1080p screen's worth
+ * of reachable-by-eye neighbours while bounding the mounted DOM at ≤ 61
+ * button+img nodes no matter how many slides the show carries (server ceiling:
+ * 10,000).
+ */
+export const STRIP_WINDOW_RADIUS = 30;
+
+export interface StripWindowInput {
+  /** Active item index (non-finite / out-of-range input clamps into the set). */
+  index: number;
+  /** Total item count. */
+  itemCount: number;
+  /** Items kept rendered on each side of the active index. */
+  radius: number;
+}
+
+export interface StripWindowResult {
+  /** First rendered item index (inclusive). */
+  startIndex: number;
+  /** Last rendered item index (exclusive). */
+  endIndex: number;
+}
+
+/**
+ * Bounded window over a 1-D list centered on the active index (S-ui-pages-30 /
+ * phlix-ui-pages-007).
+ *
+ * The strip counterpart to {@link computeWindow}: that one windows a vertical
+ * pixel-scrolled grid (its input is a `scrollTop`); a slideshow thumbnail strip
+ * is driven by the active INDEX, not a scroll offset, and jsdom gives it no
+ * measurable geometry at all. So this stays a second, simpler pure helper on
+ * the same single-source rule — the component renders what this returns and
+ * nothing else.
+ *
+ * The window is a FIXED size `min(itemCount, 2 * radius + 1)`: centered on the
+ * active index whenever it fits, flush to the head or tail at the edges (it
+ * never shifts mid-strip just because the set ends), and equals the whole set
+ * when the set is smaller than the window. Slides with `index`, so the DOM
+ * never grows with the collection.
+ *
+ * Degenerate inputs are clamped, never thrown: `itemCount <= 0` yields the
+ * empty window; `index` NaN / negative / past the end clamps into range (the
+ * page can transiently hold an index from a shrinking refetched set — a
+ * runaway window past the tail would render empty thumbnails and orphan the
+ * active slide); a NaN / negative `radius` clamps to 0, which yields the
+ * honest one-item window on the active index.
+ */
+export function computeStripWindow(input: StripWindowInput): StripWindowResult {
+  const { index, itemCount, radius } = input;
+  const count = Number.isFinite(itemCount) ? Math.trunc(itemCount) : 0;
+  if (count <= 0) return { startIndex: 0, endIndex: 0 };
+
+  const rawIndex = Number.isFinite(index) ? Math.trunc(index) : 0;
+  const center = Math.min(Math.max(0, rawIndex), count - 1);
+  const half = Number.isFinite(radius) ? Math.max(0, Math.trunc(radius)) : 0;
+  const size = Math.min(count, 2 * half + 1);
+
+  let startIndex = center - half;
+  if (startIndex < 0) startIndex = 0;
+  if (startIndex > count - size) startIndex = count - size;
+  return { startIndex, endIndex: startIndex + size };
 }

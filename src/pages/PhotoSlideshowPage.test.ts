@@ -11,6 +11,7 @@ import { nextTick } from 'vue';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import PhotoSlideshowPage from './PhotoSlideshowPage.vue';
 import { isRoute } from '../test/route-match';
+import { computeStripWindow, STRIP_WINDOW_RADIUS } from '../components/virtual-grid';
 
 /**
  * The exact slideshow route `photoApi.getSlideshow` builds (`api/photos.ts:102`).
@@ -701,5 +702,146 @@ describe('PhotoSlideshowPage — hidden-tab pause + per-slide refetch latch [S-u
     expect(fetchFn).toHaveBeenCalledTimes(3); // exactly one more refetch, not a storm
     expect(w.find('.slide-image').exists()).toBe(true); // it landed silent, position kept
     w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-30 / phlix-ui-pages-007 — bounded thumbnail strip window.
+ *
+ * The pre-fix template was a plain `v-for="(slide, idx) in slides"`: one
+ * button+img mounted per photo in the library (server ceiling: 10,000), all of
+ * them re-diffed on every 5-second auto-advance. These pins hold the cure:
+ * the mounted count is bounded by the window no matter the fixture size, the
+ * window slides with the current index, and it stays flush at the edges so the
+ * active thumbnail is always inside the mounted set. RED at anchor: every
+ * ≤-window bound below blows up against the old all-slides render.
+ */
+describe('PhotoSlideshowPage — windowed thumbnail strip [S-ui-pages-30]', () => {
+  const WINDOW_MAX = 2 * STRIP_WINDOW_RADIUS + 1; // 61 mounted nodes at most
+
+  function manySlides(n: number): SlideshowItem[] {
+    return Array.from({ length: n }, (_, i) => slide(`p${i}`));
+  }
+
+  function mountedThumbs(w: VueWrapper) {
+    return w.findAll('.thumbnail');
+  }
+
+  it('mounts a bounded window of thumbnails, not one per photo (1,000-slide show)', async () => {
+    stubFetch({ slides: manySlides(1000) });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    expect(w.find('.slide-counter').text()).toContain('1 / 1000');
+    const thumbs = mountedThumbs(w);
+    expect(thumbs.length).toBeGreaterThan(0);
+    expect(thumbs.length).toBeLessThanOrEqual(WINDOW_MAX);
+    // Index 0: the window sits flush at the head.
+    expect(thumbs[0].attributes('aria-label')).toBe('Photo 1: Caption p0');
+    expect(thumbs[thumbs.length - 1].attributes('aria-label')).toBe(
+      `Photo ${WINDOW_MAX}: Caption p${WINDOW_MAX - 1}`,
+    );
+    w.unmount();
+  });
+
+  it('the window slides with the current index (no stale head-only strip)', async () => {
+    stubFetch({ slides: manySlides(1000) });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    // Click the window's last mounted thumb (absolute index 60): centering
+    // pushes the start to 30, so photo 1 unmounts, the head label shifts, and
+    // the active thumb stays in the set — the strip tracks the show.
+    const before = mountedThumbs(w);
+    await before[before.length - 1].trigger('click');
+    await flushPromises();
+
+    expect(w.find('.slide-counter').text()).toContain('61 / 1000');
+    const thumbs = mountedThumbs(w);
+    expect(thumbs.length).toBeLessThanOrEqual(WINDOW_MAX);
+    expect(thumbs[0].attributes('aria-label')).toBe('Photo 31: Caption p30');
+    const active = thumbs.find((t) => t.attributes('aria-current') === 'true');
+    expect(active?.attributes('aria-label')).toBe('Photo 61: Caption p60');
+    w.unmount();
+  });
+
+  it('stays flush at the tail: the last photo is reachable and mounted', async () => {
+    stubFetch({ slides: manySlides(100) }); // window size 61 < 100
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    // Walk right by clicking the window's last thumb each time (60 → 90 → 99):
+    // the start clamps at count-size (39), so the tail is flush and every
+    // landing is mounted — reaching photo 100 never needs DOM the page will
+    // not render.
+    for (let hop = 0; hop < 3; hop++) {
+      const thumbs = mountedThumbs(w);
+      await thumbs[thumbs.length - 1].trigger('click');
+      await flushPromises();
+    }
+
+    expect(w.find('.slide-counter').text()).toContain('100 / 100');
+    const thumbs = mountedThumbs(w);
+    expect(thumbs.length).toBeLessThanOrEqual(WINDOW_MAX);
+    expect(thumbs[thumbs.length - 1].attributes('aria-current')).toBe('true');
+    expect(thumbs[thumbs.length - 1].attributes('aria-label')).toBe('Photo 100: Caption p99');
+    expect(thumbs[0].attributes('aria-label')).toBe('Photo 40: Caption p39');
+    w.unmount();
+  });
+});
+
+/**
+ * Pure-math pins for {@link computeStripWindow} — the same division the grid
+ * tests draw: the mounted-wiring proofs live in the describe above, these lock
+ * the arithmetic (centering, edge flushness, degenerate-input clamping) that
+ * the component delegates.
+ */
+describe('computeStripWindow — pure math [S-ui-pages-30]', () => {
+  it('centers on the index and sits flush at the head and the tail', () => {
+    expect(computeStripWindow({ index: 0, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 0,
+      endIndex: 61,
+    });
+    expect(computeStripWindow({ index: 500, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 470,
+      endIndex: 531,
+    });
+    expect(computeStripWindow({ index: 999, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 939,
+      endIndex: 1000,
+    });
+  });
+
+  it('a set smaller than the window renders whole; an empty set renders none', () => {
+    expect(computeStripWindow({ index: 1, itemCount: 3, radius: 30 })).toEqual({
+      startIndex: 0,
+      endIndex: 3,
+    });
+    expect(computeStripWindow({ index: 0, itemCount: 0, radius: 30 })).toEqual({
+      startIndex: 0,
+      endIndex: 0,
+    });
+  });
+
+  it('out-of-range / non-finite index clamps into the set (never a runaway window)', () => {
+    expect(computeStripWindow({ index: 4000, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 939,
+      endIndex: 1000,
+    });
+    expect(computeStripWindow({ index: -5, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 0,
+      endIndex: 61,
+    });
+    expect(computeStripWindow({ index: NaN, itemCount: 1000, radius: 30 })).toEqual({
+      startIndex: 0,
+      endIndex: 61,
+    });
+  });
+
+  it('radius 0 yields the honest one-item window on the active index', () => {
+    expect(computeStripWindow({ index: 7, itemCount: 1000, radius: 0 })).toEqual({
+      startIndex: 7,
+      endIndex: 8,
+    });
   });
 });
