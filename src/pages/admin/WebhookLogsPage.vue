@@ -28,6 +28,7 @@ import {
 } from '../../api/admin/webhooks';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -73,6 +74,15 @@ const perPage = ref(50);
 const loading = ref(true);
 const error = ref<string | null>(null);
 
+/**
+ * phlix-ui-admin-017 — sequencing lane for the delivery-log read. The filter
+ * watcher and the pager can start a new load while an older one is in flight;
+ * the server echoes `page` back on every response, so a late reply used to
+ * yank the pagination control (and the table) back to a superseded view.
+ * Only the newest run's continuation may touch state now.
+ */
+const logsFetch = useSequencedFetch();
+
 // ── Filters ───────────────────────────────────────────────────────────────────
 const selectedWebhookId = ref<string>('');
 const selectedStatus = ref<WebhookDeliveryStatus | ''>('');
@@ -89,6 +99,9 @@ async function loadLogs(): Promise<void> {
   loading.value = true;
   error.value = null;
 
+  // Snapshot the query at entry: the continuation is judged against the
+  // request it belongs to, not against filters that may have moved on
+  // (admin-017 identity-snapshot discipline).
   const filter: WebhookLogsFilter = {
     page: page.value,
     per_page: perPage.value,
@@ -97,19 +110,22 @@ async function loadLogs(): Promise<void> {
   if (selectedWebhookId.value) filter.webhook_id = selectedWebhookId.value;
   if (selectedStatus.value) filter.status = selectedStatus.value as WebhookDeliveryStatus;
 
-  try {
-    const result = await api.list(filter);
-    logs.value = result.logs;
-    total.value = result.total;
-    page.value = result.page;
-    perPage.value = result.per_page;
-  } catch (e) {
-    error.value = errMessage(e, 'Failed to load webhook logs.');
-    toasts.error(error.value);
-    logs.value = [];
-  } finally {
-    loading.value = false;
-  }
+  await logsFetch.run(() => api.list(filter), {
+    apply: (result) => {
+      logs.value = result.logs;
+      total.value = result.total;
+      page.value = result.page;
+      perPage.value = result.per_page;
+    },
+    fail: (e) => {
+      error.value = errMessage(e, 'Failed to load webhook logs.');
+      toasts.error(error.value);
+      logs.value = [];
+    },
+    settle: () => {
+      loading.value = false;
+    },
+  });
 }
 
 function onFilterChange(): void {

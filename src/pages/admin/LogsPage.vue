@@ -16,6 +16,7 @@ import { AdminLogsApi, ALL_LOGS, type LogFile } from '../../api/admin/logs';
 import { useToastStore } from '../../stores/useToastStore';
 import { plural } from '../../utils/plural';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Select from '../../components/ui/Select.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -407,6 +408,18 @@ const contentError = ref<string | null>(null);
 const preEl = ref<HTMLElement | null>(null);
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * phlix-ui-admin-017 — sequencing lanes for the two request streams.
+ * The list and the tail are different endpoints on different cadences, so
+ * each gets its own generation lane (a fresh list read must never cancel an
+ * in-flight tail and vice versa). Without sequencing, flipping the selected
+ * file while a tail was in flight let the older file's response — or its
+ * rejection — land on the newer view: stale lines under a fresh heading, a
+ * stale error toast, the spinner released by the wrong run.
+ */
+const listFetch = useSequencedFetch();
+const tailFetch = useSequencedFetch();
+
 const fileOptions = computed<SelectOptionInput[]>(() => {
   if (files.value.length === 0) return [{ value: '', label: '(no log files)' }];
   return [
@@ -501,27 +514,32 @@ const lineOptions = computed<SelectOptionInput[]>(() => LINE_OPTIONS.map((n) => 
 async function loadList(): Promise<void> {
   listLoading.value = true;
   listError.value = null;
-  try {
-    const list = await api.list();
-    files.value = list;
-    if (list.length > 0 && selected.value === '') selected.value = ALL_LOGS;
-    // ui-admin-039: after a server log rotation the selected file can vanish
-    // from the list while the dropdown still points at it and the pane keeps
-    // a stale tail. Prune a stale selection back to the combined view (the
-    // selection watcher then re-tails so the pane stays truthful).
-    if (
-      selected.value !== '' &&
-      selected.value !== ALL_LOGS &&
-      !list.some((f) => f.name === selected.value)
-    ) {
-      selected.value = ALL_LOGS;
-    }
-  } catch (e) {
-    listError.value = errMessage(e, 'Failed to list logs.');
-    toasts.error(listError.value);
-  } finally {
-    listLoading.value = false;
-  }
+  // admin-017: only the newest list read may replace `files` / prune the
+  // selection; a superseded response discards its whole continuation.
+  await listFetch.run(() => api.list(), {
+    apply: (list) => {
+      files.value = list;
+      if (list.length > 0 && selected.value === '') selected.value = ALL_LOGS;
+      // ui-admin-039: after a server log rotation the selected file can vanish
+      // from the list while the dropdown still points at it and the pane keeps
+      // a stale tail. Prune a stale selection back to the combined view (the
+      // selection watcher then re-tails so the pane stays truthful).
+      if (
+        selected.value !== '' &&
+        selected.value !== ALL_LOGS &&
+        !list.some((f) => f.name === selected.value)
+      ) {
+        selected.value = ALL_LOGS;
+      }
+    },
+    fail: (e) => {
+      listError.value = errMessage(e, 'Failed to list logs.');
+      toasts.error(listError.value);
+    },
+    settle: () => {
+      listLoading.value = false;
+    },
+  });
 }
 
 /** CU-116: timestamp label of the most recent failed read (null = healthy). */
@@ -544,43 +562,58 @@ const updateNote = ref('');
  *     lines new since the previous read) through the small status element —
  *     the blanket `aria-live` on the <pre> used to re-announce every visible
  *     byte on every tick (webux #12).
+ *
+ * phlix-ui-admin-017 adds the sequencing lane: the tail request is captured
+ * for one (file, lineCount) view at entry, and only the newest run may write
+ * lines/toast/release the spinner. Flipping files mid-flight no longer lets
+ * the older file's tail — or its failure — render under the newer selection.
  */
 async function refresh(manual = false): Promise<void> {
   const file = selected.value;
   if (file === '') return;
+  const count = lineCount.value;
   loading.value = true;
-  try {
-    const res = file === ALL_LOGS ? await api.tailAll(lineCount.value) : await api.tail(file, lineCount.value);
-    const prev = new Set(lines.value);
-    let arrived = 0;
-    for (const l of res.lines) if (!prev.has(l)) arrived++;
-    lines.value = res.lines;
-    truncated.value = res.truncated;
-    contentError.value = null;
-    pollFailedAt.value = null;
-    failureStreak = 0;
-    // The FIRST fill of an empty pane is not an arrival — there is nothing to
-    // have missed. Only re-reads over existing content announce a delta.
-    updateNote.value = arrived > 0 && prev.size > 0
-      ? `${arrived} new ${plural(arrived, { one: 'line', other: 'lines' })}`
-      : '';
-    void nextTick(() => {
-      if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
-    });
-  } catch (e) {
-    const msg = errMessage(e, 'Failed to read log.');
-    if (lines.value.length === 0) {
-      // Nothing to preserve — the pane-level error state is the honest view.
-      contentError.value = msg;
-    }
-    pollFailedAt.value = new Date().toLocaleTimeString();
-    if (manual || failureStreak === 0) {
-      toasts.error(msg);
-    }
-    failureStreak++;
-  } finally {
-    loading.value = false;
-  }
+  await tailFetch.run(
+    // Both tail shapes carry lines+truncated; the pane only consumes those, so
+    // the lane is typed on the structural join instead of the file/tail union.
+    async (): Promise<{ lines: string[]; truncated: boolean }> =>
+      file === ALL_LOGS ? api.tailAll(count) : api.tail(file, count),
+    {
+      apply: (res) => {
+        const prev = new Set(lines.value);
+        let arrived = 0;
+        for (const l of res.lines) if (!prev.has(l)) arrived++;
+        lines.value = res.lines;
+        truncated.value = res.truncated;
+        contentError.value = null;
+        pollFailedAt.value = null;
+        failureStreak = 0;
+        // The FIRST fill of an empty pane is not an arrival — there is nothing to
+        // have missed. Only re-reads over existing content announce a delta.
+        updateNote.value = arrived > 0 && prev.size > 0
+          ? `${arrived} new ${plural(arrived, { one: 'line', other: 'lines' })}`
+          : '';
+        void nextTick(() => {
+          if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
+        });
+      },
+      fail: (e) => {
+        const msg = errMessage(e, 'Failed to read log.');
+        if (lines.value.length === 0) {
+          // Nothing to preserve — the pane-level error state is the honest view.
+          contentError.value = msg;
+        }
+        pollFailedAt.value = new Date().toLocaleTimeString();
+        if (manual || failureStreak === 0) {
+          toasts.error(msg);
+        }
+        failureStreak++;
+      },
+      settle: () => {
+        loading.value = false;
+      },
+    },
+  );
 }
 
 

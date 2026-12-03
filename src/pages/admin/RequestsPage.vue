@@ -25,6 +25,7 @@ import { ref, onMounted } from 'vue';
 import { api, ApiClient } from '../../api/client';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
@@ -72,6 +73,15 @@ const activeTab = ref<'pending' | 'available'>('pending');
 const processingIds = ref(new Set<string>());
 const tablistEl = ref<HTMLElement | null>(null);
 
+/**
+ * phlix-ui-admin-017 — sequencing lane for the queue read. Clicking through
+ * the status tabs fires one GET per tab; without sequencing, an older tab's
+ * response that lands last replaces the list, so the Pending rows render
+ * under the Available heading (and its rejection toasts under the newer
+ * tab). Only the newest run's continuation touches state now.
+ */
+const requestsFetch = useSequencedFetch();
+
 /** The request awaiting a deny decision (null = modal closed) and its draft reason. */
 const denying = ref<AdminRequest | null>(null);
 const denyReason = ref('');
@@ -99,18 +109,25 @@ function mapRow(r: Record<string, unknown>): AdminRequest {
 async function loadRequests(tab: string): Promise<void> {
   loading.value = true;
   error.value = null;
-  try {
-    const data = await http.get<{ requests: Record<string, unknown>[]; count: number }>(
-      '/api/v1/admin/requests',
-      { status: tab },
-    );
-    requests.value = (data.requests || []).map(mapRow);
-  } catch (e) {
-    error.value = errMessage(e, 'Failed to load requests.');
-    toasts.error(error.value);
-  } finally {
-    loading.value = false;
-  }
+  await requestsFetch.run(
+    () =>
+      http.get<{ requests: Record<string, unknown>[]; count: number }>(
+        '/api/v1/admin/requests',
+        { status: tab },
+      ),
+    {
+      apply: (data) => {
+        requests.value = (data.requests || []).map(mapRow);
+      },
+      fail: (e) => {
+        error.value = errMessage(e, 'Failed to load requests.');
+        toasts.error(error.value);
+      },
+      settle: () => {
+        loading.value = false;
+      },
+    },
+  );
 }
 
 async function approveRequest(id: string): Promise<void> {

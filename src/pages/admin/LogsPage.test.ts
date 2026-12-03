@@ -533,3 +533,99 @@ describe('Admin LogsPage — background-poll discipline (CU-116)', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-017 — the tail read was unsequenced: flipping the selected file
+ * while the previous file's tail was still in flight let the OLD file's response
+ * land on top of the newer selection's pane (and its failure could toast, stamp
+ * the poll-error note, and release the spinner that belonged to the newer run).
+ * refresh() now runs the tail through a useSequencedFetch lane: the (file,
+ * lineCount) pair is captured at entry and only the newest run may write state.
+ */
+describe('Admin LogsPage — sequenced tails (admin-017)', () => {
+  /**
+   * The FIRST app.log tail is held pending (the admin flips to it and away
+   * again before it returns); err.log's tail resolves immediately, so the held
+   * run is guaranteed to be the older one by the time it lands.
+   */
+  function makeSequencedClient() {
+    let settleApp: ((value: unknown) => void) | undefined;
+    let failApp: ((error: unknown) => void) | undefined;
+    let heldOnce = false;
+    const get = vi.fn((endpoint: string, params?: Record<string, string>): Promise<unknown> => {
+      if (endpoint === '/api/v1/admin/logs') {
+        return Promise.resolve({
+          files: [
+            { name: 'app.log', size: 1, modified_at: 't' },
+            { name: 'err.log', size: 2, modified_at: 't' },
+          ],
+        });
+      }
+      if (endpoint === '/api/v1/admin/logs/tail-all') {
+        return Promise.resolve({ files: ['app.log', 'err.log'], lines: ['merged line'], truncated: false });
+      }
+      if (endpoint === '/api/v1/admin/logs/tail') {
+        if (params?.file === 'app.log' && !heldOnce) {
+          heldOnce = true;
+          return new Promise((resolve, reject) => {
+            settleApp = resolve;
+            failApp = reject;
+          });
+        }
+        return Promise.resolve({
+          file: params?.file,
+          lines: [`tail of ${params?.file} @ ${params?.lines}`],
+          truncated: false,
+        });
+      }
+      return Promise.reject(new Error(`unexpected ${endpoint}`));
+    });
+    const client = { get } as unknown as ApiClient;
+    return { client, landApp: () => settleApp!, rejectApp: () => failApp! };
+  }
+
+  it('an older file tail cannot overwrite the newer file pane (admin-017)', async () => {
+    const { client, landApp } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    // Flip to app.log (held) … then to err.log (immediate, so it lands first).
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'app.log');
+    await flushPromises();
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'err.log');
+    await flushPromises();
+    expect(w.find('[data-testid="logs-output"]').text()).toContain('tail of err.log');
+
+    // … then the app.log tail resolves LATE. It is stale and must not land.
+    landApp()({ file: 'app.log', lines: ['LATE app.log tail'], truncated: false });
+    await flushPromises();
+
+    const output = w.find('[data-testid="logs-output"]').text();
+    expect(output).toContain('tail of err.log');
+    expect(output, 'stale app.log tail discarded').not.toContain('LATE app.log tail');
+    w.unmount();
+  });
+
+  it('a stale tail failure must not toast, stamp the poll note, or error the pane (admin-017)', async () => {
+    const { client, rejectApp } = makeSequencedClient();
+    const w = mountPage(client);
+    const toasts = useToastStore();
+    await flushPromises();
+
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'app.log');
+    await flushPromises();
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'err.log');
+    await flushPromises();
+
+    rejectApp()(new Error('late tail boom'));
+    await flushPromises();
+
+    expect(
+      toasts.toasts.some((t) => t.message === 'late tail boom'),
+      'stale failure silenced',
+    ).toBe(false);
+    expect(w.find('.admin-logs__poll-error').exists(), 'no stale poll-error stamp').toBe(false);
+    expect(w.find('[data-testid="logs-output"]').text()).toContain('tail of err.log');
+    w.unmount();
+  });
+});

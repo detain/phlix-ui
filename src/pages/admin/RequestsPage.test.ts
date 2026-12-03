@@ -306,3 +306,82 @@ describe('admin/RequestsPage — deny with reason (in-app modal, phlix-ui-admin-
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-017 — the tab query was unsequenced: clicking Available and
+ * straight back to Pending while the Available list was still in flight let the
+ * older response replace the rows under the Pending heading (and its rejection
+ * could toast the error pane over a healthy list). loadRequests now runs the
+ * status query through a useSequencedFetch lane; only the newest tab read lands.
+ */
+describe('admin/RequestsPage — sequenced tabs (admin-017)', () => {
+  const lateRow = { ...pendingRow, id: 'av-1', title: 'Late Availability', status: 'available' };
+
+  /**
+   * The FIRST available query is held pending (the admin flips tabs before it
+   * returns); pending queries always resolve immediately.
+   */
+  function makeSequencedClient() {
+    let settleAvailable: ((value: unknown) => void) | undefined;
+    let failAvailable: ((error: unknown) => void) | undefined;
+    let heldOnce = false;
+    const get = vi.fn((_url: string, params?: Record<string, string>): Promise<unknown> => {
+      if (params?.status === 'available' && !heldOnce) {
+        heldOnce = true;
+        return new Promise((resolve, reject) => {
+          settleAvailable = resolve;
+          failAvailable = reject;
+        });
+      }
+      return Promise.resolve({ requests: [pendingRow], count: 1 });
+    });
+    const client = { get, post: vi.fn() } as unknown as ApiClient;
+    return { client, landAvailable: () => settleAvailable!, rejectAvailable: () => failAvailable! };
+  }
+
+  /** Flip to Available (held) then straight back to Pending (fresher run). */
+  async function raceTabs(w: VueWrapper): Promise<void> {
+    const tabs = w.findAll('[role="tab"]');
+    await tabs[1]!.trigger('click'); // Available — its list is held
+    await flushPromises();
+    await tabs[0]!.trigger('click'); // Pending — resolves immediately
+    await flushPromises();
+  }
+
+  it('a stale Available list cannot replace the Pending rows (admin-017)', async () => {
+    const { client, landAvailable } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    await raceTabs(w);
+    expect(w.text()).toContain('Fight Club');
+
+    // The Available query lands LATE — it must not overwrite Pending's view.
+    landAvailable()({ requests: [lateRow], count: 1 });
+    await flushPromises();
+
+    expect(w.text(), 'newest tab view kept').toContain('Fight Club');
+    expect(w.text(), 'stale list discarded').not.toContain('Late Availability');
+    w.unmount();
+  });
+
+  it('a stale Available rejection must not toast nor error-state under Pending (admin-017)', async () => {
+    const { client, rejectAvailable } = makeSequencedClient();
+    const w = mountPage(client);
+    const toasts = useToastStore();
+    await flushPromises();
+
+    await raceTabs(w);
+
+    rejectAvailable()(new Error('late queue boom'));
+    await flushPromises();
+
+    expect(
+      toasts.toasts.some((t) => t.message === 'late queue boom'),
+      'stale rejection silenced',
+    ).toBe(false);
+    expect(w.text(), 'no error pane under healthy rows').not.toContain("Couldn’t load requests");
+    expect(w.text()).toContain('Fight Club');
+    w.unmount();
+  });
+});

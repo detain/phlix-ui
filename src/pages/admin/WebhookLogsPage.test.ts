@@ -987,3 +987,107 @@ describe('WebhookLogsPage — the `apiBase` injection seam', () => {
     expect(urls.some((u) => u.startsWith('undefined'))).toBe(false);
   });
 });
+
+/**
+ * phlix-ui-admin-017 — the webhook-logs read was unsequenced AND echoed the
+ * server's page/total straight back into the pagination control: firing the
+ * status filter and then the webhook filter in quick succession let the older
+ * read land on top of the newer one, replacing its rows and yanking the page
+ * state under the admin. loadLogs now runs through a useSequencedFetch lane
+ * with the filter snapshot taken at entry: only the newest query may write
+ * logs/total/page/perPage (or toast).
+ */
+describe('WebhookLogsPage — sequenced loads (admin-017)', () => {
+  const baseRow = log({ id: 'log-base', webhook_name: 'Base-Hook' });
+  const statusRow = log({ id: 'log-status', webhook_name: 'Status-Hook' });
+  const freshRow = log({ id: 'log-fresh', webhook_name: 'Webhook-Hook' });
+
+  /**
+   * The FIRST status=success read (no webhook_id yet) is held pending while the
+   * admin also narrows by webhook; the webhook-filtered query resolves
+   * immediately, so by the time the held response lands it is stale.
+   */
+  function makeSequencedClient() {
+    let settleStatus: ((value: unknown) => void) | undefined;
+    let failStatus: ((error: unknown) => void) | undefined;
+    let heldOnce = false;
+    const get = vi.fn((url: string): Promise<unknown> => {
+      if (url.startsWith('/api/v1/admin/webhooks/logs')) {
+        if (url.includes('webhook_id=wh-1')) {
+          return Promise.resolve({ logs: [freshRow], total: 1, page: 1, per_page: 50 });
+        }
+        if (url.includes('status=success')) {
+          if (!heldOnce) {
+            heldOnce = true;
+            return new Promise((resolve, reject) => {
+              settleStatus = resolve;
+              failStatus = reject;
+            });
+          }
+          return Promise.resolve({ logs: [statusRow], total: 100, page: 1, per_page: 50 });
+        }
+        return Promise.resolve({ logs: [baseRow], total: 100, page: 1, per_page: 50 });
+      }
+      if (url.startsWith('/api/v1/admin/webhooks')) return Promise.resolve({ webhooks: [] });
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    return { client, landStatus: () => settleStatus!, rejectStatus: () => failStatus! };
+  }
+
+  /** Set status=success (held run) then narrow by webhook (fresher run). */
+  async function raceFilters(w: VueWrapper): Promise<void> {
+    const selects = w.findAllComponents(Select);
+    selects[1]!.vm.$emit('update:modelValue', 'success'); // watcher → held load
+    await flushPromises();
+    selects[0]!.vm.$emit('update:modelValue', 'wh-1'); // watcher → fresh load
+    await flushPromises();
+  }
+
+  it('a superseded status read cannot replace the newer webhook-filtered rows (admin-017)', async () => {
+    const { client, landStatus } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('Base-Hook'); // mount read landed
+
+    await raceFilters(w);
+    expect(w.text()).toContain('Webhook-Hook');
+    expect(w.find('.admin-webhook-logs__pagination-info').text()).toBe('Page 1 of 1');
+
+    // The status read lands LATE — with the un-echoed fix absent it would have
+    // written its rows back and yanked total (and page.value) under the newer view.
+    landStatus()({ logs: [statusRow], total: 100, page: 1, per_page: 50 });
+    await flushPromises();
+
+    expect(w.text(), 'newest rows kept').toContain('Webhook-Hook');
+    expect(w.text(), 'stale rows discarded').not.toContain('Status-Hook');
+    expect(w.find('.admin-webhook-logs__pagination-info').text(), 'stale total rejected').toBe('Page 1 of 1');
+    w.unmount();
+  });
+
+  it('a stale status rejection must not toast, error-state, or blank the newest rows (admin-017)', async () => {
+    const { client, rejectStatus } = makeSequencedClient();
+    const w = mountPage(client);
+    const toasts = useToastStore();
+    await flushPromises();
+
+    await raceFilters(w);
+
+    rejectStatus()(new Error('late filter boom'));
+    await flushPromises();
+
+    expect(
+      toasts.toasts.some((t) => t.message === 'late filter boom'),
+      'stale rejection silenced',
+    ).toBe(false);
+    expect(w.findComponent(EmptyState).exists(), 'no error pane over healthy rows').toBe(false);
+    expect(w.text()).toContain('Webhook-Hook');
+    w.unmount();
+  });
+});
