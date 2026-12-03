@@ -27,6 +27,11 @@
  * longer blanks with the disabled state, which is exactly when an SR user is
  * locked out and asking; play/pause names its ACTION). `title` stays as the
  * sighted tooltip bonus.
+ * S-ui-pages-38 / phlix-ui-pages-060: 10-foot legibility pass — caption at
+ * `--text-lg` clamped to two lines (was `--text-sm` on one ellipsized nowrap
+ * line), the controls bar clears TV overscan/notch via a `--safe-area-bottom`
+ * belt under its bottom padding, and thumbnails get an 88x66 floor gated on
+ * the existing `[data-tv]` posture seam (pointer hosts keep 60x45 untouched).
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -702,19 +707,28 @@ watch([libraryId, albumId], () => {
     padding: var(--space-2) var(--space-4);
     background: rgba(0, 0, 0, 0.7);
     border-radius: var(--radius-md);
-    font-size: var(--text-sm);
+    /* S-ui-pages-38 / phlix-ui-pages-060: --text-sm on one ellipsized nowrap
+       line is illegible at 10ft — scale to --text-lg and let the caption wrap
+       into two clamped lines instead of truncating the story away. */
+    font-size: var(--text-lg);
     color: #fff;
     max-width: 80%;
     text-align: center;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .slideshow-controls {
     flex-shrink: 0;
     background: rgba(0, 0, 0, 0.9);
-    padding: var(--space-3) var(--space-4);
+    /* S-ui-pages-38 / phlix-ui-pages-060: bottom clearance = space-4 plus the
+       safe-area belt (token first, env() fallback — the repo's binding
+       consumer form) so the controls bar survives TV overscan and notches.
+       ONE shorthand: no padding-bottom follow-up pair to minifier-collapse. */
+    padding: var(--space-3) var(--space-4) calc(var(--space-4) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -800,6 +814,18 @@ watch([libraryId, albumId], () => {
     display: block;
     padding: 0;
     background: none;
+}
+
+/* S-ui-pages-38 / phlix-ui-pages-060: 10-foot thumb floor. Remote pointer
+   accuracy wants >=88x66 hit boxes; min-* beats the 60x45 basis (a true
+   floor, and flex-shrink:0 keeps it). GATED on the existing TV-posture seam
+   — the [data-tv] attribute on <html> set by usePreferencesStore (S-24 era,
+   same host tv.css scopes) — so pointer hosts keep the compact strip with
+   zero change. Scoped, component-local: lawful per the AppLayout flag-
+   override precedent (the token-owned no-local-[data-tv] rule is ring-only). */
+[data-tv] .thumbnail {
+    min-width: 88px;
+    min-height: 66px;
 }
 
 .thumbnail:focus-visible {
