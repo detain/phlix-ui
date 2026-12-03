@@ -92,6 +92,22 @@ export const useAuthStore = defineStore('auth', () => {
     const initialized = ref(false);
     let initPromise: Promise<void> | null = null;
 
+    // phlix-ui-shell-015 (S-ui-shell-08) — the account-scoped reset seam.
+    // Bumped whenever the current session DIES or a new account is ADOPTED:
+    // logout, a conclusively invalid token (fetchUser), the auth-expired event,
+    // and a successful login/signup — exactly the transitions the hard
+    // window.location logout used to mask (SPA paths have no reload). The
+    // account-scoped caches (media grid/facets cache, per-item data + the
+    // module-level detail cache) watch this epoch and wipe: media cache keys
+    // are SERVER-scoped only, so a new account on a plain server would read
+    // the previous one's rows under byte-identical keys. Consumers watch;
+    // only the transition sites below bump it (and resetAllForAccount for
+    // explicit teardowns). Mirrors useServerStore.epoch (S82) for accounts.
+    const accountEpoch = ref(0);
+    function resetAllForAccount(): void {
+        accountEpoch.value += 1;
+    }
+
     const isLoggedIn = computed(() => accessToken.value !== null);
     const isAdmin = computed(() => user.value?.is_admin === true);
 
@@ -108,6 +124,9 @@ export const useAuthStore = defineStore('auth', () => {
         const onAuthExpired = () => {
             accessToken.value = null;
             user.value = null;
+            // phlix-ui-shell-015: a proven-dead session is an account death —
+            // the caches keyed to it die in the same synchronous block.
+            resetAllForAccount();
         };
         window.addEventListener('phlix:auth-expired', onAuthExpired);
         activeAuthExpired = onAuthExpired;
@@ -179,6 +198,13 @@ export const useAuthStore = defineStore('auth', () => {
             // fetchUser() clears the tokens if it can't establish the user, so
             // report success only when the session actually stuck — a back end that
             // accepts the password but 404s/401s on /auth/me is treated as a failure.
+            if (isLoggedIn.value) {
+                // phlix-ui-shell-015: a login that STICKS is an account adoption —
+                // bump even when no logout preceded it (in-place re-login over a
+                // live, possibly DIFFERENT account, and the hard-reload safety net
+                // is gone on SPA paths). The failed arms above never reach here.
+                resetAllForAccount();
+            }
             return isLoggedIn.value;
         } catch (e) {
             error.value = e instanceof Error ? e.message : t('auth.signInFailed');
@@ -206,6 +232,11 @@ export const useAuthStore = defineStore('auth', () => {
             setTokens(data.access_token, data.refresh_token);
             await fetchUser();
             // Same as login(): only report success if the session survived fetchUser().
+            if (isLoggedIn.value) {
+                // phlix-ui-shell-015: signup is an account adoption too — a fresh
+                // register over stale previous-account state must wipe it as well.
+                resetAllForAccount();
+            }
             return isLoggedIn.value;
         } catch (e) {
             error.value = e instanceof Error ? e.message : t('auth.signupFailed');
@@ -234,6 +265,10 @@ export const useAuthStore = defineStore('auth', () => {
                 // every definitive answer's verdict semantics intact.
                 tokenStore.clear();
                 accessToken.value = null;
+                // phlix-ui-shell-015: the token is CONCLUSIVELY dead (ApiError,
+                // not unreachable) — the account behind it is gone; wipe the
+                // account-scoped caches before the caller bounces to login.
+                resetAllForAccount();
                 return 'invalid';
             }
             // M4 (fedev review): NetworkError/TimeoutError (offline reload,
@@ -333,6 +368,10 @@ export const useAuthStore = defineStore('auth', () => {
         // The store remains the ONE navigation owner (CU-118).
         accessToken.value = null;
         user.value = null;
+        // phlix-ui-shell-015: the account flip joins the SYNC half of the
+        // CP-016 block — the caches must be dead before the awaited logout
+        // leg, not after the document unloads.
+        resetAllForAccount();
         await client.logout(false);
         if (typeof window !== 'undefined') {
             window.location.href = loginPath.value;
@@ -383,6 +422,9 @@ export const useAuthStore = defineStore('auth', () => {
         // phlix-ui-once-033: the custody witness — raw mirror in bearer mode,
         // boolean `true` under cookie custody (never the secret), null logged out.
         accessToken,
+        // phlix-ui-shell-015: account-transition epoch (state) + the named
+        // reset-all action — the finding's "no reset-all seam is exported" fix.
+        accountEpoch,
         isLoggedIn,
         isAdmin,
         client,
@@ -392,6 +434,7 @@ export const useAuthStore = defineStore('auth', () => {
         fetchUser,
         init,
         logout,
+        resetAllForAccount,
         uploadAvatar,
         deleteAvatar,
     };

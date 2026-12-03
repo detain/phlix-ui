@@ -607,3 +607,75 @@ describe('useAuthStore session death (M-UI-26)', () => {
     expect(localStorage.getItem('refresh_token')).toBeNull();
   });
 });
+
+// phlix-ui-shell-015 (S-ui-shell-08) — the account epoch. Logout/login/session-death
+// must wipe account-scoped stores IN PLACE (no page reload available on the SPA
+// paths); the bump sites below are the exhaustive account-transition law.
+describe('useAuthStore account epoch (phlix-ui-shell-015, S-ui-shell-08)', () => {
+  it('exposes accountEpoch as state and resetAllForAccount() bumps it once', () => {
+    const s = useAuthStore();
+    expect(s.accountEpoch).toBe(0);
+    s.resetAllForAccount();
+    expect(s.accountEpoch).toBe(1);
+  });
+
+  it('logout bumps the epoch SYNCHRONOUSLY (CP-016 flip-block ordering)', () => {
+    const s = useAuthStore();
+    s.setTokens('AT', 'RT');
+    s.logout();
+    expect(s.accountEpoch).toBe(1);
+  });
+
+  it('a successful login bumps exactly once (covers in-place re-login over a live session)', async () => {
+    routes['/api/v1/auth/login'] = () => jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 1, email: 'a@b.c', is_admin: false } });
+    const s = useAuthStore();
+    expect(await s.login('a@b.c', 'pw')).toBe(true);
+    expect(s.accountEpoch).toBe(1);
+  });
+
+  it('a rejected login does not bump', async () => {
+    routes['/api/v1/auth/login'] = () => jsonResponse({ message: 'no' }, 401);
+    const s = useAuthStore();
+    expect(await s.login('a@b.c', 'pw')).toBe(false);
+    expect(s.accountEpoch).toBe(0);
+  });
+
+  it('a login whose /auth/me answers invalid bumps exactly once (the fetchUser arm, not two)', async () => {
+    // 403 (not 401): the client's refresh-dance never fires, so no
+    // 'phlix:auth-expired' listener bump rides along — this pins the fetchUser
+    // invalid arm's single bump with login's success arm skipping (isLoggedIn
+    // false after the clear). The 401 form bumps twice (listener + arm) — both
+    // are account-death signals, and the wipe is idempotent, but the exact
+    // count here belongs to the arms alone.
+    routes['/api/v1/auth/login'] = () => jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+    routes['/api/v1/auth/me'] = () => jsonResponse({ message: 'no' }, 403);
+    const s = useAuthStore();
+    expect(await s.login('a@b.c', 'pw')).toBe(false);
+    expect(s.accountEpoch).toBe(1);
+  });
+
+  it('fetchUser classifying the token invalid bumps; an unreachable answer does not', async () => {
+    const s = useAuthStore();
+    s.setTokens('AT', 'RT');
+    routes['/api/v1/auth/me'] = () => jsonResponse({ message: 'no' }, 403);
+    expect(await s.fetchUser()).toBe('invalid');
+    expect(s.accountEpoch).toBe(1);
+
+    s.setTokens('AT2', 'RT2');
+    routes['/api/v1/auth/me'] = () => {
+      throw new TypeError('fetch failed');
+    };
+    expect(await s.fetchUser()).toBe('unreachable');
+    expect(s.accountEpoch).toBe(1);
+  });
+
+  it('a phlix:auth-expired dispatch bumps the epoch; setTokens alone does not', () => {
+    const s = useAuthStore();
+    s.setTokens('AT', 'RT');
+    expect(s.accountEpoch).toBe(0); // custody adoption is NOT an account death
+    window.dispatchEvent(new Event('phlix:auth-expired'));
+    expect(s.isLoggedIn).toBe(false);
+    expect(s.accountEpoch).toBe(1);
+  });
+});

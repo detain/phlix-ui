@@ -14,11 +14,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useUserItemDataStore } from './useUserItemDataStore';
 import { useProfileStore } from './useProfileStore';
+import { useAuthStore } from './useAuthStore';
+import { cacheMediaItem, getMediaItemCacheEntry } from '../composables/useMediaItemCache';
 import { useToastStore } from './useToastStore';
 import { NetworkError, TimeoutError } from '../api/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { PhlixAppConfig } from '../app/types';
-import type { MediaDetail } from '../types/media-item';
+import type { MediaDetail, MediaItem } from '../types/media-item';
 import { isRoute } from '../test/route-match';
 
 /**
@@ -702,5 +704,33 @@ describe('useUserItemDataStore', () => {
       expect(source).not.toMatch(/errMessage\(e\)/);
       expect(source).toMatch(/errMessage\(e, t\('errors\.requestFailed'\)\)/);
     });
+  });
+});
+
+// phlix-ui-shell-015 (S-ui-shell-08) — account transitions must clear the
+// per-item data AND the module-level detail cache: that cache's profiles.epoch
+// binding deliberately misses logout / same-account re-login (boot adoption
+// bumps nothing), so account death needs its own watch.
+describe('useUserItemDataStore — account-scope invalidation (phlix-ui-shell-015, S-ui-shell-08)', () => {
+  it('an account epoch bump clears entries, server truth, and the module detail cache', async () => {
+    const auth = useAuthStore();
+    const store = useUserItemDataStore();
+    store.hydrate(detail('m1', { favorite: true, rating: 7, like_level: 2, watched: true }));
+    cacheMediaItem(
+      'm1',
+      { id: 'm1', user_data: { favorite: true, rating: 7, like_level: 2, watched: true } } as unknown as MediaItem,
+    );
+    expect(store.isFavorite('m1')).toBe(true);
+    expect(getMediaItemCacheEntry('m1')).toBeDefined();
+
+    auth.resetAllForAccount();
+    await nextTick(); // settle the account watcher
+
+    expect(store.entries.size).toBe(0);
+    expect(store.isFavorite('m1')).toBe(false);
+    expect(store.isWatched('m1')).toBe(false);
+    expect(store.likeLevel('m1')).toBe(0);
+    expect(store.get('m1')).toEqual({ favorite: false, rating: null, like_level: 0, watched: false });
+    expect(getMediaItemCacheEntry('m1')).toBeUndefined();
   });
 });

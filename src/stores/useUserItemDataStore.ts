@@ -12,6 +12,8 @@ import { ApiError, NetworkError, TimeoutError, errMessage } from '../api/errors'
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { useToastStore } from './useToastStore';
 import { useProfileStore } from './useProfileStore';
+import { useAuthStore } from './useAuthStore';
+import { clearMediaItemCache } from '../composables/useMediaItemCache';
 import { useMessages } from '../composables/useMessages';
 import type { MediaDetail, MediaListItem } from '../types/media-item';
 
@@ -58,6 +60,26 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       // UI-m48: the last-known-server values were recorded under the OLD
       // profile's scope — S82 law says they cannot outlive it either.
       serverTruth.clear();
+    },
+  );
+
+  // S-ui-shell-08 (phlix-ui-shell-015) — the ACCOUNT epoch fires where the
+  // profile epoch structurally misses: logout, same-account re-login, and
+  // hub in-place re-auth never move profiles.epoch (its boot-adoption arm
+  // exempts null→id and id→id swaps), so the previous account's per-item
+  // state outlived its account and a re-login without a reload read the
+  // stale map. Drop the optimistic entries, the recorded serverTruth, the
+  // reused client, AND the module-level detail cache: mediaItemCache lives
+  // outside pinia and its own profiles watcher misses these same
+  // transitions — a cached detail's user_data half is per-account too.
+  const auth = useAuthStore();
+  watch(
+    () => auth.accountEpoch,
+    () => {
+      entries.value = new Map();
+      serverTruth.clear();
+      apiClient = null;
+      clearMediaItemCache();
     },
   );
 

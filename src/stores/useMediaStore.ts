@@ -14,6 +14,7 @@ import { ApiError, errMessage } from '../api/errors';
 import { buildMediaQuery, buildMediaUrl } from '../api/media-query';
 import { useMessages } from '../composables/useMessages';
 import { useServerStore } from './useServerStore';
+import { useAuthStore } from './useAuthStore';
 import { useToastStore } from './useToastStore';
 
 export type SortField = 'name' | 'year' | 'rating' | 'date_added' | 'runtime' | 'genre' | 'artist';
@@ -99,6 +100,12 @@ export const useMediaStore = defineStore('media', () => {
     // old server's rows/facets. The epoch is bumped by `useServerStore` itself;
     // this store never writes it.
     const serverStore = useServerStore();
+    // phlix-ui-shell-015 (S-ui-shell-08): the account epoch. Cache keys carry
+    // SERVER scope only — on a plain (non-hub) server currentServerId stays
+    // null across accounts, so a new account's queries hit byte-identical
+    // keys. Every cache/facet a dead account warmed is refused read and
+    // refused write; the watcher below drops the displayed state outright.
+    const authStore = useAuthStore();
 
     /** Lazily-constructed, long-lived ApiClient — reused across all fetch calls.
      *  When apiBase changes between calls we call setBaseUrl() instead of
@@ -211,7 +218,7 @@ export const useMediaStore = defineStore('media', () => {
     // ---- cache + in-flight --------------------------------------------------
     const cache = new Map<string, CacheEntry>();
     const facetsCache = new Map<string, FacetsCacheEntry>();
-    const inflight = new Map<string, { promise: Promise<MediaResponse>; controller: AbortController }>();
+    const inflight = new Map<string, { promise: Promise<MediaResponse>; controller: AbortController; epoch: number }>();
     let activeKey: string | null = null;
     let activeController: AbortController | null = null;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -247,6 +254,29 @@ export const useMediaStore = defineStore('media', () => {
         },
     );
 
+    // Account transition (finding phlix-ui-shell-015): everything the server
+    // watcher above drops, PLUS the caches it deliberately KEEPS. A server
+    // switch may retain scoped entries because their keys name the other
+    // server; account keys carry no such scope, so nothing warmed by the
+    // previous account survives — the grid, the media cache and the facets
+    // cache all die with it.
+    watch(
+        () => authStore.accountEpoch,
+        () => {
+            items.value = [];
+            total.value = 0;
+            offset.value = 0;
+            loading.value = false;
+            error.value = null;
+            serverFacets.value = null;
+            cancelScheduled();
+            generation += 1;
+            rangeErrorNotified = false;
+            cache.clear();
+            facetsCache.clear();
+        },
+    );
+
     function fresh(entry: CacheEntry | undefined): entry is CacheEntry {
         return !!entry && Date.now() - entry.ts < CACHE_TTL;
     }
@@ -259,8 +289,15 @@ export const useMediaStore = defineStore('media', () => {
             activeKey = key;
         }
 
+        // phlix-ui-shell-015: the epoch this request was ISSUED under. A
+        // response landing after an account bump belongs to the dead account —
+        // it is refused its cache write below and re-checked at dedupe time.
+        const epochAtStart = authStore.accountEpoch;
+
         const existing = inflight.get(key);
-        if (existing) {
+        // An in-flight promise only dedupes for the SAME account: B's request
+        // must never resolve from A's half-finished call under the shared key.
+        if (existing && existing.epoch === authStore.accountEpoch) {
             if (track) activeController = existing.controller;
             return existing.promise;
         }
@@ -275,21 +312,28 @@ export const useMediaStore = defineStore('media', () => {
         const promise = apiClient
             .get<MediaResponse>(buildApiQuery(apiBase, params), undefined, controller.signal)
             .then((res) => {
-                cache.set(key, { items: res.items, total: res.total, ts: Date.now() });
-                // FIFO eviction: cap at CACHE_MAX by deleting the first-inserted
-                // entry (Map iteration order). Hits never re-insert, so this is
-                // insertion-order eviction, NOT LRU — pinned by the semantics
-                // test in useMediaStore.test.ts.
-                if (cache.size > CACHE_MAX) {
-                    const oldestKey = cache.keys().next().value;
-                    if (oldestKey !== undefined) cache.delete(oldestKey);
+                // Write-time epoch check: the account died mid-flight, so the
+                // payload never enters the (already wiped) cache.
+                if (authStore.accountEpoch === epochAtStart) {
+                    cache.set(key, { items: res.items, total: res.total, ts: Date.now() });
+                    // FIFO eviction: cap at CACHE_MAX by deleting the first-inserted
+                    // entry (Map iteration order). Hits never re-insert, so this is
+                    // insertion-order eviction, NOT LRU — pinned by the semantics
+                    // test in useMediaStore.test.ts.
+                    if (cache.size > CACHE_MAX) {
+                        const oldestKey = cache.keys().next().value;
+                        if (oldestKey !== undefined) cache.delete(oldestKey);
+                    }
                 }
                 return res;
             })
             .finally(() => {
-                inflight.delete(key);
+                // Only the fetch that OWNS the key removes it: after an account
+                // bump the next request re-issues under the same key, and the
+                // dead account's late finally must not delete that newer entry.
+                if (inflight.get(key)?.controller === controller) inflight.delete(key);
             });
-        inflight.set(key, { promise, controller });
+        inflight.set(key, { promise, controller, epoch: epochAtStart });
         return promise;
     }
 
@@ -434,9 +478,14 @@ export const useMediaStore = defineStore('media', () => {
         // Capture the server scope alongside the key: a switch mid-flight must drop
         // even a still-active key's result — it belongs to the previous server.
         const scopeAtStart = serverStore.currentServerId;
+        // phlix-ui-shell-015: an account swap mid-flight makes the result
+        // belong to the dead account's view even when key + server scope are
+        // unchanged (on a plain server they never differ between accounts).
+        const accountAtStart = authStore.accountEpoch;
         const superseded = () =>
             (append ? activeAtStart !== activeKey : key !== activeKey) ||
-            scopeAtStart !== serverStore.currentServerId;
+            scopeAtStart !== serverStore.currentServerId ||
+            accountAtStart !== authStore.accountEpoch;
         try {
             const res = await networkFetch(apiBase, params, key, !append);
             // drop a superseded result even if its request resolved late un-aborted
@@ -514,11 +563,15 @@ export const useMediaStore = defineStore('media', () => {
         } else {
             apiClient.setBaseUrl(apiBase);
         }
+        // phlix-ui-shell-015: facets warm under the issuing account only — a
+        // late answer (or its 404 wipe) must not touch the successor's view.
+        const epochAtStart = authStore.accountEpoch;
 
         try {
             const params: Record<string, string> = {};
             if (libraryId.value) params['libraryId'] = libraryId.value;
             const facets = await apiClient.get<MediaFacets>('/api/v1/media/facets', Object.keys(params).length ? params : undefined);
+            if (authStore.accountEpoch !== epochAtStart) return;
             serverFacets.value = facets;
             facetsCache.set(key, { facets, ts: Date.now() });
         } catch (e) {
@@ -526,7 +579,7 @@ export const useMediaStore = defineStore('media', () => {
             // Do not clobber a previously-loaded serverFacets value so the fallback
             // only kicks in when the endpoint is genuinely unavailable.
             if (e instanceof ApiError && e.status === 404) {
-                serverFacets.value = null;
+                if (authStore.accountEpoch === epochAtStart) serverFacets.value = null;
             }
             /* otherwise silently ignore — derived genres remain active */
         }

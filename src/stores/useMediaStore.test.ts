@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useMediaStore } from './useMediaStore';
 import { useServerStore } from './useServerStore';
+import { useAuthStore } from './useAuthStore';
 import { useToastStore } from './useToastStore';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { MediaItem } from '../types/media-item';
@@ -976,5 +977,77 @@ describe('useMediaStore — server-scope invalidation', () => {
     await s.loadFacets('/api/v1/servers/srv-a/proxy');
     expect(s.serverFacets).toEqual({ genres: ['A-genre'] }); // scoped retention
     expect(facetCalls).toBe(2);
+  });
+});
+
+// phlix-ui-shell-015 (S-ui-shell-08) — the account epoch. The media cache is
+// keyed by SERVER scope only: on the plain-server host every account shares
+// byte-identical keys, so the logout/login transition must wipe the grid AND
+// every cache, and a late old-account payload must neither apply nor
+// repopulate them (in-flight requests die on arrival, not on abort).
+describe('useMediaStore — account-scope reset (phlix-ui-shell-015, S-ui-shell-08)', () => {
+  it('an account epoch bump wipes the grid and drops the cache + facets cache', async () => {
+    const auth = useAuthStore();
+    const s = useMediaStore();
+    await s.fetchMedia('');
+    await s.loadFacets('');
+    expect(s.items).toHaveLength(3);
+    expect(s.serverFacets).not.toBeNull();
+    expect(s.cache.size).toBe(1);
+
+    auth.resetAllForAccount();
+    await nextTick(); // settle the account watcher (production: flushes before the next render)
+
+    expect(s.items).toEqual([]);
+    expect(s.total).toBe(0);
+    expect(s.serverFacets).toBeNull();
+    expect(s.cache.size).toBe(0);
+
+    await s.fetchMedia(''); // 3rd call: the grid cache died with the account
+    await s.loadFacets(''); // 4th call: the facets cache died too
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('a late in-flight response neither applies to the grid nor repopulates the cache', async () => {
+    const auth = useAuthStore();
+    let resolveA: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((res) => (resolveA = res)));
+    const s = useMediaStore();
+    const p = s.fetchMedia(''); // A's request, in flight
+
+    auth.resetAllForAccount();
+    await nextTick();
+
+    // B's identical query must NOT dedupe onto A's in-flight promise...
+    await s.fetchMedia('');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(s.total).toBe(30); // B's own response is the applied one
+
+    resolveA(jsonResponse({ items: makeItems('stale', 3), total: 99 }));
+    await p;
+    // A's late result dies at the account supersede arm and its cache write is
+    // refused (epoch moved on): B's rows stand and B's cache entry stays the
+    // readable one — a third identical query serves from B's cache.
+    expect(s.total).toBe(30);
+    await s.fetchMedia('');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(s.items[0]).toMatchObject({ id: 'a-0' });
+  });
+
+  it('a late facets response after the bump cannot resurrect the wiped serverFacets', async () => {
+    const auth = useAuthStore();
+    let resolveF: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce((url: string) =>
+      isRoute(String(url), FACETS_PATH)
+        ? new Promise<Response>((res) => (resolveF = res))
+        : Promise.resolve(jsonResponse({ items: makeItems('a', 3), total: 30 })),
+    );
+    const s = useMediaStore();
+    const p = s.loadFacets('');
+    auth.resetAllForAccount();
+    await nextTick();
+    resolveF(jsonResponse({ genres: ['A-genre'] }));
+    await p;
+    expect(s.serverFacets).toBeNull(); // A's facets never repopulate B's UI
   });
 });

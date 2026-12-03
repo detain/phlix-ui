@@ -496,6 +496,19 @@ export { bindMediaStoreToRouter } from './composables/useMediaUrlSync';
 export { useUserItemDataStore } from './stores/useUserItemDataStore';
 export type { UserItemData } from './stores/useUserItemDataStore';
 
+// S-ui-shell-08 (phlix-ui-shell-015): public reset-all seam. Host shells reach
+// the account wipe via useAuthStore().resetAllForAccount(); these exports make
+// the module-level detail cache itself reachable so embedders can assert/clear
+// it without deep-importing a composable path.
+export {
+  MEDIA_CACHE_TTL_MS,
+  getMediaItemCacheEntry,
+  isMediaItemCacheFresh,
+  cacheMediaItem,
+  clearMediaItemCache,
+} from './composables/useMediaItemCache';
+export type { CachedMediaItem } from './composables/useMediaItemCache';
+
 // S82 — self-service profiles: the active-profile store every profile-scoped read
 // keys on, plus the API row/response types.
 export { useProfileStore, ACTIVE_PROFILE_KEY, activeProfileStorageKey } from './stores/useProfileStore';
