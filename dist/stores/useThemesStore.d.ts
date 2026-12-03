@@ -51,4 +51,5 @@ export declare const useThemesStore: import("pinia").SetupStoreDefinition<"theme
     load: (apiBase: string | null, force?: boolean) => Promise<void>;
     byId: (id: string) => ServerTheme | undefined;
     styleFor: (id: string) => ActiveThemeStyle | null;
+    reset: () => void;
 }>;

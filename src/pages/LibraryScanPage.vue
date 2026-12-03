@@ -17,7 +17,11 @@
  *   - POST /api/v1/libraries/:id/scan
  *   - POST /api/v1/libraries/:id/rescan
  * Status is loaded once per library on mount and re-fetched after a scan/rescan —
- * there is no interval polling (that lives on the admin `LibrariesPage`).
+ * there is no interval polling (that lives on the admin `LibrariesPage`). After
+ * `STATUS_UNAVAILABLE_AFTER` consecutive failed status refreshes for a library the
+ * badge switches to a 'Status unavailable' warning that keeps the last-known job
+ * timestamp visible, so a silently dead poll never pins a stale 'Running/idle'
+ * reading (phlix-ui-pages-018).
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton
  * so production behavior is identical.
@@ -72,6 +76,25 @@ const scanStatuses = ref<Record<string, ScanStatus>>({});
 const loading = ref(true);
 const error = ref<string | null>(null);
 
+/**
+ * phlix-ui-pages-018(a): local per-library in-flight gate. The server's
+ * last-known scan status alone left a window between a click and the awaited
+ * status refetch during which a second click POSTed again. `triggering` is
+ * consulted by the same `isBusy` that decides the buttons' `disabled`, and
+ * cleared in each trigger's `finally`.
+ */
+const triggering = ref(new Set<string>());
+
+/** phlix-ui-pages-018(b): consecutive scan-status poll failures per library. */
+const pollFailures = ref<Record<string, number>>({});
+
+/** Failures tolerated before the stale label is swapped for 'Status unavailable'. */
+const STATUS_UNAVAILABLE_AFTER = 3;
+
+function statusUnavailable(libraryId: string): boolean {
+  return (pollFailures.value[libraryId] ?? 0) >= STATUS_UNAVAILABLE_AFTER;
+}
+
 async function loadLibraries(): Promise<void> {
   loading.value = true;
   error.value = null;
@@ -102,28 +125,48 @@ async function loadScanStatus(libraryId: string): Promise<void> {
     if (jobStatus) {
       scanStatuses.value = { ...scanStatuses.value, [libraryId]: jobStatus };
     }
+    const failures = { ...pollFailures.value };
+    delete failures[libraryId];
+    pollFailures.value = failures;
   } catch {
-    // No scan status available — leave the library at its last-known (or idle) state.
+    // A failed status poll leaves the library at its last-known (or idle) state,
+    // but counts toward the staleness signal: after STATUS_UNAVAILABLE_AFTER
+    // CONSECUTIVE failures the row labels itself 'Status unavailable' instead of
+    // pinning a server truth it can no longer verify.
+    pollFailures.value = {
+      ...pollFailures.value,
+      [libraryId]: (pollFailures.value[libraryId] ?? 0) + 1,
+    };
   }
 }
 
 async function triggerScan(libraryId: string): Promise<void> {
+  // The buttons already disable from isBusy(); this guard covers event bypass
+  // and same-tick double activation — the POST must fire exactly once per click.
+  if (triggering.value.has(libraryId)) return;
+  triggering.value.add(libraryId);
   try {
     await http.post(`/api/v1/libraries/${libraryId}/scan`);
     toasts.success('Scan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Failed to trigger scan.', config?.locale));
+  } finally {
+    triggering.value.delete(libraryId);
   }
 }
 
 async function triggerRescan(libraryId: string): Promise<void> {
+  if (triggering.value.has(libraryId)) return;
+  triggering.value.add(libraryId);
   try {
     await http.post(`/api/v1/libraries/${libraryId}/rescan`);
     toasts.success('Rescan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Failed to trigger rescan.', config?.locale));
+  } finally {
+    triggering.value.delete(libraryId);
   }
 }
 
@@ -133,12 +176,22 @@ function formatDate(dateStr: string | undefined): string {
 }
 
 /** True while a library has a scan in flight (Scan/Rescan disabled). */
-function isBusy(status: ScanStatus | undefined): boolean {
+function isBusy(libraryId: string): boolean {
+  if (triggering.value.has(libraryId)) return true;
+  // A stale signal must not lock the controls behind a dead status endpoint:
+  // once the row admits it cannot verify state, only the local gate disables.
+  if (statusUnavailable(libraryId)) return false;
+  return busyFromStatus(scanStatuses.value[libraryId]);
+}
+
+function busyFromStatus(status: ScanStatus | undefined): boolean {
   return status?.status === 'running' || status?.status === 'queued';
 }
 
 /** Human-readable label for a scan-job status. */
-function statusLabel(status: ScanStatus | undefined): string {
+function statusLabel(libraryId: string): string {
+  if (statusUnavailable(libraryId)) return 'Status unavailable';
+  const status = scanStatuses.value[libraryId];
   if (!status) return 'Idle';
   switch (status.status) {
     case 'queued':
@@ -154,8 +207,17 @@ function statusLabel(status: ScanStatus | undefined): string {
   }
 }
 
+/** Timestamp of the last successfully-read job, for the stale-label sub-line. */
+function lastKnownTimestamp(libraryId: string): string | null {
+  const status = scanStatuses.value[libraryId];
+  const stamp = status?.completed_at || status?.started_at || status?.queued_at;
+  return stamp ? formatDate(stamp) : null;
+}
+
 /** Badge tone for a scan-job status. */
-function statusTone(status: ScanStatus | undefined): 'neutral' | 'info' | 'success' | 'error' {
+function statusTone(libraryId: string): 'neutral' | 'info' | 'success' | 'warning' | 'error' {
+  if (statusUnavailable(libraryId)) return 'warning';
+  const status = scanStatuses.value[libraryId];
   if (!status) return 'neutral';
   switch (status.status) {
     case 'queued':
@@ -227,9 +289,15 @@ onMounted(loadLibraries);
             <td class="library-scan__date">{{ formatDate(library.last_scan_at) }}</td>
             <td>
               <span class="library-scan__status" :data-testid="`status-${library.id}`">
-                <Badge :tone="statusTone(scanStatuses[library.id])">
-                  {{ statusLabel(scanStatuses[library.id]) }}
+                <Badge :tone="statusTone(library.id)">
+                  {{ statusLabel(library.id) }}
                 </Badge>
+                <span
+                  v-if="statusUnavailable(library.id) && lastKnownTimestamp(library.id)"
+                  class="library-scan__last-known"
+                >
+                  Last known: {{ lastKnownTimestamp(library.id) }}
+                </span>
                 <span
                   v-if="scanStatuses[library.id]?.status === 'failed' && scanStatuses[library.id]?.error"
                   class="library-scan__error"
@@ -244,7 +312,7 @@ onMounted(loadLibraries);
                   variant="solid"
                   size="sm"
                   :aria-label="`Scan ${library.name}`"
-                  :disabled="isBusy(scanStatuses[library.id])"
+                  :disabled="isBusy(library.id)"
                   @click="triggerScan(library.id)"
                 >
                   Scan
@@ -253,7 +321,7 @@ onMounted(loadLibraries);
                   variant="ghost"
                   size="sm"
                   :aria-label="`Rescan ${library.name}`"
-                  :disabled="isBusy(scanStatuses[library.id])"
+                  :disabled="isBusy(library.id)"
                   @click="triggerRescan(library.id)"
                 >
                   Rescan
@@ -342,6 +410,12 @@ onMounted(loadLibraries);
 .library-scan__error {
   font-size: var(--text-xs);
   color: var(--text-subtle);
+}
+.library-scan__last-known {
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .library-scan__actions-col {
   width: 1%;

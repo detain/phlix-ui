@@ -17,11 +17,16 @@
 /**
  * English defaults for the adopted ("cut-line") end-user chrome: shared primitive
  * fallbacks, the app shell, the command palette + built-ins, auth (incl.
- * validation), and the Player surface. Lower-traffic settings/Browse copy and the
- * operator-facing admin pages keep their inline English and can adopt this same
- * seam incrementally later — every key here is backed by a real adoption site,
- * except keys explicitly marked `@deprecated` (kept only so the locale bundles'
- * `satisfies` key identity stays whole; they render nothing).
+ * validation), and the Player surface. The swept member-facing pages — Browse,
+ * Search, the MCP-token manager, and the detail/explore toast rails — are now
+ * catalog-bound; the named-pages tripwire in `handCodedRails.test.ts` reddens
+ * the suite if new inline English lands on SearchPage or McpTokensPage. Standing
+ * carve-outs, each a documented follow-on rather than an accident: the
+ * operator-facing admin pages, the photo/audiobook surfaces, the auth-flow entry
+ * pages (login/signup/shared-with-me), and markup-carrying slots (the PageHint
+ * class) that have no rich-text catalog seam yet. Every key here is backed by a
+ * real adoption site, except keys explicitly marked `@deprecated` (kept only so
+ * the locale bundles' `satisfies` key identity stays whole; they render nothing).
  *
  * COPY LAW (review writer m4/m5 + copywriter m4, W-min187):
  *  1. Capitalization — sentence case everywhere, in the catalog and in inline
@@ -530,11 +535,58 @@ export declare const DEFAULT_MESSAGES: {
         sepiaMode: string;
         darkMode: string;
     };
-    /** Hub-only MCP personal-access-token manager page title. */
+    /**
+     * Hub-only MCP personal-access-token manager (`/app/mcp-tokens`). Completed to
+     * a full page catalog by S-ui-pages-39 (phlix-ui-pages-021) — every chrome
+     * string the surface renders rides these keys except the pageTitles-owned
+     * static <h1> and the two markup-carrying slots (PageHint + reveal <code>
+     * paragraph), both named carve-outs. `sessions.lastUsed` supplies the
+     * "Last used {date}" line (shared key, no duplicate).
+     */
     mcpTokens: {
         title: string;
         revokeSuccess: string;
         revokeFailed: string;
+        subtitle: string;
+        newToken: string;
+        loadErrorTitle: string;
+        /** Toast fallback when the load fails with no wire message; the old raw
+         *  said 'Failed to load MCP tokens.' — the 'Failed to' voice is banned from
+         *  the catalog (locales.test.ts walk), so this keeps the Couldn’t family. */
+        loadFailedToast: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        statusRevoked: string;
+        statusExpired: string;
+        statusActive: string;
+        noScopes: string;
+        created: string;
+        expires: string;
+        neverUsed: string;
+        revoke: string;
+        newTitle: string;
+        nameLabel: string;
+        namePlaceholder: string;
+        scopesLegend: string;
+        scopesHint: string;
+        scopesWarn: string;
+        scopeRequiredToast: string;
+        /** Create-failure toast fallback (see loadFailedToast for the voice law). */
+        createFailedToast: string;
+        createButton: string;
+        copied: string;
+        copyFailed: string;
+        revealTitle: string;
+        revealWarn: string;
+        copy: string;
+        scopesOf: string;
+        scopesNone: string;
+        ackSaved: string;
+        done: string;
+        revokeConfirmTitle: string;
+        revokeConfirmBody: string;
+        revokeToken: string;
+        unnamed: string;
     };
     syncplay: {
         syncPlay: string;
@@ -789,6 +841,12 @@ export declare const DEFAULT_MESSAGES: {
         searchTracksAria: string;
         musicTracksAria: string;
     };
+    /** Books list/detail surfaces (S-ui-pages-18, phlix-ui-pages-050). */
+    books: {
+        loadFailed: string;
+        invalidId: string;
+        notFound: string;
+    };
     /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
     search: {
         /**
@@ -814,6 +872,25 @@ export declare const DEFAULT_MESSAGES: {
          * Voice follows the `Couldn’t ….` error family (ui__copywriter major-1).
          */
         requestFailed: string;
+        /**
+         * S-ui-pages-39 (phlix-ui-pages-021): the rest of the SearchPage chrome —
+         * heading, placeholder hint, submit, busy label, error/prompt/no-results
+         * states — joined the half-adopted group above. Values byte-match what the
+         * page hardcoded. `failedTitle` is the composite `error?.title ?? …`
+         * fallback (CU-071 walk does not scan that form; kept period-less as a
+         * title anyway); `noResultsTitle` interpolates the raw query, so its
+         * quotes are the catalog's typographic pair — not the template's
+         * `&quot;` entities the hand-coded heading used.
+         */
+        title: string;
+        inputPlaceholder: string;
+        submit: string;
+        searching: string;
+        failedTitle: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        noResultsTitle: string;
+        noResultsDescription: string;
     };
     settings: {
         theme: string;

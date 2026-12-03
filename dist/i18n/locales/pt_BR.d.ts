@@ -498,6 +498,42 @@ export declare const PT_BR_MESSAGES: {
         title: string;
         revokeSuccess: string;
         revokeFailed: string;
+        subtitle: string;
+        newToken: string;
+        loadErrorTitle: string;
+        loadFailedToast: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        statusRevoked: string;
+        statusExpired: string;
+        statusActive: string;
+        noScopes: string;
+        created: string;
+        expires: string;
+        neverUsed: string;
+        revoke: string;
+        newTitle: string;
+        nameLabel: string;
+        namePlaceholder: string;
+        scopesLegend: string;
+        scopesHint: string;
+        scopesWarn: string;
+        scopeRequiredToast: string;
+        createFailedToast: string;
+        createButton: string;
+        copied: string;
+        copyFailed: string;
+        revealTitle: string;
+        revealWarn: string;
+        copy: string;
+        scopesOf: string;
+        scopesNone: string;
+        ackSaved: string;
+        done: string;
+        revokeConfirmTitle: string;
+        revokeConfirmBody: string;
+        revokeToken: string;
+        unnamed: string;
     };
     syncplay: {
         syncPlay: string;
@@ -709,10 +745,24 @@ export declare const PT_BR_MESSAGES: {
         searchTracksAria: string;
         musicTracksAria: string;
     };
+    books: {
+        loadFailed: string;
+        invalidId: string;
+        notFound: string;
+    };
     search: {
         showingOf: string;
         inputLabel: string;
         requestFailed: string;
+        title: string;
+        inputPlaceholder: string;
+        submit: string;
+        searching: string;
+        failedTitle: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        noResultsTitle: string;
+        noResultsDescription: string;
     };
     settings: {
         theme: string;

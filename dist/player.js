@@ -783,7 +783,7 @@ function st(e, t = "Something went wrong.") {
 function ct() {
 	return typeof navigator < "u" && navigator.onLine === !1;
 }
-// node_modules/@phlix/contracts/dist/phlix-contracts.js
+// ../../../../../../home/sites/phlix/phlix-ui/node_modules/@phlix/contracts/dist/phlix-contracts.js
 var lt = {
 	SERVERS_READ: "mcp:servers:read",
 	LIBRARY_READ: "mcp:library:read",
@@ -1856,7 +1856,43 @@ var pn = {
 	mcpTokens: {
 		title: "MCP tokens",
 		revokeSuccess: "Revoked “{name}”.",
-		revokeFailed: "Couldn’t revoke the token."
+		revokeFailed: "Couldn’t revoke the token.",
+		subtitle: "Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.",
+		newToken: "New Token",
+		loadErrorTitle: "Couldn’t load MCP tokens",
+		loadFailedToast: "Couldn’t load MCP tokens.",
+		emptyTitle: "No MCP tokens",
+		emptyDescription: "Create a token to let an MCP client reach your servers on your behalf.",
+		statusRevoked: "Revoked",
+		statusExpired: "Expired",
+		statusActive: "Active",
+		noScopes: "No scopes",
+		created: "Created {date}",
+		expires: "Expires {date}",
+		neverUsed: "Never used",
+		revoke: "Revoke",
+		newTitle: "New MCP token",
+		nameLabel: "Name",
+		namePlaceholder: "e.g. Claude Desktop",
+		scopesLegend: "Scopes",
+		scopesHint: "A token can only ever be narrower than your account. Scopes never grant access to a server you do not own.",
+		scopesWarn: "Select at least one scope — a token with none would authenticate but authorize nothing, so the hub refuses it.",
+		scopeRequiredToast: "Select at least one scope.",
+		createFailedToast: "Couldn’t create the MCP token.",
+		createButton: "Create token",
+		copied: "Token copied to clipboard.",
+		copyFailed: "Could not copy — select the token and copy it manually.",
+		revealTitle: "Copy your token now",
+		revealWarn: "This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke this token and create a new one.",
+		copy: "Copy",
+		scopesOf: "Scopes: {list}",
+		scopesNone: "none",
+		ackSaved: "I have saved this token somewhere safe.",
+		done: "Done",
+		revokeConfirmTitle: "Revoke this token?",
+		revokeConfirmBody: "“{name}” stops working immediately and every MCP client using it loses access. This cannot be undone.",
+		revokeToken: "Revoke token",
+		unnamed: "Unnamed token"
 	},
 	syncplay: {
 		syncPlay: "SyncPlay",
@@ -2067,10 +2103,24 @@ var pn = {
 		searchTracksAria: "Search tracks",
 		musicTracksAria: "Music tracks"
 	},
+	books: {
+		loadFailed: "Couldn’t load your books. Please try again.",
+		invalidId: "Invalid book ID",
+		notFound: "Book not found"
+	},
 	search: {
 		showingOf: "Showing {shown} of {total} results",
 		inputLabel: "Search movies, shows, music, books",
-		requestFailed: "Couldn’t complete your search. Check your connection and try again."
+		requestFailed: "Couldn’t complete your search. Check your connection and try again.",
+		title: "Search",
+		inputPlaceholder: "Search movies, shows, music, books...",
+		submit: "Search",
+		searching: "Searching…",
+		failedTitle: "Search failed",
+		emptyTitle: "Search your library",
+		emptyDescription: "Enter a query above to find movies, shows, music, books, and more.",
+		noResultsTitle: "No results for “{query}”",
+		noResultsDescription: "Try a different spelling or fewer words."
 	},
 	settings: {
 		theme: "Theme",
@@ -6004,7 +6054,7 @@ async function Ac(e, t, n = {}) {
 			hasAudio: () => !1
 		};
 	}
-	let { default: r } = await import("./hls-fNqmoNsg.js");
+	let { default: r } = await import("./hls-Wck1ilCu.js");
 	if (r.isSupported()) {
 		let i = Cc(), a = new r({
 			enableWorker: !0,
@@ -9649,7 +9699,7 @@ function km(e) {
 function Am() {
 	return typeof window > "u" ? Em : km(window.__PHLIX__);
 }
-// node_modules/@phlix/syncplay/dist/phlix-syncplay.js
+// ../../../../../../home/sites/phlix/phlix-ui/node_modules/@phlix/syncplay/dist/phlix-syncplay.js
 var Z = {
 	GROUP_CREATE: "syncplay_group_create",
 	GROUP_JOIN: "syncplay_group_join",

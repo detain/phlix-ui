@@ -1,0 +1,2 @@
+let e=require("vue");function t(){let t=()=>typeof navigator>`u`||navigator.onLine,n=(0,e.ref)(t()),r=()=>{n.value=t()};return typeof window<`u`&&typeof window.addEventListener==`function`&&(window.addEventListener(`online`,r),window.addEventListener(`offline`,r),(0,e.onScopeDispose)(()=>{window.removeEventListener(`online`,r),window.removeEventListener(`offline`,r)})),(0,e.readonly)(n)}Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return t}});
+//# sourceMappingURL=useOnline-ktECJMgA.cjs.map

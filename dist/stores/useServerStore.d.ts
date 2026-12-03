@@ -36,6 +36,7 @@ export declare const useServerStore: import("pinia").SetupStoreDefinition<"serve
     currentServerName: import("vue").Ref<string | null, string | null>;
     currentServerUrl: import("vue").Ref<string | null, string | null>;
     hasCurrent: import("vue").ComputedRef<boolean>;
+    epoch: import("vue").Ref<number, number>;
     setCurrent: (id: string, name?: string, url?: string) => void;
     clear: () => void;
 }>;

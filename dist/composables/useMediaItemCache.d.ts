@@ -43,7 +43,6 @@ export interface CachedMediaItem {
 }
 /** How long a cached item is considered fresh (no background refresh needed). */
 export declare const MEDIA_CACHE_TTL_MS = 60000;
-/** Return the raw cache entry (fresh OR stale) for `id`, or `undefined` if absent. */
 export declare function getMediaItemCacheEntry(id: string): CachedMediaItem | undefined;
 /** True when `entry` exists and is younger than the TTL relative to `now`. */
 export declare function isMediaItemCacheFresh(entry: CachedMediaItem | undefined, now?: number): boolean;

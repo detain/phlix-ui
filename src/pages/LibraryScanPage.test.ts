@@ -349,4 +349,86 @@ describe('LibraryScanPage — scan / rescan', () => {
     expect((findBtn(w, 'Scan Movies')!.element as HTMLButtonElement).disabled).toBe(false);
     w.unmount();
   });
+
+  it('double-click fires the scan POST exactly once (local in-flight gate)', async () => {
+    // phlix-ui-pages-018(a): the server-derived disable left a window between the
+    // click and the awaited status refetch where a second click POSTed again. The
+    // gate is per-library, so a rescan click during a pending scan is blocked too.
+    const resolvers: Array<() => void> = [];
+    const { get } = makeClient();
+    const post = vi.fn(
+      () =>
+        new Promise<Record<string, unknown>>((resolve) =>
+          resolvers.push(() => resolve({})),
+        ),
+    );
+    const w = mountPage({ get, post } as unknown as ApiClient);
+    await flushPromises();
+    const scanBtn = findBtn(w, 'Scan Movies')!;
+    await scanBtn.trigger('click');
+    await scanBtn.trigger('click');
+    await findBtn(w, 'Rescan Movies')!.trigger('click');
+    expect(post).toHaveBeenCalledTimes(1);
+    resolvers.shift()!();
+    await flushPromises();
+    // The gate is cleared in `finally`: the next click POSTs again.
+    await findBtn(w, 'Scan Movies')!.trigger('click');
+    expect(post).toHaveBeenCalledTimes(2);
+    resolvers.shift()!();
+    await flushPromises();
+    w.unmount();
+  });
+});
+
+describe('LibraryScanPage — status freshness', () => {
+  it('labels the status stale after consecutive poll failures, preserving the last-known timestamp', async () => {
+    // phlix-ui-pages-018(b): the swallowed status error pinned the last server
+    // label forever — an in-flight scan could look 'idle' (or 'completed') with no
+    // signal that the data is stale. After N consecutive failures the cell must
+    // say 'Status unavailable' and keep the last successful timestamp on screen.
+    let failStatus = false;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/scan-status')) {
+        if (failStatus) throw new Error('status down');
+        return { job: job({ status: 'completed', completed_at: '2026-05-27T00:01:00Z' }) };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async () => ({}));
+    const w = mountPage({ get, post } as unknown as ApiClient);
+    await flushPromises();
+    const cell = () => w.find('[data-testid="status-lib-1"]');
+    expect(cell().text()).toContain('Completed');
+
+    failStatus = true;
+    await findBtn(w, 'Scan Movies')!.trigger('click'); // poll failure 1
+    await flushPromises();
+    expect(cell().text()).toContain('Completed'); // below the threshold: label unchanged
+    await findBtn(w, 'Scan Movies')!.trigger('click'); // poll failure 2
+    await flushPromises();
+    await findBtn(w, 'Scan Movies')!.trigger('click'); // poll failure 3 → stale
+    await flushPromises();
+
+    expect(cell().text()).toContain('Status unavailable');
+    expect(cell().text()).not.toContain('Completed'); // stale server label not asserted
+    const lastKnown = new Date('2026-05-27T00:01:00Z').toLocaleString();
+    expect(cell().text()).toContain('Last known:');
+    expect(cell().text()).toContain(lastKnown);
+    // The row's own last-scan column stays intact.
+    expect(w.find('.library-scan__date').text()).toContain(
+      new Date(lib.last_scan_at!).toLocaleString(),
+    );
+    // A stale 'running' must not lock the controls behind a dead endpoint.
+    expect((findBtn(w, 'Scan Movies')!.element as HTMLButtonElement).disabled).toBe(false);
+
+    // A successful poll resets the counter and re-labels with fresh server state.
+    failStatus = false;
+    await findBtn(w, 'Scan Movies')!.trigger('click');
+    await flushPromises();
+    expect(cell().text()).toContain('Completed');
+    expect(cell().text()).not.toContain('Status unavailable');
+    expect(post).toHaveBeenCalledTimes(4);
+    w.unmount();
+  });
 });
