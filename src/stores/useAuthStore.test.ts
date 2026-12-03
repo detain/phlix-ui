@@ -634,6 +634,17 @@ describe('useAuthStore account epoch (phlix-ui-shell-015, S-ui-shell-08)', () =>
     expect(s.accountEpoch).toBe(1);
   });
 
+  it('a successful signup bumps exactly once (register over stale previous-account state)', async () => {
+    // S-ui-shell-08 r1 (phlix-ui-shell-015): signup is an account adoption too —
+    // this pins the signup success arm of the transition law (mutating it away
+    // would otherwise stay green: reviewer r1 MINOR-1 / mutation M7).
+    routes['/api/v1/auth/register'] = () => jsonResponse({ access_token: 'AT2', refresh_token: 'RT2' });
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 2, email: 'n@b.c', is_admin: false } });
+    const s = useAuthStore();
+    expect(await s.signup('n@b.c', 'nick', 'pw')).toBe(true);
+    expect(s.accountEpoch).toBe(1);
+  });
+
   it('a rejected login does not bump', async () => {
     routes['/api/v1/auth/login'] = () => jsonResponse({ message: 'no' }, 401);
     const s = useAuthStore();
