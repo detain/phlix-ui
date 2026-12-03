@@ -17,17 +17,6 @@ import { useAuthStore } from './useAuthStore';
 import { useToastStore } from './useToastStore';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { MediaItem } from '../types/media-item';
-import { isRoute } from '../test/route-match';
-
-/**
- * The facets route the store reads (`useMediaStore.ts:416`).
- *
- * S193: matched with {@link isRoute} — the pathname (query stripped) must END WITH
- * this — rather than `url.includes('/media/facets')`, which also matches
- * `/api/v1/media/facets-MUTATED`, so the counter below would keep counting a route
- * that would 404. `endsWith`, not `===`: a base legitimately prefixes the path.
- */
-const FACETS_PATH = '/api/v1/media/facets';
 
 function makeItems(prefix: string, n: number): MediaItem[] {
   return Array.from({ length: n }, (_, i) => ({
@@ -569,73 +558,24 @@ describe('useMediaStore — ensureRange (random-access paging / A-Z jump)', () =
   });
 });
 
-describe('useMediaStore — facets', () => {
-  it('loadFacets populates serverFacets and availableGenres from the server', async () => {
-    // Build the mock so first call (media items) returns items, second (facets) returns facets
-    let callCount = 0;
-    fetchMock.mockImplementation((_url: string) => {
-      callCount++;
-      if (callCount === 1) {
-        return Promise.resolve(jsonResponse({ items: makeItems('a', 3), total: 30, limit: 24, offset: 0 }));
-      }
-      return Promise.resolve(jsonResponse({ genres: ['Sci-Fi', 'Drama', 'Comedy', 'Horror'] }));
-    });
-    const s = useMediaStore();
-    s.reset();
-    expect(s.serverFacets).toBeNull(); // Initial state
-    await s.fetchMedia('');
-    await s.loadFacets('');
-    expect(callCount).toBe(2);
-    expect(s.serverFacets).toEqual({ genres: ['Sci-Fi', 'Drama', 'Comedy', 'Horror'] });
-    expect(s.availableGenres).toEqual(['Comedy', 'Drama', 'Horror', 'Sci-Fi']);
-  });
-
-  it('availableGenres falls back to derived genres when facets endpoint is absent (404)', async () => {
-    let callCount = 0;
-    fetchMock.mockImplementation((_url: string) => {
-      callCount++;
-      if (callCount === 1) {
-        return Promise.resolve(jsonResponse({ items: makeItems('a', 3), total: 30, limit: 24, offset: 0 }));
-      }
-      return Promise.resolve(new Response(null, { status: 404 }));
-    });
+describe('useMediaStore — availableGenres (derived)', () => {
+  // S-ui-shell-10 (phlix-ui-shell-028): the store consumes no server facets —
+  // the exported-but-zero-caller loadFacets/serverFacets seam was retired, so
+  // these pins document that the genre list is derived from the loaded items.
+  it('derives the sorted unique genre set from the loaded items', async () => {
     const s = useMediaStore();
     s.reset();
     await s.fetchMedia('');
-    // Simulate items with genres in the loaded items
     s.items[0] = { ...s.items[0], genres: ['Action', 'Thriller'] };
-    s.items[1] = { ...s.items[1], genres: ['Comedy'] };
+    s.items[1] = { ...s.items[1], genres: ['Comedy', 'Action'] };
     s.items[2] = { ...s.items[2], genres: ['Drama'] };
-    await s.loadFacets('');
-    expect(s.serverFacets).toBeNull();
     expect(s.availableGenres).toEqual(['Action', 'Comedy', 'Drama', 'Thriller']);
   });
 
-  it('loadFacets caches results and does not re-fetch within TTL', async () => {
-    let facetsCalls = 0;
-    fetchMock.mockImplementation((url: string) => {
-      if (isRoute(url, FACETS_PATH)) facetsCalls++;
-      return Promise.resolve(jsonResponse({ genres: ['Sci-Fi'] }));
-    });
+  it('is empty while no items are loaded', () => {
     const s = useMediaStore();
     s.reset();
-    await s.fetchMedia('');
-    await s.loadFacets('');
-    await s.loadFacets('');
-    expect(facetsCalls).toBe(1);
-  });
-
-  it('loadFacets includes libraryId in the request when set', async () => {
-    let capturedUrl: string | undefined;
-    fetchMock.mockImplementation((url: string) => {
-      if (isRoute(url, FACETS_PATH)) capturedUrl = url;
-      return Promise.resolve(jsonResponse({ genres: ['Sci-Fi'] }));
-    });
-    const s = useMediaStore();
-    s.reset();
-    s.setLibraryId('lib-123');
-    await s.loadFacets('');
-    expect(capturedUrl).toContain('libraryId=lib-123');
+    expect(s.availableGenres).toEqual([]);
   });
 });
 
@@ -945,39 +885,6 @@ describe('useMediaStore — server-scope invalidation', () => {
     expect(s.items).toEqual([]);
     expect(s.total).toBe(0);
   });
-
-  it('facets are server-scoped: wiped on switch, retained per server', async () => {
-    let facetCalls = 0;
-    fetchMock.mockImplementation((url: string) => {
-      if (isRoute(String(url), FACETS_PATH)) {
-        facetCalls += 1;
-        const g = String(url).includes('srv-b') ? 'B-genre' : 'A-genre';
-        return Promise.resolve(jsonResponse({ genres: [g] }));
-      }
-      return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 24, offset: 0 }));
-    });
-    const server = useServerStore();
-    const s = useMediaStore();
-
-    server.setCurrent('srv-a', 'A');
-    await s.loadFacets('/api/v1/servers/srv-a/proxy');
-    expect(s.serverFacets).toEqual({ genres: ['A-genre'] });
-    await s.loadFacets('/api/v1/servers/srv-a/proxy');
-    expect(facetCalls).toBe(1); // cached within scope
-
-    server.setCurrent('srv-b', 'B');
-    await nextTick();
-    expect(s.serverFacets).toBeNull(); // A's facets must not advertise under B
-
-    await s.loadFacets('/api/v1/servers/srv-b/proxy');
-    expect(s.serverFacets).toEqual({ genres: ['B-genre'] });
-
-    server.setCurrent('srv-a', 'A');
-    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
-    await s.loadFacets('/api/v1/servers/srv-a/proxy');
-    expect(s.serverFacets).toEqual({ genres: ['A-genre'] }); // scoped retention
-    expect(facetCalls).toBe(2);
-  });
 });
 
 // phlix-ui-shell-015 (S-ui-shell-08) — the account epoch. The media cache is
@@ -986,13 +893,11 @@ describe('useMediaStore — server-scope invalidation', () => {
 // every cache, and a late old-account payload must neither apply nor
 // repopulate them (in-flight requests die on arrival, not on abort).
 describe('useMediaStore — account-scope reset (phlix-ui-shell-015, S-ui-shell-08)', () => {
-  it('an account epoch bump wipes the grid and drops the cache + facets cache', async () => {
+  it('an account epoch bump wipes the grid and drops the media cache', async () => {
     const auth = useAuthStore();
     const s = useMediaStore();
     await s.fetchMedia('');
-    await s.loadFacets('');
     expect(s.items).toHaveLength(3);
-    expect(s.serverFacets).not.toBeNull();
     expect(s.cache.size).toBe(1);
 
     auth.resetAllForAccount();
@@ -1000,12 +905,10 @@ describe('useMediaStore — account-scope reset (phlix-ui-shell-015, S-ui-shell-
 
     expect(s.items).toEqual([]);
     expect(s.total).toBe(0);
-    expect(s.serverFacets).toBeNull();
     expect(s.cache.size).toBe(0);
 
-    await s.fetchMedia(''); // 3rd call: the grid cache died with the account
-    await s.loadFacets(''); // 4th call: the facets cache died too
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await s.fetchMedia(''); // 2nd call: the grid cache died with the account
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('a late in-flight response neither applies to the grid nor repopulates the cache', async () => {
@@ -1032,22 +935,5 @@ describe('useMediaStore — account-scope reset (phlix-ui-shell-015, S-ui-shell-
     await s.fetchMedia('');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(s.items[0]).toMatchObject({ id: 'a-0' });
-  });
-
-  it('a late facets response after the bump cannot resurrect the wiped serverFacets', async () => {
-    const auth = useAuthStore();
-    let resolveF: (r: Response) => void = () => {};
-    fetchMock.mockImplementationOnce((url: string) =>
-      isRoute(String(url), FACETS_PATH)
-        ? new Promise<Response>((res) => (resolveF = res))
-        : Promise.resolve(jsonResponse({ items: makeItems('a', 3), total: 30 })),
-    );
-    const s = useMediaStore();
-    const p = s.loadFacets('');
-    auth.resetAllForAccount();
-    await nextTick();
-    resolveF(jsonResponse({ genres: ['A-genre'] }));
-    await p;
-    expect(s.serverFacets).toBeNull(); // A's facets never repopulate B's UI
   });
 });

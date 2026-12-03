@@ -107,14 +107,16 @@ describe('route gate — stores/useAuthStore.ts (login/signup)', () => {
     });
 });
 
-describe('route gate — stores/useMediaStore.ts (facets + media query)', () => {
-    const EXPECTED: ReadonlyArray<string> = ['GET /api/v1/media', 'GET /api/v1/media/facets'];
+describe('route gate — stores/useMediaStore.ts (media query)', () => {
+    // S-ui-shell-10 retired the store's loadFacets/serverFacets seam (exported,
+    // zero callers), so the media store now issues the grid query only —
+    // GET /api/v1/media/facets must NOT appear in this inventory.
+    const EXPECTED: ReadonlyArray<string> = ['GET /api/v1/media'];
 
-    it('issues 2 distinct urls, every one a registered server route', async () => {
+    it('issues 1 distinct url, every one a registered server route', async () => {
         const store = useMediaStore();
         await driveGated(server, 'prefetch', () => store.prefetch(BASE, { limit: 20 }));
-        await driveGated(server, 'loadFacets', () => store.loadFacets(BASE));
-        expectGateClean(server, EXPECTED, 2);
+        expectGateClean(server, EXPECTED, 1);
     });
 });
 

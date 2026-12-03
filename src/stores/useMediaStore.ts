@@ -1,5 +1,6 @@
 /**
- * Pinia media store — the browse query state: filters, facets, sort and pagination.
+ * Pinia media store — the browse query state: filters, sort and pagination.
+ * Genre options are DERIVED from the loaded items (see availableGenres).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -10,7 +11,7 @@ import { ref, computed, watch } from 'vue';
 import type { MediaItem, MediaType } from '../types/media-item';
 import type { LibraryQueryParams } from '../types/library-query';
 import { ApiClient } from '../api/client';
-import { ApiError, errMessage } from '../api/errors';
+import { errMessage } from '../api/errors';
 import { buildMediaQuery, buildMediaUrl } from '../api/media-query';
 import { useMessages } from '../composables/useMessages';
 import { useServerStore } from './useServerStore';
@@ -30,18 +31,6 @@ interface MediaResponse {
 interface CacheEntry {
     items: MediaItem[];
     total: number;
-    ts: number;
-}
-
-/** Facets returned by GET /api/v1/media/facets — genres are the primary seam.
- *  Additional facet dimensions can be added as the server implements them. */
-export interface MediaFacets {
-    genres: string[];
-}
-
-/** Cache entry for server facets. */
-interface FacetsCacheEntry {
-    facets: MediaFacets;
     ts: number;
 }
 
@@ -86,8 +75,6 @@ export const useMediaStore = defineStore('media', () => {
     const total = ref(0);
     const loading = ref(false);
     const error = ref<string | null>(null);
-    /** Server-provided facets (populated by loadFacets when the endpoint exists). */
-    const serverFacets = ref<MediaFacets | null>(null);
 
     // Failure copy resolves through the same PhlixAppConfig.messages seam
     // useAuthStore/useUserItemDataStore adopted — honored inside an app
@@ -97,7 +84,7 @@ export const useMediaStore = defineStore('media', () => {
     // Server selection scope (finding phlix-ui-shell-005): on the hub every
     // request this store makes is served by the CURRENT paired server, so a
     // server switch is a cache-invalidation event for everything holding the
-    // old server's rows/facets. The epoch is bumped by `useServerStore` itself;
+    // old server's rows. The epoch is bumped by `useServerStore` itself;
     // this store never writes it.
     const serverStore = useServerStore();
     // phlix-ui-shell-015 (S-ui-shell-08): the account epoch. Cache keys carry
@@ -164,10 +151,14 @@ export const useMediaStore = defineStore('media', () => {
         return p;
     });
 
-    // Memoized availableGenres — only recomputes when serverFacets or items changes.
-    // The Vue computed caches the result and only re-evaluates when dependencies change.
+    // availableGenres is DERIVED from the loaded items. The store advertises no
+    // server-facets seam: the loadFacets/serverFacets pair was exported with
+    // zero production callers (finding phlix-ui-shell-028) and retired here.
+    // (The server may still implement GET /api/v1/media/facets; consuming it
+    // would mean adding a real caller plus a FilterBar change — until that
+    // lands, this derived list is the only truth the UI shows.)
+    // Memoized — only recomputes when items changes.
     const availableGenres = computed(() => {
-        if (serverFacets.value?.genres) return [...serverFacets.value.genres].sort();
         if (!items.value || items.value.length === 0) return [];
         const genres = new Set<string>();
         items.value.forEach((item) => item.genres?.forEach((g) => genres.add(g)));
@@ -217,7 +208,6 @@ export const useMediaStore = defineStore('media', () => {
 
     // ---- cache + in-flight --------------------------------------------------
     const cache = new Map<string, CacheEntry>();
-    const facetsCache = new Map<string, FacetsCacheEntry>();
     const inflight = new Map<string, { promise: Promise<MediaResponse>; controller: AbortController; epoch: number }>();
     let activeKey: string | null = null;
     let activeController: AbortController | null = null;
@@ -232,7 +222,7 @@ export const useMediaStore = defineStore('media', () => {
     // later recovery re-arms it if it ever fails again.
     let rangeErrorNotified = false;
 
-    // Server switch (finding phlix-ui-shell-005): drop the displayed grid, facets
+    // Server switch (finding phlix-ui-shell-005): drop the displayed grid
     // and counters so no previous-server state survives to mislead the user, and
     // bump the generation so in-flight random-access pages are discarded. We do
     // NOT touch activeKey/activeController/inflight here: the page that triggered
@@ -247,7 +237,6 @@ export const useMediaStore = defineStore('media', () => {
             offset.value = 0;
             loading.value = false;
             error.value = null;
-            serverFacets.value = null;
             cancelScheduled();
             generation += 1;
             rangeErrorNotified = false;
@@ -255,11 +244,10 @@ export const useMediaStore = defineStore('media', () => {
     );
 
     // Account transition (finding phlix-ui-shell-015): everything the server
-    // watcher above drops, PLUS the caches it deliberately KEEPS. A server
+    // watcher above drops, PLUS the cache it deliberately KEEPS. A server
     // switch may retain scoped entries because their keys name the other
     // server; account keys carry no such scope, so nothing warmed by the
-    // previous account survives — the grid, the media cache and the facets
-    // cache all die with it.
+    // previous account survives — the grid and the media cache die with it.
     watch(
         () => authStore.accountEpoch,
         () => {
@@ -268,12 +256,10 @@ export const useMediaStore = defineStore('media', () => {
             offset.value = 0;
             loading.value = false;
             error.value = null;
-            serverFacets.value = null;
             cancelScheduled();
             generation += 1;
             rangeErrorNotified = false;
             cache.clear();
-            facetsCache.clear();
         },
     );
 
@@ -533,58 +519,6 @@ export const useMediaStore = defineStore('media', () => {
         clearTimeout(debounceTimer);
     }
 
-    // ---- facets -------------------------------------------------------------
-    /** Build the cache key for facets (scoped by libraryId when set). */
-    function facetsCacheKey(libraryId: string | undefined): string {
-        // Server-scope facets too (finding phlix-ui-shell-005): the facet lists of
-        // two paired servers describe different catalogues.
-        return `${serverStore.currentServerId ?? ''}\u0000${libraryId ?? '__all__'}`;
-    }
-
-    /**
-     * Load genre facets from the server.
-     *
-     * When the server implements `GET /api/v1/media/facets` the returned genres
-     * are used for `availableGenres` — providing the complete list even under
-     * sparse / random-access paging. When the endpoint is absent (404) or the
-     * request fails, the store falls back to the derived set from loaded items,
-     * so this call is safe on older servers and degrades gracefully.
-     */
-    async function loadFacets(apiBase: string): Promise<void> {
-        const key = facetsCacheKey(libraryId.value);
-        const cached = facetsCache.get(key);
-        if (cached && Date.now() - cached.ts < CACHE_TTL) {
-            serverFacets.value = cached.facets;
-            return;
-        }
-
-        if (!apiClient) {
-            apiClient = new ApiClient({ baseUrl: apiBase });
-        } else {
-            apiClient.setBaseUrl(apiBase);
-        }
-        // phlix-ui-shell-015: facets warm under the issuing account only — a
-        // late answer (or its 404 wipe) must not touch the successor's view.
-        const epochAtStart = authStore.accountEpoch;
-
-        try {
-            const params: Record<string, string> = {};
-            if (libraryId.value) params['libraryId'] = libraryId.value;
-            const facets = await apiClient.get<MediaFacets>('/api/v1/media/facets', Object.keys(params).length ? params : undefined);
-            if (authStore.accountEpoch !== epochAtStart) return;
-            serverFacets.value = facets;
-            facetsCache.set(key, { facets, ts: Date.now() });
-        } catch (e) {
-            // 404 (absent endpoint) or any other error — fall back to derived genres.
-            // Do not clobber a previously-loaded serverFacets value so the fallback
-            // only kicks in when the endpoint is genuinely unavailable.
-            if (e instanceof ApiError && e.status === 404) {
-                if (authStore.accountEpoch === epochAtStart) serverFacets.value = null;
-            }
-            /* otherwise silently ignore — derived genres remain active */
-        }
-    }
-
     // ---- URL sync -----------------------------------------------------------
     /** Current filters as a flat query object (paging omitted — it's transient). */
     function toQuery(): Record<string, string | string[]> {
@@ -742,7 +676,6 @@ export const useMediaStore = defineStore('media', () => {
         total,
         loading,
         error,
-        serverFacets,
         search,
         selectedGenres,
         yearFrom,
@@ -772,7 +705,6 @@ export const useMediaStore = defineStore('media', () => {
         prefetch,
         clearCache,
         cancelScheduled,
-        loadFacets,
         toQuery,
         applyQuery,
         reset,
