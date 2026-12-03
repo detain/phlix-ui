@@ -357,7 +357,7 @@ const currentChapter = computed(() => {
         <header class="reader-toolbar">
             <button type="button" class="reader-toolbar__back" @click="goBack">
                 <Icon name="arrow-left" />
-                <span>Back to Book</span>
+                <span>Back to book</span>
             </button>
             <div class="reader-toolbar__title">
                 {{ book?.name ?? '' }}
@@ -439,14 +439,14 @@ const currentChapter = computed(() => {
                     <span class="reader-chapter-label">{{ currentChapter.title }}</span>
                 </div>
 
-                <!-- About this Book -->
-                <h2>About this Book</h2>
+                <!-- About this book -->
+                <h2>About this book</h2>
                 <p v-if="book.metadata?.description" class="reader-description">
                     {{ book.metadata.description }}
                 </p>
 
                 <!-- Book info -->
-                <h3>Book Information</h3>
+                <h3>Book information</h3>
                 <dl class="reader-book-info">
                     <dt>Title</dt>
                     <dd>{{ book.name }}</dd>

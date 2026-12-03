@@ -7,9 +7,9 @@
 /**
  * ServerDetailPage — displays server detail dashboard with 4 sections:
  *   - Server Info
- *   - Relay Session (if active)
- *   - TLS Status (if FQDN exists)
- *   - Heartbeat History (collapsible table)
+ *   - Relay session (if active)
+ *   - TLS status (if FQDN exists)
+ *   - Heartbeat history (collapsible table)
  *
  * Data: GET /api/v1/me/servers/{id}
  *
@@ -230,7 +230,7 @@ onMounted(() => loadServer(true));
     <!-- Back button -->
     <div class="server-detail__back">
       <Button variant="ghost" size="sm" left-icon="chevron-left" @click="$router.push('/app/servers')">
-        Back to My servers
+        Back to my servers
       </Button>
     </div>
 
@@ -318,11 +318,11 @@ onMounted(() => loadServer(true));
       </article>
 
       <!-- ================================================================
-           2. Relay Session Card (only if active)
+           2. Relay session Card (only if active)
            ================================================================ -->
       <article v-if="relaySession" class="server-detail__card" aria-labelledby="relay-session-heading">
         <header class="server-detail__card-header">
-          <h2 id="relay-session-heading" class="server-detail__card-title">Relay Session</h2>
+          <h2 id="relay-session-heading" class="server-detail__card-title">Relay session</h2>
           <Badge tone="success">Active</Badge>
         </header>
 
@@ -353,13 +353,13 @@ onMounted(() => loadServer(true));
       <!-- No relay session message -->
       <article v-else class="server-detail__card server-detail__card--muted" aria-labelledby="relay-session-heading">
         <header class="server-detail__card-header">
-          <h2 id="relay-session-heading" class="server-detail__card-title">Relay Session</h2>
+          <h2 id="relay-session-heading" class="server-detail__card-title">Relay session</h2>
         </header>
         <p class="server-detail__empty-message">No active relay session.</p>
       </article>
 
       <!-- ================================================================
-           3. TLS Status Card (only if TLS provisioned and FQDN exists)
+           3. TLS status Card (only if TLS provisioned and FQDN exists)
            ================================================================ -->
       <article
         v-if="tlsStatus && server.fqdn"
@@ -367,7 +367,7 @@ onMounted(() => loadServer(true));
         aria-labelledby="tls-status-heading"
       >
         <header class="server-detail__card-header">
-          <h2 id="tls-status-heading" class="server-detail__card-title">TLS Status</h2>
+          <h2 id="tls-status-heading" class="server-detail__card-title">TLS status</h2>
           <div class="server-detail__badges">
             <Badge :tone="tlsStatus.provisioned ? 'success' : 'error'">
               {{ tlsStatus.provisioned ? 'Provisioned' : 'Not provisioned' }}
@@ -405,12 +405,12 @@ onMounted(() => loadServer(true));
       </article>
 
       <!-- ================================================================
-           4. Heartbeat History Card
+           4. Heartbeat history Card
            ================================================================ -->
       <article class="server-detail__card" aria-labelledby="heartbeat-heading">
         <header class="server-detail__card-header">
           <div class="server-detail__card-title-row">
-            <h2 id="heartbeat-heading" class="server-detail__card-title">Heartbeat History</h2>
+            <h2 id="heartbeat-heading" class="server-detail__card-title">Heartbeat history</h2>
             <Button
               v-if="heartbeats.length > 5"
               variant="ghost"

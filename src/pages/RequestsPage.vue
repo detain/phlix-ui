@@ -378,7 +378,7 @@ onUnmounted(() => applySearch.cancel());
               class="request-form__select"
             >
               <option value="movie">Movie</option>
-              <option value="series">TV Series</option>
+              <option value="series">TV series</option>
             </select>
           </div>
 

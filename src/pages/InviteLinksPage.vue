@@ -565,7 +565,7 @@ onMounted(() => loadLinks(true));
 
               <!-- Max uses -->
               <div class="form-field">
-                <label class="form-label" for="max-uses">Max Uses</label>
+                <label class="form-label" for="max-uses">Max uses</label>
                 <input
                   id="max-uses"
                   v-model.number="formMaxUses"
@@ -577,7 +577,7 @@ onMounted(() => loadLinks(true));
 
               <!-- Expires in -->
               <div class="form-field form-field--full">
-                <label class="form-label" for="expires-select">Expires In</label>
+                <label class="form-label" for="expires-select">Expires in</label>
                 <Select
                   id="expires-select"
                   v-model="formExpiresIn"

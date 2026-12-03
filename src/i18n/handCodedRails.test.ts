@@ -179,7 +179,7 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
     expect(s.noResultsDescription).toBe('Try a different spelling or fewer words.');
     const m = DEFAULT_MESSAGES.mcpTokens;
     expect(m.subtitle).toBe('Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.');
-    expect(m.newToken).toBe('New Token');
+    expect(m.newToken).toBe('New token');
     expect(m.loadErrorTitle).toBe('Couldn\u2019t load MCP tokens');
     expect(m.emptyTitle).toBe('No MCP tokens');
     expect(m.neverUsed).toBe('Never used');

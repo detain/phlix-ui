@@ -643,7 +643,7 @@ export const DEFAULT_MESSAGES = {
     revokeSuccess: 'Revoked “{name}”.',
     revokeFailed: 'Couldn’t revoke the token.',
     subtitle: 'Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.',
-    newToken: 'New Token',
+    newToken: 'New token',
     loadErrorTitle: 'Couldn’t load MCP tokens',
     /** Toast fallback when the load fails with no wire message; the old raw
      *  said 'Failed to load MCP tokens.' — the 'Failed to' voice is banned from

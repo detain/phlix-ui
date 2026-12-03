@@ -567,7 +567,7 @@ function askDeleteTag(tag: ProfileTag): void {
   <div class="parental-page">
     <header class="parental-page__head">
       <div>
-        <p class="parental-page__eyebrow">Profile Controls</p>
+        <p class="parental-page__eyebrow">Profile controls</p>
         <h1 class="parental-page__title">{{ t('parental.title') }}</h1>
       </div>
       <div v-if="selectedProfile" class="parental-page__profile-badge">

@@ -141,7 +141,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
         <!-- Back button -->
         <button type="button" class="audiobook-detail-page__back" @click="goBack">
             <Icon name="arrow-left" />
-            <span>Back to Library</span>
+            <span>Back to library</span>
         </button>
 
         <!-- Loading state -->
@@ -228,7 +228,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 
                     <!-- Listening progress -->
                     <div v-if="audiobook.progress" class="audiobook-progress">
-                        <h3>Listening Progress</h3>
+                        <h3>Listening progress</h3>
                         <div class="audiobook-progress__bar">
                             <div
                                 class="audiobook-progress__fill"

@@ -219,7 +219,7 @@ describe('McpTokensPage — scope selection comes from the server', () => {
     async function openForm(client: ApiClient) {
         const w = mountPage(client);
         await flushPromises();
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         return w;
     }
@@ -296,7 +296,7 @@ describe('McpTokensPage — scope selection comes from the server', () => {
         await flushPromises();
         expect(del).toHaveBeenCalled();
 
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         const boxes = [...document.body.querySelectorAll('.mcp-scope__box')] as HTMLInputElement[];
         expect(boxes.map((b) => b.value)).toEqual(['mcp:servers:read', 'mcp:library:read']);
@@ -328,7 +328,7 @@ describe('McpTokensPage — scope selection comes from the server', () => {
         rawClick(btn('Revoke token')!);
         await flushPromises();
 
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         const after = [...document.body.querySelectorAll('.mcp-scope__box')] as HTMLInputElement[];
         expect(after.map((b) => b.checked)).toEqual([true, true, false]);
@@ -437,7 +437,7 @@ describe('McpTokensPage — the default scope selection is read-only (S261)', ()
     async function openForm(client: ApiClient) {
         const w = mountPage(client);
         await flushPromises();
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         return w;
     }
@@ -610,7 +610,7 @@ describe('McpTokensPage — the default scope selection is read-only (S261)', ()
         rawClick(btn('Revoke token')!);
         await flushPromises();
 
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         expect(scopeBoxes().map((b) => b.value)).toEqual(READ_ONLY);
         expect(renderedTicks()).toEqual({
@@ -637,7 +637,7 @@ describe('McpTokensPage — the default scope selection is read-only (S261)', ()
         rawClick(btn('Revoke token')!);
         await flushPromises();
 
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         expect(boxFor(WRITE_SCOPE).checked).toBe(true);
         w.unmount();
@@ -651,7 +651,7 @@ describe('McpTokensPage — the show-once reveal', () => {
         const { client, get, post } = makeClient(over);
         const w = mountPage(client);
         await flushPromises();
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         rawClick(btn('Create token')!);
         await flushPromises();
@@ -793,7 +793,7 @@ describe('McpTokensPage — the show-once reveal', () => {
         }));
         const w = mountPage({ get, post, delete: vi.fn() } as unknown as ApiClient);
         await flushPromises();
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         rawClick(btn('Create token')!);
         await flushPromises();
@@ -809,7 +809,7 @@ describe('McpTokensPage — the show-once reveal', () => {
         } as unknown as ApiClient;
         const w = mountPage(failing);
         await flushPromises();
-        rawClick(btn('New Token')!);
+        rawClick(btn('New token')!);
         await flushPromises();
         rawClick(btn('Create token')!);
         await flushPromises();

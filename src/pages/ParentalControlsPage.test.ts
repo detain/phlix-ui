@@ -286,7 +286,7 @@ describe('ParentalControlsPage — the profile gate (fail closed)', () => {
     const { client } = makeClient();
     const w = await mountPage(client);
     expect(w.find('.parental-page__title').text()).toBe('Parental controls');
-    expect(w.find('.parental-page__eyebrow').text()).toBe('Profile Controls');
+    expect(w.find('.parental-page__eyebrow').text()).toBe('Profile controls');
   });
 
   it('with NO ?profile= shows the empty state, renders no tabs and calls NOTHING', async () => {

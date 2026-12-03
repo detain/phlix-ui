@@ -345,7 +345,7 @@ onMounted(() => {
 <template>
     <div class="security-settings-page">
         <header class="security-settings-page__head">
-            <p class="security-settings-page__eyebrow">Account Security</p>
+            <p class="security-settings-page__eyebrow">Account security</p>
             <h2 class="security-settings-page__title">Passkey settings</h2>
             <p class="security-settings-page__desc">
                 Manage your passkeys (WebAuthn/FIDO2 credentials) for passwordless login.
@@ -354,7 +354,7 @@ onMounted(() => {
 
         <section class="security-settings-page__card">
             <header class="security-settings-page__card-header">
-                <h2 class="security-settings-page__card-title">Registered Passkeys</h2>
+                <h2 class="security-settings-page__card-title">Registered passkeys</h2>
             </header>
 
             <div class="security-settings-page__card-body">
@@ -466,7 +466,7 @@ onMounted(() => {
                     </template>
                     <template v-else>
                         <Icon name="plus" class="mr-2" />
-                        Add Passkey
+                        Add passkey
                     </template>
                 </Button>
             </footer>
@@ -482,7 +482,7 @@ onMounted(() => {
         </section>
 
         <section class="security-settings-page__notes">
-            <h3 class="security-settings-page__notes-title">Security Notes</h3>
+            <h3 class="security-settings-page__notes-title">Security notes</h3>
             <ul class="security-settings-page__notes-list">
                 <li>Passkeys are unique to each device and cannot be reused if lost.</li>
                 <li>Keep backup codes or alternative login methods in a safe place.</li>

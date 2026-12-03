@@ -106,9 +106,9 @@ describe('ServerDetailPage — load + render', () => {
     expect(get).toHaveBeenCalledWith('/api/v1/me/servers/srv-1');
     expect(w.text()).toContain('Home Theater');
     expect(w.text()).toContain('1.2.3');
-    expect(w.text()).toContain('Relay Session');
+    expect(w.text()).toContain('Relay session');
     expect(w.text()).toContain('edge-1'); // relay worker node
-    expect(w.text()).toContain('TLS Status');
+    expect(w.text()).toContain('TLS status');
     expect(w.text()).toContain('home.phlix.tv');
     w.unmount();
   });
@@ -241,12 +241,12 @@ describe('ServerDetailPage — TLS expiry pluralisation (S134)', () => {
 });
 
 describe('ServerDetailPage — navigation', () => {
-  it('Back to My servers navigates to /app/servers', async () => {
+  it('Back to my servers navigates to /app/servers', async () => {
     const { client } = makeClient();
     const { w, router } = await mountPage(client);
     await flushPromises();
     const push = vi.spyOn(router, 'push');
-    await findBtnByText(w, 'Back to My servers')!.trigger('click');
+    await findBtnByText(w, 'Back to my servers')!.trigger('click');
     expect(push).toHaveBeenCalledWith('/app/servers');
     w.unmount();
   });

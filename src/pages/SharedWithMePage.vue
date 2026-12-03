@@ -252,7 +252,7 @@ onMounted(() => loadShares(true));
                         :aria-label="`Open ${share.server_name}`"
                         @click="openServer(share)"
                     >
-                        Open Server
+                        Open server
                     </Button>
                 </div>
             </article>

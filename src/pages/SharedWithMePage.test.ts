@@ -229,7 +229,7 @@ describe('SharedWithMePage — expiry (derived from expires_at, not a fake statu
   });
 });
 
-describe('SharedWithMePage — Open Server links to a real destination', () => {
+describe('SharedWithMePage — Open server links to a real destination', () => {
   // The old `/browse/:serverId/:libraryId` target matched NO route in the SPA (every
   // route lives under /app), so the button was a guaranteed 404. The payload's
   // `access_urls` is the same hostname-candidate data MyServersPage opens.
@@ -238,7 +238,7 @@ describe('SharedWithMePage — Open Server links to a real destination', () => {
     const { client } = makeClient([activeShare]);
     const w = mountPage(client);
     await flushPromises();
-    await findBtnByText(w, 'Open Server')!.trigger('click');
+    await findBtnByText(w, 'Open server')!.trigger('click');
     expect(open).toHaveBeenCalledWith(
       'https://home-theater.example.com',
       '_blank',
@@ -260,7 +260,7 @@ describe('SharedWithMePage — Open Server links to a real destination', () => {
     const { client } = makeClient([{ ...activeShare, access_urls: [] }]);
     const w = mountPage(client);
     await flushPromises();
-    const btn = findBtnByText(w, 'Open Server')!;
+    const btn = findBtnByText(w, 'Open server')!;
     expect(btn.attributes('disabled')).toBeDefined();
     await btn.trigger('click');
     expect(open).not.toHaveBeenCalled();
@@ -271,12 +271,12 @@ describe('SharedWithMePage — Open Server links to a real destination', () => {
 // M-UI-11 [review ui__seceng MIN-1 class] — access_urls is federation-peer
 // advertised data; a poisoned candidate must never reach window.open.
 describe('SharedWithMePage — hostile access_urls (M-UI-11)', () => {
-  it('Open Server with a javascript: access_urls[0] opens no tab', async () => {
+  it('Open server with a javascript: access_urls[0] opens no tab', async () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const { client } = makeClient([{ ...activeShare, access_urls: ['javascript:alert(1)'] }]);
     const w = mountPage(client);
     await flushPromises();
-    await findBtnByText(w, 'Open Server')!.trigger('click');
+    await findBtnByText(w, 'Open server')!.trigger('click');
     expect(open).not.toHaveBeenCalled();
     w.unmount();
   });

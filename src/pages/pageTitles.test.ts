@@ -4,6 +4,16 @@
  * h1s and two catalog titles shipped Title Case ('Manage Shares', 'Music Library').
  * This scans every static page h1 plus the cited catalog pair, so a future
  * 'Settings Page' heading reddens CI instead of drifting the nav typography again.
+ *
+ * S-ui-pages-43 (pages-027): the gate is widened from bare h1s to a structural
+ * sweep of every non-dynamic string in h1/h2/h3/label/button/Button/option text
+ * across the top-level pages. The old regex (<h1[^>]*>([^<>{}]+)</h1>) was blind
+ * to exactly the surfaces the finding lists: an h1 whose text follows a child
+ * <Icon> ('Photo Albums'), <Button> components with attribute values that contain
+ * '>', and heading pairs ('File Info'). The scanner below strips markup to child
+ * boundaries, honours SFC template scope, splits v-if/v-else branches so each
+ * alternative is judged on its own, and neutralises the word riding directly
+ * after a {{ … }} slot (its visible case follows the data — 'Updated {{date}}').
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -63,17 +73,161 @@ function vueFilesUnder(dir: string): string[] {
   return out;
 }
 
-describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
-  it('every static page h1 is sentence case', () => {
-    const offenders: string[] = [];
-    for (const f of readdirSync(PAGES).filter((n) => n.endsWith('Page.vue'))) {
-      const src = readFileSync(join(PAGES, f), 'utf8');
-      for (const m of src.matchAll(/<h1[^>]*>([^<>{}]+)<\/h1>/g)) {
-        const t = m[1].trim();
-        if (!isSentenceCase(t) && !SENTENCE_CASE_EXCEPTIONS.has(t)) offenders.push(`${f}: '${t}'`);
+/* ------------------------------------------------------------------ *
+ * S-ui-pages-43: the widened page-surface scanner.                   *
+ * ------------------------------------------------------------------ */
+
+// Brands the predicate cannot sentence-case, carried into the page sweep from
+// the admin list ('SyncPlay' is law-named in messages.ts; the h1 rides it
+// through t('syncplay.syncPlay') today, so this is a literal-text backstop).
+const PAGE_SCAN_EXCEPTIONS = new Set<string>([
+  ...SENTENCE_CASE_EXCEPTIONS,
+  'SyncPlay',
+  'Arr sync (TRaSH-Guides)',
+]);
+
+// The finding's surfaces: headings down to h3, form labels, native buttons,
+// the design-system <Button> component, and select <option>s.
+const SCAN_TAGS = new Set(['h1', 'h2', 'h3', 'label', 'button', 'Button', 'option']);
+const VOID_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr',
+]);
+// Attributes are consumed quote-aware, so :disabled="a > b" cannot swallow
+// the tag boundary the way a naive [^>]* regex does.
+const TAG_RE = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^<>])*?)(\/?)>/g;
+// Only conditionals fragment text: v-if/v-else branches are never visible
+// together, so each alternative is judged on its own. v-for and named slots
+// render their children inline and must NOT split ('Total <slot/> items').
+const COND_RE = /(?:^|\s)v-(?:if|else(?:-if)?)(?:=|[\s/]|$)/;
+const BRANCH_BOUNDARY = '';
+
+/** Judge one static fragment of a scanned surface. The word immediately
+ *  after a {{ … }} slot is case-neutral (it inherits the data's shape:
+ *  'Narrated by {{ narrator }}' stays green whichever way the name is
+ *  cased); later words are still judged. */
+function evalPiece(piece: string): boolean {
+  const parts = piece.split(/\{\{[\s\S]*?\}\}/);
+  let judgedAny = false;
+  for (let k = 0; k < parts.length; k++) {
+    const cleaned = parts[k].replace(/&(?:[a-zA-Z][\w]*|#\d+);/g, ' ');
+    let judgedInPart = 0;
+    for (const token of cleaned.split(/\s+/)) {
+      const letters = token.replace(/[^\p{L}]/gu, '');
+      if (!letters) continue;
+      judgedInPart += 1;
+      const wasFirstEver = !judgedAny;
+      judgedAny = true;
+      if (/^\p{Lu}{1,4}$/u.test(letters)) continue; // initialism
+      if (k > 0 && judgedInPart === 1) continue; // slot-neutral lead word
+      if (wasFirstEver) {
+        if (/^\p{Lu}\p{Ll}*$/u.test(letters)) continue;
+        return false;
+      }
+      if (/^\p{Ll}+$/u.test(letters)) continue;
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Collect offenders (tag + static text) from one SFC: template-only, child
+ *  markup stripped, conditional branches split, HTML comments invisible. */
+function scanPageTemplate(src: string): Array<{ tag: string; text: string }> {
+  const stripped = src.replace(/<!--[\s\S]*?-->/g, ' ');
+  const out: Array<{ tag: string; text: string }> = [];
+  let inTemplate = false;
+  const stack: Array<{ tag: string; cond: boolean }> = [];
+  const segs: string[] = [];
+  const frames: Array<{ tag: string; start: number }> = [];
+  let last = 0;
+  for (const m of stripped.matchAll(TAG_RE)) {
+    const at = m.index;
+    if (inTemplate) {
+      const text = stripped.slice(last, at);
+      if (text) segs.push(text);
+    }
+    last = at + m[0].length;
+    const closing = m[1] === '/';
+    const tag = m[2];
+    const attrs = m[3];
+    const selfClose = m[4] === '/';
+    if (!inTemplate) {
+      // Enter the SFC root template only on a bare <template> — script-side
+      // helpers that build HTML strings never masquerade as the render tree.
+      if (tag === 'template' && !closing && !selfClose && attrs.trim() === '') {
+        inTemplate = true;
+      }
+      continue;
+    }
+    if (!closing) {
+      if (tag === 'template') {
+        const cond = COND_RE.test(attrs);
+        stack.push({ tag, cond });
+        if (cond) segs.push(BRANCH_BOUNDARY);
+        continue;
+      }
+      if (SCAN_TAGS.has(tag) && !selfClose && !VOID_TAGS.has(tag.toLowerCase())) {
+        stack.push({ tag, cond: false });
+        frames.push({ tag, start: segs.length });
+        continue;
+      }
+      if (!selfClose && !VOID_TAGS.has(tag.toLowerCase())) stack.push({ tag, cond: false });
+      continue;
+    }
+    let idx = -1;
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i].tag === tag) { idx = i; break; }
+    if (idx === -1) continue;
+    const popped = stack.splice(idx);
+    if (tag === 'template') {
+      if (stack.length === 0) { inTemplate = false; continue; }
+      if (popped[0].cond) segs.push(BRANCH_BOUNDARY);
+      continue;
+    }
+    if (SCAN_TAGS.has(tag)) {
+      const f = frames[frames.length - 1];
+      if (f && f.tag === tag) {
+        frames.pop();
+        const raw = segs.slice(f.start).join('');
+        for (const part of raw.split(BRANCH_BOUNDARY)) {
+          const t = part.replace(/\s+/g, ' ').trim();
+          if (t && /[\p{L}]/u.test(t) && !evalPiece(t) && !PAGE_SCAN_EXCEPTIONS.has(t)) {
+            out.push({ tag, text: t });
+          }
+        }
       }
     }
-    expect(offenders, 'Title-Case h1s: ' + offenders.join(', ')).toEqual([]);
+  }
+  return out;
+}
+
+/** Scan every top-level page component (admin/ keeps its own h1-h4 gate
+ *  above; the split mirrors the pre-sweep layout and stays recursive-safe). */
+function scanTopLevelPages(): Array<{ file: string; tag: string; text: string }> {
+  const found: Array<{ file: string; tag: string; text: string }> = [];
+  for (const f of readdirSync(PAGES).filter((n) => n.endsWith('Page.vue')).sort()) {
+    for (const c of scanPageTemplate(readFileSync(join(PAGES, f), 'utf8'))) {
+      found.push({ file: f, ...c });
+    }
+  }
+  return found;
+}
+
+describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
+  it('every static page h1 is sentence case (child markup stripped)', () => {
+    // The S-ui-pages-43 case: 'Photo Albums' hid behind an <Icon> child the
+    // old [^<>{}] regex could not cross. The scanner reads the text anyway.
+    const offenders = scanTopLevelPages().filter((c) => c.tag === 'h1');
+    expect(offenders, 'Title-Case h1s: ' + offenders.map((o) => `${o.file}: '${o.text}'`).join(', ')).toEqual([]);
+  });
+
+  it('every static page h2/h3/label/button/option text is sentence case (S-ui-pages-43 / pages-027)', () => {
+    // The finding's cohort: 'File Info', 'Max Uses', 'Back to Library',
+    // 'Add Passkey', 'TV Series' … the surfaces the h1-only gate never saw.
+    const offenders = scanTopLevelPages().filter((c) => c.tag !== 'h1');
+    expect(
+      offenders,
+      'Title-Case surfaces: ' + offenders.map((o) => `${o.file} <${o.tag}> '${o.text}'`).join(', '),
+    ).toEqual([]);
   });
 
   it('every static admin heading (h1-h4) is sentence case (UI-S23 / admin-025)', () => {
@@ -105,6 +259,42 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
     expect(isSentenceCase('Watch history')).toBe(true);
   });
 
+  it('the scanner has teeth (the markup shapes the regex gate missed)', () => {
+    // 1. Child markup stripped: the icon-child h1 convict that hid from
+    //    [^<>{}] — and the same heading clean passes.
+    expect(scanPageTemplate('<template><h1><Icon name="photo" /> Photo Albums</h1></template>'))
+      .toEqual([{ tag: 'h1', text: 'Photo Albums' }]);
+    expect(scanPageTemplate('<template><h1><Icon name="photo" /> Photo albums</h1></template>'))
+      .toEqual([]);
+    // 2. Quote-aware attributes: a '>' inside :disabled no longer swallows
+    //    the button's real text into an attribute.
+    expect(scanPageTemplate('<template><button :disabled="a > b">Manage Shares</button></template>'))
+      .toEqual([{ tag: 'button', text: 'Manage Shares' }]);
+    // 3. v-if/v-else branches split: each alternative judged alone, so the
+    //    offender is named exactly, not fused with its sibling.
+    expect(scanPageTemplate(
+      '<template><Button><template v-if="saving">Starting…</template>' +
+      '<template v-else>Add Passkey</template></Button></template>'))
+      .toEqual([{ tag: 'Button', text: 'Add Passkey' }]);
+    // 4. Interpolation slots: the lead word after a slot follows the data;
+    //    trailing static words are still judged.
+    expect(scanPageTemplate('<template><h3>Narrated by {{ narrator }}</h3></template>')).toEqual([]);
+    expect(scanPageTemplate('<template><h3>{{ count }} pages</h3></template>')).toEqual([]);
+    expect(scanPageTemplate('<template><h2>Updated {{ timestamp }}</h2></template>')).toEqual([]);
+    expect(scanPageTemplate('<template><h3>{{ count }} Shared items</h3></template>')).toEqual([]); // 'items' trailing-lowercase: green either way
+    expect(scanPageTemplate('<template><h3>{{ count }} Shared Items</h3></template>'))
+      .toEqual([{ tag: 'h3', text: '{{ count }} Shared Items' }]); // mid-phrase cap still convicted
+    // 5. SFC scope + comments: script/docblock text is render-invisible, and
+    //    an HTML-commented heading is a copy note, not a surface.
+    expect(scanPageTemplate('<template><h2>Media requests</h2></template>\n<script setup lang="ts">\n// Manage Shares\n</script>'))
+      .toEqual([]);
+    expect(scanPageTemplate('<template><!-- <h2>Book Information</h2> --><h2>About this book</h2></template>'))
+      .toEqual([]);
+    // 6. The <Button> component is swept alongside native <button>.
+    expect(scanPageTemplate('<template><Button variant="primary">Open Server</Button></template>'))
+      .toEqual([{ tag: 'Button', text: 'Open Server' }]);
+  });
+
   it('the formerly-Title-Case page surfaces landed sentence-cased', () => {
     // Verbatim pins: these exact strings must still render (only case moved).
     const cases: Array<[string, string]> = [
@@ -128,6 +318,38 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
     }
     // UI-S9: the embedded Settings-tab panels demote their titles to h2.
     expect(readFileSync(join(PAGES, 'SecuritySettingsPage.vue'), 'utf8')).toContain('>Passkey settings</h2>');
+  });
+
+  it('the pages-027 sweep landed sentence-cased (scanner-view pins)', () => {
+    // Each pair: file, exact static string the fixed surface now renders.
+    // A regression back to Title Case fails BOTH this pin (literal gone) and
+    // the sweep tests above (scanner re-convicts the old casing).
+    const landed: Array<[string, string]> = [
+      ['PhotoAlbumsPage.vue', 'Photo albums'], // h1 after a child <Icon>
+      ['ServerDetailPage.vue', 'Relay session'],
+      ['ServerDetailPage.vue', 'TLS status'], // 'TLS' rides on as initialism
+      ['ServerDetailPage.vue', 'Heartbeat history'],
+      ['ServerDetailPage.vue', 'Back to my servers'],
+      ['SharedWithMePage.vue', 'Open server'],
+      ['SecuritySettingsPage.vue', 'Registered passkeys'],
+      ['SecuritySettingsPage.vue', 'Add passkey'], // the v-else branch alone
+      ['SecuritySettingsPage.vue', 'Security notes'],
+      ['BookReaderPage.vue', 'About this book'],
+      ['BookReaderPage.vue', 'Book information'],
+      ['PhotoViewPage.vue', 'File info'],
+      ['RequestsPage.vue', 'TV series'], // option text, 'TV' initialism
+      ['AudiobookDetailPage.vue', 'Back to library'],
+      ['InviteLinksPage.vue', 'Max uses'],
+    ];
+    for (const [f, want] of landed) {
+      const raw = readFileSync(join(PAGES, f), 'utf8');
+      expect(raw, `${f} literal`).toContain(want);
+      // Passes by the law itself (initialisms like 'TLS'/'TV' ride on as
+      // tokens), never by an exception-list dodge.
+      expect(evalPiece(want), `${f} '${want}'`).toBe(true);
+    }
+    // The catalog value McpTokensPage's button renders moved with the sweep.
+    expect(DEFAULT_MESSAGES.mcpTokens.newToken).toBe('New token');
   });
 
   it('the recommendations h1 matches the nav rail name (copywriter m9: one surface, one name)', () => {

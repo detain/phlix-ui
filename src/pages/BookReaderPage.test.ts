@@ -154,7 +154,7 @@ describe('BookReaderPage — load', () => {
     await flushPromises();
     expect(isRoute(fn.mock.calls[0][0], READ_PATH)).toBe(true);
     expect(w.find('.reader-toolbar__title').text()).toBe('Hyperion');
-    expect(w.text()).toContain('About this Book');
+    expect(w.text()).toContain('About this book');
     w.unmount();
   });
 

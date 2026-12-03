@@ -255,7 +255,7 @@ describe('SecuritySettingsPage', () => {
     const toasts = useToastStore();
     const successSpy = vi.spyOn(toasts, 'success');
 
-    // Footer "Add Passkey" button.
+    // Footer "Add passkey" button.
     await w.find('.security-settings-page__card-footer button').trigger('click');
     await flushPromises();
 

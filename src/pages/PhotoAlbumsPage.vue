@@ -177,7 +177,7 @@ function selectLibrary(id: string): void {
             <div class="header-content">
                 <h1 class="page-title">
                     <Icon name="image" class="title-icon" />
-                    Photo Albums
+                    Photo albums
                 </h1>
                 <p v-if="library" class="library-name">{{ library.name }}</p>
             </div>

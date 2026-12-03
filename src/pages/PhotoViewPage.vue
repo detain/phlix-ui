@@ -306,7 +306,7 @@ watch(() => props.id, () => {
             <!-- Metadata sidebar -->
             <aside class="metadata-sidebar">
                 <div class="sidebar-section">
-                    <h3 class="section-title">File Info</h3>
+                    <h3 class="section-title">File info</h3>
                     <dl class="metadata-list">
                         <div class="metadata-item">
                             <dt>Filename</dt>
@@ -323,7 +323,7 @@ watch(() => props.id, () => {
                 </div>
 
                 <div v-if="exifLines.length > 0" class="sidebar-section">
-                    <h3 class="section-title">Camera Info</h3>
+                    <h3 class="section-title">Camera info</h3>
                     <ul class="exif-list">
                         <li v-for="(line, idx) in exifLines" :key="idx">{{ line }}</li>
                     </ul>

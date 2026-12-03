@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
             <div class="header-content">
                 <Button variant="ghost" class="back-button" @click="goBack">
                     <Icon name="arrow-left" />
-                    Back to Albums
+                    Back to albums
                 </Button>
                 <div class="title-section">
                     <h1 class="page-title">{{ album ? albumTitle(album) : 'Album' }}</h1>
@@ -172,13 +172,13 @@ onBeforeUnmount(() => {
         <!-- No library selected -->
         <EmptyState v-else-if="!libraryId" icon="image" title="No library selected">
             <p>This album requires a library context. Please access it from the albums listing.</p>
-            <Button variant="subtle" @click="goBack">Go to Albums</Button>
+            <Button variant="subtle" @click="goBack">Go to albums</Button>
         </EmptyState>
 
         <!-- No album found -->
         <EmptyState v-else-if="!album" icon="image" title="Album not found">
             <p>This album could not be found.</p>
-            <Button variant="subtle" @click="goBack">Go to Albums</Button>
+            <Button variant="subtle" @click="goBack">Go to albums</Button>
         </EmptyState>
 
         <!-- No photos in album -->

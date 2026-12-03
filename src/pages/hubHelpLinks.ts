@@ -88,9 +88,9 @@ export const hubPageHelp: Record<string, HubPageHelp> = {
     details:
       'A single server’s status in detail. Server Info shows its version, whether ' +
       'it is currently reachable, its last heartbeat, and the hostnames and subdomain ' +
-      'the hub knows it by. Relay Session appears when a tunnel is open and reports the ' +
-      'worker node handling it and the bytes carried. TLS Status appears once the ' +
-      'server has a fully-qualified name with a certificate. Heartbeat History is the ' +
+      'the hub knows it by. Relay session appears when a tunnel is open and reports the ' +
+      'worker node handling it and the bytes carried. TLS status appears once the ' +
+      'server has a fully-qualified name with a certificate. Heartbeat history is the ' +
       'recent record of check-ins the hub uses to decide whether the server is online.',
   },
   federation: {

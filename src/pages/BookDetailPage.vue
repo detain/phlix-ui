@@ -126,7 +126,7 @@ function goBack(): void {
         <!-- Back button -->
         <button type="button" class="book-detail-page__back" @click="goBack">
             <Icon name="arrow-left" />
-            <span>Back to Library</span>
+            <span>Back to library</span>
         </button>
 
         <!-- Loading state -->
@@ -210,7 +210,7 @@ function goBack(): void {
 
                     <!-- Reading progress -->
                     <div v-if="book.progress" class="book-progress">
-                        <h3>Reading Progress</h3>
+                        <h3>Reading progress</h3>
                         <div class="book-progress__bar">
                             <div
                                 class="book-progress__fill"
