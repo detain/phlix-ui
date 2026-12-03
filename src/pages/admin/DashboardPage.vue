@@ -25,7 +25,8 @@ import {
   type TopUser,
 } from '../../api/admin/dashboard';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -47,6 +48,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -216,10 +218,10 @@ async function fetchNowPlaying(quiet = false): Promise<void> {
         // the failure through the card's in-body error state instead.
         nowPlayingFailureStreak += 1;
         if (nowPlayingFailureStreak >= NOW_PLAYING_ERROR_STREAK) {
-          nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
+          nowPlayingError.value = wireErrorLine(e, 'Failed to load now playing.', config?.locale);
         }
       } else {
-        nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
+        nowPlayingError.value = wireErrorLine(e, 'Failed to load now playing.', config?.locale);
         toasts.error(nowPlayingError.value);
       }
     },
@@ -237,7 +239,7 @@ async function fetchTopUsers(days: number): Promise<void> {
       topUsers.value = data;
     },
     fail: (e) => {
-      topUsersError.value = errMessage(e, 'Failed to load top users.');
+      topUsersError.value = wireErrorLine(e, 'Failed to load top users.', config?.locale);
       toasts.error(topUsersError.value);
     },
     settle: () => {
@@ -254,7 +256,7 @@ async function fetchTopMedia(days: number): Promise<void> {
       topMedia.value = data;
     },
     fail: (e) => {
-      topMediaError.value = errMessage(e, 'Failed to load top media.');
+      topMediaError.value = wireErrorLine(e, 'Failed to load top media.', config?.locale);
       toasts.error(topMediaError.value);
     },
     settle: () => {
@@ -270,7 +272,7 @@ async function fetchStorage(): Promise<void> {
       storage.value = data;
     },
     fail: (e) => {
-      storageError.value = errMessage(e, 'Failed to load storage.');
+      storageError.value = wireErrorLine(e, 'Failed to load storage.', config?.locale);
       toasts.error(storageError.value);
     },
     settle: () => {
@@ -333,7 +335,7 @@ async function fetchActivity(limit: number, append = false): Promise<void> {
       activityWindow = requested;
     },
     fail: (e) => {
-      const msg = errMessage(e, 'Failed to load activity.');
+      const msg = wireErrorLine(e, 'Failed to load activity.', config?.locale);
       // A failed "load more" keeps the already-loaded list (toast only); only an
       // initial-load failure replaces the body with the in-body error state.
       if (!append) activityError.value = msg;

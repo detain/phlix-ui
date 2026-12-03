@@ -583,7 +583,7 @@ describe('WebhookLogsPage — retry action', () => {
     ]);
   });
 
-  it('toasts the THROWN message and does NOT reload when the retry rejects', async () => {
+  it('classifies the thrown retry error and does NOT reload when the retry rejects', async () => {
     const { client, logUrls } = makeRichClient({
       logs: [logRow({ status: 'failed' })],
       retryError: new ApiError('409 already queued', 409),
@@ -594,7 +594,7 @@ describe('WebhookLogsPage — retry action', () => {
 
     expect(logUrls).toHaveLength(1);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', '409 already queued'],
+      ['error', 'Failed to re-queue delivery.'],
     ]);
   });
 
@@ -661,7 +661,7 @@ describe('WebhookLogsPage — delete action', () => {
     ]);
   });
 
-  it('toasts the THROWN message and does not reload when the delete rejects', async () => {
+  it('classifies the thrown delete error and does not reload when the delete rejects', async () => {
     const { client, logUrls } = makeRichClient({
       deleteError: new ApiError('log is pinned', 423),
     });
@@ -670,7 +670,7 @@ describe('WebhookLogsPage — delete action', () => {
     await flushPromises();
     expect(logUrls).toHaveLength(1);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'log is pinned'],
+      ['error', 'Failed to delete log entry.'],
     ]);
   });
 
@@ -716,13 +716,13 @@ describe('WebhookLogsPage — list states', () => {
     expect(useToastStore().toasts).toHaveLength(0);
   });
 
-  it('shows the ERROR state, toasts, and empties the table when the list rejects', async () => {
+  it('shows the ERROR state, toasts a classified line, and empties the table when the list rejects', async () => {
     const { client } = makeRichClient({ listLogsError: new ApiError('logs table locked', 503) });
     const w = await mountRich(client);
     expect(w.findComponent(EmptyState).props('title')).toBe("Couldn’t load webhook logs");
     expect(w.find('.admin-webhook-logs__table').exists()).toBe(false);
     expect(useToastStore().toasts.map((t) => [t.tone, t.message])).toEqual([
-      ['error', 'logs table locked'],
+      ['error', 'Failed to load webhook logs.'],
     ]);
   });
 
@@ -870,7 +870,7 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
     expect(declared).toEqual(['description', 'icon', 'title']);
   });
 
-  it('the ERROR state renders the REASON, not just its title', async () => {
+  it('the ERROR state renders the classified line as its body, not the raw reason', async () => {
     const { client } = makeRichClient({
       listLogsError: new ApiError(S262_STRINGS.errorReason, 503),
     });
@@ -878,8 +878,10 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
     const empty = w.findComponent(EmptyState);
 
     expect(empty.find('.phlix-empty__title').text()).toBe(S262_STRINGS.errorTitle);
-    // The whole point of the step: the operator is told WHAT failed.
-    expect(empty.find('.phlix-empty__desc').text()).toBe(S262_STRINGS.errorReason);
+    // S-ui-pages-14: the raw server text is dropped — the operator sees the
+    // classified action-failure line instead (S262's EMPTY-state law still holds).
+    expect(empty.find('.phlix-empty__desc').text()).toBe('Failed to load webhook logs.');
+    expect(empty.find('.phlix-empty__desc').text()).not.toContain(S262_STRINGS.errorReason);
   });
 
   it('the ERROR state leaves NO stray `message` attribute on the EmptyState root', async () => {
@@ -939,7 +941,7 @@ describe('WebhookLogsPage — EmptyState body text (S262)', () => {
 
     const a = errored.findComponent(EmptyState).find('.phlix-empty__desc').text();
     const b = emptied.findComponent(EmptyState).find('.phlix-empty__desc').text();
-    expect(a).toBe(S262_STRINGS.errorReason);
+    expect(a).toBe('Failed to load webhook logs.');
     expect(b).toBe(S262_STRINGS.emptyBody);
     expect(a).not.toBe(b);
   });

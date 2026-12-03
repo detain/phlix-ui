@@ -22,10 +22,12 @@
  * `client` is an injectable test seam; it defaults to the shared `api` singleton
  * so production behavior is identical.
  */
-import { ref, onMounted } from 'vue';
+import { inject, ref, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -56,6 +58,7 @@ interface ScanStatus {
   error?: string;
 }
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Inject an API client for tests; defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -79,7 +82,7 @@ async function loadLibraries(): Promise<void> {
       void loadScanStatus(lib.id);
     }
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load libraries.');
+    error.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -110,7 +113,7 @@ async function triggerScan(libraryId: string): Promise<void> {
     toasts.success('Scan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to trigger scan.'));
+    toasts.error(wireErrorLine(e, 'Failed to trigger scan.', config?.locale));
   }
 }
 
@@ -120,7 +123,7 @@ async function triggerRescan(libraryId: string): Promise<void> {
     toasts.success('Rescan queued.');
     await loadScanStatus(libraryId);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to trigger rescan.'));
+    toasts.error(wireErrorLine(e, 'Failed to trigger rescan.', config?.locale));
   }
 }
 

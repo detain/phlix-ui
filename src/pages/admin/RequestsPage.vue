@@ -21,10 +21,12 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */
-import { ref, onMounted } from 'vue';
+import { inject, ref, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../../app/types';
+
 import { api, ApiClient } from '../../api/client';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
@@ -52,6 +54,7 @@ interface AdminRequest {
   updated_at: string;
 }
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Inject an API client for tests; defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -120,7 +123,7 @@ async function loadRequests(tab: string): Promise<void> {
         requests.value = (data.requests || []).map(mapRow);
       },
       fail: (e) => {
-        error.value = errMessage(e, 'Failed to load requests.');
+        error.value = wireErrorLine(e, 'Failed to load requests.', config?.locale);
         toasts.error(error.value);
       },
       settle: () => {
@@ -140,7 +143,7 @@ async function approveRequest(id: string): Promise<void> {
     toasts.success('Request approved.');
     await loadRequests(activeTab.value);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to approve request.'));
+    toasts.error(wireErrorLine(e, 'Failed to approve request.', config?.locale));
   } finally {
     processingIds.value = new Set([...processingIds.value].filter((i) => i !== id));
   }
@@ -158,7 +161,7 @@ async function denyRequest(id: string, reason = ''): Promise<void> {
     toasts.success('Request denied.');
     await loadRequests(activeTab.value);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to deny request.'));
+    toasts.error(wireErrorLine(e, 'Failed to deny request.', config?.locale));
   } finally {
     processingIds.value = new Set([...processingIds.value].filter((i) => i !== id));
   }

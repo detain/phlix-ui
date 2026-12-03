@@ -55,7 +55,8 @@ import {
   type PluginUpdate,
 } from '../../api/admin/plugins';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Icon from '../../components/Icon.vue';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -77,6 +78,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -96,7 +98,7 @@ async function loadPlugins(): Promise<void> {
   try {
     plugins.value = await api.list();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load plugins.');
+    error.value = wireErrorLine(e, 'Failed to load plugins.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -112,7 +114,7 @@ async function loadCatalog(): Promise<void> {
   try {
     catalog.value = await api.catalog();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load the plugin catalog.'));
+    toasts.error(wireErrorLine(e, 'Failed to load the plugin catalog.', config?.locale));
   } finally {
     catalogLoading.value = false;
   }
@@ -186,7 +188,7 @@ async function onSelectChannel(value: string | number): Promise<void> {
     await loadCatalog();
   } catch (e) {
     channel.value = previous;
-    toasts.error(errMessage(e, 'Failed to change the catalog channel.'));
+    toasts.error(wireErrorLine(e, 'Failed to change the catalog channel.', config?.locale));
   } finally {
     channelSaving.value = false;
   }
@@ -253,9 +255,9 @@ function installErrorMessage(e: unknown): string {
       // directory … re-running install.sh --update fixes it") rather than a
       // generic download message — the real cause is often a filesystem /
       // permissions issue the operator needs to see verbatim.
-      return errMessage(e, 'Install failed — the plugin could not be downloaded or read.');
+      return wireErrorLine(e, 'Install failed — the plugin could not be downloaded or read.', config?.locale);
     default:
-      return errMessage(e, 'Failed to install plugin.');
+      return wireErrorLine(e, 'Failed to install plugin.', config?.locale);
   }
 }
 
@@ -354,7 +356,7 @@ async function submitAddSource(): Promise<void> {
     toasts.error(
       code === 'plugin.catalog.url.invalid'
         ? 'That catalog URL is not valid (use an http(s):// URL).'
-        : errMessage(e, 'Failed to add catalog.'),
+        : wireErrorLine(e, 'Failed to add catalog.', config?.locale),
     );
   } finally {
     addingSource.value = false;
@@ -369,7 +371,7 @@ async function removeCatalogSource(url: string): Promise<void> {
     toasts.success('Catalog removed.');
     await loadCatalog();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to remove catalog.'));
+    toasts.error(wireErrorLine(e, 'Failed to remove catalog.', config?.locale));
   } finally {
     removingSource.value = null;
   }
@@ -431,7 +433,7 @@ async function checkForUpdates(): Promise<void> {
         : 'All plugins are up to date.',
     );
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to check for updates.'));
+    toasts.error(wireErrorLine(e, 'Failed to check for updates.', config?.locale));
   } finally {
     checkingUpdates.value = false;
   }
@@ -448,9 +450,9 @@ function updateErrorMessage(e: unknown): string {
     case 'plugin.update.no_source':
       return 'This plugin has no update source — reinstall it from a URL to update.';
     case 'plugin.update.failed':
-      return errMessage(e, 'Update failed — the new version could not be downloaded or read.');
+      return wireErrorLine(e, 'Update failed — the new version could not be downloaded or read.', config?.locale);
     default:
-      return errMessage(e, 'Failed to update plugin.');
+      return wireErrorLine(e, 'Failed to update plugin.', config?.locale);
   }
 }
 
@@ -490,7 +492,7 @@ async function updateAll(): Promise<void> {
     indexUpdates(check.updates);
     autoUpdate.value = check.auto_update;
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to apply updates.'));
+    toasts.error(wireErrorLine(e, 'Failed to apply updates.', config?.locale));
   } finally {
     updatingAll.value = false;
   }
@@ -505,7 +507,7 @@ async function onToggleAutoUpdate(value: boolean): Promise<void> {
     toasts.success(value ? 'Auto-update enabled.' : 'Auto-update disabled.');
   } catch (e) {
     autoUpdate.value = previous;
-    toasts.error(errMessage(e, 'Failed to change auto-update.'));
+    toasts.error(wireErrorLine(e, 'Failed to change auto-update.', config?.locale));
   }
 }
 
@@ -521,7 +523,7 @@ const opError = ref<{ title: string; message: string } | null>(null);
 
 /** Record a lifecycle-action failure on both the persistent banner and a toast. */
 function reportOpError(title: string, e: unknown, fallback: string): void {
-  const message = errMessage(e, fallback);
+  const message = wireErrorLine(e, fallback, config?.locale);
   opError.value = { title, message };
   toasts.error(message);
 }
@@ -838,7 +840,7 @@ async function openConfigure(plugin: Plugin): Promise<void> {
       pristineValues.value = { ...values };
     },
     fail: (e) => {
-      toasts.error(errMessage(e, 'Failed to load plugin settings.'));
+      toasts.error(wireErrorLine(e, 'Failed to load plugin settings.', config?.locale));
       configuring.value = null;
     },
     settle: () => {
@@ -939,7 +941,7 @@ async function submitConfigure(): Promise<void> {
       configError.value = 'Fix the errors below and try again.';
       toasts.error('Some settings could not be saved — check the highlighted fields.');
     } else {
-      configError.value = errMessage(e, 'Failed to save settings.');
+      configError.value = wireErrorLine(e, 'Failed to save settings.', config?.locale);
       toasts.error(configError.value);
     }
   } finally {
@@ -986,7 +988,7 @@ async function testCredentials(): Promise<void> {
     } else {
       testResult.value = {
         tone: 'failure',
-        message: errMessage(e, 'Could not run the credential test.'),
+        message: wireErrorLine(e, 'Could not run the credential test.', config?.locale),
       };
     }
   } finally {

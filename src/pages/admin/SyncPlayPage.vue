@@ -21,7 +21,8 @@ import {
   type SyncPlayGroup,
 } from '../../api/admin/syncPlay';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -37,6 +38,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -56,7 +58,7 @@ async function loadGroups(): Promise<void> {
   try {
     groups.value = await api.listGroups();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load groups.');
+    error.value = wireErrorLine(e, 'Failed to load groups.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -95,7 +97,7 @@ async function submitCreateForm(): Promise<void> {
     closeCreateModal();
     await loadGroups();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to create group.'));
+    toasts.error(wireErrorLine(e, 'Failed to create group.', config?.locale));
   } finally {
     submittingCreate.value = false;
   }
@@ -132,7 +134,7 @@ async function submitJoinForm(): Promise<void> {
     toasts.success('Joined group.');
     closeJoinModal();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to join group.'));
+    toasts.error(wireErrorLine(e, 'Failed to join group.', config?.locale));
   } finally {
     submittingJoin.value = false;
   }

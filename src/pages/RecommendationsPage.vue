@@ -59,7 +59,7 @@ async function load(): Promise<void> {
     total.value = items.value.length;
     hasMore.value = false;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Failed to load recommendations';
+    error.value = wireErrorLine(e, 'Failed to load recommendations', config?.locale);
   } finally {
     loading.value = false;
   }

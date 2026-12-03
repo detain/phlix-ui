@@ -16,6 +16,8 @@
  * changes. Loading → Skeleton; error → EmptyState + retry.
  */
 import { ref, computed, inject, onMounted, watch, onBeforeUnmount } from 'vue';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import { useRoute, useRouter } from 'vue-router';
 import type { MediaItem } from '../types/media-item';
 import { ApiClient } from '../api/client';
@@ -60,7 +62,7 @@ interface MediaListResponse {
 // server it is the app's own base.
 const apiBase = useMediaApiBase();
 // The `/app` router base so the season grid's links carry the right prefix.
-const phlixConfig = inject<{ routerBase?: string } | undefined>('phlixConfig', undefined);
+const phlixConfig = inject<PhlixAppConfig | undefined>('phlixConfig', undefined);
 const routerBase = computed(() => phlixConfig?.routerBase || '/app');
 const route = useRoute();
 const router = useRouter();
@@ -226,7 +228,7 @@ async function load(): Promise<void> {
       }
       return;
     }
-    error.value = e instanceof Error ? e.message : 'Failed to load title';
+    error.value = wireErrorLine(e, 'Failed to load title', phlixConfig?.locale);
     loading.value = false;
   }
 }
@@ -431,7 +433,7 @@ async function confirmRemove(): Promise<void> {
   } catch (e) {
     if (stale() || isAbort(e)) return;
     toasts.error(`Failed to remove “${m.name}”.`, {
-      message: e instanceof Error ? e.message : 'Unknown error',
+      message: wireErrorLine(e, 'Unknown error', phlixConfig?.locale),
     });
   }
 }

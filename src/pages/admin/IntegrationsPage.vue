@@ -33,7 +33,8 @@ import {
   type SaveLdapInput,
 } from '../../api/admin/integrations';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -61,6 +62,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -89,7 +91,7 @@ async function loadSyncStatus(): Promise<void> {
   try {
     syncStatus.value = await api.getSyncStatus();
   } catch (e) {
-    syncError.value = errMessage(e, 'Failed to load sync status.');
+    syncError.value = wireErrorLine(e, 'Failed to load sync status.', config?.locale);
     toasts.error(syncError.value);
   } finally {
     syncLoading.value = false;
@@ -120,7 +122,7 @@ async function triggerSync(): Promise<void> {
   } catch (e) {
     clearSyncTimer();
     if (timedOut) return;
-    toasts.error(errMessage(e, 'Sync request failed.'));
+    toasts.error(wireErrorLine(e, 'Sync request failed.', config?.locale));
   } finally {
     if (!timedOut) syncing.value = false;
   }
@@ -132,7 +134,7 @@ async function toggleSyncEnabled(enabled: boolean): Promise<void> {
     toasts.success(enabled ? 'Auto-sync enabled.' : 'Auto-sync disabled.');
     await loadSyncStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to update sync setting.'));
+    toasts.error(wireErrorLine(e, 'Failed to update sync setting.', config?.locale));
   }
 }
 
@@ -150,7 +152,7 @@ async function loadProviders(): Promise<void> {
   try {
     providers.value = await api.listProviders();
   } catch (e) {
-    providersError.value = errMessage(e, 'Failed to load auth providers.');
+    providersError.value = wireErrorLine(e, 'Failed to load auth providers.', config?.locale);
     toasts.error(providersError.value);
   } finally {
     providersLoading.value = false;
@@ -192,7 +194,7 @@ async function toggleProvider(name: ProviderName, currentEnabled: boolean): Prom
     }
     await loadProviders();
   } catch (e) {
-    toasts.error(errMessage(e, `Failed to update ${PROVIDER_LABELS[name]}.`));
+    toasts.error(wireErrorLine(e, `Failed to update ${PROVIDER_LABELS[name]}.`, config?.locale));
   }
 }
 
@@ -216,7 +218,7 @@ async function openOidcConfig(): Promise<void> {
       scopes: settings.scopes ?? DEFAULT_SCOPES,
     };
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load OIDC settings.'));
+    toasts.error(wireErrorLine(e, 'Failed to load OIDC settings.', config?.locale));
   }
   oidcModalOpen.value = true;
 }
@@ -256,7 +258,7 @@ async function saveOidc(): Promise<void> {
     oidcSettings.value = await api.getOidcSettings();
     await loadProviders();
   } catch (e) {
-    oidcFormError.value = errMessage(e, 'Failed to save OIDC settings.');
+    oidcFormError.value = wireErrorLine(e, 'Failed to save OIDC settings.', config?.locale);
   } finally {
     oidcSaving.value = false;
   }
@@ -296,7 +298,7 @@ async function openLdapConfig(): Promise<void> {
       admin_group: settings.admin_group ?? '',
     };
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load LDAP settings.'));
+    toasts.error(wireErrorLine(e, 'Failed to load LDAP settings.', config?.locale));
   }
   ldapModalOpen.value = true;
 }
@@ -344,7 +346,7 @@ async function saveLdap(): Promise<void> {
     ldapSettings.value = await api.getLdapSettings();
     await loadProviders();
   } catch (e) {
-    ldapFormError.value = errMessage(e, 'Failed to save LDAP settings.');
+    ldapFormError.value = wireErrorLine(e, 'Failed to save LDAP settings.', config?.locale);
   } finally {
     ldapSaving.value = false;
   }
@@ -360,7 +362,7 @@ async function testLdap(): Promise<void> {
       toasts.error(result.message || 'Connection failed.');
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'LDAP connection test failed.'));
+    toasts.error(wireErrorLine(e, 'LDAP connection test failed.', config?.locale));
   } finally {
     ldapTesting.value = false;
   }

@@ -15,7 +15,10 @@
  * Requires a `library_id` query param to identify which library to browse.
  * If no library is selected, prompts user to select one from their libraries.
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { inject, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+import { wireErrorLine } from '../utils/wireErrors';
+
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -29,6 +32,7 @@ import Spinner from '../components/ui/Spinner.vue';
 import Button from '../components/ui/Button.vue';
 import { pluralCount } from '../utils/plural';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -107,7 +111,7 @@ async function loadAlbums(): Promise<void> {
         albums.value = fetched;
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = e instanceof Error ? e.message : 'Failed to load albums';
+        error.value = wireErrorLine(e, 'Failed to load albums', config?.locale);
         albums.value = [];
     } finally {
         if (gen === loadGen) loading.value = false;

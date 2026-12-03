@@ -22,7 +22,8 @@ import {
   type LastfmStatus,
 } from '../../api/admin/services';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Button from '../../components/ui/Button.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -36,6 +37,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -61,7 +63,7 @@ async function loadTraktStatus(): Promise<void> {
   try {
     traktStatus.value = await api.getTraktStatus();
   } catch (e) {
-    traktError.value = errMessage(e, 'Failed to load Trakt status.');
+    traktError.value = wireErrorLine(e, 'Failed to load Trakt status.', config?.locale);
     toasts.error(traktError.value);
   } finally {
     traktLoading.value = false;
@@ -80,7 +82,7 @@ async function disconnectTrakt(): Promise<void> {
     toasts.success('Trakt disconnected.');
     await loadTraktStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to disconnect Trakt.'));
+    toasts.error(wireErrorLine(e, 'Failed to disconnect Trakt.', config?.locale));
   } finally {
     traktDisconnecting.value = false;
   }
@@ -100,7 +102,7 @@ async function loadLastfmStatus(): Promise<void> {
   try {
     lastfmStatus.value = await api.getLastfmStatus();
   } catch (e) {
-    lastfmError.value = errMessage(e, 'Failed to load Last.fm status.');
+    lastfmError.value = wireErrorLine(e, 'Failed to load Last.fm status.', config?.locale);
     toasts.error(lastfmError.value);
   } finally {
     lastfmLoading.value = false;
@@ -119,7 +121,7 @@ async function disconnectLastfm(): Promise<void> {
     toasts.success('Last.fm disconnected.');
     await loadLastfmStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to disconnect Last.fm.'));
+    toasts.error(wireErrorLine(e, 'Failed to disconnect Last.fm.', config?.locale));
   } finally {
     lastfmDisconnecting.value = false;
   }

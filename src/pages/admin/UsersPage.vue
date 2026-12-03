@@ -36,7 +36,7 @@ import {
 } from '../../api/admin/users';
 import type { PhlixAppConfig } from '../../app/types';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -107,7 +107,7 @@ async function loadUsers(): Promise<void> {
   try {
     users.value = await api.list();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load users.');
+    error.value = wireErrorLine(e, 'Failed to load users.', phlixConfig?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -149,7 +149,7 @@ async function handleApprove(user: User): Promise<void> {
     toasts.success(`${user.username} approved.`);
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to approve user.'));
+    toasts.error(wireErrorLine(e, 'Failed to approve user.', phlixConfig?.locale));
   }
 }
 
@@ -164,7 +164,7 @@ async function confirmDisableUser(): Promise<void> {
     disablingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to disable user.'));
+    toasts.error(wireErrorLine(e, 'Failed to disable user.', phlixConfig?.locale));
     disablingUser.value = null;
   }
 }
@@ -180,7 +180,7 @@ async function confirmRejectUser(): Promise<void> {
     rejectingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to reject user.'));
+    toasts.error(wireErrorLine(e, 'Failed to reject user.', phlixConfig?.locale));
     rejectingUser.value = null;
   }
 }
@@ -296,7 +296,7 @@ async function submitUserForm(): Promise<void> {
         try {
           await api.setAdmin(existing.id, isAdmin.value);
         } catch (adminFlagError) {
-          toasts.error(errMessage(adminFlagError, 'Profile saved, but the admin flag change failed.'));
+          toasts.error(wireErrorLine(adminFlagError, 'Profile saved, but the admin flag change failed.', phlixConfig?.locale));
           closeUserForm();
           await loadUsers();
           return;
@@ -316,7 +316,7 @@ async function submitUserForm(): Promise<void> {
     closeUserForm();
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save user.'));
+    toasts.error(wireErrorLine(e, 'Failed to save user.', phlixConfig?.locale));
   } finally {
     userSubmitting.value = false;
   }
@@ -339,7 +339,7 @@ async function confirmDeleteUser(): Promise<void> {
     deletingUser.value = null;
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete user.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete user.', phlixConfig?.locale));
     deletingUser.value = null;
   } finally {
     deleteUserConfirming.value = false;
@@ -353,7 +353,7 @@ async function handleSetAdmin(user: User, makeAdmin: boolean): Promise<void> {
     toasts.success(makeAdmin ? 'User promoted to admin.' : 'Admin status removed.');
     await loadUsers();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to update admin status.'));
+    toasts.error(wireErrorLine(e, 'Failed to update admin status.', phlixConfig?.locale));
   }
 }
 
@@ -367,7 +367,7 @@ async function handleResetPassword(user: User): Promise<void> {
   try {
     resetResult.value = await api.resetPassword(user.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to reset password.'));
+    toasts.error(wireErrorLine(e, 'Failed to reset password.', phlixConfig?.locale));
     resettingPassword.value = null;
   }
 }
@@ -414,7 +414,7 @@ async function loadProfiles(userId: string): Promise<void> {
   try {
     profiles.value = await api.listProfiles(userId);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load profiles.'));
+    toasts.error(wireErrorLine(e, 'Failed to load profiles.', phlixConfig?.locale));
   } finally {
     profilesLoading.value = false;
   }
@@ -498,7 +498,7 @@ async function submitProfileForm(): Promise<void> {
     closeProfileForm();
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save profile.'));
+    toasts.error(wireErrorLine(e, 'Failed to save profile.', phlixConfig?.locale));
   } finally {
     profileSubmitting.value = false;
   }
@@ -517,7 +517,7 @@ async function confirmDeleteProfile(): Promise<void> {
     deletingProfile.value = null;
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete profile.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete profile.', phlixConfig?.locale));
     deletingProfile.value = null;
   }
 }
@@ -558,7 +558,7 @@ async function submitSetPin(): Promise<void> {
     closePinForm();
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to set PIN.'));
+    toasts.error(wireErrorLine(e, 'Failed to set PIN.', phlixConfig?.locale));
   } finally {
     pinSubmitting.value = false;
   }
@@ -572,7 +572,7 @@ async function handleClearPin(profile: Profile): Promise<void> {
     toasts.success('PIN cleared.');
     await loadProfiles(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to clear PIN.'));
+    toasts.error(wireErrorLine(e, 'Failed to clear PIN.', phlixConfig?.locale));
   }
 }
 
@@ -679,7 +679,7 @@ async function openRelayModal(user: User): Promise<void> {
       maxStreams: String(maxStreams.value),
     };
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load relay limits.'));
+    toasts.error(wireErrorLine(e, 'Failed to load relay limits.', phlixConfig?.locale));
     relayUser.value = null;
   } finally {
     relayLoading.value = false;
@@ -748,7 +748,7 @@ async function submitRelay(): Promise<void> {
     toasts.success('Relay limits saved.');
     closeRelayModal();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save relay limits.'));
+    toasts.error(wireErrorLine(e, 'Failed to save relay limits.', phlixConfig?.locale));
   } finally {
     relaySubmitting.value = false;
   }

@@ -239,13 +239,14 @@ describe('AcceptInvitePage — redeem error mapping', () => {
     w.unmount();
   });
 
-  it('a 500 ApiError surfaces its server message via the generic branch', async () => {
+  it('a code-less 500 ApiError shows the generic invite line — raw server text dropped (S-ui-pages-14)', async () => {
     const post = vi.fn().mockRejectedValue(new ApiError('server exploded', 500));
     const { client } = makeClient(post);
     const { w } = await mountPage({ loggedIn: true, client });
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('server exploded');
+    expect(w.text()).toContain('Couldn’t accept the invite.');
+    expect(w.text()).not.toContain('server exploded');
     w.unmount();
   });
 
@@ -267,10 +268,10 @@ describe('AcceptInvitePage — redeem error mapping', () => {
     w.unmount();
   });
 
-  it('an UNREGISTERED wire code keeps the server-message fallback (precedence pin)', async () => {
-    // The catalog rail must not swallow unknown codes into generic copy: the
-    // errMessage arm stays the degradation path (this is what keeps the
-    // 'server exploded' and 'boom' pins green despite the wiring).
+  it('an UNREGISTERED wire code drops the server text for the generic line (S-ui-pages-14)', async () => {
+    // The catalog rail must not surface raw server prose for a code it does
+    // not know: errorCodeMessage falls through to the caller's generic, and
+    // wireErrorLine drops the ApiError's message text (law arm 2).
     const post = vi.fn().mockRejectedValue(
       new ApiError('a future phrase', 422, { error: 'a future phrase', code: 'not.registered.anywhere' }),
     );
@@ -278,7 +279,8 @@ describe('AcceptInvitePage — redeem error mapping', () => {
     const { w } = await mountPage({ loggedIn: true, client });
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('a future phrase');
+    expect(w.text()).toContain('Couldn’t accept the invite.');
+    expect(w.text()).not.toContain('a future phrase');
     w.unmount();
   });
 });

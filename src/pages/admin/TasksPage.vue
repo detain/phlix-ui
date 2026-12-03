@@ -73,7 +73,8 @@ import {
 import { AdminBackupApi } from '../../api/admin/backup';
 import { AdminUpdatesApi, type CoreUpdateStatus } from '../../api/admin/updates';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Modal from '../../components/ui/Modal.vue';
@@ -88,6 +89,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -135,7 +137,7 @@ function warn(id: ActionId, text: string): void {
 }
 /** Render the REASON, not a generic "failed" — the AC asks for the reason on screen. */
 function fail(id: ActionId, e: unknown, fallback: string): void {
-  const text = errMessage(e, fallback);
+  const text = wireErrorLine(e, fallback, config?.locale);
   feedback[id] = { tone: 'error', text };
   toasts.error(text);
 }
@@ -260,7 +262,7 @@ async function refreshJobs(manual = false): Promise<void> {
     failureStreak = 0;
     clearRetry();
   } catch (e) {
-    jobsError.value = errMessage(e, 'Failed to load maintenance jobs.');
+    jobsError.value = wireErrorLine(e, 'Failed to load maintenance jobs.', config?.locale);
     if (!manual) {
       failureStreak += 1;
     }

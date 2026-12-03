@@ -23,10 +23,12 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
+import { inject, ref, onMounted, onUnmounted, computed, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import type { HubRequest, CreateRequestInput } from '../types/request';
 import { debounce, REQUEST_SEARCH_DEBOUNCE_MS } from '../utils/debounce';
 import Badge from '../components/ui/Badge.vue';
@@ -45,6 +47,7 @@ import { useImageSrc } from '../composables/useImageSrc';
  *  `blob:`/`data:` values pass through byte-for-byte. */
 const { imgSrc } = useImageSrc();
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Inject an API client for tests; defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -137,7 +140,7 @@ async function loadRequests(initial = false): Promise<void> {
     requests.value = data.requests ?? [];
   } catch (e) {
     if (seq !== loadSeq) return; // a newer load owns the UI now — don't surface a stale error
-    error.value = errMessage(e, 'Failed to load requests.');
+    error.value = wireErrorLine(e, 'Failed to load requests.', config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial && seq === loadSeq) loading.value = false;
@@ -167,7 +170,7 @@ async function createRequest(): Promise<void> {
     showCreateModal.value = false;
     await loadRequests();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to submit request.'));
+    toasts.error(wireErrorLine(e, 'Failed to submit request.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -180,7 +183,7 @@ async function deleteRequest(id: string): Promise<void> {
     toasts.success('Request deleted.');
     await loadRequests();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete request.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete request.', config?.locale));
   }
 }
 

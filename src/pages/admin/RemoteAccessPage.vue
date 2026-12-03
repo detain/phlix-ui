@@ -28,7 +28,9 @@ import {
 } from '../../api/admin/remoteAccess';
 import { AdminNetworkHealthApi, type RelayHealth, type NetworkHealth } from '../../api/admin/networkHealth';
 import { useToastStore } from '../../stores/useToastStore';
-import { ApiError, errMessage } from '../../api/errors';
+import { ApiError } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -45,6 +47,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -108,7 +111,7 @@ async function loadHubStatus(): Promise<void> {
   try {
     hubStatus.value = await api.hubStatus();
   } catch (e) {
-    hubError.value = errMessage(e, 'Failed to load hub status.');
+    hubError.value = wireErrorLine(e, 'Failed to load hub status.', config?.locale);
     toasts.error(hubError.value);
   } finally {
     hubLoading.value = false;
@@ -148,7 +151,7 @@ async function initiatePairing(): Promise<void> {
       toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to initiate pairing.'));
+    toasts.error(wireErrorLine(e, 'Failed to initiate pairing.', config?.locale));
   } finally {
     hubPairing.value = false;
   }
@@ -169,7 +172,7 @@ async function pollPairing(): Promise<void> {
       toasts.error(result.message);
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to poll pairing status.'));
+    toasts.error(wireErrorLine(e, 'Failed to poll pairing status.', config?.locale));
   } finally {
     pairingPolling.value = false;
   }
@@ -183,7 +186,7 @@ async function unenrollHub(): Promise<void> {
     toasts.success('Hub unenrolled.');
     await loadHubStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to unenroll.'));
+    toasts.error(wireErrorLine(e, 'Failed to unenroll.', config?.locale));
   } finally {
     hubUnenrolling.value = false;
   }
@@ -206,7 +209,7 @@ async function sendHeartbeat(): Promise<void> {
       toasts.error(typeof message === 'string' && message !== '' ? message : fallback);
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to send heartbeat.'));
+    toasts.error(wireErrorLine(e, 'Failed to send heartbeat.', config?.locale));
   } finally {
     hubHeartbeating.value = false;
   }
@@ -234,7 +237,7 @@ async function loadSubdomainStatus(): Promise<void> {
   try {
     subdomainStatus.value = await api.subdomainStatus();
   } catch (e) {
-    subdomainError.value = errMessage(e, 'Failed to load subdomain status.');
+    subdomainError.value = wireErrorLine(e, 'Failed to load subdomain status.', config?.locale);
     toasts.error(subdomainError.value);
   } finally {
     subdomainLoading.value = false;
@@ -249,7 +252,7 @@ async function claimSubdomain(): Promise<void> {
     toasts.success('Subdomain claimed.');
     await loadSubdomainStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to claim subdomain.'));
+    toasts.error(wireErrorLine(e, 'Failed to claim subdomain.', config?.locale));
   } finally {
     subdomainClaiming.value = false;
   }
@@ -263,7 +266,7 @@ async function releaseSubdomain(): Promise<void> {
     toasts.success('Subdomain released.');
     await loadSubdomainStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to release subdomain.'));
+    toasts.error(wireErrorLine(e, 'Failed to release subdomain.', config?.locale));
   } finally {
     subdomainReleasing.value = false;
   }
@@ -311,7 +314,7 @@ async function loadRelayStatus(): Promise<void> {
     relayStatus.value = await api.relayStatus();
     relayPing.value = null;
   } catch (e) {
-    relayError.value = errMessage(e, 'Failed to load relay status.');
+    relayError.value = wireErrorLine(e, 'Failed to load relay status.', config?.locale);
     toasts.error(relayError.value);
   } finally {
     relayLoading.value = false;
@@ -332,7 +335,7 @@ async function enableRelay(): Promise<void> {
     );
     await loadRelayStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to enable relay.'));
+    toasts.error(wireErrorLine(e, 'Failed to enable relay.', config?.locale));
   } finally {
     relayEnabling.value = false;
   }
@@ -348,7 +351,7 @@ async function disableRelay(): Promise<void> {
     toasts.success(result.message || 'Relay disabled; takes effect on the next server reload.');
     await loadRelayStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to disable relay.'));
+    toasts.error(wireErrorLine(e, 'Failed to disable relay.', config?.locale));
   } finally {
     relayDisabling.value = false;
   }
@@ -398,7 +401,7 @@ async function pingRelay(): Promise<void> {
       // Refresh so the panel reflects the current not-connected state + reason.
       await loadRelayStatus();
     } else {
-      toasts.error(errMessage(e, 'Failed to ping relay.'));
+      toasts.error(wireErrorLine(e, 'Failed to ping relay.', config?.locale));
     }
   } finally {
     relayPinging.value = false;
@@ -438,7 +441,7 @@ async function loadPortForwardStatus(): Promise<void> {
     portForwardStatus.value = status;
     candidates.value = candidatesResult.candidates;
   } catch (e) {
-    portForwardError.value = errMessage(e, 'Failed to load port-forward status.');
+    portForwardError.value = wireErrorLine(e, 'Failed to load port-forward status.', config?.locale);
     toasts.error(portForwardError.value);
   } finally {
     portForwardLoading.value = false;
@@ -453,7 +456,7 @@ async function enablePortForward(): Promise<void> {
     toasts.success('Port forwarding enabled.');
     await loadPortForwardStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to enable port forwarding.'));
+    toasts.error(wireErrorLine(e, 'Failed to enable port forwarding.', config?.locale));
   } finally {
     portForwardEnabling.value = false;
   }
@@ -467,7 +470,7 @@ async function disablePortForward(): Promise<void> {
     toasts.success('Port forwarding disabled.');
     await loadPortForwardStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to disable port forwarding.'));
+    toasts.error(wireErrorLine(e, 'Failed to disable port forwarding.', config?.locale));
   } finally {
     portForwardDisabling.value = false;
   }
@@ -567,7 +570,7 @@ async function loadNetworkHealth(): Promise<void> {
       }
     }
   } catch (e) {
-    networkHealthError.value = errMessage(e, 'Failed to load network health.');
+    networkHealthError.value = wireErrorLine(e, 'Failed to load network health.', config?.locale);
     toasts.error(networkHealthError.value);
   } finally {
     networkHealthLoading.value = false;

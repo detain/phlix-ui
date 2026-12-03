@@ -575,7 +575,7 @@ async function confirmRemove(): Promise<void> {
   } catch (e) {
     if (stale() || isAbort(e)) return;
     toasts.error(t('library.itemRemoveFailed', { name: item.name }), {
-      message: e instanceof Error ? e.message : t('library.unknownError'),
+      message: wireErrorLine(e, t('library.unknownError'), config?.locale),
     });
   }
 }

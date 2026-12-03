@@ -15,9 +15,11 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */
-import { ref, onMounted } from 'vue';
+import { inject, ref, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import { unixToIso } from '../api/normalize';
 import { safeHref } from '../utils/safeHref';
 import Badge from '../components/ui/Badge.vue';
@@ -60,6 +62,7 @@ interface SharesResponse {
     incoming?: HubIncomingShare[];
 }
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
     /** Inject an API client for tests; defaults to the shared `api` singleton. */
     client?: ApiClient;
@@ -90,7 +93,7 @@ async function loadShares(initial = false): Promise<void> {
             (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)
         );
     } catch (e) {
-        error.value = errMessage(e, 'Failed to load shared libraries.');
+        error.value = wireErrorLine(e, 'Failed to load shared libraries.', config?.locale);
     } finally {
         if (initial) loading.value = false;
     }

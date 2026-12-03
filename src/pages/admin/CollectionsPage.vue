@@ -29,7 +29,8 @@ import {
   type UpdateCollectionInput,
 } from '../../api/admin/collections';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -46,6 +47,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -73,7 +75,7 @@ async function loadCollections(): Promise<void> {
   try {
     collections.value = await api.list();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load collections.');
+    error.value = wireErrorLine(e, 'Failed to load collections.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -141,7 +143,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadCollections();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save collection.'));
+    toasts.error(wireErrorLine(e, 'Failed to save collection.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -163,7 +165,7 @@ async function confirmDelete(): Promise<void> {
     deletingCollection.value = null;
     await loadCollections();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete collection.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete collection.', config?.locale));
     deletingCollection.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -193,7 +195,7 @@ async function loadItems(collectionId: string): Promise<void> {
     const result = await api.get(collectionId);
     items.value = result.items;
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load items.'));
+    toasts.error(wireErrorLine(e, 'Failed to load items.', config?.locale));
   } finally {
     itemsLoading.value = false;
   }
@@ -220,7 +222,7 @@ async function handleRemoveItem(item: MediaItem): Promise<void> {
     toasts.success('Item removed.');
     await loadItems(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to remove item.'));
+    toasts.error(wireErrorLine(e, 'Failed to remove item.', config?.locale));
   }
 }
 
@@ -238,7 +240,7 @@ async function submitBulkAdd(): Promise<void> {
     bulkQuery.value = '';
     await loadItems(owner.id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to bulk-add items.'));
+    toasts.error(wireErrorLine(e, 'Failed to bulk-add items.', config?.locale));
   } finally {
     bulkSubmitting.value = false;
   }
@@ -251,7 +253,7 @@ async function handleRefresh(col: Collection): Promise<void> {
     toasts.success('Collection refreshed.');
     await loadCollections();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to refresh collection.'));
+    toasts.error(wireErrorLine(e, 'Failed to refresh collection.', config?.locale));
   }
 }
 

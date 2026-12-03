@@ -20,7 +20,8 @@ import {
   type ScheduleData,
 } from '../../api/admin/backup';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -35,6 +36,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -92,7 +94,7 @@ async function loadBackups(): Promise<void> {
   try {
     backups.value = await api.list();
   } catch (e) {
-    backupsError.value = errMessage(e, 'Failed to load backups.');
+    backupsError.value = wireErrorLine(e, 'Failed to load backups.', config?.locale);
     toasts.error(backupsError.value);
   } finally {
     loading.value = false;
@@ -123,7 +125,7 @@ async function submitCreate(): Promise<void> {
     closeCreate();
     await loadBackups();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to create backup.'));
+    toasts.error(wireErrorLine(e, 'Failed to create backup.', config?.locale));
   } finally {
     creating.value = false;
   }
@@ -147,7 +149,7 @@ async function confirmRestore(): Promise<void> {
     toasts.success(result.message || 'Restore completed.');
     closeRestore();
   } catch (e) {
-    toasts.error(errMessage(e, 'Restore failed.'));
+    toasts.error(wireErrorLine(e, 'Restore failed.', config?.locale));
     closeRestore();
   }
 }
@@ -171,7 +173,7 @@ async function confirmDelete(): Promise<void> {
     closeDelete();
     await loadBackups();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete backup.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete backup.', config?.locale));
     closeDelete();
   }
 }
@@ -184,7 +186,7 @@ async function uploadToS3(backup: Backup): Promise<void> {
     toasts.success(result.message || 'Uploaded to S3.');
     await loadBackups();
   } catch (e) {
-    toasts.error(errMessage(e, 'S3 upload failed.'));
+    toasts.error(wireErrorLine(e, 'S3 upload failed.', config?.locale));
   } finally {
     s3Uploading.value = null;
   }
@@ -207,7 +209,7 @@ async function loadSchedule(): Promise<void> {
     intervalDays.value = String(data.auto_backup_interval_days);
     retentionCount.value = String(data.retention_count);
   } catch (e) {
-    scheduleError.value = errMessage(e, 'Failed to load schedule.');
+    scheduleError.value = wireErrorLine(e, 'Failed to load schedule.', config?.locale);
     toasts.error(scheduleError.value);
   } finally {
     scheduleLoading.value = false;
@@ -242,7 +244,7 @@ async function saveSchedule(): Promise<void> {
       };
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save schedule.'));
+    toasts.error(wireErrorLine(e, 'Failed to save schedule.', config?.locale));
   } finally {
     savingSchedule.value = false;
   }

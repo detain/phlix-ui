@@ -20,7 +20,8 @@ import {
   type HubAuditEvent,
 } from '../../api/admin/hubDashboard';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -36,6 +37,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -99,7 +101,7 @@ async function fetchSummary(): Promise<void> {
   try {
     summary.value = await api.getSummary();
   } catch (e) {
-    summaryError.value = errMessage(e, 'Failed to load hub summary.');
+    summaryError.value = wireErrorLine(e, 'Failed to load hub summary.', config?.locale);
     toasts.error(summaryError.value);
   } finally {
     loadingSummary.value = false;
@@ -112,7 +114,7 @@ async function fetchActivity(): Promise<void> {
   try {
     activity.value = await api.getRecentActivity(ACTIVITY_LIMIT);
   } catch (e) {
-    activityError.value = errMessage(e, 'Failed to load recent activity.');
+    activityError.value = wireErrorLine(e, 'Failed to load recent activity.', config?.locale);
     toasts.error(activityError.value);
   } finally {
     loadingActivity.value = false;

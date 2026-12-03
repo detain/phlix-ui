@@ -28,7 +28,8 @@ import {
 } from '../api/admin/users';
 import { useToastStore } from '../stores/useToastStore';
 import { useMessages } from '../composables/useMessages';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import Tabs, { type TabItem } from '../components/ui/Tabs.vue';
 import Button from '../components/ui/Button.vue';
 import Modal from '../components/ui/Modal.vue';
@@ -57,6 +58,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -126,7 +128,7 @@ async function loadProfiles(): Promise<void> {
     profiles.value = [await api.getProfile(profileId)];
   } catch (e) {
     profiles.value = [];
-    profilesError.value = errMessage(e, t('parental.profileLoadError'));
+    profilesError.value = wireErrorLine(e, t('parental.profileLoadError'), config?.locale);
   } finally {
     loadingProfiles.value = false;
   }
@@ -224,7 +226,7 @@ async function loadSchedules(): Promise<void> {
     schedules.value = await api.profileSchedules(selectedProfileId.value);
     selectedScheduleIndex.value = Math.min(selectedScheduleIndex.value, schedules.value.length - 1);
   } catch (e) {
-    schedulesError.value = errMessage(e, t('parental.loadErrorSchedules'));
+    schedulesError.value = wireErrorLine(e, t('parental.loadErrorSchedules'), config?.locale);
   } finally {
     loadingSchedules.value = false;
   }
@@ -324,7 +326,7 @@ async function submitScheduleForm(): Promise<void> {
     showScheduleForm.value = false;
     await loadSchedules();
   } catch (e) {
-    formError.value = errMessage(e, t('parental.scheduleSaveError'));
+    formError.value = wireErrorLine(e, t('parental.scheduleSaveError'), config?.locale);
   }
 }
 
@@ -336,7 +338,7 @@ async function confirmDeleteSchedule(schedule: AccessSchedule): Promise<void> {
     pendingDeleteSchedule.value = null;
     await loadSchedules();
   } catch (e) {
-    toasts.error(errMessage(e, t('parental.scheduleDeleteError')));
+    toasts.error(wireErrorLine(e, t('parental.scheduleDeleteError'), config?.locale));
     pendingDeleteSchedule.value = null;
   }
 }
@@ -390,7 +392,7 @@ async function loadTags(): Promise<void> {
     tags.value = await api.profileTags(selectedProfileId.value);
     selectedTagIndex.value = Math.min(selectedTagIndex.value, tags.value.length - 1);
   } catch (e) {
-    tagsError.value = errMessage(e, t('parental.loadErrorTags'));
+    tagsError.value = wireErrorLine(e, t('parental.loadErrorTags'), config?.locale);
   } finally {
     loadingTags.value = false;
   }
@@ -419,7 +421,7 @@ async function submitTagForm(): Promise<void> {
     showTagForm.value = false;
     await loadTags();
   } catch (e) {
-    tagFormError.value = errMessage(e, t('parental.tagAddError'));
+    tagFormError.value = wireErrorLine(e, t('parental.tagAddError'), config?.locale);
   }
 }
 
@@ -431,7 +433,7 @@ async function confirmDeleteTag(tag: ProfileTag): Promise<void> {
     pendingDeleteTag.value = null;
     await loadTags();
   } catch (e) {
-    toasts.error(errMessage(e, t('parental.tagRemoveError')));
+    toasts.error(wireErrorLine(e, t('parental.tagRemoveError'), config?.locale));
     pendingDeleteTag.value = null;
   }
 }
@@ -482,7 +484,7 @@ async function loadStreamLimits(): Promise<void> {
   try {
     streamLimits.value = await api.profileStreamLimits(selectedProfileId.value);
   } catch (e) {
-    streamLimitsError.value = errMessage(e, t('parental.loadErrorStreamLimits'));
+    streamLimitsError.value = wireErrorLine(e, t('parental.loadErrorStreamLimits'), config?.locale);
   } finally {
     loadingStreamLimits.value = false;
   }
@@ -523,7 +525,7 @@ async function submitStreamLimitsForm(): Promise<void> {
     showStreamLimitsForm.value = false;
     await loadStreamLimits();
   } catch (e) {
-    streamLimitsFormError.value = errMessage(e, t('parental.streamLimitsSaveError'));
+    streamLimitsFormError.value = wireErrorLine(e, t('parental.streamLimitsSaveError'), config?.locale);
   }
 }
 

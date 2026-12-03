@@ -222,7 +222,7 @@ async function load(): Promise<void> {
     appendPage(page);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    error.value = e instanceof Error ? e.message : 'Failed to load watch history';
+    error.value = wireErrorLine(e, 'Failed to load watch history', config?.locale);
   } finally {
     // Generation-gated clear (MusicLibraryPage law): a superseded attempt
     // never takes the NEWER load's skeleton down mid-flight.
@@ -255,7 +255,7 @@ async function loadMore(): Promise<void> {
     if (attempt.stale() || isAbort(e)) return;
     // Page-failure policy: keep the rows AND the offset — the control below
     // then retries the exact window that failed, never a skipped one.
-    moreError.value = e instanceof Error ? e.message : 'Failed to load more history';
+    moreError.value = wireErrorLine(e, 'Failed to load more history', config?.locale);
   } finally {
     if (!attempt.stale()) loadingMore.value = false;
   }

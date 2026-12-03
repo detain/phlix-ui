@@ -54,7 +54,9 @@
  * read-only list, so the write scope `mcp:playback:control` is never ticked for
  * a user who expressed no opinion. It stays fully mintable by ticking it.
  */
-import { computed, onMounted, ref } from 'vue';
+import { inject, computed, onMounted, ref } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
 import {
     McpTokensApi,
@@ -68,7 +70,7 @@ import {
 } from '../api/mcp-tokens';
 import { useToastStore } from '../stores/useToastStore';
 import { useMessages } from '../composables/useMessages';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Input from '../components/ui/Input.vue';
@@ -78,6 +80,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import PageHint from '../components/ui/PageHint.vue';
 import { hubPageHelp } from './hubHelpLinks';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
     /** Inject an API client for tests; defaults to the shared `api` singleton. */
     client?: ApiClient;
@@ -238,7 +241,7 @@ async function loadTokens(initial = false): Promise<void> {
             scopesSeeded.value = true;
         }
     } catch (e) {
-        error.value = errMessage(e, 'Failed to load MCP tokens.');
+        error.value = wireErrorLine(e, 'Failed to load MCP tokens.', config?.locale);
         toasts.error(error.value);
     } finally {
         if (initial) loading.value = false;
@@ -290,7 +293,7 @@ async function createToken(): Promise<void> {
         minted.value = result;
         await loadTokens();
     } catch (e) {
-        toasts.error(errMessage(e, 'Failed to create MCP token.'));
+        toasts.error(wireErrorLine(e, 'Failed to create MCP token.', config?.locale));
     } finally {
         creating.value = false;
     }
@@ -343,7 +346,7 @@ async function confirmRevoke(): Promise<void> {
         revokeTarget.value = null;
         await loadTokens();
     } catch (e) {
-        toasts.error(errMessage(e, t('mcpTokens.revokeFailed')));
+        toasts.error(wireErrorLine(e, t('mcpTokens.revokeFailed'), config?.locale));
     } finally {
         revoking.value = false;
     }

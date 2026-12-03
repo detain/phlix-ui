@@ -27,7 +27,8 @@ import {
   type Webhook,
 } from '../../api/admin/webhooks';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
@@ -43,6 +44,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -118,7 +120,7 @@ async function loadLogs(): Promise<void> {
       perPage.value = result.per_page;
     },
     fail: (e) => {
-      error.value = errMessage(e, 'Failed to load webhook logs.');
+      error.value = wireErrorLine(e, 'Failed to load webhook logs.', config?.locale);
       toasts.error(error.value);
       logs.value = [];
     },
@@ -156,7 +158,7 @@ async function handleRetry(logId: string): Promise<void> {
     }
     await loadLogs();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to re-queue delivery.'));
+    toasts.error(wireErrorLine(e, 'Failed to re-queue delivery.', config?.locale));
   } finally {
     retryingId.value = null;
   }
@@ -173,7 +175,7 @@ async function handleDelete(logId: string): Promise<void> {
     toasts.success('Log entry deleted.');
     await loadLogs();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete log entry.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete log entry.', config?.locale));
   } finally {
     deletingId.value = null;
   }

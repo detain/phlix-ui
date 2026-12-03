@@ -12,7 +12,10 @@
  *
  * Data: `GET /api/v1/photo/albums/{id}?library_id=` via photoApi.getAlbum.
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { inject, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+import { wireErrorLine } from '../utils/wireErrors';
+
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -25,6 +28,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { pluralize } from '../utils/plural';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
     /** Album id (md5 hash of date) */
     id: string;
@@ -68,7 +72,7 @@ async function loadAlbum(): Promise<void> {
         album.value = fetched;
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = e instanceof Error ? e.message : 'Failed to load album';
+        error.value = wireErrorLine(e, 'Failed to load album', config?.locale);
         album.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;

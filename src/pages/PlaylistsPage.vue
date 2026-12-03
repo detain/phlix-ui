@@ -19,10 +19,12 @@
  * toasts this page complements were never cataloged; the ⋯ menu labels now are —
  * see itemActions.* / mediaItemMenu.ts).
  */
-import { onMounted, ref, watch } from 'vue';
+import { inject, onMounted, ref, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { useRouter } from 'vue-router';
 import { ApiClient, type PlaylistSummary } from '../api/client';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useProfileStore } from '../stores/useProfileStore';
 import { usePageTitle } from '../composables/usePageTitle';
@@ -31,6 +33,7 @@ import Icon from '../components/Icon.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Test seam — defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -67,7 +70,7 @@ async function load(): Promise<void> {
       (b.updated_at ?? '').localeCompare(a.updated_at ?? ''),
     );
   } catch (e) {
-    if (myGen === loadGen) error.value = errMessage(e, 'Failed to load playlists.');
+    if (myGen === loadGen) error.value = wireErrorLine(e, 'Failed to load playlists.', config?.locale);
   } finally {
     if (myGen === loadGen) loading.value = false;
   }

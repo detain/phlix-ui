@@ -26,7 +26,9 @@
  * copy affordance and a "shown once" warning; listed rows have url:null and get
  * no copy button.
  */
-import { ref, computed, onMounted } from 'vue';
+import { inject, ref, computed, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
 import {
   InviteLinksApi,
@@ -41,7 +43,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { useMessages } from '../composables/useMessages';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import { useFocusTrap } from '../components/ui/useFocusTrap';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -50,6 +52,7 @@ import PageHint from '../components/ui/PageHint.vue';
 import { hubPageHelp } from './hubHelpLinks';
 import Select from '../components/ui/Select.vue';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const EXPIRY_OPTIONS = [
   { value: 604800, label: '7 days' },
   { value: 2592000, label: '30 days' },
@@ -165,7 +168,7 @@ async function loadLinks(initial = false): Promise<void> {
     const data = await inviteLinksApi.list();
     links.value = data.invite_links ?? [];
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load invite links.');
+    error.value = wireErrorLine(e, 'Failed to load invite links.', config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial) loading.value = false;
@@ -177,7 +180,7 @@ async function loadServers(): Promise<void> {
     const data = await serversApi.list();
     servers.value = data.servers ?? [];
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load servers.'));
+    toasts.error(wireErrorLine(e, 'Failed to load servers.', config?.locale));
   }
 }
 
@@ -188,7 +191,7 @@ async function loadLibraries(serverId: string): Promise<void> {
     const data = await librariesApi.listByServer(serverId);
     libraries.value = data.libraries ?? [];
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load libraries.'));
+    toasts.error(wireErrorLine(e, 'Failed to load libraries.', config?.locale));
   } finally {
     librariesLoading.value = false;
   }
@@ -222,7 +225,7 @@ async function createLink(): Promise<void> {
     }
     await loadLinks();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to create invite link.'));
+    toasts.error(wireErrorLine(e, 'Failed to create invite link.', config?.locale));
   } finally {
     creating.value = false;
   }
@@ -234,7 +237,7 @@ async function revokeLink(id: string): Promise<void> {
     toasts.success(t('invite.revoked'));
     await loadLinks();
   } catch (e) {
-    toasts.error(errMessage(e, t('invite.revokeFailed')));
+    toasts.error(wireErrorLine(e, t('invite.revokeFailed'), config?.locale));
   } finally {
     revokeTarget.value = null;
   }

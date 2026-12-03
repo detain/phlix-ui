@@ -33,7 +33,6 @@ import { useMessages } from '../composables/useMessages';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiClient, type PlaylistMediaRow, type PlaylistSummary } from '../api/client';
 import type { MediaItem, MediaType } from '../types/media-item';
-import { errMessage } from '../api/errors';
 import { useMediaApiBase } from '../composables/useApiBase';
 import {
   cacheMediaItem,
@@ -464,7 +463,7 @@ async function load(): Promise<void> {
     await ensureWindowEnriched(client, myGen);
   } catch (e) {
     if (myGen === loadGen && loading.value) {
-      error.value = errMessage(e, t('playlist.loadError'));
+      error.value = wireErrorLine(e, t('playlist.loadError'), config?.locale);
       loading.value = false;
     }
   }
@@ -580,7 +579,7 @@ async function removeItem(item: PlaylistTile): Promise<void> {
       action: { label: t('playlist.undo'), onClick: () => void undoRemove(playlist.id, item, index) },
     });
   } catch (e) {
-    toasts.error(t('playlist.removeFailed'), { message: errMessage(e) });
+    toasts.error(t('playlist.removeFailed'), { message: wireErrorLine(e, t('playlist.removeFailed'), config?.locale) });
   } finally {
     const next = new Set(removingIds.value);
     next.delete(item.id);
@@ -601,7 +600,7 @@ async function undoRemove(playlistId: string, item: PlaylistTile, index: number)
     // band slot with no pass needed — rows above it were never de-claimed.
     if (at < enrichedTo) enrichedTo += 1;
   } catch (e) {
-    toasts.error(t('playlist.restoreFailed'), { message: errMessage(e) });
+    toasts.error(t('playlist.restoreFailed'), { message: wireErrorLine(e, t('playlist.restoreFailed'), config?.locale) });
   }
 }
 
@@ -615,7 +614,7 @@ async function confirmDeletePlaylist(): Promise<void> {
     deleteOpen.value = false;
     if (router?.hasRoute('playlists')) void router.replace({ name: 'playlists' });
   } catch (e) {
-    toasts.error(t('playlist.deleteFailed'), { message: errMessage(e) });
+    toasts.error(t('playlist.deleteFailed'), { message: wireErrorLine(e, t('playlist.deleteFailed'), config?.locale) });
   } finally {
     deleting.value = false;
   }

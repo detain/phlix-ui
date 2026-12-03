@@ -15,9 +15,11 @@
  *
  * `client` is an injectable test seam; `id` is the route param.
  */
-import { ref, onMounted, computed, onBeforeUnmount, watch } from 'vue';
+import { inject, ref, onMounted, computed, onBeforeUnmount, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -84,6 +86,7 @@ interface ServerDetailResponse {
 // Props & setup
 // ---------------------------------------------------------------------------
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Inject an API client for tests; defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -188,7 +191,7 @@ async function loadServer(initial = false): Promise<void> {
     tlsStatus.value = data.tls_status ?? null;
   } catch (e) {
     if (gen !== loadGen) return; // a stale failure must not banner a newer pane
-    error.value = errMessage(e, 'Failed to load server details.');
+    error.value = wireErrorLine(e, 'Failed to load server details.', config?.locale);
   } finally {
     if (initial && gen === loadGen) loading.value = false;
   }

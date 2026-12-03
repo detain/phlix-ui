@@ -20,13 +20,15 @@
  * (which now carries the session token, so the listing loads for a logged-in user).
  */
 import { ref, computed, watch, inject, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
 import { useRouter } from 'vue-router';
 import { api, ApiClient } from '../api/client';
 import { claimServer, ClaimError } from '../api/claimServer';
 import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useServerStore } from '../stores/useServerStore';
-import { errMessage, NetworkError } from '../api/errors';
+import { NetworkError } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import { useOnline } from '../composables/useOnline';
 import { unixToIso } from '../api/normalize';
 import { safeHref } from '../utils/safeHref';
@@ -80,7 +82,7 @@ const serverStore = useServerStore();
 const router = useRouter();
 // The Browse target — the SPA's `/app` Browse home. Carries the full router-base
 // prefix (history base is '/'); `routerBase` defaults to '/app'.
-const phlixConfig = inject<{ routerBase?: string } | undefined>('phlixConfig', undefined);
+const phlixConfig = inject<PhlixAppConfig | undefined>('phlixConfig', undefined);
 const browseHome = phlixConfig?.routerBase || '/app';
 
 const servers = ref<Server[]>([]);
@@ -134,7 +136,7 @@ async function submitClaim(): Promise<void> {
     toasts.success('Server added.');
     await loadServers();
   } catch (e) {
-    claimError.value = e instanceof ClaimError ? e.message : errMessage(e, 'Could not add the server.');
+    claimError.value = e instanceof ClaimError ? e.message : wireErrorLine(e, 'Could not add the server.', phlixConfig?.locale);
   } finally {
     claiming.value = false;
   }
@@ -175,7 +177,7 @@ async function loadServers(): Promise<void> {
     lastSuccessAt.value = Date.now();
     refetchFailed.value = false;
   } catch (e) {
-    const message = errMessage(e, 'Failed to load servers.');
+    const message = wireErrorLine(e, 'Failed to load servers.', phlixConfig?.locale);
     toasts.error(message);
     if (servers.value.length > 0) {
       // Rows from the last good poll stay usable — the table keeps its data and
@@ -293,7 +295,7 @@ async function confirmRemove(): Promise<void> {
     servers.value = servers.value.filter((s) => s.id !== server.id);
     toasts.success(`“${server.name}” removed.`);
   } catch (e) {
-    toasts.error(errMessage(e, `Failed to remove “${server.name}”.`));
+    toasts.error(wireErrorLine(e, `Failed to remove “${server.name}”.`, phlixConfig?.locale));
   } finally {
     removing.value = null;
   }

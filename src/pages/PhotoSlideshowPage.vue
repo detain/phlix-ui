@@ -33,7 +33,10 @@
  * belt under its bottom padding, and thumbnails get an 88x66 floor gated on
  * the existing `[data-tv]` posture seam (pointer hosts keep 60x45 untouched).
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { inject, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+import { wireErrorLine } from '../utils/wireErrors';
+
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
@@ -47,6 +50,7 @@ import { isTypingTarget } from '../components/player/shortcuts';
 import { layerFocusDepth } from '../components/ui/useFocusTrap';
 import { computeStripWindow, STRIP_WINDOW_RADIUS } from '../components/virtual-grid';
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -185,7 +189,7 @@ async function loadSlideshow(): Promise<void> {
         warmNextSlide();
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = e instanceof Error ? e.message : 'Failed to load slideshow';
+        error.value = wireErrorLine(e, 'Failed to load slideshow', config?.locale);
         slides.value = [];
     } finally {
         if (gen === loadGen) loading.value = false;

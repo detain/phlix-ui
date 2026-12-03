@@ -35,7 +35,8 @@
 import { ref, computed, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiClient } from '../api/client';
-import { ApiError, errMessage } from '../api/errors';
+import { ApiError } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import { errorCodeMessage } from '../i18n/errors';
 import { useMessages } from '../composables/useMessages';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -118,7 +119,7 @@ async function accept(): Promise<void> {
       error.value = errorCodeMessage(
         typeof wireCode === 'string' && wireCode !== '' ? wireCode : null,
         config?.locale,
-        errMessage(e, t('invite.failed')),
+        wireErrorLine(e, t('invite.failed'), config?.locale),
       );
     }
   } finally {

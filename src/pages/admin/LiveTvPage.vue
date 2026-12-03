@@ -29,7 +29,8 @@ import {
   type SeriesRule,
 } from '../../api/admin/liveTv';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -52,6 +53,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -107,7 +109,7 @@ async function loadChannels(): Promise<void> {
     // refill it, but surface the failure beside the pickers — silently
     // saving into 'Channel is required.' punished admins for a backend
     // error they could not see.
-    channelsError.value = errMessage(e, 'Failed to load channels.');
+    channelsError.value = wireErrorLine(e, 'Failed to load channels.', config?.locale);
     toasts.error(channelsError.value);
   }
 }
@@ -137,7 +139,7 @@ async function loadTuners(): Promise<void> {
     tuners.value = await api.listTuners();
     tunersLoaded.value = true;
   } catch (e) {
-    tunersError.value = errMessage(e, 'Failed to load tuners.');
+    tunersError.value = wireErrorLine(e, 'Failed to load tuners.', config?.locale);
     toasts.error(tunersError.value);
   } finally {
     tunersLoading.value = false;
@@ -153,7 +155,7 @@ async function handleScanTuners(): Promise<void> {
     tunersLoaded.value = true;
     toasts.success(`Scan complete. Found ${pluralCount(discovered.length, 'tuner', 'tuners')}.`);
   } catch (e) {
-    toasts.error(errMessage(e, 'Tuner scan failed.'));
+    toasts.error(wireErrorLine(e, 'Tuner scan failed.', config?.locale));
   } finally {
     scanning.value = false;
   }
@@ -166,7 +168,7 @@ async function handleToggleTuner(tuner: Tuner): Promise<void> {
     const updated = await api.updateTuner(tuner.tuner_id, { enabled: !tuner.enabled });
     tuners.value = tuners.value.map((t) => (t.tuner_id === tuner.tuner_id ? { ...t, ...updated } : t));
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to update tuner.'));
+    toasts.error(wireErrorLine(e, 'Failed to update tuner.', config?.locale));
   } finally {
     tunerBusy[tuner.tuner_id] = false;
   }
@@ -183,7 +185,7 @@ async function confirmDeleteTuner(): Promise<void> {
     toasts.success('Tuner removed.');
     deletingTuner.value = null;
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete tuner.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete tuner.', config?.locale));
     deletingTuner.value = null;
   }
 }
@@ -233,7 +235,7 @@ async function loadGuide(offset: number): Promise<void> {
       programsLoaded.value = true;
     },
     fail: (e) => {
-      programsError.value = errMessage(e, 'Failed to load guide.');
+      programsError.value = wireErrorLine(e, 'Failed to load guide.', config?.locale);
       toasts.error(programsError.value);
     },
     settle: () => {
@@ -259,7 +261,7 @@ async function handleRefreshGuide(): Promise<void> {
     toasts.success(`Guide refreshed. ${pluralCount(count, 'programme', 'programmes')} imported.`);
     await loadGuide(guideOffset.value);
   } catch (e) {
-    toasts.error(errMessage(e, 'Guide refresh failed.'));
+    toasts.error(wireErrorLine(e, 'Guide refresh failed.', config?.locale));
   } finally {
     refreshing.value = false;
   }
@@ -328,7 +330,7 @@ async function loadRecordings(): Promise<void> {
     recordings.value = await api.listRecordings();
     recordingsLoaded.value = true;
   } catch (e) {
-    recordingsError.value = errMessage(e, 'Failed to load recordings.');
+    recordingsError.value = wireErrorLine(e, 'Failed to load recordings.', config?.locale);
     toasts.error(recordingsError.value);
   } finally {
     recordingsLoading.value = false;
@@ -346,7 +348,7 @@ async function confirmDeleteRecording(): Promise<void> {
     toasts.success('Recording deleted.');
     deletingRecording.value = null;
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete recording.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete recording.', config?.locale));
     deletingRecording.value = null;
   }
 }
@@ -424,7 +426,7 @@ async function submitSchedule(): Promise<void> {
     toasts.success('Recording scheduled.');
     closeScheduleModal();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to schedule recording.'));
+    toasts.error(wireErrorLine(e, 'Failed to schedule recording.', config?.locale));
   } finally {
     schedSubmitting.value = false;
   }
@@ -444,7 +446,7 @@ async function loadRules(): Promise<void> {
     rules.value = await api.listSeriesRules();
     rulesLoaded.value = true;
   } catch (e) {
-    rulesError.value = errMessage(e, 'Failed to load series rules.');
+    rulesError.value = wireErrorLine(e, 'Failed to load series rules.', config?.locale);
     toasts.error(rulesError.value);
   } finally {
     rulesLoading.value = false;
@@ -462,7 +464,7 @@ async function confirmDeleteRule(): Promise<void> {
     toasts.success('Series rule deleted.');
     deletingRule.value = null;
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete rule.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete rule.', config?.locale));
     deletingRule.value = null;
   }
 }
@@ -520,7 +522,7 @@ async function submitRule(): Promise<void> {
     toasts.success('Series rule created.');
     closeRuleModal();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to create rule.'));
+    toasts.error(wireErrorLine(e, 'Failed to create rule.', config?.locale));
   } finally {
     ruleSubmitting.value = false;
   }

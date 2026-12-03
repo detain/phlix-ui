@@ -14,12 +14,14 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */
-import { ref, onMounted } from 'vue';
+import { inject, ref, onMounted } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
 import { useMessages } from '../composables/useMessages';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
-import { errMessage } from '../api/errors';
+import { wireErrorLine } from '../utils/wireErrors';
 import { unixToIso } from '../api/normalize';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
@@ -51,6 +53,7 @@ interface HubShare {
   expires_at?: number | null;
 }
 
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const props = defineProps<{
   /** Inject an API client for tests; defaults to the shared `api` singleton. */
   client?: ApiClient;
@@ -92,7 +95,7 @@ async function loadShares(initial = false): Promise<void> {
       expires_at: unixToIso(s.expires_at),
     }));
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load shares.');
+    error.value = wireErrorLine(e, 'Failed to load shares.', config?.locale);
     toasts.error(error.value);
   } finally {
     if (initial) loading.value = false;
@@ -105,7 +108,7 @@ async function revokeShare(shareId: string): Promise<void> {
     toasts.success(t('shares.revoked'));
     await loadShares();
   } catch (e) {
-    toasts.error(errMessage(e, t('shares.revokeFailed')));
+    toasts.error(wireErrorLine(e, t('shares.revokeFailed'), config?.locale));
   } finally {
     revokeTarget.value = null;
   }

@@ -32,7 +32,8 @@ import {
   type DuplicateMember,
 } from '../../api/admin/duplicates';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -49,6 +50,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -79,7 +81,7 @@ async function loadLibraries(): Promise<void> {
       await loadGroups();
     }
   } catch (e) {
-    librariesError.value = errMessage(e, 'Failed to load libraries.');
+    librariesError.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
     toasts.error(librariesError.value);
   } finally {
     librariesLoading.value = false;
@@ -155,7 +157,7 @@ async function loadGroups(): Promise<void> {
       seedChecked(list);
     },
     fail: (e) => {
-      groupsError.value = errMessage(e, 'Failed to load duplicates.');
+      groupsError.value = wireErrorLine(e, 'Failed to load duplicates.', config?.locale);
       toasts.error(groupsError.value);
     },
     settle: () => {
@@ -177,7 +179,7 @@ async function mergeGroup(group: DuplicateGroup): Promise<void> {
     // Refresh so a cleaned group disappears from the list.
     await loadGroups();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to merge duplicates.'));
+    toasts.error(wireErrorLine(e, 'Failed to merge duplicates.', config?.locale));
   } finally {
     merging.value = null;
   }

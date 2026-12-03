@@ -28,7 +28,8 @@ import {
   type CastDevice,
 } from '../../api/admin/cast';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { nextEnabledIndex } from '../../components/ui/listbox';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -66,6 +67,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -131,7 +133,7 @@ async function fetchCastDevices(): Promise<void> {
   try {
     castDevices.value = await api.listCastDevices();
   } catch (e) {
-    castError.value = errMessage(e, 'Failed to load Chromecast devices.');
+    castError.value = wireErrorLine(e, 'Failed to load Chromecast devices.', config?.locale);
     toasts.error(castError.value);
   } finally {
     loadingCast.value = false;
@@ -144,7 +146,7 @@ async function fetchAirPlayDevices(): Promise<void> {
   try {
     airplayDevices.value = await api.listAirPlayDevices();
   } catch (e) {
-    airplayError.value = errMessage(e, 'Failed to load AirPlay devices.');
+    airplayError.value = wireErrorLine(e, 'Failed to load AirPlay devices.', config?.locale);
     toasts.error(airplayError.value);
   } finally {
     loadingAirPlay.value = false;
@@ -186,7 +188,7 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
       };
     }
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load playback state.'));
+    toasts.error(wireErrorLine(e, 'Failed to load playback state.', config?.locale));
   } finally {
     loadingTransport.value = false;
   }
@@ -296,7 +298,7 @@ async function handlePlay(): Promise<void> {
     if (transportState.value) transportState.value = { ...transportState.value, isPlaying: true };
     void reconcileTransport(activeTab.value, id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Play failed.'));
+    toasts.error(wireErrorLine(e, 'Play failed.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -316,7 +318,7 @@ async function handlePause(): Promise<void> {
     if (transportState.value) transportState.value = { ...transportState.value, isPlaying: false };
     void reconcileTransport(activeTab.value, id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Pause failed.'));
+    toasts.error(wireErrorLine(e, 'Pause failed.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -338,7 +340,7 @@ async function handleStop(): Promise<void> {
     }
     void reconcileTransport(activeTab.value, id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Stop failed.'));
+    toasts.error(wireErrorLine(e, 'Stop failed.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -357,7 +359,7 @@ async function handleSeek(position: number): Promise<void> {
     if (transportState.value) transportState.value = { ...transportState.value, position };
     void reconcileTransport(activeTab.value, id);
   } catch (e) {
-    toasts.error(errMessage(e, 'Seek failed.'));
+    toasts.error(wireErrorLine(e, 'Seek failed.', config?.locale));
   } finally {
     acting.value = false;
   }

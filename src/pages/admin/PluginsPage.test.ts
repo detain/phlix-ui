@@ -393,9 +393,11 @@ describe('Admin PluginsPage — enable / disable', () => {
     w.unmount();
   });
 
-  it('shows a persistent banner with the real reason when enable fails', async () => {
+  it('shows a persistent banner with the classified line when enable fails (S-ui-pages-14)', async () => {
     const { client, post } = makeClient();
-    // The server surfaces the actual PluginEnableException message via ApiError.
+    // The server surfaces the actual PluginEnableException message via ApiError;
+    // the S-ui-pages-14 wireErrorLine migration drops that raw server text in
+    // favour of the localized action line.
     post.mockRejectedValueOnce(
       new ApiError('OMDb API key not configured. Add your API key in the plugin settings.', 422, {
         error: 'OMDb API key not configured. Add your API key in the plugin settings.',
@@ -410,7 +412,7 @@ describe('Admin PluginsPage — enable / disable', () => {
     const banner = document.querySelector('.admin-plugins__install-error[role="alert"]');
     expect(banner).toBeTruthy();
     expect(banner!.textContent).toContain("Couldn’t enable mal");
-    expect(banner!.textContent).toContain('OMDb API key not configured');
+    expect(banner!.textContent).not.toContain('OMDb API key not configured');
     w.unmount();
   });
 });
@@ -460,7 +462,7 @@ describe('Admin PluginsPage — install from URL', () => {
     await flushPromises();
   }
 
-  it('surfaces the server\'s real reason for a failed install (toast + banner)', async () => {
+  it('classifies a failed install (toast + banner), dropping the raw server reason (S-ui-pages-14)', async () => {
     const { client, post } = makeClient();
     const serverMsg = 'Cannot create plugins base directory /var/www/phlix/var/plugins (Read-only file system).';
     post.mockRejectedValueOnce(new ApiError(serverMsg, 422, { code: 'plugin.install.failed' }));
@@ -468,23 +470,25 @@ describe('Admin PluginsPage — install from URL', () => {
     await flushPromises();
     await submitInstall(w, 'https://bad.example/x');
     const toasts = useToastStore();
-    // The operator sees the actual cause (a filesystem/permissions error), not a
-    // generic "couldn't download" — both as a toast and a persistent banner.
-    expect(toasts.toasts.some((t) => t.message.includes('Cannot create plugins base directory'))).toBe(true);
+    // S-ui-pages-14 doctrine: a REGISTERED code localizes through the catalog;
+    // the raw filesystem prose must never be user-facing copy.
+    expect(toasts.toasts.some((t) => t.message === 'Installing the plugin failed.')).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('Cannot create plugins base directory'))).toBe(false);
     const banner = w.find('.admin-plugins__install-error');
     expect(banner.exists()).toBe(true);
-    expect(banner.text()).toContain('Cannot create plugins base directory');
+    expect(banner.text()).toContain('Installing the plugin failed.');
+    expect(banner.text()).not.toContain('Cannot create plugins base directory');
     w.unmount();
   });
 
-  it('falls back to a generic message when the server gives no detail', async () => {
+  it('falls back to the catalog copy when the server gives no detail', async () => {
     const { client, post } = makeClient();
     post.mockRejectedValueOnce(new ApiError('', 422, { code: 'plugin.install.failed' }));
     const w = mountPage(client);
     await flushPromises();
     await submitInstall(w, 'https://bad.example/x');
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('could not be downloaded'))).toBe(true);
+    expect(toasts.toasts.some((t) => t.message === 'Installing the plugin failed.')).toBe(true);
     w.unmount();
   });
 
@@ -971,7 +975,7 @@ describe('Admin PluginsPage — configure', () => {
     w.unmount();
   });
 
-  it('banners a non-validation save failure with the server reason', async () => {
+  it('banners a non-validation save failure with the classified line (S-ui-pages-14)', async () => {
     const { client, put } = makeClient();
     put.mockRejectedValueOnce(new ApiError('disk is full', 500, {}));
     const w = mountPage(client);
@@ -985,7 +989,7 @@ describe('Admin PluginsPage — configure', () => {
     await findBtnIn(w, panel, 'Save')!.trigger('click');
     await flushPromises();
     expect(modalPanel().querySelector('.admin-plugins__config-error')!.textContent).toContain(
-      'disk is full',
+      'Failed to save settings.',
     );
     w.unmount();
   });
@@ -1267,7 +1271,9 @@ describe('Admin PluginsPage — configure', () => {
     await flushPromises();
     const el = testResultEl()!;
     expect(el.textContent).toContain('Failed');
-    expect(el.textContent).toContain('upstream timed out');
+    // S-ui-pages-14: the 502 ApiError is classified to the caller's generic line.
+    expect(el.textContent).toContain('Could not run the credential test.');
+    expect(el.textContent).not.toContain('upstream timed out');
     expect(el.textContent).not.toContain('Not supported');
     w.unmount();
   });
@@ -1859,7 +1865,7 @@ describe('Admin PluginsPage — catalog channel (S27)', () => {
     const toasts = useToastStore();
     expect(
       toasts.toasts.some(
-        (t) => t.tone === 'error' && t.message === 'Invalid catalog channel.',
+        (t) => t.tone === 'error' && t.message === 'The catalog update channel is invalid.',
       ),
     ).toBe(true);
     // No success toast was emitted.

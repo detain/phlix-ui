@@ -60,7 +60,8 @@ import {
 import { pluralCount } from '../../utils/plural';
 import { AdminMetadataSourcesApi } from '../../api/admin/metadata-sources';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
@@ -105,6 +106,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -455,7 +457,7 @@ async function loadLibraries(): Promise<void> {
     );
   } catch (e) {
     if (disposed) return; // load failed across an unmount — no state, no toast
-    error.value = errMessage(e, 'Failed to load libraries.');
+    error.value = wireErrorLine(e, 'Failed to load libraries.', config?.locale);
     toasts.error(error.value);
   } finally {
     if (!disposed) {
@@ -817,7 +819,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadLibraries();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to save library.'));
+    toasts.error(wireErrorLine(e, 'Failed to save library.', config?.locale));
   } finally {
     submitting.value = false;
   }
@@ -852,7 +854,7 @@ async function confirmDelete(): Promise<void> {
     deleting.value = null;
     await loadLibraries();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete library.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete library.', config?.locale));
     deleting.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -964,7 +966,7 @@ async function runOp(lib: Library, op: LibraryOp): Promise<void> {
     void pollOnce(lib.id);
   } catch (e) {
     if (disposed) return;
-    toasts.error(errMessage(e, 'Failed to queue operation.'));
+    toasts.error(wireErrorLine(e, 'Failed to queue operation.', config?.locale));
   } finally {
     const next = new Set(opsInFlight.value);
     next.delete(key);
@@ -1090,7 +1092,7 @@ async function openHistory(lib: Library): Promise<void> {
       history.value = data;
     },
     fail: (e) => {
-      toasts.error(errMessage(e, 'Failed to load history.'));
+      toasts.error(wireErrorLine(e, 'Failed to load history.', config?.locale));
     },
     settle: () => {
       historyLoading.value = false;

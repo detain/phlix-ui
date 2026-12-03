@@ -15,7 +15,8 @@ import { ApiClient } from '../../api/client';
 import { AdminLogsApi, ALL_LOGS, type LogFile } from '../../api/admin/logs';
 import { useToastStore } from '../../stores/useToastStore';
 import { plural } from '../../utils/plural';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Select from '../../components/ui/Select.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -387,6 +388,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -533,7 +535,7 @@ async function loadList(): Promise<void> {
       }
     },
     fail: (e) => {
-      listError.value = errMessage(e, 'Failed to list logs.');
+      listError.value = wireErrorLine(e, 'Failed to list logs.', config?.locale);
       toasts.error(listError.value);
     },
     settle: () => {
@@ -598,7 +600,7 @@ async function refresh(manual = false): Promise<void> {
         });
       },
       fail: (e) => {
-        const msg = errMessage(e, 'Failed to read log.');
+        const msg = wireErrorLine(e, 'Failed to read log.', config?.locale);
         if (lines.value.length === 0) {
           // Nothing to preserve — the pane-level error state is the honest view.
           contentError.value = msg;

@@ -175,7 +175,7 @@ async function doSearch(): Promise<void> {
         // never the user's headline.
         if (stale() || isAbort(e)) return;
         // phlix-ui-pages-049 — the fallback description is classified through
-        // wireErrorLine with a STATIC localized line, never `errMessage(e)`:
+        // wireErrorLine with a STATIC localized line, never the raw `errMessage` fallback:
         // an ApiError's message is the server's verbatim `{error}` text (may
         // carry SQLSTATE-style debug prose — the wire-errors doctrine says it
         // must never be user-facing copy). Unregistered/code-less throws get

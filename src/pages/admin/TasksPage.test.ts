@@ -209,7 +209,7 @@ describe('Admin TasksPage — mount', () => {
     w.unmount();
   });
 
-  it('renders the job-list load failure with its reason', async () => {
+  it('classifies the job-list load failure (S-ui-pages-14: raw reason dropped)', async () => {
     const { client } = makeClient();
     (client.get as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (endpoint: string) => {
       if (endpoint === JOBS_PATH) throw new ApiError('jobs table is missing', 500);
@@ -217,7 +217,8 @@ describe('Admin TasksPage — mount', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    expect(w.text()).toContain('jobs table is missing');
+    expect(w.text()).toContain('Failed to load maintenance jobs.');
+    expect(w.text()).not.toContain('jobs table is missing');
     w.unmount();
   });
 });
@@ -278,7 +279,7 @@ describe('Admin TasksPage — the reapers (sync, shared prefix)', () => {
     w.unmount();
   });
 
-  it('renders the failure REASON from a rejected reap', async () => {
+  it('classifies a rejected reap (S-ui-pages-14: raw reason dropped)', async () => {
     const { client, post } = makeClient();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new ApiError('scan_jobs is locked by another writer', 500),
@@ -287,8 +288,9 @@ describe('Admin TasksPage — the reapers (sync, shared prefix)', () => {
     await flushPromises();
     await findBtn(w, 'Reap stale scan jobs')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['scan_jobs is locked by another writer']);
-    expect(useToastStore().toasts.some((t) => t.message === 'scan_jobs is locked by another writer')).toBe(true);
+    expect(feedback(w)).toEqual(['Failed to reap stale scan jobs.']);
+    expect(useToastStore().toasts.some((t) => t.message === 'Failed to reap stale scan jobs.')).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.message === 'scan_jobs is locked by another writer')).toBe(false);
     w.unmount();
   });
 });
@@ -342,7 +344,7 @@ describe('Admin TasksPage — cleanup orphaned stats (sync, destructive)', () =>
     w.unmount();
   });
 
-  it('renders the failure REASON', async () => {
+  it('classifies the failure line (S-ui-pages-14: raw reason dropped)', async () => {
     const { client, post } = makeClient();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('FK constraint blew up', 500));
     const w = mountPage(client);
@@ -351,7 +353,7 @@ describe('Admin TasksPage — cleanup orphaned stats (sync, destructive)', () =>
     await flushPromises();
     await findBtnIn(w, modalPanel(), 'Delete orphaned stats')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['FK constraint blew up']);
+    expect(feedback(w)).toEqual(['Failed to clean up orphaned statistics.']);
     w.unmount();
   });
 });
@@ -415,14 +417,14 @@ describe('Admin TasksPage — storage snapshot (queued): fresh vs already-runnin
     w.unmount();
   });
 
-  it('renders the failure REASON', async () => {
+  it('classifies the failure line (S-ui-pages-14: raw reason dropped)', async () => {
     const { client, post } = makeClient();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('vault is unmounted', 500));
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Take storage snapshot')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['vault is unmounted']);
+    expect(feedback(w)).toEqual(['Failed to start the storage snapshot.']);
     w.unmount();
   });
 });
@@ -515,14 +517,14 @@ describe('Admin TasksPage — dedupe-paths dry run vs apply', () => {
     w.unmount();
   });
 
-  it('renders the failure REASON', async () => {
+  it('classifies the failure line (S-ui-pages-14: raw reason dropped)', async () => {
     const { client, post } = makeClient();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('dedupe table is empty', 500));
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Merge duplicate paths (dry run)')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['dedupe table is empty']);
+    expect(feedback(w)).toEqual(['Failed to start the duplicate-path merge.']);
     w.unmount();
   });
 });
@@ -540,14 +542,14 @@ describe('Admin TasksPage — backup now', () => {
     w.unmount();
   });
 
-  it('renders the failure REASON', async () => {
+  it('classifies the failure line (S-ui-pages-14: raw reason dropped)', async () => {
     const { client, post } = makeClient();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('disk is full', 507));
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Create backup now')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['disk is full']);
+    expect(feedback(w)).toEqual(['Failed to create a backup.']);
     w.unmount();
   });
 });
@@ -587,14 +589,14 @@ describe('Admin TasksPage — check for updates (S273 trigger)', () => {
     w.unmount();
   });
 
-  it('renders the failure REASON of the TRIGGER call', async () => {
+  it('classifies the failure line of the TRIGGER call (S-ui-pages-14)', async () => {
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
     (post as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new ApiError('update check is disabled', 400));
     await findBtn(w, 'Check for updates now')!.trigger('click');
     await flushPromises();
-    expect(feedback(w)).toEqual(['update check is disabled']);
+    expect(feedback(w)).toEqual(['Failed to trigger the update check.']);
     w.unmount();
   });
 });
@@ -766,7 +768,7 @@ describe('Admin TasksPage — poll-failure tolerance + hidden-tab pause (phlix-u
     expect(w.findAll('tbody tr')).toHaveLength(1);
     const banner = w.find('.admin-tasks__poll-failure');
     expect(banner.exists()).toBe(true);
-    expect(banner.text()).toBe('jobs table is missing');
+    expect(banner.text()).toBe('Failed to load maintenance jobs.');
     expect(banner.attributes('role')).toBe('alert');
     expect(w.text()).not.toContain('Retry jobs');
     w.unmount();

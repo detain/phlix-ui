@@ -23,7 +23,6 @@ import { ref, computed, onMounted, inject } from 'vue';
 import { api, ApiClient } from '../api/client';
 import { nextEnabledIndex } from '../components/ui/listbox';
 import { useToastStore } from '../stores/useToastStore';
-import { errMessage } from '../api/errors';
 import { wireErrorLine } from '../utils/wireErrors';
 import type { PhlixAppConfig } from '../app/types';
 import { useMessages } from '../composables/useMessages';
@@ -180,7 +179,7 @@ async function acceptOffer(id: string): Promise<void> {
     toasts.success('Share offer accepted.');
     await loadAll();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to accept share offer.'));
+    toasts.error(wireErrorLine(e, 'Failed to accept share offer.', config?.locale));
   } finally {
     processingIds.value.delete(id);
   }
@@ -194,7 +193,7 @@ async function rejectOffer(id: string): Promise<void> {
     toasts.success('Share offer rejected.');
     await loadAll();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to reject share offer.'));
+    toasts.error(wireErrorLine(e, 'Failed to reject share offer.', config?.locale));
   } finally {
     processingIds.value.delete(id);
   }
@@ -208,7 +207,7 @@ async function revokeShare(id: string): Promise<void> {
     toasts.success(t('shares.revoked'));
     await loadAll();
   } catch (e) {
-    toasts.error(errMessage(e, t('shares.revokeFailed')));
+    toasts.error(wireErrorLine(e, t('shares.revokeFailed'), config?.locale));
   } finally {
     processingIds.value.delete(id);
   }

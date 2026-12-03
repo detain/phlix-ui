@@ -23,7 +23,8 @@ import {
   type Webhook,
 } from '../../api/admin/webhooks';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -40,6 +41,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -69,7 +71,7 @@ async function loadWebhooks(): Promise<void> {
   try {
     webhooks.value = await api.list();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load webhooks.');
+    error.value = wireErrorLine(e, 'Failed to load webhooks.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -178,7 +180,7 @@ async function submitForm(): Promise<void> {
     closeForm();
     await loadWebhooks();
   } catch (e) {
-    formError.value = errMessage(e, 'Failed to save webhook.');
+    formError.value = wireErrorLine(e, 'Failed to save webhook.', config?.locale);
   } finally {
     submitting.value = false;
   }
@@ -200,7 +202,7 @@ async function confirmDelete(): Promise<void> {
     deleting.value = null;
     await loadWebhooks();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to delete webhook.'));
+    toasts.error(wireErrorLine(e, 'Failed to delete webhook.', config?.locale));
     deleting.value = null;
   } finally {
     deleteConfirming.value = false;
@@ -235,7 +237,7 @@ async function triggerTest(wh: Webhook): Promise<void> {
         : `Delivery failed — ${result.failure_count} of ${pluralCount(total, 'webhook', 'webhooks')} failed`;
     testResult.value = { success: result.success, message };
   } catch (e) {
-    testResult.value = { success: false, message: errMessage(e, 'Failed to test webhook.') };
+    testResult.value = { success: false, message: wireErrorLine(e, 'Failed to test webhook.', config?.locale) };
   } finally {
     testing.value = false;
   }

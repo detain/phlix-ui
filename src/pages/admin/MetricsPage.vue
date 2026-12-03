@@ -44,7 +44,8 @@ import { useToastStore } from '../../stores/useToastStore';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { useThemesStore } from '../../stores/useThemesStore';
 import { isBuiltInThemeId } from '../../composables/themeTokens';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -90,6 +91,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -286,7 +288,7 @@ async function fetchSnapshot(manual = false): Promise<void> {
       failureStreak.snapshot = 0;
     },
     fail: (e) => {
-      snapshotError.value = errMessage(e, 'Failed to load metrics snapshot.');
+      snapshotError.value = wireErrorLine(e, 'Failed to load metrics snapshot.', config?.locale);
       if (manual || failureStreak.snapshot === 0) {
         toasts.error(snapshotError.value);
       }
@@ -306,7 +308,7 @@ async function fetchHistory(manual = false): Promise<void> {
       failureStreak.history = 0;
     },
     fail: (e) => {
-      historyError.value = errMessage(e, 'Failed to load history.');
+      historyError.value = wireErrorLine(e, 'Failed to load history.', config?.locale);
       if (manual || failureStreak.history === 0) {
         toasts.error(historyError.value);
       }
@@ -326,7 +328,7 @@ async function fetchConnections(manual = false): Promise<void> {
       failureStreak.connections = 0;
     },
     fail: (e) => {
-      connectionsError.value = errMessage(e, 'Failed to load connections.');
+      connectionsError.value = wireErrorLine(e, 'Failed to load connections.', config?.locale);
       if (manual || failureStreak.connections === 0) {
         toasts.error(connectionsError.value);
       }
@@ -346,7 +348,7 @@ async function fetchRoutes(manual = false): Promise<void> {
       failureStreak.routes = 0;
     },
     fail: (e) => {
-      routesError.value = errMessage(e, 'Failed to load routes.');
+      routesError.value = wireErrorLine(e, 'Failed to load routes.', config?.locale);
       if (manual || failureStreak.routes === 0) {
         toasts.error(routesError.value);
       }

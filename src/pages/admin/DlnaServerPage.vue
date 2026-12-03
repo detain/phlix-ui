@@ -40,7 +40,8 @@ import {
   type DlnaServerStatus,
 } from '../../api/admin/dlnaServer';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Button from '../../components/ui/Button.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -54,6 +55,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -78,7 +80,7 @@ async function loadStatus(): Promise<void> {
   try {
     status.value = await api.getStatus();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load DLNA server status.');
+    error.value = wireErrorLine(e, 'Failed to load DLNA server status.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -116,7 +118,7 @@ async function handleStart(): Promise<void> {
     announceApplied(result, 'DLNA server started.');
     await loadStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to start DLNA server.'));
+    toasts.error(wireErrorLine(e, 'Failed to start DLNA server.', config?.locale));
   } finally {
     acting.value = false;
   }
@@ -134,7 +136,7 @@ async function handleStop(): Promise<void> {
     announceApplied(result, 'DLNA server stopped.');
     await loadStatus();
   } catch (e) {
-    toasts.error(errMessage(e, 'Failed to stop DLNA server.'));
+    toasts.error(wireErrorLine(e, 'Failed to stop DLNA server.', config?.locale));
   } finally {
     acting.value = false;
   }

@@ -15,7 +15,10 @@
  * SeriesSeasons' episode rows). Play an episode → the player route. An invalid /
  * missing season number shows an empty state with a link back to the series.
  */
-import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue';
+import { inject, ref, computed, onMounted, watch, onBeforeUnmount } from 'vue';
+import type { PhlixAppConfig } from '../app/types';
+import { wireErrorLine } from '../utils/wireErrors';
+
 import { useRoute, useRouter } from 'vue-router';
 import type { MediaItem } from '../types/media-item';
 import { ApiClient } from '../api/client';
@@ -39,6 +42,7 @@ import { pluralize } from '../utils/plural';
 
 // On the hub this is the relay-proxy base for the selected server; on the media
 // server it is the app's own base.
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -108,7 +112,7 @@ async function load(): Promise<void> {
         loading.value = false;
     } catch (e) {
         if (stale() || isAbort(e)) return;
-        error.value = e instanceof Error ? e.message : 'Failed to load season';
+        error.value = wireErrorLine(e, 'Failed to load season', config?.locale);
         loading.value = false;
     }
 }

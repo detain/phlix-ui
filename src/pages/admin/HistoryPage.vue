@@ -19,7 +19,8 @@ import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
 import { AdminHistoryApi, type AdminWatchHistoryItem } from '../../api/admin/history';
 import { useToastStore } from '../../stores/useToastStore';
-import { errMessage } from '../../api/errors';
+import { wireErrorLine } from '../../utils/wireErrors';
+import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -35,6 +36,7 @@ const props = defineProps<{
 }>();
 
 const injectedApiBase = inject<string | ComputedRef<string> | undefined>('apiBase', '');
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const apiBase = computed(() =>
   typeof injectedApiBase === 'string' ? injectedApiBase : injectedApiBase?.value ?? '',
 );
@@ -53,7 +55,7 @@ async function loadHistory(): Promise<void> {
   try {
     items.value = await api.getAllWatchHistory();
   } catch (e) {
-    error.value = errMessage(e, 'Failed to load watch history.');
+    error.value = wireErrorLine(e, 'Failed to load watch history.', config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
