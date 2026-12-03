@@ -432,14 +432,19 @@ function onSeek(event: Event): void {
   color: var(--text, #e4e4e7);
   font-size: var(--text-sm, 0.875rem);
   width: 220px;
-  transition: border-color var(--dur-fast, 0.18s);
+  transition: border-color var(--dur-fast, 0.18s) var(--ease-out, ease-out), box-shadow var(--dur-base, 0.2s) var(--ease-out, ease-out);
 }
 .search-box__input::placeholder {
   color: var(--text-muted, #a1a1aa);
 }
-.search-box__input:focus {
+/* pages-043 — the focused search box now rides the estate input ring recipe
+   (shared `ui/Input.vue`: outline off, accent ring on the border, 3px soft halo)
+   instead of a border-colour-only change, which was near-invisible on this
+   surface and broke focus-consistency with every other field in the estate. */
+.search-box__input:focus-visible {
   outline: none;
-  border-color: var(--accent, #f5a524);
+  border-color: var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(245, 165, 36, 0.14));
 }
 
 /* Buttons */
@@ -764,6 +769,9 @@ function onSeek(event: Event): void {
   50% { opacity: 0.5; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .search-box__input {
+    transition: none;
+  }
   .track-skel__num,
   .track-skel__title,
   .track-skel__artist,
