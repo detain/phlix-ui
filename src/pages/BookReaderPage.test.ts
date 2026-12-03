@@ -8,9 +8,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { setActivePinia, createPinia } from 'pinia';
 import BookReaderPage from './BookReaderPage.vue';
 import Button from '../components/ui/Button.vue';
 import { isRoute } from '../test/route-match';
+import { useProfileStore } from '../stores/useProfileStore';
 import type { BookDetail, BookProgress } from '../types/book';
 
 /**
@@ -64,10 +66,19 @@ interface ReadOpts {
   currentPage?: number;
   withProgress?: boolean;
   error?: boolean;
+  /** phlix-ui-pages-020: reject the FIRST N progress POSTs, succeed after. */
+  postRejectsFirst?: number;
 }
 
 function stubFetch(opts: ReadOpts = {}) {
-  const post = vi.fn((_url: unknown, _init: RequestInit) => Promise.resolve(jsonResponse({ progress: progress() })));
+  let postCalls = 0;
+  const post = vi.fn((_url: unknown, _init: RequestInit) => {
+    postCalls += 1;
+    if (postCalls <= (opts.postRejectsFirst ?? 0)) {
+      return Promise.reject(new Error('progress save failed'));
+    }
+    return Promise.resolve(jsonResponse({ progress: progress() }));
+  });
   const fn = vi.fn((url: unknown, init?: RequestInit) => {
     const u = typeof url === 'string' ? url : '';
     if (init && init.method === 'POST') return post(url, init);
@@ -126,6 +137,9 @@ function findCtrlByTitle(w: VueWrapper, title: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  // S-ui-pages-55: the page reads the profile store (epoch signal); give every
+  // mount a fresh one — the same idiom WatchHistoryPage.test.ts uses.
+  setActivePinia(createPinia());
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -297,6 +311,90 @@ describe('BookReaderPage — same-route :id change (S-ui-pages-04)', () => {
 
     await vi.advanceTimersByTimeAsync(2500); // the cancelled debounce never refires
     expect(post).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-55 (phlix-ui-pages-020) — progress POST failures used to vanish:
+ * no retry, no signal, and a profile swap landing between the debounce arm and
+ * the fire mis-attributed profile A's page turns to profile B (the server keys
+ * the write off the request's token claim, and the swap re-mints the pair).
+ * Now: failed values are KEPT and retried on the next turn (latest wins), a
+ * quiet "Position not saved" state marks the last-attempt failure, and both the
+ * profile epoch and the route change flush the queue SAVE-THEN-CLEAR through a
+ * scope-stamped client carrying the bearer captured at EDIT time.
+ */
+describe('BookReaderPage — progress failure retry and profile scope (S-ui-pages-55)', () => {
+  it('retries a failed save on the next page turn (latest wins) with a quiet unsaved state between', async () => {
+    vi.useFakeTimers();
+    const { post } = stubFetch({ currentPage: 1, totalPages: 5, postRejectsFirst: 1 });
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    await findBtnByText(w, 'Next')!.trigger('click'); // page 2
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(post).toHaveBeenCalledTimes(1);
+    await flushPromises(); // the rejection lands the quiet state
+
+    expect(w.find('.reader-pagination__unsaved').exists()).toBe(true);
+    expect(w.find('.reader-pagination__unsaved').text()).toContain('Position not saved');
+    expect(w.find('.reader-pagination__unsaved').attributes('role')).toBe('status');
+
+    await findBtnByText(w, 'Next')!.trigger('click'); // page 3 — the retry vehicle
+    expect(post).toHaveBeenCalledTimes(1); // coalesced behind the debounce, not re-sent alone
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+
+    expect(post).toHaveBeenCalledTimes(2);
+    const retryBody = JSON.parse(post.mock.calls[1]![1].body as string);
+    expect(retryBody.current_page).toBe(3); // LATEST wins — the failed page 2 is superseded, not replayed
+    expect(w.find('.reader-pagination__unsaved').exists()).toBe(false); // landed → signal clears
+    w.unmount();
+  });
+
+  it('a profile swap flushes the pending save through the EDIT-TIME scope stamp, before the debounce fires', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('access_token', 'tok-A'); // profile A's bearer at edit time
+    const { post } = stubFetch({ currentPage: 1, totalPages: 5 });
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    await findBtnByText(w, 'Next')!.trigger('click'); // schedules the page-2 save under tok-A
+    expect(post).not.toHaveBeenCalled();
+
+    // The swap lands mid-debounce: custody re-mints to tok-B, the store bumps
+    // epoch. The store's own law only bumps on id→DIFFERENT-id (null→id is boot
+    // adoption, :511), so a real swap is a seeded profile followed by a switch.
+    const profiles = useProfileStore();
+    localStorage.setItem('access_token', 'tok-B');
+    profiles.activeProfileId = 'p1';
+    await vi.advanceTimersByTimeAsync(0);
+    await flushPromises();
+    profiles.activeProfileId = 'p2';
+    await vi.advanceTimersByTimeAsync(0);
+    await flushPromises();
+
+    // Epoch-driven flush: the save went out WITHOUT waiting for its 2s timer,
+    // authenticated as the profile that made the turn — not the one now live.
+    expect(post).toHaveBeenCalledTimes(1);
+    const [url, init] = post.mock.calls[0]!;
+    expect(isRoute(String(url), PROGRESS_PATH)).toBe(true);
+    expect(JSON.parse(init.body as string).current_page).toBe(2);
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer tok-A');
+
+    await vi.advanceTimersByTimeAsync(2500); // save-then-clear: nothing refires
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // A turn AFTER the swap stamps the NEW scope.
+    await findBtnByText(w, 'Next')!.trigger('click'); // page 3
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(2);
+    const [url2, init2] = post.mock.calls[1]!;
+    expect(isRoute(String(url2), PROGRESS_PATH)).toBe(true);
+    expect(JSON.parse(init2.body as string).current_page).toBe(3);
+    expect((init2.headers as Record<string, string>)['Authorization']).toBe('Bearer tok-B');
     w.unmount();
   });
 });

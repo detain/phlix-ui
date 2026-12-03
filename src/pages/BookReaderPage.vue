@@ -22,7 +22,9 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
-import { ApiClient } from '../api/client';
+import { ApiClient, defaultTokenStore, resolveTokenStoreMode } from '../api/client';
+import type { TokenStore, TokenStoreMode } from '../api/client';
+import { useProfileStore } from '../stores/useProfileStore';
 import type { BookDetail, BookChapter, BookProgress } from '../types/book';
 import Icon from '../components/Icon.vue';
 import Button from '../components/ui/Button.vue';
@@ -33,6 +35,7 @@ const { t } = useMessages();
 const route = useRoute();
 const router = useRouter();
 const apiBase = useMediaApiBase();
+const profiles = useProfileStore();
 
 const currentId = computed(() => String(route.params.id ?? ''));
 
@@ -67,11 +70,66 @@ interface ProgressPayload {
  * time. With in-route reload now live, `book.value` may name a different book by
  * the time a 2-second-old timer fires — every save must be attributed to the book
  * it was scheduled for, and a pending save must be flushable when the pane reloads.
+ *
+ * phlix-ui-pages-020 adds the EDIT-TIME PROFILE SCOPE to the same snapshot: the
+ * bearer token (and custody mode) that authenticated this session when the page
+ * turn happened. The server resolves the profile per request from the token's
+ * claim and a profile swap re-mints the pair, so a save that read the LIVE store
+ * at fire time would write profile A's page state against profile B's context.
  */
-let pendingSave: { bookId: string; payload: ProgressPayload } | null = null;
+interface ScheduledSave {
+    bookId: string;
+    payload: ProgressPayload;
+    token: string | null;
+    mode: TokenStoreMode;
+}
+
+let pendingSave: ScheduledSave | null = null;
+
+/**
+ * phlix-ui-pages-020: the last ATTEMPTED save that failed, kept so the value is
+ * not discarded — the next page turn supersedes it (latest wins) or a flush
+ * re-sends it. A success clears it.
+ */
+let failedSave: ScheduledSave | null = null;
+
+/** phlix-ui-pages-020: quiet signal — the LAST attempted save did not land. */
+const positionNotSaved = ref(false);
+
+/** Monotonic POST-attempt counter: only the latest attempt owns the signal. */
+let attemptSeq = 0;
 
 function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
+}
+
+/**
+ * A scope-stamped client for ONE queued save (phlix-ui-pages-020): it authenticates
+ * with the bearer captured at edit time instead of whatever the live store holds
+ * when the timer fires. Custody WRITES are inert by design — a progress POST must
+ * never write tokens through a stale stamp; a dead stamp simply fails into the
+ * quiet state and the next page turn re-stamps. In cookie custody the token is
+ * null and only the mode rides: a server-side cookie session cannot be frozen
+ * client-side, so the request keeps sending cookies as normal.
+ */
+function scopedClient(save: ScheduledSave): ApiClient {
+    const pinned: TokenStore = {
+        mode: save.mode,
+        getAccessToken: () => save.token,
+        getRefreshToken: () => null,
+        setAccessToken: () => {},
+        setRefreshToken: () => {},
+        getUser: () => null,
+        setUser: () => {},
+        clear: () => {},
+    };
+    return new ApiClient({ baseUrl: apiBase.value, tokenStore: pinned });
+}
+
+/** Snapshot the live custody at save-schedule time (the edit-time scope stamp). */
+function stampScope(): { token: string | null; mode: TokenStoreMode } {
+    const store = defaultTokenStore();
+    return { token: store.getAccessToken(), mode: resolveTokenStoreMode(store) };
 }
 
 /**
@@ -127,40 +185,69 @@ onMounted(() => {
 });
 
 /**
- * POST one progress snapshot to the book it was scheduled for. Fire-and-forget by
- * contract (progress is non-critical); the id is the SNAPSHOT's, never the live
- * `book.value`'s — see {@link pendingSave}.
+ * POST one progress snapshot against the book AND the edit-time profile scope it
+ * was scheduled for (phlix-ui-pages-020). Failure is no longer discarded: the
+ * last attempt owns the quiet "position not saved" signal and the value survives
+ * in {@link failedSave} for a retry. A superseded attempt may not light or clear
+ * the signal — only the newest one does.
  */
-async function postProgress(bookId: string, payload: ProgressPayload): Promise<void> {
-    try {
-        await getClient().post(`/api/v1/books/${bookId}/progress`, payload);
-    } catch {
-        // Silently fail progress saves - non-critical
-    }
+async function postProgress(save: ScheduledSave): Promise<void> {
+    const seq = ++attemptSeq;
+    // A thrown/failed POST lands false — non-critical to the reading flow, but
+    // visible (quiet signal) and kept for a retry on the next turn.
+    const landed = await scopedClient(save)
+        .post(`/api/v1/books/${save.bookId}/progress`, save.payload)
+        .then(() => true)
+        .catch(() => false);
+    if (seq !== attemptSeq) return; // a newer attempt already owns the signal
+    positionNotSaved.value = !landed;
+    failedSave = landed ? null : save;
 }
 
 /**
- * pages-016: re-load on in-route `:id` changes. Before the new book's pane replaces
- * this one, FLUSH any debounced save still waiting — it belongs to the OLD book (id
- * and payload were snapshotted at schedule time), and dropping it would silently lose
- * the reader's last page turns.
+ * Save-then-clear: hand every queued progress write to its edit-time stamp and
+ * let go of the queue. Used by the `:id` reload, the profile-swap flush, and
+ * unmount, so nothing survives a pane/context change un-attributed.
  */
-watch(currentId, () => {
+function flushQueuedSaves(): void {
     if (saveProgressTimeout) {
         clearTimeout(saveProgressTimeout);
         saveProgressTimeout = null;
     }
     const saved = pendingSave;
     pendingSave = null;
-    if (saved) void postProgress(saved.bookId, saved.payload);
+    if (saved) void postProgress(saved);
+    const stranded = failedSave;
+    if (stranded) {
+        failedSave = null;
+        void postProgress(stranded);
+    }
+}
+
+/**
+ * pages-016: re-load on in-route `:id` changes. Before the new book's pane replaces
+ * this one, FLUSH any debounced save still waiting — it belongs to the OLD book (id,
+ * payload and scope were snapshotted at schedule time), and dropping it would
+ * silently lose the reader's last page turns.
+ */
+watch(currentId, () => {
+    flushQueuedSaves();
     void loadBook();
+});
+
+/**
+ * phlix-ui-pages-020: a profile swap (epoch bumps only on id→different-id — the
+ * same law WatchHistoryPage follows) lands a new context under a save that is
+ * still debouncing. Flush the queue ON the signal so nothing crosses the switch
+ * still queued; the POST rides its own edit-time stamp and attributes correctly.
+ */
+watch(() => profiles.epoch, () => {
+    flushQueuedSaves();
 });
 
 onBeforeUnmount(() => {
     loadGen += 1; // nothing in flight may paint into an unmounted shell
-    if (saveProgressTimeout) {
-        clearTimeout(saveProgressTimeout);
-    }
+    flushQueuedSaves();
     // Save progress on unmount if there are pending changes
     if (book.value && currentPage.value > 1) {
         void saveProgress(true);
@@ -170,7 +257,8 @@ onBeforeUnmount(() => {
 async function saveProgress(immediate = false): Promise<void> {
     if (!book.value || !progress.value) return;
 
-    // The id and payload are snapshotted HERE, not inside the timer (pages-016).
+    // The id, payload AND profile scope are snapshotted HERE, not inside the
+    // timer (pages-016 / phlix-ui-pages-020).
     const bookId = book.value.id;
     const payload: ProgressPayload = {
         position_ms: progress.value.position_ms + (currentPage.value - 1) * 60000,
@@ -180,21 +268,36 @@ async function saveProgress(immediate = false): Promise<void> {
             ? (currentPage.value / totalPages.value) * 100
             : 0,
     };
+    const save: ScheduledSave = { bookId, payload, ...stampScope() };
+
+    if (failedSave) {
+        if (failedSave.bookId === bookId) {
+            // Same book: this schedule carries the NEWER state — latest wins,
+            // and the failed save is retried as part of it.
+            failedSave = null;
+        } else {
+            // Different book: this save cannot supersede it — retry the
+            // stranded value now, under its own stamp.
+            const stranded = failedSave;
+            failedSave = null;
+            void postProgress(stranded);
+        }
+    }
 
     if (immediate) {
-        await postProgress(bookId, payload);
+        await postProgress(save);
         return;
     }
 
     if (saveProgressTimeout) {
         clearTimeout(saveProgressTimeout);
     }
-    pendingSave = { bookId, payload };
+    pendingSave = save;
     saveProgressTimeout = setTimeout(() => {
         saveProgressTimeout = null;
         const saved = pendingSave;
         pendingSave = null;
-        if (saved) void postProgress(saved.bookId, saved.payload);
+        if (saved) void postProgress(saved);
     }, 2000);
 }
 
@@ -376,6 +479,15 @@ const currentChapter = computed(() => {
             <span class="reader-pagination__indicator">
                 Page {{ currentPage }}
                 <template v-if="totalPages > 0"> / {{ totalPages }}</template>
+            </span>
+            <!-- phlix-ui-pages-020: quiet status line while the last progress
+                 attempt did not land — polite announcement, never a modal. -->
+            <span
+                v-if="positionNotSaved"
+                class="reader-pagination__unsaved"
+                role="status"
+            >
+                Position not saved
             </span>
             <Button
                 variant="outline"
@@ -604,6 +716,14 @@ const currentChapter = computed(() => {
     font-size: var(--text-sm, 0.875rem);
     color: var(--reader-muted);
     min-width: 100px;
+    text-align: center;
+}
+
+/* phlix-ui-pages-020: quiet "position not saved" status beside the page counter.
+   Same muted register as the indicator — a signal, not an alarm. */
+.reader-pagination__unsaved {
+    font-size: var(--text-sm, 0.875rem);
+    color: var(--reader-muted);
     text-align: center;
 }
 </style>
