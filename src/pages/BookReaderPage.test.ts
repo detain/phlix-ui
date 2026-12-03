@@ -398,3 +398,53 @@ describe('BookReaderPage — progress failure retry and profile scope (S-ui-page
     w.unmount();
   });
 });
+
+/**
+ * S-ui-pages-26 / phlix-ui-pages-023 — the reader's mode switches exposed
+ * nothing: the theme toggles were title-only with no pressed state, so an SR
+ * user could neither name them nor perceive the current reader mode, and the
+ * font controls were named only by a tooltip. These pins demand permanent
+ * labels beside the titles and an aria-pressed mirror that follows `theme`.
+ */
+describe('BookReaderPage — control names and mode state (S-ui-pages-26)', () => {
+  const MODE_TITLES = ['Light mode', 'Sepia mode', 'Dark mode'] as const;
+
+  it('toolbar buttons carry permanent aria-labels alongside their titles', async () => {
+    stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    for (const title of ['Increase font size', 'Decrease font size', ...MODE_TITLES]) {
+      expect(findCtrlByTitle(w, title).attributes('aria-label')).toBe(title);
+    }
+    w.unmount();
+  });
+
+  it('exactly one mode toggle is pressed, and it follows the theme', async () => {
+    stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    const pressed = () => MODE_TITLES.map((t) => findCtrlByTitle(w, t).attributes('aria-pressed'));
+    expect(pressed()).toEqual(['true', 'false', 'false']); // light is the initial theme
+
+    await findCtrlByTitle(w, 'Sepia mode').trigger('click');
+    expect(pressed()).toEqual(['false', 'true', 'false']);
+
+    await findCtrlByTitle(w, 'Dark mode').trigger('click');
+    expect(pressed()).toEqual(['false', 'false', 'true']);
+    w.unmount();
+  });
+
+  it('every rendered button — including the native-disabled pagination pair — has a non-empty accessible name', async () => {
+    stubFetch({ currentPage: 1, totalPages: 3 });
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    for (const b of w.findAll('button')) {
+      const name = b.attributes('aria-label') ?? b.text().trim();
+      expect(name).not.toBe('');
+    }
+    const prev = findBtnByText(w, 'Previous')!;
+    expect(prev.attributes('disabled')).toBeDefined();
+    expect(prev.text().trim()).toBe('Previous');
+    w.unmount();
+  });
+});

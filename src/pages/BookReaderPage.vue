@@ -17,6 +17,11 @@
  * flow requires browser-based EPUB.js or similar libraries and is planned
  * for a future release. The current implementation shows book metadata
  * and basic reading progress tracking.
+ *
+ * S-ui-pages-26 / phlix-ui-pages-023: the toolbar's icon-only controls carry
+ * PERMANENT aria-labels beside their titles (tooltip bonus kept), and the
+ * light/sepia/dark mode switches mirror the selected theme through
+ * aria-pressed — reader mode was previously stateful only as a CSS highlight.
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -362,6 +367,7 @@ const currentChapter = computed(() => {
                     type="button"
                     class="reader-btn"
                     :title="t('reader.decreaseFont')"
+                    :aria-label="t('reader.decreaseFont')"
                     @click="decreaseFontSize"
                 >
                     A-
@@ -370,6 +376,7 @@ const currentChapter = computed(() => {
                     type="button"
                     class="reader-btn"
                     :title="t('reader.increaseFont')"
+                    :aria-label="t('reader.increaseFont')"
                     @click="increaseFontSize"
                 >
                     A+
@@ -379,6 +386,8 @@ const currentChapter = computed(() => {
                     class="reader-btn reader-btn--theme"
                     :class="{ 'reader-btn--active': theme === 'light' }"
                     :title="t('reader.lightMode')"
+                    :aria-label="t('reader.lightMode')"
+                    :aria-pressed="theme === 'light' ? 'true' : 'false'"
                     @click="setTheme('light')"
                 >
                     ☀
@@ -388,6 +397,8 @@ const currentChapter = computed(() => {
                     class="reader-btn reader-btn--theme"
                     :class="{ 'reader-btn--active': theme === 'sepia' }"
                     :title="t('reader.sepiaMode')"
+                    :aria-label="t('reader.sepiaMode')"
+                    :aria-pressed="theme === 'sepia' ? 'true' : 'false'"
                     @click="setTheme('sepia')"
                 >
                     📜
@@ -397,6 +408,8 @@ const currentChapter = computed(() => {
                     class="reader-btn reader-btn--theme"
                     :class="{ 'reader-btn--active': theme === 'dark' }"
                     :title="t('reader.darkMode')"
+                    :aria-label="t('reader.darkMode')"
+                    :aria-pressed="theme === 'dark' ? 'true' : 'false'"
                     @click="setTheme('dark')"
                 >
                     🌙

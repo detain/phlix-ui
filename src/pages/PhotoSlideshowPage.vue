@@ -22,6 +22,11 @@
  * is handed to a detached Image (ring of one) so the advance paints from cache;
  * the main <img> is a persistent element (no :key remount) whose fade replays
  * on each load — the cold-fetch white gap between slides closes.
+ * S-ui-pages-26 / phlix-ui-pages-023: every icon-only control carries a
+ * PERMANENT aria-label (constant 'Previous photo'/'Next photo' — the name no
+ * longer blanks with the disabled state, which is exactly when an SR user is
+ * locked out and asking; play/pause names its ACTION). `title` stays as the
+ * sighted tooltip bonus.
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -555,7 +560,8 @@ watch([libraryId, albumId], () => {
                     <div class="main-controls">
                         <Button
                             variant="ghost"
-                            :title="hasPrev ? 'Previous (←)' : ''"
+                            title="Previous (←)"
+                            aria-label="Previous photo"
                             :disabled="!hasPrev"
                             @click.stop="goPrev"
                         >
@@ -564,13 +570,15 @@ watch([libraryId, albumId], () => {
                         <Button
                             variant="solid"
                             :title="isPlaying ? 'Pause (Space)' : 'Play (Space)'"
+                            :aria-label="isPlaying ? 'Pause slideshow' : 'Play slideshow'"
                             @click.stop="togglePlay"
                         >
                             <Icon :name="isPlaying ? 'pause' : 'play'" />
                         </Button>
                         <Button
                             variant="ghost"
-                            :title="hasNext ? 'Next (→)' : ''"
+                            title="Next (→)"
+                            aria-label="Next photo"
                             :disabled="!hasNext"
                             @click.stop="goNext"
                         >
@@ -579,7 +587,7 @@ watch([libraryId, albumId], () => {
                     </div>
 
                     <!-- Exit button -->
-                    <Button variant="ghost" title="Exit (Esc)" @click.stop="exit">
+                    <Button variant="ghost" title="Exit (Esc)" aria-label="Exit slideshow" @click.stop="exit">
                         <Icon name="x" />
                     </Button>
                 </div>

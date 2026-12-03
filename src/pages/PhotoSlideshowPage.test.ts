@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper, type DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import PhotoSlideshowPage from './PhotoSlideshowPage.vue';
@@ -988,6 +988,68 @@ describe('PhotoSlideshowPage — next-slide warm ring + persistent image [S-ui-p
     expect(img.element.classList.contains('slide-fade')).toBe(true);
     await img.trigger('load');
     expect(img.element.className).toBe('slide-image slide-fade');
+    w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-26 / phlix-ui-pages-023 — the prev/next controls used to BLANK
+ * their accessible name (`:title="hasPrev ? 'Previous (←)' : ''"`, no
+ * aria-label) exactly when they sit disabled at a show's ends — precisely when
+ * an SR user is asking "what can't I do here?". Play/pause and Exit were
+ * title-only, and `title` is unreliable for touch/SR users. These pins demand
+ * PERMANENT labels and prove the name survives the `:disabled` state.
+ */
+describe('PhotoSlideshowPage — permanent accessible names (S-ui-pages-26)', () => {
+  function nameOf(b: DOMWrapper<HTMLButtonElement>): string {
+    return b.attributes('aria-label') ?? b.text().trim();
+  }
+
+  it('every rendered control has a non-empty accessible name at rest', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    for (const b of w.findAll('button')) {
+      expect(nameOf(b)).not.toBe('');
+    }
+    w.unmount();
+  });
+
+  it('prev keeps its name at the head while native-disabled', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    const prev = w.findAll('.main-controls button')[0];
+    expect(prev.attributes('disabled')).toBeDefined(); // the blanking precondition
+    expect(prev.attributes('aria-label')).toBe('Previous photo');
+    w.unmount();
+  });
+
+  it('next keeps its name at the tail while native-disabled', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    await w.findAll('.main-controls button')[2].trigger('click');
+    await w.findAll('.main-controls button')[2].trigger('click');
+    const next = w.findAll('.main-controls button')[2];
+    expect(next.attributes('disabled')).toBeDefined();
+    expect(next.attributes('aria-label')).toBe('Next photo');
+    w.unmount();
+  });
+
+  it('play/pause names its ACTION and exit is labelled; titles stay as tooltips', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    const play = w.findAll('.main-controls button')[1];
+    expect(play.attributes('aria-label')).toBe('Pause slideshow'); // isPlaying starts true
+    await play.trigger('click');
+    expect(play.attributes('aria-label')).toBe('Play slideshow');
+    expect(play.attributes('title')).toBe('Play (Space)'); // tooltip bonus kept
+
+    const exit = w.find('.controls-row > button');
+    expect(exit.attributes('aria-label')).toBe('Exit slideshow');
+    expect(exit.attributes('title')).toBe('Exit (Esc)');
     w.unmount();
   });
 });
