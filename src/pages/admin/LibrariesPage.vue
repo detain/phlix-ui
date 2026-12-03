@@ -61,6 +61,7 @@ import { pluralCount } from '../../utils/plural';
 import { AdminMetadataSourcesApi } from '../../api/admin/metadata-sources';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
 import Menu, { type MenuItem } from '../../components/ui/Menu.vue';
@@ -1069,17 +1070,32 @@ const historyModalOpen = computed({
   },
 });
 
+/**
+ * phlix-ui-admin-017 — sequencing lane for the scan-history modal.
+ *
+ * Opening a library's history, closing it, and opening another library's
+ * fires one GET each; unsequenced, the FIRST library's slow response could
+ * land while the modal already shows the SECOND library — rows for lib A
+ * rendered under lib B's title, and its rejection toasting over a healthy
+ * second read. Only the newest open may write the modal.
+ */
+const historyFetch = useSequencedFetch();
+
 async function openHistory(lib: Library): Promise<void> {
   historyFor.value = lib;
   history.value = [];
   historyLoading.value = true;
-  try {
-    history.value = await api.scanHistory(lib.id);
-  } catch (e) {
-    toasts.error(errMessage(e, 'Failed to load history.'));
-  } finally {
-    historyLoading.value = false;
-  }
+  await historyFetch.run(() => api.scanHistory(lib.id), {
+    apply: (data) => {
+      history.value = data;
+    },
+    fail: (e) => {
+      toasts.error(errMessage(e, 'Failed to load history.'));
+    },
+    settle: () => {
+      historyLoading.value = false;
+    },
+  });
 }
 
 function closeHistory(): void {

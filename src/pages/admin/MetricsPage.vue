@@ -45,6 +45,7 @@ import { usePreferencesStore } from '../../stores/usePreferencesStore';
 import { useThemesStore } from '../../stores/useThemesStore';
 import { isBuiltInThemeId } from '../../composables/themeTokens';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
 import Button from '../../components/ui/Button.vue';
@@ -262,68 +263,99 @@ const failureStreak: Record<'snapshot' | 'history' | 'connections' | 'routes', n
   routes: 0,
 };
 
+/**
+ * phlix-ui-admin-017 — one sequencing lane per section.
+ *
+ * Every section here is written by BOTH its 5s/15s poll timer and its Retry
+ * button (manual arm); unsequenced, an in-flight poll tick that resolves last
+ * overwrites the fresher Retry answer — or, worse, a superseded tick's
+ * rejection stamps the section's error banner / toasts under a view that has
+ * already reloaded successfully. Each lane makes the newest run the only one
+ * allowed to write the section's data, error, streak, or spinner.
+ */
+const snapshotFetch = useSequencedFetch();
+const historyFetch = useSequencedFetch();
+const connectionsFetch = useSequencedFetch();
+const routesFetch = useSequencedFetch();
+
 async function fetchSnapshot(manual = false): Promise<void> {
-  try {
-    snapshot.value = await api.getSnapshot(60);
-    snapshotError.value = null;
-    failureStreak.snapshot = 0;
-  } catch (e) {
-    snapshotError.value = errMessage(e, 'Failed to load metrics snapshot.');
-    if (manual || failureStreak.snapshot === 0) {
-      toasts.error(snapshotError.value);
-    }
-    failureStreak.snapshot++;
-  } finally {
-    loadingSnapshot.value = false;
-  }
+  await snapshotFetch.run(() => api.getSnapshot(60), {
+    apply: (data) => {
+      snapshot.value = data;
+      snapshotError.value = null;
+      failureStreak.snapshot = 0;
+    },
+    fail: (e) => {
+      snapshotError.value = errMessage(e, 'Failed to load metrics snapshot.');
+      if (manual || failureStreak.snapshot === 0) {
+        toasts.error(snapshotError.value);
+      }
+      failureStreak.snapshot++;
+    },
+    settle: () => {
+      loadingSnapshot.value = false;
+    },
+  });
 }
 
 async function fetchHistory(manual = false): Promise<void> {
-  try {
-    history.value = await api.getHistory(60, 60);
-    historyError.value = null;
-    failureStreak.history = 0;
-  } catch (e) {
-    historyError.value = errMessage(e, 'Failed to load history.');
-    if (manual || failureStreak.history === 0) {
-      toasts.error(historyError.value);
-    }
-    failureStreak.history++;
-  } finally {
-    loadingHistory.value = false;
-  }
+  await historyFetch.run(() => api.getHistory(60, 60), {
+    apply: (data) => {
+      history.value = data;
+      historyError.value = null;
+      failureStreak.history = 0;
+    },
+    fail: (e) => {
+      historyError.value = errMessage(e, 'Failed to load history.');
+      if (manual || failureStreak.history === 0) {
+        toasts.error(historyError.value);
+      }
+      failureStreak.history++;
+    },
+    settle: () => {
+      loadingHistory.value = false;
+    },
+  });
 }
 
 async function fetchConnections(manual = false): Promise<void> {
-  try {
-    connections.value = await api.getConnections(15);
-    connectionsError.value = null;
-    failureStreak.connections = 0;
-  } catch (e) {
-    connectionsError.value = errMessage(e, 'Failed to load connections.');
-    if (manual || failureStreak.connections === 0) {
-      toasts.error(connectionsError.value);
-    }
-    failureStreak.connections++;
-  } finally {
-    loadingConnections.value = false;
-  }
+  await connectionsFetch.run(() => api.getConnections(15), {
+    apply: (data) => {
+      connections.value = data;
+      connectionsError.value = null;
+      failureStreak.connections = 0;
+    },
+    fail: (e) => {
+      connectionsError.value = errMessage(e, 'Failed to load connections.');
+      if (manual || failureStreak.connections === 0) {
+        toasts.error(connectionsError.value);
+      }
+      failureStreak.connections++;
+    },
+    settle: () => {
+      loadingConnections.value = false;
+    },
+  });
 }
 
 async function fetchRoutes(manual = false): Promise<void> {
-  try {
-    routes.value = await api.getRoutes(15, 20);
-    routesError.value = null;
-    failureStreak.routes = 0;
-  } catch (e) {
-    routesError.value = errMessage(e, 'Failed to load routes.');
-    if (manual || failureStreak.routes === 0) {
-      toasts.error(routesError.value);
-    }
-    failureStreak.routes++;
-  } finally {
-    loadingRoutes.value = false;
-  }
+  await routesFetch.run(() => api.getRoutes(15, 20), {
+    apply: (data) => {
+      routes.value = data;
+      routesError.value = null;
+      failureStreak.routes = 0;
+    },
+    fail: (e) => {
+      routesError.value = errMessage(e, 'Failed to load routes.');
+      if (manual || failureStreak.routes === 0) {
+        toasts.error(routesError.value);
+      }
+      failureStreak.routes++;
+    },
+    settle: () => {
+      loadingRoutes.value = false;
+    },
+  });
 }
 
 // ---------------------------------------------------------------------------

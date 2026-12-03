@@ -2347,3 +2347,92 @@ describe('Admin LibrariesPage — operation double-fire guard (S-ui-admin-20)', 
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui-admin-017 (S-ui-admin-12b) — sequencing adoption for the scan
+// history modal. Opening another library's history while a previous read is
+// still in flight used to let the OLD library's rows land under the NEW
+// library's title (last arrival wins), and its rejection toasted over a
+// modal that had already loaded cleanly. Only the newest open may write it.
+// ---------------------------------------------------------------------------
+describe('Admin LibrariesPage — sequenced history modal (admin-017)', () => {
+  const tvLib = { ...lib, id: 'lib-2', name: 'TV Shows', type: 'series' };
+
+  /**
+   * Client holding the FIRST lib-1 history read; lib-2 reads resolve with a
+   * fresh row immediately, so a stale lib-1 response can be landed late.
+   */
+  function makeSequencedHistoryClient() {
+    let held: { resolve: (v: unknown) => void; reject: (e: unknown) => void } | null = null;
+    let heldOnce = false;
+    const get = vi.fn((endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return Promise.resolve({ libraries: [lib, tvLib] });
+      if (endpoint === '/api/v1/admin/metadata/sources') {
+        return Promise.resolve({ sources: DEFAULT_SOURCES });
+      }
+      if (endpoint.endsWith('/scan-status')) return Promise.resolve({ scan_status: null });
+      if (endpoint === '/api/v1/libraries/lib-1/scan-history') {
+        if (!heldOnce) {
+          heldOnce = true;
+          return new Promise((resolve, reject) => {
+            held = { resolve, reject };
+          });
+        }
+        return Promise.resolve({ history: [] });
+      }
+      if (endpoint === '/api/v1/libraries/lib-2/scan-history') {
+        return Promise.resolve({ history: [job({ id: 'h-fresh', library_id: 'lib-2' })] });
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const landStale = async () => {
+      held!.resolve({ history: [job({ id: 'h-late', type: 'rescan' })] });
+      await flushPromises();
+    };
+    const rejectStale = async () => {
+      held!.reject(new Error('late history boom'));
+      await flushPromises();
+    };
+    return { client: { get } as unknown as ApiClient, landStale, rejectStale };
+  }
+
+  /** Open Movies' history (held), then open TV Shows' (fresh) over it. */
+  async function racedOpen(w: VueWrapper) {
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'History for Movies')!
+      .trigger('click');
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'History for TV Shows')!
+      .trigger('click');
+    await flushPromises();
+  }
+
+  it('a superseded library history cannot land under the newer library (admin-017)', async () => {
+    const { client, landStale } = makeSequencedHistoryClient();
+    const w = mountPage(client);
+    await racedOpen(w);
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('Scan history — TV Shows');
+    expect(panel.querySelector('[data-testid="history-type-h-fresh"]')).toBeTruthy();
+    await landStale();
+    expect(modalPanel().querySelector('[data-testid="history-type-h-late"]')).toBeNull();
+    expect(modalPanel().textContent).toContain('Scan history — TV Shows');
+    expect(modalPanel().querySelector('[data-testid="history-type-h-fresh"]')).toBeTruthy();
+    w.unmount();
+  });
+
+  it('a stale history rejection must not toast over the freshly-loaded modal (admin-017)', async () => {
+    const { client, rejectStale } = makeSequencedHistoryClient();
+    const w = mountPage(client);
+    await racedOpen(w);
+    await rejectStale();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'late history boom')).toBe(false);
+    expect(modalPanel().querySelector('[data-testid="history-type-h-fresh"]')).toBeTruthy();
+    w.unmount();
+  });
+});

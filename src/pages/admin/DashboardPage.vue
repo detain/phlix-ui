@@ -26,6 +26,7 @@ import {
 } from '../../api/admin/dashboard';
 import { useToastStore } from '../../stores/useToastStore';
 import { errMessage } from '../../api/errors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
@@ -162,54 +163,120 @@ const totalTranscodeCache = computed(() =>
 // Fetchers
 // ---------------------------------------------------------------------------
 
-async function fetchNowPlaying(): Promise<void> {
-  nowPlayingError.value = null;
-  try {
-    nowPlaying.value = await api.getNowPlaying();
-  } catch (e) {
-    nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
-    toasts.error(nowPlayingError.value);
-  } finally {
-    loadingNowPlaying.value = false;
-  }
+/**
+ * phlix-ui-admin-017 — sequencing lane for the now-playing card, shared by
+ * the Retry button and the auto-refresh timer (the timer fires the same
+ * fetcher with `quiet = true` so its anti-spam streak semantics stay).
+ * Without sequencing, a slow initial/Retry read whose response arrives after
+ * two timer ticks lets the OLDEST payload replace the card's data (and its
+ * rejection toasts over the freshly-reloaded card). Only the newest run's
+ * continuation touches the card now.
+ */
+const nowPlayingFetch = useSequencedFetch();
+
+/**
+ * phlix-ui-admin-017 — sequencing lane for the top-users section.
+ *
+ * The date-range control (watch(dateRange) below) fires a fresh GET on every
+ * flip; unsequenced, an older window's slow response landing last overwrote
+ * the newer range's rows — and its rejection stamped an error over a healthy
+ * section. Capturing `days` at entry plus this lane makes the newest flip
+ * authoritative.
+ */
+const topUsersFetch = useSequencedFetch();
+
+/** phlix-ui-admin-017 — sequencing lane for the top-media section (same range race). */
+const topMediaFetch = useSequencedFetch();
+
+/** phlix-ui-admin-017 — sequencing lane for the storage card (Retry vs initial load). */
+const storageFetch = useSequencedFetch();
+
+/**
+ * phlix-ui-admin-017 — sequencing lane for the activity feed.
+ *
+ * Append (load-more) and replace (initial/Retry) runs share ONE lane: they
+ * write the same list, so a superseded load-more must not splice stale rows
+ * under a newer window, and a stale initial read must not blank a window the
+ * operator already extended.
+ */
+const activityFetch = useSequencedFetch();
+
+async function fetchNowPlaying(quiet = false): Promise<void> {
+  if (!quiet) nowPlayingError.value = null;
+  await nowPlayingFetch.run(() => api.getNowPlaying(), {
+    apply: (data) => {
+      nowPlaying.value = data;
+      // A successful (re)load clears any prior error state — initial or timer arm.
+      nowPlayingError.value = null;
+      nowPlayingFailureStreak = 0;
+    },
+    fail: (e) => {
+      if (quiet) {
+        // Timer arm: never toasts (admin-024) — the streak threshold surfaces
+        // the failure through the card's in-body error state instead.
+        nowPlayingFailureStreak += 1;
+        if (nowPlayingFailureStreak >= NOW_PLAYING_ERROR_STREAK) {
+          nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
+        }
+      } else {
+        nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
+        toasts.error(nowPlayingError.value);
+      }
+    },
+    settle: () => {
+      loadingNowPlaying.value = false;
+    },
+  });
 }
 
 async function fetchTopUsers(days: number): Promise<void> {
   loadingTopUsers.value = true;
   topUsersError.value = null;
-  try {
-    topUsers.value = await api.getTopUsers(10, days);
-  } catch (e) {
-    topUsersError.value = errMessage(e, 'Failed to load top users.');
-    toasts.error(topUsersError.value);
-  } finally {
-    loadingTopUsers.value = false;
-  }
+  await topUsersFetch.run(() => api.getTopUsers(10, days), {
+    apply: (data) => {
+      topUsers.value = data;
+    },
+    fail: (e) => {
+      topUsersError.value = errMessage(e, 'Failed to load top users.');
+      toasts.error(topUsersError.value);
+    },
+    settle: () => {
+      loadingTopUsers.value = false;
+    },
+  });
 }
 
 async function fetchTopMedia(days: number): Promise<void> {
   loadingTopMedia.value = true;
   topMediaError.value = null;
-  try {
-    topMedia.value = await api.getTopMedia(10, days);
-  } catch (e) {
-    topMediaError.value = errMessage(e, 'Failed to load top media.');
-    toasts.error(topMediaError.value);
-  } finally {
-    loadingTopMedia.value = false;
-  }
+  await topMediaFetch.run(() => api.getTopMedia(10, days), {
+    apply: (data) => {
+      topMedia.value = data;
+    },
+    fail: (e) => {
+      topMediaError.value = errMessage(e, 'Failed to load top media.');
+      toasts.error(topMediaError.value);
+    },
+    settle: () => {
+      loadingTopMedia.value = false;
+    },
+  });
 }
 
 async function fetchStorage(): Promise<void> {
   storageError.value = null;
-  try {
-    storage.value = await api.getStorage();
-  } catch (e) {
-    storageError.value = errMessage(e, 'Failed to load storage.');
-    toasts.error(storageError.value);
-  } finally {
-    loadingStorage.value = false;
-  }
+  await storageFetch.run(() => api.getStorage(), {
+    apply: (data) => {
+      storage.value = data;
+    },
+    fail: (e) => {
+      storageError.value = errMessage(e, 'Failed to load storage.');
+      toasts.error(storageError.value);
+    },
+    settle: () => {
+      loadingStorage.value = false;
+    },
+  });
 }
 
 /**
@@ -250,30 +317,33 @@ async function fetchActivity(limit: number, append = false): Promise<void> {
     loadingActivity.value = true;
     activityError.value = null;
   }
-  try {
-    const data = await api.getActivity(requested);
-    if (append) {
-      const novel = data.filter((e) => !activitySeen.has(e.id));
-      for (const e of novel) activitySeen.add(e.id);
-      activity.value = [...activity.value, ...novel];
-      activityHasMore.value = !activityCursorExhausted(requested, data.length, novel.length);
-    } else {
-      activity.value = data;
-      activitySeen.clear();
-      for (const e of data) activitySeen.add(e.id);
-      activityHasMore.value = !activityCursorExhausted(requested, data.length, data.length);
-    }
-    activityWindow = requested;
-  } catch (e) {
-    const msg = errMessage(e, 'Failed to load activity.');
-    // A failed "load more" keeps the already-loaded list (toast only); only an
-    // initial-load failure replaces the body with the in-body error state.
-    if (!append) activityError.value = msg;
-    toasts.error(msg);
-  } finally {
-    loadingActivity.value = false;
-    loadingMoreActivity.value = false;
-  }
+  await activityFetch.run(() => api.getActivity(requested), {
+    apply: (data) => {
+      if (append) {
+        const novel = data.filter((e) => !activitySeen.has(e.id));
+        for (const e of novel) activitySeen.add(e.id);
+        activity.value = [...activity.value, ...novel];
+        activityHasMore.value = !activityCursorExhausted(requested, data.length, novel.length);
+      } else {
+        activity.value = data;
+        activitySeen.clear();
+        for (const e of data) activitySeen.add(e.id);
+        activityHasMore.value = !activityCursorExhausted(requested, data.length, data.length);
+      }
+      activityWindow = requested;
+    },
+    fail: (e) => {
+      const msg = errMessage(e, 'Failed to load activity.');
+      // A failed "load more" keeps the already-loaded list (toast only); only an
+      // initial-load failure replaces the body with the in-body error state.
+      if (!append) activityError.value = msg;
+      toasts.error(msg);
+    },
+    settle: () => {
+      loadingActivity.value = false;
+      loadingMoreActivity.value = false;
+    },
+  });
 }
 
 function loadMoreActivity(): void {
@@ -320,26 +390,10 @@ function pauseRefresh(): void {
 
 function resumeRefresh(): void {
   if (refreshTimer === null) {
-    refreshTimer = setInterval(() => {
-      void api
-        .getNowPlaying()
-        .then((data) => {
-          nowPlaying.value = data;
-          // A successful background refresh clears any prior initial-load error.
-          nowPlayingError.value = null;
-          nowPlayingFailureStreak = 0;
-        })
-        .catch((e) => {
-          // The timer never toasts (anti-spam) — but once the consecutive
-          // failure streak reaches NOW_PLAYING_ERROR_STREAK the card's
-          // existing in-body error state surfaces the failure instead of
-          // letting stale data sit silent forever (phlix-ui-admin-024).
-          nowPlayingFailureStreak += 1;
-          if (nowPlayingFailureStreak >= NOW_PLAYING_ERROR_STREAK) {
-            nowPlayingError.value = errMessage(e, 'Failed to load now playing.');
-          }
-        });
-    }, NOW_PLAYING_REFRESH_MS);
+    // The tick runs the SAME sequenced fetcher as the Retry button (admin-024
+    // streak semantics preserved via the quiet arm; admin-017 sequencing means
+    // a slow tick can no longer land over a fresher Retry answer or vice versa).
+    refreshTimer = setInterval(() => void fetchNowPlaying(true), NOW_PLAYING_REFRESH_MS);
   }
 }
 
@@ -413,7 +467,7 @@ onBeforeUnmount(() => {
         <div v-if="loadingNowPlaying" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
         <EmptyState v-else-if="nowPlayingError" icon="alert" title="Couldn’t load now playing" :description="nowPlayingError">
           <template #actions>
-            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchNowPlaying">Retry</Button>
+            <Button variant="solid" size="sm" left-icon="rewind" @click="fetchNowPlaying()">Retry</Button>
           </template>
         </EmptyState>
         <EmptyState v-else-if="nowPlaying.length === 0" icon="play" title="No active sessions" />

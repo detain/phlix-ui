@@ -546,3 +546,93 @@ describe('MetricsPage chart options (phlix-ui-admin-008/-018/-019)', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui-admin-017 (S-ui-admin-12b) — sequencing adoption for the metrics
+// sections. Every section is written by BOTH its poll timer and its Retry
+// button; an in-flight tick that lands AFTER a newer answer (here: the 5s
+// connections tick overtaking the mount request) must not replace the fresh
+// table, and its rejection must not toast or blank the section that has
+// already reloaded successfully.
+// ---------------------------------------------------------------------------
+describe('Admin MetricsPage — sequenced polls (admin-017)', () => {
+  const freshConnection = {
+    ...connection,
+    connection_id: 'conn-fresh',
+    user_id: 'user-fresh',
+    remote_ip: '10.0.0.9',
+  };
+  const staleConnection = {
+    ...connection,
+    connection_id: 'conn-stale',
+    user_id: 'user-stale',
+    remote_ip: '172.16.9.9',
+  };
+
+  /**
+   * Client whose FIRST connections read (the mount fetch) is held; every
+   * later connections read resolves with the fresh row, and the other
+   * sections resolve with their defaults immediately.
+   */
+  function makeSequencedClient() {
+    let held: { resolve: (v: unknown) => void; reject: (e: unknown) => void } | null = null;
+    let heldOnce = false;
+    const get = vi.fn((endpoint: string) => {
+      if (endpoint === '/api/v1/admin/metrics/connections') {
+        if (!heldOnce) {
+          heldOnce = true;
+          return new Promise((resolve, reject) => {
+            held = { resolve, reject };
+          });
+        }
+        return Promise.resolve({ data: [freshConnection] });
+      }
+      if (endpoint === '/api/v1/admin/metrics/snapshot') return Promise.resolve({ data: snapshot });
+      if (endpoint === '/api/v1/admin/metrics/history') return Promise.resolve({ data: [historyBucket] });
+      if (endpoint === '/api/v1/admin/metrics/routes') return Promise.resolve({ data: [route] });
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const landStale = async () => {
+      held!.resolve({ data: [staleConnection] });
+      await flushPromises();
+    };
+    const rejectStale = async () => {
+      held!.reject(new Error('stale tick boom'));
+      await flushPromises();
+    };
+    return { client: { get } as unknown as ApiClient, landStale, rejectStale };
+  }
+
+  /** Let one 5s tick fire (mount's held read stays pending; the tick's read is fresh). */
+  async function racedPoll() {
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await flushPromises();
+  }
+
+  it('a superseded poll response cannot replace the newer connections table (admin-017)', async () => {
+    vi.useFakeTimers();
+    const { client, landStale } = makeSequencedClient();
+    const w = mountPage(client);
+    await racedPoll();
+    expect(w.text()).toContain('10.0.0.9'); // the 5s tick's fresh answer applied
+    await landStale();
+    expect(w.text()).toContain('10.0.0.9');
+    expect(w.text()).not.toContain('172.16.9.9');
+    expect(w.text()).not.toContain('user-stale');
+    w.unmount();
+  });
+
+  it('a stale poll rejection must not toast or error the reloaded section (admin-017)', async () => {
+    vi.useFakeTimers();
+    const { client, rejectStale } = makeSequencedClient();
+    const w = mountPage(client);
+    await racedPoll();
+    await rejectStale();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message.includes('stale tick boom'))).toBe(false);
+    expect(w.text()).not.toContain('Couldn’t load connections');
+    expect(w.text()).toContain('10.0.0.9');
+    w.unmount();
+  });
+});

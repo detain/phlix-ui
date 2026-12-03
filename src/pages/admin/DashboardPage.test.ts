@@ -725,3 +725,97 @@ describe('Admin DashboardPage — activity cursor (S-ui-admin-08)', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui-admin-017 (S-ui-admin-12b) — sequencing adoption for the dashboard
+// range reads. The date-range control fires top-users + top-media together;
+// an old flip that resolves after a newer one must not overwrite the rows the
+// operator is looking at, and its rejection must not toast or stamp the
+// in-body error state under a view that has since reloaded cleanly.
+// ---------------------------------------------------------------------------
+describe('Admin DashboardPage — sequenced ranges (admin-017)', () => {
+  const freshTopUser = { ...topUser, user_name: 'Fresh Fred' };
+  const freshTopMedia = { ...topMedia, media_title: 'Fresh Flick' };
+  const staleTopUser = { ...topUser, user_name: 'Late Larry' };
+  const staleTopMedia = { ...topMedia, media_title: 'Late Movie Nine' };
+
+  /**
+   * Client whose FIRST flip to the 7-day window on both range endpoints is
+   * held (captured), every other call resolves immediately, and the stale
+   * pair can be landed/rejected explicitly after a newer flip completed.
+   */
+  function makeSequencedClient() {
+    const held: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }> = [];
+    let flipHeld = 0;
+    const get = vi.fn((endpoint: string, params?: Record<string, string>) => {
+      if (endpoint === '/api/v1/admin/dashboard/top-users' || endpoint === '/api/v1/admin/dashboard/top-media') {
+        const isUsers = endpoint === '/api/v1/admin/dashboard/top-users';
+        if (params?.days === '7' && flipHeld < 2) {
+          flipHeld++;
+          return new Promise((resolve, reject) => {
+            held.push({ resolve, reject });
+          });
+        }
+        return Promise.resolve({ success: true, data: isUsers ? [freshTopUser] : [freshTopMedia] });
+      }
+      if (endpoint === '/api/v1/admin/dashboard/now-playing') {
+        return Promise.resolve({ success: true, data: [nowPlaying] });
+      }
+      if (endpoint === '/api/v1/admin/dashboard/storage') {
+        return Promise.resolve({ success: true, data: { items: [storageSummary] } });
+      }
+      if (endpoint === '/api/v1/admin/dashboard/activity') {
+        return Promise.resolve({ success: true, data: [] });
+      }
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const landFlip = async () => {
+      held[0]!.resolve({ success: true, data: [staleTopUser] });
+      held[1]!.resolve({ success: true, data: [staleTopMedia] });
+      await flushPromises();
+    };
+    const rejectFlip = async () => {
+      held[0]!.reject(new Error('stale range boom'));
+      held[1]!.reject(new Error('stale range boom'));
+      await flushPromises();
+    };
+    return { client: { get } as unknown as ApiClient, landFlip, rejectFlip };
+  }
+
+  /** Flip 30→7 (held), back to 30 (fresh), then complete the superseded pair. */
+  async function racedFlip(w: ReturnType<typeof mountPage>) {
+    w.findComponent(Select).vm.$emit('update:modelValue', 7);
+    await flushPromises();
+    w.findComponent(Select).vm.$emit('update:modelValue', 30);
+    await flushPromises();
+  }
+
+  it('a superseded range response cannot replace the newest range rows (admin-017)', async () => {
+    const { client, landFlip } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await racedFlip(w);
+    expect(w.text()).toContain('Fresh Fred');
+    expect(w.text()).toContain('Fresh Flick');
+    await landFlip();
+    expect(w.text()).toContain('Fresh Fred');
+    expect(w.text()).toContain('Fresh Flick');
+    expect(w.text()).not.toContain('Late Larry');
+    expect(w.text()).not.toContain('Late Movie Nine');
+    w.unmount();
+  });
+
+  it('a stale range rejection must not toast or error-state the newest view (admin-017)', async () => {
+    const { client, rejectFlip } = makeSequencedClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await racedFlip(w);
+    await rejectFlip();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message.includes('stale range boom'))).toBe(false);
+    expect(w.text()).not.toContain('Couldn’t load top users');
+    expect(w.text()).not.toContain('Couldn’t load top media');
+    expect(w.text()).toContain('Fresh Fred');
+    w.unmount();
+  });
+});
