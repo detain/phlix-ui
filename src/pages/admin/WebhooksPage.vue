@@ -129,24 +129,26 @@ function toggleEvent(eventId: string): void {
 async function submitForm(): Promise<void> {
   formError.value = '';
 
+  // admin-043: collect every failed check into the single banner instead of
+  // bailing at the first one — an operator with several invalid fields sees all
+  // problems in one pass rather than clicking Save once per error.
+  const problems: string[] = [];
   if (!name.value.trim()) {
-    formError.value = 'Name is required.';
-    return;
+    problems.push('Name is required.');
   }
   if (!url.value.trim()) {
-    formError.value = 'URL is required.';
-    return;
-  }
-  if (!isValidUrl(url.value)) {
-    formError.value = 'URL must be a valid http:// or https:// URL.';
-    return;
+    problems.push('URL is required.');
+  } else if (!isValidUrl(url.value)) {
+    problems.push('URL must be a valid http:// or https:// URL.');
   }
   if (!editing.value && !secret.value.trim()) {
-    formError.value = 'Secret is required when creating a webhook.';
-    return;
+    problems.push('Secret is required when creating a webhook.');
   }
   if (selectedEvents.value.size === 0) {
-    formError.value = 'Select at least one event.';
+    problems.push('Select at least one event.');
+  }
+  if (problems.length > 0) {
+    formError.value = problems.join(' ');
     return;
   }
 
@@ -184,10 +186,14 @@ async function submitForm(): Promise<void> {
 
 // ── Delete confirm ──────────────────────────────────────────────────────────
 const deleting = ref<Webhook | null>(null);
+// admin-023: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the delete succeeded).
+const deleteConfirming = ref(false);
 
 async function confirmDelete(): Promise<void> {
   const target = deleting.value;
-  if (!target) return;
+  if (!target || deleteConfirming.value) return;
+  deleteConfirming.value = true;
   try {
     await api.remove(target.id);
     toasts.success('Webhook deleted.');
@@ -196,6 +202,8 @@ async function confirmDelete(): Promise<void> {
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to delete webhook.'));
     deleting.value = null;
+  } finally {
+    deleteConfirming.value = false;
   }
 }
 
@@ -416,7 +424,7 @@ onMounted(loadWebhooks);
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deleting = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDelete">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteConfirming" @click="confirmDelete">Delete</Button>
       </template>
     </Modal>
 

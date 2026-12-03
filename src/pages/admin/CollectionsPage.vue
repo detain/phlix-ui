@@ -149,10 +149,14 @@ async function submitForm(): Promise<void> {
 
 // ── Delete collection ─────────────────────────────────────────────────────────
 const deletingCollection = ref<Collection | null>(null);
+// admin-023: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the delete succeeded).
+const deleteConfirming = ref(false);
 
 async function confirmDelete(): Promise<void> {
   const target = deletingCollection.value;
-  if (!target) return;
+  if (!target || deleteConfirming.value) return;
+  deleteConfirming.value = true;
   try {
     await api.remove(target.id);
     toasts.success('Collection deleted.');
@@ -161,6 +165,8 @@ async function confirmDelete(): Promise<void> {
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to delete collection.'));
     deletingCollection.value = null;
+  } finally {
+    deleteConfirming.value = false;
   }
 }
 
@@ -388,7 +394,7 @@ onMounted(loadCollections);
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingCollection = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDelete">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteConfirming" @click="confirmDelete">Delete</Button>
       </template>
     </Modal>
 

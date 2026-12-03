@@ -324,10 +324,15 @@ async function submitUserForm(): Promise<void> {
 
 // ── Delete user ──────────────────────────────────────────────────────────────
 const deletingUser = ref<User | null>(null);
+// admin-023: in-flight guard — the danger button stays bound while the DELETE is
+// pending, so without this a double-click fires two removes and the second 404
+// shows a false failure toast after the delete already succeeded.
+const deleteUserConfirming = ref(false);
 
 async function confirmDeleteUser(): Promise<void> {
   const target = deletingUser.value;
-  if (!target) return;
+  if (!target || deleteUserConfirming.value) return;
+  deleteUserConfirming.value = true;
   try {
     await api.remove(target.id);
     toasts.success('User deleted.');
@@ -336,6 +341,8 @@ async function confirmDeleteUser(): Promise<void> {
   } catch (e) {
     toasts.error(errMessage(e, 'Failed to delete user.'));
     deletingUser.value = null;
+  } finally {
+    deleteUserConfirming.value = false;
   }
 }
 
@@ -1022,7 +1029,7 @@ onMounted(loadUsers);
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingUser = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDeleteUser">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteUserConfirming" @click="confirmDeleteUser">Delete</Button>
       </template>
     </Modal>
 

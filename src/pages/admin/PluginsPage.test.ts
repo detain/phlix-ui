@@ -2107,3 +2107,42 @@ describe('Admin PluginsPage — configure sequencing (admin-005)', () => {
     w.unmount();
   });
 });
+
+/**
+ * S-ui-admin-20 (phlix-ui-admin-023): the uninstall confirm's danger button
+ * must not fire a second uninstall request while the first is pending.
+ */
+describe('Admin PluginsPage — uninstall double-click guard (S-ui-admin-20)', () => {
+  it('blocks a second uninstall while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleUninstall: ((value: { sources: string[] }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ sources: string[] }>((resolve) => { settleUninstall = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const rowUninstall = () =>
+      w
+        .findAllComponents(Button)
+        .find((b) => b.attributes('aria-label') === 'Uninstall anidb')!;
+    await rowUninstall().trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Uninstall')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleUninstall!({ sources: [] });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    await rowUninstall().trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Uninstall')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});
