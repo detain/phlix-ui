@@ -135,12 +135,12 @@ describe('Admin MetricsPage', () => {
     expect(get).toHaveBeenCalledWith('/api/v1/admin/metrics/routes', { minutes: '15', limit: '20' });
 
     const text = w.text();
-    expect(text).toContain('Server Traffic');
+    expect(text).toContain('Server traffic');
     expect(text).toContain('Bandwidth');
     expect(text).toContain('Latency');
-    expect(text).toContain('Request Rate');
-    expect(text).toContain('Live Connections');
-    expect(text).toContain('Top Routes by Latency');
+    expect(text).toContain('Request rate');
+    expect(text).toContain('Live connections');
+    expect(text).toContain('Top routes by latency');
     expect(text).toContain('user-alice'); // connection user_id (no user_name from the server)
     expect(text).toContain('/api/v1/media'); // route path
     w.unmount();

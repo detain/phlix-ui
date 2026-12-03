@@ -102,7 +102,7 @@ describe('Admin CastDevicesPage', () => {
     await flushPromises();
     expect(get).toHaveBeenCalledWith('/api/v1/cast/devices');
     expect(get).toHaveBeenCalledWith('/api/v1/airplay/devices');
-    expect(w.text()).toContain('Chromecast Devices');
+    expect(w.text()).toContain('Chromecast devices');
     expect(w.text()).toContain('Living Room TV');
   });
 
@@ -113,7 +113,7 @@ describe('Admin CastDevicesPage', () => {
     const airplayTab = w.findAll('[role="tab"]')[1];
     await airplayTab.trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('AirPlay Devices');
+    expect(w.text()).toContain('AirPlay devices');
     expect(w.text()).toContain('Kitchen');
   });
 
@@ -132,7 +132,7 @@ describe('Admin CastDevicesPage', () => {
     await w.find('.device-card').trigger('click');
     await flushPromises();
     expect(get).toHaveBeenCalledWith('/api/v1/cast/devices/cast-1/status');
-    expect(w.text()).toContain('Playback Controls');
+    expect(w.text()).toContain('Playback controls');
     expect(w.text()).toContain('Movie');
     expect(w.findComponent(Slider).exists()).toBe(true);
     // Playing => Pause enabled, Play disabled
@@ -228,10 +228,10 @@ describe('Admin CastDevicesPage', () => {
     await flushPromises();
     await w.find('.device-card').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Playback Controls');
+    expect(w.text()).toContain('Playback controls');
     await w.findAll('[role="tab"]')[1].trigger('click');
     await flushPromises();
-    expect(w.text()).not.toContain('Playback Controls');
+    expect(w.text()).not.toContain('Playback controls');
   });
 
   it('shows an in-body error state (+ toast) when the device list fails to load', async () => {
@@ -335,10 +335,10 @@ describe('Admin CastDevicesPage', () => {
     // Selecting then re-clicking the active tab must not clear the selection.
     await w.find('.device-card').trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Playback Controls');
+    expect(w.text()).toContain('Playback controls');
     await w.findAll('[role="tab"]')[0].trigger('click');
     await flushPromises();
-    expect(w.text()).toContain('Playback Controls');
+    expect(w.text()).toContain('Playback controls');
   });
 
   it('toasts when Play reports success:false', async () => {

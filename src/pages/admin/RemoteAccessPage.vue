@@ -616,13 +616,13 @@ onMounted(() => {
     </header>
 
     <PageHint :links="adminPageHelp['remote-access'].links" :details="adminPageHelp['remote-access'].details">
-      Reach your server from outside your home network. <strong>Hub Pairing</strong> links this
-      server to a Phlix hub — <strong>Initiate Pairing</strong> starts it, then
-      <strong>Send Heartbeat</strong> keeps it alive and <strong>Unenroll</strong> disconnects.
-      <strong>Subdomain</strong> claims a friendly public address, the
-      <strong>Relay Tunnel</strong> forwards traffic when you can’t open ports (with a
-      <strong>Ping</strong> to check latency), and <strong>Port Forward</strong> tries to open a
-      port on your router automatically. Each section expands to show its status and controls.
+      Reach your server from outside your home network. <strong>Hub pairing</strong> links this
+      server to a Phlix hub — <strong>Initiate pairing</strong> starts it, then
+      <strong>Send heartbeat</strong> keeps it alive and <strong>Unenroll</strong> disconnects.
+      <strong>Subdomain</strong> claims a friendly public address. Can’t open ports? Use the
+      <strong>Relay tunnel</strong>: it forwards traffic through the hub, and <strong>Ping</strong>
+      measures its latency. <strong>Port forwarding</strong> opens a port on your router
+      automatically. Each section expands to show its status and controls.
     </PageHint>
 
     <!-- Section 1: Hub Pairing -->
@@ -635,7 +635,7 @@ onMounted(() => {
         @click="toggleSection('hub')"
       >
         <span class="admin-remote__section-title">
-          <h2 id="remote-hub-heading">Hub Pairing</h2>
+          <h2 id="remote-hub-heading">Hub pairing</h2>
           <Icon :name="expanded.hub ? 'chevron-up' : 'chevron-down'" class="admin-remote__chevron" />
         </span>
         <span class="admin-remote__section-summary">{{ hubSummary }}</span>
@@ -665,7 +665,7 @@ onMounted(() => {
           </dl>
           <div class="admin-remote__actions">
             <Button v-if="!hubStatus.paired" variant="solid" size="sm" @click="openPairModal">
-              Initiate Pairing
+              Initiate pairing
             </Button>
             <template v-else>
               <Button
@@ -674,7 +674,7 @@ onMounted(() => {
                 :loading="hubHeartbeating"
                 @click="sendHeartbeat"
               >
-                Send Heartbeat
+                Send heartbeat
               </Button>
               <Button variant="ghost" size="sm" :loading="hubUnenrolling" @click="unenrollHub">
                 Unenroll
@@ -730,10 +730,10 @@ onMounted(() => {
               :loading="subdomainClaiming"
               @click="claimSubdomain"
             >
-              Claim Subdomain
+              Claim subdomain
             </Button>
             <Button v-else variant="ghost" size="sm" :loading="subdomainReleasing" @click="releaseSubdomain">
-              Release Subdomain
+              Release subdomain
             </Button>
           </div>
         </template>
@@ -750,7 +750,7 @@ onMounted(() => {
         @click="toggleSection('relay')"
       >
         <span class="admin-remote__section-title">
-          <h2 id="remote-relay-heading">Relay Tunnel</h2>
+          <h2 id="remote-relay-heading">Relay tunnel</h2>
           <Icon :name="expanded.relay ? 'chevron-up' : 'chevron-down'" class="admin-remote__chevron" />
         </span>
         <span class="admin-remote__section-summary">{{ relaySummary }}</span>
@@ -870,7 +870,7 @@ onMounted(() => {
         @click="toggleSection('portforward')"
       >
         <span class="admin-remote__section-title">
-          <h2 id="remote-portforward-heading">Port Forward</h2>
+          <h2 id="remote-portforward-heading">Port forwarding</h2>
           <Icon :name="expanded.portforward ? 'chevron-up' : 'chevron-down'" class="admin-remote__chevron" />
         </span>
         <span class="admin-remote__section-summary">{{ portForwardSummary }}</span>
@@ -908,7 +908,7 @@ onMounted(() => {
           </dl>
 
           <div v-if="candidates.length > 0" class="admin-remote__candidates">
-            <h3 class="admin-remote__candidates-title">Hostname Candidates</h3>
+            <h3 class="admin-remote__candidates-title">Hostname candidates</h3>
             <ul class="admin-remote__candidates-list">
               <li v-for="(candidate, index) in candidates" :key="index">{{ candidate.hostname }}</li>
             </ul>
@@ -950,7 +950,7 @@ onMounted(() => {
         @click="toggleSection('networkhealth')"
       >
         <span class="admin-remote__section-title">
-          <h2 id="remote-networkhealth-heading">Network Health</h2>
+          <h2 id="remote-networkhealth-heading">Network health</h2>
           <Icon :name="expanded.networkhealth ? 'chevron-up' : 'chevron-down'" class="admin-remote__chevron" />
         </span>
         <span class="admin-remote__section-summary">{{ networkHealthSummary }}</span>
@@ -971,7 +971,7 @@ onMounted(() => {
           <!-- Relay Health -->
           <div class="admin-remote__health-grid">
             <div class="admin-remote__health-card">
-              <h3 class="admin-remote__health-card-title">Relay Tunnel</h3>
+              <h3 class="admin-remote__health-card-title">Relay tunnel</h3>
               <dl class="admin-remote__dl">
                 <dt>Status</dt>
                 <dd>
@@ -997,7 +997,7 @@ onMounted(() => {
                   S257: the server has always emitted `lastConnectError` /
                   `lastConnectErrorAt` on `/health/relay`; the mapper dropped
                   them, so this panel could not say WHY the relay was down
-                  while the Relay Tunnel section above could.
+                  while the Relay tunnel section above could.
                 -->
                 <template v-if="relayHealth.lastConnectError !== null">
                   <dt>Last error</dt>
@@ -1014,7 +1014,7 @@ onMounted(() => {
               </dl>
             </div>
             <div class="admin-remote__health-card">
-              <h3 class="admin-remote__health-card-title">Hub Heartbeat</h3>
+              <h3 class="admin-remote__health-card-title">Hub heartbeat</h3>
               <dl class="admin-remote__dl">
                 <dt>Enrolled</dt>
                 <dd>
@@ -1054,7 +1054,7 @@ onMounted(() => {
               </dl>
             </div>
             <div class="admin-remote__health-card">
-              <h3 class="admin-remote__health-card-title">Network Latency</h3>
+              <h3 class="admin-remote__health-card-title">Network latency</h3>
               <dl class="admin-remote__dl">
                 <dt>Current</dt>
                 <dd>
@@ -1174,7 +1174,7 @@ onMounted(() => {
           :loading="pairingPolling"
           @click="pollPairing"
         >
-          Poll for Completion
+          Poll for completion
         </Button>
         <Button
           v-else
@@ -1184,7 +1184,7 @@ onMounted(() => {
           :disabled="pairingHubUrl === ''"
           @click="initiatePairing"
         >
-          Initiate Pairing
+          Initiate pairing
         </Button>
       </template>
     </Modal>

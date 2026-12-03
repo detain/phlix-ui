@@ -997,7 +997,7 @@ const CONFIRM_COPY: Record<
     confirmLabel: 'Clear metadata',
     danger: false,
     message:
-      'Reset every item in “{name}” to filesystem basics? The items and your watch progress / favorites are kept — run Match metadata afterwards to re-fetch details.',
+      'Reset every item in “{name}” to filesystem basics? The items and your watch progress / list entries are kept — run Match metadata afterwards to re-fetch details.',
   },
   'clear-artwork': {
     title: 'Clear cached artwork',
@@ -1011,7 +1011,7 @@ const CONFIRM_COPY: Record<
     confirmLabel: 'Delete all items',
     danger: true,
     message:
-      'Permanently remove EVERY item in “{name}”, including all watch progress, favorites and ratings? This cannot be undone.',
+      'Permanently remove EVERY item in “{name}”, including all watch progress, list entries and ratings? This cannot be undone.',
   },
 };
 
@@ -1154,7 +1154,7 @@ onBeforeUnmount(() => {
         <dt>Scan</dt>
         <dd>
           Imports new and changed files from disk, keeping every existing item along with its
-          posters, watch progress and favorites. Does <em>not</em> contact TMDB/IMDB. Run it
+          posters, watch progress and list entries. Does <em>not</em> contact TMDB/IMDB. Run it
           after you add, rename or remove media.
         </dd>
 
@@ -1174,7 +1174,7 @@ onBeforeUnmount(() => {
         <dt>Rescan</dt>
         <dd>
           Re-scans from disk and prunes only the items whose files are truly gone.
-          <strong>Non-destructive</strong> — surviving items keep their watch progress, favorites
+          <strong>Non-destructive</strong> — surviving items keep their watch progress, list entries
           and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library
           that has drifted out of sync.
         </dd>
@@ -1206,7 +1206,7 @@ onBeforeUnmount(() => {
         <dt class="admin-libraries__help-danger">Delete all items</dt>
         <dd>
           <strong>Destructive.</strong> Removes every item in the library <em>and</em> its watch
-          progress, favorites and ratings. Only use this for a full reset.
+          progress, list entries and ratings. Only use this for a full reset.
         </dd>
       </dl>
     </details>
@@ -1472,7 +1472,7 @@ onBeforeUnmount(() => {
       @update:model-value="deleting = null"
     >
       <p>
-        Delete library <strong>{{ deleting?.name }}</strong> <template v-if="deletingItemCount !== null">and all {{ deletingItemCount?.toLocaleString() }} of its items</template><template v-else>and every item it contains</template> — including all watch progress, favorites and ratings? This cannot be undone.
+        Delete library <strong>{{ deleting?.name }}</strong> <template v-if="deletingItemCount !== null">and all {{ deletingItemCount?.toLocaleString() }} of its items</template><template v-else>and every item it contains</template> — including all watch progress, list entries and ratings? This cannot be undone.
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deleting = null">Cancel</Button>

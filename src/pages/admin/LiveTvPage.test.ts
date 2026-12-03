@@ -180,7 +180,7 @@ describe('LiveTvPage — scaffolding', () => {
     expect(text).toContain('Tuners');
     expect(text).toContain('Guide / EPG');
     expect(text).toContain('Recordings');
-    expect(text).toContain('Series Rules');
+    expect(text).toContain('Series rules');
   });
 
   it('eagerly loads tuners on mount (Tuners expanded by default)', async () => {
@@ -242,7 +242,7 @@ describe('LiveTvPage — Tuners', () => {
     const { client, get } = makeClient({ tuners: [] });
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Scan for Tuners')!.trigger('click');
+    await findBtn(w, 'Scan for tuners')!.trigger('click');
     await flushPromises();
     // S280: the scan rail is a GET on the server; the page reads it via `get`.
     expect(get).toHaveBeenCalledWith('/api/v1/admin/livetv/tuners/scan');
@@ -299,15 +299,15 @@ describe('LiveTvPage — Guide', () => {
     expect(w.text()).toContain('Evening News');
   });
 
-  it('shows an empty state when no programmes', async () => {
+  it('shows an empty state when no programs', async () => {
     const { client } = makeClient({ programs: [] });
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Guide / EPG');
-    expect(w.text()).toContain('No programmes');
+    expect(w.text()).toContain('No programs');
   });
 
-  it('expands a programme to reveal its full description + meta on click', async () => {
+  it('expands a program to reveal its full description + meta on click', async () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
@@ -337,7 +337,7 @@ describe('LiveTvPage — Guide', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Guide / EPG');
-    await findBtn(w, 'Refresh Guide')!.trigger('click');
+    await findBtn(w, 'Refresh guide')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/livetv/guide/refresh', undefined);
     const toasts = useToastStore();
@@ -439,7 +439,7 @@ describe('LiveTvPage — sequenced guide loads (admin-017)', () => {
     await raceGuideDays(w);
     expect(w.text()).toContain('Tomorrow Special');
 
-    // The Today read lands LATE — unsequenced it wrote its programmes over
+    // The Today read lands LATE — unsequenced it wrote its programs over
     // the +1 Day view the admin is now looking at.
     landToday()({ programs: [todayProgram] });
     await flushPromises();
@@ -612,12 +612,12 @@ describe('LiveTvPage — Recordings', () => {
   });
 });
 
-describe('LiveTvPage — Series Rules', () => {
+describe('LiveTvPage — Series rules', () => {
   it('lazy-loads rules + channels on first expand and renders rows', async () => {
     const { client, get } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(get).toHaveBeenCalledWith('/api/v1/admin/livetv/series-rules');
     expect(get).toHaveBeenCalledWith('/api/v1/admin/livetv/channels');
     expect(w.text()).toContain('News%');
@@ -629,7 +629,7 @@ describe('LiveTvPage — Series Rules', () => {
     const { client } = makeClient({ rules: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(w.text()).toContain('No series rules');
   });
 
@@ -637,15 +637,15 @@ describe('LiveTvPage — Series Rules', () => {
     const { client, post } = makeClient({ rules: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     const panel = modalPanel();
     const pattern = panel.querySelector<HTMLInputElement>('input[type="text"]')!;
     pattern.value = 'Sport%';
     pattern.dispatchEvent(new Event('input', { bubbles: true }));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith(
       '/api/v1/admin/livetv/series-rules',
@@ -658,10 +658,10 @@ describe('LiveTvPage — Series Rules', () => {
     const { client, post } = makeClient({ rules: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalledWith('/api/v1/admin/livetv/series-rules', expect.anything());
     const toasts = useToastStore();
@@ -672,7 +672,7 @@ describe('LiveTvPage — Series Rules', () => {
     const { client, del } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     await findBtn(w, 'Delete')!.trigger('click');
     await flushPromises();
     const panel = modalPanel();
@@ -686,7 +686,7 @@ describe('LiveTvPage — Series Rules', () => {
     const { client } = makeClient({ failRules: true });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(w.text()).toContain("Couldn’t load series rules");
     expect(w.text()).toContain('rule boom');
     expect(w.text()).not.toContain('No series rules');
@@ -709,7 +709,7 @@ describe('LiveTvPage — Series Rules', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(w.text()).toContain("Couldn’t load series rules");
     await findBtn(w, 'Retry')!.trigger('click');
     await flushPromises();
@@ -724,7 +724,7 @@ describe('LiveTvPage — Series Rules', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(w.text()).toContain('ghost-ch');
   });
 });
@@ -814,7 +814,7 @@ describe('LiveTvPage — formatting helpers', () => {
     expect(w.text()).not.toContain('2h 0m');
   });
 
-  it('renders an episode code from a programme with a season but no episode', async () => {
+  it('renders an episode code from a program with a season but no episode', async () => {
     // season set, episode undefined -> episodeCode uses the `?? 0` fallback.
     const { client } = makeClient({
       programs: [
@@ -885,7 +885,7 @@ describe('LiveTvPage — mutation failure toasts', () => {
     const { client } = makeClient({ tuners: [], failScan: true });
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Scan for Tuners')!.trigger('click');
+    await findBtn(w, 'Scan for tuners')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'scan exploded')).toBe(true);
@@ -924,7 +924,7 @@ describe('LiveTvPage — mutation failure toasts', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Guide / EPG');
-    await findBtn(w, 'Refresh Guide')!.trigger('click');
+    await findBtn(w, 'Refresh guide')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'refresh exploded')).toBe(true);
@@ -978,7 +978,7 @@ describe('LiveTvPage — mutation failure toasts', () => {
     (del as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('rule delete boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     await findBtn(w, 'Delete')!.trigger('click');
     await flushPromises();
     await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
@@ -996,14 +996,14 @@ describe('LiveTvPage — mutation failure toasts', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     const pattern = modalPanel().querySelector<HTMLInputElement>('input[type="text"]')!;
     pattern.value = 'Sport%';
     pattern.dispatchEvent(new Event('input', { bubbles: true }));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'create rule boom')).toBe(true);
@@ -1053,14 +1053,14 @@ describe('LiveTvPage — form validation guards', () => {
     const { client, post } = makeClient({ rules: [], channels: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     const pattern = modalPanel().querySelector<HTMLInputElement>('input[type="text"]')!;
     pattern.value = 'News%';
     pattern.dispatchEvent(new Event('input', { bubbles: true }));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalledWith('/api/v1/admin/livetv/series-rules', expect.anything());
     const toasts = useToastStore();
@@ -1070,7 +1070,7 @@ describe('LiveTvPage — form validation guards', () => {
 
 // ── Keyboard interaction + priority input ───────────────────────────────────────
 describe('LiveTvPage — keyboard + numeric inputs', () => {
-  it('toggles a programme open via the Enter key and closed via Space', async () => {
+  it('toggles a program open via the Enter key and closed via Space', async () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
@@ -1086,8 +1086,8 @@ describe('LiveTvPage — keyboard + numeric inputs', () => {
     const { client, post } = makeClient({ rules: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     const panel = modalPanel();
     const pattern = panel.querySelector<HTMLInputElement>('input[type="text"]')!;
@@ -1098,7 +1098,7 @@ describe('LiveTvPage — keyboard + numeric inputs', () => {
     priority.dispatchEvent(new Event('input', { bubbles: true }));
     await flushPromises();
     expect(priority.value).toBe('5');
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith(
       '/api/v1/admin/livetv/series-rules',
@@ -1163,7 +1163,7 @@ describe('LiveTvPage — confirm modal dismissal via backdrop/close', () => {
     const { client, del } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     await findBtn(w, 'Delete')!.trigger('click');
     await flushPromises();
     const ruleModal = w
@@ -1178,7 +1178,7 @@ describe('LiveTvPage — confirm modal dismissal via backdrop/close', () => {
 });
 
 describe('Admin LiveTvPage — a11y semantics (R6.5a.2)', () => {
-  it('renders guide programmes as toggle buttons (role=button + aria-pressed)', async () => {
+  it('renders guide programs as toggle buttons (role=button + aria-pressed)', async () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
@@ -1259,8 +1259,8 @@ describe('Admin LiveTvPage — a11y semantics (R6.5a.2)', () => {
  * never read at all.
  *
  * Two of the six were not ternaries in the first place and so were invisible to
- * every grep this program ran: the guide summary hard-coded `programmes` with no
- * singular branch (it rendered "1 programmes"), and the tuner-scan toast used the
+ * every grep this program ran: the guide summary hard-coded `programs` with no
+ * singular branch (it rendered "1 programs"), and the tuner-scan toast used the
  * `tuner(s)` parenthetical dodge.
  */
 describe('LiveTvPage — count pluralisation (S134)', () => {
@@ -1279,11 +1279,11 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
     one.unmount();
   });
 
-  it('pluralises the guide summary — "1 programme", not "1 programmes"', async () => {
+  it('pluralises the guide summary — "1 program", not "1 programs"', async () => {
     const one = mountPage(makeClient().client);
     await flushPromises();
     await expandSection(one, 'Guide / EPG');
-    expect(summaries(one)[1]).toBe('1 programme');
+    expect(summaries(one)[1]).toBe('1 program');
     one.unmount();
 
     const many = mountPage(
@@ -1291,15 +1291,15 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
     );
     await flushPromises();
     await expandSection(many, 'Guide / EPG');
-    expect(summaries(many)[1]).toBe('2 programmes');
+    expect(summaries(many)[1]).toBe('2 programs');
     many.unmount();
   });
 
-  it('keeps the empty guide summary as a distinct string, not "0 programmes"', async () => {
+  it('keeps the empty guide summary as a distinct string, not "0 programs"', async () => {
     const w = mountPage(makeClient({ programs: [] }).client);
     await flushPromises();
     await expandSection(w, 'Guide / EPG');
-    expect(summaries(w)[1]).toBe('No programmes');
+    expect(summaries(w)[1]).toBe('No programs');
     w.unmount();
   });
 
@@ -1322,13 +1322,13 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
   it('pluralises the series-rules summary on both sides of one', async () => {
     const one = mountPage(makeClient().client);
     await flushPromises();
-    await expandSection(one, 'Series Rules');
+    await expandSection(one, 'Series rules');
     expect(summaries(one)[3]).toBe('1 rule');
     one.unmount();
 
     const many = mountPage(makeClient({ rules: [ruleA, { ...ruleA, id: 'rule-2' }] }).client);
     await flushPromises();
-    await expandSection(many, 'Series Rules');
+    await expandSection(many, 'Series rules');
     expect(summaries(many)[3]).toBe('2 rules');
     many.unmount();
   });
@@ -1338,7 +1338,7 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
     const w = mountPage(client);
     await flushPromises();
     const success = vi.spyOn(useToastStore(), 'success');
-    await findBtn(w, 'Scan for Tuners')!.trigger('click');
+    await findBtn(w, 'Scan for tuners')!.trigger('click');
     await flushPromises();
     expect(success).toHaveBeenCalledWith('Scan complete. Found 1 tuner.');
     w.unmount();
@@ -1350,9 +1350,9 @@ describe('LiveTvPage — count pluralisation (S134)', () => {
     await flushPromises();
     await expandSection(w, 'Guide / EPG');
     const success = vi.spyOn(useToastStore(), 'success');
-    await findBtn(w, 'Refresh Guide')!.trigger('click');
+    await findBtn(w, 'Refresh guide')!.trigger('click');
     await flushPromises();
-    expect(success).toHaveBeenCalledWith('Guide refreshed. 7 programmes imported.');
+    expect(success).toHaveBeenCalledWith('Guide refreshed. 7 programs imported.');
     w.unmount();
   });
 });
@@ -1459,18 +1459,18 @@ describe('LiveTvPage — channels error surfacing (admin-047)', () => {
     w.unmount();
   });
 
-  it('shows the same retryable error in the Add Rule modal and keeps its save-block honest', async () => {
+  it('shows the same retryable error in the Add rule modal and keeps its save-block honest', async () => {
     const { client, post } = makeClient({ failChannels: true, rules: [] });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     const panel = modalPanel();
     expect(panel.textContent).toContain('channel boom');
     expect(findBtnIn(w, panel, 'Retry')).toBeTruthy();
     await setField(panel.querySelector<HTMLInputElement>('input[type="text"]')!, 'Sport%');
-    await findBtnIn(w, modalPanel(), 'Add Rule')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Add rule')!.trigger('click');
     await flushPromises();
     expect(post).not.toHaveBeenCalledWith(
       '/api/v1/admin/livetv/series-rules',
@@ -1498,13 +1498,13 @@ describe('LiveTvPage — channels error surfacing (admin-047)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Series Rules');
+    await expandSection(w, 'Series rules');
     expect(channelCalls).toBe(1);
     const toasts = useToastStore();
     expect(
       toasts.toasts.some((t) => t.tone === 'error' && t.message === 'channel boom'),
     ).toBe(true);
-    await findBtn(w, 'Add Rule')!.trigger('click');
+    await findBtn(w, 'Add rule')!.trigger('click');
     await flushPromises();
     expect(channelCalls).toBe(2);
     expect(modalPanel().textContent).not.toContain('channel boom');

@@ -179,7 +179,7 @@ onMounted(() => {
     <!-- Recent Activity -->
     <section class="hub-dash__card" aria-labelledby="hub-act-heading">
       <header class="hub-dash__card-head">
-        <h2 id="hub-act-heading" class="hub-dash__card-title">Recent Activity</h2>
+        <h2 id="hub-act-heading" class="hub-dash__card-title">Recent activity</h2>
       </header>
       <div v-if="loadingActivity" class="hub-dash__skel"><Skeleton variant="text" :lines="5" /></div>
       <EmptyState

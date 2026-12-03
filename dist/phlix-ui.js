@@ -2013,133 +2013,133 @@ var Yo = /*#__PURE__*/ m(/* @__PURE__ */ z({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-Bg99uvDR.js")
+	component: () => import("./DashboardPage-jGoZWjuL.js")
 }, us = {
 	name: "admin-users",
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-Co9c7d1i.js")
+	component: () => import("./UsersPage-MmXO3gSJ.js")
 }, ds = {
 	name: "admin-logs",
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-C1mHa2Sr.js")
+	component: () => import("./LogsPage-DiXvIZIO.js")
 }, fs = {
 	name: "admin-webhooks",
 	path: "webhooks",
 	label: "nav.webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-DnZ8_xil.js")
+	component: () => import("./WebhooksPage-8vhKr4FO.js")
 }, ps = {
 	name: "admin-services",
 	path: "services",
 	label: "nav.services",
 	icon: "star",
-	component: () => import("./ServicesPage-CWUqnYNY.js")
+	component: () => import("./ServicesPage-DdbR6ZtA.js")
 }, ms = {
 	name: "admin-integrations",
 	path: "integrations",
 	label: "nav.integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-DS8yehfT.js")
+	component: () => import("./IntegrationsPage-CBYZK_3L.js")
 }, hs = {
 	name: "admin-backup",
 	path: "backup",
 	label: "nav.backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-BANM_YJq.js")
+	component: () => import("./BackupPage-BC5BAs-E.js")
 }, gs = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-DfazyfsU.js")
+	component: () => import("./CastDevicesPage-VV8CIaZ4.js")
 }, _s = {
 	name: "admin-dlna",
 	path: "dlna",
 	label: "nav.dlnaServer",
 	icon: "monitor",
-	component: () => import("./DlnaServerPage-geCj-CLT.js")
+	component: () => import("./DlnaServerPage-IZhoKIm9.js")
 }, vs = {
 	name: "admin-remote-access",
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-C5zbPREk.js")
+	component: () => import("./RemoteAccessPage-D2tQT3gd.js")
 }, ys = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-BoiRlf88.js")
+	component: () => import("./LiveTvPage-uOhU2wIc.js")
 }, bs = {
 	name: "admin-collections",
 	path: "collections",
 	label: "nav.collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-J3u7GXJk.js")
+	component: () => import("./CollectionsPage-D4YG_PPN.js")
 }, xs = {
 	name: "admin-history",
 	path: "history",
 	label: "nav.watchHistory",
 	icon: "film",
-	component: () => import("./HistoryPage-B_w_8N61.js")
+	component: () => import("./HistoryPage-D1C3-cD_.js")
 }, Ss = {
 	name: "admin-syncplay",
 	path: "syncplay",
 	label: "nav.syncPlay",
 	icon: "play",
-	component: () => import("./SyncPlayPage-BaFnj12B.js")
+	component: () => import("./SyncPlayPage-DSl2_z5B.js")
 }, Cs = {
 	name: "admin-libraries",
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-DfGxsZV0.js")
+	component: () => import("./LibrariesPage-ggKWzhwS.js")
 }, ws = {
 	name: "admin-duplicates",
 	path: "duplicates",
 	label: "nav.duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-DpwI6vXc.js")
+	component: () => import("./DuplicatesPage-B-fm6hER.js")
 }, Ts = {
 	name: "admin-plugins",
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-ByV6KFpM.js")
+	component: () => import("./PluginsPage-BitTkmMM.js")
 }, Es = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-BEBTOgrb.js")
+	component: () => import("./TasksPage-CQbAKuh7.js")
 }, Ds = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "nav.transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-B2GE5zug.js")
+	component: () => import("./TranscodingSettingsPage-Bo4gXQu8.js")
 }, Os = {
 	name: "admin-settings",
 	path: "settings",
 	label: "nav.settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-CJnbzEn4.js")
+	component: () => import("./SettingsPage-BuD3Mx-E.js")
 }, ks = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-B0vgMtAX.js")
+	component: () => import("./HubDashboardPage-DDPoGjL0.js")
 }, As = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-BS_QL-XW.js").then((e) => e.t)
+	component: () => import("./MetricsPage-BsCB9mRZ.js").then((e) => e.t)
 }, js = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
@@ -2151,7 +2151,7 @@ var Yo = /*#__PURE__*/ m(/* @__PURE__ */ z({
 	path: "requests",
 	label: "nav.requestQueue",
 	icon: "list",
-	component: () => import("./RequestsPage-BtZTX-J0.js")
+	component: () => import("./RequestsPage-Bd-LjB_h.js")
 }, Ns = [
 	ls,
 	As,
@@ -2260,7 +2260,7 @@ function Us(e = "/app", t = Vs, n) {
 	}), [{
 		path: r,
 		meta: { requiresAdmin: !0 },
-		component: () => import("./AdminLayout-DJew73dr.js"),
+		component: () => import("./AdminLayout-Cne_FgSd.js"),
 		props: {
 			base: e,
 			pages: i

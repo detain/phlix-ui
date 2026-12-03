@@ -130,7 +130,7 @@ describe('admin help — content shape', () => {
     }
   });
 
-  it('documents why Cast Devices has no links', () => {
+  it('documents why Cast devices has no links', () => {
     // An empty `links` array is a deliberate outcome, not an oversight: there is
     // no user-facing casting doc, and the developer discovery page documents a
     // Roku service string that cannot work. Asserted so the intent survives.

@@ -374,7 +374,7 @@ onMounted(() => {
 <template>
   <section class="admin-cast" aria-labelledby="cast-heading">
     <header class="admin-cast__head">
-      <h1 id="cast-heading" class="admin-cast__title">Cast Devices</h1>
+      <h1 id="cast-heading" class="admin-cast__title">Cast devices</h1>
     </header>
 
     <PageHint :links="adminPageHelp.cast.links" :details="adminPageHelp.cast.details">
@@ -415,7 +415,7 @@ onMounted(() => {
       :aria-labelledby="`cast-tab-${activeTab}`"
       class="admin-cast__panel"
     >
-      <h2 class="admin-cast__subtitle">{{ activeLabel }} Devices</h2>
+      <h2 class="admin-cast__subtitle">{{ activeLabel }} devices</h2>
 
       <div v-if="currentLoading" class="admin-cast__grid" aria-busy="true">
         <Skeleton variant="rect" height="64px" />
@@ -461,7 +461,7 @@ onMounted(() => {
       </ul>
 
       <section v-if="selectedDeviceId" class="admin-cast__session" aria-labelledby="transport-heading">
-        <h2 id="transport-heading" class="admin-cast__subtitle">Playback Controls</h2>
+        <h2 id="transport-heading" class="admin-cast__subtitle">Playback controls</h2>
 
         <div v-if="loadingTransport" class="admin-cast__player" aria-live="polite">
           <p role="status" class="admin-cast__muted">Loading playback state.</p>

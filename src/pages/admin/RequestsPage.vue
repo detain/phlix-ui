@@ -253,7 +253,7 @@ onMounted(() => void loadRequests(activeTab.value));
 
 <template>
   <section class="requests" aria-labelledby="requests-heading">
-    <PageHint :links="adminPageHelp.requests.links" :details="adminPageHelp.requests.details" title="Request Queue">
+    <PageHint :links="adminPageHelp.requests.links" :details="adminPageHelp.requests.details" title="Request queue">
       Review and act on content requests from your users.
     </PageHint>
 

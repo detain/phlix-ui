@@ -157,7 +157,7 @@ async function load(): Promise<void> {
     status.value = null;
     requestFailure.value = isSuppressed(e)
       ? null
-      : errMessage(e, 'The update check could not be reached.');
+      : errMessage(e, 'Couldn’t reach the update check.');
   }
 }
 
@@ -170,7 +170,7 @@ async function copyCommand(): Promise<void> {
     await navigator.clipboard.writeText(command);
     announcement.value = 'Update command copied to clipboard.';
   } catch {
-    announcement.value = 'Could not copy the update command. Copy it manually instead.';
+    announcement.value = 'Couldn’t copy the update command — copy it manually instead.';
   }
 }
 

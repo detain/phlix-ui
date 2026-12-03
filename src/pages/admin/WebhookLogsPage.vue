@@ -218,7 +218,7 @@ onMounted(async () => {
 <template>
   <section class="admin-webhook-logs" aria-labelledby="webhook-logs-heading">
     <header class="admin-webhook-logs__head">
-      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook Delivery Logs</h1>
+      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook delivery logs</h1>
     </header>
 
     <PageHint>
@@ -288,7 +288,7 @@ onMounted(async () => {
       />
 
       <template v-else>
-        <table class="admin-webhook-logs__table" aria-label="Webhook Delivery Logs">
+        <table class="admin-webhook-logs__table" aria-label="Webhook delivery logs">
           <thead>
             <tr>
               <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--webhook">Webhook</th>

@@ -478,7 +478,7 @@ describe('Admin UsersPage — set admin + reset password', () => {
     await w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Demote alice')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/users/1/set-admin', { is_admin: false });
-    // bob is not admin → Set Admin sends is_admin:true.
+    // bob is not admin → Set admin sends is_admin:true.
     await w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Promote bob')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/users/2/set-admin', { is_admin: true });
@@ -488,7 +488,7 @@ describe('Admin UsersPage — set admin + reset password', () => {
   it('computes the row toggle target correctly for every is_admin wire shape', async () => {
     // The list flows through the real AdminUsersApi (normalizeBool), so a row that
     // arrives as `1`/`"1"`/`true` is an admin (label "Demote", target false) and a
-    // row that arrives as `0`/`"0"`/`false` is not (label "Set Admin", target true).
+    // row that arrives as `0`/`"0"`/`false` is not (label "Set admin", target true).
     // Pre-normalization this compared `0 | 1` against a boolean and mis-toggled.
     const adminNum = { ...userA, id: 11, username: 'an', is_admin: 1 as unknown as boolean };
     const adminStr = { ...userA, id: 12, username: 'as', is_admin: '1' as unknown as boolean };
@@ -947,7 +947,7 @@ describe('Admin UsersPage — reset password modal', () => {
     await findBtnIn(w, modalPanel(), 'Copy')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('Could not copy'))).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('Couldn’t copy'))).toBe(true);
     vi.unstubAllGlobals();
     w.unmount();
   });
@@ -1172,7 +1172,7 @@ describe('Admin UsersPage — profile mutation error & branch paths', () => {
     await findBtnIn(w, subform, 'Create')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('Maximum 5 profiles'))).toBe(true);
+    expect(toasts.toasts.some((t) => t.message.includes('A maximum of 5 profiles is allowed.'))).toBe(true);
     expect(post).not.toHaveBeenCalledWith('/api/v1/admin/users/1/profiles', expect.anything());
     w.unmount();
   });

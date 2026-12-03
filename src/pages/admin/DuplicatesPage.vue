@@ -32,6 +32,7 @@ import {
   type DuplicateMember,
 } from '../../api/admin/duplicates';
 import { useToastStore } from '../../stores/useToastStore';
+import { pluralCount } from '../../utils/plural';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
@@ -175,7 +176,7 @@ async function mergeGroup(group: DuplicateGroup): Promise<void> {
   merging.value = group.canonical_key;
   try {
     const { moved, deleted } = await duplicatesApi.mergeDuplicates(group.primary.id, ids);
-    toasts.success(`Merged: ${moved} moved, ${deleted} removed.`);
+    toasts.success(`Merged ${pluralCount(ids.length, 'duplicate', 'duplicates')}: ${moved} moved, ${deleted} removed.`);
     // Refresh so a cleaned group disappears from the list.
     await loadGroups();
   } catch (e) {

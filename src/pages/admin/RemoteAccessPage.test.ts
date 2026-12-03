@@ -42,7 +42,7 @@ function makeClient(over: Over = {}) {
     if (endpoint === '/api/v1/admin/remote/portforward/candidates') {
       return { candidates: over.candidates ?? [] };
     }
-    // S134: the Network Health section (and therefore the latency graph, which
+    // S134: the Network health section (and therefore the latency graph, which
     // carries a pluralised measurement count) had NO stub at all before this, so
     // the whole section was unreachable from this suite.
     if (endpoint === '/api/v1/health/relay') {
@@ -104,10 +104,10 @@ describe('Admin RemoteAccessPage — layout & loading', () => {
     await flushPromises();
     const text = w.text();
     expect(text).toContain('Remote Access');
-    expect(text).toContain('Hub Pairing');
+    expect(text).toContain('Hub pairing');
     expect(text).toContain('Subdomain');
-    expect(text).toContain('Relay Tunnel');
-    expect(text).toContain('Port Forward');
+    expect(text).toContain('Relay tunnel');
+    expect(text).toContain('Port forwarding');
     w.unmount();
   });
 
@@ -136,21 +136,21 @@ describe('Admin RemoteAccessPage — layout & loading', () => {
 });
 
 describe('Admin RemoteAccessPage — hub pairing', () => {
-  it('shows Not paired with an Initiate Pairing button', async () => {
+  it('shows Not paired with an Initiate pairing button', async () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
     expect(w.text()).toContain('Not paired');
-    expect(findBtn(w, 'Initiate Pairing')).toBeTruthy();
+    expect(findBtn(w, 'Initiate pairing')).toBeTruthy();
     w.unmount();
   });
 
-  it('shows paired status with Send Heartbeat and Unenroll', async () => {
+  it('shows paired status with Send heartbeat and Unenroll', async () => {
     const { client } = makeClient({ hub: { paired: true, serverId: 'srv-123', hubUrl: 'https://h', enrolledAt: '2024-01-15T10:00:00Z' } });
     const w = mountPage(client);
     await flushPromises();
     expect(w.text()).toContain('Paired (srv-123)');
-    expect(findBtn(w, 'Send Heartbeat')).toBeTruthy();
+    expect(findBtn(w, 'Send heartbeat')).toBeTruthy();
     expect(findBtn(w, 'Unenroll')).toBeTruthy();
     w.unmount();
   });
@@ -191,7 +191,7 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
     await w.findComponent(EmptyState).find('button').trigger('click');
     await flushPromises();
     expect(w.findComponent(EmptyState).exists()).toBe(false);
-    expect(findBtn(w, 'Initiate Pairing')).toBeTruthy();
+    expect(findBtn(w, 'Initiate pairing')).toBeTruthy();
     w.unmount();
   });
 
@@ -199,7 +199,7 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
     const { client, post } = makeClient({ hub: { paired: true, serverId: 'srv-1' } });
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await findBtn(w, 'Send heartbeat')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/hub/heartbeat');
     const toasts = useToastStore();
@@ -212,7 +212,7 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
     post.mockRejectedValueOnce(new Error('hb boom'));
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await findBtn(w, 'Send heartbeat')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'hb boom')).toBe(true);
@@ -245,7 +245,7 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
 
 describe('Admin RemoteAccessPage — pairing modal', () => {
   async function openModal(w: VueWrapper) {
-    await findBtn(w, 'Initiate Pairing')!.trigger('click');
+    await findBtn(w, 'Initiate pairing')!.trigger('click');
     await flushPromises();
   }
 
@@ -254,7 +254,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     const w = mountPage(client);
     await flushPromises();
     await openModal(w);
-    // The footer Initiate Pairing button is disabled while URL empty; call the
+    // The footer Initiate pairing button is disabled while URL empty; call the
     // form-submit path which guards on the empty URL.
     await modalPanel().querySelector('form')!.dispatchEvent(new Event('submit'));
     await flushPromises();
@@ -280,7 +280,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     urlInput.value = 'https://hub.example.com';
     urlInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/hub/pair', {
       hubUrl: 'https://hub.example.com',
@@ -288,7 +288,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     });
     expect(modalPanel().textContent).toContain('CODE123');
     // Poll → complete.
-    await findBtnIn(w, modalPanel(), 'Poll for Completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/hub/poll', {
       claimId: 'id-456',
@@ -318,9 +318,9 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     const urlInput = modalPanel().querySelector<HTMLInputElement>('.admin-remote__input')!;
     urlInput.value = 'https://h'; urlInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Poll for Completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'Claim is still pending.')).toBe(true);
@@ -336,7 +336,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     const urlInput = modalPanel().querySelector<HTMLInputElement>('.admin-remote__input')!;
     urlInput.value = 'https://h'; urlInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'pair boom')).toBe(true);
@@ -356,9 +356,9 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     const urlInput = modalPanel().querySelector<HTMLInputElement>('.admin-remote__input')!;
     urlInput.value = 'https://h'; urlInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Poll for Completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'poll boom')).toBe(true);
@@ -386,7 +386,7 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     await flushPromises();
     await expandSection(w, 'Subdomain');
     expect(document.body.textContent).toContain('myserver.hub.example.com');
-    expect(findBtn(w, 'Release Subdomain')).toBeTruthy();
+    expect(findBtn(w, 'Release subdomain')).toBeTruthy();
     w.unmount();
   });
 
@@ -395,7 +395,7 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Subdomain');
-    await findBtn(w, 'Claim Subdomain')!.trigger('click');
+    await findBtn(w, 'Claim subdomain')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/subdomain/claim');
     expect(get.mock.calls.filter((c) => c[0] === '/api/v1/admin/remote/subdomain/status').length).toBeGreaterThan(1);
@@ -407,7 +407,7 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Subdomain');
-    await findBtn(w, 'Release Subdomain')!.trigger('click');
+    await findBtn(w, 'Release subdomain')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/subdomain/release');
     w.unmount();
@@ -419,7 +419,7 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Subdomain');
-    await findBtn(w, 'Claim Subdomain')!.trigger('click');
+    await findBtn(w, 'Claim subdomain')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'claim boom')).toBe(true);
@@ -432,7 +432,7 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Subdomain');
-    await findBtn(w, 'Release Subdomain')!.trigger('click');
+    await findBtn(w, 'Release subdomain')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'release boom')).toBe(true);
@@ -447,7 +447,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     const body = w.find('#remote-relay-body').text();
     // Real state fields the server now persists, not a fake success flag.
     expect(body).toContain('Connected');
@@ -482,7 +482,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'relay boom')).toBe(true);
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     // Summary reflects the unable-to-load state honestly.
     expect(w.text()).toContain('Unable to load');
     // In-body EmptyState + Retry.
@@ -506,7 +506,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     const body = w.find('#remote-relay-body').text();
     expect(body).toContain('Disconnected');
     expect(body).toContain('Last error');
@@ -522,7 +522,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     expect(w.text()).toContain('Disabled');
     expect(findBtn(w, 'Enable')).toBeTruthy();
     expect(findBtn(w, 'Disable')).toBeFalsy();
@@ -536,7 +536,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     expect(w.text()).toContain('Not paired');
     w.unmount();
   });
@@ -554,7 +554,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Enable')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/relay/enable');
@@ -584,7 +584,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Enable')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -607,7 +607,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Disable')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/relay/disable');
@@ -634,7 +634,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Ping')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/relay/ping');
@@ -659,7 +659,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Ping')!.trigger('click');
     await flushPromises();
     const body = w.find('#remote-relay-body').text();
@@ -688,7 +688,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     );
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Ping')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/relay/ping');
@@ -710,7 +710,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     post.mockRejectedValueOnce(new Error('relay enable boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Enable')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -725,7 +725,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     post.mockRejectedValueOnce(new Error('relay disable boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Disable')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -740,7 +740,7 @@ describe('Admin RemoteAccessPage — relay tunnel (S39 honest reframe)', () => {
     post.mockRejectedValueOnce(new Error('ping boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Ping')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -757,9 +757,9 @@ describe('Admin RemoteAccessPage — port forward', () => {
     });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     expect(document.body.textContent).toContain('upnp');
-    expect(document.body.textContent).toContain('Hostname Candidates');
+    expect(document.body.textContent).toContain('Hostname candidates');
     expect(document.body.textContent).toContain('http://192.168.1.100:32400');
     expect(findBtn(w, 'Disable')).toBeTruthy();
     w.unmount();
@@ -769,7 +769,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     expect(w.text()).toContain('Disabled');
     expect(findBtn(w, 'Enable')).toBeTruthy();
     w.unmount();
@@ -779,7 +779,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     const { client, post, get } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     await findBtn(w, 'Enable')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/portforward/enable');
@@ -791,7 +791,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     const { client, post } = makeClient({ portforward: { enabled: true } });
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     await findBtn(w, 'Disable')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/portforward/disable');
@@ -803,7 +803,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     post.mockRejectedValueOnce(new Error('pf enable boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     await findBtn(w, 'Enable')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -816,7 +816,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     post.mockRejectedValueOnce(new Error('pf disable boom'));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     await findBtn(w, 'Disable')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
@@ -836,7 +836,7 @@ describe('Admin RemoteAccessPage — port forward', () => {
     const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Port Forward');
+    await expandSection(w, 'Port forwarding');
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'pf boom')).toBe(true);
     expect(document.body.textContent).toContain('pf boom');
@@ -861,7 +861,7 @@ describe('Admin RemoteAccessPage — section expand/collapse', () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Hub Pairing');
+    await expandSection(w, 'Hub pairing');
     expect(w.find('#remote-hub-body').exists()).toBe(false);
     w.unmount();
   });
@@ -873,7 +873,7 @@ describe('Admin RemoteAccessPage — section expand/collapse', () => {
  * plural helper.
  *
  * This was the LAST unpinned migrated site: `getHealthSnapshot` was never stubbed
- * anywhere in this 839-line file, so the entire Network Health section — heading,
+ * anywhere in this 839-line file, so the entire Network health section — heading,
  * graph, legend and all — was unreachable from the suite, and swapping the plural
  * helper's arguments left everything green. The site is another instance of the
  * shape the plan's four-form inventory could not see: a hard-coded `measurements`
@@ -881,7 +881,7 @@ describe('Admin RemoteAccessPage — section expand/collapse', () => {
  */
 describe('RemoteAccessPage — latency-graph pluralisation (S134)', () => {
   async function openHealth(w: VueWrapper): Promise<void> {
-    await expandSection(w, 'Network Health');
+    await expandSection(w, 'Network health');
     await flushPromises();
   }
 
@@ -945,7 +945,7 @@ describe('RemoteAccessPage — latency-graph pluralisation (S134)', () => {
  */
 describe('RemoteAccessPage — latency history dedupe on measuredAt (S251)', () => {
   async function openHealth(w: VueWrapper): Promise<void> {
-    await expandSection(w, 'Network Health');
+    await expandSection(w, 'Network health');
     await flushPromises();
   }
 
@@ -1035,7 +1035,7 @@ describe('RemoteAccessPage — stale network reading (S251)', () => {
   const STALE_REASON = 'Hub heartbeat state is stale — the phlix-hub-heartbeat worker is not running';
 
   async function openHealth(w: VueWrapper): Promise<void> {
-    await expandSection(w, 'Network Health');
+    await expandSection(w, 'Network health');
     await flushPromises();
   }
 
@@ -1148,16 +1148,16 @@ describe('RemoteAccessPage — stale network reading (S251)', () => {
     w2.unmount();
   });
 
-  it('renders the relay-status state-file freshness in the Relay Tunnel section', async () => {
+  it('renders the relay-status state-file freshness in the Relay tunnel section', async () => {
     const w = mountPage(makeClient({ relay: { connected: true, active: true, stale: true } }).client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     expect(w.find('.admin-remote__freshness--relay-status').text()).toBe('Stale');
     w.unmount();
 
     const w2 = mountPage(makeClient({ relay: { connected: true, active: true, stale: false } }).client);
     await flushPromises();
-    await expandSection(w2, 'Relay Tunnel');
+    await expandSection(w2, 'Relay tunnel');
     expect(w2.find('.admin-remote__freshness--relay-status').text()).toBe('Live');
     w2.unmount();
   });
@@ -1181,14 +1181,14 @@ describe('RemoteAccessPage — stale network reading (S251)', () => {
  * ⚠ Substring hazard checked before asserting (the `"Enabled"` inside
  * `"Disabled"` trap this very file was bitten by): the first test pins that
  * "Not measured yet" and a numeric `"<n>ms"` are not substrings of one another.
- * Note `relayLatencyLabel` in the Relay Tunnel section renders the SAME words —
+ * Note `relayLatencyLabel` in the Relay tunnel section renders the SAME words —
  * every assertion here therefore targets a specific element, never `w.text()`.
  */
 describe('RemoteAccessPage — never-measured latency (S257)', () => {
   const NOT_MEASURED = 'Not measured yet';
 
   async function openHealth(w: VueWrapper): Promise<void> {
-    await expandSection(w, 'Network Health');
+    await expandSection(w, 'Network health');
     await flushPromises();
   }
 
@@ -1281,7 +1281,7 @@ describe('RemoteAccessPage — never-measured latency (S257)', () => {
     await openHealth(nulled);
     const nulledSummary = nulled
       .findAll('.admin-remote__section-header')
-      .find((h) => h.text().includes('Network Health'))!
+      .find((h) => h.text().includes('Network health'))!
       .find('.admin-remote__section-summary');
     expect(nulledSummary.text()).toBe('offline');
 
@@ -1294,7 +1294,7 @@ describe('RemoteAccessPage — never-measured latency (S257)', () => {
     await openHealth(measured);
     const measuredSummary = measured
       .findAll('.admin-remote__section-header')
-      .find((h) => h.text().includes('Network Health'))!
+      .find((h) => h.text().includes('Network health'))!
       .find('.admin-remote__section-summary');
     // The control: the parenthesised number IS rendered when there is one, so
     // its absence above is a real difference and not a broken selector.
@@ -1310,15 +1310,15 @@ describe('RemoteAccessPage — never-measured latency (S257)', () => {
  * mapper silently discarded: `relay.lastConnectError`, `relay.lastConnectErrorAt`
  * and `hub.lastLatencyMs`.
  *
- * Until now the Network Health panel could report the tunnel as Disconnected and
- * had no way to say WHY, while the Relay Tunnel section a few hundred pixels
+ * Until now the Network health panel could report the tunnel as Disconnected and
+ * had no way to say WHY, while the Relay tunnel section a few hundred pixels
  * above (fed by `/relay/status`) could. Each assertion has an OMITTED-payload
  * control beside it: an assertion that passes whether or not the field is
  * surfaced is worth nothing.
  */
 describe('RemoteAccessPage — surfaced relay-error fields (S257)', () => {
   async function openHealth(w: VueWrapper): Promise<void> {
-    await expandSection(w, 'Network Health');
+    await expandSection(w, 'Network health');
     await flushPromises();
   }
 
@@ -1405,7 +1405,7 @@ describe('RemoteAccessPage — surfaced relay-error fields (S257)', () => {
  */
 describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409 parse (phlix-ui-admin-022, phlix-ui-admin-038)', () => {
   async function openPairModal(w: VueWrapper): Promise<void> {
-    await findBtn(w, 'Initiate Pairing')!.trigger('click');
+    await findBtn(w, 'Initiate pairing')!.trigger('click');
     await flushPromises();
   }
 
@@ -1420,7 +1420,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     urlInput.value = 'https://hub.example.com';
     urlInput.dispatchEvent(new Event('input'));
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Initiate Pairing')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
     return w;
   }
@@ -1433,7 +1433,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     post.mockRejectedValueOnce(new ApiError('Relay not connected.', 409, body));
     const w = mountPage(client);
     await flushPromises();
-    await expandSection(w, 'Relay Tunnel');
+    await expandSection(w, 'Relay tunnel');
     await findBtn(w, 'Ping')!.trigger('click');
     await flushPromises();
     return w;
@@ -1453,7 +1453,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     post.mockResolvedValueOnce({ success: false, message: 'Y' });
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await findBtn(w, 'Send heartbeat')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.tone === 'error' && t.message === 'Y')).toBe(true);
@@ -1475,7 +1475,7 @@ describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409
     post.mockResolvedValueOnce({ success: false, message: '' });
     const w = mountPage(client);
     await flushPromises();
-    await findBtn(w, 'Send Heartbeat')!.trigger('click');
+    await findBtn(w, 'Send heartbeat')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     // Honest default: the request completed (transport errors take the catch

@@ -583,7 +583,7 @@ const requestOptions = computed(() => ({
   <section class="metrics" aria-labelledby="metrics-heading">
     <header class="metrics__head">
       <div class="metrics__title-row">
-        <h1 id="metrics-heading" class="metrics__title">Server Traffic</h1>
+        <h1 id="metrics-heading" class="metrics__title">Server traffic</h1>
         <Badge tone="neutral" title="Admin metrics endpoints have no server_id scoping — these numbers always describe the backend instance you are connected to.">This server</Badge>
         <NetworkHealthIndicator />
       </div>
@@ -609,7 +609,7 @@ const requestOptions = computed(() => ({
     <PageHint :links="adminPageHelp.metrics.links" :details="adminPageHelp.metrics.details">
       Real-time server traffic graphs. <strong>Bandwidth</strong> shows in/out throughput,
       <strong>Latency</strong> shows response-time percentiles, and
-      <strong>Request Rate</strong> shows requests vs. errors over time. Data refreshes
+      <strong>Request rate</strong> shows requests vs. errors over time. Data refreshes
       automatically — snapshot every 5s, history every 15s. Every figure describes
       <strong>this server</strong>: the admin metrics endpoints report per backend instance and
       accept no server selector.
@@ -683,7 +683,7 @@ const requestOptions = computed(() => ({
       <!-- Request + error rate -->
       <section class="metrics__card" aria-labelledby="req-heading">
         <header class="metrics__card-head">
-          <h2 id="req-heading" class="metrics__card-title">Request Rate</h2>
+          <h2 id="req-heading" class="metrics__card-title">Request rate</h2>
           <Badge tone="neutral">req</Badge>
         </header>
         <div v-if="loadingHistory" class="metrics__skel"><Skeleton variant="text" :lines="4" /></div>
@@ -714,7 +714,7 @@ const requestOptions = computed(() => ({
       <!-- Live Connections -->
       <section class="metrics__card metrics__card--full" aria-labelledby="conn-heading">
         <header class="metrics__card-head">
-          <h2 id="conn-heading" class="metrics__card-title">Live Connections</h2>
+          <h2 id="conn-heading" class="metrics__card-title">Live connections</h2>
           <Badge v-if="connections.length > 0" tone="accent" :label="`${connections.length} active`">
             {{ connections.length }}
           </Badge>
@@ -781,7 +781,7 @@ const requestOptions = computed(() => ({
       <!-- Slow Routes -->
       <section class="metrics__card metrics__card--full" aria-labelledby="routes-heading">
         <header class="metrics__card-head">
-          <h2 id="routes-heading" class="metrics__card-title">Top Routes by Latency</h2>
+          <h2 id="routes-heading" class="metrics__card-title">Top routes by latency</h2>
         </header>
         <div v-if="loadingRoutes" class="metrics__skel"><Skeleton variant="text" :lines="4" /></div>
         <EmptyState

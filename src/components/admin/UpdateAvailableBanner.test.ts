@@ -235,7 +235,7 @@ describe('UpdateAvailableBanner — the copy-to-clipboard command comes from the
     await flushPromises();
 
     expect(w.find('.update-banner__announcement').text()).toBe(
-      'Could not copy the update command. Copy it manually instead.',
+      'Couldn’t copy the update command — copy it manually instead.',
     );
   });
 

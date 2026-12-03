@@ -420,7 +420,7 @@ onMounted(loadCollections);
           </Button>
         </form>
 
-        <EmptyState v-if="items.length === 0" icon="image" title="No items in this collection." />
+        <EmptyState v-if="items.length === 0" icon="image" title="No items in this collection" />
         <div v-else class="admin__table-wrap">
           <table class="admin-collections__table" aria-label="Collection items">
             <thead>

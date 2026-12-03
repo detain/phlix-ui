@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 
@@ -40,6 +40,29 @@ function isSentenceCase(text: string): boolean {
 // exception, but there is none today.
 const SENTENCE_CASE_EXCEPTIONS = new Set<string>([]);
 
+// UI-S23 (admin-025): the admin/ subtree was invisible to this gate — it
+// scanned only top-level readdirSync *Page.vue. Its headings now ride the
+// same predicate, with the two brand spellings the sweep could not sentence-
+// case: 'SyncPlay' is named in the messages.ts law itself ("except
+// initialisms (MCP, HLS, DLNA, SyncPlay)"), and 'TRaSH-Guides' is the
+// third-party project's own name inside 'Arr sync (TRaSH-Guides)'.
+const ADMIN_SENTENCE_CASE_EXCEPTIONS = new Set<string>([
+  'SyncPlay', // law-listed brand (messages.ts header)
+  'Arr sync (TRaSH-Guides)', // upstream project name, IntegrationsPage h2
+]);
+
+/** Recursively collect .vue files under dir (admin subtree is one level deep
+ *  today; the walk keeps nested future pages visible). */
+function vueFilesUnder(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...vueFilesUnder(p));
+    else if (entry.name.endsWith('.vue')) out.push(p);
+  }
+  return out;
+}
+
 describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
   it('every static page h1 is sentence case', () => {
     const offenders: string[] = [];
@@ -51,6 +74,23 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
       }
     }
     expect(offenders, 'Title-Case h1s: ' + offenders.join(', ')).toEqual([]);
+  });
+
+  it('every static admin heading (h1-h4) is sentence case (UI-S23 / admin-025)', () => {
+    // The sweep (admin-007) sentence-cased the admin subtree's headings — card
+    // titles, section titles and h3 health cards included, not just h1s, since
+    // admin pages build their typography from h2/h3. Dynamic headings
+    // ({{ … }}) stay out of the static scan like the top-level test.
+    const offenders: string[] = [];
+    for (const f of vueFilesUnder(join(PAGES, 'admin'))) {
+      const src = readFileSync(f, 'utf8');
+      for (const m of src.matchAll(/<h[1-4][^>]*>([^<>{}]+)<\/h[1-4]>/g)) {
+        const t = m[1].trim();
+        if (!isSentenceCase(t) && !ADMIN_SENTENCE_CASE_EXCEPTIONS.has(t))
+          offenders.push(`${basename(f)}: '${t}'`);
+      }
+    }
+    expect(offenders, 'Title-Case admin headings: ' + offenders.join(', ')).toEqual([]);
   });
 
   it('the predicate itself has teeth (mid-title capitals fail; initialisms pass)', () => {

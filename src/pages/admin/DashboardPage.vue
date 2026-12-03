@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
       <!-- Top Users -->
       <section class="admin-dash__card" aria-labelledby="tu-heading">
         <header class="admin-dash__card-head">
-          <h2 id="tu-heading" class="admin-dash__card-title">Top Users</h2>
+          <h2 id="tu-heading" class="admin-dash__card-title">Top users</h2>
         </header>
         <div v-if="loadingTopUsers" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
         <EmptyState v-else-if="topUsersError" icon="alert" title="Couldn’t load top users" :description="topUsersError">
@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
               <tr>
                 <th scope="col" class="admin-dash__rank">#</th>
                 <th scope="col">User</th>
-                <th scope="col">Watch Time</th>
+                <th scope="col">Watch time</th>
                 <th scope="col">Plays</th>
               </tr>
             </thead>
@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
       <!-- Top Media -->
       <section class="admin-dash__card" aria-labelledby="tm-heading">
         <header class="admin-dash__card-head">
-          <h2 id="tm-heading" class="admin-dash__card-title">Top Media</h2>
+          <h2 id="tm-heading" class="admin-dash__card-title">Top media</h2>
         </header>
         <div v-if="loadingTopMedia" class="admin-dash__skel"><Skeleton variant="text" :lines="4" /></div>
         <EmptyState v-else-if="topMediaError" icon="alert" title="Couldn’t load top media" :description="topMediaError">
@@ -594,7 +594,7 @@ onBeforeUnmount(() => {
       <!-- Recent Activity -->
       <section class="admin-dash__card admin-dash__card--full" aria-labelledby="act-heading">
         <header class="admin-dash__card-head">
-          <h2 id="act-heading" class="admin-dash__card-title">Recent Activity</h2>
+          <h2 id="act-heading" class="admin-dash__card-title">Recent activity</h2>
         </header>
         <div v-if="loadingActivity" class="admin-dash__skel"><Skeleton variant="text" :lines="5" /></div>
         <EmptyState v-else-if="activityError" icon="alert" title="Couldn’t load activity" :description="activityError">

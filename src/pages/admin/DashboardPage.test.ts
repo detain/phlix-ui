@@ -117,10 +117,10 @@ describe('Admin DashboardPage', () => {
 
     const text = w.text();
     expect(text).toContain('Now playing');
-    expect(text).toContain('Top Users');
-    expect(text).toContain('Top Media');
+    expect(text).toContain('Top users');
+    expect(text).toContain('Top media');
     expect(text).toContain('Storage');
-    expect(text).toContain('Recent Activity');
+    expect(text).toContain('Recent activity');
 
     // Now Playing renders a progress bar + the session user.
     expect(w.find('[role="progressbar"]').exists()).toBe(true);

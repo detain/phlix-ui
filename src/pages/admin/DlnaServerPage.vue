@@ -148,7 +148,7 @@ onMounted(loadStatus);
 <template>
   <section class="admin-dlna" aria-labelledby="dlna-heading">
     <header class="admin-dlna__head">
-      <h1 id="dlna-heading" class="admin-dlna__title">DLNA Server</h1>
+      <h1 id="dlna-heading" class="admin-dlna__title">DLNA server</h1>
     </header>
 
     <PageHint :links="adminPageHelp.dlna.links" :details="adminPageHelp.dlna.details">
@@ -196,7 +196,7 @@ onMounted(loadStatus);
 
         <dl v-if="isRunning && status !== null" class="admin-dlna__details">
           <template v-if="status.friendlyName">
-            <dt>Friendly Name</dt>
+            <dt>Friendly name</dt>
             <dd>{{ status.friendlyName }}</dd>
           </template>
           <template v-if="status.serverId">

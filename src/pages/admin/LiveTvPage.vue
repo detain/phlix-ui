@@ -258,7 +258,7 @@ async function handleRefreshGuide(): Promise<void> {
   refreshing.value = true;
   try {
     const count = await api.refreshGuide();
-    toasts.success(`Guide refreshed. ${pluralCount(count, 'programme', 'programmes')} imported.`);
+    toasts.success(`Guide refreshed. ${pluralCount(count, 'program', 'programs')} imported.`);
     await loadGuide(guideOffset.value);
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Guide refresh failed.', config?.locale));
@@ -269,8 +269,8 @@ async function handleRefreshGuide(): Promise<void> {
 
 const guideSummary = computed(() => {
   if (programsLoading.value) return 'Loading…';
-  if (programs.value.length === 0) return 'No programmes';
-  return pluralCount(programs.value.length, 'programme', 'programmes');
+  if (programs.value.length === 0) return 'No programs';
+  return pluralCount(programs.value.length, 'program', 'programs');
 });
 
 // ── Recordings section ─────────────────────────────────────────────────────────
@@ -571,11 +571,11 @@ onMounted(() => {
 
     <PageHint :links="adminPageHelp.livetv.links" :details="adminPageHelp.livetv.details">
       Set up over-the-air or IPTV channels and record them. In <strong>Tuners</strong>,
-      <strong>Scan for Tuners</strong> finds devices on your network, which you can then enable or
+      <strong>Scan for tuners</strong> finds devices on your network, which you can then enable or
       remove. The <strong>Guide</strong> shows what’s on — pick a day and
-      <strong>Refresh Guide</strong> to update listings. <strong>Recordings</strong> lists what’s
+      <strong>Refresh guide</strong> to update listings. <strong>Recordings</strong> lists what’s
       scheduled or captured (<strong>Schedule recording</strong> adds one manually), and
-      <strong>Series Rules</strong> stores a per-show rule — see below before relying on it.
+      <strong>Series rules</strong> stores a per-show rule — see below before relying on it.
     </PageHint>
 
     <!-- ── Section 1: Tuners ────────────────────────────────────────────── -->
@@ -607,7 +607,7 @@ onMounted(() => {
             :loading="scanning"
             @click="handleScanTuners"
           >
-            Scan for Tuners
+            Scan for tuners
           </Button>
         </div>
 
@@ -626,7 +626,7 @@ onMounted(() => {
           v-else-if="tuners.length === 0"
           icon="tv"
           title="No tuners found"
-          description="Scan for Tuners to discover HDHomeRun devices on your network."
+          description="Scan for tuners to discover HDHomeRun devices on your network."
         />
         <div v-else class="admin-livetv__card-grid">
           <article v-for="tuner in tuners" :key="tuner.tuner_id" class="admin-livetv__card">
@@ -647,7 +647,7 @@ onMounted(() => {
                 <dd>{{ tuner.device_id }}</dd>
               </template>
               <template v-if="tuner.last_seen">
-                <dt>Last Seen</dt>
+                <dt>Last seen</dt>
                 <dd>{{ new Date(tuner.last_seen).toLocaleString() }}</dd>
               </template>
               <template v-if="tuner.status">
@@ -712,7 +712,7 @@ onMounted(() => {
             </button>
           </div>
           <Button variant="outline" size="sm" left-icon="rewind" :loading="refreshing" @click="handleRefreshGuide">
-            Refresh Guide
+            Refresh guide
           </Button>
         </div>
 
@@ -730,8 +730,8 @@ onMounted(() => {
         <EmptyState
           v-else-if="programs.length === 0"
           icon="calendar"
-          title="No programmes"
-          description="No programmes listed for this date. Try a different day or refresh the guide."
+          title="No programs"
+          description="No programs listed for this date. Try a different day or refresh the guide."
         />
         <div v-else class="admin-livetv__guide-grid">
           <div
@@ -884,7 +884,7 @@ onMounted(() => {
       >
         <span class="admin-livetv__section-title-row">
           <Icon name="list" class="admin-livetv__section-icon" />
-          <h2 id="livetv-rules-heading" class="admin-livetv__section-title">Series Rules</h2>
+          <h2 id="livetv-rules-heading" class="admin-livetv__section-title">Series rules</h2>
           <Icon
             :name="expanded.seriesRules ? 'chevron-up' : 'chevron-down'"
             class="admin-livetv__chevron"
@@ -895,7 +895,7 @@ onMounted(() => {
 
       <div v-if="expanded.seriesRules" id="livetv-rules-body" class="admin-livetv__section-body">
         <div class="admin-livetv__toolbar">
-          <Button variant="solid" size="sm" left-icon="plus" @click="openRuleModal">Add Rule</Button>
+          <Button variant="solid" size="sm" left-icon="plus" @click="openRuleModal">Add rule</Button>
         </div>
 
         <div v-if="rulesLoading" class="admin-livetv__skel"><Skeleton variant="text" :lines="3" /></div>
@@ -913,7 +913,7 @@ onMounted(() => {
           v-else-if="rules.length === 0"
           icon="list"
           title="No series rules"
-          description="Add a rule to automatically record programmes by title pattern."
+          description="Add a rule to automatically record programs by title pattern."
         />
         <div v-else class="admin-livetv__rule-list">
           <article v-for="rule in rules" :key="rule.id" class="admin-livetv__rule">
@@ -955,21 +955,21 @@ onMounted(() => {
         </label>
         <div class="admin-livetv__field-row">
           <label class="admin-livetv__field">
-            <span class="admin-livetv__label">Start Date</span>
+            <span class="admin-livetv__label">Start date</span>
             <input v-model="schedStartDate" type="date" class="admin-livetv__input" />
           </label>
           <label class="admin-livetv__field">
-            <span class="admin-livetv__label">Start Time</span>
+            <span class="admin-livetv__label">Start time</span>
             <input v-model="schedStartTime" type="time" class="admin-livetv__input" />
           </label>
         </div>
         <div class="admin-livetv__field-row">
           <label class="admin-livetv__field">
-            <span class="admin-livetv__label">End Date</span>
+            <span class="admin-livetv__label">End date</span>
             <input v-model="schedEndDate" type="date" class="admin-livetv__input" />
           </label>
           <label class="admin-livetv__field">
-            <span class="admin-livetv__label">End Time</span>
+            <span class="admin-livetv__label">End time</span>
             <input v-model="schedEndTime" type="time" class="admin-livetv__input" />
           </label>
         </div>
@@ -986,7 +986,7 @@ onMounted(() => {
     <Modal v-model="ruleOpen" title="Add series rule" @close="closeRuleModal">
       <form class="admin-livetv__form" @submit.prevent="submitRule">
         <label class="admin-livetv__field">
-          <span class="admin-livetv__label">Title Pattern</span>
+          <span class="admin-livetv__label">Title pattern</span>
           <input
             v-model="ruleTitlePattern"
             type="text"
@@ -994,7 +994,7 @@ onMounted(() => {
             placeholder="e.g. News% or The Simpsons"
           />
           <span class="admin-livetv__hint">
-            Use % as a wildcard, e.g. "News%" matches all programmes starting with News.
+            Use % as a wildcard, e.g. “News%” matches all programs starting with News.
           </span>
         </label>
         <label class="admin-livetv__field">
@@ -1018,13 +1018,13 @@ onMounted(() => {
           <span class="admin-livetv__hint">Higher priority recordings are scheduled first.</span>
         </label>
         <label class="admin-livetv__field">
-          <span class="admin-livetv__label">Keep Until</span>
+          <span class="admin-livetv__label">Keep until</span>
           <Select v-model="ruleKeepUntil" :options="KEEP_OPTIONS" label="Keep until" />
         </label>
       </form>
       <template #footer>
         <Button variant="ghost" size="sm" @click="closeRuleModal">Cancel</Button>
-        <Button variant="solid" size="sm" :loading="ruleSubmitting" @click="submitRule">Add Rule</Button>
+        <Button variant="solid" size="sm" :loading="ruleSubmitting" @click="submitRule">Add rule</Button>
       </template>
     </Modal>
 

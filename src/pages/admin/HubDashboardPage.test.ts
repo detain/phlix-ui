@@ -113,7 +113,7 @@ describe('HubDashboardPage', () => {
     const w = mountPage(client);
     await flushPromises();
     const text = w.text();
-    expect(text).toContain('Recent Activity');
+    expect(text).toContain('Recent activity');
     expect(text).toContain('server.enrolled');
     expect(text).toContain('alice');
     expect(text).toContain('media-box-1');

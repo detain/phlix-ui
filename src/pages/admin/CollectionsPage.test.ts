@@ -425,7 +425,7 @@ describe('Admin CollectionsPage — items modal', () => {
     const w = mountPage(client);
     await flushPromises();
     await openItems(w);
-    expect(document.body.textContent).toContain('No items in this collection.');
+    expect(document.body.textContent).toContain('No items in this collection');
     w.unmount();
   });
 

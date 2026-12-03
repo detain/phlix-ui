@@ -384,7 +384,7 @@ async function copyPassword(): Promise<void> {
     await navigator.clipboard.writeText(result.new_password);
     toasts.success('Password copied to clipboard.');
   } catch {
-    toasts.error('Could not copy to clipboard.');
+    toasts.error('Couldn’t copy to clipboard.');
   }
 }
 
@@ -488,7 +488,7 @@ async function submitProfileForm(): Promise<void> {
       toasts.success('Profile updated.');
     } else {
       if (atProfileLimit.value) {
-        toasts.error('Maximum 5 profiles allowed.');
+        toasts.error('A maximum of 5 profiles is allowed.');
         return;
       }
       const input: CreateProfileInput = { name: profileName.value, rating: profileRating.value };
@@ -770,8 +770,8 @@ onMounted(loadUsers);
       Manage everyone who can sign in. <strong>Add user</strong> creates an account;
       <strong>Edit</strong> changes a name, email, or password. <strong>Approve</strong> /
       <strong>Reject</strong> handle pending sign-up requests, and <strong>Disable</strong> /
-      <strong>Enable</strong> block or restore access. <strong>Set Admin</strong> /
-      <strong>Demote</strong> toggles admin rights, <strong>Reset Password</strong> issues a new
+      <strong>Enable</strong> block or restore access. <strong>Set admin</strong> /
+      <strong>Demote</strong> toggles admin rights, <strong>Reset password</strong> issues a new
       one, and <strong>Profiles</strong> manages a user’s watch profiles and their optional PINs.
     </PageHint>
 
@@ -920,7 +920,7 @@ onMounted(loadUsers);
                   :aria-label="`${user.is_admin ? 'Demote' : 'Promote'} ${user.username}`"
                   @click="handleSetAdmin(user, !user.is_admin)"
                 >
-                  {{ user.is_admin ? 'Demote' : 'Set Admin' }}
+                  {{ user.is_admin ? 'Demote' : 'Set admin' }}
                 </Button>
                 <Button
                   variant="ghost"
@@ -928,7 +928,7 @@ onMounted(loadUsers);
                   :aria-label="`Reset password for ${user.username}`"
                   @click="handleResetPassword(user)"
                 >
-                  Reset Password
+                  Reset password
                 </Button>
                 <Button
                   variant="ghost"
