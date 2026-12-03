@@ -1573,7 +1573,9 @@ describe('MusicLibraryPage', () => {
     it('mounts each pager as a SIBLING of the grid it controls, never inside it', async () => {
       // The structural half of the geometry change, which IS assertable in jsdom (the
       // 20px gap itself is not — the SFC's GEOMETRY RECORD comment owns the spacing
-      // arithmetic). `test:visual` is NO LONGER banned: its `visual` job went LIVE on
+      // arithmetic (its gate sentence predates the S-ui-once-05 promotion — the job is
+      // live; the arithmetic it records stands). `test:visual` is NO LONGER banned:
+      // its `visual` job went LIVE on
       // push/PR with S-ui-once-05, and the committed baselines under
       // e2e/__screenshots__/ cover gallery-, browse-, media-detail-, player-,
       // quality-menu-, auth-, settings- and shell-* per theme/project — none of them
