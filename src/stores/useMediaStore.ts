@@ -6,13 +6,14 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { MediaItem, MediaType } from '../types/media-item';
 import type { LibraryQueryParams } from '../types/library-query';
 import { ApiClient } from '../api/client';
 import { ApiError, errMessage } from '../api/errors';
 import { buildMediaQuery, buildMediaUrl } from '../api/media-query';
 import { useMessages } from '../composables/useMessages';
+import { useServerStore } from './useServerStore';
 import { useToastStore } from './useToastStore';
 
 export type SortField = 'name' | 'year' | 'rating' | 'date_added' | 'runtime' | 'genre' | 'artist';
@@ -91,6 +92,13 @@ export const useMediaStore = defineStore('media', () => {
     // useAuthStore/useUserItemDataStore adopted — honored inside an app
     // context, English DEFAULT_MESSAGES fallbacks outside one.
     const { t } = useMessages();
+
+    // Server selection scope (finding phlix-ui-shell-005): on the hub every
+    // request this store makes is served by the CURRENT paired server, so a
+    // server switch is a cache-invalidation event for everything holding the
+    // old server's rows/facets. The epoch is bumped by `useServerStore` itself;
+    // this store never writes it.
+    const serverStore = useServerStore();
 
     /** Lazily-constructed, long-lived ApiClient — reused across all fetch calls.
      *  When apiBase changes between calls we call setBaseUrl() instead of
@@ -192,7 +200,12 @@ export const useMediaStore = defineStore('media', () => {
         return buildMediaUrl(apiBase, params);
     }
     function cacheKey(params: LibraryQueryParams): string {
-        return buildMediaQuery(params);
+        // Server-scope the key (finding phlix-ui-shell-005): the identical query
+        // against two paired servers is two different datasets — without the
+        // scope, server B's first page was served from server A's cache. A NUL
+        // separator cannot occur in a server id (UUID) or in the URL-encoded
+        // query buildMediaQuery emits, so the composite is collision-free.
+        return `${serverStore.currentServerId ?? ''}\u0000${buildMediaQuery(params)}`;
     }
 
     // ---- cache + in-flight --------------------------------------------------
@@ -211,6 +224,28 @@ export const useMediaStore = defineStore('media', () => {
     // persistently-down backend shows the toast once (not once per scroll) yet a
     // later recovery re-arms it if it ever fails again.
     let rangeErrorNotified = false;
+
+    // Server switch (finding phlix-ui-shell-005): drop the displayed grid, facets
+    // and counters so no previous-server state survives to mislead the user, and
+    // bump the generation so in-flight random-access pages are discarded. We do
+    // NOT touch activeKey/activeController/inflight here: the page that triggered
+    // the switch issues its own reload, and aborting from the store could race
+    // that new request's key. Late old-scope payloads die at the superseded()
+    // scope guard plus the generation guard above.
+    watch(
+        () => serverStore.epoch,
+        () => {
+            items.value = [];
+            total.value = 0;
+            offset.value = 0;
+            loading.value = false;
+            error.value = null;
+            serverFacets.value = null;
+            cancelScheduled();
+            generation += 1;
+            rangeErrorNotified = false;
+        },
+    );
 
     function fresh(entry: CacheEntry | undefined): entry is CacheEntry {
         return !!entry && Date.now() - entry.ts < CACHE_TTL;
@@ -396,7 +431,12 @@ export const useMediaStore = defineStore('media', () => {
         // over while this append was in flight, or its rows would splice onto
         // the fresh result of the superseding query.
         const activeAtStart = activeKey;
-        const superseded = () => (append ? activeAtStart !== activeKey : key !== activeKey);
+        // Capture the server scope alongside the key: a switch mid-flight must drop
+        // even a still-active key's result — it belongs to the previous server.
+        const scopeAtStart = serverStore.currentServerId;
+        const superseded = () =>
+            (append ? activeAtStart !== activeKey : key !== activeKey) ||
+            scopeAtStart !== serverStore.currentServerId;
         try {
             const res = await networkFetch(apiBase, params, key, !append);
             // drop a superseded result even if its request resolved late un-aborted
@@ -447,7 +487,9 @@ export const useMediaStore = defineStore('media', () => {
     // ---- facets -------------------------------------------------------------
     /** Build the cache key for facets (scoped by libraryId when set). */
     function facetsCacheKey(libraryId: string | undefined): string {
-        return libraryId ?? '__all__';
+        // Server-scope facets too (finding phlix-ui-shell-005): the facet lists of
+        // two paired servers describe different catalogues.
+        return `${serverStore.currentServerId ?? ''}\u0000${libraryId ?? '__all__'}`;
     }
 
     /**

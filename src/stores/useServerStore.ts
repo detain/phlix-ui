@@ -60,6 +60,26 @@ export const useServerStore = defineStore('server', () => {
   const currentServerName = ref<string | null>(readStored(CURRENT_SERVER_NAME_KEY));
   const currentServerUrl = ref<string | null>(readStored(CURRENT_SERVER_URL_KEY));
 
+  /**
+   * Server-scope epoch — the S82 idiom of `useProfileStore`, mirroring every
+   * genuine change of server scope so downstream stores can drop state that
+   * belongs to the OLD server (finding phlix-ui-shell-005: media cache rows,
+   * facets, and the libraries/themes loaded-latches all persisted across a
+   * switch because nothing invalidated them).
+   *
+   * Implemented as a direct increment inside the two mutators rather than a
+   * watcher: `currentServerId` only changes through them, so one `!==` check
+   * per mutator is complete, the bump lands synchronously with the selection,
+   * and boot rehydration (a `ref` initializer below, before any watcher could
+   * attach) can never produce a false bump.
+   *
+   * Unlike `useProfileStore`'s epoch there is NO null exemption here: on the
+   * hub, null -> id IS a scope change — the media `apiBase` flips from the
+   * hub's own API to the server proxy (`mediaApiBaseFor` in
+   * `createPhlixApp.ts`) — so unscoped and per-server data are distinct.
+   */
+  const epoch = ref(0);
+
   const hasCurrent = computed(() => currentServerId.value !== null);
 
   /**
@@ -68,6 +88,7 @@ export const useServerStore = defineStore('server', () => {
    * when the server has no reachable URL).
    */
   function setCurrent(id: string, name?: string, url?: string): void {
+    if (id !== currentServerId.value) epoch.value += 1; // see `epoch` docblock
     currentServerId.value = id;
     currentServerName.value = name ?? null;
     currentServerUrl.value = url && url !== '' ? url : null;
@@ -78,6 +99,7 @@ export const useServerStore = defineStore('server', () => {
 
   /** Clear the selection (e.g. on logout or "back to all servers"). */
   function clear(): void {
+    if (currentServerId.value !== null) epoch.value += 1; // id -> null is a scope change
     currentServerId.value = null;
     currentServerName.value = null;
     currentServerUrl.value = null;
@@ -86,5 +108,5 @@ export const useServerStore = defineStore('server', () => {
     writeStored(CURRENT_SERVER_URL_KEY, null);
   }
 
-  return { currentServerId, currentServerName, currentServerUrl, hasCurrent, setCurrent, clear };
+  return { currentServerId, currentServerName, currentServerUrl, hasCurrent, epoch, setCurrent, clear };
 });

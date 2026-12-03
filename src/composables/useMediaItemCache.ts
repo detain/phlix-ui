@@ -7,6 +7,7 @@ import { watch, type WatchStopHandle } from 'vue';
 import { getActivePinia } from 'pinia';
 import type { MediaItem } from '../types/media-item';
 import { useProfileStore } from '../stores/useProfileStore';
+import { useServerStore } from '../stores/useServerStore';
 
 /**
  * Shared stale-while-revalidate (SWR) cache for single media items (UI-2.1, finding U-N2).
@@ -85,9 +86,23 @@ function bindProfileScope(): void {
 }
 
 /** Return the raw cache entry (fresh OR stale) for `id`, or `undefined` if absent. */
+/**
+ * Server-scope the key (finding phlix-ui-shell-005): the same lookup under two
+ * paired servers must not share entries. A NUL separator cannot occur in a
+ * server id (UUID) or a media id, so the composite is collision-free; with no
+ * active pinia (bare unit context) the scope is the '' bucket. A response that
+ * lands after a switch writes under the CURRENT scope rather than the request's
+ * own — bounded harm: media ids are per-server UUIDs, so the misplaced entry is
+ * simply never read back, and clearMediaItemCache() drops everything.
+ */
+function scopedKey(id: string): string {
+  const scope = getActivePinia() == null ? '' : (useServerStore().currentServerId ?? '');
+  return `${scope}\u0000${id}`;
+}
+
 export function getMediaItemCacheEntry(id: string): CachedMediaItem | undefined {
   bindProfileScope();
-  return mediaItemCache.get(id);
+  return mediaItemCache.get(scopedKey(id));
 }
 
 /** True when `entry` exists and is younger than the TTL relative to `now`. */
@@ -101,7 +116,7 @@ export function isMediaItemCacheFresh(
 /** Store/refresh `item` under `id`, stamping the cache time (`ts`). */
 export function cacheMediaItem(id: string, item: MediaItem, ts: number = Date.now()): void {
   bindProfileScope();
-  mediaItemCache.set(id, { item, ts });
+  mediaItemCache.set(scopedKey(id), { item, ts });
 }
 
 /**

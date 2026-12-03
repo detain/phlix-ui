@@ -118,3 +118,44 @@ describe('useServerStore', () => {
     expect(localStorage.getItem(CURRENT_SERVER_URL_KEY)).toBeNull();
   });
 });
+
+// ---- server-scope epoch (finding phlix-ui-shell-005, step S-ui-shell-06) ----
+
+describe('useServerStore — server-scope epoch', () => {
+  it('exposes an epoch counter that starts at zero on a fresh pinia', () => {
+    const store = useServerStore();
+    expect(store.epoch).toBe(0);
+  });
+
+  it('bumps the epoch whenever the current server changes', () => {
+    const store = useServerStore();
+    store.setCurrent('srv-a', 'A', 'https://a.test');
+    expect(store.epoch).toBe(1); // null -> id is a scope change (hub base -> proxy base)
+    store.setCurrent('srv-b', 'B', 'https://b.test');
+    expect(store.epoch).toBe(2);
+  });
+
+  it('does NOT bump when the same server is re-selected (rename/re-point only)', () => {
+    const store = useServerStore();
+    store.setCurrent('srv-a', 'A', 'https://a.test');
+    store.setCurrent('srv-a', 'A renamed', 'https://a2.test');
+    expect(store.epoch).toBe(1);
+  });
+
+  it('bumps on clear() from a selected server, never from an empty one', () => {
+    const store = useServerStore();
+    store.clear(); // idempotent clear from null — no scope change
+    expect(store.epoch).toBe(0);
+    store.setCurrent('srv-a', 'A', 'https://a.test');
+    store.clear();
+    expect(store.epoch).toBe(2);
+  });
+
+  it('adopts the persisted selection at boot without a false bump', () => {
+    localStorage.setItem(CURRENT_SERVER_ID_KEY, 'srv-boot');
+    localStorage.setItem(CURRENT_SERVER_NAME_KEY, 'Boot');
+    const store = useServerStore(); // rehydrated from localStorage in the ref initializers
+    expect(store.currentServerId).toBe('srv-boot');
+    expect(store.epoch).toBe(0);
+  });
+});

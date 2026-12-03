@@ -7,10 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useThemesStore } from './useThemesStore';
+import { useServerStore } from './useServerStore';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -195,5 +197,58 @@ describe('useThemesStore — localized failure copy (S-ui-shell-03)', () => {
 
   it('routes the load-failure fallback through t(\'settings.themeLoadFailed\')', () => {
     expect((source.match(/t\('settings\.themeLoadFailed'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---- server-scope invalidation (finding phlix-ui-shell-005, step S-ui-shell-06) ----
+
+describe('useThemesStore — server-scope invalidation', () => {
+  it('exposes a reset() seam that clears the catalogue + loaded latch', async () => {
+    const f = stubThemes();
+    const store = useThemesStore();
+    await store.load('https://media.example');
+    expect(store.loaded).toBe(true);
+
+    store.reset();
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
+
+    await store.load('https://media.example');
+    expect(f).toHaveBeenCalledTimes(2); // a post-reset load actually refetches
+  });
+
+  it('switching the current server resets the latch (catalogues differ per server)', async () => {
+    const f = stubThemes();
+    const server = useServerStore();
+    const store = useThemesStore();
+
+    server.setCurrent('srv-a', 'A');
+    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
+    await store.load('https://media.example');
+    expect(store.loaded).toBe(true);
+
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
+
+    await store.load('https://media.example');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an in-flight catalogue that resolves after a switch', async () => {
+    let resolveThemes: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((res) => (resolveThemes = res))));
+    const server = useServerStore();
+    const store = useThemesStore();
+
+    server.setCurrent('srv-a', 'A');
+    const p = store.load('https://media.example');
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    resolveThemes(jsonResponse({ themes: [MIDNIGHT, DUSK] }));
+    await p;
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
   });
 });

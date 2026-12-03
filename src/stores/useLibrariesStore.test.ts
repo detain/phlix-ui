@@ -7,10 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useLibrariesStore } from './useLibrariesStore';
+import { useServerStore } from './useServerStore';
 import { ApiError } from '../api/errors';
 import * as librariesApi from '../api/libraries';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
@@ -152,5 +154,60 @@ describe('useLibrariesStore — localized failure copy (S-ui-shell-03)', () => {
 
   it('routes the load-failure fallback through t(\'browse.loadLibrariesError\')', () => {
     expect((source.match(/t\('browse\.loadLibrariesError'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---- server-scope invalidation (finding phlix-ui-shell-005, step S-ui-shell-06) ----
+
+describe('useLibrariesStore — server-scope invalidation', () => {
+  it('exposes a reset() seam that clears the cache + loaded latch', async () => {
+    const f = vi.fn().mockResolvedValue(jsonResponse({ libraries: LIBS }));
+    vi.stubGlobal('fetch', f);
+    const store = useLibrariesStore();
+    await store.load('');
+    expect(store.loaded).toBe(true);
+
+    store.reset();
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
+
+    await store.load('');
+    expect(f).toHaveBeenCalledTimes(2); // a post-reset load actually refetches
+  });
+
+  it('switching the current server resets the latch (the new server must be fetched)', async () => {
+    const f = vi.fn().mockResolvedValue(jsonResponse({ libraries: LIBS }));
+    vi.stubGlobal('fetch', f);
+    const server = useServerStore();
+    const store = useLibrariesStore();
+
+    server.setCurrent('srv-a', 'A');
+    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
+    await store.load('');
+    expect(store.loaded).toBe(true);
+
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
+
+    await store.load('');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an in-flight payload that resolves after a switch', async () => {
+    let resolveLibs: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((res) => (resolveLibs = res))));
+    const server = useServerStore();
+    const store = useLibrariesStore();
+
+    server.setCurrent('srv-a', 'A');
+    const p = store.load('');
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    resolveLibs(jsonResponse({ libraries: LIBS }));
+    await p;
+    expect(store.loaded).toBe(false);
+    expect(store.items).toEqual([]);
   });
 });

@@ -6,10 +6,11 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { fetchLibraries, type LibrarySummary } from '../api/libraries';
 import { errMessage, ApiError } from '../api/errors';
 import { useMessages } from '../composables/useMessages';
+import { useServerStore } from './useServerStore';
 
 /**
  * useLibrariesStore — a tiny shared cache of the viewer's libraries (already
@@ -35,6 +36,14 @@ export const useLibrariesStore = defineStore('libraries', () => {
   const errorCode = ref<string | null>(null);
 
   let inflight: Promise<void> | null = null;
+  // Bumped whenever a load must be invalidated mid-flight (reset()); a payload
+  // whose token no longer matches is dropped instead of resurrecting state.
+  let loadSeq = 0;
+  // Server selection scope (finding phlix-ui-shell-005): the loaded latch and the
+  // listing belong to the CURRENT server — a hub's own libraries and a proxied
+  // server's list are different datasets. Read-only here; the epoch watcher below
+  // is the invalidation seam.
+  const serverStore = useServerStore();
 
   // Failure copy resolves through the same PhlixAppConfig.messages seam
   // useAuthStore/useUserItemDataStore adopted — honored inside an app
@@ -48,28 +57,57 @@ export const useLibrariesStore = defineStore('libraries', () => {
     loading.value = true;
     error.value = null;
     errorCode.value = null;
+    // Token guard: a reset() mid-flight (switch or explicit) bumps `loadSeq`, so
+    // a payload resolving after the supersede is dropped instead of applying.
+    const seq = ++loadSeq;
     inflight = (async () => {
       try {
-        items.value = await fetchLibraries(apiBase);
+        const next = await fetchLibraries(apiBase);
+        if (seq !== loadSeq) return;
+        items.value = next;
         loaded.value = true;
       } catch (e) {
+        if (seq !== loadSeq) return;
         error.value = errMessage(e, t('browse.loadLibrariesError'));
         errorCode.value =
           e instanceof ApiError && e.body && typeof e.body === 'object' && 'code' in e.body
             ? String((e.body as { code?: unknown }).code ?? '') || null
             : null;
       } finally {
-        loading.value = false;
-        inflight = null;
+        if (seq === loadSeq) {
+          loading.value = false;
+          inflight = null;
+        }
       }
     })();
     return inflight;
   }
+
+  /**
+   * Drop the cached listing and the loaded latch (finding phlix-ui-shell-005).
+   * Called on server switch via the epoch watcher below, and exported for pages
+   * that need an explicit reset; the next `load()` re-fetches. An in-flight
+   * response is discarded by the identity guard in `load()`.
+   */
+  function reset(): void {
+    loadSeq += 1; // invalidate any in-flight payload (token guard in load())
+    inflight = null;
+    loading.value = false;
+    items.value = [];
+    loaded.value = false;
+    error.value = null;
+    errorCode.value = null;
+  }
+
+  watch(
+    () => serverStore.epoch,
+    () => reset(),
+  );
 
   /** Look up a loaded library by id (e.g. to title the per-library page). */
   function byId(id: string): LibrarySummary | undefined {
     return items.value.find((l) => l.id === id);
   }
 
-  return { items, loading, loaded, error, errorCode, load, byId };
+  return { items, loading, loaded, error, errorCode, load, byId, reset };
 });

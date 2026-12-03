@@ -6,6 +6,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { setActivePinia, createPinia } from 'pinia';
+import { useServerStore } from '../stores/useServerStore';
 import {
     getMediaItemCacheEntry,
     isMediaItemCacheFresh,
@@ -180,5 +182,55 @@ describe('useMediaItemCache', () => {
 
             expect(entryAfter?.ts).toBe(ts);
         });
+    });
+});
+
+describe('useMediaItemCache — server-scope keys (finding phlix-ui-shell-005, step S-ui-shell-06)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setActivePinia(createPinia());
+        clearMediaItemCache();
+    });
+    afterEach(() => {
+        clearMediaItemCache();
+    });
+
+    it('caches under one server and MISSES under another (no cross-server bleed)', () => {
+        const server = useServerStore();
+        server.setCurrent('srv-a', 'A');
+        cacheMediaItem('m1', makeItem({ id: 'm1', name: 'Under A' }), 1000);
+        expect(getMediaItemCacheEntry('m1')?.item.name).toBe('Under A');
+
+        server.setCurrent('srv-b', 'B');
+        expect(getMediaItemCacheEntry('m1')).toBeUndefined();
+    });
+
+    it('scoped retention — returning to server A sees the A entry again', () => {
+        const server = useServerStore();
+        server.setCurrent('srv-a', 'A');
+        cacheMediaItem('m1', makeItem({ id: 'm1', name: 'Under A' }), 1000);
+        server.setCurrent('srv-b', 'B');
+        server.setCurrent('srv-a', 'A');
+        expect(getMediaItemCacheEntry('m1')?.item.name).toBe('Under A');
+    });
+
+    it('a write under the null server scope is invisible once a server is selected', () => {
+        cacheMediaItem('m1', makeItem({ id: 'm1', name: 'Under none' }), 1000);
+        const server = useServerStore();
+        server.setCurrent('srv-a', 'A');
+        expect(getMediaItemCacheEntry('m1')).toBeUndefined();
+    });
+
+    it('clearMediaItemCache clears across scopes', () => {
+        const server = useServerStore();
+        server.setCurrent('srv-a', 'A');
+        cacheMediaItem('m1', makeItem({ id: 'm1' }), 1000);
+        server.setCurrent('srv-b', 'B');
+        cacheMediaItem('m2', makeItem({ id: 'm2' }), 1000);
+        clearMediaItemCache();
+        server.setCurrent('srv-a', 'A');
+        expect(getMediaItemCacheEntry('m1')).toBeUndefined();
+        server.setCurrent('srv-b', 'B');
+        expect(getMediaItemCacheEntry('m2')).toBeUndefined();
     });
 });

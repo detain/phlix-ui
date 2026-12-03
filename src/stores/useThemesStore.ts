@@ -6,11 +6,12 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { fetchThemes } from '../api/themes';
 import { errMessage } from '../api/errors';
 import { useMessages } from '../composables/useMessages';
 import { activeThemeStyle, type ActiveThemeStyle, type ServerTheme } from '../composables/themeTokens';
+import { useServerStore } from './useServerStore';
 
 /**
  * useThemesStore (S86) — the server's theme catalogue, fetched once per session.
@@ -33,6 +34,12 @@ export const useThemesStore = defineStore('themes', () => {
   const error = ref<string | null>(null);
 
   let inflight: Promise<void> | null = null;
+  // Bumped whenever a load must be invalidated mid-flight (reset()); a payload
+  // whose token no longer matches is dropped instead of resurrecting state.
+  let loadSeq = 0;
+  // Server selection scope (finding phlix-ui-shell-005): each server serves its own
+  // theme catalogue; the loaded latch must not outlive a switch. Read-only here.
+  const serverStore = useServerStore();
 
   // Failure copy resolves through the same PhlixAppConfig.messages seam
   // useAuthStore/useUserItemDataStore adopted — honored inside an app
@@ -61,19 +68,46 @@ export const useThemesStore = defineStore('themes', () => {
 
     loading.value = true;
     error.value = null;
+    // Token guard: a reset() mid-flight (switch or explicit) bumps `loadSeq`, so
+    // a payload resolving after the supersede is dropped instead of applying.
+    const seq = ++loadSeq;
     inflight = (async () => {
       try {
-        items.value = await fetchThemes(apiBase);
+        const next = await fetchThemes(apiBase);
+        if (seq !== loadSeq) return;
+        items.value = next;
         loaded.value = true;
       } catch (e) {
+        if (seq !== loadSeq) return;
         error.value = errMessage(e, t('settings.themeLoadFailed'));
       } finally {
-        loading.value = false;
-        inflight = null;
+        if (seq === loadSeq) {
+          loading.value = false;
+          inflight = null;
+        }
       }
     })();
     return inflight;
   }
+
+  /**
+   * Drop the cached catalogue and the loaded latch (finding phlix-ui-shell-005);
+   * the next `load()` re-fetches against the current server. An in-flight response
+   * is discarded by the identity guard in `load()`.
+   */
+  function reset(): void {
+    loadSeq += 1; // invalidate any in-flight payload (token guard in load())
+    inflight = null;
+    loading.value = false;
+    items.value = [];
+    loaded.value = false;
+    error.value = null;
+  }
+
+  watch(
+    () => serverStore.epoch,
+    () => reset(),
+  );
 
   /**
    * The non-built-in themes, i.e. everything a theme PLUGIN contributed. These
@@ -95,5 +129,5 @@ export const useThemesStore = defineStore('themes', () => {
     return activeThemeStyle(id, items.value);
   }
 
-  return { items, loading, loaded, error, pluginThemes, load, byId, styleFor };
+  return { items, loading, loaded, error, pluginThemes, load, byId, styleFor, reset };
 });

@@ -7,10 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useMediaStore } from './useMediaStore';
+import { useServerStore } from './useServerStore';
 import { useToastStore } from './useToastStore';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { MediaItem } from '../types/media-item';
@@ -850,5 +852,129 @@ describe('useMediaStore — localized failure copy (S-ui-shell-03)', () => {
 
   it('routes the range-exhaustion toast through t(\'media.titlesLoadFailed\')', () => {
     expect((source.match(/t\('media\.titlesLoadFailed'\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---- server-scope invalidation (finding phlix-ui-shell-005, step S-ui-shell-06) ----
+
+describe('useMediaStore — server-scope invalidation', () => {
+  beforeEach(() => {
+    // the persisted selection must not leak between these cases (the server
+    // store rehydrates from localStorage when the fresh pinia creates it)
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  function perServerItems(prefixOnB: boolean) {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      const p = prefixOnB && String(url).includes('srv-b') ? 'b' : 'a';
+      return Promise.resolve(jsonResponse({ items: makeItems(p, 3), total: 30, limit: 24, offset: 0 }));
+    });
+  }
+
+  it('switching servers wipes the grid and cache-hits nothing from the old server', async () => {
+    perServerItems(true);
+    const server = useServerStore();
+    const s = useMediaStore();
+
+    server.setCurrent('srv-a', 'A');
+    await s.fetchMedia('/api/v1/servers/srv-a/proxy');
+    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    // server A's rows must not linger as server B's grid
+    expect(s.items).toEqual([]);
+    expect(s.total).toBe(0);
+
+    await s.fetchMedia('/api/v1/servers/srv-b/proxy');
+    // the switch must NOT serve A's cached page for B's identical query
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(s.items.map((i) => i.id)).toEqual(['b-0', 'b-1', 'b-2']);
+  });
+
+  it('scoped retention — switching back to A serves A from cache (no third call)', async () => {
+    perServerItems(true);
+    const server = useServerStore();
+    const s = useMediaStore();
+
+    server.setCurrent('srv-a', 'A');
+    await s.fetchMedia('/api/v1/servers/srv-a/proxy');
+    server.setCurrent('srv-b', 'B');
+    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
+    await s.fetchMedia('/api/v1/servers/srv-b/proxy');
+    server.setCurrent('srv-a', 'A');
+    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
+    await s.fetchMedia('/api/v1/servers/srv-a/proxy');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+  });
+
+  it('null -> server is a scope change: the unscoped page is not served under a server', async () => {
+    const server = useServerStore();
+    const s = useMediaStore();
+
+    await s.fetchMedia(''); // server-less (media-app) scope
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    server.setCurrent('srv-a', 'A');
+    await s.fetchMedia('');
+    // the hub just re-pointed at srv-a's proxy — the old unscoped rows are a
+    // different dataset and must not be replayed from cache
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an in-flight old-server result that resolves after a switch', async () => {
+    perServerItems(true);
+    let resolveA: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(
+      () => new Promise<Response>((res) => (resolveA = res)),
+    );
+    const server = useServerStore();
+    const s = useMediaStore();
+
+    server.setCurrent('srv-a', 'A');
+    const p = s.fetchMedia('/api/v1/servers/srv-a/proxy');
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    resolveA(jsonResponse({ items: makeItems('a', 3), total: 30, limit: 24, offset: 0 }));
+    await p;
+    // the late A payload must be dropped by the scope guard, not spliced in
+    expect(s.items).toEqual([]);
+    expect(s.total).toBe(0);
+  });
+
+  it('facets are server-scoped: wiped on switch, retained per server', async () => {
+    let facetCalls = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (isRoute(String(url), FACETS_PATH)) {
+        facetCalls += 1;
+        const g = String(url).includes('srv-b') ? 'B-genre' : 'A-genre';
+        return Promise.resolve(jsonResponse({ genres: [g] }));
+      }
+      return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 24, offset: 0 }));
+    });
+    const server = useServerStore();
+    const s = useMediaStore();
+
+    server.setCurrent('srv-a', 'A');
+    await s.loadFacets('/api/v1/servers/srv-a/proxy');
+    expect(s.serverFacets).toEqual({ genres: ['A-genre'] });
+    await s.loadFacets('/api/v1/servers/srv-a/proxy');
+    expect(facetCalls).toBe(1); // cached within scope
+
+    server.setCurrent('srv-b', 'B');
+    await nextTick();
+    expect(s.serverFacets).toBeNull(); // A's facets must not advertise under B
+
+    await s.loadFacets('/api/v1/servers/srv-b/proxy');
+    expect(s.serverFacets).toEqual({ genres: ['B-genre'] });
+
+    server.setCurrent('srv-a', 'A');
+    await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
+    await s.loadFacets('/api/v1/servers/srv-a/proxy');
+    expect(s.serverFacets).toEqual({ genres: ['A-genre'] }); // scoped retention
+    expect(facetCalls).toBe(2);
   });
 });
