@@ -507,8 +507,10 @@ downloads` form, mirrored by the inflected locales, with `ja` collapsing to one 
    typed `satisfies PhlixMessages` (the compiler lists every key you still owe).
 2. Author plurals with the segment count from the table above for the language's
    CLDR cardinal categories; keep every `{placeholder}` verbatim.
-3. Register it in `src/i18n/locales/index.ts` (`LOCALE_MESSAGES` + the
-   `PhlixLocaleCode` union + a named re-export) and in `src/index.ts`.
+3. Add its tag to the `PhlixLocaleCode` union and a `LOCALE_LOADERS`
+   entry in `src/i18n/locales/index.ts` — each loader is a dynamic
+   `import()` of the new module. The root barrel (`src/index.ts`) needs
+   no per-locale export: it re-exports only the loader seam.
 4. Add one row to `LOCALES` in `src/i18n/locales.test.ts`; if the language is
    Latin-script, add its diacriticals class to `LATIN_SPECS`, and set any
    brand/cognate values that legitimately equal English in `UNTRANSLATED_OK`.
