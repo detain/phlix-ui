@@ -33,14 +33,18 @@ export type HtmlDirection = 'ltr' | 'rtl';
 /**
  * The shipped UI tags — exactly `PhlixErrorLocale` (English plus the six
  * complete message bundles under `src/i18n/locales/`). Deliberately a
- * literal list, NOT derived from `LOCALE_MESSAGES`/`ERROR_MESSAGES`: both
- * registries inline the full catalogs (the errors unit is ~1,880 lines of
- * string data — phlix-ui-shell-024), and importing either would pull every
- * catalog into any graph that merely touches this composable — the package
- * declares no `sideEffects` field (phlix-ui-shell-023), so bundlers must
- * retain the data. The drift guard lives in `useMessages.test.ts`: it pins
- * this list against `Object.keys(LOCALE_MESSAGES)` ∪ 'en', so an eighth
- * locale cannot ship without this table being noticed.
+ * literal list, NOT derived from the locale registry or `ERROR_MESSAGES`:
+ * the locale barrel is now a DATA-FREE loader seam (phlix-ui-shell-009,
+ * S-ui-shell-25) so deriving from `Object.keys(LOCALE_LOADERS)` would be
+ * harmless — but the errors unit still inlines its full catalogs (~1,880
+ * lines of string data — phlix-ui-shell-024, the S-26 loader half pending),
+ * and importing it would pull every error catalog into any graph that
+ * merely touches this composable. The package declares a limited
+ * `sideEffects` list (styles only — phlix-ui-shell-023), which does not
+ * exempt plain data modules the seam would reference. The drift guard
+ * lives in `useMessages.test.ts`: it pins this list against
+ * `Object.keys(LOCALE_LOADERS)` ∪ 'en', so an eighth locale cannot ship
+ * without this table being noticed.
  */
 const SHIPPED_LOCALE_TAGS: readonly string[] = ['en', 'es', 'fr', 'de', 'it', 'pt_BR', 'ja'];
 

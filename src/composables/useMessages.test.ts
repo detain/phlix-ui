@@ -14,7 +14,7 @@ import type { PhlixAppConfig } from '../app/types';
 // phlix-ui-shell-020 additive imports (separate lines: zero '-' lines law).
 import { beforeEach, vi } from 'vitest';
 import { htmlDirectionFor, htmlLocaleFor, syncHtmlLocaleAttributes } from './useMessages';
-import { LOCALE_MESSAGES } from '../i18n/locales';
+import { LOCALE_LOADERS } from '../i18n/locales';
 import type { PhlixErrorLocale } from '../i18n/errors';
 
 // Renderless host so `useMessages()` runs inside a real component scope where
@@ -157,7 +157,7 @@ describe('useMessages — <html lang>/dir sync (phlix-ui-shell-020)', () => {
 
 describe('htmlLocaleFor / htmlDirectionFor — tag→DOM pair table (phlix-ui-shell-020)', () => {
   it('keeps the seam enumeration in lock-step with the shipped bundle registry', () => {
-    const bundleTags = Object.keys(LOCALE_MESSAGES).sort();
+    const bundleTags = Object.keys(LOCALE_LOADERS).sort();
     expect(bundleTags).toEqual(['de', 'es', 'fr', 'it', 'ja', 'pt_BR']);
     // Drift pin: every bundle tag PLUS English must resolve to itself (modulo
     // the underscore→hyphen law). An 8th bundle that forgets to register in

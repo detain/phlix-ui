@@ -25,7 +25,7 @@ import type { MediaItem } from '../types/media-item';
 import { isRoute, hasQuery } from '../test/route-match';
 import { ERROR_MESSAGES, ERROR_TITLES } from '../i18n/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
-import { LOCALE_MESSAGES } from '../i18n/locales';
+import { FR_MESSAGES } from '../i18n/locales/fr';
 
 /**
  * The exact search route `SearchPage.vue:70` requests.
@@ -441,10 +441,10 @@ describe('SearchPage — error classification (ui__webux M6)', () => {
   it('the error-card fallback follows the host message catalog (fr override)', async () => {
     const serverText = 'boom from the relay proxy';
     stubFetchErrorBody(503, { error: serverText, code: 'server.brand_new' });
-    const w = await mountAt({ query: { q: 'dune' }, config: { messages: LOCALE_MESSAGES.fr } });
+    const w = await mountAt({ query: { q: 'dune' }, config: { messages: FR_MESSAGES } });
     await flushPromises();
     const empty = w.findComponent(EmptyState);
-    expect(empty.props('description')).toBe(LOCALE_MESSAGES.fr.search.requestFailed);
+    expect(empty.props('description')).toBe(FR_MESSAGES.search.requestFailed);
     expect(w.text()).not.toContain('boom from the relay proxy');
     w.unmount();
   });

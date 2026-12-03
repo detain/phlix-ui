@@ -38,14 +38,12 @@ import {
 import type { MediaItem } from '../types/media-item';
 import type { LibrarySummary } from '../api/libraries';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
-import {
-  DE_MESSAGES,
-  ES_MESSAGES,
-  FR_MESSAGES,
-  IT_MESSAGES,
-  JA_MESSAGES,
-  PT_BR_MESSAGES,
-} from '../i18n/locales';
+import { ES_MESSAGES } from '../i18n/locales/es';
+import { FR_MESSAGES } from '../i18n/locales/fr';
+import { DE_MESSAGES } from '../i18n/locales/de';
+import { IT_MESSAGES } from '../i18n/locales/it';
+import { PT_BR_MESSAGES } from '../i18n/locales/pt_BR';
+import { JA_MESSAGES } from '../i18n/locales/ja';
 
 /**
  * The LIST shape `GET /api/v1/media` returns. `backdrop_url`/`backdrop_srcset` are

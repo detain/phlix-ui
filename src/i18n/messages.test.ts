@@ -14,15 +14,13 @@ import {
   type MessageKey,
   type PhlixMessagesConfig,
 } from './messages';
-import {
-  DE_MESSAGES,
-  ES_MESSAGES,
-  FR_MESSAGES,
-  IT_MESSAGES,
-  JA_MESSAGES,
-  PT_BR_MESSAGES,
-  type PhlixLocaleCode,
-} from './locales';
+import { ES_MESSAGES } from './locales/es';
+import { FR_MESSAGES } from './locales/fr';
+import { DE_MESSAGES } from './locales/de';
+import { IT_MESSAGES } from './locales/it';
+import { PT_BR_MESSAGES } from './locales/pt_BR';
+import { JA_MESSAGES } from './locales/ja';
+import { type PhlixLocaleCode } from './locales';
 
 describe('i18n message catalog (R6.5c)', () => {
   describe('DEFAULT_MESSAGES', () => {

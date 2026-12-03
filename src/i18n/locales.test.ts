@@ -50,14 +50,17 @@ import {
   type PhlixMessages,
   type PhlixMessagesConfig,
 } from './messages';
+import { ES_MESSAGES } from './locales/es';
+import { FR_MESSAGES } from './locales/fr';
+import { DE_MESSAGES } from './locales/de';
+import { IT_MESSAGES } from './locales/it';
+import { PT_BR_MESSAGES } from './locales/pt_BR';
+import { JA_MESSAGES } from './locales/ja';
 import {
-  DE_MESSAGES,
-  ES_MESSAGES,
-  FR_MESSAGES,
-  IT_MESSAGES,
-  JA_MESSAGES,
-  LOCALE_MESSAGES,
-  PT_BR_MESSAGES,
+  LOCALE_LOADERS,
+  LOCALE_CODES,
+  isPhlixLocaleCode,
+  loadLocaleMessages,
   type PhlixLocaleCode,
 } from './locales';
 import { ERROR_TITLES, GENERIC_ERROR_MESSAGE, ERROR_MESSAGES } from './errors';
@@ -424,18 +427,78 @@ for (const spec of LOCALES) {
   });
 }
 
-describe('locale registry', () => {
-  it('LOCALE_MESSAGES carries exactly the six shipped tags', () => {
-    expect(Object.keys(LOCALE_MESSAGES).sort()).toEqual(['de', 'es', 'fr', 'it', 'ja', 'pt_BR']);
+describe('locale registry (loader seam, phlix-ui-shell-009)', () => {
+  it('LOCALE_LOADERS carries exactly the six shipped tags', () => {
+    expect(Object.keys(LOCALE_LOADERS).sort()).toEqual([
+      'de',
+      'es',
+      'fr',
+      'it',
+      'ja',
+      'pt_BR',
+    ]);
   });
 
-  it('registry entries are the named exports themselves (no copies)', () => {
-    expect(LOCALE_MESSAGES.es).toBe(ES_MESSAGES);
-    expect(LOCALE_MESSAGES.fr).toBe(FR_MESSAGES);
-    expect(LOCALE_MESSAGES.de).toBe(DE_MESSAGES);
-    expect(LOCALE_MESSAGES.it).toBe(IT_MESSAGES);
-    expect(LOCALE_MESSAGES.pt_BR).toBe(PT_BR_MESSAGES);
-    expect(LOCALE_MESSAGES.ja).toBe(JA_MESSAGES);
+  it('LOCALE_CODES enumerates the same tag set', () => {
+    expect([...LOCALE_CODES].sort()).toEqual(
+      Object.keys(LOCALE_LOADERS).sort(),
+    );
+  });
+
+  it('every registry entry is a loader function', () => {
+    for (const code of LOCALE_CODES) {
+      expect(typeof LOCALE_LOADERS[code]).toBe('function');
+    }
+  });
+
+  it('loadLocaleMessages resolves to the bundle module itself (no copies)', async () => {
+    expect(await loadLocaleMessages('es')).toBe(ES_MESSAGES);
+    expect(await loadLocaleMessages('fr')).toBe(FR_MESSAGES);
+    expect(await loadLocaleMessages('de')).toBe(DE_MESSAGES);
+    expect(await loadLocaleMessages('it')).toBe(IT_MESSAGES);
+    expect(await loadLocaleMessages('pt_BR')).toBe(PT_BR_MESSAGES);
+    expect(await loadLocaleMessages('ja')).toBe(JA_MESSAGES);
+  });
+
+  it('repeat loads of one tag hand back the identical promise', () => {
+    // Memoisation is the loader-era form of the no-copies law: every
+    // caller shares one in-flight/settled load per tag.
+    expect(loadLocaleMessages('it')).toBe(loadLocaleMessages('it'));
+  });
+
+  it('unknown tags fail fast with a RangeError (no silent fallback)', () => {
+    expect(() => loadLocaleMessages('xx')).toThrow(RangeError);
+    expect(() => loadLocaleMessages('')).toThrow(RangeError);
+    expect(() => loadLocaleMessages('EN')).toThrow(RangeError);
+  });
+
+  it('isPhlixLocaleCode accepts only registered own tags', () => {
+    expect(isPhlixLocaleCode('de')).toBe(true);
+    expect(isPhlixLocaleCode('pt_BR')).toBe(true);
+    expect(isPhlixLocaleCode('xx')).toBe(false);
+    expect(isPhlixLocaleCode('toString')).toBe(false);
+    expect(isPhlixLocaleCode('constructor')).toBe(false);
+  });
+
+  it('the barrel and root index ship no static catalog graph', () => {
+    // Static-graph census (the finding's teeth): the six catalogs must
+    // leave the entry graph. Rel is a VARIABLE — Vite only rewrites
+    // `new URL('<literal>', import.meta.url)` and would turn the path
+    // into a bundled URL constant, hiding real drift from this test.
+    const barrelRel = './locales/index.ts';
+    const barrel = readFileSync(new URL(barrelRel, import.meta.url), 'utf8');
+    expect(
+      /import\s*(?:type\s*)?\{[^}]*\}\s*from\s*'\.\/(?:es|fr|de|it|pt_BR|ja)'/.test(
+        barrel,
+      ),
+    ).toBe(false);
+    const dynamicLoads =
+      barrel.match(/import\('\.\/(?:es|fr|de|it|pt_BR|ja)'\)/g) ?? [];
+    expect(dynamicLoads).toHaveLength(6);
+    const rootRel = '../index.ts';
+    const root = readFileSync(new URL(rootRel, import.meta.url), 'utf8');
+    expect(/\b(?:ES|FR|DE|IT|PT_BR|JA)_MESSAGES\b/.test(root)).toBe(false);
+    expect(/\bLOCALE_MESSAGES\b/.test(root)).toBe(false);
   });
 });
 

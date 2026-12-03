@@ -17,6 +17,7 @@ import Select from '../components/ui/Select.vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { formatTime } from '../components/player/format-time';
 import type { PhlixAppConfig } from '../app/types';
+import { loadLocaleMessages } from './locales';
 
 /**
  * End-to-end seam check (R6.5c): proves a consumer `PhlixAppConfig.messages`
@@ -162,5 +163,21 @@ describe('i18n adoption (S-ui-player-054)', () => {
   it('TranscodePreparing: a consumer override reaches the progressbar accessible name', () => {
     const w = mountWith(TranscodePreparing, {}, { messages: { player: { transcodePreparingHeading: 'Dein Stream wird vorbereitet…' } } });
     expect(w.find('[role="progressbar"]').attributes('aria-label')).toBe('Dein Stream wird vorbereitet…');
+  });
+});
+
+// ---- loader seam boots a real locale end-to-end (S-ui-shell-25) --------------
+
+describe('i18n adoption (S-ui-shell-25 loader boot)', () => {
+  it('loadLocaleMessages-produced bundle reaches rendered chrome', async () => {
+    // The acceptance observation: a host that only knows the tag fetches
+    // the bundle through the loader seam and a single active locale still
+    // renders — no static registry, same object the deep module exports.
+    const de = await loadLocaleMessages('de');
+    const w = mountWith(Spinner, {}, { messages: de });
+    expect(w.find('.phlix-spinner').attributes('aria-label')).toBe(
+      de.common.loading,
+    );
+    expect(de.common.loading).toBe('Wird geladen');
   });
 });

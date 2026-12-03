@@ -669,23 +669,24 @@ export type {
   Translate,
 } from './i18n/messages';
 
-// Locale bundles (i18n build-out): COMPLETE translations of DEFAULT_MESSAGES for
-// es/fr/de/it/pt_BR/ja, each typed `satisfies PhlixMessages` (missing/extra keys
-// are compile errors) and validated by `src/i18n/locales.test.ts` (key-set
-// identity, placeholder parity, CLDR plural-segment law). Pass one whole as
-// `PhlixAppConfig.messages` — the config-time seam is unchanged:
-//   createPhlixApp({ ..., messages: JA_MESSAGES })
-// `LOCALE_MESSAGES` is the tag→bundle registry for dynamic selection.
+// Locale bundles (i18n build-out, phlix-ui-shell-009 loader seam): COMPLETE
+// translations of DEFAULT_MESSAGES for es/fr/de/it/pt_BR/ja live in their own
+// modules and are NO LONGER re-exported statically from this barrel — the six
+// catalogs leave the entry graph, each becoming its own dynamic chunk. Hosts
+// load one by tag and pass it as `PhlixAppConfig.messages` unchanged:
+//   const messages = await loadLocaleMessages('ja')
+//   createPhlixApp({ ..., messages })
+// BREAKING (S-ui-shell-25): the former static per-locale exports and the
+// tag→bundle data registry are removed from the root barrel; deep file
+// imports (e.g. '@phlix/ui/dist/i18n/locales/ja.js') were never stable API —
+// consumers pinning them should move to the loader seam at the next tag.
 export {
-  ES_MESSAGES,
-  FR_MESSAGES,
-  DE_MESSAGES,
-  IT_MESSAGES,
-  PT_BR_MESSAGES,
-  JA_MESSAGES,
-  LOCALE_MESSAGES,
+  LOCALE_LOADERS,
+  LOCALE_CODES,
+  isPhlixLocaleCode,
+  loadLocaleMessages,
 } from './i18n/locales';
-export type { PhlixLocaleCode } from './i18n/locales';
+export type { PhlixLocaleCode, LocaleLoader } from './i18n/locales';
 
 // Error-code catalog (UI W4, error-code doctrine): wire codes from the
 // `@phlix/contracts` registry localize client-side through these complete

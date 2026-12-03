@@ -461,19 +461,26 @@ The package ships **complete** translations of the whole English catalog for six
 locales: `es`, `fr`, `de`, `it`, `pt_BR`, `ja`. Each is a `satisfies PhlixMessages`
 object (same 41 groups, same key set), so the compiler rejects any missing or extra
 key against `DEFAULT_MESSAGES`. They ride the existing config-time seam unchanged —
-a bundle is just a full `PhlixMessages` passed as `PhlixAppConfig.messages`:
+a bundle is just a full `PhlixMessages` passed as `PhlixAppConfig.messages`. The
+bundles live behind a loader seam (phlix-ui-shell-009): none of the six catalogs
+sit in the static entry graph; `loadLocaleMessages(tag)` pulls exactly one chunk
+and memoises it:
 
 ```ts
-import { createPhlixApp, JA_MESSAGES, LOCALE_MESSAGES } from '@phlix/ui';
+import { createPhlixApp, loadLocaleMessages } from '@phlix/ui';
 
-createPhlixApp({ /* … */ messages: JA_MESSAGES });           // one locale
-createPhlixApp({ /* … */ messages: LOCALE_MESSAGES[locale] }); // dynamic
+const messages = await loadLocaleMessages('ja');
+createPhlixApp({ /* … */ messages });                        // one locale
+createPhlixApp({ /* … */ messages: await loadLocaleMessages(locale) }); // dynamic
 ```
 
 | Export | Purpose |
 | --- | --- |
-| `ES_MESSAGES` / `FR_MESSAGES` / `DE_MESSAGES` / `IT_MESSAGES` / `PT_BR_MESSAGES` / `JA_MESSAGES` | Full per-locale catalogs. |
-| `LOCALE_MESSAGES` | `Record<PhlixLocaleCode, PhlixMessages>` tag→bundle registry. |
+| `loadLocaleMessages(code)` | Load one catalog by tag; memoised promise, identical repeats share one bundle; unknown tag throws `RangeError` synchronously. |
+| `LOCALE_LOADERS` | `Record<PhlixLocaleCode, LocaleLoader>` tag→loader registry (each loader is its own dynamic chunk). |
+| `LOCALE_CODES` | `readonly PhlixLocaleCode[]` — the tags the package ships. |
+| `isPhlixLocaleCode(tag)` | Runtime narrowing for a locale tag string. |
+| `LocaleLoader` | `() => Promise<PhlixMessages>` — the loader signature. |
 | `PhlixLocaleCode` | `'es' \| 'fr' \| 'de' \| 'it' \| 'pt_BR' \| 'ja'`. |
 
 **Plural-segment rules.** The catalog authors plurals in the pipe form; the
