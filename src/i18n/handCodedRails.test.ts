@@ -57,3 +57,143 @@ describe('CU-093 — rails and grid empty state ride the catalog', () => {
     );
   });
 });
+
+/**
+ * phlix-ui-pages-021 (S-ui-pages-39): the named-pages raw-string tripwire.
+ *
+ * catalogRouting.test.ts only bites when an inline literal EXACTLY equals a
+ * multi-word catalog value, and its SCOPED_FILES list never covered the search
+ * or MCP-token surfaces — so those pages drifted into hand-coded English while
+ * everything around them was swept. From this step both named pages are
+ * catalog-bound, and this gate keeps them that way: any quoted multi-word
+ * English literal (or static <h1> text) in a named page must either already
+ * render through t() or sit in the frozen allow-list below with a written
+ * reason. New inline copy fails the suite — the exception is a line here,
+ * never a silent hole.
+ *
+ * Deliberate scope honesty (mirrors the catalogRouting header): single-word
+ * literals are excluded (route names, tones, CSS and prop tokens — same noise
+ * class the F3 gate skips); bare-template markup slots (the PageHint slot and
+ * the reveal-dialog <code> paragraph on McpTokensPage) carry HTML inside the
+ * sentence and are NOT caught by this quoted-literal class — they are named
+ * follow-on rows in the plan ledger, not accidents.
+ */
+const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue'];
+
+/** {file, value, reason} exceptions — each must earn its place. */
+const PAGES_ALLOW_LIST: Array<{ file: string; value: string; reason: string }> = [
+  {
+    file: 'McpTokensPage.vue',
+    value: 'MCP tokens',
+    reason:
+      "static <h1> pinned verbatim by pageTitles.test.ts (copywriter m9 'one surface, one name' law); routing the heading itself through t() is the separate M13 option-A decision the RecommendationsPage/WatchHistoryPage catalogRouting entries record — the page-title catalog key (mcpTokens.title) feeds the route meta/nav rail here, not the heading",
+  },
+];
+
+/** Strip comments (HTML + JS block + whole-line //) so prose ABOUT a sentence
+ *  never trips the gate that forbids COPYING one. */
+function stripPageComments(src: string): string {
+  return src
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+/** Quoted string literals (single/double/backtick-without-interpolation) —
+ *  the same capture classes as catalogRouting.test.ts (F3). */
+function pageStringLiterals(src: string): string[] {
+  const found: string[] = [];
+  for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)+)'|"((?:[^"\\\n]|\\.)+)"|`([^`$\n]+)`/g)) {
+    const lit = m[1] ?? m[2] ?? m[3];
+    if (lit && !lit.includes('${')) found.push(lit);
+  }
+  return found;
+}
+
+/** Static <h1> heading text (the same capture class as pageTitles.test.ts). */
+function pageH1Texts(src: string): string[] {
+  return [...src.matchAll(/<h1[^>]*>([^<>{}]+)<\/h1>/g)].map((m) => m[1].trim());
+}
+
+describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)', () => {
+  for (const file of NAMED_PAGES) {
+    it(`${file} keeps inline English to the frozen allow-list`, () => {
+      let src = stripPageComments(readFileSync(join(here, '../pages', file), 'utf8'));
+      // Directive-bound attributes (v-*, @…, :…) are expressions, not copy:
+      // v-for='token in tokens' is structure, and prose INSIDE a binding
+      // (`:title="error?.title ?? '…'"`) still has to render through t() —
+      // which the positive call-site pins below enforce key-by-key. STATIC
+      // title="…"/placeholder="…" prose stays in scope (desired catch).
+      src = src.replace(/(?:v-[\w.-]+|@[\w.-]+|:[\w.-]+)="[^"]*"/g, '');
+      const allowed = new Set(PAGES_ALLOW_LIST.filter((a) => a.file === file).map((a) => a.value));
+      // English-prose heuristic: a candidate is a quoted multi-word string
+      // WITHOUT code punctuation — quoted attribute EXPRESSIONS
+      // (`:disabled="tokens.length === 0"`) and CSS values ('(pointer: fine)')
+      // are structural, not copy. Punctuation still allowed inside prose
+      // (., ’ — ?); ? is kept on purpose so 'Revoke this token?'-class titles
+      // are caught. The filter is a heuristic, like the F3 gate it mirrors.
+      const CODEISH = /[=!<>|;(){}[\]/\\]/;
+      const offenders = [...pageStringLiterals(src), ...pageH1Texts(src)].filter(
+        (lit) => /\s/.test(lit) && /[A-Za-z]{2}/.test(lit) && !CODEISH.test(lit) && !allowed.has(lit),
+      );
+      expect([...new Set(offenders)], `${file}: inline English (route it through t() or allow-list it with a reason): ${JSON.stringify([...new Set(offenders)], null, 1)}`).toEqual([]);
+    });
+  }
+
+  it('the cured call-sites are still there (re-literalising reddens the count)', () => {
+    const search = readFileSync(join(here, '../pages/SearchPage.vue'), 'utf8');
+    for (const key of [
+      'search.title', 'search.inputPlaceholder', 'search.submit', 'search.searching',
+      'search.failedTitle', 'search.emptyTitle', 'search.emptyDescription',
+      'search.noResultsTitle', 'search.noResultsDescription', 'browse.removeConfirm',
+      'library.markedWatched', 'library.markedUnwatched', 'library.metadataUpdated',
+      'library.posterUpdated', 'library.itemRemoved', 'library.itemRemoveFailed',
+      'common.retry', 'itemActions.remove',
+    ]) {
+      expect(search, `SearchPage lost t('${key}')`).toContain(`t('${key}'`);
+    }
+    const mcp = readFileSync(join(here, '../pages/McpTokensPage.vue'), 'utf8');
+    for (const key of [
+      'mcpTokens.newToken', 'mcpTokens.neverUsed', 'sessions.lastUsed',
+      'mcpTokens.statusRevoked', 'mcpTokens.statusExpired', 'mcpTokens.statusActive',
+      'mcpTokens.unnamed', 'mcpTokens.loadErrorTitle', 'mcpTokens.emptyTitle',
+      'mcpTokens.created', 'mcpTokens.expires', 'mcpTokens.scopesOf',
+      'mcpTokens.revokeConfirmBody', 'confirm.cancel',
+    ]) {
+      expect(mcp, `McpTokensPage lost t('${key}')`).toContain(`t('${key}'`);
+    }
+    expect(mcp.split("t('confirm.cancel')").length - 1).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the catalog copy equals the strings the surfaces used to hardcode', () => {
+    // Translation anchors: the cure must not silently RE-word what renders.
+    const s = DEFAULT_MESSAGES.search;
+    expect(s.title).toBe('Search');
+    expect(s.inputPlaceholder).toBe('Search movies, shows, music, books...');
+    expect(s.submit).toBe('Search');
+    expect(s.searching).toBe('Searching\u2026');
+    expect(s.failedTitle).toBe('Search failed');
+    expect(s.emptyTitle).toBe('Search your library');
+    expect(s.emptyDescription).toBe('Enter a query above to find movies, shows, music, books, and more.');
+    expect(s.noResultsTitle).toBe('No results for \u201c{query}\u201d');
+    expect(s.noResultsDescription).toBe('Try a different spelling or fewer words.');
+    const m = DEFAULT_MESSAGES.mcpTokens;
+    expect(m.subtitle).toBe('Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.');
+    expect(m.newToken).toBe('New Token');
+    expect(m.loadErrorTitle).toBe('Couldn\u2019t load MCP tokens');
+    expect(m.emptyTitle).toBe('No MCP tokens');
+    expect(m.neverUsed).toBe('Never used');
+    expect(m.statusRevoked).toBe('Revoked');
+    expect(m.statusExpired).toBe('Expired');
+    expect(m.statusActive).toBe('Active');
+    expect(m.created).toBe('Created {date}');
+    expect(m.expires).toBe('Expires {date}');
+    expect(m.scopeRequiredToast).toBe('Select at least one scope.');
+    expect(m.copied).toBe('Token copied to clipboard.');
+    expect(m.revealTitle).toBe('Copy your token now');
+    expect(m.revokeConfirmTitle).toBe('Revoke this token?');
+    expect(m.revokeConfirmBody).toBe('\u201c{name}\u201d stops working immediately and every MCP client using it loses access. This cannot be undone.');
+    expect(m.revokeToken).toBe('Revoke token');
+    expect(m.unnamed).toBe('Unnamed token');
+  });
+});

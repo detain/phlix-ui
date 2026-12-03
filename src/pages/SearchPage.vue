@@ -315,7 +315,7 @@ function onMatch(item: MediaItem): void {
 }
 function onMatchApplied(updated: MediaItem): void {
   items.value = items.value.map((i) => (i.id === updated.id ? updated : i));
-  toasts.success(`Updated metadata for “${updated.name}”.`);
+  toasts.success(t('library.metadataUpdated', { name: updated.name }));
 }
 
 // CU-089 (ui__enduser #1): the results grid bound ONLY the admin metadata pair
@@ -383,9 +383,9 @@ function onWatchlist(item: MediaItem): void {
 }
 function onMarkWatched(item: MediaItem): void {
   if (userItemData.isWatched(item.id)) {
-    toasts.success(`Marked “${item.name}” as watched.`);
+    toasts.success(t('library.markedWatched', { name: item.name }));
   } else {
-    toasts.info(`Marked “${item.name}” as unwatched.`);
+    toasts.info(t('library.markedUnwatched', { name: item.name }));
   }
 }
 
@@ -397,7 +397,7 @@ function onChoosePoster(item: MediaItem): void {
 }
 function onPosterApplied(updated: MediaItem): void {
   items.value = items.value.map((i) => (i.id === updated.id ? updated : i));
-  toasts.success(`Updated poster for “${updated.name}”.`);
+  toasts.success(t('library.posterUpdated', { name: updated.name }));
 }
 
 /** R13-05-shape: the item pending removal — non-null arms the shared ConfirmDialog. */
@@ -413,12 +413,12 @@ async function confirmRemove(): Promise<void> {
     const client = new ApiClient({ baseUrl: apiBase.value });
     await client.deleteMediaItem(item.id);
     items.value = items.value.filter((i) => i.id !== item.id);
-    toasts.success(`Removed “${item.name}”.`);
+    toasts.success(t('library.itemRemoved', { name: item.name }));
   } catch (e) {
-    toasts.error(`Failed to remove “${item.name}”.`, {
+    toasts.error(t('library.itemRemoveFailed', { name: item.name }), {
       // Wire-error law: catalog copy for registered codes, generic line for
       // raw server text, own message for typed client errors.
-      message: wireErrorLine(e, 'Unknown error', config?.locale),
+      message: wireErrorLine(e, t('library.unknownError'), config?.locale),
     });
   }
 }
@@ -427,7 +427,7 @@ async function confirmRemove(): Promise<void> {
 <template>
     <div ref="rootRef" class="search-page">
         <header class="search-header">
-            <h1 class="search-title">Search</h1>
+            <h1 class="search-title">{{ t('search.title') }}</h1>
             <form
                 class="search-form"
                 @submit.prevent="scheduleSearch"
@@ -439,7 +439,7 @@ async function confirmRemove(): Promise<void> {
                     name="q"
                     dir="auto"
                     :aria-label="t('search.inputLabel')"
-                    placeholder="Search movies, shows, music, books..."
+                    :placeholder="t('search.inputPlaceholder')"
                     class="search-input"
                     autocomplete="off"
                     :autofocus="keyboardHost"
@@ -447,25 +447,25 @@ async function confirmRemove(): Promise<void> {
                     @keydown="onSearchKeydown"
                 >
                 <Button type="submit" variant="solid">
-                    Search
+                    {{ t('search.submit') }}
                 </Button>
             </form>
         </header>
 
         <!-- Loading skeleton -->
         <div v-if="loading" class="search-loading">
-            <Spinner label="Searching…" />
+            <Spinner :label="t('search.searching')" />
         </div>
 
         <!-- Error state (ui__webux M6: title + description classified via searchErrors.ts) -->
         <EmptyState
             v-else-if="showError"
             icon="alert"
-            :title="error?.title ?? 'Search failed'"
+            :title="error?.title ?? t('search.failedTitle')"
             :description="error?.description"
         >
             <template #actions>
-                <Button variant="solid" size="sm" @click="doSearch">Retry</Button>
+                <Button variant="solid" size="sm" @click="doSearch">{{ t('common.retry') }}</Button>
             </template>
         </EmptyState>
 
@@ -473,16 +473,16 @@ async function confirmRemove(): Promise<void> {
         <EmptyState
             v-else-if="showPrompt"
             icon="search"
-            title="Search your library"
-            description="Enter a query above to find movies, shows, music, books, and more."
+            :title="t('search.emptyTitle')"
+            :description="t('search.emptyDescription')"
         />
 
         <!-- No results found -->
         <EmptyState
             v-else-if="showNoResults"
             icon="film"
-            :title="`No results for &quot;${query}&quot;`"
-            description="Try a different spelling or fewer words."
+            :title="t('search.noResultsTitle', { query })"
+            :description="t('search.noResultsDescription')"
         />
 
         <!-- Results grid -->
@@ -523,10 +523,8 @@ async function confirmRemove(): Promise<void> {
 
         <ConfirmDialog
             :open="removeTarget !== null"
-            :message="removeTarget
-                ? `Remove “${removeTarget.name}” from the library? This cannot be undone.`
-                : ''"
-            confirm-label="Remove"
+            :message="removeTarget ? t('browse.removeConfirm', { name: removeTarget.name }) : ''"
+            :confirm-label="t('itemActions.remove')"
             danger
             @update:open="(v: boolean) => { if (!v) removeTarget = null; }"
             @confirm="confirmRemove"

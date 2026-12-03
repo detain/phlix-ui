@@ -153,15 +153,15 @@ function formatDate(unixSeconds: number | null): string {
 }
 
 function formatLastUsed(unixSeconds: number | null): string {
-    if (unixSeconds === null || unixSeconds === 0) return 'Never used';
-    return `Last used ${new Date(unixSeconds * 1000).toLocaleDateString()}`;
+    if (unixSeconds === null || unixSeconds === 0) return t('mcpTokens.neverUsed');
+    return t('sessions.lastUsed', { date: new Date(unixSeconds * 1000).toLocaleDateString() });
 }
 
 /** Revoked wins over expired: a revoked token is dead regardless of its clock. */
 function statusLabel(token: McpTokenSummary): string {
-    if (token.revoked) return 'Revoked';
-    if (token.expired) return 'Expired';
-    return 'Active';
+    if (token.revoked) return t('mcpTokens.statusRevoked');
+    if (token.expired) return t('mcpTokens.statusExpired');
+    return t('mcpTokens.statusActive');
 }
 
 function statusTone(token: McpTokenSummary): 'error' | 'warning' | 'success' {
@@ -171,7 +171,7 @@ function statusTone(token: McpTokenSummary): 'error' | 'warning' | 'success' {
 }
 
 function displayName(token: McpTokenSummary): string {
-    return token.name.trim() === '' ? 'Unnamed token' : token.name;
+    return token.name.trim() === '' ? t('mcpTokens.unnamed') : token.name;
 }
 
 /** A revoked token has nothing left to revoke; the action is hidden, not disabled. */
@@ -241,7 +241,7 @@ async function loadTokens(initial = false): Promise<void> {
             scopesSeeded.value = true;
         }
     } catch (e) {
-        error.value = wireErrorLine(e, 'Failed to load MCP tokens.', config?.locale);
+        error.value = wireErrorLine(e, t('mcpTokens.loadFailedToast'), config?.locale);
         toasts.error(error.value);
     } finally {
         if (initial) loading.value = false;
@@ -276,7 +276,7 @@ async function createToken(): Promise<void> {
     // attribute is presentation — this is what stops a request the server can
     // only answer with 400 `mcp_token.no_valid_scopes`.
     if (!canSubmit.value) {
-        toasts.error('Select at least one scope.');
+        toasts.error(t('mcpTokens.scopeRequiredToast'));
         return;
     }
     if (creating.value) return;
@@ -293,7 +293,7 @@ async function createToken(): Promise<void> {
         minted.value = result;
         await loadTokens();
     } catch (e) {
-        toasts.error(wireErrorLine(e, 'Failed to create MCP token.', config?.locale));
+        toasts.error(wireErrorLine(e, t('mcpTokens.createFailedToast'), config?.locale));
     } finally {
         creating.value = false;
     }
@@ -307,9 +307,9 @@ async function copyMinted(): Promise<void> {
     copying.value = true;
     try {
         await navigator.clipboard.writeText(token);
-        toasts.success('Token copied to clipboard.');
+        toasts.success(t('mcpTokens.copied'));
     } catch {
-        toasts.error('Could not copy — select the token and copy it manually.');
+        toasts.error(t('mcpTokens.copyFailed'));
     } finally {
         copying.value = false;
     }
@@ -360,13 +360,10 @@ onMounted(() => loadTokens(true));
     <header class="mcp-tokens__head">
       <div class="mcp-tokens__head-text">
         <h1 id="mcp-tokens-heading" class="mcp-tokens__title">MCP tokens</h1>
-        <p class="mcp-tokens__subtitle">
-          Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor
-          plugin) presents to this hub.
-        </p>
+        <p class="mcp-tokens__subtitle">{{ t('mcpTokens.subtitle') }}</p>
       </div>
       <Button variant="solid" size="md" left-icon="plus" @click="openCreateModal">
-        New Token
+        {{ t('mcpTokens.newToken') }}
       </Button>
     </header>
 
@@ -389,12 +386,12 @@ onMounted(() => loadTokens(true));
     <EmptyState
       v-else-if="error"
       icon="alert"
-      title="Couldn’t load MCP tokens"
+      :title="t('mcpTokens.loadErrorTitle')"
       :description="error"
     >
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="loadTokens(true)">
-          Retry
+          {{ t('common.retry') }}
         </Button>
       </template>
     </EmptyState>
@@ -403,8 +400,8 @@ onMounted(() => loadTokens(true));
     <EmptyState
       v-else-if="tokens.length === 0"
       icon="key"
-      title="No MCP tokens"
-      description="Create a token to let an MCP client reach your servers on your behalf."
+      :title="t('mcpTokens.emptyTitle')"
+      :description="t('mcpTokens.emptyDescription')"
     />
 
     <!-- Token list -->
@@ -417,12 +414,12 @@ onMounted(() => loadTokens(true));
           </div>
           <div class="mcp-token-card__scopes">
             <Badge v-for="scope in token.scopes" :key="scope" tone="info" mono>{{ scope }}</Badge>
-            <span v-if="token.scopes.length === 0" class="mcp-token-card__noscope">No scopes</span>
+            <span v-if="token.scopes.length === 0" class="mcp-token-card__noscope">{{ t('mcpTokens.noScopes') }}</span>
           </div>
           <div class="mcp-token-card__meta">
-            <span>Created {{ formatDate(token.created_at) }}</span>
+            <span>{{ t('mcpTokens.created', { date: formatDate(token.created_at) }) }}</span>
             <span class="mcp-token-card__divider">·</span>
-            <span>Expires {{ formatDate(token.expires_at) }}</span>
+            <span>{{ t('mcpTokens.expires', { date: formatDate(token.expires_at) }) }}</span>
             <span class="mcp-token-card__divider">·</span>
             <span>{{ formatLastUsed(token.last_used_at) }}</span>
           </div>
@@ -434,7 +431,7 @@ onMounted(() => loadTokens(true));
             size="sm"
             @click="askRevoke(token)"
           >
-            Revoke
+            {{ t('mcpTokens.revoke') }}
           </Button>
         </div>
       </article>
@@ -443,18 +440,15 @@ onMounted(() => loadTokens(true));
     <!-- Create modal -->
     <Modal
       :model-value="showCreateModal"
-      title="New MCP token"
+      :title="t('mcpTokens.newTitle')"
       @update:model-value="closeCreateModal"
     >
       <div class="mcp-tokens__form">
-        <Input v-model="formName" label="Name" placeholder="e.g. Claude Desktop" />
+        <Input v-model="formName" :label="t('mcpTokens.nameLabel')" :placeholder="t('mcpTokens.namePlaceholder')" />
 
         <fieldset class="mcp-scopes">
-          <legend class="mcp-scopes__legend">Scopes</legend>
-          <p class="mcp-scopes__hint">
-            A token can only ever be narrower than your account. Scopes never grant access to a
-            server you do not own.
-          </p>
+          <legend class="mcp-scopes__legend">{{ t('mcpTokens.scopesLegend') }}</legend>
+          <p class="mcp-scopes__hint">{{ t('mcpTokens.scopesHint') }}</p>
           <label v-for="scope in availableScopes" :key="scope" class="mcp-scope">
             <input
               class="mcp-scope__box"
@@ -471,15 +465,12 @@ onMounted(() => loadTokens(true));
               </span>
             </span>
           </label>
-          <p v-if="!canSubmit" class="mcp-scopes__warn">
-            Select at least one scope — a token with none would authenticate but authorize
-            nothing, so the hub refuses it.
-          </p>
+          <p v-if="!canSubmit" class="mcp-scopes__warn">{{ t('mcpTokens.scopesWarn') }}</p>
         </fieldset>
       </div>
 
       <template #footer>
-        <Button variant="ghost" size="sm" @click="closeCreateModal">Cancel</Button>
+        <Button variant="ghost" size="sm" @click="closeCreateModal">{{ t('confirm.cancel') }}</Button>
         <Button
           variant="solid"
           size="sm"
@@ -488,7 +479,7 @@ onMounted(() => loadTokens(true));
           :loading="creating"
           @click="createToken"
         >
-          Create token
+          {{ t('mcpTokens.createButton') }}
         </Button>
       </template>
     </Modal>
@@ -499,18 +490,14 @@ onMounted(() => loadTokens(true));
     -->
     <Modal
       :model-value="minted !== null"
-      title="Copy your token now"
+      :title="t('mcpTokens.revealTitle')"
       :dismissible="false"
       hide-close
       size="lg"
       @update:model-value="closeReveal"
     >
       <div class="mcp-reveal">
-        <p class="mcp-reveal__warn" role="alert">
-          This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash
-          of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke
-          this token and create a new one.
-        </p>
+        <p class="mcp-reveal__warn" role="alert">{{ t('mcpTokens.revealWarn') }}</p>
 
         <div class="mcp-reveal__value">
           <code class="mcp-reveal__token" data-testid="mcp-token-plaintext">{{ minted?.token }}</code>
@@ -522,7 +509,7 @@ onMounted(() => loadTokens(true));
             class="mcp-reveal__copy"
             @click="copyMinted"
           >
-            Copy
+            {{ t('mcpTokens.copy') }}
           </Button>
         </div>
 
@@ -532,8 +519,8 @@ onMounted(() => loadTokens(true));
         </p>
 
         <ul class="mcp-reveal__facts">
-          <li>Scopes: {{ minted?.scopes.join(', ') || 'none' }}</li>
-          <li>Expires {{ formatDate(minted?.expires_at ?? null) }}</li>
+          <li>{{ t('mcpTokens.scopesOf', { list: minted?.scopes.join(', ') || t('mcpTokens.scopesNone') }) }}</li>
+          <li>{{ t('mcpTokens.expires', { date: formatDate(minted?.expires_at ?? null) }) }}</li>
         </ul>
 
         <label class="mcp-reveal__ack">
@@ -543,7 +530,7 @@ onMounted(() => loadTokens(true));
             type="checkbox"
             data-testid="mcp-token-ack"
           />
-          <span>I have saved this token somewhere safe.</span>
+          <span>{{ t('mcpTokens.ackSaved') }}</span>
         </label>
       </div>
 
@@ -555,7 +542,7 @@ onMounted(() => loadTokens(true));
           :disabled="!ackSaved"
           @click="closeReveal"
         >
-          Done
+          {{ t('mcpTokens.done') }}
         </Button>
       </template>
     </Modal>
@@ -563,15 +550,12 @@ onMounted(() => loadTokens(true));
     <!-- Revoke confirm -->
     <Modal
       :model-value="revokeTarget !== null"
-      title="Revoke this token?"
+      :title="revokeTarget ? t('mcpTokens.revokeConfirmTitle') : ''"
       @update:model-value="cancelRevoke"
     >
-      <p>
-        “{{ revokeTarget ? displayName(revokeTarget) : '' }}” stops working immediately and
-        every MCP client using it loses access. This cannot be undone.
-      </p>
+      <p>{{ t('mcpTokens.revokeConfirmBody', { name: revokeTarget ? displayName(revokeTarget) : '' }) }}</p>
       <template #footer>
-        <Button variant="ghost" size="sm" @click="cancelRevoke">Cancel</Button>
+        <Button variant="ghost" size="sm" @click="cancelRevoke">{{ t('confirm.cancel') }}</Button>
         <Button
           variant="danger"
           size="sm"
@@ -579,7 +563,7 @@ onMounted(() => loadTokens(true));
           :loading="revoking"
           @click="confirmRevoke"
         >
-          Revoke token
+          {{ t('mcpTokens.revokeToken') }}
         </Button>
       </template>
     </Modal>

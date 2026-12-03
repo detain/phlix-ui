@@ -20,11 +20,16 @@ import { isPluralTemplate, selectPluralTemplate } from '../utils/plural';
 /**
  * English defaults for the adopted ("cut-line") end-user chrome: shared primitive
  * fallbacks, the app shell, the command palette + built-ins, auth (incl.
- * validation), and the Player surface. Lower-traffic settings/Browse copy and the
- * operator-facing admin pages keep their inline English and can adopt this same
- * seam incrementally later — every key here is backed by a real adoption site,
- * except keys explicitly marked `@deprecated` (kept only so the locale bundles'
- * `satisfies` key identity stays whole; they render nothing).
+ * validation), and the Player surface. The swept member-facing pages — Browse,
+ * Search, the MCP-token manager, and the detail/explore toast rails — are now
+ * catalog-bound; the named-pages tripwire in `handCodedRails.test.ts` reddens
+ * the suite if new inline English lands on SearchPage or McpTokensPage. Standing
+ * carve-outs, each a documented follow-on rather than an accident: the
+ * operator-facing admin pages, the photo/audiobook surfaces, the auth-flow entry
+ * pages (login/signup/shared-with-me), and markup-carrying slots (the PageHint
+ * class) that have no rich-text catalog seam yet. Every key here is backed by a
+ * real adoption site, except keys explicitly marked `@deprecated` (kept only so
+ * the locale bundles' `satisfies` key identity stays whole; they render nothing).
  *
  * COPY LAW (review writer m4/m5 + copywriter m4, W-min187):
  *  1. Capitalization — sentence case everywhere, in the catalog and in inline
@@ -625,11 +630,61 @@ export const DEFAULT_MESSAGES = {
     sepiaMode: 'Sepia mode',
     darkMode: 'Dark mode',
   },
-  /** Hub-only MCP personal-access-token manager page title. */
+  /**
+   * Hub-only MCP personal-access-token manager (`/app/mcp-tokens`). Completed to
+   * a full page catalog by S-ui-pages-39 (phlix-ui-pages-021) — every chrome
+   * string the surface renders rides these keys except the pageTitles-owned
+   * static <h1> and the two markup-carrying slots (PageHint + reveal <code>
+   * paragraph), both named carve-outs. `sessions.lastUsed` supplies the
+   * "Last used {date}" line (shared key, no duplicate).
+   */
   mcpTokens: {
     title: 'MCP tokens',
     revokeSuccess: 'Revoked “{name}”.',
     revokeFailed: 'Couldn’t revoke the token.',
+    subtitle: 'Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.',
+    newToken: 'New Token',
+    loadErrorTitle: 'Couldn’t load MCP tokens',
+    /** Toast fallback when the load fails with no wire message; the old raw
+     *  said 'Failed to load MCP tokens.' — the 'Failed to' voice is banned from
+     *  the catalog (locales.test.ts walk), so this keeps the Couldn’t family. */
+    loadFailedToast: 'Couldn’t load MCP tokens.',
+    emptyTitle: 'No MCP tokens',
+    emptyDescription: 'Create a token to let an MCP client reach your servers on your behalf.',
+    statusRevoked: 'Revoked',
+    statusExpired: 'Expired',
+    statusActive: 'Active',
+    noScopes: 'No scopes',
+    created: 'Created {date}',
+    expires: 'Expires {date}',
+    neverUsed: 'Never used',
+    revoke: 'Revoke',
+    newTitle: 'New MCP token',
+    nameLabel: 'Name',
+    namePlaceholder: 'e.g. Claude Desktop',
+    scopesLegend: 'Scopes',
+    scopesHint: 'A token can only ever be narrower than your account. Scopes never grant access to a server you do not own.',
+    scopesWarn: 'Select at least one scope — a token with none would authenticate but authorize nothing, so the hub refuses it.',
+    scopeRequiredToast: 'Select at least one scope.',
+    /** Create-failure toast fallback (see loadFailedToast for the voice law). */
+    createFailedToast: 'Couldn’t create the MCP token.',
+    createButton: 'Create token',
+    copied: 'Token copied to clipboard.',
+    copyFailed: 'Could not copy — select the token and copy it manually.',
+    revealTitle: 'Copy your token now',
+    revealWarn: 'This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke this token and create a new one.',
+    copy: 'Copy',
+    scopesOf: 'Scopes: {list}',
+    scopesNone: 'none',
+    ackSaved: 'I have saved this token somewhere safe.',
+    done: 'Done',
+    // Bound via the composite `:title="revokeTarget ? t('…') : ''"` form, which
+    // the CU-071 period-less walk does not scan — the question mark stays (it is
+    // a title-interrogative, not a status sentence).
+    revokeConfirmTitle: 'Revoke this token?',
+    revokeConfirmBody: '“{name}” stops working immediately and every MCP client using it loses access. This cannot be undone.',
+    revokeToken: 'Revoke token',
+    unnamed: 'Unnamed token',
   },
   syncplay: {
     syncPlay: 'SyncPlay',
@@ -946,6 +1001,25 @@ export const DEFAULT_MESSAGES = {
      * Voice follows the `Couldn’t ….` error family (ui__copywriter major-1).
      */
     requestFailed: 'Couldn’t complete your search. Check your connection and try again.',
+    /**
+     * S-ui-pages-39 (phlix-ui-pages-021): the rest of the SearchPage chrome —
+     * heading, placeholder hint, submit, busy label, error/prompt/no-results
+     * states — joined the half-adopted group above. Values byte-match what the
+     * page hardcoded. `failedTitle` is the composite `error?.title ?? …`
+     * fallback (CU-071 walk does not scan that form; kept period-less as a
+     * title anyway); `noResultsTitle` interpolates the raw query, so its
+     * quotes are the catalog's typographic pair — not the template's
+     * `&quot;` entities the hand-coded heading used.
+     */
+    title: 'Search',
+    inputPlaceholder: 'Search movies, shows, music, books...',
+    submit: 'Search',
+    searching: 'Searching…',
+    failedTitle: 'Search failed',
+    emptyTitle: 'Search your library',
+    emptyDescription: 'Enter a query above to find movies, shows, music, books, and more.',
+    noResultsTitle: 'No results for “{query}”',
+    noResultsDescription: 'Try a different spelling or fewer words.',
   },
   settings: {
     // Appearance section titles + radiogroup labels

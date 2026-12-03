@@ -377,7 +377,7 @@ function onMatchApplied(updated: MediaItem): void {
   // pages-015 (S-ui-pages-11): write the edited payload back into the shared SWR
   // cache so a revisit inside the TTL renders the EDIT, not the pre-edit item.
   cacheMediaItem(currentId.value, updated);
-  toasts.success(`Updated metadata for “${updated.name}”.`);
+  toasts.success(t('library.metadataUpdated', { name: updated.name }));
   if (updated.type === 'series') {
     const client = new ApiClient({ baseUrl: apiBase.value });
     void loadSeasons(client, updated);
@@ -389,9 +389,9 @@ function onMatchApplied(updated: MediaItem): void {
 // `onWatchlist`) — a second toggle would flip it straight back.
 function onMarkWatched(m: MediaItem): void {
   if (userItemData.isWatched(m.id)) {
-    toasts.success(`Marked “${m.name}” as watched.`);
+    toasts.success(t('library.markedWatched', { name: m.name }));
   } else {
-    toasts.info(`Marked “${m.name}” as unwatched.`);
+    toasts.info(t('library.markedUnwatched', { name: m.name }));
   }
 }
 
