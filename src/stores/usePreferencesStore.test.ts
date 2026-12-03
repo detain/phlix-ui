@@ -696,4 +696,34 @@ describe('usePreferencesStore', () => {
       ).toBeNull();
     });
   });
+
+  describe('audio-quality reader wiring (S-ui-once-15)', () => {
+    it('defaults to the "high" tier floor before any user change', () => {
+      const s = usePreferencesStore();
+      expect(s.preferredAudioQuality).toBe('high');
+      expect(s.audioQualityMinAutoBitrate()).toBe(1_400_000);
+    });
+
+    it('moves the ABR floor when the stored tier changes', () => {
+      const s = usePreferencesStore();
+      s.preferredAudioQuality = 'low';
+      expect(s.audioQualityMinAutoBitrate()).toBe(0);
+      s.preferredAudioQuality = 'lossless';
+      expect(s.audioQualityMinAutoBitrate()).toBe(5_000_000);
+    });
+
+    it('hydrates the floor from a stored blob', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ preferredAudioQuality: 'medium' }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.audioQualityMinAutoBitrate()).toBe(800_000);
+    });
+
+    it('reset() restores the default tier floor', () => {
+      const s = usePreferencesStore();
+      s.preferredAudioQuality = 'lossless';
+      s.reset();
+      expect(s.audioQualityMinAutoBitrate()).toBe(1_400_000);
+    });
+  });
 });

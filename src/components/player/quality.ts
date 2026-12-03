@@ -185,3 +185,55 @@ export function qualityForLevel(levels: readonly HlsLevel[], currentLevel: numbe
   const lvl = levels.find((l) => l.index === currentLevel);
   return lvl ? qualityId(lvl.height) : AUTO_QUALITY;
 }
+
+/**
+ * Audio-quality tier — mirror of `Preferences['preferredAudioQuality']` in
+ * `stores/usePreferencesStore`. This module owns the ladder semantics (it is
+ * the DOM-free quality vocabulary), so the store imports the union from here
+ * instead of carrying a duplicate literal.
+ */
+export type AudioQualityTier = 'low' | 'medium' | 'high' | 'lossless';
+
+/**
+ * ABR bitrate floor (bits/sec) per audio-quality tier — the live wiring for
+ * `prefs.preferredAudioQuality` (S-ui-once-15, finding phlix-ui-once-019: the
+ * control was stored and displayed but read by nothing).
+ *
+ * Honest scope (verified against phlix-server): the transcode ladder muxes the
+ * SAME operator-configured AAC bitrate into every rung, so a tier cannot
+ * select a different audio *encode*. What a tier does select is the floor of
+ * the rungs hls.js may use in AUTO mode (config `minAutoBitrate` — applies to
+ * auto-switching only, never to a manual QualityMenu pin). Audio fidelity
+ * rides on rung quality: the low rungs spend their whole slim budget on video
+ * and remux a hard-transcoded track, while the untouched 'original' copy — and
+ * only it — carries the source's own full-fidelity audio. `lossless` demands
+ * the top rung class (whenever an original copy is advertised it always
+ * out-bitrates every floor, so it stays selectable); `low` says "trade my
+ * audio for bandwidth".
+ *
+ * Anchored to the server's canonical ladder (phlix-server AbrLadder: video
+ * targets 400/800/1400/2800/5000/9000/16000 kbps; advertised BANDWIDTH =
+ * video + audio):
+ * - `low`      →        0 — no floor, ABR may fall to the 240p rung
+ * - `medium`   →  800 kbps — never below 360p (240p's ≈528k excluded)
+ * - `high`     → 1.4 Mbps — never below 480p (360p's ≈928k excluded). DEFAULT tier
+ * - `lossless` →    5 Mbps — never below 1080p (720p's ≈2.93M excluded)
+ */
+const AUDIO_QUALITY_MIN_AUTO_BITRATE: Record<AudioQualityTier, number> = {
+  low: 0,
+  medium: 800_000,
+  high: 1_400_000,
+  lossless: 5_000_000,
+};
+
+/**
+ * Resolve a stored tier to the hls.js `minAutoBitrate` floor. Unknown or
+ * missing values (e.g. a stale verbatim-hydrated storage blob) fall back to
+ * the default tier (`high`), matching `DEFAULT_PREFERENCES.preferredAudioQuality`.
+ */
+export function minAutoBitrateForAudioQuality(tier: string | null | undefined): number {
+  if (tier === 'low' || tier === 'medium' || tier === 'high' || tier === 'lossless') {
+    return AUDIO_QUALITY_MIN_AUTO_BITRATE[tier];
+  }
+  return AUDIO_QUALITY_MIN_AUTO_BITRATE.high;
+}

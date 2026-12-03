@@ -8,6 +8,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed, onScopeDispose, watch } from 'vue';
 import { isSafeThemeTokenValue } from '../composables/themeTokens';
+import { minAutoBitrateForAudioQuality, type AudioQualityTier } from '../components/player/quality';
 
 /**
  * The id of the active theme.
@@ -183,8 +184,11 @@ export interface Preferences {
   crossfadeFadeOut: number;
   /** Enable gapless playback. */
   gaplessEnabled: boolean;
-  /** Preferred audio quality tier. */
-  preferredAudioQuality: 'low' | 'medium' | 'high' | 'lossless';
+  /** Preferred audio quality tier. S-ui-once-15 (finding phlix-ui-once-019):
+   *  read at every hls.js attach to floor the rungs ABR may auto-select —
+   *  see `minAutoBitrateForAudioQuality` in `components/player/quality` for
+   *  the honest ladder semantics. */
+  preferredAudioQuality: AudioQualityTier;
   /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
    *  later than the audio. The persisted carrier for the player store's session
    *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because hydration is
@@ -513,6 +517,16 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     loudnessNormalization.value = d.loudnessNormalization;
   }
 
+  /**
+   * The stored audio-quality tier resolved to a bitrate floor (bps) for hls.js
+   * `minAutoBitrate` (S-ui-once-15). Consumed by `attachHls` once per session,
+   * so a change takes effect on the NEXT playback attach — it does not
+   * re-floor a running ABR ladder mid-stream.
+   */
+  function audioQualityMinAutoBitrate(): number {
+    return minAutoBitrateForAudioQuality(preferredAudioQuality.value);
+  }
+
   return {
     theme,
     accent,
@@ -543,6 +557,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     systemReduced,
     effectiveReducedMotion,
     snapshot,
+    audioQualityMinAutoBitrate,
     saveFilterPreset,
     removeFilterPreset,
     reset,

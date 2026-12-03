@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import type { HlsLevel } from './hls-playback';
-import { AUTO_QUALITY, ORIGINAL_QUALITY, qualityId, qualityLabel, qualityRungs, levelIndexForQuality, levelIndexForVariant, qualityForLevel, topLevelIndex, originalVariantAvailable } from './quality';
+import { AUTO_QUALITY, ORIGINAL_QUALITY, qualityId, qualityLabel, qualityRungs, levelIndexForQuality, levelIndexForVariant, qualityForLevel, topLevelIndex, originalVariantAvailable, minAutoBitrateForAudioQuality } from './quality';
 
 function level(index: number, height: number, bitrate: number): HlsLevel {
   return { index, height, width: Math.round((height * 16) / 9), bitrate, name: `${height}p` };
@@ -163,6 +163,45 @@ describe('quality helpers', () => {
       expect(originalVariantAvailable(levels, [])).toBe(false);
       // An advertised original taller than every level resolves to no rung.
       expect(originalVariantAvailable(levels, [{ id: ORIGINAL_QUALITY, height: 2160, bitrate: 9_000_000 }])).toBe(false);
+    });
+  });
+
+  describe('minAutoBitrateForAudioQuality (S-ui-once-15)', () => {
+    it('maps each tier to its ladder-anchored floor', () => {
+      expect(minAutoBitrateForAudioQuality('low')).toBe(0);
+      expect(minAutoBitrateForAudioQuality('medium')).toBe(800_000);
+      expect(minAutoBitrateForAudioQuality('high')).toBe(1_400_000);
+      expect(minAutoBitrateForAudioQuality('lossless')).toBe(5_000_000);
+    });
+
+    it('rises strictly with the tier', () => {
+      expect(minAutoBitrateForAudioQuality('medium')).toBeGreaterThan(minAutoBitrateForAudioQuality('low'));
+      expect(minAutoBitrateForAudioQuality('high')).toBeGreaterThan(minAutoBitrateForAudioQuality('medium'));
+      expect(minAutoBitrateForAudioQuality('lossless')).toBeGreaterThan(minAutoBitrateForAudioQuality('high'));
+    });
+
+    it('falls back to the default tier for junk or missing values', () => {
+      for (const junk of ['banana', '', 'HIGH', 'LOSSLESS', undefined, null]) {
+        expect(minAutoBitrateForAudioQuality(junk)).toBe(minAutoBitrateForAudioQuality('high'));
+      }
+    });
+
+    it('changes which rungs remain selectable on the canonical server ladder', () => {
+      // Server AbrLadder BANDWIDTH = video target + the uniform muxed audio;
+      // floors must exclude exactly the rungs below the tier's rung.
+      const ladder = [
+        level(0, 240, 528_000),
+        level(1, 360, 928_000),
+        level(2, 480, 1_528_000),
+        level(3, 720, 2_928_000),
+        level(4, 1080, 5_128_000),
+      ];
+      const selectableHeights = (tier: string) =>
+        ladder.filter((l) => l.bitrate >= minAutoBitrateForAudioQuality(tier)).map((l) => l.height);
+      expect(selectableHeights('low')).toEqual([240, 360, 480, 720, 1080]);
+      expect(selectableHeights('medium')).toEqual([360, 480, 720, 1080]);
+      expect(selectableHeights('high')).toEqual([480, 720, 1080]);
+      expect(selectableHeights('lossless')).toEqual([1080]);
     });
   });
 });

@@ -13,6 +13,9 @@
  * @license MIT
  */
 
+import { usePreferencesStore } from '../../stores/usePreferencesStore';
+import { minAutoBitrateForAudioQuality } from './quality';
+
 /**
  * A single selectable quality rung, mapped from an hls.js {@link https://github.com/video-dev/hls.js Level}.
  *
@@ -203,6 +206,23 @@ function loadPersistedBandwidth(): number {
 }
 
 /**
+ * Resolve the persisted audio-quality tier into an hls.js `minAutoBitrate`
+ * floor (S-ui-once-15, finding phlix-ui-once-019 — the setting was stored and
+ * displayed but read by nothing). Follows the useHlsTranscode store-access
+ * precedent: outside an active Pinia (bare unit tests, pre-boot attaches) the
+ * lookup throws and we fall back to the DEFAULT tier rather than failing the
+ * attach. Applies to the MSE path only — on the native (Safari/iOS) path the
+ * browser owns ABR, exactly like `defaultQuality` seeding.
+ */
+function audioQualityFloorBps(): number {
+  try {
+    return usePreferencesStore().audioQualityMinAutoBitrate();
+  } catch {
+    return minAutoBitrateForAudioQuality(undefined);
+  }
+}
+
+/**
  * Persist the given bandwidth estimate (bits/sec) to localStorage.
  *
  * Non-positive / non-finite values are refused (phlix-ui-player-012): a
@@ -381,6 +401,12 @@ export async function attachHls(
       // Seed the ABREwma with the clamped persisted estimate; 0 falls through
       // to hls.js's built-in default probe logic.
       abrEwmaDefaultEstimate: persistedBw,
+      // S-ui-once-15: honor prefs.preferredAudioQuality by flooring the rungs
+      // ABR may auto-select (audio fidelity rides on rung quality; the
+      // untouched 'original' copy always clears every floor and stays
+      // selectable). Manual QualityMenu pins are unaffected, and living in the
+      // defaults this yields to opts.hlsConfig, which spreads below.
+      minAutoBitrate: audioQualityFloorBps(),
       // Leave the media element's <track> sidecars alone. Our WebVTT subtitles are
       // EXTERNAL `<track>` elements (extracted server-side, not in the HLS manifest)
       // rendered by our own CaptionOverlay. With native text-track rendering ON
