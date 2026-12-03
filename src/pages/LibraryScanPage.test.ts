@@ -378,6 +378,33 @@ describe('LibraryScanPage — scan / rescan', () => {
     await flushPromises();
     w.unmount();
   });
+
+  it('a pending scan on one library leaves other libraries fully operable', async () => {
+    // phlix-ui-pages-018(a) teeth: the gate is PER-library. A global in-flight
+    // boolean would strand every other row behind one library's pending POST.
+    const lib2 = { ...lib, id: 'lib-2', name: 'Books', type: 'book', paths: ['/media/books'] };
+    const resolvers: Array<() => void> = [];
+    const { get } = makeClient({ libraries: [lib, lib2] });
+    const post = vi.fn((endpoint: string) => {
+      if (endpoint.includes('lib-1'))
+        return new Promise<Record<string, unknown>>((resolve) => resolvers.push(() => resolve({})));
+      return Promise.resolve({});
+    });
+    const w = mountPage({ get, post } as unknown as ApiClient);
+    await flushPromises();
+    await findBtn(w, 'Scan Movies')!.trigger('click'); // lib-1's POST stays pending
+    await flushPromises();
+    const booksBtn = findBtn(w, 'Scan Books')!;
+    expect((booksBtn.element as HTMLButtonElement).disabled).toBe(false);
+    await booksBtn.trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/libraries/lib-2/scan');
+    // The pending library's own row keeps its gate closed while the other is free.
+    expect((findBtn(w, 'Scan Movies')!.element as HTMLButtonElement).disabled).toBe(true);
+    resolvers.shift()!();
+    await flushPromises();
+    w.unmount();
+  });
 });
 
 describe('LibraryScanPage — status freshness', () => {
@@ -407,6 +434,7 @@ describe('LibraryScanPage — status freshness', () => {
     expect(cell().text()).toContain('Completed'); // below the threshold: label unchanged
     await findBtn(w, 'Scan Movies')!.trigger('click'); // poll failure 2
     await flushPromises();
+    expect(cell().text()).toContain('Completed'); // boundary pin: flip is at 3, not 2
     await findBtn(w, 'Scan Movies')!.trigger('click'); // poll failure 3 → stale
     await flushPromises();
 

@@ -28,6 +28,7 @@ export declare const useAuthStore: import("pinia").SetupStoreDefinition<"auth", 
     error: import("vue").Ref<string | null, string | null>;
     errorCode: import("vue").Ref<string | null, string | null>;
     accessToken: import("vue").Ref<string | true | null, string | true | null>;
+    accountEpoch: import("vue").Ref<number, number>;
     isLoggedIn: ComputedRef<boolean>;
     isAdmin: ComputedRef<boolean>;
     client: ApiClient;
@@ -37,6 +38,7 @@ export declare const useAuthStore: import("pinia").SetupStoreDefinition<"auth", 
     fetchUser: () => Promise<"valid" | "invalid" | "unreachable">;
     init: () => Promise<void>;
     logout: () => Promise<void>;
+    resetAllForAccount: () => void;
     uploadAvatar: (file: File) => Promise<void>;
     deleteAvatar: () => Promise<void>;
 }>;

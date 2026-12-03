@@ -283,6 +283,8 @@ export type { SortField, SortOrder } from './stores/useMediaStore';
 export { bindMediaStoreToRouter } from './composables/useMediaUrlSync';
 export { useUserItemDataStore } from './stores/useUserItemDataStore';
 export type { UserItemData } from './stores/useUserItemDataStore';
+export { MEDIA_CACHE_TTL_MS, getMediaItemCacheEntry, isMediaItemCacheFresh, cacheMediaItem, clearMediaItemCache, } from './composables/useMediaItemCache';
+export type { CachedMediaItem } from './composables/useMediaItemCache';
 export { useProfileStore, ACTIVE_PROFILE_KEY, activeProfileStorageKey } from './stores/useProfileStore';
 export type { OwnProfile, ProfileSettings } from './api/admin/users';
 export { useLibrariesStore } from './stores/useLibrariesStore';
