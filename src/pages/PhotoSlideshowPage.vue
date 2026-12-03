@@ -821,8 +821,13 @@ watch([libraryId, albumId], () => {
    floor, and flex-shrink:0 keeps it). GATED on the existing TV-posture seam
    — the [data-tv] attribute on <html> set by usePreferencesStore (S-24 era,
    same host tv.css scopes) — so pointer hosts keep the compact strip with
-   zero change. Scoped, component-local: lawful per the AppLayout flag-
-   override precedent (the token-owned no-local-[data-tv] rule is ring-only). */
+   zero change. Repo-first component-local [data-tv] override: no prior
+   example existed — AppLayout's flush rule rides a different flag and is
+   non-scoped — and TV posture behavior conventionally ships in tv.css, the
+   Slider pattern (token scaled under [data-tv], component reads a var with
+   a literal fallback) being the token-layer alternative. The no-local-
+   [data-tv] prohibition in Menu.test.ts is ring-only, so this scoped rule
+   is permitted by the convention, not inherited from a precedent. */
 [data-tv] .thumbnail {
     min-width: 88px;
     min-height: 66px;
