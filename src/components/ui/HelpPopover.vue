@@ -18,6 +18,7 @@ import Icon from '../Icon.vue';
 import IconButton from './IconButton.vue';
 import HelpText, { type HelpLink } from './HelpText.vue';
 import { useFocusTrap } from './useFocusTrap';
+import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useMessages } from '../../composables/useMessages';
 
 const { t } = useMessages();
@@ -50,7 +51,17 @@ const triggerLabel = computed(() =>
 const open = ref(false);
 const triggerEl = ref<HTMLButtonElement | null>(null);
 const panelEl = ref<HTMLElement | null>(null);
-const panelStyle = ref<Record<string, string>>({});
+/**
+ * Anchored placement (phlix-ui-design-014 / S-ui-design-12): measure on
+ * open, re-anchor on scroll/resize while open, detach on close — the same
+ * shape Menu.vue uses, shared through {@see useAnchoredPlacement}.
+ */
+const { style: panelStyle, updatePosition } = useAnchoredPlacement(
+  triggerEl,
+  panelEl,
+  { gap: 6, fallbackWidth: 320, fallbackHeight: 200 },
+  open,
+);
 
 function openPopover() {
   if (open.value) return;
@@ -68,29 +79,6 @@ function closePopover() {
 
 function togglePopover() {
   open.value ? closePopover() : openPopover();
-}
-
-/** Anchor the popover to the trigger. Similar to Menu.vue positioning. */
-function updatePosition() {
-  if (!triggerEl.value) return;
-  const r = triggerEl.value.getBoundingClientRect();
-  const gap = 6;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const panelW = panelEl.value?.offsetWidth ?? 320;
-  const panelH = panelEl.value?.offsetHeight ?? 200;
-
-  // Prefer positioning below the trigger; flip above if not enough room.
-  const spaceBelow = vh - r.bottom;
-  const flipped = spaceBelow < panelH + gap && r.top > spaceBelow;
-
-  // Align left edge with trigger, clamped to viewport.
-  let left = r.left;
-  if (left + panelW > vw - 8) left = vw - panelW - 8;
-  if (left < 8) left = 8;
-
-  const top = flipped ? Math.max(8, r.top - panelH - gap) : r.bottom + gap;
-  panelStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` };
 }
 
 function onDocPointer(e: PointerEvent) {

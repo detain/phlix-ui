@@ -799,3 +799,221 @@ describe('Menu — active-row marker feeds the TV focus ring (phlix-ui-design-03
     w.unmount();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui-design-014 / S-ui-design-12 — the teleported panel is `position:
+// fixed` and was anchored ONCE on open: scrolling the hosting Modal body or
+// resizing the window afterwards left it stranded away from its trigger.
+// Cure: useAnchoredPlacement re-measures on scroll/resize while open and
+// detaches on close/unmount. The harness follows the conventions documented
+// in HelpPopover.test.ts: jsdom rects are all-zero without stubs, mount
+// needs `attachTo: document.body` for window-capture dispatch to reach, and
+// scroll does NOT bubble — only the capture phase carries it to `window`.
+// ─────────────────────────────────────────────────────────────────────────
+describe('Menu — anchored panel tracks scroll/resize while open (phlix-ui-design-014)', () => {
+  const restore: Array<() => void> = [];
+
+  afterEach(() => {
+    while (restore.length) restore.pop()!();
+    document.body.innerHTML = '';
+  });
+
+  /** Stub everything `updatePosition()` measures (trigger rect, panel box, viewport). */
+  function stubMetrics(opts: {
+    rect?: Partial<DOMRect>;
+    panelW?: number;
+    panelH?: number;
+    innerWidth?: number;
+    innerHeight?: number;
+  }) {
+    const rect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...opts.rect };
+    const realRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return { ...rect, x: rect.left, y: rect.top, toJSON: () => rect } as DOMRect;
+    };
+    restore.push(() => {
+      Element.prototype.getBoundingClientRect = realRect;
+    });
+
+    for (const [prop, val] of [
+      ['offsetWidth', opts.panelW],
+      ['offsetHeight', opts.panelH],
+    ] as const) {
+      if (val === undefined) continue;
+      const prev = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+      Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => val });
+      restore.push(() => {
+        if (prev) Object.defineProperty(HTMLElement.prototype, prop, prev);
+        else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[prop];
+      });
+    }
+
+    for (const [prop, val] of [
+      ['innerWidth', opts.innerWidth],
+      ['innerHeight', opts.innerHeight],
+    ] as const) {
+      if (val === undefined) continue;
+      const prev = window[prop];
+      Object.defineProperty(window, prop, { configurable: true, writable: true, value: val });
+      restore.push(() => {
+        Object.defineProperty(window, prop, { configurable: true, writable: true, value: prev });
+      });
+    }
+  }
+
+  async function openMounted(rect: Partial<DOMRect>) {
+    stubMetrics({ rect, panelW: 180, panelH: 120, innerWidth: 1024, innerHeight: 768 });
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    return w;
+  }
+
+  it('re-anchors when a scroll on the hosting container moves the trigger', async () => {
+    const w = await openMounted({ top: 100, bottom: 130, left: 200 });
+    const menu = getMenuEl() as HTMLElement;
+    // Control: anchored below the trigger, gap 4.
+    expect(menu.style.top).toBe('134px');
+    expect(menu.style.left).toBe('200px');
+
+    // The scroll moved the trigger (page/Modal-body motion): re-measure fires.
+    stubMetrics({ rect: { top: 20, bottom: 50, left: 200 } });
+    const modalBody = document.createElement('div');
+    document.body.appendChild(modalBody);
+    modalBody.dispatchEvent(new Event('scroll'));
+    await nextTick();
+    expect(menu.style.top, 'scroll must reposition the panel, not leave it stranded').toBe('54px');
+    expect(menu.style.left).toBe('200px');
+    w.unmount();
+  });
+
+  it('re-anchors on window resize, flipping when the space below disappears', async () => {
+    // Open with room below (vh 900: spaceBelow 200 ≥ 124 → no flip, top 704).
+    stubMetrics({
+      rect: { top: 670, bottom: 700, left: 300 },
+      panelW: 180,
+      panelH: 120,
+      innerWidth: 1024,
+      innerHeight: 900,
+    });
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const menu = getMenuEl() as HTMLElement;
+    expect(menu.style.top).toBe('704px'); // control
+    expect(menu.classList.contains('is-flipped')).toBe(false); // control
+
+    // Window shrinks: spaceBelow 0 < 124 and r.top 670 > 0 → flip above.
+    stubMetrics({ rect: { top: 670, bottom: 700, left: 300 }, innerHeight: 700 });
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(menu.style.top).toBe('546px'); // 670 - 120 - 4
+    expect(menu.classList.contains('is-flipped')).toBe(true);
+    w.unmount();
+  });
+
+  type Tracked = { type: string; handler: EventListener; capture: boolean };
+  function trackedViewportCalls(spy: { mock: { calls: unknown[][] } }): Tracked[] {
+    const out: Tracked[] = [];
+    for (const call of spy.mock.calls as [
+      string,
+      EventListener | { handleEvent: (e: Event) => void } | null,
+      (boolean | AddEventListenerOptions | undefined)?,
+    ][]) {
+      const [type, handler, opts] = call;
+      if ((type !== 'scroll' && type !== 'resize') || !handler) continue;
+      out.push({
+        type,
+        handler: handler as EventListener,
+        capture: typeof opts === 'object' && opts !== null ? !!opts.capture : !!opts,
+      });
+    }
+    return out;
+  }
+
+  it('subscribes scroll(capture)+resize on open and removes the SAME handlers on close', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    try {
+      stubMetrics({ rect: { top: 100, bottom: 130, left: 200 }, panelW: 180, panelH: 120 });
+      const w = mount(Menu, {
+        props: { items, open: false },
+        slots: { default: '<button>Trigger</button>' },
+        attachTo: document.body,
+      });
+      await nextTick();
+      // Two-sided control: a closed mount must not subscribe at all, so the
+      // post-open counts below cannot be satisfied by mount-time noise.
+      expect(trackedViewportCalls(addSpy)).toHaveLength(0);
+
+      await w.find('.phlix-menu').trigger('click');
+      await flushPromises();
+      await nextTick();
+      const added = trackedViewportCalls(addSpy);
+      expect(added.map((e) => e.type).sort()).toEqual(['resize', 'scroll']);
+      expect(added.find((e) => e.type === 'scroll')?.capture, 'scroll does not bubble — capture is load-bearing').toBe(true);
+
+      await w.find('.phlix-menu').trigger('keydown', { key: 'Escape' });
+      await flushPromises();
+      await nextTick();
+      const removed = trackedViewportCalls(removeSpy);
+      for (const e of added) {
+        expect(
+          removed.some((r) => r.type === e.type && r.handler === e.handler && r.capture === e.capture),
+          `close must detach ${e.type}`,
+        ).toBe(true);
+      }
+      expect(removed).toHaveLength(2);
+      w.unmount();
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('detaches the viewport listeners when unmounted while OPEN (S178 leak class)', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    try {
+      const w = await openMounted({ top: 100, bottom: 130, left: 200 });
+      const added = trackedViewportCalls(addSpy);
+      expect(added).toHaveLength(2); // subscription control
+
+      // Unmount while open: `watch(isOpen)` never fires — only the
+      // onBeforeUnmount cleanup inside useAnchoredPlacement can detach.
+      w.unmount();
+      const removed = trackedViewportCalls(removeSpy);
+      for (const e of added) {
+        expect(removed.some((r) => r.type === e.type && r.handler === e.handler)).toBe(true);
+      }
+
+      // And the detached handler must be inert: a late scroll throws nothing.
+      expect(() => document.body.dispatchEvent(new Event('scroll'))).not.toThrow();
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('recomputes placement through the shared pure box math (helper is not a parallel implementation)', () => {
+    const menuSrc = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'),
+      'utf8',
+    );
+    expect(menuSrc).toContain("from './useAnchoredPlacement'");
+    // The flip/clamp numbers live in exactly one place now (the shared
+    // helper), not forked back into the SFC.
+    expect(menuSrc).not.toMatch(/spaceBelow = vh - r\.bottom/);
+    expect(menuSrc).not.toMatch(/spaceBelow = viewportH - rect\.bottom/);
+  });
+});

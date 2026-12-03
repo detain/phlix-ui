@@ -5,7 +5,10 @@
  * @license MIT
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import HelpPopover from './HelpPopover.vue';
@@ -520,5 +523,168 @@ describe('HelpPopover — body scroll posture (phlix-ui-design-004)', () => {
     await nextTick();
     expect(panel()).toBeNull();
     expect(document.body.style.overflow).toBe('');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui-design-014 / S-ui-design-12 — the panel is teleported and
+// `position: fixed`; placement used to be measured ONCE on open, so a scroll
+// on the hosting Modal body (or a window resize) while open stranded it away
+// from its trigger. Cure: useAnchoredPlacement re-measures on scroll/resize
+// while open and detaches every listener on close/unmount (S178 leak class).
+// Reuses the module-level `stubMetrics` — re-calling it is LIFO-safe, the
+// later stub simply replaces the earlier one until the restores unwind.
+// ─────────────────────────────────────────────────────────────────────────
+describe('HelpPopover — anchored panel tracks scroll/resize while open (phlix-ui-design-014)', () => {
+  type Tracked = { type: string; handler: EventListener; capture: boolean };
+  function trackedViewportCalls(spy: { mock: { calls: unknown[][] } }): Tracked[] {
+    const out: Tracked[] = [];
+    for (const call of spy.mock.calls as [
+      string,
+      EventListener | { handleEvent: (e: Event) => void } | null,
+      (boolean | AddEventListenerOptions | undefined)?,
+    ][]) {
+      const [type, handler, opts] = call;
+      if ((type !== 'scroll' && type !== 'resize') || !handler) continue;
+      out.push({
+        type,
+        handler: handler as EventListener,
+        capture: typeof opts === 'object' && opts !== null ? !!opts.capture : !!opts,
+      });
+    }
+    return out;
+  }
+
+  function close() {
+    (document.body.querySelector('.phlix-help-popover__close') as HTMLButtonElement).dispatchEvent(
+      new MouseEvent('click', { bubbles: true }),
+    );
+    return nextTick();
+  }
+
+  it('re-anchors when a scroll on the hosting container moves the trigger', async () => {
+    stubMetrics({
+      rect: { top: 100, bottom: 130, left: 200 },
+      panelW: 320,
+      panelH: 200,
+      innerWidth: 1024,
+      innerHeight: 768,
+    });
+    const w = mountPopover();
+    await open(w);
+    await nextTick();
+    const p = panel() as HTMLElement;
+    // Control: anchored below the trigger, gap 6 (spaceBelow 638 ≥ 206).
+    expect(p.style.top).toBe('136px');
+    expect(p.style.left).toBe('200px');
+
+    // The container scrolled the trigger upward: the panel must follow.
+    stubMetrics({ rect: { top: 20, bottom: 50, left: 200 } });
+    const modalBody = document.createElement('div');
+    document.body.appendChild(modalBody);
+    modalBody.dispatchEvent(new Event('scroll')); // scroll does not bubble — capture is what catches it
+    await nextTick();
+    expect(p.style.top, 'scroll must reposition the panel, not leave it stranded').toBe('56px');
+    expect(p.style.left).toBe('200px');
+    w.unmount();
+  });
+
+  it('re-anchors on window resize, flipping when the space below disappears', async () => {
+    // Open with room below: spaceBelow 300 ≥ panelH 200 + gap 6 → no flip.
+    stubMetrics({
+      rect: { top: 670, bottom: 700, left: 300 },
+      panelW: 320,
+      panelH: 200,
+      innerWidth: 1024,
+      innerHeight: 1000,
+    });
+    const w = mountPopover();
+    await open(w);
+    await nextTick();
+    const p = panel() as HTMLElement;
+    expect(p.style.top).toBe('706px'); // control: below, gap 6
+
+    // Window shrinks: spaceBelow 0 < 206 and r.top 670 > 0 → flip above.
+    stubMetrics({
+      rect: { top: 670, bottom: 700, left: 300 },
+      panelW: 320,
+      panelH: 200,
+      innerWidth: 1024,
+      innerHeight: 700,
+    });
+    window.dispatchEvent(new Event('resize'));
+    await nextTick();
+    expect(p.style.top).toBe('464px'); // 670 - 200 - 6
+    w.unmount();
+  });
+
+  it('subscribes scroll(capture)+resize on open and removes the SAME handlers on close', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    try {
+      const w = mountPopover();
+      await nextTick();
+      // Two-sided control: closed mount subscribes nothing viewport-wise, so
+      // the post-open counts cannot be mount-time noise.
+      expect(trackedViewportCalls(addSpy)).toHaveLength(0);
+
+      await open(w);
+      await nextTick();
+      const added = trackedViewportCalls(addSpy);
+      expect(added.map((e) => e.type).sort()).toEqual(['resize', 'scroll']);
+      expect(added.find((e) => e.type === 'scroll')?.capture, 'scroll does not bubble — capture is load-bearing').toBe(true);
+
+      await close();
+      const removed = trackedViewportCalls(removeSpy);
+      for (const e of added) {
+        expect(
+          removed.some(
+            (r) => r.type === e.type && r.handler === e.handler && r.capture === e.capture,
+          ),
+          `close must detach ${e.type}`,
+        ).toBe(true);
+      }
+      expect(removed).toHaveLength(2);
+      w.unmount();
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('detaches the viewport listeners when unmounted while OPEN (S178 leak class)', async () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+    try {
+      stubMetrics({ rect: { top: 100, bottom: 130, left: 200 }, panelW: 320, panelH: 200 });
+      const w = mountPopover();
+      await open(w);
+      await nextTick();
+      const added = trackedViewportCalls(addSpy);
+      expect(added).toHaveLength(2); // subscription control
+
+      // Unmount while open: `watch(isOpen)` never fires — only the
+      // onBeforeUnmount cleanup inside useAnchoredPlacement can detach.
+      w.unmount();
+      const removed = trackedViewportCalls(removeSpy);
+      for (const e of added) {
+        expect(removed.some((r) => r.type === e.type && r.handler === e.handler)).toBe(true);
+      }
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
+  });
+
+  it('computes placement through the shared helper, not a forked copy of the math', () => {
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'HelpPopover.vue'),
+      'utf8',
+    );
+    expect(src).toContain("from './useAnchoredPlacement'");
+    // The flip/clamp numbers live in exactly one place now (the shared
+    // helper), not forked back into the SFC.
+    expect(src).not.toMatch(/spaceBelow = vh - r\.bottom/);
+    expect(src).not.toMatch(/spaceBelow = viewportH - rect\.bottom/);
   });
 });

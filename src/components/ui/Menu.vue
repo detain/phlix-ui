@@ -24,6 +24,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useMessages } from '../../composables/useMessages';
 import { layerFocusDepth, useTeleportTrapZone } from './useFocusTrap';
+import { useAnchoredPlacement } from './useAnchoredPlacement';
 
 const { t } = useMessages();
 
@@ -75,14 +76,22 @@ watch(isOpen, (v) => emit('update:open', v));
 const triggerEl = ref<HTMLElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);
 const activeIndex = ref(-1);
-const flipped = ref(false);
 /**
- * Inline position for the teleported list. The list is `position: fixed` and
- * teleported to <body>, so it CANNOT be positioned with `top: 100%` relative to
- * the trigger (that resolves to 100vh — off-screen). {@see updatePosition}
- * measures the trigger and anchors the list right at it.
+ * Anchored placement (phlix-ui-design-014 / S-ui-design-12). The list is
+ * `position: fixed` and teleported to <body>, so it CANNOT use `top: 100%`
+ * relative to the trigger (that resolves to 100vh — off-screen); the
+ * composable measures the trigger + list and anchors it right at the
+ * trigger, flipping at viewport edges, and re-anchors on scroll/resize
+ * while open. `flipped` drives the `is-flipped` class; `menuStyle` is the
+ * inline `top`/`left`. Shared with HelpPopover.vue and (planned)
+ * S-ui-design-14 via {@see useAnchoredPlacement}.
  */
-const menuStyle = ref<Record<string, string>>({});
+const { flipped, style: menuStyle, updatePosition } = useAnchoredPlacement(
+  triggerEl,
+  menuEl,
+  { gap: 4, fallbackWidth: 200, fallbackHeight: 280 },
+  isOpen,
+);
 
 function openMenu() {
   if (isOpen.value) return;
@@ -125,33 +134,6 @@ function selectItem(index: number) {
   emit('select', item, index);
   item.onClick?.();
   closeMenu();
-}
-
-/**
- * Anchor the teleported list to the trigger. Measures the trigger + the rendered
- * list and sets explicit `top`/`left` (clamped to the viewport), flipping above
- * the trigger when there isn't room below. Called in `nextTick` after the list
- * mounts so `menuEl` dimensions are available.
- */
-function updatePosition() {
-  if (!triggerEl.value) return;
-  const r = triggerEl.value.getBoundingClientRect();
-  const gap = 4;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const menuW = menuEl.value?.offsetWidth ?? 200;
-  const menuH = menuEl.value?.offsetHeight ?? 280;
-
-  const spaceBelow = vh - r.bottom;
-  flipped.value = spaceBelow < menuH + gap && r.top > spaceBelow;
-
-  // Align the list's left edge with the trigger, clamped into the viewport.
-  let left = r.left;
-  if (left + menuW > vw - 8) left = vw - menuW - 8;
-  if (left < 8) left = 8;
-
-  const top = flipped.value ? Math.max(8, r.top - menuH - gap) : r.bottom + gap;
-  menuStyle.value = { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` };
 }
 
 function openMenuAtEdge(edge: 'first' | 'last') {
