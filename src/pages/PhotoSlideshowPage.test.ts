@@ -845,3 +845,149 @@ describe('computeStripWindow — pure math [S-ui-pages-30]', () => {
     });
   });
 });
+
+/**
+ * S-ui-pages-37 / phlix-ui-pages-045 — next-slide warm ring + persistent main image.
+ *
+ * Every settled slide (auto or manual, load/refetch alike) hands its successor
+ * to a detached Image so the advance paints from cache instead of starting a
+ * cold full-size fetch mid-transition. The ring wraps (tail → head), keeps the
+ * S-ui-pages-36 hidden-tab posture (nothing warms in a background tab; the tab
+ * return warms the current neighbour), and a single-photo show never warms.
+ *
+ * The `:key` remount is gone: the same <img> node carries every slide, and the
+ * fade now replays through the load event cycling a class (never accumulating).
+ *
+ * The Image stub captures each `src` assignment in order (the raw imgSrc()
+ * value — apiBase '' passes fixtures through). jsdom's real Image never
+ * fetches, so existing suites' fetch-call counts are untouched by warms.
+ * setDocHidden follows the house idiom (S-ui-pages-36 block).
+ */
+describe('PhotoSlideshowPage — next-slide warm ring + persistent image [S-ui-pages-37]', () => {
+  let warmed: string[] = [];
+
+  class FakeImage {
+    #src = '';
+
+    set src(value: string) {
+      this.#src = value;
+      warmed.push(value);
+    }
+
+    get src(): string {
+      return this.#src;
+    }
+  }
+
+  function setDocHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  beforeEach(() => {
+    warmed = [];
+    vi.stubGlobal('Image', FakeImage);
+  });
+
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).hidden;
+  });
+
+  it('initial load warms the next slide (ring of one)', async () => {
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(warmed).toEqual(['full-s2.jpg']);
+    w.unmount();
+  });
+
+  it('auto-advance re-arms the ring each slide, wrapping tail to head', async () => {
+    vi.useFakeTimers();
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+    vi.advanceTimersByTime(5000);
+    await flushPromises();
+
+    // Load warmed s2's url; advances onto s2 and s3 warm s3 then wrap to s1.
+    expect(warmed).toEqual(['full-s2.jpg', 'full-s3.jpg', 'full-s1.jpg']);
+    w.unmount();
+  });
+
+  it('manual next warms the new neighbour and REUSES the same <img> element', async () => {
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    const el0 = w.find('.slide-image').element;
+    await w.findAll('.main-controls button')[2].trigger('click'); // next
+    await flushPromises();
+
+    // RED at anchor: the old :key="currentSlide.id" swapped the node every slide.
+    expect(w.find('.slide-image').element).toBe(el0);
+    expect(el0.getAttribute('src')).toBe('full-s2.jpg');
+    expect(el0.getAttribute('alt')).toBe('Caption s2');
+    expect(warmed).toEqual(['full-s2.jpg', 'full-s3.jpg']);
+    w.unmount();
+  });
+
+  it('walking back re-warms the neighbour and keeps the element', async () => {
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    const el0 = w.find('.slide-image').element;
+    await w.findAll('.main-controls button')[2].trigger('click'); // next → s2, warms s3
+    await w.findAll('.main-controls button')[0].trigger('click'); // prev → s1, re-warms s2
+    await flushPromises();
+
+    expect(w.find('.slide-image').element).toBe(el0);
+    expect(el0.getAttribute('src')).toBe('full-s1.jpg');
+    // Re-warm of an already-fetched neighbour is a cheap cache hit (documented).
+    expect(warmed).toEqual(['full-s2.jpg', 'full-s3.jpg', 'full-s2.jpg']);
+    w.unmount();
+  });
+
+  it('hidden tabs warm nothing; returning warms the current neighbour', async () => {
+    const fetchFn = stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    setDocHidden(true);
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    // A load landing in a background tab must not pull full-size data (36 law).
+    expect(warmed).toEqual([]);
+
+    await w.findAll('.main-controls button')[2].trigger('click'); // next — nav stays alive
+    expect(w.find('.slide-counter').text()).toContain('2 / 3');
+    expect(warmed).toEqual([]);
+
+    setDocHidden(false);
+    expect(warmed).toEqual(['full-s3.jpg']); // visible arm warms where we landed
+    expect(fetchFn).toHaveBeenCalledTimes(1); // no refetch storm from the tour
+    w.unmount();
+  });
+
+  it('a single-photo show warms nothing', async () => {
+    stubFetch({ slides: [slide('s1')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(warmed).toEqual([]);
+    w.unmount();
+  });
+
+  it('load events replay the fade class on the persistent element (cycles, never accumulates)', async () => {
+    stubFetch({ slides: [slide('s1'), slide('s2'), slide('s3')], interval: 5 });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+
+    const img = w.find('.slide-image');
+    await img.trigger('load');
+    expect(img.element.classList.contains('slide-fade')).toBe(true);
+    await img.trigger('load');
+    expect(img.element.className).toBe('slide-image slide-fade');
+    w.unmount();
+  });
+});

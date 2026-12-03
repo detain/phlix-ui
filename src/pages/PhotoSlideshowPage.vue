@@ -18,6 +18,10 @@
  * S-ui-pages-36: the auto-advance timer is torn down while the tab is hidden
  * (no full-size downloads in a background tab) and re-armed on return;
  * user-driven navigation keeps working while hidden.
+ * S-ui-pages-37 / phlix-ui-pages-045: while a slide is up, the NEXT slide's URL
+ * is handed to a detached Image (ring of one) so the advance paints from cache;
+ * the main <img> is a persistent element (no :key remount) whose fade replays
+ * on each load — the cold-fetch white gap between slides closes.
  */
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -166,6 +170,9 @@ async function loadSlideshow(): Promise<void> {
         if (slides.value.length > 0 && !document.hidden) {
             startTimer();
         }
+        // S-ui-pages-37: the first slide of a fresh load starts the ring too
+        // (warmNextSlide self-guards on hidden / single-photo shows).
+        warmNextSlide();
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
         error.value = e instanceof Error ? e.message : 'Failed to load slideshow';
@@ -201,6 +208,7 @@ async function refetchSlideshow(): Promise<void> {
         // Same rule as loadSlideshow: a refresh that lands in a backgrounded
         // tab leaves the show parked; the visibility handler re-arms it (S-ui-pages-36).
         if (!document.hidden) startTimer();
+        warmNextSlide(); // S-ui-pages-37: refreshed URLs deserve a warm successor too
     } catch {
         if (gen === loadGen) imageError.value = true; // stale failure must not poison the current show
     } finally {
@@ -225,6 +233,39 @@ function stopTimer(): void {
     }
 }
 
+/**
+ * S-ui-pages-37 / phlix-ui-pages-045 — the next-slide warm ring (ring of one).
+ *
+ * Advancing used to start a FULL-SIZE fetch at transition time: the slide
+ * painted after a cold round trip (the visible white gap). Every site that
+ * settles a slide on screen hands the successor's resolved URL to a detached
+ * Image, so by the time the interval (or a click) fires, the bitmap is a cache
+ * hit. The `(i + 1) % length` successor matches `advance()`'s wrap — the tail
+ * warms slide 0. Guards: a backgrounded tab warms NOTHING (same posture as
+ * S-ui-pages-36: no full-size downloads behind the user's back) and a
+ * single-photo show has no successor. Re-warming a neighbour the ring already
+ * holds (tab-return double-fire) is skipped outright; walking back to a slide
+ * the ring warmed earlier re-assigns and degrades to a browser cache hit.
+ *
+ * The ref is retained (`warmRing`) so the browser cannot treat the in-flight
+ * load as garbage mid-fetch, and the single held object is deliberately never
+ * cleared on onload — the next assignment replaces it, and unmount drops it to
+ * collectible (a finished late load only leaves a warm cache entry, which is
+ * harmless). Failure is silent by design: warming is an optimisation, the live
+ * <img> owns the error/refetch path (handleImageError).
+ */
+let warmRing: HTMLImageElement | null = null;
+
+function warmNextSlide(): void {
+    if (document.hidden || slides.value.length <= 1) return;
+    const next = slides.value[(currentIndex.value + 1) % slides.value.length];
+    if (!next?.url) return;
+    const nextSrc = imgSrc(next.url);
+    if (warmRing && warmRing.src === nextSrc) return; // already the held successor
+    warmRing = new Image();
+    warmRing.src = nextSrc;
+}
+
 function advance(): void {
     if (slides.value.length === 0) return;
     currentIndex.value = (currentIndex.value + 1) % slides.value.length;
@@ -233,6 +274,7 @@ function advance(): void {
     // attempt — re-arm the refetch latch so one expiry cannot poison the rest
     // of the auto-run (previously only reload/user-nav re-armed it).
     urlRefetchAttempted = false;
+    warmNextSlide(); // S-ui-pages-37: the successor of the slide now on screen
 }
 
 function goPrev(): void {
@@ -240,6 +282,7 @@ function goPrev(): void {
         currentIndex.value--;
         imageError.value = false;
         urlRefetchAttempted = false;
+        warmNextSlide(); // S-ui-pages-37: manual nav re-targets the ring too
     }
 }
 
@@ -248,6 +291,7 @@ function goNext(): void {
         currentIndex.value++;
         imageError.value = false;
         urlRefetchAttempted = false;
+        warmNextSlide(); // S-ui-pages-37
     }
 }
 
@@ -257,6 +301,7 @@ function goToSlide(index: number): void {
     currentIndex.value = index;
     imageError.value = false;
     urlRefetchAttempted = false;
+    warmNextSlide(); // S-ui-pages-37
 }
 
 function togglePlay(): void {
@@ -291,6 +336,31 @@ function handleImageError(): void {
 }
 
 /**
+ * S-ui-pages-37 / phlix-ui-pages-045 — persistent main <img>, replayed fade.
+ *
+ * The main image element no longer carries `:key="currentSlide.id"`, so a
+ * slide change swaps `src` on the SAME node instead of destroying and
+ * remounting one. That keeps the previous bitmap painting while the successor
+ * arrives (a src swap on a loaded <img> never blanks the element until the new
+ * frame is there — the remount's black flash is gone) — and with the warm ring
+ * above, the swap resolves from cache almost instantly. The cost: the CSS
+ * `fade-in` animation, which ran once per ELEMENT lifetime, would now never
+ * replay. It therefore rides the load event and is re-triggered by cycling a
+ * dedicated class; the getBoundingClientRect read forces a style flush between
+ * the remove and the add — without that read the browser coalesces the two
+ * class mutations and the animation never restarts.
+ */
+const mainImage = ref<HTMLImageElement | null>(null);
+
+function replaySlideFade(): void {
+    const el = mainImage.value;
+    if (!el) return;
+    el.classList.remove('slide-fade');
+    el.getBoundingClientRect(); // style flush: make the removal visible before re-adding
+    el.classList.add('slide-fade');
+}
+
+/**
  * S-ui-pages-36 / phlix-ui-pages-026 — backgrounded-tab discipline, same house
  * shape as admin TasksPage/MetricsPage: hidden tears the interval down (the
  * auto-run was pulling FULL-SIZE photos with nobody watching); visible re-arms
@@ -307,6 +377,7 @@ function handleVisibilityChange(): void {
     urlRefetchAttempted = false;
     imageError.value = false;
     startTimer();
+    warmNextSlide(); // S-ui-pages-37: the tab is visible again — the ring may run
 }
 
 /**
@@ -401,6 +472,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
     loadGen += 1; // leaving mid-load supersedes the in-flight show — late arrival writes nothing
     stopTimer();
+    // S-ui-pages-37: drop the warm-ring ref — an unfinished prefetch load
+    // becomes garbage-collectible; a finished one only left a cache entry.
+    warmRing = null;
     window.removeEventListener('keydown', handleKeydown);
     if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -446,10 +520,11 @@ watch([libraryId, albumId], () => {
             <div class="slideshow-main" @click="togglePlay">
                 <img
                     v-if="currentSlide?.url && !imageError"
-                    :key="currentSlide.id"
+                    ref="mainImage"
                     :src="imgSrc(currentSlide.url)"
                     :alt="currentSlide.caption || `Slide ${currentIndex + 1}`"
                     class="slide-image"
+                    @load="replaySlideFade"
                     @error="handleImageError"
                 />
                 <div v-else class="slide-placeholder">
@@ -578,6 +653,13 @@ watch([libraryId, albumId], () => {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+}
+
+/* S-ui-pages-37 / phlix-ui-pages-045 — the fade moved off the base class onto
+   a load-event-toggled one: the element is now PERSISTENT (no :key remount),
+   so a bare `animation` would fire once per element lifetime instead of once
+   per slide. replaySlideFade() cycles this class on every load. */
+.slide-image.slide-fade {
     animation: fade-in 0.3s ease-out;
 }
 

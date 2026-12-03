@@ -783,7 +783,7 @@ function st(e, t = "Something went wrong.") {
 function ct() {
 	return typeof navigator < "u" && navigator.onLine === !1;
 }
-// ../../../../../../home/sites/phlix/phlix-ui/node_modules/@phlix/contracts/dist/phlix-contracts.js
+// node_modules/@phlix/contracts/dist/phlix-contracts.js
 var lt = {
 	SERVERS_READ: "mcp:servers:read",
 	LIBRARY_READ: "mcp:library:read",
@@ -6004,7 +6004,7 @@ async function Ac(e, t, n = {}) {
 			hasAudio: () => !1
 		};
 	}
-	let { default: r } = await import("./hls-Wck1ilCu.js");
+	let { default: r } = await import("./hls-fNqmoNsg.js");
 	if (r.isSupported()) {
 		let i = Cc(), a = new r({
 			enableWorker: !0,
@@ -9649,7 +9649,7 @@ function km(e) {
 function Am() {
 	return typeof window > "u" ? Em : km(window.__PHLIX__);
 }
-// ../../../../../../home/sites/phlix/phlix-ui/node_modules/@phlix/syncplay/dist/phlix-syncplay.js
+// node_modules/@phlix/syncplay/dist/phlix-syncplay.js
 var Z = {
 	GROUP_CREATE: "syncplay_group_create",
 	GROUP_JOIN: "syncplay_group_join",
