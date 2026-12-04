@@ -119,6 +119,9 @@ async function loadDeliveries(eventId?: string): Promise<void> {
       error.value = wireErrorLine(e, WEBHOOK_LOGS_LOAD_ERROR, config?.locale);
       toasts.error(error.value);
       deliveries.value = [];
+      // Zero the disclosure too: the count line renders whenever chrome
+      // renders, and a stale "0 of 7" under an error state is a lie.
+      total.value = 0;
       scopedEventId.value = '';
     },
     settle: () => {

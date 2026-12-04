@@ -29,6 +29,7 @@ const SERVER_PAGES: ReadonlyArray<readonly [string, string]> = [
   ['admin-users', 'users'],
   ['admin-logs', 'logs'],
   ['admin-webhooks', 'webhooks'],
+  ['admin-webhook-logs', 'webhook-logs'],
   ['admin-services', 'services'],
   ['admin-integrations', 'integrations'],
   ['admin-backup', 'backup'],
@@ -99,8 +100,8 @@ describe('buildAdminRoutes — nested AdminLayout shape (default = legacy server
     expect(namedChildren(buildAdminRoutes())[0].name).toBe('admin-dashboard');
   });
 
-  it('exposes exactly the 21 server pages (17 historical + Plugins (U6) + Duplicates (1.7) + Metrics (S3) + Transcoding (S7) + Tasks (S78))', () => {
-    expect(namedChildren(buildAdminRoutes())).toHaveLength(21);
+  it('exposes exactly the 22 server pages (17 historical + Plugins (U6) + Duplicates (1.7) + Metrics (S3) + Transcoding (S7) + Tasks (S78) + Webhook Logs (S30))', () => {
+    expect(namedChildren(buildAdminRoutes())).toHaveLength(22);
   });
 
   it('buildServerAdminRoutes is the explicit synonym for the default', () => {
@@ -212,8 +213,8 @@ describe('page-group registries', () => {
     expect(commonAdminPages.map((p) => p.name)).toEqual(['admin-users', 'admin-logs', 'admin-settings']);
   });
 
-  it('serverAdminPages = the 18 media-server pages incl. Plugins + Duplicates + Metrics + Transcoding + Tasks (Dashboard first, no common pages)', () => {
-    expect(serverAdminPages).toHaveLength(18);
+  it('serverAdminPages = the 19 media-server pages incl. Plugins + Duplicates + Metrics + Transcoding + Tasks + Webhook Logs (Dashboard first, no common pages)', () => {
+    expect(serverAdminPages).toHaveLength(19);
     expect(serverAdminPages[0].name).toBe('admin-dashboard');
     const names = serverAdminPages.map((p) => p.name);
     expect(names).toContain('admin-plugins');
@@ -272,6 +273,7 @@ describe('adminMenu', () => {
       'admin-users': { label: 'Users', to: '/app/admin/users' },
       'admin-logs': { label: 'Logs', to: '/app/admin/logs' },
       'admin-webhooks': { label: 'Webhooks', to: '/app/admin/webhooks' },
+      'admin-webhook-logs': { label: 'Webhook Logs', to: '/app/admin/webhook-logs' },
       'admin-services': { label: 'Services', to: '/app/admin/services' },
       'admin-integrations': { label: 'Integrations', to: '/app/admin/integrations' },
       'admin-backup': { label: 'Backup', to: '/app/admin/backup' },
@@ -297,9 +299,9 @@ describe('adminMenu', () => {
     }
   });
 
-  it('exposes exactly the 21 default admin pages as children (incl. Plugins (U6) + Duplicates (1.7) + Metrics (S3) + Transcoding (S7) + Tasks (S78))', () => {
+  it('exposes exactly the 22 default admin pages as children (incl. Plugins (U6) + Duplicates (1.7) + Metrics (S3) + Transcoding (S7) + Tasks (S78) + Webhook Logs (S30))', () => {
     const [group] = adminMenu();
-    expect(group.children).toHaveLength(21);
+    expect(group.children).toHaveLength(22);
   });
 
   it('builds a menu from an arbitrary page set (the hub set)', () => {
