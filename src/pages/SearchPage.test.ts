@@ -179,7 +179,13 @@ describe('SearchPage — states', () => {
     await flushPromises();
     const empty = w.findComponent(EmptyState);
     expect(empty.exists()).toBe(true);
-    expect(empty.props('title')).toContain('No results for');
+    // S-ui-pages-42 (phlix-ui-pages-052): the quote pair around the query is a
+    // catalog contract, not a template detail — `search.noResultsTitle` carries
+    // the typographic “ ” the page's toast family already uses (the old
+    // hand-coded heading interpolated straight `&quot;` entities). Pin the exact
+    // rendered string so a straight-quote regression reddens this render path,
+    // not just the catalog data pin in handCodedRails.test.ts.
+    expect(empty.props('title')).toBe('No results for “zzzzz”');
     w.unmount();
   });
 
