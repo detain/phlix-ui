@@ -30,27 +30,37 @@ const css = readFileSync(resolveTokenCss('index.css'), 'utf8');
 /**
  * R6.5a — lock the GLOBAL reduced-motion kill-switch.
  *
- * `html[data-reduced-motion='true'] *` (set by useTheme when the effective motion
- * preference is reduced — OS `prefers-reduced-motion` via the store's 'auto' default,
- * or an explicit 'on') is the load-bearing guard the WHOLE library leans on: it
- * neutralizes every CSS `animation`/`transition` and programmatic smooth-scroll with
- * `!important`, so per-component `@media (prefers-reduced-motion)` blocks are only
- * belt-and-suspenders. If this rule is ever removed or weakened the entire
- * reduced-motion path silently regresses, yet every other unit test would still pass.
- * This test reads the shipped token CSS and fails on that regression.
+ * `[data-reduced-motion='true'] *` (the attribute is set on <html> by useTheme
+ * when the effective motion preference is reduced — OS `prefers-reduced-motion`
+ * via the store's 'auto' default, or an explicit 'on') is the load-bearing guard
+ * the WHOLE library leans on: it neutralizes every CSS `animation`/`transition`
+ * and programmatic smooth-scroll with `!important`, so per-component
+ * `@media (prefers-reduced-motion)` blocks are only belt-and-suspenders. If this
+ * rule is ever removed or weakened the entire reduced-motion path silently
+ * regresses, yet every other unit test would still pass. This test reads the
+ * shipped token CSS and fails on that regression.
+ *
+ * S-ui-shell-22 erratum: @phlix/tokens v0.2.3 re-scoped the rule ELEMENT-side
+ * (selector `[data-reduced-motion='true'] *` — no `html` prefix; documented as
+ * deliberate in the package). On <html> the selector still matches every
+ * element in the document (`*` is descendant-only, so the attribute carrier
+ * itself is the single uncovered element — inert for app chrome). The pins
+ * below track the shipped text; the negative pin keeps a silent re-widening to
+ * a `html[...]`-prefixed rule from passing as "just a refactor".
  */
 const flat = css.replace(/\s+/g, ' ');
 
 describe('reduced-motion global kill-switch (@phlix/tokens index.css)', () => {
-  it('targets every element + pseudo-element under html[data-reduced-motion="true"]', () => {
-    expect(flat).toContain("html[data-reduced-motion='true'] *");
-    expect(flat).toContain("html[data-reduced-motion='true'] *::before");
-    expect(flat).toContain("html[data-reduced-motion='true'] *::after");
+  it('targets every element + pseudo-element under [data-reduced-motion="true"]', () => {
+    expect(flat).toContain("[data-reduced-motion='true'] *");
+    expect(flat).toContain("[data-reduced-motion='true'] *::before");
+    expect(flat).toContain("[data-reduced-motion='true'] *::after");
+    expect(flat).not.toContain("html[data-reduced-motion='true']");
   });
 
   it('neutralizes animation, transition and smooth-scroll with !important', () => {
     // isolate the rule body so a stray duration elsewhere can't satisfy these
-    const start = css.indexOf("html[data-reduced-motion='true']");
+    const start = css.indexOf("[data-reduced-motion='true']");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = css.slice(start, css.indexOf('}', start) + 1).replace(/\s+/g, ' ');
 
