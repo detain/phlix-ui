@@ -721,9 +721,9 @@ export class AdminUsersApi {
    * `user_id` is the new user's UUID: `UserRepository::create()` is typed
    * `: string` and returns `generateUuid()`, and `AdminUserController::create()`
    * passes it through uncast. (Its docblock still claims `int` — the docblock is
-   * wrong, the code is right.) Contrast {@link createProfile}, whose controller
-   * *does* apply a `(int)` cast to the same kind of value; that asymmetry is what
-   * makes the profile one a defect rather than a convention.
+   * wrong, the code is right.) Same pass-through shape as {@link createProfile}
+   * ever since the S233 defect (c) cure removed that path's historical `(int)`
+   * cast — both admin UUIDs now travel as plain strings.
    */
   create(input: CreateUserInput): Promise<{ user_id: string; message: string }> {
     return this.client.post<{ user_id: string; message: string }>('/api/v1/admin/users', input);
@@ -821,22 +821,20 @@ export class AdminUsersApi {
   /**
    * `POST /api/v1/admin/users/{userId}/profiles` → `201 { profile_id, message }`.
    *
-   * ⚠ `profile_id` is declared `string | number` because the server is currently
-   * inconsistent with itself, not because the id is genuinely either shape.
-   * `UserProfileManager::create()` is typed `: string` and returns a generated
-   * UUID, but `AdminProfileController::createForUser()` serialises it as
-   * `'profile_id' => (int) $newId`, and `(int)` of a UUID is `0` (or the leading
-   * digits, if the UUID happens to start with one). So the wire value today is a
-   * meaningless integer while the contract calls for a UUID string. No caller
-   * reads this field — `UsersPage.vue` discards the result and re-lists — so it
-   * is inert, but narrowing it to `string` here would declare a value the server
-   * does not yet send. Tracked separately; fixing it belongs in phlix-server.
+   * `profile_id` is the NEW profile's UUID as a plain STRING: the controller
+   * emits `UserProfileManager::create()`'s return exactly as produced
+   * (`'profile_id' => $newId`). The historical `(int)` cast — which zeroed
+   * every UUID not starting with a digit — was cured by S233 defect (c) in
+   * `AdminProfileController.php:158-168` (landing f2e4091c, 2026-08-04), so
+   * the admin path now matches the self-service twin in {@link
+   * createOwnProfile}. Callers still discard the value (e.g. `UsersPage.vue`
+   * re-lists after create).
    */
   createProfile(
     userId: string | number,
     input: CreateProfileInput,
-  ): Promise<{ profile_id: string | number; message: string }> {
-    return this.client.post<{ profile_id: string | number; message: string }>(
+  ): Promise<{ profile_id: string; message: string }> {
+    return this.client.post<{ profile_id: string; message: string }>(
       `/api/v1/admin/users/${encodeURIComponent(userId)}/profiles`,
       { name: input.name, rating: ratingWriteIndex(input.rating) },
     );
@@ -936,8 +934,9 @@ export class AdminUsersApi {
    * `POST /api/v1/profiles` → `201 { profile_id: string, message }`.
    * `profile_id` is the NEW UUID as a plain string here — the self-service
    * controller passes `UserProfileManager::create()`'s return through
-   * un-cast, unlike the admin create whose `(int)` cast zeroes it (see the
-   * note on {@link createProfile}). Max 5 profiles per account is enforced
+   * un-cast, exactly as the admin create has done since the S233 defect (c)
+   * cure removed its historical `(int)` cast (see the note on
+   * {@link createProfile}). Max 5 profiles per account is enforced
    * server-side (400 `Maximum profiles reached`).
    */
   createOwnProfile(
@@ -1034,7 +1033,8 @@ export class AdminUsersApi {
    * see, and a field the user cleared must be able to travel as its new value.
    *
    * ⚠ `schedule` is not guaranteed to be a schedule OBJECT. The handler
-   * serialises `$updated?->toArray() ?? []` (`:282`), and PHP encodes an empty
+   * serialises `$updated?->toArray() ?? []` (`AccessScheduleController.php:296-297`
+   * at server 8bd6a271), and PHP encodes an empty
    * array as a JSON `[]`, so a row that disappeared between the UPDATE and the
    * re-read arrives as an empty ARRAY. It is typed as such deliberately, so no
    * caller can read a field off it without narrowing first. The page ignores this

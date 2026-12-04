@@ -7,9 +7,10 @@
  * Server/hub envelope shapes, blob-verified against phlix-server @ 8bd6a271
  * (`src/Server/Http/Controllers/Admin/AdminUserController.php`,
  * `Admin/AdminProfileController.php`, `ProfilesController.php`,
- * `Admin/AccessScheduleController.php`, `Admin/ProfileTagController.php`,
- * `Admin/StreamLimitController.php`, `Admin/UserQuotaController.php`) and
- * phlix-hub @ 39aff0b1 (`src/Http/Controllers/AdminUserController.php`):
+ * `AccessScheduleController.php`, `ProfileTagController.php`,
+ * `StreamLimitController.php`) and phlix-hub @ 39aff0b1
+ * (`src/Http/Controllers/AdminUserController.php`,
+ * `src/Http/Controllers/UserQuotaController.php`):
  *  - users rows arrive credential-free with `is_admin` as a **TINYINT 0/1** —
  *    ui `normalizeUser` is the only thing turning it into a real boolean, so
  *    the pin below drives the raw 0/1 bytes and asserts the boolean lands.
@@ -22,14 +23,16 @@
  *  - bandwidth (`UserQuotaController::bandwidthPayload` :261-275) is a FLAT
  *    seven-key payload with 0 defaults; ui `normalizeBandwidth` coerces the
  *    hub's string numerics, so a missing column reads 0, never undefined.
- *  - admin profile create serialises `profile_id` as `(int)` of a UUID — the
- *    wire value is `0`; the self-service twin passes the UUID STRING through
- *    un-cast. Both pinned; the zeroing is a known server bug, inert today
- *    because no caller reads it.
+ *  - both profile-create paths pass the manager's CHAR(36) UUID through as a
+ *    plain STRING — admin AND self-service alike. The admin path's old `(int)`
+ *    cast (which zeroed every UUID not starting with a digit) was cured by
+ *    S233 defect (c) — `AdminProfileController.php:158-168` carries the cure
+ *    comment and emits `$newId` un-cast (landing f2e4091c, 2026-08-04, long
+ *    before the cited blob). Both 201 bodies pinned as 36-char strings.
  *  - schedule/tag create bodies are SNAKE_CASE only and the responses are
  *    DUAL-KEYED (:175 `{id,schedule_id}`, :165 `{id,tag_id}`) — camelCase keys
  *    would be silently discarded (S234). Schedule PUT answers
- *    `$updated?->toArray() ?? []` (:282): a vanished row is the JSON EMPTY
+ *    `$updated?->toArray() ?? []` (:296-297): a vanished row is the JSON EMPTY
  *    ARRAY, not an object — typed on purpose.
  *  - KNOWN DRIFT (pinned, not cured — this step is shape-only): the server's
  *    last-profile 409 goes through `Response::error` →
@@ -48,6 +51,9 @@ import { describe, it, expect } from 'vitest';
 import { AdminUsersApi } from './users';
 import { ApiClient } from '../client';
 import { MemoryTokenStore, makeFetch } from '../test/memoryTokenStore';
+
+/** Manager-generated CHAR(36) UUID — BOTH profile-create paths emit it verbatim. */
+const PROFILE_UUID = '7c9e6679-7425-40de-988b-e1b8f2a3c4d5';
 
 /** Raw server row: `is_admin` is TINYINT on the wire, NOT a boolean. */
 const USER_ADMIN_WIRE = {
@@ -197,16 +203,19 @@ describe('users wire-fixture parity (phlix-ui-admin-057)', () => {
     });
   });
 
-  it('admin profiles: unwrap, snake-free camel bodies, the (int)-cast profile_id quirk', async () => {
+  it('admin profiles: unwrap, snake-free camel bodies, the UUID-string profile_id (post-S233)', async () => {
     const list = makeFetch([{ status: 200, body: { profiles: [{ id: 12, name: 'Kids', rating: 'PG' }] } }]);
     expect(await apiOver(list.fetch).listProfiles('u-1')).toStrictEqual([{ id: 12, name: 'Kids', rating: 'PG' }]);
     const junkList = makeFetch([{ status: 200, body: { profiles: 'nope' } }]);
     expect(await apiOver(junkList.fetch).listProfiles('u-1')).toStrictEqual([]);
-    const create = makeFetch([{ status: 201, body: { profile_id: 0, message: 'Profile created successfully.' } }]);
-    expect(await apiOver(create.fetch).createProfile('u-1', { name: 'Kids', rating: 'PG' })).toStrictEqual({
-      profile_id: 0,
-      message: 'Profile created successfully.',
-    });
+    const create = makeFetch([{ status: 201, body: { profile_id: PROFILE_UUID, message: 'Profile created successfully.' } }]);
+    const created = await apiOver(create.fetch).createProfile('u-1', { name: 'Kids', rating: 'PG' });
+    expect(created).toStrictEqual({ profile_id: PROFILE_UUID, message: 'Profile created successfully.' });
+    // Post-S233 truth: the admin path passes the manager's UUID through as a
+    // 36-char STRING — the old (int) zeroing era is over; pin the form, not
+    // just the value, so a regression to an integer wire shape lands RED.
+    expect(typeof created.profile_id).toBe('string');
+    expect(created.profile_id).toHaveLength(36);
     // rating travels as the server's WRITE INDEX (0 G, 1 PG, …) not the code
     expect(JSON.parse(create.calls[0]!.init!.body as string)).toStrictEqual({ name: 'Kids', rating: 1 });
     const get = makeFetch([{ status: 200, body: { profile: { id: 12, name: 'Kids', rating: 'PG' } } }]);
@@ -287,9 +296,9 @@ describe('users wire-fixture parity (phlix-ui-admin-057)', () => {
       { id: 'p-1', name: 'Main', is_active: true, is_admin: false },
       { id: 'p-2', name: 'Kids', is_active: false, is_admin: false },
     ]);
-    const create = makeFetch([{ status: 201, body: { profile_id: '9f2c-uuid-shape', message: 'Profile created successfully.' } }]);
+    const create = makeFetch([{ status: 201, body: { profile_id: PROFILE_UUID, message: 'Profile created successfully.' } }]);
     expect(await apiOver(create.fetch).createOwnProfile({ name: 'Extra' })).toStrictEqual({
-      profile_id: '9f2c-uuid-shape',
+      profile_id: PROFILE_UUID,
       message: 'Profile created successfully.',
     });
     const upd = makeFetch([{ status: 200, body: { message: 'Profile updated successfully.' } }]);
