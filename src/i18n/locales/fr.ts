@@ -766,6 +766,9 @@ export const FR_MESSAGES = {
     missingBookId: 'Aucun livre sélectionné. Choisissez-en un dans votre bibliothèque.',
     notFound: 'Livre introuvable',
   },
+  photos: {
+    undated: 'Sans date',
+  },
   search: {
     showingOf: 'Affichage de {shown} résultats sur {total}',
     inputLabel: 'Rechercher des films, des séries, de la musique, des livres',

@@ -764,6 +764,9 @@ export const ES_MESSAGES = {
     missingBookId: 'Ningún libro seleccionado. Elige uno de tu biblioteca.',
     notFound: 'Libro no encontrado',
   },
+  photos: {
+    undated: 'Sin fecha',
+  },
   search: {
     showingOf: 'Mostrando {shown} de {total} resultados',
     inputLabel: 'Buscar películas, series, música, libros',

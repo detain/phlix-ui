@@ -22,6 +22,7 @@ import { wireErrorLine } from '../utils/wireErrors';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
+import { useMessages } from '../composables/useMessages';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { photoApi } from '../api/photos';
 import type { PhotoAlbum } from '../types/photo';
@@ -33,6 +34,13 @@ import Button from '../components/ui/Button.vue';
 import { pluralCount } from '../utils/plural';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+const { t } = useMessages();
+/** S-ui-pages-40 (phlix-ui-pages-009): the month group headers format in the app's
+ *  configured locale. Underscore forms (`pt_BR`) normalize to BCP-47 — a raw
+ *  `pt_BR` tag is not valid Intl input (RangeError; same normalization as
+ *  player/captions.ts). No config → undefined → host Intl default, matching the
+ *  DeviceSessionsPage/SeriesSeasons/WatchHistoryPage date rendering. */
+const monthLocale = config?.locale?.replace(/_/g, '-');
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -78,14 +86,15 @@ const groupedAlbums = computed<AlbumGroup[]>(() => {
             const year = parts[0];
             const month = parts[1];
             const label = new Date(parseInt(year), parseInt(month) - 1, 1)
-                .toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+                .toLocaleDateString(monthLocale, { year: 'numeric', month: 'long' });
             if (!groups.has(label)) {
                 groups.set(label, []);
             }
             groups.get(label)!.push(album);
         } else {
-            // Unknown date goes in its own group
-            const label = 'Undated';
+            // Unknown date goes in its own group. S-ui-pages-40
+            // (phlix-ui-pages-009): the label is catalog text, not a hardcode.
+            const label = t('photos.undated');
             if (!groups.has(label)) {
                 groups.set(label, []);
             }

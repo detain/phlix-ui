@@ -976,6 +976,10 @@ export const DEFAULT_MESSAGES = {
     missingBookId: 'No book was selected. Choose one from your library.',
     notFound: 'Book not found',
   },
+  /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
+  photos: {
+    undated: 'Undated',
+  },
   /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
   search: {
     /**

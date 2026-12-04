@@ -459,7 +459,7 @@ mirrors: mechanical enforcement, zero review burden.
 
 The package ships **complete** translations of the whole English catalog for six
 locales: `es`, `fr`, `de`, `it`, `pt_BR`, `ja`. Each is a `satisfies PhlixMessages`
-object (same 42 groups, same key set), so the compiler rejects any missing or extra
+object (same 43 groups, same key set), so the compiler rejects any missing or extra
 key against `DEFAULT_MESSAGES`. They ride the existing config-time seam unchanged —
 a bundle is just a full `PhlixMessages` passed as `PhlixAppConfig.messages`. The
 bundles live behind a loader seam (phlix-ui-shell-009): none of the six catalogs
@@ -545,7 +545,7 @@ eagerly and the six translated ones riding a loader seam — plus `ERROR_TITLES`
 
 It is a **separate map**, not `errors.*` keys folded into `DEFAULT_MESSAGES`,
 for two reasons: (1) every locale bundle is `satisfies PhlixMessages` with exact
-970-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
+971-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
 equality on every ui tag since the `v0.99.5` era (now `v1.0.3`-era) — the catalog's
 205 error strings per locale (129 dotted registry entries plus 76 flat generic-message
 entries; 1,435 across the seven error catalogs) would churn every equality pin

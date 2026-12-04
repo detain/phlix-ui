@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
@@ -99,12 +102,12 @@ function makeRouter(): Router {
   });
 }
 
-function mountPage(router: Router, attachToBody = false): VueWrapper {
+function mountPage(router: Router, attachToBody = false, config?: Record<string, unknown>): VueWrapper {
   return mount(PhotoAlbumsPage, {
     ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [router, createPinia()],
-      provide: { apiBase: '' },
+      provide: { apiBase: '', ...(config ? { phlixConfig: config } : {}) },
       stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
     },
   });
@@ -332,5 +335,61 @@ describe('PhotoAlbumsPage — stale album list supersede [S-ui-pages-01]', () =>
     expect(w.text()).not.toContain('albums down');
     expect(w.text()).toContain('June 2021');
     w.unmount();
+  });
+});
+
+/**
+ * S-ui-pages-40 / phlix-ui-pages-009 — the month/year group headers must format
+ * in the app's configured locale (the header used a hardcoded `en-US` tag) and
+ * the 'Undated' bucket label must come from the messages catalog, so overrides
+ * reach it like every other localized surface.
+ */
+describe('PhotoAlbumsPage locale-aware group headers (S-ui-pages-40)', () => {
+  async function mountWithAlbum(config: Record<string, unknown> | undefined, date: string) {
+    stubFetch({ albums: [album({ id: 'a1', date })] });
+    const router = makeRouter();
+    await router.push({ path: '/app/photo/albums', query: { library_id: 'lib1' } });
+    const w = config ? mountPage(router, false, config) : mountPage(router);
+    await flushPromises();
+    return w;
+  }
+
+  it('formats the month header in the configured app locale', async () => {
+    const w = await mountWithAlbum({ locale: 'de' }, '2021-06-06');
+    // German 'Juni 2021' — the removed en-US hardcode rendered 'June 2021' here.
+    expect(w.find('.group-label').text()).toBe('Juni 2021');
+    w.unmount();
+  });
+
+  it('normalizes underscore locales: raw pt_BR is an invalid Intl tag (RangeError)', async () => {
+    const w = await mountWithAlbum({ locale: 'pt_BR' }, '2024-03-15');
+    expect(w.find('.group-label').text()).toMatch(/março de 2024/i);
+    w.unmount();
+  });
+
+  it('renders the Undated group label from the messages catalog (override)', async () => {
+    // 'Unknown' has no dash parts — it falls into the undated bucket; the card
+    // title is types/photo.ts territory (out of this step's scope), so the
+    // assertion targets the group header element itself.
+    const w = await mountWithAlbum(
+      { locale: 'de', messages: { photos: { undated: 'Ohne Datum' } } },
+      'Unknown',
+    );
+    expect(w.find('.group-label').text()).toBe('Ohne Datum');
+    w.unmount();
+  });
+
+  it('defaults to the catalog label when no phlixConfig is provided', async () => {
+    const w = await mountWithAlbum(undefined, 'Unknown');
+    expect(w.find('.group-label').text()).toBe('Undated');
+    w.unmount();
+  });
+
+  it('tripwire: the page source no longer hardcodes an en-US Intl locale', () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), './PhotoAlbumsPage.vue'),
+      'utf8',
+    );
+    expect(source).not.toMatch(/toLocaleDateString\(\s*['"]en-US['"]/);
   });
 });

@@ -763,6 +763,9 @@ export const JA_MESSAGES = {
     missingBookId: '本が選択されていません。ライブラリから選択してください。',
     notFound: '本が見つかりません',
   },
+  photos: {
+    undated: '日付なし',
+  },
   search: {
     showingOf: '{total}件中 {shown}件を表示',
     inputLabel: '映画・番組・音楽・本を検索',
