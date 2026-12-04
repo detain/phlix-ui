@@ -224,4 +224,19 @@ export interface PhlixAppConfig {
      * drift.
      */
     tokenStore?: import('../api/tokenStore').TokenStore;
+    /**
+     * Optional spatial-navigation host (S-ui-pages-24 / phlix-ui-pages-011).
+     * PRESENCE is the opt-in: `createPhlixApp` then enables the `v-focusable`
+     * stamping seam (page-marked regions gain `data-focusable`/`data-focus-group`/
+     * `data-focus-order` + registry membership; with the field absent the
+     * directive is fully inert and the DOM is byte-identical to web today) and
+     * the shell (`PhlixApp.vue`) mounts the `useSpatialNav` D-pad engine with
+     * these options. The field's shape is the engine's own options — an
+     * `enabled` gate (default TRUE when the host is present; reactive, read on
+     * every key event), `keymap`, and `onEdge`. Native TV/console shells (the
+     * Tizen/Windows apps) pass `spatialNav: {}` to drive the registry-backed
+     * engine instead of scraping the DOM; a web host omits the field. Config-time
+     * like `messages` — enabling/disabling mid-session is not a supported mode.
+     */
+    spatialNav?: import('../composables/useSpatialNav').SpatialNavOptions;
 }

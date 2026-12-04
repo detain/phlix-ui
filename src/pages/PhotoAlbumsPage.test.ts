@@ -13,6 +13,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
 import PhotoAlbumsPage from './PhotoAlbumsPage.vue';
+import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
 import { isRoute } from '../test/route-match';
 
 /**
@@ -107,6 +108,9 @@ function mountPage(router: Router, attachToBody = false, config?: Record<string,
     ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [router, createPinia()],
+      // S-ui-pages-24: production registers v-focusable globally (createPhlixApp);
+      // harness mounts here need the same binding. Flag-off ⇒ directive inert.
+      directives: { focusable },
       provide: { apiBase: '', ...(config ? { phlixConfig: config } : {}) },
       stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
     },
@@ -391,5 +395,34 @@ describe('PhotoAlbumsPage locale-aware group headers (S-ui-pages-40)', () => {
       'utf8',
     );
     expect(source).not.toMatch(/toLocaleDateString\(\s*['"]en-US['"]/);
+  });
+});
+
+// S-ui-pages-24 (phlix-ui-pages-011) — the pilot-stamping proof. The web
+// default (flag OFF) keeps the card DOM byte-identical (pinned in the
+// directive's own suite); here we flip the host opt-in and demand the REAL
+// page's stamped regions enter the engine registry with the right group/order —
+// "the registry is provably non-empty on a primary region when a host enables
+// the engine" is an AC of the step, and page-shaped fixtures don't prove it.
+describe('PhotoAlbumsPage spatial stamping (host enabled)', () => {
+  afterEach(() => {
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+  });
+
+  it('album cards enter the registry with group/order when the host is on', async () => {
+    setSpatialStampsEnabled(true);
+    stubFetch({ albums: [album({ id: 'a1' }), album({ id: 'a2' })] });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const cards = w.findAll('.album-card').map((c) => c.element as HTMLElement);
+    expect(cards).toHaveLength(2);
+    expect(focusableRegistry.size).toBeGreaterThanOrEqual(2);
+    expect(cards.every((el) => focusableRegistry.has(el))).toBe(true);
+    expect(cards[0].getAttribute('data-focus-group')).toBe('albums');
+    expect(cards[0].getAttribute('data-focus-order')).toBe('0');
+    expect(cards[1].getAttribute('data-focus-order')).toBe('1');
+    w.unmount();
+    expect(cards.every((el) => !focusableRegistry.has(el))).toBe(true);
   });
 });

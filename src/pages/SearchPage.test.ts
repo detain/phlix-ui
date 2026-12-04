@@ -11,6 +11,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import SearchPage from './SearchPage.vue';
+import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
 import MediaGrid from '../components/MediaGrid.vue';
 import MetadataMatchModal from '../components/MetadataMatchModal.vue';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
@@ -111,6 +112,9 @@ async function mountAt(opts: {
   return mount(SearchPage, {
     global: {
       plugins: [router],
+      // S-ui-pages-24: global registration mirrors createPhlixApp (see
+      // PhotoAlbumsPage.test.ts); flag-off ⇒ the directive stays inert.
+      directives: { focusable },
       provide: { apiBase: '', ...(opts.config ? { phlixConfig: opts.config } : {}) },
     },
   });
@@ -1292,6 +1296,42 @@ describe('SearchPage — profile-switch re-search [S-ui-pages-12]', () => {
     profiles.activeProfileId = 'p2';
     await flushPromises();
     expect(fn).not.toHaveBeenCalled();
+    w.unmount();
+  });
+});
+
+// S-ui-pages-24 (phlix-ui-pages-011) — the pilot-stamping proof for the search
+// form. Web default stays byte-identical (pinned in the directive suite); with
+// the host opt-in ON the page's primary regions (input + submit) must enter the
+// engine registry — the D-pad can land on the field, and the engine's own
+// typing-guard (phlix-ui-pages-010's escape hatch) keeps in-field keys local.
+describe('SearchPage spatial stamping (host enabled)', () => {
+  afterEach(() => {
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+  });
+
+  it('search input + submit enter the registry with group/order when the host is on', async () => {
+    setSpatialStampsEnabled(true);
+    const w = await mountAt({});
+    const input = w.find('input.search-input').element as HTMLElement;
+    const submit = w.find('form button.phlix-btn').element as HTMLElement;
+    expect(focusableRegistry.has(input)).toBe(true);
+    expect(input.getAttribute('data-focus-group')).toBe('search');
+    expect(input.getAttribute('data-focus-order')).toBe('0');
+    expect(focusableRegistry.has(submit)).toBe(true);
+    expect(submit.getAttribute('data-focus-order')).toBe('1');
+    w.unmount();
+    expect(focusableRegistry.has(input)).toBe(false);
+  });
+
+  it('web default (host off): the stamped page renders NO focusable attributes at all', async () => {
+    setSpatialStampsEnabled(false);
+    const w = await mountAt({});
+    const input = w.find('input.search-input').element as HTMLElement;
+    expect(input.hasAttribute('data-focusable')).toBe(false);
+    expect(input.hasAttribute('tabindex')).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
     w.unmount();
   });
 });

@@ -5,8 +5,12 @@
  * @license MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { defineComponent } from 'vue';
+import { mount } from '@vue/test-utils';
 import { rectCenter, bestCandidate, type Candidate, type Rect } from './spatial-nav';
+import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
+import { useSpatialNav } from './useSpatialNav';
 
 /** A 10x10 box at (x,y) top-left. */
 function box(x: number, y: number, w = 10, h = 10): Rect {
@@ -69,5 +73,80 @@ describe('bestCandidate', () => {
     const b: Candidate = { id: 'b', rect: box(200, 100) };
     expect(bestCandidate(origin, 'right', [b, a])?.id).toBe('a');
     expect(bestCandidate(origin, 'right', [a, b])?.id).toBe('a');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S-ui-pages-24 (phlix-ui-pages-011) — WIRING: with the spatial host enabled,
+// `v-focusable` stamping provably fills the registry the engine reads, and the
+// ordered-registry/`focusFirst` seam consumes the stamped `data-focus-order`.
+// These pins run against the REAL directive + the REAL composable — the empty
+// registry was the finding; an engine that cannot see stamped pages is still
+// theater.
+// ---------------------------------------------------------------------------
+
+describe('spatial host wiring (v-focusable → registry → engine)', () => {
+  beforeEach(() => {
+    focusableRegistry.clear();
+    setSpatialStampsEnabled(true);
+  });
+  afterEach(() => {
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+  });
+
+  /** Host that mounts the engine and stamps three buttons via the REAL directive. */
+  function makeStampedHost(engineEnabled?: boolean) {
+    let handle!: ReturnType<typeof useSpatialNav>;
+    const Host = defineComponent({
+      directives: { focusable },
+      setup() {
+        // undefined engineEnabled ⇒ SpatialNavOptions default (FALSE):
+        // stamping happens, the engine stays gated off.
+        handle = useSpatialNav(engineEnabled === undefined ? {} : { enabled: engineEnabled });
+      },
+      template: `
+        <div>
+          <button v-focusable="{ group: 'rail', order: 2 }">second</button>
+          <button v-focusable="{ group: 'rail', order: 1 }">first</button>
+          <button v-focusable>unordered</button>
+        </div>
+      `,
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return { w, handle };
+  }
+
+  it('host enabled: registry is provably NON-EMPTY with group/order stamped', () => {
+    const { w } = makeStampedHost(true);
+    const els = Array.from(focusableRegistry);
+    expect(els.length).toBe(3);
+    const byId = new Map(els.map((el) => [el.textContent, el]));
+    const second = byId.get('second') as HTMLElement;
+    const first = byId.get('first') as HTMLElement;
+    expect(second.getAttribute('data-focus-group')).toBe('rail');
+    expect(second.getAttribute('data-focus-order')).toBe('2');
+    expect(first.getAttribute('data-focus-order')).toBe('1');
+    expect((byId.get('unordered') as HTMLElement).hasAttribute('data-focusable')).toBe(true);
+    w.unmount();
+    expect(focusableRegistry.size).toBe(0);
+  });
+
+  it('focusFirst honours the stamped order (1 before 2, unordered last)', () => {
+    const { w, handle } = makeStampedHost(true);
+    handle.focusFirst();
+    expect((document.activeElement as HTMLElement).textContent).toBe('first');
+    w.unmount();
+  });
+
+  it('engine default (no options) keeps stamped pages web-identical: arrows inert', () => {
+    const { w, handle } = makeStampedHost();
+    expect(handle.registry.size).toBe(3); // stamped — the registry fills on the OPT-IN…
+    const before = document.activeElement;
+    const e = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    document.dispatchEvent(e);
+    expect(document.activeElement).toBe(before); // …but a default-gated engine moves nothing.
+    expect(e.defaultPrevented).toBe(false);
+    w.unmount();
   });
 });

@@ -14,6 +14,7 @@ import type { Pinia } from 'pinia';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { DE_MESSAGES } from '../i18n/locales/de';
 import { isRoute } from '../test/route-match';
+import { setSpatialStampsEnabled, spatialStampsEnabled } from '../directives/focusable';
 import { readSocketHint } from '../api/socketHint';
 import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -151,6 +152,22 @@ describe('createPhlixApp', () => {
     const app = createPhlixApp({ apiBase: '' });
     expect(app._context.directives.focusable).toBeDefined();
     app.unmount?.();
+  });
+
+  // S-ui-pages-24 (phlix-ui-pages-011) — the factory owns the opt-in decision:
+  // a host WITHOUT `spatialNav` leaves the stamping flag off (web is
+  // byte-identical); a host WITH it turns stamping on before any mount.
+  it('enables v-focusable stamping only for spatialNav hosts', () => {
+    setSpatialStampsEnabled(false);
+    const plain = createPhlixApp({ apiBase: '' });
+    expect(spatialStampsEnabled()).toBe(false);
+    plain.unmount?.();
+
+    const tv = createPhlixApp({ apiBase: '', spatialNav: {} });
+    expect(spatialStampsEnabled()).toBe(true);
+    tv.unmount?.();
+
+    setSpatialStampsEnabled(false); // leave module state as the web default
   });
 });
 

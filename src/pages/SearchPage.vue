@@ -33,6 +33,11 @@ import { ApiClient } from '../api/client';
 import { useMessages } from '../composables/useMessages';
 import { debounce } from '../utils/debounce';
 import { searchErrorCode, searchErrorInfo } from './searchErrors';
+// S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
+// auto-resolves `v-focusable` in this template (<script setup> convention);
+// stamping is gated app-wide so a plain web host sees no DOM change. See
+// PhotoAlbumsPage.vue for the full contract note.
+import { focusable as vFocusable } from '../directives/focusable';
 import type { PhlixAppConfig } from '../app/types';
 import type { MediaItem, MediaType } from '../types/media-item';
 
@@ -492,6 +497,7 @@ async function confirmRemove(): Promise<void> {
                 <input
                     ref="inputRef"
                     v-model="query"
+                    v-focusable="{ group: 'search', order: 0 }"
                     type="search"
                     name="q"
                     dir="auto"
@@ -503,7 +509,7 @@ async function confirmRemove(): Promise<void> {
                     @input="scheduleSearch"
                     @keydown="onSearchKeydown"
                 >
-                <Button type="submit" variant="solid">
+                <Button v-focusable="{ group: 'search', order: 1 }" type="submit" variant="solid">
                     {{ t('search.submit') }}
                 </Button>
             </form>

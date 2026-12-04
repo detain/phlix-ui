@@ -31,6 +31,12 @@ import Icon from '../components/Icon.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import Button from '../components/ui/Button.vue';
+// S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
+// auto-resolves `v-focusable` in this template (<script setup> convention).
+// Stamping is gated app-wide (createPhlixApp + the host's `spatialNav`
+// config), so on a plain web host the directive renders NOTHING extra — the
+// page DOM is byte-identical to before.
+import { focusable as vFocusable } from '../directives/focusable';
 import { pluralCount } from '../utils/plural';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
@@ -210,8 +216,9 @@ function selectLibrary(id: string): void {
             <p>Choose a photo library to browse:</p>
             <div class="library-picker">
                 <Button
-                    v-for="lib in photoLibraries"
+                    v-for="(lib, i) in photoLibraries"
                     :key="lib.id"
+                    v-focusable="{ group: 'picker', order: i }"
                     variant="subtle"
                     @click="selectLibrary(lib.id)"
                 >
@@ -238,8 +245,9 @@ function selectLibrary(id: string): void {
                     <!-- S-ui-pages-19 (phlix-ui-pages-001): album cards are real
                          focusable buttons (BooksPage pattern), not click-only articles. -->
                     <button
-                        v-for="album in group.albums"
+                        v-for="(album, i) in group.albums"
                         :key="album.id"
+                        v-focusable="{ group: 'albums', order: i }"
                         type="button"
                         class="album-card"
                         @click="openAlbum(album)"

@@ -634,7 +634,7 @@ export type { Dir, Rect, Candidate } from './composables/spatial-nav';
 // PageHint law: transitive star reachability is not a public contract.
 export { FOCUS_TRAP_ATTR } from './components/ui/useFocusTrap';
 export { THEME_TV_ATTR } from './composables/useTheme';
-export { focusable, installFocusable, focusableRegistry } from './directives/focusable';
+export { focusable, installFocusable, focusableRegistry, setSpatialStampsEnabled, spatialStampsEnabled } from './directives/focusable';
 export type { FocusableOptions } from './directives/focusable';
 export { useCommandStore, fuzzyScore, matchCommand } from './stores/useCommandStore';
 export type { Command } from './stores/useCommandStore';

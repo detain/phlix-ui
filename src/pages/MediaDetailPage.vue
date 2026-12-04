@@ -35,6 +35,11 @@ import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
+// S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
+// auto-resolves `v-focusable` in this template (<script setup> convention);
+// stamping is gated app-wide so a plain web host sees no DOM change. See
+// PhotoAlbumsPage.vue for the full contract note.
+import { focusable as vFocusable } from '../directives/focusable';
 import { type SeasonGroup } from '../components/series-grouping';
 import { loadSeriesSeasons } from '../composables/useSeriesSeasons';
 import { pickPlayableEpisode, pickSeasonPlayable } from '../composables/useResolvePlayable';
@@ -459,8 +464,8 @@ async function confirmRemove(): Promise<void> {
       :description="error"
     >
       <template #actions>
-        <Button variant="solid" @click="load">Retry</Button>
-        <Button variant="ghost" @click="onBack">Back</Button>
+        <Button v-focusable="{ group: 'actions', order: 0 }" variant="solid" @click="load">Retry</Button>
+        <Button v-focusable="{ group: 'actions', order: 1 }" variant="ghost" @click="onBack">Back</Button>
       </template>
     </EmptyState>
 

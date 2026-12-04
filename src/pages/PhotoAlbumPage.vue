@@ -26,6 +26,11 @@ import Icon from '../components/Icon.vue';
 import Button from '../components/ui/Button.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
+// S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
+// auto-resolves `v-focusable` in this template (<script setup> convention);
+// stamping is gated app-wide so a plain web host sees no DOM change. See
+// PhotoAlbumsPage.vue for the full contract note.
+import { focusable as vFocusable } from '../directives/focusable';
 import { pluralize } from '../utils/plural';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
@@ -136,7 +141,7 @@ onBeforeUnmount(() => {
     <div class="photo-album-page">
         <header class="page-header">
             <div class="header-content">
-                <Button variant="ghost" class="back-button" @click="goBack">
+                <Button v-focusable="{ group: 'actions', order: 0 }" variant="ghost" class="back-button" @click="goBack">
                     <Icon name="arrow-left" />
                     Back to albums
                 </Button>
@@ -148,6 +153,7 @@ onBeforeUnmount(() => {
                 </div>
                 <Button
                     v-if="album && album.photos.length > 0"
+                    v-focusable="{ group: 'actions', order: 1 }"
                     variant="subtle"
                     class="slideshow-button"
                     @click="startSlideshow"
@@ -190,8 +196,9 @@ onBeforeUnmount(() => {
              focusable buttons (BooksPage pattern), not click-only articles. -->
         <div v-else class="photo-grid">
             <button
-                v-for="photo in album.photos"
+                v-for="(photo, i) in album.photos"
                 :key="photo.id"
+                v-focusable="{ group: 'photos', order: i }"
                 type="button"
                 class="photo-card"
                 @click="openPhoto(photo.id)"

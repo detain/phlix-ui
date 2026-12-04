@@ -107,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onScopeDispose, provide, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onScopeDispose, provide, ref, toValue, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppLayout from './AppLayout.vue';
 import ThemeToggle from './ThemeToggle.vue';
@@ -131,6 +131,7 @@ import { usePreconnect, resolveImageOrigin } from '../composables/usePreconnect'
 import { useResumeSync } from '../composables/useResumeSync';
 import { useResumeReporter } from '../composables/useResumeReporter';
 import { useMessages } from '../composables/useMessages';
+import { useSpatialNav } from '../composables/useSpatialNav';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { safeHref } from '../utils/safeHref';
 import { shellBase, shellHome } from './shellPaths';
@@ -211,6 +212,23 @@ function onExpandMini(id: string): void {
 
 // Branding, menu and home path all come from config — never `if (app === 'hub')`.
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+
+// S-ui-pages-24 (phlix-ui-pages-011) — the optional spatial host. A config that
+// carries `spatialNav` opts this app into the D-pad engine: the directive
+// stamping was already enabled at factory time (createPhlixApp), and here the
+// engine itself mounts, reading the stamped registry on every key event. The
+// host's `enabled` gate is re-read per event and defaults TRUE for a present
+// host; hosts without the field never mount the listener at all, so the web
+// server/hub SPA behavior is unchanged. Setup runs before any child mounts, so
+// the listener attaches as the stamped pages' registry is already populated.
+if (config?.spatialNav) {
+    const host = config.spatialNav;
+    useSpatialNav({
+        enabled: () => toValue(host.enabled ?? true),
+        keymap: host.keymap,
+        onEdge: host.onEdge,
+    });
+}
 
 // Warm the poster image origin's connection early (R6.2c) when posters are served
 // cross-origin (a CDN/image-proxy via `config.imageOrigin`, or an absolute `apiBase`

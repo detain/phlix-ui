@@ -8,10 +8,11 @@
 import type { Directive, App } from 'vue';
 
 /**
- * `v-focusable` — marks an element as a spatial-navigation target for the
- * TV/remote D-pad engine (`useSpatialNav`). Opt-in and inert on desktop: it only
- * tags the element + tracks it in a module-level registry; nothing reacts to the
- * registry unless an enabled `useSpatialNav` is mounted.
+ * `v-focusable` — marks spatial-navigation targets for the TV D-pad engine
+ * (`useSpatialNav`). Opt-in and inert unless the host enabled the spatial
+ * registry (see {@link setSpatialStampsEnabled}): when enabled it only tags the
+ * element + tracks it in a module-level registry; nothing reacts to the registry
+ * unless an enabled `useSpatialNav` is mounted.
  */
 export interface FocusableOptions {
   /** When true the element is tagged but excluded from the live registry. */
@@ -30,7 +31,27 @@ export interface FocusableOptions {
  */
 export const focusableRegistry: Set<HTMLElement> = new Set();
 
+/**
+ * S-ui-pages-24 (phlix-ui-pages-011) — the opt-in seam. Stamping (the
+ * `tabindex`/`data-focusable`/`data-focus-*` attributes + registry membership)
+ * happens ONLY while this flag is on. `createPhlixApp` turns it on exactly when
+ * the host supplies the optional `spatialNav` config field; with no field — every
+ * web-hosted server/hub SPA — the directive is FULLY INERT: it touches no
+ * attribute and the registry stays empty, so web DOM/behavior is byte-identical
+ * to the pre-spatial era. Config-time like `messages`/`locale`: the flag is a
+ * boot decision, not a runtime switch (no locale-style machinery, CP-014 law).
+ * Exported so non-factory hosts (and tests) can drive it explicitly.
+ */
+let stampsEnabled = false;
+export function setSpatialStampsEnabled(on: boolean): void {
+  stampsEnabled = on;
+}
+export function spatialStampsEnabled(): boolean {
+  return stampsEnabled;
+}
+
 function apply(el: HTMLElement, opts: FocusableOptions | undefined): void {
+  if (!stampsEnabled) return;
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.setAttribute('data-focusable', '');
   if (opts?.group != null) el.setAttribute('data-focus-group', String(opts.group));
@@ -50,6 +71,7 @@ export const focusable: Directive<HTMLElement, FocusableOptions | undefined> = {
     apply(el, binding.value);
   },
   unmounted(el) {
+    if (!stampsEnabled) return;
     focusableRegistry.delete(el);
   },
 };

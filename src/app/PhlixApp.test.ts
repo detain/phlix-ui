@@ -1095,3 +1095,29 @@ describe('PhlixApp — MenuItem.children renders one nesting level (S-ui-shell-3
     openSpy.mockRestore();
   });
 });
+
+// S-ui-pages-24 (phlix-ui-pages-011) — the shell's optional spatial host. A
+// config that carries `spatialNav` must mount the engine in PhlixApp itself
+// (that is the only wiring the TV/remote story has); a config without it must
+// leave the shell exactly as web ships today — no keydown listener attached.
+describe('PhlixApp spatial host (config.spatialNav)', () => {
+  it('present host: the engine listens — an arrow with an empty registry reaches onEdge', async () => {
+    const onEdge = vi.fn();
+    const w = await mountApp({ spatialNav: { onEdge } });
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    expect(onEdge).toHaveBeenCalledWith('right');
+    w.unmount();
+  });
+
+  it('absent host: no spatial engine — arrow keydowns produce no edge/no-op observable', async () => {
+    const w = await mountApp({});
+    const before = document.activeElement;
+    const e = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    document.dispatchEvent(e);
+    expect(document.activeElement).toBe(before);
+    expect(e.defaultPrevented).toBe(false);
+    w.unmount();
+  });
+});

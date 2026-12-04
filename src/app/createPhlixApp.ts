@@ -27,7 +27,7 @@ import { computed, watch } from 'vue';
 import { setDefaultApiHeaders, setDefaultTokenStore } from '../api/client';
 import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
-import { installFocusable } from '../directives/focusable';
+import { installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
@@ -991,6 +991,13 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // Register `v-focusable` globally so consumers get the spatial-nav directive
     // (used by TV mode's D-pad engine) without manual registration.
     installFocusable(app);
+
+    // S-ui-pages-24 (phlix-ui-pages-011) — the spatial host opt-in: stamped
+    // regions enter the registry ONLY when the host supplied `spatialNav`
+    // (below the directive stays fully inert and web DOM is byte-identical).
+    // Set at factory time, before any component mounts, so every page's stamp
+    // sees the final decision. The engine itself mounts in PhlixApp.vue.
+    setSpatialStampsEnabled(Boolean(fullConfig.spatialNav));
 
     // phlix-ui-shell-001 — the factory OWNS the relay lifecycle. Opening once
     // at boot was fire-and-forget: nothing closed the socket (a dead app's
