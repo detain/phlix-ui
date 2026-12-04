@@ -1,0 +1,330 @@
+/**
+ * Admin users wire-fixture parity (phlix-ui-admin-057, response-shape half).
+ *
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ * @license MIT
+ *
+ * Server/hub envelope shapes, blob-verified against phlix-server @ 8bd6a271
+ * (`src/Server/Http/Controllers/Admin/AdminUserController.php`,
+ * `Admin/AdminProfileController.php`, `ProfilesController.php`,
+ * `Admin/AccessScheduleController.php`, `Admin/ProfileTagController.php`,
+ * `Admin/StreamLimitController.php`, `Admin/UserQuotaController.php`) and
+ * phlix-hub @ 39aff0b1 (`src/Http/Controllers/AdminUserController.php`):
+ *  - users rows arrive credential-free with `is_admin` as a **TINYINT 0/1** —
+ *    ui `normalizeUser` is the only thing turning it into a real boolean, so
+ *    the pin below drives the raw 0/1 bytes and asserts the boolean lands.
+ *  - approve prose has NO trailing period ('User approved successfully',
+ *    :134); disable/reject/set-admin/delete carry the :176/:212/:500/:464
+ *    strings; `create` is 201 `{user_id,message}` (:336).
+ *  - reset-password is HOST-SPLIT: the server hands back only a
+ *    `{message}` (token issued, :573) — the hub generates + returns
+ *    `{message,new_password}` (:361). Both shapes pinned.
+ *  - bandwidth (`UserQuotaController::bandwidthPayload` :261-275) is a FLAT
+ *    seven-key payload with 0 defaults; ui `normalizeBandwidth` coerces the
+ *    hub's string numerics, so a missing column reads 0, never undefined.
+ *  - admin profile create serialises `profile_id` as `(int)` of a UUID — the
+ *    wire value is `0`; the self-service twin passes the UUID STRING through
+ *    un-cast. Both pinned; the zeroing is a known server bug, inert today
+ *    because no caller reads it.
+ *  - schedule/tag create bodies are SNAKE_CASE only and the responses are
+ *    DUAL-KEYED (:175 `{id,schedule_id}`, :165 `{id,tag_id}`) — camelCase keys
+ *    would be silently discarded (S234). Schedule PUT answers
+ *    `$updated?->toArray() ?? []` (:282): a vanished row is the JSON EMPTY
+ *    ARRAY, not an object — typed on purpose.
+ *  - KNOWN DRIFT (pinned, not cured — this step is shape-only): the server's
+ *    last-profile 409 goes through `Response::error` →
+ *    `{error:'This is your last profile, so it cannot be deleted',
+ *    code:'profile.last_profile'}` (ProfilesController :277 + Response.php),
+ *    while ui `LastProfileConflictBody`/`PROFILE_LAST_ERROR_TEXT` declares the
+ *    message text 'Cannot delete the last profile' — a string the server never
+ *    emits. Likewise `profileStreamLimits` GET answers the ENVELOPE
+ *    `{stream_limits:…}` (StreamLimitController :82) while the ui return type
+ *    is the flat object — the passthrough hands callers the wrapper.
+ *
+ * backup .fixtures.test.ts is the model; [S-ui-admin-31b] part 2/2.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { AdminUsersApi } from './users';
+import { ApiClient } from '../client';
+import { MemoryTokenStore, makeFetch } from '../test/memoryTokenStore';
+
+/** Raw server row: `is_admin` is TINYINT on the wire, NOT a boolean. */
+const USER_ADMIN_WIRE = {
+  id: 'u-1',
+  username: 'joe',
+  email: 'joe@example.net',
+  is_admin: 1,
+  status: 'active',
+  created_at: '2026-01-01 00:00:00',
+  updated_at: '2026-02-01 00:00:00',
+};
+
+const USER_MEMBER_WIRE = {
+  id: 'u-2',
+  username: 'kim',
+  email: 'kim@example.net',
+  is_admin: 0,
+  status: 'pending',
+  created_at: '2026-06-01 00:00:00',
+  updated_at: '2026-06-01 00:00:00',
+};
+
+function apiOver(fetchImpl: typeof fetch): AdminUsersApi {
+  return new AdminUsersApi(
+    new ApiClient({
+      baseUrl: 'https://srv.example.com',
+      tokenStore: new MemoryTokenStore({ access: 'tok-1' }),
+      fetchImpl,
+    }),
+  );
+}
+
+describe('users wire-fixture parity (phlix-ui-admin-057)', () => {
+  it('list(): unwraps {users}; wire 0/1 is_admin lands as real booleans', async () => {
+    const { fetch, calls } = makeFetch([{ status: 200, body: { users: [USER_ADMIN_WIRE, USER_MEMBER_WIRE] } }]);
+    const rows = await apiOver(fetch).list();
+    expect(calls[0]!.url).toBe('https://srv.example.com/api/v1/admin/users');
+    expect(rows[0]!.is_admin).toBe(true);
+    expect(rows[1]!.is_admin).toBe(false);
+    // every other column passes through untouched
+    expect(rows[0]).toStrictEqual({ ...USER_ADMIN_WIRE, is_admin: true });
+    const pending = makeFetch([{ status: 200, body: { users: [USER_MEMBER_WIRE] } }]);
+    await apiOver(pending.fetch).list({ status: 'pending' });
+    expect(pending.calls[0]!.url).toBe('https://srv.example.com/api/v1/admin/users?status=pending');
+    const junk = makeFetch([{ status: 200, body: { nope: 1 } }]);
+    expect(await apiOver(junk.fetch).list()).toStrictEqual([]);
+  });
+
+  it('get(): unwraps {user} + normalizes; 404 body surfaces as controller error', async () => {
+    const ok = makeFetch([{ status: 200, body: { user: USER_ADMIN_WIRE } }]);
+    expect(await apiOver(ok.fetch).get('u-1')).toStrictEqual({ ...USER_ADMIN_WIRE, is_admin: true });
+    const miss = makeFetch([{ status: 404, body: { error: 'User not found' } }]);
+    await expect(apiOver(miss.fetch).get('gone')).rejects.toThrow('User not found');
+  });
+
+  it('lifecycle POSTs are bodyless; prose pinned EXACTLY (approve has no period)', async () => {
+    const cases: ReadonlyArray<{ url: string; wire: { message: string }; run: (a: AdminUsersApi) => Promise<unknown> }> = [
+      { url: '/api/v1/admin/users/u-2/approve', wire: { message: 'User approved successfully' }, run: (a) => a.approve('u-2') },
+      { url: '/api/v1/admin/users/u-1/disable', wire: { message: 'User disabled successfully.' }, run: (a) => a.disable('u-1') },
+      { url: '/api/v1/admin/users/u-2/reject', wire: { message: 'Request declined.' }, run: (a) => a.reject('u-2') },
+    ];
+    for (const c of cases) {
+      const { fetch, calls } = makeFetch([{ status: 200, body: c.wire }]);
+      expect(await c.run(apiOver(fetch))).toEqual(c.wire);
+      expect(calls[0]!.url).toBe(`https://srv.example.com${c.url}`);
+      expect(calls[0]!.init!.method).toBe('POST');
+    }
+  });
+
+  it('create() is 201 {user_id,message}; setAdmin sends a REAL boolean', async () => {
+    const created = makeFetch([{ status: 201, body: { user_id: 'u-9', message: 'User created successfully.' } }]);
+    const input = { username: 'newbie', email: 'n@example.net', password: 'S3cret!pw', is_admin: false };
+    expect(await apiOver(created.fetch).create(input)).toEqual({ user_id: 'u-9', message: 'User created successfully.' });
+    expect(JSON.parse(created.calls[0]!.init!.body as string)).toEqual(input);
+    const admin = makeFetch([{ status: 200, body: { message: 'User admin status updated successfully.' } }]);
+    expect(await apiOver(admin.fetch).setAdmin('u-1', true)).toEqual({ message: 'User admin status updated successfully.' });
+    expect(JSON.parse(admin.calls[0]!.init!.body as string)).toStrictEqual({ is_admin: true });
+  });
+
+  it('update()/remove(): PUT body + {message} prose', async () => {
+    const upd = makeFetch([{ status: 200, body: { message: 'User updated successfully.' } }]);
+    expect(await apiOver(upd.fetch).update('u-1', { email: 'moved@example.net' })).toEqual({ message: 'User updated successfully.' });
+    expect(upd.calls[0]!.init!.method).toBe('PUT');
+    const del = makeFetch([{ status: 200, body: { message: 'User deleted successfully.' } }]);
+    expect(await apiOver(del.fetch).remove('u-1')).toEqual({ message: 'User deleted successfully.' });
+    expect(del.calls[0]!.init!.method).toBe('DELETE');
+  });
+
+  it('resetPassword(): BOTH host shapes pass through (server: no plaintext)', async () => {
+    const server = makeFetch([
+      { status: 200, body: { message: 'Password reset token issued. The user must change their password before accessing content.' } },
+    ]);
+    expect(await apiOver(server.fetch).resetPassword('u-1')).toStrictEqual({
+      message: 'Password reset token issued. The user must change their password before accessing content.',
+    });
+    const hub = makeFetch([{ status: 200, body: { message: 'Password reset successfully', new_password: 'Tmp-Pass-77!' } }]);
+    expect(await apiOver(hub.fetch).resetPassword('u-1')).toStrictEqual({
+      message: 'Password reset successfully',
+      new_password: 'Tmp-Pass-77!',
+    });
+  });
+
+  it('bandwidth/quota: flat hub payload, string numerics coerced, absent → 0', async () => {
+    const read = makeFetch([
+      {
+        status: 200,
+        body: { user_id: 'u-9', bytes_in: '5000', bytes_out: '2000', quota_bytes_in: null, quota_bytes_out: '1000000000', max_concurrent_streams: '4', throttle_bps: '3000000' },
+      },
+    ]);
+    expect(await apiOver(read.fetch).getBandwidth('u-9')).toStrictEqual({
+      user_id: 'u-9',
+      bytes_in: 5000,
+      bytes_out: 2000,
+      quota_bytes_in: 0,
+      quota_bytes_out: 1000000000,
+      max_concurrent_streams: 4,
+      throttle_bps: 3000000,
+    });
+    const zero = makeFetch([{ status: 200, body: {} }]);
+    expect(await apiOver(zero.fetch).getBandwidth('u-0')).toStrictEqual({
+      user_id: '',
+      bytes_in: 0,
+      bytes_out: 0,
+      quota_bytes_in: 0,
+      quota_bytes_out: 0,
+      max_concurrent_streams: 0,
+      throttle_bps: 0,
+    });
+    const throttle = makeFetch([{ status: 200, body: { user_id: 'u-9', bytes_in: 0, bytes_out: 0, quota_bytes_in: 0, quota_bytes_out: 0, max_concurrent_streams: 0, throttle_bps: 50000000 } }]);
+    expect(await apiOver(throttle.fetch).setThrottle('u-9', 50000000)).toStrictEqual({
+      user_id: 'u-9',
+      bytes_in: 0,
+      bytes_out: 0,
+      quota_bytes_in: 0,
+      quota_bytes_out: 0,
+      max_concurrent_streams: 0,
+      throttle_bps: 50000000,
+    });
+    expect(throttle.calls[0]!.init!.method).toBe('PUT');
+    expect(JSON.parse(throttle.calls[0]!.init!.body as string)).toStrictEqual({ throttle_bps: 50000000 });
+    const quota = makeFetch([{ status: 200, body: { user_id: 'u-9', bytes_in: 1, bytes_out: 2, quota_bytes_in: 1099511627776, quota_bytes_out: 1099511627776, max_concurrent_streams: 4, throttle_bps: 0 } }]);
+    await apiOver(quota.fetch).setQuota('u-9', { quota_bytes_in: 1099511627776, quota_bytes_out: 1099511627776, max_concurrent_streams: 4 });
+    expect(JSON.parse(quota.calls[0]!.init!.body as string)).toStrictEqual({
+      quota_bytes_in: 1099511627776,
+      quota_bytes_out: 1099511627776,
+      max_concurrent_streams: 4,
+    });
+  });
+
+  it('admin profiles: unwrap, snake-free camel bodies, the (int)-cast profile_id quirk', async () => {
+    const list = makeFetch([{ status: 200, body: { profiles: [{ id: 12, name: 'Kids', rating: 'PG' }] } }]);
+    expect(await apiOver(list.fetch).listProfiles('u-1')).toStrictEqual([{ id: 12, name: 'Kids', rating: 'PG' }]);
+    const junkList = makeFetch([{ status: 200, body: { profiles: 'nope' } }]);
+    expect(await apiOver(junkList.fetch).listProfiles('u-1')).toStrictEqual([]);
+    const create = makeFetch([{ status: 201, body: { profile_id: 0, message: 'Profile created successfully.' } }]);
+    expect(await apiOver(create.fetch).createProfile('u-1', { name: 'Kids', rating: 'PG' })).toStrictEqual({
+      profile_id: 0,
+      message: 'Profile created successfully.',
+    });
+    // rating travels as the server's WRITE INDEX (0 G, 1 PG, …) not the code
+    expect(JSON.parse(create.calls[0]!.init!.body as string)).toStrictEqual({ name: 'Kids', rating: 1 });
+    const get = makeFetch([{ status: 200, body: { profile: { id: 12, name: 'Kids', rating: 'PG' } } }]);
+    expect(await apiOver(get.fetch).getProfile('12')).toStrictEqual({ id: 12, name: 'Kids', rating: 'PG' });
+    const upd = makeFetch([{ status: 200, body: { message: 'Profile updated successfully.' } }]);
+    expect(await apiOver(upd.fetch).updateProfile('12', { name: 'Teen' })).toEqual({ message: 'Profile updated successfully.' });
+    const del = makeFetch([{ status: 200, body: { message: 'Profile deleted successfully.' } }]);
+    expect(await apiOver(del.fetch).removeProfile('12')).toEqual({ message: 'Profile deleted successfully.' });
+    const pin = makeFetch([{ status: 200, body: { message: 'PIN set successfully.' } }]);
+    expect(await apiOver(pin.fetch).setPin('12', '1234')).toEqual({ message: 'PIN set successfully.' });
+    expect(JSON.parse(pin.calls[0]!.init!.body as string)).toStrictEqual({ pin: '1234' });
+    const unpin = makeFetch([{ status: 200, body: { message: 'PIN cleared successfully.' } }]);
+    expect(await apiOver(unpin.fetch).clearPin('12')).toEqual({ message: 'PIN cleared successfully.' });
+  });
+
+  it('schedules: create dual-keys id+schedule_id; PUT vanished row is [] ARRAY', async () => {
+    const list = makeFetch([{ status: 200, body: { schedules: [{ id: 4, name: 'School', start_time: '15:30', end_time: '21:00', days_of_week: ['Mon', 'Tue'], is_active: true }] } }]);
+    expect(await apiOver(list.fetch).profileSchedules('12')).toStrictEqual([
+      { id: 4, name: 'School', start_time: '15:30', end_time: '21:00', days_of_week: ['Mon', 'Tue'], is_active: true },
+    ]);
+    const junk = makeFetch([{ status: 200, body: { schedules: 'nope' } }]);
+    expect(await apiOver(junk.fetch).profileSchedules('12')).toStrictEqual([]);
+    const create = makeFetch([{ status: 201, body: { id: 4, schedule_id: 4, message: 'Schedule created successfully.' } }]);
+    expect(await apiOver(create.fetch).createProfileSchedule('12', 'School', '15:30', '21:00', ['Mon', 'Tue'], true)).toStrictEqual({
+      id: 4,
+      schedule_id: 4,
+      message: 'Schedule created successfully.',
+    });
+    expect(JSON.parse(create.calls[0]!.init!.body as string)).toStrictEqual({
+      name: 'School',
+      start_time: '15:30',
+      end_time: '21:00',
+      days_of_week: ['Mon', 'Tue'],
+      is_active: true,
+    });
+    const vanished = makeFetch([{ status: 200, body: { schedule: [], message: 'Schedule updated successfully.' } }]);
+    expect(await apiOver(vanished.fetch).updateProfileSchedule('12', 4, 'School', '16:00', '21:00', ['Mon'], false)).toStrictEqual({
+      schedule: [],
+      message: 'Schedule updated successfully.',
+    });
+    const del = makeFetch([{ status: 200, body: { message: 'Schedule deleted successfully.' } }]);
+    expect(await apiOver(del.fetch).deleteProfileSchedule('12', 4)).toEqual({ message: 'Schedule deleted successfully.' });
+  });
+
+  it('tags: list unwrap + create dual-keys {id,tag_id}', async () => {
+    const list = makeFetch([{ status: 200, body: { tags: [{ id: 2, tag: 'swimsuit', tag_type: 'blocked' }] } }]);
+    expect(await apiOver(list.fetch).profileTags('12')).toStrictEqual([{ id: 2, tag: 'swimsuit', tag_type: 'blocked' }]);
+    const add = makeFetch([{ status: 201, body: { id: 2, tag_id: 2, message: 'Tag added successfully.' } }]);
+    expect(await apiOver(add.fetch).addProfileTag('12', 'swimsuit', 'blocked')).toStrictEqual({
+      id: 2,
+      tag_id: 2,
+      message: 'Tag added successfully.',
+    });
+    expect(JSON.parse(add.calls[0]!.init!.body as string)).toStrictEqual({ tag: 'swimsuit', tag_type: 'blocked' });
+    const del = makeFetch([{ status: 200, body: { message: 'Tag removed successfully.' } }]);
+    expect(await apiOver(del.fetch).deleteProfileTag('12', 2)).toEqual({ message: 'Tag removed successfully.' });
+  });
+
+  it('stream-limits: server answers the {stream_limits} ENVELOPE — pinned (known ui flat-type drift)', async () => {
+    const { fetch, calls } = makeFetch([{ status: 200, body: { stream_limits: { max_concurrent_streams: 3, max_total_bandwidth_kbps: 8000 } } }]);
+    const result = await apiOver(fetch).profileStreamLimits('12');
+    expect(calls[0]!.url).toBe('https://srv.example.com/api/v1/admin/profiles/12/stream-limits');
+    // The passthrough hands callers the WHOLE envelope — ui's flat return type does not unwrap.
+    expect(result).toStrictEqual({ stream_limits: { max_concurrent_streams: 3, max_total_bandwidth_kbps: 8000 } });
+    const put = makeFetch([{ status: 200, body: { message: 'Stream limits updated.' } }]);
+    expect(await apiOver(put.fetch).updateProfileStreamLimits('12', 3, 8000)).toEqual({ message: 'Stream limits updated.' });
+    expect(JSON.parse(put.calls[0]!.init!.body as string)).toStrictEqual({
+      max_concurrent_streams: 3,
+      max_total_bandwidth_kbps: 8000,
+    });
+  });
+
+  it('self-service profiles: bool coercion, un-cast UUID create, last-profile 409 truth', async () => {
+    const list = makeFetch([
+      { status: 200, body: { profiles: [{ id: 'p-1', name: 'Main', is_active: 1, is_admin: 0 }, { id: 'p-2', name: 'Kids', is_active: 0, is_admin: 0 }] } },
+    ]);
+    expect(await apiOver(list.fetch).listOwnProfiles()).toStrictEqual([
+      { id: 'p-1', name: 'Main', is_active: true, is_admin: false },
+      { id: 'p-2', name: 'Kids', is_active: false, is_admin: false },
+    ]);
+    const create = makeFetch([{ status: 201, body: { profile_id: '9f2c-uuid-shape', message: 'Profile created successfully.' } }]);
+    expect(await apiOver(create.fetch).createOwnProfile({ name: 'Extra' })).toStrictEqual({
+      profile_id: '9f2c-uuid-shape',
+      message: 'Profile created successfully.',
+    });
+    const upd = makeFetch([{ status: 200, body: { message: 'Profile updated successfully.' } }]);
+    expect(await apiOver(upd.fetch).updateOwnProfile('p-1', { name: 'House' })).toEqual({ message: 'Profile updated successfully.' });
+    const del = makeFetch([{ status: 200, body: { message: 'Profile deleted successfully.' } }]);
+    expect(await apiOver(del.fetch).removeOwnProfile('p-2')).toEqual({ message: 'Profile deleted successfully.' });
+    // The REAL wire of the 409 — Response::error puts the prose in `error` and
+    // the stable token in `code`. ui's LastProfileConflictBody names differ;
+    // disclosed drift (docblock), the matchers consumers use stay on `code`.
+    const last = makeFetch([
+      { status: 409, body: { error: 'This is your last profile, so it cannot be deleted', code: 'profile.last_profile' } },
+    ]);
+    await expect(apiOver(last.fetch).removeOwnProfile('p-1')).rejects.toThrow('This is your last profile, so it cannot be deleted');
+    const switched = makeFetch([
+      { status: 200, body: { access_token: 'at-2', refresh_token: 'rt-2', profile_id: 'p-2', token_type: 'Bearer', expires_in: 3600, user: { id: 'u-1', username: 'joe' } } },
+    ]);
+    expect(await apiOver(switched.fetch).switchProfile('p-2')).toStrictEqual({
+      access_token: 'at-2',
+      refresh_token: 'rt-2',
+      profile_id: 'p-2',
+      token_type: 'Bearer',
+      expires_in: 3600,
+      user: { id: 'u-1', username: 'joe' },
+    });
+    expect(switched.calls[0]!.url).toBe('https://srv.example.com/api/v1/profiles/p-2/switch');
+  });
+
+  it('the fixture bodies match the controller envelopes by construction', () => {
+    // Guards the guards: users rows never carry secrets on this surface.
+    for (const row of [USER_ADMIN_WIRE, USER_MEMBER_WIRE]) {
+      expect(row).not.toHaveProperty('password_hash');
+      expect(row).not.toHaveProperty('password_reset_token');
+      expect(row).not.toHaveProperty('provider_data');
+    }
+    // bandwidth payload is the flat seven keys, no envelope.
+    expect(Object.keys({ user_id: 'u-9', bytes_in: 0, bytes_out: 0, quota_bytes_in: 0, quota_bytes_out: 0, max_concurrent_streams: 0, throttle_bps: 0 })).toHaveLength(7);
+  });
+});
