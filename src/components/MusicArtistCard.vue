@@ -32,7 +32,7 @@ const { imgSrc } = useImageSrc();
 
 const albumCountLabel = computed(() => {
   const count = props.artist.albumCount ?? 0;
-  return t('music.albumsTotal', { count: count.toLocaleString() });
+  return t('music.albumsTotal', { count, total: count.toLocaleString() });
 });
 </script>
 

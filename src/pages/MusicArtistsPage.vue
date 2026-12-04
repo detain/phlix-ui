@@ -89,7 +89,7 @@ onMounted(() => {
 
 /** "2,197 artists" — the DB count, not the length of this page. */
 const totalLabel = computed(() =>
-    t('music.artistsTotal', { count: total.value.toLocaleString() }),
+    t('music.artistsTotal', { count: total.value, total: total.value.toLocaleString() }),
 );
 
 /**
@@ -100,7 +100,7 @@ const totalLabel = computed(() =>
  */
 function artistAlbumLabel(artist: MusicArtist): string {
     const count = artist.albumCount ?? 0;
-    return t('music.albumsTotal', { count: count.toLocaleString() });
+    return t('music.albumsTotal', { count, total: count.toLocaleString() });
 }
 
 async function goToOffset(next: number): Promise<void> {

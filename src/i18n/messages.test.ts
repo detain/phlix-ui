@@ -199,6 +199,28 @@ describe('i18n message catalog (R6.5c)', () => {
       expect(t('music.trackCount', { count: 12 })).toBe('12 tracks');
     });
 
+    /**
+     * S-ui-pages-41 (finding phlix-ui-pages-028) — the music `*Total`/`tracksOnPage`
+     * keys display through a pre-formatted {total} while the numeric {count} drives
+     * plural selection. Passing `toLocaleString()` as {count} was the defect: on a
+     * dot-grouping host Number('1.000') coerces to 1, so 1.000 German albums rendered
+     * the SINGULAR form ('1.000 Album'). The pin below proves the fixed contract:
+     * the plural form fires from the raw count and the grouped digits survive in the
+     * display value untouched.
+     */
+    it('keeps the German plural form when the display total is dot-grouped (phlix-ui-pages-028)', () => {
+      const t = createTranslator(DE_MESSAGES);
+      expect(t('music.albumsTotal', { count: 1000, total: '1.000' })).toBe('1.000 Alben');
+      expect(t('music.albumsTotal', { count: 1, total: '1' })).toBe('1 Album');
+      expect(t('music.artistsTotal', { count: 2197, total: '2.197' })).toBe('2.197 Künstler');
+      expect(t('music.tracksTotal', { count: 29245, total: '29.245' })).toBe('29.245 Titel');
+      // The legacy broken shape, documented: the OLD `{count}`-display template fed
+      // a dot-grouped STRING as the count coerced to 1 and selected the SINGULAR
+      // form — '1.000 Album'. That is the defect this step retired at the call sites.
+      const legacy = createTranslator({ music: { albumsTotal: '{count} Album | {count} Alben' } });
+      expect(legacy('music.albumsTotal', { count: '1.000' })).toBe('1.000 Album');
+    });
+
     it('accepts a numeric-string count (params are `string | number`)', () => {
       const t = createTranslator();
       expect(t('syncplay.members', { count: '1' })).toBe('1 member');

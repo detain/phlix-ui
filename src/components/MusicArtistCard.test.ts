@@ -66,7 +66,7 @@ describe('MusicArtistCard album count', () => {
   });
 
   it('honours a consumer message override — impossible with the old hardcoded string', () => {
-    const w = mountCard(artist({ albumCount: 9 }), { music: { albumsTotal: '{count} Alben' } });
+    const w = mountCard(artist({ albumCount: 9 }), { music: { albumsTotal: '{total} Alben' } });
     expect(w.find('[data-count="albums"]').text()).toBe('9 Alben');
   });
 

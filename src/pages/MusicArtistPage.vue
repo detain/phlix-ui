@@ -206,7 +206,7 @@ function albumLocation(album: MusicAlbum): RouteLocationRaw {
  */
 const albumCount = computed(() => albumTotal.value || artist.value?.albumCount || 0);
 const albumCountLabel = computed(() =>
-    t('music.albumsTotal', { count: albumCount.value.toLocaleString() }),
+    t('music.albumsTotal', { count: albumCount.value, total: albumCount.value.toLocaleString() }),
 );
 
 /**
@@ -221,7 +221,7 @@ const trackCount = computed(
         ?? albums.value.reduce((sum, a) => sum + (a.totalTracks ?? 0), 0),
 );
 const trackCountLabel = computed(() =>
-    t('music.tracksTotal', { count: trackCount.value.toLocaleString() }),
+    t('music.tracksTotal', { count: trackCount.value, total: trackCount.value.toLocaleString() }),
 );
 </script>
 

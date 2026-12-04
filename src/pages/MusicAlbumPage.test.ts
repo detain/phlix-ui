@@ -397,7 +397,7 @@ describe('MusicAlbumPage', () => {
         plugins: [makeRouter()],
         provide: {
           apiBase: '',
-          phlixConfig: { messages: { music: { tracksTotal: '{count} Titel' } } },
+          phlixConfig: { messages: { music: { tracksTotal: '{total} Titel' } } },
         },
         stubs: {
           Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' },

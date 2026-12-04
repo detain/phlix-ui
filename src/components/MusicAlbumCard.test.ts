@@ -82,7 +82,7 @@ describe('MusicAlbumCard track count', () => {
   });
 
   it('honours a consumer message override', () => {
-    const w = mountCard(album({ totalTracks: 12 }), { music: { tracksTotal: '{count} Titel' } });
+    const w = mountCard(album({ totalTracks: 12 }), { music: { tracksTotal: '{total} Titel' } });
     expect(w.find('[data-count="tracks"]').text()).toBe('12 Titel');
   });
 

@@ -137,9 +137,12 @@ const filteredTracks = computed(() => {
  */
 const countLabel = computed(() => {
   if (searchQuery.value.trim() !== '') {
-    return t('music.tracksOnPage', { count: filteredTracks.value.length.toLocaleString() });
+    return t('music.tracksOnPage', {
+      count: filteredTracks.value.length,
+      total: filteredTracks.value.length.toLocaleString(),
+    });
   }
-  return t('music.tracksTotal', { count: total.value.toLocaleString() });
+  return t('music.tracksTotal', { count: total.value, total: total.value.toLocaleString() });
 });
 
 // --- playback ---

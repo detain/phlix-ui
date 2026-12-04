@@ -271,7 +271,7 @@ describe('MusicTracksPage', () => {
     // …and it resolves through the message catalog: a consumer override reaches it,
     // which a hardcoded string could never satisfy.
     stubFetch({ tracks: [rawTrack('t1', 'Airbag'), rawTrack('t2', 'Bodysnatchers')], total: 29245 });
-    const over = mountPage({ music: { tracksOnPage: '{count} Titel auf dieser Seite' } });
+    const over = mountPage({ music: { tracksOnPage: '{total} Titel auf dieser Seite' } });
     await flushPromises();
     await over.find('.search-box__input').setValue('a');
     expect(over.find('[data-count="tracks"]').text()).toContain('2 Titel auf dieser Seite');

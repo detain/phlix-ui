@@ -52,7 +52,7 @@ const { imgSrc } = useImageSrc();
 
 const trackCountLabel = computed(() => {
   const count = props.album.totalTracks ?? 0;
-  return t('music.tracksTotal', { count: count.toLocaleString() });
+  return t('music.tracksTotal', { count, total: count.toLocaleString() });
 });
 
 function formatYear(year: number | null): string {

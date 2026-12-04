@@ -922,9 +922,13 @@ export const DEFAULT_MESSAGES = {
     // TRUE library size and the position within it. Pipe-form plural templates: the
     // resolver selects the singular/plural form via Intl.PluralRules (S134), so the
     // singular form lives in the same key — no `*One` sibling needed.
-    artistsTotal: '{count} artist | {count} artists',
-    albumsTotal: '{count} album | {count} albums',
-    tracksTotal: '{count} track | {count} tracks',
+    // S-ui-pages-41: display uses the pre-formatted {total} (house call-site idiom,
+    // cf. library.titlesCount); {count} is passed numeric by every call site and
+    // drives Intl.PluralRules selection without ever rendering through it — grouped
+    // digits must not reach Number() (finding phlix-ui-pages-028).
+    artistsTotal: '{total} artist | {total} artists',
+    albumsTotal: '{total} album | {total} albums',
+    tracksTotal: '{total} track | {total} tracks',
     /**
      * The count of a PAGE-LOCAL result, said out loud. `MusicTracksPage`'s search box
      * filters the 100 loaded rows, not the 29,245-row library, so while a query is
@@ -932,7 +936,7 @@ export const DEFAULT_MESSAGES = {
      * total and hides the fact that the library may hold hundreds more matches
      * (library-wide search is `/app/search`).
      */
-    tracksOnPage: '{count} track on this page | {count} tracks on this page',
+    tracksOnPage: '{total} track on this page | {total} tracks on this page',
     showingRange: 'Showing {from}–{to} of {total}',
     pageOf: 'Page {page} of {pages}',
     firstPage: 'First page',

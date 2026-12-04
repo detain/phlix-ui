@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
  */
 const trackCountLabel = computed(() => {
     const count = album.value?.totalTracks ?? 0;
-    return t('music.tracksTotal', { count: count.toLocaleString() });
+    return t('music.tracksTotal', { count, total: count.toLocaleString() });
 });
 
 // --- total duration ---
