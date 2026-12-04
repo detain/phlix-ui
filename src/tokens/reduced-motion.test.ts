@@ -108,9 +108,67 @@ describe('tv.css — [data-tv] focus ring covers the Menu active row (S-ui-desig
   }
   const ring = ringRule();
 
-  it('keeps both shipped :focus selectors on the ring block (no regression of the 10-foot law)', () => {
-    expect(ring.selectors).toContain('[data-tv] :focus');
-    expect(ring.selectors).toContain('[data-tv] [data-focusable]:focus');
+  it('rings the interactive set — bare [data-tv] :focus is retired (phlix-ui-shell-055)', () => {
+    // The bare arm rang whatever the browser deemed focusable; Firefox makes a
+    // scrollable container focusable (AppLayout's <main id="main">), so one
+    // focus beat drew a 5px frame around the whole page. The arms now enumerate
+    // the interactive set + opt-in tabindex holders (+ the directive tag).
+    expect(ring.selectors).not.toContain('[data-tv] :focus');
+    for (const arm of [
+      '[data-tv] a:focus',
+      '[data-tv] button:focus',
+      '[data-tv] input:focus',
+      '[data-tv] select:focus',
+      '[data-tv] textarea:focus',
+      '[data-tv] [tabindex]:not([tabindex="-1"]):focus',
+      '[data-tv] [data-focusable]:focus',
+    ]) {
+      expect(ring.selectors, `ring arm missing: ${arm}`).toContain(arm);
+    }
+  });
+
+  it('structural arms ring interactive nodes and refuse page containers (phlix-ui-shell-055)', () => {
+    // jsdom cannot fake :focus user-state, so the contract under test is each
+    // :focus arm's STRUCTURAL prefix: an element the structural arms match is
+    // exactly an element the shipped selector list can ring on focus.
+    const structural = ring.selectors
+      .filter((sel) => sel.endsWith(':focus'))
+      .map((sel) => sel.slice(0, sel.length - ':focus'.length).trim());
+    const host = document.createElement('div');
+    host.setAttribute('data-tv', '');
+    host.innerHTML = `
+      <main id="main"></main>
+      <div id="roving" tabindex="-1"></div>
+      <div id="tabzero" tabindex="0"></div>
+      <div id="spaced" data-focusable></div>
+      <a id="link" href="#">x</a>
+      <button id="btn">x</button>
+      <input id="inp" />
+      <select id="sel"></select>
+      <textarea id="ta"></textarea>
+      <span id="plain">x</span>`;
+    document.body.appendChild(host);
+    function node(id: string): HTMLElement {
+      const el = host.querySelector(`#${id}`);
+      if (!(el instanceof HTMLElement)) {
+        throw new Error(`fixture node #${id} missing`);
+      }
+      return el;
+    }
+    const ringable = (el: HTMLElement): boolean =>
+      structural.some((arm) => el.matches(arm));
+    try {
+      // The bug class: page containers and programmatic-only holders stay dark.
+      expect(ringable(node('main'))).toBe(false);
+      expect(ringable(node('roving'))).toBe(false);
+      expect(ringable(node('plain'))).toBe(false);
+      // The law: interactive, opt-in and directive nodes all ring.
+      for (const id of ['link', 'btn', 'inp', 'sel', 'ta', 'tabzero', 'spaced']) {
+        expect(ringable(node(id)), `expected #${id} to be ringable`).toBe(true);
+      }
+    } finally {
+      host.remove();
+    }
   });
 
   it('shares the ring block with the roving active-row marker (phlix-ui-design-030)', () => {
@@ -138,5 +196,116 @@ describe('tv.css — [data-tv] focus ring covers the Menu active row (S-ui-desig
         }
       }
     }
+  });
+});
+
+/**
+ * phlix-ui-shell-030 / S-ui-shell-22 — [data-tv] TYPE RAMP contract.
+ *
+ * TV mode re-sized the CONTROLS (--control-h 3.25rem vs comfortable 2.5rem)
+ * but left the @phlix/tokens ramp at desktop px — UI body rendered ~15px on
+ * the couch next to a 52px button. The fix scales the whole ramp by
+ * --tv-type-scale, DERIVED from that same density ratio, with every override
+ * written as calc(<package literal> * var(--tv-type-scale)).
+ *
+ * jsdom cannot compute a custom-property cascade, so these are file-text
+ * contract pins (the same house idiom as the ring + kill-switch blocks
+ * above): the tv.css overrides are parsed, the installed package literals are
+ * parsed, and the ratio itself is RECOMPUTED here from both density sources —
+ * a real derived check, never a restated constant.
+ */
+describe('tv.css — [data-tv] type ramp scales the package literals (S-ui-shell-22)', () => {
+  const tvTypeRaw = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'tv.css'), 'utf8');
+
+  /** First rule (comment-stripped) whose selector list contains `needle` → normalized body. */
+  function ruleBody(src: string, needle: string): string {
+    const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const chunk of stripped.split('}')) {
+      const brace = chunk.indexOf('{');
+      if (brace === -1) {
+        continue;
+      }
+      if (chunk.slice(0, brace).includes(needle)) {
+        return chunk.slice(brace + 1).replace(/\s+/g, ' ').trim();
+      }
+    }
+    throw new Error(`no rule with a selector containing "${needle}"`);
+  }
+
+  /** Every `--text-*` custom property in a normalized rule body, value trimmed. */
+  function textProps(body: string): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const m of body.matchAll(/(--text-[a-z0-9]+)\s*:\s*([^;]+)/g)) {
+      const name = m[1];
+      const value = m[2];
+      if (name !== undefined && value !== undefined) {
+        out.set(name, value.trim());
+      }
+    }
+    return out;
+  }
+
+  /** A plain numeric custom property in a normalized rule body (throws if absent). */
+  function numberToken(body: string, prop: string, unit: string): number {
+    const m = body.match(new RegExp(`--${prop}\\s*:\\s*([0-9.]+)${unit}`));
+    if (m === null || m[1] === undefined) {
+      throw new Error(`--${prop} not found as a ${unit === '' ? 'unitless' : unit} number`);
+    }
+    return Number.parseFloat(m[1]);
+  }
+
+  const tvBlock = ruleBody(tvTypeRaw, '[data-tv]');
+  const pkgRamp = textProps(
+    ruleBody(readFileSync(resolveTokenCss('typography.css'), 'utf8'), ':root')
+  );
+  const comfyBlock = ruleBody(
+    readFileSync(resolveTokenCss('density.css'), 'utf8'),
+    'comfortable'
+  );
+
+  it('covers exactly the package --text-* ramp — no orphan, no fork', () => {
+    expect(pkgRamp.size).toBeGreaterThanOrEqual(12);
+    const tvRamp = textProps(tvBlock);
+    expect([...tvRamp.keys()].sort()).toEqual([...pkgRamp.keys()].sort());
+  });
+
+  it('derives --tv-type-scale from the density ratio (REAL math, not a restated constant)', () => {
+    const scale = numberToken(tvBlock, 'tv-type-scale', '');
+    // Tripwire pins: if either control height drifts, the ratio law changes
+    // and the scale must be RE-DERIVED here — a drift can never be silently
+    // absorbed by the --tv-type-scale constant.
+    expect(numberToken(tvBlock, 'control-h', 'rem')).toBe(3.25);
+    expect(numberToken(comfyBlock, 'control-h', 'rem')).toBe(2.5);
+    expect(scale).toBeGreaterThan(1);
+    expect(scale).toBeCloseTo(3.25 / 2.5, 12);
+  });
+
+  it('writes every override as calc(<package literal> * var(--tv-type-scale))', () => {
+    const tvRamp = textProps(tvBlock);
+    for (const [token, pkgValue] of pkgRamp) {
+      expect(
+        tvRamp.get(token),
+        `${token} forked from the package literal — hand-tuned TV value`
+      ).toBe(`calc(${pkgValue} * var(--tv-type-scale))`);
+    }
+  });
+
+  it('lifts couch body text over the readable floor (finding measured ~15px)', () => {
+    const scale = numberToken(tvBlock, 'tv-type-scale', '');
+    const basePkg = pkgRamp.get('--text-base');
+    if (basePkg === undefined) {
+      throw new Error('--text-base missing from the package ramp');
+    }
+    // Assumes a plain-rem literal at the 16px default root; if the package
+    // ever moves --text-base into a clamp(), parseFloat yields NaN and this
+    // pin reddens honestly for re-derivation (floor chosen above the ~15px
+    // the finding measured, below the derived 19.5px — a margin, not the law).
+    expect(Number.parseFloat(basePkg) * scale * 16).toBeGreaterThanOrEqual(18);
+  });
+
+  it('does NOT re-scale --leading-* — unitless ratios self-scale with font-size', () => {
+    // --leading-* are plain numbers applied per font-size; overriding them on
+    // [data-tv] would stack a SECOND factor on already-scaled text.
+    expect(tvBlock).not.toMatch(/--leading-[a-z0-9-]+\s*:/);
   });
 });

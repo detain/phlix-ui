@@ -27,12 +27,53 @@
      gains a remote-friendly target. Defaults elsewhere are byte-identical. */
   --thumb-size:    26px;      /* 14px -> 26px (~1.9x knob) */
   --track-height:  12px;      /* 5px -> 12px (>2x hit area) */
+
+  /* phlix-ui-shell-030 / S-ui-shell-22 — 10-foot TYPE ramp. The vars above
+     re-size CONTROLS (TV --control-h 3.25rem vs comfortable 2.5rem) but the
+     @phlix/tokens ramp stayed at desktop px — UI body rendered ~15px at couch
+     distance next to a 52px button. --tv-type-scale is DERIVED from that same
+     density ratio, so controls and type grow as ONE; every ramp token below is
+     calc(<package literal> * var(--tv-type-scale)) with the literals mirrored
+     from @phlix/tokens/src/css/typography.css — no token can fork by hand-
+     tuning, and a package-ramp drift reddens the derivation pins
+     (src/tokens/reduced-motion.test.ts). clamp() scales homogeneously for
+     k>0 — k*clamp(min,val,max) === clamp(k*min,k*val,k*max) — so the fluid
+     identities hold at BOTH ends. The --leading-* tokens are UNITLESS ratios:
+     they already scale with font-size, and overriding them here would stack a
+     second factor (negative-pinned). Arrow figures assume the default 16px
+     root. */
+  --tv-type-scale: 1.3;
+
+  --text-2xs:  calc(0.6875rem * var(--tv-type-scale));   /* 11px -> 14.3px */
+  --text-xs:   calc(0.75rem * var(--tv-type-scale));     /* 12px -> 15.6px */
+  --text-sm:   calc(0.8125rem * var(--tv-type-scale));   /* 13px -> 16.9px */
+  --text-base: calc(0.9375rem * var(--tv-type-scale));   /* 15px -> 19.5px — couch body */
+  --text-md:   calc(1.0625rem * var(--tv-type-scale));   /* 17px -> 22.1px */
+  --text-lg:   calc(1.25rem * var(--tv-type-scale));     /* 20px -> 26.3px */
+  --text-xl:   calc(clamp(1.4rem, 1.1rem + 1.2vw, 1.75rem) * var(--tv-type-scale));
+  --text-2xl:  calc(clamp(1.8rem, 1.3rem + 2vw, 2.5rem) * var(--tv-type-scale));
+  --text-3xl:  calc(clamp(2.4rem, 1.6rem + 3.2vw, 3.75rem) * var(--tv-type-scale));
+  --text-4xl:  calc(clamp(3rem, 1.9rem + 4.4vw, 4.5rem) * var(--tv-type-scale));
+  --text-5xl:  calc(clamp(3.5rem, 2rem + 6vw, 6rem) * var(--tv-type-scale));
+  --text-hero: calc(clamp(3rem, 1.8rem + 5vw, 5.5rem) * var(--tv-type-scale));
 }
 
-/* High-contrast focus ring on PLAIN :focus. TVs have no pointer, so the
-   `:focus-visible` heuristic (which suppresses the ring after a mouse click)
-   would hide the cursor for D-pad navigation — show it on every focus instead.
-   `[data-focusable]` is the spatial-nav directive's tag (v-focusable).
+/* High-contrast focus ring on every :focus within the INTERACTIVE set. TVs
+   have no pointer, so the `:focus-visible` heuristic (which suppresses the
+   ring after a mouse click) would hide the cursor for D-pad navigation — show
+   it on every focus instead. `[data-focusable]` is the spatial-nav directive's
+   tag (v-focusable).
+
+   phlix-ui-shell-055 / S-ui-shell-22 — the bare `[data-tv] :focus` arm rang
+   whatever the browser considered focusable, and browsers differ: Firefox
+   makes a scrollable container focusable (the AppLayout `<main id="main">`
+   region), so a single focus beat drew a 5px frame around the WHOLE PAGE. The
+   arms now enumerate the interactive set plus opt-in tabindex holders;
+   `[tabindex="-1"]` stays OUT (programmatic-only focus must not ring — the
+   Menu active row carries its own class arm below). Every arm is comma-free
+   ON PURPOSE: the file-text contract parser in reduced-motion.test.ts splits
+   selector lists on commas, and the legacy TV WebKit engines this file serves
+   predate :is() and :where().
 
    phlix-ui-design-030 / S-ui-design-24 — the active Menu option row must carry
    THIS ring. Verified by grep before wiring (mechanism, not assumption): the
@@ -45,7 +86,12 @@
    block makes ring-token divergence impossible, and everything stays scoped to
    `[data-tv]` — non-TV surfaces are zero-affected (the component must not ship
    its own [data-tv] rule; the ring is token-owned, pinned in Menu.test.ts). */
-[data-tv] :focus,
+[data-tv] a:focus,
+[data-tv] button:focus,
+[data-tv] input:focus,
+[data-tv] select:focus,
+[data-tv] textarea:focus,
+[data-tv] [tabindex]:not([tabindex="-1"]):focus,
 [data-tv] [data-focusable]:focus,
 [data-tv] .phlix-menu__item.is-active {
   outline: none;
