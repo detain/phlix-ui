@@ -13,6 +13,8 @@
  * and the active timer name resolve through the catalog (player.off +
  * media.runtimeMinutes + player.sleepTimerRemaining), and the exposed
  * toggleOpen() cancel contract the Player shortcut relies on is preserved.
+ * S-ui-once-08 (phlix-ui-once-015) adds the unmount-clear arm: tearing the
+ * component down mid-countdown must never fire the parent's onExpire.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
@@ -239,5 +241,21 @@ describe('SleepTimer — countdown and Player contract preserved', () => {
     await vi.advanceTimersByTimeAsync(300_001);
     expect(onExpire).not.toHaveBeenCalled();
     expect(trigger(w).attributes('aria-label')).toBe('Sleep timer');
+  });
+
+  it('unmounting clears the countdown — a detached timer never fires onExpire (phlix-ui-once-015)', async () => {
+    // The onBeforeUnmount → clearTimer() arm is the pause-residue invariant:
+    // a SleepTimer torn down mid-countdown (route change, player close) must
+    // not call the parent's onExpire — the callback would act on a Player that
+    // is no longer there. Deleting clearTimer() from the unmount hook reddens
+    // exactly this test.
+    vi.useFakeTimers();
+    const { w, onExpire } = mountTimer();
+    await trigger(w).trigger('click');
+    await vi.advanceTimersByTimeAsync(0);
+    await options(w)[1].trigger('click'); // 5m active
+    w.unmount();
+    await vi.advanceTimersByTimeAsync(300_001);
+    expect(onExpire).not.toHaveBeenCalled();
   });
 });
