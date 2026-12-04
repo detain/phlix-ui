@@ -98,6 +98,7 @@ export const PT_BR_MESSAGES = {
     users: 'Usuários',
     logs: 'Registros',
     webhooks: 'Webhooks',
+    webhookLogs: 'Registros de webhook',
     services: 'Serviços',
     integrations: 'Integrações',
     backup: 'Backup',

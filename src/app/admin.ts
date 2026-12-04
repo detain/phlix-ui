@@ -25,10 +25,10 @@ import { createTranslator, type MessageKey, type PhlixMessagesConfig, type Trans
  * **Page groups (H0).** Admin pages are exported as three registries so each app
  * mounts only the surfaces it has a backend for:
  * - {@link commonAdminPages} — portable to BOTH apps: Users, Logs, Settings.
- * - {@link serverAdminPages} — media-server-only (18): Dashboard, Server Traffic,
- *   Webhooks, Services, Integrations, Backup, Cast Devices, DLNA, Remote Access,
- *   Live TV, Collections, History, SyncPlay, Libraries, Duplicates, Plugins,
- *   Transcoding, Tasks.
+ * - {@link serverAdminPages} — media-server-only (19): Dashboard, Server Traffic,
+ *   Webhooks, Webhook Logs, Services, Integrations, Backup, Cast Devices, DLNA,
+ *   Remote Access, Live TV, Collections, History, SyncPlay, Libraries,
+ *   Duplicates, Plugins, Transcoding, Tasks.
  * - {@link hubAdminPages} — hub-only: Hub Dashboard, Server Traffic, Audit Logs,
  *   Request Queue.
  *
@@ -92,6 +92,13 @@ const webhooksPage: AdminPage = {
   label: 'nav.webhooks',
   icon: 'settings',
   component: () => import('../pages/admin/WebhooksPage.vue'),
+};
+const webhookLogsPage: AdminPage = {
+  name: 'admin-webhook-logs',
+  path: 'webhook-logs',
+  label: 'nav.webhookLogs',
+  icon: 'list',
+  component: () => import('../pages/admin/WebhookLogsPage.vue'),
 };
 const servicesPage: AdminPage = {
   name: 'admin-services',
@@ -247,6 +254,7 @@ const ALL_ADMIN_PAGES: AdminPage[] = [
   usersPage,
   logsPage,
   webhooksPage,
+  webhookLogsPage,
   servicesPage,
   integrationsPage,
   backupPage,
@@ -319,6 +327,7 @@ export const serverAdminPages: AdminPage[] = [
   dashboardPage,
   metricsPage,
   webhooksPage,
+  webhookLogsPage,
   servicesPage,
   integrationsPage,
   backupPage,
@@ -353,6 +362,7 @@ const defaultAdminPages: AdminPage[] = [
   usersPage,
   logsPage,
   webhooksPage,
+  webhookLogsPage,
   servicesPage,
   integrationsPage,
   backupPage,

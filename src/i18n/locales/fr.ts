@@ -102,6 +102,7 @@ export const FR_MESSAGES = {
     users: 'Utilisateurs',
     logs: 'Journaux',
     webhooks: 'Webhooks',
+    webhookLogs: 'Journaux de webhook',
     services: 'Services',
     integrations: 'Intégrations',
     backup: 'Sauvegarde',

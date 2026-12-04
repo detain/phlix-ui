@@ -65,10 +65,10 @@ const doc = (path: string, text: string): HelpLink => ({ text, url: `${DOCS_BASE
  * Help content keyed by admin page. Keys match the `admin-*` route names in
  * `src/app/admin.ts` with the `admin-` prefix dropped.
  *
- * `admin-webhook-logs` is deliberately absent: `WebhookLogsPage.vue` is routed by
- * nothing (its only reference in `src/` is its own docblock) and all three of its
- * API calls target endpoints the server does not implement, so giving it help
- * text would document a page no one can reach.
+ * `admin-webhook-logs` was absent by design until S-ui-admin-30: the page used
+ * to be routed by nothing and all three of its API calls targeted endpoints the
+ * server does not implement. It is now routed and wired to the one deliveries
+ * view the server actually serves, so it carries a real entry below.
  */
 export const adminPageHelp = {
   dashboard: {
@@ -116,6 +116,15 @@ export const adminPageHelp = {
       'so one endpoint can safely serve several event types. A signing secret is required when you ' +
       'create a webhook, and it is the only way for the receiver to confirm a request genuinely ' +
       'came from your server rather than from someone who guessed the URL.',
+  },
+  'webhook-logs': {
+    links: [doc('admin/webhooks', 'Webhooks'), doc('dev/event-reference', 'Event Reference')],
+    details:
+      'By default this view is the server’s due retry backlog: deliveries still pending or failed ' +
+      'with an attempt window left, whose next retry time has arrived. Enter a numeric event id to ' +
+      'see every attempt recorded for that one event instead. Statuses are pending, processing, ' +
+      'delivered and failed; retries are scheduled by the server on its own ladder, and the ' +
+      'endpoint returns one complete view — there is no pagination, manual re-queue or deletion.',
   },
   services: {
     links: [doc('integrations/trakt', 'Trakt.tv'), doc('integrations/lastfm', 'Last.fm Scrobbling')],

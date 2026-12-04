@@ -100,6 +100,7 @@ export const ES_MESSAGES = {
     users: 'Usuarios',
     logs: 'Registros',
     webhooks: 'Webhooks',
+    webhookLogs: 'Registros de webhook',
     services: 'Servicios',
     integrations: 'Integraciones',
     backup: 'Copia de seguridad',

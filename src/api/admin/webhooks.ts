@@ -179,101 +179,111 @@ export class AdminWebhooksApi {
 }
 
 /**
- * Delivery status for a webhook log entry.
- * - `pending`: scheduled for delivery
- * - `success`: delivered successfully (2xx response)
- * - `failed`: delivery failed (non-2xx or network error)
- * - `retry`: scheduled for retry after previous failure
+ * Delivery status of a `webhook_deliveries` row, exactly as the server
+ * persists it (`Phlix\Webhooks\WebhookDeliveryRecord` status constants plus
+ * `WebhookService`'s transient claim state):
+ * - `pending`: queued, or released back for a scheduled retry
+ * - `processing`: currently claimed by an executor (transient)
+ * - `delivered`: the POST succeeded
+ * - `failed`: an attempt failed; with retries left it returns to `pending`
+ *   once `next_retry_at` is due, and rests here at MAX_ATTEMPTS (3)
  */
-export type WebhookDeliveryStatus = 'pending' | 'success' | 'failed' | 'retry';
+export type WebhookDeliveryStatus = 'pending' | 'processing' | 'delivered' | 'failed';
 
 /**
- * One webhook delivery log entry as returned by
- * `WebhookAdminController::getDeliveryLogs()` (`GET /api/v1/admin/webhooks/logs`).
+ * One delivery attempt row as serialized by `WebhookDeliveryRecord::toArray()`,
+ * served by `AdminWebhooksController::getDeliveries()`
+ * (`GET /api/v1/admin/webhooks/deliveries`). Timestamps are ISO-8601 (ATOM)
+ * strings, not epoch numbers; deliveries are recorded per EVENT instance
+ * (`event_id` FKs `webhook_events`), so the row carries the target
+ * `webhook_url` rather than a subscription link.
  */
-export interface WebhookDeliveryLog {
-  id: string;
-  webhook_id: string;
-  webhook_name: string;
-  event: string;
+export interface WebhookDelivery {
+  id: number;
+  /** `webhook_events.id` of the event whose dispatch this attempt serves. */
+  event_id: number;
+  webhook_url: string;
+  /** Execution number of the retry ladder (1-3). */
+  attempt: number;
   status: WebhookDeliveryStatus;
-  /** Unix timestamp when delivery was attempted. */
-  attempted_at: number;
-  /** HTTP status code from the target server (null for network errors). */
-  status_code: number | null;
-  /** Response body from the target server (truncated to 500 chars). */
+  /** HTTP response code from the target (null until a response was received). */
+  response_code: number | null;
   response_body: string | null;
-  /** Error message if delivery failed. */
-  error_message: string | null;
-  /** Number of retry attempts made. */
-  retry_count: number;
-  /** Next retry timestamp if status is `retry`. */
-  next_retry_at: number | null;
+  /** ISO-8601 when the next attempt becomes due (null = no schedule). */
+  next_retry_at: string | null;
+  /** ISO-8601 record creation time. */
+  created_at: string;
+  /** ISO-8601 successful-delivery time (null until delivered). */
+  delivered_at: string | null;
 }
 
-/** Paginated response for webhook delivery logs. */
-export interface WebhookLogsResponse {
-  logs: WebhookDeliveryLog[];
+/** Query params accepted by {@link AdminWebhookLogsApi.list}. */
+export interface WebhookDeliveriesFilter {
+  /**
+   * Scope the view to every delivery attempt of one `webhook_events` row.
+   * Absent, empty, or non-positive selects the server's default branch
+   * instead: the due pending-retry backlog. The server silently ignores an
+   * unparseable id (no error), so the UI keeps its own view state.
+   */
+  event_id?: number | string;
+}
+
+/** Unwrapped `{ success, data }` payload of the deliveries endpoint. */
+export interface WebhookDeliveriesResponse {
+  deliveries: WebhookDelivery[];
   total: number;
-  page: number;
-  per_page: number;
 }
 
 /**
- * Query params for filtering webhook delivery logs.
- */
-export interface WebhookLogsFilter {
-  webhook_id?: string;
-  status?: WebhookDeliveryStatus;
-  page?: number;
-  per_page?: number;
-}
-
-/**
- * AdminWebhooksApi extension for delivery logs (RA.4 extended).
- * These methods provide visibility into webhook delivery history.
+ * Admin delivery-log read (phlix-ui-admin-029 real-shape wiring) over the ONE
+ * deliveries endpoint the server actually serves:
+ * `GET /api/v1/admin/webhooks/deliveries` → `{ success, data: { deliveries,
+ * total } }`. No-argument list is the server's due-retry backlog
+ * (`status IN (pending, failed) AND attempt <= 3 AND next_retry_at` is null or
+ * past-due); with `event_id` it is every attempt recorded for that event,
+ * oldest first. There is no server-side status filter, no pagination, and no
+ * offset — clients that need either work over the returned rows.
+ *
+ * NOT shipped by the server, and deliberately not faked here (this module
+ * used to call three endpoints — `.../logs`, `.../logs/{id}/retry`,
+ * `DELETE .../logs/{id}` — that were never registered anywhere; the route gate
+ * now pins only the served read):
+ *  - manual re-queue of a failed delivery,
+ *  - pruning a single delivery row.
+ * Both are filed as a SERVER CHANGE REQUEST with phlix-ui-admin-029; the
+ * retry ladder is server-automatic (30s/5min/30min), which covers the re-queue
+ * intent until the endpoint exists. When the server lands the endpoints, add
+ * the methods and pin them through `routeGate.admin.test.ts` — never invent
+ * the routes ahead of the wire.
  */
 export class AdminWebhookLogsApi {
   constructor(private readonly client: ApiClient) {}
 
   /**
-   * `GET /api/v1/admin/webhooks/logs` → paginated delivery logs.
-   * Optionally filter by webhook_id and/or status.
+   * `GET /api/v1/admin/webhooks/deliveries` (+ `?event_id=` when scoped) →
+   * unwrapped `{ deliveries, total }`. A missing or malformed `data` block
+   * degrades to an empty page rather than throwing mid-render.
    */
-  async list(filter?: WebhookLogsFilter): Promise<WebhookLogsResponse> {
-    const params = new URLSearchParams();
-    if (filter?.webhook_id) params.set('webhook_id', filter.webhook_id);
-    if (filter?.status) params.set('status', filter.status);
-    if (filter?.page) params.set('page', String(filter.page));
-    if (filter?.per_page) params.set('per_page', String(filter.per_page));
+  async list(filter?: WebhookDeliveriesFilter): Promise<WebhookDeliveriesResponse> {
+    const eventId = filter?.event_id;
+    const wantsEvent =
+      eventId !== undefined && eventId !== null && String(eventId).trim() !== '';
 
-    const query = params.toString();
-    const url = query ? `/api/v1/admin/webhooks/logs?${query}` : '/api/v1/admin/webhooks/logs';
+    const response = await this.client.get<{
+      success?: boolean;
+      data?: { deliveries?: unknown; total?: unknown };
+    }>(
+      '/api/v1/admin/webhooks/deliveries',
+      wantsEvent ? { event_id: String(eventId).trim() } : undefined,
+    );
 
-    const result = await this.client.get<WebhookLogsResponse>(url);
+    const raw = Array.isArray(response?.data?.deliveries)
+      ? (response.data.deliveries as WebhookDelivery[])
+      : [];
     return {
-      logs: Array.isArray(result.logs) ? result.logs : [],
-      total: typeof result.total === 'number' ? result.total : 0,
-      page: typeof result.page === 'number' ? result.page : 1,
-      per_page: typeof result.per_page === 'number' ? result.per_page : 50,
+      deliveries: raw,
+      total:
+        typeof response?.data?.total === 'number' ? response.data.total : raw.length,
     };
-  }
-
-  /**
-   * `POST /api/v1/admin/webhooks/logs/{id}/retry` → re-queue a failed delivery.
-   */
-  async retry(logId: string): Promise<{ success: boolean; message: string }> {
-    return this.client.post<{ success: boolean; message: string }>(
-      `/api/v1/admin/webhooks/logs/${encodeURIComponent(logId)}/retry`,
-    );
-  }
-
-  /**
-   * `DELETE /api/v1/admin/webhooks/logs/{id}` → delete a log entry.
-   */
-  async deleteLog(logId: string): Promise<{ message: string }> {
-    return this.client.delete<{ message: string }>(
-      `/api/v1/admin/webhooks/logs/${encodeURIComponent(logId)}`,
-    );
   }
 }

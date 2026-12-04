@@ -52,7 +52,7 @@ import { AdminSyncPlayApi } from '../admin/syncPlay';
 import { AdminTranscodingApi } from '../admin/transcoding';
 import { AdminUpdatesApi } from '../admin/updates';
 import { AdminUsersApi } from '../admin/users';
-import { AdminWebhooksApi } from '../admin/webhooks';
+import { AdminWebhookLogsApi, AdminWebhooksApi } from '../admin/webhooks';
 import { makeRouteGateServer, driveGated, expectGateClean, isRegisteredRoute, type RouteGateServer } from './routeGateServer';
 
 const BASE = 'https://media.example.com';
@@ -758,19 +758,40 @@ describe('route gate — admin/webhooks.ts (AdminWebhooksApi)', () => {
     });
 });
 
+describe('route gate — admin/webhooks.ts (AdminWebhookLogsApi)', () => {
+    const EXPECTED: ReadonlyArray<string> = [
+        'GET /api/v1/admin/webhooks/deliveries',
+    ];
+
+    it('issues the one served deliveries url (backlog and event-scoped views)', async () => {
+        const server = makeRouteGateServer(BASE);
+        const api = new AdminWebhookLogsApi(makeClient(server));
+        await driveGated(server, 'listBacklog', () => api.list());
+        await driveGated(server, 'listEventString', () => api.list({ event_id: '7' }));
+        await driveGated(server, 'listEventNumber', () => api.list({ event_id: 12 }));
+        expectGateClean(server, EXPECTED, 3);
+    });
+});
+
 // ── server-addressed but known-unserved admin surfaces — enumerated, W18 ─────
 
 describe('route gate — unserved server admin URLs (enumerated; W18 follow-up)', () => {
     /**
      * URLs minted by admin modules that the phlix-server addresses but does NOT
      * register: `transcoding.ts` `setPreferredAccelerator` PUTs a route the
-     * server never registered (no setter exists server-side), and
-     * `webhooks.ts`'s `AdminWebhookLogsApi` targets delivery-log routes the
-     * server does not implement (documented in `src/pages/admin/helpLinks.ts`:
-     * the page is routed by nothing and all three calls hit unimplemented
-     * endpoints). Both are pinned here so the S280 defect stays enumerated and
-     * loud — the moment the server gains the routes, these assertions red and
-     * the methods move into the gated set above.
+     * server never registered (no setter exists server-side). Pinned here so
+     * the S280-class defect stays enumerated and loud — the moment the server
+     * gains the route, this assertion reds and the method moves into the
+     * gated set above.
+     *
+     * The `webhooks.ts` delivery-log trio that used to sit here is gone:
+     * S-ui-admin-30 replaced `AdminWebhookLogsApi`'s unimplemented
+     * `/webhooks/logs` calls with the gated read of the served
+     * `GET /api/v1/admin/webhooks/deliveries` (block above). The manual retry
+     * and row-prune endpoints the page once called are filed as a SERVER
+     * CHANGE REQUEST in `src/api/admin/webhooks.ts` and the changelog bank;
+     * no UI method mints those urls any more, so they are deliberately not
+     * pinned here.
      *
      * The former HUB-addressed flavour of this list — `users.ts` relay
      * bandwidth trio (S41/S42/S43) and `hubDashboard.ts` summary — is no
@@ -782,9 +803,6 @@ describe('route gate — unserved server admin URLs (enumerated; W18 follow-up)'
     const UNSERVED_URLS: ReadonlyArray<string> = [
         // server-addressed but unregistered (W18: server gains the routes)
         'PUT /api/v1/admin/transcoding/accelerators',
-        'GET /api/v1/admin/webhooks/logs',
-        'POST /api/v1/admin/webhooks/logs/{id}/retry',
-        'DELETE /api/v1/admin/webhooks/logs/{id}',
     ];
 
     it('enumerates every unserved URL and confirms none is a server route', () => {

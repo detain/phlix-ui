@@ -5,26 +5,30 @@
 
 <script setup lang="ts">
 /**
- * Admin WebhookLogsPage (RA.4 extended) — webhook delivery log viewer.
+ * Admin WebhookLogsPage (phlix-ui-admin-029 real-shape wiring) — webhook
+ * delivery viewer over the server's ONE served deliveries read.
  *
- * Shows a paginated, filterable table of every webhook delivery attempt:
- * - Which webhook and event triggered it
- * - Whether it succeeded, failed, or is pending/retry
- * - The HTTP status code and response body snippet on failure
- * - Retry count and next retry time for failed deliveries
+ * The view shows what the endpoint can actually answer:
+ * - by default, the due retry backlog (pending/failed rows whose
+ *   `next_retry_at` has arrived — the server's own scheduler view);
+ * - scoped by Event ID, every attempt recorded for one webhook event,
+ *   oldest first (`webhook_events.id`, an instance id, not a subscription).
  *
- * Supports filtering by webhook and status. Failed deliveries can be
- * manually re-queued. Each row can be expanded to show full details.
+ * Rows carry the real `webhook_deliveries` fields: status
+ * (pending|processing|delivered|failed), attempt (1-3 ladder), response
+ * code/body, and the ISO-8601 schedule/timestamps. There is NO pagination,
+ * NO server-side status filter, and NO manual retry/delete on the wire — the
+ * retry ladder is server-automatic (30s/5min/30min), and the missing re-queue
+ * /prune endpoints are a filed SERVER CHANGE REQUEST; this page must not
+ * offer actions the wire cannot serve. Status narrowing here is a client
+ * filter over the returned rows and is labeled as such.
  */
-import { ref, computed, watch, onMounted, inject, type ComputedRef } from 'vue';
+import { ref, computed, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
 import {
   AdminWebhookLogsApi,
-  AdminWebhooksApi,
-  type WebhookDeliveryLog,
+  type WebhookDelivery,
   type WebhookDeliveryStatus,
-  type WebhookLogsFilter,
-  type Webhook,
 } from '../../api/admin/webhooks';
 import { useToastStore } from '../../stores/useToastStore';
 import { wireErrorLine } from '../../utils/wireErrors';
@@ -36,6 +40,7 @@ import PageHint from '../../components/ui/PageHint.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Select from '../../components/ui/Select.vue';
+import { adminPageHelp } from './helpLinks';
 import { pluralize } from '../../utils/plural';
 
 const props = defineProps<{
@@ -51,81 +56,70 @@ const apiBase = computed(() =>
 const api = new AdminWebhookLogsApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
-const webhooksApi = new AdminWebhooksApi(
-  props.client ?? new ApiClient({ baseUrl: apiBase.value }),
-);
 const toasts = useToastStore();
 
-// ── Webhook list for filter dropdown ─────────────────────────────────────────
-const webhooks = ref<Webhook[]>([]);
-
-async function loadWebhooks(): Promise<void> {
-  try {
-    webhooks.value = await webhooksApi.list();
-  } catch {
-    // Non-critical — logs will still load, just no webhook filter
-    webhooks.value = [];
-  }
-}
-
-// ── Log list state ───────────────────────────────────────────────────────────
-const logs = ref<WebhookDeliveryLog[]>([]);
+// ── Delivery list state ──────────────────────────────────────────────────────
+const deliveries = ref<WebhookDelivery[]>([]);
 const total = ref(0);
-const page = ref(1);
-const perPage = ref(50);
 const loading = ref(true);
 /** One voice per event (pages-029): the card title doubles as the generic
  * wire line; the description hides itself when that line would echo the title. */
-const WEBHOOK_LOGS_LOAD_ERROR = "Couldn’t load webhook logs";
+const WEBHOOK_LOGS_LOAD_ERROR = "Couldn’t load webhook deliveries";
 const error = ref<string | null>(null);
 
 /**
- * phlix-ui-admin-017 — sequencing lane for the delivery-log read. The filter
- * watcher and the pager can start a new load while an older one is in flight;
- * the server echoes `page` back on every response, so a late reply used to
- * yank the pagination control (and the table) back to a superseded view.
- * Only the newest run's continuation may touch state now.
+ * phlix-ui-admin-017 sequencing lane for the deliveries read. Switching views
+ * (backlog ↔ event scope) or re-loading quickly can start a newer request
+ * while an older one is in flight; only the newest run's continuation may
+ * touch state now, so a late reply never yanks the table back to a superseded
+ * view.
  */
-const logsFetch = useSequencedFetch();
+const deliveriesFetch = useSequencedFetch();
 
-// ── Filters ───────────────────────────────────────────────────────────────────
-const selectedWebhookId = ref<string>('');
+// ── View scope ────────────────────────────────────────────────────────────────
+/** '' = server default branch (due retry backlog); otherwise an event id. */
+const eventIdInput = ref<string>('');
+/** Snapshot of the id the loaded rows were fetched with (for honest labeling). */
+const scopedEventId = ref<string>('');
+
+/** Client-side status narrowing over the returned rows (not a server filter). */
 const selectedStatus = ref<WebhookDeliveryStatus | ''>('');
 
 const STATUS_OPTIONS: Array<{ value: WebhookDeliveryStatus | ''; label: string }> = [
   { value: '', label: 'All statuses' },
-  { value: 'success', label: 'Success' },
-  { value: 'failed', label: 'Failed' },
   { value: 'pending', label: 'Pending' },
-  { value: 'retry', label: 'Retry' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'failed', label: 'Failed' },
 ];
 
-async function loadLogs(): Promise<void> {
+const visibleDeliveries = computed(() =>
+  selectedStatus.value
+    ? deliveries.value.filter((d) => d.status === selectedStatus.value)
+    : deliveries.value,
+);
+
+async function loadDeliveries(eventId?: string): Promise<void> {
   loading.value = true;
   error.value = null;
 
   // Snapshot the query at entry: the continuation is judged against the
-  // request it belongs to, not against filters that may have moved on
+  // request it belongs to, not against a scope that may have moved on
   // (admin-017 identity-snapshot discipline).
-  const filter: WebhookLogsFilter = {
-    page: page.value,
-    per_page: perPage.value,
-  };
+  const scope = eventId?.trim() ?? '';
+  const filter = scope ? { event_id: scope } : {};
 
-  if (selectedWebhookId.value) filter.webhook_id = selectedWebhookId.value;
-  if (selectedStatus.value) filter.status = selectedStatus.value as WebhookDeliveryStatus;
-
-  await logsFetch.run(() => api.list(filter), {
+  await deliveriesFetch.run(() => api.list(filter), {
     apply: (result) => {
-      logs.value = result.logs;
+      deliveries.value = result.deliveries;
       total.value = result.total;
-      page.value = result.page;
-      perPage.value = result.per_page;
+      scopedEventId.value = scope;
     },
     fail: (e) => {
       error.value = wireErrorLine(e, WEBHOOK_LOGS_LOAD_ERROR, config?.locale);
       toasts.error(error.value);
-      logs.value = [];
+      deliveries.value = [];
+      scopedEventId.value = '';
     },
     settle: () => {
       loading.value = false;
@@ -133,65 +127,28 @@ async function loadLogs(): Promise<void> {
   });
 }
 
-function onFilterChange(): void {
-  page.value = 1;
-  void loadLogs();
+function showBacklog(): void {
+  eventIdInput.value = '';
+  void loadDeliveries('');
 }
 
-// Watch filter changes and reload
-watch([selectedWebhookId, selectedStatus], onFilterChange);
-
-function onPageChange(newPage: number): void {
-  page.value = newPage;
-  void loadLogs();
-}
-
-// ── Retry failed delivery ─────────────────────────────────────────────────────
-const retryingId = ref<string | null>(null);
-
-async function handleRetry(logId: string): Promise<void> {
-  if (retryingId.value !== null) return;
-  retryingId.value = logId;
-  try {
-    const result = await api.retry(logId);
-    if (result.success) {
-      toasts.success('Delivery re-queued successfully.');
-    } else {
-      toasts.error(result.message || 'Couldn’t re-queue delivery.');
-    }
-    await loadLogs();
-  } catch (e) {
-    toasts.error(wireErrorLine(e, 'Couldn’t re-queue delivery.', config?.locale));
-  } finally {
-    retryingId.value = null;
+function showEvent(): void {
+  const scope = eventIdInput.value.trim();
+  if (!/^\d+$/.test(scope) || Number(scope) <= 0) {
+    toasts.error('Enter a positive numeric webhook event id to scope the view.');
+    return;
   }
-}
-
-// ── Delete log entry ─────────────────────────────────────────────────────────
-const deletingId = ref<string | null>(null);
-
-async function handleDelete(logId: string): Promise<void> {
-  if (deletingId.value !== null) return;
-  deletingId.value = logId;
-  try {
-    await api.deleteLog(logId);
-    toasts.success('Log entry deleted.');
-    await loadLogs();
-  } catch (e) {
-    toasts.error(wireErrorLine(e, 'Couldn’t delete log entry.', config?.locale));
-  } finally {
-    deletingId.value = null;
-  }
+  void loadDeliveries(scope);
 }
 
 // ── Status badge tone ─────────────────────────────────────────────────────────
 function statusTone(status: WebhookDeliveryStatus): 'success' | 'error' | 'warning' | 'neutral' {
   switch (status) {
-    case 'success':
+    case 'delivered':
       return 'success';
     case 'failed':
       return 'error';
-    case 'retry':
+    case 'processing':
       return 'warning';
     case 'pending':
     default:
@@ -200,52 +157,82 @@ function statusTone(status: WebhookDeliveryStatus): 'success' | 'error' | 'warni
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function formatTimestamp(ts: number): string {
-  return new Date(ts * 1000).toLocaleString();
+/** Server timestamps are ISO-8601 (ATOM) strings; render in the viewer's locale. */
+function formatTimestamp(iso: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
-// ── Expand row state ──────────────────────────────────────────────────────────
-const expandedId = ref<string | null>(null);
+const isEventScoped = computed(() => scopedEventId.value !== '');
+const viewTitle = computed(() =>
+  isEventScoped.value ? `Deliveries for event #${scopedEventId.value}` : 'Due retry backlog',
+);
 
-function toggleExpand(id: string): void {
+// ── Expand row state ──────────────────────────────────────────────────────────
+const expandedId = ref<number | null>(null);
+
+function toggleExpand(id: number): void {
   expandedId.value = expandedId.value === id ? null : id;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
-onMounted(async () => {
-  await loadWebhooks();
-  await loadLogs();
-});
+void loadDeliveries('');
 </script>
 
 <template>
   <section class="admin-webhook-logs" aria-labelledby="webhook-logs-heading">
     <header class="admin-webhook-logs__head">
-      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook delivery logs</h1>
+      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook deliveries</h1>
     </header>
 
-    <PageHint>
-      History of every webhook delivery attempt. Use the filters to narrow down by
-      <strong>webhook</strong> or <strong>status</strong>. Failed deliveries can be
-      re-queued manually via the <strong>Retry</strong> button.
+    <PageHint
+      :links="adminPageHelp['webhook-logs'].links"
+      :details="adminPageHelp['webhook-logs'].details"
+    >
+      The table shows the server’s <strong>due retry backlog</strong> by default, or
+      every recorded attempt for one <strong>webhook event</strong> when scoped by
+      Event ID. Retries run automatically (three attempts with backoff); there are
+      no manual retry or delete actions because the server does not expose them.
     </PageHint>
 
-    <!-- Filters -->
+    <!-- View scope controls -->
     <div class="admin-webhook-logs__filters">
       <div class="admin-webhook-logs__filter">
-        <label for="webhook-filter" class="admin-webhook-logs__filter-label">Webhook</label>
-        <Select
-          id="webhook-filter"
-          v-model="selectedWebhookId"
-          :options="[
-            { value: '', label: 'All webhooks' },
-            ...webhooks.map(w => ({ value: w.id, label: w.name }))
-          ]"
+        <label for="event-id-input" class="admin-webhook-logs__filter-label">Event ID</label>
+        <input
+          id="event-id-input"
+          v-model="eventIdInput"
+          class="admin-webhook-logs__event-input"
+          type="text"
+          inputmode="numeric"
+          placeholder="webhook_events id"
+          @keyup.enter="showEvent"
         />
+      </div>
+      <div class="admin-webhook-logs__filter">
+        <span class="admin-webhook-logs__filter-label">View</span>
+        <div class="admin-webhook-logs__view-btns">
+          <Button
+            :variant="isEventScoped ? 'ghost' : 'solid'"
+            size="sm"
+            @click="showBacklog"
+          >
+            Pending retries
+          </Button>
+          <Button
+            :variant="isEventScoped ? 'solid' : 'ghost'"
+            size="sm"
+            :disabled="!eventIdInput.trim()"
+            @click="showEvent"
+          >
+            Load event
+          </Button>
+        </div>
       </div>
 
       <div class="admin-webhook-logs__filter">
-        <label for="status-filter" class="admin-webhook-logs__filter-label">Status</label>
+        <label for="status-filter" class="admin-webhook-logs__filter-label">Status (client filter)</label>
         <Select
           id="status-filter"
           v-model="selectedStatus"
@@ -255,7 +242,9 @@ onMounted(async () => {
 
       <div class="admin-webhook-logs__filter admin-webhook-logs__filter--right">
         <span class="admin-webhook-logs__count">
-          {{ total }} {{ pluralize(total, 'entry', 'entries') }}
+          {{ visibleDeliveries.length }} of {{ total }}
+          {{ pluralize(total, 'delivery', 'deliveries') }}
+          — {{ viewTitle }}
         </span>
       </div>
     </div>
@@ -280,111 +269,91 @@ onMounted(async () => {
         :description="error && error !== WEBHOOK_LOGS_LOAD_ERROR ? error : undefined"
       >
         <template #actions>
-          <Button variant="solid" size="sm" @click="loadLogs">Retry</Button>
+          <Button variant="solid" size="sm" @click="loadDeliveries(scopedEventId)">Retry</Button>
         </template>
       </EmptyState>
 
       <EmptyState
-        v-else-if="logs.length === 0"
-        title="No webhook logs yet"
-        description="No delivery attempts match your current filters."
+        v-else-if="visibleDeliveries.length === 0"
+        :title="deliveries.length === 0 ? 'No webhook deliveries here' : 'No rows match this status filter'"
+        :description="
+          deliveries.length === 0
+            ? isEventScoped
+              ? 'No delivery attempts are recorded for this webhook event yet.'
+              : 'Nothing is due for retry: the backlog is empty.'
+            : 'Switch the status filter back to All statuses to see every returned row.'
+        "
       />
 
       <template v-else>
-        <table class="admin-webhook-logs__table" aria-label="Webhook delivery logs">
+        <table class="admin-webhook-logs__table" aria-label="Webhook delivery attempts">
           <thead>
             <tr>
-              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--webhook">Webhook</th>
               <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--event">Event</th>
               <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--status">Status</th>
-              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--time">Time</th>
+              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--attempt">Attempt</th>
+              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--url">Webhook URL</th>
               <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--code">Code</th>
-              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--actions">Actions</th>
+              <th scope="col" class="admin-webhook-logs__col admin-webhook-logs__col--time">Created</th>
             </tr>
           </thead>
           <tbody>
-            <template v-for="log in logs" :key="log.id">
+            <template v-for="delivery in visibleDeliveries" :key="delivery.id">
               <tr
                 class="admin-webhook-logs__row"
-                :class="{ 'admin-webhook-logs__row--expanded': expandedId === log.id }"
-                @click="toggleExpand(log.id)"
+                :class="{ 'admin-webhook-logs__row--expanded': expandedId === delivery.id }"
+                @click="toggleExpand(delivery.id)"
               >
-                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--webhook">
-                  {{ log.webhook_name }}
-                </td>
                 <td class="admin-webhook-logs__cell admin-webhook-logs__cell--event">
-                  {{ log.event }}
+                  #{{ delivery.event_id }}
                 </td>
                 <td class="admin-webhook-logs__cell admin-webhook-logs__cell--status">
-                  <Badge :tone="statusTone(log.status)">
-                    {{ log.status }}
+                  <Badge :tone="statusTone(delivery.status)">
+                    {{ delivery.status }}
                   </Badge>
-                  <span v-if="log.retry_count > 0" class="admin-webhook-logs__retry-badge">
-                    {{ log.retry_count }} {{ pluralize(log.retry_count, 'retry', 'retries') }}
-                  </span>
                 </td>
-                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--time">
-                  {{ formatTimestamp(log.attempted_at) }}
+                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--attempt">
+                  {{ delivery.attempt }} of 3
+                </td>
+                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--url">
+                  <code class="admin-webhook-logs__url">{{ delivery.webhook_url }}</code>
                 </td>
                 <td class="admin-webhook-logs__cell admin-webhook-logs__cell--code">
-                  <span v-if="log.status_code !== null">{{ log.status_code }}</span>
+                  <span v-if="delivery.response_code !== null">{{ delivery.response_code }}</span>
                   <span v-else class="admin-webhook-logs__no-code">—</span>
                 </td>
-                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--actions" @click.stop>
-                  <div class="admin-webhook-logs__row-actions">
-                    <Button
-                      v-if="log.status === 'failed'"
-                      variant="ghost"
-                      size="sm"
-                      :loading="retryingId === log.id"
-                      @click="handleRetry(log.id)"
-                    >
-                      Retry
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      :loading="deletingId === log.id"
-                      @click="handleDelete(log.id)"
-                    >
-                      Delete
-                    </Button>
-                  </div>
+                <td class="admin-webhook-logs__cell admin-webhook-logs__cell--time">
+                  {{ formatTimestamp(delivery.created_at) }}
                 </td>
               </tr>
 
               <!-- Expanded detail row -->
-              <tr v-if="expandedId === log.id" class="admin-webhook-logs__detail-row">
+              <tr v-if="expandedId === delivery.id" class="admin-webhook-logs__detail-row">
                 <td colspan="6" class="admin-webhook-logs__detail">
                   <div class="admin-webhook-logs__detail-inner">
                     <div class="admin-webhook-logs__detail-grid">
                       <div class="admin-webhook-logs__detail-item">
-                        <span class="admin-webhook-logs__detail-label">Log ID</span>
-                        <code class="admin-webhook-logs__detail-value">{{ log.id }}</code>
+                        <span class="admin-webhook-logs__detail-label">Delivery ID</span>
+                        <code class="admin-webhook-logs__detail-value">{{ delivery.id }}</code>
                       </div>
                       <div class="admin-webhook-logs__detail-item">
-                        <span class="admin-webhook-logs__detail-label">Webhook ID</span>
-                        <code class="admin-webhook-logs__detail-value">{{ log.webhook_id }}</code>
-                      </div>
-                      <div v-if="log.next_retry_at" class="admin-webhook-logs__detail-item">
                         <span class="admin-webhook-logs__detail-label">Next retry</span>
                         <span class="admin-webhook-logs__detail-value">
-                          {{ formatTimestamp(log.next_retry_at) }}
+                          {{ formatTimestamp(delivery.next_retry_at) }}
+                        </span>
+                      </div>
+                      <div class="admin-webhook-logs__detail-item">
+                        <span class="admin-webhook-logs__detail-label">Delivered at</span>
+                        <span class="admin-webhook-logs__detail-value">
+                          {{ formatTimestamp(delivery.delivered_at) }}
                         </span>
                       </div>
                     </div>
 
-                    <div v-if="log.error_message" class="admin-webhook-logs__detail-item">
-                      <span class="admin-webhook-logs__detail-label">Error</span>
-                      <span class="admin-webhook-logs__detail-value admin-webhook-logs__detail-value--error">
-                        {{ log.error_message }}
-                      </span>
-                    </div>
-
-                    <div v-if="log.response_body" class="admin-webhook-logs__detail-item">
+                    <div v-if="delivery.response_body" class="admin-webhook-logs__detail-item">
                       <span class="admin-webhook-logs__detail-label">Response body</span>
                       <pre class="admin-webhook-logs__detail-value admin-webhook-logs__detail-value--pre">{{
-                        log.response_body
+                        delivery.response_body
                       }}</pre>
                     </div>
                   </div>
@@ -394,28 +363,9 @@ onMounted(async () => {
           </tbody>
         </table>
 
-        <div class="admin-webhook-logs__pagination">
-          <span class="admin-webhook-logs__pagination-info">
-            Page {{ page }} of {{ Math.ceil(total / perPage) || 1 }}
-          </span>
-          <div class="admin-webhook-logs__pagination-btns">
-            <Button
-              variant="ghost"
-              size="sm"
-              :disabled="page <= 1"
-              @click="onPageChange(page - 1)"
-            >
-              Previous
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              :disabled="page >= Math.ceil(total / perPage)"
-              @click="onPageChange(page + 1)"
-            >
-              Next
-            </Button>
-          </div>
+        <div class="admin-webhook-logs__notice">
+          The server returns one complete view (no pagination); the counts above are
+          of the rows in this response.
         </div>
       </template>
     </div>
@@ -469,6 +419,21 @@ onMounted(async () => {
   letter-spacing: 0.05em;
 }
 
+.admin-webhook-logs__event-input {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 6px;
+  background: var(--color-background, #ffffff);
+  color: var(--color-text, #1a1a1a);
+  max-width: 200px;
+}
+
+.admin-webhook-logs__view-btns {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .admin-webhook-logs__count {
   font-size: 0.875rem;
   color: var(--color-text-muted, #6b7280);
@@ -502,12 +467,12 @@ onMounted(async () => {
   border-bottom: 1px solid var(--color-border, #e5e7eb);
 }
 
-.admin-webhook-logs__col--webhook { width: 20%; }
-.admin-webhook-logs__col--event { width: 20%; }
-.admin-webhook-logs__col--status { width: 15%; }
-.admin-webhook-logs__col--time { width: 20%; }
-.admin-webhook-logs__col--code { width: 10%; }
-.admin-webhook-logs__col--actions { width: 15%; }
+.admin-webhook-logs__col--event { width: 8%; }
+.admin-webhook-logs__col--status { width: 14%; }
+.admin-webhook-logs__col--attempt { width: 10%; }
+.admin-webhook-logs__col--url { width: 30%; }
+.admin-webhook-logs__col--code { width: 8%; }
+.admin-webhook-logs__col--time { width: 30%; }
 
 .admin-webhook-logs__row {
   cursor: pointer;
@@ -519,7 +484,7 @@ onMounted(async () => {
 }
 
 .admin-webhook-logs__row--expanded {
-  background: var(--color-surface, #f8f9fa);
+  background: var(--color-surface, #f8f8fa);
 }
 
 .admin-webhook-logs__cell {
@@ -530,19 +495,14 @@ onMounted(async () => {
   vertical-align: middle;
 }
 
-.admin-webhook-logs__retry-badge {
-  margin-left: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--color-text-muted, #6b7280);
+.admin-webhook-logs__url {
+  font-family: monospace;
+  font-size: 0.8rem;
+  word-break: break-all;
 }
 
 .admin-webhook-logs__no-code {
   color: var(--color-text-muted, #6b7280);
-}
-
-.admin-webhook-logs__row-actions {
-  display: flex;
-  gap: 0.25rem;
 }
 
 .admin-webhook-logs__detail-row {
@@ -585,10 +545,6 @@ onMounted(async () => {
   color: var(--color-text, #1a1a1a);
 }
 
-.admin-webhook-logs__detail-value--error {
-  color: var(--color-danger, #dc2626);
-}
-
 .admin-webhook-logs__detail-value--pre {
   font-family: monospace;
   font-size: 0.8rem;
@@ -601,22 +557,11 @@ onMounted(async () => {
   word-break: break-all;
 }
 
-.admin-webhook-logs__pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.admin-webhook-logs__notice {
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--color-border, #e5e7eb);
   background: var(--color-surface, #f8f9fa);
-}
-
-.admin-webhook-logs__pagination-info {
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   color: var(--color-text-muted, #6b7280);
-}
-
-.admin-webhook-logs__pagination-btns {
-  display: flex;
-  gap: 0.5rem;
 }
 </style>

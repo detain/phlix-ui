@@ -99,6 +99,7 @@ export const JA_MESSAGES = {
     users: 'ユーザー',
     logs: 'ログ',
     webhooks: 'Webhooks',
+    webhookLogs: 'Webhookログ',
     services: 'サービス',
     integrations: '連携',
     backup: 'バックアップ',

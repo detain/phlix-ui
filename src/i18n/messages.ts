@@ -146,6 +146,7 @@ export const DEFAULT_MESSAGES = {
     users: 'Users',
     logs: 'Logs',
     webhooks: 'Webhooks',
+    webhookLogs: 'Webhook Logs',
     services: 'Services',
     integrations: 'Integrations',
     backup: 'Backup',

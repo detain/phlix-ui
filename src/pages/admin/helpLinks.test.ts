@@ -61,11 +61,12 @@ describe('admin help — route coverage', () => {
     // RequestsPage.vue and dropped `requests` entirely, and every downstream
     // assertion still passed. Pin the exact pairings that bug got wrong.
     const byKey = new Map(pages.map((p) => [p.key, p.file]));
-    expect(pages).toHaveLength(23);
+    expect(pages).toHaveLength(24);
     expect(byKey.get('dashboard')).toBe('DashboardPage.vue');
     expect(byKey.get('requests')).toBe('RequestsPage.vue');
     expect(byKey.get('tasks')).toBe('TasksPage.vue');
     expect(byKey.get('hub-dashboard')).toBe('HubDashboardPage.vue');
+    expect(byKey.get('webhook-logs')).toBe('WebhookLogsPage.vue');
     // `admin-audit-logs` renders ../pages/AuditLogsPage.vue, outside this
     // directory, so it must not appear at all.
     expect(byKey.has('audit-logs')).toBe(false);
@@ -85,12 +86,13 @@ describe('admin help — route coverage', () => {
     expect(orphans, `help entries for unrouted pages: ${orphans.join(', ')}`).toEqual([]);
   });
 
-  it('does not document WebhookLogsPage, which nothing routes', () => {
-    // Deliberate exclusion, asserted so a future pass does not "helpfully" add
-    // it back. The page is unreachable and all three of its API calls target
-    // endpoints the server does not implement.
-    expect(Object.keys(adminPageHelp)).not.toContain('webhook-logs');
-    expect(adminTs).not.toContain('WebhookLogsPage.vue');
+  it('documents WebhookLogsPage now that S-ui-admin-30 routed and wired it', () => {
+    // The old assertion pinned webhook-logs OUT of the corpus while the page was
+    // unreachable with three phantom endpoints. S-ui-admin-30 rebuilt the page
+    // against the served `GET /api/v1/admin/webhooks/deliveries` and routed it,
+    // so the corpus must carry the entry and the route table must mount the page.
+    expect(Object.keys(adminPageHelp)).toContain('webhook-logs');
+    expect(adminTs).toContain('WebhookLogsPage.vue');
   });
 });
 

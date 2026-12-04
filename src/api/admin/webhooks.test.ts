@@ -11,9 +11,11 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  AdminWebhookLogsApi,
   AdminWebhooksApi,
   SUBSCRIBABLE_EVENTS,
   WEBHOOK_EVENT_CATEGORIES,
+  type WebhookDelivery,
 } from './webhooks';
 import type { ApiClient } from '../client';
 
@@ -299,5 +301,89 @@ describe('AdminWebhooksApi — test', () => {
     const { api, post } = makeClient();
     post.mockRejectedValue(new Error('Webhook not found'));
     await expect(api.test('nope')).rejects.toThrow('Webhook not found');
+  });
+});
+
+// ── AdminWebhookLogsApi — the real-shape deliveries read (phlix-ui-admin-029) ─
+//
+// The module used to expose list/retry/deleteLog against three endpoints the
+// server never registered. S-ui-admin-30 rewrote the half to the one served
+// read; these pins hold the wire shape (params, envelope unwrap, degradation)
+// and keep the phantom methods dead — re-queue and pruning are a SERVER
+// CHANGE REQUEST, not invented client calls.
+
+describe('AdminWebhookLogsApi — deliveries', () => {
+  function makeLogsClient() {
+    const get = vi.fn();
+    const client = { get } as unknown as ApiClient;
+    return { api: new AdminWebhookLogsApi(client), get };
+  }
+
+  const sampleDelivery: WebhookDelivery = {
+    id: 91,
+    event_id: 7,
+    webhook_url: 'https://example.com/hook',
+    attempt: 2,
+    status: 'failed',
+    response_code: 500,
+    response_body: 'boom',
+    next_retry_at: '2026-11-06T10:30:00+00:00',
+    created_at: '2026-11-06T09:00:00+00:00',
+    delivered_at: null,
+  };
+
+  it('GETs the served url with no params for the backlog view', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({ success: true, data: { deliveries: [sampleDelivery], total: 1 } });
+    const res = await api.list();
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/webhooks/deliveries', undefined);
+    expect(res.deliveries).toEqual([sampleDelivery]);
+    expect(res.total).toBe(1);
+  });
+
+  it('forwards a string event_id as the only query param', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({ success: true, data: { deliveries: [], total: 0 } });
+    await api.list({ event_id: '7' });
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/webhooks/deliveries', { event_id: '7' });
+  });
+
+  it('coerces a numeric event_id to its string form', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({ success: true, data: { deliveries: [], total: 0 } });
+    await api.list({ event_id: 12 });
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/webhooks/deliveries', { event_id: '12' });
+  });
+
+  it('omits the param for a blank event_id (server default branch)', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({ success: true, data: { deliveries: [], total: 0 } });
+    await api.list({ event_id: '  ' });
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/webhooks/deliveries', undefined);
+  });
+
+  it('degrades a body without data to an empty page instead of throwing', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({});
+    await expect(api.list()).resolves.toEqual({ deliveries: [], total: 0 });
+    get.mockResolvedValue({ success: true, data: { deliveries: 'nope', total: 5 } });
+    // total is the server's own disclosure; the rows array is the view. A numeric
+    // total passes through even when the rows are malformed — the page renders
+    // zero rows above it and the count line discloses both numbers honestly.
+    await expect(api.list()).resolves.toEqual({ deliveries: [], total: 5 });
+  });
+
+  it('falls back to the row count when total is missing', async () => {
+    const { api, get } = makeLogsClient();
+    get.mockResolvedValue({ success: true, data: { deliveries: [sampleDelivery] } });
+    const res = await api.list();
+    expect(res.total).toBe(1);
+  });
+
+  it('keeps the phantom retry/deleteLog methods dead (server change request)', () => {
+    const { api } = makeLogsClient();
+    const phantom = api as unknown as Record<string, unknown>;
+    expect(phantom.retry).toBeUndefined();
+    expect(phantom.deleteLog).toBeUndefined();
   });
 });
