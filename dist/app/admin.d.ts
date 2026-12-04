@@ -22,10 +22,10 @@ import { type PhlixMessagesConfig } from '../i18n/messages';
  * **Page groups (H0).** Admin pages are exported as three registries so each app
  * mounts only the surfaces it has a backend for:
  * - {@link commonAdminPages} — portable to BOTH apps: Users, Logs, Settings.
- * - {@link serverAdminPages} — media-server-only (18): Dashboard, Server Traffic,
- *   Webhooks, Services, Integrations, Backup, Cast Devices, DLNA, Remote Access,
- *   Live TV, Collections, History, SyncPlay, Libraries, Duplicates, Plugins,
- *   Transcoding, Tasks.
+ * - {@link serverAdminPages} — media-server-only (19): Dashboard, Server Traffic,
+ *   Webhooks, Webhook Logs, Services, Integrations, Backup, Cast Devices, DLNA,
+ *   Remote Access, Live TV, Collections, History, SyncPlay, Libraries,
+ *   Duplicates, Plugins, Transcoding, Tasks.
  * - {@link hubAdminPages} — hub-only: Hub Dashboard, Server Traffic, Audit Logs,
  *   Request Queue.
  *

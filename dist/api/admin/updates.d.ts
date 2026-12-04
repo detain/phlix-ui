@@ -97,3 +97,14 @@ export declare class AdminUpdatesApi {
      */
     check(signal?: AbortSignal): Promise<CoreUpdateStatus>;
 }
+/**
+ * Admin-057 unissued-route triage (planned vs dead) — [S-ui-admin-31].
+ * Verified against phlix-server `8bd6a271…` (route manifest regen #40,
+ * contracts `50b0a88`). This module's namespace carries these REGISTERED
+ * routes it does not yet issue — each maps to a live handler, so ALL are
+ * PLANNED; none are dead:
+ *   PUT /api/v1/admin/updates/settings → AdminRoutes.php:389 (AdminUpdatesController updateSettings) — the S74 core update-check toggle write; the module issues the status/check reads and the plugins/updates surface, never the settings write.
+ * The gate-404 unserved partition (WebhookLogsApi targets, transcoding PUT
+ * accelerators — routeGate.admin.test.ts W18) is the MIRROR case: client
+ * methods with no server route; it stays documented there, not here.
+ */

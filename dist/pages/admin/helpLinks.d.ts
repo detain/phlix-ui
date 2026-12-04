@@ -54,10 +54,10 @@ export declare const DOCS_BASE = "https://detain.github.io/phlix-docs";
  * Help content keyed by admin page. Keys match the `admin-*` route names in
  * `src/app/admin.ts` with the `admin-` prefix dropped.
  *
- * `admin-webhook-logs` is deliberately absent: `WebhookLogsPage.vue` is routed by
- * nothing (its only reference in `src/` is its own docblock) and all three of its
- * API calls target endpoints the server does not implement, so giving it help
- * text would document a page no one can reach.
+ * `admin-webhook-logs` was absent by design until S-ui-admin-30: the page used
+ * to be routed by nothing and all three of its API calls targeted endpoints the
+ * server does not implement. It is now routed and wired to the one deliveries
+ * view the server actually serves, so it carries a real entry below.
  */
 export declare const adminPageHelp: {
     dashboard: {
@@ -77,6 +77,10 @@ export declare const adminPageHelp: {
         details: string;
     };
     webhooks: {
+        links: HelpLink[];
+        details: string;
+    };
+    'webhook-logs': {
         links: HelpLink[];
         details: string;
     };

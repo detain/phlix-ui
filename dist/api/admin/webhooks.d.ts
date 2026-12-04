@@ -103,75 +103,98 @@ export declare class AdminWebhooksApi {
     test(id: string): Promise<TestResult>;
 }
 /**
- * Delivery status for a webhook log entry.
- * - `pending`: scheduled for delivery
- * - `success`: delivered successfully (2xx response)
- * - `failed`: delivery failed (non-2xx or network error)
- * - `retry`: scheduled for retry after previous failure
+ * Delivery status of a `webhook_deliveries` row, exactly as the server
+ * persists it (`Phlix\Webhooks\WebhookDeliveryRecord` status constants plus
+ * `WebhookService`'s transient claim state):
+ * - `pending`: queued, or released back for a scheduled retry
+ * - `processing`: currently claimed by an executor (transient)
+ * - `delivered`: the POST succeeded
+ * - `failed`: an attempt failed; with retries left it returns to `pending`
+ *   once `next_retry_at` is due, and rests here at MAX_ATTEMPTS (3)
  */
-export type WebhookDeliveryStatus = 'pending' | 'success' | 'failed' | 'retry';
+export type WebhookDeliveryStatus = 'pending' | 'processing' | 'delivered' | 'failed';
 /**
- * One webhook delivery log entry as returned by
- * `WebhookAdminController::getDeliveryLogs()` (`GET /api/v1/admin/webhooks/logs`).
+ * One delivery attempt row as serialized by `WebhookDeliveryRecord::toArray()`,
+ * served by `AdminWebhooksController::getDeliveries()`
+ * (`GET /api/v1/admin/webhooks/deliveries`). Timestamps are ISO-8601 (ATOM)
+ * strings, not epoch numbers; deliveries are recorded per EVENT instance
+ * (`event_id` FKs `webhook_events`), so the row carries the target
+ * `webhook_url` rather than a subscription link.
  */
-export interface WebhookDeliveryLog {
-    id: string;
-    webhook_id: string;
-    webhook_name: string;
-    event: string;
+export interface WebhookDelivery {
+    id: number;
+    /** `webhook_events.id` of the event whose dispatch this attempt serves. */
+    event_id: number;
+    webhook_url: string;
+    /** Execution number of the retry ladder (1-3). */
+    attempt: number;
     status: WebhookDeliveryStatus;
-    /** Unix timestamp when delivery was attempted. */
-    attempted_at: number;
-    /** HTTP status code from the target server (null for network errors). */
-    status_code: number | null;
-    /** Response body from the target server (truncated to 500 chars). */
+    /** HTTP response code from the target (null until a response was received). */
+    response_code: number | null;
     response_body: string | null;
-    /** Error message if delivery failed. */
-    error_message: string | null;
-    /** Number of retry attempts made. */
-    retry_count: number;
-    /** Next retry timestamp if status is `retry`. */
-    next_retry_at: number | null;
+    /** ISO-8601 when the next attempt becomes due (null = no schedule). */
+    next_retry_at: string | null;
+    /** ISO-8601 record creation time. */
+    created_at: string;
+    /** ISO-8601 successful-delivery time (null until delivered). */
+    delivered_at: string | null;
 }
-/** Paginated response for webhook delivery logs. */
-export interface WebhookLogsResponse {
-    logs: WebhookDeliveryLog[];
+/** Query params accepted by {@link AdminWebhookLogsApi.list}. */
+export interface WebhookDeliveriesFilter {
+    /**
+     * Scope the view to every delivery attempt of one `webhook_events` row.
+     * Absent, empty, or non-positive selects the server's default branch
+     * instead: the due pending-retry backlog. The server silently ignores an
+     * unparseable id (no error), so the UI keeps its own view state.
+     */
+    event_id?: number | string;
+}
+/** Unwrapped `{ success, data }` payload of the deliveries endpoint. */
+export interface WebhookDeliveriesResponse {
+    deliveries: WebhookDelivery[];
     total: number;
-    page: number;
-    per_page: number;
 }
 /**
- * Query params for filtering webhook delivery logs.
- */
-export interface WebhookLogsFilter {
-    webhook_id?: string;
-    status?: WebhookDeliveryStatus;
-    page?: number;
-    per_page?: number;
-}
-/**
- * AdminWebhooksApi extension for delivery logs (RA.4 extended).
- * These methods provide visibility into webhook delivery history.
+ * Admin delivery-log read (phlix-ui-admin-029 real-shape wiring) over the ONE
+ * deliveries endpoint the server actually serves:
+ * `GET /api/v1/admin/webhooks/deliveries` → `{ success, data: { deliveries,
+ * total } }`. No-argument list is the server's due-retry backlog
+ * (`status IN (pending, failed) AND attempt <= 3 AND next_retry_at` is null or
+ * past-due); with `event_id` it is every attempt recorded for that event,
+ * oldest first. There is no server-side status filter, no pagination, and no
+ * offset — clients that need either work over the returned rows.
+ *
+ * NOT shipped by the server, and deliberately not faked here (this module
+ * used to call three endpoints — `.../logs`, `.../logs/{id}/retry`,
+ * `DELETE .../logs/{id}` — that were never registered anywhere; the route gate
+ * now pins only the served read):
+ *  - manual re-queue of a failed delivery,
+ *  - pruning a single delivery row.
+ * Both are filed as a SERVER CHANGE REQUEST with phlix-ui-admin-029; the
+ * retry ladder is server-automatic (30s/5min/30min), which covers the re-queue
+ * intent until the endpoint exists. When the server lands the endpoints, add
+ * the methods and pin them through `routeGate.admin.test.ts` — never invent
+ * the routes ahead of the wire.
  */
 export declare class AdminWebhookLogsApi {
     private readonly client;
     constructor(client: ApiClient);
     /**
-     * `GET /api/v1/admin/webhooks/logs` → paginated delivery logs.
-     * Optionally filter by webhook_id and/or status.
+     * `GET /api/v1/admin/webhooks/deliveries` (+ `?event_id=` when scoped) →
+     * unwrapped `{ deliveries, total }`. A missing or malformed `data` block
+     * degrades to an empty page rather than throwing mid-render.
      */
-    list(filter?: WebhookLogsFilter): Promise<WebhookLogsResponse>;
-    /**
-     * `POST /api/v1/admin/webhooks/logs/{id}/retry` → re-queue a failed delivery.
-     */
-    retry(logId: string): Promise<{
-        success: boolean;
-        message: string;
-    }>;
-    /**
-     * `DELETE /api/v1/admin/webhooks/logs/{id}` → delete a log entry.
-     */
-    deleteLog(logId: string): Promise<{
-        message: string;
-    }>;
+    list(filter?: WebhookDeliveriesFilter): Promise<WebhookDeliveriesResponse>;
 }
+/**
+ * Admin-057 unissued-route triage (planned vs dead) — [S-ui-admin-31].
+ * Verified against phlix-server `8bd6a271…` (route manifest regen #40,
+ * contracts `50b0a88`). This module's namespace carries these REGISTERED
+ * routes it does not yet issue — each maps to a live handler, so ALL are
+ * PLANNED; none are dead:
+ *   GET|POST /api/v1/admin/webhooks/subscriptions + DELETE /api/v1/admin/webhooks/subscriptions/{id} → AdminRoutes.php:368-370 — the CANONICAL outbound subscription CRUD (src/Webhooks/WebhookEvent.php:35 names this surface canonical); this module issues the admin webhook CRUD/test set, not the subscriptions set.
+ *   GET /api/v1/admin/webhooks/deliveries → AdminRoutes.php:371 — delivery-ledger read table.
+ * The gate-404 unserved partition (WebhookLogsApi targets, transcoding PUT
+ * accelerators — routeGate.admin.test.ts W18) is the MIRROR case: client
+ * methods with no server route; it stays documented there, not here.
+ */

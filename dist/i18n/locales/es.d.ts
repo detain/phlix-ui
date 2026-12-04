@@ -95,6 +95,7 @@ export declare const ES_MESSAGES: {
         users: string;
         logs: string;
         webhooks: string;
+        webhookLogs: string;
         services: string;
         integrations: string;
         backup: string;
@@ -382,7 +383,7 @@ export declare const ES_MESSAGES: {
         skipBack30: string;
         skipForward30: string;
         playbackSpeedValue: string;
-        audiobookInvalidId: string;
+        missingAudiobookId: string;
         audiobookNotFound: string;
         audiobookLoadFailed: string;
         findSimilar: string;
@@ -395,6 +396,21 @@ export declare const ES_MESSAGES: {
         similarEmpty: string;
         similarEmptyHint: string;
         similarFailed: string;
+        castButton: string;
+        castMenuTitle: string;
+        castSearching: string;
+        castNoneFound: string;
+        castLoadFailed: string;
+        castFamilyChromecast: string;
+        castFamilyAirplay: string;
+        castFamilyRoku: string;
+        castFamilyDlna: string;
+        castTakeOver: string;
+        castSendBack: string;
+        castActiveSession: string;
+        castStarted: string;
+        castStartFailed: string;
+        castStopFailed: string;
     };
     invite: {
         title: string;
@@ -749,8 +765,11 @@ export declare const ES_MESSAGES: {
     };
     books: {
         loadFailed: string;
-        invalidId: string;
+        missingBookId: string;
         notFound: string;
+    };
+    photos: {
+        undated: string;
     };
     search: {
         showingOf: string;
@@ -867,6 +886,7 @@ export declare const ES_MESSAGES: {
     };
     history: {
         title: string;
+        minutesWatched: string;
     };
     season: {
         play: string;

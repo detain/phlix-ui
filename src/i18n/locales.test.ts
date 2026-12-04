@@ -139,6 +139,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-pages-44: Spanish abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
   fr: [
     'auth.emailPlaceholder',
@@ -182,6 +187,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-pages-44: French abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
   de: [
     // design-026 sweep: German uses the English loanwords verbatim in media UI.
@@ -222,6 +232,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-once-38: German keeps the 'Videos'/'Audio' media loanwords verbatim.
     'search.kindVideo',
     'search.kindAudio',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
   it: [
     // design-026 sweep: Italian media UI loanwords ('Crew', 'Cast', 'Trailer —').
@@ -265,6 +280,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-pages-44: Italian abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
   pt_BR: [
     // design-026 sweep: Portuguese uses the 'Links' loanword verbatim.
@@ -295,6 +315,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-pages-44: Portuguese abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
   ja: [
     'auth.emailPlaceholder',
@@ -306,6 +331,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.subtitleHearingImpaired',
     'syncplay.syncPlay',
     'syncplay.title',
+    // S-ui-once-03: device brand names stay Latin everywhere.
+    'player.castFamilyChromecast',
+    'player.castFamilyAirplay',
+    'player.castFamilyRoku',
+    'player.castFamilyDlna',
   ],
 };
 

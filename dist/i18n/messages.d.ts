@@ -123,6 +123,7 @@ export declare const DEFAULT_MESSAGES: {
         users: string;
         logs: string;
         webhooks: string;
+        webhookLogs: string;
         services: string;
         integrations: string;
         backup: string;
@@ -410,7 +411,7 @@ export declare const DEFAULT_MESSAGES: {
         skipBack30: string;
         skipForward30: string;
         playbackSpeedValue: string;
-        audiobookInvalidId: string;
+        missingAudiobookId: string;
         audiobookNotFound: string;
         audiobookLoadFailed: string;
         findSimilar: string;
@@ -423,6 +424,21 @@ export declare const DEFAULT_MESSAGES: {
         similarEmpty: string;
         similarEmptyHint: string;
         similarFailed: string;
+        castButton: string;
+        castMenuTitle: string;
+        castSearching: string;
+        castNoneFound: string;
+        castLoadFailed: string;
+        castFamilyChromecast: string;
+        castFamilyAirplay: string;
+        castFamilyRoku: string;
+        castFamilyDlna: string;
+        castTakeOver: string;
+        castSendBack: string;
+        castActiveSession: string;
+        castStarted: string;
+        castStartFailed: string;
+        castStopFailed: string;
     };
     /**
      * Per-item user-data actions shared by every surface that offers favorite /
@@ -844,8 +860,12 @@ export declare const DEFAULT_MESSAGES: {
     /** Books list/detail surfaces (S-ui-pages-18, phlix-ui-pages-050). */
     books: {
         loadFailed: string;
-        invalidId: string;
+        missingBookId: string;
         notFound: string;
+    };
+    /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
+    photos: {
+        undated: string;
     };
     /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
     search: {
@@ -1001,6 +1021,7 @@ export declare const DEFAULT_MESSAGES: {
     };
     history: {
         title: string;
+        minutesWatched: string;
     };
     season: {
         play: string;

@@ -311,6 +311,32 @@ export type {
   AirPlayPlaybackState,
   CastActionResult,
 } from './api/admin/cast';
+// S-ui-once-03: member-facing cast client — the four user-scoped families the
+// Player's CastMenu drives. `CastDevice`/`AirPlayDevice` are deliberately NOT
+// re-exported here: the admin cast barrel above already owns those names in
+// this public surface (deep-import './api/cast' for the row types).
+export {
+  listCastDevices,
+  listRokuDevices,
+  listAirPlayDevices,
+  listDlnaRenderers,
+  takeOverCast,
+  playCast,
+  pauseCast,
+  seekCast,
+  stopCast,
+  sendToRoku,
+  startAirPlay,
+  playAirPlay,
+  pauseAirPlay,
+  stopAirPlay,
+  startDlna,
+  pauseDlna,
+  seekDlna,
+  stopDlna,
+  MalformedCastEnvelopeError,
+} from './api/cast';
+export type { DlnaRenderer, CastSession } from './api/cast';
 export { AdminDlnaServerApi } from './api/admin/dlnaServer';
 export type { DlnaServerStatus, DlnaServerActionResult } from './api/admin/dlnaServer';
 export { AdminRemoteAccessApi } from './api/admin/remoteAccess';

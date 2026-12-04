@@ -32,7 +32,7 @@
  * There is deliberately NO "revoke all others" endpoint: the server register
  * (.reviews/2026-11-10/FIX-server-CP029-d1a.md :90-96) ships exactly two
  * routes — the list above and `DELETE /api/v1/auth/sessions/{id}` — and the
- * contracts route manifest at 418 tuples carries nothing else under
+ * contracts route manifest at 419 tuples carries nothing else under
  * `/auth/sessions`. The bulk action is composed CLIENT-side from single
  * revocations (bounded sequential fan-out in the page).
  *

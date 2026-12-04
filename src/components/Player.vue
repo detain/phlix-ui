@@ -75,6 +75,7 @@ import SkipControls, { type SkipMarker } from './player/SkipControls.vue';
 import ChapterList from './player/ChapterList.vue';
 import MarkerTimeline from './player/MarkerTimeline.vue';
 import SleepTimer from './player/SleepTimer.vue';
+import CastMenu from './player/CastMenu.vue';
 import Modal from './ui/Modal.vue';
 import Spinner from './ui/Spinner.vue';
 import { ApiClient } from '../api/client';
@@ -285,6 +286,10 @@ const sleepTimerRef = ref<InstanceType<typeof SleepTimer> | null>(null);
 const qualityMenuRef = ref<InstanceType<typeof QualityMenu> | null>(null);
 /** Whether the quality menu is programmatically open (Q key). */
 const qualityMenuOpen = ref(false);
+/** Whether the member cast menu is open (S-ui-once-03). */
+const castMenuOpen = ref(false);
+/** Whole-seconds duration for the cast take-over payload (0 = unknown → omitted). */
+const castDuration = computed(() => Math.floor(player.duration || 0));
 
 /** Toast store for transient player messages. */
 const toasts = useToastStore();
@@ -1633,7 +1638,7 @@ const shortcutActions: ShortcutActions = {
   },
 };
 // Suppress player shortcuts while any of these Player overlays is open — the help
-// modal, captions menu, chapter list, SyncPlay join dialog, subtitle-search modal and similar-by-marker modal
+// modal, captions menu, cast menu, chapter list, SyncPlay join dialog, subtitle-search modal and similar-by-marker modal
 // (their own Esc/close + inner field/arrow keys win; no double-fire, and no TV D-pad
 // arrow or typed letter leaking through a dialog into seek/play behind it — UI-S2).
 useKeyboardShortcuts(shortcutActions, {
@@ -1643,7 +1648,8 @@ useKeyboardShortcuts(shortcutActions, {
     !chaptersListOpen.value &&
     !showSyncPlayModal.value &&
     !showSubtitleSearch.value &&
-    !similarModalOpen.value,
+    !similarModalOpen.value &&
+    !castMenuOpen.value,
 });
 
 function toggleMute(): void {
@@ -2287,6 +2293,15 @@ onBeforeUnmount(() => {
           <SleepTimer
             ref="sleepTimerRef"
             :on-expire="fadeOutAndPause"
+          />
+
+          <CastMenu
+            v-model:open="castMenuOpen"
+            :api-base="apiBase ?? ''"
+            :media-url="streamUrl"
+            :media-item-id="media.id"
+            :title="media.name"
+            :duration-seconds="castDuration"
           />
 
           <button

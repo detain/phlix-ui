@@ -158,6 +158,8 @@ export { AdminBackupApi } from './api/admin/backup';
 export type { Backup, CreateBackupInput, CreateBackupResult, UpdateScheduleInput, ScheduleData, UpdateScheduleResult, } from './api/admin/backup';
 export { AdminCastApi } from './api/admin/cast';
 export type { CastDevice, CastPlaybackState, AirPlayDevice, AirPlayPlaybackState, CastActionResult, } from './api/admin/cast';
+export { listCastDevices, listRokuDevices, listAirPlayDevices, listDlnaRenderers, takeOverCast, playCast, pauseCast, seekCast, stopCast, sendToRoku, startAirPlay, playAirPlay, pauseAirPlay, stopAirPlay, startDlna, pauseDlna, seekDlna, stopDlna, MalformedCastEnvelopeError, } from './api/cast';
+export type { DlnaRenderer, CastSession } from './api/cast';
 export { AdminDlnaServerApi } from './api/admin/dlnaServer';
 export type { DlnaServerStatus, DlnaServerActionResult } from './api/admin/dlnaServer';
 export { AdminRemoteAccessApi } from './api/admin/remoteAccess';

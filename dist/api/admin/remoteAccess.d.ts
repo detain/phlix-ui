@@ -223,3 +223,14 @@ export declare class AdminRemoteAccessApi {
      */
     portForwardCandidates(): Promise<PortForwardCandidatesResponse>;
 }
+/**
+ * Admin-057 unissued-route triage (planned vs dead) — [S-ui-admin-31].
+ * Verified against phlix-server `8bd6a271…` (route manifest regen #40,
+ * contracts `50b0a88`). This module's namespace carries these REGISTERED
+ * routes it does not yet issue — each maps to a live handler, so ALL are
+ * PLANNED; none are dead:
+ *   GET /api/v1/admin/telemetry/clients → src/Server/Core/Application.php:553 (handler adminClients, src/Server/Http/Controllers/Auth/QuickConnectController.php:501) — QuickConnect client-telemetry table.
+ * The gate-404 unserved partition (WebhookLogsApi targets, transcoding PUT
+ * accelerators — routeGate.admin.test.ts W18) is the MIRROR case: client
+ * methods with no server route; it stays documented there, not here.
+ */

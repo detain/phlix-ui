@@ -1,5 +1,6 @@
 /**
- * Pinia media store — the browse query state: filters, facets, sort and pagination.
+ * Pinia media store — the browse query state: filters, sort and pagination.
+ * Genre options are DERIVED from the loaded items (see availableGenres).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -12,11 +13,6 @@ interface CacheEntry {
     items: MediaItem[];
     total: number;
     ts: number;
-}
-/** Facets returned by GET /api/v1/media/facets — genres are the primary seam.
- *  Additional facet dimensions can be added as the server implements them. */
-export interface MediaFacets {
-    genres: string[];
 }
 /**
  * useMediaStore (rewritten R1.2) — same public API as 0.7.0 plus:
@@ -185,11 +181,6 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
     total: import("vue").Ref<number, number>;
     loading: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;
-    serverFacets: import("vue").Ref<{
-        genres: string[];
-    } | null, MediaFacets | {
-        genres: string[];
-    } | null>;
     search: import("vue").Ref<string, string>;
     selectedGenres: import("vue").Ref<string[], string[]>;
     yearFrom: import("vue").Ref<number | undefined, number | undefined>;
@@ -219,7 +210,6 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
     prefetch: (apiBase: string, overrides?: Partial<LibraryQueryParams>) => Promise<void>;
     clearCache: () => void;
     cancelScheduled: () => void;
-    loadFacets: (apiBase: string) => Promise<void>;
     toQuery: () => Record<string, string | string[]>;
     applyQuery: (q: Record<string, string | string[] | null | undefined>) => void;
     reset: () => void;

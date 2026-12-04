@@ -342,3 +342,14 @@ export declare class AdminLibrariesApi {
      */
     scanHistory(id: string, limit?: number): Promise<ScanJob[]>;
 }
+/**
+ * Admin-057 unissued-route triage (planned vs dead) — [S-ui-admin-31].
+ * Verified against phlix-server `8bd6a271…` (route manifest regen #40,
+ * contracts `50b0a88`). This module's namespace carries these REGISTERED
+ * routes it does not yet issue — each maps to a live handler, so ALL are
+ * PLANNED; none are dead:
+ *   GET /api/v1/admin/fs/browse → AdminRoutes.php:258 (FsBrowseController browse) — server-side directory listing for the library create/edit scan-root picker; the forms take typed paths only today.
+ * The gate-404 unserved partition (WebhookLogsApi targets, transcoding PUT
+ * accelerators — routeGate.admin.test.ts W18) is the MIRROR case: client
+ * methods with no server route; it stays documented there, not here.
+ */

@@ -510,6 +510,23 @@ export const DEFAULT_MESSAGES = {
     similarEmpty: 'No similar media found',
     similarEmptyHint: 'Try a different marker or position.',
     similarFailed: 'Couldn’t load similar titles. Please try again.',
+    // S-ui-once-03: member-facing cast menu. castFamily* values are device
+    // brand names (Chromecast/AirPlay/Roku/DLNA) and stay Latin everywhere.
+    castButton: 'Cast',
+    castMenuTitle: 'Cast to a device',
+    castSearching: 'Searching for devices…',
+    castNoneFound: 'No devices found on your network',
+    castLoadFailed: 'Could not list devices',
+    castFamilyChromecast: 'Chromecast',
+    castFamilyAirplay: 'AirPlay',
+    castFamilyRoku: 'Roku',
+    castFamilyDlna: 'DLNA',
+    castTakeOver: 'Take over',
+    castSendBack: 'Send back',
+    castActiveSession: 'Active session',
+    castStarted: 'Playing on {device}',
+    castStartFailed: 'Could not start playback on this device',
+    castStopFailed: 'Could not stop playback on this device',
   },
   /**
    * Per-item user-data actions shared by every surface that offers favorite /
