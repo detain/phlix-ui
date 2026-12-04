@@ -81,7 +81,7 @@ function getStreamUrl(): string {
 
 async function loadAudiobook(): Promise<void> {
     if (!currentId.value) {
-        error.value = t('player.audiobookInvalidId');
+        error.value = t('player.missingAudiobookId');
         loading.value = false;
         return;
     }

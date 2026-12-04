@@ -394,7 +394,7 @@ export const ES_MESSAGES = {
     skipBack30: 'Retroceder 30 segundos',
     skipForward30: 'Avanzar 30 segundos',
     playbackSpeedValue: 'Velocidad de reproducción: {speed}x',
-    audiobookInvalidId: 'ID de audiolibro no válido',
+    missingAudiobookId: 'Ningún audiolibro seleccionado. Elige uno de tu biblioteca.',
     audiobookNotFound: 'Audiolibro no encontrado',
     audiobookLoadFailed: 'No se pudo cargar el audiolibro. Inténtalo de nuevo.',
     findSimilar: 'Buscar similares',
@@ -761,7 +761,7 @@ export const ES_MESSAGES = {
   },
   books: {
     loadFailed: 'No se pudieron cargar tus libros. Inténtalo de nuevo.',
-    invalidId: 'ID de libro no válido',
+    missingBookId: 'Ningún libro seleccionado. Elige uno de tu biblioteca.',
     notFound: 'Libro no encontrado',
   },
   search: {

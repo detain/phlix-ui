@@ -165,6 +165,30 @@ describe('BookReaderPage — load', () => {
     expect(w.find('.reader-error').text()).toContain('Couldn’t load book');
     w.unmount();
   });
+
+  it('shows the missing-selection guard, not dev jargon, when mounted without an :id (phlix-ui-pages-058)', async () => {
+    const { fn } = stubFetch();
+    const router = makeRouter();
+    // The id-less sibling route: route.params.id is absent, so the load guard fires.
+    await router.push('/app/books');
+    await router.isReady();
+    const w = mount(BookReaderPage, {
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: {
+          Icon: { template: '<span class="icon" />' },
+          Skeleton: { template: '<div class="skeleton" />' },
+        },
+      },
+    });
+    await flushPromises();
+    expect(fn).not.toHaveBeenCalled(); // the guard returns before any request
+    const err = w.find('.reader-error');
+    expect(err.text()).toContain('No book was selected. Choose one from your library.');
+    expect(err.text()).not.toMatch(/Invalid .* ID/i);
+    w.unmount();
+  });
 });
 
 describe('BookReaderPage — pagination', () => {

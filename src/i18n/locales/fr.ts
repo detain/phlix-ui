@@ -396,7 +396,7 @@ export const FR_MESSAGES = {
     skipBack30: 'Reculer de 30 secondes',
     skipForward30: 'Avancer de 30 secondes',
     playbackSpeedValue: 'Vitesse de lecture : {speed}x',
-    audiobookInvalidId: 'ID de livre audio non valide',
+    missingAudiobookId: 'Aucun livre audio sélectionné. Choisissez-en un dans votre bibliothèque.',
     audiobookNotFound: 'Livre audio introuvable',
     audiobookLoadFailed: 'Le livre audio n’a pas pu être chargé. Veuillez réessayer.',
     findSimilar: 'Trouver des similaires',
@@ -763,7 +763,7 @@ export const FR_MESSAGES = {
   },
   books: {
     loadFailed: 'Impossible de charger vos livres. Veuillez réessayer.',
-    invalidId: 'ID de livre non valide',
+    missingBookId: 'Aucun livre sélectionné. Choisissez-en un dans votre bibliothèque.',
     notFound: 'Livre introuvable',
   },
   search: {

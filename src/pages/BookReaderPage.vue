@@ -148,7 +148,7 @@ let loadGen = 0;
 async function loadBook(): Promise<void> {
     if (!currentId.value) {
         loadGen += 1; // the key is gone — nothing in flight may paint
-        error.value = 'Invalid book ID';
+        error.value = t('books.missingBookId');
         book.value = null;
         loading.value = false;
         return;

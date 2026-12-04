@@ -299,7 +299,7 @@ onMounted(() => loadServer(true));
             <dd class="server-detail__info-value">{{ formatTimestamp(server.last_seen_at) }}</dd>
           </div>
           <div v-if="server.hostname_candidates.length > 0" class="server-detail__info-row">
-            <dt class="server-detail__info-label">Hostname candidates</dt>
+            <dt class="server-detail__info-label">Hostname options</dt>
             <dd class="server-detail__info-value">
               <ul class="server-detail__hostnames">
                 <li v-for="host in server.hostname_candidates" :key="host">{{ host }}</li>
@@ -328,7 +328,7 @@ onMounted(() => loadServer(true));
 
         <dl class="server-detail__info-list">
           <div class="server-detail__info-row">
-            <dt class="server-detail__info-label">Worker node</dt>
+            <dt class="server-detail__info-label">Hub node</dt>
             <dd class="server-detail__info-value server-detail__mono">{{ relaySession.worker_node }}</dd>
           </div>
           <div class="server-detail__info-row">

@@ -496,7 +496,7 @@ export const DEFAULT_MESSAGES = {
     skipBack30: 'Skip back 30 seconds',
     skipForward30: 'Skip forward 30 seconds',
     playbackSpeedValue: 'Playback speed: {speed}x',
-    audiobookInvalidId: 'Invalid audiobook ID',
+    missingAudiobookId: 'No audiobook was selected. Choose one from your library.',
     audiobookNotFound: 'Audiobook not found',
     audiobookLoadFailed: 'Couldn’t load the audiobook. Please try again.',
     findSimilar: 'Find similar',
@@ -973,7 +973,7 @@ export const DEFAULT_MESSAGES = {
   /** Books list/detail surfaces (S-ui-pages-18, phlix-ui-pages-050). */
   books: {
     loadFailed: 'Couldn’t load your books. Please try again.',
-    invalidId: 'Invalid book ID',
+    missingBookId: 'No book was selected. Choose one from your library.',
     notFound: 'Book not found',
   },
   /** SearchPage (`/app/search`) surfaces (ui__webux M5). */

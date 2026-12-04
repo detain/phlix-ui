@@ -140,6 +140,30 @@ describe('BookDetailPage — load + render', () => {
     expect(w.find('.book-detail-page__error').text()).toContain('detail down');
     w.unmount();
   });
+
+  it('shows the missing-selection guard, not dev jargon, when mounted without an :id (phlix-ui-pages-058)', async () => {
+    const fetchFn = stubFetch();
+    const router = makeRouter();
+    // The id-less sibling route: route.params.id is absent, so the load guard fires.
+    await router.push('/app/books');
+    await router.isReady();
+    const w = mount(BookDetailPage, {
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: {
+          Icon: { template: '<span class="icon" />' },
+          Skeleton: { template: '<div class="skeleton" />' },
+        },
+      },
+    });
+    await flushPromises();
+    expect(fetchFn).not.toHaveBeenCalled(); // the guard returns before any request
+    const err = w.find('.book-detail-page__error');
+    expect(err.text()).toContain('No book was selected. Choose one from your library.');
+    expect(err.text()).not.toMatch(/Invalid .* ID/i);
+    w.unmount();
+  });
 });
 
 describe('BookDetailPage — actions', () => {

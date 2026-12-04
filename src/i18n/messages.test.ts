@@ -45,6 +45,11 @@ describe('i18n message catalog (R6.5c)', () => {
       expect(DEFAULT_MESSAGES.player.pause).toBe('Pause');
       expect(DEFAULT_MESSAGES.player.resumeFrom).toBe('Resume from {time}?');
     });
+
+    it('carries the missing-id guards as user prose, not dev jargon (phlix-ui-pages-058)', () => {
+      expect(DEFAULT_MESSAGES.books.missingBookId).toBe('No book was selected. Choose one from your library.');
+      expect(DEFAULT_MESSAGES.player.missingAudiobookId).toBe('No audiobook was selected. Choose one from your library.');
+    });
   });
 
   describe('mergeMessages', () => {

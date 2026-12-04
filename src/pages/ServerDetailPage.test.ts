@@ -107,9 +107,20 @@ describe('ServerDetailPage — load + render', () => {
     expect(w.text()).toContain('Home Theater');
     expect(w.text()).toContain('1.2.3');
     expect(w.text()).toContain('Relay session');
-    expect(w.text()).toContain('edge-1'); // relay worker node
+    expect(w.text()).toContain('edge-1'); // relay hub node value
     expect(w.text()).toContain('TLS status');
     expect(w.text()).toContain('home.phlix.tv');
+    w.unmount();
+  });
+
+  it('names the relay/hostname fields in user words, not internal jargon (phlix-ui-pages-058)', async () => {
+    const { client } = makeClient();
+    const { w } = await mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('Hostname options');
+    expect(w.text()).toContain('Hub node');
+    expect(w.text()).not.toContain('Hostname candidates');
+    expect(w.text()).not.toContain('Worker node');
     w.unmount();
   });
 

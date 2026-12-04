@@ -144,6 +144,17 @@ describe('PhotoAlbumPage', () => {
     w.unmount();
   });
 
+  it('shows a plain no-library empty state, not the old dev jargon, when opened without library_id (phlix-ui-pages-058)', async () => {
+    const fn = stubFetch();
+    const w = await mountPage(makeRouter(), 'alb1', {}); // no library_id in the query
+    await flushPromises();
+    expect(fn).not.toHaveBeenCalled(); // the load guard returns before any request
+    expect(w.text()).toContain('No library selected');
+    expect(w.text()).toContain('Open this page from your photo libraries.');
+    expect(w.text()).not.toMatch(/library\s+context/i);
+    w.unmount();
+  });
+
   it('navigates to the photo view when a photo is clicked', async () => {
     stubFetch({ album: album() });
     const router = makeRouter();

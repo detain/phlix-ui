@@ -61,7 +61,7 @@ let loadGen = 0;
 async function loadAudiobook(): Promise<void> {
     if (!currentId.value) {
         loadGen += 1; // the key is gone — nothing in flight may paint
-        error.value = t('player.audiobookInvalidId');
+        error.value = t('player.missingAudiobookId');
         audiobook.value = null;
         loading.value = false;
         return;

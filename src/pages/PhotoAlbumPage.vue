@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
 
         <!-- No library selected -->
         <EmptyState v-else-if="!libraryId" icon="image" title="No library selected">
-            <p>This album requires a library context. Please access it from the albums listing.</p>
+            <p>Open this page from your photo libraries.</p>
             <Button variant="subtle" @click="goBack">Go to albums</Button>
         </EmptyState>
 

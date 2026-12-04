@@ -393,7 +393,7 @@ export const JA_MESSAGES = {
     skipBack30: '30秒巻き戻す',
     skipForward30: '30秒早送り',
     playbackSpeedValue: '再生速度：{speed}倍',
-    audiobookInvalidId: 'オーディオブックIDが無効です',
+    missingAudiobookId: 'オーディオブックが選択されていません。ライブラリから選択してください。',
     audiobookNotFound: 'オーディオブックが見つかりません',
     audiobookLoadFailed: 'オーディオブックを読み込めませんでした。もう一度お試しください。',
     findSimilar: '類似作品を検索',
@@ -760,7 +760,7 @@ export const JA_MESSAGES = {
   },
   books: {
     loadFailed: '本を読み込めませんでした。もう一度お試しください。',
-    invalidId: '無効な本ID',
+    missingBookId: '本が選択されていません。ライブラリから選択してください。',
     notFound: '本が見つかりません',
   },
   search: {
