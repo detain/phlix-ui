@@ -55,6 +55,10 @@ vi.mock('../api/syncplay', () => ({
   // S-ui-once-44: likewise the custody-starve seam (mirror + seed read).
   setSyncPlayCustodyStarveListener: vi.fn(),
   isSyncPlayCustodyStarved: () => false,
+  // S-ui-once-44 fix1: complete the a0323031a-era rotation this block owes —
+  // leaveRoom() installs the authority-yield seam (S-ui-player-11), so the
+  // mock must carry it or the mock swallows the setup() call as undefined.
+  setSyncPlayWireRefuseListener: vi.fn(),
 }));
 
 const API_BASE = 'https://media.test';
