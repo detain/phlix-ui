@@ -882,6 +882,7 @@ export const IT_MESSAGES = {
   },
   history: {
     title: 'Cronologia',
+    minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {
     play: 'Riproduci',

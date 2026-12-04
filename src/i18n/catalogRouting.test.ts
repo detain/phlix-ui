@@ -90,6 +90,8 @@ const ROUTING_PINS: Record<string, Array<[string, number]>> = {
     ['library.nothingToPlay', 1],
     ['library.unknownError', 1],
     ['common.detailsUnavailable', 1],
+    // S-ui-pages-44 — the spaced minutes label is a keyed literal, not inline copy.
+    ['history.minutesWatched', 1],
   ],
   'LibraryPage.vue': [['library.nothingToPlay', 1], ['library.unknownError', 1]],
   'ExplorePage.vue': [

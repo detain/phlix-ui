@@ -886,6 +886,7 @@ export const FR_MESSAGES = {
   },
   history: {
     title: 'Historique de lecture',
+    minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {
     play: 'Lecture',

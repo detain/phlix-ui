@@ -1168,6 +1168,14 @@ export const DEFAULT_MESSAGES = {
   },
   history: {
     title: 'Watch history',
+    // S-ui-pages-44 — spaced EN form (media.runtimeMinutes keeps the bare 'Nm'
+    // on detail chrome; the history meta line wanted a readable unit). The
+    // identical-branch pipe is the plural-invariant-unit idiom (cf. de
+    // artistsTotal, S-ui-pages-41): '1 min' and '42 min' share the surface
+    // form, both segments exist for the CLDR two-category requirement — the
+    // one-category locales (ja) keep their single segment per the
+    // plural-segment law in locales.test.ts.
+    minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {
     // Season page top actions (whole-season Play + per-season-row user data)

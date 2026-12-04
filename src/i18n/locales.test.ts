@@ -136,6 +136,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'search.kindSeries',
     'search.kindVideo',
     'search.kindAudio',
+    // S-ui-pages-44: Spanish abbreviates the minute as 'min' — the spaced
+    // history pipe is byte-identical to English by legitimate coincidence.
+    'history.minutesWatched',
   ],
   fr: [
     'auth.emailPlaceholder',
@@ -176,6 +179,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'search.kindAlbum',
     'search.kindAudio',
     'search.kindPhoto',
+    // S-ui-pages-44: French abbreviates the minute as 'min' — the spaced
+    // history pipe is byte-identical to English by legitimate coincidence.
+    'history.minutesWatched',
   ],
   de: [
     // design-026 sweep: German uses the English loanwords verbatim in media UI.
@@ -256,6 +262,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-once-38: Italian keeps the 'Audio' loanword (and, in the singular
     // house style, 'Album'/'Video'/'Foto' differ from the English values).
     'search.kindAudio',
+    // S-ui-pages-44: Italian abbreviates the minute as 'min' — the spaced
+    // history pipe is byte-identical to English by legitimate coincidence.
+    'history.minutesWatched',
   ],
   pt_BR: [
     // design-026 sweep: Portuguese uses the 'Links' loanword verbatim.
@@ -283,6 +292,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'syncplay.syncPlay',
     'syncplay.title',
     'syncplay.roleEditor',
+    // S-ui-pages-44: Portuguese abbreviates the minute as 'min' — the spaced
+    // history pipe is byte-identical to English by legitimate coincidence.
+    'history.minutesWatched',
   ],
   ja: [
     'auth.emailPlaceholder',

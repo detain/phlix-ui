@@ -19,6 +19,7 @@ import type { PhlixAppConfig } from '../app/types';
 import type { MediaItem } from '../types/media-item';
 import type { ApiClient } from '../api/client';
 import { ApiError, NetworkError } from '../api/errors';
+import { DE_MESSAGES } from '../i18n/locales/de';
 
 function media(over: Partial<MediaItem> = {}): MediaItem {
   return {
@@ -154,6 +155,44 @@ describe('WatchHistoryPage — renders', () => {
     await flushPromises();
     const empty = w.findComponent(EmptyState);
     expect(empty.find('button').exists()).toBe(true);
+  });
+});
+
+describe('WatchHistoryPage — runtime minutes label (S-ui-pages-44)', () => {
+  function historyRow(over: Partial<MediaItem> = {}): HistoryItem {
+    return { id: 'h1', media: media(over), progress: 0, updated_at: '2026-07-09T10:00:00Z' };
+  }
+  async function metaText(client: ApiClient): Promise<string> {
+    const w = mountPage({ client });
+    await flushPromises();
+    return w.find('.history-item__meta').text();
+  }
+
+  it('renders the spaced localized unit, not the bare "120m"', async () => {
+    const { client } = makeClient({ historyItems: [historyRow()] });
+    const text = await metaText(client);
+    expect(text).toContain('120 min');
+    expect(text).not.toContain('120m');
+    expect(text).toContain('2024'); // year · unit separator leg still renders
+  });
+
+  it('resolves the one-category branch for a single-minute runtime', async () => {
+    const { client } = makeClient({ historyItems: [historyRow({ runtime: 1 })] });
+    expect(await metaText(client)).toContain('1 min');
+  });
+
+  it('omits the runtime segment when the source has no runtime', async () => {
+    const { client } = makeClient({ historyItems: [historyRow({ runtime: null })] });
+    const text = await metaText(client);
+    expect(text).toBe('2024');
+    expect(text).not.toContain('·');
+  });
+
+  it('localizes the unit through a host-supplied bundle (de: "Min.")', async () => {
+    const { client } = makeClient({ historyItems: [historyRow()] });
+    const w = mountPage({ client, config: { messages: DE_MESSAGES } });
+    await flushPromises();
+    expect(w.find('.history-item__meta').text()).toContain('120 Min.');
   });
 });
 

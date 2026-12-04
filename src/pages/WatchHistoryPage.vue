@@ -312,6 +312,17 @@ function onInfo(item: MediaItem): void {
   else toasts.info(t('common.detailsUnavailable', { name: item.name }));
 }
 
+/**
+ * S-ui-pages-44 — the meta-line runtime label: catalog `history.minutesWatched`
+ * puts a space before the unit and runs the plural machinery (EN surface form is
+ * invariant; the bundles localize). Runtime is nullable — the template's v-if
+ * guards every visible call, the null arm exists only for the type.
+ */
+function runtimeMinutesLabel(runtime: number | null): string {
+  if (runtime == null) return '';
+  return t('history.minutesWatched', { minutes: runtime, count: runtime });
+}
+
 function retry(): void {
   void load();
 }
@@ -408,7 +419,7 @@ watch(
               <p class="history-item__meta numeric">
                 <template v-if="historyItem.media.year">{{ historyItem.media.year }}</template>
                 <template v-if="historyItem.media.year && historyItem.media.runtime"> · </template>
-                <template v-if="historyItem.media.runtime">{{ historyItem.media.runtime }}m</template>
+                <template v-if="historyItem.media.runtime">{{ runtimeMinutesLabel(historyItem.media.runtime) }}</template>
               </p>
               <div class="history-item__actions">
                 <button

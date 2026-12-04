@@ -883,6 +883,9 @@ export const JA_MESSAGES = {
   },
   history: {
     title: '視聴履歴',
+    // S-ui-pages-44: Japanese has one plural category — single segment per
+    // the plural-segment law (cf. artistsTotal); 分 attaches with no space.
+    minutesWatched: '{minutes}分',
   },
   season: {
     play: '再生',

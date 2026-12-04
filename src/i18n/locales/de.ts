@@ -882,6 +882,7 @@ export const DE_MESSAGES = {
   },
   history: {
     title: 'Wiedergabeverlauf',
+    minutesWatched: '{minutes} Min. | {minutes} Min.',
   },
   season: {
     play: 'Wiedergabe',

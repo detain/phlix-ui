@@ -292,7 +292,10 @@ onUnmounted(() => applySearch.cancel());
           </select>
         </div>
         <p v-if="filtersActive" class="requests__count" role="status">
-          {{ filteredRequests.length }} of {{ requests.length }} shown
+          <!-- S-ui-pages-44: counts run through toLocaleString() with the
+               implicit locale (house number idiom, cf. search.showingOf's
+               pre-formatted call sites) — 1234 renders '1,234' not '1234'. -->
+          {{ filteredRequests.length.toLocaleString() }} of {{ requests.length.toLocaleString() }} shown
         </p>
       </div>
 

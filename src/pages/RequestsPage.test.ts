@@ -432,3 +432,34 @@ describe('RequestsPage — free-text dir seam (phlix-ui-pages-044)', () => {
     w.unmount();
   });
 });
+
+describe('S-ui-pages-44 — shown-count grouping in the filters-active summary', () => {
+  const bulk = Array.from({ length: 1000 }, (_, i) => ({
+    id: `a${i}`,
+    type: 'movie',
+    tmdb_id: 90000 + i,
+    title: `Bulk ${i}`,
+    poster_url: null,
+    status: 'available',
+    created_at: '2026-06-01T00:00:00Z',
+  }));
+
+  it('formats both counts through toLocaleString (grouped thousands)', async () => {
+    const { client } = makeClient({ requests: [movieReq /* pending */, ...bulk] });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('.requests__count').exists()).toBe(false); // filters inactive: no summary
+    await w.find('#requests-status').setValue('pending');
+    await flushPromises();
+    const count = w.find('.requests__count');
+    expect(count.exists()).toBe(true);
+    // Host-locale-safe pin: the expected string is built with the very call the
+    // page uses — full-icu Node renders the total '1,001' (en-US default), and
+    // the grouping in the interpolated text is exactly what this step locks.
+    const shown = 1;
+    const total = bulk.length + 1;
+    expect(count.text()).toBe(`${shown.toLocaleString()} of ${total.toLocaleString()} shown`);
+    expect(total.toLocaleString()).not.toBe(String(total)); // the pin is not vacuous
+    w.unmount();
+  });
+});

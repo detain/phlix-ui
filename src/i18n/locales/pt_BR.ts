@@ -882,6 +882,7 @@ export const PT_BR_MESSAGES = {
   },
   history: {
     title: 'Histórico de reprodução',
+    minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {
     play: 'Reproduzir',
