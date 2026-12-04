@@ -44,6 +44,8 @@
  */
 
 import { readSocketHint } from './socketHint';
+import { defaultTokenStore } from './client';
+import { resolveTokenStoreMode } from './tokenStore';
 
 /** The hub relay's SyncPlay WebSocket port (SyncPlayRelayWorker::DEFAULT_PORT). */
 export const HUB_SYNC_PLAY_PORT = 8804;
@@ -219,6 +221,53 @@ function setStatus(status: HubRelayStatus): void {
 }
 
 /**
+ * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation announcer —
+ * the hub-relay twin of the same block in `src/api/syncplay.ts`.
+ *
+ * The relay's `tokenProvider` seam is owned by the HOST, but the host wires it
+ * to the token store (`createPhlixApp` passes `auth.accessToken`), and under
+ * cookie custody (`CookieTokenStore`, CP-014) that value is null PERMANENTLY —
+ * the bearer subprotocol carrier the relay requires can never exist, so the
+ * :8804 socket stays closed forever with zero diagnostics. The quiet-null law
+ * stays exactly as it was for bearer hosts (a signed-out window is normal);
+ * under cookie custody the starve now fails LOUD once per condition: a
+ * console.error (precedent: this module's own config-degrade warning above —
+ * lifecycle silence must not swallow a structural fact) plus a transition
+ * listener `useSyncPlayStore` mirrors into visible state. Restoring the relay
+ * under cookie custody needs a server-minted short-lived WS ticket (follow-on,
+ * cross-target S-server/S-contracts).
+ */
+export type HubRelayCustodyStarveListener = (starved: boolean) => void;
+
+let custodyStarveListener: HubRelayCustodyStarveListener | null = null;
+let custodyStarveAnnounced = false;
+
+/** Install (or, with `null`, remove) the custody-starve consumer. */
+export function setHubRelayCustodyStarveListener(listener: HubRelayCustodyStarveListener | null): void {
+  custodyStarveListener = listener;
+}
+
+/** Is the relay starved by cookie custody (the token seam can never yield)? */
+export function isHubRelayCustodyStarved(): boolean {
+  return custodyStarveAnnounced;
+}
+
+/** Edge-fired: announces a starve condition exactly once, clears on recovery. */
+function announceCustodyStarve(starved: boolean): void {
+  if (starved === custodyStarveAnnounced) return;
+  custodyStarveAnnounced = starved;
+  if (starved) {
+    console.error(
+      '[phlix-ui] hubRelay: the hub relay is unavailable under cookie custody — the bearer ' +
+        'subprotocol carrier can never exist while the session lives only in an HttpOnly ' +
+        'cookie, so the token seam supplies nothing permanently and the :8804 socket stays ' +
+        'closed. Follow-on (needs server + contracts work): a short-lived WS ticket mint.',
+    );
+  }
+  custodyStarveListener?.(starved);
+}
+
+/**
  * Open the hub relay socket (or return the open one).
  *
  * The "open-whenever" lifecycle: this is NOT gated on a SyncPlay room join —
@@ -303,9 +352,21 @@ function connectHubRelaySocket(): void {
   if (!hubConfig) return;
   const token = hubConfig.tokenProvider();
   if (!token) {
+    // S-ui-once-44 (phlix-ui-once-010): a null token is normal under bearer
+    // custody (signed-out window — the quiet-close law stays); under cookie
+    // custody it is STRUCTURAL starvation — announce it loud, once per
+    // condition (re-invokes and reconnect wakes never repeat the voice).
+    if (resolveTokenStoreMode(defaultTokenStore()) === 'cookie') {
+      announceCustodyStarve(true);
+    } else {
+      announceCustodyStarve(false);
+    }
     setStatus('closed');
     return;
   }
+  // A token exists — dissolve any earlier custody announcement (edge-guarded:
+  // a healthy bearer flow stays silent, zero listener traffic).
+  announceCustodyStarve(false);
   const url = buildHubRelayUrl(hubConfig.hubBaseUrl, hubConfig.serverId);
   setStatus(hubReconnectAttempts > 0 ? 'reconnecting' : 'connecting');
 
@@ -399,6 +460,9 @@ export function closeHubRelayConnection(): void {
     hubWs = null;
   }
   hubReconnectAttempts = 0;
+  // S-ui-once-44: an explicit close ends the starve episode — a later open is
+  // a fresh condition (edge-guarded; bearer hosts see no extra traffic).
+  announceCustodyStarve(false);
   // phlix-ui-shell-017 — capture the config, drop state, THEN notify: the old
   // order set hubConfig=null before setStatus('closed'), and setStatus reads
   // hubConfig — so the host's onStatusChange NEVER fired on an explicit close.

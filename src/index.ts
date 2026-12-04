@@ -64,6 +64,11 @@ export {
   parsePendingCommandFrame,
   buildHubRelayUrl,
   HUB_SYNC_PLAY_PORT,
+  // S-ui-once-44 (phlix-ui-once-010): the custody-starve announcer seam — a
+  // host can surface the fact that the relay can never carry credentials
+  // under cookie custody (mirrored in-package by useSyncPlayStore/SyncPlayControls).
+  setHubRelayCustodyStarveListener,
+  isHubRelayCustodyStarved,
 } from './api/hubRelay';
 export type { HubRelayConfig, PendingPlayMediaCommand, HubRelayStatus } from './api/hubRelay';
 export type {

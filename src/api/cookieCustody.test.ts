@@ -20,7 +20,19 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ApiClient, resetCookieSessionProbe } from './client';
+import { ApiClient, resetCookieSessionProbe, setDefaultTokenStore } from './client';
+import {
+    openSyncPlayConnection,
+    closeSyncPlayConnection,
+    setSyncPlayCustodyStarveListener,
+    isSyncPlayCustodyStarved,
+} from './syncplay';
+import {
+    openHubRelayConnection,
+    closeHubRelayConnection,
+    setHubRelayCustodyStarveListener,
+    isHubRelayCustodyStarved,
+} from './hubRelay';
 import {
     CookieTokenStore,
     LocalStorageTokenStore,
@@ -271,5 +283,108 @@ describe('S-ui-shell-05 — probe memo growth is BOUNDED (phlix-ui-shell-004)', 
         // the shell-040 guard is intact below the bound.
         await expect(clients[1]!.get<{ ok: boolean }>('/api/v1/media')).rejects.toThrowError();
         expect(refreshUrls).toHaveLength(1);
+    });
+});
+
+// ── S-ui-once-44 (phlix-ui-once-010): the package-wide custody-starve laws ───
+//
+// The two WS surfaces (SyncPlay dial :8097, hub relay :8804) share ONE root
+// cause under cookie custody: an HttpOnly cookie can never fill a subprotocol
+// slot, so the bearer carrier is structurally absent. This is the ONLY place
+// both loud arms are proved together — each module's own suite sees just its
+// half. The package-wide law: each surface voices its own ONE console.error,
+// the relay never dials credential-free, both state predicates flip for the
+// duration, and bearer custody (the legacy control) keeps the documented
+// silence on both surfaces.
+
+describe('custody-starve loud arms — package-wide (S-ui-once-44)', () => {
+    /** The minimal socket the syncplay dial needs; the relay must never build one. */
+    class MiniSocket {
+        static instances: MiniSocket[] = [];
+        static readonly OPEN = 1;
+        readonly OPEN = 1;
+        readonly url: string;
+        readonly protocols: string | string[] | undefined;
+        readyState = 1;
+        onopen: (() => void) | null = null;
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onclose: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        constructor(url: string, protocols?: string | string[]) {
+            this.url = url;
+            this.protocols = protocols;
+            MiniSocket.instances.push(this);
+        }
+        send(): void {}
+        close(): void {
+            this.readyState = 3;
+        }
+    }
+
+    const previousWebSocket = globalThis.WebSocket;
+    let errSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        MiniSocket.instances = [];
+        errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        setDefaultTokenStore(new CookieTokenStore());
+        globalThis.WebSocket = MiniSocket as unknown as typeof WebSocket;
+    });
+
+    afterEach(() => {
+        closeSyncPlayConnection();
+        closeHubRelayConnection();
+        setSyncPlayCustodyStarveListener(null);
+        setHubRelayCustodyStarveListener(null);
+        setDefaultTokenStore(null);
+        globalThis.WebSocket = previousWebSocket;
+    });
+
+    it('each starved surface speaks once, in its own voice; predicates flip', () => {
+        const syncPlayEdges: boolean[] = [];
+        const hubEdges: boolean[] = [];
+        setSyncPlayCustodyStarveListener((starved) => { syncPlayEdges.push(starved); });
+        setHubRelayCustodyStarveListener((starved) => { hubEdges.push(starved); });
+
+        openSyncPlayConnection('sp_custody1');
+        openHubRelayConnection({
+            serverId: 'srv-custody',
+            tokenProvider: () => null,
+            onPendingCommand: () => {},
+        });
+
+        // Two voices, two distinct messages — one per starved surface.
+        expect(errSpy).toHaveBeenCalledTimes(2);
+        const voices = errSpy.mock.calls.map((call: unknown[]) => String(call[0]));
+        expect(voices.some((voice: string) => voice.includes('SyncPlay') && voice.includes('unavailable under cookie custody'))).toBe(true);
+        expect(voices.some((voice: string) => voice.includes('hubRelay') && voice.includes('unavailable under cookie custody'))).toBe(true);
+
+        // The watch-group dial goes out anonymous (documented dev-law behavior,
+        // unchanged); the relay refuses to dial credential-free AT ALL.
+        expect(MiniSocket.instances).toHaveLength(1);
+        expect(MiniSocket.instances[0]!.url).toContain(':8097');
+        expect(MiniSocket.instances[0]!.protocols).toBeUndefined();
+
+        expect(isSyncPlayCustodyStarved()).toBe(true);
+        expect(isHubRelayCustodyStarved()).toBe(true);
+        expect(syncPlayEdges).toEqual([true]);
+        expect(hubEdges).toEqual([true]);
+    });
+
+    it('bearer custody keeps both surfaces silent (the legacy control)', () => {
+        setDefaultTokenStore(new LocalStorageTokenStore());
+        localStorage.clear();
+
+        openSyncPlayConnection('sp_custody2');
+        openHubRelayConnection({
+            serverId: 'srv-custody',
+            tokenProvider: () => null,
+            onPendingCommand: () => {},
+        });
+
+        expect(errSpy).not.toHaveBeenCalled(); // signed-out silence is the documented law
+        expect(isSyncPlayCustodyStarved()).toBe(false);
+        expect(isHubRelayCustodyStarved()).toBe(false);
+        expect(MiniSocket.instances).toHaveLength(1); // anonymous dial law unchanged
     });
 });

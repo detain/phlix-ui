@@ -611,6 +611,7 @@ export const DE_MESSAGES = {
     commandFailed: 'Diese Steuerung hat die Gruppe nicht erreicht. Verbindung prüfen und erneut versuchen.',
     commandRejected: 'Die Wiedergabegruppe hat diese Aktion abgelehnt.',
     reconnectExhausted: 'Verbindung zur Wiedergabegruppe konnte nicht wiederhergestellt werden.',
+    cookieCustodyUnavailable: 'Wiedergabegruppen sind bei Cookie-Anmeldung nicht verfügbar.',
     roomPassword: 'Passwort',
     passwordOptional: 'Leer lassen für einen Raum ohne Passwort.',
     lockedRoomHint: 'Dieser Raum ist passwortgeschützt — gib das Passwort ein, um beizutreten.',

@@ -32,6 +32,8 @@ import {
     getSyncPlayApi,
     setSyncPlayLogger,
     setSyncPlayWireErrorListener,
+    setSyncPlayCustodyStarveListener,
+    isSyncPlayCustodyStarved,
 } from './syncplay';
 import { ACCESS_TOKEN_KEY, CookieTokenStore } from './tokenStore';
 import { setDefaultTokenStore } from './client';
@@ -388,6 +390,12 @@ describe('openSyncPlayConnection — the WebSocket url and bearer carrier', () =
         // `['bearer', <stale>]` here.
         localStorage.setItem(ACCESS_TOKEN_KEY, 'stale.pre-custody-flip.jwt');
         setDefaultTokenStore(new CookieTokenStore());
+        // S-ui-once-44 (phlix-ui-once-010): the same structural starve that
+        // makes the offer empty must now be announced — one loud console.error
+        // per condition, visible predicate true. The anonymous dial itself is
+        // unchanged (dev no-secret law): the socket still exists, credential-
+        // free.
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         try {
             openSyncPlayConnection(ROOM);
             expect(socket().url).not.toContain('token');
@@ -395,7 +403,11 @@ describe('openSyncPlayConnection — the WebSocket url and bearer carrier', () =
             // `Sec-WebSocket-Protocol` header reaches the hub-less :8097 dial.
             expect(socket().protocols).toBeUndefined();
             expect(socket().protocols).not.toEqual(['bearer', 'stale.pre-custody-flip.jwt']);
+            expect(errSpy).toHaveBeenCalledTimes(1);
+            expect(String(errSpy.mock.calls[0][0])).toContain('unavailable under cookie custody');
+            expect(isSyncPlayCustodyStarved()).toBe(true);
         } finally {
+            errSpy.mockRestore();
             // Boot registration is module state (client.ts header): hand the
             // file's remaining tests back the default localStorage store.
             setDefaultTokenStore(null);
@@ -1028,5 +1040,67 @@ describe('getSyncPlayApi — base changes rebuild the singleton (audit #13)', ()
         const two = getSyncPlayApi('https://server-two');
         expect(two).not.toBe(one); // later base is honored, not silently ignored
         expect(getSyncPlayApi('https://server-two')).toBe(two);
+    });
+});
+
+// ── S-ui-once-44 / phlix-ui-once-010: the custody-starve loud arm ────────────
+//
+// The cookie-custody dial test above pins the ONE voice on the first anonymous
+// dial. This block pins the once-PER-CONDITION law across the whole reconnect
+// ladder (the condition persists through every rung; the console must not
+// shout once per rung), the leave-ends-the-episode law (a fresh join is a
+// fresh condition and speaks again), and that bearer custody keeps the
+// documented silence.
+
+describe('custody-starve loud arm (S-ui-once-44 / phlix-ui-once-010)', () => {
+    let errSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        setDefaultTokenStore(new CookieTokenStore());
+    });
+
+    afterEach(() => {
+        setSyncPlayCustodyStarveListener(null);
+        setDefaultTokenStore(null);
+    });
+
+    it('announces exactly once across the entire reconnect ladder', () => {
+        vi.useFakeTimers();
+        const transitions: boolean[] = [];
+        setSyncPlayCustodyStarveListener((starved) => { transitions.push(starved); });
+        openSyncPlayConnection(ROOM);
+        expect(FakeWebSocket.instances).toHaveLength(1); // the anonymous dial law is UNCHANGED
+        expect(errSpy).toHaveBeenCalledTimes(1);
+        for (let round = 1; round <= 6; round++) {
+            const last = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
+            last.onclose?.();
+            vi.advanceTimersByTime(64_000); // enough for every rung's backoff
+        }
+        expect(FakeWebSocket.instances.length).toBeGreaterThan(1); // the ladder ran
+        expect(errSpy).toHaveBeenCalledTimes(1); // ... without a second voice
+        expect(transitions).toEqual([true]); // one edge per condition
+        expect(isSyncPlayCustodyStarved()).toBe(true);
+    });
+
+    it('an explicit leave ends the episode; a later join is a fresh condition', () => {
+        openSyncPlayConnection(ROOM);
+        expect(errSpy).toHaveBeenCalledTimes(1);
+        closeSyncPlayConnection();
+        expect(isSyncPlayCustodyStarved()).toBe(false);
+        openSyncPlayConnection(ROOM);
+        expect(errSpy).toHaveBeenCalledTimes(2); // fresh condition, fresh voice
+    });
+
+    it('bearer custody never speaks — the signed-out path keeps its silence', () => {
+        setDefaultTokenStore(null); // jsdom falls back to the bearer-mode store
+        localStorage.clear();
+        vi.useFakeTimers();
+        openSyncPlayConnection(ROOM);
+        const last = FakeWebSocket.instances[FakeWebSocket.instances.length - 1];
+        last.onclose?.();
+        vi.advanceTimersByTime(64_000);
+        expect(errSpy).not.toHaveBeenCalled(); // anonymous bearer rejections stay as documented
+        expect(isSyncPlayCustodyStarved()).toBe(false);
     });
 });

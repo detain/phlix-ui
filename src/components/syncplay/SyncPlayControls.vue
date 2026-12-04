@@ -247,6 +247,22 @@ watch(
       </button>
     </div>
 
+    <!-- Custody-starvation indicator (S-ui-once-44 / phlix-ui-once-010) — the
+         bearer WS carrier structurally cannot exist under cookie custody, so
+         the live surfaces sit dead on purpose: show the fact. Deliberately NO
+         retry button: retrying a custody property is theater — restoring these
+         surfaces needs a server-minted WS ticket (cross-target follow-on). -->
+    <div
+      v-if="syncPlay.syncPlayCustodyStarved || syncPlay.hubRelayCustodyStarved"
+      class="syncplay-controls__reconnect syncplay-controls__custody"
+      role="alert"
+    >
+      <Icon name="alert" class="syncplay-controls__reconnect-icon" />
+      <span class="syncplay-controls__reconnect-label">
+        {{ t('syncplay.cookieCustodyUnavailable') }}
+      </span>
+    </div>
+
     <!-- Synced transport controls -->
     <div class="syncplay-controls__transport">
       <!-- Rewind -->

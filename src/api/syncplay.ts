@@ -11,6 +11,7 @@
 import { ApiClient, defaultTokenStore } from './client';
 import { ApiError } from './errors';
 import { readSocketHint } from './socketHint';
+import { resolveTokenStoreMode } from './tokenStore';
 import type {
   SyncPlayRoom,
   SyncPlaySession,
@@ -600,6 +601,58 @@ export function isSyncPlayReconnectExhausted(): boolean {
   return syncPlayReconnectExhausted;
 }
 
+/**
+ * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation announcer.
+ *
+ * Under cookie custody (`CookieTokenStore`, CP-014) the bearer WS carrier is
+ * STRUCTURALLY unavailable: {@link getWsToken} reads null by design, so every
+ * dial goes out credential-free and a secret-configured server refuses it
+ * pre-101. Before this row the starvation was invisible: zero tokens, zero
+ * diagnostics — the join simply never worked. The dial itself stays unchanged
+ * (the no-protocols path is honest behavior under the dev no-secret law; see
+ * {@link buildWsProtocols}) — what changes is that the starve path now FAILS
+ * LOUD: one console.error per starve condition (warn-once discipline per the
+ * phlix-ui-player-040 parse-warn precedent — the ladder re-dials without
+ * repeating the announcement), plus a transition listener so a user surface
+ * can render the fact (`useSyncPlayStore` mirrors it; `SyncPlayControls`
+ * shows the catalog copy).
+ *
+ * The loud voice is deliberately console.error, NOT the injectable
+ * {@link syncPlayLogger}: its default is silent (R12-07), and a starvation
+ * diagnostic that a host can silence is the same silence with extra steps
+ * (precedent: `hubRelay.ts`'s config-degrade warning).
+ */
+export type SyncPlayCustodyStarveListener = (starved: boolean) => void;
+
+let custodyStarveListener: SyncPlayCustodyStarveListener | null = null;
+let custodyStarveAnnounced = false;
+
+/** Install (or, with `null`, remove) the custody-starve consumer. */
+export function setSyncPlayCustodyStarveListener(listener: SyncPlayCustodyStarveListener | null): void {
+  custodyStarveListener = listener;
+}
+
+/** Is the current connection episode starved by cookie custody? */
+export function isSyncPlayCustodyStarved(): boolean {
+  return custodyStarveAnnounced;
+}
+
+/** Edge-fired: announces a starve condition exactly once, clears on recovery. */
+function announceCustodyStarve(starved: boolean): void {
+  if (starved === custodyStarveAnnounced) return;
+  custodyStarveAnnounced = starved;
+  if (starved) {
+    console.error(
+      '[phlix-ui] SyncPlay: watch group unavailable under cookie custody — the bearer ' +
+        'subprotocol carrier can never exist while the session lives only in an HttpOnly ' +
+        'cookie, so the :8097 dial goes out credential-free and a secret-configured server ' +
+        'refuses it pre-101. Follow-on (needs server + contracts work): a short-lived WS ' +
+        'ticket mint.',
+    );
+  }
+  custodyStarveListener?.(starved);
+}
+
 const handleOnlineWake = (): void => {
   // Only the PARKED state retries: mid-ladder, the backoff timer already owns
   // the next dial, and a second in-flight socket per wake event would race it.
@@ -1088,6 +1141,15 @@ function connectSyncPlaySocket(
 
   const url = buildWsUrl(roomId);
   syncPlayLogger.log(`[SyncPlay] Opening WebSocket to ${url}`);
+  const protocols = buildWsProtocols();
+  // S-ui-once-44 (phlix-ui-once-010): a credential-free offer is normal under
+  // bearer custody (signed out, dev no-secret law) but STRUCTURAL under cookie
+  // custody — announce the starve once per condition, never per ladder rung.
+  if (!protocols && resolveTokenStoreMode(defaultTokenStore()) === 'cookie') {
+    announceCustodyStarve(true);
+  } else if (custodyStarveAnnounced) {
+    announceCustodyStarve(false);
+  }
   // The second argument may be `undefined` (signed out): WebIDL optional-
   // argument semantics make an explicitly-passed `undefined` identical to
   // OMITTING the argument — no `Sec-WebSocket-Protocol` header is offered and
@@ -1100,7 +1162,7 @@ function connectSyncPlaySocket(
   // the caller's join), killing the chain with no `onclose` ever armed.
   let socket: WebSocket;
   try {
-    socket = new WebSocket(url, buildWsProtocols());
+    socket = new WebSocket(url, protocols);
   } catch (error) {
     syncPlayLogger.error('[SyncPlay] WebSocket constructor refused the handshake', error);
     // Reuse the close path wholesale: it tears down the fresh client, then —
@@ -1180,6 +1242,10 @@ export function closeSyncPlayConnection(): void {
   // CU-077: an explicit leave dissolves the park — wake signals must not
   // re-dial a room the user deliberately left.
   setReconnectExhausted(false);
+  // S-ui-once-44: an explicit leave ends the starve episode too — a later join
+  // is a fresh condition and must announce fresh (edge-guarded: silent if
+  // never announced, so bearer sessions see zero new state writes).
+  announceCustodyStarve(false);
   // M-UI-14: an explicit close ends the credential's session scope — it is
   // room-intent state, not tab identity (contrast {@link syncPlayMemberId},
   // which deliberately survives this exact line).

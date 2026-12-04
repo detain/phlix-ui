@@ -52,6 +52,9 @@ vi.mock('../api/syncplay', () => ({
   // this mock must carry the seam (and the host-retry door it backs).
   setSyncPlayReconnectListener: vi.fn(),
   retrySyncPlayConnection: vi.fn(() => false),
+  // S-ui-once-44: likewise the custody-starve seam (mirror + seed read).
+  setSyncPlayCustodyStarveListener: vi.fn(),
+  isSyncPlayCustodyStarved: () => false,
 }));
 
 const API_BASE = 'https://media.test';

@@ -13,6 +13,10 @@ import { ref, computed, inject } from 'vue';
 import type { SyncPlayRoom, SyncPlaySession, SyncPlayUser, SyncPlayPlaybackCommand } from '../types/syncplay';
 import type { JoinedGroup, SyncPlayMessageFrame } from '../api/syncplay';
 import type { PendingPlayMediaCommand } from '../api/hubRelay';
+import {
+  setHubRelayCustodyStarveListener,
+  isHubRelayCustodyStarved,
+} from '../api/hubRelay';
 import type { PhlixAppConfig } from '../app/types';
 import { hashGroupPassword } from '../utils/syncplaySha256';
 import {
@@ -22,6 +26,8 @@ import {
   retrySyncPlayConnection,
   setSyncPlayReconnectListener,
   setSyncPlayWireRefuseListener,
+  setSyncPlayCustodyStarveListener,
+  isSyncPlayCustodyStarved,
   sendSyncPlayCommand,
   sendSyncPlayStateUpdate,
 } from '../api/syncplay';
@@ -274,6 +280,26 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   const reconnectExhausted = ref(false);
   setSyncPlayReconnectListener((exhausted) => {
     reconnectExhausted.value = exhausted;
+  });
+  /**
+   * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation visibility.
+   * Under cookie custody the bearer WS carrier is structurally unavailable, so
+   * the SyncPlay dial (:8097) and the hub relay (:8804) starve — the api
+   * modules announce the condition once; these refs mirror it so a user
+   * surface (`SyncPlayControls`) renders the fact instead of leaving the dead
+   * surfaces silent. SEEDED from the module predicates at setup because the
+   * relay announce can fire at app boot BEFORE any store exists (the listener
+   * alone would miss it); thereafter the listeners keep both in step,
+   * including the clears on explicit close. Same mirror law as
+   * `reconnectExhausted` above: the api module is the single source of truth.
+   */
+  const syncPlayCustodyStarved = ref(isSyncPlayCustodyStarved());
+  setSyncPlayCustodyStarveListener((starved) => {
+    syncPlayCustodyStarved.value = starved;
+  });
+  const hubRelayCustodyStarved = ref(isHubRelayCustodyStarved());
+  setHubRelayCustodyStarveListener((starved) => {
+    hubRelayCustodyStarved.value = starved;
   });
   /** Local playback position reported by the Player (seconds). Updated by
    *  Player.vue after each sync round so drift can be computed. */
@@ -988,6 +1014,9 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     isLoading,
     // CU-077: parked-ladder visibility for a Reconnect affordance.
     reconnectExhausted,
+    // S-ui-once-44 (phlix-ui-once-010): custody-starvation visibility rails.
+    syncPlayCustodyStarved,
+    hubRelayCustodyStarved,
     // S287: exposed so the chain "player reports a position" → "that position
     // goes on the wire" is assertable at both ends rather than through a spy on
     // the setter. It is also the other input to `driftAmount`, which was already

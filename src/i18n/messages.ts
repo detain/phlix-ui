@@ -765,6 +765,8 @@ export const DEFAULT_MESSAGES = {
     commandRejected: 'The watch group refused that action.',
     /** phlix-ui-player-011: terminal banner when the reconnect ladder has parked — distinct from the transient re-syncing wait. */
     reconnectExhausted: 'Couldn’t reconnect to the watch group.',
+    /** S-ui-once-44 (phlix-ui-once-010): the bearer WS carrier cannot exist under cookie custody — rail shown on the starved watch-group surfaces. */
+    cookieCustodyUnavailable: 'Watch parties are unavailable under cookie sign-in.',
     /** M-UI-14: label of the group-gate field in both modal modes. */
     roomPassword: 'Password',
     /** M-UI-14: create-mode helper — the gate is optional there, and presence is the ONLY public/private signal the server has. */

@@ -28,8 +28,12 @@ import {
   parsePendingCommandFrame,
   buildHubRelayUrl,
   HUB_SYNC_PLAY_PORT,
+  setHubRelayCustodyStarveListener,
+  isHubRelayCustodyStarved,
   type PendingPlayMediaCommand,
 } from './hubRelay';
+import { setDefaultTokenStore } from './client';
+import { CookieTokenStore, LocalStorageTokenStore } from './tokenStore';
 
 const SERVER_ID = 'srv-abc123';
 
@@ -710,5 +714,98 @@ describe('hub relay — re-open restarts the session (phlix-ui-shell-001)', () =
     expect(FakeWebSocket.instances).toHaveLength(7);
     expect(socket().protocols).toEqual(['bearer', 'tok-fresh']);
     expect(statuses.at(-1)).toBe('connecting');
+  });
+});
+
+// ── S-ui-once-44 (phlix-ui-once-010): custody-starve loud arm ─────────────────
+//
+// Under cookie custody the relay's bearer carrier can never exist (the host
+// wires `tokenProvider` to an access token the store refuses to hold), so the
+// :8804 socket starved forever with ZERO diagnostics. Pins: the starve fails
+// LOUD exactly once per condition — re-invokes and ladder re-checks never
+// repeat the voice — the transition listener carries visible state, and the
+// quiet-null law for bearer hosts (a signed-out window) is preserved.
+
+describe('custody-starve loud arm (S-ui-once-44 / phlix-ui-once-010)', () => {
+  let errSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    setDefaultTokenStore(new CookieTokenStore());
+  });
+
+  afterEach(() => {
+    closeHubRelayConnection();
+    setHubRelayCustodyStarveListener(null);
+    setDefaultTokenStore(null);
+  });
+
+  function openStarved(statuses: string[]): void {
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => null,
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+  }
+
+  it('announces once per condition and stays closed (no dial, no ladder)', () => {
+    const statuses: string[] = [];
+    openStarved(statuses);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(String(errSpy.mock.calls[0][0])).toContain('unavailable under cookie custody');
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(statuses).toEqual(['closed']);
+    expect(isHubRelayCustodyStarved()).toBe(true);
+  });
+
+  it('fresh caller re-invokes while the condition persists do NOT repeat the voice', () => {
+    const statuses: string[] = [];
+    openStarved(statuses);
+    openStarved(statuses);
+    openStarved(statuses);
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(statuses).toEqual(['closed', 'closed', 'closed']);
+  });
+
+  it('the transition listener sees exactly [true] while starved, and [true,false] on close', () => {
+    const seen: boolean[] = [];
+    setHubRelayCustodyStarveListener((starved) => seen.push(starved));
+    const statuses: string[] = [];
+    openStarved(statuses);
+    openStarved(statuses);
+    expect(seen).toEqual([true]);
+    closeHubRelayConnection();
+    expect(seen).toEqual([true, false]);
+    expect(isHubRelayCustodyStarved()).toBe(false);
+  });
+
+  it('a later real token dissolves the announcement and the dial proceeds', () => {
+    const seen: boolean[] = [];
+    setHubRelayCustodyStarveListener((starved) => seen.push(starved));
+    let token: string | null = null;
+    const open = () =>
+      openHubRelayConnection({
+        serverId: SERVER_ID,
+        tokenProvider: () => token,
+        onPendingCommand: () => {},
+      });
+    open();
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    token = 'tok-late';
+    open();
+    expect(seen).toEqual([true, false]);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(socket().protocols).toEqual(['bearer', 'tok-late']);
+  });
+
+  it('bearer custody keeps the quiet-close law: null token is normal, voice-free', () => {
+    setDefaultTokenStore(new LocalStorageTokenStore());
+    const statuses: string[] = [];
+    openStarved(statuses);
+    expect(errSpy).not.toHaveBeenCalled();
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(statuses).toEqual(['closed']);
+    expect(isHubRelayCustodyStarved()).toBe(false);
   });
 });

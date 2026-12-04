@@ -21,6 +21,8 @@ import SyncPlayControls from './SyncPlayControls.vue';
 import { useSyncPlayStore } from '../../stores/useSyncPlayStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { openSyncPlayConnection, closeSyncPlayConnection } from '../../api/syncplay';
+import { setDefaultTokenStore } from '../../api/client';
+import { CookieTokenStore } from '../../api/tokenStore';
 import type { SyncPlaySession } from '../../types/syncplay';
 
 const API_BASE = 'https://media.test';
@@ -709,5 +711,72 @@ describe('SyncPlayControls — reconnect-exhausted banner', () => {
         await flushPromises();
         expect(store.reconnectExhausted).toBe(true);
         expect(w.find('.syncplay-controls__reconnect').exists()).toBe(true);
+    });
+});
+
+describe('SyncPlayControls — custody-starve rail (S-ui-once-44 / phlix-ui-once-010)', () => {
+    afterEach(() => {
+        setDefaultTokenStore(null);
+    });
+
+    /**
+     * The custody fact rendered: alert-shaped, catalog-worded, and
+     * deliberately WITHOUT a Retry affordance — retrying a custody property is
+     * theater (the starve ends only when custody changes or a WS-ticket mint
+     * lands, see the follow-on row on the step). The rail is distinct from
+     * both the transient wait banner and the terminal reconnect banner, yet
+     * reuses their alert class for visual weight.
+     */
+    it('renders the custody fact with no Retry affordance and follows the flag down', async () => {
+        const { w, store } = mountControls({ session: makeSession({ state: 'paused' }) });
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(false);
+
+        store.syncPlayCustodyStarved = true;
+        await flushPromises();
+
+        const rail = w.get('.syncplay-controls__custody');
+        expect(rail.attributes('role')).toBe('alert');
+        expect(rail.get('.syncplay-controls__reconnect-label').text()).toBe(
+            'Watch parties are unavailable under cookie sign-in.',
+        );
+        expect(rail.find('button').exists()).toBe(false); // no theater
+
+        store.syncPlayCustodyStarved = false;
+        await flushPromises();
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(false);
+    });
+
+    /** Either starved surface raises the same fact (the relay half). */
+    it('lights from the hub relay side alone', async () => {
+        const { w, store } = mountControls({ session: makeSession({ state: 'paused' }) });
+        store.hubRelayCustodyStarved = true;
+        await flushPromises();
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(true);
+    });
+
+    /**
+     * The full chain, unmocked like the rest of this file: a REAL cookie-
+     * custody dial through `src/api/syncplay.ts` flips the module latch, the
+     * listener edge lands on the store mirror, the rail appears — no test
+     * wrote a ref by hand.
+     */
+    it('the real cookie dial raises the rail through the store mirror', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        const { w } = mountControls({ session: makeSession({ state: 'paused' }), connect: false });
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(false);
+
+        openSyncPlayConnection(ROOM); // real dial -> real announce -> listener edge
+        await flushPromises();
+
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(true);
+    });
+
+    /** Seed path: an announce that predates store setup is still visible. */
+    it('seeds the rail when the condition was announced before mount', async () => {
+        setDefaultTokenStore(new CookieTokenStore());
+        openSyncPlayConnection(ROOM); // announces before any store exists
+
+        const { w } = mountControls({ session: makeSession({ state: 'paused' }), connect: false });
+        expect(w.find('.syncplay-controls__custody').exists()).toBe(true);
     });
 });
