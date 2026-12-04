@@ -83,27 +83,28 @@ describe('route gate server — control', () => {
         expect(server.requests[0]!.template).toBe('/api/v1/media');
     });
 
-    it('pins the manifest size — 418 tuples, no more', () => {
-        expect(SERVER_ROUTE_MANIFEST).toHaveLength(418);
+    it('pins the manifest size — 419 tuples, no more', () => {
+        expect(SERVER_ROUTE_MANIFEST).toHaveLength(419);
     });
 
     it('pins the manifest provenance — server sha + generator, never hand-edited', () => {
         // Canonical contracts export vendored from contracts master at
-        // `6335d818` (regen #38 — 418 tuples, content-derived at phlix-server
-        // 413765b6; the staircase history: the wave-5 currency lane advanced
+        // `50b0a88` (regen #40 — 419 tuples, content-derived at phlix-server
+        // 8bd6a271 — the staircase history: the wave-5 currency lane advanced
         // this copy off the v0.5.5-era regen #35 bytes to the regen #36 tag
-        // bytes, and the ui-session-rows wave rode it to #38 under the standing
+        // bytes, the ui-session-rows wave rode it to #38, and the route-gate
+        // currency leg [S-ui-admin-31] rode it to #40 under the standing
         // fixture-bytes-vs-npm-pin ruling; full-literal sha + md5 pins live
         // in routeGate.api.test.ts's currency block).
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.serverSha).toMatch(/^[0-9a-f]{40}$/);
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.generator).toBe(
             'scripts/generate-server-route-manifest.mjs',
         );
-        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.total).toBe(418);
+        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.total).toBe(419);
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.shared).toBe(11);
-        // The union source split — 379 Application + 50 WebPortal, 11 shared.
+        // The union source split — 380 Application + 50 WebPortal, 11 shared.
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.sources).toEqual([
-            { file: 'tests/Unit/Server/Core/ApplicationRouterWirePathGuardTest.php', count: 379 },
+            { file: 'tests/Unit/Server/Core/ApplicationRouterWirePathGuardTest.php', count: 380 },
             { file: 'tests/Unit/Server/WebPortal/WebPortalRouterWirePathGuardTest.php', count: 50 },
         ]);
     });

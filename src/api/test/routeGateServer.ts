@@ -4,7 +4,7 @@
  * outside it.
  *
  * This generalises the S276 harness (`./syncplayServer.ts`, five SyncPlay
- * routes) to the FULL server surface: the 418 `[method, pathTemplate]` tuples
+ * routes) to the FULL server surface: the 419 `[method, pathTemplate]` tuples
  * of `SERVER_ROUTE_MANIFEST` — the canonical phlix-contracts export
  * (`dist/server-route-manifest.json`, the union of the two phlix-server
  * ROUTE_MANIFEST constants), VENDORED VERBATIM, never transcribed by hand.
@@ -48,12 +48,15 @@
  * only `.` and `./package.json` — JSON subpath imports are blocked" was
  * FALSE (cured by S-contracts-20); a tagged subpath import has been
  * mechanically possible since the ≥v0.5.4-era map. This copy is the regen
- * #38 bytes (418 tuples, content-derived at phlix-server `413765b6…`,
- * vendored from contracts master at `6335d818` by the ui-session-rows wave
- * so the `/api/v1/auth/sessions` routes — the device-session surface — are
- * served routes, not gate-404 ghosts). Ladder parity at this leg: the
- * #v0.5.8 tag (peel e5a33809) embeds md5 `c2111cd3…`/418 — byte-identical
- * to this copy. Retiring the vendored copy in favour of the tagged import
+ * #40 bytes (419 tuples, content-derived at phlix-server `8bd6a271…`,
+ * vendored from contracts master at `50b0a88` by the route-gate currency leg
+ * [S-ui-admin-31]; the #38 copy the ui-session-rows wave landed — 418 tuples
+ * at `413765b6…` from `6335d818` — brought the `/api/v1/auth/sessions` device-
+ * session surface in, and #40 adds the `GET /api/v1/admin/plugins/jobs/{id}`
+ * poll route, zero removed). Ladder note at this leg: the
+ * #v0.5.8 tag (peel e5a33809) embeds the superseded md5 `c2111cd3…`/418 —
+ * this copy runs AHEAD of the pinned tag's embed under the same ruling that
+ * made ahead-of-tag legal at the #38 leg. Retiring the vendored copy in favour of the tagged import
  * stays the coordinated W19 phlix-ui #349 class lane's estate-wide call
  * (tizen and mobile vendor the same bytes), not a docstring's or a
  * dependency re-pin's.
