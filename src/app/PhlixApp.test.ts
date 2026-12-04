@@ -1098,8 +1098,12 @@ describe('PhlixApp — MenuItem.children renders one nesting level (S-ui-shell-3
 
 // S-ui-pages-24 (phlix-ui-pages-011) — the shell's optional spatial host. A
 // config that carries `spatialNav` must mount the engine in PhlixApp itself
-// (that is the only wiring the TV/remote story has); a config without it must
-// leave the shell exactly as web ships today — no keydown listener attached.
+// (that is the only wiring the TV/remote story has); a config without it leaves
+// the shell exactly as web ships today. The "absent host" case asserts
+// BEHAVIORAL inertness (arrows move nothing, consume nothing) — a full
+// `keydown`-absence spy is not sound here because the ⌘K hotkey listener also
+// attaches; structural absence of the ENGINE is guaranteed by the
+// `if (config?.spatialNav)` call site in PhlixApp.vue (r1 INFO-3).
 describe('PhlixApp spatial host (config.spatialNav)', () => {
   it('present host: the engine listens — an arrow with an empty registry reaches onEdge', async () => {
     const onEdge = vi.fn();

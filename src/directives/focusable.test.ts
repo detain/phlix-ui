@@ -132,4 +132,21 @@ describe('v-focusable opt-in gate', () => {
     setSpatialStampsEnabled(false);
     expect(spatialStampsEnabled()).toBe(false);
   });
+
+  // r1 MINOR-2 — the flip-OFF unmount leak pin: an element registered while
+  // stamps were ON must NOT survive unmount after the flag flips OFF (the
+  // module-level Set would otherwise hold a detached node forever).
+  it('mount-while-ON -> flip OFF -> unmount leaves the registry EMPTY', () => {
+    setSpatialStampsEnabled(true);
+    const w = mount({
+      directives: { focusable },
+      template: `<button v-focusable="{ group: 'rail', order: 1 }">hi</button>`,
+    });
+    const el = w.find('button').element as HTMLElement;
+    expect(focusableRegistry.has(el)).toBe(true);
+    setSpatialStampsEnabled(false);
+    w.unmount();
+    expect(focusableRegistry.has(el)).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
+  });
 });

@@ -40,7 +40,11 @@ export const focusableRegistry: Set<HTMLElement> = new Set();
  * attribute and the registry stays empty, so web DOM/behavior is byte-identical
  * to the pre-spatial era. Config-time like `messages`/`locale`: the flag is a
  * boot decision, not a runtime switch (no locale-style machinery, CP-014 law).
- * Exported so non-factory hosts (and tests) can drive it explicitly.
+ * Exported so non-factory hosts (and tests) can drive it explicitly. NOTE the
+ * companion duty (r1 INFO-4): flipping OFF stops future stamping but does not
+ * retroactively un-stamp — a holder that wants a truthful registry after
+ * flipping off should also `focusableRegistry.clear()` (every suite in this
+ * commit follows that pattern in its afterEach).
  */
 let stampsEnabled = false;
 export function setSpatialStampsEnabled(on: boolean): void {
@@ -71,7 +75,10 @@ export const focusable: Directive<HTMLElement, FocusableOptions | undefined> = {
     apply(el, binding.value);
   },
   unmounted(el) {
-    if (!stampsEnabled) return;
+    // Stamping-neutral: membership deletion is safe (and truthful) regardless of
+    // the flag — an element that was registered while stamps were ON must not
+    // leak here if the host flips OFF before unmount (S-ui-pages-24 r1,
+    // MINOR-2). The web default never adds entries, so this is a no-op there.
     focusableRegistry.delete(el);
   },
 };

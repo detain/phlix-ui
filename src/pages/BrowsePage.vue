@@ -39,6 +39,12 @@ import MetadataMatchModal from '../components/MetadataMatchModal.vue';
 import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
+// S-ui-pages-24 r1 (phlix-ui-pages-011): the vFocusable binding below
+// auto-resolves `v-focusable` in this template (<script setup> convention);
+// stamping is gated app-wide so a plain web host sees no DOM change. Rails
+// are stamped at the PAGE level (component root landmark) — per-card D-pad
+// targets inside MediaRow/MediaGrid stay the disclosed follow-on.
+import { focusable as vFocusable } from '../directives/focusable';
 import { useItemInspector } from '../composables/useItemInspector';
 import { ApiClient } from '../api/client';
 import { fetchRecommendations } from '../api/recommendations';
@@ -583,6 +589,7 @@ function onSeeAll(row: HomeRowConfig): void {
 
     <MediaRow
       v-if="continueItems.length"
+      v-focusable="{ group: 'rails', order: 0 }"
       :title="t('browse.continueWatching')"
       :items="continueItems"
       :can-match="auth.isAdmin"
@@ -607,6 +614,7 @@ function onSeeAll(row: HomeRowConfig): void {
          them but never hydrates (S32 state-wipe lesson). -->
     <MediaRow
       v-if="showNextUp"
+      v-focusable="{ group: 'rails', order: 1 }"
       :title="t('browse.nextUp')"
       :items="nextUpItems"
       :can-match="auth.isAdmin"
@@ -627,6 +635,7 @@ function onSeeAll(row: HomeRowConfig): void {
          empty; patched locally on toggle (U-N5). -->
     <MediaRow
       v-if="showFavorites"
+      v-focusable="{ group: 'rails', order: 2 }"
       :title="t('itemActions.watchlist')"
       :items="favoriteItems"
       :can-match="auth.isAdmin"
@@ -649,6 +658,7 @@ function onSeeAll(row: HomeRowConfig): void {
          above. -->
     <MediaRow
       v-if="showRecommended"
+      v-focusable="{ group: 'rails', order: 3 }"
       :title="t('browse.recommended')"
       :items="recommendedItems"
       :can-match="auth.isAdmin"
@@ -672,6 +682,7 @@ function onSeeAll(row: HomeRowConfig): void {
          up — hide-when-empty handles the empty case gracefully. -->
     <MediaRow
       v-if="showMostWatched"
+      v-focusable="{ group: 'rails', order: 4 }"
       :title="t('browse.mostWatched')"
       :items="mostWatchedItems"
       :can-match="auth.isAdmin"
@@ -691,8 +702,9 @@ function onSeeAll(row: HomeRowConfig): void {
     <!-- App-configured, query-scoped shelves (genre/type rails); optional. "See
          all" only shows when the shelf is library-scoped (has a navigable target). -->
     <HomeRow
-      v-for="row in homeRows"
+      v-for="(row, i) in homeRows"
       :key="row.id"
+      v-focusable="{ group: 'rails', order: 10 + i }"
       :row="row"
       :api-base="apiBase"
       :show-see-all="!!row.query?.libraryId"
@@ -714,8 +726,9 @@ function onSeeAll(row: HomeRowConfig): void {
 
     <!-- One section per library — the headline of the Browse surface. -->
     <HomeRow
-      v-for="row in libraryRows"
+      v-for="(row, i) in libraryRows"
       :key="row.id"
+      v-focusable="{ group: 'rails', order: 20 + i }"
       :row="row"
       :api-base="apiBase"
       :can-match="auth.isAdmin"
@@ -745,7 +758,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :description="errorInfo.description"
     >
       <template #actions>
-        <Button variant="solid" size="sm" left-icon="rewind" @click="load">{{ t('common.retry') }}</Button>
+        <Button v-focusable="{ group: 'actions', order: 0 }" variant="solid" size="sm" left-icon="rewind" @click="load">{{ t('common.retry') }}</Button>
       </template>
     </EmptyState>
 

@@ -53,6 +53,7 @@ vi.mock('../stores/useAuthStore', () => ({
 // reference that never updated, so the rail never showed cross-device items.)
 
 import BrowsePage from './BrowsePage.vue';
+import { focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
 import MediaRow from '../components/MediaRow.vue';
 import HomeRow from '../components/HomeRow.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
@@ -1616,5 +1617,69 @@ describe('BrowsePage — wire-error survivor law (remove toast)', () => {
     expect(toast).toBeDefined();
     expect(toast?.message).toBe('Something went wrong.');
     expect(toast?.message).not.toContain('SQLSTATE');
+  });
+});
+
+// S-ui-pages-24 r1 (phlix-ui-pages-011, reviewer MAJOR-1) — BrowsePage is in
+// the body-named pilot set: its page-level region landmarks (the rail roots +
+// error-retry action) must enter the engine registry when the host opts in,
+// while the flag-off web default stays byte-identical. Per-card D-pad targets
+// inside MediaRow/MediaGrid remain the disclosed follow-on — this is
+// deliberately NOT expanded to the shared rails.
+describe('BrowsePage spatial stamping (host enabled)', () => {
+  afterEach(() => {
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+  });
+
+  it('rail landmarks enter the registry with group/order when the host is on', async () => {
+    setSpatialStampsEnabled(true);
+    // Mirror the working Continue-Watching wiring (:623): the rail is fed by
+    // the sync payload and an item only surfaces with a resume position —
+    // without position_ticks the rail stays hidden and there is nothing to
+    // assert on.
+    stubFetch({
+      libraries: ONE_LIBRARY,
+      media: { items: [media()], total: 1 },
+      continueWatching: [{ ...media({ id: 'a', name: 'Resumed', type: 'movie' }), position_ticks: 600_000_000 }],
+    });
+    const w = mountPage();
+    await flushPromises();
+    // Continue Watching rail root (the stamped <MediaRow> section) — order 0.
+    const row = continueRow(w);
+    expect(row).toBeTruthy();
+    const cwRail = row!.element as HTMLElement;
+    expect(cwRail.nodeType).toBe(1);
+    expect(cwRail.hasAttribute('data-focusable')).toBe(true);
+    expect(cwRail.getAttribute('data-focus-group')).toBe('rails');
+    expect(cwRail.getAttribute('data-focus-order')).toBe('0');
+    expect(focusableRegistry.has(cwRail)).toBe(true);
+    // Library-shelf HomeRow root — the 20+i band.
+    const shelves = w.findAllComponents(HomeRow);
+    expect(shelves.length).toBeGreaterThanOrEqual(1);
+    const shelf = shelves[0].element as HTMLElement;
+    expect(shelf.getAttribute('data-focus-group')).toBe('rails');
+    expect(shelf.getAttribute('data-focus-order')).toBe('20');
+    expect(focusableRegistry.has(shelf)).toBe(true);
+    expect(focusableRegistry.size).toBeGreaterThanOrEqual(2);
+    w.unmount();
+    expect(focusableRegistry.has(cwRail)).toBe(false);
+    expect(focusableRegistry.has(shelf)).toBe(false);
+  });
+
+  it('web default (host off): rail DOM carries NO focusable attributes and the registry stays empty', async () => {
+    setSpatialStampsEnabled(false);
+    stubFetch({
+      libraries: ONE_LIBRARY,
+      media: { items: [media()], total: 1 },
+      continueWatching: [{ ...media({ id: 'a', name: 'Resumed', type: 'movie' }), position_ticks: 600_000_000 }],
+    });
+    const w = mountPage();
+    await flushPromises();
+    expect(continueRow(w)).toBeTruthy(); // rails DO render on web today…
+    expect(w.find('[data-focusable]').exists()).toBe(false); // …but the directive is inert.
+    expect((continueRow(w)!.element as HTMLElement).hasAttribute('data-focus-group')).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
+    w.unmount();
   });
 });
