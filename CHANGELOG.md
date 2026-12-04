@@ -1,4 +1,743 @@
 ## [Unreleased]
+
+### Fixed (admin)
+
+- phlix-ui-admin-017 (part 2/3, S-ui-admin-12b): the Dashboard, Metrics and
+  Libraries admin pages now route their reads through `useSequencedFetch`
+  lanes. On the Dashboard the five section fetchers (now-playing shared by the
+  Retry button and the auto-refresh timer, top-users, top-media, storage,
+  activity with its load-more) each capture their query at entry and only the
+  newest run may write rows, toast, or release the spinner — a superseded
+  date-range flip can no longer replace the current table or error a reloaded
+  section. On Metrics each of the four sections (snapshot, history,
+  connections, routes) keeps its own lane against the five-second poll timers,
+  so an in-flight tick landing late cannot blank or toast over a fresher Retry
+  answer. The Libraries scan-history modal runs one lane per open, so a slow
+  read from a previously-opened library can no longer land rows under the
+  newer library's title. Six race tests pin the behaviour
+  (DashboardPage/MetricsPage/LibrariesPage test files): late applies are
+  suppressed, late rejections stay silent.
+
+
+- **Fixed** (`admin/MetricsPage`): the three metrics charts received a brand-new inline options object on every render, forcing ApexCharts a full option diff/animation re-application on each 5s snapshot poll; options are now stable computeds that change only when data or theme changes (phlix-ui-admin-008).
+- **Fixed** (`admin/MetricsPage`): chart text, grid and series colors now derive from the active theme's tokens (resolved to concrete colors, rebuilt on theme/accent change) instead of ApexCharts' default charcoal foreColor and off-palette hardcoded hexes (phlix-ui-admin-018).
+- **Fixed** (`admin/MetricsPage`): the grid border no longer passes an invalid `var(--border-subtle)` CSS value into an SVG stroke attribute — the token is resolved at option-build time (phlix-ui-admin-019).
+
+Landed: 3604a73c0bf58a0b574a6a3b9acf05cba27f8281 (phlix-ui master, pushed origin).
+
+
+- fix(ui): state the MetricsPage scope instead of a decorative server picker [S-ui-admin-15] (phlix-ui-admin-015): the server's `/admin/metrics/*` endpoints accept only time-window params — no `server_id` — so the old ServerSelector refreshed just the info card while all four charts and both tables stayed on backend defaults, an affordance lie. Dropped the selector (and the orphaned ServerInfoCard block that only ever showed loading until a pick), now a neutral "This server" badge in the title row plus a PageHint sentence label the scope; `AdminMetricsApi`'s class docblock records the no-`server_id` contract so a future edit re-adds the affordance only after the server grows the scoping. Failure-streak state shrinks to the four polled sections; the manual-arm law now rides the streak-gated Retry buttons (test re-driven accordingly, plus a new pin: no picker rendered, scope label present, zero `/api/v1/servers` calls).
+
+
+- **Fixed** the `apiBase` provide-site contract in `src/app/createPhlixApp.ts`: the comment promised a native client's runtime connection choice "re-points every consumer reactively", but the admin-wide convention is a setup-time **snapshot** (`new ApiClient({ baseUrl: apiBase.value })` read once — 23 injecting files / 25 sites). The comment now states the real contract: the provided computed is live for read-time dereferencers; admin clients are frozen by construction and sound only through unmount-then-remount ordering (sole mutation site `ConnectPage.commit()` runs while admin pages are unmounted; zero KeepAlive in src). `effectiveBase` docblock and `ConnectPage.commit()` law comment added accordingly. Path B per step ruling — Path A (live baseUrl across ~24 admin files) stays shell/pages-owned.
+- **Added** `src/__tests__/api-base-snapshot-contract.test.ts` (5 tests): census-corpus anti-vacuity floor, KeepAlive extinction census, exact-set mutation census (`.setApiBase(` == {ConnectPage.vue}; `connection.clear(` / direct `connection.apiBase =` == zero), admin snapshot-shape scan with finding-era floors (>=20 files / >=22 sites), and a comment-integrity tripwire on the provide block.
+- **Added** 2 behavioral tests in `src/app/createPhlixApp.test.ts`: provided ref tracks a committed connection for read-time dereferencers; a `.value` snapshot taken at setup keeps the pre-commit base (the convention, executable).
+
+Measured: targeted `vitest --no-file-parallelism` on `createPhlixApp.test.ts` + `ConnectPage.test.ts` + new contract file: 125 → **132** tests (+7 = 5 census + 2 behavior), 3 files green; `vue-tsc --noEmit` 0; `eslint` 0 on all four touched files. Teeth: mutations M1 (planted KeepAlive tag), M2 (second `setApiBase` site), M3 (non-snapshot `baseUrl: apiBase` form), M4 (false comment restored) each convict exactly one arm, zero collateral. dist untouched (step does not require bundle changes); zero new wire codes; i18n untouched. Landed 577878186 on origin/master atop 012f729f2.
+
+
+- fix(admin): destructive-action confirm buttons gained in-flight guards (UsersPage delete, WebhooksPage delete, CollectionsPage delete, PluginsPage uninstall, LibrariesPage delete): the danger button now carries `:loading` bound to a per-confirm ref, and each handler early-returns while a request is pending, so a double-click can no longer fire a second DELETE whose 404 raised a false failure toast after the success (phlix-ui-admin-023).
+- fix(admin): LibrariesPage operations (Scan / Match metadata / Rescan / Recheck all metadata / Regenerate media assets) gained a per-library, per-operation in-flight guard — the same op cannot be queued twice while its POST is pending; the row button renders disabled and `runOp` re-entry is blocked, releasing when the request settles (phlix-ui-admin-023).
+- fix(admin): WebhooksPage form validation now reports every failed check in one pass instead of bailing at the first — an operator with several invalid fields sees all problems in the single banner rather than clicking Save once per error (phlix-ui-admin-043).
+
+
+### Changelog bullet (Unreleased)
+- Admin surfaces follow the sentence-case law everywhere now: headings, buttons, labels and hints re-cased across Metrics, Dashboard/Hub dashboard, DLNA, Cast devices, Live TV, Remote access, Webhook logs, Requests and Users pages; the pageTitles gate extended to walk every static admin heading (h1-h4, admin-025). Copy normalized with it: "Port forwarding" is one noun form across heading/hint/toasts (admin-026), Live TV says "program" with curly quotes (admin-027), Libraries resets say "list entries" — the catalog's list family, never "favorites" (admin-050), merge/profile/count lines read as sentences (admin-051/052/053), and the relay hint attaches Ping to what it actually measures (admin-054).
+
+### Landing facts
+- Landed 20dbe60c7ed6f9776f1e0b9ca0757ff444a9255d (pushed 64412153..20dbe60c, origin-verified) in clean clone /tmp/opencode/phlix-exec-1124/scratch/S-ui-admin-23/phlix-ui (shared tree never touched). Built first atop origin/master 00099cf0; origin moved mid-work (a22f7ed2 shell-08 + 64412153 pages-16 dist cure landed), so the change set was REPLAYED src-only onto the live tip 64412153 (format-patch/apply, zero path overlap with the sibling's files) and dist rebuilt on that tip base — the tip-base rebuild folds the sibling src changes' dist honestly (pages-16 M1 precedent).
+- npm install --userconfig=/dev/null in the clone (real node_modules, no symlink — pages-16 M1 venue law honored; zero `home/sites` occurrences in dist).
+- src: 16 pages/components under src/pages/admin + src/components/admin/UpdateAvailableBanner.vue + src/pages/admin/helpLinks.ts; tests: 10 sibling .test.ts pin rotations + src/pages/pageTitles.test.ts gate extension; dist/ rebuilt under flock build-phlix-ui.lock and committed in the same commit.
+- Gate teeth PROVEN by mutation: planted `Port Forward` h2 in RemoteAccessPage.vue → new admin-heading test convicted exactly it (rc=1); restored.
+- Gates at the final tip base: targeted serial vitest over all 12 touched test files → 12 passed / 478 tests (+2 pre-existing skips); npm run lint exit 0; vue-tsc --noEmit exit 0; `npm run dist:check` exit 0 POST-COMMIT on the pushed tree (1141 tracked files, 5/5 checks).
+- messages.ts untouched → NO consumer locale-pin rotation this step (per brief).
+
+### Disclosures
+- Gate scope honesty: new test scans only STATIC heading text ({{ }}-interpolated fragments stay invisible to it, same as the existing top-level h1 gate); two named exceptions in ADMIN_SENTENCE_CASE_EXCEPTIONS with citations: 'SyncPlay' (initialism the messages.ts COPY LAW itself lists) and 'Arr sync (TRaSH-Guides)' (third-party project name in IntegrationsPage, outside this step's rename scope).
+- 'Port Forward' in SettingsPage.vue tab label is humanizer-derived from key `port-forward` (SettingsPage.vue:134), not literal copy — left untouched; no 'Port Forward' literal remains in nav/router or user-facing copy of the 16 swept files. Internal code comments/docblocks keep old casing (not user-visible, not gated).
+- LiveTvPage placeholders 'e.g. News at Six' / 'e.g. News% or The Simpsons' kept: they are example media titles (proper nouns), not casing violations; the descriptive copy around them now uses curly “News%”.
+- DuplicatesPage toast routes through pluralCount (eslint plural/no-hand-rolled-plural caught the literal form): 'Merged 1 duplicate: …' renders correctly.
+- Whole-dist rotation: committed dist predated src-only-deferred lanes (standing DIST deferral cites 498bf7ae/254c12b2 era) and this step's dist was rebuilt atop the LIVE tip (64412153), so the commit also folds the shell-08/pages-16 src→dist effects in; rebuild from committed source + this step is exactly what S176 `dist:check` demands.
+- CollectionsPage EmptyState period drop audited across swept pages: only that one title carried the trailing-period slip.
+- helpLinks.ts 'Top Users, Top Media' → 'Top users, Top media' keeps card-name leading caps per the 'Now playing' precedent (name, re-cased to the renamed heading).
+
+
+### Fixed (admin)
+
+- phlix-ui-admin-029 (S-ui-admin-30): the webhook-logs module is now wired to
+  the real server instead of a phantom. `AdminWebhookLogsApi.list()` targets
+  the served `GET /api/v1/admin/webhooks/deliveries` — the due-retry backlog
+  by default, every recorded attempt for one webhook event when scoped by
+  `event_id` — and unwraps the server's `{ success, data: { deliveries,
+  total } }` envelope defensively (a malformed body degrades to an empty view,
+  never throws). The fabricated types (`WebhookDeliveryLog`,
+  `WebhookLogsResponse`, `WebhookLogsFilter`, the `success`/`retry` status
+  vocabulary) are replaced by the wire-truth `WebhookDelivery` row shape:
+  statuses `pending | processing | delivered | failed`, integer ids, ATOM
+  timestamps, server-owned `total` passed through.
+
+- `WebhookLogsPage.vue` is rebuilt to the same honest shape and is now
+  ACTUALLY ROUTED (`admin-webhook-logs`, alongside a new `nav.webhookLogs`
+  label in all seven catalogs): Event ID scoping, a client-side status filter
+  clearly labelled as filtering only the returned view, attempt rendered
+  `n of 3`, one complete response per request (the endpoint has no
+  pagination). The previous page's webhook dropdown, page counters, Retry and
+  Delete row actions were theater against endpoints the server has never
+  served and are removed; the page carries a `adminPageHelp['webhook-logs']`
+  help entry and the route gate pins the one deliveries URL it calls.
+
+- SERVER CHANGE REQUEST (no ui-side route pins): a manual delivery re-queue
+  endpoint and a delivery-log prune endpoint are requested from phlix-server;
+  retries are currently server-scheduled only (three attempts on the
+  30s/5min/30min ladder). When they land, `routeGate.admin.test.ts` must gate
+  them before the ui grows buttons for them.
+
+- Tests: `src/api/admin/webhooks.test.ts` gains a 7-case
+  `AdminWebhookLogsApi` describe (param/no-param urls, envelope unwrap,
+  degradation, removed-methods law); `WebhookLogsPage.test.ts` is rewritten
+  whole (27 cases: backlog-vs-event requests, client filter, tones, `n of 3`,
+  ATOM formatting, expansion, stale-response sequencing, error recovery,
+  honest absence of retry/delete); the route gate drives the three
+  backlog/event/event-number calls against the single served template;
+  `helpLinks.test.ts` re-pinned from 23 to 24 routed pages at measured red;
+  prose catalog-size claims in `README.md`, `src/i18n/errors.ts` and
+  `src/i18n/errors.test.ts` rotated 972-key → 973-key (measured). Targeted
+  gates green: vitest 6 files 295 passed / 2 skipped (r1 measured per-file 29+27+28+78+61+72; both
+  skips pre-existing helpLinks network probes), `vue-tsc --noEmit` 0, eslint 0 errors.
+  <!-- orchestrator cure 2026-12-06: r1 MINOR-1 — prior 234 figure omitted locales.test.ts=61;
+  commit body carries the stale figure (immutable history — welder note) -->
+
+<!-- fix1 cure 2026-12-06 (S-ui-admin-30 round 1) -->
+- r1 CRITICAL cured here: carrier a50d14926 routed admin-webhook-logs
+  without rotating src/app/admin.test.ts shell pins — 5 deterministic reds
+  on master, parent-probe attributed (worktree at a50d14926^ : 30/30 green;
+  carrier tip : 5 failed / 30, admin.ts/admin.test.ts untouched since).
+  Fix1 rotates admin.test.ts ONLY (SERVER_PAGES insert, 21→22 ×2, 18→19,
+  adminMenu map entry); page not moved. r1 MINOR cured: fail arm now sets
+  total.value = 0 (no stale "0 of 7" under an error state).
+- r1 double-verdict truth (figures): the carrier commit body's "234 passed"
+  figure was the 5-file-set era; r1 re-armed review measured 295 over 6
+  files (webhooks 29 + page 27 + routeGate 28 + helpLinks 78 + locales 61 +
+  adminSecretInputs 72), and separately convicted the omitted
+  src/app/admin.test.ts (5 reds). History is immutable — this note, not an
+  amendment, carries the correction.
+- r1 INFO row: dist/ NOT regenerated in carrier or fix1 (mid-queue
+  convention) — release-ritual lane books the ui dist rebuild + consumer
+  pin-wave.
+- fix1 gates at origin/master 616a1c0b1 (carrier proven ancestor): vitest
+  4 files (admin.test.ts + webhooks + WebhookLogsPage + routeGate) 114/114
+  passed; vue-tsc --noEmit rc=0; eslint changed files rc=0.
+
+
+**Commit:** 3fc25af186d0d26d50a7deea06719ffc9e6f8387 (pushed to origin/master 2026-12-05, atop 8054c0aaa after one sanctioned replay: siblings [S-ui-admin-17]/[S-ui-admin-30]/[S-ui-once-08] landed mid-lane; src/api/admin/webhooks.ts auto-merged, both changesets intact)
+**Scope:** 23 files, +1,490/−31.
+
+### Changed
+- **Route-manifest currency:** vendored `src/api/test/server-route-manifest.json` rotated regen #38 -> #40 (418 -> 419 tuples; serverSha 413765b6d4385a3445ac1dddbc4ced16e0e281f6 -> 8bd6a271a1eef0287c42af228d2033cff8fbf553; md5 c2111cd37f2d1f3148c7ff741e214570 -> 2b218a7d2d4a94a0e6977ea2a93ecc37; sources 380+50, shared 11). Delta #38->#40: adds exactly `GET /api/v1/admin/plugins/jobs/{id}`, removes none. Pin sites + currency prose rotated: routeGate.api.test.ts, routeGate.harness.test.ts, routeGateServer.ts, deviceSessions.ts (historical regen prose kept verbatim as staircase history).
+- **Wire-shape fixtures (finding phlix-ui-admin-057):** 61 new fetch-boundary pins across 8 src/api/admin test files — settings.masker-parity.test.ts extended (+7 its, {success,data} envelope + flat restart-arm truth), backup(7)/dashboard(8)/liveTv(9)/plugins(8)/updates(6)/webhooks(7)/integrations(9) NEW *.fixtures.test.ts. Verbatim server-byte bodies (file:line-cited to phlix-server @ 8bd6a271) driven through the real ApiClient; guards-inverted per module envelope truth. Pins the drift: ui PluginInstallResult still declares the pre-async 201 {plugin} body while the server answers 202 {job} (PluginAdminController.php:372-378).
+- **Unissued-route triage (admin-057c):** all 21 server-registered admin-namespace routes the UI never issues are PLANNED (live handlers, zero dead); documented as end-of-file triage docblocks in 10 src/api/admin modules (+114 comment lines): plugins(1) integrations(4) webhooks(4) liveTv(2) users(2) dashboard(4) remoteAccess(1) maintenance(1) libraries(1) updates(1).
+
+### Verification
+- npx vitest run --no-file-parallelism, acceptance set (routeGate.admin + contractsPin + routeGate.harness + routeGate.api + 8 fixture files): **12 files / 119 tests passed, rc=0** (re-run post-replay atop siblings' tip; sibling added 1 test in window).
+- npx vue-tsc --noEmit: **rc=0**. npx eslint (all 23 changed paths): **rc=0**. dist/ untouched (src-only per 3fdc7631 ruling); no wire codes added; CHANGELOG.md untouched (this bank is the source row).
+
+### 31b continuation roster (part 2, prereq S-ui-admin-31 — now satisfied)
+Remaining per-module wire-fixture files: cast, collections, dlnaServer, duplicates, history, libraries, logs, maintenance, metadata-sources, metrics, networkHealth, remoteAccess, servers, services, syncPlay, users. Plus: plugins 202 catalog update/apply arms (PluginCatalogController.php:155/:192), webhooks subscriptions/deliveries {success,data} surface (AdminWebhooksController.php — NOTE [S-ui-admin-30] wired webhook-logs->deliveries on the same day), optional ui-type cure for PluginInstallResult drift (behavior-observable; owner-gated call).
+**fix1 (r1 MINOR-1):** re-pointed the three stale server coordinates in triage docblocks to self-verified 8bd6a271 lines — maintenance.ts Application.php:339→:283; remoteAccess.ts Application.php:609→:553 (+ full handler path src/Server/Http/Controllers/Auth/QuickConnectController.php:501, reviewer's shortened path corrected); liveTv.ts AdminLiveTvController.php :358→:365 streamChannel / :308→:315 updateChannel. Comment-only (4 lines), no docs-pin tests exist → vitest waived per verdict; eslint 3 files rc=0.
+
+
+**Commit:** (see pushed `[S-ui-admin-31b]` subject; authored atop 2b9f5997 = part-1 fix1 tip)
+**Scope:** 4 NEW files, src/api/admin/{libraries,maintenance,remoteAccess,users}.fixtures.test.ts.
+
+### Changed
+- **Wire-shape fixtures (finding phlix-ui-admin-057, response-shape half — the 4 triage-touched modules part 1 shipped triage docblocks for but no fixtures):**
+  - `libraries.fixtures.test.ts` — LibraryController @8bd6a271 truth: `{libraries}` rows with item_count enrichment + ImageType catalogue (12 available / 7 default-enabled, row shape key-for-key), `{library}` unwrap + `error:'Library not found'` 404, create 201 always-carries-initial-scan `{library_id,job_id,status:'scanning',message}`, the seven 202 job POSTs' EXACT prose (incl. the long rescan sentence), delete-all `{confirm:true}` double-send + the `library.delete_all.confirm_required` 400 envelope, regenerate-assets queued/already_queued pair, `{scan_status}` nullable arm + 14-key ScanJob fidelity, `{history}` limit url shape + ui empty-guard.
+  - `maintenance.fixtures.test.ts` — MaintenanceController/Task/Runner/JobRepository @8bd6a271: `{success,data,count}` list envelopes; 5-entry task catalogue verbatim; 10-key job row set incl. the `data.job` NESTED shape on `created:true|false` queue arms; malformed-row drop through parseJob; 6h scan-reap floor (`floor_applied`); dedupe `apply` normalization; cleanup-orphaned-stats `deleted` map + `truncated`; `{success:false,error:'Maintenance job not found'}` 404.
+  - `remoteAccess.fixtures.test.ts` — AdminHubController @8bd6a271 camelCase wire: bare `paired:false` vs 8-key paired hubStatus; pair→claim-code + poll pending→paired + complete/unenroll ceremony; relayStatus 13 keys (`establishedAt===updatedAt`, `endpoint:null` by design); relay enable/disable full take-effect-on-reload message bodies; ping success vs 409-not-connected throw; port-forward enable queued-ack `{success:true,queued:true}` + candidates rows.
+  - `users.fixtures.test.ts` — BOTH hosts pinned: server AdminUserController (is_admin TINYINT 0/1 → ui boolean coercion; EXACT lifecycle copy incl. period-less `'User approved successfully'`; `user_id` create) vs hub AdminUserController/UserQuotaController @39aff0b1 (`new_password` plaintext exists ONLY on hub; 7-key bandwidth payload + ui bwInt coercion); admin profile/schedule/tag surfaces (`profile_id` (int)-cast-of-UUID zeroes to 0; schedule PUT vanished-row `schedule: []` empty-ARRAY; 201 dual-key id+schedule_id); self-service `/api/v1/profiles/*` incl. the REAL last-profile 409 wire text + switchProfile token rotation.
+
+### Disclosures (pinned as truth, NOT cured — shape-only body)
+- **stream-limits envelope drift:** server answers `{stream_limits: {...}}` (StreamLimitController.php:82) while ui `profileStreamLimits` declares the INNER flat type and reads it whole (users.ts:1112) — ParentalControlsPage feeds nested fields from a value lacking them. Fixture pins the envelope; cure is a ui-behavior decision.
+- **last-profile 409 ui-copy drift:** `PROFILE_LAST_ERROR_TEXT` 'Cannot delete the last profile' (users.ts:574) is not server src anywhere; real wire is `{error:'This is your last profile, so it cannot be deleted',code:'profile.last_profile'}` (ProfilesController.php:277; Response::error puts message under `error`). Fixture drives the REAL bytes.
+- **PluginInstallResult type cure NOT taken** (part-1 roster's "optional ui-type cure"; behavior-observable, owner-gated call) — plugins.ts still declares the pre-async 201 `{plugin}` body vs the 202 `{job}` wire already pinned by part 1.
+
+### Honest remainder (31b roster vs this lane's delivery)
+Part-1's continuation roster named 16 fixture modules; this lane ships the 4 triage-touched ones (libraries, maintenance, remoteAccess, users) with verified server truth. STILL OPEN from that roster: cast, collections, dlnaServer, duplicates, history, logs, metadata-sources, metrics, networkHealth, servers, services, syncPlay; plus plugins 202 catalog update/apply arms (PluginCatalogController.php:155/:192) and webhooks subscriptions/deliveries `{success,data}` surface. Recommend a named continuation step for the remaining 12.
+
+### Verification
+- npx vitest run --no-file-parallelism (4 new suites + acceptance routeGate.admin.test.ts + contractsPin.test.ts): **6 files / 78 tests passed, rc=0** (log /tmp/opencode/phlix-exec-1124/scratch/S-ui-admin-31b/gates.log; acceptance pair green UNCHANGED — zero pin rotations).
+- npx vue-tsc --noEmit: **rc=0**. npx eslint (4 new files): **rc=0**. dist/ untouched; no wire codes added; i18n untouched; CHANGELOG.md untouched (this bank is the source row).
+
+### Fix round 1 (2026-12-05) — r1 verdict ISSUES c1/m0/min1/i1
+- CRITICAL cured: carrier 2ddb097af pinned admin profile-create 201 as {profile_id: 0} claiming blob-verification; disk @server 8bd6a271 AdminProfileController.php:158-168 carries the S233 defect-(c) cure (f2e4091c, 2026-08-04) and emits the UUID STRING un-cast. Both profile-create 201 bodies re-pinned to a 36-char UUID string with typeof/length teeth; header bullet + test name state the post-S233 truth. users.ts createProfile docblock cured and its return narrowed to `string` (vue-tsc rc=0; callers discard + re-list); stale contrast prose in create()/createOwnProfile() and the :282 schedule-PUT coordinate (now AccessScheduleController.php:296-297) re-anchored.
+- MINOR cured: fixture header citations — UserQuotaController moved to the hub list (hub-only: src/Http/Controllers/UserQuotaController.php @39aff0b1; absent from server in any Admin/ form at 8bd6a271); bogus `Admin/` prefix dropped from AccessScheduleController/ProfileTagController/StreamLimitController (server reality src/Server/Http/Controllers/*.php).
+- INFO cured: schedule-PUT `:282` → `:296-297` at 8bd6a271.
+- Gates: vitest 7 files/136 tests rc=0 (4 fixtures + routeGate.admin + contractsPin + users.test.ts); vue-tsc --noEmit rc=0; eslint rc=0.
+
+
+### Fixed — Select/Combobox listboxes teleport to <body> (phlix-ui-design-016 / S-ui-design-14)
+
+- `Select.vue` and `Combobox.vue` now render their listboxes inside `<Teleport to="body">`, ending modal / `overflow`-scroll clipping: a closed `.phlix-modal__body` or scrollable card could no longer crop or cover the option panel.
+- Placement rides the shared `useAnchoredPlacement` seam (S-12): flip-aware above/below anchoring near the viewport bottom, gutter clamping, and live re-measurement on document scroll/resize while open — replacing Select's local `dropUp` heuristic and giving Combobox flip behavior for the first time.
+- Trigger-width sizing survives the teleport as an inline `min-width` measured from the trigger box (old `min-width: 100%` contract).
+- Both lists join the S-07 focus-layer protocol through `useTeleportTrapZone`: zero-weight trap-zone membership (`data-focus-trap` while open, shared layer-stack slot released on close/unmount) — no focus yanking, per the design-017 no-yank law.
+- New overlay z-scale tier `--phlix-z-listbox` (1060): modal 1000 < menu 1050 < listbox 1060 < palette 1100; the teleported lists now sit above modal chrome. Pinned by source-census tests alongside the Menu.test.ts trio pin.
+- Glass-tone list styling re-bound from `.phlix-select.is-glass .phlix-select__list` to `.phlix-select__list.is-glass` (descendant selectors die across the teleport boundary); root-level trigger/caret/value glass rules unchanged.
+- Combobox keeps `v-show` on the teleported list: the closed option panel stays document-resident (PlaylistPickerModal contract) and is now queried document-wide.
+- Outside-click handling excludes the body-level list (pointerdown on an option no longer closes before the click lands). Consumer test files (`QualityMenu`, `BulkActionBar`, `LibraryPage`, `ParentalControlsPage`, `FilterBar` artist-sort) mechanically converted to document-scope queries; new `phlix-ui-design-016` describes pin residency, trap membership, flip placement, z-tier, and the not-outside-click law.
+
+
+### S-ui-once-01 — fix(ui): carry content ratings as canonical codes with server drift pins
+
+- Admin profile ratings now travel end-to-end as canonical `RatingCode`
+  strings (`G`, `PG`, `R`, `TV-MA`, …). The write boundary converts via
+  `ratingWriteIndex()` to the server's integer alphabet
+  (`AdminProfileController::RATING_MAP`, 0–12); display and the edit-dialog
+  seed read the authoritative `settings.content_rating` string instead of
+  treating the lossy 0–7 rank as a label index.
+- Cured (phlix-ui-once-001 Critical, phlix-ui-once-003 High): the old label
+  table was a different ordering than the server's — picking PG stored NC-17,
+  an R profile rendered "PG — Parental Guidance", and a no-op save of an R
+  row PUT the rank integer 4 = NC-17, loosening the cap. A no-op save now
+  round-trips the exact stored rating.
+- Rows with no authoritative string render "Unknown" rather than a guessed
+  label; the edit dialog seeds the most-restrictive `G` for them.
+- Server drift pins: verbatim `RATING_MAP` and `ContentRating::RANKS`
+  snapshots asserted against `RATING_WRITE_ORDER`, `RATING_LABELS`,
+  `RATING_RANKS`, `RATING_MAX`, `RATING_OPTIONS` — mutation-proven (swapping
+  one order pair reddens the pin and the conversion test).
+
+
+- Landed: commit 828852d5c619805b819eeed1205636bc15b2e64f on phlix-ui origin/master (pushed 2026-12-04; replayed once onto contested tip 2b9f59970 after S-ui-admin-30/-31/S-ui-once-08 landed mid-lane — i18n re-applied by 3-way patch onto sibling versions, no other file overlapped).
+
+### Added
+- User-scoped cast surface for members (finding phlix-ui-once-005): `src/api/cast.ts` — Chromecast / AirPlay / Roku / DLNA renderer lists + take-over launches + transport verbs (play/pause/seek/stop where the server route manifest exposes them), boundary-parsed envelopes with the MALFORMED≠EMPTY law (`MalformedCastEnvelopeError` on a malformed 200; rows without id/name dropped; server errors reject untouched), ids percent-encoded.
+- `src/components/player/CastMenu.vue` — control-bar cast button + focus-trapped popover (CaptionsMenu idiom): grouped device rows, "Take over" / "Send back" (send-back absent for Roku — the member manifest has no Roku stop verb), active-session badge for DLNA rows, localized searching/empty/failed states, error toasts via `wireErrorLine` (never a raw server message). Take-over hands the server the Player's resolved SIGNED stream URL verbatim (CastStreamTargetGuard law). Scope cuts per step: no volume, no quality negotiation, no status polling.
+- `src/components/Player.vue` — mounts `<CastMenu>` after the SleepTimer, threads apiBase/streamUrl/media.id/media.name/duration, suppresses the global key map while the cast menu is open. `src/pages/PlayerPage.vue` intentionally UNCHANGED (honest-zero: it already threads `:api-base` into `<Player>`; the menu reuses that seam).
+- `src/index.ts` — member cast functions + `MalformedCastEnvelopeError` + `DlnaRenderer`/`CastSession` types exported; `CastDevice`/`AirPlayDevice` deliberately NOT barrel-exported (admin cast holds those names in the public surface — deep-import documented).
+- i18n: 15 `player.cast*` keys across all 7 bundles; device brand names (Chromecast/AirPlay/Roku/DLNA) stay Latin everywhere and are allowlisted in `locales.test.ts` UNTRANSLATED_OK per locale; catalog-size prose claims rotated 973-key → 988-key (errors.ts, errors.test.ts, README.md) to match the measured leaf count (tripwire green).
+
+### Fixed
+- (none beyond the Added surface)
+
+### Verification
+- Targeted vitest (--no-file-parallelism, single run): 9 files / 405 tests, 0 failures — src/api/cast.test.ts (new, 15 tests: endpoint literals, malformed-envelope rejection, row drops, launch body shapes incl duration/mime omission, encodeURIComponent device paths, position_ms/position_ticks conversions, ApiError passthrough) + src/components/player/CastMenu.test.ts (new, 11 tests: grouped render, take-over payload, send-back flip + silent stop, Roku never-send-back, partial-fail honest-empty, all-reject/all-empty localized lines, ApiError generic-line law, toggle emit, phlixConfig messages override) + locales/messages/adoption/Player/ChapterList/SleepTimer/AuthRedirectNotice regression.
+- vue-tsc typecheck clean; eslint clean on all 16 touched TS/SFC files; npm run build clean; check-dist PASS post-commit (committed dist matches source — 1147 tracked dist files, 9 published entry points; dist rebuilt from merged source and therefore also carries the webhookLogs-era bundle rebuild earlier lanes left uncommitted).
+- CHANGELOG.md untouched (bank row only, per lane law).
+
+<!-- r1 MINOR-1 cure (orchestrator bank edit, tizen-46 precedent): per-file counts corrected 25->15 / 12->11 per reviewer vitest-list measurement at carrier 828852d5c (M1 run 3F|8P=11 independently confirms 11); batch aggregate 9 files/405 verified exact. INFOs dispositioned: §3d disclose-only; PlayerPage honest-zero accepted; dist sibling-backlog carry self-disclosed (house law); error-surface/affordance/load-once infos = no-action design notes. -->
+
+
+- **Added** direct behavior tests for the two genuinely untested shipped
+components the finding names. `src/components/player/ChapterList.test.ts`
+(10 tests): the seek-emit contract (row click emits the exact
+`chapter.start` seconds then closes — zero and hour-crossing offsets
+included), index/name/timecode/duration rendering (`formatTime` m:ss and
+h:mm:ss, duration only when `end > start`, `Chapter N` fallback for
+null/whitespace titles), the localized empty state, focus-trap Escape
+dismissal, outside-pointerdown close driven through the real `open`
+false→true transition (the watcher has no immediate arm) and inside
+pointerdown keep-open, and `player.chapters` / `player.chapterList` /
+`player.noChapters` resolution via a German catalog override.
+`src/components/auth/AuthRedirectNotice.test.ts` (7 tests): envelope
+kind→role/class mapping (error=`alert`/`--error`, notice=`status`/
+`--notice`), `data-code` custody for registered machine codes and its
+ABSENCE for human-only text, catalog-first resolution with verbatim human
+fallback, the `password_change_required` bare-OAuth alias, the generic
+message for unknown bare codes (never echoing the raw code as prose), the
+no-envelope renders-nothing arm, and re-render on route query change.
+
+- **Added** the missing unmount-clear arm to
+`src/components/player/SleepTimer.test.ts` (15→16 tests): a SleepTimer
+torn down mid-countdown must never fire the parent's `onExpire` (defends
+the component's `clearTimer()` in `onBeforeUnmount` — the onExpire→pause
++unmount-clear contract named by the finding). SyncPlayOverlay,
+SkipControls and ServerSelector already carry landed suites on master;
+this step re-verifies them in the acceptance run instead of duplicating
+coverage.
+
+Measured: single redirected `vitest --no-file-parallelism` over all six
+finding-named files: 6 files / **63** tests passed; `vue-tsc --noEmit` 0;
+`eslint` 0 on the three changed files. Teeth: stripping
+`emit('seek', chapter.start)` (ChapterList.vue :109) convicts exactly the
+3 seek-contract tests; stripping `clearTimer()` from `onBeforeUnmount`
+(SleepTimer.vue :207) convicts exactly the new unmount arm (15/16 stay
+green); the acceptance run is green again after restore. Tests-only: zero
+component, dist, lockfile or wire-surface changes; no new error codes;
+existing i18n catalog keys pinned, none added.
+
+
+- **Fixed** (`player`): the Settings → Appearance `preferredAudioQuality` pick was a dead control — stored, rendered, translated, but read by nothing in playback (phlix-ui-once-019). It now resolves at HLS attach time to an hls.js `minAutoBitrate` floor on the ABR ladder: `low` 0 (no floor), `medium` 800 kbps, `high` 1.4 Mbps (default), `lossless` 5 Mbps. Because the server muxes one operator-set AAC bitrate into every video rung, the honest lever is the rung floor the auto-selector may occupy, not per-rung audio bitrate — the docblock on `minAutoBitrateForAudioQuality` records this. Manual quality pins are untouched (floor applies to auto mode only), an explicit `hlsConfig.minAutoBitrate` from a consumer still wins, and the native-playback path is unaffected (browser owns ABR there). A change takes effect on the next attach rather than mid-stream; `audioQualityMinAutoBitrate()` on the preferences store is the single reader seam. New pins: tier→floor mapping + monotonicity + junk-fallback + ladder-selectivity in `quality.test.ts`; default/tier-change/hydrate/reset wiring in `usePreferencesStore.test.ts`.
+
+Landed: b448b785 (wiring) + afa71f56 (r1 — committed dist regenerated at the floor tip, determinism x2; sweep includes 41 drift entries inherited from 3604a73c's unrebuilt MetricsPage; three attach-time wiring pins in `hls-playback.test.ts` — store tier drives `config.minAutoBitrate`, no-Pinia catch floor, consumer-override precedence — mutation-verified; `quality.ts` docblock over-claim softened per review).
+
+
+- feat(ui): multi-select + bulk actions on library & playlist grids [S-ui-once-18]: grid checkboxes with shift-range + select-all, sticky BulkActionBar (lazy add-to-playlist combobox picker, mark-watched via the item-data store, remove-from-playlist through the client seam), concurrency-6 per-item fan-outs via the promoted mapLimit helper, new useGridSelection composable; i18n bulk group (14 keys) mirrored across all 7 catalogs.
+- Follow-ons: long-press/marquee selection deferred (plan scope cut); bulk-remove undo intentionally omitted (per-item undo unchanged); dist regen belongs to the release ritual.
+
+
+- test: re-pointed the four stale visual-gate deferral comments (`MediaDetail.test.ts`, `ui/Tooltip.test.ts`, `MediaRow.test.ts`, `MusicLibraryPage.test.ts`) at the live `visual` job and its committed `e2e/__screenshots__/` baselines — they still claimed the gate was banned / never run after S-ui-once-05 promoted it [S-ui-once-33]
+- test: pinned the MusicLibraryPage GEOMETRY RECORD spacing (20px grid gap, 24px pager-owned margin, no compound override) against the built `dist/style.css`, following the MediaRow S222 pattern [S-ui-once-33]
+
+
+Step: S-ui-once-35 (finding phlix-ui-once-004, High) — wire the cookie-boot probe reset seam.
+Landing commit: f4a18139 (master, pushed).
+
+### Unreleased — Fixed
+
+- Cookie-custody boot no longer trusts stale probe evidence across session transitions. `resetCookieSessionProbe()` shipped with the shell-05 boot probe but had zero production callers: a fresh store boot right after a cookie login could hydrate against a conclusive-"none" memo and render logged-out with a live HttpOnly session, and a logout left a "session" memo alive for the next boot. `ApiClient.logout()` now clears the probe memo (and its none-evidence) synchronously before token teardown — covering both store-delegated and direct logout callers, inert under bearer custody — and the auth store's `setTokens()` adoption seam (login, signup, profile-switch) clears it on every mint/adopt, so the next boot re-asks the server instead of trusting evidence that died with the old cookie. README `tokenStore` row corrected to name the wired seams and the three-valued boot probe. (phlix-ui-once-004, S-ui-once-35; tests: client-level U1/U2, store-level R1/R2 boot-after-transition law pins, guard-level V1/V2 cookie-boot render pins; `dist/` rebuilt.)
+
+
+### Changelog bullet (Unreleased)
+- Added: search results now group by media kind — each kind gets its own sticky section header (Movies, Episodes, Tracks …) rendered in the contract's canonical kind order, sections reuse the standard media grid, and results of kinds the UI does not know yet collect under a final "Other" heading so nothing can silently drop out of a grouped page. Fourteen new `search.kindX` catalog keys ship across all seven locale catalogs; the "Showing X of Y results" cap notice is now the sole carrier of the server total (the grid no longer pre-sizes to it).
+
+### Landing facts
+- Landed c1d408d287150a9c0ea80fe9a7663fe69b6cef31 (pushed 304a74cb..c1d408d2, origin-verified; ls-remote headSha-equal) in clean clone /tmp/opencode/phlix-exec-1124/scratch/S-ui-once-38/repo (shared tree never touched). Built atop origin/master 20dbe60c; origin moved mid-work (304a74cb S-ui-pages-15 voice sweep landed 68 src files, zero overlap with this step's paths), so the commit was rebased clean onto 304a74cb and dist REBUILT on that tip base — the tip-base rebuild folds the sibling src→dist effects honestly (pages-16 M1 / admin-23 precedent).
+- npm install --userconfig=/dev/null in the clone (real node_modules, no symlink); zero host-absolute paths in dist (`grep -r /tmp/opencode dist` RC=1, `grep -rl /home/sites dist` RC=1).
+- src: src/pages/SearchPage.vue (KIND_ORDER + resultGroups computed; per-kind <section> + sticky <h2> headings reusing MediaGrid; all ten card-action handlers wired per grid), src/i18n/messages.ts + locales/{de,es,fr,it,ja,pt_BR}.ts (14 `search.kindX` keys each), src/i18n/locales.test.ts (UNTRANSLATED_OK: es kindSeries/kindVideo/kindAudio, fr kindAlbum/kindAudio/kindPhoto, de kindVideo/kindAudio, it kindAudio — each value verified byte-equal to English), src/i18n/errors.ts + src/i18n/errors.test.ts + README.md (catalog-size prose rotated 956-key → 970-key at the three measured sites).
+- tests: src/pages/SearchPage.test.ts — new grouped-by-kind suite (mixed-kind fixture asserting canonical-order headings, exact per-section partition with server order preserved inside sections, single-kind page, French-headings config mount, remove-last-row section disappearance, aria-labelledby wiring) + three deliberate flat-pin supersedes (see Disclosures).
+- Gates at the final tip base: targeted serial vitest (SearchPage + SearchPage.test.ts/locales.test.ts/messages/handCodedRails/oneWordList/spelling-standard/pageTitles/hosts-admin-actions/s524-debounce-pins/index/searchErrors + src/i18n/catalogRouting.test.ts at its true path) — 12 files, 301 tests green pre-replay; post-replay re-run SearchPage.test.ts + locales.test.ts → 2 files 115 tests green. npm run typecheck (vue-tsc --noEmit) exit 0; npm run lint exit 0; npm run dist:check exit 0 POST-COMMIT on the pushed tree (1141 tracked files, 9 entry points, 5/5 checks).
+
+### Disclosures
+- Flat-render pins updated DELIBERATELY (step brief mandates deliberate pin changes): the old single grid received `:total="serverTotal"`, which pre-sized the rail to the server total via effective-item-count padding — phantom skeleton rows that never fill in a real browser. Grouped sections size to their own items, so the ui__webux M5 pins now assert the cap notice carries the total ("Showing 2 of 25 results") and the grids carry none; the two later total-binding pins (~40-result gated-fetch tests) re-anchored to the same cap-notice truth. Behavior for capped searches is unchanged in message; only the carrier moved.
+- messages.ts touched → consumer locale pins (tizen/windows) WILL rotate at the next tag — consumer-repo lanes, out of this lane's scope (same posture as the v0.99.21 wave).
+- Section order is the canonical contract ENUM order (movie, series, season, episode, track, music, album, artist, video, audio, book, photo, audiobook, then Other), NOT first-appearance order — deterministic across locales and result permutations; server relevance order preserved inside each section.
+- README "same 42 groups" claim NOT rotated (no new top-level group — 14 keys joined the existing search group); only the 956→970 leaf-count prose moved, at exactly the three sites the prose-catalog-size test measures.
+- ja catalog: all 14 new values are CJK (gate-clean); pt_BR 'Episódios' carries the accent per the repo's own precedent (existing pt_BR episodes label), correcting the plan-draft typo.
+
+
+- Fixed: the SyncPlay watch-group dial (:8097) and the hub relay (:8804) now fail LOUD under cookie custody — previously a bearer-cockpit surface that can never exist starved silently (credential-free dial refused pre-101 / relay closed with no token). Each starved surface console.errors exactly once per condition and the SyncPlay chrome shows a role=alert 'Watch parties are unavailable under cookie sign-in.' rail (7 catalogs, key syncplay.cookieCustodyUnavailable); reactive visibility via isSyncPlayCustodyStarved/isHubRelayCustodyStarved and new store refs syncPlayCustodyStarved/hubRelayCustodyStarved.
+- Changed: PhlixAppConfig.tokenStore seam documentation now states its honest scope (bearer custody covers the WS carriers; cookie custody structurally starves them until a server-minted WS ticket flow lands).
+- Follow-on (owner question): does phlix-server mint short-lived WS tickets? A server-validated ticket mint is the cross-target S-server/S-contracts flow that restores the watch-group dial (:8097) and hub relay (:8804) under cookie custody; the fail-LOUD arms here are the interim law until it exists.
+
+
+- Fixed race conditions on the five watch-triggered loaders (playlist detail, explore, photo albums, photo album, photo slideshow): every load now stamps a generation counter and discards superseded responses before any state write — including the playlist detail page's bounded enrichment fan-out — so rapid parameter changes can no longer let a slower stale reply overwrite newer state [phlix-ui-pages-005]
+
+
+- Param-aware re-load on MusicAlbumPage, MusicArtistPage, MusicTracksPage, BookDetailPage, AudiobookDetailPage, BookReaderPage and ServerDetailPage: vue-router reuses these components across same-route param changes, so the mount-only load left the pane permanently showing the abandoned record; each page now watches its identity (props/route id) and re-loads, with a load-generation guard (SeasonPage idiom) so a slower superseded response can never paint, error, or toggle loading over the newer one (finding phlix-ui-pages-016).
+- MusicArtistPage `goToAlbumOffset` and the music pager loads are generation-guarded: a rapid next/next (or next/prev) whose earlier request resolves LAST no longer rewinds the visible grid to the stale offset; the `offset === albumOffset` dedupe and failed-page retry posture are unchanged.
+- BookReaderPage progress saves are attributed to the book they were scheduled for: book id + payload are snapshotted at schedule time, and a same-route id change flushes the pending save against the ORIGINAL book and cancels the stale debounce timer before re-loading the new book.
+
+
+### Fixed — Play failures on library pages no longer masquerade as "Nothing to play" (phlix-ui-pages-048 / S-ui-pages-08)
+
+- On the six Play-capable pages (`LibraryPage`, `BrowsePage`, `PlaylistDetailPage`, `ExplorePage`, `RecommendationsPage`, `WatchHistoryPage`), the `onPlay` catch routed **every** thrown transport error from `resolvePlayable` — `ApiError`, `NetworkError`, `TimeoutError` — to `toasts.info(t('library.nothingToPlay'))`, so a server failure or an offline device rendered the same friendly empty-library copy (phlix-ui-pages-048).
+- The law now splits by outcome: an empty/null resolution keeps the existing `library.nothingToPlay` info toast untouched; a **thrown** error surfaces as `toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale))` — the shared wire-error classifier: a registered `{error, code}` body renders its catalog message, an unregistered `ApiError` renders the generic line with raw server text dropped (SQLSTATE-class leak stays impossible), and `NetworkError`/`TimeoutError` render their own friendly client copy.
+- `PlaylistDetailPage` previously had no `onPlay` docblock; it gained one, and all six docblocks record the new empty-vs-thrown split. `LibraryPage`, `PlaylistDetailPage`, `RecommendationsPage` and `WatchHistoryPage` gained the typed `phlixConfig` inject used only to pass the locale seam to the classifier (same idiom as `BrowsePage`/`SearchPage`).
+- No new catalog keys: the generic arm rides the existing `library.unknownError` entry, so all consumer locale pins hold.
+- Copy-routing pins rotated from measured red: `catalogRouting.test.ts` `ROUTING_PINS` drop the five affected pages' `library.nothingToPlay` minimums from 2 to 1 and add `library.unknownError` = 1 for each (`MediaDetailPage` deliberately keeps its two sites — out of scope); the `ExplorePage.test.ts` / `RecommendationsPage.test.ts` F1 source-pins re-cut to the new law (nothingToPlay count 1, unknownError count 1, error-toast routing line pinned).
+- Behavior legs added for all six pages: server-failure produces exactly one error-classified toast with the generic copy and no `nothingToPlay` anywhere, offline produces the error toast with the connection copy, and an empty resolution still toasts `nothingToPlay` as info with zero error toasts — none of them navigating to the player.
+
+
+- Library/Search/Playlists/PlaylistDetail pages subscribe to the profile epoch (phlix-ui-pages-040) — an account switch now re-fetches and renders new-profile rows on all four surfaces instead of keeping stale per-user data until remount. LibraryPage cancels the debounced fetch and clears the 60s media query cache before reloading (facets are library-derived and stay); SearchPage re-runs the active query (its supersede-abort first kills the in-flight previous-profile request); PlaylistsPage and PlaylistDetailPage reload behind a generation guard so a superseded response can never write tiles, repopulate the epoch-cleared media-item cache, or clobber the loading/error state. Zero new user-facing strings (PlaylistsPage copy is inline English per its header precedent). Named bounded residual: useMediaStore's in-flight dedupe keys on the query params alone, so a same-key request issued by a previous profile can still be handed to the superseding fetch — the permanent fix is profile-scoping those cache keys via the currently zero-consumer `scopeKey` (useProfileStore.ts:207); out of this step's locks, left as a follow-up.
+
+
+- All 172 remaining `errMessage(...)` call sites across 45 page files (23 non-admin, 22 admin) and 12 raw `e instanceof Error ? e.message :` leaks (photo pages, SeasonPage, MediaDetailPage, WatchHistoryPage, LibraryPage, RecommendationsPage) now route through `wireErrorLine(e, generic, config?.locale)` — registered wire codes localize through the error catalog, and code-less/unregistered `ApiError` server prose is dropped instead of surfacing verbatim; leaf and admin files without a locale handle gain the established `inject<PhlixAppConfig | null>('phlixConfig', null)` idiom.
+- PlaylistDetailPage, MediaDetailPage and LibraryPage toast detail lines carry the classified line (previously raw `errMessage(e)` / `e.message`).
+- PhotoViewPage: the CU-073 self-exemption comment block is deleted — the site is genuinely classified now; the `errMessage(` literal gate over `src/pages/*.vue` (excluding tests) is empty, and the SearchPage docblock was reworded so it no longer recites the banned call shape.
+- No new i18n keys (existing fallback strings reused across the 7 locale catalogs; zero catalog edits), zero wire or contract changes.
+- Tests: 21 stale raw-server-text truth pins flipped to classified expectations in `AcceptInvitePage.test.ts` (×2), `admin/PluginsPage.test.ts` (×6), `admin/TasksPage.test.ts` (×8), `admin/WebhookLogsPage.test.ts` (×5) — house precedent `FederationPage.test.ts` drops-raw-text pins; no pins deleted. Gates: `vitest run src/pages --no-file-parallelism` 2 failed | 2573 passed | 4 skipped pre-edit-identical (the 2 reds pre-existing at pristine `origin/master`: SyncPlayPage ui__webux m25, deadColorTokens S-ui-pages-48); `typecheck` 0, `lint` 0. Shipped dist deferred to the tip-level fold (precedent chain 3fdc7631/922af33/de83fd70/498bf7ae/ecbd1c0c/b2e5cc3b).
+
+
+- 185 old-voice literals across 46 page `.vue` files flipped to the house U+2019 `Couldn't …` voice: `wireErrorLine`/`errorCodeMessage` generics, raw `error.value`/banner literals (AudiobooksPage ×2, BookReaderPage), `result.message ||` fallbacks (DlnaServer start/stop, WebhookLogs re-queue), template-literal toasts (MediaDetail remove, MyServers remove + refresh-note + claim, Integrations update), TasksPage `fail()` op lines ×7, PluginsPage copy/reportOpError lines, UsersPage clipboard, Settings/TranscodingSettings save toasts, RemoteAccess pairing/heartbeat ops incl the :204 docblock prose.
+- 52 in-body EmptyState cards got the one-voice guard (the representative collision fix): the card title is a module const doubling as the `wireErrorLine` generic (period-less, catalog-styled), bound via `:title`, with `:description="VAR && VAR !== CONST ? VAR : undefined"` — the description hides itself when the generic line would echo the title (detail channel = wire text only). Covers the 49 classifier MATCH cards + `admin/LogsPage` content-error (msg-indirect) + `admin/CastDevicesPage` dynamic-title computed (`loadErrorTitle` + per-tab consts) + 2 classifier-blind adds found by the residual reds (`MyServersPage`, `DashboardPage` activity rail).
+- PhotoAlbumsPage (the named collision) now renders ONE voice: title `Couldn't load albums`, fallback line no longer repeats it as a second-voice description; NEW test pins the contract (fallback fires -> EmptyState `.phlix-empty__desc` absent, phrase appears exactly once; wire detail still surfaces).
+- No new i18n keys, zero catalog edits, zero wire or contract changes (page-side literals only; one test-stub shape: `admin/WebhookLogsPage.test.ts` Retry-slot test now rejects a real `Error('logs table locked')` so the description channel survives the guard — the same-file code-less-`ApiError` stubs at :875/:893 intentionally unchanged).
+- Tests: ~40 pins voice-flipped across 22 `.test.ts` (byte-exact U+2019, period policy per channel), description-channel rewrites at ExplorePage/TranscodingSettings/WebhookLogs; no pins deleted. Baseline trio untouched (`copySweepPins`, `deadColorTokens`, `SyncPlayPage` m25 — pre-existing per S-ui-pages-14/71d7b7b9 commit-body note); the five `new TypeError('Failed to fetch')` stubs and `PlayerPage.test.ts:1064` historical comment preserved verbatim.
+- Gates: red-first capture `vitest run src/pages --no-file-parallelism` = 50 failed | 2530 passed | 4 skipped (flipped pins vs old source); final same-argv = 3 failed | 2577 passed | 4 skipped (+2 unhandled) — the 3 reds verbatim-baseline (SyncPlayPage ui__webux m25, deadColorTokens S-ui-pages-48, copySweepPins McpTokensPage), pre-existing at pristine a5d024dc. `typecheck` 0, `lint` 0. Acceptance grep: zero `Failed to |Could not ` left in `src/pages/**/*.vue`.
+- Tradeoffs: guard-site load-line toasts share the card const so they lose the sentence period (52 lines, single-source voice); `admin/SettingsPage` load uses the catalog key `t('settings.loadFailed')` already new-voice — the en title/description near-dup is catalog text, out of page-sweep scope; `admin/TasksPage` poll-failure banner renders the same `JOBS_LOAD_ERROR` const (single source).
+- Shipped dist deferred to the tip-level fold (precedent chain 3fdc7631/922af33/de83fd70/498bf7ae/ecbd1c0c/254c12b2).
+
+
+### Changelog bullet (Unreleased)
+- LibraryScanPage: Scan/Rescan now carry a local per-library in-flight gate (the POST fires exactly once per click; a second click during a pending request is ignored), and after 3 consecutive scan-status poll failures a row labels itself "Status unavailable" while keeping the last-known job timestamp visible, instead of pinning a server truth the poll can no longer verify (phlix-ui-pages-018).
+
+### Landing facts
+- Landed atop origin/master a5d024dc in clean clone /tmp/opencode/phlix-exec-1124/scratch/S-ui-pages-16/ui (node_modules symlinked from shared tree; shared-tree dirt never touched per contested-tree law).
+- src/pages/LibraryScanPage.vue + src/pages/LibraryScanPage.test.ts + dist/ committed together (this step's brief overrides the src-only defer option: `flock build-phlix-ui.lock npm run build` in the clone, `npm run dist:check` semantics honoured).
+- RED-FIRST: two new tests (double-click-fires-once; status-unavailable after N failures preserving last-known timestamp) failed on unfixed page ($S/red1.log, 2 failed | 25 passed); after the fix the full file passes 27/27 serial, and typecheck + lint exit 0.
+
+### Disclosures
+- Whole-dist rotation: origin's committed dist predated several deferred-src lanes (incl. S-ui-pages-39 i18n + S-ui-pages-14 wireErrorLine); building from the clean a5d024dc source therefore regenerates ~1342 dist entries (662 new / 658 deleted / 22 modified incl 12 declaration files). This folds those deferred dist updates in legitimately (source = origin/master, zero foreign WIP); the S176 `dist:check` gate is exactly the mechanism that demands this.
+- Toast/fallback strings byte-kept ('Scan queued.', 'Rescan queued.', 'Failed to trigger scan./rescan.', 'Failed to load libraries.'); wireErrorLine classification from S-ui-pages-14 preserved in the catch arms.
+- isBusy(libraryId) re-signatured: local `triggering` gate disables buttons; once a row is status-unavailable it must NOT lock controls (only the local in-flight gate disables) — pinned by the new freshness test asserting Scan stays enabled while stale.
+- A single failed status poll still degrades silently to last-known/Idle (existing 'no toast, idle badge' law test untouched); the counter is consecutive (reset on any success).
+- i18n: LibraryScanPage is a carved-out zero-t() page (not in handCodedRails named pages nor catalogRouting SCOPED_FILES — verified); new strings ('Status unavailable', 'Last known: ') ride inline English per the standing carve-out, no catalog keys.
+- 'New Token'-style copy-law note n/a. Dist determinism: single build here; next release ritual re-verifies.
+- Existing unknown-status verbatim rendering test ('paused') unchanged in behaviour: default arm returns raw status only when the row is not flagged unavailable.
+
+### Fix register (r1)
+
+- **M1 (major) RETRACTION + CURE:** the Landing-facts claim "`npm run dist:check` semantics honoured" is RETRACTED — it was false: the clone's node_modules was a SYMLINK to the shared tree, so the committed dist embedded the host-absolute comment `../../../../../../home/sites/phlix/phlix-ui/node_modules/@phlix/tokens/...` and CI's dist gate stayed red (519-entry drift, run 47198252557). Cured forward-fix (no amend): genuine `npm ci` in the clone (no symlink; NPM_CONFIG_USERCONFIG=/dev/null for the EALLOWSCRIPTS venue), rebuilt dist atop origin tip a22f7ed2, committed dist now carries ZERO `home/sites` occurrences (grep of HEAD blob = 0), and `npm run dist:check` exits 0 on TWO independent build cycles (deterministic). The tip-base rebuild also folds the sibling S-ui-shell-08 src changes' dist honestly. Forward-fix: 6441215390c9b68ce1d54f81ffa72ef4f6d3fe27 (pushed a22f7ed2..64412153, origin-verified).
+- **m1 (minor) cured:** freshness test gained the 2-vs-3 boundary pin (`toContain('Completed')` after poll failure 2), killing the STATUS_UNAVAILABLE_AFTER=2 permissive-direction mutation.
+- **m2 (minor) cured:** new two-library test holds lib-1's POST pending, asserts lib-2's Scan button stays enabled, its click POSTs /libraries/lib-2/scan, and lib-1's own row stays gated — kills the global-boolean-gate mutation. Suite now 28/28 serial.
+- **I1 (info) accepted, no action:** combined-gate teeth acknowledged (handler early-return + isBusy consultation individually unconvicted in jsdom, both-removed convicts); recorded so future lanes don't misread the handler arm's silence as a hole.
+- **I2 (info) declined-note:** Dependency-audit (3 off-allow-list advisories) and visual (12 goldens) reds are pre-existing repo-wide classes at parent shas — not this lane's; routed to ui audit/visual currency ownership.
+
+
+- MyServersPage: offline/stale-data minimum (phlix-ui-pages-019) — status badges now render "since HH:MM"/"unavailable" instead of looking live after a failed refetch or while offline; a role=status stale note with Retry explains the situation; refetches are gated on `useOnline` (no doomed request while offline) and a reconnect revalidates the list immediately.
+
+
+- All eight music/books list & detail pages (MusicAlbumPage, MusicArtistPage, MusicArtistsPage, MusicTracksPage, MusicLibraryPage, BooksPage, BookDetailPage, AudiobookDetailPage) now classify load failures with `wireErrorLine(e, generic, config?.locale)` instead of bare `catch {}`: a 401 (`auth.required`), an offline/timeout `ApiError` and a plain failure render distinct localized copy and never raw server text, while an empty catalog keeps its own `role="status"` empty state — failed ≠ empty by construction.
+- Retry affordance on every whole-page failed-load arm: existing music retry controls stay wired to the re-classified errors, and BooksPage gains `books-retry` in both its takeover and paging-banner arms — the paging retry re-issues the failed offset (not page one), so a transient page failure cannot strand a truncated list.
+- MusicLibraryPage: a failed album-detail completion (the `tracksTruncated` path that fetches beyond the embedded prefix) no longer fails silently — it keeps the embedded tracks, sets the error banner, and `music-retry` re-runs the completion so the list reaches its full length.
+- AudiobookDetailPage/BookDetailPage hardcoded English error strings are cataloged: new `books` group (loadFailed/invalidId/notFound) in `src/i18n/messages.ts` mirrored across all seven locale bundles; audiobook arm switches to the existing `player.audiobook*` keys.
+- Tests: 10 new cases covering mocked-401 vs empty-catalog render paths (classified copy + retry present, empty state absent) and the paging/truncation signal flows; 4 legacy string pins rotated from measured red (non-`ApiError` failures now render their own message per wireErrors arm 3).
+- Copy-law tripwires re-blessed from measured red: UI-chrome catalog / locale-bundle suite prose 908→911 keys, README 41→42 groups and 908→911 identity.
+
+
+- v-focusable stamping is now opt-in (phlix-ui-pages-011, S-ui-pages-24): with no `spatialNav` host the directive is fully inert (no tabindex, no data-focus attrs, empty registry — web DOM byte-identical); createPhlixApp enables stamping exactly when the host config is present. r1 cure: `unmounted` deletes registry membership unconditionally (stamping-neutral) — a flip-OFF before unmount can no longer leak detached nodes.
+- New optional `PhlixAppConfig.spatialNav` (SpatialNavOptions pass-through): PRESENCE opts the app in — `createPhlixApp` enables `v-focusable` stamping (page-marked regions enter the focus registry; absent ⇒ the directive is fully inert and the DOM is byte-identical to plain web) and the shell (`PhlixApp.vue`) mounts the `useSpatialNav` D-pad engine with these options (`enabled` re-read per key event, default TRUE for a present host; `keymap`, `onEdge`). Native TV/console shells pass `spatialNav: {}` and drive the registry instead of scraping the DOM; a web host omits the field. README config-table row added (phlixAppConfigDocs guard green).
+- Pilot stamping (full body-named set after r1): PhotoAlbumsPage (library picker + album cards, group/order), PhotoAlbumPage (back, slideshow, photo grid), SearchPage (input + submit), MediaDetailPage (error retry/back), BrowsePage (rail-root landmarks: fixed rails orders 0–4, config shelves 10+i, library shelves 20+i, error-retry action; page-level roots only). Remaining pages + the per-card path INSIDE the shared rails (MediaCard/MediaRow/MediaGrid children, MediaDetail/SeriesDetail heroes) = disclosed follow-on; the registry seam is now provably consumable.
+- Tests: 15 new cases across r0+r1 (opt-in gate inert/stamped + flip-OFF unmount-leak pin, wiring registry/focusFirst/order/engine-default-arrows-inert, per-page host-on proofs ×5 + web-off proofs, factory opt-in pin, shell host mount/no-mount); r1 final targeted gate = 10 suites (focusable, spatial-nav, useSpatialNav, useFocusTrap, PhotoAlbumsPage, SearchPage, BrowsePage, createPhlixApp, phlixAppConfigDocs, PhlixApp) 358/358 green with `--no-file-parallelism`; vue-tsc --noEmit rc=0; eslint rc=0 on all five r1-changed files.
+- INFO dispositions (r1): INFO-3 PhlixApp "absent host" case — prose cure shipped (describe header now asserts behavioral inertness, notes the palette hotkey shares document keydown so a listener-absence spy would be unsound; structural absence is guaranteed by the `if (config?.spatialNav)` call site). INFO-4 setter docblock — companion duty stated: flipping OFF stops future stamping but does not un-stamp live elements, so holders wanting a truthful registry should clear it (every new suite's afterEach follows the duty). INFO-5 replay-era sha — never cited; origin authority is the landed carrier chain only. INFO-6 dist — not regenerated per step mandate; release-ritual/closeout row.
+
+
+- PhotoSlideshowPage: prev/next no longer blank their accessible name when disabled (`:title="hasPrev ? 'Previous (←)' : ''"` replaced by a constant `title` tooltip plus `aria-label="Previous photo"`/`"Next photo"` — the name survives `:disabled`, which is exactly when a locked-out SR user needs it); play/pause gains `:aria-label` naming the action (`'Pause slideshow'`/`'Play slideshow'`), and Exit gains `aria-label="Exit slideshow"`. Titles stay as sighted tooltips; the icon Button's attrs fall through to the real `<button>`.
+- BookReaderPage: the toolbar's five icon-only controls gain permanent `aria-label`s beside their titles (`reader.decreaseFont`/`reader.increaseFont`/`reader.lightMode`/`reader.sepiaMode`/`reader.darkMode` — no new catalog keys, no locale rotation), and the light/sepia/dark mode switches mirror the selected theme through `:aria-pressed` (string `'true'`/`'false'` idiom, cf. MiniPlayer/Player favorites) so reader mode is perceivable without the CSS highlight.
+- Tests: 7 new pins (4 slideshow, 3 reader) — non-empty name for every rendered control at rest, name present while natively-disabled at the show ends, play/pause label follows state with the tooltip kept, and exactly-one-pressed theme toggles following light→sepia→dark clicks. Red-first 6/7 at origin (the reader all-buttons pin held pre-fix — anti-regression); 55/55 green after; eslint and `vue-tsc --noEmit` clean.
+
+
+- MusicTracksPage search input now uses the estate focus-ring recipe (shared `ui/Input.vue`: `:focus-visible`, `--accent-ring` border, 3px `--accent-soft` halo, box-shadow in the transition, transition off under `prefers-reduced-motion`) instead of a border-colour-only `:focus` rule that left keyboard focus near-invisible — phlix-ui-pages-043.
+
+
+- PhotoSlideshowPage thumbnail strip now renders a bounded sliding window around the current slide (±30 via `computeStripWindow` in `src/components/virtual-grid.ts`) instead of mounting every photo in the library (server ceiling 10,000 button+img nodes re-diffed on each auto-advance) — phlix-ui-pages-007.
+
+
+### Fixed — PlaylistDetailPage: windowed rendering + visible-range detail fan-out (phlix-ui-pages-008)
+
+- `PlaylistDetailPage.vue` no longer mounts one card per playlist row nor fires
+  one `GET /api/v1/media/{id}` per uncached row across the whole collection:
+  the grid renders through a top-anchored reveal window derived from the shared
+  `computeWindow` helper (12 columns × 250 px rows + 2 overscan rows), so a
+  1,000-row playlist mounts 84 cards on first paint instead of 1,000, and the
+  detail enrichment pass (bounded concurrency 6, generation-guarded) fetches
+  only rows inside the window. Scrolling (and resize) grows the window and
+  hydrates the newly revealed band; the claim-before-await watermark means a
+  row is fetched at most once per load even when grow ticks overlap the in-flight
+  load pass, and scrolling back never re-fires the fan-out. Removals and undos
+  below the frontier retract/re-mirror the watermark so the window refills with
+  exactly one replacement GET, preserving progressive hydration (raw tiles paint
+  instantly for revealed rows; a failed detail fetch still leaves the raw tile
+  with its remove affordance). No new i18n keys; supersede law (S-ui-pages-01)
+  and tile typing/adapter (S-ui-pages-32) unchanged.
+- New pins in `PlaylistDetailPage.test.ts` (4): 1,000 rows → exactly 84 mounted
+  cards and 84 media GETs for the visible range; raw paint observable while all
+  detail answers are parked; deep scroll grows to 324 cards with 324 unique GETs
+  (no re-fetch above the frontier, scroll-up is a no-op); a mid-window removal
+  refills with exactly one fetch of the previously unclaimed row.
+
+
+- PhotoSlideshowPage: the auto-advance interval is torn down while the tab is hidden (no more full-size photo downloads in background tabs) and re-armed on return; the signed-URL refetch latch re-arms per fresh slide (and per tab return), so consecutive expiries each get their own silent position-keeping refetch instead of every later auto-slide landing on the error placeholder until a keypress [S-ui-pages-36]
+
+
+- Slideshow advances no longer flash cold: every settled slide hands its successor's URL to a detached `Image` (ring of one, wrapping tail→head, silent on hidden tabs to keep the background-tab posture), and the main image is now a persistent element that swaps `src` and replays its fade on `load` instead of remounting a fresh node per slide — the advance paints from cache with no white gap [phlix-ui-pages-045]
+
+
+- PhotoSlideshowPage: the caption pill scales `--text-sm` → `--text-lg` and now wraps into two clamped lines (`-webkit-line-clamp: 2` + standard `line-clamp: 2`, `overflow: hidden`) instead of the ellipsized single `nowrap` line that was unreadable at viewing distance — long captions lose the third line, not the story.
+- The controls bar's bottom clearance becomes `calc(var(--space-4) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))` (the repo's binding safe-area belt form, written as one padding shorthand so no minifier can collapse a duplicate pair) — the strip is no longer flush against TV overscan or laptop notches.
+- Thumbnails gain a true floor under the existing TV-posture seam: `[data-tv] .thumbnail { min-width: 88px; min-height: 66px }` — `min-*` beats the 60×45 basis (and `flex-shrink: 0` keeps it) giving remote pointers ≥88×66 hit boxes; pointer hosts keep the compact strip byte-identical. Gated on the S-24-era `[data-tv]` attribute owned by `usePreferencesStore` (the acceptance seam existed, so the plain-CSS fallback branch was not taken); the override is repo-first component-local `[data-tv]` — the AppLayout flush rule rides a different, non-scoped flag, and TV sizing conventionally lives in tv.css (Slider var-read pattern), while the no-local-`[data-tv]` prohibition is ring-only (r1 review; forward-fixed in 069e753bc).
+- Tests: none added (style-only change — the acceptance parenthetical's explicit allowance; the test file sits outside this step's locks). Red-first region pins over the source SFC 5/5 FAIL at 254c12b2 → 6/6 PASS at b2e5cc3b2 (incl. a no-bare-`env()` guard). Gates: `typecheck` 0, `lint` 0, `vitest src/pages/PhotoSlideshowPage.test.ts` 42/42 serial. Shipped dist deferred to the tip-level fold (precedent chain 3fdc7631/922af33/de83fd70/498bf7ae/ecbd1c0c).
+
+
+### Unreleased — Added / Fixed
+
+- **i18n (phlix-ui-pages-021, S-ui-pages-39): SearchPage and the MCP-token manager are now catalog-bound, and a named-pages tripwire keeps them that way.** All remaining inline English on `/app/search` and `/app/mcp-tokens` routes through the seven catalogs: 9 new `search.*` keys (title, inputPlaceholder, submit, searching, failedTitle, emptyTitle, emptyDescription, noResultsTitle, noResultsDescription) and 36 new `mcpTokens.*` keys (subtitle, newToken, loadErrorTitle/loadFailedToast, emptyTitle/emptyDescription, statusRevoked/statusExpired/statusActive, noScopes, created/expires, neverUsed, revoke, newTitle, nameLabel/namePlaceholder, scopesLegend/scopesHint/scopesWarn/scopeRequiredToast, createButton/createFailedToast, copied/copyFailed, revealTitle/revealWarn/copy, scopesOf/scopesNone, ackSaved, done, revokeConfirmTitle/revokeConfirmBody/revokeToken, unnamed), with `sessions.lastUsed`, `browse.removeConfirm`, `itemActions.remove`, `common.retry`, `confirm.cancel` and the `library.*` toast keys reused instead of duplicated. The detail/explore/search watched-state, metadata and poster toasts now share the one `library.markedWatched`/`markedUnwatched`/`metadataUpdated`/`posterUpdated` family; SearchPage's remove-failure toast adopts the BrowsePage `library.itemRemoveFailed` + `wireErrorLine(e, t('library.unknownError'))` shape. `src/i18n/handCodedRails.test.ts` gains the growth gate: any new quoted multi-word English literal (or static `<h1>`) in SearchPage.vue/McpTokensPage.vue fails the suite unless allow-listed with a written reason (one entry today: the `MCP tokens` h1 pinned verbatim by pageTitles m9), plus positive call-site pins and copy-anchor byte pins so a re-inline or silent re-word reddens CI. The messages.ts header's stale carve-out sentence is replaced with the actual boundary decision. Catalog size prose rotated 911 → 956 keys in `src/i18n/errors.ts`, `src/i18n/errors.test.ts` and `README.md`.
+
+### Disclosures
+
+- Test-pinned rendered bytes kept: `New Token` (Title Case preserved — copy-law deviation shipped pre-sweep, 9 test pins; candidate re-word `New token` deferred, not silently moved), `No MCP tokens`, `Couldn’t load MCP tokens`, `Never used`, `Search your library`, `Search failed`, `Select at least one scope.`, `Revoke this token?`, `Token copied to clipboard.`.
+- Re-voiced per the banned-`Failed to`-voice law (fallback arms only; no test asserted them): `Failed to load MCP tokens.` → `Couldn’t load MCP tokens.`, `Failed to create MCP token.` → `Couldn’t create the MCP token.`, `Failed to remove “{name}”.` → existing `library.itemRemoveFailed` `Couldn’t remove “{name}”.`.
+- One intentional render change: the no-results EmptyState heading now uses typographic `“{query}”` quotes instead of `&quot;`-escaped straight quotes (copy-law rule 2; test pins the `No results for` prefix only).
+- Kept raw by design (named in the gate's header comment): the PageHint slot paragraph and the reveal dialog's `<code>`-carrying sentence (markup-class copy, house precedent InviteLinks/Federation — follow-on row: needs a rich-text seam decision, not this step), the `MCP tokens` static h1 (pageTitles m9 verbatim pin), server-supplied scope vocabulary labels, route/section machine tokens, `statusTone` strings, and the `searching` Spinner `label` machine id.
+- Consumer cascade note (tizen/windows): their locale-pin tripwires rotate to the 956-key catalog in their own waves; not cross-repo duties here.
+- Dist deferral: `dist/` bundles not rebuilt in this commit — src-only i18n page work per precedents 254c12b2 / 498bf7ae / ecbd1c0c; rebuild rides the next release ritual.
+- Gate-run artifact disclosure: with the shared worktree dirty from the concurrent S-ui-pages-08 lane, `catalogRouting.test.ts` nothingToPlay call-site minimums (Browse/WatchHistory/Library/Explore/Recommendations) and one `ExplorePage.test.ts` onPlay pin read the foreign half-finished tree and redden; HEAD-blob counts prove 2 call-sites each, the lane's committed ExplorePage blob (HEAD + only this step's two toast lines) keeps 2, and none of those foreign blobs are in this commit. Authoritative clean-tree evidence: the replay-clone gate run.
+- i18n-law trail: keys literal at every t() site; all 45 keys added to all six locale bundles in the same commit (flatten parity + English-leakage walk green, de `Bezeichnung`/`Berechtigungen`, fr `Périmètres`, it `Ambiti` authored to avoid EN byte-identity); no straight quotes in any value (typography walk green); new title-bound values period-free; no pipe-plural values added; de bundles Du-register (deRegister walk green).
+- Landing note (rebase atop S-ui-pages-14's classification commit 71d7b7b98): the load/create
+  fallbacks landed as `wireErrorLine(e, t('mcpTokens.loadFailedToast'/'createFailedToast'),
+  config?.locale)` — merging that lane's wireErrorLine classification with this step's catalog
+  keys, both intents kept. Final sha 2828efd7b47e0f121f0bff7ffd0974d222bdcd9f.
+
+
+- PhotoAlbums month/year group headers now format in the configured app locale — the `toLocaleDateString('en-US', …)` hardcode is replaced by the `phlixConfig.locale` (BCP-47-normalized; raw `pt_BR` is an invalid Intl tag and throws) with the host-Intl default when unset, matching the DeviceSessionsPage/SeriesSeasons/WatchHistoryPage date idiom — and the 'Undated' group label became catalog text: new `photos.undated` key shipped in all seven bundles (en 'Undated', de 'Undatiert', es 'Sin fecha', fr 'Sans date', it 'Senza data', pt_BR 'Sem data', ja '日付なし'), so consumer tizen/windows locale-bundle equality pins rotate on the next tag re-vendor; the W-min187/188 census tripwires rotated from measured red in the same commit (970→971-key claims in errors.ts/errors.test.ts/README, README 'same 42 groups'→'same 43 groups'); dist/ NOT lane-rebuilt — src-only posture, bundle re-vendor rides the release-tag wave per the 3fdc7631 deferral (phlix-ui-pages-009) [S-ui-pages-40]
+NOTE (cosmetic): commit f7a0b2a5d body rendered literal backslash-x27 sequences where quotes/arrows were intended (shell quoting miss, \x27 escapes not expanded); subject, code, census rotations and diff content verified intact and green — no behavioral effect; disclosed here per honesty-law, not rewritten (no force-push/amend on shared history).
+
+
+- Music plural selection now follows the house {count,total} split (cf. library.titlesCount): the five music pages (MusicAlbumPage/MusicArtistPage/MusicArtistsPage/MusicLibraryPage/MusicTracksPage) and MusicAlbumCard/MusicArtistCard pass the RAW numeric count into `music.artistsTotal`/`albumsTotal`/`tracksTotal`/`tracksOnPage` plus a separately formatted `total: n.toLocaleString()`, and the four keys' display placeholders rotated `{count}`→`{total}` in all seven catalogs (en messages.ts + de/es/fr/it/ja/pt_BR) — fixing phlix-ui-pages-028: the old shape fed `toLocaleString()` STRINGS as the plural selector, and `selectPlural`'s `Number('1.000')`→1 coercion rendered the SINGULAR form on dot-grouping hosts (de 1000 albums read '1.000 Album'); a de-catalog pin in messages.test.ts proves {count:1000,total:'1.000'} → '1.000 Alben' and documents the retired broken shape; the four consumer-override test templates rotated to {total} to pin the new contract; displayed wording is unchanged when the call sites are correct — only the placeholder token moved, so consumer tizen/windows locale-bundle equality pins rotate on the next tag re-vendor (report row); `music.albumCount`/`trackCount` (zero live call sites, pinned elsewhere) deliberately untouched; dist/ NOT lane-rebuilt — src-only posture, bundle re-vendor rides the release-tag wave per the 3fdc7631 deferral [S-ui-pages-41]
+
+
+- SearchPage no-results title: render-side pin for the typographic quote pair (phlix-ui-pages-052). The catalog-key route itself (`search.noResultsTitle` = 'No results for “{query}”' across the seven bundles, template wired through `t()`) landed with prerequisite S-ui-pages-39 at 2828efd7b; this step closes the acceptance gap by replacing the loose `toContain('No results for')` assertion in SearchPage.test.ts with an exact curly-quote render pin — a straight-`"` regression now reddens the render path, not just the catalog data pin in handCodedRails.test.ts. Test-only change: no new catalog keys, no value changes, so no consumer locale-pin rotation is attributed to this step; dist untouched (tests are not bundled).
+
+
+- copy: sentence-case sweep across non-h1 page surfaces (pages-027) — headings, labels, buttons, options and the `mcpTokens.newToken` catalog value now follow the copy law ('Photo albums', 'File info', 'Max uses', 'Add passkey', 'TLS status', 'TV series', …), keeping initialisms (MCP/TLS/TV/IP) and brands intact; the `pageTitles` gate is widened from a bare-h1 regex to a template-aware scanner (child markup stripped, v-if/v-else branches judged separately, `{{ slot }}` lead words case-neutral) covering h1/h2/h3/label/button/Button/option on every static page. Dynamic strings stay catalog-pinned; dist not rebuilt in this lane (src-only deferral precedent: 3fdc7631/922af33/de83fd70/ecbd1c0c/498bf7ae/254c12b2).
+
+
+- WatchHistoryPage runtime label is now localized and spaced, and the RequestsPage shown-count summary groups thousands (phlix-ui-pages-056). The history meta line rendered bare `{{ runtime }}m`; it routes through a new catalog key `history.minutesWatched` = '{minutes} min | {minutes} min' in all seven bundles — the identical-branch pipe is the plural-invariant-unit idiom (cf. de artistsTotal, S-ui-pages-41) driven by `count` at the call site, the one-category ja bundle keeps its single '{minutes}分' segment per the locales.test.ts plural-segment law, and the es/fr/it/pt_BR values coincide byte-for-byte with English (the minute abbreviation is 'min' in all four) so they joined the reasoned UNTRANSLATED_OK allow-list; `media.runtimeMinutes` (bare '{minutes}m' on detail chrome) deliberately untouched. RequestsPage's filters-active 'N of M shown' row interpolates both counts through `toLocaleString()` with the implicit locale (house number idiom, cf. search.showingOf's pre-formatted call sites) — 1001 renders '1,001'. Tests: four new WatchHistoryPage pins (spaced '120 min', one-category '1 min', null-runtime omission, DE_MESSAGES bundle pin '120 Min.') and a host-locale-safe RequestsPage grouping pin built from the same toLocaleString call with a non-vacuity assert; catalogRouting ROUTING_PINS gained ['history.minutesWatched', 1]; the prose catalog-size tripwire rotated 971→972 in errors.ts/errors.test.ts/README.md (measured). New key in every locale bundle ⇒ consumer tizen/windows locale-bundle equality pins rotate on the next tag re-vendor (report row); dist/ NOT lane-rebuilt — src-only posture per the 3fdc7631 deferral [S-ui-pages-44]
+
+
+- fix(pages): retire developer jargon on user surfaces (phlix-ui-pages-058) — the book,
+  audiobook and reader missing-selection guards, the photo-album no-library state and the
+  server-detail info labels now speak user prose. `books.invalidId` -> `books.missingBookId`
+  and `player.audiobookInvalidId` -> `player.missingAudiobookId` ("No book was selected.
+  Choose one from your library." / audiobook twin), English catalog + all six locale bundles;
+  BookReaderPage's raw English guard now routes through the catalog. Landed 09a1dc0f0.
+
+### Report rows (not silently shipped)
+
+- Judgment call DISCLOSED: ServerDetailPage labels "Hostname candidates" -> "Hostname
+  options" and "Worker node" -> "Hub node". The value under the new label is
+  relay_session.worker_node — the hub-side node serving the relay; "Hub node" names what
+  users see, "options" replaces the internal "candidates" vocabulary. Admin RemoteAccessPage
+  deliberately KEEPS "Hostname candidates" (operator surface; its own test pins the label —
+  untouched).
+- Key-rename collateral: src/pages/AudiobookPlayerPage.vue consumed
+  t('player.audiobookInvalidId'); the call site was renamed with the key (compile
+  consequence, not scope creep).
+- Catalog count disk truth: 7 catalogs (DEFAULT_MESSAGES + de/es/fr/it/ja/pt_BR), not 16 —
+  the brief's "16 locale bundles" figure is stale for phlix-ui; every bundle updated,
+  key-set identity + register (de du-form, es tú, fr vous, it informal, ja です/ます, pt_BR)
+  verified against the existing missingMediaId/missingSeasonId precedents.
+- Consumer pin rotation owed: tizen/windows vendored-catalog hash pins (locale trees +
+  MessageKey-era pins) will diverge from these bytes at their next re-pin wave — rotation
+  belongs to the pin-bump steps, noted here so it is never silent.
+- Photo-album + server-detail pages remain hard-coded English rails (not catalog-wired);
+  prose swaps match each page's neighbor style. Catalog migration of these pages stays
+  outside this step.
+- dist deferral (3fdc7631 pattern): src-only change; this step does not demand bundle truth,
+  so dist/ regenerates at the next release cut.
+- Gates at push (fresh clone at c111b685, npm ci, vitest --no-file-parallelism, stdin
+  /dev/null): targeted 8 files 169/169 green (5 step-named page tests + messages.test.ts +
+  locales.test.ts + AudiobookPlayerPage regression); npm run typecheck rc 0; npm run lint
+  rc 0. Acceptance greps over src/: 'Invalid book ID', 'Invalid audiobook ID', 'library
+  context' — zero hits; old key names — zero hits.
+- Venue: shared tree /home/sites/phlix/phlix-ui was contested (foreign WIP); executed in a
+  fresh clone per brief and pushed fast-forward c111b685c..09a1dc0f0 under
+  locks/git-phlix-ui.lock. No replay needed.
+
+
+- BookReaderPage progress writes are no longer fire-and-forget: a failed save is kept and retried on the next page turn (latest position wins), a quiet "Position not saved" status marks the last-attempt failure, and pending writes flush save-then-clear on profile switch (epoch) and book change through a client stamped with the profile scope captured when the edit was made (phlix-ui-pages-020) [S-ui-pages-55]
+
+
+### Unreleased — Trickplay wire law honoured: timeline leg, sprite parts, cache and signal honesty, keyboard preview 2026-11-28 (S-ui-player-01)
+
+### Fixed
+
+- `useTrickplay` now speaks the real server wire: it parses `GET /api/v1/media/{id}/trickplay` as the `{ sprite_url, timeline_url, trickplay_bif_url? }` payload `MediaItemController::getTrickplay` actually answers (the old client-side type declared a fictional inline `timeline: [{seconds, frame}]` array that never existed on the wire, so `thumbnailAt` always returned null and the whole sprite preview pipeline was dead) and fetches the second leg from the `timeline_url` resource — the ordered JSON array of `{ time, x, y, generation }` cells written by `FfmpegRunner::writeTrickplayTimeline` with midpoint `time` labels — parsed defensively at the boundary as `unknown` (the `ApiClient` declaration in `src/api/client.ts` predates this research and stays fictional); `thumbnailAt()` returns sprite-sheet position parts `{ url, x, y }` (percent background positions across the documented 6-column server grid `TRICKPLAY_SPRITE_COLUMNS`, nearest-entry binary search with both ends clamped and no between-cell interpolation) instead of the old full CSS shorthand string that `Scrubber` re-wrapped inside `url()` to produce invalid CSS, and the fictional 10-column client grid retires to mirror the six the server bakes (finding phlix-ui-player-001). The per-media cache now honours NEGATIVE results — the old guard fell through on a cached `null`, so every hover re-hammered a known-missing resource — while aborted fetches stay uncached (cancellation is not absence, audit #11), and caller- and component-level signals merge for real via `AbortSignal.any` (the old `signal ?? opts.signal` silently dropped the component signal whenever a caller passed one, so unmount could never cancel caller-initiated fetches) with either source able to cancel the in-flight request, single sources passing through verbatim (finding phlix-ui-player-052). `Scrubber` composes the parts into valid CSS (`background-position: x% y%` over a `TRICKPLAY_SPRITE_COLUMNS * 100`% wide sheet, the legacy plain-string host path keeping its cover-scaled behaviour and the same quote-escape law), and keyboard seeks now arm the same transient preview bubble as pointer scrubbing — re-arming per key, auto-hiding after 1600ms, cleared by pointer takeover and unmount — so arrow/Home/End navigation is no longer blind (finding phlix-ui-player-056).
+
+Disclosure (S-ui-player-01 r1 review, Issue 2): the landing commit bd679ce9 also carried 25 regenerated `dist/**` files committed in-lane (outside the step's queue locks; reviewer forensics found the bundles lock-consistent with the landing and not foreign-contaminated — no revert/rebuild per the verdict; recorded here for the F-ui fold / owner row).
+
+
+- Resilient hub-relay bootstrap and lifecycle (S-ui-shell-01, findings phlix-ui-shell-001/010/017): a malformed `hubBaseUrl` (no scheme, e.g. `hub.example.com`) no longer aborts `createPhlixApp` — `openHubRelayConnection` validates the base up front, warns naming the offending value and skips the relay (no dial, no status, live sessions never poisoned), while `buildHubRelayUrl` keeps throwing its typed `HubRelayConfigError` for direct callers (once-034 law intact). An explicit `closeHubRelayConnection()` now fires the host's `onStatusChange('closed')` (the old order nulled the config before `setStatus`, so the terminal state was never observed); a throw inside a reconnect-timer leg demotes to `closed` with the ladder stopped instead of escaping the timer with status stuck at `reconnecting`; and a caller-initiated re-open on the fresh-connect path restarts the attempt budget, so after the capped 401 ladder gives up a new token genuinely starts a new relay session (`hubRelay.test.ts` law pin). `createPhlixApp` wires it: the boot open runs under a belt that degrades to a warning, a token-seam watcher closes the relay when the session goes null (logout via `phlix:auth-expired`) and re-arms a fresh session when a token appears while the socket is down (a live socket is adopted, never re-dialled — audit #9 law), and `app.unmount()` stops the watcher and closes the relay so no socket or ladder outlives the app. Builds on 17f5de17 (per-leg 401 deadlines) and 01378c60 without regressing them. Zero new i18n keys — every diagnostic is `console.warn`; no `dist/**` rebuild in this lane.
+
+
+- S-ui-shell-03 forward-erratum (2026-12-02): the mutation figure in fix commit 1112eed4's body overcounts the media side — the faithful raw-English revert of useMediaStore reddens 3 named pins (the runtime media.loadFailed catalog-copy pin plus both media source pins, t('media.loadFailed') and t('media.titlesLoadFailed')), not 4; the pre-existing toast test cannot redden under that revert because the pre-localization payload string is byte-identical to DEFAULT_MESSAGES.media.titlesLoadFailed. The toast payload pin guards payload value-drift; the titlesLoadFailed SOURCE pin is what guards the byte-identical raw re-inline. Revert conviction stands unchanged; no test weakened or rotated.
+
+
+- Cookie-custody boot now hydrates: `useAuthStore.init()` asks the CP-014 boot
+  probe once when no bearer witness exists (`GET /api/v1/auth/me` with the
+  cookie credentials); a `'session'` verdict lands the boolean witness and the
+  user hydrates exactly like the bearer path, `'none'` settles logged-out, and
+  `'unreachable'` stays not-a-verdict (M4) so the next protected navigation
+  retries. Bearer boots — every shipped consumer — keep their zero-added-
+  network law: the probe short-circuits before any round trip. Completes the
+  documented-but-uncalled hydration seam (phlix-ui-shell-004, WIRE arm; the
+  shell-040 ladder guard now receives its evidence at boot).
+- The cookie probe memo and its conclusive-`'none'` evidence set are now
+  BOUNDED at 16 targets with oldest-insertion eviction: a client roaming bases
+  no longer pins a settled promise per visited origin for the module's life.
+  Estate hosts probe one origin; churn past the ceiling re-asks, never fans
+  out (single-flight law intact below the bound).
+
+
+### Fixed (stores)
+
+- phlix-ui-shell-005 (S-ui-shell-06): switching the current server now
+  invalidates the cached state that used to survive the switch. `useServerStore`
+  gains an `epoch` counter bumped directly by `setCurrent`/`clear` (the estate's
+  S82 scope-change idiom, with no null-exemption: on the hub a null -> id change
+  genuinely re-points the media base from own-API to the server proxy).
+  `useMediaStore` keys its page cache and facets cache by the server id, drops
+  in-flight results whose scope changed mid-flight, and wipes the displayed
+  grid, facets, counters and random-access generation on a switch; server A's
+  first page under server B can no longer be served from A's rows. The shared
+  media-item cache (`useMediaItemCache`) composes its keys with the current
+  server scope the same way. `useLibrariesStore` and `useThemesStore` gain a
+  `reset()` seam and reset automatically on the epoch: their loaded latches no
+  longer pin server A's library/theme listing under server B, and a catalogue
+  that resolves after a switch is dropped by a supersession token instead of
+  re-latching stale state. Trigger sites (pages) are untouched — every fix is
+  store-side.
+
+
+- The shell's library-list watch no longer keys on the boolean `auth.isLoggedIn && needsLibraries` with a boot-frozen `config.apiBase` load argument: on a hub server switch the boolean stays true, so the nav kept rendering the OLD server's libraries and a failed load never retried through the shared base. The watch now resolves through `useMediaApiBase()` — the same reactive effective-media-base input the media layer and the library-consuming pages key through — and its source is `(isLoggedIn && needsLibraries) ? mediaBase : null`, so a base change (server switch → new relay-proxy base) re-fires `libraries.load()` against the newly selected server. `null` marks "not ready" because the empty string is a legitimate same-origin base.
+- Re-entry refetch rides the S-ui-shell-06 seam: the store's epoch watcher clears the loaded latch in the same flush (the libraries store is instantiated above the watch, so reset() runs before the watch callback re-enters load()); the store's `reset()` docblock now records this consumer.
+- Tests (red-first, both convicted the old code): initial load follows the provided reactive media base rather than the boot-frozen `config.apiBase`; a simulated mid-session server switch while logged in refetches through the new server's proxy base and the nav re-renders the new server's libraries. `mountApp` gains an optional extra-provides argument (existing callers unchanged). Gates: `vitest run src/app/PhlixApp.test.ts --no-file-parallelism` 45/45, `src/stores/useLibrariesStore.test.ts` 14/14, `vue-tsc --noEmit` 0, `eslint .` 0. No new i18n keys, zero wire or contract changes. Shipped dist deferred to the tip-level fold (precedent chain 3fdc7631/922af33/de83fd70/ecbd1c0c/498bf7ae/254c12b2, mirroring S-ui-shell-06).
+
+
+### Fixed (shell)
+
+- phlix-ui-shell-015 (S-ui-shell-08): the stores now carry an account epoch
+  that dies with its account. `useAuthStore` exposes `accountEpoch` (watch it,
+  never write it) and a public `resetAllForAccount()`, bumped synchronously at
+  every account transition: the hard logout (inside the CP-016 sync-flip
+  block), a conclusively invalid boot token (`fetchUser`'s ApiError arm), the
+  `phlix:auth-expired` event, and every successful login/signup — including
+  in-place re-login with no preceding logout, the exact SPA path (auth-expired
+  re-auth, hub re-session) the old `window.location` teardown masked. On a
+  bump, `useMediaStore` wipes the grid and both caches (unlike a server
+  switch, which keeps scoped entries: media cache keys carry no account
+  scope, so a new account on a plain server would have read the previous
+  one's rows under byte-identical keys), refuses dedupe onto the dead
+  account's in-flight calls, and rejects late responses from applying or
+  repopulating. `useUserItemDataStore` drops its optimistic entries, the
+  recorded server truth, and the module-level detail cache whose profile
+  watcher structurally misses logout and same-account re-login. The
+  media-item cache seam (`clearMediaItemCache` et al.) is now publicly
+  exported. Twelve race tests pin the transitions (auth/media/user-item
+  store suites): B's first post-login read of A's exact query returns zero of
+  A's cached media, facets, or favorite/watched state without a reload.
+
+
+- Media store: retired the exported-but-never-called `loadFacets`/`serverFacets` seam (finding phlix-ui-shell-028). The server's `GET /api/v1/media/facets` endpoint remains available; the store no longer advertises a facets path it never invokes. `availableGenres` is now plainly documented (and pinned by tests) as derived from the loaded items, sorted unique. The store's server-scope/account-epoch watchers drop only the grid and the media cache accordingly, and the app route-gate inventory for the media store is a single `GET /api/v1/media` url.
+
+
+- 401-refresh ladder per-leg discipline (S-ui-shell-13, findings phlix-ui-shell-034/035/040):
+  every leg of the `request()` ladder (initial fetch, refresh round-trip, post-refresh
+  retry) now carries its OWN `timeoutMs` deadline and AbortController — a slow refresh no
+  longer eats the retry leg's budget, and a fast endpoint never surfaces a TimeoutError on
+  the caller's behalf (the retry-failure shape is the endpoint's own answer).
+  EVENT CONTRACT NOTE for hosts: `phlix:auth-expired` now fires ONLY when a session
+  artifact existed AND the refresh was determinatively rejected — a transient refresh
+  failure (HTTP 429/5xx: hub outage, rate limit) KEEPS the session (no clear, no event;
+  "unreachable is not a verdict"), and an anonymous 401 (bearer store with no tokens, or
+  a conclusive cookie `probeCookieSession() === 'none'` verdict) throws the original
+  ApiError without firing the event and without attempting the refresh POST. Direct
+  `ApiClient.refreshToken()` semantics are unchanged (M-UI-26 determinative-clear law
+  intact); the guards live at the `request()` call site. The upload/delete
+  `fetchWithRefreshRetry` arms keep their deliberate single whole-arm deadline
+  (S-ui-shell-12 law, outside this step's scope).
+
+
+- TV mode now activates spatial navigation in the library itself: `createPhlixApp` synthesizes the
+  `spatialNav` host configuration whenever boot resolves TV mode (the `data-tv` attribute stamped by the
+  early-theme pass, stored preference first, `defaultTv` seed otherwise), so hosted SPAs and TV clients
+  get a working D-pad engine with no host-side mounter and v-focusable regions start stamping. An explicit
+  `spatialNav` field stays host-owned — `{ enabled: false }` still opts out — and non-TV web boot is
+  byte-identical to before.
+- Elements marked `v-focusable` are now tabbable (`tabindex="0"` instead of the old `-1`): the tab walk and
+  the spatial walk agree on what is focusable. A host-set `tabindex` is still never clobbered.
+- Browser-back on TV now returns focus to the tile the viewer stood on: the factory captures a focus token
+  (nearest stable `#id`, else an nth-of-type CSS path) when leaving a route and re-focuses it inside the
+  router's `scrollBehavior` when the platform restores the saved scroll position on a pop, instead of
+  dropping focus on `<body>` where arrow keys scrolled the window instead of moving between tiles.
+
+
+- TV mode now scales its TYPE with its controls: `[data-tv]` carries `--tv-type-scale: 1.3` — derived from
+  the density ratio the TV block already sets (`--control-h` 3.25rem over the comfortable 2.5rem) — and every
+  `--text-*` token in TV mode is `calc(<package literal> * var(--tv-type-scale))`, mirroring the @phlix/tokens
+  typography ramp so UI body renders ~19.5px at couch distance instead of ~15px beside a 52px button. The
+  clamp()d display steps scale homogeneously (min/value/max all multiply by the same k), and the `--leading-*`
+  ratios stay untouched on purpose — they already scale with font-size, and a second factor would stack.
+  Pins parse the installed package literals and RECOMPUTE the ratio (src/tokens/reduced-motion.test.ts), so a
+  hand-forked TV value or a package ramp drift reddens instead of silently diverging.
+- The 10-foot focus ring no longer glows around the whole page: the bare `[data-tv] :focus` arm rang whatever
+  the browser deemed focusable (Firefox makes the scrollable `<main id="main">` region focusable), so one
+  focus beat drew the 5px ring frame around the entire viewport. The arm list now enumerates the interactive
+  set — `a`, `button`, `input`, `select`, `textarea`, opt-in `[tabindex]:not([tabindex="-1"])` holders, the
+  `v-focusable` `[data-focusable]` arm and the Menu active-row class arm — sharing one unchanged declaration
+  block; programmatic-only `tabindex="-1"` holders stay dark by design.
+
+---
+LANE NOTES (S-ui-shell-22, 2026-12-05; NOT for CHANGELOG fold):
+- Commits: erratum b4194301d (rotate two PRE-EXISTING-RED @phlix/tokens v0.2.3 kill-switch pins — red measured
+  on the unmodified clone tip 274ad50a8, 3 failed/55 passed; v0.2.3 element-scoped the selector, pins now track
+  shipped text + negative anti-re-widening pin) atop 961d536e2; feature 7b89e2014 (tv.css + reduced-motion.test.ts)
+  = origin tip. Replayed from scratch-clone pair 274ad50a8..{b1693a250,41dc8e4a2} after a clean zero-overlap
+  tip-move (961d536e2 touched SyncPlayPage.test.ts only).
+- Gates: vitest src/tokens 64/64 green (58 baseline + ring rotation net +1 + 5 type-ramp its); adjacent
+  AppLayout/Menu suites green; Slider/AppLayout each retain ONE pre-existing stale-committed-dist S232 build-arm
+  red (committed dist/style.css lacks the [data-tv] token block AND the :root --safe-area-* declaration block;
+  proven on unmodified tip via committed-bytes probes) — named-not-chased, belongs to the release-ritual dist
+  rebuild, NOT to any src lane. vue-tsc --noEmit rc=0; npm run lint rc=0.
+- Mutation proofs: M1 bare `:focus` arm restored -> exactly scoping + semantic reds (2); M2 hand-forked
+  `--text-base` -> exactly derivation red (1); M3 scale 1.3->1.31 -> exactly ratio-identity red (1); all
+  restores md5-verified byte-identical.
+- Zero visual goldens moved (no data-tv surface in e2e visual/a11y specs). dist untouched (release-ritual
+  closeout row). contrast.test.ts + AppLayout.test.ts verified untouched (no tv.css touchpoint in scope).
+
+
+- **Long-tail page barrel exports are now lazy factories (S-ui-shell-24, phlix-ui-shell-008).**
+  All 28 consumer page exports from `@phlix/ui` (`LibraryScanPage`, `MyServersPage`, `ServerDetailPage`,
+  the federation/shares/requests/invite family, `SecuritySettingsPage`, `DeviceSessionsPage`, `SearchPage`
+  (already S324), the `Music*`, book, audiobook and photo families) are now `defineAsyncComponent`
+  factories instead of static default re-exports. Named import sites are unchanged and each wrapper is a
+  valid `extraRoutes` route component, but a host importing ANY name from the barrel no longer eagerly
+  parses the whole page graph; each page loads as its own chunk on first render. The
+  `@phlix/ui/pages` subpath arm was declined (second static bundle = duplicate store/ApiClient module
+  identities, the S-ui-player-34 dual-entry caveat; owner-gated). Pinned by `src/index.test.ts`
+  (wrapper shape + all 28 loaders resolve to distinct page SFCs + source census: zero static
+  `from './pages/…'` forms, 31 `defineAsyncComponent(` calls). Type-level surface: barrel value types
+  are Vue async-component wrappers, not concrete SFC types. Committed `dist/` rehash follows: page
+  modules leave the eager entry graph; consumer pin-wave must disclose tarball/dist byte moves.
+
+
+Landed: 7d7d0c86 (pushed to origin/master, parent 0d4b3a25) on 2026-12-02.
+
+### Perf / i18n — locale catalogs leave the entry graph (loader seam)
+
+- **Locale bundles are now async-loaded (phlix-ui-shell-009, S-ui-shell-25).**
+  `src/i18n/locales/index.ts` no longer statically imports the six catalogs.
+  The registry is `LOCALE_LOADERS: Record<PhlixLocaleCode, LocaleLoader>` —
+  each entry a dynamic `import()` that Vite cuts into its own chunk — with
+  `loadLocaleMessages(code)` memoising one promise per tag (repeat loads
+  share the same bundle object; a failed chunk load evicts its entry so the
+  tag stays retryable) and `isPhlixLocaleCode(tag)` / `LOCALE_CODES` as the
+  runtime seam. Unknown tags throw `RangeError` synchronously.
+- **BREAKING (sanctioned):** the root barrel no longer exports
+  `ES_MESSAGES` / `FR_MESSAGES` / `DE_MESSAGES` / `IT_MESSAGES` /
+  `PT_BR_MESSAGES` / `JA_MESSAGES` / `LOCALE_MESSAGES`; it exports
+  `loadLocaleMessages`, `LOCALE_LOADERS`, `LOCALE_CODES`,
+  `isPhlixLocaleCode` plus types `PhlixLocaleCode`, `LocaleLoader`.
+  Hosts: `createPhlixApp({ …, messages: await loadLocaleMessages('ja') })`.
+  In-repo/tests use deep per-file imports (`./locales/ja`). Consumer pins
+  rotate at the next tag.
+- Drift/docblock truth: `useMessages.ts` header corrected (locale registry
+  is data-free now; package declares `sideEffects: ["*.css"]`; the errors
+  unit still inlines catalogs until the S-26 half).
+- Tests: registry/identity/memoisation/RangeError/static-graph census pins
+  (barrel + root index hold zero static catalog edges) in `locales.test.ts`;
+  loader-boot render pin (de → Spinner aria-label) in `adoption.test.ts`.
+- Gates: vitest src/i18n 212 pass, touched suites 144 pass,
+  vue-tsc --noEmit clean, eslint clean. dist rebuilt and committed with
+  this entry (r1 fixer: committed dist/ rebuilt at the loader-seam tip
+  — 10 modified artifacts + 24 per-locale dynamic chunks — and
+  `npm run dist:check` exits 0 after a repeat build).
+
+
+### Fixed (shell)
+
+- phlix-ui-shell-036 (S-ui-shell-39): the library's module-level mutable state
+  — the boot-registered token-store binding and its memoised fallback, the
+  default device-header bag, the cookie-boot probe memo, the `v-focusable`
+  registry and spatial-stamp flag, the shared layer-focus stack, and the hub
+  relay's socket/config/ladder/starve-announcer state — now has a documented
+  `__resetForTesting()` seam in each owning module
+  (`src/api/client.ts`, `src/directives/focusable.ts`,
+  `src/composables/layerFocusStack.ts`, `src/api/hubRelay.ts`). Before this,
+  library-global state survived app unmount: two sequential `createPhlixApp`
+  scopes on one page shared a token-store binding, leaked host→host default
+  headers, and inherited a drained-or-live relay starve with no way to tell
+  them apart. The focusable seam additionally drains registry entries the
+  `unmounted` hook never reaches (the finding's never-drained half). The
+  hubRelay seam is silent by contract — unlike production `close` it fires no
+  `onStatusChange` and broadcasts no listener edge, and it detaches all four
+  socket handlers so a stale synthetic event cannot write into the next scope.
+  Production code never calls these seams; per-module deep-import only. Test
+  pins cover every state group, the sequential-scope isolation observation, the
+  silent-drop contrast with `close()`, and the re-armed starve latch; each
+  seam body was mutation-stripped to prove its pins convict exactly.
+
 ## Unreleased — phlix-ui 2026-12-01 (S-ui-once-40)
 
 ### Added
