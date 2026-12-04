@@ -28,6 +28,7 @@ import { setDefaultApiHeaders, setDefaultTokenStore } from '../api/client';
 import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
 import { installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
+import { captureFocusToken, restoreFocusToken } from '../composables/useSpatialNav';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
@@ -659,6 +660,40 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // stored choice always wins.
     applyStoredThemeEarly(fullConfig.defaultTheme, fullConfig.defaultTv);
 
+    // S-ui-shell-21 (phlix-ui-shell-007) — TV activation of the spatial layer.
+    // `applyStoredThemeEarly` just stamped <html data-tv> from the resolved
+    // boot decision (stored choice > defaultTv), so the attribute is the SSOT
+    // for "tv mode active at boot". When it is on and the host never supplied
+    // the opt-in field, the factory synthesizes `spatialNav: {}`: PhlixApp.vue
+    // then mounts the `useSpatialNav` driver (enabled defaults true for a
+    // present host) and the stamp seam below activates v-focusable — so the
+    // hosted /app SPA walks on a TV without any host code at all (the finding:
+    // the engine exported from index.ts had ZERO mounters in-repo). Host
+    // ownership is absolute: an explicit `spatialNav` field — including
+    // `{ enabled: false }` as the opt-out — passes through untouched. With TV
+    // mode off (every web default) the field stays absent and the spatial
+    // layer remains fully inert, byte-identical to the pre-spatial era. The
+    // `window.__PHLIX__` mirror above deliberately does NOT carry the
+    // synthesis: it mirrors the merged host config, and this is a
+    // boot-resolved runtime decision; no consumer reads spatialNav off the
+    // mirror. Runtime TV toggling does not flip the seam — config/boot-time
+    // like `messages`/locale (CP-014 law; the pages-24 opt-in rule stands).
+    const tvSpatialActive =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-tv') === 'true';
+    if (tvSpatialActive && fullConfig.spatialNav === undefined) {
+        fullConfig.spatialNav = {};
+    }
+
+    // S-ui-shell-21 (phlix-ui-shell-029) — per-route focus tokens: the element
+    // focused when a route is LEAVEN (push) is captured under its fullPath and
+    // replayed when a back/forward pop returns to it. A saved scroll offset
+    // alone restores the wrong thing on a 10-foot screen: focus lands on
+    // <body>, so the D-pad arrows scroll the window instead of moving between
+    // tiles. FIFO-capped so a long TV session cannot grow the map unboundedly.
+    const focusTokens = new Map<string, string>();
+    const FOCUS_TOKEN_CAP = 50;
+
     // Page-title suffix = the app's wordmark ("Phlix" by default). Set once at boot
     // so every `setPageTitle()` (the afterEach hook + the data-driven pages) uses
     // the same suffix without threading it through each call site.
@@ -703,10 +738,21 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         // Without this, a deep-scrolled Browse opening a detail page inherits the
         // PREVIOUS page's scroll offset and lands mid-page. Every top-level route
         // change starts at the top; a browser back/forward restore wins when the
-        // platform provides a saved position. (No TV-mode counter-rationale exists
-        // in the codebase: TV navigation is spatial-focus based, not scroll-offset
-        // based, so restoring offsets is irrelevant there.)
-        scrollBehavior(_to, _from, saved) {
+        // platform provides a saved position. On TV the offset is only half the
+        // restore — S-ui-shell-21 (phlix-ui-shell-029): a pop must ALSO put focus
+        // back on the tile the viewer stood on, or the D-pad walks from <body>
+        // and the arrows scroll the window. TV mode has no separate counter-
+        // rationale any more: focus restore rides the same saved-position path.
+        // vue-router invokes this after a nextTick (the popped view is rendered),
+        // so the token resolves against live DOM; the returned offset is still
+        // applied afterwards and wins the final scroll — it was recorded with
+        // the focused tile on screen, so viewport and focus agree. Web path is
+        // byte-identical: nothing is ever captured when TV mode is off.
+        scrollBehavior(to, _from, saved) {
+            if (tvSpatialActive && saved !== null) {
+                const token = focusTokens.get(to.fullPath);
+                if (token !== undefined) restoreFocusToken(token);
+            }
             return saved ?? { top: 0 };
         },
     });
@@ -850,7 +896,23 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         );
     }
 
-    router.beforeEach(async (to) => {
+    router.beforeEach(async (to, from) => {
+        // S-ui-shell-21 (phlix-ui-shell-029) — capture the leaving view's focus
+        // FIRST, before any async guard await can yield and the browser moves
+        // focus. The START_LOCATION (first navigation) has no matched records,
+        // and a cancelled/redirected navigation re-enters with the same `from`
+        // while the old view is still mounted — both are exactly right here.
+        // TV-mode only: the web default never writes the map.
+        if (tvSpatialActive && from.matched.length > 0) {
+            const token = captureFocusToken();
+            if (token !== null) {
+                if (!focusTokens.has(from.fullPath) && focusTokens.size >= FOCUS_TOKEN_CAP) {
+                    const oldest = focusTokens.keys().next().value;
+                    if (oldest !== undefined) focusTokens.delete(oldest);
+                }
+                focusTokens.set(from.fullPath, token);
+            }
+        }
         // Connect-gate (native clients only): until a base is resolved, force the
         // Connect screen and DON'T run auth.init() — there's no server to validate
         // a token against yet. A non-null return short-circuits before auth.init().
@@ -993,10 +1055,13 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     installFocusable(app);
 
     // S-ui-pages-24 (phlix-ui-pages-011) — the spatial host opt-in: stamped
-    // regions enter the registry ONLY when the host supplied `spatialNav`
-    // (below the directive stays fully inert and web DOM is byte-identical).
-    // Set at factory time, before any component mounts, so every page's stamp
-    // sees the final decision. The engine itself mounts in PhlixApp.vue.
+    // regions enter the registry ONLY when `spatialNav` is present (below the
+    // directive stays fully inert and web DOM is byte-identical). As of
+    // S-ui-shell-21 the field may be either host-supplied or synthesized by
+    // the TV-activation block above — `fullConfig.spatialNav` is the single
+    // resolved decision either way. Set at factory time, before any component
+    // mounts, so every page's stamp sees the final decision. The engine itself
+    // mounts in PhlixApp.vue.
     setSpatialStampsEnabled(Boolean(fullConfig.spatialNav));
 
     // phlix-ui-shell-001 — the factory OWNS the relay lifecycle. Opening once

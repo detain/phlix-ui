@@ -243,3 +243,91 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
 
   return { focus, move, focusFirst, layerDepth, clearLayerFocus, registry: focusableRegistry };
 }
+
+/* ------------------------------------------------------------------ *
+ * Focus tokens — S-ui-shell-21 (phlix-ui-shell-029)                   *
+ *                                                                     *
+ * Scroll position alone does not restore a TV session: after a pop,   *
+ * focus lands on <body> and the D-pad arrows scroll the window         *
+ * instead of moving between tiles. `createPhlixApp` captures a token  *
+ * on every push and replays it in `scrollBehavior` on the matching    *
+ * pop, so the walk resumes exactly where the viewer left it.          *
+ * ------------------------------------------------------------------ */
+
+/** Valid CSS identifier for the `#id` shortcut (documented selector syntax). */
+const ID_TOKEN_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** One `tag:nth-of-type(k)` segment; `k` only when the parent has tag twins. */
+function pathSegment(node: Element): string {
+  const tag = node.tagName.toLowerCase();
+  const parent = node.parentElement;
+  if (!parent) return tag;
+  let twins = 0;
+  let index = 0;
+  for (const sibling of parent.children) {
+    if (sibling.tagName === node.tagName) {
+      twins += 1;
+      if (sibling === node) index = twins;
+    }
+  }
+  // `twins > 1` is CSS-selector arithmetic (emit an :nth-of-type qualifier only
+  // when the tag is ambiguous), not a user-visible plural; no noun is inflected.
+  // eslint-disable-next-line plural/no-hand-rolled-plural -- false positive on selector build
+  return twins > 1 ? `${tag}:nth-of-type(${index})` : tag;
+}
+
+/**
+ * Snapshot of what currently holds focus, as a CSS selector resolvable after a
+ * re-render (`#id` where one exists, else a `body`-anchored nth-of-type path).
+ * Returns null when nothing meaningful is focused (body / documentElement /
+ * absent) or in SSR. Deliberately element-generic: text fields included, since
+ * restoring focus is the point of the pop.
+ */
+export function captureFocusToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body || active === document.documentElement) {
+    return null;
+  }
+  if (active.id && ID_TOKEN_RE.test(active.id)) return `#${active.id}`;
+  const segments: string[] = [];
+  let node: Element | null = active;
+  while (node && node !== document.body) {
+    segments.unshift(pathSegment(node));
+    if (node.id && ID_TOKEN_RE.test(node.id)) {
+      // Anchor the rest of the chain at the nearest stable ancestor id. The
+      // `segments.length > 1` test chooses between two CONNECTOR shapes of a CSS
+      // path (with/without a descendant tail) — no noun, no plural.
+      // eslint-disable-next-line plural/no-hand-rolled-plural -- false positive on selector build
+      return '#' + node.id + (segments.length > 1 ? ' > ' + segments.slice(1).join(' > ') : '');
+    }
+    node = node.parentElement;
+  }
+  return segments.length > 0 ? segments.join(' > ') : null;
+}
+
+/**
+ * Re-focus the element `captureFocusToken` recorded. Returns true when the
+ * target still resolves (mounted or not). The companion scroll follows the
+ * focused node: WebKit's `scrollIntoViewIfNeeded` when present (Tizen/older
+ * engines), else standard `scrollIntoView` — both feature-guarded so engines
+ * without them (jsdom) still restore focus.
+ */
+export function restoreFocusToken(token: string): boolean {
+  if (typeof document === 'undefined') return false;
+  let el: HTMLElement | null;
+  try {
+    el = document.querySelector<HTMLElement>(token);
+  } catch {
+    return false; // malformed token (older DOM) → honest miss, never throw in a router hook
+  }
+  if (!el) return false;
+  el.focus();
+  const maybeLegacy = el as HTMLElement & { scrollIntoViewIfNeeded?: (centerIfNeeded?: boolean) => void };
+  if (typeof maybeLegacy.scrollIntoViewIfNeeded === 'function') {
+    maybeLegacy.scrollIntoViewIfNeeded(true);
+  } else if (typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  return true;
+}

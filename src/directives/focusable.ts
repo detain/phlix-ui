@@ -10,9 +10,10 @@ import type { Directive, App } from 'vue';
 /**
  * `v-focusable` — marks spatial-navigation targets for the TV D-pad engine
  * (`useSpatialNav`). Opt-in and inert unless the host enabled the spatial
- * registry (see {@link setSpatialStampsEnabled}): when enabled it only tags the
- * element + tracks it in a module-level registry; nothing reacts to the registry
- * unless an enabled `useSpatialNav` is mounted.
+ * registry (see {@link setSpatialStampsEnabled}): when enabled it tags the
+ * element (`tabindex="0"` — tab-walk participation, S-ui-shell-21) + tracks it in
+ * a module-level registry; nothing reacts to the registry unless an enabled
+ * `useSpatialNav` is mounted.
  */
 export interface FocusableOptions {
   /** When true the element is tagged but excluded from the live registry. */
@@ -56,7 +57,13 @@ export function spatialStampsEnabled(): boolean {
 
 function apply(el: HTMLElement, opts: FocusableOptions | undefined): void {
   if (!stampsEnabled) return;
-  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  // S-ui-shell-21 (phlix-ui-shell-007): stamp `0`, not `-1`. The old `-1` made
+  // every v-focusable element a keyboard-trap orphan: reachable by the D-pad
+  // walker but skipped by the browser's sequential Tab walk, so the two focus
+  // models disagreed about what "focusable" means. With `0` the directive-marked
+  // set IS the tabbable set on TV hosts (a host that wants its own scheme keeps
+  // setting tabindex explicitly — an existing attribute is never clobbered).
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
   el.setAttribute('data-focusable', '');
   if (opts?.group != null) el.setAttribute('data-focus-group', String(opts.group));
   else el.removeAttribute('data-focus-group');

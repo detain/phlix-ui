@@ -22,13 +22,15 @@ describe('v-focusable directive', () => {
   });
   afterEach(() => setSpatialStampsEnabled(false));
 
-  it('mounted: adds to registry, sets tabindex -1 and data-focusable; unmount removes', () => {
+  it('mounted: adds to registry, sets tabindex 0 and data-focusable; unmount removes', () => {
     const w = mount({
       directives: { focusable },
       template: `<button v-focusable>hi</button>`,
     });
     const el = w.find('button').element as HTMLElement;
-    expect(el.getAttribute('tabindex')).toBe('-1');
+    // S-ui-shell-21 (phlix-ui-shell-007): `0`, not `-1` — a v-focusable element
+    // must join the sequential Tab walk, not just the D-pad registry.
+    expect(el.getAttribute('tabindex')).toBe('0');
     expect(el.hasAttribute('data-focusable')).toBe(true);
     expect(focusableRegistry.has(el)).toBe(true);
     w.unmount();
@@ -42,6 +44,14 @@ describe('v-focusable directive', () => {
     });
     expect((w.find('button').element as HTMLElement).getAttribute('tabindex')).toBe('0');
     w.unmount();
+    // A host that deliberately keeps elements OUT of the tab order (explicit
+    // `-1`, roving tabIndex) still wins over the directive's default `0`.
+    const w2 = mount({
+      directives: { focusable },
+      template: `<button v-focusable tabindex="-1">hi</button>`,
+    });
+    expect((w2.find('button').element as HTMLElement).getAttribute('tabindex')).toBe('-1');
+    w2.unmount();
   });
 
   it('disabled: tagged but excluded from the registry, and toggles on update', async () => {

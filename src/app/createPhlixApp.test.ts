@@ -171,6 +171,136 @@ describe('createPhlixApp', () => {
   });
 });
 
+// S-ui-shell-21 (phlix-ui-shell-007 + phlix-ui-shell-029) — the factory turns
+// the spatial layer ON when TV mode is active at boot, keeps host ownership of
+// an explicit `spatialNav` field, and replays focus tokens on back/forward pops.
+describe('S-ui-shell-21 — TV spatial activation + focus-token restore', () => {
+  /** A minimal fetch `Response` stand-in the ApiClient can parse (mirrors the
+   *  optimistic-guard describe's helper; this file keeps them per-describe). */
+  function jsonResponse(status: number, body: unknown): Response {
+    return {
+      status,
+      ok: status >= 200 && status < 300,
+      headers: { get: (k: string) => (k.toLowerCase() === 'content-type' ? 'application/json' : null) },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    } as unknown as Response;
+  }
+
+  function routerOf(app: ReturnType<typeof createPhlixApp>): Router {
+    const r = (app.config.globalProperties as { $router?: Router }).$router;
+    if (!r) throw new Error('vue-router did not install $router on the app');
+    return r;
+  }
+
+  function resolvedConfig(app: ReturnType<typeof createPhlixApp>): { spatialNav?: unknown } {
+    return (app._context.provides as { phlixConfig?: { spatialNav?: unknown } }).phlixConfig!;
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/app/login');
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(200, {}))));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSpatialStampsEnabled(false);
+    Reflect.deleteProperty(window.history, 'scrollRestoration');
+  });
+
+  it('defaultTv synthesizes the spatial host: stamp seam ON + engine config present', () => {
+    setSpatialStampsEnabled(false);
+    const app = createPhlixApp({ apiBase: '', defaultTv: true });
+    // The mount path lights up in-repo: PhlixApp.vue mounts useSpatialNav for a
+    // PRESENT config field, and the directive starts stamping v-focusable hosts.
+    expect(spatialStampsEnabled()).toBe(true);
+    expect(resolvedConfig(app).spatialNav).toEqual({});
+    app.unmount?.();
+  });
+
+  it('an explicit spatialNav field passes through untouched — the host owns the opt-out', () => {
+    setSpatialStampsEnabled(false);
+    const hostNav = { enabled: false };
+    const app = createPhlixApp({ apiBase: '', defaultTv: true, spatialNav: hostNav });
+    // Same object identity: TV activation must not overwrite a host decision
+    // (`{ enabled: false }` keeps the engine mounted-but-gated, pages-24 law).
+    expect(resolvedConfig(app).spatialNav).toBe(hostNav);
+    expect(spatialStampsEnabled()).toBe(true);
+    app.unmount?.();
+  });
+
+  it('web default (no TV, no field) stays fully inert and un-synthesized', () => {
+    setSpatialStampsEnabled(false);
+    const app = createPhlixApp({ apiBase: '' });
+    expect(spatialStampsEnabled()).toBe(false);
+    expect(resolvedConfig(app).spatialNav).toBeUndefined();
+    app.unmount?.();
+  });
+
+  it('a STORED tv preference activates the spatial layer without defaultTv', () => {
+    localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+    setSpatialStampsEnabled(false);
+    const app = createPhlixApp({ apiBase: '' });
+    expect(spatialStampsEnabled()).toBe(true);
+    app.unmount?.();
+  });
+
+  it('a stored tv:false still wins over defaultTv — no spatial activation', () => {
+    localStorage.setItem('phlix.prefs', JSON.stringify({ tv: false }));
+    setSpatialStampsEnabled(false);
+    const app = createPhlixApp({ apiBase: '', defaultTv: true });
+    expect(spatialStampsEnabled()).toBe(false);
+    expect(resolvedConfig(app).spatialNav).toBeUndefined();
+    app.unmount?.();
+  });
+
+  it('push captures the leaving focus, pop restores it through scrollBehavior', async () => {
+    // The production pop pipeline (routerHistory -> popstate -> finalize ->
+    // scrollBehavior(to, from, SAVED)) is driven here in its two contracts:
+    // beforeEach must RECORD the token on push, and the installed scrollBehavior
+    // must RESTORE focus when the platform hands it a saved position. A real
+    // popstate is deliberately not fired: this file creates many app factories
+    // whose routers stay installed (unmounted apps never tear down their history
+    // listener), and jsdom broadcasts popstate to ALL of them — whichever runs
+    // first consumes the module-global saved-position entry (getSavedScrollPosition
+    // deletes on read), so the assertion becomes an execution-order lottery
+    // (proven: this pin passes in isolation, reddens file-wide). Vue-router's own
+    // popstate plumbing is vue-router's tested surface; ours is capture + restore.
+    const tile = document.createElement('button');
+    tile.id = 'shell21-viewer-tile';
+    tile.textContent = 'continue watching';
+    document.body.appendChild(tile);
+
+    const app = createPhlixApp({ apiBase: '', defaultTv: true });
+    const router = routerOf(app);
+    await router.push('/app/login');
+
+    // The viewer stands on a tile of the login view, then navigates deeper.
+    tile.focus();
+    expect(document.activeElement).toBe(tile);
+    await router.push('/app/signup');
+    // A re-render (or anything else) moved focus off the tile — the pop must
+    // bring it back without the viewer re-walking the grid.
+    tile.blur();
+    expect(document.activeElement).not.toBe(tile);
+
+    // Push arm first: a FRESH navigation (saved === null) must not yank focus.
+    const scrollBehavior = router.options.scrollBehavior;
+    if (!scrollBehavior) throw new Error('factory did not install a scrollBehavior');
+    const login = router.resolve('/app/login') as RouteLocationNormalized;
+    expect(await scrollBehavior(login, router.currentRoute.value, null)).toEqual({ top: 0 });
+    expect(document.activeElement).not.toBe(tile);
+
+    // Pop arm: the platform hands us the entry's saved position (vue-router
+    // records {left, top} when leaving a page; jsdom's scroll is the origin).
+    // Focus must land back on the captured tile BEFORE the offset is applied.
+    expect(await scrollBehavior(login, router.currentRoute.value, { left: 0, top: 0 })).toEqual({ left: 0, top: 0 });
+    expect(document.activeElement).toBe(tile);
+
+    app.unmount?.();
+    tile.remove();
+  });
+});
+
 describe('buildRoutes — R6.1a lazy route chunks', () => {
   const BUILTIN_PAGES = ['browse', 'media', 'library', 'player', 'login', 'signup', 'connect', 'settings'] as const;
 

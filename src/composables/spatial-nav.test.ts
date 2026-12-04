@@ -10,7 +10,7 @@ import { defineComponent } from 'vue';
 import { mount } from '@vue/test-utils';
 import { rectCenter, bestCandidate, type Candidate, type Rect } from './spatial-nav';
 import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
-import { useSpatialNav } from './useSpatialNav';
+import { useSpatialNav, captureFocusToken, restoreFocusToken } from './useSpatialNav';
 
 /** A 10x10 box at (x,y) top-left. */
 function box(x: number, y: number, w = 10, h = 10): Rect {
@@ -148,5 +148,70 @@ describe('spatial host wiring (v-focusable → registry → engine)', () => {
     expect(document.activeElement).toBe(before); // …but a default-gated engine moves nothing.
     expect(e.defaultPrevented).toBe(false);
     w.unmount();
+  });
+});
+
+describe('focus tokens — capture/restore (S-ui-shell-21, phlix-ui-shell-029)', () => {
+  let host: HTMLDivElement;
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+  });
+  afterEach(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === 'function') active.blur();
+    host.remove();
+  });
+
+  it('captures nothing while <body> holds focus', () => {
+    expect(document.activeElement).toBe(document.body);
+    expect(captureFocusToken()).toBeNull();
+  });
+
+  it('prefers the #id shortcut when the focused element has one', () => {
+    host.innerHTML = '<button id="tile-42">x</button>';
+    const btn = host.querySelector<HTMLButtonElement>('#tile-42')!;
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
+    expect(captureFocusToken()).toBe('#tile-42');
+    expect(restoreFocusToken('#tile-42')).toBe(true);
+  });
+
+  it('builds an nth-of-type path and restores focus through a full re-render', () => {
+    host.innerHTML =
+      '<ul><li><button>1</button></li><li><button>2</button></li><li><button>3</button></li></ul>';
+    const tile = host.querySelectorAll('li button')[1] as HTMLButtonElement;
+    tile.focus();
+    const token = captureFocusToken();
+    expect(token).toBeTruthy();
+    expect(token).toContain(':nth-of-type(2)');
+    tile.blur();
+    // The pop re-creates the whole subtree — fresh elements, same structure.
+    host.innerHTML =
+      '<ul><li><button>1</button></li><li><button>2</button></li><li><button>3</button></li></ul>';
+    expect(document.activeElement).toBe(document.body);
+    expect(restoreFocusToken(token!)).toBe(true);
+    const restored = host.querySelectorAll('li button')[1] as HTMLButtonElement;
+    expect(document.activeElement).toBe(restored);
+    expect((document.activeElement as HTMLButtonElement).textContent).toBe('2');
+  });
+
+  it('restore is false for a token that no longer resolves — and never throws', () => {
+    expect(restoreFocusToken('#definitely-not-mounted-shell-21')).toBe(false);
+    expect(restoreFocusToken('##!! broken selector !!##')).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('restore survives engines without scrollIntoView (jsdom): focus lands anyway', () => {
+    // jsdom ships NO scrollIntoView/scrollIntoViewIfNeeded — the WebKit belt in
+    // restoreFocusToken must degrade to focus-only instead of throwing.
+    expect(typeof (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView).not.toBe('function');
+    host.innerHTML = '<button id="belt-1">x</button>';
+    const btn = host.querySelector<HTMLButtonElement>('#belt-1')!;
+    btn.focus();
+    const token = captureFocusToken();
+    btn.blur();
+    expect(restoreFocusToken(token!)).toBe(true);
+    expect(document.activeElement).toBe(btn);
   });
 });
