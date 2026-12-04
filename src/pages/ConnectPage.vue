@@ -118,6 +118,17 @@ function destination(): string {
 function commit(url: string): void {
   // setApiBase records this origin as confirmed, so a later return visit to the
   // same origin won't re-prompt.
+  //
+  // S-ui-admin-17 (phlix-ui-admin-009) — this is the ONLY production call site
+  // of setApiBase, an exact set pinned by
+  // src/__tests__/api-base-snapshot-contract.test.ts. Its correctness rests on
+  // ORDER, not reactivity: admin pages snapshot the provided `apiBase` into
+  // their API clients at setup, so a committed base only reaches them through
+  // remount — which holds here because this page is reachable only in place of
+  // the admin view (no KeepAlive anywhere in src, pinned by the same test) and
+  // the push below lands on a non-admin route. A new call site that mutates the
+  // base while admin pages stay mounted would silently keep their old clients —
+  // read the provide-site contract in src/app/createPhlixApp.ts first.
   connection.setApiBase(url);
   // Not authenticated yet — pushing home lets the auth guard route on to login.
   void router.push(destination());

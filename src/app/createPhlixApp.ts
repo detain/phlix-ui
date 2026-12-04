@@ -761,7 +761,14 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
       }
     }
 
-    /** The app's own API base: the runtime connection if set, else the seeded config base. */
+    /**
+     * The app's own API base: the runtime connection if set, else the seeded
+     * config base. Re-evaluated on every CALL — guards and the media bases below
+     * read through it, so they see a freshly committed connection immediately.
+     * Consumers of the PROVIDED `apiBase` (see the provide-site contract) see it
+     * only where they dereference on read; admin pages snapshot it once at setup
+     * (S-ui-admin-17 / phlix-ui-admin-009).
+     */
     const effectiveBase = (): string => connection.apiBase || fullConfig.apiBase;
 
     // The base for MEDIA browsing (libraries/media/detail/player). On the media
@@ -937,9 +944,35 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     });
 
     const app: VueApp = createApp(PhlixApp);
-    // Provide `apiBase` as a COMPUTED (not the static config string) so a native
-    // client's runtime connection choice re-points every consumer reactively.
-    // `useApiBase` and the admin pages already accept `string | ComputedRef`.
+    // `apiBase` provide contract (S-ui-admin-17 / phlix-ui-admin-009) — stated
+    // exactly, because what happens DOWNSTREAM of this line is a convention.
+    //
+    // The provided value is a COMPUTED over `effectiveBase()`. Consumers that
+    // DEREFERENCE ON READ — `useApiBase()`, a template interpolation, a watcher
+    // or function body that runs again later — do see a native client's runtime
+    // connection choice without remounting. What it can NEVER re-point by itself
+    // is a value destructured out of it and kept: every page under
+    // `src/pages/admin/` that injects `apiBase` follows the ADMIN-WIDE SNAPSHOT
+    // CONVENTION — it reads `apiBase.value` once in `setup()` and bakes that
+    // string into a long-lived `new ApiClient({ baseUrl: apiBase.value })`. For
+    // those client-construction sites the computed's reactivity is dead BY
+    // CONSTRUCTION; re-pointing an already-built client would need the
+    // live-baseUrl form (the finding's "path A"), a shell/pages-owned convention
+    // change across all ~24 admin files, deliberately NOT taken here.
+    //
+    // The snapshot is SOUND, and its soundness rests on MOUNT ORDER — not on
+    // this computed. The sole production call site that mutates the runtime base
+    // is `ConnectPage.commit()` → `connection.setApiBase(...)`, which runs only
+    // while every admin page is UNMOUNTED (the Connect route replaces them and
+    // no KeepAlive exists anywhere in src), so every admin mount re-snapshots
+    // AFTER the last committed base. If that order ever breaks — keep-alive
+    // added, or a second mutation site (disconnect, programmatic re-point) that
+    // fires while an admin page stays mounted — mounted admin clients silently
+    // keep the OLD base and path A becomes mandatory first. All three
+    // load-bearing facts are pinned executably by
+    // `src/__tests__/api-base-snapshot-contract.test.ts` (keep-alive extinction
+    // census, exact-set mutation-site census, admin snapshot-shape scan). Do not
+    // soften this comment past what that test still enforces.
     app.provide('apiBase', computed(() => effectiveBase()));
     app.provide('mediaApiBase', mediaApiBase);
     app.provide('mediaDirectBase', mediaDirectBase);

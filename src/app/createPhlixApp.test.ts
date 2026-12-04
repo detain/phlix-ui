@@ -17,9 +17,10 @@ import { isRoute } from '../test/route-match';
 import { readSocketHint } from '../api/socketHint';
 import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
 import { useAuthStore } from '../stores/useAuthStore';
+import { useConnectionStore } from '../stores/useConnectionStore';
 import { setDefaultTokenStore, resetCookieSessionProbe } from '../api/client';
 import { CookieTokenStore } from '../api/tokenStore';
-import { nextTick } from 'vue';
+import { isRef, nextTick, type ComputedRef } from 'vue';
 
 /**
  * The exact routes the bootstrap reads: the session probe
@@ -1674,5 +1675,51 @@ describe('createPhlixApp — hub-relay boot safety and lifecycle (S-ui-shell-01)
     expect(statuses.at(-1)).toBe('closed');
     vi.advanceTimersByTime(60_000);
     expect(FakeRelaySocket.instances).toHaveLength(1); // dead app dials nothing
+  });
+});
+
+/**
+ * S-ui-admin-17 (phlix-ui-admin-009) — the shape of the provided `apiBase`,
+ * complementary to the census in src/__tests__/api-base-snapshot-contract.test.ts:
+ * the computed IS live for consumers that dereference on read, and a snapshot
+ * of `.value` taken at setup (what every admin page does) is exactly as frozen
+ * as the provide-site contract now says it is.
+ */
+describe('provided apiBase — reactive reads vs the admin snapshot convention (S-ui-admin-17)', () => {
+  function providedApiBase(app: ReturnType<typeof createPhlixApp>): ComputedRef<string> {
+    const ctx = (app as unknown as { _context: { provides: Record<PropertyKey, unknown> } })._context;
+    const value = ctx.provides['apiBase'];
+    if (!isRef(value)) throw new Error(`provided apiBase is not a ref (contract changed?): ${String(value)}`);
+    return value as ComputedRef<string>;
+  }
+
+  function connectionOf(app: ReturnType<typeof createPhlixApp>) {
+    const pinia = (app.config.globalProperties as { $pinia?: Pinia }).$pinia;
+    if (!pinia) throw new Error('pinia did not install $pinia on the app');
+    return useConnectionStore(pinia);
+  }
+
+  it('is a ComputedRef tracking the connection store for read-time dereferencers', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: 'http://cfg.example:8096', routerBase: '/app' });
+    const provided = providedApiBase(app);
+    expect(provided.value).toBe('http://cfg.example:8096');
+
+    // Same store instance the app's effectiveBase() closes over (the boot's
+    // pinia): a committed connection moves the PROVIDED ref — the half of the
+    // contract the admin snapshot convention opts out of, kept honest.
+    connectionOf(app).setApiBase('http://live.example:8096');
+    expect(provided.value).toBe('http://live.example:8096');
+  });
+
+  it('a `.value` snapshot taken at setup keeps the pre-commit base — the documented convention', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: 'http://cfg.example:8096', routerBase: '/app' });
+    const provided = providedApiBase(app);
+    // What `new ApiClient({ baseUrl: apiBase.value })` in an admin setup()
+    // effectively is: read once, bake in. Pin the consequence the old comment
+    // denied, so any future "make it live" step must move this pin on purpose.
+    const snapshot = provided.value;
+    connectionOf(app).setApiBase('http://live.example:8096');
+    expect(snapshot).toBe('http://cfg.example:8096');
+    expect(provided.value).toBe('http://live.example:8096');
   });
 });
