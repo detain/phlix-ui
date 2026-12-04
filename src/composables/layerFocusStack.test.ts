@@ -17,11 +17,11 @@
  */
 
 /// <reference types="node" />
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLayerFocusStack, sharedLayerFocusStack } from './layerFocusStack';
+import { createLayerFocusStack, sharedLayerFocusStack, __resetForTesting } from './layerFocusStack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../..');
@@ -173,5 +173,56 @@ describe('CU-106 isTop — front-of-stack probe for keyboard routing', () => {
     expect(src).toContain('isTop(node: T): boolean');
     // Honesty pin: the docblock must name the twin's file and its four-op core.
     expect(src).toMatch(/tizen twin[\s\S]*backPolicy\.ts[\s\S]*four-op/);
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-ui-shell-39 (phlix-ui-shell-036) — the module-global reset seam for the
+ * shared singleton. The stack is deliberately one-per-module (single focus
+ * model), so a scope that dies mid-layer leaves entries the next scope
+ * inherits with no way to tell they are not its own. The seam drains the
+ * shared stack only — per-scope stacks made by the factory stay the holder's
+ * business. Nodes remain strings: the purity contract pinned by the AC2 grep
+ * suite above must hold for the seam too (it references nothing but the
+ * singleton).
+ * ------------------------------------------------------------------------- */
+describe('S-ui-shell-39 __resetForTesting seam', () => {
+  afterEach(() => __resetForTesting());
+
+  it('drains the shared singleton back to empty', () => {
+    sharedLayerFocusStack.push('scopeA-trap');
+    sharedLayerFocusStack.push('scopeA-overlay');
+    expect(sharedLayerFocusStack.depth()).toBe(2);
+    __resetForTesting();
+    expect(sharedLayerFocusStack.depth()).toBe(0);
+    expect(sharedLayerFocusStack.pop()).toBeNull();
+  });
+
+  it('a second sequential scope starts empty and owns the top', () => {
+    sharedLayerFocusStack.push('scopeA');
+    __resetForTesting();
+    sharedLayerFocusStack.push('scopeB');
+    expect(sharedLayerFocusStack.isTop('scopeB')).toBe(true);
+    expect(sharedLayerFocusStack.isTop('scopeA')).toBe(false);
+  });
+
+  it('factory stacks are untouched — the seam owns only the shared singleton', () => {
+    const own = createLayerFocusStack<string>();
+    own.push('mine');
+    sharedLayerFocusStack.push('shared-residue');
+    __resetForTesting();
+    expect(own.depth()).toBe(1);
+    expect(sharedLayerFocusStack.depth()).toBe(0);
+    own.clear();
+  });
+
+  it('the seam stays pure bookkeeping (no DOM/lifecycle reference in source)', () => {
+    // The AC2 file-level purity pins above already convict the module; this
+    // pin binds the NEW export specifically to the same contract: the reset
+    // body must reach nothing but the singleton's clear().
+    const src = readFileSync(join(srcRoot, 'composables', 'layerFocusStack.ts'), 'utf8');
+    const seam = src.slice(src.indexOf('__resetForTesting'));
+    expect(seam).toContain('sharedLayerFocusStack.clear()');
+    expect(seam).not.toMatch(/\.\s*(querySelector|getElementById|createElement|focus)\b/);
   });
 });

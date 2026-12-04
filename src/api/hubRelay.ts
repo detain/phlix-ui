@@ -473,6 +473,47 @@ export function closeHubRelayConnection(): void {
   captured?.onStatusChange?.('closed');
 }
 
+/**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
+ * library-global relay state — the socket, the captured host config, the
+ * reconnect ladder counter, and the custody-starve announcer
+ * ({@link announceCustodyStarve}'s latch and listener). Unlike
+ * {@link closeHubRelayConnection}, this seam is SILENT by contract: it drops
+ * {@link hubConfig} WITHOUT firing `onStatusChange`, because a between-scopes
+ * test reset has no host to notify, and a status callback landing in the NEXT
+ * scope's listener would be cross-pollution of exactly the kind this seam
+ * exists to prevent. It also detaches ALL FOUR socket handlers (close's
+ * landed law drops only `onclose` — a stale synthetic socket firing `onopen`
+ * into an already-reset module would write state that belongs to no scope).
+ * The starve drop is ordered listener-NULL-first, then latch: clearing the
+ * latch through {@link announceCustodyStarve} would EDGE-FIRE the outgoing
+ * host's listener with `false`, and a test that counts listener calls across
+ * two episodes must see two `true` announcements and nothing else. After the
+ * seam, the module answers exactly as a fresh import: no socket, no config,
+ * attempts 0, starve unannounced, no listener — and a fresh starve episode
+ * announces again (the once-per-condition latch is re-armed, not spent).
+ * Production code NEVER calls this; app teardown uses
+ * {@link closeHubRelayConnection}, which keeps its notify-the-host contract.
+ */
+export function __resetForTesting(): void {
+  if (hubReconnectTimer !== null) {
+    clearTimeout(hubReconnectTimer);
+    hubReconnectTimer = null;
+  }
+  if (hubWs) {
+    hubWs.onopen = null;
+    hubWs.onclose = null;
+    hubWs.onmessage = null;
+    hubWs.onerror = null;
+    hubWs.close();
+    hubWs = null;
+  }
+  hubReconnectAttempts = 0;
+  custodyStarveListener = null;
+  custodyStarveAnnounced = false;
+  hubConfig = null;
+}
+
 /** The open socket, or null. Exported for the app's status UI / tests. */
 export function getHubRelaySocket(): WebSocket | null {
   return hubWs;

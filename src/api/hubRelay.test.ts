@@ -30,6 +30,7 @@ import {
   HUB_SYNC_PLAY_PORT,
   setHubRelayCustodyStarveListener,
   isHubRelayCustodyStarved,
+  __resetForTesting,
   type PendingPlayMediaCommand,
 } from './hubRelay';
 import { setDefaultTokenStore } from './client';
@@ -807,5 +808,130 @@ describe('custody-starve loud arm (S-ui-once-44 / phlix-ui-once-010)', () => {
     expect(FakeWebSocket.instances).toHaveLength(0);
     expect(statuses).toEqual(['closed']);
     expect(isHubRelayCustodyStarved()).toBe(false);
+  });
+});
+
+// S-ui-shell-39 (phlix-ui-shell-036) — the module-global reset seam for the
+// relay: socket, captured host config, ladder counter, and the starve announcer
+// all leak across app scopes unless drained. The seam is SILENT by contract (no
+// host notification, no listener broadcast — the next scope has no claim on the
+// previous host's callbacks), yet must leave the module as import-fresh: a new
+// episode re-announces, a new open re-dials, an armed timer never fires into the
+// next scope.
+describe('S-ui-shell-39 __resetForTesting seam (hubRelay)', () => {
+  let errSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    __resetForTesting();
+    setHubRelayCustodyStarveListener(null);
+    setDefaultTokenStore(null);
+  });
+
+  function openStarved(): void {
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => null,
+      onPendingCommand: () => {},
+    });
+  }
+
+  it('starve episode drains SILENTLY; the outgoing host never hears the next scope', () => {
+    setDefaultTokenStore(new CookieTokenStore());
+    const seenA: boolean[] = [];
+    setHubRelayCustodyStarveListener((starved) => seenA.push(starved));
+    openStarved();
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(isHubRelayCustodyStarved()).toBe(true);
+    expect(seenA).toEqual([true]);
+
+    __resetForTesting();
+    // No false broadcast into the outgoing host — the documented difference
+    // from production close() (which lands [true,false]).
+    expect(isHubRelayCustodyStarved()).toBe(false);
+    expect(seenA).toEqual([true]);
+
+    // Scope B hits the starved condition WITHOUT having installed its own
+    // listener yet: the seam must already have dropped A's, so a stale host
+    // callback can never receive a subsequent scope's announcement.
+    openStarved();
+    expect(errSpy).toHaveBeenCalledTimes(2); // latch re-armed: fresh voice
+    expect(isHubRelayCustodyStarved()).toBe(true);
+    expect(seenA).toEqual([true]);
+
+    // And a fresh scope CAN still wire its own listener for its own episodes.
+    __resetForTesting();
+    const seenC: boolean[] = [];
+    setHubRelayCustodyStarveListener((starved) => seenC.push(starved));
+    openStarved();
+    expect(seenC).toEqual([true]);
+    expect(errSpy).toHaveBeenCalledTimes(3);
+    expect(seenA).toEqual([true]);
+  });
+
+  it('socket + host config drop without a status notify; handlers inert; module re-dials', () => {
+    const statuses: string[] = [];
+    const commands: PendingPlayMediaCommand[] = [];
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-x',
+      onPendingCommand: (c) => commands.push(c),
+      onStatusChange: (s) => statuses.push(s),
+    });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(getHubRelaySocket()).not.toBeNull();
+
+    __resetForTesting();
+    expect(getHubRelaySocket()).toBeNull();
+    const dying = socket();
+    expect(dying.closeCalls).toBe(1);
+    // ALL FOUR handlers detached (close() drops only onclose — reset must not
+    // let a late synthetic event write state that belongs to no scope).
+    expect(dying.onopen).toBeNull();
+    expect(dying.onclose).toBeNull();
+    expect(dying.onmessage).toBeNull();
+    expect(dying.onerror).toBeNull();
+    // Silence contract: the reset does NOT fire the dropped host's
+    // onStatusChange('closed') — statuses stay exactly what the open wrote.
+    expect(statuses).toEqual(['connecting']);
+
+    // The dead socket, poked, reaches nobody: late open/message are inert.
+    dying.connect();
+    dying.deliver(pendingCommand());
+    expect(statuses).toEqual(['connecting']);
+    expect(commands).toHaveLength(0);
+
+    // Scope B boots the module cleanly (import-fresh reuse).
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-y',
+      onPendingCommand: () => {},
+    });
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(socket().protocols).toEqual(['bearer', 'tok-y']);
+    expect(getHubRelaySocket()).toBe(socket());
+  });
+
+  it('an armed reconnect ladder is cancelled — no dial fires into the next scope', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok',
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    socket().onclose?.();
+    expect(statuses).toContain('reconnecting');
+    const dialed = FakeWebSocket.instances.length;
+    expect(dialed).toBe(1);
+
+    __resetForTesting();
+    vi.advanceTimersByTime(60_000);
+    expect(FakeWebSocket.instances).toHaveLength(1); // the ladder never fired
+    expect(getHubRelaySocket()).toBeNull();
   });
 });

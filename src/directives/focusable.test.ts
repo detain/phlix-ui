@@ -13,6 +13,7 @@ import {
   installFocusable,
   setSpatialStampsEnabled,
   spatialStampsEnabled,
+  __resetForTesting,
 } from './focusable';
 
 describe('v-focusable directive', () => {
@@ -157,6 +158,76 @@ describe('v-focusable opt-in gate', () => {
     setSpatialStampsEnabled(false);
     w.unmount();
     expect(focusableRegistry.has(el)).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-ui-shell-39 (phlix-ui-shell-036) — the module-global reset seam. The
+ * directive's `unmounted` hook deletes what it tracked, but the registry is
+ * library-global and NOTHING drained residue outside the unmount path (an
+ * entry added directly, or one whose component died without a clean unmount);
+ * `stampsEnabled` likewise leaked ON into the next app scope on a multi-app
+ * page. This seam is the documented explicit drain for both halves.
+ * ------------------------------------------------------------------------- */
+describe('S-ui-shell-39 __resetForTesting seam', () => {
+  afterEach(() => __resetForTesting());
+
+  it('drains the registry INCLUDING a never-unmounted orphan entry', () => {
+    setSpatialStampsEnabled(true);
+    const w = mount({
+      directives: { focusable },
+      template: `<button v-focusable>hi</button>`,
+    });
+    const el = w.find('button').element as HTMLElement;
+    // The finding's leak shape: an entry with no component lifecycle left to
+    // clean it — added outside the directive's unmount path entirely.
+    const orphan = document.createElement('div');
+    focusableRegistry.add(orphan);
+    w.unmount();
+    expect(focusableRegistry.has(el)).toBe(false); // landed unmount-delete law
+    expect(focusableRegistry.has(orphan)).toBe(true); // unmount never reaches it
+    __resetForTesting();
+    expect(focusableRegistry.size).toBe(0);
+    expect(focusableRegistry.has(orphan)).toBe(false);
+  });
+
+  it('returns the stamp flag to the inert boot default (fresh mounts stamp nothing)', () => {
+    setSpatialStampsEnabled(true);
+    expect(spatialStampsEnabled()).toBe(true);
+    __resetForTesting();
+    expect(spatialStampsEnabled()).toBe(false);
+    const w = mount({
+      directives: { focusable },
+      template: `<button v-focusable="{ group: 'rail' }">hi</button>`,
+    });
+    const el = w.find('button').element as HTMLElement;
+    expect(el.hasAttribute('data-focusable')).toBe(false);
+    expect(el.hasAttribute('tabindex')).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
+    w.unmount();
+  });
+
+  it('two sequential scopes with the seam between start isolated', () => {
+    // Scope A: TV-shaped boot — stamps ON, an entry that outlives the unmount.
+    setSpatialStampsEnabled(true);
+    const a = mount({
+      directives: { focusable },
+      template: `<button v-focusable>a</button>`,
+    });
+    expect(focusableRegistry.has(a.find('button').element as HTMLElement)).toBe(true);
+    a.unmount();
+    focusableRegistry.add(document.createElement('div')); // residue A leaves behind
+    __resetForTesting();
+    // Scope B: web-shaped boot (host never turns the flag on) — pristine module.
+    expect(spatialStampsEnabled()).toBe(false);
+    expect(focusableRegistry.size).toBe(0);
+    const b = mount({
+      directives: { focusable },
+      template: `<button v-focusable>b</button>`,
+    });
+    expect((b.find('button').element as HTMLElement).hasAttribute('data-focusable')).toBe(false);
+    b.unmount();
     expect(focusableRegistry.size).toBe(0);
   });
 });

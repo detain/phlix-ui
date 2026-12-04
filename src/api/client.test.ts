@@ -15,6 +15,9 @@ import {
     isTmdbUnconfigured,
     setDefaultApiHeaders,
     getDefaultApiHeaders,
+    setDefaultTokenStore,
+    defaultTokenStore,
+    __resetForTesting,
     MUSIC_PAGE_SIZE,
 } from './client';
 import type { ApiClientOptions } from './client';
@@ -2512,5 +2515,90 @@ describe('ApiClient 401-refresh ladder per-leg discipline (S-ui-shell-13)', () =
         expect(calls).toHaveLength(1);
         expect(expiredEvents).toBe(0);
         expect(tokens.getAccessToken()).toBeNull();
+    });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-ui-shell-39 (phlix-ui-shell-036) — the module-global reset seam. A second
+ * `createPhlixApp` scope in the same page used to inherit the first scope's
+ * boot-time bindings: the configured (and memoised fallback) token store, the
+ * device/default header bag, and the cookie-boot probe memo. The seam drops
+ * all four; the CONTROL leg below pins the leak mechanics it cures so the
+ * ISOLATION leg proves the seam's work rather than suite ordering.
+ * ------------------------------------------------------------------------- */
+describe('S-ui-shell-39 __resetForTesting seam', () => {
+    afterEach(() => __resetForTesting());
+
+    it('drops the boot-registered token-store binding', () => {
+        const storeA = new MemoryTokenStore({ access: 'tok-A' });
+        setDefaultTokenStore(storeA);
+        expect(defaultTokenStore()).toBe(storeA);
+        __resetForTesting();
+        expect(defaultTokenStore()).not.toBe(storeA);
+    });
+
+    it('drops the memoised built-in fallback (re-resolved after the seam)', () => {
+        const first = defaultTokenStore();
+        expect(defaultTokenStore()).toBe(first); // the memo stands pre-seam
+        __resetForTesting();
+        expect(defaultTokenStore()).not.toBe(first);
+    });
+
+    it('drops the device/default header bag wholesale', () => {
+        setDefaultApiHeaders({ 'X-Phlix-Device-ID': 'scope-A' });
+        expect(getDefaultApiHeaders()).toEqual({ 'X-Phlix-Device-ID': 'scope-A' });
+        __resetForTesting();
+        expect(getDefaultApiHeaders()).toEqual({});
+    });
+
+    it('re-arms the cookie-boot probe memo (the next scope asks again)', async () => {
+        __resetForTesting(); // pristine start regardless of suite order
+        const { fetch, calls } = makeFetch([
+            { status: 401, body: { error: 'no session' } },
+            { status: 401, body: { error: 'still none' } },
+        ]);
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new CookieTokenStore(),
+            fetchImpl: fetch,
+        });
+        await expect(client.probeCookieSession()).resolves.toBe('none');
+        expect(calls).toHaveLength(1);
+        // Second call rides the module memo — the designed ONE probe per boot:
+        await expect(client.probeCookieSession()).resolves.toBe('none');
+        expect(calls).toHaveLength(1);
+        __resetForTesting();
+        // New scope: the verdict is re-earned, never inherited.
+        await expect(client.probeCookieSession()).resolves.toBe('none');
+        expect(calls).toHaveLength(2);
+    });
+
+    it('CONTROL: a scope-B-less client still rides scope A bindings (the pin-cured leak shape)', async () => {
+        const storeA = new MemoryTokenStore({ access: 'tok-A' });
+        setDefaultTokenStore(storeA);
+        setDefaultApiHeaders({ 'X-Phlix-Device-ID': 'dev-A', 'X-Phlix-Device-Type': 'windows' });
+        const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', fetchImpl: fetch });
+        await client.get('/api/v1/libraries');
+        const headers = (calls[0]!.init!.headers ?? {}) as Record<string, string>;
+        expect(headers['Authorization']).toBe('Bearer tok-A');
+        expect(headers['X-Phlix-Device-ID']).toBe('dev-A');
+    });
+
+    it('ISOLATION: two sequential scopes with the seam between bind only their own', async () => {
+        // Scope A boots the way createPhlixApp boots (unconditional setters).
+        setDefaultTokenStore(new MemoryTokenStore({ access: 'tok-A' }));
+        setDefaultApiHeaders({ 'X-Phlix-Device-ID': 'dev-A', 'X-Phlix-Device-Type': 'windows' });
+        __resetForTesting();
+        // Scope B registers its own store and boots WITHOUT device headers.
+        setDefaultTokenStore(new MemoryTokenStore({ access: 'tok-B' }));
+        setDefaultApiHeaders({});
+        const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
+        const client = new ApiClient({ baseUrl: 'https://h', fetchImpl: fetch });
+        await client.get('/api/v1/libraries');
+        const headers = (calls[0]!.init!.headers ?? {}) as Record<string, string>;
+        expect(headers['Authorization']).toBe('Bearer tok-B');
+        expect(headers['X-Phlix-Device-ID']).toBeUndefined();
+        expect(headers['X-Phlix-Device-Type']).toBeUndefined();
     });
 });

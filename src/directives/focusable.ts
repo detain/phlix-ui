@@ -94,3 +94,24 @@ export const focusable: Directive<HTMLElement, FocusableOptions | undefined> = {
 export function installFocusable(app: App): void {
   app.directive('focusable', focusable);
 }
+
+/**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
+ * two pieces of library-global state. The `unmounted` hook above already deletes
+ * a directive-tracked element from {@link focusableRegistry} on every app
+ * teardown (the landed S-ui-pages-24 law), but that law only reaches elements
+ * that unmount: a detached-but-registered survivor (added while stamps were on
+ * by an `updated` path that then lost its component without a clean unmount, or
+ * any entry a host pushed directly) is NEVER drained — the registry is the
+ * finding's named leak. This seam drains it outright and returns
+ * {@link stampsEnabled} to the inert boot default, so a second sequential app
+ * scope (or test file) starts exactly as a fresh import would: empty registry,
+ * stamps off until the host's boot explicitly turns them on. Production code
+ * NEVER calls this; the boot path stays `setSpatialStampsEnabled`. Deep-import
+ * per-module like every other `__resetForTesting` seam — `index.ts` is outside
+ * it.
+ */
+export function __resetForTesting(): void {
+  focusableRegistry.clear();
+  stampsEnabled = false;
+}

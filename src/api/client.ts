@@ -799,6 +799,34 @@ export function resetCookieSessionProbe(): void {
 }
 
 /**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for EVERY
+ * module-level mutable state this file holds — the boot-registered token store
+ * ({@link configuredTokenStore}), the memoised built-in fallback
+ * ({@link fallbackTokenStore}), the device/default header bag
+ * ({@link defaultHeaders}), and the cookie-boot probe memo
+ * ({@link resetCookieSessionProbe}). Library-global state previously survived
+ * an app unmount: two sequential `createPhlixApp` scopes in one page (or a
+ * test file that boots one app after another) shared a token-store binding and
+ * leaked host→host default headers; a stale probe memo even silenced the
+ * second scope's custody boot. Production code NEVER calls this — no app
+ * lifecycle path uses it; the four seams it covers are each legitimately set by
+ * their own boot setters, and host apps get isolation by booting a scope,
+ * unmounting it, and calling this between scopes (the documented multi-app
+ * contract). Tests deep-import it per-module (the public package surface in
+ * `index.ts` is outside this seam). The refresh single-flight map
+ * ({@link sharedRefreshInFlight}) is deliberately NOT reset here: it is a
+ * WeakMap keyed by store identity, so its entries die together with the store
+ * this seam drops — an explicit clear would be theatre over already-collectable
+ * state.
+ */
+export function __resetForTesting(): void {
+    configuredTokenStore = null;
+    fallbackTokenStore = null;
+    defaultHeaders = {};
+    resetCookieSessionProbe();
+}
+
+/**
  * Is a failed refresh answer NOT a verdict about the session (phlix-ui-shell-
  * 035)? 429 says the server is alive and throttling; 5xx says the hub sneezed.
  * Neither proves the credential dead, so the fetchUser doctrine — "unreachable
