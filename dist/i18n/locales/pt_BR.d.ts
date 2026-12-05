@@ -598,6 +598,7 @@ export declare const PT_BR_MESSAGES: {
         commandFailed: string;
         commandRejected: string;
         reconnectExhausted: string;
+        cookieCustodyUnavailable: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;

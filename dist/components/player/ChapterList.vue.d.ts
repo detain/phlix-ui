@@ -20,8 +20,8 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     onSeek?: ((seconds: number) => any) | undefined;
     "onUpdate:open"?: ((v: boolean) => any) | undefined;
 }>, {
-    open: boolean;
     chapters: ChapterDisplay[];
+    open: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;
 export default _default;

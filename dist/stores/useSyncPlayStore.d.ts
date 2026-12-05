@@ -241,6 +241,8 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     error: import("vue").Ref<string | null, string | null>;
     isLoading: import("vue").Ref<boolean, boolean>;
     reconnectExhausted: import("vue").Ref<boolean, boolean>;
+    syncPlayCustodyStarved: import("vue").Ref<boolean, boolean>;
+    hubRelayCustodyStarved: import("vue").Ref<boolean, boolean>;
     localPlaybackPosition: import("vue").Ref<number, number>;
     pendingPlayMedia: import("vue").Ref<{
         type: "pending_command";

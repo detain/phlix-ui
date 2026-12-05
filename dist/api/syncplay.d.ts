@@ -321,6 +321,32 @@ export declare function setSyncPlayReconnectListener(listener: SyncPlayReconnect
 /** Is the ladder parked (give-up fired) with a room still remembered? */
 export declare function isSyncPlayReconnectExhausted(): boolean;
 /**
+ * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation announcer.
+ *
+ * Under cookie custody (`CookieTokenStore`, CP-014) the bearer WS carrier is
+ * STRUCTURALLY unavailable: {@link getWsToken} reads null by design, so every
+ * dial goes out credential-free and a secret-configured server refuses it
+ * pre-101. Before this row the starvation was invisible: zero tokens, zero
+ * diagnostics — the join simply never worked. The dial itself stays unchanged
+ * (the no-protocols path is honest behavior under the dev no-secret law; see
+ * {@link buildWsProtocols}) — what changes is that the starve path now FAILS
+ * LOUD: one console.error per starve condition (warn-once discipline per the
+ * phlix-ui-player-040 parse-warn precedent — the ladder re-dials without
+ * repeating the announcement), plus a transition listener so a user surface
+ * can render the fact (`useSyncPlayStore` mirrors it; `SyncPlayControls`
+ * shows the catalog copy).
+ *
+ * The loud voice is deliberately console.error, NOT the injectable
+ * {@link syncPlayLogger}: its default is silent (R12-07), and a starvation
+ * diagnostic that a host can silence is the same silence with extra steps
+ * (precedent: `hubRelay.ts`'s config-degrade warning).
+ */
+export type SyncPlayCustodyStarveListener = (starved: boolean) => void;
+/** Install (or, with `null`, remove) the custody-starve consumer. */
+export declare function setSyncPlayCustodyStarveListener(listener: SyncPlayCustodyStarveListener | null): void;
+/** Is the current connection episode starved by cookie custody? */
+export declare function isSyncPlayCustodyStarved(): boolean;
+/**
  * Re-dial the remembered room after the ladder parked — the HOST-INITIATED
  * door (a Reconnect control) and the shared target of both wake signals.
  *

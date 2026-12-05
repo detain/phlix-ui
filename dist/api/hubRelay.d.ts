@@ -135,6 +135,28 @@ export declare function parsePendingCommandFrame(raw: unknown): PendingPlayMedia
  */
 export declare function buildHubRelayUrl(hubBaseUrl: string | undefined, serverId: string): string;
 /**
+ * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation announcer —
+ * the hub-relay twin of the same block in `src/api/syncplay.ts`.
+ *
+ * The relay's `tokenProvider` seam is owned by the HOST, but the host wires it
+ * to the token store (`createPhlixApp` passes `auth.accessToken`), and under
+ * cookie custody (`CookieTokenStore`, CP-014) that value is null PERMANENTLY —
+ * the bearer subprotocol carrier the relay requires can never exist, so the
+ * :8804 socket stays closed forever with zero diagnostics. The quiet-null law
+ * stays exactly as it was for bearer hosts (a signed-out window is normal);
+ * under cookie custody the starve now fails LOUD once per condition: a
+ * console.error (precedent: this module's own config-degrade warning above —
+ * lifecycle silence must not swallow a structural fact) plus a transition
+ * listener `useSyncPlayStore` mirrors into visible state. Restoring the relay
+ * under cookie custody needs a server-minted short-lived WS ticket (follow-on,
+ * cross-target S-server/S-contracts).
+ */
+export type HubRelayCustodyStarveListener = (starved: boolean) => void;
+/** Install (or, with `null`, remove) the custody-starve consumer. */
+export declare function setHubRelayCustodyStarveListener(listener: HubRelayCustodyStarveListener | null): void;
+/** Is the relay starved by cookie custody (the token seam can never yield)? */
+export declare function isHubRelayCustodyStarved(): boolean;
+/**
  * Open the hub relay socket (or return the open one).
  *
  * The "open-whenever" lifecycle: this is NOT gated on a SyncPlay room join —
@@ -152,5 +174,28 @@ export declare function openHubRelayConnection(config: HubRelayConfig): void;
  * Close the hub relay socket and stop the reconnect ladder.
  */
 export declare function closeHubRelayConnection(): void;
+/**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
+ * library-global relay state — the socket, the captured host config, the
+ * reconnect ladder counter, and the custody-starve announcer
+ * ({@link announceCustodyStarve}'s latch and listener). Unlike
+ * {@link closeHubRelayConnection}, this seam is SILENT by contract: it drops
+ * {@link hubConfig} WITHOUT firing `onStatusChange`, because a between-scopes
+ * test reset has no host to notify, and a status callback landing in the NEXT
+ * scope's listener would be cross-pollution of exactly the kind this seam
+ * exists to prevent. It also detaches ALL FOUR socket handlers (close's
+ * landed law drops only `onclose` — a stale synthetic socket firing `onopen`
+ * into an already-reset module would write state that belongs to no scope).
+ * The starve drop is ordered listener-NULL-first, then latch: clearing the
+ * latch through {@link announceCustodyStarve} would EDGE-FIRE the outgoing
+ * host's listener with `false`, and a test that counts listener calls across
+ * two episodes must see two `true` announcements and nothing else. After the
+ * seam, the module answers exactly as a fresh import: no socket, no config,
+ * attempts 0, starve unannounced, no listener — and a fresh starve episode
+ * announces again (the once-per-condition latch is re-armed, not spent).
+ * Production code NEVER calls this; app teardown uses
+ * {@link closeHubRelayConnection}, which keeps its notify-the-host contract.
+ */
+export declare function __resetForTesting(): void;
 /** The open socket, or null. Exported for the app's status UI / tests. */
 export declare function getHubRelaySocket(): WebSocket | null;

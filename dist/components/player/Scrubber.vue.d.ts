@@ -34,8 +34,8 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {
     "onScrub-start"?: (() => any) | undefined;
     "onScrub-end"?: (() => any) | undefined;
 }>, {
-    buffered: number;
     chapters: Chapter[];
+    buffered: number;
     step: number;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;

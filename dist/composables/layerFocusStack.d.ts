@@ -47,3 +47,18 @@ export declare function createLayerFocusStack<T>(): LayerFocusStack<T>;
  * never touches the DOM — callers store what they like, compare by identity.
  */
 export declare const sharedLayerFocusStack: LayerFocusStack<unknown>;
+/**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
+ * one piece of library-global state — the {@link sharedLayerFocusStack}
+ * singleton. The stack is deliberately shared document-wide (single focus
+ * model, like `focusableRegistry`), so an app unmount does NOT tear it down: a
+ * layer node pushed by a mounted scope (a focus-trap element, an overlay
+ * token) can survive an abrupt scope end and mislead the next scope's depth
+ * introspection and orphan-recovery paths. Production code NEVER calls this —
+ * holders pop their own layers through the normal lifecycle; this is the
+ * between-scopes isolation seam for tests and multi-app hosts, deep-imported
+ * per module like the other `__resetForTesting` exports. The purity contract
+ * this file is pinned to stays intact: the seam holds no reference beyond the
+ * stack itself.
+ */
+export declare function __resetForTesting(): void;

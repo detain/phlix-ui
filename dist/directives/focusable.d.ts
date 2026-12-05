@@ -6,10 +6,12 @@
  */
 import type { Directive, App } from 'vue';
 /**
- * `v-focusable` — marks an element as a spatial-navigation target for the
- * TV/remote D-pad engine (`useSpatialNav`). Opt-in and inert on desktop: it only
- * tags the element + tracks it in a module-level registry; nothing reacts to the
- * registry unless an enabled `useSpatialNav` is mounted.
+ * `v-focusable` — marks spatial-navigation targets for the TV D-pad engine
+ * (`useSpatialNav`). Opt-in and inert unless the host enabled the spatial
+ * registry (see {@link setSpatialStampsEnabled}): when enabled it tags the
+ * element (`tabindex="0"` — tab-walk participation, S-ui-shell-21) + tracks it in
+ * a module-level registry; nothing reacts to the registry unless an enabled
+ * `useSpatialNav` is mounted.
  */
 export interface FocusableOptions {
     /** When true the element is tagged but excluded from the live registry. */
@@ -26,6 +28,25 @@ export interface FocusableOptions {
  * single-document focus model).
  */
 export declare const focusableRegistry: Set<HTMLElement>;
+export declare function setSpatialStampsEnabled(on: boolean): void;
+export declare function spatialStampsEnabled(): boolean;
 export declare const focusable: Directive<HTMLElement, FocusableOptions | undefined>;
 /** Register the directive as `v-focusable` (createPhlixApp calls this). */
 export declare function installFocusable(app: App): void;
+/**
+ * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
+ * two pieces of library-global state. The `unmounted` hook above already deletes
+ * a directive-tracked element from {@link focusableRegistry} on every app
+ * teardown (the landed S-ui-pages-24 law), but that law only reaches elements
+ * that unmount: a detached-but-registered survivor (added while stamps were on
+ * by an `updated` path that then lost its component without a clean unmount, or
+ * any entry a host pushed directly) is NEVER drained — the registry is the
+ * finding's named leak. This seam drains it outright and returns
+ * {@link stampsEnabled} to the inert boot default, so a second sequential app
+ * scope (or test file) starts exactly as a fresh import would: empty registry,
+ * stamps off until the host's boot explicitly turns them on. Production code
+ * NEVER calls this; the boot path stays `setSpatialStampsEnabled`. Deep-import
+ * per-module like every other `__resetForTesting` seam — `index.ts` is outside
+ * it.
+ */
+export declare function __resetForTesting(): void;

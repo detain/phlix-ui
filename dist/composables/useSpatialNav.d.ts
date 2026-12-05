@@ -44,3 +44,19 @@ export interface SpatialNavHandle {
  * player's own Arrow shortcuts keep working.
  */
 export declare function useSpatialNav(opts?: SpatialNavOptions): SpatialNavHandle;
+/**
+ * Snapshot of what currently holds focus, as a CSS selector resolvable after a
+ * re-render (`#id` where one exists, else a `body`-anchored nth-of-type path).
+ * Returns null when nothing meaningful is focused (body / documentElement /
+ * absent) or in SSR. Deliberately element-generic: text fields included, since
+ * restoring focus is the point of the pop.
+ */
+export declare function captureFocusToken(): string | null;
+/**
+ * Re-focus the element `captureFocusToken` recorded. Returns true when the
+ * target still resolves (mounted or not). The companion scroll follows the
+ * focused node: WebKit's `scrollIntoViewIfNeeded` when present (Tizen/older
+ * engines), else standard `scrollIntoView` — both feature-guarded so engines
+ * without them (jsdom) still restore focus.
+ */
+export declare function restoreFocusToken(token: string): boolean;

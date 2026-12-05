@@ -20,9 +20,9 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     "onSelect-audio"?: ((index: number) => any) | undefined;
     "onAdd-subtitles"?: (() => any) | undefined;
 }>, {
+    tracks: TextTrackInfo[];
     open: boolean;
     audioTracks: TextTrackInfo[];
-    tracks: TextTrackInfo[];
     activeAudio: number;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;

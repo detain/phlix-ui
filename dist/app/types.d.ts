@@ -216,6 +216,38 @@ export interface PhlixAppConfig {
      * runtime locale-style switching machinery", and a mode field alongside a
      * store that already declares its own `mode` would be a second truth to
      * drift.
+     *
+     * HONEST SCOPE OF THE SEAM (S-ui-once-44 / phlix-ui-once-010 — the
+     * bearer-coverage list above holds for BEARER custody; the same list
+     * previously presented it as unconditional truth). Under 'cookie' custody
+     * the two WebSocket surfaces whose credential contract is the bearer
+     * subprotocol (S237: query-string carriers are refused by design) are
+     * STRUCTURALLY STARVED: the :8097 SyncPlay dial (`src/api/syncplay.ts`)
+     * and the :8804 hub relay (`src/api/hubRelay.ts`, whose `tokenProvider`
+     * seam the host wires to the store's access token — null by design here).
+     * HttpOnly cookies cannot fill a subprotocol slot, so those surfaces get
+     * no credential at all. This row makes both starve paths FAIL LOUD — one
+     * console.error per starve condition plus visible state
+     * (`syncPlayCustodyStarved` / `hubRelayCustodyStarved` on
+     * `useSyncPlayStore`, rendered by `SyncPlayControls`) — instead of dying
+     * silent. Restoring them under cookie custody needs a server-minted
+     * short-lived WS ticket (cross-target follow-on: does phlix-server mint
+     * WS tickets? S-server + S-contracts work, owner question logged).
      */
     tokenStore?: import('../api/tokenStore').TokenStore;
+    /**
+     * Optional spatial-navigation host (S-ui-pages-24 / phlix-ui-pages-011).
+     * PRESENCE is the opt-in: `createPhlixApp` then enables the `v-focusable`
+     * stamping seam (page-marked regions gain `data-focusable`/`data-focus-group`/
+     * `data-focus-order` + registry membership; with the field absent the
+     * directive is fully inert and the DOM is byte-identical to web today) and
+     * the shell (`PhlixApp.vue`) mounts the `useSpatialNav` D-pad engine with
+     * these options. The field's shape is the engine's own options — an
+     * `enabled` gate (default TRUE when the host is present; reactive, read on
+     * every key event), `keymap`, and `onEdge`. Native TV/console shells (the
+     * Tizen/Windows apps) pass `spatialNav: {}` to drive the registry-backed
+     * engine instead of scraping the DOM; a web host omits the field. Config-time
+     * like `messages` — enabling/disabling mid-session is not a supported mode.
+     */
+    spatialNav?: import('../composables/useSpatialNav').SpatialNavOptions;
 }
