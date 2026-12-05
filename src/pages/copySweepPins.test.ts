@@ -63,9 +63,15 @@ describe('inline-copy apostrophe unity [S-ui-pages-46 / pages-051]', () => {
 });
 
 describe('token reveal notice conditional comma [S-ui-pages-46 / pages-055]', () => {
-  it('McpTokensPage reads "If you lose it, you must revoke …"', () => {
-    const src = read('McpTokensPage.vue');
-    expect(src).toContain('If you lose it, you must revoke');
-    expect(src).not.toContain('If you lose it you must revoke');
+  it('McpTokensPage reveal notice reads "If you lose it, you must revoke …"', () => {
+    // pages-055 era the sentence was inline in the SFC; the i18n wave moved the
+    // copy to the en catalog (mcpTokens.revealWarn, rendered via t()). The
+    // pinned truth now lives where the shipped string lives — the page must
+    // render the key, the catalog must carry the comma form.
+    const page = read('McpTokensPage.vue');
+    expect(page).toContain("t('mcpTokens.revealWarn')");
+    const catalog = readFileSync(join(HERE, '..', 'i18n', 'messages.ts'), 'utf8');
+    expect(catalog).toContain('If you lose it, you must revoke');
+    expect(catalog).not.toContain('If you lose it you must revoke');
   });
 });

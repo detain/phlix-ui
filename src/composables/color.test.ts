@@ -66,6 +66,7 @@ describe('accent derivation (consumed from @phlix/tokens)', () => {
       '--accent-soft': 'rgba(245, 165, 36, 0.14)',
       '--accent-ring': 'rgba(245, 165, 36, 0.55)',
       '--accent-contrast': '#2a1804',
+      '--accent-text': '#f5a524',
     });
     // a dark accent → light ink (unchanged by the fork→package move)
     expect(deriveAccentVars('#1a3d8f')!['--accent-contrast']).toBe('#fff8ec');

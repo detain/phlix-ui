@@ -152,7 +152,10 @@ describe('mapLimit', () => {
     await mapLimit(Array.from({ length: 12 }, (_, i) => i), 3, async () => {
       inFlight++;
       peak = Math.max(peak, inFlight);
-      await new Promise((res) => setTimeout(res, 1));
+      // once-042 class conversion: a microtask yield holds the worker open long
+      // enough to overlap peers without a raw wall-clock sleep (phlix-ui's
+      // budget policy converts rather than shelters).
+      await new Promise<void>((res) => queueMicrotask(res));
       inFlight--;
     });
     expect(peak).toBeLessThanOrEqual(3);

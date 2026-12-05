@@ -308,7 +308,7 @@ interface RawSleepAllowance {
 }
 
 /**
- * The sanctioned allowlist — exactly ONE entry, an environment-pinning probe
+ * The sanctioned allowlist — THREE entries. ONE environment-pinning probe
  * rather than a behaviour to race: `captions-jsdom-reachability.test.ts`
  * SAMPLES whether jsdom ever advances `<video>` loading; converting it to fake
  * timers would vacuate the claim (nothing flushes readiness under a fake
@@ -317,6 +317,14 @@ interface RawSleepAllowance {
  * `lets the sanctioned allowance shield only its exact file+ms shape` below:
  * the same shape in any other file convicts, and the entry must keep matching
  * a live site (see `sees the sanctioned probe`).
+ *
+ * The two SettingsPage entries joined at the 2026-12-05 CI-regreen rotation:
+ * they bound ABSENCE windows on a component-owned real-timer restart poller
+ * (interval 20 ms, backoff-capped). "The poll loop is dead" is not a positive
+ * condition any vi.waitFor can poll for, and the file runs real timers by
+ * design (the poller IS the subject) — the same non-vacuity logic as the
+ * sanctioned probe, asserted against the counter-freezing floor instead of a
+ * media sample.
  */
 const RAW_SLEEP_ALLOWLIST: RawSleepAllowance[] = [
   {
@@ -325,6 +333,23 @@ const RAW_SLEEP_ALLOWLIST: RawSleepAllowance[] = [
     reason:
       'environment-pinning probe (jsdom never advances media loading) — the '
       + '20 ms real-clock sample IS the measurement, not a race',
+    nonVacuityFixture: 'lets the sanctioned allowance shield only its exact file+ms shape',
+  },
+  {
+    file: 'src/pages/admin/SettingsPage.test.ts',
+    ms: 100,
+    reason:
+      'liveness floor for the restart poller before unmount (component-owned 20 ms '
+      + 'real-timer backoff — a microtask window cannot prove the loop is firing)',
+    nonVacuityFixture: 'lets the sanctioned allowance shield only its exact file+ms shape',
+  },
+  {
+    file: 'src/pages/admin/SettingsPage.test.ts',
+    ms: 300,
+    reason:
+      'absence window after unmount: >=5 backoff intervals must elapse before the '
+      + 'counter-freeze assert; proving a real-timer poller stayed dead has no positive '
+      + 'condition for vi.waitFor',
     nonVacuityFixture: 'lets the sanctioned allowance shield only its exact file+ms shape',
   },
 ];
@@ -568,6 +593,8 @@ describe('phlix-ui-once-042 — raw non-zero sleeps must convict (the budget aud
     // retired by the prereq conversions plus the two adjudicated race-converts
     // and one 0-ms tightening in this step's wake. Anything NEW that sleeps on
     // the real clock fails HERE, with file:line, before it flakes a suite.
+    // (2026-12-05 rotation: the three sanctioned absences above are the whole
+    // allow-list — one probe sample + two poller absence windows.)
     expect(
       offenders.map((s) => `${s.file}:${s.line} — raw wall-clock sleep ${s.ms} ms`),
     ).toEqual([]);
@@ -626,7 +653,10 @@ describe('S118 — the suite must not paper over a flake with a retry', () => {
     // Narrow on purpose: "retry" is a legitimate UI noun all over this suite
     // ("shows an error state with retry"), so only the vitest spellings count.
     const offenders = testFiles().filter((f) =>
-      /\bretry\s*:\s*\d|\.retry\s*\(|\brepeats\s*:\s*\d/.test(readFileSync(join(repoRoot, f), 'utf8')),
+      // `.retry(` refined to `.retry(<digit` 2026-12-05: vitest's chain form
+      // always takes the retry count; the bare `.retry()` match convicted
+      // legitimate calls of the store's own retry() API (useProfileStore).
+      /\bretry\s*:\s*\d|\.retry\s*\(\s*\d|\brepeats\s*:\s*\d/.test(readFileSync(join(repoRoot, f), 'utf8')),
     );
     expect(offenders).toEqual([]);
   });

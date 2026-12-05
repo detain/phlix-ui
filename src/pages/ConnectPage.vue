@@ -515,4 +515,20 @@ async function chooseCandidate(candidate: ConnectCandidate): Promise<void> {
   display: flex;
   gap: var(--space-3);
 }
+
+  /* CU-076 (review ui__crossfe): color-mix() needs Chrome/Edge 111+ (2023);
+     Tizen 6.5's Chromium and other declared-floor engines predate it, where the
+     declaration would be DROPPED and the surface degrade to the initial value.
+     Static approximations from the default (Nocturne) palette, per the repo's
+     own @supports-not doctrine (cf. the dvh block in Player.vue). Themed
+     consumers get the default-palette approximation on older engines. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  /* The glow wash and the warning tint are accent-derived, and phlix-ui-pages-042 bars a static
+     amber approximation here: a hardcoded fallback would contradict the accent
+     override and every plugin theme on the surfaces this law exists to protect.
+     Per the Chip.vue hover-tint precedent the accent washes are the declared
+     loss on pre-color-mix engines. */
+  .auth-page__glow { background: transparent; }
+.connect__warning { background: transparent; border: none; }
+  }
 </style>

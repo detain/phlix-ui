@@ -35,6 +35,12 @@ afterEach(() => {
     setDefaultTokenStore(null);
     setDefaultApiHeaders({});
     localStorage.clear();
+    // S-ui-player-032 mirrors the merged boot config onto window.__PHLIX__
+    // (member-preserving spread), and readConfig() feeds it back into the
+    // NEXT createPhlixApp — without this, a host-provided tokenStore from one
+    // boot silently re-registers in the following `createPhlixApp({})` boot
+    // and the custody-default test convicts the wrong store.
+    delete (window as unknown as { __PHLIX__?: unknown }).__PHLIX__;
 });
 
 describe('R-UI-10 token custody seam', () => {

@@ -410,7 +410,7 @@ export const DE_MESSAGES = {
     castButton: 'Übertragen',
     castMenuTitle: 'Auf Gerät übertragen',
     castSearching: 'Geräte werden gesucht…',
-    castNoneFound: 'Keine Geräte in Ihrem Netzwerk gefunden',
+    castNoneFound: 'Keine Geräte in deinem Netzwerk gefunden',
     castLoadFailed: 'Geräte konnten nicht aufgelistet werden',
     castFamilyChromecast: 'Chromecast',
     castFamilyAirplay: 'AirPlay',

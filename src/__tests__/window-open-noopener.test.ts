@@ -60,8 +60,16 @@ interface OpenSite {
   readonly args: string;
 }
 
-/** The shipped truth (2026-11-07): six sites, relative-path keyed. */
+/**
+ * The shipped truth (2026-11-07): six sites, relative-path keyed.
+ *
+ * 2026-12-05 rotation: the S-ui waves added a seventh sink —
+ * app/PhlixApp.vue:349 `window.open(href, '_blank', 'noopener,noreferrer')`,
+ * reviewed on this lane and carrying the features argument, so the census
+ * moves 6→7 with the file keyed like the rest.
+ */
 const EXPECTED_CENSUS: Record<string, number> = {
+  'app/PhlixApp.vue': 1,
   'components/MediaCard.vue': 1,
   'components/MediaDetail.vue': 2,
   'pages/BookDetailPage.vue': 1,
@@ -91,8 +99,8 @@ for (const file of sourceFiles(SRC)) {
 }
 
 describe('window.open noopener census (CU-101)', () => {
-  it('finds the six known window.open sinks on disk', () => {
-    expect(sites.length).toBe(6);
+  it('finds the seven known window.open sinks on disk', () => {
+    expect(sites.length).toBe(7);
   });
 
   it('the corpus is exactly the reviewed file census', () => {
