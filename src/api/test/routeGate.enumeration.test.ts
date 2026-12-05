@@ -75,9 +75,15 @@ function scanDir(dir: string, out: string[] = []): string[] {
 
 /** File names the api gate drives (server-addressed), relative to `src/api/`. */
 const GATED_API = [
+    // cast.ts + profiles.ts joined the scan in the casting/profile waves; both
+    // are driven in routeGate.api.test.ts below (cast: 18 urls incl the
+    // roku/airplay/dlna families; profiles: the pin/verify ceremony verb —
+    // the CRUD verbs ride the useProfileStore drive in routeGate.app.test.ts).
+    'cast.ts',
     'client.ts',
     'syncplay.ts',
     'photos.ts',
+    'profiles.ts',
     'themes.ts',
     'themeSettings.ts',
     'deviceSessions.ts',

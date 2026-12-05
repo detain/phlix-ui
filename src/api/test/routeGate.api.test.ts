@@ -43,6 +43,27 @@ import { fetchMostWatched } from '../mostWatched';
 import { fetchLibraries } from '../libraries';
 import { fetchLetterIndex } from '../letter-index';
 import { fetchIndexBuckets, cache as indexBucketsCache } from '../index-buckets';
+import { ProfilesApi } from '../profiles';
+import {
+    listCastDevices,
+    listRokuDevices,
+    listAirPlayDevices,
+    listDlnaRenderers,
+    takeOverCast,
+    playCast,
+    pauseCast,
+    seekCast,
+    stopCast,
+    sendToRoku,
+    startAirPlay,
+    playAirPlay,
+    pauseAirPlay,
+    stopAirPlay,
+    startDlna,
+    pauseDlna,
+    seekDlna,
+    stopDlna,
+} from '../cast';
 import {
     SERVER_ROUTE_MANIFEST,
     SERVER_ROUTE_MANIFEST_PROVENANCE,
@@ -384,5 +405,77 @@ describe('route gate — hub-addressed modules (enumerated; hub drive in routeGa
             const [method, path] = key.split(' ');
             expect(isRegisteredRoute(method!, path!)).toBe(false);
         }
+    });
+});
+// ── S-ui-casting / S-ui-profiles waves — registration of the late modules ────
+
+describe('route gate — profiles.ts (ProfilesApi.verifyPin)', () => {
+    it('issues exactly POST /api/v1/profiles/{profileId}/pin/verify', async () => {
+        // The ceremony verb; the profile CRUD surface is driven through the
+        // store in routeGate.app.test.ts. Server owns throttle + pin state
+        // (S-ui-once-04), the client mints one URL.
+        const api = new ProfilesApi(clientFor(server));
+        await driveGated(server, 'verifyPin', () => api.verifyPin('p-1', '1234'));
+        expectGateClean(server, ['POST /api/v1/profiles/{profileId}/pin/verify'], 1);
+    });
+});
+
+describe('route gate — cast.ts (device discovery + the four transport control planes)', () => {
+    it('issues the 4 discovery GETs and 14 control POSTs, every url a registered server route', async () => {
+        // Discovery + the mirrored admin surface (see routeGate.admin.test.ts
+        // for the AdminCastApi drive); this covers the user-addressed twin
+        // the casting UI actually calls. Response bodies from the gate server
+        // are `{}` — the envelope parsers throw AFTER the request records,
+        // which is the tolerated shape-artifact class (routeGateServer header).
+        await driveGated(server, 'listCastDevices', () => listCastDevices(BASE));
+        await driveGated(server, 'listRokuDevices', () => listRokuDevices(BASE));
+        await driveGated(server, 'listAirPlayDevices', () => listAirPlayDevices(BASE));
+        await driveGated(server, 'listDlnaRenderers', () => listDlnaRenderers(BASE));
+        await driveGated(server, 'takeOverCast', () =>
+            takeOverCast(BASE, 'dev-1', { mediaUrl: 'https://x/y.m3u8', mimeType: 'application/x-mpegURL', title: 'T', durationSeconds: 10 }),
+        );
+        await driveGated(server, 'playCast', () => playCast(BASE, 'dev-1'));
+        await driveGated(server, 'pauseCast', () => pauseCast(BASE, 'dev-1'));
+        await driveGated(server, 'seekCast', () => seekCast(BASE, 'dev-1', 42));
+        await driveGated(server, 'stopCast', () => stopCast(BASE, 'dev-1'));
+        await driveGated(server, 'sendToRoku', () =>
+            sendToRoku(BASE, 'dev-2', { mediaUrl: 'https://x/y.m3u8', title: 'T', thumbnail: 'https://x/t.jpg' }),
+        );
+        await driveGated(server, 'startAirPlay', () =>
+            startAirPlay(BASE, 'dev-3', { audioUrl: 'https://x/y.mp3', contentType: 'audio/mpeg' }),
+        );
+        await driveGated(server, 'playAirPlay', () => playAirPlay(BASE, 'dev-3'));
+        await driveGated(server, 'pauseAirPlay', () => pauseAirPlay(BASE, 'dev-3'));
+        await driveGated(server, 'stopAirPlay', () => stopAirPlay(BASE, 'dev-3'));
+        await driveGated(server, 'startDlna', () =>
+            startDlna(BASE, 'dev-4', { mediaItemId: 'm-1', uri: 'https://x/y.m3u8' }),
+        );
+        await driveGated(server, 'pauseDlna', () => pauseDlna(BASE, 'dev-4'));
+        await driveGated(server, 'seekDlna', () => seekDlna(BASE, 'dev-4', 42));
+        await driveGated(server, 'stopDlna', () => stopDlna(BASE, 'dev-4'));
+        expectGateClean(
+            server,
+            [
+                'GET /api/v1/airplay/devices',
+                'GET /api/v1/cast/devices',
+                'GET /api/v1/dlna/renderers',
+                'GET /api/v1/roku/devices',
+                'POST /api/v1/airplay/devices/{id}/pause',
+                'POST /api/v1/airplay/devices/{id}/resume',
+                'POST /api/v1/airplay/devices/{id}/stop',
+                'POST /api/v1/airplay/devices/{id}/stream',
+                'POST /api/v1/cast/devices/{id}/cast',
+                'POST /api/v1/cast/devices/{id}/pause',
+                'POST /api/v1/cast/devices/{id}/play',
+                'POST /api/v1/cast/devices/{id}/seek',
+                'POST /api/v1/cast/devices/{id}/stop',
+                'POST /api/v1/dlna/renderers/{id}/pause',
+                'POST /api/v1/dlna/renderers/{id}/play',
+                'POST /api/v1/dlna/renderers/{id}/seek',
+                'POST /api/v1/dlna/renderers/{id}/stop',
+                'POST /api/v1/roku/devices/{id}/send',
+            ],
+            18,
+        );
     });
 });
