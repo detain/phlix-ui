@@ -33,6 +33,19 @@ import { pathToFileURL } from 'node:url';
  * threshold. What must NEVER move is the strictness floor and the
  * fail-loud semantics — every pin below guards one face of that.
  *
+ * Era 3 (2026-12-05 waterline rotation, measured at pin df4582d4c): npm's
+ * report moved to the auditReportVersion 2 shape with 5 package keys and a new
+ * advisory set. GHSA-3g3m-2fjr-6pw4 retired through its own removal plan (the
+ * advisory gained a 13.0.7 backport line on 2026-11-30; the lock already
+ * resolved there); cross-spawn's three advisories and GHSA-3924-r96c-gp9w
+ * cleared IN-RANGE via lockfile-only `npm update` (7.1.2 / 11.0.10 — cleared
+ * advisories never enter the list); qxr8, c6wh and c859 entered as documented
+ * entries for the immovable 13.x/10.x dev chains. EXPECTED_ALLOWED_IDS below
+ * is that measurement, and the justification-date assertions are generalized
+ * to any ISO verification stamp so honest re-verification rotates with the
+ * waterline instead of freezing era-2's. Gate strictness untouched: unknown
+ * ids still exit 1, broken audits still exit 2, `--audit-level=low` stays.
+ *
  * Pinned shape:
  *  - package.json carries `"audit": "node scripts/audit-gate.mjs"` byte-exact,
  *    and the gate spawns `'--audit-level=low'` byte-exact — because
@@ -41,11 +54,12 @@ import { pathToFileURL } from 'node:url';
  *  - the `static` job runs `npm run audit` (CI and the local script can never
  *    diverge in strictness).
  *  - the audit slice carries no `continue-on-error` and no `|| true`.
- *  - ALLOWED_ADVISORIES is the exact measured set {GHSA-3g3m-…, GHSA-g3hv-…}
- *    with full per-entry justification teeth (no-patch/cross-major proofs,
- *    UPSTREAM WATCH removal plan, 2027-01-03 re-verify).
- *  - decide()/collectAdvisoryIds() behavior matrix incl. the measured 16-key
- *    at-pin report clearing with exactly the 2 allowed ids.
+ *  - ALLOWED_ADVISORIES is the exact measured set {GHSA-c6wh-…, GHSA-c859-…,
+ *    GHSA-g3hv-…, GHSA-qxr8-…} with full per-entry justification teeth
+ *    (no-patch/cross-major proofs, UPSTREAM WATCH removal plan, 2027-01-03
+ *    re-verify).
+ *  - decide()/collectAdvisoryIds() behavior matrix incl. the measured 5-key
+ *    at-pin report clearing with exactly the 4 allowed ids.
  *  - anti-rot: every allowed id's package is cross-checked against the LIVE
  *    package-lock — an advisory whose installed resolutions have all moved
  *    PAST the patched line must not linger as shelter.
@@ -66,7 +80,12 @@ export const MUI27_AUDIT_GATE_TOKEN = 'MUI27NPMAUDITGATEW2K';
 export const UI_REGREEN_GATE_TOKEN = 'UIREGREENAUDITGATEK9T';
 
 /** The exact allow-list this pin measures — rotate ONLY from a measured audit. */
-const EXPECTED_ALLOWED_IDS = ['GHSA-3g3m-2fjr-6pw4', 'GHSA-g3hv-75wg-m249'];
+const EXPECTED_ALLOWED_IDS = [
+    'GHSA-c6wh-w8c3-cv3g',
+    'GHSA-c859-jr93-m5j4',
+    'GHSA-g3hv-75wg-m249',
+    'GHSA-qxr8-q827-836c',
+];
 
 interface GateEntry {
     package: string;
@@ -138,63 +157,23 @@ function installedVersionsOf(pkg: string): string[] {
         .filter((v): v is string => typeof v === 'string');
 }
 
-/** The measured npm-audit JSON report (v3 shape) at pin ee40a516, condensed. */
+/** The measured npm-audit JSON report (v2 shape) at pin df4582d4c (era 3), condensed. */
 function atPinReport(): string {
-    // 16 package keys measured 2026-10-31 (`npm audit --json` → vulnerabilities):
-    // 14 dependents flagged via their vulnerable deps, glob + minimatch carrying
-    // the advisory objects themselves. The advisory-bearing nodes use `url`
-    // exactly as npm emits it; dependents reference by package name (v3 spec).
-    const dependents = [
-        '@eslint-community/eslint-utils',
-        '@eslint/config-array',
-        '@eslint/eslintrc',
-        '@typescript-eslint/eslint-plugin',
-        '@typescript-eslint/parser',
-        '@typescript-eslint/type-utils',
-        '@typescript-eslint/typescript-estree',
-        '@typescript-eslint/utils',
-        'editorconfig',
-        'eslint',
-        'eslint-plugin-vue',
-        'js-beautify',
-        'typescript-eslint',
-        'vue-eslint-parser',
-    ];
-    const vulnerabilities: Record<string, { via: unknown[] }> = {};
-    for (const name of dependents) {
-        vulnerabilities[name] = { via: name === 'js-beautify' ? ['editorconfig', 'glob'] : ['minimatch'] };
-    }
-    vulnerabilities['glob'] = {
-        via: [
-            {
-                source: 'glob',
-                name: 'glob',
-                dependency: 'glob',
-                title: 'Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal',
-                url: 'https://github.com/advisories/GHSA-3g3m-2fjr-6pw4',
-                severity: 'moderate',
-                range: '>=9.0.0 <=14.0.1',
-            },
-            'minimatch',
-        ],
+    // 5 package keys measured 2026-12-05 (`NPM_CONFIG_USERCONFIG=/dev/null npm
+    // audit --json`): @vue/test-utils, editorconfig, glob, js-beautify, minimatch. The advisory-bearing nodes
+    // carry the real npm via-objects verbatim; dependents reference by package
+    // name (v2 spec). Advisory ids reported at pin: qxr8, c6wh (glob) + g3hv, c859.
+    const vulnerabilities: Record<string, { via: unknown[] }> = {
+        "@vue/test-utils": { via: ["js-beautify"] },
+        "editorconfig": { via: ["minimatch"] },
+        "glob": { via: [{"source":1250818,"name":"glob","dependency":"glob","title":"Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern`","url":"https://github.com/advisories/GHSA-qxr8-q827-836c","severity":"moderate","cwe":["CWE-400","CWE-405","CWE-770"],"cvss":{"score":0,"vectorString":null},"range":">=13.0.5 <=14.0.5"}, {"source":1251594,"name":"glob","dependency":"glob","title":"Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces","url":"https://github.com/advisories/GHSA-c6wh-w8c3-cv3g","severity":"moderate","cwe":["CWE-20","CWE-693"],"cvss":{"score":0,"vectorString":null},"range":"<=14.0.5"}, "minimatch"] },
+        "js-beautify": { via: ["editorconfig", "glob"] },
+        "minimatch": { via: [{"source":1244623,"name":"minimatch","dependency":"minimatch","title":"minimatch has potential denial of service via globparts amplification","url":"https://github.com/advisories/GHSA-g3hv-75wg-m249","severity":"moderate","cwe":["CWE-405"],"cvss":{"score":0,"vectorString":null},"range":">=7.0.0 <11.0.1"}, {"source":1251034,"name":"minimatch","dependency":"minimatch","title":"minimatch: minimatch.escape() output matches more or less than the literal input","url":"https://github.com/advisories/GHSA-c859-jr93-m5j4","severity":"moderate","cwe":["CWE-116"],"cvss":{"score":5.4,"vectorString":"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"},"range":">=7.4.0 <=11.0.7"}] },
     };
-    vulnerabilities['minimatch'] = {
-        via: [
-            {
-                source: 'minimatch',
-                name: 'minimatch',
-                dependency: 'minimatch',
-                title: 'minimatch has potential denial of service via globparts amplification',
-                url: 'https://github.com/advisories/GHSA-g3hv-75wg-m249',
-                severity: 'moderate',
-                range: '<11.0.1',
-            },
-        ],
-    };
-    return JSON.stringify({ auditReportVersion: 3, vulnerabilities });
+    return JSON.stringify({ auditReportVersion: 2, vulnerabilities });
 }
 
-describe('dependency audit gate (M-UI-27, era 2 allow-list)', () => {
+describe('dependency audit gate (M-UI-27, era 3 allow-list)', () => {
     it('the audit script is byte-exact — the gate is the only vehicle', () => {
         expect(scripts.audit).toBe('node scripts/audit-gate.mjs');
     });
@@ -233,19 +212,23 @@ describe('dependency audit gate (M-UI-27, era 2 allow-list)', () => {
     });
 
     it('each entry names its package and patched line', () => {
-        expect(gate.ALLOWED_ADVISORIES.get('GHSA-3g3m-2fjr-6pw4')?.package).toBe('glob');
-        expect(gate.ALLOWED_ADVISORIES.get('GHSA-3g3m-2fjr-6pw4')?.firstPatchedBelow).toBe('14.0.2');
         expect(gate.ALLOWED_ADVISORIES.get('GHSA-g3hv-75wg-m249')?.package).toBe('minimatch');
         expect(gate.ALLOWED_ADVISORIES.get('GHSA-g3hv-75wg-m249')?.firstPatchedBelow).toBe('11.0.1');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-qxr8-q827-836c')?.package).toBe('glob');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-qxr8-q827-836c')?.firstPatchedBelow).toBe('14.0.6');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-c6wh-w8c3-cv3g')?.package).toBe('glob');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-c6wh-w8c3-cv3g')?.firstPatchedBelow).toBe('14.0.6');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-c859-jr93-m5j4')?.package).toBe('minimatch');
+        expect(gate.ALLOWED_ADVISORIES.get('GHSA-c859-jr93-m5j4')?.firstPatchedBelow).toBe('11.0.8');
     });
 
     it('every justification carries the full proof apparatus', () => {
         for (const [id, entry] of gate.ALLOWED_ADVISORIES) {
             const j = entry.justification;
             expect(j, id).toContain('dev-chain-only');
-            expect(j, id).toContain(`gh api /advisories/${id} verified 2026-10-31`);
+            expect(j, id).toMatch(new RegExp(`gh api /advisories/${id} verified \\d{4}-\\d{2}-\\d{2}`));
             expect(j, id).toMatch(/first_patched_version/);
-            expect(j, id).toMatch(/registry version lists? verified 2026-10-31/);
+            expect(j, id).toMatch(/registry version lists? verified \d{4}-\d{2}-\d{2}/);
             expect(j, id).toContain('UPSTREAM WATCH');
             expect(j, id).toContain('REMOVE this entry');
             expect(j, id).toContain('Re-verify advisory status by 2027-01-03');
@@ -278,7 +261,7 @@ describe('dependency audit gate (M-UI-27, era 2 allow-list)', () => {
     });
 
     describe('decide() behavior matrix (imported real code, zero network)', () => {
-        it('the measured at-pin report clears with exactly the two allowed ids', () => {
+        it('the measured at-pin report clears with exactly the four allowed ids', () => {
             const ids = gate.collectAdvisoryIds(atPinReport());
             expect([...ids].sort()).toEqual(EXPECTED_ALLOWED_IDS);
             const verdict = gate.decide({ exitCode: 1, stdout: atPinReport() });
@@ -288,9 +271,9 @@ describe('dependency audit gate (M-UI-27, era 2 allow-list)', () => {
             expect(verdict.unknown).toEqual([]);
         });
 
-        it('the fixture is the measured 16 package keys', () => {
+        it('the fixture is the measured 5 package keys', () => {
             const report = JSON.parse(atPinReport()) as { vulnerabilities: Record<string, unknown> };
-            expect(Object.keys(report.vulnerabilities)).toHaveLength(16);
+            expect(Object.keys(report.vulnerabilities)).toHaveLength(5);
         });
 
         it('a genuinely clean audit passes as clean', () => {
@@ -322,8 +305,10 @@ describe('dependency audit gate (M-UI-27, era 2 allow-list)', () => {
         it('legacy v2 `advisories` shape still yields ids', () => {
             const legacy = JSON.stringify({
                 advisories: {
-                    1: { github_advisory_id: 'GHSA-3g3m-2fjr-6pw4', url: 'https://github.com/advisories/GHSA-3g3m-2fjr-6pw4' },
-                    2: { github_advisory_id: 'GHSA-g3hv-75wg-m249', url: 'https://github.com/advisories/GHSA-g3hv-75wg-m249' },
+                    1: { github_advisory_id: 'GHSA-qxr8-q827-836c', url: 'https://github.com/advisories/GHSA-qxr8-q827-836c' },
+                    2: { github_advisory_id: 'GHSA-c6wh-w8c3-cv3g', url: 'https://github.com/advisories/GHSA-c6wh-w8c3-cv3g' },
+                    3: { github_advisory_id: 'GHSA-c859-jr93-m5j4', url: 'https://github.com/advisories/GHSA-c859-jr93-m5j4' },
+                    4: { github_advisory_id: 'GHSA-g3hv-75wg-m249', url: 'https://github.com/advisories/GHSA-g3hv-75wg-m249' },
                 },
             });
             expect([...gate.collectAdvisoryIds(legacy)].sort()).toEqual(EXPECTED_ALLOWED_IDS);
