@@ -760,4 +760,15 @@ export type {
   ErrorCatalogLoader,
 } from './i18n/errors';
 
+// fix(ci): the token CSS must ride the barrel as a DIRECT side-effect import.
+// `export * from './tokens'` alone no longer survives the build: src/tokens/index.ts
+// has zero named exports and package.json declares `sideEffects: ["*.css"]`
+// (S-ui-shell-23), so once S-ui-shell-24 lazy-factory shrank the barrel's eager
+// graph, rollup pruned the .ts holder module and took @phlix/tokens/style.css and
+// src/tokens/tv.css with it — `--text`, `--safe-area-*` and the `[data-tv]` control
+// scale vanished from dist/style.css (the built-bundle contract tests S232/
+// M-UI-29/S-ui-shell-34/S-ui-pages-48/S419 caught exactly that). Importing the
+// .css files here matches the sideEffects pattern, so they are always included.
+import '@phlix/tokens/style.css';
+import './tokens/tv.css';
 export * from './tokens';

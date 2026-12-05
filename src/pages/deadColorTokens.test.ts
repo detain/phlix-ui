@@ -31,8 +31,11 @@ import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
  * This gate keeps the bug class out:
  *  (a) every `var(--x)` referenced by the five files must resolve to a name the
  *      shipped token universe actually declares (theme allowlist ∪ every
- *      declaration in the `@phlix/tokens` stylesheet directory) — with one
- *      explicitly QUEUED cohort below;
+ *      declaration in the `@phlix/tokens` stylesheet directory ∪ the repo's own
+ *      token layer `src/tokens/*.css` — tv.css ships in the SAME dist/style.css
+ *      bundle via the barrel's side-effect import, so its `--safe-area-*`
+ *      metrics (shell-056) are live at computed-value time, exactly like the
+ *      upstream ramps) — with one explicitly QUEUED cohort below;
  *  (b) the four dead `--color-*` names, the `--surface-1` phantom (same
  *      adjudication as `ItemDataInspector.test.ts` — S-ui-design-26), and the
  *      `#e50914` hardcode are all pinned to zero occurrences.
@@ -77,6 +80,17 @@ function declaredUniverse(): Set<string> {
   // fold it in anyway so the law is anchored to the pinned module, not only to
   // whatever happens to parse out of disk.
   for (const token of THEME_TOKEN_ALLOWLIST) names.add(token);
+  // Repo token layer: src/tokens/*.css (tv.css) ships in the SAME dist/style.css
+  // bundle via the barrel's side-effect CSS import, so its declarations are live
+  // at computed-value time exactly like the upstream ramps — e.g. the
+  // --safe-area-* metrics (shell-056) consumed belt-and-braces by the pages
+  // (S-ui-pages-38). The upstream-package scan alone cannot see them.
+  const repoTokensDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'tokens');
+  for (const file of readdirSync(repoTokensDir)) {
+    if (!file.endsWith('.css')) continue;
+    const css = readFileSync(join(repoTokensDir, file), 'utf8');
+    for (const m of css.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) names.add(m[1]);
+  }
   return names;
 }
 
@@ -133,7 +147,11 @@ describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', ()
   it('the token universe really declares the canonical counterparts', () => {
     // Guards this test against a broken parse silently making every check
     // vacuous: the names the cure maps TO must be in the scanned universe.
-    for (const token of ['--color-text', '--color-text-muted', '--color-primary', '--color-error-bg', '--surface']) {
+    // `--safe-area-top` pins the REPO token-layer fold-in above: without the
+    // src/tokens scan this name is absent from the universe, so a future edit
+    // that drops the fold-in reddens here rather than silently re-deadening the
+    // pages' belt-and-braces safe-area seats (shell-056 / S-ui-pages-38).
+    for (const token of ['--color-text', '--color-text-muted', '--color-primary', '--color-error-bg', '--surface', '--safe-area-top']) {
       expect(DECLARED.has(token), token).toBe(true);
     }
     // ...and the dead ones really are absent from it (colours.css declares no

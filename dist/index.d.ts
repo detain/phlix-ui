@@ -346,4 +346,6 @@ export { LOCALE_LOADERS, LOCALE_CODES, isPhlixLocaleCode, loadLocaleMessages, } 
 export type { PhlixLocaleCode, LocaleLoader } from './i18n/locales';
 export { ERROR_MESSAGES, ERROR_TITLES, GENERIC_ERROR_MESSAGE, errorCodeMessage, errorCodeTitle, isRegisteredErrorCode, ERROR_CATALOG_LOADERS, ERROR_CATALOG_CODES, loadErrorCatalog, isErrorCatalogLoaded, isPhlixErrorLocaleCode, } from './i18n/errors';
 export type { PhlixErrorLocale, PhlixErrorCatalog, ErrorCatalogLoader, } from './i18n/errors';
+import '@phlix/tokens/style.css';
+import './tokens/tv.css';
 export * from './tokens';
