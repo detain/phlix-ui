@@ -533,7 +533,7 @@ correct French, not contamination).
 ### Error catalog (`src/i18n/errors.ts`) — deliberately NOT in `DEFAULT_MESSAGES`
 
 The wire carries stable error codes (the registry lives in `@phlix/contracts`
-— `ERROR_CODES`, 205 codes at the current `#v0.5.8` pin: 129 dotted names plus 76 flat.
+— `ERROR_CODES`, 205 codes at the current `#v0.5.9` pin: 129 dotted names plus 76 flat.
 A code's domain is its dotted path up to the final segment; the 129 dotted names that collapse into
 37 distinct domains); clients localize
 code→message and the server's English `error` text is debug fallback only. This

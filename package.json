@@ -91,7 +91,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@phlix/contracts": "github:detain/phlix-contracts#v0.5.8",
+    "@phlix/contracts": "github:detain/phlix-contracts#v0.5.9",
     "@phlix/syncplay": "github:detain/phlix-syncplay#v0.1.10",
     "apexcharts": "^5.16.0",
     "hls.js": "^1.7.4",
