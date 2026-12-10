@@ -393,12 +393,11 @@ function stubPanelMetrics(): () => void {
   });
 });
 
-// phlix-ui-design-035 / S-ui-design-27 — open-side init law. Menu.vue proves
-// this behaviorally (its open state can arrive via prop at mount); Combobox
-// cannot: `open` is internal (only openList/onInput set it), so a mounted-open
-// list is not constructible today. Pin the STRUCTURE instead — the same law
-// the shared watcher carries for a future `open` prop: immediate + the init
-// body extracted once, no per-caller copies.
+// phlix-ui-design-035 / S-ui-design-27 — open-side init law. As of
+// phlix-ui-design-039 (S-ui-design-31) `open` is a defineModel, so a
+// mounted-open Combobox IS constructible — the behavioral pins live in the
+// describe appended below; this one keeps the STRUCTURE law: immediate + the
+// init body extracted once, no per-caller copies.
 describe('Combobox — open-side init is watcher-driven (phlix-ui-design-035)', () => {
   const sfc = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), 'Combobox.vue'),
@@ -425,5 +424,81 @@ describe('Combobox — open-side init is watcher-driven (phlix-ui-design-035)', 
     );
     expect(openListBody).not.toContain('addEventListener');
     expect(openListBody).not.toContain('nextTick');
+  });
+});
+
+// phlix-ui-design-039 (S-ui-design-31) + the index-space cure it exposed.
+// Combobox's seed/select path used to translate between FILTERED rows and
+// MASTER options through `options.indexOf(o)` / master indices — a different
+// index space while a query is active. Reproduced while wiring the a11y suite:
+// a narrowing query + reopen left a phantom active row and Enter selected
+// nothing. All row addressing now speaks filtered space.
+describe('Combobox — scoped filtering keeps row addressing in visible space (S-ui-once-06 follow-up)', () => {
+  it('model-driven reopen after a narrowing query keeps the highlight in visible space', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'runtime', options: opts }, attachTo: document.body });
+    const input = w.find('input');
+    await input.trigger('focus'); // open, master list
+    (input.element as HTMLInputElement).value = 'na';
+    await input.trigger('input'); // filtered -> ['Name'], active seeded at the first visible row
+    await w.setProps({ open: false }); // external close: revert is a USER-abandonment semantic, not model-driven
+    await nextTick();
+    expect(w.find('input').element.value).toBe('na');
+    await w.setProps({ open: true });
+    await nextTick();
+    const active = document.querySelector('.phlix-combobox__option.is-active');
+    expect(active, 'active must resolve to a visible row, never a master-index phantom').not.toBeNull();
+    expect(active?.textContent).toContain('Name');
+    await w.find('input').trigger('keydown', { key: 'Enter' });
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['name']);
+    w.unmount();
+  });
+
+  it('outside pointer still reverts an abandoned query (dismissal law)', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
+    await w.find('input').trigger('focus');
+    const el = w.find('input').element as HTMLInputElement;
+    el.value = 'ye';
+    await w.find('input').trigger('input');
+    document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextTick();
+    expect(w.find('input').element.value).toBe('Name'); // reverted — dismissal abandons
+    expect(w.find('input').attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+});
+
+describe('Combobox — v-model:open and the public seam (phlix-ui-design-039)', () => {
+  it('a parent-driven open initializes at mount and closes through the model', async () => {
+    const w = mount(Combobox, { props: { modelValue: null, options: opts, open: true }, attachTo: document.body });
+    await nextTick();
+    expect(document.querySelector('.phlix-combobox__list')).not.toBeNull();
+    expect(w.find('input').attributes('aria-expanded')).toBe('true');
+    await w.setProps({ open: false });
+    await nextTick();
+    expect(w.find('input').attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+
+  it('internal closes emit update:open(false)', async () => {
+    const w = mount(Combobox, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
+    await w.find('input').trigger('focus');
+    expect(w.emitted('update:open')?.at(-1)).toEqual([true]);
+    await w.find('input').trigger('keydown', { key: 'Escape' });
+    expect(w.emitted('update:open')?.at(-1)).toEqual([false]);
+    w.unmount();
+  });
+
+  it('exposes toggleList and the anchored `flipped` signal', async () => {
+    const w = mount(Combobox, { props: { modelValue: null, options: opts }, attachTo: document.body });
+    const vm = w.vm as unknown as { toggleList: () => void; flipped: boolean };
+    expect(typeof vm.toggleList).toBe('function');
+    expect(typeof vm.flipped).toBe('boolean');
+    vm.toggleList();
+    await nextTick();
+    expect(document.querySelector('.phlix-combobox__list')).not.toBeNull();
+    vm.toggleList();
+    await nextTick();
+    expect(w.find('input').attributes('aria-expanded')).toBe('false');
+    w.unmount();
   });
 });

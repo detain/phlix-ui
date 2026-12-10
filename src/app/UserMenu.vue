@@ -185,7 +185,17 @@ onBeforeUnmount(() => {
           class="usermenu__avatar-img"
           @error="avatarError = true"
         />
-        <span v-else class="usermenu__avatar-initials">{{ getInitials(displayName) }}</span>
+        <!-- phlix-ui-once-012 (S-ui-once-06) prereq, WCAG 2.5.3: the initials are
+             decorative duplication of the button's aria-label name ('Account:
+             Ada'), and axe counts aria-hidden DOM TEXT as visible — 'AC' inside a
+             'Account: …' label fails contained-name. Render them via attr() so
+             they never enter any text stream; visuals identical. -->
+        <span
+          v-else
+          class="usermenu__avatar-initials"
+          :data-initials="getInitials(displayName)"
+          aria-hidden="true"
+        ></span>
       </span>
       <Icon v-else name="user" />
     </button>
@@ -209,7 +219,12 @@ onBeforeUnmount(() => {
               class="usermenu__avatar-img"
               @error="avatarError = true"
             />
-            <span v-else class="usermenu__avatar-initials">{{ getInitials(displayName) }}</span>
+            <span
+              v-else
+              class="usermenu__avatar-initials"
+              :data-initials="getInitials(displayName)"
+              aria-hidden="true"
+            ></span>
           </span>
           <span class="usermenu__name">{{ displayName }}</span>
         </div>
@@ -308,6 +323,11 @@ onBeforeUnmount(() => {
 }
 .usermenu__avatar-initials {
   line-height: 1;
+}
+/* Initials ride in via attr() (phlix-ui-once-012): decorative text stays out
+   of the accessible/DOM text stream the axe contained-name check reads. */
+.usermenu__avatar-initials::before {
+  content: attr(data-initials);
 }
 .usermenu__panel {
   position: absolute;

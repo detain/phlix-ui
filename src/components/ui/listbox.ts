@@ -29,8 +29,15 @@ export function nextEnabledIndex(options: SelectOption[], from: number, dir: 1 |
   return from;
 }
 
-/** First / last enabled index. */
+/**
+ * First / last enabled index. The 'last' arm scans backward EXPLICITLY
+ * rather than delegating to nextEnabledIndex(options, 0, -1): the delegation
+ * returned `from` (0) when EVERY option was disabled — a bogus "last" that
+ * contradicted 'first''s -1 and let callers focus a disabled row.
+ * phlix-ui-design-039 (S-ui-design-31) — pinned in Select.test.ts.
+ */
 export function edgeEnabledIndex(options: SelectOption[], edge: 'first' | 'last'): number {
   if (edge === 'first') return nextEnabledIndex(options, -1, 1);
-  return nextEnabledIndex(options, 0, -1);
+  for (let i = options.length - 1; i >= 0; i--) if (!options[i]?.disabled) return i;
+  return -1;
 }

@@ -624,13 +624,26 @@ describe('MediaDetail — rich cast / crew / companies', () => {
     expect(imgs).toHaveLength(1);
     expect(imgs[0].attributes('src')).toBe('https://img/tc.jpg');
     expect(imgs[0].attributes('loading')).toBe('lazy');
-    // the photo-less person falls back to initials
-    const initials = w.findAll('.media-detail__avatar-initials').map((n) => n.text());
+    // the photo-less person falls back to initials — decorative attr() text
+    // (phlix-ui-once-012): kept out of the DOM text stream so the chip's
+    // accessible name passes axe's contained-name check.
+    const initials = w.findAll('.media-detail__avatar-initials').map((n) => n.attributes('data-initials'));
     expect(initials).toContain('ZE'); // single-word name → first 1–2 letters
     // sub-label shows the character role
     const subs = w.findAll('.media-detail__person-sub').map((n) => n.text());
     expect(subs).toContain('Paul');
     expect(subs).toContain('Chani');
+    // phlix-ui-once-012 (axe WCAG 2.5.3 contained-name law, in-repo form): every
+    // clickable chip's accessible name carries BOTH its visible name line and its
+    // visible sub-role line — personAria() folds the sub into the label.
+    for (const chip of w.findAll('.media-detail__person')) {
+      const label = chip.attributes('aria-label') ?? '';
+      expect(label).toContain(chip.find('.media-detail__person-name').text());
+      const sub = chip.find('.media-detail__person-sub');
+      if (sub.exists()) {
+        expect(label).toContain(sub.text());
+      }
+    }
   });
 
   it('renders crew (incl. director) with job sub-labels from item.crew', () => {
@@ -1044,8 +1057,12 @@ describe('MediaDetail — watched (eye) button', () => {
       props: { item: media() },
       global: { provide: { phlixConfig: { app: 'server', apiBase: '/api-host' }, apiBase: '/api-host' } },
     });
-    const btn = w.find('[aria-label="Mark as watched"]');
+    // phlix-ui-once-012: the watched toggle is named by its VISIBLE slot text
+    // and carries state in aria-pressed — the old 'Mark as watched' aria-label
+    // made the visible text a non-contiguous subsequence (axe WCAG 2.5.3).
+    const btn = w.find('.media-detail__watched');
     expect(btn.exists()).toBe(true);
+    expect(btn.attributes('aria-pressed')).toBe('false');
     expect(btn.text()).toContain('Mark watched');
     await btn.trigger('click');
     expect(toggle).toHaveBeenCalledWith('m1', '/api-host');
@@ -1053,8 +1070,8 @@ describe('MediaDetail — watched (eye) button', () => {
 
     store.entries.set('m1', { favorite: false, rating: null, like_level: 0, watched: true });
     await nextTick();
-    const on = w.find('[aria-label="Mark as unwatched"]');
-    expect(on.exists()).toBe(true);
+    const on = w.find('.media-detail__watched');
+    expect(on.attributes('aria-pressed')).toBe('true');
     expect(on.text()).toContain('Watched');
   });
 });

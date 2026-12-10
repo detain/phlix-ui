@@ -673,3 +673,43 @@ function stubPanelMetrics(): () => void {
     w.unmount();
   });
 });
+
+// phlix-ui-design-039 (S-ui-design-31): 'last' used to delegate to
+// nextEnabledIndex(options, 0, -1), which returns `from` (0) when EVERY option
+// is disabled — a bogus "last" row. Both edges must agree on -1.
+describe('listbox — edgeEnabledIndex on a closed list (phlix-ui-design-039)', () => {
+  const allOff = [
+    { value: 'a', label: 'A', disabled: true },
+    { value: 'b', label: 'B', disabled: true },
+  ];
+  it('returns -1 for BOTH edges when nothing is selectable', () => {
+    expect(edgeEnabledIndex(allOff, 'first')).toBe(-1);
+    expect(edgeEnabledIndex(allOff, 'last')).toBe(-1);
+    expect(edgeEnabledIndex([], 'first')).toBe(-1);
+    expect(edgeEnabledIndex([], 'last')).toBe(-1);
+  });
+});
+
+// phlix-ui-design-039 (S-ui-design-31): the public seam — toggleMenu was already
+// exposed; `flipped` ports the retired local dropUp signal (anchored placement)
+// so callers can adapt to an upward-open panel.
+describe('Select — public seam', () => {
+  it('exposes toggleMenu and the anchored `flipped` signal', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts }, attachTo: document.body });
+    const vm = w.vm as unknown as { toggleMenu: () => void; flipped: boolean };
+    expect(typeof vm.toggleMenu).toBe('function');
+    expect(typeof vm.flipped).toBe('boolean');
+    vm.toggleMenu();
+    await nextTick();
+    await nextTick();
+    expect(document.querySelector('.phlix-select__list')).not.toBeNull();
+    expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('true');
+    vm.toggleMenu();
+    await nextTick();
+    await nextTick();
+    // The Select list is v-show'd (Teleport host keeps the node); closed-ness
+    // is read through the combobox contract, like the close pins above.
+    expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+});

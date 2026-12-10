@@ -24,7 +24,9 @@ import { playbackBlockingMessage, mediaLoadErrorMessage } from './playerErrors';
 import type { PhlixAppConfig } from '../app/types';
 import Icon from '../components/Icon.vue';
 import Scrubber, { type Chapter as ScrubberChapter } from '../components/player/Scrubber.vue';
+import VolumeControl from '../components/player/VolumeControl.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
+import { usePlayerStore } from '../stores/usePlayerStore';
 import { usePageTitle } from '../composables/usePageTitle';
 
 const route = useRoute();
@@ -57,7 +59,12 @@ const audioRef = ref<HTMLAudioElement | null>(null);
 const playing = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
-const volume = ref(1);
+// phlix-ui-player-019 (S-ui-player-08): volume/mute live in the shared player
+// store — the same primitive the video Player drives (VolumeControl: mute
+// memory + prefs.defaultVolume persistence) — and the watchers beside
+// {@link onVolumeChange}'s old seat mirror store state onto the <audio>.
+// The retired page-local slider held volume only until navigation.
+const player = usePlayerStore();
 const playbackSpeed = ref(1);
 const currentChapterIndex = ref(0);
 
@@ -212,6 +219,10 @@ function onLoadedMetadata(): void {
     applyPendingResume();
     // Apply saved playback speed
     audioRef.value.playbackRate = playbackSpeed.value;
+    // Seed the shared store's volume/mute onto the fresh element
+    // (phlix-ui-player-019 / S-ui-player-08; Player.vue's video-load idiom).
+    audioRef.value.volume = player.volume;
+    audioRef.value.muted = player.muted;
 }
 
 function onTimeUpdate(): void {
@@ -315,13 +326,28 @@ function seekTo(seconds: number): void {
     currentTime.value = seconds;
 }
 
-function onVolumeChange(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value) / 100;
-    volume.value = Math.max(0, Math.min(1, value));
-    if (audioRef.value) {
-        audioRef.value.volume = volume.value;
-    }
-}
+// phlix-ui-player-019 (S-ui-player-08): store→element mirrors, the exact idiom
+// Player.vue uses for its <video>. The element's own volume stays authoritative
+// only until the store changes it; a new element (chapter swap, fresh mount)
+// is seeded at 'loadedmetadata' below.
+watch(
+    () => player.muted,
+    (muted) => {
+        const audio = audioRef.value;
+        if (audio && audio.muted !== muted) {
+            audio.muted = muted;
+        }
+    },
+);
+watch(
+    () => player.volume,
+    (vol) => {
+        const audio = audioRef.value;
+        if (audio && Math.abs(audio.volume - vol) > 0.001) {
+            audio.volume = vol;
+        }
+    },
+);
 
 function cyclePlaybackSpeed(): void {
     const currentIndex = playbackSpeeds.indexOf(playbackSpeed.value);
@@ -516,19 +542,11 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
                             {{ playbackSpeed }}x
                         </button>
 
-                        <!-- Volume -->
-                        <div class="volume-control">
-                            <Icon name="volume" class="volume-icon" />
-                            <input
-                                type="range"
-                                class="volume-slider"
-                                min="0"
-                                max="100"
-                                :value="volume * 100"
-                                :aria-label="t('player.volume')"
-                                @input="onVolumeChange"
-                            >
-                        </div>
+                        <!-- Volume — the shared VolumeControl primitive
+                             (phlix-ui-player-019 / S-ui-player-08): store-driven
+                             mute toggle + Slider, replacing the page-local
+                             hand-rolled range input. -->
+                        <VolumeControl />
                     </div>
                 </main>
 
@@ -829,22 +847,6 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 .extra-btn:hover {
     background: var(--surface-4, #52525b);
     border-color: var(--accent, #f5a524);
-}
-.volume-control {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2, 8px);
-}
-.volume-icon {
-    width: 18px;
-    height: 18px;
-    color: var(--text-muted, #a1a1aa);
-}
-.volume-slider {
-    width: 100px;
-    height: 4px;
-    accent-color: var(--accent, #f5a524);
-    cursor: pointer;
 }
 
 /* Chapter sidebar */

@@ -17,10 +17,13 @@ import AxeBuilder from '@axe-core/playwright';
  * Sequenced last in R6.5 (after R6.5a structure/focus rings, R6.5b contrast AA,
  * R6.5c i18n strings) so axe runs against the FINAL colors and strings.
  *
- * ON-DEMAND only (`npm run test:a11y`), exactly like the visual suite — it needs the
- * bundled, version-pinned Chromium + the Vite dev-harness server, and is NOT part of
- * the blocking vitest / build / vue-tsc gate (no CI runner is wired to this repo yet;
- * see playwright.config.ts). The dev server is booted/reused by the `webServer` block.
+ * LIVE blocking check on push/PR in `.github/workflows/ui-ci.yml` (the `a11y` job)
+ * since S-ui-once-06 (2026-12-10) — same promotion law as the visual suite: no
+ * `continue-on-error`, no `if:` guard; a violation is fixed in the component, never
+ * masked. It needs the bundled, version-pinned Chromium + the Vite dev-harness
+ * server, and is NOT part of the vitest / build / vue-tsc gate. The dev server is
+ * booted/reused by the `webServer` block. (Before S-ui-once-06 this header claimed
+ * ON-DEMAND-only — true at R6.5 authoring, stale after the CI wiring.)
  *
  * Rule scope: the WCAG 2.0 / 2.1 **A + AA** conformance tags — the standard "axe
  * clean" bar, and the bar the R6.5 audit was written against. This deliberately
@@ -86,13 +89,23 @@ async function settle(page: Page, theme: string, ready: string): Promise<void> {
   );
 }
 
-/** Compact, triage-friendly view of any axe violations for the failure message. */
+/**
+ * Compact, triage-friendly view of any axe violations for the failure message.
+ * S-ui-once-06: this suite became a BLOCKING ui-ci job; a red job that doesn't say
+ * *which* visible text mismatched (or which contrast ratio fell short) forces a
+ * local re-run to diagnose, so the per-node axe `failureSummary` is carried in the
+ * triage view — axe's own machine-written explanation of the rule violation.
+ */
 function summarize(violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']) {
   return violations.map((v) => ({
     id: v.id,
     impact: v.impact,
     help: v.help,
-    nodes: v.nodes.map((n) => ({ target: n.target, html: n.html.slice(0, 160) })),
+    nodes: v.nodes.map((n) => ({
+      target: n.target,
+      html: n.html.slice(0, 160),
+      failureSummary: n.failureSummary,
+    })),
   }));
 }
 

@@ -19,7 +19,16 @@ import {
 import { useToastStore } from '../stores/useToastStore';
 
 const themes = ['nocturne', 'daylight', 'midnight'] as const;
-const theme = ref<(typeof themes)[number]>('nocturne');
+// phlix-ui-once-012 (S-ui-once-06): the a11y harness navigates with ?theme= and
+// asserts the theme was applied — a pinned 'nocturne' default ignored the param
+// and audited a desynced surface (the active chip read 'nocturne' on a daylight
+// page). Honor the URL, falling back to nocturne for absent/foreign values.
+const requestedTheme = new URLSearchParams(window.location.search).get('theme');
+const theme = ref<(typeof themes)[number]>(
+  (themes as readonly string[]).includes(requestedTheme ?? '')
+    ? (requestedTheme as (typeof themes)[number])
+    : 'nocturne',
+);
 const compact = ref(false);
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', theme.value);
@@ -223,7 +232,11 @@ const iconNames = [
   font-size: var(--text-sm); font-weight: 600; padding: 6px 12px; border-radius: var(--radius-full);
   border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); cursor: pointer;
 }
-.g-themebtn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-ring); }
+/* phlix-ui-once-012 (S-ui-once-06): the active chip used accent TEXT on accent-soft
+   GROUND — 1.73:1 in daylight (axe color-contrast, WCAG 1.4.3). The canonical solid
+   pair (Button.vue --solid: accent ground + theme-aware text-on-accent) clears 4.5:1
+   in every shipped theme. */
+.g-themebtn.active { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent-ring); }
 .g-density { font-size: var(--text-sm); color: var(--text-muted); display: inline-flex; gap: 4px; align-items: center; }
 .g-sec { padding: var(--space-6) 0; border-top: 1px solid var(--border-subtle); }
 .g-sec h2 { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); margin-bottom: var(--space-4); }

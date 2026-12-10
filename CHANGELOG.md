@@ -1,5 +1,42 @@
 ## [Unreleased]
 
+### Fixed (ui primitives, audiobook volume, a11y CI — S-ui-design-31 / S-ui-player-08 / S-ui-once-06, 2026-12-10)
+
+- **Fixed** (`ui/Combobox`, `ui/Menu`): `open` is now a `defineModel<boolean>('open')` — the
+  two primitives take `v-model:open` exactly like Select's existing contract
+  (phlix-ui-design-039 / S-ui-design-31). All three primitives also gained a control
+  seam (`defineExpose({ toggleList | toggleMenu, flipped })`); `flipped` is the modern
+  anchor-inversion signal that replaced the retired dropUp heuristic (S-ui-design-12 era).
+- **Fixed** (`ui/listbox`, `ui/Menu`): the `edgeEnabledIndex`/`edgeMenuIndex` `'last'` arm
+  delegated to the cyclic scan and returned `from` (index 0) when EVERY option was
+  disabled — End/ArrowUp addressed a disabled row while `'first'` correctly answered -1.
+  `'last'` now scans backward and returns -1 when nothing is focusable; the cyclic
+  `next*Index` keeps its load-bearing stay-at-edge `return from` semantics.
+- **Added** (`ui/IconButton`): `variant="danger"` mirroring Button's danger surface —
+  `var(--error)` direct with `color-mix` hover/active derivation and the `@supports`
+  floor fallback (phlix-tokens-016 token-clean law: no `--danger*` fallbacks).
+- **Fixed** (`pages/AudiobookPlayerPage`): the hand-rolled volume range is the
+  `VolumeControl` primitive on the shared `usePlayerStore` (phlix-ui-player-019 /
+  S-ui-player-08) — volume and mute mirror onto the `<audio>` exactly as Player.vue
+  mirrors them onto `<video>`, and the setting persists across sessions through the
+  store's `prefs.defaultVolume` instead of dying with the page.
+- **Added** (`ci`): the axe WCAG 2.1 AA suite (`npm run test:a11y`) is a blocking
+  `a11y` job on ui-ci push/PR — no `continue-on-error`, no `if:` guard; the report
+  uploads as `playwright-a11y-report` on failure (phlix-ui-once-012 / S-ui-once-06;
+  the spec header's "no CI runner is wired to this repo yet" prose retires with it).
+  First green baseline measured locally: **54 passed / 0 failed** (3 themes × 8
+  surfaces × 2 projects + landmark legs). Cure families that made it blocking-clean:
+  decorative avatar initials moved to a `::before` pseudo-element so they no longer
+  poison accessible names (UserMenu trigger/panel-head, MediaDetail crew/cast chips —
+  axe counts `aria-hidden` DOM text as visible); MediaDetail person chips fold the
+  role into the accessible name ("Show titles with X — Director") with a real DOM
+  space between the name and role text nodes (Vue's whitespace condense had fused
+  them into one token); the watched toggle's contradicting `aria-label` deleted (the
+  standard `aria-pressed` contract names it by its visible text); the gallery
+  theme-switch chip uses the solid accent pair (1.73:1 daylight contrast before) and
+  the dev harness honors its `?theme` seed instead of pinning `nocturne`.
+
+
 ### Fixed (admin)
 
 - phlix-ui-admin-017 (part 2/3, S-ui-admin-12b): the Dashboard, Metrics and

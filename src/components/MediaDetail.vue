@@ -380,6 +380,21 @@ function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/**
+ * phlix-ui-once-012 (S-ui-once-06) prereq, WCAG 2.5.3: the person chips'
+ * aria-label SWALLOWS the content name ('Show titles with {name}'), so the
+ * visible sub-role line ('Director', a character name) was never a contiguous
+ * subsequence of the accessible name — axe failed every avatar-less chip.
+ * Fold the sub into the label; ' — ' punctuation is stripped by axe's token
+ * curation on both sides, and the screen reader gains the detail the visual
+ * user already had.
+ */
+function personAria(p: Person): string | undefined {
+  if (!props.chipsClickable) return undefined;
+  const base = t('detail.showTitlesWith', { name: p.name });
+  return p.sub ? `${base} — ${p.sub}` : base;
+}
+
 /** Format the resume seconds as h:mm:ss / m:ss for the Resume label. */
 const resumeLabel = computed(() => {
   const s = props.resumeSeconds;
@@ -864,12 +879,18 @@ onBeforeUnmount(() => {
           >
             {{ isFavorited ? t('itemActions.inFavorites') : t('itemActions.watchlist') }}
           </Button>
+          <!-- phlix-ui-once-012 (S-ui-once-06) prereq, WCAG 2.5.3: this is a
+               standard aria-pressed toggle — its visible slot text IS the
+               accessible name ('Mark watched' / 'Watched'), and aria-pressed
+               announces state. The old aria-label ('Mark as watched') made the
+               visible 'Mark watched' a non-contiguous subsequence of the name.
+               Favorite keeps its label: it carries icon+text where the label
+               resolves the bookmark-phrase ambiguity, and axe did not flag it. -->
           <Button
             variant="ghost"
             class="media-detail__watched"
             :class="{ 'is-active': isWatched }"
             :left-icon="isWatched ? 'eye' : 'eye-off'"
-            :aria-label="isWatched ? t('itemActions.markUnwatchedAria') : t('itemActions.markWatchedAria')"
             :aria-pressed="isWatched ? 'true' : 'false'"
             @click="onWatched"
           >
@@ -947,7 +968,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="media-detail__person"
                   :disabled="!chipsClickable"
-                  :aria-label="chipsClickable ? t('detail.showTitlesWith', { name: p.name }) : undefined"
+                  :aria-label="personAria(p)"
                   @click="chipsClickable && emit('actor', p.name)"
                 >
                   <span class="media-detail__avatar">
@@ -959,10 +980,23 @@ onBeforeUnmount(() => {
                       loading="lazy"
                       decoding="async"
                     />
-                    <span v-else class="media-detail__avatar-initials" aria-hidden="true">{{ initials(p.name) }}</span>
+                    <span
+                      v-else
+                      class="media-detail__avatar-initials"
+                      :data-initials="initials(p.name)"
+                      aria-hidden="true"
+                    ></span>
                   </span>
                   <span class="media-detail__person-name">{{ p.name }}</span>
-                  <span v-if="p.sub" class="media-detail__person-sub">{{ p.sub }}</span>
+                  <!-- phlix-ui-once-012: the {{ ' ' }} expression text node carries a
+                       REAL DOM space between the name and sub text nodes. Static
+                       whitespace between elements is condensed away by the compiler,
+                       and axe's visible-text collector joins child text with '' —
+                       'Denis OkonkwoDirector' tokenizes to one fused word that no
+                       folded aria-label can contain. A leading normal space is
+                       collapsed visually (display:block line-lead or inline-space
+                       collapse), so the layout is byte-stable. -->
+                  <span v-if="p.sub" class="media-detail__person-sub">{{ ' ' }}{{ p.sub }}</span>
                 </button>
               </li>
             </ul>
@@ -976,7 +1010,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="media-detail__person"
                   :disabled="!chipsClickable"
-                  :aria-label="chipsClickable ? t('detail.showTitlesWith', { name: p.name }) : undefined"
+                  :aria-label="personAria(p)"
                   @click="chipsClickable && emit('actor', p.name)"
                 >
                   <span class="media-detail__avatar">
@@ -988,10 +1022,18 @@ onBeforeUnmount(() => {
                       loading="lazy"
                       decoding="async"
                     />
-                    <span v-else class="media-detail__avatar-initials" aria-hidden="true">{{ initials(p.name) }}</span>
+                    <span
+                      v-else
+                      class="media-detail__avatar-initials"
+                      :data-initials="initials(p.name)"
+                      aria-hidden="true"
+                    ></span>
                   </span>
                   <span class="media-detail__person-name">{{ p.name }}</span>
-                  <span v-if="p.sub" class="media-detail__person-sub">{{ p.sub }}</span>
+                  <!-- phlix-ui-once-012: expression-space text node (see crew block) —
+                       axe joins child text with '' and the fused 'NameRole' token
+                       breaks the contained-name check. -->
+                  <span v-if="p.sub" class="media-detail__person-sub">{{ ' ' }}{{ p.sub }}</span>
                 </button>
               </li>
             </ul>
@@ -1491,6 +1533,11 @@ onBeforeUnmount(() => {
   font-weight: var(--font-semibold);
   color: var(--text-muted);
   letter-spacing: var(--tracking-tight);
+}
+/* Initials ride in via attr() (phlix-ui-once-012): decorative text stays out
+   of the DOM text stream the axe contained-name check reads. */
+.media-detail__avatar-initials::before {
+  content: attr(data-initials);
 }
 .media-detail__person-name {
   font-size: var(--text-xs);

@@ -8,7 +8,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { setActivePinia, createPinia } from 'pinia';
 import AudiobookPlayerPage from './AudiobookPlayerPage.vue';
+import Slider from '../components/ui/Slider.vue';
+import VolumeControl from '../components/player/VolumeControl.vue';
+import { usePlayerStore } from '../stores/usePlayerStore';
 import { isRoute } from '../test/route-match';
 import { ApiError } from '../api/client';
 import { playbackBlockingMessage } from './playerErrors';
@@ -109,6 +113,10 @@ let pauseSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   localStorage.clear();
+  // phlix-ui-player-019 (S-ui-player-08): the page drives the shared player
+  // store through VolumeControl — every mount needs a fresh pinia (the
+  // VolumeControl.test.ts idiom).
+  setActivePinia(createPinia());
   playSpy = vi.fn(() => Promise.resolve());
   pauseSpy = vi.fn();
   HTMLMediaElement.prototype.play = playSpy as unknown as HTMLMediaElement['play'];
@@ -216,7 +224,11 @@ describe('AudiobookPlayerPage — i18n adoption and error rail (phlix-ui-player-
     expect(titles).toContain('Skip back 30 seconds');
     expect(titles).toContain('Skip forward 30 seconds');
     expect(w.find('.extra-btn').attributes('aria-label')).toBe('Playback speed: 1x');
-    expect(w.find('.volume-slider').attributes('aria-label')).toBe('Volume');
+    // phlix-ui-player-019 (S-ui-player-08): the hand-rolled range input is gone;
+    // VolumeControl's Slider carries the catalog label.
+    expect(w.find('.volume-control').exists()).toBe(false);
+    expect(w.findComponent(VolumeControl).exists()).toBe(true);
+    expect(w.findComponent(Slider).props('label')).toBe('Volume');
     expect(w.find('.player-chapters__title').text()).toBe('Chapters');
     w.unmount();
   });
@@ -240,6 +252,50 @@ describe('AudiobookPlayerPage — i18n adoption and error rail (phlix-ui-player-
     await w.find('audio').trigger('loadedmetadata'); // duration ref -> 3600
     await scrub.trigger('keydown', { key: 'ArrowRight' });
     expect(audioEl.currentTime).toBe(5);
+    w.unmount();
+  });
+});
+
+describe('AudiobookPlayerPage — shared volume store (phlix-ui-player-019 / S-ui-player-08)', () => {
+  it('mirrors store volume and mute onto the <audio> element', async () => {
+    stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    const player = usePlayerStore();
+    const audioEl = w.find('audio').element as HTMLAudioElement;
+
+    player.setVolume(0.5);
+    await flushPromises();
+    expect(audioEl.volume).toBeCloseTo(0.5);
+
+    player.toggleMute();
+    await flushPromises();
+    expect(audioEl.muted).toBe(true);
+    w.unmount();
+  });
+
+  it('drives the store through the mounted VolumeControl primitive', async () => {
+    stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    const player = usePlayerStore();
+    const audioEl = w.find('audio').element as HTMLAudioElement;
+
+    // The Slider inside the primitive emits the same way Player.vue's bar does;
+    // the page's watcher mirrors the store change onto the element.
+    w.findComponent(Slider).vm.$emit('update:modelValue', 0.25);
+    await flushPromises();
+    expect(player.volume).toBeCloseTo(0.25);
+    expect(audioEl.volume).toBeCloseTo(0.25);
+
+    // The mute IconButton toggles the store (mute memory: volume survives).
+    w.find('.volume__btn').trigger('click');
+    await flushPromises();
+    expect(player.muted).toBe(true);
+    expect(player.volume).toBeCloseTo(0.25); // memory kept
+    expect(audioEl.muted).toBe(true);
     w.unmount();
   });
 });

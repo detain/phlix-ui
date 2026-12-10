@@ -202,3 +202,29 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 14
+
+  # Accessibility (axe-core, WCAG 2.x/2.1 A+AA) over the same deterministic offline
+  # harnesses as the visual suite, across all three themes × desktop + mobile
+  # viewports. LIVE required check on push/PR since S-ui-once-06 (2026-12-10) —
+  # wired after the R6.5-era src cures + the once-06 contained-name/contrast
+  # prereqs landed, first full-suite-green run locally. Same promotion law as
+  # visual: no `continue-on-error`, no `if:` guard; a violation is fixed in the
+  # component, never masked. Artifact name differs from visual's on purpose —
+  # upload-artifact v4+ rejects duplicate names across jobs.
+  a11y:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:a11y
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-a11y-report
+          path: playwright-report/
+          retention-days: 14

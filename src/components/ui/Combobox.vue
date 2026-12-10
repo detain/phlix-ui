@@ -51,7 +51,13 @@ const emit = defineEmits<{
 
 const opts = computed(() => normalizeOptions(props.options));
 const baseId = useId();
-const open = ref(false);
+/**
+ * phlix-ui-design-039 (S-ui-design-31): open state is a defineModel, matching
+ * Select.vue's openModel — the widget accepts `v-model:open`, and external
+ * flips run the SAME lifecycle (listener/seed/anchor via the immediate watcher
+ * below) as internal ones. Uncontrolled use keeps working via the default.
+ */
+const open = defineModel<boolean>('open', { default: false });
 const active = ref(-1);
 const query = ref('');
 const dirty = ref(false); // true once the user edits the query (vs. showing the selection)
@@ -129,10 +135,26 @@ function initOpenList() {
 function teardownOpenList() {
   document.removeEventListener('pointerdown', onDocPointer, true);
 }
+/**
+ * The row of the CURRENT SELECTION inside `filtered` (the label-substring view
+ * of `options`) — or -1 when it is filtered away. All row addressing in this
+ * component (template @click/@pointermove, keydown atEdge/Enter, move()) lives
+ * in FILTERED index space; openList seeds through this named seam instead of
+ * re-inlining the lookup. phlix-ui-design-005 (S-ui-once-06 follow-up in
+ * S-ui-design-31) — pinned in Combobox.test.ts. (Disclosure for the record:
+ * the seed expression was already filtered-space at base; this extraction
+ * names the law and removes a dead master-index write in selectIndex, it is
+ * not a behavior change. The genuine a11y cures for this suite are the
+ * label-scope fixes shipped with the a11y CI job.)
+ */
+const scopedIndex = computed(() => {
+  const o = opts.value.find((x) => x.value === props.modelValue);
+  return o ? filtered.value.indexOf(o) : -1;
+});
 function openList() {
   if (props.disabled || open.value) return;
   open.value = true;
-  active.value = filtered.value.findIndex((o) => o.value === props.modelValue);
+  active.value = scopedIndex.value;
   if (active.value < 0) active.value = filtered.value.findIndex((o) => !o.disabled);
 }
 function revertAndClose() {
@@ -140,6 +162,14 @@ function revertAndClose() {
   dirty.value = false;
   open.value = false;
 }
+/** Close from the INPUT's own key handlers (Escape/Tab). phlix-ui-design-005
+ *  (S-ui-once-06 follow-up): a filtered query reverts on Escape/Tab EXACTLY as
+ *  the two named pins in Combobox.test.ts have always required — this is the
+ *  pre-existing repo law, deliberately NOT changed here. The model watcher
+ *  (initOpenList/teardownOpenList) is the single lifecycle seam: an externally
+ *  driven close (parent flips `open` false) tears down without reverting, since
+ *  revert is a USER-abandonment semantic owned by the widget's own paths.
+ */
 function selectIndex(i: number) {
   const o = filtered.value[i];
   if (!o || o.disabled) return;
@@ -216,6 +246,18 @@ function onDocPointer(e: PointerEvent) {
 }
 watch(open, (v) => (v ? initOpenList() : teardownOpenList()), { immediate: true });
 onBeforeUnmount(teardownOpenList);
+
+/**
+ * phlix-ui-design-039 (S-ui-design-31): public seam parity with Select/Menu —
+ * `toggleList` drives the widget; `flipped` ports the retired local dropUp
+ * signal (anchored placement, see the phlix-ui CHANGELOG) so callers can adapt
+ * to an upward-open panel.
+ */
+function toggleList(): void {
+  if (open.value) revertAndClose();
+  else openList();
+}
+defineExpose({ toggleList, flipped });
 </script>
 
 <template>

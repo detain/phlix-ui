@@ -39,9 +39,17 @@ function nextMenuIndex(items: readonly { disabled?: boolean }[], from: number, d
   return from;
 }
 
+/**
+ * First / last enabled row. The 'last' arm scans backward EXPLICITLY rather
+ * than delegating to nextMenuIndex(items, 0, -1): the delegation returned
+ * `from` (0) when EVERY item was disabled — a bogus "last" that let ArrowUp
+ * focus a disabled row. Mirrors the listbox.ts fix;
+ * phlix-ui-design-039 (S-ui-design-31) — pinned in Menu.test.ts.
+ */
 function edgeMenuIndex(items: readonly { disabled?: boolean }[], edge: 'first' | 'last'): number {
   if (edge === 'first') return nextMenuIndex(items, -1, 1);
-  return nextMenuIndex(items, 0, -1);
+  for (let i = items.length - 1; i >= 0; i--) if (!items[i]?.disabled) return i;
+  return -1;
 }
 
 export interface MenuItem {
@@ -56,22 +64,25 @@ export interface MenuItem {
 const props = withDefaults(
   defineProps<{
     items: readonly MenuItem[];
-    open?: boolean;
   }>(),
-  { open: false },
+  {},
 );
 
+// phlix-ui-design-039 (S-ui-design-31): the trigger's open state is a
+// defineModel, not the props.open + emit('update:open') pair it was. The
+// external contract is IDENTICAL (`:open` prop + `update:open`, v-model:open
+// works exactly as before) — but the state is now ONE canonical ref that
+// also feeds placement/trap-zone/focus seams directly, matching Select.vue's
+// openModel. The `emit` below can no longer carry 'update:open' (defineModel
+// owns that event), so the emits declaration narrows to 'select' alone.
+const isOpen = defineModel<boolean>('open', { default: false });
+
 const emit = defineEmits<{
-  (e: 'update:open', v: boolean): void;
   (e: 'select', item: MenuItem, index: number): void;
 }>();
 
 const baseId = useId();
 const menuId = computed(() => `${baseId}-menu`);
-
-const isOpen = ref(props.open);
-watch(() => props.open, (v) => (isOpen.value = v));
-watch(isOpen, (v) => emit('update:open', v));
 
 const triggerEl = ref<HTMLElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);

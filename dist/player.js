@@ -7080,7 +7080,7 @@ var gl = [
 			class: g({ "phlix-iconbtn__spin": e.loading })
 		}, null, 8, ["name", "class"])], 10, gl));
 	}
-}), [["__scopeId", "data-v-e23891ee"]]);
+}), [["__scopeId", "data-v-df9a3f3a"]]);
 // src/composables/layerFocusStack.ts
 function vl() {
 	let e = [];
@@ -7645,7 +7645,9 @@ function du(e, t, n) {
 	return t;
 }
 function fu(e, t) {
-	return t === "first" ? du(e, -1, 1) : du(e, 0, -1);
+	if (t === "first") return du(e, -1, 1);
+	for (let t = e.length - 1; t >= 0; t--) if (!e[t]?.disabled) return t;
+	return -1;
 }
 // src/components/ui/useAnchoredPlacement.ts
 var pu = 8;
@@ -7720,7 +7722,6 @@ var gu = [
 		function N() {
 			w.value ? ae() : ie();
 		}
-		c({ toggleMenu: N });
 		let I = "", R, z = j(n, "open"), B = r(() => y.value.findIndex((e) => e.value === f.modelValue));
 		F(z, (e) => {
 			e && !w.value ? ie() : !e && w.value && ae();
@@ -7729,7 +7730,12 @@ var gu = [
 			gap: 4,
 			fallbackWidth: 200,
 			fallbackHeight: 280
-		}, w), ne = S(""), re = r(() => ne.value ? {
+		}, w);
+		c({
+			toggleMenu: N,
+			flipped: ee
+		});
+		let ne = S(""), re = r(() => ne.value ? {
 			...U.value,
 			minWidth: ne.value
 		} : U.value);
@@ -7855,7 +7861,7 @@ var gu = [
 			name: "check"
 		})) : a("", !0)]), l(" " + D(e.label), 1)], 42, vu))), 128))], 14, _u), [[P, w.value]])]))], 2));
 	}
-}), [["__scopeId", "data-v-89feccaf"]]), xu = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-00cd26b9"]]), xu = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

@@ -26,7 +26,7 @@ const props = withDefaults(
   defineProps<{
     name: IconName;
     label: string;
-    variant?: 'solid' | 'ghost' | 'outline' | 'subtle';
+    variant?: 'solid' | 'ghost' | 'outline' | 'subtle' | 'danger';
     size?: 'sm' | 'md' | 'lg';
     type?: 'button' | 'submit' | 'reset';
     loading?: boolean;
@@ -131,6 +131,18 @@ onBeforeUnmount(() => {
 .phlix-iconbtn--outline:hover:not(:disabled):not(.is-loading) { border-color: var(--accent-ring); color: var(--accent-text); }
 .phlix-iconbtn--subtle { background: var(--surface-2); color: var(--text); }
 .phlix-iconbtn--subtle:hover:not(:disabled):not(.is-loading) { background: var(--surface-3); }
+
+/* phlix-ui-design-039 (S-ui-design-31): danger parity with Button.vue — same
+   canonical --error surface and the same color-mix shade steps; token-clean
+   (no --danger* fallbacks, phlix-tokens-016 law) with the CU-076 static
+   fallback in the @supports-not block below. */
+.phlix-iconbtn--danger { background: var(--error); color: #fff; box-shadow: var(--shadow-1); }
+.phlix-iconbtn--danger:hover:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 85%, #000); }
+.phlix-iconbtn--danger:active:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 70%, #000); }
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .phlix-iconbtn--danger:hover:not(:disabled):not(.is-loading) { background: var(--error); }
+  .phlix-iconbtn--danger:active:not(:disabled):not(.is-loading) { background: var(--error); }
+}
 
 .phlix-iconbtn__spin { animation: phlix-iconbtn-spin 0.7s linear infinite; }
 @keyframes phlix-iconbtn-spin { to { transform: rotate(360deg); } }

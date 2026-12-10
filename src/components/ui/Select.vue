@@ -80,7 +80,6 @@ function toggleMenu(): void {
   if (isOpen.value) closeList();
   else openList();
 }
-defineExpose({ toggleMenu });
 let typeahead = '';
 let typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -112,6 +111,14 @@ const { flipped, style: anchoredStyle, updatePosition } = useAnchoredPlacement(
   { gap: 4, fallbackWidth: 200, fallbackHeight: 280 },
   isOpen,
 );
+/**
+ * phlix-ui-design-039 (S-ui-design-31): the public seam. `toggleMenu` drives the
+ * widget; `flipped` ports the retired local dropUp signal (see the phlix-ui
+ * CHANGELOG: the trigger-list flip is anchored, not guessed) so callers can
+ * adapt to an upward-open panel. Expose sits AFTER useAnchoredPlacement because
+ * `flipped` must be in scope here.
+ */
+defineExpose({ toggleMenu, flipped });
 const listWidth = ref('');
 const listStyle = computed(() =>
   listWidth.value ? { ...anchoredStyle.value, minWidth: listWidth.value } : anchoredStyle.value,

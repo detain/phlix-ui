@@ -1054,3 +1054,45 @@ describe('Menu — anchored panel tracks scroll/resize while open (phlix-ui-desi
     expect(menuSrc).not.toMatch(/spaceBelow = viewportH - rect\.bottom/);
   });
 });
+
+// phlix-ui-design-039 (S-ui-design-31): the open state is now a defineModel —
+// the contract is byte-identical (every mount above already drives `open`/
+// `update:open` through it), and the public seam gains the `flipped` port.
+describe('Menu — defineModel seam (phlix-ui-design-039)', () => {
+  it('exposes toggleMenu and the anchored `flipped` signal', async () => {
+    const w = mount(Menu, {
+      props: { items, open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    const vm = w.vm as unknown as { toggleMenu: () => void; flipped: boolean };
+    expect(typeof vm.toggleMenu).toBe('function');
+    expect(typeof vm.flipped).toBe('boolean');
+    vm.toggleMenu();
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).not.toBeNull();
+    vm.toggleMenu();
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    w.unmount();
+  });
+
+  it('ArrowUp on a fully disabled menu does NOT focus row 0 (edgeMenuIndex -1 law)', async () => {
+    // The local edgeMenuIndex twin had the same all-disabled 'last' bug as
+    // listbox.ts: nextMenuIndex(items, 0, -1) returns `from` (0) when nothing
+    // is enabled — a bogus "last" that put a tabindex on a disabled row.
+    const closed = mount(Menu, {
+      props: { items: [{ label: 'X', disabled: true }, { label: 'Y', disabled: true }], open: false },
+      slots: { default: '<button>Trigger</button>' },
+      attachTo: document.body,
+    });
+    await closed.find('.phlix-menu').trigger('keydown', { key: 'ArrowUp' });
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).not.toBeNull();
+    expect(getMenuItems().every((el) => el.getAttribute('tabindex') === '-1')).toBe(true);
+    closed.unmount();
+  });
+});
