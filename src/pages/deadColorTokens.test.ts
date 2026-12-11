@@ -28,6 +28,17 @@ import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
  * (`THEME_TOKEN_ALLOWLIST`, transcribed 1:1 from colors.css and pinned by
  * `../composables/themeTokens.test.ts`).
  *
+ * 2026-12-11 DATED CORRECTION (S-ui-design-42, tokens v0.2.4 adoption): the
+ * package alias table (phlix-tokens-034 / S-tokens-13) re-declared
+ * `--color-muted` and `--surface-1` INSIDE every built-in theme block as live
+ * near-miss aliases, and the roster is now 57 tokens. For those two names the
+ * "no theme block ever declared" premise flipped; the 1:1 transcription law
+ * this header itself names as the anchor now REQUIRES them in the allowlist,
+ * so they moved to the LIVE_ALIASES cohort below — still banned from the five
+ * pages, because a live alias must not re-admit the near-miss ink the pages
+ * were cured off. The three names colors.css still never declares stay pinned
+ * out of the allowlist. Historical prose above describes the cure's era.
+ *
  * This gate keeps the bug class out:
  *  (a) every `var(--x)` referenced by the five files must resolve to a name the
  *      shipped token universe actually declares (theme allowlist ∪ every
@@ -105,14 +116,24 @@ const PAGES = [
   'ParentalControlsPage.vue',
 ] as const;
 
-/** Dead names pages-004 removed; none of them may ever reappear. */
+/** Dead names pages-004 removed; none of them may ever reappear — and colors.css
+ *  still declares none of them (re-verified at the v0.2.4 adoption). */
 const DEAD_NAMES = [
   '--color-fg',
-  '--color-muted',
   '--color-accent',
   '--color-error-subtle',
-  '--surface-1',
 ] as const;
+
+/**
+ * Near-miss aliases that @phlix/tokens v0.2.4 declares per theme block
+ * (S-tokens-13 alias table) — live at computed-value time, so the 1:1
+ * transcription pins them IN the allowlist; the pages law still bans them
+ * from the five files (canonical names stay canonical).
+ */
+const LIVE_ALIASES = ['--color-muted', '--surface-1'] as const;
+
+/** All five names remain banned from the five pages' sources. */
+const BANNED_IN_PAGES: readonly string[] = [...DEAD_NAMES, ...LIVE_ALIASES];
 
 /** Adjudicated-dead cohort deferred to a follow-up step (see header). */
 const QUEUED_DEAD = ['--transition-fast', '--transition-normal'] as const;
@@ -154,10 +175,15 @@ describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', ()
     for (const token of ['--color-text', '--color-text-muted', '--color-primary', '--color-error-bg', '--surface', '--safe-area-top']) {
       expect(DECLARED.has(token), token).toBe(true);
     }
-    // ...and the dead ones really are absent from it (colours.css declares no
-    // such property — that is the whole finding).
+    // ...and the three names colors.css still never declares are absent from
+    // the transcription; the two v0.2.4 aliases are present in BOTH the scanned
+    // universe and the allowlist (1:1 transcription law — see header).
     for (const token of DEAD_NAMES) {
       expect(THEME_TOKEN_ALLOWLIST).not.toContain(token);
+    }
+    for (const token of LIVE_ALIASES) {
+      expect(DECLARED.has(token), token).toBe(true);
+      expect(THEME_TOKEN_ALLOWLIST).toContain(token);
     }
   });
 
@@ -172,8 +198,8 @@ describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', ()
         }
       });
 
-      it('has none of the dead pages-004 / --surface-1 names', () => {
-        for (const dead of DEAD_NAMES) {
+      it('has none of the dead pages-004 names or the live near-miss aliases', () => {
+        for (const dead of BANNED_IN_PAGES) {
           expect(src, `${file} reintroduced ${dead}`).not.toContain(dead);
         }
       });

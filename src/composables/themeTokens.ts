@@ -109,6 +109,11 @@ export const THEME_TOKEN_ALLOWLIST = [
   '--grain-opacity',
   '--vignette',
   '--ambient',
+  // Overlay scrim pair (phlix-ui-design-058 / S-ui-design-42) — the dimming
+  // layer + backdrop blur behind Modal/Sheet/CommandPalette; theme-tuned, one
+  // declaration per built-in block, consumed by the three scrim rules as a pair.
+  '--scrim',
+  '--scrim-blur',
   // Legacy `--color-*` aliases, re-declared per theme block for un-migrated
   // components; a theme that omitted them would leave those components on the
   // previous theme's colours.
@@ -120,6 +125,11 @@ export const THEME_TOKEN_ALLOWLIST = [
   '--color-text',
   '--color-text-secondary',
   '--color-text-muted',
+  // Near-miss aliases (phlix-tokens-034 / S-tokens-13) — declared inside every
+  // theme block beside their target; colors.css order puts them HERE, and the
+  // allowlist test pins the order, so a reorder is a loud red.
+  '--color-muted',
+  '--surface-1',
   '--color-text-subtle',
   '--color-primary',
   '--color-primary-hover',

@@ -88,7 +88,8 @@ function theme(over: Partial<ServerTheme> & Pick<ServerTheme, 'id'>): ServerThem
 
 /**
  * A built-in as the LIST endpoint really serves it: `builtIn: true` AND a full
- * 53-token map (the server keeps one for non-CSS clients). Several tests below
+ * token map (the fixture mirrors the allowlist's length; the server keeps its
+ * own transcription for non-CSS clients). Several tests below
  * exist purely because that map is present and must be ignored.
  */
 function builtInEntry(id: string, bg: string): ServerTheme {
@@ -111,9 +112,9 @@ describe('THEME_TOKEN_ALLOWLIST — a transcription of colors.css, not a guess',
     expect(declaredTokens('midnight')).toEqual(declaredTokens('nocturne'));
   });
 
-  it('is exactly 53 tokens with no duplicates', () => {
-    expect(THEME_TOKEN_ALLOWLIST).toHaveLength(53);
-    expect(new Set(THEME_TOKEN_ALLOWLIST).size).toBe(53);
+  it('is exactly 57 tokens with no duplicates', () => {
+    expect(THEME_TOKEN_ALLOWLIST).toHaveLength(57);
+    expect(new Set(THEME_TOKEN_ALLOWLIST).size).toBe(57);
   });
 
   it('excludes the theme-invariant amber ramp and --accent-contrast', () => {
@@ -325,7 +326,8 @@ describe('resolveThemeTokens / resolveThemeBase — the extends chain', () => {
   });
 
   it("NEVER merges a built-in base's server token map — the stylesheet owns those", () => {
-    // The list response really does carry 53 tokens for `midnight`. Flattening
+    // The list response really does carry a full transcription map for
+    // `midnight`. Flattening
     // them here would make the SPA render from the server's transcription of
     // colors.css instead of from colors.css itself, and would erase the
     // difference between "the plugin set this" and "the base supplies this".

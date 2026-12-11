@@ -350,8 +350,12 @@ onBeforeUnmount(() => {
   justify-content: center;
   align-items: flex-start;
   padding: clamp(var(--space-6), 12vh, 12rem) var(--space-6) var(--space-6);
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(6px);
+  /* S-ui-design-42 / phlix-ui-design-058: this scrim was the drift outlier
+     (0.55 + blur(6px) where Modal/Sheet agreed on 0.6 + 4px); unified onto the
+     token pair — the tokens docblock names Nocturne's 0.60/4px the estate
+     de-facto scrim, so the palette intentionally moves onto it. */
+  background: var(--scrim);
+  backdrop-filter: blur(var(--scrim-blur));
 }
 .phlix-cmdk__panel {
   width: 100%;

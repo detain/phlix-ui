@@ -10,6 +10,9 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { setActivePinia, createPinia, type Pinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import CommandPalette from './CommandPalette.vue';
 import { useCommandStore, type Command } from '../stores/useCommandStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
@@ -567,5 +570,29 @@ describe('phlix-ui-design-003 — typed key, absent key, and visible failures', 
     expect(store.recentIds[0]).toBe('app.fine');
     expect(toasts.toasts).toHaveLength(0);
     expect(store.lastError).toBeNull();
+  });
+});
+
+/**
+ * phlix-ui-design-058 / S-ui-design-42 — the palette scrim was the drift
+ * OUTLIER: rgba(0,0,0,0.55) + blur(6px) where Modal and Sheet agreed on
+ * rgba(0,0,0,0.6) + blur(4px). Under Nocturne the unification is a deliberate,
+ * disclosed move onto the token pair's values (0.60/4px — the estate de-facto
+ * scrim per the mint's own docblock); under daylight/midnight the scrim now
+ * tracks the theme instead of crushing it. The cross-component census lives in
+ * ui/Modal.test.ts; this is the palette-local guard, because a law pinned only
+ * in another file regrows the moment someone touches this one without it.
+ */
+describe('CommandPalette — scrim consumes the token pair (S-ui-design-42)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'CommandPalette.vue'), 'utf8');
+  const body = /\.phlix-cmdk\s*\{([\s\S]*?)\}/.exec(src)?.[1];
+  if (!body) throw new Error('no .phlix-cmdk rule in CommandPalette.vue');
+
+  it('background is exactly var(--scrim) — no fallback (RED-AT-BASE)', () => {
+    expect(/(?:^|[;{\s])background:\s*([^;]+);/.exec(body)?.[1].trim()).toBe('var(--scrim)');
+  });
+
+  it('blur is exactly blur(var(--scrim-blur)) (RED-AT-BASE)', () => {
+    expect(/backdrop-filter:\s*blur\((.*)\);/.exec(body)?.[1].trim()).toBe('var(--scrim-blur)');
   });
 });

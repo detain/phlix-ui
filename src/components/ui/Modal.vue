@@ -116,8 +116,11 @@ useFocusTrap(panelEl, isOpen, {
   display: grid;
   place-items: center;
   padding: var(--space-6);
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  /* S-ui-design-42 / phlix-ui-design-058: theme-tuned scrim — the pair is
+     declared in every built-in block of @phlix/tokens colors.css; NO literal
+     fallback here (a kept literal is the divergence that regrows). */
+  background: var(--scrim);
+  backdrop-filter: blur(var(--scrim-blur));
 }
 .phlix-modal__panel {
   width: 100%;

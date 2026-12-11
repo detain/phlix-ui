@@ -88,8 +88,10 @@ useFocusTrap(panelEl, isOpen, {
   inset: 0;
   z-index: 1000;
   display: flex;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
+  /* S-ui-design-42 / phlix-ui-design-058: same token pair as Modal/Palette —
+     the three overlay scrims retune uniformly from one source. */
+  background: var(--scrim);
+  backdrop-filter: blur(var(--scrim-blur));
 }
 .phlix-sheet--right { justify-content: flex-end; }
 .phlix-sheet--left { justify-content: flex-start; }

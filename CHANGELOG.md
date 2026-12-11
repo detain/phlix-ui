@@ -1,5 +1,45 @@
 ## [Unreleased]
 
+### Changed (tokens v0.2.4 scrim adoption, theme roster 53→57 — S-ui-design-42, 2026-12-11)
+
+- **Changed** (`ui/Modal`, `ui/Sheet`, `CommandPalette`): the three overlay scrims now consume
+  the `@phlix/tokens` v0.2.4 pair — `background: var(--scrim)` +
+  `backdrop-filter: blur(var(--scrim-blur))` — with NO hand-rolled rgba/px fallbacks (a kept
+  literal is the divergence that regrows; phlix-ui-design-058). Nightly under nocturne the
+  pair computes to the identical `rgba(0,0,0,0.60)` / `blur(4px)` the trio converged on, while
+  daylight/midnight now retune the overlays per theme (nocturne 0.60/4px, daylight
+  0.45/4px, midnight 0.70/4px). CommandPalette was the measured drift outlier
+  (`rgba(0,0,0,0.55)` + `blur(6px)`); unification onto the pair is the plan's deliberate
+  delta, and the tokens package names nocturne's 0.60/4px the estate de-facto scrim.
+  Pin-first law honoured: six new source-census tests (Modal ×4, Palette ×2, Menu.test.ts
+  z-index idiom) were written RED against the old literals at the parent before the swap
+  (gates/UI42-redfirst-targeted.log convicts exactly those 6), and they now pin the token
+  pair + a per-theme `--scrim`/`--scrim-blur` presence probe over colors.css.
+- **Changed** (`composables/themeTokens`): `THEME_TOKEN_ALLOWLIST` transcribed 1:1 from the
+  v0.2.4 theme block — 53 → 57 names: `--scrim`/`--scrim-blur` after `--ambient`, and the
+  near-miss aliases `--color-muted`/`--surface-1` (phlix-tokens-034 / S-tokens-13 alias
+  table) between `--color-text-muted` and `--color-text-subtle`, matching colors.css order
+  (the order-equivalence pin convicts a reorder). The plugin-map grammar still accepts only
+  colour/bare-number shapes, so a plugin-supplied `--scrim-blur` (`4px`) falls back via the
+  cascade — extending the grammar is a gated cross-repo row, not this step.
+- **Changed** (disclosed pin rotations, all from measured moves):
+  `pages/deadColorTokens.test.ts` — the v0.2.4 alias table flipped the "colors.css never
+  declared it" premise for `--color-muted`/`--surface-1`; they moved to a LIVE_ALIASES
+  cohort positively pinned IN the universe + allowlist (still banned from the five pages'
+  sources — canonical stays canonical); the three still-undeclared names keep the
+  allowlist-absence law (dated correction in the file header). `composables/color.test.ts` —
+  the v0.2.4 package carries phlix-tokens-001's max-ratio ink choice: mid-tone accents in
+  the both-inks-fail-AA band (picker error/pink #e5484d/#d6409f) now legitimately return
+  the internal `#ffffff`/`#000000` extremes; the ink-only pin was the fork-era surface and
+  is superseded by the four-candidate set (the package guarantees AA ≥4.5 on every leg).
+- **Changed** (dependency): `@phlix/tokens` pin `github:detain/phlix-tokens#v0.2.3` →
+  `#v0.2.4` (tag obj 6867f7b2, peel 9b210f98); lock diff is the tokens node + root spec
+  only. Battery: 379 files / 8947 passed / 9 skipped (baseline 8941 + the 6 new census
+  tests, zero removals). `dist/` rebuilt in-commit (determinism ×2 proven, 1151 files,
+  aggregate md5 `65023d889166bd301a1fe2d1f7e878df`); `dist:check` green at the committed
+  state. i18n: zero strings moved. Consumers (server/hub web-ui bundles, tizen, windows
+  pins) require a re-vendor wave to receive the bundled CSS changes — separate ledger row.
+
 ### Fixed (ui primitives, audiobook volume, a11y CI — S-ui-design-31 / S-ui-player-08 / S-ui-once-06, 2026-12-10)
 
 - **Fixed** (`ui/Combobox`, `ui/Menu`): `open` is now a `defineModel<boolean>('open')` — the

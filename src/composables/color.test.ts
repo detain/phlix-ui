@@ -77,10 +77,18 @@ describe('accent derivation (consumed from @phlix/tokens)', () => {
     expect(Object.keys(v).sort()).toEqual([...ACCENT_KEYS].sort());
   });
 
-  it('contrast is always one of the package ink constants', () => {
+  it('contrast is always one of the package inks or the documented AA extremes', () => {
+    // phlix-tokens-001 arrived via this v0.2.4 pin bump (S-ui-design-42): when
+    // BOTH curated inks fail AA on a fill (band L≈0.171–0.227), the package
+    // falls back to the #fff/#000 extremes — 'the ink pickAccentInk returns is
+    // always AA-safe' (package src/accent.ts). The picker's error/pink levels
+    // (#e5484d, #d6409f) land in that band, so the v0.2.3-era ink-only pin is
+    // superseded by the measured package output; the extremes are the package's
+    // internal unexported INK_FALLBACK_LIGHT/INK_FALLBACK_DARK literals.
+    const CANDIDATES = [ACCENT_INK_DARK, ACCENT_INK_LIGHT, '#ffffff', '#000000'];
     for (const hex of ['#f5a524', '#1a3d8f', '#e5484d', '#d6409f', '#8e4ec6', '#0fa3a3', '#6cc04a', '#ffffff', '#000000']) {
       const c = deriveAccentVars(hex)!['--accent-contrast'];
-      expect([ACCENT_INK_DARK, ACCENT_INK_LIGHT]).toContain(c);
+      expect(CANDIDATES, hex).toContain(c);
     }
   });
 

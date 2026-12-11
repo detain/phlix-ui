@@ -10,6 +10,7 @@ import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import Modal from './Modal.vue';
 import Sheet from './Sheet.vue';
@@ -425,5 +426,104 @@ describe('Modal/Sheet — consistency law: trap active exactly while the dialog 
     expect(document.body.style.overflow).toBe('');
     expect(panel.hasAttribute('data-focus-trap')).toBe(false);
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui-design-058 / S-ui-design-42 — overlay scrim token pair.
+ *
+ * At the parent, the three overlay scrims hand-rolled their own rgba: Modal
+ * (rgba(0,0,0,0.6) + blur(4px)) and Sheet (identical) shared a literal the
+ * themes could never retune, and the palette drifted ALONE to
+ * rgba(0,0,0,0.55) + blur(6px) — three overlays, two de-facto scrims, zero
+ * theme-awareness. @phlix/tokens v0.2.4 minted the pair (--scrim colour +
+ * --scrim-blur px scalar) into every built-in theme block; all three rules now
+ * consume exactly `background: var(--scrim)` + `blur(var(--scrim-blur))`,
+ * fallback-free — a hand-rolled literal kept is the divergence that regrows
+ * (plan acceptance: "no hand-rolled rgba fallbacks").
+ *
+ * jsdom never applies an SFC's compiled `<style scoped>`, so — like the
+ * z-index-scale census in this very suite's Menu.test.ts — these pins read the
+ * REAL declared value out of each component's own stylesheet via the house
+ * readFileSync source-census idiom.
+ */
+describe('overlay scrims consume the token pair (phlix-ui-design-058 / S-ui-design-42)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+
+  // The declaration inside a top-level rule's body; the non-greedy body stops
+  // at the first `}` — none of the three scrim rules nest braces.
+  function ruleBody(sfcPath: string, selector: string): string {
+    const src = readFileSync(join(here, sfcPath), 'utf8');
+    const rule = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([\\s\\S]*?)\\}`);
+    const body = rule.exec(src)?.[1];
+    if (!body) throw new Error(`no rule for ${selector} in ${sfcPath}`);
+    return body;
+  }
+
+  function declaration(sfcPath: string, selector: string, prop: RegExp): string {
+    const m = prop.exec(ruleBody(sfcPath, selector));
+    if (!m) throw new Error(`no matching declaration on ${selector} in ${sfcPath}`);
+    return m[1].trim();
+  }
+
+  const BACKGROUND = /(?:^|[;{\s])background:\s*([^;]+);/;
+  // Greedy up to the LAST `);` so a wrapped `blur(var(--scrim-blur))` captures
+  // its whole argument (a `[^)]+` class would truncate at the var() close).
+  const BLUR_ARG = /backdrop-filter:\s*blur\((.*)\);/;
+
+  // The three laws' subjects: overlay scrim selectors, not the glass surfaces
+  // (AppLayout/AuthCard/Select keep their own deliberate backdrop treatments).
+  const scrims = [
+    { name: 'Modal', file: './Modal.vue', selector: '.phlix-modal' },
+    { name: 'Sheet', file: './Sheet.vue', selector: '.phlix-sheet' },
+    { name: 'CommandPalette', file: '../CommandPalette.vue', selector: '.phlix-cmdk' },
+  ] as const;
+
+  it('every overlay scrim background is exactly var(--scrim) — no fallback (RED-AT-BASE)', () => {
+    for (const s of scrims) {
+      expect(declaration(s.file, s.selector, BACKGROUND), `${s.name} scrim background`).toBe('var(--scrim)');
+    }
+  });
+
+  it('every overlay scrim blur is exactly blur(var(--scrim-blur)) (RED-AT-BASE)', () => {
+    for (const s of scrims) {
+      expect(declaration(s.file, s.selector, BLUR_ARG), `${s.name} scrim blur argument`).toBe('var(--scrim-blur)');
+    }
+  });
+
+  it('no hand-rolled rgba/px literal survives in the three scrim rules (RED-AT-BASE)', () => {
+    for (const s of scrims) {
+      const body = ruleBody(s.file, s.selector);
+      expect(body, `${s.name} still hand-rolls an rgba background`).not.toMatch(/background:[^;]*rgba/);
+      expect(body, `${s.name} still hand-rolls a px blur`).not.toMatch(/backdrop-filter:[^;]*blur\(\s*[0-9.]/);
+    }
+  });
+
+  it('the shipped stylesheet declares the pair in EVERY built-in block (theming probe, RED-AT-BASE)', () => {
+    // Uniform-retune mechanism, pinned: the three components read ONE name,
+    // and the minted source answers it in all three theme blocks, so
+    // [data-theme] flips — or any host overriding --scrim — retune all three
+    // scrims together. Values are deliberately NOT pinned here: the pair's
+    // bytes belong to the tokens repo's own contracts, not to a consumer pin.
+    const nodeRequire = createRequire(import.meta.url);
+    const css = readFileSync(
+      (() => {
+        try {
+          return nodeRequire.resolve('@phlix/tokens/css/colors.css');
+        } catch {
+          return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'src/css', 'colors.css');
+        }
+      })(),
+      'utf8',
+    );
+    for (const theme of ['nocturne', 'daylight', 'midnight']) {
+      const selector = `[data-theme='${theme}']`;
+      const at = css.indexOf(selector);
+      expect(at, `colors.css lost its ${selector} block`).toBeGreaterThan(-1);
+      const open = css.indexOf('{', at);
+      const block = css.slice(open + 1, css.indexOf('}', open));
+      expect(block, `${theme} declares no --scrim`).toMatch(/--scrim\s*:\s*[^;]+;/);
+      expect(block, `${theme} declares no --scrim-blur`).toMatch(/--scrim-blur\s*:\s*[^;]+;/);
+    }
   });
 });
