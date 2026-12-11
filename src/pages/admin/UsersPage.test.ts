@@ -90,7 +90,31 @@ interface Overrides {
 
 function makeClient(over: Overrides = {}) {
   const get = vi.fn(async (endpoint: string) => {
-    if (endpoint === '/api/v1/admin/users') return { users: over.users ?? [userA, userB] };
+    // S-ui-admin-28: the page now requests a server-side window
+    // (`?limit=&offset=`) and fetches the approval queue by status
+    // (`?status=pending`). This double emulates the controller's modes:
+    // status filter → matching rows only (legacy envelope); window keys →
+    // a slice standing in for the server's ORDER BY username,id window with
+    // echoed pagination. The real ORDER BY/total live in the server
+    // (phlix-server 7c78e57a); what is under test here is the CLIENT's
+    // consumption of both shapes.
+    const [path, qs] = endpoint.split('?');
+    if (path === '/api/v1/admin/users') {
+      const params = new URLSearchParams(qs ?? '');
+      const all = (over.users ?? [userA, userB]) as Array<{ status?: string }>;
+      const status = params.get('status');
+      if (status) return { users: all.filter((u) => u.status === status) };
+      if (params.has('limit') || params.has('offset')) {
+        const limit = Number(params.get('limit') ?? all.length);
+        const offset = Number(params.get('offset') ?? 0);
+        const window = all.slice(offset, offset + limit);
+        return {
+          users: window,
+          pagination: { limit, offset, total: all.length, count: window.length },
+        };
+      }
+      return { users: all };
+    }
     // `[^/]+`, not `\d+` (S209): `users.id` is `CHAR(36)`, so a mock that only
     // matches digits would throw `unexpected GET` for a real id — the harness
     // itself would then be asserting the numeric assumption this step removed.
@@ -176,7 +200,11 @@ describe('Admin UsersPage — list', () => {
     const { client, get } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    expect(get).toHaveBeenCalledWith('/api/v1/admin/users');
+    // S-ui-admin-28: the list is a server window (both keys sent — their
+    // presence is the server's mode switch) and the approval queue is fetched
+    // by status; both requests are part of one load.
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?limit=50&offset=0');
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?status=pending');
     const text = w.text();
     expect(text).toContain('alice');
     expect(text).toContain('bob@example.com');
@@ -187,8 +215,13 @@ describe('Admin UsersPage — list', () => {
 
   it('shows a skeleton while loading then the table', async () => {
     let resolve: (v: unknown) => void = () => {};
-    const get = vi.fn(
-      () => new Promise((r) => { resolve = r; }),
+    const get = vi.fn((endpoint: string) =>
+      // The status-queue leg resolves immediately; only the WINDOW leg is
+      // deferred, so `resolve` controls the table render (S-ui-admin-28:
+      // loadUsers now fires both requests per load).
+      endpoint.includes('status=')
+        ? Promise.resolve({ users: [] })
+        : new Promise((r) => { resolve = r; }),
     );
     const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
     const w = mountPage(client);
@@ -224,16 +257,28 @@ describe('Admin UsersPage — list', () => {
   });
 
   it('retries the user list load from the error state', async () => {
-    const get = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockResolvedValueOnce({ users: [userA] });
+    // S-ui-admin-28: one load = window GET + status-queue GET. The window leg
+    // fails once (boom), succeeds after; the queue leg always resolves, so the
+    // retry click reloads the current page cleanly into the table.
+    let first = true;
+    const get = vi.fn(async (endpoint: string) => {
+      const [path, qs] = endpoint.split('?');
+      if (path === '/api/v1/admin/users' && (qs ?? '').includes('limit')) {
+        if (first) {
+          first = false;
+          throw new Error('boom');
+        }
+        return { users: [userA], pagination: { limit: 50, offset: 0, total: 1, count: 1 } };
+      }
+      if (path === '/api/v1/admin/users') return { users: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
     const w = mountPage({ get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
     await flushPromises();
     expect(w.findComponent(EmptyState).exists()).toBe(true);
     await w.findComponent(EmptyState).find('button').trigger('click');
     await flushPromises();
-    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledTimes(4);
     expect(w.findComponent(EmptyState).exists()).toBe(false);
     expect(w.find('table').exists()).toBe(true);
     expect(w.text()).toContain('alice');
@@ -262,7 +307,7 @@ describe('Admin UsersPage — create / edit / delete', () => {
       is_admin: false,
     });
     // Refetches the list after the mutation.
-    expect(get.mock.calls.filter((c) => c[0] === '/api/v1/admin/users').length).toBeGreaterThan(1);
+    expect(get.mock.calls.filter((c) => c[0].split('?')[0] === '/api/v1/admin/users').length).toBeGreaterThan(1);
     w.unmount();
   });
 
@@ -615,7 +660,7 @@ describe('Admin UsersPage — profiles modal', () => {
     const uuidProfile = { ...profileWithPin, id: PROFILE_UUID, user_id: USER_UUID };
 
     const get = vi.fn(async (endpoint: string) => {
-      if (endpoint === '/api/v1/admin/users') return { users: [uuidUser] };
+      if (endpoint.split('?')[0] === '/api/v1/admin/users') return { users: [uuidUser] };
       if (endpoint === `/api/v1/admin/users/${USER_UUID}/profiles`) {
         return { profiles: [uuidProfile] };
       }
@@ -801,7 +846,7 @@ describe('Admin UsersPage — profiles modal', () => {
 
   it('toasts when profiles fail to load', async () => {
     const get = vi.fn(async (endpoint: string) => {
-      if (endpoint === '/api/v1/admin/users') return { users: [userA] };
+      if (endpoint.split('?')[0] === '/api/v1/admin/users') return { users: [userA] };
       throw new Error('profiles boom');
     });
     const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
@@ -1150,7 +1195,7 @@ describe('Admin UsersPage — profile mutation error & branch paths', () => {
     const fiveProfiles = Array.from({ length: 5 }, (_, i) => ({ ...profileNoPin, id: 200 + i, name: `P${i}` }));
     let profilesPayload: unknown[] = fourProfiles;
     const get = vi.fn(async (endpoint: string) => {
-      if (endpoint === '/api/v1/admin/users') return { users: [userA] };
+      if (endpoint.split('?')[0] === '/api/v1/admin/users') return { users: [userA] };
       if (/\/api\/v1\/admin\/users\/\d+\/profiles$/.test(endpoint)) return { profiles: profilesPayload };
       throw new Error(`unexpected GET ${endpoint}`);
     });
@@ -1222,7 +1267,7 @@ describe('Admin UsersPage — status badges + approval queue (S1)', () => {
     const { client, post, get } = makeClient({ users: [userPending] });
     const w = mountPage(client);
     await flushPromises();
-    const before = get.mock.calls.filter((c) => c[0] === '/api/v1/admin/users').length;
+    const before = get.mock.calls.filter((c) => c[0].split('?')[0] === '/api/v1/admin/users').length;
     // Two Approve buttons exist (queue + row) — both call approve(3); use the first.
     await w
       .findAllComponents(Button)
@@ -1230,7 +1275,7 @@ describe('Admin UsersPage — status badges + approval queue (S1)', () => {
       .trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/users/3/approve');
-    expect(get.mock.calls.filter((c) => c[0] === '/api/v1/admin/users').length).toBeGreaterThan(before);
+    expect(get.mock.calls.filter((c) => c[0].split('?')[0] === '/api/v1/admin/users').length).toBeGreaterThan(before);
     w.unmount();
   });
 
@@ -1531,7 +1576,7 @@ describe('Admin UsersPage — relay limits (hub-only)', () => {
 
   it('toasts and closes when the bandwidth load fails', async () => {
     const get = vi.fn(async (endpoint: string) => {
-      if (endpoint === '/api/v1/admin/users') return { users: [userA] };
+      if (endpoint.split('?')[0] === '/api/v1/admin/users') return { users: [userA] };
       if (/\/bandwidth$/.test(endpoint)) throw new Error('bw boom');
       throw new Error(`unexpected GET ${endpoint}`);
     });
@@ -1628,7 +1673,7 @@ describe('Admin UsersPage — parental handoff (S-ui-once-19)', () => {
     const USER_UUID = '2f6a9df2-3a1e-4c6d-9b7a-1c2d3e4f5a6b';
     const PROFILE_UUID = 'b7e2c9d4-5f6a-4b3c-8d9e-0f1a2b3c4d5e';
     const get = vi.fn(async (endpoint: string) => {
-      if (endpoint === '/api/v1/admin/users') return { users: [{ ...userA, id: USER_UUID }] };
+      if (endpoint.split('?')[0] === '/api/v1/admin/users') return { users: [{ ...userA, id: USER_UUID }] };
       if (endpoint === `/api/v1/admin/users/${USER_UUID}/profiles`) {
         return { profiles: [{ ...profileNoPin, id: PROFILE_UUID, user_id: USER_UUID }] };
       }
@@ -1712,6 +1757,81 @@ describe('Admin UsersPage — delete double-click guard (S-ui-admin-20)', () => 
     await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
     await flushPromises();
     expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});
+
+/**
+ * S-ui-admin-28 (admin-046): the table consumes server-side windows — real
+ * `limit`/`offset` requests, page count from `pagination.total` — instead of
+ * slicing one full dump client-side.
+ */
+describe('Admin UsersPage — server-window pagination (S-ui-admin-28)', () => {
+  /** Window (limit/offset) GETs only — the status-queue fetch is its own call. */
+  function windowCalls(get: ReturnType<typeof vi.fn>): string[] {
+    return get.mock.calls
+      .map((c: unknown[]) => c[0] as string)
+      .filter((u) => u.startsWith('/api/v1/admin/users?') && u.includes('limit'));
+  }
+
+  function manyUsers(n: number) {
+    return Array.from({ length: n }, (_, i) => ({
+      ...userA,
+      id: i + 1,
+      username: `user${String(i + 1).padStart(2, '0')}`,
+    }));
+  }
+
+  it('mount requests the window AND the status queue; single window hides the pager', async () => {
+    const { client, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?limit=50&offset=0');
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?status=pending');
+    expect(w.find('nav[aria-label="Users pages"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('pages a 51-user list: page 1 holds 50 rows, Next fetches offset=50', async () => {
+    const { client, get } = makeClient({ users: manyUsers(51) });
+    const w = mountPage(client);
+    await flushPromises();
+    const nav = w.find('nav[aria-label="Users pages"]');
+    expect(nav.exists()).toBe(true);
+    expect(nav.text()).toContain('Page 1 of 2');
+    expect(w.find('table[aria-label="Users"]').findAll('tbody tr')).toHaveLength(50);
+    await findBtn(w, 'Next')!.trigger('click');
+    await flushPromises();
+    expect(windowCalls(get)).toContain('/api/v1/admin/users?limit=50&offset=50');
+    const table = w.find('table[aria-label="Users"]');
+    expect(table.findAll('tbody tr')).toHaveLength(1);
+    expect(table.text()).toContain('user51');
+    expect(table.text()).not.toContain('user01');
+    // Re-find: the loading skeleton v-if detaches the old nav node, so the
+    // pre-click wrapper would read a stale textContent.
+    expect(w.find('nav[aria-label="Users pages"]').text()).toContain('Page 2 of 2');
+    w.unmount();
+  });
+
+  it('a mutation on page 2 refetches page 2, never back to page 1', async () => {
+    const { client, get, post } = makeClient({ users: manyUsers(51) });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Next')!.trigger('click');
+    await flushPromises();
+    const row = w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Disable user51')!;
+    await row.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Disable')!.trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/admin/users/51/disable');
+    // Every window fetch after the first page is still the offset=50 window —
+    // the refetch is page-scoped (loadUsers reloads the CURRENT page).
+    const after = windowCalls(get).slice(2); // initial page-1 + page-2 fetches
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((u) => u === '/api/v1/admin/users?limit=50&offset=50')).toBe(true);
     w.unmount();
   });
 });

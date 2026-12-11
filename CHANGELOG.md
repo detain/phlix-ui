@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+### Added (server-window user pagination — S-ui-admin-28, 2026-12-11)
+
+- **Added** (`api/admin/users`, `pages/admin/UsersPage`): the admin users table now
+  consumes the server-side pagination shipped at phlix-server `7c78e57a` instead of
+  loading the entire user list and slicing it client-side. `AdminUsersApi.listPage()`
+  unwraps the additive `{ users, pagination }` envelope — always sending BOTH
+  `limit` and `offset` (their presence is the server's mode switch into the
+  deterministic `ORDER BY username ASC, id ASC` window), parsing the echoed clamped
+  metadata per-field, and reconstructing a fail-safe mirror when talking to a
+  pre-pagination server that sends no `pagination` key. `UsersPage` fetches 50-row
+  windows (`PAGE_SIZE`, the audit-log footer idiom — `Previous`/`Page n of m`/`Next`),
+  renders its count from `pagination.total`, reloads the CURRENT page after each
+  mutation, and fetches the approval queue independently with `?status=pending` so
+  the whole pending set shows regardless of table page. No version bump, no tag, no
+  consumer re-vendor in this commit — the cascade onto this build is a disclosed
+  follow-up wave.
+
 ### Changed (tokens v0.2.4 scrim adoption, theme roster 53→57 — S-ui-design-42, 2026-12-11)
 
 - **Changed** (`ui/Modal`, `ui/Sheet`, `CommandPalette`): the three overlay scrims now consume

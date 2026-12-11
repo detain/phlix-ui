@@ -685,3 +685,75 @@ describe('AdminUsersApi — own profiles (listOwnProfiles boundary)', () => {
     expect(await api.listOwnProfiles()).toEqual([]);
   });
 });
+
+describe('AdminUsersApi.listPage — server-side windows (S-ui-admin-28)', () => {
+  it('always sends BOTH limit and offset — the server mode switch', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ users: [], pagination: { limit: 2, offset: 4, total: 11, count: 0 } });
+    await api.listPage({ limit: 2, offset: 4 });
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?limit=2&offset=4');
+  });
+
+  it('combines a status filter ahead of the window keys', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ users: [], pagination: { limit: 20, offset: 0, total: 0, count: 0 } });
+    await api.listPage({ limit: 20, offset: 0, status: 'pending' });
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?status=pending&limit=20&offset=0');
+  });
+
+  it('normalizes rows exactly like list() (is_admin 0/1 → bool)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      users: [{ ...sampleUser, is_admin: 0 }, { ...sampleUser, id: 2, is_admin: 1 }],
+      pagination: { limit: 50, offset: 0, total: 2, count: 2 },
+    });
+    const page = await api.listPage({ limit: 50, offset: 0 });
+    expect(page.users.map((u) => u.is_admin)).toEqual([false, true]);
+  });
+
+  it('parses numeric-string pagination values (PHP-era wire)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      users: [sampleUser],
+      pagination: { limit: '2', offset: '4', total: '11', count: '1' },
+    });
+    const page = await api.listPage({ limit: 2, offset: 4 });
+    expect(page.pagination).toEqual({ limit: 2, offset: 4, total: 11, count: 1 });
+  });
+
+  it('reconstructs a mirror pagination when the server sends none (pre-7c78e57a)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ users: [sampleUser, { ...sampleUser, id: 2 }] });
+    const page = await api.listPage({ limit: 2, offset: 4 });
+    expect(page.pagination).toEqual({ limit: 2, offset: 4, total: 6, count: 2 });
+  });
+
+  it('falls back per-field on garbage pagination instead of trusting it', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      users: [sampleUser],
+      pagination: { limit: null, offset: -3, total: 'NaN', count: {} },
+    });
+    const page = await api.listPage({ limit: 50, offset: 100 });
+    expect(page.pagination).toEqual({ limit: 50, offset: 100, total: 101, count: 1 });
+  });
+
+  it('keeps server total on a past-the-end window (users: [], count: 0)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      users: [],
+      pagination: { limit: 2, offset: 40, total: 11, count: 0 },
+    });
+    const page = await api.listPage({ limit: 2, offset: 40 });
+    expect(page.users).toEqual([]);
+    expect(page.pagination.total).toBe(11);
+  });
+
+  it('degrades a malformed users payload to [] without throwing', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ users: 'not-a-list', pagination: { limit: 2, offset: 0 } });
+    const page = await api.listPage({ limit: 2, offset: 0 });
+    expect(page.users).toEqual([]);
+    expect(page.pagination.count).toBe(0);
+  });
+});

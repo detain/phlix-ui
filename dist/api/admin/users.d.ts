@@ -441,6 +441,24 @@ export interface ProfileStreamLimit {
     max_total_bandwidth_kbps: number | null;
 }
 /**
+ * Pagination metadata the server echoes on `GET /api/v1/admin/users`
+ * (S-ui-admin-28, server 7c78e57a). `limit`/`offset` are the CLAMPED effective
+ * values (limit 1..100, offset ≥ 0), `total` is the COUNT(*) for the same
+ * status filter, `count` the rows in THIS window. A page past the end returns
+ * `users: []` with `count: 0` while `total` stays the full count.
+ */
+export interface UserListPagination {
+    limit: number;
+    offset: number;
+    total: number;
+    count: number;
+}
+/** One window of the admin user list: rows + the server's pagination truth. */
+export interface UserListPage {
+    users: User[];
+    pagination: UserListPagination;
+}
+/**
  * AdminUsersApi (RA.3) — typed wrapper over the admin user + profile endpoints
  * (`/api/v1/admin/users/*` and `/api/v1/admin/profiles/*`), ported from the
  * deleted React `UsersApi` + `ProfilesApi`. Covers user CRUD, set-admin and
@@ -464,6 +482,9 @@ export interface ProfileStreamLimit {
  *    selecting a different rating (phlix-ui-once-001).
  *  - `POST /profiles/{id}/pin` accepts `{ pin: "1234" }` — 4 or 6 digits.
  *  - Max 5 profiles per user is enforced server-side.
+ *  - `listPage()` consumes the additive `pagination` object on the users list
+ *    (`{ users, pagination }`, S-ui-admin-28) — the only endpoint in this
+ *    wrapper carrying window metadata; `pagination.total` is the render truth.
  */
 export declare class AdminUsersApi {
     private readonly client;
@@ -478,6 +499,24 @@ export declare class AdminUsersApi {
     list(params?: {
         status?: UserStatus;
     }): Promise<User[]>;
+    /**
+     * `GET /api/v1/admin/users?limit=&offset=` → unwraps
+     * `{ users, pagination }` (S-ui-admin-28, server 7c78e57a).
+     *
+     * Both window keys are ALWAYS sent: their presence is the server's mode
+     * switch into paginated mode (deterministic `ORDER BY username ASC, id ASC`,
+     * `pagination.total` = COUNT(*) for the same status filter). `limit` is
+     * clamped 1..100 server-side, so callers stay ≤ 100.
+     *
+     * Fail-safe mirror: if the response carries no `pagination` (a pre-pagination
+     * server), the metadata is reconstructed from the request window
+     * (`total = offset + rows.length`), keeping callers whole instead of crashing.
+     */
+    listPage(params: {
+        limit: number;
+        offset: number;
+        status?: UserStatus;
+    }): Promise<UserListPage>;
     /**
      * `POST /api/v1/admin/users/{id}/approve` → `{ message }`. Sets the account
      * status to `active` (approves a pending user / re-enables a disabled one).

@@ -635,6 +635,44 @@ export interface ProfileStreamLimit {
 }
 
 /**
+ * Pagination metadata the server echoes on `GET /api/v1/admin/users`
+ * (S-ui-admin-28, server 7c78e57a). `limit`/`offset` are the CLAMPED effective
+ * values (limit 1..100, offset ≥ 0), `total` is the COUNT(*) for the same
+ * status filter, `count` the rows in THIS window. A page past the end returns
+ * `users: []` with `count: 0` while `total` stays the full count.
+ */
+export interface UserListPagination {
+  limit: number;
+  offset: number;
+  total: number;
+  count: number;
+}
+
+/** One window of the admin user list: rows + the server's pagination truth. */
+export interface UserListPage {
+  users: User[];
+  pagination: UserListPagination;
+}
+
+/**
+ * Boundary coercion for pagination integers (admin-046): a finite non-negative
+ * number (or numeric string) floors to an integer; anything else — absent,
+ * null, negative, `NaN`, empty/whitespace string — falls back to the caller's
+ * request-time value so a pre-pagination server (which sends no `pagination`
+ * key at all) degrades to an honest mirror instead of a wrong page.
+ */
+function paginationInt(value: unknown, fallback: number): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
+  }
+  return fallback;
+}
+
+/**
  * AdminUsersApi (RA.3) — typed wrapper over the admin user + profile endpoints
  * (`/api/v1/admin/users/*` and `/api/v1/admin/profiles/*`), ported from the
  * deleted React `UsersApi` + `ProfilesApi`. Covers user CRUD, set-admin and
@@ -658,6 +696,9 @@ export interface ProfileStreamLimit {
  *    selecting a different rating (phlix-ui-once-001).
  *  - `POST /profiles/{id}/pin` accepts `{ pin: "1234" }` — 4 or 6 digits.
  *  - Max 5 profiles per user is enforced server-side.
+ *  - `listPage()` consumes the additive `pagination` object on the users list
+ *    (`{ users, pagination }`, S-ui-admin-28) — the only endpoint in this
+ *    wrapper carrying window metadata; `pagination.total` is the render truth.
  */
 export class AdminUsersApi {
   constructor(private readonly client: ApiClient) {}
@@ -675,6 +716,43 @@ export class AdminUsersApi {
     const query = params?.status ? `?status=${encodeURIComponent(params.status)}` : '';
     const { users } = await this.client.get<{ users: User[] }>(`/api/v1/admin/users${query}`);
     return Array.isArray(users) ? users.map(normalizeUser) : [];
+  }
+
+  /**
+   * `GET /api/v1/admin/users?limit=&offset=` → unwraps
+   * `{ users, pagination }` (S-ui-admin-28, server 7c78e57a).
+   *
+   * Both window keys are ALWAYS sent: their presence is the server's mode
+   * switch into paginated mode (deterministic `ORDER BY username ASC, id ASC`,
+   * `pagination.total` = COUNT(*) for the same status filter). `limit` is
+   * clamped 1..100 server-side, so callers stay ≤ 100.
+   *
+   * Fail-safe mirror: if the response carries no `pagination` (a pre-pagination
+   * server), the metadata is reconstructed from the request window
+   * (`total = offset + rows.length`), keeping callers whole instead of crashing.
+   */
+  async listPage(params: {
+    limit: number;
+    offset: number;
+    status?: UserStatus;
+  }): Promise<UserListPage> {
+    const parts: string[] = [];
+    if (params.status) parts.push(`status=${encodeURIComponent(params.status)}`);
+    parts.push(`limit=${params.limit}`, `offset=${params.offset}`);
+    const body = await this.client.get<{
+      users?: User[];
+      pagination?: Partial<UserListPagination>;
+    }>(`/api/v1/admin/users?${parts.join('&')}`);
+    const users = Array.isArray(body.users) ? body.users.map(normalizeUser) : [];
+    return {
+      users,
+      pagination: {
+        limit: paginationInt(body.pagination?.limit, params.limit),
+        offset: paginationInt(body.pagination?.offset, params.offset),
+        total: paginationInt(body.pagination?.total, params.offset + users.length),
+        count: paginationInt(body.pagination?.count, users.length),
+      },
+    };
   }
 
   /**

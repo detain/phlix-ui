@@ -12,6 +12,11 @@
  * opens a per-user Profiles modal that lists / creates / edits / deletes
  * profiles, sets a 4-or-6-digit PIN and clears it. Each mutation refetches the
  * affected list (matching the React source). Errors surface as toasts.
+ *
+ * The user table is paged server-side (S-ui-admin-28): windows are requested
+ * with `limit`/`offset`, the page count renders from `pagination.total`, and
+ * the approval queue is fetched independently by status — no client-side
+ * slicing of a full dump.
  */
 import { ref, computed, onMounted, inject, watch, type ComputedRef } from 'vue';
 import { useRouter } from 'vue-router';
@@ -104,11 +109,45 @@ const loading = ref(true);
 const USERS_LOAD_ERROR = "Couldn’t load users";
 const error = ref<string | null>(null);
 
-async function loadUsers(): Promise<void> {
+/** Page window requested from the server (S-ui-admin-28) — audit-page idiom;
+ * the server clamps limit to 1..100, 50 is the estate default. */
+const PAGE_SIZE = 50;
+const page = ref(1);
+const totalPages = ref(1);
+/** Users still awaiting approval — the prominent queue shown above the table.
+ * Fetched by STATUS (whole pending set, regardless of table page) rather than
+ * sliced from the current window (S-ui-admin-28). */
+const pendingUsers = ref<User[]>([]);
+
+/**
+ * Fetch one server-side window (S-ui-admin-28): the table shows the page the
+ * server ordered deterministically (`username ASC, id ASC`), and the approval
+ * queue is fetched BY STATUS (`?status=pending`) so it lists every pending
+ * signup regardless of which page the table happens to be on — slice-theater
+ * over one loaded array is gone. The window request carries BOTH limit and
+ * offset (their presence is the server's mode switch); `pagination.total` is
+ * the render truth.
+ */
+async function fetchUsers(pageNum: number): Promise<void> {
   loading.value = true;
   error.value = null;
   try {
-    users.value = await api.list();
+    const offset = Math.max(0, (pageNum - 1) * PAGE_SIZE);
+    const [pageWindow, pending] = await Promise.all([
+      api.listPage({ limit: PAGE_SIZE, offset }),
+      api.list({ status: 'pending' }),
+    ]);
+    users.value = pageWindow.users;
+    pendingUsers.value = pending;
+    const limit = pageWindow.pagination.limit > 0 ? pageWindow.pagination.limit : PAGE_SIZE;
+    page.value = pageNum;
+    totalPages.value = Math.max(1, Math.ceil(pageWindow.pagination.total / limit));
+    // Self-heal (bounded): a page that drifted past the end (rows deleted
+    // meanwhile) re-reads the last valid page instead of rendering an empty
+    // table above a valid pager.
+    if (pageWindow.users.length === 0 && pageNum > totalPages.value) {
+      await fetchUsers(totalPages.value);
+    }
   } catch (e) {
     error.value = wireErrorLine(e, USERS_LOAD_ERROR, phlixConfig?.locale);
     toasts.error(error.value);
@@ -117,16 +156,26 @@ async function loadUsers(): Promise<void> {
   }
 }
 
+/** Reload the CURRENT page (mutations, retry, mount all keep this shape). */
+async function loadUsers(): Promise<void> {
+  await fetchUsers(page.value);
+}
+
+/** Move to another page; out-of-range / same-page clicks are inert. */
+function goToPage(next: number): void {
+  if (next < 1 || next > totalPages.value || next === page.value) return;
+  void fetchUsers(next);
+}
+
 // ── Status (S1 approval gate) ─────────────────────────────────────────────────
 /** Effective status — a missing status (pre-migration / old payloads) = active. */
 function userStatus(user: User): UserStatus {
   return user.status ?? 'active';
 }
 
-/** Users still awaiting approval — the prominent queue shown above the table. */
-const pendingUsers = computed<User[]>(() =>
-  users.value.filter((u) => userStatus(u) === 'pending'),
-);
+/* The pending approval queue moved to status-fetched state above (list state
+ * section): with server-side windows the page on screen may hold zero pending
+ * rows while the queue is non-empty, so slicing `users` would be theater. */
 
 const STATUS_LABELS: Record<UserStatus, string> = {
   pending: 'Pending',
@@ -964,6 +1013,31 @@ onMounted(loadUsers);
         </tbody>
       </table>
     </div>
+    <!-- Server-window pager (S-ui-admin-28): pages exist because the SERVER
+         ordered them; rendered only when the list spans more than one window. -->
+    <nav v-if="totalPages > 1" class="admin-users__pagination" aria-label="Users pages">
+      <Button
+        variant="ghost"
+        size="sm"
+        left-icon="chevron-left"
+        :disabled="page <= 1"
+        @click="goToPage(page - 1)"
+      >
+        Previous
+      </Button>
+      <span class="admin-users__page-info" aria-live="polite">
+        Page {{ page }} of {{ totalPages }}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        right-icon="chevron-right"
+        :disabled="page >= totalPages"
+        @click="goToPage(page + 1)"
+      >
+        Next
+      </Button>
+    </nav>
     </template>
 
     <!-- Add / edit user modal -->
@@ -1427,6 +1501,20 @@ onMounted(loadUsers);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+/* Server-window pager (S-ui-admin-28) — same shape as the audit-log footer. */
+.admin-users__pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+.admin-users__page-info {
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Forms */
