@@ -1640,7 +1640,7 @@ var Ko = ["src", "alt"], qo = { class: "brand-wordmark" }, Jo = {
 			_: 1
 		}, 8, ["title", "description"])]));
 	}
-}), [["__scopeId", "data-v-c6233715"]]), $o = "1.0.3", es = null;
+}), [["__scopeId", "data-v-c6233715"]]), $o = "1.1.0", es = null;
 function ts(e) {
 	es = e;
 }

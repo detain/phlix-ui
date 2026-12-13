@@ -13455,7 +13455,7 @@ var Ev = { class: "player__stage" }, Dv = ["src", "poster"], Ov = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-0973e3a4"]]), _y = "1.0.3", vy = ["aria-label"], yy = ["src", "poster"], by = { class: "mini__body" }, xy = { class: "mini__title" }, Sy = { class: "mini__controls" }, Cy = ["aria-label"], wy = ["aria-label", "aria-pressed"], Ty = ["aria-label"], Ey = ["aria-label"], Dy = {
+}), [["__scopeId", "data-v-0973e3a4"]]), _y = "1.1.0", vy = ["aria-label"], yy = ["src", "poster"], by = { class: "mini__body" }, xy = { class: "mini__title" }, Sy = { class: "mini__controls" }, Cy = ["aria-label"], wy = ["aria-label", "aria-pressed"], Ty = ["aria-label"], Ey = ["aria-label"], Dy = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, Oy = /*#__PURE__*/ X(/* @__PURE__ */ d({

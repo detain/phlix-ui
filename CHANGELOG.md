@@ -1,5 +1,33 @@
 ## [Unreleased]
 
+## 1.1.0 - 2026-12-12
+
+### Release
+
+Release cut over the 333 commits since the `v1.0.3` tag: the admin-surface wave (device-sessions
+UI, server-window user pagination consumption S-ui-admin-28), the tokens v0.2.4 scrim adoption
+with the theme roster 53 -> 57, the member cast menu, grouped search results, and the accumulated
+S-ui-player/design/once minor lanes. The cut closes on the two S-ui-admin-28 r1 Info cures
+(pending-queue data-source pin, path-stable S160 component-file guard) — test-only, zero behavior
+change. All pending lane sections fold in verbatim — bodies untouched, lane banners demoted into
+the group headings (house TW-ui law); the two exempt dated correction sections (2026-11-30
+erratum for 1.0.3/0.99.23, the 1.0.3 fix-forward) stand untouched where they are, interleaved with
+the folded lane blocks, per the README CHANGELOG conventions (legacy correction instances EXEMPT,
+never renamed). The version advances 1.0.3 -> 1.1.0: MINOR per the README release policy — the cut
+carries feature content (30 `feat`-subject commits among the 333) which the policy forbids rating
+as a patch release (v1.0.1/v1.0.2/v1.0.3 patch-rated feature content under the pre-policy
+convention; the policy declaration post-dates them). The `@phlix` pins move with the cut:
+contracts `#v0.5.8` -> `#v0.5.9`, syncplay `#v0.1.7` -> `#v0.1.10`, tokens `#v0.2.1` -> `#v0.2.4`.
+Version bumps in `package.json`/`package-lock.json` (the two own version echoes only), the three
+README version stamps rotate, and `dist/` is regenerated IN THIS COMMIT: the M-UI-23 version stamp
+moves to `1.1.0`, two consecutive builds byte-identical, the dist churn exactly the four
+stamp-bearing entry bundles, raw sizes unchanged (equal-length stamp; the test-only Info cures
+ship no src payload, so the pre-bump build reproduces the committed dist byte-for-byte). Serial
+battery measured on this exact content: 379 files / 8,959 passing | 9 skipped, versus 379 files / 8,958 passing | 9 skipped at the pre-cut tip
+`d69609c6db` (+1 passing test from the queue data-source pin; the S160 guard cure changes counts
+nowhere). eslint and `vue-tsc --noEmit` clean, `dist:check` green. Consumer pins (server/hub
+vendored tarball, tizen/windows `#v1.0.3` -> `#v1.1.0`) rotate in this release wave.
+
 ### Fixed (path-stable component-file guard — S-ui-admin-28 r1 Info, 2026-12-12)
 
 - **Fixed** (`pages/SyncPlayPage.test.ts`, test-only): the S160 twin-page guard asserted the
@@ -851,9 +879,7 @@ Landed: 7d7d0c86 (pushed to origin/master, parent 0d4b3a25) on 2026-12-02.
   silent-drop contrast with `close()`, and the re-armed starve latch; each
   seam body was mutation-stripped to prove its pins convict exactly.
 
-## Unreleased — phlix-ui 2026-12-01 (S-ui-once-40)
-
-### Added
+### Added — phlix-ui 2026-12-01 (S-ui-once-40)
 
 - **Loudness-normalization preference (finding phlix-ui-once-049 [Low], step
   S-ui-once-40).** New persisted `loudnessNormalization` (`Preferences` contract +
@@ -867,9 +893,7 @@ Landed: 7d7d0c86 (pushed to origin/master, parent 0d4b3a25) on 2026-12-02.
   server-leg swap), the 6 store persist/hydrate/reset legs, and the
   `AppearanceSettings` switch-count pin rotation (2→3).
 
-## Unreleased — phlix-ui 2026-12-01 (S-ui-pages-11)
-
-### Fixed
+### Fixed — phlix-ui 2026-12-01 (S-ui-pages-11)
 
 - **Media-item SWR cache is now profile-scoped (finding phlix-ui-pages-002
   [High]).** `useMediaItemCache` is a module-level `Map` keyed by bare media
@@ -917,9 +941,7 @@ mapping the single rotated hash back reproduces the committed file byte-for-
 byte); dist rebuilt deterministically x2 and committed with src.
 
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-34)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-34)
 
 - **WatchHistoryPage: explicit limit + offset "load more" (step S-ui-pages-34,
   finding phlix-ui-pages-046).** The page fetched `/api/v1/me/history` with no
@@ -948,9 +970,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   mutations (strip-control, drop-offset) each re-convicted their named legs.
 
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-07)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-07)
 
 - **Explore/Recommendations/WatchHistory onPlay: real supersede + abort control
   (step S-ui-pages-07, finding phlix-ui-pages-032).** The three pages called
@@ -1001,9 +1021,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   it uses, and the single-top-`## [Unreleased]`-anchor convention are documented in
   README.md — “CHANGELOG conventions”.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-14)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-14)
 
 - **Exported route seams replacing minified-text pins (finding
   phlix-ui-once-018, step S-ui-once-14).** `ROUTER_BASE_DEFAULT` (`'/app'`)
@@ -1031,9 +1049,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   legs — rides the next ui pin wave per the step body's execution-split
   authorization (REEL row, not done here).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-13)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-13)
 
 - **Exported DOM contract for cross-repo consumers (finding phlix-ui-once-017,
   step S-ui-once-13).** `FOCUS_TRAP_ATTR` (`'data-focus-trap'`, exported from
@@ -1055,9 +1071,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   rides the next ui pin wave per the step body's execution-split
   authorization.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-09)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-pages-09)
 
 - Localized error-card description (finding phlix-ui-pages-049, step
   S-ui-pages-09): the SearchPage error card's DESCRIPTION was the raw
@@ -1087,9 +1101,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   script-only edit); replace-equality proof measured at build (zero rule
   changes).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-43)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-43)
 
 - Dual-entry duplication law teeth (finding phlix-ui-once-009, step
   S-ui-once-43): the 'DUPPLICATION REALITY' header of src/player.ts asserts
@@ -1131,9 +1143,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   current. No new i18n keys.
 
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-04)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-04)
 
 - Profile PIN entry ceremony wired (finding phlix-ui-once-006): the server
   has verified `POST /api/v1/profiles/{id}/pin/verify` since its landing
@@ -1169,9 +1179,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   fetch (wrong PIN blocks entry, 409 routes, 200 proceeds).
 
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-03)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-pages-03)
 
 - `SearchPage` `doSearch` gained sequence discipline (finding
   phlix-ui-pages-013): the 300 ms debounce limited WHEN a search fired, not
@@ -1195,9 +1203,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   `SearchPage.test.ts` gains a five-test red-at-parent supersede suite
   driving the real fetch seam with manually-settled responses.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-02)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-pages-02)
 
 - Browse rail loaders no longer drop a profile/server switch on the floor
   (finding phlix-ui-pages-006): each rail opened with a re-entry guard
@@ -1218,9 +1224,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   supersession tests (epoch bump and apiBase switch): a held old-scope
   response released after the newer one can no longer write.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-42)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-once-42)
 
 - Copy pass: playlist/parental/library message hygiene (findings
   phlix-ui-once-056/057/058), shipped across the en catalog and all six
@@ -1243,9 +1247,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   `LibraryPage.test.ts` births the pair pin asserting both keys ship in
   all seven catalogs.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-41)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-once-41)
 
 - The spelling standard is now declared: US English, the dominant voice of
   this catalog and of the `@phlix/contracts` wording it mirrors (finding
@@ -1268,9 +1270,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   pins the declaration, and holds the British-key census at exactly the one
   annotated exception.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-25)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-once-25)
 
 - The hand-rolled avatar verbs now ride the central 401→refresh→retry arm
   (finding phlix-ui-once-035): `postFormData` and `deleteAvatar` previously
@@ -1290,9 +1290,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   unchanged and non-401 error shapes stay byte-identical to the previous
   `toApiError` path.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-22)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-once-22)
 
 - The two remaining raw CSS `url()` bindings are shared-safeUrl'd and quoted
   (finding phlix-ui-once-032): `AppBackdrop.vue`'s private percent-encode
@@ -1307,9 +1305,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   to the quoted forms, and `escape-html-quotes.test.ts` gains a structural
   gate forbidding raw `url(${` bindings in any non-test source.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-21)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-once-21)
 
 - Stored-preference hydration is no longer a zero-validation `JSON.parse`
   spread (finding phlix-ui-once-031): `readStoredPreferences` now
@@ -1324,9 +1320,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   for consumer-built styles too — the other three fields were already
   self-neutralized there by their lookup/switch defaults.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-19)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-19)
 
 - The `/parental` route (registered by `createPhlixApp`, previously an
   orphan with zero in-app entries — finding phlix-ui-once-023) is now
@@ -1358,9 +1352,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   'unhandledrejection' channels); corrected a coordinate mis-cite in the
   lane report (bank only).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-17)
-
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-once-17)
 
 - The detail hero now consults the server's trailer endpoint on demand
   (finding phlix-ui-once-021): `ApiClient.getTrailers(id)` calls
@@ -1379,9 +1371,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   silently — the page never blocks on the endpoint. No new message keys; the
   route-manifest tuple already existed (no manifest change).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-11)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-once-11)
 
 - README `apiBase` rows corrected (finding phlix-ui-once-027): the config
   table and the stores bullet both said the base reaches consumers as a
@@ -1406,7 +1396,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   `#v0.5.8` registry today: 205 codes = 129 dotted + 76 flat, dotted names
   collapsing into 37 distinct dotted-prefix domains.
 
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-once-11)
 
 - README MenuItem gating fields documented (finding phlix-ui-once-026): a
   new "MenuItem gating fields" paragraph after the config table carries
@@ -1420,9 +1410,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   preference always wins), matching `useTheme.ts` and the boot call in
   `createPhlixApp`, which passes both.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-02)
-
-### Changed
+### Changed — phlix-ui 2026-11-30 (S-ui-once-02)
 
 - README Live TV posture declaration (finding phlix-ui-once-002): the Admin
   surface section now spells that Live TV / DVR in this client is an
@@ -1433,9 +1421,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   and records the funding gap (a funded member TV epic gets its own plan rows).
   Additive prose; no existing sentence or version stamp changed.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-player-04)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-player-04)
 
 - The marker-timeline "Find similar" control is genuinely clickable now
   (phlix-ui-player-006, High): the pip renders as an EMPTY `<button>` and
@@ -1460,7 +1446,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   via the injected `routerKey` (the MediaCard idiom), with the dialog's
   focus trap moving the caret in on open and back to the opener on close.
 
-### Added
+### Added — phlix-ui 2026-11-30 (S-ui-player-04)
 
 - i18n keys — `player` group, EN + the six mirror catalogs (835→845
   leaves): `player.findSimilar`, `player.similarMedia`,
@@ -1472,9 +1458,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   pins (tizen, windows) re-vendor on the next tag — no behavior change
   here.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-46)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-46)
 
 - Copy micro-sweep (phlix-ui-pages-051): the `FederationPage` and
   `ServerDetailPage` page-hint sentences now carry the house typographic ’
@@ -1492,9 +1476,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   gains its conditional comma — "If you lose it, you must revoke this token
   and create a new one." Pinned by `src/pages/copySweepPins.test.ts`.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-52)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-52)
 
 - `FederationSharesPage`'s loaders no longer launder the unchecked wire
   `status` string through a type-lie cast (phlix-ui-pages-037): the
@@ -1516,9 +1498,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   unknowns to 'rejected') each redden exactly their named pin with zero
   collateral; the pre-fix parent run is the M1 default-revert conviction.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-32)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-32)
 
 - `PlaylistDetailPage`'s raw playlist tiles are no longer laundered into
   `MediaItem[]` through a double assertion (phlix-ui-pages-014): the state is
@@ -1547,9 +1527,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   and M3 (gate header Play on a complete tile) each redden exactly their
   named pin with zero collateral.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-25)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-25)
 
 - `FederationSharesPage` tab widget gets the real keyboard model its ARIA
   already announces (phlix-ui-pages-022, arm A — complete, not demote): the
@@ -1576,9 +1554,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   the p21/p23 law; mutations M1 (handler/tabindex strip) and M2 (tabindex
   constant) each redden the named pins with zero collateral.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-23)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-23)
 
 - `PhotoSlideshowPage` answers TV media-transport keys and `PhotoViewPage`
   gains a discoverable pointer from its click-to-zoom image to the focusable
@@ -1602,9 +1578,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   added (RED at anchor: three media arms, one pointer; two green
   accumulation guards).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-21)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-21)
 
 - `SearchPage` gates its mount-time focus grab off spatial (TV) posture
   and opens a D-pad escape hatch into the results (phlix-ui-pages-010):
@@ -1625,9 +1599,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   and modifier chords plus the empty-result case leave the key native.
   Six pins added (RED at anchor: the trap's four observable faces).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-51)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-51)
 
 - `handleTabChange` now parses the tab value at the boundary
   (phlix-ui-pages-034): Tabs' `update:modelValue` contract types its
@@ -1644,9 +1616,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   proves non-vacuity by passing a contractual value through the same
   handler.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-27)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-27)
 
 - The three form-level validation banners announce themselves to screen
   readers (phlix-ui-pages-024): the schedule, tag and stream-limit modals
@@ -1661,9 +1631,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   role attribute on the rendered banner, reddening per-banner if the
   attribute is stripped.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-20)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-20)
 
 - The schedule and maturity-tag picker rows are keyboard- and remote-
   selectable (phlix-ui-pages-031): both lists were bare `<div>`s with
@@ -1685,9 +1653,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   new pins cover tag semantics, aria state through click and keyboard,
   sibling-only action nesting, and the focus ring.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-13)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-13)
 
 - The `index-buckets` cache can no longer cross-serve or fake an empty
   library (phlix-ui-pages-041): the module-level Map was never pruned, its
@@ -1701,9 +1667,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   caller cancellation) that is never cached, so the next call retries.
   Signature-compatible: readers of `buckets`/`total` see the same shape.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-53)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-53)
 
 - LibraryPage `fetchMedia` call sites are now uniformly `void`-marked
   (phlix-ui-pages-038): `scope()` and `reload()` fired `store.fetchMedia`
@@ -1715,9 +1679,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   site is now grep-uniform. Behavior-invariant by construction, and no
   test asserted the bare shape.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-pages-06)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-pages-06)
 
 - LibraryPage sort normalization no longer fetches pre-rescope
   (phlix-ui-pages-017): the `watch([libraryId, isMusic], …, { immediate: true })`
@@ -1732,7 +1694,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   scope. No store-backed fetch can run pre-rescope; first mount, late type
   resolution, and sort-picker changes (buckets-only refetch) keep their behavior.
 
-### Tests
+### Tests — phlix-ui 2026-11-30 (S-ui-pages-06)
 
 - `src/pages/LibraryPage.test.ts`: four new scope/ordering contract pins — a
   `fetchMedia` spy recording the store scope at call time proves the library
@@ -1744,9 +1706,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
   against the pre-cure wiring reproduced the stale-scope call deterministically
   (jsdom): `expected [ 'm-lib' ] to deeply equal []`.
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-32)
-
-### Tests
+### Tests — phlix-ui 2026-11-30 (S-ui-once-32)
 
 - phlix-ui-once-042: the timeout-budget auditor in `src/__tests__/vitest-timeout-budgets.test.ts` now sees raw wall-clock sleeps — `extractRawSleeps()` parses `new Promise((resolve) => setTimeout(resolve, N))` shapes (generics, braces, `window.`/`globalThis.` receivers, digit-separator literals; Node's `request.setTimeout(N, cb)` lookalike and commented examples cannot masquerade), comment-blanked and newline-preserving with resolver-identity backreference. Offence policy: `N > 0` without a named allowance convicts by file:line:ms. Two census floors (sites seen, zero-ms yields seen) plus a probe-floor pinning the sanctioned allowance keep the raw-sleep arm non-vacuous even if the extractor is blinded. Non-vacuity fixtures plant every spelling as pure strings — no sleeping is ever executed.
 - One sanctioned allowlist entry with teeth: `captions-jsdom-reachability.test.ts` (20 ms) pins its environment claim (`document.readyState` never advances in jsdom) and predates the finding; an in-guard arm requires every allowance to match a live site, so a stale entry convicts; the shield arm proves it stops only that exact file+ms shape.
@@ -1755,9 +1715,7 @@ byte); dist rebuilt deterministically x2 and committed with src.
 
 _Scope: three of the four non-zero sites post-date the finding's named six; the guard and the finding text predate them. Widened lock under orchestrator adjudication of dirty-allowlist halt, 4 files, 2026-11-30._
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-30)
-
-### Tests
+### Tests — phlix-ui 2026-11-30 (S-ui-once-30)
 
 - dist CSS guards (phlix-ui-once-040): `src/__tests__/dist-css-bundle.test.ts`
   now enforces the player.css ⊆ style.css selector-subset invariant against the
@@ -1771,16 +1729,14 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   micro-pair, and a budget-constant mutation run (exactly the 2 budget tests
   red).
 
-## Unreleased — phlix-ui 2026-11-30 (S-ui-once-07)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-30 (S-ui-once-07)
 
 - `fadeOutAndPause` docblock prose truth (phlix-ui-once-013/014 sibling): the
   sleep-timer fade was documented as running "~3 seconds"; the shipped step is
   0.05 every 50ms, so a full-volume fade completes in ~1 second. Comment-only —
   behavior untouched.
 
-### Test
+### Test — phlix-ui 2026-11-30 (S-ui-once-07)
 
 - UI-1.7 fade-timer ownership tests rewritten on `vi.useFakeTimers()` with real
   teeth (phlix-ui-once-013: the unmount test awaited a real 1.2s and asserted
@@ -1798,9 +1754,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
 - Review fix1: corrected two test comments (fade-step value 0.7; leak-mutant
   pause count 18) — no assertion or behavior change.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-player-32)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-player-32)
 
 - Shortcuts-help arrow-cap labels are now a localizable message-id contract
   (phlix-ui-player-049): `ARROW_LABELS` resolves the `player.arrowLeft`,
@@ -1811,7 +1765,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   'Skip end credits' button label / catalog alignment was verified
   already-honest (measured, no change).
 
-### Added
+### Added — phlix-ui 2026-11-29 (S-ui-player-32)
 
 - TV help variant (phlix-ui-player-055): `tvHelpRows()` and
   `hostHasKeyboardInput()` derive the D-pad-only shortcut rows, and Player.vue
@@ -1828,9 +1782,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   all six locale mirrors (measured 831-key to 835-key; the prose size claims
   in errors.ts/errors.test.ts/README.md rotated with them).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-player-23)
-
-### Performance
+### Performance — phlix-ui 2026-11-29 (S-ui-player-23)
 - Per-tick render cost (findings phlix-ui-player-030 + phlix-ui-player-057):
   the ~4 Hz timeupdate position write no longer invalidates the whole Player
   template or the five `:position` child bindings between second edges.
@@ -1847,9 +1799,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   useSyncPlayStore.updateLocalPosition skips no-op same-value writes
   (in-room tick coalesce; the drift signal itself stays raw).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-player-06)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-player-06)
 - TV pointerless OSD reveal (finding phlix-ui-player-009): a hidden
   chrome layer could never reopen without a pointer — S512's blur-on-hide
   parks focus on `<body>` (so `@focusin` cannot fire), and D-pad repeats on
@@ -1868,9 +1818,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   when focus is NOT on an activating control — added beside Space/K in the
   `playpause` shortcut row so the map-driven help overlay advertises it.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-29)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-29)
 - Vendored deps re-pinned to their current published tags (finding
   phlix-ui-once-039, merged WEB-BUILD R-005 ≡ API R-004):
   `@phlix/tokens` #v0.2.1 → #v0.2.3 and `@phlix/syncplay` #v0.1.8 → #v0.1.10
@@ -1903,7 +1851,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   code side — this step is the pin re-pin only, no feature change landed
   here; named honestly per the queue coverage mapping.
 
-### Changed (correction — review r1 2026-11-29, S-ui-once-29)
+### Changed (correction — review r1 2026-11-29, S-ui-once-29) — phlix-ui 2026-11-29 (S-ui-once-29)
 - Record correction per adversarial review r1, measured on the published
   dist tarballs of the pinned tags (`/tmp/opencode/phlix-exec-1124/
   uo29r1c-pack/`): `@phlix/syncplay` #v0.1.8 → #v0.1.10 ADDS five exports
@@ -1921,9 +1869,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   v0.2.1 and is NOT an addition in this range. Every actual delta remains
   additive: the seven-locale no-touch verdict and all gates stand.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-24)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-once-24)
 - `buildHubRelayUrl` (src/api/hubRelay.ts) no longer dials blind through bad config
   (finding phlix-ui-once-034): a schemeless or unparseable `hubBaseUrl` now
   raises the typed `HubRelayConfigError` naming the offending input (repo
@@ -1937,9 +1883,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   (developer-facing throw, not a render string). Pins: `hubRelay.test.ts` two
   new describes (typed-error x3, https-escalation x3, red-first at parent);
   `socketHint.test.ts` re-run green unchanged.
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-23)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-once-23)
 - Cookie custody no longer mirrors the raw bearer token into auth store state
   (finding phlix-ui-once-033): `useAuthStore.setTokens` now stores a boolean
   witness in the reactive `accessToken` mirror when the resolved token-store
@@ -1952,9 +1896,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   `useAuthStore.cookie.test.ts` W1-W4, `cookieAuthFlow.test.ts` F1,
   `tokenStoreSeam.test.ts` bearer contrast).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-09)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-09)
 - README release-policy declaration (findings phlix-ui-once-016, phlix-ui-once-045):
   the Status region now spells the policy the project applies — purely additive
   changes ship as MINOR, patch releases carry fixes only, and behavior reversals
@@ -1965,9 +1907,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   inversion is cited as the precedent reversal case the majors-routing policy
   governs going forward.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-47)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-pages-47)
 - `SecuritySettingsPage.vue` passkey meta load (finding phlix-ui-pages-036a):
   the parsed localStorage JSON is no longer cast `as Record<string,
   PasskeyMeta>` unchecked — every key is validated, and only entries that are
@@ -1995,9 +1935,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   commit (stamp-rotate ⇒ pin-rotate) — they are the file's only edited
   pre-existing lines.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-48)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-pages-48)
 - Dead `--color-*` token family renamed to its canonical counterparts on the
   five photo/parental pages (finding phlix-ui-pages-004, 28 declarations):
   `--color-fg` → `--color-text`, `--color-muted` → `--color-text-muted`,
@@ -2013,9 +1951,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   (or in `THEME_TOKEN_ALLOWLIST`), the cure shape is pinned per file, and no
   dead `--color-*` / `--surface-1` name or `#e50914` literal may reappear.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-05)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-05)
 - `.github/workflows/ui-ci.yml` `visual` job promoted to a LIVE check on
   push/PR: the `if: github.event_name == 'workflow_dispatch'` guard and the
   job-level `continue-on-error: true` are dropped. The file header now states
@@ -2035,7 +1971,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   acceptance re-run `npm run test:visual` passed 48/48 with zero snapshot
   writes (second-run zero-diff proven).
 
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-once-05)
 - phlix-ui-once-007 (high): the visual-regression gate was inoperative —
   `workflow_dispatch`-only AND job-level `continue-on-error: true` meant it
   never ran on push/PR and could not fail CI even when dispatched, so the
@@ -2046,9 +1982,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   `ui-ci.yml` cited v1223, both untrue of the locked 1.65.1 / v1255. The
   pin is exact and every comment now matches the lock's actual build.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-33)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-pages-33)
 - Books and audiobooks listings are now paged through the `library_id`
   endpoint form with a working pager (phlix-ui-pages-025).
   `BooksPage.vue`/`AudiobooksPage.vue` fetched `GET /api/v1/books`/
@@ -2075,9 +2009,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   disregards `limit` remains a report-only row for the server estate;
   no server contract, prop or i18n key changed.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-shell-27)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-shell-27)
 - Letter-index failures are now observable (phlix-ui-shell-039).
   `src/api/letter-index.ts` `fetchLetterIndex()` returned `[]` on EVERY failure
   (catch arm and non-array `letters` arm) with zero logging, so a broken index
@@ -2092,9 +2024,7 @@ _Scope: three of the four non-zero sites post-date the finding's named six; the 
   `src/api/letter-index.test.ts`: exactly one warn across repeated failures,
   malformed payload warns, empty success zero warn, per-class non-masking.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-31)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-31)
 - Test-only: theme persistence tests no longer sleep through the prefs-persist
   debounce (phlix-ui-once-041). `src/composables/useTheme.test.ts` and
   `src/composables/useTheme.serverThemes.test.ts` drove the 250ms trailing-edge
@@ -2116,9 +2046,7 @@ re-labels ship as new notes on top. (See M-UI-41/W-min186 for the law's own firs
 
 The `###` headings under an entry fall in three classes: Keep-a-Changelog groups (`Added`, `Changed`, `Fixed`, `Removed`, `Security`, `Dependency`), the `Release` heading for release-ritual prose, and program-ticker headings (lane/wave/step ids such as `ui` or `review-fix`) that record which fix-program step landed the change.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-28 erratum)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-28 erratum)
 - Erratum to the entry below (phlix-ui-once-038 / S-ui-once-28): its stated
   rationale was incorrect. js-yaml 5.x DOES exist on npm — `versions` lists 93
   releases across majors 0–5, `5.0.0` was published 2026-06-20 and `5.5.0`
@@ -2133,9 +2061,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   rewritten — per the verbatim-history law this entry is the correction of
   record.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-28)
-
-### Removed
+### Removed — phlix-ui 2026-11-29 (S-ui-once-28)
 - phlix-ui-once-038: dropped the inert `"js-yaml": "^5.5.0"` entry from the
   `package.json` overrides block. js-yaml publishes no 5.x release on npm, so
   the pin could never match a resolved node and did nothing: the lock carried
@@ -2148,9 +2074,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   (346 files green; 4 base-red files at the anchor commit, already-red on
   origin ui-ci at 6e88ea2f — named-not-chased, zero causal delta).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-20)
-
-### Changed
+### Changed — phlix-ui 2026-11-29 (S-ui-once-20)
 - phlix-ui-once-024: `ApiClient.getAlbum`'s first parameter is renamed `mbid` →
   `title`. The method looks an album up BY NAME (`GET /api/v1/music/album?name=`),
   but the parameter carried a MusicBrainz-id name that misled readers about the
@@ -2168,9 +2092,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   `player.js.map`, `player.umd.cjs.map`) moved — the entry bundles measure held
   (a parameter name does not survive minification). Client suite green 117/117.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-once-12)
-
-### Added
+### Added — phlix-ui 2026-11-29 (S-ui-once-12)
 - phlix-ui-once-028: `SyncPlayControls` is now exported from the package root
   (`src/index.ts`). The README's stores note has always told consumers to drive
   watch-party state through the `/app/syncplay` route **and** `<SyncPlayControls>`,
@@ -2188,9 +2110,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   code-split chunk hashes re-named by the new static import edge; `player.js`
   measured held (`ea253f2016d9f2ed66a886a95ab699a4`).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-18)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-design-18)
 - phlix-ui-design-021: NetworkHealthIndicator now renders its error state. A
   rejected poll set the internal `error` ref but left the previously fetched
   snapshot in place, so the composite `status` kept computing from stale data
@@ -2212,9 +2132,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   re-armed at the base cadence, so exactly one timer exists across the rebind
   (neither dropped nor doubled, pinned by call counts).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-38)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-design-38)
 - phlix-ui-design-046: poster load animation de-blurred. `.media-card__img`
   settled with an animated `filter: blur(12px) -> blur(0)` alongside its fade;
   animating `filter` re-rasterises the blurred layer every transition frame on
@@ -2234,9 +2152,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   Source-level CSS pins in MediaCard.test.ts (jsdom does not resolve scoped
   SFC `<style>`; house idiom per the S-ui-design-21 probe notes).
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-30)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-design-30)
 - phlix-ui-design-038: command-recents localStorage hygiene on logout. The
   persisted `phlix.cmd.recents` profile survived a logout, so a shared-device
   webview's next user could see the previous account's command history. The
@@ -2250,9 +2166,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   attribution predates the key's extraction into `useCommandStore.ts:37`; the
   palette never owned the literal.)
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-admin-08)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-admin-08)
 - phlix-ui-admin-003: admin dashboard Recent Activity pagination. The
   finding asked for an `offset` on the wire; the server endpoint
   (`/api/v1/admin/dashboard/activity`) is structurally limit-only —
@@ -2274,9 +2188,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   (`dashboard.test.ts` wire-shape x4, `DashboardPage.test.ts` cursor x5),
   red-first convictions recorded in the S-ui-admin-08 register.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-19)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-pages-19)
 - phlix-ui-pages-001: the photo grid cards (`PhotoAlbumPage.vue`) and the
   album grid cards (`PhotoAlbumsPage.vue`) are now real focusable
   `<button type="button">` elements instead of click-only `<article>`s,
@@ -2290,16 +2202,14 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   keydown). Button reset styles (`padding: 0; margin: 0; font: inherit;
   color: inherit; text-align: left`) keep the visual card identical.
 
-### Added
+### Added — phlix-ui 2026-11-29 (S-ui-pages-19)
 - Button-card pins in `PhotoAlbumPage.test.ts` and
   `PhotoAlbumsPage.test.ts` (4 per file, 8 total) naming phlix-ui-pages-001:
   every card renders as `<button type="button">` with no
   `article.photo-card`/`article.album-card` remaining, a card receives
   keyboard focus, and Enter and Space each open the item exactly once.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-pages-28)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-pages-28)
 - phlix-ui-pages-044: free-text entry points on user pages now render with
   `dir="auto"`, so bidirectional-script input (Arabic/Hebrew search terms,
   request titles, federation peer names) aligns to the content's own direction
@@ -2312,14 +2222,12 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   in `PlaylistPickerModal`/`PlaylistDetailPage`); a zero-surface guard test
   records that boundary.
 
-### Added
+### Added — phlix-ui 2026-11-29 (S-ui-pages-28)
 - dir-seam pins in `SearchPage.test.ts`, `FederationPage.test.ts` and
   `RequestsPage.test.ts`, plus the `PlaylistsPage.test.ts` zero-surface
   guard, all naming phlix-ui-pages-044.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-21)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-29 (S-ui-design-21)
 - phlix-ui-design-025 (WEB-PERF R-003): persistent `backdrop-filter` removed from
   always-mounted chrome. FilterBar's sticky resting rule carried `blur(16px)` and
   IndexRail's fixed resting rule carried `blur(8px)`; over a scrolling poster wall
@@ -2335,7 +2243,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   final pins; a scratch probe confirmed jsdom cannot observe scoped SFC styles:
   computed backdropFilter="" and zero matching rules in document.styleSheets).
 
-### Dist
+### Dist — phlix-ui 2026-11-29 (S-ui-design-21)
 - S-22 dist-commit law: two full-chain `npm run build` runs in tmux produced
   byte-identical 891-file manifests; committed == build. Measured outcome:
   `dist/style.css` MOVED (FilterBar/IndexRail scoped CSS + data-v rotation,
@@ -2343,7 +2251,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   `dist/player.js` HELD byte-identical (0 `backdrop-filter` hits at anchor — the
   banked fact re-verified on disk). `npm run dist:check` rc0 post-build.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-19)
+### phlix-ui 2026-11-29 (S-ui-design-19)
 
 * phlix-ui-design-023 (MEDIUM): SeriesSeasons no longer caches a failed
   episode-file lookup as an empty truth. Previously the `catch` wrote `[]`
@@ -2375,7 +2283,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   imports SeriesSeasons; js/cjs and their maps rename). `player.js` measured
   unchanged.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-06)
+### phlix-ui 2026-11-29 (S-ui-design-06)
 
 * phlix-ui-design-008 (HIGH): one "leave the widget" arrow rule for the four
   primitives that installed entry-only traps — Combobox, Tabs, Slider,
@@ -2413,7 +2321,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   byte-identical 891-file manifests; `npm run dist:check` is green at the
   committed tree.
 
-## Unreleased — phlix-ui 2026-11-29 (S-ui-design-32)
+### phlix-ui 2026-11-29 (S-ui-design-32)
 
 * phlix-ui-design-040 (LOW): the seven cited unchecked event/detail/target
   casts replaced by real narrowing — zero observable behavior change.
@@ -2467,7 +2375,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   files, attributing every moved byte to this change (S-22 control-churn
   method; determinism x2 on 891-file manifests byte-identical).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-07)
+### phlix-ui 2026-11-28 (S-ui-design-07)
 
 * phlix-ui-design-009 (HIGH): teleported panels escaped trap containment.
   Menu's `<Teleport to="body">` list (and any future body-mounted panel)
@@ -2501,7 +2409,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   build re-names the same chunk cohort), so the shipped tree is now
   src-consistent and deterministic (two builds byte-identical).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-02)
+### phlix-ui 2026-11-28 (S-ui-design-02)
 
 * phlix-ui-design-002 (CRITICAL): arrow keys were a dead zone inside every
   `[data-focus-trap]` layer — the trap's keydown handler consumes only
@@ -2551,7 +2459,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   Dist: rebuilt twice, byte-identical pair; `dist/style.css` and
   `dist/player.js` held; bundle/UMD/.d.ts/.map rotate + chunk-hash renames.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-16)
+### phlix-ui 2026-11-28 (S-ui-design-16)
 
 * phlix-ui-design-018 (MEDIUM): the focus trap's focusable filter excluded
   only ATTRIBUTE-hidden controls (`hidden` / `aria-hidden="true"`), so
@@ -2585,7 +2493,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   pass, and the Modal/Sheet/HelpPopover/Menu/CommandPalette/InviteLinks
   page/layerFocusStack consumer sweeps pass untouched.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-27)
+### phlix-ui 2026-11-28 (S-ui-admin-27)
 
 * phlix-ui-admin-041 (LOW): `CastDevicesPage` fetched transport state only
   on device selection; the optimistic patches applied after play, pause,
@@ -2626,7 +2534,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   each arm. Zero new i18n keys; the admin page stays lazy (hash-named
   chunk rename-pairs only) and `dist/player.js` is byte-identical.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-21)
+### phlix-ui 2026-11-28 (S-ui-admin-21)
 
 * phlix-ui-admin-022 (MEDIUM): `RemoteAccessPage` swallowed the hub's
   legal HTTP-200 `{ success:false, message }` answers at two call sites.
@@ -2665,7 +2573,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   held byte-identical (`93a13a85f1a986ee49e499dd58ac968c`). Two clean
   builds produced an 891-file md5 manifest pair with an empty diff.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-07)
+### phlix-ui 2026-11-28 (S-ui-admin-07)
 
 * phlix-ui-admin-001 (HIGH): `TranscodingSettingsPage` Save fired
   `PUT /api/v1/admin/transcoding/accelerators`, a route the server never
@@ -2706,7 +2614,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   proven byte-identical after substitution), `player.js` stays
   byte-identical.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-22)
+### phlix-ui 2026-11-28 (S-ui-pages-22)
 
 * phlix-ui-pages-030: `PhotoSlideshowPage` and `PhotoViewPage` ran their
   window-level `keydown` handlers unconditionally on the arrow keys (and, on
@@ -2725,7 +2633,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   arrows and `'z'` still act (green at the anchor — accumulation guards for
   the unfaked half).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-10)
+### phlix-ui 2026-11-28 (S-ui-pages-10)
 
 * phlix-ui-pages-012: `SearchPage` read `?q=` through a blind
   `route.query.q as string | undefined` cast in both the `onMounted`
@@ -2744,7 +2652,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   through the watcher (both red-first at the anchor with the exact
   `q.trim` TypeError), plus plain-string and no-`q` regression pins.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-04)
+### phlix-ui 2026-11-28 (S-ui-design-04)
 
 * phlix-ui-design-004: `HelpPopover` mounted its focus trap with the trap's
   modal default (`lockScroll: true`), so opening the popover — a surface that
@@ -2760,7 +2668,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   a same-moment `aria-modal="false"` consistency pin, and a no-leak pin on
   the close path.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-15)
+### phlix-ui 2026-11-28 (S-ui-design-15)
 
 * phlix-ui-design-017: `Menu`'s Tab handler cancelled the keydown while
   `closeMenu()` unconditionally pulled focus back to the trigger — Tab
@@ -2781,7 +2689,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   guards (Escape-close and click-outside close still refocus the
   trigger).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-10)
+### phlix-ui 2026-11-28 (S-ui-design-10)
 
 * phlix-ui-design-012: `useFocusTrap`'s close step unconditionally pulled
   focus back to the closing layer's remembered opener. Two leaks: an OUTER
@@ -2824,7 +2732,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   reddens this pin plus the five CU-106 pins (6 failed / 17 passed), and the
   restored tree revalidates 23/23.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-09)
+### phlix-ui 2026-11-28 (S-ui-design-09)
 
 * phlix-ui-design-011: `Modal.vue` and `Sheet.vue` drove `useFocusTrap`
   (focus trap + body scroll-lock) from a local `ref` echoed from the
@@ -2852,7 +2760,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   Sheet. Zero template, i18n or key changes; dist bundles rehash with the
   SFC scope ids.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-08)
+### phlix-ui 2026-11-28 (S-ui-design-08)
 
 * phlix-ui-design-010: `Select`'s `v-model:open` was a dead seam — `openList`
   /`closeList` mutated only the internal `isOpen` and the component never
@@ -2872,7 +2780,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   `Select.test.ts`; the child→parent pins were genuinely RED at the
   dead-seam base.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-20)
+### phlix-ui 2026-11-28 (S-ui-shell-20)
 
 * phlix-ui-shell-044: `mediaDirectBaseFor` scheme allowlist. The hub leg passed
   the hub-supplied/persisted `currentServerUrl` through with only a
@@ -2894,7 +2802,7 @@ The `###` headings under an entry fall in three classes: Keep-a-Changelog groups
   `dist/app/createPhlixApp.d.ts` regenerated by the rebuild. Zero new i18n
   keys.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-14)
+### phlix-ui 2026-11-28 (S-ui-shell-14)
 
 * phlix-ui-shell-033 (Low): `getApi(config)` factory + honest `@deprecated`
   marking of the module-level `api` singleton. The singleton is constructed at
@@ -2925,7 +2833,7 @@ reference `getApi`; its `.map` pair rotated because sourcemaps embed
 `sourcesContent`). The `phlix-ui` entries, `api/client.d.ts`/`index.d.ts` and
 the hashed-chunk rename cascade rotated measured.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-41)
+### phlix-ui 2026-11-28 (S-ui-shell-41)
 
 * phlix-ui-shell-038 (Low): auth login/signup re-entry guard. `useAuthStore`'s
   `login()`/`signup()` set `loading` but never consulted it, so concurrent
@@ -2948,7 +2856,7 @@ the hashed-chunk rename cascade rotated measured.
   `phlix-ui` entries plus the hashed-chunk rename cascade) rotated measured;
   `style.css` held byte-identical — no SFC or template was touched.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-35)
+### phlix-ui 2026-11-28 (S-ui-shell-35)
 
 * phlix-ui-shell-051 (Low): WhoIsWatching disables only the in-flight tile.
   The tile binding read `:disabled="profiles.switchingId !== null"`, so while
@@ -2967,7 +2875,7 @@ the hashed-chunk rename cascade rotated measured.
   exactly the two cure-driver pins; deleting the busy-class binding reddens
   exactly one class pin.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-34)
+### phlix-ui 2026-11-28 (S-ui-design-34)
 
 * phlix-ui-design-042 (Low): dvh viewport sizing for Modal/Sheet with vh
   fallback. `.phlix-modal__panel` used `max-height: calc(100vh - 2 *
@@ -2981,16 +2889,14 @@ the hashed-chunk rename cascade rotated measured.
   Sheet.test.ts assert both declarations and the fallback-precedes-dvh order
   on the raw SFCs (CSS-contract convention, S05 precedent).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-29)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-28 (S-ui-design-29)
 
 - Combobox: an external `modelValue` change while the list is open now heals a
   non-dirty (selection-mirroring) query immediately instead of leaving a ghost
   echo of a rejected/earlier selection; a user-owned in-flight typed filter is
   still never clobbered and reconciles on settle (finding phlix-ui-design-037).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-28)
+### phlix-ui 2026-11-28 (S-ui-design-28)
 
 * phlix-ui-design-036 (Low): Select typeahead buffer reset on a no-match
   keystroke. A typed character that matched nothing stayed in the buffer, so
@@ -3005,7 +2911,7 @@ the hashed-chunk rename cascade rotated measured.
   expected-pass-on-base guard for prefix accumulation. Zero new i18n keys; the
   existing idle-timeout arm is unchanged (no double-fix).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-13)
+### phlix-ui 2026-11-28 (S-ui-design-13)
 
 * phlix-ui-design-015 (Medium): overlay z-index scale. The Menu panel teleported
   to `<body>` at z-index 500, beneath the Modal overlay (1000) and the
@@ -3019,7 +2925,7 @@ the hashed-chunk rename cascade rotated measured.
   keys; the palette remains the ceiling overlay and Toast/Tooltip tiers outside
   the lock are untouched.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-33)
+### phlix-ui 2026-11-28 (S-ui-admin-33)
 
 * phlix-ui-admin-047 (Low): the LiveTV page's channels fetch swallowed every
   error, so a failing `GET /admin/livetv/channels` left both the Schedule
@@ -3034,7 +2940,7 @@ the hashed-chunk rename cascade rotated measured.
   save-blocks stay exactly as they were — honest refusal, now explainable.
   No wire change; zero new i18n keys (admin-inline English precedent).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-22)
+### phlix-ui 2026-11-28 (S-ui-admin-22)
 
 * phlix-ui-admin-024 (Medium): the admin Dashboard now-playing 30s background
   poll swallowed every error, so a permanently failing endpoint left the card
@@ -3048,7 +2954,7 @@ the hashed-chunk rename cascade rotated measured.
   toasts; the manual Retry path is unchanged. No wire change; zero new i18n
   keys.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-admin-16)
+### phlix-ui 2026-11-28 (S-ui-admin-16)
 
 * phlix-ui-admin-034 (Low): the admin Metrics page parsed server datetime
   strings ("Y-m-d H:i:s" — UTC wall-clock from FROM_UNIXTIME) with a bare
@@ -3060,7 +2966,7 @@ the hashed-chunk rename cascade rotated measured.
   still yield NaN, not 0. `MetricsHistoryBucket.bucket` docs now state the
   UTC zone explicitly. No wire change; zero new i18n keys.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-40)
+### phlix-ui 2026-11-28 (S-ui-design-40)
 
 * phlix-ui-design-049 (Low): the `AppBackdrop` grain layer declared
   `mix-blend-mode: overlay` across the fixed viewport, forcing the whole page
@@ -3076,7 +2982,7 @@ the hashed-chunk rename cascade rotated measured.
   desaturation step present in the painted data URI. Visual snapshot regen
   deferred to the release wave (playwright not authorized on the lane host).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-39)
+### phlix-ui 2026-11-28 (S-ui-design-39)
 
 * phlix-ui-design-048 (Low): `Reveal` declared `will-change: opacity,
   transform` on its base `.phlix-reveal` rule, so every not-yet-revealed
@@ -3096,7 +3002,7 @@ the hashed-chunk rename cascade rotated measured.
   compound, a source-census pin, plus DOM class-toggle behavior pinned
   unchanged through the restructure.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-37)
+### phlix-ui 2026-11-28 (S-ui-design-37)
 
 * phlix-ui-design-045 (Low): `Tabs` emitted `aria-controls` on EVERY tab
   while the panel div is `v-if`'d to the active tab alone, so each inactive
@@ -3109,7 +3015,7 @@ the hashed-chunk rename cascade rotated measured.
   value must resolve via `document.getElementById`; inactive/absent-panel
   tabs emit none.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-35)
+### phlix-ui 2026-11-28 (S-ui-design-35)
 
 * phlix-ui-design-043 (Low): two legs on the CommandPalette search combobox.
   The input keydown switch swallowed `Home`/`End` with a blind
@@ -3126,7 +3032,7 @@ the hashed-chunk rename cascade rotated measured.
   `aria-label` independent of its `placeholder` (both red on the un-cured base,
   each independently mutation-convicted).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-33)
+### phlix-ui 2026-11-28 (S-ui-design-33)
 
 * phlix-ui-design-041 (Low): the CommandPalette dialog panel was not
   programmatically focusable — with the search input absent or hidden (the
@@ -3145,7 +3051,7 @@ the hashed-chunk rename cascade rotated measured.
   source-shape pin that the client-only SFC carries no `typeof document`
   guard. Zero new i18n keys.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-30)
+### phlix-ui 2026-11-28 (S-ui-shell-30)
 
 * phlix-ui-shell-045 (Low): `useToastStore`'s `show()` normalized nothing —
   because tsconfig lacks `exactOptionalPropertyTypes`, a caller passing an
@@ -3177,7 +3083,7 @@ the hashed-chunk rename cascade rotated measured.
   wholesale (renames, normal), dist manifest aggregate
   05f65dc8638c34362df4ead3779bb3cc (build x2, manifests byte-identical).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-29)
+### phlix-ui 2026-11-28 (S-ui-shell-29)
 
 * phlix-ui-shell-043 (Low): `useThemeSyncStore`'s debounced-save success arm
   cleared the `putFailed` disclosure hint unconditionally while advancing
@@ -3197,7 +3103,7 @@ the hashed-chunk rename cascade rotated measured.
   `DeviceSessionsPage`/`SettingsPage` chunk renames and the store `.d.ts`
   (docblock comment) move; `player.js` HELD (last moved at shell-28).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-28)
+### phlix-ui 2026-11-28 (S-ui-shell-28)
 
 * phlix-ui-shell-047 (Low): wire-supplied strings indexing plain Records now
   pass an own-property probe before the value is trusted. Two sites: (a)
@@ -3235,7 +3141,7 @@ the hashed-chunk rename cascade rotated measured.
   Suites: `claimServer.test.ts` + `api/errors.test.ts` 30/30, `i18n` errors
   64/64, vue-tsc and eslint green.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-shell-38)
+### phlix-ui 2026-11-28 (S-ui-shell-38)
 
 * phlix-ui-shell-054 (Low): deleted the dead `safeClone` util
   (`src/utils/safeClone.ts`) and its self-test (`src/utils/safeClone.test.ts`).
@@ -3249,7 +3155,7 @@ the hashed-chunk rename cascade rotated measured.
   exactly: 14 files / 253 tests at the parent → 13 / 251 after deletion (only
   the util's own two self-tests leave with it); vue-tsc and eslint stay green.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-05)
+### phlix-ui 2026-11-28 (S-ui-pages-05)
 
 * phlix-ui-pages-035 (Low): `MusicLibraryPage.vue`'s three loaders
   (`loadArtists`, `loadAlbums`, and the detail arm of `selectAlbum`) cleared the
@@ -3270,9 +3176,7 @@ the hashed-chunk rename cascade rotated measured.
   loader's gate reddens exactly the behaviour test; deleting the `setView`
   clear reddens the guard test plus the three existing pins it now carries.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-49)
-
-### Fixed
+### Fixed — phlix-ui 2026-11-28 (S-ui-pages-49)
 
 - Auth-page glow and the connect warning badge now derive their tint from the
   theme accent token via `color-mix(in srgb, var(--accent) N%, transparent)`
@@ -3284,7 +3188,7 @@ the hashed-chunk rename cascade rotated measured.
   with `transparent` yields the same composite as the old rgba). Source-level
   absence pins added to the three page suites.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-50)
+### phlix-ui 2026-11-28 (S-ui-pages-50)
 
 * phlix-ui-pages-033 (Low): `SettingsPage.vue` carried two fabricated undefined
   casts — `const route = useRoute() as ReturnType<typeof useRoute> | undefined;`
@@ -3303,7 +3207,7 @@ the hashed-chunk rename cascade rotated measured.
   re-adding the `as ReturnType<typeof useRoute>` text convicts exactly 1 red,
   zero collateral).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-54)
+### phlix-ui 2026-11-28 (S-ui-pages-54)
 
 * phlix-ui-pages-039 (Low): the `FederationPage.vue` header docblock recited a
   fabricated route trio — `GET /api/v1/federation/peers`,
@@ -3318,7 +3222,7 @@ the hashed-chunk rename cascade rotated measured.
   proven: stripping any documented route convicts exactly the pin) that keeps the
   header honest to the call bodies.
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-pages-35)
+### phlix-ui 2026-11-28 (S-ui-pages-35)
 
 * phlix-ui-pages-047 (Low): the `MusicArtistsPage.vue` artist-tile `<img>` carried no
   loading/decoding attributes, so a full `MUSIC_PAGE_SIZE=100` page fetched every artist
@@ -3332,7 +3236,7 @@ the hashed-chunk rename cascade rotated measured.
   base before the fix); no locale keys touched; `dist/` rebuilt deterministically
   (`player.js` byte-held).
 
-## Unreleased — phlix-ui 2026-11-28 (S-ui-design-41)
+### phlix-ui 2026-11-28 (S-ui-design-41)
 
 * phlix-ui-design-056 (Low): `CommandPalette.vue` carried a blanket `text-transform: uppercase`
   on the `.phlix-cmdk__group` label rule. The fold is locale-order-agnostic only by luck of the
@@ -3344,9 +3248,7 @@ the hashed-chunk rename cascade rotated measured.
   No locale keys touched; `dist/` rebuilt deterministically (CommandPalette chunk-hash rotation;
   `player.js` byte-held).
 
-## Unreleased — Menu flipped-transition rule moved to the compound selector form 2026-11-28 (S-ui-design-36)
-
-### Fixed
+### Fixed — Menu flipped-transition rule moved to the compound selector form 2026-11-28 (S-ui-design-36)
 - `Menu.vue` (phlix-ui-design-044, Low): the flipped open/close transform rules used an
   ancestor-plus-descendant selector shape that could never match, because Vue's
   `<Transition name="phlix-menu">` classes land on the SAME teleported element that
@@ -3357,219 +3259,153 @@ the hashed-chunk rename cascade rotated measured.
   Combobox.test.ts house idiom). No behavior text changes for unflipped menus; `dist/`
   rebuilt (chunk-hash rotation; `player.js` byte-held).
 
-## Unreleased — The ui primitive barrel now exports Input and Card 2026-11-28 (S-ui-design-25)
-
-### Added
+### Added — The ui primitive barrel now exports Input and Card 2026-11-28 (S-ui-design-25)
 
 * phlix-ui-design-031 (Medium): `src/components/ui/index.ts` was the primitive barrel with a gap — `Input.vue` and `Card.vue` lived in the directory but were never exported from it, so consumers reached for the two components by direct file path while their barrel-native siblings did not. The barrel gains `export { default as Input }` and `export { default as Card }`, appended at the end in the file's established accretion style (one default-export line per component, newest at the bottom, per the HelpText/HelpPopover precedent); neither component carries named types, so no `export type` legs are due. The surface is convicted both ways: a namespace-import probe against the barrel is green with the lines present and red with the Input line removed, and the restored barrel is byte-identical to the committed one. Scope is the barrel only — pages keep their direct imports (routing them onto the barrel is explicitly out-of-group); no behavior changes anywhere else. The re-exported package surface (`src/index.ts` `export * from './components/ui'`) moves the built bundle companions in the same commit.
 
-## Unreleased — Refused SyncPlay commands yield to server authority; the overlay stops lying 2026-11-28 (S-ui-player-11)
-
-### Fixed
+### Fixed — Refused SyncPlay commands yield to server authority; the overlay stops lying 2026-11-28 (S-ui-player-11)
 
 * phlix-ui-player-042 (Low): `sendCommand`'s optimistic commit fires on DELIVERY, and the server's `syncplay_error` refusal — `NOT_HOST` being the named class — only reached the toast slot, so a non-host who pressed play kept a synced face on a state the group's authority had just denied until some later drift tick happened to correct it. The api module gains a SECOND injectable voice beside `setSyncPlayWireErrorListener`: `setSyncPlayWireRefuseListener`, kept deliberately separate because the toast slot belongs to whichever component owns a user surface (last-writer-wins is correct there) while the yield slot belongs to the store. The store claims it for a room's lifetime at `adoptJoinedGroup` (remembering the apiBase it joined through — the WS legs carry none) and drops it in `leaveRoom`; on any refusal code it re-applies the server's group state through the EXISTING sync-return machinery (`refreshState` → session replace → `reanchorDriftCapture`). The clock laws hold untouched: this is a REST re-read, its stale `serverTime` is NOT an observation, and `serverClockOffsetMs` is not fed. Pinned versus reported: five behavioral pins in the actions suite (NOT_HOST pull-back to the authoritative `playing`, ANY-code generalization, no-session orphan guard, leaveRoom drops the ownership, and the both-voices law that the M-UI-12 toast voice keeps speaking) — three ran red-first against the pre-fix store (pull-back, ANY-code, both-voices), and the no-session and leaveRoom guards are construct-green, disclosed: both legs were already true pre-fix, and mutations M2/M3 convict them; mutations M1 (refusal call stripped), M2 (registration dropped) and M3 (apiBase never remembered) each reddened exactly the three red-first pins and nothing else.
 * phlix-ui-player-050 (Low): `SyncPlayOverlay.vue` polish, three legs. First, honesty: the status switch's DEFAULT arm answered any unrecognized `syncStatus` with the green "Synced" label and check icon; synced may now only be claimed when the store affirms it, and unknown fails conservative onto "Out of sync" (the explicit `outOfSync` case folds into the default — known states render byte-identically). Second, localization: the member-list overflow chip was hardcoded English `+{n} more`; it now renders `t('syncplay.moreMembers', { count })` with the key minted across all seven catalogs (ENCATALOG + de/es/fr/it/ja/pt_BR) at identical relative position, real target-language copy, `{count}` interpolation riding the established seam (the phrase is number-invariant, so no hand-rolled plural). Third, motion: both spin seats in the Overlay and the two in `SyncPlayControls.vue` (buffer-wait icon, re-syncing chip icon) now honor `prefers-reduced-motion: reduce` with `animation: none` — a per-component belt behind the global `html[data-reduced-motion]` kill-switch, the `TranscodePreparing.vue` idiom. Pinned versus reported: `SyncPlayOverlay.test.ts` is NEW (create-lawful, disclosed — the Overlay was the banner-less untested twin S-ui-player-10 reported); the unknown-status, Spanish-chip and both reduced-motion pins ran red-first, the synced/re-syncing/EN-chip/exactly-5 controls are construct-green compose-not-regress guards (the EN string is unchanged by the cure — its localization is convicted by the Spanish arm and mutation M5; mutation M4, default-arm resurrected, reddened the unknown pin AND the outOfSync leg of the control, proving the control non-vacuous); the reduced-motion pins are static-file scans, jsdom cannot evaluate media queries, per the `src/tokens/reduced-motion.test.ts` precedent. The Overlay's `SyncPlay:` fallback room-name (the same finding family) is REPORTED-not-fixed here: the step's legs do not enumerate it. Catalog prose trio rotated 830→831-key (README.md, `src/i18n/errors.ts`, `src/i18n/errors.test.ts`) in the same commit; consumer locale pins rotate at the next ui tag ritual (§7 feed in the lane report).
 
-## Unreleased — Reconnect-exhausted banner and an honest wait-banner clear 2026-11-28 (S-ui-player-10)
-
-### Fixed
+### Fixed — Reconnect-exhausted banner and an honest wait-banner clear 2026-11-28 (S-ui-player-10)
 
 * Two watch-party UI lies retired (findings phlix-ui-player-011 Medium, phlix-ui-player-041 Low). First, the store has mirrored the api module's parked-ladder transition on `reconnectExhausted` since CU-077 and handed out `retryRealtimeConnection()` as the manual re-dial seam — but NO component consumed either, so a member whose watch-party connection died permanently saw stale chrome with no way back from the player. `SyncPlayControls.vue` and `SyncPlayOverlay.vue` now render a terminal `role="alert"` banner (error colors, alert icon, NO spinner) with a Retry wired straight to the store action; the transient buffer-wait banner keeps its `role="status"` + spinner + warning language, so "working on it" and "dead until you act" are visually and aurally distinct. The store gained nothing (the flag and the action already existed); the Retry is an honest no-op when nothing is parked, and the banner's lifetime rides the module's transition fire, never a local guess. Second, the Controls watcher cleared its `waitingForMembers` latch ONLY on `synced`, so a group that slipped into drift while the client was waiting kept the "Waiting for members…" banner up indefinitely; the law is now EVERY non-waiting status clears the latch, outOfSync included. Pinned versus reported: three new behavioral pins (terminal banner renders with Retry reaching the action, transient/terminal distinctness, unmocked no-parked no-op) plus one INVERTED pin — the existing test that asserted the old survive-outOfSync law was renamed and re-asserted for the new law in-file citing the finding (zero test deletions; the flipped pin ran red-first against the old watcher). The Overlay half ships untested by component because creating `SyncPlayOverlay.test.ts` was out of this lane's locks — its banner rides the same store flag and handler idiom. One message key minted (`syncplay.reconnectExhausted`, all seven catalogs, real translations); the Retry label REUSES `common.retry` (zero-mint there). Catalog prose trio rotated 829→830-key (README.md, `src/i18n/errors.ts`, `src/i18n/errors.test.ts`) in the same commit; consumer locale pins rotate once at the next ui tag ritual (§7 feed in the lane report). Mutations M1 (banner gated on the wrong state), M2 (Retry unwired), M3 (old synced-only watcher re-introduced) each reddened exactly their intended legs.
 
-## Unreleased — Dual bundle guard pins the player entry duplication story as CI law 2026-11-28 (S-ui-player-34)
-
-### Added
+### Added — Dual bundle guard pins the player entry duplication story as CI law 2026-11-28 (S-ui-player-34)
 
 * The acknowledged double shipping of the shared stores (finding phlix-ui-player-053) becomes machine-checkable. `dist/player.js` inlines its own `phlix-player`, `phlix-prefs` and `phlix-syncplay` store definitions while the main entry graph ships a separate hashed chunk per store, so an app importing both `@phlix/ui` and `@phlix/ui/player` gets two module identities for one store id (the `'@phlix/ui'` external in `vite.player.config.ts` is aspirational, never matched). Nothing is retired here — consolidation stays an owner call gated on an estate consumer census. Five new assertions in the existing `src/test/dist-build-gate.test.ts` (the bundle-freshness file the step's CI gate command already runs) pin the CURRENT semantics as law: the player bundle keeps its inlined store literals; the main entry keeps its own per-store chunks (reference, existence, definition-inside); neither player format may ever reference `@phlix/ui` while the story stands; no repo-side `src/` module may import both published entries; and the duplication plus its retirement path stay acknowledged in the `src/player.ts` header and the config caveat. A silent change on any leg (a newly matched seam, a stripped copy, a both-entries importer, deleted docs) now reddens the suite and forces a conscious re-baseline in the same change. Evidence: the docblock leg ran genuine red-first before the header note existed, and the four structural legs were mutation convicted (injected `@phlix/ui` token into `dist/player.js`, renamed inlined literal, planted both-entries consumer, stripped chunk definition, deleted external entry — each reddened exactly its target leg; per-run logs kept). Pinned versus reported: the assertions read the committed `dist/` (ui-ci builds and byte-checks before this suite, so on CI committed equals freshly built) plus a repo-side scan, while the cross-repo estate census stays reported owner-side. `src/player.ts` gained only a comment; the JS bundles are byte-identical and only `dist/player.d.ts` re-emitted the extended header verbatim. No message key was minted. Fix-round-1 (r1) correction, within this section only: one listed aspect was vacuous by construction — the matched main-graph chunk name can never equal `player.js`, the reference assertion is the real catcher — so that sub-assertion was deleted from inside the separate-copy leg, whose three surviving reference/existence/definition-inside checks stand; and the side-note claiming `dist/player.js` imports no relative chunks at all was false to the artifact (zero *static* imports, one lazy stateless `./hls-<hash>.js` *dynamic* chunk), now reworded to state the inlined-store-definitions story with that dynamic chunk as a known non-store exception. All five guard legs and the docs pins are unchanged: the suite runs 14 tests green before and after the fix (`Tests 14 passed (14)` — no test was deleted; the file's assertion call-site census moved 34→33 whole-file, 13→12 within the guard block).
 
-## Unreleased — UpNext, ResumePrompt and MiniPlayer trade the live glass blur for a static gradient scrim 2026-11-28 (S-ui-player-27)
-
-### Fixed
+### Fixed — UpNext, ResumePrompt and MiniPlayer trade the live glass blur for a static gradient scrim 2026-11-28 (S-ui-player-27)
 
 * Three always-mounted glass chips stop asking the compositor for a per-frame backdrop readback (finding phlix-ui-player-035). `UpNext.vue`, `ResumePrompt.vue` and `MiniPlayer.vue` each carried a `backdrop-filter: blur(16px)`: the region behind the card is snapshotted and re-blurred on EVERY frame the playing video (or, for the dock, the animating page and its own video) repaints, for the whole life of the card — exactly the cost this repo already measured and refuses on the low-power TV hosts these components ship to. The house rule is explicit at both anchors: `Player.vue` sets hidden chrome to `backdrop-filter: none` because even an invisible frost cost presented fps on Firefox, and `ambient.ts`'s GLOW_BOX (its :140-156 rationale) replaced a live blur with a pre-computed static proxy for the same reason. The frost's job — separating the card from moving content behind it — now rides the repo's static gradient-scrim idiom: each chip rule paints `linear-gradient(to bottom, rgba(20, 20, 20, 0.45), rgba(20, 20, 20, 0.78))` over the theme's `--surface-glass-strong` token, which stays the base layer so theme overrides still apply, and no backdrop filter remains in any of the three stylesheets. jsdom has no compositor, so each suite gains a source-reading guard pair in the `MediaBackdropRow.test.ts` style (comment-stripped stylesheet): a no-`backdrop-filter` pin whose message names the per-frame readback, and a chip-rule pin asserting the gradient scrim and the glass token are present. The existing 54 pins (MiniPlayer hot with S02/S05/S09-era coverage) ran green before and after with zero deletions and zero inversions — no prior pin asserted the blur; the six new pins ran red-first, and the mutation battery (blur restored ×3, scrim removed ×3, glass token clobbered) reddened exactly the intended legs. Zero user-facing strings change; no message key was minted.
 
-## Unreleased — Ambient canvas conservative default: atmosphere OFF on TV and reduced-motion hosts, glow blitted to a canvas overlay 2026-11-28 (S-ui-player-25)
-
-### Fixed
+### Fixed — Ambient canvas conservative default: atmosphere OFF on TV and reduced-motion hosts, glow blitted to a canvas overlay 2026-11-28 (S-ui-player-25)
 
 * Two ambient-canvas costs retired (finding phlix-ui-player-032). First, the atmosphere preference now defaults CONSERVATIVELY: `defaultAtmosphere()` resolves OFF when the host reports `prefers-reduced-motion: reduce` OR declares itself a TV surface via the app-config `defaultTv` signal (`window.__PHLIX__`), and ON everywhere else. The environment reading only seeds the ABSENT key — an explicit stored choice (both ON and OFF) always wins and persists, a blob without the key hydrates the environment default, `reset()` re-reads the environment instead of pinning the literal ON, and the `DEFAULT_PREFERENCES.atmosphere: true` constant is untouched so no stored-value path is rewritten. Zero user-facing strings change; no message key was minted. Second, the legacy ambient renderer's per-tick base64 encoder is gone: the 4 Hz sample loop no longer routes 32×18 pixels through `toDataURL` into a CSS `background-image` (a whole PNG encode every tick). The glow is painted once into the offscreen pre-blurred box and BLIT directly via `drawImage` onto a dedicated overlay canvas the component owns (`blitGlowOverlay`, 112×72, the glow box plus its blur pad); the layer math and `paintAmbientGlow` are byte-unchanged. The live CSS-gradient reading survives only as the degraded fallback when no canvas context is available, the `is-bitmap` class now marks the painted-overlay mode (mutually exclusive with the gradient `background`), and the sampler's mount-free `getContext` short-circuit laws hold unchanged. The two legacy encoder pins in the AmbientCanvas suite were LAWFULLY REWRITTEN naming the finding in-file (they encoded the replaced behavior); the four store guard-pins (normal-host ON, stored-ON wins x2, stored-OFF persists) are green against both old and new behavior and stand convicted by the mutation battery instead of a red run. Ten new behavioral pins (four store, four overlay-blit, two `blitGlowOverlay`) ran red-first; seven mutations (TV-signal drop, reset literal, spread-order clobber, always-OFF, blit removed, is-bitmap untracked, encoder resurrected) each reddened exactly their intended legs.
 * phlix-ui-player-032 (r1 M-1): the TV-host half of the conservative default was INERT on argument-only shells — `createPhlixApp` consumed `defaultTv` through its config argument while the store's signal reads `window.__PHLIX__`, which no production path wrote. `createPhlixApp` now mirrors its merged config onto `window.__PHLIX__` with a MEMBER-PRESERVING spread before any store or theme use, so a shell passing `defaultTv: true` (the Tizen widget does) gets the OFF default for real, host-injected fields and the later socketHint seed survive the mirror, and the store's TV-signal docblock now describes the mirror instead of a signal it never published. Four boot-channel pins (`createPhlixApp.test.ts`: argument reaches the global, host members preserved, socketHint after boot still reads back, first-visit TV boot hydrates `atmosphere: false` into storage) with mutations for mirror-removed, clobbering-shape and ordering-breach each convicting their leg.
 
-## Unreleased — The drift clock keeps server time 2026-11-28 (S-ui-player-15)
-
-### Fixed
+### Fixed — The drift clock keeps server time 2026-11-28 (S-ui-player-15)
 
 * The SyncPlay drift clock no longer trusts the local wall clock alone (finding phlix-ui-player-016). `server_time` rode the WS sync-return frames and was dropped at the bridge; it is now forwarded as `serverTimeMs` (the library's ms-normalized reading) on the message frame the store observes — sync-return leg only, since command frames may carry the library's local fallback instead of an observation. The store derives a SESSION-scoped server↔local clock offset: a session's first sample is adopted raw, later candidates within 500 ms (`SERVER_CLOCK_JITTER_THRESHOLD_MS`) are admitted SMOOTHED by a quarter of the delta (`SERVER_CLOCK_SMOOTH_ALPHA`) — never a one-sample jump — and anything beyond that is a clock discontinuity (NTP step, suspend/resume) followed immediately. Every drift anchor stamp (`reanchorDriftCapture` at join, sync-return re-anchor, own-send commit and REST refresh) and the `driftAmount` extrapolation run in that corrected server frame, so a stepped local clock stops translating into multi-minute fake drift and the punitive backward-seek the Player watcher answers it with. The offset is session state — a join re-baselines it and a leave clears it — and a pre-first-sample null is exactly the legacy raw clock. No RTT is invented: a candidate carries the one-way report latency, which is what the smoothing law absorbs; the honest gap between a clock jump and the first ANSWERED report stays at most one report interval, the correction cadence the finding itself prescribes. The `playback_sync` bridge pins in the WS suite rotate to carry the new key; the drift-anchor suite gains eight law tests (raw first sample, alpha smoothing, step adoption, no-sample control, pinned constants, sleep-resume E2E through the real client, session scoping, wire-truth normalization) and the store suite two offset-corrected extrapolation tests; the cadence suite pins the last stamp site with teeth — a committed own-send re-anchors the capture in the server frame, collapsing the open window at once. The clock offset surfaces read-only as `serverClockOffsetMs`. Zero user-facing strings change.
 
-## Unreleased — Error rails speak the member's language and a failed room listing admits it 2026-11-28 (S-ui-player-14)
-
-### Fixed
+### Fixed — Error rails speak the member's language and a failed room listing admits it 2026-11-28 (S-ui-player-14)
 
 * Raw server and network debug text no longer reaches member-facing copy (findings phlix-ui-player-015, phlix-ui-player-029, phlix-ui-player-036). Every player/SyncPlay failure rail is INVERTED: a registered wire code still localizes through the contracts catalog, but anything the catalog does not name now shows the caller's localized fallback while the raw `Error` message is echoed to the developer console instead of the DOM. This covers the SyncPlay store's five failure rails (create, join, leave, and the two refresh paths, the last pair newly minted as `syncplay.errorRefreshState` and `syncplay.errorRefreshMembers`), the modal's submit fallback (replacing the hardcoded English "Operation failed"), and `mediaLoadErrorMessage`'s generic card (whose English 'Failed to load media' literal is replaced by the catalog's localized generic label). The legacy `AccessScheduled`/`StreamLimitExceeded` pseudo-code arms of `playbackBlockingMessage` now resolve their copy through the catalog codes they stand for (`access.scheduled`, `stream.limit_exceeded`) in the configured locale instead of embedded English sentences. And a SyncPlay room listing that fails no longer disguises itself as an empty list: `SyncPlayModal` shows a localized error row with a Retry action (reusing `common.retry` plus the new `syncplay.errorLoadRooms`) that re-issues the request. Three catalog keys are minted across all seven locale bundles and the prose trio rotates 826 to 829 in the same commit; the S-ui-player-05 liveness pins, the S-ui-player-19 rollback leg and the S-ui-player-33 error-decoding exports all stand unchanged.
 
-## Unreleased — Transcode poll survives transient HTTP blips, the failure notice gains Retry, and the transcode path resumes where it stopped 2026-11-28 (S-ui-player-13)
-
-### Fixed
+### Fixed — Transcode poll survives transient HTTP blips, the failure notice gains Retry, and the transcode path resumes where it stopped 2026-11-28 (S-ui-player-13)
 
 * A single failed status request no longer kills a live transcode job (finding phlix-ui-player-013). The poll loop in `useHlsTranscode.ts` wrapped every await in one try, so any network blip dropped the state machine straight into `error`, and `TranscodeNotice.vue` offered only Go back. Each status request now carries its own retry with exponential backoff (`pollRetryBackoffMs`, doubling per blip, injectable alongside `maxConsecutivePollFailures` default 3); a good answer clears the streak and only N consecutive failures go terminal; a server verdict (failed or cancelled status) still ends the run immediately, while a malformed answer — never a transport blip — is parsed OUTSIDE the retry, where the tolerant parser degrades it to `running` exactly as before and polling continues. The notice now leads with a Retry button (catalog key `common.retry`, zero new keys) that restarts the whole transcode flow; `Player.vue` wires it to a fresh start carrying the current position when the element already played, else the resolved resume. Transcode-path playback also resumes instead of silently restarting (finding phlix-ui-player-014): the cold-start and media-change call sites now thread the store-resolved `resumeSeconds` into `beginTranscode`, so the position rides `tc.start`'s 4th argument into the attach `startPosition` seam the direct path already uses.
 
-## Unreleased — SyncPlay survives the Player unmount: the dock feeds and obeys the room, and local transport broadcasts echo-suppressed 2026-11-28 (S-ui-player-05)
-
-### Fixed
+### Fixed — SyncPlay survives the Player unmount: the dock feeds and obeys the room, and local transport broadcasts echo-suppressed 2026-11-28 (S-ui-player-05)
 
 * Room membership no longer zombifies when the full Player unmounts behind the dock, and Player-side transport is no longer silent to the group (findings phlix-ui-player-007 and phlix-ui-player-008). Connection and the five second position report always lived in the store, but the position feed and the command application lived inside `Player.vue`: with the dock up, the timer kept broadcasting whatever position the Player had when it unmounted, and inbound play, pause and seek frames never reached the visible element. `MiniPlayer.vue` is now a live SyncPlay surface: its `timeupdate` handler feeds `updateLocalPosition` while a session is active, and a session watcher (the `Player.vue` one, gated on dock visibility so exactly one surface owns the media at a time) applies group state to the element and drift corrects onto the committed anchor. Locally, `Player.vue` routes play, pause and seek (element events, scrubber, shortcut and remote skips, the command bus and the internal seek) through a new store action `notifyTransportCommand`. The broadcast is echo-suppressed at its root: `sendCommand` now commits the sender's own intent into the session the moment the frame reaches the wire (seconds, never the ms wire scale; a failed delivery commits nothing), the inbound arms and the sender share one pure applier extracted from `onRemoteStateUpdate` (S290 re-anchor semantics byte preserved), and a pure `shouldBroadcastSyncPlayCommand` guard silences any transport event whose state the group already has, so the server's verbatim echo and the element events reacting to it can never re-broadcast. An unconsumed hub `pendingPlayMedia` command no longer sits in the store forever across an unmount: the Player watcher runs immediately on mount, so a command staged while only the dock was up is applied as soon as the Player returns. A dock cannot resolve media by itself (no resolver is wired there), so the dock arm honestly leaves the slot for the Player; no message keys were minted.
 
-## Unreleased — PlayerPage error, loading and blocking copy rides the catalog; the transcode progressbar gains an accessible name 2026-11-28 (S-ui-player-20)
-
-### Fixed
+### Fixed — PlayerPage error, loading and blocking copy rides the catalog; the transcode progressbar gains an accessible name 2026-11-28 (S-ui-player-20)
 
 * The player page's last hardcoded chrome strings now resolve through the message catalog (findings phlix-ui-player-025/054). `PlayerPage`'s load-failure description (the degenerate 200-without-item guard) REUSES `player.transcodeBodyUntitled` instead of the dev-speak literal; the loading skeleton's `aria-label` becomes `t('common.loading')` (the Spinner precedent, ending the one-off "Loading player"); the error card's title becomes `player.transcodeHeading` and its actions `common.retry` + `player.goBack` (ending the "Back" drift from the catalog's "Go back"); and the hard-block modal adopts `player.transcodeHeading` as its title — fixing its drift from the error-card wording — with its footer action relabeled `player.goBack`, which is exactly what pressing it does. No keys were minted (all six surfaces already existed in the 826-leaf catalog; the prose trio is untouched). Separately, `TranscodePreparing`'s `role="progressbar"` bar was announcing only a number: it now carries `aria-label="t('player.transcodePreparingHeading')"`, the same string its heading renders, so assistive tech names the indeterminate preparation bar. Eight catalog-conviction pins (substitute-bundle arms) and three converted legacy assertions lock the seam; the p29 auth-recovery, p28 syncplay and marker/caption law pins stand unchanged.
 
-## Unreleased — Failed room creation no longer orphans the created group; leaving a room clears stale local playback residue 2026-11-28 (S-ui-player-19)
-
-### Fixed
+### Fixed — Failed room creation no longer orphans the created group; leaving a room clears stale local playback residue 2026-11-28 (S-ui-player-19)
 
 * Two room-lifecycle hygiene defects are closed (findings phlix-ui-player-023/037). `createAndJoinRoom` used to abandon the freshly created group when the JOIN leg failed — the user saw an error while an orphan room with only them in it stayed alive server-side. The catch now issues a best-effort `POST /groups/{id}/leave` for the just-created id, strictly after the user-facing error is recorded and with the rollback's own failure swallowed: the original error still surfaces, nothing throws from the catch, and a retry starts from a clean server-side slate (a failed create itself has no room id, so no rollback is issued there). And `leaveRoom`'s teardown no longer leaves residue behind: `localPlaybackPosition` is reset and an unconsumed hub `pendingPlayMedia` command is dropped in the `finally`, so rejoining a room cannot flash the old playhead or autoplay a command the user never meant to replay in the new room. No message keys were minted; the one affected negative-control pin is flipped with its finding id disclosed in place.
 
-## Unreleased — Signed-stream auth recovery: one re-resolve on fatal media errors; resume reporter drops dead sessions and earns its throttle window 2026-11-28 (S-ui-player-29)
-
-### Fixed
+### Fixed — Signed-stream auth recovery: one re-resolve on fatal media errors; resume reporter drops dead sessions and earns its throttle window 2026-11-28 (S-ui-player-29)
 
 * A stale signed stream URL is no longer a dead end, and a revoked resume session can no longer black out the checkpoint window (findings phlix-ui-player-044/045). `PlayerPage` now watches the stage for fatal-class media errors (`isStreamAuthRecoverableMediaError`: codes 3/4, or code 2 before the first frame — the same escalation gate `Player.vue` uses; a server 401/403 on an expired signed URL surfaces as one of these): the page intercepts the error in capture phase, re-resolves the item's stream URL exactly once via a fresh `GET /api/v1/media/{id}`, and reactively swaps `streamUrl` so the `<video>` reloads with the new mint — no loading overlay, no state beyond the URL moves. The recovery is strictly one-shot per load: once the attempt is spent (or the re-resolve itself failed), later errors fall through untouched to the legacy transcode fallback, and on re-resolve failure the error is replayed at the live video node so the fallback path fires without waiting for the next real error. In the resume reporter, a cached session id is now invalidated on a 401/404 response (the session is dead; POSTing into it forever was the old behaviour) so the next tick re-mints a fresh one — transient failures (5xx, network) keep the id, and the logout drop is unchanged. And `lastReport` is stamped only once a checkpoint actually lands, so a session-mint failure or a rejected progress POST no longer eats the 15-second resume window for nothing: the retry is not throttled, while a successful report still consumes the window exactly as before. The recovery is silent-mechanical; no new message keys were minted.
 
-## Unreleased — SyncPlay wire honesty: real cached group state in seek/sync frames, a tracked reconnect rung, logged parse failures 2026-11-28 (S-ui-player-28)
-
-### Fixed
+### Fixed — SyncPlay wire honesty: real cached group state in seek/sync frames, a tracked reconnect rung, logged parse failures 2026-11-28 (S-ui-player-28)
 
 * The SyncPlay frame builders stop inventing wire state (findings phlix-ui-player-038/039/040). `sendSyncPlayCommand` no longer fabricates: a `seek` now sends the cached group's `playback_position` as `from_position` (was hardcoded `0`; when no group is cached or the origin is unnameable it returns `false` — honest no-frame, per the M-UI-12 delivery law) and a `sync` derives `is_playing` from `rate > 0` when the caller supplies a rate, or from the cached group's `playback_state` when it does not — the forced `true` is gone. The reconnect `setTimeout` is now a single tracked handle: a close while a rung is pending never stacks a second rung or skips a step, the handle is cleared by an explicit join (`openSyncPlayConnection`) and by `closeSyncPlayConnection`, the rung captures its room id at SCHEDULE time and dials only that room (a stale rung can never re-dial a room the user switched away from), and the give-up/park path clears any in-flight rung. Malformed inbound WebSocket JSON is no longer dropped silently: the first failure of a connection session emits one `syncPlayLogger.warn` (no spam), every failure increments an exported `getSyncPlayParseErrorCount()` counter, the parse window resets on each new connection, and the connection survives — valid frames after garbage still flow.
 
-## Unreleased — SleepTimer becomes a keyboard-operable localized listbox and SkipControls buttons take full-sentence catalog labels 2026-11-28 (S-ui-player-21)
-
-### Fixed
+### Fixed — SleepTimer becomes a keyboard-operable localized listbox and SkipControls buttons take full-sentence catalog labels 2026-11-28 (S-ui-player-21)
 
 * The sleep-timer listbox is now operable without a mouse, its options are localized, and the skip-marker buttons stop concatenating English into their names (findings phlix-ui-player-026/027). `SleepTimer`'s `role="listbox"` was a bare `<li @click>` list with no focusable options: opening (trigger ArrowDown/ArrowUp, or the Player's exposed `toggleOpen()`) now moves a roving focus — single tab stop, ArrowUp/Down walk with wrap, Home/End jump to edges, Enter/Space select and close and restore focus to the trigger, Escape closes and restores focus with `stopPropagation` so the Player's global handler does not double-react, Tab closes without stealing focus, and a capture-phase `pointerdown` outside the root dismisses (the UserMenu/CaptionsMenu idiom). Option labels resolve through the catalog — the Off entry REUSES the existing `player.off` key and the minute entries `media.runtimeMinutes` (no shadow re-mint), so German viewers see "Aus"/"5 Min."; the active trigger's accessible name becomes the new `player.sleepTimerRemaining` template ("Sleep timer: {time} remaining") instead of an English interpolation — minted across the English catalog and all six locales (the prose trio rotates 825 to 826 in the same commit), while the countdown, cancel-on-`toggleOpen`, and `onExpire` contracts stand unchanged. `SkipControls` renders the full-sentence catalog labels per type — `player.skipIntro` ("Skip intro"), `player.skipOutro` ("Skip end credits", ending the drift from the bare "End credits"), `player.skipLabelSkipCredits` ("Skip credits") — and drops its `aria-label="Skip …"` concatenation entirely (the accessible name is the button text, as in `SkipButton`), which also kills the "Skip Skip credits" doubling on the never-reachable `ad` label arm; the dead arm is gone, an `isSkipType` guard replaces the unsafe `as SkipType` cast so `ad`/unknown wire types render nothing honestly, and the `SkipMarker` union keeps `'ad'` because the markers endpoint can still report it.
 
-## Unreleased — Distinct subtitle-track identity: occurrence-deduped per-track uids make duplicate same-language tracks reachable 2026-11-28 (S-ui-player-16)
-
-### Fixed
+### Fixed — Distinct subtitle-track identity: occurrence-deduped per-track uids make duplicate same-language tracks reachable 2026-11-28 (S-ui-player-16)
 
 * A second same-language subtitle track is now selectable and visible (finding phlix-ui-player-017). Track keys were language-equality (`t.language || t.label || track-N`), so two `eng` tracks collapsed onto one key: `resolveTextTrack` and `applyTrackModes` always hit the first, the menu's `v-for :key` collided, and the duplicate vanished from the track list. `listSubtitleTracks`/`listAudioTracks` now stamp a stable per-track uid — base `language → id → label → positional` deduped by occurrence within the enumerated list, the first occurrence keeping the BARE base so keys persisted under the old scheme still resolve, later ones gaining `#2`, `#3` — carried on the new optional `uid` field (with the raw reported language on `trackLanguage`) and derived identically at resolution time via the exported `trackUid` so a stored uid round-trips. `resolveTextTrack`, `hasActiveCaptions` and `applyTrackModes` match on the uid key instead of language equality, and `CaptionsMenu` binds radio keys, checked state, keyboard navigation and selection through `trackUid`. Disambiguated duplicates render through the existing `player.trackNumbered`/`player.audioTrackNumbered` catalog keys, so both `eng` tracks appear (say "English" and "Track 2") with no new message keys.
 
-## Unreleased — Caption and audio option labels localize at render: catalog-keyed option consts, locale-driven language names, numbered track fallbacks 2026-11-28 (S-ui-player-07)
-
-### Fixed
+### Fixed — Caption and audio option labels localize at render: catalog-keyed option consts, locale-driven language names, numbered track fallbacks 2026-11-28 (S-ui-player-07)
 
 * Caption-style option labels are catalog keys, not baked-in English (finding phlix-ui-player-018). `CAPTION_SIZE/COLOR/BACKGROUND/EDGE_OPTIONS` in `captions.ts` become `CaptionOption` rows carrying a `key` naming the message-catalog entry; the English `label` is derived from `DEFAULT_MESSAGES.player` itself, so the consts contain zero raw literals and out-of-catalog consumers (AppearanceSettings, the public `player.ts` re-exports) keep rendering sane defaults. `CaptionsMenu` resolves every option list through `localizeCaptionOptions(consts, t)` at RENDER time via computeds, so a mounted menu shows the active locale immediately; the background "Off" entry REUSES the existing `player.off` key (no shadow re-mint).
 * Language names follow the message locale. `languageLabel` was module-private and pinned to `Intl.DisplayNames(['en'])`; it is now exported, accepts the active message locale (`Intl.DisplayNames([locale, 'en'])`, underscore tags normalized to BCP-47, guarded fall-through to English then to the raw code), and honors `phlixConfig.locale` through `config?.locale` exactly like the error-catalog seam. `SubtitleSearch` deleted its hardcoded-`['en']` local copy and imports the shared one; its chips, badges, aria-labels and add-toast all render in the mounted locale.
 * Track fallbacks resolve through the catalog. `listSubtitleTracks`/`listAudioTracks` and `parsePlaybackAudioTracks` now stamp a `labelKind` provenance ('title' / 'language' / 'generated') on their entries; `CaptionsMenu` renders each radio through `trackDisplayLabel(track, t, locale)`, so the old `Track ${i+1}` / `Audio ${i+1}` English literals become `player.trackNumbered` ('Track {number}') / `player.audioTrackNumbered` ('Audio {number}') in the viewer's language, language-derived names re-resolve at display time, and author-provided titles pass through verbatim (the stored English `label` remains as the data fallback for consumers outside the menu). Sixteen keys minted across the English catalog and all six locales; the prose catalog-size claims (README and the i18n errors ledger, 809 — rotation owed to the next owner of those files). `Player.vue`'s hls.js audio-track list still synthesizes its own `Audio N` before this menu derives labels — residual, disclosed here, owned by the Player cohort.
 * Erratum (same commit): the prose trio (README.md, the `src/i18n/errors.ts` ledger header, the `src/i18n/errors.test.ts` docblock) rotated 809 to 825 within this very commit — the anticipated rotation is discharged here, not owed elsewhere.
 
-## Unreleased — hls instance hygiene: per-session bandwidth slots, guarded fatal release, deferred native seeks 2026-11-28 (S-ui-player-12)
-
-### Fixed
+### Fixed — hls instance hygiene: per-session bandwidth slots, guarded fatal release, deferred native seeks 2026-11-28 (S-ui-player-12)
 
 * Bandwidth persistence can no longer poison itself from a dead instance (finding phlix-ui-player-012). The module-level single `{_activeHls, _persistInterval}` slot becomes a set of per-attach sessions, each owning its own handle and interval; the periodic `_saveBandwidth` persists only while its session is still registered, and a shared `releaseSession` (run by both `destroy()` and the fatal-error arm) deregisters and clears exactly its own interval before the instance dies. Previously a fatal hls.js error called `hls.destroy()` directly, leaving the tick alive against a destroyed instance whose `bandwidthEstimate` reads `0` — the raw `0` then persisted and `loadPersistedBandwidth` clamped it to the 100 000 bps ABR seed, silently degrading every later session; and two live players (Player and MiniPlayer overlap) clobbered one another's slot, so destroying one killed the other's persistence or resurrected a stale handle. `persistBandwidth` additionally refuses non-finite and non-positive values outright, so the last good estimate stands. The deferral laws the overlap tests had been asserting since S-ui-player-02 (each attach owns its teardown) are now enforced by construction rather than convention.
 * Resume seeks wait for metadata (finding phlix-ui-player-043). On the native-HLS path `attachHls` no longer writes `video.currentTime` synchronously after `video.src` — Safari can drop a seek issued before the media is queryable — it parks the position and applies it once in the `loadedmetadata` handler (with an immediate apply when `readyState` already carries metadata, so cached media never waits for an event that will not refire, and a one-shot latch so a late duplicate pass cannot clobber a user seek made in between). `AudiobookPlayerPage` gains the same shape: the `watch(audioRef)` restore parks `pendingResumeSec` and `applyPendingResume()` runs from `@loadedmetadata`, and switching books clears the parked position so a stale book-A offset can never seek book B.
 
-## Unreleased — Subtitle/audio delay control: ±0.1 s steppers, offset-aware cue rendering, persisted carriers 2026-11-28 (S-ui-once-16)
-
-### Added
+### Added — Subtitle/audio delay control: ±0.1 s steppers, offset-aware cue rendering, persisted carriers 2026-11-28 (S-ui-once-16)
 
 * Subtitle and audio delay steppers (finding phlix-ui-once-020). `CaptionsMenu` gains two delay fields — Subtitle delay and Audio delay — each a ±0.1 s decrease/increase pair with a value readout (`+0.1s`-style, one decimal, tabular) and a reset button that idles at zero. Values flow through `usePlayerStore.setSubtitleOffset`/`setAudioOffset`, the accept-or-refuse twins of `normalizeVolume`/`normalizeRate` (a non-finite value is refused and the prior offset stands; accepted values clamp to ±10 s and quantize to tenths so repeated float steps cannot drift), and mirror onto `usePreferencesStore.subtitleOffsetSeconds`/`audioOffsetSeconds` — new persisted carriers with 0 defaults, hydrated verbatim like every other preference, included in the snapshot that drives the debounced persist, and restored by `reset()`. Because the store seeds its offsets from preferences at creation, a stepper value survives remount: the pin closes a menu, flushes the debounced write, unmounts, recreates the pinia instance from the persisted blob, and reads `+0.3s` back.
 * Offset-aware caption render timing. `captions.ts` exports `captionRenderTime(mediaTime, delaySeconds)` (positive delay paints later: read back into the past; non-finite delay collapses to zero) and `readCueLinesAt(track, positionSeconds)`, the offset-aware twin of `readActiveCueLines` that sweeps the track's cue list for the half-open window `start <= position < end`. `CaptionOverlay` composes them: with a nonzero delay it listens to the video's timeupdate events and repaints the cue window at the delayed position on every clock tick and on every delay change; at zero delay the engine's activeCues path runs untouched, and a track exposing no cue list (cross-origin or legacy tracks, and every synthetic test track that does not provide one) degrades to the activeCues read with the delay inert — a documented bound, not a silent failure. The audio delay is applied to captions as a paired compensation delta (audio leading by 0.5 s and subtitles trailing by 0.5 s cancel in the paint), so the overlay consumes the sum; the store's value stands available for hosts that run a real audio pipeline, since a single muxed media element cannot delay its audio track alone without a WebAudio graph owned by the host.
 * i18n: six keys (`player.subtitleDelay`, `player.audioDelay`, `player.delayDecrease`, `player.delayIncrease`, `player.delayReset`, `player.delayValue` with its `{offset}` placeholder) minted across the English catalog and all six locales; the prose catalog-size claims (README and the i18n errors ledger, 803 to 809) rotate with the mint as the locales drift tripwire mandates.
 
-## Unreleased — MiniPlayer HLS dock: master-gated attach, single-src store ownership, queue-advance teardown 2026-11-28 (S-ui-player-02)
-
-### Fixed
+### Fixed — MiniPlayer HLS dock: master-gated attach, single-src store ownership, queue-advance teardown 2026-11-28 (S-ui-player-02)
 
 * The MiniPlayer HLS dock now attaches to real sessions (finding phlix-ui-player-002). The old watcher gate `hlsMasterUrl && !streamUrl` encoded a state production never yields — `PlayerPage.setCurrent` always carries a direct `streamUrl`, and `useHlsTranscode.start` persists `hlsMasterUrl` beside it — so on every transcoded session the gate returned early while the template's `player.hlsMasterUrl ? '' : player.streamUrl` ternary blanked the element: a dead, black dock once `visible` flipped true. The gate becomes the master itself: the watcher keys on `[visible, hlsMasterUrl]`, a visible dock with a master runs `setupHls` (hls.js owns the element from `attachMedia` onward), `onMounted` no longer skips the first attach beside a direct URL, and the raw `:src` binding keeps the direct URL until then — a rejected or degraded attach falls back to the playable direct stream instead of a black frame. The mount fixture that kept the old law green hand-fabricated the impossible state (`setCurrent(media, { streamUrl: '' })` and only then the master); it now mirrors the production shape — direct URL set, master persisted over the same-id state — preserving every non-fiction law it carries (attach URL, destroy on hide and on unmount, the setup generation guard, in-flight-at-unmount self-teardown, the rejection catch) and reddening the two new pins against the pre-fix tree.
 * Queue advance no longer bleeds the previous item's stream (finding phlix-ui-player-003). `usePlayerStore.setCurrent` is now the single src owner: when the media id changes it clears `streamUrl` and `hlsMasterUrl` before the options apply — an explicit `opts.streamUrl` still wins (`next(resolver)` threads the fresh URL through unchanged) and a same-id in-place re-set (`Player.vue` props churn) preserves both URLs exactly as before. A `next()` whose resolver returns nothing can therefore no longer leave a stale master beside an empty queue item, and because the dock's watcher keys on the master as well as visibility, a master clearing while the dock stays open tears the live handle down — the old `visible`-only watcher never fired, so a previous item's segment fetcher bled into the next session. The S-ui-player-24 quantized-tick/coalesced-flush/eviction laws and the S-ui-player-33 array guards and rejection handling stand untouched.
 
-## Unreleased — Typing-strictness sweep: attach-failure catch, full-frame handler type, array-guarded resume maps, narrowed route read, status literal unions, record-shape guard 2026-11-28 (S-ui-player-33)
-
-### Fixed
+### Fixed — Typing-strictness sweep: attach-failure catch, full-frame handler type, array-guarded resume maps, narrowed route read, status literal unions, record-shape guard 2026-11-28 (S-ui-player-33)
 
 * Six typing-strictness legs (finding phlix-ui-player-051). `MiniPlayer.setupHls` catches a rejected `attachHls` instead of letting the promise rejection escape the watcher and `onMounted` unhandled — a browser with no MSE and no native HLS now degrades to the poster exactly like the native-HLS skip path, with the stale-run (`seq`) teardown law unchanged (a rejected attach owns no handle to destroy). `src/api/syncplay.ts` retires the fictional narrowed handler payload `{ type: string; position?; roomId? }`: `SyncPlayMessageHandler` now takes the exported `SyncPlayMessageFrame` — the store's full-frame shape, `Omit<SyncPlayPlaybackCommand, 'issuedBy' | 'issuedAt'> & { roomId?: string }` — so the wire vocabulary is the literal `'play' | 'pause' | 'seek' | 'sync'` union the transport actually emits and `useSyncPlayStore.onMessage` consumes, and a typo'd kind is a compile error rather than a silent string. `usePlayerStore`'s `readResumeMap`/`readTouchedMap` guards gain `!Array.isArray`: a stored JSON array (e.g. `phlix.resume = [7,8,9]`) passed the bare `typeof parsed === 'object'` test and poisoned the resume state with integer-keyed positions, so corrupt-blob rejection is now total (arrays, scalars, and null all fall back to `{}`) while the S-ui-player-24 quantized-tick and coalesced-flush behaviours and their pins stand untouched. `SyncPlayPage` narrows `route.query.room` instead of casting `as string | undefined`: a repeated `?room=a&room=b` arrives as `['a','b']`, which the cast let reach `.trim()` and crash the mount, and the honest unknown-safe read now prefers the first string entry. `src/components/player/transcode.ts` replaces bare-string statuses with the `TranscodeStatusKind` literal union (`pending|queued|running|completed|failed|cancelled|not_found|error`, mirroring the server's `transcoding_status` enum plus its HTTP `not_found`/`error` shapes); parses fold unknown wire strings to `running` — the server's own read-side normalisation default — where previously an unrecognised status rode through verbatim, and `isFailedStatus`/`FAILED_STATUSES` now speak the union so an invalid comparison is caught by `vue-tsc` (proven: a `'comleted'` typo errors only after the change). `playerErrors.readWireString` sits behind an `isRecord` shape guard — non-null, non-array object — retiring the bare `as Record<string, unknown>` cast: an array body that CARRIES a registered `code` key (a crafted-wire anomaly the old `typeof === 'object'` test waved through) is now refused and degrades to null like every other non-matching shape.
 
-## Unreleased — Hot-path resume persistence: integer-seconds change detection and one coalesced write per interval 2026-11-28 (S-ui-player-24)
-
-### Fixed
+### Fixed — Hot-path resume persistence: integer-seconds change detection and one coalesced write per interval 2026-11-28 (S-ui-player-24)
 
 - `usePlayerStore.updateProgress` no longer drives the resume pipeline on every ~4Hz transport tick. The store now mirrors `useResumeReporter`'s `Math.floor(position)` watch: a tick whose whole second is already recorded for the current media id (or a tick outside the resume band with nothing recorded) returns before touching `resumeMap`, stamping `lastTouched`, arming the persist timer, or writing `localStorage`, and the pending persist flush coalesces to ONE armed timer per `RESUME_PERSIST_THROTTLE` window that serialises both maps exactly once each per key (the old path cleared and re-armed the timer on every call, so a second of playback churned four `setItem`s of two 200-entry maps). External mutations stay visible because the map itself is the guard's memory: `clearResume`, capacity eviction, or a direct `saveResume` re-arm the next tick automatically, an out-of-band same-id seek still deletes the stale entry, and a second media id at the same whole second records independently (finding phlix-ui-player-031).
 
-## Unreleased — Audiobook player state fixes: single-stage progress debounce + route-param reload 2026-11-28 (S-ui-player-17)
-
-### Fixed
+### Fixed — Audiobook player state fixes: single-stage progress debounce + route-param reload 2026-11-28 (S-ui-player-17)
 
 - AudiobookPlayerPage progress save: the debounce was two-stage — `scheduleProgressSave` armed an outer 2s timer whose callback called `saveProgress(false)`, and that branch armed a SECOND 2s timer under the same `saveProgressTimeout` handle; every later `timeupdate` (~250ms cadence while playing) cleared the real save before it could run, so playback position never persisted during listening, a resume inside the inner window silently discarded the pending save, and even the paused best case paid 2×2s of latency — the debounce is single-stage now: one timer fires the save and clears its own handle. And the page is route-current: because the shell renders a keyless `<RouterView/>` (src/PhlixApp.vue:65), `/audiobooks/a1/read` → `/audiobooks/a2/read` reused the live instance that loaded only in `onMounted` and kept narrating book A forever; the page now mirrors `PlayerPage`'s `watch(currentId, load)` idiom — a param change flushes book A's position, cancels A's pending debounce, pauses the element, resets local playback state, and reloads the new record — with the progress POST capturing the book id at payload-build time so a late-resolving save can never address the wrong book (findings phlix-ui-player-020, phlix-ui-player-021).
 
 
-## Unreleased — Audiobook player copy localized and error rail + Scrubber adoption 2026-11-28 (S-ui-player-08)
-
-### Changed
+### Changed — Audiobook player copy localized and error rail + Scrubber adoption 2026-11-28 (S-ui-player-08)
 
 - AudiobookPlayerPage: every user-facing string now resolves through the `useMessages` catalog — nine new `player.*` keys (`backToAudiobook` sentence-cased from the hardcoded 'Back to Audiobook', `byAuthor`/`chapterNumber` parameterized out of template concatenation, `skipBack30`/`skipForward30`/`playbackSpeedValue`, and `audiobookInvalidId`/`audiobookNotFound`/`audiobookLoadFailed` error copy) with all six locale bundles carried per the exact-key-identity law; load failures route through the `playerErrors` rail (`playbackBlockingMessage` decodes 403/429 hard blocks, `mediaLoadErrorMessage` localizes registered wire codes via `errorCodeMessage`) so a bare thrown string can never reach the screen; and the hand-rolled fill + hidden-range seek bar is replaced by the shared `Scrubber` primitive (chapter ticks included). VolumeControl is not adopted: it is store-bound (props-less, reads `usePlayerStore`/preferences), while the audiobook page keeps its local volume state — a redesign, not a reuse (finding phlix-ui-player-019).
 
 
-## Unreleased — Sleep fade keeps user volume: resume re-mirrors store onto element 2026-11-28 (S-ui-player-31)
-
-### Fixed
+### Fixed — Sleep fade keeps user volume: resume re-mirrors store onto element 2026-11-28 (S-ui-player-31)
 
 - Player sleep-timer fade: `fadeOutAndPause` ducks the `<video>` element's volume directly — it now declares itself (a per-instance `fadingOut` window) so the element's `volumechange` events from those programmatic writes are no longer mirrored into the player store's volume (previously, in a real browser, the fade dragged the store — and VolumeControl's persisted `defaultVolume` — down to the ducked value), and the next `play` cancels an in-flight duck and re-mirrors the store's user volume onto the element — so playback resumed after a sleep timer is audible at the level the UI slider shows, never silent behind a full-volume control (finding phlix-ui-player-048).
 
 
-## Unreleased — Resume selection truth: special resumes honored, write-path docblock corrected 2026-11-28 (S-ui-player-30)
-
-### Fixed
+### Fixed — Resume selection truth: special resumes honored, write-path docblock corrected 2026-11-28 (S-ui-player-30)
 
 - Player resume: the whole-series Play lookup (`pickPlayableEpisode`) now treats an in-progress season-0 SPECIAL as a legitimate resume candidate — when no numbered-season episode carries a recorded resume position, the lookup falls through to the Specials bucket, so continuing a special picks up where it stopped instead of silently restarting at episode 1 (and a specials-only series with a resume resolves to it rather than "nothing playable"); numbered-season playback order keeps priority, specials stay excluded from the auto-advance chain and the never-watched fallback (only an actual recorded resume admits one), and `useResumeSync`'s stale claim that the web player's progress write path "is a separate follow-up" is retired to truth — it ships as `useResumeReporter` (finding phlix-ui-player-046).
 
 
-## Unreleased — Media Session completeness: next/prev handlers, setRate clamp, metadata teardown 2026-11-28 (S-ui-player-26)
-
-### Fixed
+### Fixed — Media Session completeness: next/prev handlers, setRate clamp, metadata teardown 2026-11-28 (S-ui-player-26)
 
 - Player: the OS Media Session wiring now binds `nexttrack` and `previoustrack` alongside `play`/`pause`/`seekto` — `nexttrack` routes through the same `playNext()` path as the up-next skip (store `next()` advances the queue and no-ops when it is empty, so a single-item session never jumps), and `previoustrack` routes through the Skip-back control's own `playPrevEpisode()` (emits only when the host supplied a previous episode; the store keeps no back-history, so "previous" means exactly what the on-screen control means) (finding phlix-ui-player-033). Store: `setRate` parses its input through a `normalizeRate` twin of `normalizeVolume` — clamping onto the 0.25–4 window and refusing NaN/±Infinity by holding the last good rate rather than landing a bad value raw on `<video>.playbackRate` — and `closePlayer` now clears `navigator.mediaSession.metadata` behind the same availability guard as the setter, so a stale lock-screen title can no longer outlive the session (finding phlix-ui-player-047).
 
 
-## Unreleased — SyncPlayPage phantom --color-destructive family killed 2026-11-28 (S-ui-player-22)
-
-### Fixed
+### Fixed — SyncPlayPage phantom --color-destructive family killed 2026-11-28 (S-ui-player-22)
 
 - SyncPlay: the error icon and error text on `SyncPlayPage` now use the defined `--error` status colour instead of the phantom `var(--color-destructive)` — the family has zero definitions anywhere (defs=0 measured in `src/` and `dist/style.css`), so both colours rendered as transparent inheritance while the sibling error panel already used `--error-bg` (the direct foreground mapping is faithful: no alpha/`-subtle` variant was ever in play at those sites). The M-UI-29 tripwire `src/test/phantom-tokens.test.ts` knew only the `-subtle` member, which is how the bare name slipped past; the guard now censuses the full `--color-destructive*` family with a suffix-aware arm so any future phantom member reddens, and pins `--error` among the real shipped bundle names (finding phlix-ui-player-028; S-ui-player-22).
 
 
-## Unreleased — Unique local-file resume id 2026-11-28 (S-ui-player-18)
-
-### Fixed
+### Fixed — Unique local-file resume id 2026-11-28 (S-ui-player-18)
 
 - Player: `playLocalFile` now gives each local file a per-file-unique synthetic media id — a deterministic `local-<fnv1a32>-<djb2>` digest of the URL path (query/hash stripped, percent-decoded) — instead of the shared constant `'local'`, so `resumeMap`/`lastTouched` can no longer bleed a paused position from one opened file into another or let one file clobber the other's resume state (finding phlix-ui-player-022; S-ui-player-18). Real media-id items are untouched; a host-supplied `meta.id` still overrides the derived id, and the same file re-loaded yields the same id (no crypto/secure-context dependency).
 
 
-## Unreleased — person/actor detail accepted gap 2026-11-27 (S-ui-once-39)
-
-### Added
+### Added — person/actor detail accepted gap 2026-11-27 (S-ui-once-39)
 
 - README: a new "Known gaps (accepted)" section under Compatibility & notes records that `MediaDetail`'s cast/crew clicks navigate to a person-filtered listing by contract and that no per-person detail page ships here — the people wire carries its photo endpoint only, so the absence is named with its extension path (a one-route addition once the server ships person pages) instead of left silently absent (finding phlix-ui-once-048; S-ui-once-39). `MediaDetail.vue`'s `actor` emit note gains a pointer to the section; docs-only, no behavior change.
 
 
-## Unreleased — Button danger @supports fallbacks 2026-11-27 (ui-cssfloor-cure)
-
-### Fixed
+### Fixed — Button danger @supports fallbacks 2026-11-27 (ui-cssfloor-cure)
 
 - Button: the danger hover/active shade steps are now lone `color-mix()` rules with their static `var(--error)` fallbacks in an `@supports not (color: color-mix(...))` block per the CU-076 ratified shape — the duplicate declaration pair introduced by 39e27387 (S-tokens-17) trips the cssFloorFallback guard (minification may collapse a pair, leaving floor engines with no background at all). Red on `src/components/cssFloorFallback.test.ts` since that commit, invisible on CI only because dist:check failed earlier in the same job until 3443def7 rebuilt dist.
 
 
-## Unreleased — Menu instance-id seam 2026-11-27 (S-ui-design-01)
-
-### Fixed
+### Fixed — Menu instance-id seam 2026-11-27 (S-ui-design-01)
 
 - Menu: the teleported menu-list id now derives from the Vue `useId()` instance seam (like all ten sibling primitives) instead of a bare `crypto.randomUUID()`, which exists only in secure contexts and threw at instance creation on plain-HTTP origins and old embedded WebViews — killing every Menu on tizen/roku-class surfaces (S-ui-design-01; phlix-ui-design-001). A new observation test pins distinct non-empty ids for two Menus mounted in one render (mutation-convicted against a hardcoded id).
 
-## Unreleased — player input arbitration 2026-11-27 (S-ui-player-09)
-
-### Fixed
+### Fixed — player input arbitration 2026-11-27 (S-ui-player-09)
 
 - Player: the Player and MiniPlayer root surfaces now carry a `data-player-surface` marker so D-pad presses consumed by player shortcuts (±5s seek / volume) stop also moving spatial focus (S-ui-player-09; the engine-side `defaultPrevented`/containment half is a routed sibling step).
 
