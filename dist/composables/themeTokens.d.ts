@@ -78,9 +78,11 @@ export declare function isAllowedThemeToken(name: string): boolean;
  * Whether a token VALUE is safe to hand to `setProperty`.
  *
  * A port of `Phlix\Theming\ThemeTokenValidator::isSafeValue()`: the value must
- * match ONE of four narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
- * hsla()` over numeric arguments only, a bare number, or `transparent` /
- * `currentColor`. Everything else — `url(…)` in any spelling, `expression()`,
+ * match ONE of five narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
+ * hsla()` over numeric arguments only, a bare number, a px length (`4px`,
+ * the server's fifth grammar, ported at PLATE2-UI-PIX so both halves of the
+ * plugin-theme contract accept the built-in `--scrim-blur` value shape), or
+ * `transparent` / `currentColor`. Everything else — `url(…)` in any spelling, `expression()`,
  * `var()`, `attr()`, `image-set()`, `!important`, a `;` or `}`, an embedded
  * newline — is refused by simply having no production in the grammar. That is
  * the point of a grammar over a blocklist: the spellings nobody enumerated are

@@ -179,7 +179,10 @@ describe('isSafeThemeTokenValue — a grammar, not a blocklist', () => {
     'u/**/rl(x)', 'rgb(1,2,3) url(x)', '#gggggg', '#ff', '#fffff',
     'red', 'blue', 'inherit', 'initial', 'unset', 'none',
     '', '   ', 'rgb(1,2)', 'rgb(1,2,3,4,5)', 'rgb(a,b,c)',
-    'calc(1px + 2px)', 'linear-gradient(red, blue)', '10px', '1em',
+    // '10px' moved to the accept side with the fifth (px) grammar below —
+    // PLATE2-UI-PIX mirrors the server, which accepts it (its own '4px' rows
+    // in ThemeTokenValidatorTest::realTokenValues).
+    'calc(1px + 2px)', 'linear-gradient(red, blue)', '1em',
   ])('rejects %j', (value) => {
     expect(isSafeThemeTokenValue(value)).toBe(false);
   });
@@ -204,6 +207,54 @@ describe('isSafeThemeTokenValue — a grammar, not a blocklist', () => {
     expect(isSafeThemeTokenValue('#fff')).toBe(true);
     expect(isSafeThemeTokenValue('#fff}body{background:url(//evil)')).toBe(false);
     expect(isSafeThemeTokenValue('}body{background:url(//evil)}#fff')).toBe(false);
+  });
+});
+
+/**
+ * SERVER PARITY — the fifth grammar (PLATE2-UI-PIX, from phlix-server
+ * PLATE2-SERVER r1 Info-2).
+ *
+ * `Phlix\Theming\ThemeTokenValidator::PX_PATTERN`
+ * (phlix-server src/Theming/ThemeTokenValidator.php:125, wired as the fifth
+ * alternative of isSafeValue() at :270) accepts a signed px scalar —
+ * `/^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?i:px)\z/`. Until this commit the
+ * client grammar had no px production, so a plugin theme shipping
+ * `--scrim-blur: 4px` — a value shape the SERVER validated and the built-in
+ * themes actually use (tokens v0.2.4 keeps `--scrim-blur` a px scalar in all
+ * three `[data-theme=…]` blocks) — was silently dropped by
+ * sanitizeThemeTokens()/applyThemeTokens() on the setProperty path. Both
+ * halves of the plugin-theme contract must accept the SAME language: the
+ * accept set below is the server's pinned px rows (its realTokenValues
+ * dataset) plus the `[+-]?` sign arms its grammar carries, and the reject set
+ * is the server's pinned px negatives (its injectionPayloads dataset) verbatim.
+ * A widening in either direction is a divergence this block must catch.
+ */
+describe('isSafeThemeTokenValue — the px grammar mirrors the server fifth grammar', () => {
+  it.each([
+    // The server's four pinned px rows, byte-for-byte from realTokenValues.
+    '4px', '4PX', '.5px', '0px',
+    // Spellings the SAME grammar admits (its `[+-]?` prefix and general
+    // number body; the server regex accepts each — parity, not invention):
+    '10px', '0.5px', '4.25px', '+4px', '-4px', '  4px  ',
+  ])('accepts %j', (value) => {
+    expect(isSafeThemeTokenValue(value)).toBe(true);
+  });
+
+  it.each([
+    // The unit is px ONLY — every row below is a server-pinned negative
+    // (injectionPayloads 'rem length' … 'calc() composition'): every other
+    // length unit and every near-miss spelling stays out of production.
+    '4rem', '4em', '4%', '4 px', '4pxpx', 'px4', '4xp', 'calc(4px + 2px)',
+  ])('rejects %j', (value) => {
+    expect(isSafeThemeTokenValue(value)).toBe(false);
+  });
+
+  it('keeps a --scrim-blur px value through sanitizeThemeTokens (the finding shape)', () => {
+    // PLATE2-SERVER r1 Info-2, end to end: the scrim PAIR survives together —
+    // the rgba colour and the px scalar — exactly as the server validator
+    // keeps both.
+    expect(sanitizeThemeTokens({ '--scrim': 'rgba(0, 0, 0, 0.60)', '--scrim-blur': '4px' }))
+      .toEqual({ '--scrim': 'rgba(0, 0, 0, 0.60)', '--scrim-blur': '4px' });
   });
 });
 

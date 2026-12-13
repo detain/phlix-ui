@@ -169,6 +169,21 @@ const HEX_PATTERN = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-
 /** A bare number: `0`, `1`, `0.05`, `.5`, `-0.2` (used by `--grain-opacity`). */
 const NUMBER_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 
+/**
+ * A px scalar: `4px`, `0px`, `.5px`, signed forms, unit in any case. Mirrors
+ * `ThemeTokenValidator::PX_PATTERN` (phlix-server
+ * src/Theming/ThemeTokenValidator.php:125, fifth alternative of isSafeValue()
+ * at :270) character-class for character-class — the scoped `(?i:px)` of the
+ * server regex is `[Pp][Xx]` here, the number body is identical, and JS's `$`
+ * (no `m` flag) is the `\z` this module already relies on above. Forced open
+ * server-side at tokens v0.2.4, which keeps `--scrim-blur` a px scalar in the
+ * built-in blocks; a plugin theme carrying the same shape must survive the
+ * client grammar exactly as it survives the server's (PLATE2-UI-PIX — the
+ * two halves of the contract accept one language, not two). The unit is px
+ * ONLY: `rem` / `em` / `%` / `calc()` stay out of the grammar on BOTH sides.
+ */
+const PX_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)[Pp][Xx]$/;
+
 /** One numeric argument of a colour function, optionally `%`- or `deg`-suffixed. */
 const ARGUMENT = '[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:%|deg)?';
 
@@ -185,9 +200,11 @@ const KEYWORDS = ['transparent', 'currentcolor'];
  * Whether a token VALUE is safe to hand to `setProperty`.
  *
  * A port of `Phlix\Theming\ThemeTokenValidator::isSafeValue()`: the value must
- * match ONE of four narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
- * hsla()` over numeric arguments only, a bare number, or `transparent` /
- * `currentColor`. Everything else — `url(…)` in any spelling, `expression()`,
+ * match ONE of five narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
+ * hsla()` over numeric arguments only, a bare number, a px length (`4px`,
+ * the server's fifth grammar, ported at PLATE2-UI-PIX so both halves of the
+ * plugin-theme contract accept the built-in `--scrim-blur` value shape), or
+ * `transparent` / `currentColor`. Everything else — `url(…)` in any spelling, `expression()`,
  * `var()`, `attr()`, `image-set()`, `!important`, a `;` or `}`, an embedded
  * newline — is refused by simply having no production in the grammar. That is
  * the point of a grammar over a blocklist: the spellings nobody enumerated are
@@ -206,7 +223,12 @@ export function isSafeThemeTokenValue(value: string): boolean {
   if (trimmed === '' || trimmed.length > MAX_VALUE_LENGTH) return false;
   if (KEYWORDS.includes(trimmed.toLowerCase())) return true;
 
-  return HEX_PATTERN.test(trimmed) || FUNCTION_PATTERN.test(trimmed) || NUMBER_PATTERN.test(trimmed);
+  return (
+    HEX_PATTERN.test(trimmed) ||
+    FUNCTION_PATTERN.test(trimmed) ||
+    NUMBER_PATTERN.test(trimmed) ||
+    PX_PATTERN.test(trimmed)
+  );
 }
 
 /**

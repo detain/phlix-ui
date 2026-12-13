@@ -97,7 +97,8 @@ const CAPTION_EDGE_VALUES: readonly string[] = ['none', 'drop-shadow', 'outline'
  * BOTH read and apply). Each field now passes its own gate: the three enum
  * fields by closed-vocabulary membership, the color by the token value
  * grammar (`isSafeThemeTokenValue` — hex / rgb()/hsl() numeric functions /
- * bare number / transparent|currentColor, full-anchored, so `url(…)`,
+ * bare number / px length / transparent|currentColor, full-anchored, so
+ * `url(…)`,
  * embedded `;`/`}`, newlines and the spellings nobody enumerated all
  * refuse). A field that fails falls back to ITS default arm — valid
  * siblings survive byte-stable (per-field, never whole-object discard) —

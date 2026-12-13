@@ -1,5 +1,28 @@
 ## [Unreleased]
 
+### Fixed (theme-token px grammar parity — PLATE2-UI-PIX, 2026-12-13)
+
+- **Fixed** (`composables/themeTokens`, behavior): `isSafeThemeTokenValue` gained a FIFTH grammar — a signed
+  px scalar (`4px`, `.5px`, `+4px`/`-4px`, unit in any case) — mirroring
+  `Phlix\Theming\ThemeTokenValidator::PX_PATTERN` (phlix-server `src/Theming/ThemeTokenValidator.php:125`,
+  the fifth alternative of `isSafeValue()` at `:270`). A plugin theme shipping `--scrim-blur: 4px` — the
+  value shape tokens v0.2.4 forced open for the built-in blocks, which the server validator accepts — was
+  previously DROPPED client-side by `sanitizeThemeTokens`/`applyThemeTokens`, so the `setProperty` path
+  silently skipped it: the split-brain grammars pinned as the PLATE2-SERVER r1 Info (ui px-grammar row).
+  Parity is now asserted in BOTH directions: the new describe block transcribes the server's pinned px
+  positives (`realTokenValues` rows + its grammar's own `[+-]?` sign arms) and its pinned px negatives
+  (`4rem`/`4em`/`4%`/`4 px`/`4pxpx`/`px4`/`4xp`/`calc(4px + 2px)` all still refused — the unit is px ONLY
+  on both sides). Built-ins ride `data-theme` CSS and are structurally unaffected; the store/caption
+  consumers share the single predicate (no second grammar copy exists — verified by grep census).
+  `dist/` regenerated IN THIS COMMIT (this is a behavior change, so the dist moves, disclosed): determinism
+  x2 byte-identical (aggregate md5 `4caf6ba5431ed65af11f0ccacd88d17d` over 1151 files), churn 144
+  content-hash chunk renames (js + maps) + 7 modified (four entry bundles, the two `player` maps,
+  `themeTokens.d.ts` docblock mirror). Serial battery 379 files / 8,977 passing | 9 skipped versus
+  379 / 8,959 | 9 at `ad76a8b51` (+18 named: 19 new parity arms, `10px` moved from the reject law to the
+  accept law; zero pre-existing assertions weakened; the red-first run convicted exactly the 11 px-accept
+  arms on the absent grammar). eslint + `vue-tsc --noEmit` clean, `dist:check` green at commit. No version
+  bump / tag here — the next release cut folds this entry.
+
 ## 1.1.0 - 2026-12-12
 
 ### Release
