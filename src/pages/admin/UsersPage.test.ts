@@ -1255,6 +1255,35 @@ describe('Admin UsersPage — status badges + approval queue (S1)', () => {
     w.unmount();
   });
 
+  it('feeds the approval queue from the status fetch, not the window page', async () => {
+    // S-ui-admin-28 r1 Info-1: the request pins above prove WHICH calls fire but not which
+    // response FEEDS the queue — every fixture so far keeps the pending user inside the
+    // first 50-row window, so slicing the queue off the window client-side (the
+    // pre-consumption behavior, reviewer mutation M-B2) would survive this suite. Park the
+    // pending user at index 51: page 1's window cannot contain them, so a rendered queue row
+    // now proves the queue reads the `?status=pending` leg alone.
+    const fillers = Array.from({ length: 51 }, (_, i) => ({
+      id: 100 + i,
+      username: `member${i}`,
+      email: `member${i}@example.com`,
+      is_admin: 0 as const,
+      status: 'active' as const,
+      created_at: '2026-05-27T00:00:00Z',
+      updated_at: '2026-05-27T00:00:00Z',
+    }));
+    const { client, get } = makeClient({ users: [...fillers, userPending] });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?limit=50&offset=0');
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/users?status=pending');
+    const queue = w.find('.admin-users__pending');
+    expect(queue.exists()).toBe(true);
+    expect(queue.text()).toContain('carol');
+    // The window table legitimately omits her (page 1 of 52 users) — the queue does not.
+    expect(w.find('table[aria-label="Users"]').text()).not.toContain('carol');
+    w.unmount();
+  });
+
   it('hides the pending queue when there are none', async () => {
     const { client } = makeClient({ users: [userA, userB] });
     const w = mountPage(client);

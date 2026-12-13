@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+### Fixed (path-stable component-file guard — S-ui-admin-28 r1 Info, 2026-12-12)
+
+- **Fixed** (`pages/SyncPlayPage.test.ts`, test-only): the S160 twin-page guard asserted the
+  member page's `__file` with `not.toContain('admin')` — a substring test over an ABSOLUTE
+  path, so it false-reddens in any checkout whose prefix contains `admin` (the r1 reviewer
+  measured 43/44 vs 44/44 green on path alone). Replaced with the path-SHAPE pin
+  `not.toMatch(/pages[/\\]admin[/\\]/)`: still convicts the `pages/admin/` component riding
+  in the member bundle, immune to checkout location. (S-ui-admin-28 r1 Info-2.)
+
+### Tests (pending-queue data-source pin — S-ui-admin-28 r1 Info, 2026-12-12)
+
+- **Tests** (`pages/admin/UsersPage.test.ts`, test-only): the S-ui-admin-28 queue assertions
+  pinned WHICH requests fire but not which response FEEDS the queue — every fixture kept the
+  pending user inside the first 50-row window, so slicing the queue off the window client-side
+  (the pre-consumption theater, reviewer mutation M-B2) survived the suite. Added a 52-user
+  fixture with the pending user at index 51 (outside page 1's window): the queue section must
+  render them while the main table must not — the queue now provably reads the
+  `?status=pending` leg alone. (S-ui-admin-28 r1 Info-1.)
+
 ### Added (server-window user pagination — S-ui-admin-28, 2026-12-11)
 
 - **Added** (`api/admin/users`, `pages/admin/UsersPage`): the admin users table now

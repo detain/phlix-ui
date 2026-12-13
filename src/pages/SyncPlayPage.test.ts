@@ -207,7 +207,9 @@ describe('SyncPlayPage — identity of the component under test (S160)', () => {
     // assertions above are discriminating rather than trivially true.
     expect(AdminSyncPlayPage.__file ?? '').toContain('pages/admin/SyncPlayPage.vue');
     expect((SyncPlayPage as { __file?: string }).__file ?? '').toContain('pages/SyncPlayPage.vue');
-    expect((SyncPlayPage as { __file?: string }).__file ?? '').not.toContain('admin');
+    // Path-SHAPE pin (S-ui-admin-28 r1 Info-2): a bare `not.toContain('admin')` over the
+    // ABSOLUTE `__file` false-reddens in any checkout whose prefix contains `admin`.
+    expect((SyncPlayPage as { __file?: string }).__file ?? '').not.toMatch(/pages[/\\]admin[/\\]/);
   });
 });
 
