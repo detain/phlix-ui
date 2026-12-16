@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Maintenance (committed dist republished for the refreshed toolchain — dep-wave uidist, 2026-12-16)
+
+- **Maintenance** (`dist/`, bytes only): the lock-only `updated libs` commit (`102de75dd`) moved the build
+  toolchain (vite 8.4.4 / vue 3.5.47 / typescript 6.0.3 / vue-tsc 3.4.2) without republishing `dist/`, so the
+  S176 freshness gate reddened ui CI at tip (build leaves the whole committed bundle behind: **798 new / 798
+  deleted / 17 modified**, 9 of the modified being `.d.ts` — a full content-hash rotation, zero source
+  changes). Republished from a clean `npm ci` tree (node v24.22.3, npm 11.19.1; CI pins node 24): build x2
+  byte-identical (aggregate md5 `3843282d201df880c4605dc729062a93` over 1151 files, same recipe as the px-era
+  row's `4caf6ba5431ed65af11f0ccacd88d17d`), `dist:check` green at commit. Battery UNCHANGED: serial
+  379 files / 8,977 passing | 9 skipped, exact versus the pre-republish measurement at `102de75dd`;
+  eslint + `vue-tsc --noEmit` clean. Consumer note: the published `v1.1.0` tag tarball is immutable (untouched),
+  and every consumer pins a TAG, so nothing re-resolves to these bytes automatically — but any md5-pin of the
+  entry bundles sees identity move: `phlix-ui.js` `4504af77…` (px-era committed) → `c66fab1a…`, `player.js`
+  `c1c30ab8…` → `5baf6212…` (v1.1.0 tag era: `f0c290a8…` / `12ecab9a…`). No version bump / tag here — the next
+  release cut folds this entry and ships these bytes.
+
 ### Fixed (theme-token px grammar parity — PLATE2-UI-PIX, 2026-12-13)
 
 - **Fixed** (`composables/themeTokens`, behavior): `isSafeThemeTokenValue` gained a FIFTH grammar — a signed

@@ -16,9 +16,9 @@ declare const __VLS_template: () => {
 };
 type __VLS_Slots = ReturnType<typeof __VLS_template>['__VLS_Slots'];
 declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<__VLS_Props> & Readonly<{}>, {
-    type: "button" | "submit" | "reset";
     size: "sm" | "md" | "lg";
     variant: "solid" | "ghost" | "outline" | "subtle" | "danger";
+    type: "button" | "submit" | "reset";
     loading: boolean;
     disabled: boolean;
     block: boolean;

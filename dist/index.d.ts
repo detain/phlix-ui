@@ -37,9 +37,9 @@ export { default as MediaGrid } from './components/MediaGrid.vue';
 export { default as MediaRow } from './components/MediaRow.vue';
 export { default as MediaHomeRow } from './components/HomeRow.vue';
 export declare const MediaDetail: import("vue").DefineComponent<{
-    item: import("./index.ts").MediaItem;
+    item: import(".").MediaItem;
     resumeSeconds?: number | null;
-    similar?: import("./index.ts").MediaItem[];
+    similar?: import(".").MediaItem[];
     similarLoading?: boolean;
     showBack?: boolean;
     canMatch?: boolean;
@@ -61,9 +61,9 @@ export declare const MediaDetail: import("vue").DefineComponent<{
     genre: (name: string) => any;
     company: (name: string) => any;
 }, string, import("vue").PublicProps, Readonly<{
-    item: import("./index.ts").MediaItem;
+    item: import(".").MediaItem;
     resumeSeconds?: number | null;
-    similar?: import("./index.ts").MediaItem[];
+    similar?: import(".").MediaItem[];
     similarLoading?: boolean;
     showBack?: boolean;
     canMatch?: boolean;
@@ -94,13 +94,13 @@ export declare const MediaDetail: import("vue").DefineComponent<{
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const MetadataMatchModal: import("vue").DefineComponent<{
     modelValue: boolean;
-    item: import("./index.ts").MediaItem | null;
+    item: import(".").MediaItem | null;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
     "update:modelValue": (v: boolean) => any;
     applied: (item: import("./types/media-item").MediaDetail) => any;
 }, string, import("vue").PublicProps, Readonly<{
     modelValue: boolean;
-    item: import("./index.ts").MediaItem | null;
+    item: import(".").MediaItem | null;
 }> & Readonly<{
     "onUpdate:modelValue"?: ((v: boolean) => any) | undefined;
     onApplied?: ((item: import("./types/media-item").MediaDetail) => any) | undefined;
@@ -190,58 +190,58 @@ export { default as LoginForm } from './components/LoginForm.vue';
 export { default as SignupForm } from './components/SignupForm.vue';
 export { default as ProfileImageSettings } from './components/ProfileImageSettings.vue';
 export declare const LibraryScanPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const MyServersPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const ServerDetailPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
     id: string;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
     id: string;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const FederationPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const FederationSharesPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const ManageSharesPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const SharedWithMePage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const RequestsPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const InviteLinksPage: import("vue").DefineComponent<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const AcceptInvitePage: import("vue").DefineComponent<{
     token: string;
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{
     token: string;
-    client?: import("./index.ts").ApiClient;
+    client?: import(".").ApiClient;
 }> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 export declare const SearchPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
 export declare const SecuritySettingsPage: import("vue").DefineComponent<{}, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<{}> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;

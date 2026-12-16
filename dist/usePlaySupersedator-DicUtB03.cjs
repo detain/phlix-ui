@@ -1,0 +1,2 @@
+let e=require("vue");function t(){let t=null;return(0,e.getCurrentScope)()&&(0,e.onScopeDispose)(()=>{t?.abort()}),{begin:function(){t?.abort();let e=typeof AbortController<`u`?new AbortController:null;return t=e,{signal:e?.signal,stale:()=>e!==t}}}}Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return t}});
+//# sourceMappingURL=usePlaySupersedator-DicUtB03.cjs.map
