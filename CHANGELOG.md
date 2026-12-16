@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+## 1.1.1 - 2026-12-16
+
+### Release
+
+Release cut over the three commits since the `v1.1.0` tag: the theme-token px-grammar parity fix
+(PLATE2-UI-PIX `89dbc3e8` — client-side `isSafeThemeTokenValue` gained the signed-px fifth grammar,
+mirroring `Phlix\Theming\ThemeTokenValidator`), the lock-only `updated libs` toolchain carrier
+(`102de75dd`: vite 8.4.4 / vue 3.5.47 / typescript 6.0.3 / vue-tsc 3.4.2), and the committed-dist
+republish that carrier forced (dep-wave uidist `0d1ee14e`, S176 freshness cure). The version
+advances 1.1.0 -> 1.1.1: PATCH per the README release policy — fixes and bytes-only maintenance,
+zero feature content. No `@phlix` pins move with the cut. All pending lane sections fold in
+verbatim — bodies untouched, lane banners demoted into the group headings (house TW-ui law).
+Version bumps in `package.json`/`package-lock.json` (the two own version echoes only), the three
+README stamps rotate. `dist/` rebuilt IN THIS COMMIT with the 1.1.1 stamp — determinism x2
+byte-identical (aggregate md5 `4a92449b0acaa775a2da44b9275d955a` over 1151 files from the canonical
+`find dist -type f | sort | xargs md5sum | md5sum`), exactly the four stamp-bearing entry bundles
+churned, raw sizes unchanged (equal-length stamp). Entry identity for consumer pin-verification:
+`phlix-ui.js` `c66fab1a…` -> `28f5316e…`, `player.js` `5baf6212…` -> `68b068c5…`. Serial vitest
+battery 379 files / 8,977 passing | 9 skipped (EXACT versus the pre-cut tip `0d1ee14e7`); eslint +
+`vue-tsc --noEmit` clean; `dist:check` green at commit.
+
 ### Maintenance (committed dist republished for the refreshed toolchain — dep-wave uidist, 2026-12-16)
 
 - **Maintenance** (`dist/`, bytes only): the lock-only `updated libs` commit (`102de75dd`) moved the build

@@ -13079,7 +13079,7 @@ var fS = { class: "player__stage" }, pS = ["src", "poster"], mS = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-0973e3a4"]]), rw = "1.1.0", iw = ["aria-label"], aw = ["src", "poster"], ow = { class: "mini__body" }, sw = { class: "mini__title" }, cw = { class: "mini__controls" }, lw = ["aria-label"], uw = ["aria-label", "aria-pressed"], dw = ["aria-label"], fw = ["aria-label"], pw = {
+}), [["__scopeId", "data-v-0973e3a4"]]), rw = "1.1.1", iw = ["aria-label"], aw = ["src", "poster"], ow = { class: "mini__body" }, sw = { class: "mini__title" }, cw = { class: "mini__controls" }, lw = ["aria-label"], uw = ["aria-label", "aria-pressed"], dw = ["aria-label"], fw = ["aria-label"], pw = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, mw = /*#__PURE__*/ X(/* @__PURE__ */ d({

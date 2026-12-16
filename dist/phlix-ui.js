@@ -1624,7 +1624,7 @@ var cv = ["src", "alt"], lv = { class: "brand-wordmark" }, uv = {
 			_: 1
 		}, 8, ["title", "description"])]));
 	}
-}), [["__scopeId", "data-v-c6233715"]]), hv = "1.1.0", gv = null, _v = [
+}), [["__scopeId", "data-v-c6233715"]]), hv = "1.1.1", gv = null, _v = [
 	"login",
 	"signup",
 	"connect"
