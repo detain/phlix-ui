@@ -76,7 +76,9 @@ describe(`S459 ${S459_CI_SHARD_TOKEN} — ui-ci shard matrix wiring`, () => {
         // v4 -> v7: the ubuntu-26.04 CI pin pass retired Node-20-generation action
         // pins (actions/runner-images#14747 era). The pin's JOB is unchanged: every
         // shard leg must still upload a blob-report artifact named coverage-blob-*.
-        expect(testBlock).toContain('actions/upload-artifact@v7');
+        // [dep-wave 2026-12-16] the @v7 float became SHA canon: the string below is
+        // the exact commit v7 decoded to (v7.0.2); the guarded job is still unchanged.
+        expect(testBlock).toContain('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9');
         expect(testBlock).toContain('name: coverage-blob-${{ matrix.shard }}');
     });
 
