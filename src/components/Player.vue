@@ -1137,9 +1137,18 @@ const preferredSubtitleLangs = computed<string[]>(() => {
 });
 
 /** A downloaded subtitle was attached — render it, and auto-select it when the
- *  user has no active caption yet (so the reason they searched is honored). */
+ *  user has no active caption yet (so the reason they searched is honored).
+ *
+ *  ui-player-034: de-dupe on the URL PATH (query stripped), the SAME shape as
+ *  `stableKey()` in `serverSubtitleTracks` above — not the full URL. The server
+ *  mints a fresh `exp`/`sig` on every download, so re-adding the same sidecar
+ *  used to slip past a raw-URL comparison and push a second entry into
+ *  `downloadedSubtitleTracks`. The merge leg's `seen` set keys off the BASE
+ *  tracks only, so both downloads survive into `extra` and the menu lists two
+ *  identical captions. */
 function onSubtitleAdded(track: SubtitleTrack): void {
-  if (!downloadedSubtitleTracks.value.some((s) => s.url === track.url)) {
+  const key = track.url.split('?')[0];
+  if (!downloadedSubtitleTracks.value.some((s) => s.url.split('?')[0] === key)) {
     downloadedSubtitleTracks.value = [...downloadedSubtitleTracks.value, track];
   }
 }

@@ -1647,6 +1647,47 @@ describe('Player — direct-play playback-info tracks (audio menu + signed subti
     expect(tracks[0].attributes('src')).toBe('http://x/media/m1/subtitles/5.vtt?exp=2&sig=bbb'); // the base (refresh) copy wins
   });
 
+  it('de-dupes a RE-ADDED download by URL path, not the full signed url (ui-player-034)', async () => {
+    // The merge leg above keys on the URL path — but `onSubtitleAdded` compared
+    // the FULL url, so re-adding the same sidecar with a fresh `exp`/`sig` (the
+    // server re-signs on every download) pushed a second entry into
+    // `downloadedSubtitleTracks`. The merge's `seen` set is keyed off the BASE
+    // tracks only, so both survive into `extra` and list two identical captions.
+    const { w } = mountPlayer({ streamUrl: 'http://x/movie.mp4', playbackSubtitleTracks: [] });
+    const search = w.findComponent(SubtitleSearch);
+    search.vm.$emit('added', {
+      index: 5,
+      language: 'fre',
+      label: 'French',
+      default: false,
+      url: 'http://x/media/m1/subtitles/5.vtt?exp=1&sig=aaa',
+    });
+    await nextTick();
+    expect(w.findAll('video track')).toHaveLength(1); // just the first download
+    // Re-adding the SAME sidecar, freshly signed, must not list a second entry.
+    search.vm.$emit('added', {
+      index: 5,
+      language: 'fre',
+      label: 'French',
+      default: false,
+      url: 'http://x/media/m1/subtitles/5.vtt?exp=2&sig=bbb',
+    });
+    await nextTick();
+    const tracks = w.findAll('video track');
+    expect(tracks).toHaveLength(1); // de-duped on the stable path — NOT two urls
+    expect(tracks[0].attributes('src')).toBe('http://x/media/m1/subtitles/5.vtt?exp=1&sig=aaa'); // the first copy wins
+    // CONTROL: a genuinely DIFFERENT path still adds.
+    search.vm.$emit('added', {
+      index: 6,
+      language: 'spa',
+      label: 'Spanish',
+      default: false,
+      url: 'http://x/media/m1/subtitles/6.vtt?exp=1&sig=ccc',
+    });
+    await nextTick();
+    expect(w.findAll('video track')).toHaveLength(2);
+  });
+
   it('does NOT render playback-info subtitles on the transcode path (the job sidecars own it)', () => {
     const { w } = mountPlayer({
       streamUrl: 'http://x/Dune.mkv', // transcode path
