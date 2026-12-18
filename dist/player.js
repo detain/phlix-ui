@@ -12326,7 +12326,8 @@ var fS = { class: "player__stage" }, pS = ["src", "poster"], mS = [
 			return t(_.defaultSubtitleLang), t(_.defaultAudioLang), typeof navigator < "u" && t(navigator.language), t("en"), e;
 		});
 		function Sr(e) {
-			br.value.some((t) => t.url === e.url) || (br.value = [...br.value, e]);
+			let t = e.url.split("?")[0];
+			br.value.some((e) => e.url.split("?")[0] === t) || (br.value = [...br.value, e]);
 		}
 		let Cr = !1, wr = !1;
 		function Tr() {
@@ -13084,7 +13085,7 @@ var fS = { class: "player__stage" }, pS = ["src", "poster"], mS = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-0973e3a4"]]), rw = "1.1.1", iw = ["aria-label"], aw = ["src", "poster"], ow = { class: "mini__body" }, sw = { class: "mini__title" }, cw = { class: "mini__controls" }, lw = ["aria-label"], uw = ["aria-label", "aria-pressed"], dw = ["aria-label"], fw = ["aria-label"], pw = {
+}), [["__scopeId", "data-v-9705f1ce"]]), rw = "1.1.1", iw = ["aria-label"], aw = ["src", "poster"], ow = { class: "mini__body" }, sw = { class: "mini__title" }, cw = { class: "mini__controls" }, lw = ["aria-label"], uw = ["aria-label", "aria-pressed"], dw = ["aria-label"], fw = ["aria-label"], pw = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, mw = /*#__PURE__*/ X(/* @__PURE__ */ d({

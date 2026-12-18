@@ -2752,7 +2752,8 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			return t(C.defaultSubtitleLang), t(C.defaultAudioLang), typeof navigator < "u" && t(navigator.language), t("en"), e;
 		});
 		function rs(e) {
-			ts.value.some((t) => t.url === e.url) || (ts.value = [...ts.value, e]);
+			let t = e.url.split("?")[0];
+			ts.value.some((e) => e.url.split("?")[0] === t) || (ts.value = [...ts.value, e]);
 		}
 		let is = !1, as = !1;
 		function os() {
@@ -3510,7 +3511,7 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-0973e3a4"]]), p0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-9705f1ce"]]), p0 = "blur(3px) saturate(1.35)";
 async function m0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3832,4 +3833,4 @@ var h0 = { class: "player-page__stage" }, g0 = ["aria-label"], _0 = { class: "pl
 }), [["__scopeId", "data-v-19aaaa66"]]);
 export { ev as default };
 
-//# sourceMappingURL=PlayerPage-QqH2G6xA.js.map
+//# sourceMappingURL=PlayerPage-CS3thnMT.js.map

@@ -73,9 +73,9 @@ export declare function resolveSubtitleUrl(base: string, url: string): string;
 /**
  * Resolve every track's `url` in a list, returning a NEW list of new objects so
  * the caller's source array (a prop, or the on-demand download buffer) is never
- * mutated — those arrays are compared by identity elsewhere in `Player.vue`
- * (`onSubtitleAdded` de-dupes on the RAW url) and must stay as the server sent
- * them.
+ * mutated — `onSubtitleAdded` de-dupes on the url's PATH (query stripped, the
+ * same key as the merge leg's `stableKey`) but keeps the RAW entries as the
+ * server sent them, so resolution still happens once, at merge time.
  *
  * Returns the input array itself when nothing needed prefixing, so an unchanged
  * list does not invalidate the `computed` that wraps it.
