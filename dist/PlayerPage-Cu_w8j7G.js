@@ -3826,7 +3826,7 @@ var h0 = { class: "player-page__stage" }, g0 = ["aria-label"], _0 = { class: "pl
 			}, 8, ["modelValue", "title"])
 		], 2));
 	}
-}), [["__scopeId", "data-v-2a6448cc"]]);
+}), [["__scopeId", "data-v-19aaaa66"]]);
 export { ev as default };
 
-//# sourceMappingURL=PlayerPage-CruPMnW3.js.map
+//# sourceMappingURL=PlayerPage-Cu_w8j7G.js.map

@@ -1693,7 +1693,7 @@ function py(e) {
 			path: `${t}${ay}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-CruPMnW3.js")
+			component: () => import("./PlayerPage-Cu_w8j7G.js")
 		},
 		{
 			path: `${t}/login`,
