@@ -1359,6 +1359,43 @@ describe('useHlsTranscode', () => {
       expect(h.controller.hasAudio.value).toBe(false);
     });
   });
+
+  // ── ui-player-068 — start() resets audio-track state alongside levels/subtitles ──
+  describe('start() clears audio-track state (ui-player-068)', () => {
+    it('a failed re-attach leaves the audio menu empty — start() resets audio state up front', async () => {
+      const h = harness({
+        start: { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'completed' },
+        hasAudioValue: true,
+      });
+      // Run 1: the happy path, then seed the master's rendition group — the
+      // menu LEGITIMATELY shows these tracks while this run's stream plays.
+      await h.controller.start(fakeVideo(), 'm');
+      h.hls.audioTracks = [
+        { index: 0, name: 'English', lang: 'en', default: true, autoselect: true },
+        { index: 1, name: 'Japanese', lang: 'ja', default: false, autoselect: false },
+      ];
+      h.hls.currentAudioTrack = 0;
+      h.hls.fireReady(); // MANIFEST_PARSED re-reads the live group
+      expect(h.controller.audioTracks.value).toHaveLength(2);
+      expect(h.controller.currentAudioTrack.value).toBe(0);
+      expect(h.controller.hasAudio.value).toBe(true);
+
+      // Run 2 (the re-attach): attach FAILS. start()'s cleanup() has already
+      // destroyed the handle and nulled it, so syncAudioTrackState and
+      // syncAudioPresence early-return for the rest of the flow — whatever
+      // start() does not clear UP FRONT is exactly what the menu keeps showing
+      // over a dead stream (levels/subtitles were reset up front; the audio
+      // refs must join them).
+      h.attach.mockRejectedValueOnce(new Error('attach failed'));
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('error');
+
+      // State snapshot: the audio menu is EMPTY, not stale.
+      expect(h.controller.audioTracks.value).toEqual([]);
+      expect(h.controller.currentAudioTrack.value).toBe(-1);
+      expect(h.controller.hasAudio.value).toBe(false);
+    });
+  });
 });
 
 // ── audit #6 regressions ──────────────────────────────────────────────────────

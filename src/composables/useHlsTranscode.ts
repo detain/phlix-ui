@@ -364,6 +364,11 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     progress.value = 0;
     subtitleTracks.value = [];
     resetLevelState();
+    // ui-player-068: cleanup() above nulled the handle, so the sync helpers
+    // early-return until the next attach seeds them — anything start() does
+    // not clear here survives a failed re-attach as stale menu state. The
+    // audio refs join levels/subtitles in the up-front reset.
+    resetAudioTrackState();
 
     try {
       const client = makeClient();
