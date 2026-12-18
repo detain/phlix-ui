@@ -252,30 +252,33 @@ var ua = "_master.m3u8";
 function da(e) {
 	let t = y("idle"), n = y(0), r = y([]), i = y([]), a = y(-1), o = y(!0), s = y(null), c = y(null), l = y([]), u = y(-1), d = y(!1), f = y(null), p = y(null);
 	function m(e) {
-		if (!A) return;
-		i.value = A.levels, a.value = A.getCurrentLevel(), o.value = A.autoLevelEnabled;
-		let t = e ?? A.getCurrentLevel(), n = t >= 0 ? i.value.find((e) => e.index === t) : void 0;
+		if (!j) return;
+		i.value = j.levels, a.value = j.getCurrentLevel(), o.value = j.autoLevelEnabled;
+		let t = e ?? j.getCurrentLevel(), n = t >= 0 ? i.value.find((e) => e.index === t) : void 0;
 		s.value = n ? n.height : null;
 	}
 	function h() {
 		i.value = [], a.value = -1, o.value = !0, s.value = null, c.value = null;
 	}
 	function g(e) {
-		A && (l.value = A.audioTracks, u.value = e ?? A.getCurrentAudioTrack());
+		j && (l.value = j.audioTracks, u.value = e ?? j.getCurrentAudioTrack());
 	}
 	function _() {
-		A && (d.value = A.hasAudio());
+		j && (d.value = j.hasAudio());
 	}
-	function v(t) {
+	function v() {
+		l.value = [], u.value = -1, d.value = !1;
+	}
+	function b(t) {
 		if (!t || t.length === 0) return;
 		let n = e.apiBase(), r = t.map((e) => ({
 			...e,
 			...e.url ? { url: la(n, e.url) } : {},
 			...e.playlistUrl ? { playlistUrl: la(n, e.playlistUrl) } : {}
 		}));
-		F = r, c.value = r;
+		L = r, c.value = r;
 	}
-	function b(t) {
+	function x(t) {
 		if (t.length === 0) return;
 		let n = e.apiBase();
 		r.value = t.map((e) => ({
@@ -283,21 +286,15 @@ function da(e) {
 			url: la(n, e.url)
 		}));
 	}
-	let x = e.attach ?? oe, S = e.pollIntervalMs ?? 1e3, C = e.maxWaitMs ?? 12e4, w = e.sleep ?? ((e) => new Promise((t) => setTimeout(t, e))), T = Math.max(1, Math.ceil(C / Math.max(1, S))), E = Math.max(1, e.maxConsecutivePollFailures ?? 3), D = Math.max(1, e.pollRetryBackoffMs ?? 500), O = e.getToken ?? fa, k = e.probeRungPlaylist ?? ((e) => ma(e, O)), A = null, j = null, M = null, N = null, P = !1, F = [], L = 0, R = null, z = 0;
-	function B() {
+	let S = e.attach ?? oe, C = e.pollIntervalMs ?? 1e3, w = e.maxWaitMs ?? 12e4, T = e.sleep ?? ((e) => new Promise((t) => setTimeout(t, e))), E = Math.max(1, Math.ceil(w / Math.max(1, C))), D = Math.max(1, e.maxConsecutivePollFailures ?? 3), O = Math.max(1, e.pollRetryBackoffMs ?? 500), k = e.getToken ?? fa, A = e.probeRungPlaylist ?? ((e) => ma(e, k)), j = null, M = null, N = null, P = null, F = !1, L = [], R = 0, z = null, B = 0;
+	function V() {
 		return e.client ?? new I({
 			baseUrl: e.apiBase(),
 			timeoutMs: 6e4
 		});
 	}
-	function V() {
-		if (P = !0, L++, R &&= (R.abort(), null), j) {
-			try {
-				j();
-			} catch {}
-			j = null;
-		}
-		if (M) {
+	function H() {
+		if (F = !0, R++, z &&= (z.abort(), null), M) {
 			try {
 				M();
 			} catch {}
@@ -309,13 +306,19 @@ function da(e) {
 			} catch {}
 			N = null;
 		}
-		if (A) {
+		if (P) {
 			try {
-				A.destroy();
+				P();
 			} catch {}
-			A = null;
+			P = null;
 		}
-		F = [], f.value = null, p.value = null;
+		if (j) {
+			try {
+				j.destroy();
+			} catch {}
+			j = null;
+		}
+		L = [], f.value = null, p.value = null;
 	}
 	return {
 		state: t,
@@ -330,67 +333,67 @@ function da(e) {
 		currentAudioTrack: u,
 		hasAudio: d,
 		setLevel: function(e) {
-			A && (A.setCurrentLevel(e === "auto" ? -1 : e), m());
+			j && (j.setCurrentLevel(e === "auto" ? -1 : e), m());
 		},
 		setNextLevel: function(e) {
-			A && (A.setNextLevel(e === "auto" ? -1 : e), m());
+			j && (j.setNextLevel(e === "auto" ? -1 : e), m());
 		},
 		setAudioTrack: function(e) {
-			A && (A.setAudioTrack(e), g());
+			j && (j.setAudioTrack(e), g());
 		},
 		jobId: f,
 		masterUrl: p,
 		loadVariantPlaylist: function(e) {
-			if (!A || !p.value) return;
-			let t = F.find((t) => t.id === e), n = t?.playlistUrl ?? function(e, t) {
+			if (!j || !p.value) return;
+			let t = L.find((t) => t.id === e), n = t?.playlistUrl ?? function(e, t) {
 				let [n, r] = pa(e);
 				return `${n.replace("master.m3u8", `media_v${t}`)}${ua}${r}`;
 			}(p.value, e), r = t?.url ?? function(e, t) {
 				let [n, r] = pa(e);
 				return `${n.replace("master.m3u8", `media_v${t}`)}.m3u8${r}`;
-			}(p.value, e), i = ++L;
+			}(p.value, e), i = ++R;
 			(async () => {
 				let e;
 				try {
-					e = await k(n);
+					e = await A(n);
 				} catch {
 					e = "unknown";
 				}
-				!P && i === L && A && (e === "absent" ? (console.warn(`[phlix-ui] rung mini-master unavailable (${n}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${r}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`), A.loadSource(r)) : A.loadSource(n), h());
+				!F && i === R && j && (e === "absent" ? (console.warn(`[phlix-ui] rung mini-master unavailable (${n}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${r}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`), j.loadSource(r)) : j.loadSource(n), h());
 			})();
 		},
 		start: async function(i, a, o, s) {
-			V(), P = !1;
-			let c = ++z, l = () => P || c !== z;
-			R = new AbortController(), t.value = "preparing", n.value = 0, r.value = [], h();
+			H(), F = !1;
+			let c = ++B, l = () => F || c !== B;
+			z = new AbortController(), t.value = "preparing", n.value = 0, r.value = [], h(), v();
 			try {
-				let r = B(), c = aa(await r.post(gi(a, o), void 0, R.signal));
+				let r = V(), c = aa(await r.post(gi(a, o), void 0, z.signal));
 				if (l()) return;
 				if (!c.jobId || !c.masterUrl) throw Error("transcode start returned no job");
-				b(c.subtitles), v(c.variants), f.value = c.jobId, p.value = la(e.apiBase(), c.masterUrl);
+				x(c.subtitles), b(c.variants), f.value = c.jobId, p.value = la(e.apiBase(), c.masterUrl);
 				let u = c.status === "completed", d = 0;
-				for (let e = 0; !u && e < T; e++) {
+				for (let e = 0; !u && e < E; e++) {
 					let e;
 					try {
-						e = await r.get(ia(c.jobId), void 0, R.signal);
+						e = await r.get(ia(c.jobId), void 0, z.signal);
 					} catch {
 						if (l()) return;
-						if ((d += 1) >= E) throw Error(`transcode status poll failed ${d} times in a row`);
-						if (await w(D * 2 ** (d - 1)), l()) return;
+						if ((d += 1) >= D) throw Error(`transcode status poll failed ${d} times in a row`);
+						if (await T(O * 2 ** (d - 1)), l()) return;
 						continue;
 					}
 					if (l()) return;
 					let t = oa(e);
-					if (d = 0, n.value = t.progress, b(t.subtitles), v(t.variants), ca(t.status)) throw Error(`transcode ${t.status}`);
+					if (d = 0, n.value = t.progress, x(t.subtitles), b(t.variants), ca(t.status)) throw Error(`transcode ${t.status}`);
 					if (sa(t)) {
 						u = !0;
 						break;
 					}
-					if (await w(S), l()) return;
+					if (await T(C), l()) return;
 				}
 				if (!u) throw Error("transcode timed out");
-				let h = await x(i, p.value, {
-					getToken: O,
+				let h = await S(i, p.value, {
+					getToken: k,
 					hlsConfig: e.hlsConfig,
 					startPosition: s,
 					onReady: () => {
@@ -406,7 +409,7 @@ function da(e) {
 					} catch {}
 					return;
 				}
-				A = h, j = A.onLevelSwitched((e) => m(e)), M = A.onAudioTrackSwitched((e) => g(e)), N = A.onLevelLoaded(() => {
+				j = h, M = j.onLevelSwitched((e) => m(e)), N = j.onAudioTrackSwitched((e) => g(e)), P = j.onLevelLoaded(() => {
 					g(), _();
 				}), m(), g(), _();
 				try {
@@ -418,9 +421,9 @@ function da(e) {
 				l() || (t.value = "error");
 			}
 		},
-		cleanup: V,
+		cleanup: H,
 		reset: function() {
-			V(), t.value = "idle", n.value = 0, r.value = [], h(), l.value = [], u.value = -1, d.value = !1;
+			H(), t.value = "idle", n.value = 0, r.value = [], h(), v();
 			try {
 				ee().hlsMasterUrl = "";
 			} catch {}
@@ -3829,4 +3832,4 @@ var h0 = { class: "player-page__stage" }, g0 = ["aria-label"], _0 = { class: "pl
 }), [["__scopeId", "data-v-19aaaa66"]]);
 export { ev as default };
 
-//# sourceMappingURL=PlayerPage-1TFGgXFl.js.map
+//# sourceMappingURL=PlayerPage-QqH2G6xA.js.map
