@@ -650,16 +650,30 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
         ...(gate === undefined ? {} : { password: gate }),
         memberName,
       });
-      currentRoom.value = room;
       createdRoomId = room.id;
       // S287: the SAME tail as a join by bare id, socket included. The creator
       // is already a member server-side, but the REST join leg is what returns
       // the post-join state — and on a locked group it is also the leg that
       // needs the `password`, gate or no gate.
+      //
+      // ui-player-070 / phlix-ui__player::S-player-029: `currentRoom` is now
+      // assigned AFTER the join resolves, not before it. The old order stamped
+      // the created room into the store on line 653 and only then awaited the
+      // join; when that join rejected, the catch below rolled the group back
+      // server-side but never touched `currentRoom`, so the store kept a ghost
+      // room the user had never actually entered — every `currentRoom`-guarded
+      // surface (leave, header, `refreshMembers`) then acted on it. Hoisting the
+      // await into `joined` and assigning after it means a rejected join leaves
+      // `currentRoom` exactly as it was (null for a fresh attempt). The happy
+      // path is unchanged: `adoptJoinedGroup` still spreads this `room` under the
+      // server's join-state fields, and `createdRoomId` is set before the await
+      // so the phlix-ui-player-023 rollback still sees the created id.
+      const joined = await api.joinRoom(room.id, memberName, gate);
+      currentRoom.value = room;
       adoptJoinedGroup(
         apiBase,
         room.id,
-        await api.joinRoom(room.id, memberName, gate),
+        joined,
         memberName,
         passwordHash,
       );

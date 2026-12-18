@@ -417,16 +417,24 @@ describe('useSyncPlayStore — error paths', () => {
         expect(store.currentSession).toBeNull();
     });
 
-    it('createAndJoinRoom that fails at the JOIN keeps the created room but no session', async () => {
+    /**
+     * ui-player-070 / phlix-ui__player::S-player-029 CONTRACT-FLIP (disclosed):
+     * this used to assert the ghost — "the room WAS created server-side, so the
+     * store keeps it". A group the user never joined is not a group they are
+     * in: every `currentRoom`-guarded surface (leave, header, refresh) then
+     * acted on it. Rejected-join law: `currentRoom` stays NULL — the server-side
+     * orphan is rolled back by the best-effort leave (phlix-ui-player-023), so
+     * nothing in the store survives the failure.
+     */
+    it('createAndJoinRoom that fails at the JOIN leaves no ghost room and no session', async () => {
         server = makeSyncPlayServer(BASE, { omit: ['POST /api/v1/syncplay/groups/{id}/join'] });
         const store = useSyncPlayStore();
 
         await expect(store.createAndJoinRoom(BASE, { name: 'x' })).rejects.toThrow();
-        // The room WAS created server-side, so the store keeps it — a partial
-        // failure, distinct from the create-failed case above.
-        expect(store.currentRoom!.id).toBe(GROUP_ID);
+        expect(store.currentRoom).toBeNull();
         expect(store.currentSession).toBeNull();
         expect(store.error).not.toBeNull();
+        expect(store.isLoading).toBe(false);
     });
 
     /**
@@ -866,9 +874,17 @@ describe('phlix-ui-player-023 — a failed create-and-join rolls the created roo
         ]);
         expect(store.error).not.toBeNull();
         expect(store.isLoading).toBe(false);
-        // The half-joined shape is preserved exactly as before: no extra
-        // teardown was smuggled in under the banner of "rollback".
-        expect(store.currentRoom!.id).toBe(GROUP_ID);
+        // ui-player-070 / phlix-ui__player::S-player-029 CONTRACT-FLIP
+        // (disclosed): this used to read `store.currentRoom!.id).toBe(GROUP_ID)`
+        // — the ghost. The rejected join never entered that room, so the store
+        // holds no room regardless of whether the best-effort rollback leave
+        // itself 404'd: the server reaps the orphaned group, and a local
+        // `currentRoom` the user never joined is exactly the state every
+        // `currentRoom`-guarded surface must not act on. The rollback's own
+        // contract is unchanged above — the ORIGINAL join error still surfaces,
+        // the leave is still issued against the created id, isLoading still
+        // clears.
+        expect(store.currentRoom).toBeNull();
         expect(store.currentSession).toBeNull();
     });
 

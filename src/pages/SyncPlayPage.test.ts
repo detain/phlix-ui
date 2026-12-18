@@ -429,10 +429,12 @@ describe('SyncPlayPage — active room', () => {
   });
 
   it('does NOT refresh when currentRoom is present but there is no session', async () => {
-    // The OTHER half of the `&&`. This state is reachable in the store too:
-    // `createAndJoinRoom` assigns `currentRoom` at :85 and only then awaits
-    // `api.joinRoom()` before assigning `currentSession` at :87, so a failure in
-    // between leaves a room with no session.
+    // The OTHER half of the `&&`. The store no longer produces this state on a
+    // failed `createAndJoinRoom` (ui-player-070 / phlix-ui__player::S-player-029
+    // moved the `currentRoom` assignment after the join resolves), but the
+    // page's guard is still the subject here: the state is injected directly,
+    // so the test pins the `&&` regardless of how a room-with-no-session got
+    // into the store.
     let stateSpy!: ReturnType<typeof vi.spyOn>;
     let membersSpy!: ReturnType<typeof vi.spyOn>;
     const { w } = await mountPage({

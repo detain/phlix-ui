@@ -316,8 +316,8 @@ describe('S287 — BOTH join-performing paths open the realtime WebSocket', () =
         await expect(
             store.createAndJoinRoom(BASE, { name: 'Movie Night' }),
         ).rejects.toThrow();
-        // The create succeeded, so this is not "nothing happened" — the room is
-        // in the store and the socket still must not be open.
+        // The create succeeded, so this is not "nothing happened" — the
+        // rollback leave ran and the socket still must not be open.
         //
         // S-ui-player-19 / phlix-ui-player-023 CONTRACT-FLIP (disclosed): this
         // used to read [200, 404]. A create whose JOIN failed now best-effort
@@ -325,13 +325,19 @@ describe('S287 — BOTH join-performing paths open the realtime WebSocket', () =
         // tail gains the rollback's own 200 — and the list is upgraded to a
         // method+path equality check so the leave is pinned to the CREATED id,
         // not just to "some request happened".
+        //
+        // ui-player-070 / phlix-ui__player::S-player-029 CONTRACT-FLIP
+        // (disclosed): the `currentRoom` line below used to read
+        // `store.currentRoom!.id).toBe(GROUP_ID)` — the ghost itself. A
+        // rejected join must leave the store as if the attempt never
+        // happened: null room, no socket. The request tail is unchanged.
         expect(server.requests.map((r) => `${r.method} ${r.path}`)).toEqual([
             'POST /api/v1/syncplay/groups',
             `POST /api/v1/syncplay/groups/${GROUP_ID}/join`,
             `POST /api/v1/syncplay/groups/${GROUP_ID}/leave`,
         ]);
         expect(server.requests.map((r) => r.status)).toEqual([200, 404, 200]);
-        expect(store.currentRoom!.id).toBe(GROUP_ID);
+        expect(store.currentRoom).toBeNull();
         expect(sockets).toHaveLength(0);
     });
 });
