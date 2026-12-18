@@ -464,9 +464,9 @@ async function load(): Promise<void> {
   // await either, so total marker latency is max(item, playback-info) rather than the
   // sum of two serial round trips. The item is critical (errors propagate) and gates
   // `loading`; playback-info is best-effort — markers/tracks populate reactively via the
-  // .then below when it resolves, and the Player watch at Player.vue:692-698 handles late
-  // serverSubtitleTracks the same way. Errors degrade to empty markers (no skip buttons,
-  // no chapter ticks).
+  // .then below when it resolves, and the Player `serverSubtitleTracks` watch handles
+  // late-arriving server subtitle tracks the same way. Errors degrade to empty markers
+  // (no skip buttons, no chapter ticks).
   client
     .get<PlaybackInfo>(`/api/v1/media/${encodeURIComponent(id)}/playback-info`, undefined, run.controller?.signal)
     .then((info) => {
