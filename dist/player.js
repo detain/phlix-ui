@@ -11523,7 +11523,9 @@ var i7 = class extends Error {
 					...o === void 0 ? {} : { password: o },
 					memberName: t
 				});
-				n.value = c, a = c.id, O(r, c.id, await e.joinRoom(c.id, t, o), t, s);
+				a = c.id;
+				let l = await e.joinRoom(c.id, t, o);
+				n.value = c, O(r, c.id, l, t, s);
 			} catch (n) {
 				if (s.value = w5(n, t?.locale, e("syncplay.errorCreate")), a !== null) try {
 					await px(r).leaveRoom(a);

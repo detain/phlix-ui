@@ -1564,7 +1564,9 @@ var aa = class extends Error {
 					...o === void 0 ? {} : { password: o },
 					memberName: i
 				});
-				a.value = c, r = c.id, A(t, c.id, await e.joinRoom(c.id, i, o), i, s);
+				r = c.id;
+				let l = await e.joinRoom(c.id, i, o);
+				a.value = c, A(t, c.id, l, i, s);
 			} catch (n) {
 				if (d.value = u(n, i?.locale, e("syncplay.errorCreate")), r !== null) try {
 					await U(t).leaveRoom(r);
@@ -1639,4 +1641,4 @@ var aa = class extends Error {
 });
 export { _ as a, ae as c, S as d, ee as f, ln as i, te as l, an as n, C as o, on as r, ie as s, oa as t, ne as u };
 
-//# sourceMappingURL=useSyncPlayStore-DWoQw2d2.js.map
+//# sourceMappingURL=useSyncPlayStore-DUr7iBQ3.js.map
