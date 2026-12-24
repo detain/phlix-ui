@@ -241,7 +241,7 @@ var tm = { class: "shell" }, nm = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-96192378"]]), um = ["aria-label", "title"], dm = /*#__PURE__*/ J(/* @__PURE__ */ p({
+}), [["__scopeId", "data-v-d852cbda"]]), um = ["aria-label", "title"], dm = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	__name: "ThemeToggle",
 	setup(e) {
 		let t = dt(), { t: n } = G(), r = h(B, null), a = [

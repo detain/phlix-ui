@@ -229,6 +229,19 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
   /* phlix-ui-shell-056 — route content keeps the same inline safe-area clearance
      as the bar row (landscape cutouts cover page edges under the gutter). */
   padding-inline: calc(var(--space-5) + var(--safe-area-left, env(safe-area-inset-left, 0px))) calc(var(--space-5) + var(--safe-area-right, env(safe-area-inset-right, 0px)));
+  /* phlix-ui-shell-028 — the block-end half of that law. `.shell__footer` below
+     absorbs the home-indicator / bottom overscan with the same idiom, but the
+     footer is CONDITIONAL (`v-if="$slots.footer"`): a page that renders no
+     footer left its last row of content under the inset, because `<main>` was
+     the bottom of the shell and carried only the flat `var(--space-6)` gutter.
+     Same form as the footer's, sized off THIS rule's own block gutter
+     (`--space-6`, not the footer's `--space-5`). Not a duplicate-declaration
+     pair (S232): `padding`/`padding-inline`/`padding-bottom` are three different
+     properties, exactly the shape the footer rule already ships, so
+     lightningcss has nothing to collapse. The full-bleed override at the bottom
+     of this file is `padding: 0` on a three-class selector, which outranks this
+     scoped rule, so the player route still gets zero gutter. */
+  padding-bottom: calc(var(--space-6) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .shell__footer {
   position: relative;

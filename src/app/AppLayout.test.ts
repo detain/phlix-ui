@@ -10,6 +10,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { readBuiltCss } from '../test/builtCss';
 import { supportsBlockBodies, scopedRuleBodies } from '../test/builtCss';
@@ -248,17 +249,18 @@ describe('AppLayout — dvh ordering + safe-area chrome (S-ui-shell-34)', () => 
   it('every chrome consumption uses the belt form — token WITH its own env() fallback (shell-056)', () => {
     // The counts are the consumer census: top x3 (skip-link rest, skip-link
     // hide-transform, bar padding-top), left x3 (skip-link, bar row, route
-    // content), right x2 (bar row, route content), bottom x1 (footer).
+    // content), right x2 (bar row, route content), bottom x2 (footer, route
+    // content — S-shell-026 gave `.shell__main` the block-end clearance).
     const belt = (side: string) => `var(--safe-area-${side}, env(safe-area-inset-${side}, 0px))`;
     const count = (needle: string) => (cssSrc.split(needle).length - 1);
     expect(count(belt('top'))).toBe(3);
     expect(count(belt('left'))).toBe(3);
     expect(count(belt('right'))).toBe(2);
-    expect(count(belt('bottom'))).toBe(1);
+    expect(count(belt('bottom'))).toBe(2);
     // Anti-ungirded law: no bare env(safe-area-inset-*) may appear OUTSIDE the
     // belt form (a raw-env consumer silently loses its token-layer indirection).
     const envTotal = (cssSrc.match(/env\(safe-area-inset-(top|right|bottom|left), 0px\)/g) || []).length;
-    expect(envTotal, 'every env() inset use must be the belt form’s fallback half').toBe(9);
+    expect(envTotal, 'every env() inset use must be the belt form’s fallback half').toBe(10);
     // The skip-link hide clearance is exact (own height + gutter + inset), not
     // the old fixed -150% which could leave a sliver when the inset was large.
     expect(cssSrc).toMatch(/\.shell__skip\s*\{[\s\S]*?transform:\s*translateY\(calc\(-100% - var\(--space-3\) - var\(--safe-area-top, env\(safe-area-inset-top, 0px\)\)\)\);/);
@@ -282,5 +284,97 @@ describe('AppLayout — dvh ordering + safe-area chrome (S-ui-shell-34)', () => 
     expect(inner.some((b) => /padding-inline:calc\(var\(--space-5\) \+ var\(--safe-area-left,/.test(b)), 'bar row inline clearance must ship').toBe(true);
     const skip = scopedRuleBodies(built, '.shell__skip');
     expect(skip.some((b) => /top:calc\(var\(--space-3\) \+ var\(--safe-area-top,/.test(b)), 'skip-link inset top must ship').toBe(true);
+  });
+});
+
+// phlix-ui__shell::S-shell-026 (ui-shell-028) — the block-end half of the
+// shell-056 law above. `.shell__footer` absorbed the home-indicator / bottom
+// overscan inset, but the footer is CONDITIONAL (`v-if="$slots.footer"`): on a
+// page that renders no footer, `<main>` IS the bottom of the shell and carried
+// only the flat `var(--space-6)` gutter, so the last row of route content sat
+// under the inset. Fix: `.shell__main` gains the footer rule's belt-form
+// `padding-bottom` calc (the ":239 idiom" the plan cites), sized off its own
+// block gutter.
+//
+// The proof is a computed-style snapshot, which the text pins above cannot be:
+// vitest's jsdom never applies an SFC's <style>, so this suite injects the
+// block itself (S-shell-049 UserMenu precedent) on top of the two token
+// stylesheets the app actually loads, in cascade order (src/tokens/index.ts).
+// jsdom DOES resolve the belt calc (probe: `--space-6` + a set
+// `--safe-area-bottom` sum into `padding-bottom`), so the assertion
+// discriminates — under the pre-fix rule the inset is invisible to the
+// computed value (24px with or without a 34px strip).
+describe('AppLayout — bottom safe-area clearance on main, footer-less page (phlix-ui__shell::S-shell-026)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfcSrc = readFileSync(join(here, './AppLayout.vue'), 'utf8');
+  // Raw authored bytes — the INJECTED sheet must be the stylesheet as shipped,
+  // not a comment-stripped copy (this is the text jsdom parses).
+  const styleBlock = /<style scoped>([\s\S]*?)<\/style>/.exec(sfcSrc)?.[1] ?? '';
+
+  // The gutter tokens, resolved from the real package rather than hand-copied
+  // (MediaBackdropRow.test.ts precedent for the same resolution strategy).
+  const nodeRequire = createRequire(import.meta.url);
+  function resolveTokensStylesheet(): string {
+    try {
+      return nodeRequire.resolve('@phlix/tokens/style.css');
+    } catch {
+      return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'dist/style.css');
+    }
+  }
+  const sheets = [
+    readFileSync(resolveTokensStylesheet(), 'utf8'),
+    readFileSync(join(here, '../tokens/tv.css'), 'utf8'),
+    styleBlock,
+  ];
+
+  let styleEls: HTMLStyleElement[] = [];
+  beforeEach(() => {
+    styleEls = sheets.map((text) => {
+      const el = document.createElement('style');
+      el.textContent = text;
+      document.head.appendChild(el);
+      return el;
+    });
+  });
+  afterEach(() => {
+    // A global token sheet left in the shared jsdom document is a booby trap for
+    // the next test in the file.
+    styleEls.forEach((el) => el.remove());
+    styleEls = [];
+  });
+
+  it('.shell__main declares the block-end clearance in the belt form (the footer :239 idiom)', () => {
+    expect(styleBlock).toMatch(
+      /\.shell__main\s*\{[^}]*padding-bottom:\s*calc\(var\(--space-6\)\s*\+\s*var\(--safe-area-bottom, env\(safe-area-inset-bottom, 0px\)\)\);/,
+    );
+  });
+
+  it('the clearance ships in the built stylesheet (S232)', () => {
+    const main = scopedRuleBodies(readBuiltCss('style.css'), '.shell__main');
+    expect(main.length, 'the main rule must reach the built stylesheet').toBeGreaterThanOrEqual(1);
+    expect(
+      main.some((b) => /padding-bottom:calc\(var\(--space-6\) \+ var\(--safe-area-bottom,/.test(b)),
+      'main inset clearance must ship',
+    ).toBe(true);
+  });
+
+  it('computed padding-bottom absorbs the inset with NO footer rendered', () => {
+    // `attachTo` is not decorative: the tokens live on :root, and jsdom only
+    // resolves inherited custom properties for an element in the document.
+    const w = mount(AppLayout, {
+      slots: { default: '<div class="M">page</div>' },
+      attachTo: document.body,
+    });
+    wrappers.push(w);
+    const main = w.get('main.shell__main').element as HTMLElement;
+    // The exact page the finding is about: no footer slot, so `<main>` is the
+    // bottom of the shell.
+    expect(w.find('.shell__footer').exists()).toBe(false);
+    // No inset in effect -> the belt's own 0px fallback leaves the plain gutter
+    // (var(--space-6) = 1.5rem at jsdom's 16px root).
+    expect(getComputedStyle(main).paddingBottom).toBe('24px');
+    // A 34px home-indicator strip is ADDED to the gutter, never ignored.
+    main.style.setProperty('--safe-area-bottom', '34px');
+    expect(getComputedStyle(main).paddingBottom).toBe('58px');
   });
 });
