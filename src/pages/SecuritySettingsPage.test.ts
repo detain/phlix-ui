@@ -7,9 +7,10 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import { setActivePinia, createPinia } from 'pinia';
+import { setActivePinia, createPinia, type Pinia } from 'pinia';
 import SecuritySettingsPage from './SecuritySettingsPage.vue';
 import { useToastStore } from '../stores/useToastStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { ERROR_MESSAGES } from '../i18n/errors';
 import { isRoute } from '../test/route-match';
 // Source-copy pin precedent: src/__tests__/s524-debounce-pins.test.ts.
@@ -118,17 +119,27 @@ function fakeCredential(): PublicKeyCredential {
   return { id: 'newcred', type: 'public-key', response } as unknown as PublicKeyCredential;
 }
 
+/** The pinia the mounted page binds to — shared with setActivePinia so a test
+ *  can seed `useAuthStore().user` before mount (S-pages-043). */
+let pinia: Pinia;
+
 function mountPage(): VueWrapper {
-  return mount(SecuritySettingsPage, {
-    global: {
-      plugins: [createPinia()],
-      provide: { apiBase: '' },
-      stubs: {
-        Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' },
-        Spinner: { template: '<span class="spinner" />' },
-      },
-    },
-  });
+    return mount(SecuritySettingsPage, {
+        global: {
+            plugins: [pinia],
+            provide: { apiBase: '' },
+            stubs: {
+                Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' },
+                Spinner: { template: '<span class="spinner" />' },
+            },
+        },
+    });
+}
+
+/** Sign the page in as `uid` before mount; with no uid the meta store must
+ *  stay write-skipped (S-pages-043: no fallback key before uid resolves). */
+function signIn(uid = 'u1'): void {
+    useAuthStore().user = { id: uid } as never;
 }
 
 /**
@@ -153,7 +164,8 @@ async function clickDialogButton(affirmative: boolean): Promise<void> {
 }
 
 beforeEach(() => {
-  setActivePinia(createPinia());
+  pinia = createPinia();
+  setActivePinia(pinia);
   localStorage.clear();
 });
 afterEach(() => {
@@ -364,8 +376,9 @@ describe('SecuritySettingsPage', () => {
   });
 
   it('renders a stored nickname in the list and falls back to kind "Passkey" for null device_type', async () => {
+    signIn();
     localStorage.setItem(
-      'phlix.passkey-meta',
+      'phlix.passkey-meta.u1',
       JSON.stringify({ abcdefghijklmnopqrstuvwxyz012345: { nickname: 'Work laptop' } }),
     );
     stubFetch({ credentials: [credential({ device_type: null as unknown as Credential['device_type'] })] });
@@ -405,6 +418,7 @@ describe('SecuritySettingsPage', () => {
       value: { create: async () => fakeCredential() },
       configurable: true,
     });
+    signIn();
     const w = mountPage();
     await flushPromises();
 
@@ -412,7 +426,7 @@ describe('SecuritySettingsPage', () => {
     await w.find('.security-settings-page__card-footer button').trigger('click');
     await flushPromises();
 
-    const raw = localStorage.getItem('phlix.passkey-meta');
+    const raw = localStorage.getItem('phlix.passkey-meta.u1');
     expect(raw).toBeTruthy();
     const meta = JSON.parse(raw!) as Record<string, { nickname?: string }>;
     expect(meta['echoed-cred-id']?.nickname).toBe('Phone passkey');
@@ -489,8 +503,9 @@ describe('SecuritySettingsPage — wire-error survivor law', () => {
 // readFileSync pin precedent).
 describe('SecuritySettingsPage — corrupted passkey meta is filtered at load (pages-036a)', () => {
   it('drops bad-shaped meta entries and keeps well-formed ones', async () => {
+    signIn();
     localStorage.setItem(
-      'phlix.passkey-meta',
+      'phlix.passkey-meta.u1',
       JSON.stringify({
         goodCredAAA111: { nickname: 'Good laptop', attachment: 'platform' },
         badNumNickBBB222: { nickname: 42 },
@@ -524,6 +539,94 @@ describe('SecuritySettingsPage — corrupted passkey meta is filtered at load (p
     expect(items[2].text()).not.toContain('[object Object]');
     expect(items[2].text()).toContain('badObjNickCCC333…');
     expect(items[3].text()).toContain('badNullEntryDDD444…');
+    w.unmount();
+  });
+});
+
+// ── S-pages-043 (ui-pages-059) — no passkey-meta persistence before uid ────
+// The meta store is keyed per account, and the account id is not on disk the
+// instant the page mounts. The old code fell back to a uid-less shared key, so
+// a nickname saved in that window attached to whichever profile read that key
+// next on a browser used by several accounts. The write path is now SKIPPED
+// (not fallback-keyed) until uid resolves; the in-session metaMap still
+// carries the label so the current page keeps working.
+describe('SecuritySettingsPage — passkey meta is never persisted before the uid resolves (S-pages-043)', () => {
+  /** List GET seeds the echoed credential; verify POST echoes its id. */
+  function stubRegisterEcho(): void {
+    const fn = vi.fn((url: unknown, init?: RequestInit) => {
+      const u = typeof url === 'string' ? url : '';
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (isRoute(u, CREDENTIALS_PATH)) {
+        return Promise.resolve(jsonResponse({
+          credentials: [credential({
+            credential_id: 'echoed-cred-id',
+            device_type: null as unknown as Credential['device_type'],
+          })],
+        }));
+      }
+      if (isRoute(u, REGISTER_OPTIONS_PATH)) {
+        return Promise.resolve(jsonResponse({
+          challenge: btoa('challenge-bytes'),
+          user: { id: btoa('user-id') },
+          excludeCredentials: [],
+        }));
+      }
+      if (isRoute(u, REGISTER_VERIFY_PATH) && method === 'POST') {
+        return Promise.resolve(jsonResponse({ credential_id: 'echoed-cred-id' }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    Object.defineProperty(globalThis.navigator, 'credentials', {
+      value: { create: async () => fakeCredential() },
+      configurable: true,
+    });
+  }
+
+  function metaKeys(): string[] {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('phlix.passkey-meta')) keys.push(k);
+    }
+    return keys;
+  }
+
+  async function registerWithNickname(): Promise<VueWrapper> {
+    stubRegisterEcho();
+    const w = mountPage();
+    await flushPromises();
+    await w.find('.register-form__input').setValue('Shared-browser label');
+    await w.find('.security-settings-page__card-footer button').trigger('click');
+    await flushPromises();
+    return w;
+  }
+
+  it('saves a nickname pre-uid under NO key at all — the label stays in-session', async () => {
+    // No signIn(): auth.user is null for the whole flow.
+    const w = await registerWithNickname();
+
+    // The old fallback key must not be written, and no uid-keyed variant
+    // either — the write path is skipped, not redirected.
+    expect(localStorage.getItem('phlix.passkey-meta')).toBeNull();
+    expect(metaKeys()).toEqual([]);
+
+    // The label still renders for this page view (metaMap carries it), so the
+    // skip is invisible to the user mid-session.
+    expect(w.find('.credential-item').text()).toContain('Shared-browser label');
+    w.unmount();
+  });
+
+  it('saves the same nickname post-uid under phlix.passkey-meta.<uid>', async () => {
+    signIn('u1');
+    const w = await registerWithNickname();
+
+    const raw = localStorage.getItem('phlix.passkey-meta.u1');
+    expect(raw).toBeTruthy();
+    const meta = JSON.parse(raw!) as Record<string, { nickname?: string }>;
+    expect(meta['echoed-cred-id']?.nickname).toBe('Shared-browser label');
+    // Only the uid-keyed entry exists — no shared fallback alongside it.
+    expect(metaKeys()).toEqual(['phlix.passkey-meta.u1']);
     w.unmount();
   });
 });

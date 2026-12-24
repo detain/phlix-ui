@@ -42,7 +42,7 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 		let z = p([]), B = p(!0), V = p(null), H = p(!1), U = p(null), W = p(""), G = p("auto"), K = p(null), q = p({});
 		function J() {
 			let e = F.user?.id;
-			return e ? `phlix.passkey-meta.${e}` : "phlix.passkey-meta";
+			return e ? `phlix.passkey-meta.${e}` : null;
 		}
 		function tt(e) {
 			if (typeof e != "object" || !e || Array.isArray(e)) return !1;
@@ -50,10 +50,12 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 			return !("nickname" in t && typeof t.nickname != "string" || "attachment" in t && t.attachment !== "platform" && t.attachment !== "cross-platform");
 		}
 		function nt() {
-			try {
-				let e = localStorage.getItem(J()), t = e ? JSON.parse(e) : {}, n = typeof t == "object" && t && !Array.isArray(t) ? t : {}, r = {};
-				for (let [e, t] of Object.entries(n)) tt(t) && (r[e] = t);
-				q.value = r;
+			let e = J();
+			if (!e) q.value = {};
+			else try {
+				let t = localStorage.getItem(e), n = t ? JSON.parse(t) : {}, r = typeof n == "object" && n && !Array.isArray(n) ? n : {}, i = {};
+				for (let [e, t] of Object.entries(r)) tt(t) && (i[e] = t);
+				q.value = i;
 			} catch {
 				q.value = {};
 			}
@@ -63,16 +65,18 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 				...q.value,
 				[e]: t
 			};
-			try {
-				localStorage.setItem(J(), JSON.stringify(q.value));
+			let n = J();
+			if (n) try {
+				localStorage.setItem(n, JSON.stringify(q.value));
 			} catch {}
 		}
 		function it(e) {
 			if (!(e in q.value)) return;
 			let t = { ...q.value };
 			delete t[e], q.value = t;
-			try {
-				localStorage.setItem(J(), JSON.stringify(t));
+			let n = J();
+			if (n) try {
+				localStorage.setItem(n, JSON.stringify(t));
 			} catch {}
 		}
 		function Y(e) {
@@ -266,7 +270,7 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 					}, 8, ["disabled"])
 				])
 			]),
-			u[10] ||= o("<section class=\"security-settings-page__info\" data-v-c0e7aef5><h3 class=\"security-settings-page__info-title\" data-v-c0e7aef5>What is a passkey?</h3><p data-v-c0e7aef5> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-c0e7aef5><h3 class=\"security-settings-page__notes-title\" data-v-c0e7aef5>Security notes</h3><ul class=\"security-settings-page__notes-list\" data-v-c0e7aef5><li data-v-c0e7aef5>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-c0e7aef5>Keep backup codes or alternative login methods in a safe place.</li><li data-v-c0e7aef5>Deleting a passkey is permanent and cannot be undone.</li><li data-v-c0e7aef5>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
+			u[10] ||= o("<section class=\"security-settings-page__info\" data-v-2db507f9><h3 class=\"security-settings-page__info-title\" data-v-2db507f9>What is a passkey?</h3><p data-v-2db507f9> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-2db507f9><h3 class=\"security-settings-page__notes-title\" data-v-2db507f9>Security notes</h3><ul class=\"security-settings-page__notes-list\" data-v-2db507f9><li data-v-2db507f9>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-2db507f9>Keep backup codes or alternative login methods in a safe place.</li><li data-v-2db507f9>Deleting a passkey is permanent and cannot be undone.</li><li data-v-2db507f9>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
 			c(w, {
 				open: Q.value !== null,
 				message: "Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.",
@@ -279,7 +283,7 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 			}, null, 8, ["open"])
 		]));
 	}
-}), F = /* @__PURE__ */ e({ default: () => I }), I = /*#__PURE__*/ E(P, [["__scopeId", "data-v-c0e7aef5"]]);
+}), F = /* @__PURE__ */ e({ default: () => I }), I = /*#__PURE__*/ E(P, [["__scopeId", "data-v-2db507f9"]]);
 export { F as n, I as t };
 
-//# sourceMappingURL=SecuritySettingsPage-BYB50R2B.js.map
+//# sourceMappingURL=SecuritySettingsPage-5r3pFJez.js.map

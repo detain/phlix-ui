@@ -78,9 +78,17 @@ const statusLine = ref<string | null>(null);
  */
 const metaMap = ref<Record<string, PasskeyMeta>>({});
 
-function metaStorageKey(): string {
+/**
+ * S-pages-043 (ui-pages-059): the storage key exists ONLY once the account
+ * id resolves. There is deliberately no uid-less fallback key — a nickname
+ * persisted before the uid is known attaches to whichever profile reads the
+ * shared key next on a browser used by several accounts. Callers skip
+ * persistence while this is null; the in-session metaMap still carries the
+ * label so the current page keeps working.
+ */
+function metaStorageKey(): string | null {
     const uid = auth.user?.id;
-    return uid ? `phlix.passkey-meta.${uid}` : 'phlix.passkey-meta';
+    return uid ? `phlix.passkey-meta.${uid}` : null;
 }
 
 /**
@@ -98,8 +106,13 @@ function isPasskeyMeta(value: unknown): value is PasskeyMeta {
 }
 
 function loadMeta(): void {
+    const key = metaStorageKey();
+    if (!key) {
+        metaMap.value = {};
+        return;
+    }
     try {
-        const raw = localStorage.getItem(metaStorageKey());
+        const raw = localStorage.getItem(key);
         const parsed: unknown = raw ? JSON.parse(raw) : {};
         const source: Record<string, unknown> =
             typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
@@ -117,8 +130,10 @@ function loadMeta(): void {
 
 function storeMeta(credentialId: string, meta: PasskeyMeta): void {
     metaMap.value = { ...metaMap.value, [credentialId]: meta };
+    const key = metaStorageKey();
+    if (!key) return; // pre-uid: in-session label only, never a shared fallback key
     try {
-        localStorage.setItem(metaStorageKey(), JSON.stringify(metaMap.value));
+        localStorage.setItem(key, JSON.stringify(metaMap.value));
     } catch {
         /* storage unavailable (private mode) — labels simply stay default */
     }
@@ -129,8 +144,10 @@ function forgetMeta(credentialId: string): void {
     const next = { ...metaMap.value };
     delete next[credentialId];
     metaMap.value = next;
+    const key = metaStorageKey();
+    if (!key) return; // pre-uid: nothing was ever persisted, so nothing to forget
     try {
-        localStorage.setItem(metaStorageKey(), JSON.stringify(next));
+        localStorage.setItem(key, JSON.stringify(next));
     } catch {
         /* ignore */
     }
