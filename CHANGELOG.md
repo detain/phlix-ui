@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+## Unreleased — phlix-syncplay 2026-12-24 (phlix-syncplay::S-sp-020)
+
+### Changed
+
+- **`@phlix/syncplay` re-pinned `#v0.1.10` -> `#v0.1.11` (finding syncplay-021).**
+  `package.json:95` and the lock's root spec moved at landing commit `08f4029`; the
+  lock's materialization node (`package-lock.json:523-525`) now carries
+  `version 0.1.11` / `resolved …#8a091322…` so `npm ci` installs the pinned tag
+  rather than silently reproducing v0.1.10 (r1 fix, this block's commit). `dist/`
+  was rebuilt in the landing commit because the syncplay runtime is inlined, not
+  external (S176: the committed `dist/` IS the published package). Type-surface
+  delta disclosed per the release ritual: v0.1.11's only `.d.ts` removal is
+  `TIME_SYNC_PROTOCOL_VERSION`, which has zero import sites in this repo. ui,
+  tizen and mobile now declare the same current tag. Version stays 1.1.1 — the
+  release cut that publishes the new edge to consumers is owner precedent.
+
 ## 1.1.1 - 2026-12-16
 
 ### Release
