@@ -306,6 +306,38 @@ export function openHubRelayConnection(config: HubRelayConfig): void {
       // after a re-init). The message handler reads the module-level `hubConfig`
       // per frame, so adopting it here swaps them without a reconnect; the old
       // early-return kept the previous config's closures alive indefinitely.
+      //
+      // phlix-ui-shell-039 (finding ui-shell-049) — DIAL-TIME TOKEN IDENTITY LAW
+      // for this arm. The swap is NOT total, and the gap is a property of the
+      // carrier, not an oversight: the credential is fixed at dial time. A
+      // browser presents `Sec-WebSocket-Protocol: bearer, <token>` once, in the
+      // `new WebSocket` constructor (`connectHubRelaySocket` above), and a live
+      // socket's subprotocol can never be re-set — so the hub keeps
+      // authenticating THIS connection with the token the PREVIOUS config's
+      // provider returned, even though `hubConfig.tokenProvider` now points at
+      // a newer one. The adopted provider takes effect on the NEXT dial, not
+      // this one; that is what the hub matched on at connect time
+      // (`deliverToUser()` binds (user, server) at connect — see the module
+      // header). Pinned by 'swaps handlers/tokenProvider on the existing socket
+      // without reconnecting' in src/api/hubRelay.test.ts: the second token
+      // reaches the wire only after a close hands the socket to the ladder.
+      //
+      // The exposure is bounded by the token's own lifetime. Relay tokens expire
+      // (1h default — the reason `tokenProvider` is a provider and not a string,
+      // {@link HubRelayConfig.tokenProvider}), so a rotated token leaves this
+      // socket riding a credential that dies at the latest when the hub's expiry
+      // sweeps it, and the close that follows re-reads the CURRENT provider. An
+      // adopted config can therefore never outlive one expiry window on an
+      // identity its own provider no longer holds.
+      //
+      // DEFERRED, not silent: reconnect-on-identity-change — comparing the new
+      // provider's token against the one this socket dialed with and forcing the
+      // teardown when they differ — is deliberately NOT implemented here. It
+      // would first need the dial-time token kept in module state (it is read
+      // into a local and dropped today), and a forced reconnect on every re-init
+      // would drop a healthy delivery path to close a window hourly expiry
+      // already closes. Left as a named follow-up with its cost, rather than an
+      // undocumented side effect of adopting a config.
       hubConfig = config;
       return;
     }
