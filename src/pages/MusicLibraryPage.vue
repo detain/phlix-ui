@@ -834,7 +834,14 @@ function goBack(): void {
   display: flex;
   align-items: center;
   gap: var(--space-4, 16px);
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  /* phlix-ui__pages::S-pages-019 (ui-pages-024): this bar was flush to the
+     physical bottom edge, so legacy-overscan TV webviews and home-indicator
+     strips clipped the transport controls and their focus rings. Same belt
+     PhotoSlideshowPage's controls label as such (:735-738): bottom clearance
+     = space-4 plus the safe-area strip (token first, env() fallback — the
+     repo's binding consumer form, src/tokens/tv.css :root). ONE shorthand:
+     no padding-bottom follow-up pair to minifier-collapse (S232). */
+  padding: var(--space-3, 12px) var(--space-4, 16px) calc(var(--space-4) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   background: var(--surface-1, #18181b);
   border-top: 1px solid var(--border, #3f3f46);
 }
@@ -884,6 +891,16 @@ function goBack(): void {
   background: var(--accent, #f5a524);
   color: var(--accent-contrast, #1a1205);
   border-color: transparent;
+}
+/* S-pages-019: the transport cluster's edge buttons (prev / next) gain the
+   horizontal safe-area margin, so a landscape cutout or overscan edge never
+   covers them or their focus ring — same belt form as the bar's bottom
+   clearance. Logical margins, so RTL mirrors for free. */
+.music-bar__controls > .music-bar__btn:first-child {
+  margin-inline-start: var(--safe-area-left, env(safe-area-inset-left, 0px));
+}
+.music-bar__controls > .music-bar__btn:last-child {
+  margin-inline-end: var(--safe-area-right, env(safe-area-inset-right, 0px));
 }
 .music-bar__btn:focus-visible {
   outline: none;

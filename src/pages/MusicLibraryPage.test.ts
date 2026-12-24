@@ -6,6 +6,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { mount, flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import MusicLibraryPage from './MusicLibraryPage.vue';
@@ -396,8 +400,13 @@ function providePinia() {
   return pinia;
 }
 
-function mountPage() {
+function mountPage(attachToBody = false) {
   return mount(MusicLibraryPage, {
+    // S-pages-019: `attachTo` is not decorative — the safe-area tokens live on
+    // :root and jsdom only resolves inherited custom properties for an element
+    // in the document (S-shell-026 precedent). Default off: every existing
+    // caller mounts detached exactly as before.
+    ...(attachToBody ? { attachTo: document.body } : {}),
     global: {
       plugins: [providePinia()],
       stubs: {
@@ -1928,6 +1937,151 @@ describe('S-ui-pages-18: wire-error classification', () => {
     await flushPromises();
     expect(w.find('.music-page__error').exists()).toBe(false);
     expect(w.findAll('.track-play')).toHaveLength(125);
+    w.unmount();
+  });
+});
+
+// phlix-ui__pages::S-pages-019 (ui-pages-024) — the fixed now-playing bar sat
+// flush to the physical bottom edge (`bottom: 0`, flat `--space-4` padding), so
+// legacy-overscan TV webviews and home-indicator strips clipped the transport
+// controls and their focus rings. Fix: the PhotoSlideshow controls' belt
+// (S-ui-pages-38): bottom clearance = `calc(var(--space-4) + var(--safe-area-
+// bottom, env(safe-area-inset-bottom, 0px)))` — token first, env() fallback,
+// the repo's binding consumer form (src/tokens/tv.css :root) — inside the ONE
+// `padding` shorthand (no padding-bottom follow-up pair to minifier-collapse,
+// S232), and the transport cluster's edge buttons gain the horizontal belt
+// (`margin-inline-start/end`, logical so RTL mirrors for free).
+//
+// Proof shape follows the S-shell-026 precedent: text pins over the source CSS,
+// membership assertions over the BUILT stylesheet (S232 doctrine — jsdom never
+// applies an SFC <style>, and a rule that fails to reach dist is invisible to
+// source pins), plus a computed-style snapshot that mounts the real page with
+// the two token sheets + the SFC block injected, so the assertion
+// discriminates: with a 34px strip the padding-bottom GROWS by it; under the
+// pre-fix flat padding it was 16px either way.
+describe('MusicLibraryPage — now-playing bar overscan/safe-area belt (phlix-ui__pages::S-pages-019)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfcSrc = readFileSync(join(here, './MusicLibraryPage.vue'), 'utf8');
+  // Raw authored bytes of the SFC style block — the INJECTED sheet must be the
+  // stylesheet as shipped, not a comment-stripped copy (this is the jsdom text).
+  const styleBlock = /<style scoped>([\s\S]*?)<\/style>/.exec(sfcSrc)?.[1] ?? '';
+  const built = readBuiltCss('style.css');
+
+  // The gutter tokens resolved from the real package (AppLayout S-shell-026
+  // precedent), then the repo token layer declaring the four --safe-area-*
+  // vars, then this page's scoped block — the cascade order the app loads
+  // (src/tokens/index.ts).
+  const nodeRequire = createRequire(import.meta.url);
+  function resolveTokensStylesheet(): string {
+    try {
+      return nodeRequire.resolve('@phlix/tokens/style.css');
+    } catch {
+      return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'dist/style.css');
+    }
+  }
+  const sheets = [
+    readFileSync(resolveTokensStylesheet(), 'utf8'),
+    readFileSync(join(here, '../tokens/tv.css'), 'utf8'),
+    styleBlock,
+  ];
+
+  let styleEls: HTMLStyleElement[] = [];
+  beforeEach(() => {
+    styleEls = sheets.map((text) => {
+      const el = document.createElement('style');
+      el.textContent = text;
+      document.head.appendChild(el);
+      return el;
+    });
+  });
+  afterEach(() => {
+    // A global token sheet left in the shared jsdom document is a booby trap
+    // for the next test in the file.
+    styleEls.forEach((el) => el.remove());
+    styleEls = [];
+  });
+
+  it('the bar declares the bottom belt INSIDE the one padding shorthand (source pin)', () => {
+    // The acceptance form verbatim, and the S232 anti-pair law: exactly one
+    // `padding:` in the .music-bar rule, no `padding-bottom:` follow-up.
+    const barRule = /\.music-bar\s*\{([^}]*)\}/.exec(styleBlock)?.[1] ?? '';
+    expect(barRule).not.toBe('');
+    expect((barRule.match(/padding:/g) || []).length).toBe(1);
+    expect(barRule).not.toMatch(/padding-bottom:/);
+    expect(barRule).toMatch(
+      /padding:\s*var\(--space-3, 12px\) var\(--space-4, 16px\) calc\(var\(--space-4\) \+ var\(--safe-area-bottom, env\(safe-area-inset-bottom, 0px\)\)\);/,
+    );
+  });
+
+  it('the edge buttons declare the horizontal belt as logical margins (source pin)', () => {
+    expect(styleBlock).toMatch(
+      /\.music-bar__controls\s*>\s*\.music-bar__btn:first-child\s*\{[^}]*margin-inline-start:\s*var\(--safe-area-left, env\(safe-area-inset-left, 0px\)\);/,
+    );
+    expect(styleBlock).toMatch(
+      /\.music-bar__controls\s*>\s*\.music-bar__btn:last-child\s*\{[^}]*margin-inline-end:\s*var\(--safe-area-right, env\(safe-area-inset-right, 0px\)\);/,
+    );
+  });
+
+  it('all three belt rules ship in the built stylesheet (S232)', () => {
+    const bar = scopedRuleBodies(built, '.music-bar');
+    expect(bar.length, 'the bar rule must reach the built stylesheet').toBeGreaterThanOrEqual(1);
+    expect(
+      bar.some((b) => /padding:var\(--space-3,12px\) var\(--space-4,16px\) calc\(var\(--space-4\) \+ var\(--safe-area-bottom,/.test(b)),
+      'bar bottom inset clearance must ship',
+    ).toBe(true);
+    // The edge rules are compound selectors (`>` child + pseudo-class), which
+    // scopedRuleBodies' exact-selector law does not walk — assert by selector
+    // token + declaration over the built text instead.
+    expect(built).toMatch(
+      /\.music-bar__controls>\.music-bar__btn\[data-v-[0-9a-f]+\]:first-child\{margin-inline-start:var\(--safe-area-left,env\(safe-area-inset-left,0px\)\)\}/,
+    );
+    expect(built).toMatch(
+      /\.music-bar__controls>\.music-bar__btn\[data-v-[0-9a-f]+\]:last-child\{margin-inline-end:var\(--safe-area-right,env\(safe-area-inset-right,0px\)\)\}/,
+    );
+  });
+
+  it('computed belt: a 34px bottom strip is ADDED to the bar padding, and edge insets move the edge buttons', async () => {
+    // The bar renders only while a track is current — drive the real play flow
+    // (the 'plays a track' precedent) so the assertion is on the shipped DOM.
+    fakeAudio = new FakeAudioElement();
+    function AudioMock(this: unknown) { return fakeAudio; }
+    vi.stubGlobal('Audio', AudioMock as unknown as typeof Audio);
+    const streamUrl = '/media/t99/stream?exp=1&sig=be';
+    stubFetch(
+      [artist()],
+      [album({ tracks: [track({ id: 't99', metadata: { title: 'Belted', duration_secs: 100, track_number: 1 }, stream_url: streamUrl })] })],
+      [],
+    );
+    // Attached to the document: the tokens live on :root, and jsdom only
+    // resolves inherited custom properties for an element in the document.
+    const w = mountPage(true);
+    await flushPromises();
+    await w.find('.artist-card').trigger('click');
+    await flushPromises();
+    await w.find('.album-card').trigger('click');
+    await flushPromises();
+    await w.find('.track-play').trigger('click');
+    await flushPromises();
+
+    const bar = w.find('.music-bar').element as HTMLElement;
+    expect(bar, 'the now-playing bar renders once a track is current').toBeTruthy();
+    // No inset in effect -> the belt's own 0px fallback leaves the plain
+    // space-4 gutter (1rem = 16px at jsdom's 16px root).
+    expect(getComputedStyle(bar).paddingBottom).toBe('16px');
+    // A 34px home-indicator / overscan strip is ADDED, never ignored.
+    bar.style.setProperty('--safe-area-bottom', '34px');
+    expect(getComputedStyle(bar).paddingBottom).toBe('50px');
+
+    const btns = w.findAll('.music-bar__controls > .music-bar__btn');
+    expect(btns).toHaveLength(3);
+    const first = btns[0].element as HTMLElement;
+    const last = btns[2].element as HTMLElement;
+    expect(getComputedStyle(first).marginInlineStart).toBe('0px');
+    expect(getComputedStyle(last).marginInlineEnd).toBe('0px');
+    first.style.setProperty('--safe-area-left', '20px');
+    last.style.setProperty('--safe-area-right', '24px');
+    expect(getComputedStyle(first).marginInlineStart).toBe('20px');
+    expect(getComputedStyle(last).marginInlineEnd).toBe('24px');
     w.unmount();
   });
 });

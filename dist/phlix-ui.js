@@ -1747,7 +1747,7 @@ function py(e) {
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-BGZd1VSq.js")
+			component: () => import("./MusicLibraryPage-CH7cTikc.js")
 		},
 		{
 			path: `${t}/parental`,

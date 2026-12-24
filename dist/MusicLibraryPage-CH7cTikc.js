@@ -377,7 +377,7 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 			], 8, tn)) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-54c41954"]]);
+}), [["__scopeId", "data-v-a15bb0d8"]]);
 export { N as default };
 
-//# sourceMappingURL=MusicLibraryPage-BGZd1VSq.js.map
+//# sourceMappingURL=MusicLibraryPage-CH7cTikc.js.map
