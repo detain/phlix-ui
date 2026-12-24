@@ -3138,21 +3138,21 @@ var wa = class {
 		this.baseUrl = e;
 	}
 	async request(e, t, n = null, r) {
-		let i = (t) => {
+		let i = this.baseUrl !== "" && t.startsWith(this.baseUrl) ? t : `${this.baseUrl}${t}`, a = (t) => {
 			let r = {
 				...ea,
 				...this.instanceHeaders,
 				"Content-Type": "application/json"
-			}, i = this.tokens.getAccessToken();
-			i && (r.Authorization = `Bearer ${i}`);
+			}, a = this.tokens.getAccessToken();
+			a && (r.Authorization = `Bearer ${a}`);
 			let o = {
 				method: e,
 				headers: r,
-				credentials: K(this.tokens, a),
+				credentials: K(this.tokens, i),
 				signal: t
 			};
 			return n !== null && (e === "POST" || e === "PUT" || e === "PATCH") && (o.body = JSON.stringify(n)), o;
-		}, a = this.baseUrl !== "" && t.startsWith(this.baseUrl) ? t : `${this.baseUrl}${t}`, o = !1, s = null, c = () => {
+		}, o = !1, s = null, c = () => {
 			o = !0, s?.abort();
 		};
 		r && (r.aborted ? o = !0 : r.addEventListener("abort", c, { once: !0 }));
@@ -3162,7 +3162,7 @@ var wa = class {
 			}, this.timeoutMs);
 			s = e, o && e.abort();
 			try {
-				return await this.doFetch(a, i(e.signal));
+				return await this.doFetch(i, a(e.signal));
 			} catch (e) {
 				throw t ? new rn() : e;
 			} finally {
@@ -3171,7 +3171,7 @@ var wa = class {
 		};
 		try {
 			let e = await l();
-			return e.ok && yi(this.tokens) === "cookie" && a === this.probeTarget() && ba.delete(a), e.status === 401 && this.hasSessionArtifact() && await this.refreshToken() && (e = await l()), await this.handleResponse(e);
+			return e.ok && yi(this.tokens) === "cookie" && i === this.probeTarget() && ba.delete(i), e.status === 401 && this.hasSessionArtifact() && await this.refreshToken() && (e = await l()), await this.handleResponse(e);
 		} catch (e) {
 			throw e instanceof rn || r?.aborted || e instanceof W ? e : e instanceof TypeError || on() ? new nn() : e;
 		} finally {
