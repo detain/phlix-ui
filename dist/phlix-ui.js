@@ -776,7 +776,7 @@ var mm = ["aria-label", "aria-expanded"], hm = {
 			let t = m.value;
 			if (!e || !t) return;
 			let n = e.type === "seekTo" ? e.value : u.position + e.value, r = t.duration && t.duration > 0 ? t.duration : u.duration, i = r > 0 ? Math.min(r, Math.max(0, n)) : Math.max(0, n);
-			t.currentTime = i, u.updateProgress(i, t.duration || void 0);
+			t.currentTime = i, u.updateProgress(i, t.duration || void 0), f.notifyTransportCommand("", "seek", { position: i });
 		}), y(() => {
 			x?.reportFinal?.(), V++, g.value?.destroy(), g.value = null, m.value?.pause?.();
 		}), (e, t) => (S(), o(n, { name: "mini" }, {
@@ -838,7 +838,7 @@ var mm = ["aria-label", "aria-expanded"], hm = {
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-19f3cc75"]]), i_ = ["aria-label"], a_ = [
+}), [["__scopeId", "data-v-eccd11b2"]]), i_ = ["aria-label"], a_ = [
 	"role",
 	"onPointerenter",
 	"onPointerleave",

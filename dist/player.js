@@ -13211,7 +13211,7 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			let t = h.value;
 			if (!e || !t) return;
 			let n = e.type === "seekTo" ? e.value : d.position + e.value, r = t.duration && t.duration > 0 ? t.duration : d.duration, i = r > 0 ? Math.min(r, Math.max(0, n)) : Math.max(0, n);
-			t.currentTime = i, d.updateProgress(i, t.duration || void 0);
+			t.currentTime = i, d.updateProgress(i, t.duration || void 0), p.notifyTransportCommand("", "seek", { position: i });
 		}), v(() => {
 			C?.reportFinal?.(), H++, b.value?.destroy(), b.value = null, h.value?.pause?.();
 		}), (e, t) => (x(), i(n, { name: "mini" }, {
@@ -13273,7 +13273,7 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-19f3cc75"]]);
+}), [["__scopeId", "data-v-eccd11b2"]]);
 export { dy as AMBIENT_SAMPLE_H, fy as AMBIENT_SAMPLE_INTERVAL_MS, uy as AMBIENT_SAMPLE_W, wh as ARROW_ICONS, tg as ARROW_LABELS, Ty as AmbientCanvas, e1 as CAPTION_BACKGROUND_OPTIONS, E_ as CAPTION_COLOR_OPTIONS, t1 as CAPTION_EDGE_OPTIONS, T_ as CAPTION_SIZE_OPTIONS, C_ as CAPTION_SIZE_SCALE, s1 as CaptionOverlay, C0 as CaptionsMenu, i2 as DIRECT_PLAY_EXTENSIONS, vw as MiniPlayer, bh as PLAYER_SHORTCUTS, ow as Player, i_ as QualityMenu, st as RESUME_MAX_RATIO, ot as RESUME_MIN_SECONDS, r2 as ResumePrompt, xp as Scrubber, hg as ShortcutsHelp, E4 as SkipButton, r_ as SpeedMenu, ly as SubtitleSearch, a2 as TRANSCODE_EXTENSIONS, y4 as TranscodeNotice, T4 as TranscodePreparing, f2 as UPNEXT_COUNTDOWN_SECONDS, m2 as UPNEXT_RING_CIRCUMFERENCE, p2 as UPNEXT_RING_RADIUS, p4 as UpNext, yg as VolumeControl, __ as activeAudioIndex, yy as ambientGradient, g_ as applyAudioTrack, h_ as applyTrackModes, nm as attachHls, my as averageRegion, o1 as captionStyleVars, b_ as cleanCueText, a1 as edgeShadow, s2 as extensionOf, up as formatTime, ag as handleShortcut, m_ as hasActiveCaptions, Cy as isBatterySaving, xm as isFailedStatus, l2 as isFatalMediaError, Ep as isNativeHlsSupported, bm as isPlayable, rg as isTypingTarget, f_ as listAudioTracks, d_ as listSubtitleTracks, c2 as needsTranscode, lm as parseSubtitleTracks, vm as parseTranscodeStart, ym as parseTranscodeStatus, sw as phlixUiVersion, x_ as readActiveCueLines, Sm as resolveStreamUrl, p_ as resolveTextTrack, gy as rgbString, _y as rgbaString, h2 as ringDashoffset, hy as sampleAmbient, dm as transcodeStartPath, _m as transcodeStatusPath, wm as useHlsTranscode, og as useKeyboardShortcuts, yt as usePlayerStore };
 
 //# sourceMappingURL=player.js.map

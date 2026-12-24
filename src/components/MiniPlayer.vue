@@ -308,6 +308,14 @@ watch(
     const clamped = dur > 0 ? Math.min(dur, Math.max(0, target)) : Math.max(0, target);
     v.currentTime = clamped;
     player.updateProgress(clamped, v.duration || undefined);
+    // S-ui-player-05 (phlix-ui-player-015, dock arm): a bus seek is a user intent,
+    // so the room must hear it — mirror of Player.seekTo's store-routed broadcast.
+    // Without this the dock jumped locally while the group stayed anchored, and the
+    // 5 s re-pull drift-corrected the user's seek back toward the stale anchor.
+    // Echo-suppressed by the store's guard: a move onto the committed anchor (or a
+    // re-entry reacting to this send) fails shouldBroadcastSyncPlayCommand, so the
+    // broadcast can never bounce back as a second command.
+    syncPlay.notifyTransportCommand('', 'seek', { position: clamped });
   },
 );
 

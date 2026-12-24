@@ -785,6 +785,36 @@ describe('MiniPlayer — SyncPlay dock liveness (S-ui-player-05)', () => {
     expect(syncPlay.isInRoom).toBe(false);
     expect(syncPlay.error).toBeNull();
   });
+
+  it('a command-bus seek while in a room notifies the room exactly once (S-player-006 store-spy)', async () => {
+    const { store } = mountActive();
+    const syncPlay = useSyncPlayStore();
+    syncPlay.currentSession = syncSession({ state: 'playing', playbackPosition: 30 });
+    const spy = vi.spyOn(syncPlay, 'notifyTransportCommand');
+
+    store.seekTo(45);
+    await nextTick();
+
+    // ui-player-015: before the cure the dock applied the bus seek locally and
+    // the room never heard it — the 5 s re-pull then drift-corrected the user's
+    // seek back toward the stale anchor. The store-spy pins the broadcast arm.
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('', 'seek', { position: 45 });
+  });
+
+  it('echo-suppressed pair — a bus seek onto the committed anchor stays silent, a genuine move attempts delivery', async () => {
+    const { store } = mountActive();
+    const syncPlay = useSyncPlayStore();
+    syncPlay.currentSession = syncSession({ state: 'playing', playbackPosition: 30 });
+
+    store.seekTo(30); // lands ON the group anchor — the echo guard must swallow it
+    await nextTick();
+    expect(syncPlay.error, 'a seek onto the committed anchor must not hit the wire').toBeNull();
+
+    store.seekTo(45); // a real move — broadcast attempted (no socket → the delivery error is the observable)
+    await nextTick();
+    expect(syncPlay.error).toBe('Couldn’t deliver the SyncPlay command to the group.');
+  });
 });
 
 /**
