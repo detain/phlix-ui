@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { setActivePinia, createPinia } from 'pinia';
+import { setActivePinia, createPinia, disposePinia, type Pinia } from 'pinia';
 import { useThemeSyncStore } from './useThemeSyncStore';
 import { usePreferencesStore } from './usePreferencesStore';
 import { ACCESS_TOKEN_KEY } from '../api/tokenStore';
@@ -312,6 +312,32 @@ describe('queuePut — coalescing, echo guard, failure posture', () => {
     sync.endSession();
     expect(sync.putFailed).toBe(false);
     expect(sync.serverTheme).toBeNull();
+  });
+
+  /**
+   * ui-shell-050: the debounce timer dies with its scope. `queuePut` arms a
+   * 1000 ms `setTimeout` owned by the store's effect scope; without the
+   * store's `onScopeDispose(disarm)` arm, disposing the pinia (app unmount,
+   * or `disposePinia` teardown) merely ORPHANS the timer — it still fires
+   * past the teardown and PUTs a dead host's last intent. Same law the
+   * persist timer obeys in `usePreferencesStore` (its :609 arm).
+   *
+   * Fake timers make the mechanism deterministic: advance past the debounce
+   * window AFTER disposal and assert nothing was written. Fails if the
+   * `onScopeDispose(disarm)` line is removed.
+   */
+  it('a disposed scope never fires its pending debounced PUT', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'test-access-token');
+    const pinia: Pinia = createPinia();
+    setActivePinia(pinia);
+    const sync = useThemeSyncStore();
+    const r = router({});
+    vi.useFakeTimers();
+    sync.queuePut('', 'daylight');
+    await vi.advanceTimersByTimeAsync(400); // still inside the 1000 ms debounce
+    disposePinia(pinia); // stops the store scope → onScopeDispose(disarm) runs
+    await vi.advanceTimersByTimeAsync(3000); // the debounce window passes
+    expect(r.get('PUT')).toEqual([]);
   });
 });
 

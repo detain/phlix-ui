@@ -8,7 +8,7 @@ import { t as te } from "./Button-BPdIqb1d.js";
 import { d as T, f as E } from "./messages-DNOvS52D.js";
 import { F as ne, P as re, a as ie } from "./usePreferencesStore-DCF7U7J6.js";
 import { t as ae } from "./useThemesStore-kmNTcg8j.js";
-import { t as oe } from "./useThemeSyncStore-3x-ifpGq.js";
+import { t as oe } from "./useThemeSyncStore-BnvdSDwm.js";
 import { t as se } from "./useToastStore-C-q9iRWV.js";
 import { n as D } from "./useMessages-CyjUQgsH.js";
 import { t as ce } from "./useApiBase-BXD5Hbq6.js";
@@ -559,4 +559,4 @@ var tt = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { V as default };
 
-//# sourceMappingURL=SettingsPage-BnZXYjaU.js.map
+//# sourceMappingURL=SettingsPage-rqBFMxiq.js.map

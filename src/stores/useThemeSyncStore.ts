@@ -6,7 +6,7 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { onScopeDispose, ref } from 'vue';
 import { usePreferencesStore } from './usePreferencesStore';
 import { useThemesStore } from './useThemesStore';
 import { useAuthStore } from './useAuthStore';
@@ -69,6 +69,12 @@ export const useThemeSyncStore = defineStore('themeSync', () => {
       pendingTimer = undefined;
     }
   }
+
+  // ui-shell-050: the debounce timer must die with the scope that armed it.
+  // A pinia disposed mid-debounce (app unmount, or `disposePinia` teardown in
+  // tests) would otherwise fire its PUT from beyond the grave — the same law
+  // the persist timer obeys in `usePreferencesStore` (its :609 arm).
+  onScopeDispose(disarm);
 
   /**
    * One-shot, once per login: pull the account's theme and adopt it when real

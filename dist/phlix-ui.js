@@ -22,7 +22,7 @@ import { S as ha, _ as ga, a as _a, b as eo, c as to, d as no, f as ro, g as io,
 import { t as ns } from "./NetworkHealthIndicator-JJpuqJOl.js";
 import { t as Q } from "./useToastStore-C-q9iRWV.js";
 import { n as rs, t as is } from "./useThemesStore-kmNTcg8j.js";
-import { t as as } from "./useThemeSyncStore-3x-ifpGq.js";
+import { t as as } from "./useThemeSyncStore-BnvdSDwm.js";
 import { a as os, i as ss, n as cs, r as ls, t as us } from "./Kbd-4GxaeoKd.js";
 import { t as ds } from "./useLibrariesStore-BjJh1t1r.js";
 import { t as fs } from "./Tooltip-B3Iv4Rs_.js";
@@ -1717,7 +1717,7 @@ function py(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-BnZXYjaU.js")
+			component: () => import("./SettingsPage-rqBFMxiq.js")
 		},
 		{
 			path: `${t}/explore`,
