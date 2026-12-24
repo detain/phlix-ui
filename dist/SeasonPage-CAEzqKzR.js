@@ -1,0 +1,362 @@
+import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeClass as u, onBeforeUnmount as d, onMounted as f, openBlock as p, ref as m, renderList as h, toDisplayString as g, unref as _, watch as ee, withCtx as v, withModifiers as y } from "vue";
+import { r as b } from "./wireErrors-CahVLVZN.js";
+import { useRoute as x, useRouter as S } from "vue-router";
+import { t as te } from "./client-QmEItb09.js";
+import { n as ne } from "./useApiBase-BXD5Hbq6.js";
+import { t as C } from "./useImageSrc-CaP_4WBe.js";
+import { i as w, n as T } from "./useResolvePlayable-DFhYnnyU.js";
+import { i as E } from "./episode-order-DnHnQpR4.js";
+import { n as re } from "./useMessages-CyjUQgsH.js";
+import { d as D, f as O, l as k } from "./messages-DNOvS52D.js";
+import { n as ie, t as A } from "./ThumbRating-pFZi38CI.js";
+import { t as j } from "./EmptyState-0x_3GxOz.js";
+import { t as M } from "./Button-BPdIqb1d.js";
+import { t as N } from "./Skeleton-DcwNpP2V.js";
+import { i as ae } from "./usePageTitle-B0s_b3Ed.js";
+import { a as oe } from "./usePlayerStore-Bo859OIS.js";
+import { t as se } from "./useToastStore-C-q9iRWV.js";
+// src/components/SeriesSeasons.vue?vue&type=script&setup=true&lang.ts
+var P = ["aria-label"], F = ["open"], I = { class: "series-seasons__summary" }, L = { class: "series-seasons__season-label" }, R = { class: "series-seasons__season-count numeric" }, z = { class: "series-seasons__episodes" }, B = ["aria-label", "onClick"], V = ["aria-label", "onClick"], H = { class: "series-seasons__episode-title" }, U = {
+	key: 0,
+	class: "series-seasons__episode-meta numeric"
+}, W = {
+	key: 1,
+	class: "series-seasons__episode-description"
+}, G = [
+	"aria-label",
+	"title",
+	"onClick"
+], ce = {
+	key: 1,
+	class: "series-seasons__files-detail"
+}, K = {
+	key: 0,
+	class: "series-seasons__files-loading"
+}, q = { class: "series-seasons__file-path" }, le = { class: "series-seasons__file-meta numeric" }, J = {
+	key: 2,
+	class: "series-seasons__files-empty"
+}, ue = /*#__PURE__*/ O(/* @__PURE__ */ c({
+	__name: "SeriesSeasons",
+	props: {
+		seasons: {},
+		openFirstOnly: {
+			type: Boolean,
+			default: !0
+		},
+		apiBase: { default: "" }
+	},
+	emits: ["play", "open"],
+	setup(n, { emit: c }) {
+		let { t: u } = re(), d = n, f = c, ee = l("auth", { isAdmin: !1 }), v = ne(), b = m({}), x = m(/* @__PURE__ */ new Set());
+		function S(e) {
+			let t = b.value[e];
+			if (t !== void 0) return t ?? [];
+		}
+		function C(e) {
+			return x.value.has(e);
+		}
+		async function w(e) {
+			if (b.value[e] == null) try {
+				let t = await new te({ baseUrl: d.apiBase || v.value }).get(`/api/v1/media/${encodeURIComponent(e)}`);
+				b.value[e] = t.files ?? [];
+			} catch {
+				b.value[e] = null;
+			}
+		}
+		function T(e) {
+			let t = e.episode_title || e.name;
+			return typeof e.episode_number == "number" ? `${e.episode_number}. ${t}` : t;
+		}
+		function E(e) {
+			return e.runtime ? u("media.runtimeMinutes", { minutes: e.runtime }) : null;
+		}
+		function O(e) {
+			let t = e.air_date;
+			if (!t) return null;
+			let n = Date.parse(t);
+			return Number.isNaN(n) ? t : new Date(n).toLocaleDateString(void 0, {
+				year: "numeric",
+				month: "short",
+				day: "numeric"
+			});
+		}
+		function k(e) {
+			let t = e.overview?.trim();
+			return t ? t.split(/\n\s*\n/)[0]?.trim() || t : null;
+		}
+		function ie(e) {
+			if (e <= 0) return "0 B";
+			let t = [
+				"B",
+				"KB",
+				"MB",
+				"GB",
+				"TB"
+			], n = 0, r = e;
+			for (; r >= 1024 && n < t.length - 1;) r /= 1024, n++;
+			n === 0 && e >= 960 && (n = 1, r = e / 1024);
+			let i = r >= 100 ? 0 : r >= 10 ? 1 : 2;
+			return `${r.toFixed(i)} ${t[n]}`;
+		}
+		let A = t(() => ee.isAdmin && !!d.apiBase);
+		return (t, c) => (p(), i("section", {
+			class: "series-seasons",
+			"aria-label": _(u)("series.treeAria")
+		}, [(p(!0), i(e, null, h(n.seasons, (t, n) => (p(), i("details", {
+			key: t.key,
+			class: "series-seasons__season",
+			open: function(e) {
+				return !d.openFirstOnly || e === 0;
+			}(n)
+		}, [a("summary", I, [
+			s(D, {
+				name: "chevron-right",
+				class: "series-seasons__chevron",
+				"aria-hidden": "true"
+			}),
+			a("span", L, g(t.label), 1),
+			a("span", R, g(_(u)("series.episodeCount", { count: t.episodes.length })), 1)
+		]), a("ul", z, [(p(!0), i(e, null, h(t.episodes, (t) => (p(), i("li", {
+			key: t.id,
+			class: "series-seasons__episode"
+		}, [
+			a("button", {
+				type: "button",
+				class: "series-seasons__play",
+				"aria-label": _(u)("series.playEpisode", { title: T(t) }),
+				onClick: (e) => f("play", t)
+			}, [s(D, { name: "play" })], 8, B),
+			a("button", {
+				type: "button",
+				class: "series-seasons__episode-main",
+				"aria-label": _(u)("series.viewEpisode", { title: T(t) }),
+				onClick: (e) => f("open", t)
+			}, [
+				a("span", H, g(T(t)), 1),
+				O(t) || E(t) ? (p(), i("span", U, [
+					O(t) ? (p(), i(e, { key: 0 }, [o(g(O(t)), 1)], 64)) : r("", !0),
+					O(t) && E(t) ? (p(), i(e, { key: 1 }, [o(" · ")], 64)) : r("", !0),
+					E(t) ? (p(), i(e, { key: 2 }, [o(g(E(t)), 1)], 64)) : r("", !0)
+				])) : r("", !0),
+				k(t) ? (p(), i("span", W, g(k(t)), 1)) : r("", !0)
+			], 8, V),
+			A.value ? (p(), i("button", {
+				key: 0,
+				type: "button",
+				class: "series-seasons__files-btn",
+				"aria-label": C(t.id) ? _(u)("series.filesInfoExpanded", { title: T(t) }) : _(u)("series.filesInfo", { title: T(t) }),
+				title: C(t.id) ? _(u)("series.collapseFiles") : _(u)("series.expandFiles"),
+				onClick: y((e) => function(e) {
+					C(e) ? x.value.delete(e) : (x.value.add(e), w(e));
+				}(t.id), ["stop"])
+			}, [s(D, {
+				name: C(t.id) ? "x" : "info",
+				"aria-hidden": "true"
+			}, null, 8, ["name"])], 8, G)) : r("", !0),
+			A.value && C(t.id) ? (p(), i("div", ce, [S(t.id) === void 0 ? (p(), i("span", K, g(_(u)("series.filesLoading")), 1)) : S(t.id)?.length ? (p(!0), i(e, { key: 1 }, h(S(t.id), (t, n) => (p(), i("span", {
+				key: n,
+				class: "series-seasons__file-row"
+			}, [a("span", q, g(t.path), 1), a("span", le, [
+				o(g(ie(t.size_bytes)) + " ", 1),
+				t.container ? (p(), i(e, { key: 0 }, [o(" · " + g(t.container), 1)], 64)) : r("", !0),
+				t.resolution ? (p(), i(e, { key: 1 }, [o(" · " + g(t.resolution), 1)], 64)) : r("", !0)
+			])]))), 128)) : (p(), i("span", J, g(_(u)("series.noFiles")), 1))])) : r("", !0)
+		]))), 128))])], 8, F))), 128))], 8, P));
+	}
+}), [["__scopeId", "data-v-03178d37"]]), de = { class: "season-page" }, et = ["aria-label"], tt = { class: "season-page__header" }, nt = { class: "season-page__hero" }, rt = { class: "season-page__poster" }, it = ["src", "alt"], at = {
+	key: 1,
+	class: "season-page__fallback",
+	"aria-hidden": "true"
+}, ot = { class: "season-page__info" }, st = { class: "season-page__series-name" }, ct = { class: "season-page__title" }, lt = { class: "season-page__count numeric" }, ut = { class: "season-page__actions" }, dt = {
+	key: 0,
+	class: "season-page__overview"
+}, en = ["aria-label"], Y = /*#__PURE__*/ O(/* @__PURE__ */ c({
+	__name: "SeasonPage",
+	setup(c) {
+		let h = l("phlixConfig", null), y = ne(), { imgSrc: O } = C(), P = x(), F = S(), { t: I } = re(), L = oe(), R = se(), z = ie(), B = m(null), V = m(null), H = m(!0), U = m(null), W = t(() => String(P.params.id ?? "")), G = t(() => String(P.params.season ?? ""));
+		ae(() => {
+			if (B.value) return V.value ? `${B.value.name} · ${V.value.label}` : B.value.name;
+		});
+		let ce = t(() => V.value ? [V.value] : []), K = null, q = !1;
+		function le(e) {
+			return typeof e == "object" && !!e && e.name === "AbortError";
+		}
+		async function J() {
+			let e = W.value;
+			K?.abort(), K = typeof AbortController < "u" ? new AbortController() : null;
+			let t = K, n = () => q || t !== K;
+			if (H.value = !0, U.value = null, B.value = null, V.value = null, !e) U.value = I("common.missingSeasonId"), H.value = !1;
+			else try {
+				let r = new te({ baseUrl: y.value }), i = await r.get(`/api/v1/media/${encodeURIComponent(e)}`, void 0, t?.signal);
+				if (n()) return;
+				B.value = i.item;
+				let a = await w(r, y.value, e, t?.signal);
+				if (n()) return;
+				V.value = E(a, G.value), V.value?.seasonItem && z.hydrate(V.value.seasonItem), H.value = !1;
+			} catch (e) {
+				if (n() || le(e)) return;
+				U.value = b(e, "Couldn’t load season", h?.locale), H.value = !1;
+			}
+		}
+		f(J), ee([W, G], J), d(() => {
+			q = !0, K?.abort(), K = null;
+		});
+		function Y(e, t) {
+			F?.push({
+				name: e,
+				params: t
+			}).catch(() => {});
+		}
+		function tn(e) {
+			Y("player", { id: e.id });
+		}
+		function nn(e) {
+			Y("media", { id: e.id });
+		}
+		function X() {
+			W.value ? Y("media", { id: W.value }) : F?.back();
+		}
+		let rn = t(() => V.value?.seasonPoster ?? B.value?.poster_url ?? null), an = t(() => V.value?.seasonItem?.overview ?? null);
+		function on() {
+			if (!V.value) return;
+			let e = T(V.value, L.resumeMap);
+			e ? Y("player", { id: e.id }) : R.info(I("season.noEpisodes"));
+		}
+		let Z = t(() => V.value?.seasonItem?.id ?? null), Q = t(() => Z.value ? z.isFavorite(Z.value) : !1), $ = t(() => Z.value ? z.isWatched(Z.value) : !1), sn = t(() => Z.value ? z.likeLevel(Z.value) : 0);
+		function cn() {
+			Z.value && z.toggleFavorite(Z.value, y.value);
+		}
+		function ln() {
+			Z.value && z.toggleWatched(Z.value, y.value);
+		}
+		function un(e) {
+			Z.value && z.setLike(Z.value, e, y.value);
+		}
+		return (t, c) => (p(), i("div", de, [H.value ? (p(), i("div", {
+			key: 0,
+			class: "season-page__loading",
+			role: "status",
+			"aria-busy": "true",
+			"aria-label": _(I)("season.loadingAria")
+		}, [s(N, {
+			variant: "text",
+			width: "40%",
+			height: "1.6rem"
+		}), s(N, {
+			variant: "text",
+			lines: 3
+		})], 8, et)) : U.value ? (p(), n(j, {
+			key: 1,
+			icon: "alert",
+			title: _(I)("season.loadErrorTitle"),
+			description: U.value
+		}, {
+			actions: v(() => [s(M, {
+				variant: "solid",
+				onClick: J
+			}, {
+				default: v(() => [o(g(_(I)("common.retry")), 1)]),
+				_: 1
+			}), s(M, {
+				variant: "ghost",
+				onClick: X
+			}, {
+				default: v(() => [o(g(_(I)("season.backToSeries")), 1)]),
+				_: 1
+			})]),
+			_: 1
+		}, 8, ["title", "description"])) : B.value && V.value ? (p(), i(e, { key: 2 }, [a("header", tt, [a("button", {
+			type: "button",
+			class: "season-page__back",
+			onClick: X
+		}, [s(D, { name: "arrow-left" }), a("span", null, g(B.value.name), 1)]), a("div", nt, [a("div", rt, [rn.value ? (p(), i("img", {
+			key: 0,
+			class: "season-page__img",
+			src: _(O)(rn.value),
+			alt: `${B.value.name} ${V.value.label}`,
+			decoding: "async"
+		}, null, 8, it)) : (p(), i("div", at, [s(D, { name: "tv" })]))]), a("div", ot, [
+			a("p", st, g(B.value.name), 1),
+			a("h1", ct, g(V.value.label), 1),
+			a("p", lt, g(V.value.episodes.length) + " " + g(_(k)(V.value.episodes.length, "episode", "episodes")), 1),
+			a("div", ut, [s(M, {
+				variant: "solid",
+				"left-icon": "play",
+				onClick: on
+			}, {
+				default: v(() => [o(g(_(I)("season.play")), 1)]),
+				_: 1
+			}), Z.value ? (p(), i(e, { key: 0 }, [
+				s(M, {
+					variant: "ghost",
+					class: u(["season-page__favorite", { "is-active": Q.value }]),
+					"left-icon": Q.value ? "bookmark" : "bookmark-plus",
+					"aria-label": Q.value ? _(I)("season.removeFavorite") : _(I)("season.addFavorite"),
+					"aria-pressed": Q.value ? "true" : "false",
+					onClick: cn
+				}, {
+					default: v(() => [o(g(Q.value ? _(I)("season.inFavorites") : _(I)("season.watchlist")), 1)]),
+					_: 1
+				}, 8, [
+					"class",
+					"left-icon",
+					"aria-label",
+					"aria-pressed"
+				]),
+				s(M, {
+					variant: "ghost",
+					class: u(["season-page__watched", { "is-active": $.value }]),
+					"left-icon": $.value ? "eye" : "eye-off",
+					"aria-label": $.value ? _(I)("season.markUnwatchedAria") : _(I)("season.markWatchedAria"),
+					"aria-pressed": $.value ? "true" : "false",
+					onClick: ln
+				}, {
+					default: v(() => [o(g($.value ? _(I)("season.watched") : _(I)("season.markWatched")), 1)]),
+					_: 1
+				}, 8, [
+					"class",
+					"left-icon",
+					"aria-label",
+					"aria-pressed"
+				]),
+				s(A, {
+					level: sn.value,
+					onCycle: un
+				}, null, 8, ["level"])
+			], 64)) : r("", !0)]),
+			an.value ? (p(), i("p", dt, g(an.value), 1)) : r("", !0)
+		])])]), a("section", {
+			class: "season-page__episodes",
+			"aria-label": _(I)("season.episodes")
+		}, [V.value.episodes.length ? (p(), n(ue, {
+			key: 0,
+			seasons: ce.value,
+			"open-first-only": !1,
+			"api-base": _(y),
+			onPlay: tn,
+			onOpen: nn
+		}, null, 8, ["seasons", "api-base"])) : (p(), n(j, {
+			key: 1,
+			icon: "tv",
+			title: "No episodes yet",
+			description: "This season has no episodes available to watch."
+		}))], 8, en)], 64)) : B.value ? (p(), n(j, {
+			key: 3,
+			icon: "tv",
+			title: _(I)("season.notFound"),
+			description: _(I)("season.notFoundDescription", { series: B.value.name })
+		}, {
+			actions: v(() => [s(M, {
+				variant: "solid",
+				onClick: X
+			}, {
+				default: v(() => [o(g(_(I)("season.backToSeries")), 1)]),
+				_: 1
+			})]),
+			_: 1
+		}, 8, ["title", "description"])) : r("", !0)]));
+	}
+}), [["__scopeId", "data-v-5cfdfb0b"]]);
+export { Y as default };
+
+//# sourceMappingURL=SeasonPage-CAEzqKzR.js.map

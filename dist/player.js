@@ -4286,7 +4286,7 @@ var as = Object.freeze({
 		likeLevel: c,
 		isWatched: l,
 		get: function(t) {
-			return e.value.get(t) ?? { ...as };
+			return e.value.get(t) ?? as;
 		},
 		hydrate: function(t) {
 			if (!t || typeof t.id != "string") return;

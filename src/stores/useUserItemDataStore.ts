@@ -138,9 +138,17 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
     return entries.value.get(id)?.watched ?? false;
   }
 
-  /** Read the full cached entry (defaulted) for an id. */
+  /**
+   * Read the full cached entry (defaulted) for an id.
+   *
+   * ui-shell-046: an unknown id gets the canonical frozen DEFAULT_ENTRY itself,
+   * not a fresh `{ ...DEFAULT_ENTRY }` copy — the spread minted a new object on
+   * every read, so consumers that pass the entry as a prop and rely on
+   * reference equality re-rendered on each parent update. Returning the frozen
+   * singleton restores prop-identity memoization.
+   */
   function get(id: string): UserItemData {
-    return entries.value.get(id) ?? { ...DEFAULT_ENTRY };
+    return entries.value.get(id) ?? DEFAULT_ENTRY;
   }
 
   /**

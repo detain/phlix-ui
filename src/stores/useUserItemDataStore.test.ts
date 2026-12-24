@@ -104,6 +104,24 @@ describe('useUserItemDataStore', () => {
     });
   });
 
+  describe('get — default identity (ui-shell-046)', () => {
+    it('two reads of an unrated id return the same object reference', () => {
+      // The spread-copy default minted a NEW object per read, breaking the
+      // reference equality prop-identity memoization consumers rely on. The
+      // fix hands out the canonical frozen DEFAULT_ENTRY itself.
+      const store = useUserItemDataStore();
+      const first = store.get('unrated');
+      const second = store.get('unrated');
+      expect(first).toBe(second);
+      expect(first).toEqual({ favorite: false, rating: null, like_level: 0, watched: false });
+    });
+
+    it('the returned default is frozen — a consumer cannot mutate the shared entry', () => {
+      const store = useUserItemDataStore();
+      expect(Object.isFrozen(store.get('unrated'))).toBe(true);
+    });
+  });
+
   describe('toggleFavorite', () => {
     it('flips the getter synchronously (optimistic) before the API resolves', () => {
       const fetchMock = vi.fn().mockReturnValue(
