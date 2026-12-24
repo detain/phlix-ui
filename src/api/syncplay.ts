@@ -19,7 +19,8 @@ import type {
   SyncPlayStateUpdate,
   SyncPlayPlaybackCommand,
 } from '../types/syncplay';
-import { SyncPlayClient, serializeMessage } from '@phlix/syncplay';
+import { SyncPlayClient, serializeMessage, startPinger, PING_INTERVAL_MS } from '@phlix/syncplay';
+import type { PingerHandle } from '@phlix/syncplay';
 import type { SyncPlayGroup, SyncPlayGroupListItem, SyncPlayMember } from '@phlix/contracts';
 
 /** Input for creating a new SyncPlay group. */
@@ -763,6 +764,48 @@ let syncPlayMemberName: string | null = null;
 let syncPlayPasswordHash: string | null = null;
 
 /**
+ * phlix-syncplay-014 (S-sp-014) — the §5 ping loop, driven by the library's
+ * own `startPinger` seam (finding phlix-syncplay-004's consumer half).
+ *
+ * Before this the module never paced a `time_ping` at all: `pingTime()` was
+ * exported and documented ("call periodically") but no call site existed, so
+ * the drift estimator never received samples and the server's degraded-
+ * cadence signal (S-sp-013) could not fire for a browser member. The loop is
+ * NOT hand-rolled here — `startPinger` ships the §10.1 single-flight law
+ * (a tick racing an unanswered round is refused, refusals never kill the
+ * cadence) and runs its FIRST round synchronously, so a connect or a
+ * reconnect rung rebuilds the sync window immediately (§10.2). The library
+ * owns no timers: this module injects the platform `setTimeout`/
+ * `clearTimeout` pair, exactly as the mobile precedent does.
+ *
+ * Lifetime: armed at `socket.onopen` — the SAME event that re-joins, so the
+ * first dial and every reconnect rung are one recipe — and stopped at every
+ * point the live client dies: `handleWsClose` (the socket fell over), the
+ * room-switch retirement in `connectSyncPlaySocket`, and
+ * `closeSyncPlayConnection` (explicit leave). A pinger must never outlive
+ * the client whose `pingTime()` it calls.
+ */
+let syncPlayPinger: PingerHandle | null = null;
+
+/** Arm the ping loop for `client`, replacing any loop still held. Idempotent. */
+function startSyncPlayPinger(client: SyncPlayClient): void {
+  stopSyncPlayPinger();
+  syncPlayPinger = startPinger({
+    ping: () => client.pingTime(),
+    now: () => Date.now(),
+    schedule: (callback, delayMs) => setTimeout(callback, delayMs),
+    cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    intervalMs: PING_INTERVAL_MS,
+  });
+}
+
+/** Stop the armed loop, if any. Repeat calls are inert. */
+function stopSyncPlayPinger(): void {
+  syncPlayPinger?.stop();
+  syncPlayPinger = null;
+}
+
+/**
  * The FULL frame the module hands to a registered consumer: exactly the shape
  * `useSyncPlayStore` projects onto its `SyncPlayPlaybackCommand` handler minus
  * the server-issued identity fields (`issuedBy`/`issuedAt`) the WebSocket
@@ -938,6 +981,11 @@ function handleWsClose(event?: { target?: unknown }): void {
   // (tests, teardown races) must not re-warn or re-schedule from this state.
   if (syncPlayReconnectExhausted) return;
   syncPlayWs = null;
+  // S-sp-014: the loop dies with the socket — a ping paced against a dead
+  // transport is at best a no-op and at worst re-arms forever. The next
+  // dial's `onopen` re-arms it (post-reconnect is covered by the same arm
+  // site as the first open).
+  stopSyncPlayPinger();
   if (syncPlayClient) {
     syncPlayClient.onDisconnect();
   }
@@ -1072,6 +1120,10 @@ function connectSyncPlaySocket(
     syncPlayWs = null;
     syncPlayRoomId = null;
     syncPlayClient = null;
+    // S-sp-014: the retired client's loop goes with it — its handlers are
+    // detached so no close event will ever stop it from here, and the new
+    // room's `onopen` arms a fresh loop for the new client.
+    stopSyncPlayPinger();
   }
 
   // If already connected to this room, nothing to do.
@@ -1215,6 +1267,13 @@ function connectSyncPlaySocket(
       // `undefined`, and the server's gate parser must never see an empty
       // string it would read as a set-but-wrong gate.
       syncPlayClient.joinGroup(syncPlayRoomId, syncPlayPasswordHash ?? undefined);
+      // S-sp-014 (phlix-syncplay-014): the join and the ping loop arm on the
+      // SAME event — `onopen` fires for the first dial AND for every
+      // reconnect rung, so "post-open and post-reconnect" is one recipe,
+      // never two that can drift. `startPinger` runs its first round
+      // synchronously, so the estimator's window starts filling now, not one
+      // interval from now.
+      startSyncPlayPinger(syncPlayClient);
     }
   };
 
@@ -1248,6 +1307,11 @@ export function closeSyncPlayConnection(): void {
     syncPlayClient.onDisconnect();
     syncPlayClient = null;
   }
+  // S-sp-014: an explicit leave ends the loop too — the send-while-OPEN guard
+  // would make a stray tick inert, but "inert forever" is not "stopped": the
+  // handle must be cancelled, the same listener-pairing law the ladder's
+  // `clearSyncPlayReconnectTimer` follows two lines below.
+  stopSyncPlayPinger();
   if (syncPlayWs) {
     // Detach first — an intentional close must not schedule a reconnect when the
     // close event arrives (or after this module's state is already reset).

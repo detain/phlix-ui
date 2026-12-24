@@ -439,10 +439,94 @@ describe('openSyncPlayConnection — lifecycle', () => {
         expect(sentTypes(socket())).toEqual([]); // nothing before onopen
 
         socket().onopen?.();
-        expect(sentTypes(socket())).toEqual(['syncplay_group_join']);
+        // S-sp-014 (phlix-syncplay-014): the open now arms the library's ping
+        // loop, whose FIRST round runs synchronously — so the join is still
+        // the leading frame (the arm site follows the join, and the join must
+        // stay first: the server has no group to answer a ping about yet) and
+        // a `syncplay_time_ping` rides immediately behind it. The old pin
+        // `['syncplay_group_join']` predates the loop and is flipped here by
+        // design, not by accident.
+        expect(sentTypes(socket())).toEqual(['syncplay_group_join', 'syncplay_time_ping']);
         const frame = JSON.parse(socket().sent[0]!) as { group_id: string; member_id: string };
         expect(frame.group_id).toBe(ROOM);
         expect(frame.member_id).toBeTruthy();
+    });
+
+    // ── S-sp-014 (finding phlix-syncplay-014): the §5 ping loop ──────────────
+    //
+    // The library ships the pacing law (`startPinger`, SPEC §10.1
+    // single-flight, §10.2 first-round-now); this module's half is to DRIVE
+    // it on the right edges: armed at every `onopen` (first dial AND every
+    // reconnect rung — one arm site, never two), stopped wherever the live
+    // client dies. These pins hold the recipe; the cadence law itself is the
+    // library's suite to prove.
+    describe('ping loop (S-sp-014)', () => {
+        it('the open-time ping carries a client_time on the same epoch as the join', () => {
+            openSyncPlayConnection(ROOM);
+            socket().onopen?.();
+            const ping = JSON.parse(socket().sent[1]!) as { type: string; client_time?: number };
+            expect(ping.type).toBe('syncplay_time_ping');
+            expect(ping.client_time).toBeTypeOf('number');
+            expect(Number.isInteger(ping.client_time)).toBe(true);
+        });
+
+        it('the loop re-pings on the library cadence while the socket lives', () => {
+            vi.useFakeTimers();
+            openSyncPlayConnection(ROOM);
+            socket().onopen?.();
+            expect(sentTypes(socket())).toEqual(['syncplay_group_join', 'syncplay_time_ping']);
+
+            // PING_INTERVAL_MS (30 s): the next round goes out on the tick,
+            // and one round only — the §10.1 single-flight law is the
+            // library's, and the sink guard means an unanswered ping cannot
+            // stack here either.
+            socket().sent.length = 0;
+            vi.advanceTimersByTime(30_000);
+            expect(sentTypes(socket())).toEqual(['syncplay_time_ping']);
+            socket().sent.length = 0;
+            vi.advanceTimersByTime(30_000);
+            expect(sentTypes(socket())).toEqual(['syncplay_time_ping']);
+        });
+
+        it('a reconnect rung re-arms: the ladder socket pings on its own open', () => {
+            vi.useFakeTimers();
+            openSyncPlayConnection(ROOM);
+            socket().onopen?.();
+            const first = socket();
+            first.onclose?.(); // handleWsClose stops the loop…
+            first.sent.length = 0;
+            vi.advanceTimersByTime(60_000); // …so a dead rung stays silent
+            expect(sentTypes(first)).toEqual([]);
+
+            const reconnected = socket();
+            expect(reconnected).not.toBe(first);
+            reconnected.onopen?.(); // post-reconnect arm, same site as the first
+            expect(sentTypes(reconnected)).toEqual(['syncplay_group_join', 'syncplay_time_ping']);
+        });
+
+        it('an explicit leave stops the loop — no ping ticks after close', () => {
+            vi.useFakeTimers();
+            openSyncPlayConnection(ROOM);
+            socket().onopen?.();
+            const s = socket();
+            closeSyncPlayConnection();
+            s.sent.length = 0;
+
+            vi.advanceTimersByTime(120_000);
+            expect(s.sent).toEqual([]); // handle cancelled, not merely inert
+        });
+
+        it('a room switch stops the old loop: the retired socket never pings again', () => {
+            vi.useFakeTimers();
+            openSyncPlayConnection(ROOM);
+            const old = socket();
+            old.onopen?.();
+            openSyncPlayConnection('sp_other'); // retires the old socket, handlers detached
+            old.sent.length = 0;
+
+            vi.advanceTimersByTime(120_000);
+            expect(old.sent).toEqual([]); // the retired client's loop went with it
+        });
     });
 
     it('uses the supplied member id and name on the join frame', () => {
