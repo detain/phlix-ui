@@ -466,7 +466,7 @@ var mm = ["aria-label", "aria-expanded"], hm = {
 			onClick: r[7] ||= (e) => O(`${p.value}/login`)
 		}, [d(q, { name: "user" }), u(" " + k(j(g)("shell.signIn")), 1)]))], 40, eh)) : s("", !0)], 512));
 	}
-}), [["__scopeId", "data-v-b29a8d5f"]]), sh = { class: "pin-prompt__hint" }, ch = {
+}), [["__scopeId", "data-v-a7848e73"]]), sh = { class: "pin-prompt__hint" }, ch = {
 	class: "pin-prompt__label",
 	for: "pin-prompt-field"
 }, lh = [

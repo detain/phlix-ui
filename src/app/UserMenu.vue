@@ -329,10 +329,17 @@ onBeforeUnmount(() => {
 .usermenu__avatar-initials::before {
   content: attr(data-initials);
 }
+/* phlix-ui__shell::S-shell-049 (ui-shell-061): the panel hangs off the
+   trigger's INLINE END, not off the screen's right edge. The shell flips
+   `dir` with the locale (htmlDirectionFor: ar/he/fa/ur), and a physical
+   `right: 0` stays pinned to the same edge in both directions — under rtl the
+   popover overhangs the side the trigger's text now starts on. Logical
+   properties resolve per direction instead. Pinned by the dir=rtl snapshot in
+   UserMenu.test.ts. */
 .usermenu__panel {
   position: absolute;
   z-index: 60;
-  right: 0;
+  inset-inline-end: 0;
   top: calc(100% + 8px);
   min-width: 12rem;
   /* Grow to fit all items with no scrollbar; only scroll if the panel would run
@@ -375,7 +382,9 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   color: var(--text-muted);
-  text-align: left;
+  /* S-shell-049: logical start/end so the item copy hugs the inline-start
+     edge under rtl too — `left` is physical and would not mirror. */
+  text-align: start;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .usermenu__item:hover {

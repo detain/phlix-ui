@@ -432,3 +432,84 @@ describe('UserMenu — arms hang off routerBase, not home (phlix-ui-shell-006)',
     expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/app/servers'));
   });
 });
+
+// phlix-ui__shell::S-shell-049 (ui-shell-061) — RTL placement. The account panel
+// was pinned to the PHYSICAL right edge (`right: 0`) and its items were
+// `text-align: left`, while the shell ships RTL machinery (htmlDirectionFor
+// maps ar/he/fa/ur to dir=rtl — useMessages.test.ts pins it). Under RTL the
+// popover overhangs the edge the trigger text now starts on. The fix is logical
+// properties; the proof is a dir=rtl snapshot of the RESOLVED physical edges:
+// jsdom's getComputedStyle maps inset-inline-end per direction (probe-verified
+// on this jsdom version), so the same rule must land right:0 under ltr and
+// left:0 under rtl — the mirror a physical `right: 0` could never do.
+describe('UserMenu — RTL logical placement (phlix-ui__shell::S-shell-049)', () => {
+  // `import.meta.glob(..., {query:'?raw'})` is the repo-proven way to read SFC
+  // source as text under vitest (LoginPage.test.ts precedent). Vitest's jsdom
+  // environment does NOT inject the SFC's <style> into the document, so this
+  // suite injects the block itself — the raw source carries the UNSCOPED
+  // selectors, which match the mounted elements.
+  const source = Object.values(
+    import.meta.glob('./UserMenu.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+  const styleBlock = /<style scoped>([\s\S]*?)<\/style>/.exec(source)?.[1] ?? '';
+  const ruleBody = (selector: string): string => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(styleBlock);
+    expect(m, `UserMenu.vue <style> must declare ${selector}`).not.toBeNull();
+    return m![1];
+  };
+
+  let styleEl: HTMLStyleElement;
+  beforeEach(() => {
+    styleEl = document.createElement('style');
+    styleEl.textContent = styleBlock;
+    document.head.appendChild(styleEl);
+  });
+  afterEach(() => {
+    styleEl.remove();
+  });
+
+  it('panel/item placement is declared with logical properties, not physical edges', () => {
+    const panel = ruleBody('.usermenu__panel');
+    expect(panel).toMatch(/inset-inline-end:\s*0/);
+    expect(panel).not.toMatch(/(^|[;{\s])right\s*:/);
+    expect(panel).not.toMatch(/(^|[;{\s])left\s*:/);
+    const item = ruleBody('.usermenu__item');
+    expect(item).toMatch(/text-align:\s*start/);
+    expect(item).not.toMatch(/text-align\s*:\s*(left|right)/);
+  });
+
+  // `dir` is set AFTER mount: UserMenu's setup runs useMessages() →
+  // syncHtmlLocaleAttributes(), which rewrites <html dir> from the config
+  // locale on every mount (phlix-ui-shell-020). Setting it before mount would
+  // be clobbered back to ltr — the shell ships no RTL bundle yet, so every
+  // resolvable locale is ltr. Setting it after the panel is open lets
+  // jsdom re-evaluate the inherited direction at getComputedStyle time, which
+  // is exactly the reflow a real dir flip triggers in a browser.
+  async function placementSnapshot(dir: 'ltr' | 'rtl') {
+    const { w } = mountMenu(true, { id: '1', username: 'Ada' }, true);
+    await w.get('.usermenu__trigger').trigger('click');
+    const root = w.get('.usermenu').element;
+    // Scope the flip to the mounted subtree so it cannot leak across tests.
+    root.setAttribute('dir', dir);
+    const panelCs = getComputedStyle(w.get('.usermenu__panel').element);
+    const itemCs = getComputedStyle(w.findAll('.usermenu__item')[0].element);
+    return {
+      dir,
+      insetInlineEnd: panelCs.insetInlineEnd,
+      left: panelCs.left,
+      right: panelCs.right,
+      textAlign: itemCs.textAlign,
+    };
+  }
+
+  it('dir=rtl snapshot proves mirrored placement', async () => {
+    const ltr = await placementSnapshot('ltr');
+    const rtl = await placementSnapshot('rtl');
+    // Same shipped CSS, opposite physical edges: the panel hangs off the
+    // trigger's inline end in both directions, and the item copy keeps the
+    // direction-relative `start` (never the physical `left`).
+    expect(ltr).toEqual({ dir: 'ltr', insetInlineEnd: '0px', left: 'auto', right: '0px', textAlign: 'start' });
+    expect(rtl).toEqual({ dir: 'rtl', insetInlineEnd: '0px', left: '0px', right: 'auto', textAlign: 'start' });
+  });
+});
