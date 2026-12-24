@@ -72,6 +72,10 @@ const currentChapterIndex = ref(0);
 const playbackSpeeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 let saveProgressTimeout: ReturnType<typeof setTimeout> | null = null;
+// phlix-ui-player-027 (S-player-019): throttle window for the periodic save,
+// and the epoch ms of the last throttle-leg save (0 = none this session yet).
+const PROGRESS_SAVE_INTERVAL_MS = 2000;
+let lastProgressSaveAt = 0;
 
 function getClient(): ApiClient {
     return new ApiClient({ baseUrl: apiBase.value });
@@ -166,6 +170,7 @@ watch(currentId, () => {
         clearTimeout(saveProgressTimeout);
         saveProgressTimeout = null;
     }
+    lastProgressSaveAt = 0; // book B starts a fresh throttle window (phlix-ui-player-027)
     if (audiobook.value && currentTime.value > 0) {
         void saveProgress();
     }
@@ -232,7 +237,7 @@ function onTimeUpdate(): void {
     // Update current chapter based on position
     updateCurrentChapter();
 
-    // Debounced save
+    // Throttled save (phlix-ui-player-027)
     scheduleProgressSave();
 }
 
@@ -255,18 +260,23 @@ function updateCurrentChapter(): void {
 }
 
 function scheduleProgressSave(): void {
-    if (saveProgressTimeout) {
-        clearTimeout(saveProgressTimeout);
-    }
-    // phlix-ui-player-020: single-stage debounce — this timer IS the save.
-    // The old shape armed a SECOND 2s timer under the same handle inside
-    // saveProgress(false), so the next timeupdate (~250ms cadence while
-    // playing) cleared the real save before it could run: position never
-    // persisted during playback, and even the paused best case paid 2x2s.
+    // phlix-ui-player-027: throttle, not debounce. The 020 shape stayed a
+    // debounce — every timeupdate (~250ms cadence while playing) cleared and
+    // re-armed the 2s timer, so the window never elapsed and continuous play
+    // persisted NOTHING; saves only landed once ticks stopped (pause).
+    // Now the timer is armed ONCE for the remainder of the window and later
+    // ticks leave it alone; each firing stamps its slot, so play saves every
+    // >=PROGRESS_SAVE_INTERVAL_MS. The trailing edge keeps the pause flush:
+    // when ticks stop, the armed timer still lands within one window.
+    if (saveProgressTimeout) return;
+    const wait = lastProgressSaveAt === 0
+        ? PROGRESS_SAVE_INTERVAL_MS
+        : Math.max(0, PROGRESS_SAVE_INTERVAL_MS - (Date.now() - lastProgressSaveAt));
     saveProgressTimeout = setTimeout(() => {
         saveProgressTimeout = null;
+        lastProgressSaveAt = Date.now();
         void saveProgress();
-    }, 2000);
+    }, wait);
 }
 
 async function saveProgress(): Promise<void> {

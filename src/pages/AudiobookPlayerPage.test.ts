@@ -404,6 +404,83 @@ describe('AudiobookPlayerPage — progress save debounce (phlix-ui-player-020)',
   });
 });
 
+describe('AudiobookPlayerPage — progress save throttle (phlix-ui-player-027)', () => {
+  it('lands a save every >=2000ms during continuous play at a 250ms tick cadence', async () => {
+    const { post } = stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    vi.useFakeTimers();
+    try {
+      // Stamp each save with the (faked) clock at the moment it POSTs.
+      const saveAt: number[] = [];
+      post.mockImplementation((_url: unknown, _init: RequestInit) => {
+        saveAt.push(Date.now());
+        return Promise.resolve(jsonResponse({ ok: true }));
+      });
+      const audioEl = w.find('audio').element as HTMLMediaElement;
+      // 10s of CONTINUOUS playback: timeupdate every 250ms, the real element
+      // cadence. The old debounce cleared and re-armed on every one of these
+      // ticks, so zero saves landed while the book kept playing.
+      for (let i = 1; i <= 40; i++) {
+        vi.advanceTimersByTime(250);
+        audioEl.currentTime = i * 0.25;
+        await w.find('audio').trigger('timeupdate');
+      }
+      // No starvation: at least one save per 2s window across the 10s run.
+      expect(saveAt.length).toBeGreaterThanOrEqual(4);
+      // No spam: consecutive saves stay at least one full window apart.
+      for (let i = 1; i < saveAt.length; i++) {
+        expect(saveAt[i] - saveAt[i - 1]).toBeGreaterThanOrEqual(2000);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    w.unmount();
+  });
+
+  it('trailing flush still lands within one window when ticks stop (pause)', async () => {
+    const { post } = stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    vi.useFakeTimers();
+    try {
+      const audioEl = w.find('audio').element as HTMLMediaElement;
+      // Two ticks, then the user pauses: timeupdate stops mid-window.
+      for (let i = 1; i <= 2; i++) {
+        vi.advanceTimersByTime(250);
+        audioEl.currentTime = i * 0.25;
+        await w.find('audio').trigger('timeupdate');
+      }
+      // The timer armed by the first tick lands within one window of the last.
+      vi.advanceTimersByTime(2_000);
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(isRoute(String(post.mock.calls[0][0]), PROGRESS_PATH)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    w.unmount();
+  });
+
+  it('unmount flushes the current position mid-window, exactly once', async () => {
+    const { post } = stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+
+    const audioEl = w.find('audio').element as HTMLMediaElement;
+    audioEl.currentTime = 10;
+    await w.find('audio').trigger('timeupdate'); // arms the throttle timer
+    w.unmount(); // clears the armed timer and flushes directly
+    await flushPromises();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const [url, init] = post.mock.calls[0];
+    expect(isRoute(String(url), PROGRESS_PATH)).toBe(true);
+    expect(JSON.parse(init.body as string).position_ms).toBe(10_000);
+  });
+});
+
 describe('AudiobookPlayerPage — route currency (phlix-ui-player-021)', () => {
   it('navigating to a different :id reloads the new audiobook and stops the old one', async () => {
     const bookB = detail({ id: 'a2', name: 'Dune', stream_url: '/media/a2/stream' });

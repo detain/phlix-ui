@@ -21,19 +21,19 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 }, nn = {
 	key: 3,
 	class: "player-content"
-}, rn = { class: "player-layout" }, h = { class: "player-main" }, g = { class: "player-artwork" }, _ = ["src", "alt"], v = {
+}, rn = { class: "player-layout" }, an = { class: "player-main" }, on = { class: "player-artwork" }, h = ["src", "alt"], g = {
 	key: 1,
 	class: "player-artwork__placeholder"
-}, y = { class: "player-info" }, b = { class: "player-title" }, x = {
+}, _ = { class: "player-info" }, v = { class: "player-title" }, y = {
 	key: 0,
 	class: "player-author"
-}, S = {
+}, b = {
 	key: 1,
 	class: "player-chapter"
-}, C = { class: "player-progress" }, w = { class: "progress-times" }, T = { class: "player-controls" }, E = ["title"], an = ["aria-label"], on = ["title"], sn = { class: "player-extras" }, cn = ["aria-label"], ln = { class: "player-chapters" }, un = { class: "player-chapters__title" }, dn = { class: "chapter-list" }, er = ["onClick"], tr = { class: "chapter-index" }, nr = { class: "chapter-title" }, rr = { class: "chapter-duration" }, D = /*#__PURE__*/ p(/* @__PURE__ */ o({
+}, x = { class: "player-progress" }, S = { class: "progress-times" }, C = { class: "player-controls" }, w = ["title"], sn = ["aria-label"], cn = ["title"], ln = { class: "player-extras" }, un = ["aria-label"], dn = { class: "player-chapters" }, er = { class: "player-chapters__title" }, tr = { class: "chapter-list" }, nr = ["onClick"], rr = { class: "chapter-index" }, ir = { class: "chapter-title" }, ar = { class: "chapter-duration" }, T = 2e3, E = /*#__PURE__*/ p(/* @__PURE__ */ o({
 	__name: "AudiobookPlayerPage",
 	setup(o) {
-		let p = ae(), D = oe(), O = se(), { imgSrc: ir } = le(), ar = ce(), k = ee("phlixConfig", null), { t: A } = ue(), j = t(() => String(p.params.id ?? "")), M = c(null), N = c(null), P = c(!0), F = c(null);
+		let p = ae(), E = oe(), D = se(), { imgSrc: O } = le(), or = ce(), k = ee("phlixConfig", null), { t: A } = ue(), j = t(() => String(p.params.id ?? "")), M = c(null), N = c(null), P = c(!0), F = c(null);
 		ot(() => M.value?.name);
 		let I = c(null), L = c(!1), R = c(0), z = c(0), B = at(), V = c(1), H = c(0), U = [
 			.5,
@@ -43,22 +43,22 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 			1.5,
 			1.75,
 			2
-		], W = null;
-		function G() {
-			return new et({ baseUrl: O.value });
+		], W = null, G = 0;
+		function K() {
+			return new et({ baseUrl: D.value });
 		}
-		function or() {
-			let e = ar.value || O.value;
+		function sr() {
+			let e = or.value || D.value;
 			if (!M.value?.stream_url) return "";
 			let t = M.value.stream_url;
 			return /^https?:\/\//.test(t) ? t : `${e}${t}`;
 		}
-		async function K() {
+		async function q() {
 			if (!j.value) F.value = A("player.missingAudiobookId"), P.value = !1;
 			else {
 				P.value = !0, F.value = null;
 				try {
-					let e = await G().get(`/api/v1/audiobooks/${j.value}/read`);
+					let e = await K().get(`/api/v1/audiobooks/${j.value}/read`);
 					if (M.value = e.audiobook ?? null, N.value = e.progress ?? null, !M.value) {
 						F.value = A("player.audiobookNotFound");
 						return;
@@ -73,37 +73,35 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 			}
 		}
 		re(() => {
-			K();
+			q();
 		}), ne(() => {
-			W && clearTimeout(W), I.value?.pause(), M.value && R.value > 0 && Y();
+			W && clearTimeout(W), I.value?.pause(), M.value && R.value > 0 && X();
 		}), d(j, () => {
-			W &&= (clearTimeout(W), null), M.value && R.value > 0 && Y(), I.value?.pause(), L.value = !1, R.value = 0, z.value = 0, H.value = 0, M.value = null, N.value = null, q = 0, K();
+			W &&= (clearTimeout(W), null), G = 0, M.value && R.value > 0 && X(), I.value?.pause(), L.value = !1, R.value = 0, z.value = 0, H.value = 0, M.value = null, N.value = null, J = 0, q();
 		});
-		let q = 0;
-		function J() {
+		let J = 0;
+		function Y() {
 			let e = I.value;
-			if (!e || q <= 0) return;
-			let t = q;
-			q = 0;
+			if (!e || J <= 0) return;
+			let t = J;
+			J = 0;
 			try {
 				e.currentTime = t;
 			} catch {}
 		}
 		d(I, (e) => {
-			e && N.value && (q = N.value.position_ms / 1e3, e.readyState >= 1 && J());
+			e && N.value && (J = N.value.position_ms / 1e3, e.readyState >= 1 && Y());
 		});
-		function sr() {
-			I.value && (z.value = I.value.duration, J(), I.value.playbackRate = V.value, I.value.volume = B.volume, I.value.muted = B.muted);
-		}
 		function cr() {
-			I.value && (R.value = I.value.currentTime, ur(), W && clearTimeout(W), W = setTimeout(() => {
-				W = null, Y();
-			}, 2e3));
+			I.value && (z.value = I.value.duration, Y(), I.value.playbackRate = V.value, I.value.volume = B.volume, I.value.muted = B.muted);
 		}
 		function lr() {
-			L.value = !1, Y();
+			I.value && (R.value = I.value.currentTime, dr(), ei());
 		}
 		function ur() {
+			L.value = !1, X();
+		}
+		function dr() {
 			if (!M.value?.chapters?.length) return;
 			let e = R.value * 1e3;
 			for (let t = 0; t < M.value.chapters.length; t++) {
@@ -114,7 +112,14 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 				}
 			}
 		}
-		async function Y() {
+		function ei() {
+			if (W) return;
+			let e = G === 0 ? T : Math.max(0, T - (Date.now() - G));
+			W = setTimeout(() => {
+				W = null, G = Date.now(), X();
+			}, e);
+		}
+		async function X() {
 			if (!M.value) return;
 			let e = M.value.id, t = [];
 			N.value?.completed_chapters?.length && t.push(...N.value.completed_chapters);
@@ -125,20 +130,20 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 				percent_complete: Math.min(100, Math.max(0, n))
 			};
 			try {
-				await G().post(`/api/v1/audiobooks/${e}/progress`, r);
+				await K().post(`/api/v1/audiobooks/${e}/progress`, r);
 			} catch {}
 		}
-		function dr() {
+		function ti() {
 			I.value && (L.value ? (I.value.pause(), L.value = !1) : I.value.play().then(() => {
 				L.value = !0;
 			}).catch(() => {
 				L.value = !1;
 			}));
 		}
-		function X(e) {
+		function Z(e) {
 			I.value && (I.value.currentTime = Math.max(0, Math.min(z.value, I.value.currentTime + e)));
 		}
-		function Z(e) {
+		function ni(e) {
 			I.value && (I.value.currentTime = e, R.value = e);
 		}
 		d(() => B.muted, (e) => {
@@ -148,27 +153,27 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 			let t = I.value;
 			t && Math.abs(t.volume - e) > .001 && (t.volume = e);
 		});
-		function ei() {
+		function ri() {
 			let e = (U.indexOf(V.value) + 1) % U.length;
 			V.value = U[e], I.value && (I.value.playbackRate = V.value);
 		}
-		function ti(e) {
+		function ii(e) {
 			if (!M.value?.chapters?.[e]) return;
 			let t = M.value.chapters[e];
 			H.value = e, I.value && (I.value.currentTime = t.start_ms / 1e3);
 		}
-		function ni() {
-			M.value ? D.push({
+		function ai() {
+			M.value ? E.push({
 				name: "audiobook-detail",
 				params: { id: M.value.id }
-			}) : D.push({ name: "audiobooks" });
+			}) : E.push({ name: "audiobooks" });
 		}
 		function Q(e) {
 			if (!isFinite(e) || e < 0) return "0:00";
 			let t = Math.floor(e / 3600), n = Math.floor(e % 3600 / 60), r = Math.floor(e % 60);
 			return t > 0 ? `${t}:${n.toString().padStart(2, "0")}:${r.toString().padStart(2, "0")}` : `${n}:${r.toString().padStart(2, "0")}`;
 		}
-		let $ = t(() => M.value?.chapters?.length ? M.value.chapters[H.value] ?? null : null), ri = t(() => (M.value?.chapters ?? []).map((e) => ({
+		let $ = t(() => M.value?.chapters?.length ? M.value.chapters[H.value] ?? null : null), oi = t(() => (M.value?.chapters ?? []).map((e) => ({
 			start: e.start_ms / 1e3,
 			end: e.end_ms / 1e3,
 			title: e.title || void 0
@@ -178,94 +183,94 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 				key: 0,
 				ref_key: "audioRef",
 				ref: I,
-				src: or(),
+				src: sr(),
 				preload: "metadata",
-				onLoadedmetadata: sr,
-				onTimeupdate: cr,
-				onEnded: lr
+				onLoadedmetadata: cr,
+				onTimeupdate: lr,
+				onEnded: ur
 			}, null, 40, ct)) : n("", !0),
 			i("header", lt, [i("button", {
 				type: "button",
 				class: "player-header__back",
-				onClick: ni
+				onClick: ai
 			}, [a(f, { name: "arrow-left" }), i("span", null, l(u(A)("player.backToAudiobook")), 1)]), i("div", ut, l(M.value?.name ?? ""), 1)]),
 			P.value ? (s(), r("div", dt, [a(m, { class: "player-loading__cover" }), i("div", en, [a(m, { class: "player-loading__title" }), a(m, { class: "player-loading__author" })])])) : F.value ? (s(), r("div", tn, [a(f, {
 				name: "alert-circle",
 				class: "player-error__icon"
-			}), i("p", null, l(F.value), 1)])) : M.value ? (s(), r("div", nn, [i("div", rn, [i("main", h, [
-				i("div", g, [M.value.cover_url ? (s(), r("img", {
+			}), i("p", null, l(F.value), 1)])) : M.value ? (s(), r("div", nn, [i("div", rn, [i("main", an, [
+				i("div", on, [M.value.cover_url ? (s(), r("img", {
 					key: 0,
-					src: u(ir)(M.value.cover_url),
+					src: u(O)(M.value.cover_url),
 					alt: M.value.name,
 					class: "player-artwork__img"
-				}, null, 8, _)) : (s(), r("div", v, [a(f, {
+				}, null, 8, h)) : (s(), r("div", g, [a(f, {
 					name: "bookmark",
 					class: "player-artwork__placeholder-icon"
 				})]))]),
-				i("div", y, [
-					i("h1", b, l(M.value.name), 1),
-					M.value.metadata?.author ? (s(), r("p", x, l(u(A)("player.byAuthor", { author: M.value.metadata.author })), 1)) : n("", !0),
-					$.value ? (s(), r("p", S, l($.value.title || u(A)("player.chapterNumber", { number: H.value + 1 })), 1)) : n("", !0)
+				i("div", _, [
+					i("h1", v, l(M.value.name), 1),
+					M.value.metadata?.author ? (s(), r("p", y, l(u(A)("player.byAuthor", { author: M.value.metadata.author })), 1)) : n("", !0),
+					$.value ? (s(), r("p", b, l($.value.title || u(A)("player.chapterNumber", { number: H.value + 1 })), 1)) : n("", !0)
 				]),
-				i("div", C, [a(rt, {
+				i("div", x, [a(rt, {
 					class: "player-progress__scrubber",
 					position: R.value,
 					duration: z.value,
-					chapters: ri.value,
-					onSeek: Z
+					chapters: oi.value,
+					onSeek: ni
 				}, null, 8, [
 					"position",
 					"duration",
 					"chapters"
-				]), i("div", w, [i("span", null, l(Q(R.value)), 1), i("span", null, l(Q(z.value)), 1)])]),
-				i("div", T, [
+				]), i("div", S, [i("span", null, l(Q(R.value)), 1), i("span", null, l(Q(z.value)), 1)])]),
+				i("div", C, [
 					i("button", {
 						type: "button",
 						class: "control-btn",
 						title: u(A)("player.skipBack30"),
-						onClick: o[0] ||= (e) => X(-30)
+						onClick: o[0] ||= (e) => Z(-30)
 					}, [a(f, {
 						name: "rewind",
 						class: "control-btn__icon"
-					}), o[2] ||= i("span", { class: "control-btn__label" }, "-30", -1)], 8, E),
+					}), o[2] ||= i("span", { class: "control-btn__label" }, "-30", -1)], 8, w),
 					i("button", {
 						type: "button",
 						class: "control-btn control-btn--play",
 						"aria-label": L.value ? u(A)("player.pause") : u(A)("player.play"),
-						onClick: dr
+						onClick: ti
 					}, [a(f, {
 						name: L.value ? "pause" : "play",
 						class: "control-btn__icon control-btn__icon--lg"
-					}, null, 8, ["name"])], 8, an),
+					}, null, 8, ["name"])], 8, sn),
 					i("button", {
 						type: "button",
 						class: "control-btn",
 						title: u(A)("player.skipForward30"),
-						onClick: o[1] ||= (e) => X(30)
+						onClick: o[1] ||= (e) => Z(30)
 					}, [a(f, {
 						name: "forward",
 						class: "control-btn__icon"
-					}), o[3] ||= i("span", { class: "control-btn__label" }, "+30", -1)], 8, on)
+					}), o[3] ||= i("span", { class: "control-btn__label" }, "+30", -1)], 8, cn)
 				]),
-				i("div", sn, [i("button", {
+				i("div", ln, [i("button", {
 					type: "button",
 					class: "extra-btn",
 					"aria-label": u(A)("player.playbackSpeedValue", { speed: V.value }),
-					onClick: ei
-				}, l(V.value) + "x ", 9, cn), a(it)])
-			]), i("aside", ln, [i("h3", un, l(u(A)("player.chapters")), 1), i("div", dn, [(s(!0), r(e, null, ie(M.value.chapters, (e, t) => (s(), r("button", {
+					onClick: ri
+				}, l(V.value) + "x ", 9, un), a(it)])
+			]), i("aside", dn, [i("h3", er, l(u(A)("player.chapters")), 1), i("div", tr, [(s(!0), r(e, null, ie(M.value.chapters, (e, t) => (s(), r("button", {
 				key: e.index,
 				type: "button",
 				class: te(["chapter-item", { "is-active": t === H.value }]),
-				onClick: (e) => ti(t)
+				onClick: (e) => ii(t)
 			}, [
-				i("span", tr, l(t + 1), 1),
-				i("span", nr, l(e.title || u(A)("player.chapterNumber", { number: t + 1 })), 1),
-				i("span", rr, l(Q((e.end_ms - e.start_ms) / 1e3)), 1)
-			], 10, er))), 128))])])])])) : n("", !0)
+				i("span", rr, l(t + 1), 1),
+				i("span", ir, l(e.title || u(A)("player.chapterNumber", { number: t + 1 })), 1),
+				i("span", ar, l(Q((e.end_ms - e.start_ms) / 1e3)), 1)
+			], 10, nr))), 128))])])])])) : n("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-954213d7"]]);
-export { D as default };
+}), [["__scopeId", "data-v-d9cf736b"]]);
+export { E as default };
 
-//# sourceMappingURL=AudiobookPlayerPage-DVJxQOzo.js.map
+//# sourceMappingURL=AudiobookPlayerPage-_RxN9tcF.js.map
