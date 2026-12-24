@@ -649,7 +649,15 @@ describe('LiveTvPage — Series rules', () => {
     await flushPromises();
     expect(post).toHaveBeenCalledWith(
       '/api/v1/admin/livetv/series-rules',
-      expect.objectContaining({ channel_id: 'ch-1', title: 'Sport%', priority: 3, keep_until: 'space' }),
+      expect.objectContaining({
+        channel_id: 'ch-1',
+        title: 'Sport%',
+        priority: 3,
+        keep_until: 'space',
+        // series_id is minted client-side (the endpoint requires it) but must
+        // be a collision-free UUID, never a clock-derived string.
+        series_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+      }),
     );
     expect(w.text()).toContain('Sport%');
   });

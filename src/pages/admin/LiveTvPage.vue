@@ -518,7 +518,11 @@ async function submitRule(): Promise<void> {
   ruleSubmitting.value = true;
   try {
     const rule = await api.createSeriesRule({
-      series_id: `local-${Date.now()}`,
+      // The endpoint requires a series_id but does not mint one, so the client
+      // supplies it — a UUID, never a clock-derived string: two tabs (or an
+      // NTP-corrected clock) creating a rule in the same millisecond would
+      // otherwise hand the server the same identity twice, silently.
+      series_id: crypto.randomUUID(),
       channel_id: ruleChannelId.value,
       title: ruleTitlePattern.value.trim(),
       priority: rulePriority.value,

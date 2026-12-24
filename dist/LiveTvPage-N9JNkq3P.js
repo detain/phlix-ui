@@ -368,7 +368,7 @@ var st = {
 				ld.value = !0;
 				try {
 					let e = await w.createSeriesRule({
-						series_id: `local-${Date.now()}`,
+						series_id: crypto.randomUUID(),
 						channel_id: $.value,
 						title: Q.value.trim(),
 						priority: cd.value,
@@ -1029,7 +1029,7 @@ var st = {
 			}, 8, ["model-value"])
 		]));
 	}
-}), [["__scopeId", "data-v-5693e207"]]);
+}), [["__scopeId", "data-v-81b5e9f7"]]);
 export { tc as default };
 
-//# sourceMappingURL=LiveTvPage-BBobxvI-.js.map
+//# sourceMappingURL=LiveTvPage-N9JNkq3P.js.map

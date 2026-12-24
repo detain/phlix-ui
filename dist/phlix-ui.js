@@ -2174,7 +2174,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-BBobxvI-.js")
+	component: () => import("./LiveTvPage-N9JNkq3P.js")
 }, a4 = {
 	name: "admin-collections",
 	path: "collections",
