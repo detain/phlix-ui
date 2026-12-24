@@ -103,6 +103,26 @@ Vite 8 toolchain named below (running the test suite needs Node **^22.12 \|\| ^2
 supported **consumer** runtime (consumers take the prebuilt `dist/`), not the build floor. Don't
 "fix" one to match the other without changing what each is about.
 
+### Export surface
+
+The public contract is what `package.json`'s `exports` map **names**: the root entry
+`@phlix/ui`, the player entry `@phlix/ui/player` (plus `@phlix/ui/player.css`), and the
+style seams `@phlix/ui/style.css` and `@phlix/ui/fonts.css`. The map also carries one
+wildcard, `"./dist/*": "./dist/*"` — a packaging concession so hosts can resolve build
+artifacts (lazy chunk URLs, source-map fetches, font `url()`s) — and **everything
+reachable only through it is an unversioned internal**: hashed chunks
+(`dist/<Chunk>-<hash>.js`), per-module `.d.ts` files, `.map` files, any deep `dist/`
+path. No contract stands behind a wildcard path: it may move, rename or disappear at any
+release, and **removing or reshaping something reachable only through `./dist/*` is not a
+breaking change** — the Release policy at the top of this README (pin exact tags,
+additive minors, breaking changes only in a new major) protects the named entries, not
+the wildcard. Import the named entries; never deep-import `dist/` paths. This is the
+named contract behind the avoid-deep-imports posture the tizen client already follows in
+prose — its `useMusicStore.ts` derives row shapes from the public result types "rather
+than deep-imported from `@phlix/ui/dist/...`". Structurally restricting the wildcard
+(e.g. to `./dist/*.css` plus font patterns) is deferred to the S-once-036 packaging call.
+(Finding `ui-once-040`.)
+
 ---
 
 ## Quick start
