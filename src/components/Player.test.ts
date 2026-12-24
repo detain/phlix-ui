@@ -4090,6 +4090,60 @@ describe('Player — constrained playback-info retry on fatal/stall (W110 S513)'
     expect(playbackInfoUrls(calls)).toHaveLength(1); // not three
     expect(tc().start).toHaveBeenCalledTimes(1); // not three
   });
+
+  // ── phlix-ui__player::S-player-036 (finding ui-player-055) ─────────────────
+  // togglePlay used to swallow EVERY play() rejection with `.catch(() => {})`,
+  // but the documented silence covers the autoplay policy (NotAllowedError)
+  // only. Any other rejection — an AbortError from a load()/pause() race, a
+  // NotSupportedError the element may never mirror via its error event — is a
+  // real signal: it must reach console.debug AND the playback fallback leg
+  // (the once-per-media constrained playback-info retry). Both legs pinned.
+  describe('togglePlay narrows the blind catch to NotAllowedError (S-ui-player-055)', () => {
+    it('an AbortError rejection is console.debugged and routed to the fallback leg', async () => {
+      const { calls } = captureFetch();
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const { w, video } = mountPlayer({
+        media: mp4WithVideoCodec('h264'),
+        streamUrl: 'http://x/movie.mp4',
+        autoplay: false,
+      });
+      video.play = vi.fn(() =>
+        Promise.reject(new DOMException('interrupted by load', 'AbortError')),
+      ) as unknown as HTMLVideoElement['play'];
+
+      await w.find('.player__bigplay').trigger('click');
+      await flushPromises();
+
+      expect(video.play).toHaveBeenCalledTimes(1); // the click really reached togglePlay
+      expect(debug).toHaveBeenCalledTimes(1);
+      expect(debug.mock.calls[0][0]).toContain('togglePlay');
+      const legs = playbackInfoUrls(calls);
+      expect(legs, 'rejection routes to the error/fallback arm').toHaveLength(1);
+      expect(hasQuery(legs[0], 'forceTranscode', '1')).toBe(true);
+      debug.mockRestore();
+    });
+
+    it('a NotAllowedError rejection stays silent — no debug line, no fallback leg', async () => {
+      const { calls } = captureFetch();
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const { w, video } = mountPlayer({
+        media: mp4WithVideoCodec('h264'),
+        streamUrl: 'http://x/movie.mp4',
+        autoplay: false,
+      });
+      video.play = vi.fn(() =>
+        Promise.reject(new DOMException('blocked by autoplay policy', 'NotAllowedError')),
+      ) as unknown as HTMLVideoElement['play'];
+
+      await w.find('.player__bigplay').trigger('click');
+      await flushPromises();
+
+      expect(video.play).toHaveBeenCalledTimes(1);
+      expect(debug, 'NotAllowedError keeps the documented silent posture').not.toHaveBeenCalled();
+      expect(playbackInfoUrls(calls), 'autoplay policy is not a playback fault').toHaveLength(0);
+      debug.mockRestore();
+    });
+  });
 });
 
 // ---- downlink-based initial profile cap (W110 S514 / AD-6) --------------------

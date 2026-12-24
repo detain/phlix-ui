@@ -1381,8 +1381,20 @@ function playNextEpisode(): void {
 function togglePlay(): void {
   const v = videoRef.value;
   if (!v) return;
-  if (v.paused) void v.play()?.catch(() => {});
-  else v.pause();
+  if (v.paused) {
+    // S-ui-player-055 (phlix-ui-player-036): the blind swallow absorbed EVERY
+    // rejection, but the documented silence covers the autoplay policy only —
+    // NotAllowedError. Anything else (an AbortError from a load()/pause()
+    // race, a NotSupportedError the element may or may not mirror via its
+    // error event) is a real signal: surface it on the console and route it
+    // to the playback fallback leg — the once-per-media constrained
+    // playback-info retry that informs the server; best-effort by design.
+    void v.play()?.catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === 'NotAllowedError') return;
+      console.debug('[phlix-ui] togglePlay: play() rejected', err);
+      firePlaybackFallbackLeg();
+    });
+  } else v.pause();
 }
 
 function bufferedEnd(v: HTMLVideoElement): number {

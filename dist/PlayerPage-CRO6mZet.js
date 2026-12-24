@@ -2833,7 +2833,9 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 		}
 		function rc() {
 			let e = B.value;
-			e && (e.paused ? e.play()?.catch(() => {}) : e.pause());
+			e && (e.paused ? e.play()?.catch((e) => {
+				e instanceof DOMException && e.name === "NotAllowedError" || (console.debug("[phlix-ui] togglePlay: play() rejected", e), ma());
+			}) : e.pause());
 		}
 		function ic(e) {
 			try {
@@ -3522,7 +3524,7 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-92285e4e"]]), p0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-f5afb550"]]), p0 = "blur(3px) saturate(1.35)";
 async function m0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3844,4 +3846,4 @@ var h0 = { class: "player-page__stage" }, g0 = ["aria-label"], _0 = { class: "pl
 }), [["__scopeId", "data-v-19aaaa66"]]);
 export { ev as default };
 
-//# sourceMappingURL=PlayerPage-CxYw_doJ.js.map
+//# sourceMappingURL=PlayerPage-CRO6mZet.js.map

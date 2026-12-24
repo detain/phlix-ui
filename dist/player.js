@@ -12440,7 +12440,9 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 		}
 		function pi() {
 			let e = N.value;
-			e && (e.paused ? e.play()?.catch(() => {}) : e.pause());
+			e && (e.paused ? e.play()?.catch((e) => {
+				e instanceof DOMException && e.name === "NotAllowedError" || (console.debug("[phlix-ui] togglePlay: play() rejected", e), nr());
+			}) : e.pause());
 		}
 		function mi(e) {
 			try {
@@ -13129,7 +13131,7 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-92285e4e"]]), sw = "1.1.1", cw = ["aria-label"], lw = ["src", "poster"], uw = { class: "mini__body" }, dw = { class: "mini__title" }, fw = { class: "mini__controls" }, pw = ["aria-label"], mw = ["aria-label", "aria-pressed"], hw = ["aria-label"], gw = ["aria-label"], _w = {
+}), [["__scopeId", "data-v-f5afb550"]]), sw = "1.1.1", cw = ["aria-label"], lw = ["src", "poster"], uw = { class: "mini__body" }, dw = { class: "mini__title" }, fw = { class: "mini__controls" }, pw = ["aria-label"], mw = ["aria-label", "aria-pressed"], hw = ["aria-label"], gw = ["aria-label"], _w = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, vw = /*#__PURE__*/ X(/* @__PURE__ */ d({
