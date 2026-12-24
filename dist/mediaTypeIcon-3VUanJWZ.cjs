@@ -1,0 +1,2 @@
+var e={movie:`film`,series:`tv`,season:`tv`,episode:`tv`,video:`video`,track:`music`,music:`music`,album:`disc`,artist:`mic`,audio:`music`,book:`book`,audiobook:`headphones`,photo:`image`},t=Object.keys(e);function n(e){return t.includes(e)}function r(t){return!t||!n(t)?`film`:e[t]}Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return r}});
+//# sourceMappingURL=mediaTypeIcon-3VUanJWZ.cjs.map

@@ -69,4 +69,16 @@ describe('mediaTypeIcon', () => {
         expect(mediaTypeIcon('hologram')).toBe('film');
         expect(mediaTypeIcon('image')).toBe('film');
     });
+
+    it('rejects inherited Object.prototype keys instead of returning them', () => {
+        // The blind `type as MediaType` cast let these through to
+        // ICON_BY_TYPE[key], which resolves to the inherited member and sails
+        // past the `?? 'film'` fallback — junk came back typed as an IconName.
+        // The includes()-guard closes the hole: a junk string is never a
+        // member, so it gets the film fallback with no cast involved.
+        expect(mediaTypeIcon('constructor')).toBe('film');
+        expect(mediaTypeIcon('toString')).toBe('film');
+        expect(mediaTypeIcon('hasOwnProperty')).toBe('film');
+        expect(mediaTypeIcon('__proto__')).toBe('film');
+    });
 });
