@@ -3750,6 +3750,44 @@ describe('Player — similar-marker path is live end-to-end (S-ui-player-04)', (
     // Close returns focus to the opener (Modal useFocusTrap restore law).
     expect(document.activeElement).toBe(similar.element);
   });
+
+  it('error row carries a Retry button that re-invokes the same search (S-player-023)', async () => {
+    // ui-player-079: the failure card must retry in place — no close, no
+    // re-reveal of the chrome, no second pip click. First search fails, the
+    // error row renders its Retry, and clicking it re-issues the SAME marker
+    // search and lands results.
+    const spy = vi
+      .spyOn(ApiClient.prototype, 'searchByMarker')
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(searchFixture(SIM_ITEMS));
+    const { w, video, state } = mountPlayer({
+      markers: [{ id: 'a', type: 'credits' as const, startMs: 5000, endMs: 30000, label: 'Credits' }],
+    });
+    state.duration = 120;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    await w.find('.marker-timeline__similar-btn').trigger('click');
+    await flushPromises();
+
+    // Error row is up (role=alert) and carries the Retry affordance.
+    const alert = document.querySelector('.similar-modal__state[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(alert!.textContent).toContain(DEFAULT_MESSAGES.player.similarFailed);
+    const retry = alert!.querySelector('.similar-modal__retry') as HTMLButtonElement | null;
+    expect(retry, 'Retry button on the similar-marker error row').toBeTruthy();
+    expect(retry!.tagName).toBe('BUTTON');
+    expect(retry!.textContent).toBe(DEFAULT_MESSAGES.common.retry);
+
+    // Clicking Retry re-invokes the search for the SAME marker (credits @ 5000).
+    retry!.click();
+    await flushPromises();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1][0]).toBe('credits');
+    expect(spy.mock.calls[1][1]).toBe(5000);
+    // And the retry landed: the error row is gone, results render instead.
+    expect(document.querySelector('.similar-modal__state[role="alert"]')).toBeNull();
+    expect(document.querySelectorAll('.similar-modal__result-btn')).toHaveLength(2);
+  });
 });
 
 describe('Player — theater full-bleed sizing (S34, S232)', () => {

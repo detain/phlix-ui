@@ -722,6 +722,14 @@ function closeSimilarModal(): void {
   similarMarkerType.value = null;
 }
 
+/** ui-player-079: the error row's Retry re-invokes the same search in place
+ *  (house retry-in-place law for failure cards — TranscodeNotice, rooms list),
+ *  instead of forcing close → re-reveal chrome → re-click the same pip. */
+function retrySimilarSearch(): void {
+  if (similarMarkerType.value === null) return;
+  void performSimilarSearch(similarMarkerType.value, similarPositionMs.value);
+}
+
 /** Router for opening a picked similar result (null when the host app registers no route). */
 const router = inject(routerKey, null);
 
@@ -2422,6 +2430,15 @@ onBeforeUnmount(() => {
           <div v-else-if="similarError" class="similar-modal__state" role="alert">
             <Icon name="error" class="similar-modal__state-icon" />
             <p class="similar-modal__state-title">{{ similarError }}</p>
+            <!-- ui-player-079: retry in place — re-runs the same marker search
+                 instead of trapping the user at close-and-re-click-the-pip. -->
+            <button
+              type="button"
+              class="similar-modal__retry"
+              @click="retrySimilarSearch"
+            >
+              {{ t('common.retry') }}
+            </button>
           </div>
 
           <!-- empty -->
@@ -2895,6 +2912,30 @@ onBeforeUnmount(() => {
 
 .similar-modal__state-hint {
   font-size: var(--text-sm);
+}
+
+/* ui-player-079: in-place Retry on the error row. Same card chrome as a
+   result row so the dialog keeps one button language. */
+.similar-modal__retry {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.similar-modal__retry:hover {
+  border-color: var(--border-strong);
+}
+
+.similar-modal__retry:focus-visible {
+  outline: none;
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
 .similar-modal__results {
