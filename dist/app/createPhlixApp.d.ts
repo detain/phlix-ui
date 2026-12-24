@@ -13,7 +13,7 @@ import type { MenuItem, PhlixAppConfig } from './types';
  * {@link authGuard} — an unauthenticated visit redirects to `login`. A consumer
  * route can also opt out by setting `meta: { public: true }`.
  */
-export declare const PUBLIC_ROUTE_NAMES: readonly string[];
+export declare const PUBLIC_ROUTE_NAMES: readonly ["login", "signup", "connect"];
 export declare function isChunkLoadFailure(error: unknown): boolean;
 /**
  * Navigation guard. Pure (the auth state is passed in) so it unit-tests without a

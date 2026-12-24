@@ -46,7 +46,7 @@ export type HtmlDirection = 'ltr' | 'rtl';
  * `Object.keys(LOCALE_LOADERS)` ∪ 'en', so an eighth locale cannot ship
  * without this table being noticed.
  */
-const SHIPPED_LOCALE_TAGS: readonly string[] = ['en', 'es', 'fr', 'de', 'it', 'pt_BR', 'ja'];
+const SHIPPED_LOCALE_TAGS = ['en', 'es', 'fr', 'de', 'it', 'pt_BR', 'ja'] as const;
 
 /**
  * Primary subtags that render right-to-left. Every shipped tag is LTR today;
@@ -56,7 +56,7 @@ const SHIPPED_LOCALE_TAGS: readonly string[] = ['en', 'es', 'fr', 'de', 'it', 'p
  * is a property of the primary subtag, so the lookup trims region/script
  * suffixes ('he-IL' → 'he').
  */
-const RTL_PRIMARY_SUBTAGS: readonly string[] = ['ar', 'he', 'fa', 'ur'];
+const RTL_PRIMARY_SUBTAGS = ['ar', 'he', 'fa', 'ur'] as const;
 
 /**
  * Resolve a language tag to the `<html>` direction: `'rtl'` when the primary
@@ -66,7 +66,7 @@ const RTL_PRIMARY_SUBTAGS: readonly string[] = ['ar', 'he', 'fa', 'ur'];
  */
 export function htmlDirectionFor(tag: string): HtmlDirection {
   const primary = tag.split(/[-_]/)[0].toLowerCase();
-  return RTL_PRIMARY_SUBTAGS.includes(primary) ? 'rtl' : 'ltr';
+  return (RTL_PRIMARY_SUBTAGS as readonly string[]).includes(primary) ? 'rtl' : 'ltr';
 }
 
 /**
@@ -80,7 +80,7 @@ export function htmlDirectionFor(tag: string): HtmlDirection {
  * platform APIs (`locale.replace(/_/g, '-')`).
  */
 export function htmlLocaleFor(tag: string | null | undefined): { lang: string; dir: HtmlDirection } {
-  const known = typeof tag === 'string' && SHIPPED_LOCALE_TAGS.includes(tag);
+  const known = typeof tag === 'string' && (SHIPPED_LOCALE_TAGS as readonly string[]).includes(tag);
   const lang = (known ? tag : 'en').replace(/_/g, '-');
   return { lang, dir: htmlDirectionFor(lang) };
 }

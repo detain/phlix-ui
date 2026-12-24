@@ -1010,6 +1010,21 @@ describe('connectGuard', () => {
 });
 
 /**
+ * S-shell-030 (ui-shell-040) — the `as const` pin. The literal-type
+ * assignment below compiles ONLY while PUBLIC_ROUTE_NAMES keeps its literal
+ * element types; the widened `readonly string[]` cast is the membership
+ * typecheck probe `authGuard` uses to test arbitrary route names.
+ */
+describe('PUBLIC_ROUTE_NAMES as-const pin (S-shell-030)', () => {
+  it('keeps literal element types and a compiling membership probe', () => {
+    const first: 'login' | 'signup' | 'connect' = PUBLIC_ROUTE_NAMES[0];
+    const membership: boolean = (PUBLIC_ROUTE_NAMES as readonly string[]).includes('any-string');
+    expect(first).toBe('login');
+    expect(membership).toBe(false);
+  });
+});
+
+/**
  * S97 — the pure half of the music-library redirect. `/app/library/:id` renders a
  * flat `media_items` dump for a music library (artist + album + track rows sorted
  * by a JSON path that is NULL for all of them), so a music library belongs on the

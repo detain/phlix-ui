@@ -48,7 +48,7 @@ import type { MenuItem, PhlixAppConfig } from './types';
  * {@link authGuard} — an unauthenticated visit redirects to `login`. A consumer
  * route can also opt out by setting `meta: { public: true }`.
  */
-export const PUBLIC_ROUTE_NAMES: readonly string[] = ['login', 'signup', 'connect'];
+export const PUBLIC_ROUTE_NAMES = ['login', 'signup', 'connect'] as const;
 
 /**
  * phlix-ui-shell-019 (S-ui-shell-17) — the message signatures the JS engines
@@ -98,7 +98,7 @@ export function authGuard(
     home: RouteLocationRaw = { name: 'browse' },
 ): true | RouteLocationRaw {
     const name = typeof to.name === 'string' ? to.name : '';
-    const isPublic = PUBLIC_ROUTE_NAMES.includes(name) || to.meta?.public === true;
+    const isPublic = (PUBLIC_ROUTE_NAMES as readonly string[]).includes(name) || to.meta?.public === true;
     if (isPublic) {
         return true;
     }
