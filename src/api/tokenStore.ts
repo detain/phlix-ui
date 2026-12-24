@@ -62,7 +62,7 @@ export interface TokenStore {
     setAccessToken(token: string): void;
     getRefreshToken(): string | null;
     setRefreshToken(token: string): void;
-    getUser(): unknown | null;
+    getUser(): unknown;
     setUser(user: unknown): void;
     clear(): void;
 }
@@ -120,7 +120,7 @@ export class LocalStorageTokenStore implements TokenStore {
         this.write(REFRESH_TOKEN_KEY, token);
     }
 
-    getUser(): unknown | null {
+    getUser(): unknown {
         const raw = this.read(USER_KEY);
         if (raw === null) return null;
         try {
@@ -239,7 +239,7 @@ export class CookieTokenStore implements TokenStore {
         /* no-op BY DESIGN — the refresh cookie is HttpOnly; rotation is the server's */
     }
 
-    getUser(): unknown | null {
+    getUser(): unknown {
         return null;
     }
 

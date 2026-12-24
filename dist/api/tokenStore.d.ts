@@ -58,7 +58,7 @@ export interface TokenStore {
     setAccessToken(token: string): void;
     getRefreshToken(): string | null;
     setRefreshToken(token: string): void;
-    getUser(): unknown | null;
+    getUser(): unknown;
     setUser(user: unknown): void;
     clear(): void;
 }
@@ -84,7 +84,7 @@ export declare class LocalStorageTokenStore implements TokenStore {
     setAccessToken(token: string): void;
     getRefreshToken(): string | null;
     setRefreshToken(token: string): void;
-    getUser(): unknown | null;
+    getUser(): unknown;
     setUser(user: unknown): void;
     clear(): void;
     private read;
@@ -126,7 +126,7 @@ export declare class CookieTokenStore implements TokenStore {
     setAccessToken(_token: string): void;
     getRefreshToken(): string | null;
     setRefreshToken(_token: string): void;
-    getUser(): unknown | null;
+    getUser(): unknown;
     setUser(_user: unknown): void;
     clear(): void;
 }

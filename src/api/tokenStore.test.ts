@@ -12,6 +12,7 @@ import {
     REFRESH_TOKEN_KEY,
     USER_KEY,
 } from './tokenStore';
+import type { TokenStore } from './tokenStore';
 
 describe('LocalStorageTokenStore', () => {
     beforeEach(() => {
@@ -46,6 +47,19 @@ describe('LocalStorageTokenStore', () => {
         localStorage.setItem('user', '{not-json');
         const store = new LocalStorageTokenStore();
         expect(store.getUser()).toBeNull();
+    });
+
+    it('types getUser() as honest unknown (ui-shell-044)', () => {
+        // Compile-time pin run by `npm run typecheck`: the public interface's
+        // getUser() return type must be exactly `unknown`. The former
+        // `unknown | null` was a no-op union that collapses to `unknown`, so
+        // this cannot re-widen a regression of that shape — what it DOES catch
+        // is the other direction: a re-narrowing to a concrete user shape (or
+        // any `T | null` union) makes the conditional resolve to `false` and
+        // the assignment below fails to type-check.
+        type IsExactly<T, U> = [T] extends [U] ? ([U] extends [T] ? true : false) : false;
+        const pin: IsExactly<ReturnType<TokenStore['getUser']>, unknown> = true;
+        expect(pin).toBe(true);
     });
 
     it('clear() removes all three keys', () => {
