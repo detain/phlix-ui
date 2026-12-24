@@ -2222,7 +2222,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "transcoding",
 	label: "nav.transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-CJoGm-ME.js")
+	component: () => import("./TranscodingSettingsPage-U9PhbaSH.js")
 }, p4 = {
 	name: "admin-settings",
 	path: "settings",

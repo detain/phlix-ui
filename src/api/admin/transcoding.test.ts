@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { AdminTranscodingApi } from './transcoding';
+import { AdminTranscodingApi, EndpointUnroutedError } from './transcoding';
 import { ApiClient } from '../client';
 import { MemoryTokenStore, makeFetch } from '../test/memoryTokenStore';
 
@@ -112,24 +112,30 @@ describe('AdminTranscodingApi', () => {
   });
 
   describe('setPreferredAccelerator', () => {
-    it('PUTs name to /api/v1/admin/transcoding/accelerators', async () => {
-      const { fetch, calls } = makeFetch([{ status: 200, body: { success: true, message: 'Updated' } }]);
+    // ui-admin-039 (phlix-ui__admin::S-admin-032): the PUT is UNROUTED (W18) —
+    // the server registers only GET at this path, so the old pins below (which
+    // asserted the minted PUT bytes) pinned a call that could only ever 404.
+    // The method now refuses locally with a typed error and issues no request;
+    // these are the refusal pins.
+    it('throws EndpointUnroutedError and issues NO request', async () => {
+      const { fetch, calls } = makeFetch([]);
       const api = makeTestClient(fetch);
 
-      await api.setPreferredAccelerator('cuda');
+      await expect(api.setPreferredAccelerator('cuda')).rejects.toBeInstanceOf(EndpointUnroutedError);
 
-      expect(calls[0]!.url).toBe('https://hub.example.com/api/v1/admin/transcoding/accelerators');
-      expect(calls[0]!.init!.method).toBe('PUT');
-      expect(calls[0]!.init!.body).toBe(JSON.stringify({ name: 'cuda' }));
+      expect(calls).toHaveLength(0);
     });
 
-    it('does not return anything (void)', async () => {
-      const { fetch } = makeFetch([{ status: 200, body: { success: true, message: 'Done' } }]);
+    it('the refusal is typed and names the unrouted endpoint', async () => {
+      const { fetch } = makeFetch([]);
       const api = makeTestClient(fetch);
 
-      const result = await api.setPreferredAccelerator('qsv');
+      const err = await api.setPreferredAccelerator('qsv').catch((e: unknown) => e);
 
-      expect(result).toBeUndefined();
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).name).toBe('EndpointUnroutedError');
+      expect((err as Error).message).toContain('PUT /api/v1/admin/transcoding/accelerators');
+      expect((err as Error).message).toMatch(/unrouted/i);
     });
   });
 

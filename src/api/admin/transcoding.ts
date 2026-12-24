@@ -39,6 +39,23 @@ export interface SetPreferredAcceleratorInput {
 }
 
 /**
+ * Typed local refusal for an endpoint the server does not route (ui-admin-039):
+ * minting the request could only ever 404, so the client refuses it up front
+ * with a name that says why. Same exported-class/`extends Error`/`name` shape
+ * as the sibling boundary errors (e.g. `MalformedCastEnvelopeError` in
+ * `../cast.ts`).
+ */
+export class EndpointUnroutedError extends Error {
+  constructor(method: string, path: string) {
+    super(
+      `Endpoint unrouted server-side: ${method} ${path} is not registered by phlix-server (W18); ` +
+        'refused client-side instead of minting a request that could only 404.',
+    );
+    this.name = 'EndpointUnroutedError';
+  }
+}
+
+/**
  * Tone-mapping settings — the PUT body of `/api/v1/admin/transcoding/tone-mapping`
  * AND the normalized GET result. Field names are the server's wire keys verbatim
  * (`tone_mapping_mode`, `prefer_hdr_output`), so a settings object can never carry
@@ -105,9 +122,12 @@ interface WireToneMappingResponse {
  *  - `setPreferredAccelerator()` is UNROUTED (W18): the server registers only GET
  *    at `/api/v1/admin/transcoding/accelerators` — the PUT half of the P6 design
  *    was never wired server-side, and no ui caller issues it any more (the page
- *    renders the selection read-only per phlix-ui-admin-001). Kept exported for
- *    the eventual W18 route; before rewiring, re-verify `isRegisteredRoute('PUT',
- *    …)` and the UNSERVED_URLS partition in `src/api/test/routeGate.admin.test.ts`.
+ *    renders the selection read-only per phlix-ui-admin-001). Since ui-admin-039
+ *    it REFUSES LOCALLY with {@link EndpointUnroutedError} instead of minting a
+ *    404; kept on the surface (same signature) so a consumer that wires a call
+ *    back up fails loud at runtime. Before rewiring, re-verify
+ *    `isRegisteredRoute('PUT', …)` and the UNSERVED_URLS partition in
+ *    `src/api/test/routeGate.admin.test.ts`.
  *  - `getToneMapping()` reads the FLAT body `{ tone_mapping_mode,
  *    prefer_hdr_output }` (server default mode `zscale`) and whitelists the
  *    mode into the union, degrading anything else to `none` (S-ui-admin-05).
@@ -138,16 +158,17 @@ export class AdminTranscodingApi {
   }
 
   /**
-   * `PUT /api/v1/admin/transcoding/accelerators` → `{ success, message }`.
-   * UNCALLED + UNROUTED (phlix-ui-admin-001 / W18): the server registers only GET
-   * at this path today, so this call has no live caller. Re-verify the routeGate
-   * pins before wiring a caller back up.
+   * `PUT /api/v1/admin/transcoding/accelerators` — UNCALLED + UNROUTED
+   * (phlix-ui-admin-001 / W18): the server registers only GET at this path, so
+   * the PUT could never be answered. Gated locally per ui-admin-039: throws
+   * {@link EndpointUnroutedError} instead of minting the 404. The signature is
+   * unchanged so the call site still type-checks and fails loud with a typed,
+   * self-explaining refusal. Re-verify the routeGate pins before wiring a
+   * caller back up — and when the server gains the route, restore the PUT
+   * (`{ name }` body, `{ success, message }` reply) and drop this gate.
    */
-  async setPreferredAccelerator(name: string): Promise<void> {
-    await this.client.put<{ success: boolean; message: string }>(
-      '/api/v1/admin/transcoding/accelerators',
-      { name },
-    );
+  async setPreferredAccelerator(_name: string): Promise<void> {
+    throw new EndpointUnroutedError('PUT', '/api/v1/admin/transcoding/accelerators');
   }
 
   /**

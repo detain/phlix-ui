@@ -13,13 +13,17 @@ import { t as et } from "./Skeleton-DcwNpP2V.js";
 import { t as tt } from "./EmptyState-0x_3GxOz.js";
 import { f as y } from "./messages-DNOvS52D.js";
 // src/api/admin/transcoding.ts
-var b = {
+var b = class extends Error {
+	constructor(e, t) {
+		super(`Endpoint unrouted server-side: ${e} ${t} is not registered by phlix-server (W18); refused client-side instead of minting a request that could only 404.`), this.name = "EndpointUnroutedError";
+	}
+}, x = {
 	none: !0,
 	zscale: !0,
 	libplacebo: !0
 };
-function x(e) {
-	return typeof e == "string" && Object.hasOwn(b, e);
+function S(e) {
+	return typeof e == "string" && Object.hasOwn(x, e);
 }
 var nt = class {
 	constructor(e) {
@@ -34,13 +38,13 @@ var nt = class {
 		};
 	}
 	async setPreferredAccelerator(e) {
-		await this.client.put("/api/v1/admin/transcoding/accelerators", { name: e });
+		throw new b("PUT", "/api/v1/admin/transcoding/accelerators");
 	}
 	async getToneMapping() {
 		let e = await this.client.get("/api/v1/admin/transcoding/tone-mapping"), t = e?.tone_mapping_mode;
 		return {
 			prefer_hdr_output: e?.prefer_hdr_output === !0,
-			tone_mapping_mode: x(t) ? t : "none"
+			tone_mapping_mode: S(t) ? t : "none"
 		};
 	}
 	async setToneMapping(e) {
@@ -55,28 +59,28 @@ var nt = class {
 }, ot = {
 	key: 0,
 	class: "transcoding-settings__skel"
-}, st = { class: "transcoding-settings__meta" }, S = { class: "transcoding-settings__fieldset" }, C = { class: "transcoding-settings__legend" }, w = {
+}, C = { class: "transcoding-settings__meta" }, w = { class: "transcoding-settings__fieldset" }, T = { class: "transcoding-settings__legend" }, E = {
 	key: 0,
 	class: "transcoding-settings__help"
-}, T = {
+}, D = {
 	key: 1,
 	class: "transcoding-settings__empty-accel"
-}, E = {
+}, O = {
 	key: 2,
 	class: "transcoding-settings__accelerators"
-}, D = [
+}, k = [
 	"value",
 	"checked",
 	"disabled",
 	"onChange"
-], O = { class: "transcoding-settings__accel-name" }, k = { class: "transcoding-settings__accel-encoders" }, A = { class: "transcoding-settings__fieldset" }, j = { class: "transcoding-settings__legend" }, M = { class: "transcoding-settings__row" }, N = { class: "transcoding-settings__field" }, P = {
+], A = { class: "transcoding-settings__accel-name" }, j = { class: "transcoding-settings__accel-encoders" }, M = { class: "transcoding-settings__fieldset" }, N = { class: "transcoding-settings__legend" }, P = { class: "transcoding-settings__row" }, F = { class: "transcoding-settings__field" }, st = {
 	class: "transcoding-settings__label",
 	for: "tone-map-mode"
-}, ct = { class: "transcoding-settings__actions" }, F = "Couldn’t load transcoding settings", I = /*#__PURE__*/ y(/* @__PURE__ */ s({
+}, ct = { class: "transcoding-settings__actions" }, I = "Couldn’t load transcoding settings", L = /*#__PURE__*/ y(/* @__PURE__ */ s({
 	__name: "TranscodingSettingsPage",
 	props: { client: {} },
 	setup(s) {
-		let m = s, y = c("apiBase", ""), b = t(() => typeof y == "string" ? y : y?.value ?? ""), x = new nt(m.client ?? new ae({ baseUrl: b.value })), I = oe(), { t: L } = h(), R = c("phlixConfig", null), lt = [
+		let m = s, y = c("apiBase", ""), b = t(() => typeof y == "string" ? y : y?.value ?? ""), x = new nt(m.client ?? new ae({ baseUrl: b.value })), S = oe(), { t: L } = h(), R = c("phlixConfig", null), lt = [
 			{
 				value: "none",
 				label: "None — passthrough, no tone mapping"
@@ -99,7 +103,7 @@ var nt = class {
 				let [e, t] = await Promise.all([x.getAccelerators(), x.getToneMapping()]);
 				z.value = e.accelerators, B.value = e.ffmpegVersion, V.value = e.preferredAccelerator, H.value = t.prefer_hdr_output, U.value = t.tone_mapping_mode, Q(e.preferredAccelerator, t.prefer_hdr_output, t.tone_mapping_mode);
 			} catch (e) {
-				K.value = se(e, F, R?.locale), I.error(K.value);
+				K.value = se(e, I, R?.locale), S.error(K.value);
 			} finally {
 				W.value = !1;
 			}
@@ -110,9 +114,9 @@ var nt = class {
 				(X.value || Z.value) && await x.setToneMapping({
 					prefer_hdr_output: H.value,
 					tone_mapping_mode: U.value
-				}), I.success("Transcoding settings saved."), Q(V.value, H.value, U.value);
+				}), S.success("Transcoding settings saved."), Q(V.value, H.value, U.value);
 			} catch (e) {
-				I.error(ie(ce(e), R?.locale, "Couldn’t save transcoding settings."));
+				S.error(ie(ce(e), R?.locale, "Couldn’t save transcoding settings."));
 			} finally {
 				G.value = !1;
 			}
@@ -132,8 +136,8 @@ var nt = class {
 			})])) : K.value ? (l(), n(tt, {
 				key: 1,
 				icon: "alert",
-				title: F,
-				description: K.value && K.value !== F ? K.value : void 0
+				title: I,
+				description: K.value && K.value !== I ? K.value : void 0
 			}, {
 				actions: p(() => [o(v, {
 					variant: "solid",
@@ -145,18 +149,18 @@ var nt = class {
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : (l(), r(e, { key: 2 }, [i("div", st, [o(g, { tone: "neutral" }, {
+			}, 8, ["description"])) : (l(), r(e, { key: 2 }, [i("div", C, [o(g, { tone: "neutral" }, {
 				default: p(() => [a("FFmpeg " + d(B.value || "unknown"), 1)]),
 				_: 1
 			})]), i("form", {
 				class: "transcoding-settings__form",
 				onSubmit: re(en, ["prevent"])
 			}, [
-				i("fieldset", S, [
-					i("legend", C, d(f(L)("admin.transcoding.preferredAccelerator")), 1),
+				i("fieldset", w, [
+					i("legend", T, d(f(L)("admin.transcoding.preferredAccelerator")), 1),
 					s[5] ||= i("p", { class: "transcoding-settings__help" }, " Choose which accelerator to prefer when hardware encoding is available. Software (CPU) encoding is always available as a fallback. ", -1),
-					(l(), r("p", w, " Detected accelerators are shown for reference only: server-side persistence for the preferred accelerator is not exposed yet (W18), so this selection is read-only. ")),
-					z.value.length === 0 ? (l(), r("div", T, " No accelerators detected. ")) : (l(), r("div", E, [(l(!0), r(e, null, ne(z.value, (e) => (l(), r("label", {
+					(l(), r("p", E, " Detected accelerators are shown for reference only: server-side persistence for the preferred accelerator is not exposed yet (W18), so this selection is read-only. ")),
+					z.value.length === 0 ? (l(), r("div", D, " No accelerators detected. ")) : (l(), r("div", O, [(l(!0), r(e, null, ne(z.value, (e) => (l(), r("label", {
 						key: e.name,
 						class: ee(["transcoding-settings__accel", { "transcoding-settings__accel--selected": V.value === e.name }])
 					}, [
@@ -168,8 +172,8 @@ var nt = class {
 							disabled: !0,
 							class: "transcoding-settings__radio",
 							onChange: (t) => V.value = e.name
-						}, null, 40, D),
-						i("span", O, [a(d(e.name) + " ", 1), e.isHardware ? (l(), n(g, {
+						}, null, 40, k),
+						i("span", A, [a(d(e.name) + " ", 1), e.isHardware ? (l(), n(g, {
 							key: 1,
 							tone: "accent"
 						}, {
@@ -182,20 +186,20 @@ var nt = class {
 							default: p(() => [...s[3] ||= [a("software", -1)]]),
 							_: 1
 						}))]),
-						i("span", k, d(e.encoders.join(", ")), 1)
+						i("span", j, d(e.encoders.join(", ")), 1)
 					], 2))), 128))]))
 				]),
-				i("fieldset", A, [
-					i("legend", j, d(f(L)("admin.transcoding.hdrOutput")), 1),
+				i("fieldset", M, [
+					i("legend", N, d(f(L)("admin.transcoding.hdrOutput")), 1),
 					s[7] ||= i("p", { class: "transcoding-settings__help" }, " Control HDR-to-SDR tone mapping for displays that cannot handle native HDR. ", -1),
-					i("div", M, [o(de, {
+					i("div", P, [o(de, {
 						"model-value": H.value,
 						label: f(L)("admin.transcoding.hdrOutput"),
 						"onUpdate:modelValue": s[0] ||= (e) => {
 							H.value = e;
 						}
 					}, null, 8, ["model-value", "label"]), s[6] ||= i("span", { class: "transcoding-settings__toggle-label" }, "Prefer HDR output", -1)]),
-					i("div", N, [i("label", P, d(f(L)("admin.transcoding.toneMapMode")), 1), o(ue, {
+					i("div", F, [i("label", st, d(f(L)("admin.transcoding.toneMapMode")), 1), o(ue, {
 						id: "tone-map-mode",
 						"model-value": U.value,
 						options: lt,
@@ -219,6 +223,6 @@ var nt = class {
 		]));
 	}
 }), [["__scopeId", "data-v-755f1a65"]]);
-export { I as default };
+export { L as default };
 
-//# sourceMappingURL=TranscodingSettingsPage-CJoGm-ME.js.map
+//# sourceMappingURL=TranscodingSettingsPage-U9PhbaSH.js.map
