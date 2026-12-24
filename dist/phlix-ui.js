@@ -15,10 +15,10 @@ import { t as li } from "./Modal-OX_eRDpc.js";
 import { t as Z } from "./Button-BPdIqb1d.js";
 import { t as ui } from "./Menu-BkIGf0LX.js";
 import { a as di, i as fi, n as pi, r as mi } from "./usePlayerStore-Bo859OIS.js";
-import { a as hi, c as gi, d as _i, f as ea, l as ta, o as na, s as ra, t as ia, u as aa } from "./useSyncPlayStore-tP_faAvs.js";
+import { a as hi, c as gi, d as _i, f as ea, l as ta, o as na, s as ra, t as ia, u as aa } from "./useSyncPlayStore-DuLvJL7E.js";
 import { a as oa, i as sa, n as ca, o as la, r as ua, s as da, t as fa } from "./ThumbRating-RaavGlSh.js";
 import { n as pa, t as ma } from "./useApiBase-BXD5Hbq6.js";
-import { S as ha, _ as ga, a as _a, b as eo, c as to, d as no, f as ro, g as io, h as ao, i as oo, l as so, m as co, n as lo, o as uo, p as fo, r as po, s as mo, t as ho, u as go, v as _o, x as es, y as ts } from "./cast--C29yUlG.js";
+import { S as ha, _ as ga, a as _a, b as eo, c as to, d as no, f as ro, g as io, h as ao, i as oo, l as so, m as co, n as lo, o as uo, p as fo, r as po, s as mo, t as ho, u as go, v as _o, x as es, y as ts } from "./cast-Cdwkl3tg.js";
 import { t as ns } from "./NetworkHealthIndicator-JJpuqJOl.js";
 import { t as Q } from "./useToastStore-C-q9iRWV.js";
 import { n as rs, t as is } from "./useThemesStore-kmNTcg8j.js";
@@ -1693,7 +1693,7 @@ function py(e) {
 			path: `${t}${ay}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-CRO6mZet.js")
+			component: () => import("./PlayerPage-2n2Rgmg6.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1741,7 +1741,7 @@ function py(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-KoLWDKZt.js")
+			component: () => import("./SyncPlayPage-DO6PQXcl.js")
 		},
 		{
 			path: `${t}/music`,

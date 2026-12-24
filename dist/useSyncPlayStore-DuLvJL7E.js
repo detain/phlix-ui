@@ -316,8 +316,8 @@ function F(e) {
 }
 function de(e, t) {
 	if (F(e) != "object" || !e) return e;
-	var n = e[Symbol.toPrimitive];
-	if (n !== void 0) {
+	var n;
+	if (typeof Symbol < "u" && (n = e[Symbol.toPrimitive]) !== void 0) {
 		var r = n.call(e, t || "default");
 		if (F(r) != "object") return r;
 		throw TypeError("@@toPrimitive must return a primitive value.");
@@ -1674,4 +1674,4 @@ var la = class extends Error {
 });
 export { _ as a, ae as c, S as d, ee as f, er as i, te as l, sn as n, C as o, cn as r, ie as s, ua as t, ne as u };
 
-//# sourceMappingURL=useSyncPlayStore-tP_faAvs.js.map
+//# sourceMappingURL=useSyncPlayStore-DuLvJL7E.js.map
