@@ -166,6 +166,15 @@ export class AdminTranscodingApi {
    * self-explaining refusal. Re-verify the routeGate pins before wiring a
    * caller back up — and when the server gains the route, restore the PUT
    * (`{ name }` body, `{ success, message }` reply) and drop this gate.
+   *
+   * @deprecated UNROUTED (W18) — the missing server-side setter: phlix-server
+   * registers only `AdminTranscodingController::accelerators` (GET) at this
+   * path, and the PUT setter that would persist the preferred accelerator was
+   * never wired server-side (finding ui-once-034). The method ships in the
+   * public bundle but can only ever refuse, so treat it as deprecated surface:
+   * exported with its signature until the server lands that setter (then
+   * restore the PUT and drop the gate, above) or a new major removes it — see
+   * the README release-policy note on deprecated surface.
    */
   async setPreferredAccelerator(_name: string): Promise<void> {
     throw new EndpointUnroutedError('PUT', '/api/v1/admin/transcoding/accelerators');

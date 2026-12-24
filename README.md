@@ -41,6 +41,14 @@ into a ready-to-mount Vue app.
 > blocklist-to-allow-list inversion is the precedent case — routes through a new MAJOR on
 > the 1.x line, never through a minor or patch. Consumers pin exact tags, and a MINOR bump
 > promises zero consumer code changes.
+>
+> **Deprecated surface:** a public export marked `@deprecated` — e.g.
+> `AdminTranscodingApi.setPreferredAccelerator`, tagged `UNROUTED (W18)` because the server
+> never registered the PUT setter behind it (finding ui-once-034) — keeps shipping with its
+> signature intact. Adding the tag is documentation-only and rides a patch; the actual
+> removal is a behavior-reversing change and routes through a new MAJOR per the policy
+> above. Until removal, deprecated methods stay callable and fail loud (typed refusal),
+> never silently.
 
 ---
 
