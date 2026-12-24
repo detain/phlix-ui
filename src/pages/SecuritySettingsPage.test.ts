@@ -707,3 +707,65 @@ describe('SecuritySettingsPage — string-copy currency (pages-053/054)', () => 
     expect(source).toContain("'Passkey registered.'");
   });
 });
+
+// ── S-pages-015 (ui-pages-019) — register re-entry guard + terminal error arm ─
+// The footer button's :disabled arms only after Vue re-renders, so a second
+// click in the SAME tick reached handleRegister while the first round-trip was
+// still in flight and started a parallel one. And the catch chain's
+// `else if (e instanceof Error)` had no terminal arm: a non-Error rejection
+// (string/undefined from the wire or a foreign shim) left the user staring at
+// a spinner that simply stopped.
+describe('SecuritySettingsPage — register re-entry guard + terminal error arm (S-pages-015)', () => {
+  it('a second same-tick click does not start a parallel options→create round-trip', async () => {
+    const fetchFn = stubFetch({ credentials: [] });
+    const createMock = vi.fn(async (_options: CredentialCreationOptions) => fakeCredential());
+    Object.defineProperty(globalThis.navigator, 'credentials', {
+      value: { create: createMock },
+      configurable: true,
+    });
+    const w = mountPage();
+    await flushPromises();
+
+    // Both clicks dispatch in the same tick — before the :disabled attribute
+    // has re-rendered — so the guard inside handleRegister is the only thing
+    // that can reject the re-entry.
+    const btn = w.find('.security-settings-page__card-footer button');
+    void btn.trigger('click');
+    void btn.trigger('click');
+    await flushPromises();
+
+    const optionCalls = fetchFn.mock.calls.filter(
+      (c) => isRoute(typeof c[0] === 'string' ? c[0] : '', REGISTER_OPTIONS_PATH),
+    );
+    expect(optionCalls).toHaveLength(1);
+    expect(createMock).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  it('a non-Error rejection surfaces the generic classified line (terminal arm)', async () => {
+    stubFetch({ credentials: [] });
+    // A rejection that is NOT an Error instance — the shape the old
+    // `else if (e instanceof Error)` chain swallowed whole.
+    Object.defineProperty(globalThis.navigator, 'credentials', {
+      value: { create: async () => { throw 'webauthn exploded'; } },
+      configurable: true,
+    });
+    const w = mountPage();
+    await flushPromises();
+    const toasts = useToastStore();
+    const errorSpy = vi.spyOn(toasts, 'error');
+
+    await w.find('.security-settings-page__card-footer button').trigger('click');
+    await flushPromises();
+
+    // wireErrorLine's non-ApiError path routes a non-Error through errMessage's
+    // fallback — the generic line, never the raw thrown value.
+    expect(errorSpy).toHaveBeenCalledWith('Couldn’t register the passkey.');
+    expect(
+      toasts.toasts.some((t) => t.tone === 'error' && t.message.includes('webauthn exploded')),
+    ).toBe(false);
+    // The status slot stays empty: the toast is this arm's surface.
+    expect(w.find('.security-settings-page__status').exists()).toBe(false);
+    w.unmount();
+  });
+});

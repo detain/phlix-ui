@@ -231,6 +231,12 @@ async function confirmDelete(): Promise<void> {
 }
 
 async function handleRegister(): Promise<void> {
+    // S-pages-015 (ui-pages-019): re-entry guard. The footer button is
+    // :disabled while registering, but a second click that lands in the SAME
+    // tick as the first reaches this handler before Vue has re-rendered the
+    // disabled attribute — without the guard that click starts a parallel
+    // options→create→verify round-trip for one passkey.
+    if (registering.value) return;
     registering.value = true;
     statusLine.value = null;
     try {
@@ -340,7 +346,14 @@ async function handleRegister(): Promise<void> {
             // User dismissed the prompt, or it timed out. Neutral, actionable
             // status — the previous code swallowed this in total silence.
             statusLine.value = 'Registration was cancelled or timed out — try again.';
-        } else if (e instanceof Error) {
+        } else {
+            // S-pages-015 (ui-pages-019): terminal generic arm. The old
+            // `else if (e instanceof Error)` left every non-Error rejection
+            // (a string/undefined thrown from the wire or a foreign shim) in
+            // total silence — the spinner simply stopped. wireErrorLine
+            // classifies an ApiError code through the catalog and falls back
+            // to the generic line for anything else, so the user always gets
+            // a line; for plain Errors the message passthrough is unchanged.
             statusLine.value = null;
             toasts.error(wireErrorLine(e, 'Couldn’t register the passkey.', config?.locale));
         }

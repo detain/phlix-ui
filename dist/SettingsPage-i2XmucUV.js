@@ -13,7 +13,7 @@ import { t as se } from "./useToastStore-C-q9iRWV.js";
 import { n as D } from "./useMessages-CyjUQgsH.js";
 import { t as ce } from "./useApiBase-BXD5Hbq6.js";
 import { i as le, n as ue, r as de, t as et } from "./captions-D6h3WwuV.js";
-import { t as O } from "./SecuritySettingsPage-5r3pFJez.js";
+import { t as O } from "./SecuritySettingsPage-BOcXhFfb.js";
 import { t as k } from "./DeviceSessionsPage-BWKtz8YX.js";
 // src/components/AppearanceSettings.vue?vue&type=script&setup=true&lang.ts
 var tt = {
@@ -559,4 +559,4 @@ var tt = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { V as default };
 
-//# sourceMappingURL=SettingsPage-D12mAKAv.js.map
+//# sourceMappingURL=SettingsPage-i2XmucUV.js.map

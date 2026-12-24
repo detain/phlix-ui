@@ -113,56 +113,58 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 			}
 		}
 		async function at() {
-			H.value = !0, K.value = null;
-			try {
-				let e = R(), t = await e.post("/api/v1/auth/webauthn/register/options", {}), n = t.user.name ?? F.user?.username ?? F.user?.email ?? "phlix user", r = t.user.displayName ?? F.user?.name ?? F.user?.username ?? n, i = {
-					challenge: Uint8Array.from(atob(t.challenge), (e) => e.charCodeAt(0)),
-					rp: { name: "PHLIX" },
-					pubKeyCredParams: [{
-						type: "public-key",
-						alg: -7
-					}, {
-						type: "public-key",
-						alg: -257
-					}],
-					user: {
-						id: Uint8Array.from(atob(t.user.id), (e) => e.charCodeAt(0)),
-						name: n,
-						displayName: r
-					},
-					excludeCredentials: t.excludeCredentials?.map((e) => ({
-						id: Uint8Array.from(atob(e.id), (e) => e.charCodeAt(0)),
-						type: "public-key"
-					})),
-					timeout: 6e4,
-					attestation: "none",
-					authenticatorSelection: {
-						...G.value === "auto" ? {} : { authenticatorAttachment: G.value },
-						residentKey: "preferred",
-						userVerification: "preferred"
-					}
-				}, a = await navigator.credentials.create({ publicKey: i });
-				if (!a) throw Error(I("settings.passkeyNotCreated"));
-				let o = a.response, s = (e) => {
-					let t = e instanceof ArrayBuffer ? new Uint8Array(e) : new Uint8Array(e.buffer, e.byteOffset, e.byteLength), n = "";
-					for (let e = 0; e < t.length; e += 32768) n += String.fromCharCode(...t.subarray(e, e + 32768));
-					return btoa(n);
-				}, c = {
-					attestationObject: s(o.attestationObject),
-					clientDataJSON: s(o.clientDataJSON),
-					transports: o.getTransports ? o.getTransports() : []
-				}, l = await e.post("/api/v1/auth/webauthn/register/verify", {
-					credential: c,
-					challenge: t.challenge
-				}), u = W.value.trim();
-				l.credential_id && (u || G.value !== "auto") && rt(l.credential_id, {
-					...u ? { nickname: u } : {},
-					...G.value === "auto" ? {} : { attachment: G.value }
-				}), W.value = "", K.value = "Passkey registered.", P.success("Passkey registered."), await Z();
-			} catch (e) {
-				e instanceof Error && e.name === "NotAllowedError" ? K.value = "Registration was cancelled or timed out — try again." : e instanceof Error && (K.value = null, P.error(k(e, "Couldn’t register the passkey.", L?.locale)));
-			} finally {
-				H.value = !1;
+			if (!H.value) {
+				H.value = !0, K.value = null;
+				try {
+					let e = R(), t = await e.post("/api/v1/auth/webauthn/register/options", {}), n = t.user.name ?? F.user?.username ?? F.user?.email ?? "phlix user", r = t.user.displayName ?? F.user?.name ?? F.user?.username ?? n, i = {
+						challenge: Uint8Array.from(atob(t.challenge), (e) => e.charCodeAt(0)),
+						rp: { name: "PHLIX" },
+						pubKeyCredParams: [{
+							type: "public-key",
+							alg: -7
+						}, {
+							type: "public-key",
+							alg: -257
+						}],
+						user: {
+							id: Uint8Array.from(atob(t.user.id), (e) => e.charCodeAt(0)),
+							name: n,
+							displayName: r
+						},
+						excludeCredentials: t.excludeCredentials?.map((e) => ({
+							id: Uint8Array.from(atob(e.id), (e) => e.charCodeAt(0)),
+							type: "public-key"
+						})),
+						timeout: 6e4,
+						attestation: "none",
+						authenticatorSelection: {
+							...G.value === "auto" ? {} : { authenticatorAttachment: G.value },
+							residentKey: "preferred",
+							userVerification: "preferred"
+						}
+					}, a = await navigator.credentials.create({ publicKey: i });
+					if (!a) throw Error(I("settings.passkeyNotCreated"));
+					let o = a.response, s = (e) => {
+						let t = e instanceof ArrayBuffer ? new Uint8Array(e) : new Uint8Array(e.buffer, e.byteOffset, e.byteLength), n = "";
+						for (let e = 0; e < t.length; e += 32768) n += String.fromCharCode(...t.subarray(e, e + 32768));
+						return btoa(n);
+					}, c = {
+						attestationObject: s(o.attestationObject),
+						clientDataJSON: s(o.clientDataJSON),
+						transports: o.getTransports ? o.getTransports() : []
+					}, l = await e.post("/api/v1/auth/webauthn/register/verify", {
+						credential: c,
+						challenge: t.challenge
+					}), u = W.value.trim();
+					l.credential_id && (u || G.value !== "auto") && rt(l.credential_id, {
+						...u ? { nickname: u } : {},
+						...G.value === "auto" ? {} : { attachment: G.value }
+					}), W.value = "", K.value = "Passkey registered.", P.success("Passkey registered."), await Z();
+				} catch (e) {
+					e instanceof Error && e.name === "NotAllowedError" ? K.value = "Registration was cancelled or timed out — try again." : (K.value = null, P.error(k(e, "Couldn’t register the passkey.", L?.locale)));
+				} finally {
+					H.value = !1;
+				}
 			}
 		}
 		function ot() {
@@ -270,7 +272,7 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 					}, 8, ["disabled"])
 				])
 			]),
-			u[10] ||= o("<section class=\"security-settings-page__info\" data-v-2db507f9><h3 class=\"security-settings-page__info-title\" data-v-2db507f9>What is a passkey?</h3><p data-v-2db507f9> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-2db507f9><h3 class=\"security-settings-page__notes-title\" data-v-2db507f9>Security notes</h3><ul class=\"security-settings-page__notes-list\" data-v-2db507f9><li data-v-2db507f9>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-2db507f9>Keep backup codes or alternative login methods in a safe place.</li><li data-v-2db507f9>Deleting a passkey is permanent and cannot be undone.</li><li data-v-2db507f9>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
+			u[10] ||= o("<section class=\"security-settings-page__info\" data-v-a496a833><h3 class=\"security-settings-page__info-title\" data-v-a496a833>What is a passkey?</h3><p data-v-a496a833> A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks. </p></section><section class=\"security-settings-page__notes\" data-v-a496a833><h3 class=\"security-settings-page__notes-title\" data-v-a496a833>Security notes</h3><ul class=\"security-settings-page__notes-list\" data-v-a496a833><li data-v-a496a833>Passkeys are unique to each device and cannot be reused if lost.</li><li data-v-a496a833>Keep backup codes or alternative login methods in a safe place.</li><li data-v-a496a833>Deleting a passkey is permanent and cannot be undone.</li><li data-v-a496a833>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li></ul></section>", 2),
 			c(w, {
 				open: Q.value !== null,
 				message: "Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.",
@@ -283,7 +285,7 @@ var ne = { class: "security-settings-page" }, re = { class: "security-settings-p
 			}, null, 8, ["open"])
 		]));
 	}
-}), F = /* @__PURE__ */ e({ default: () => I }), I = /*#__PURE__*/ E(P, [["__scopeId", "data-v-2db507f9"]]);
+}), F = /* @__PURE__ */ e({ default: () => I }), I = /*#__PURE__*/ E(P, [["__scopeId", "data-v-a496a833"]]);
 export { F as n, I as t };
 
-//# sourceMappingURL=SecuritySettingsPage-5r3pFJez.js.map
+//# sourceMappingURL=SecuritySettingsPage-BOcXhFfb.js.map
