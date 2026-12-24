@@ -270,7 +270,12 @@ describe('S287 — the position report cadence', () => {
         const beforeLeave = socket();
         // CONTROL: a timer really is live at this point, so the 0 below is not a
         // number this harness produces regardless.
-        expect(vi.getTimerCount()).toBe(1);
+        // S-sp-014 (phlix-syncplay-014) authorized contract flip: the count is
+        // now TWO live timers — this file's position ticker plus the wire
+        // module's connection-owned ping loop (armed at the same socket's
+        // onopen). The leaveRoom half below is STRONGER than before: the 0 it
+        // asserts now proves both the ticker AND the ping loop were stopped.
+        expect(vi.getTimerCount()).toBe(2);
 
         await store.leaveRoom(BASE);
 
@@ -301,9 +306,15 @@ describe('S287 — the position report cadence', () => {
         // No `leaveRoom()` — this is the "navigated away, session dropped" shape.
         store.currentSession = null;
         vi.advanceTimersByTime(5000);
-        // The tick that found no session clears the interval, so the store is no
-        // longer holding a live timer at all.
-        expect(vi.getTimerCount()).toBe(0);
+        // The tick that found no session clears the interval, so the store holds
+        // no live POSITION timer.
+        // S-sp-014 (phlix-syncplay-014) authorized contract flip: the count is
+        // 1, not 0 — the surviving timer is the wire module's ping loop, and it
+        // SHOULD survive: the session vanishing is not a disconnect, the socket
+        // is still open and the §5 cadence belongs to the connection, not the
+        // session. The ticker's self-clear tooth is intact — remove the
+        // no-session clear and this count reads 2.
+        expect(vi.getTimerCount()).toBe(1);
     });
 });
 
