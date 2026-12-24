@@ -710,6 +710,61 @@ describe('handleWsMessage — real protocol decoding', () => {
             { type: 'seek', position: 90, roomId: ROOM },
         ]);
     });
+
+    // ── S-sp-003 (finding syncplay-003) — the nudge crosses this boundary ────
+    //
+    // The `:8097` server unicasts a directed `syncplay_playback_sync` carrying
+    // `nudge` (SPEC §4.2; SyncPlayManager::sendOutOfSyncNudge) — this carrier
+    // is the ONLY producer of nudges (the hub relay emits none). Pre-fix the
+    // 4-param bind collapsed the library's 5th argument away and `onNudge`
+    // was never bound: the server's rate correction died at this line (the
+    // phlix-syncplay-017 arity-collapse class).
+
+    it('forwards the suggested_rate of a directed nudge onto the frame (S-sp-003)', () => {
+        const { messages } = connect();
+        socket().deliver({
+            type: 'syncplay_playback_sync',
+            member_id: 'me', // directed frames are stamped with the RECIPIENT's own id
+            position: 300_000,
+            is_playing: true,
+            nudge: { drift_ms: -5_000, direction: 'behind', suggested_rate: 1.1, tolerance_ms: 2_000, cooldown_ms: 1_000 },
+        });
+        expect(messages).toEqual([
+            { type: 'play', position: 300, roomId: ROOM, serverTimeMs: expect.any(Number), rate: 1.1 },
+        ]);
+    });
+
+    it('an ordinary group echo carries no nudge — no rate on the frame (absent ≠ zeroed)', () => {
+        const { messages } = connect();
+        socket().deliver({ type: 'syncplay_playback_sync', member_id: 'peer', position: 12_000, is_playing: true });
+        // `rate` is absent (undefined): the store's play arm keeps its pinned
+        // `rate ?? 1` law — byte-identical behavior on nudge-free frames.
+        expect(messages).toEqual([
+            { type: 'play', position: 12, roomId: ROOM, serverTimeMs: expect.any(Number) },
+        ]);
+        expect(messages[0]).not.toHaveProperty('rate');
+    });
+
+    it('binds onNudge: the directed correction is logged at the boundary (S-sp-003)', () => {
+        connect();
+        socket().deliver({
+            type: 'syncplay_playback_sync',
+            member_id: 'me',
+            position: 300_000,
+            is_playing: true,
+            nudge: { drift_ms: -5_000, direction: 'behind', suggested_rate: 1.1 },
+        });
+        // The named hook fired — the correction can no longer pass this
+        // boundary in silence (phlix-syncplay-017's "visible, deliberate
+        // omission" law). Ordering: after the onPlaybackSync delivery above.
+        expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('[SyncPlay] Server nudge for me'));
+        expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('rate=1.1'));
+        expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('direction=behind'));
+        // An echo without a nudge logs nothing here.
+        logSpy.mockClear();
+        socket().deliver({ type: 'syncplay_playback_sync', member_id: 'peer', position: 302_000, is_playing: true });
+        expect(logSpy.mock.calls.filter((c) => String(c[0]).includes('Server nudge'))).toEqual([]);
+    });
 });
 
 // ── the reconnect ladder ──────────────────────────────────────────────────────

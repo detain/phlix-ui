@@ -11258,13 +11258,17 @@ function b5(e, t, n, r) {
 				roomId: bx ?? void 0
 			});
 		},
-		onPlaybackSync: (e, t, n, r) => {
+		onPlaybackSync: (e, t, n, r, i) => {
 			h5 && h5({
 				type: n ? "play" : "pause",
 				position: nx(t),
 				roomId: bx ?? void 0,
-				serverTimeMs: r
+				serverTimeMs: r,
+				...i?.suggested_rate === void 0 ? {} : { rate: i.suggested_rate }
 			});
+		},
+		onNudge: (e, t) => {
+			mx.log(`[SyncPlay] Server nudge for ${e}: rate=${t.suggested_rate ?? "n/a"} drift=${t.drift_ms ?? "n/a"}ms direction=${t.direction ?? "n/a"}`);
 		},
 		onDisconnect: () => {},
 		onError: (e, t) => {

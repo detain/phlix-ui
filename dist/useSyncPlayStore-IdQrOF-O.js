@@ -1304,13 +1304,17 @@ function ci(e, t, n, r) {
 				roomId: K ?? void 0
 			});
 		},
-		onPlaybackSync: (e, t, n, r) => {
+		onPlaybackSync: (e, t, n, r, i) => {
 			$ && $({
 				type: n ? "play" : "pause",
 				position: en(t),
 				roomId: K ?? void 0,
-				serverTimeMs: r
+				serverTimeMs: r,
+				...i?.suggested_rate === void 0 ? {} : { rate: i.suggested_rate }
 			});
+		},
+		onNudge: (e, t) => {
+			W.log(`[SyncPlay] Server nudge for ${e}: rate=${t.suggested_rate ?? "n/a"} drift=${t.drift_ms ?? "n/a"}ms direction=${t.direction ?? "n/a"}`);
 		},
 		onDisconnect: () => {},
 		onError: (e, t) => {
@@ -1641,4 +1645,4 @@ var aa = class extends Error {
 });
 export { _ as a, ae as c, S as d, ee as f, ln as i, te as l, an as n, C as o, on as r, ie as s, oa as t, ne as u };
 
-//# sourceMappingURL=useSyncPlayStore-DUr7iBQ3.js.map
+//# sourceMappingURL=useSyncPlayStore-IdQrOF-O.js.map

@@ -1105,7 +1105,7 @@ function connectSyncPlaySocket(
         roomId: syncPlayRoomId ?? undefined,
       });
     },
-    onPlaybackSync: (memberId, position, isPlaying, serverTime) => {
+    onPlaybackSync: (memberId, position, isPlaying, serverTime, nudge) => {
       if (!messageHandler) return;
       messageHandler({
         type: isPlaying ? 'play' : 'pause',
@@ -1117,8 +1117,33 @@ function connectSyncPlaySocket(
         // frame; it used to be DROPPED here (S-ui-player-15, finding
         // phlix-ui-player-016).
         serverTimeMs: serverTime,
+        // syncplay-003 (S-sp-003): the 5th argument — the S446 directed
+        // rate correction this direct `:8097` carrier unicasts to the
+        // drifting member (SPEC §4.2; the hub relay produces none) — used
+        // to be collapsed away by this 4-param bind, the exact phlix-
+        // syncplay-017 arity-collapse class. Forwarding it lets the store's
+        // play arm apply the correction through its pinned `rate ?? 1` law
+        // (useSyncPlayStore `applySyncPlaySessionCommand`). The library
+        // already narrowed the value at the decode (finite, the server's
+        // own 1±0.1 band, absent ≠ zeroed), so an ordinary group echo
+        // carries NO `rate` key at all — byte-identical on the wire paths
+        // that never had a nudge. The dedicated onNudge binding below keeps
+        // the delivery un-missable.
+        ...(nudge?.suggested_rate !== undefined ? { rate: nudge.suggested_rate } : {}),
       });
       void memberId;
+    },
+    onNudge: (memberId, nudge) => {
+      // syncplay-003 (S-sp-003): phlix-syncplay-017's dedicated hook —
+      // fires ONLY for the directed out-of-sync frame, AFTER the
+      // onPlaybackSync delivery above carried the correction into the
+      // store. The rate policy rides the frame family; this named surface
+      // makes the server's correction VISIBLE in the lifecycle log, so a
+      // nudge can never pass this boundary in silence again — exactly the
+      // "visible, deliberate omission" the hook exists to enforce.
+      syncPlayLogger.log(
+        `[SyncPlay] Server nudge for ${memberId}: rate=${nudge.suggested_rate ?? 'n/a'} drift=${nudge.drift_ms ?? 'n/a'}ms direction=${nudge.direction ?? 'n/a'}`,
+      );
     },
     onDisconnect: () => {
       /* handled by handleWsClose */

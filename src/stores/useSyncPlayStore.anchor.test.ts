@@ -440,6 +440,55 @@ describe('S290 — the return leg, end to end', () => {
         store.currentSession = { ...store.currentSession!, state: 'playing' };
         expect(store.driftAmount).toBeCloseTo(0, 6);
     });
+
+    // ── S-sp-003 (finding syncplay-003) — the nudge reaches the rate consumer ─
+    //
+    // The `:8097` server unicasts a DIRECTED `syncplay_playback_sync` carrying
+    // `nudge.suggested_rate` to the drifting member (SPEC §4.2;
+    // SyncPlayManager::sendOutOfSyncNudge). Pre-cure the api bridge bound the
+    // 4-param `onPlaybackSync` form and collapsed that 5th argument away — the
+    // store's play arm (the estate's rate-correction consumer, `rate ?? 1` on
+    // the S290/S-ui-player-05 law) never saw a correction. These two tests run
+    // the WHOLE chain on real bytes: socket → SyncPlayClient.handlePlaybackSync
+    // → the bridge bind → the store — nothing between the frame and the
+    // assertion is a mock.
+
+    it('S-sp-003 E2E: a directed nudge frame lands its rate on the session', async () => {
+        const store = await joinedAndConfirmed();
+        expect(store.currentSession!.playbackRate).toBe(1);
+
+        socket().deliver({
+            ...playbackSyncFrame(300_000, true),
+            // Directed frames are stamped with the RECIPIENT's id and carry
+            // the correction; the library narrows it at the decode.
+            nudge: { drift_ms: -5_000, direction: 'behind', suggested_rate: 1.1, tolerance_ms: 2_000, cooldown_ms: 1_000 },
+        });
+
+        // The rate-correction consumer, end to end: the server's 1.1 rides
+        // the frame family into the session the player rail reads.
+        expect(store.currentSession!.playbackRate).toBe(1.1);
+        // The S290 arms still apply (the widened bind is additive):
+        expect(store.currentSession!.state).toBe('playing');
+        expect(store.currentSession!.playbackPosition).toBe(300);
+    });
+
+    it('S-sp-003 CONTROL: the ordinary group echo still resets the rate to 1', async () => {
+        const store = await joinedAndConfirmed();
+
+        socket().deliver({
+            ...playbackSyncFrame(300_000, true),
+            nudge: { drift_ms: -5_000, direction: 'behind', suggested_rate: 1.1 },
+        });
+        expect(store.currentSession!.playbackRate).toBe(1.1);
+
+        // The next echo — the every-5-s group-wide broadcast, no nudge —
+        // applies the store's pinned `rate ?? 1` law unchanged: a nudge is a
+        // one-frame correction, and the echo path stays byte-identical to the
+        // pre-cure behavior. This is the control that the 1.1 above arrived
+        // THROUGH the nudge, not from anything else on the frame.
+        socket().deliver(playbackSyncFrame(302_000, true));
+        expect(store.currentSession!.playbackRate).toBe(1);
+    });
 });
 
 // ── S-ui-player-15 — the drift clock runs in the SERVER's frame ───────────────
