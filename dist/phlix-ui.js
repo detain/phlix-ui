@@ -1687,7 +1687,7 @@ function py(e) {
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-C2P36HCk.js")
+			component: () => import("./LibraryPage-CtyWSLJT.js")
 		},
 		{
 			path: `${t}${ay}`,

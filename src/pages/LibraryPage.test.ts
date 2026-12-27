@@ -22,6 +22,7 @@ import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useProfileStore } from '../stores/useProfileStore';
+import { cache as indexBucketCache } from '../api/index-buckets';
 import ItemDataInspector from '../components/ItemDataInspector.vue';
 import MediaCard from '../components/MediaCard.vue';
 import MediaListRow from '../components/MediaListRow.vue';
@@ -1716,6 +1717,144 @@ describe('LibraryPage scope/ordering contract (phlix-ui-pages-017)', () => {
     expect(String(mediaCalls[0][0])).toContain('libraryId=m-lib');
     expect(String(mediaCalls[0][0])).toContain('sort=artist');
     expect(store.sort).toBe('artist');
+  });
+});
+
+/**
+ * ui-pages-028 (S-pages-022) — the A–Z rail had TWO loaders racing on every
+ * entry: `scope()`'s explicit `void loadBuckets()` and
+ * `watch(() => store.sort, …)`. When the default-sort normalization moved the
+ * sort INSIDE `scope()` (a music library entered with its type already known —
+ * the browse a member actually takes), the watcher fired in the same flush with
+ * byte-identical params, so the rail paid for the request twice; the
+ * generation guard aborted the first, which makes it wasted bandwidth rather
+ * than wrong data. `scope()` now loads directly ONLY when the sort ends where
+ * the watcher last saw it (net-zero round-trips and unchanged-sort entries);
+ * when the net value moved, the watcher is the sole loader.
+ *
+ * Counted at the NETWORK, per the acceptance bullet: `/api/v1/media/index` is
+ * the rail's only route, and `fetchIndexBuckets` memoizes at MODULE scope for
+ * 5 minutes, so a warm cache answers a duplicate locally and the count would
+ * pass for the wrong reason — every window below clears it first.
+ */
+describe('LibraryPage — A–Z buckets: one loader per sort transition (ui-pages-028)', () => {
+  const INDEX_PATH = '/api/v1/media/index';
+  const RAIL_LIBS: LibrarySummary[] = [
+    { id: 'mv-lib', name: 'Movies', type: 'movie' },
+    { id: 'mv2-lib', name: 'More Movies', type: 'movie' },
+    { id: 'mu-lib', name: 'Music', type: 'music' },
+    { id: 'mu2-lib', name: 'Encore', type: 'music' },
+  ];
+
+  /** Rail + grid + library list, all answered; the rail carries real buckets so
+   *  a silently-skipped load cannot hide behind an empty payload. */
+  function railFetch() {
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({ libraries: RAIL_LIBS }));
+      }
+      if (isRoute(u, INDEX_PATH)) {
+        return Promise.resolve(
+          jsonResponse({ field: 'artist', buckets: [{ key: 'A', label: 'A', offset: 0, count: 3 }], total: 3 }),
+        );
+      }
+      return Promise.resolve(jsonResponse({ items: [media()], total: 1 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  /** Rail requests issued AFTER call `from` in the stub's call log. */
+  function railCalls(fn: ReturnType<typeof railFetch>, from = 0): string[] {
+    return fn.mock.calls
+      .slice(from)
+      .map(([u]) => String(u))
+      .filter((u) => isRoute(u, INDEX_PATH));
+  }
+
+  it('an entry whose sort the normalization MOVES fires exactly one buckets request', async () => {
+    // The finding's discriminator. Mount once so the libraries list is warm,
+    // then switch into the music library: its type is known the moment scope()
+    // runs, so normalizeSortForLibrary() flips name→artist inside it — the exact
+    // path that used to issue the explicit load AND the watcher load.
+    const fn = railFetch();
+    const { router } = await mountAt('mv-lib');
+    await flushPromises();
+    indexBucketCache.clear();
+    const before = fn.mock.calls.length;
+
+    await router.push('/app/library/mu-lib');
+    await flushPromises();
+
+    const store = useMediaStore();
+    expect(store.libraryId).toBe('mu-lib');
+    expect(store.sort, 'the music library still normalizes to the artist sort').toBe('artist');
+    const calls = railCalls(fn, before);
+    expect(calls, 'one rail request, not an explicit load plus a watcher load').toHaveLength(1);
+    expect(calls[0], 'the surviving request carries the NORMALIZED sort').toContain('field=artist');
+  });
+
+  it('an entry whose sort does NOT move still loads the rail (the watcher stays silent)', async () => {
+    // Guard for the cure: "make the watcher the sole loader" would leave the
+    // jump rail dead on every library entered without a normalization. Movies →
+    // More Movies leaves the sort at 'name' through the whole of scope(), so the
+    // watcher never runs and scope()'s explicit load is the rail's ONLY loader.
+    const fn = railFetch();
+    const { w, router } = await mountAt('mv-lib');
+    await flushPromises();
+    indexBucketCache.clear();
+    const before = fn.mock.calls.length;
+
+    await router.push('/app/library/mv2-lib');
+    await flushPromises();
+
+    const store = useMediaStore();
+    expect(store.sort).toBe('name');
+    const calls = railCalls(fn, before);
+    expect(calls, 'the unchanged-sort entry must still load the rail').toHaveLength(1);
+    expect(calls[0]).toContain('field=name');
+    // The load was not merely issued but CONSUMED: the rail renders from the
+    // response the surviving request carried (showRail needs a count > 0).
+    expect(w.find('.index-rail').exists()).toBe(true);
+  });
+
+  it('a music→music switch fires exactly one buckets request (net-zero sort round-trip)', async () => {
+    // clearFilters() drops artist→name and normalizeSortForLibrary() puts it
+    // straight back, so the value the watcher compares at flush is UNCHANGED and
+    // it stays silent. A guard that captured the sort AFTER clearFilters() would
+    // read 'name' vs final 'artist', conclude the watcher is loading, skip its
+    // own call and leave the rail empty — this pins the capture at scope() entry.
+    const fn = railFetch();
+    const { router } = await mountAt('mu-lib');
+    await flushPromises();
+    indexBucketCache.clear();
+    const before = fn.mock.calls.length;
+
+    await router.push('/app/library/mu2-lib');
+    await flushPromises();
+
+    const store = useMediaStore();
+    expect(store.libraryId).toBe('mu2-lib');
+    expect(store.sort).toBe('artist');
+    const calls = railCalls(fn, before);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('libraryId=mu2-lib');
+  });
+
+  it('an explicit viewer sort change still reloads the rail once', async () => {
+    const fn = railFetch();
+    await mountAt('mv-lib');
+    await flushPromises();
+    indexBucketCache.clear();
+    const before = fn.mock.calls.length;
+
+    useMediaStore().setSort('year');
+    await flushPromises();
+
+    const calls = railCalls(fn, before);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('field=year');
   });
 });
 

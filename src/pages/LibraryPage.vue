@@ -389,6 +389,16 @@ watch(isMusic, () => {
  *  library's FilterBar selections from bleeding into the next. */
 function scope(): void {
   if (!libraryId.value) return; // guarded in the template (no id → EmptyState)
+  // ui-pages-028: the rail's SECOND loader is `watch(() => store.sort)` below.
+  // Capture the sort the watcher last saw BEFORE this scope can move it — both
+  // `clearFilters()` (a music→movie switch resets artist→name) and
+  // `normalizeSortForLibrary()` (a movie→music entry flips name→artist) mutate
+  // the same ref the watcher tracks. If the value ends where it began, the
+  // watcher stays silent and scope() must load the rail itself; if it ends
+  // different, the watcher is the sole loader and an explicit load here is a
+  // duplicate round-trip (its `abort()` supersedes the first — generation-safe
+  // but wasted, and it lands on EVERY default-normalizing music entry).
+  const sortAtEntry = store.sort;
   store.clearFilters();
   store.setLibraryId(libraryId.value);
   // Show top-level items only — a series library lists shows (not a flat dump of
@@ -403,7 +413,15 @@ function scope(): void {
   normalizeSortForLibrary();
   store.reset();
   void store.fetchMedia(apiBase.value);
-  void loadBuckets();
+  // ui-pages-028: load the rail directly ONLY when the sort ended where it
+  // started (Vue's watcher compares the getter's value at flush, so a net-zero
+  // artist→name→artist round-trip keeps it silent and scope() is the only
+  // loader). When the net value moved, the watcher is the sole loader and this
+  // explicit call would be a duplicate identical request that its abort()
+  // supersedes — the wasted round-trip this step removes.
+  if (store.sort === sortAtEntry) {
+    void loadBuckets();
+  }
 }
 
 /** Seed the FilterBar from deep-link query params — e.g. an actor link from a

@@ -583,7 +583,9 @@ var sa = { class: "library-page" }, ca = {
 			ra(), A.sort !== e && (A.reset(), A.fetchMedia(f.value));
 		});
 		function ia() {
-			q.value && (A.clearFilters(), A.setLibraryId(q.value), A.setTopLevel(!0), aa(), ra(), A.reset(), A.fetchMedia(f.value), ii());
+			if (!q.value) return;
+			let e = A.sort;
+			A.clearFilters(), A.setLibraryId(q.value), A.setTopLevel(!0), aa(), ra(), A.reset(), A.fetchMedia(f.value), A.sort === e && ii();
 		}
 		function aa() {
 			let e = C.query.actors, t = Array.isArray(e) ? e.filter((e) => !!e) : e ? [e] : [];
@@ -913,7 +915,7 @@ var sa = { class: "library-page" }, ca = {
 			}, null, 8, ["modelValue", "item"])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-f46ec51c"]]);
+}), [["__scopeId", "data-v-11be0dd6"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-C2P36HCk.js.map
+//# sourceMappingURL=LibraryPage-CtyWSLJT.js.map
