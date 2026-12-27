@@ -1,8 +1,35 @@
 ## [Unreleased]
 
-## Unreleased — phlix-syncplay 2026-12-24 (phlix-syncplay::S-sp-020)
+## 1.1.2 - 2026-12-27
 
-### Changed
+### Release
+
+Release cut over the 36 commits since the `v1.1.1` tag. The version advances 1.1.1 -> 1.1.2:
+PATCH per the README release policy — the span carries fixes, refactors, docs and the
+committed-dist rebuilds those fixes required; zero feature content, zero breaking change.
+
+The consumer-facing payload of this cut is the **`@phlix/syncplay` edge**: `package.json` has
+declared `github:detain/phlix-syncplay#v0.1.11` on master since `08f4029` (finding
+syncplay-021, phlix-syncplay::S-sp-020), but the `v1.1.1` tag consumers vendor still publishes
+the `#v0.1.10` edge, so every consumer's lock had to ledger that declaration divergence — the
+phlix-tizen-client `lockwalkHoistEquality` `RATIFIED_HOISTS` ledger has carried exactly one
+entry (`ui>@phlix/syncplay@v0.1.10` -> `0.1.11`) since the 2026-12-16 tidizen rider for this
+reason. This cut publishes the new edge, which is what makes that entry retire-able with its
+test green. Owner ruling 39-A (2026-12-27) authorizes the cut inside the S-sp-020 fix round
+("the ui tag push is lawful as a new tag"); the no-amend and no-force-push laws are observed.
+
+`@phlix/contracts` stays `#v0.5.9` and the `apexcharts`/`hls.js`/`vue3-apexcharts` ranges are
+unchanged, so the ui lock node's dependency census moves on the syncplay line only. Version
+bumps in `package.json`/`package-lock.json` (the two own version echoes only), the three README
+stamps rotate. `dist/` rebuilt IN THIS COMMIT with the 1.1.2 stamp — determinism x2
+byte-identical, exactly the four stamp-bearing entry bundles churned
+(`phlix-ui.js`, `phlix-ui.umd.cjs`, `player.js`, `player.umd.cjs`), raw sizes unchanged
+(equal-length stamp), zero `.map` churn. Consumer note for the tizen re-vendor: the ui
+`src/i18n` tree is byte-unchanged between `6f96158c` (the v1.1.1 peel) and this commit —
+`git diff 6f96158c..<this commit> -- src/i18n` measured EMPTY — so the vendored locale bundles
+re-anchor stamp-only with all fourteen PIN hashes held.
+
+### Changed (`@phlix/syncplay` re-pin `#v0.1.10` -> `#v0.1.11` — phlix-syncplay::S-sp-020, 2026-12-24)
 
 - **`@phlix/syncplay` re-pinned `#v0.1.10` -> `#v0.1.11` (finding syncplay-021).**
   `package.json:95` and the lock's root spec moved at landing commit `08f4029`; the
