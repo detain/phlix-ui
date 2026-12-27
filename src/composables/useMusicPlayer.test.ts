@@ -529,6 +529,43 @@ describe('useMusicPlayer — controls & transitions (S-ui-player-03)', () => {
     expect(created[0].pause).toHaveBeenCalled();
   });
 
+  it('seek() during a crossfade targets the logical (fade-in) element — thumb does not snap back (ui-player-024)', async () => {
+    const prefs = usePreferencesStore();
+    prefs.crossfadeDuration = 5;
+    prefs.gaplessEnabled = false;
+    vi.useFakeTimers();
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+    await player.play(player.queue.value[0]);
+    await flushPromises();
+
+    await player.next();
+    await flushPromises();
+    expect(player.crossfading.value).toBe(true);
+    // Mid-fade the ACTIVE slot still holds the outgoing element (a) — the swap
+    // happens only when the ramp completes — while `onTimeUpdate` follows the
+    // INCOMING (idle-slot) element (b) as the logical current track.
+    const outgoing = created[0];
+    const incoming = created[1];
+
+    // Pre-fix, seek() wrote `activeEl().currentTime` unconditionally — the
+    // DYING outgoing element — so the position ref and the element the display
+    // follows disagreed, and the next fade-in timeupdate rubber-banded the
+    // thumb back to the incoming track's old position.
+    player.seek(30);
+    expect(incoming.currentTime).toBe(30); // the logical element received the seek
+    expect(outgoing.currentTime).toBe(0);  // the dying element was NOT written
+    expect(player.position.value).toBe(30);
+
+    // The thumb does not snap back: the next fade-in timeupdate — the very
+    // element `onTimeUpdate` tracks mid-fade — carries the seeked position.
+    fire(incoming, 'timeupdate');
+    expect(player.position.value).toBe(30);
+
+    player.dispose(); // clear the fade interval
+  });
+
   it('pause() during a crossfade silences BOTH elements — no audible ghost', async () => {
     const prefs = usePreferencesStore();
     prefs.crossfadeDuration = 5;

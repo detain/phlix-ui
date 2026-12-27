@@ -194,7 +194,7 @@ function a(a) {
 			y.value.splice(t, 1), t < x.value && --x.value, n && (B++, I(), s && s.pause(), c && c.pause(), T.value = !1, S.value = !1, y.value.length === 0 ? (b.value = null, x.value = -1, C.value = 0, w.value = 0) : H(Math.min(t, y.value.length - 1)));
 		},
 		seek: function(e) {
-			isFinite(e) && e >= 0 && (g().currentTime = e, C.value = e);
+			isFinite(e) && e >= 0 && ((D.value ? _() : g()).currentTime = e, C.value = e);
 		},
 		setVolume: function(e) {
 			O.value = Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0)), M();
@@ -212,4 +212,4 @@ function a(a) {
 }
 export { a as t };
 
-//# sourceMappingURL=useMusicPlayer-ENPCAoOV.js.map
+//# sourceMappingURL=useMusicPlayer-CpGDkr9D.js.map

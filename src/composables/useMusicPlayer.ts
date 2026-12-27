@@ -642,10 +642,19 @@ export function useMusicPlayer(opts: MusicPlayerOptions) {
     void playAt(Math.min(idx, queue.value.length - 1));
   }
 
-  /** Seek to an absolute position (seconds) on the active element. */
+  /**
+   * Seek to an absolute position (seconds) on the LOGICAL current element.
+   *
+   * During a crossfade the logical "current" track is the INCOMING (idle-slot)
+   * element — `onTimeUpdate` takes position/duration from it — so the old
+   * unconditional write to the active slot landed on the dying outgoing
+   * element, and the next fade-in timeupdate rubber-banded the transport thumb
+   * back to the incoming track's old position (finding ui-player-024). Target
+   * the same element the position display follows.
+   */
   function seek(seconds: number): void {
     if (isFinite(seconds) && seconds >= 0) {
-      activeEl().currentTime = seconds;
+      (crossfading.value ? idleEl() : activeEl()).currentTime = seconds;
       position.value = seconds;
     }
   }

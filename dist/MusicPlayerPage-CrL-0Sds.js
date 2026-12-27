@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createStaticVNode as ee, createTextVNode as o, createVNode as s, defineComponent as c, normalizeClass as l, normalizeStyle as u, onUnmounted as d, openBlock as f, ref as te, renderList as ne, toDisplayString as p, unref as m } from "vue";
 import { n as h } from "./useMessages-CyjUQgsH.js";
 import { n as g, r as _ } from "./useApiBase-BXD5Hbq6.js";
-import { t as v } from "./useMusicPlayer-ENPCAoOV.js";
+import { t as v } from "./useMusicPlayer-CpGDkr9D.js";
 import { d as y, f as b } from "./messages-DNOvS52D.js";
 // src/pages/MusicPlayerPage.vue?vue&type=script&setup=true&lang.ts
 var x = { class: "player-page" }, S = { class: "player-layout" }, C = { class: "player-main" }, w = { class: "player-info" }, T = { class: "player-track-name" }, E = {
@@ -194,4 +194,4 @@ var x = { class: "player-page" }, S = { class: "player-layout" }, C = { class: "
 }), [["__scopeId", "data-v-ba8e9c55"]]);
 export { X as default };
 
-//# sourceMappingURL=MusicPlayerPage-BiqnfByx.js.map
+//# sourceMappingURL=MusicPlayerPage-CrL-0Sds.js.map

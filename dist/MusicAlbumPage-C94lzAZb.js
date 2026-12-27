@@ -3,7 +3,7 @@ import { useRoute as ie } from "vue-router";
 import { n as g } from "./useMessages-CyjUQgsH.js";
 import { n as _, r as v } from "./useApiBase-BXD5Hbq6.js";
 import { t as ae } from "./useImageSrc-CaP_4WBe.js";
-import { t as oe } from "./useMusicPlayer-ENPCAoOV.js";
+import { t as oe } from "./useMusicPlayer-CpGDkr9D.js";
 import { t as se } from "./client-BcECtrP-.js";
 import { r as ce } from "./wireErrors-DUOMCmX8.js";
 import { t as le } from "./MusicTrackList-BOvV0S92.js";
@@ -171,4 +171,4 @@ var S = { class: "album-page" }, C = { class: "album-page__back-nav" }, w = {
 }), [["__scopeId", "data-v-61f9f62d"]]);
 export { V as default };
 
-//# sourceMappingURL=MusicAlbumPage-JfnwRTXq.js.map
+//# sourceMappingURL=MusicAlbumPage-C94lzAZb.js.map

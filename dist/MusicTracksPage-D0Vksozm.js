@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createStaticVNode as o, createTextVNode as s, createVNode as c, defineComponent as l, inject as ee, normalizeClass as te, onBeforeUnmount as ne, onMounted as re, onUnmounted as ie, openBlock as u, ref as d, renderList as f, toDisplayString as p, unref as m, vModelText as ae, withCtx as oe, withDirectives as se } from "vue";
 import { n as ce } from "./useMessages-CyjUQgsH.js";
 import { n as le, r as ue } from "./useApiBase-BXD5Hbq6.js";
-import { t as de } from "./useMusicPlayer-ENPCAoOV.js";
+import { t as de } from "./useMusicPlayer-CpGDkr9D.js";
 import { t as et } from "./client-BcECtrP-.js";
 import { r as tt } from "./wireErrors-DUOMCmX8.js";
 import { t as nt } from "./Button-BPdIqb1d.js";
@@ -275,4 +275,4 @@ var _ = { class: "tracks-page" }, v = { class: "tracks-page__head" }, y = { clas
 }), [["__scopeId", "data-v-ac010a73"]]);
 export { B as default };
 
-//# sourceMappingURL=MusicTracksPage-BLTkUNy8.js.map
+//# sourceMappingURL=MusicTracksPage-D0Vksozm.js.map

@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, onMounted as ee, onUnmounted as te, openBlock as u, ref as d, renderList as f, toDisplayString as p, unref as m, withCtx as ne } from "vue";
 import { n as h } from "./useMessages-CyjUQgsH.js";
 import { n as re, r as ie } from "./useApiBase-BXD5Hbq6.js";
-import { t as ae } from "./useMusicPlayer-ENPCAoOV.js";
+import { t as ae } from "./useMusicPlayer-CpGDkr9D.js";
 import { t as oe } from "./client-BcECtrP-.js";
 import { r as g } from "./wireErrors-DUOMCmX8.js";
 import { t as se } from "./Button-BPdIqb1d.js";
@@ -380,4 +380,4 @@ var x = { class: "artist-card__image-wrap" }, S = ["src", "alt"], C = {
 }), [["__scopeId", "data-v-a15bb0d8"]]);
 export { N as default };
 
-//# sourceMappingURL=MusicLibraryPage-CH7cTikc.js.map
+//# sourceMappingURL=MusicLibraryPage-Cf4_7xbL.js.map
