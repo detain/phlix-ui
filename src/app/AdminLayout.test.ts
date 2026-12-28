@@ -60,16 +60,16 @@ describe('AdminLayout — server set', () => {
    */
   const SERVER_SIDEBAR_LABELS = [
     'Dashboard',
-    'Server Traffic',
+    'Server traffic',
     'Users',
     'Logs',
     'Webhooks',
-    'Webhook Logs',
+    'Webhook logs',
     'Services',
     'Integrations',
     'Backup',
-    'Cast Devices',
-    'DLNA Server',
+    'Cast devices',
+    'DLNA server',
     'Remote Access',
     'Live TV / DVR',
     'Collections',
@@ -152,7 +152,7 @@ describe('AdminLayout — hub set', () => {
     const labels = wrapper.findAll('.admin__link').map((l) => l.text());
     expect(labels).toEqual([
       'Dashboard',
-      'Server Traffic',
+      'Server traffic',
       'Users',
       'Logs',
       'Settings',

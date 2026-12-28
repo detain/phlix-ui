@@ -168,18 +168,34 @@ export const DEFAULT_MESSAGES = {
   // localizes like every other t()-bound surface instead of shipping English.
   // Values repeat the established display strings verbatim (frozen-pin law,
   // see the shell.navAdminGroup note).
+  //
+  // phlix-ui__admin::S-admin-023 (finding ui-admin-030) — the nav-vs-h1
+  // reconciliation. Five pairs disagreed with the page's own <h1>: Webhook
+  // Logs/Webhook deliveries, Backup/Backups, Cast Devices/Cast devices, DLNA
+  // Server/DLN server, Server Traffic/Server traffic. The resolved wording is
+  // the SENTENCE-CASE form of the registry label ('Webhook logs', 'Backup',
+  // 'Cast devices', 'DLNA server', 'Server traffic'), because the admin-heading
+  // sentence-case law (UI-S23/admin-025) is an enforced gate
+  // (pageTitles.test.ts scans every static admin h1-h4) while the nav values
+  // are only pinned verbatim by test rosters, which rotate with them. The
+  // pages keep their headings; WebhookLogsPage/BackupPage took the registry
+  // WORD ('logs', singular 'Backup'), the other three already agreed. The
+  // remaining Title Case nav values (Remote Access, Audit Logs, Request Queue,
+  // …) are the deferred casing-normalization half of shell-025 and stay with
+  // those pins' owners; the src/app/admin.ts roster that seeded the drift is
+  // disclosed as the shell-wave root cause in the landing commit.
   nav: {
     admin: 'Admin',
     dashboard: 'Dashboard',
     users: 'Users',
     logs: 'Logs',
     webhooks: 'Webhooks',
-    webhookLogs: 'Webhook Logs',
+    webhookLogs: 'Webhook logs',
     services: 'Services',
     integrations: 'Integrations',
     backup: 'Backup',
-    castDevices: 'Cast Devices',
-    dlnaServer: 'DLNA Server',
+    castDevices: 'Cast devices',
+    dlnaServer: 'DLNA server',
     remoteAccess: 'Remote Access',
     liveTv: 'Live TV / DVR',
     collections: 'Collections',
@@ -191,7 +207,7 @@ export const DEFAULT_MESSAGES = {
     tasks: 'Tasks',
     transcoding: 'Transcoding',
     settings: 'Settings',
-    serverTraffic: 'Server Traffic',
+    serverTraffic: 'Server traffic',
     auditLogs: 'Audit Logs',
     requestQueue: 'Request Queue',
     mcpTokens: 'MCP tokens',

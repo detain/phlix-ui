@@ -269,16 +269,16 @@ describe('adminMenu', () => {
     const [group] = adminMenu();
     const expected: Record<string, { label: string; to: string }> = {
       'admin-dashboard': { label: 'Dashboard', to: '/app/admin/dashboard' },
-      'admin-metrics': { label: 'Server Traffic', to: '/app/admin/metrics' },
+      'admin-metrics': { label: 'Server traffic', to: '/app/admin/metrics' },
       'admin-users': { label: 'Users', to: '/app/admin/users' },
       'admin-logs': { label: 'Logs', to: '/app/admin/logs' },
       'admin-webhooks': { label: 'Webhooks', to: '/app/admin/webhooks' },
-      'admin-webhook-logs': { label: 'Webhook Logs', to: '/app/admin/webhook-logs' },
+      'admin-webhook-logs': { label: 'Webhook logs', to: '/app/admin/webhook-logs' },
       'admin-services': { label: 'Services', to: '/app/admin/services' },
       'admin-integrations': { label: 'Integrations', to: '/app/admin/integrations' },
       'admin-backup': { label: 'Backup', to: '/app/admin/backup' },
-      'admin-cast': { label: 'Cast Devices', to: '/app/admin/cast-devices' },
-      'admin-dlna': { label: 'DLNA Server', to: '/app/admin/dlna' },
+      'admin-cast': { label: 'Cast devices', to: '/app/admin/cast-devices' },
+      'admin-dlna': { label: 'DLNA server', to: '/app/admin/dlna' },
       'admin-remote-access': { label: 'Remote Access', to: '/app/admin/remote-access' },
       'admin-livetv': { label: 'Live TV / DVR', to: '/app/admin/livetv' },
       'admin-collections': { label: 'Collections', to: '/app/admin/collections' },
@@ -331,8 +331,8 @@ describe('S-ui-shell-16 — nav labels are i18n keys resolved through the bundle
     const pages = props.props?.pages ?? [];
     const labelOf = (name: string) => pages.find((p) => p.name === name)?.label;
     expect(labelOf('admin-dashboard')).toBe('Dashboard');
-    expect(labelOf('admin-metrics')).toBe('Server Traffic');
-    expect(labelOf('admin-cast')).toBe('Cast Devices');
+    expect(labelOf('admin-metrics')).toBe('Server traffic');
+    expect(labelOf('admin-cast')).toBe('Cast devices');
     expect(labelOf('admin-livetv')).toBe('Live TV / DVR');
     expect(labelOf('admin-history')).toBe('Watch history');
     expect(labelOf('admin-syncplay')).toBe('SyncPlay');

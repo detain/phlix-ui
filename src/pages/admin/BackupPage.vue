@@ -265,7 +265,7 @@ onMounted(() => {
     <!-- Section 1: Backup list -->
     <section class="admin-backup__section" aria-labelledby="backups-heading">
       <header class="admin-backup__head">
-        <h1 id="backups-heading" class="admin-backup__title">Backups</h1>
+        <h1 id="backups-heading" class="admin-backup__title">Backup</h1>
         <Button variant="solid" size="sm" left-icon="plus" @click="openCreate">Create backup</Button>
       </header>
 

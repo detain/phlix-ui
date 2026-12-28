@@ -186,7 +186,7 @@ void loadDeliveries('');
 <template>
   <section class="admin-webhook-logs" aria-labelledby="webhook-logs-heading">
     <header class="admin-webhook-logs__head">
-      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook deliveries</h1>
+      <h1 id="webhook-logs-heading" class="admin-webhook-logs__title">Webhook logs</h1>
     </header>
 
     <PageHint

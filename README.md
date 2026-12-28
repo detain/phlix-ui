@@ -931,8 +931,8 @@ const dispose = commands.register({
 
 ## Admin surface
 
-The server admin pages — Dashboard, Server Traffic, Users, Logs, Webhooks, Services, Integrations,
-Backup, Cast Devices, DLNA Server, Remote Access, Live TV / DVR, Collections, Watch history,
+The server admin pages — Dashboard, Server traffic, Users, Logs, Webhooks, Services, Integrations,
+Backup, Cast devices, DLNA server, Remote Access, Live TV / DVR, Collections, Watch history,
 SyncPlay, Libraries, Duplicates, Plugins, Transcoding, Tasks, Settings — are produced as lazy routes, with
 no static JS in the entry. The Collections page is the playlist-management surface: the server-side
 entity is named *collection* end to end, the same data the member-facing `/app/playlists` pages read.
