@@ -2187,3 +2187,277 @@ describe('ParentalControlsPage — validation banners carry role="alert" (phlix-
     w.unmount();
   });
 });
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 12. Double-submit guards (phlix-ui__pages::S-pages-003)                    */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ui-pages-003 — every write handler on this page is `async` and was bound
+ * straight to its control with no in-flight guard, so a rapid second
+ * click/submit reached the network while the first request was still pending:
+ * two schedules created, two tags added, a second DELETE issued against a row
+ * the first DELETE had already removed. Each of the five handlers now
+ * early-returns on its own pending flag (the McpTokensPage `creating` :341
+ * idiom) and each control binds that flag as `:loading`.
+ *
+ * ⚠ The seat wording says "bind :disabled"; the repo's own Button.vue CU-117
+ * law forbids exactly that for a loading state: a native-disabled button is
+ * dropped from the sequential focus order, so focus on a submit-as-you-save
+ * control would vanish to <body> the moment the flag flips true. `loading`
+ * blocks click AND form-submit activation (Button.vue's own guards) while the
+ * element stays focusable and announces `aria-disabled` — it is the same
+ * binding McpTokensPage's create/revoke buttons use (`:loading="creating"`).
+ * The JS early-return remains the real guard either way; the binding is
+ * chrome, pinned separately in the source test below.
+ *
+ * Driving shapes, both non-vacuous against the guard:
+ *  • Two submit events dispatched on the real `<form>` IN THE SAME TICK (the
+ *    file's own submit-drives-the-handler law — a raw `trigger('click')` on a
+ *    submit button depends on VTU/jsdom synthetic-click semantics this suite
+ *    deliberately avoids). Vue cannot re-render between them, so the Button's
+ *    loading-activation guard still sees `loading === false` on the second
+ *    dispatch; only the handler's early-return can stop the duplicate.
+ *  • Direct handler calls on the `vm` (the `handleTabChange` precedent in
+ *    section 8), which bypass all chrome and prove the guard itself.
+ * Each guard is paired with a release assertion: the flag must clear in
+ * `finally`, or the page would trade double-fires for a one-shot form that
+ * silently refuses every legitimate later write.
+ */
+describe('ParentalControlsPage — double-submit guards (S-pages-003)', () => {
+  const pageSource = Object.values(
+    import.meta.glob('./ParentalControlsPage.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0]!;
+
+  interface PageVm {
+    submitScheduleForm: () => Promise<void>;
+    confirmDeleteSchedule: (s: AccessSchedule) => Promise<void>;
+    submitTagForm: () => Promise<void>;
+    confirmDeleteTag: (t: ProfileTag) => Promise<void>;
+    submitStreamLimitsForm: () => Promise<void>;
+  }
+
+  /**
+   * Two submit events on the open modal's real `<form>` in ONE tick — the
+   * rapid-double-click shape — then settle. The form's handler is the page's
+   * submit listener; the Button loading-guard cannot interpose between two
+   * synchronous dispatches because no re-render happens in between.
+   */
+  async function doubleSubmit(): Promise<void> {
+    const form = modalPanel().querySelector('form')!;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flushPromises();
+  }
+
+  /** Hold the page's write request in flight until `release` is called. */
+  function held(fn: ReturnType<typeof vi.fn>) {
+    let release: (v: unknown) => void = () => {};
+    fn.mockImplementation(() => new Promise((r) => { release = r; }));
+    return { release: (v: unknown) => release(v) };
+  }
+
+  it('AC: a rapid double-click on Create creates ONE schedule', async () => {
+    const { client, post } = makeClient();
+    const gate = held(post);
+    const w = await mountPage(client);
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'Bedtime');
+
+    await doubleSubmit();
+    expect(post.mock.calls).toHaveLength(1);
+
+    gate.release({ id: 99, message: 'ok' });
+    await flushPromises();
+    expect(useToastStore().toasts.some((t) => t.message === 'Schedule created.')).toBe(true);
+    expect(anyModalOpen()).toBe(false);
+    w.unmount();
+  });
+
+  it('AC: a rapid double-click on Add tag creates ONE tag', async () => {
+    const { client, post } = makeClient();
+    const gate = held(post);
+    const w = await mountPage(client);
+    await clickTab(w, 'Tags');
+    await findBtn(w, 'Add tag')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'gore');
+
+    await doubleSubmit();
+    expect(post.mock.calls).toHaveLength(1);
+
+    gate.release({ id: 99, message: 'ok' });
+    await flushPromises();
+    expect(anyModalOpen()).toBe(false);
+    w.unmount();
+  });
+
+  it('AC: a rapid double-click on the schedule delete confirmation fires ONE DELETE', async () => {
+    const { client, del } = makeClient();
+    const gate = held(del);
+    const w = await mountPage(client);
+    await findBtn(w, 'Delete')!.trigger('click');
+    await flushPromises();
+
+    // The confirmation button is a plain @click control, so the literal
+    // double-click is drivable here: two synchronous clicks on the same
+    // element, before Vue can re-render it inert.
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!.element as HTMLButtonElement;
+    confirm.click();
+    confirm.click();
+    await flushPromises();
+    expect(del.mock.calls).toHaveLength(1);
+    expect(del).toHaveBeenCalledWith(`${SCHEDULES_URL}/11`);
+
+    gate.release({ message: 'ok' });
+    await flushPromises();
+    expect(anyModalOpen()).toBe(false);
+    w.unmount();
+  });
+
+  it('confirmDeleteSchedule called twice cannot DELETE the second row, and releases after', async () => {
+    const { client, del } = makeClient();
+    const gate = held(del);
+    const w = await mountPage(client);
+    const vm = w.vm as unknown as PageVm;
+
+    const inFlight = vm.confirmDeleteSchedule(schedule1);
+    void vm.confirmDeleteSchedule(schedule2);
+    await flushPromises();
+    expect(del.mock.calls).toHaveLength(1);
+    expect(del).toHaveBeenCalledWith(`${SCHEDULES_URL}/11`);
+
+    gate.release({ message: 'ok' });
+    await inFlight;
+    await flushPromises();
+    // Non-latching: the next legitimate delete still goes through.
+    del.mockImplementation(async () => ({ message: 'ok' }));
+    await vm.confirmDeleteSchedule(schedule2);
+    expect(del.mock.calls).toHaveLength(2);
+    expect(del).toHaveBeenLastCalledWith(`${SCHEDULES_URL}/12`);
+    w.unmount();
+  });
+
+  it('submitScheduleForm called twice in one tick POSTs once, and releases after', async () => {
+    const { client, post } = makeClient();
+    const gate = held(post);
+    const w = await mountPage(client);
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'Bedtime');
+    const vm = w.vm as unknown as PageVm;
+
+    const inFlight = vm.submitScheduleForm();
+    void vm.submitScheduleForm();
+    await flushPromises();
+    expect(post.mock.calls).toHaveLength(1);
+
+    gate.release({ id: 99, message: 'ok' });
+    await inFlight;
+    await flushPromises();
+    post.mockImplementation(async () => ({ id: 99, message: 'ok' }));
+    await vm.submitScheduleForm();
+    expect(post.mock.calls).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('submitTagForm called twice in one tick POSTs once, and releases after', async () => {
+    const { client, post } = makeClient();
+    const gate = held(post);
+    const w = await mountPage(client);
+    await clickTab(w, 'Tags');
+    await findBtn(w, 'Add tag')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'gore');
+    const vm = w.vm as unknown as PageVm;
+
+    const inFlight = vm.submitTagForm();
+    void vm.submitTagForm();
+    await flushPromises();
+    expect(post.mock.calls).toHaveLength(1);
+
+    gate.release({ id: 99, message: 'ok' });
+    await inFlight;
+    await flushPromises();
+    expect(anyModalOpen()).toBe(false);
+    post.mockImplementation(async () => ({ id: 99, message: 'ok' }));
+    await vm.submitTagForm();
+    expect(post.mock.calls).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('confirmDeleteTag called twice cannot remove the second tag, and releases after', async () => {
+    const { client, del } = makeClient();
+    const gate = held(del);
+    const w = await mountPage(client);
+    await clickTab(w, 'Tags');
+    const vm = w.vm as unknown as PageVm;
+
+    const inFlight = vm.confirmDeleteTag(tagBlocked);
+    void vm.confirmDeleteTag(tagAllowed);
+    await flushPromises();
+    expect(del.mock.calls).toHaveLength(1);
+    expect(del).toHaveBeenCalledWith(`${TAGS_URL}/21`);
+
+    gate.release({ message: 'ok' });
+    await inFlight;
+    await flushPromises();
+    del.mockImplementation(async () => ({ message: 'ok' }));
+    await vm.confirmDeleteTag(tagAllowed);
+    expect(del).toHaveBeenLastCalledWith(`${TAGS_URL}/22`);
+    w.unmount();
+  });
+
+  it('submitStreamLimitsForm called twice in one tick PUTs once, and releases after', async () => {
+    const { client, put } = makeClient();
+    const gate = held(put);
+    const w = await mountPage(client);
+    await clickTab(w, 'Stream limits');
+    await findBtn(w, 'Update limits')!.trigger('click');
+    await flushPromises();
+    const vm = w.vm as unknown as PageVm;
+
+    const inFlight = vm.submitStreamLimitsForm();
+    void vm.submitStreamLimitsForm();
+    await flushPromises();
+    expect(put.mock.calls).toHaveLength(1);
+
+    gate.release({ message: 'ok' });
+    await inFlight;
+    await flushPromises();
+    expect(anyModalOpen()).toBe(false);
+    put.mockImplementation(async () => ({ message: 'ok' }));
+    await vm.submitStreamLimitsForm();
+    expect(put.mock.calls).toHaveLength(2);
+    w.unmount();
+  });
+
+  it('a validation refusal never latches the flag — the next valid submit writes', async () => {
+    // The guard sits ABOVE validation and the flag ABOVE the request: a
+    // refused submit must leave `savingSchedule` false, or one typo would
+    // disarm the form permanently.
+    const { client, post } = makeClient();
+    const w = await mountPage(client);
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await submitForm(); // no name → validation refusal, no request
+    expect(post).not.toHaveBeenCalled();
+
+    await setInput(0, 'Bedtime');
+    await submitForm();
+    expect(post).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  it('all five guarded controls bind their flag as :loading in the SFC source', () => {
+    // The chrome half of the fix, pinned as source text (the section-11
+    // idiom): a dropped binding would silently restore the double-clickable
+    // button even while the JS guard still holds.
+    for (const flag of [
+      'savingSchedule', 'deletingSchedule', 'savingTag', 'deletingTag', 'savingStreamLimits',
+    ]) {
+      expect(pageSource).toContain(`:loading="${flag}"`);
+    }
+  });
+});

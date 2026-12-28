@@ -212,6 +212,23 @@ const scheduleForm = ref<ScheduleFormData>({
   isActive: true,
 });
 const formError = ref<string | null>(null);
+/**
+ * Double-submit guards (S-pages-003) — one pending flag per write handler.
+ *
+ * Every mutation on this page is an `async` handler bound straight to a button
+ * or form, so a rapid second click reached the network while the first request
+ * was still in flight: two schedules created, two tags added, a second DELETE
+ * issued against an already-deleted row. The cure is the McpTokensPage :341
+ * idiom — the early-return on the flag is the REAL guard; the buttons'
+ * `:loading` binding is chrome that announces the in-flight request. Pending
+ * binds `:loading`, not the native `disabled` attribute, per Button.vue's
+ * CU-117 law: a native-disabled button leaves the sequential focus order, so
+ * focus on a submit-as-you-go control would vanish to <body> the moment the
+ * flag flips true. `loading` blocks activation (click AND form submission)
+ * without dropping focus.
+ */
+const savingSchedule = ref(false);
+const deletingSchedule = ref(false);
 const pendingDeleteSchedule = ref<AccessSchedule | null>(null);
 const showDeleteScheduleModal = computed({
   get: () => pendingDeleteSchedule.value !== null,
@@ -296,11 +313,13 @@ function validateScheduleForm(): string | null {
  */
 async function submitScheduleForm(): Promise<void> {
   if (!selectedProfileId.value) return;
+  if (savingSchedule.value) return;
   const error = validateScheduleForm();
   if (error) {
     formError.value = error;
     return;
   }
+  savingSchedule.value = true;
   try {
     if (editingSchedule.value) {
       await api.updateProfileSchedule(
@@ -327,11 +346,15 @@ async function submitScheduleForm(): Promise<void> {
     await loadSchedules();
   } catch (e) {
     formError.value = wireErrorLine(e, t('parental.scheduleSaveError'), config?.locale);
+  } finally {
+    savingSchedule.value = false;
   }
 }
 
 async function confirmDeleteSchedule(schedule: AccessSchedule): Promise<void> {
   if (!selectedProfileId.value) return;
+  if (deletingSchedule.value) return;
+  deletingSchedule.value = true;
   try {
     await api.deleteProfileSchedule(selectedProfileId.value, schedule.id);
     toasts.success(t('parental.scheduleDeleted'));
@@ -340,6 +363,8 @@ async function confirmDeleteSchedule(schedule: AccessSchedule): Promise<void> {
   } catch (e) {
     toasts.error(wireErrorLine(e, t('parental.scheduleDeleteError'), config?.locale));
     pendingDeleteSchedule.value = null;
+  } finally {
+    deletingSchedule.value = false;
   }
 }
 
@@ -378,6 +403,8 @@ const selectedTagIndex = ref(0);
 const showTagForm = ref(false);
 const tagForm = ref({ tag: '', tagType: 'blocked' as 'blocked' | 'allowed' });
 const tagFormError = ref<string | null>(null);
+const savingTag = ref(false);
+const deletingTag = ref(false);
 const pendingDeleteTag = ref<ProfileTag | null>(null);
 const showDeleteTagModal = computed({
   get: () => pendingDeleteTag.value !== null,
@@ -406,6 +433,7 @@ function openTagCreate(): void {
 
 async function submitTagForm(): Promise<void> {
   if (!selectedProfileId.value) return;
+  if (savingTag.value) return;
   const tag = tagForm.value.tag.trim();
   if (!tag) {
     tagFormError.value = 'Tag name is required.';
@@ -415,6 +443,7 @@ async function submitTagForm(): Promise<void> {
     tagFormError.value = 'Tag must be 100 characters or less.';
     return;
   }
+  savingTag.value = true;
   try {
     await api.addProfileTag(selectedProfileId.value, tag, tagForm.value.tagType);
     toasts.success(t('parental.tagAdded'));
@@ -422,11 +451,15 @@ async function submitTagForm(): Promise<void> {
     await loadTags();
   } catch (e) {
     tagFormError.value = wireErrorLine(e, t('parental.tagAddError'), config?.locale);
+  } finally {
+    savingTag.value = false;
   }
 }
 
 async function confirmDeleteTag(tag: ProfileTag): Promise<void> {
   if (!selectedProfileId.value) return;
+  if (deletingTag.value) return;
+  deletingTag.value = true;
   try {
     await api.deleteProfileTag(selectedProfileId.value, tag.id);
     toasts.success(t('parental.tagRemoved'));
@@ -435,6 +468,8 @@ async function confirmDeleteTag(tag: ProfileTag): Promise<void> {
   } catch (e) {
     toasts.error(wireErrorLine(e, t('parental.tagRemoveError'), config?.locale));
     pendingDeleteTag.value = null;
+  } finally {
+    deletingTag.value = false;
   }
 }
 
@@ -461,6 +496,7 @@ const streamLimitsForm = ref<{
   maxTotalBandwidthKbps: string | number;
 }>({ maxConcurrentStreams: 1, maxTotalBandwidthKbps: '' });
 const streamLimitsFormError = ref<string | null>(null);
+const savingStreamLimits = ref(false);
 
 /**
  * Parse a `<Input type="number">` model to a whole number, tolerating the shapes
@@ -512,6 +548,8 @@ function openStreamLimitsEdit(): void {
  */
 async function submitStreamLimitsForm(): Promise<void> {
   if (!selectedProfileId.value) return;
+  if (savingStreamLimits.value) return;
+  savingStreamLimits.value = true;
   try {
     const maxStreams = parseNumericInput(streamLimitsForm.value.maxConcurrentStreams, 1);
     if (maxStreams === null) {
@@ -526,6 +564,8 @@ async function submitStreamLimitsForm(): Promise<void> {
     await loadStreamLimits();
   } catch (e) {
     streamLimitsFormError.value = wireErrorLine(e, t('parental.streamLimitsSaveError'), config?.locale);
+  } finally {
+    savingStreamLimits.value = false;
   }
 }
 
@@ -834,7 +874,7 @@ function askDeleteTag(tag: ProfileTag): void {
 
         <div class="parental-form__actions">
           <Button variant="ghost" type="button" @click="showScheduleForm = false">Cancel</Button>
-          <Button variant="solid" type="submit">{{ editingSchedule ? 'Update' : 'Create' }}</Button>
+          <Button variant="solid" type="submit" :loading="savingSchedule">{{ editingSchedule ? 'Update' : 'Create' }}</Button>
         </div>
       </form>
     </Modal>
@@ -858,7 +898,7 @@ function askDeleteTag(tag: ProfileTag): void {
 
         <div class="parental-form__actions">
           <Button variant="ghost" type="button" @click="showTagForm = false">Cancel</Button>
-          <Button variant="solid" type="submit">{{ t('parental.addTag') }}</Button>
+          <Button variant="solid" type="submit" :loading="savingTag">{{ t('parental.addTag') }}</Button>
         </div>
       </form>
     </Modal>
@@ -885,7 +925,7 @@ function askDeleteTag(tag: ProfileTag): void {
 
         <div class="parental-form__actions">
           <Button variant="ghost" type="button" @click="showStreamLimitsForm = false">Cancel</Button>
-          <Button variant="solid" type="submit">Update</Button>
+          <Button variant="solid" type="submit" :loading="savingStreamLimits">Update</Button>
         </div>
       </form>
     </Modal>
@@ -897,7 +937,7 @@ function askDeleteTag(tag: ProfileTag): void {
       </p>
       <div class="parental-form__actions">
         <Button variant="ghost" @click="pendingDeleteSchedule = null">Cancel</Button>
-        <Button variant="danger" @click="pendingDeleteSchedule && confirmDeleteSchedule(pendingDeleteSchedule)">
+        <Button variant="danger" :loading="deletingSchedule" @click="pendingDeleteSchedule && confirmDeleteSchedule(pendingDeleteSchedule)">
           Delete
         </Button>
       </div>
@@ -910,7 +950,7 @@ function askDeleteTag(tag: ProfileTag): void {
       </p>
       <div class="parental-form__actions">
         <Button variant="ghost" @click="pendingDeleteTag = null">Cancel</Button>
-        <Button variant="danger" @click="pendingDeleteTag && confirmDeleteTag(pendingDeleteTag)">
+        <Button variant="danger" :loading="deletingTag" @click="pendingDeleteTag && confirmDeleteTag(pendingDeleteTag)">
           Remove
         </Button>
       </div>

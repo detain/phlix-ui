@@ -1791,7 +1791,7 @@ function e2(e) {
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-DDFsBzNE.js")
+			component: () => import("./ParentalControlsPage-DMvuKZOE.js")
 		},
 		{
 			path: `${t}/profiles`,
