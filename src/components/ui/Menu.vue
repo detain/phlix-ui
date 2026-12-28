@@ -44,32 +44,19 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useMessages } from '../../composables/useMessages';
 import { layerFocusDepth, useTeleportTrapZone } from './useFocusTrap';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
+/**
+ * Row-index math comes from the shared listbox helpers, not a Menu-local twin
+ * (ui-design-017 / S-design-013). `nextMenuIndex`/`edgeMenuIndex` lived here as
+ * verbatim copies — the comment they carried even admitted they "Mirro[red] the
+ * listbox.ts fix", which is the whole problem: every fix to that law had to be
+ * applied twice, and the pair had already drifted twice before phlix-ui-design-039
+ * hand-synced them. The helpers now take the structural `Disableable` shape, so a
+ * `MenuItem` (which has no `value`) feeds them directly — that missing seam, not
+ * any Menu-specific need, is why the twins existed at all. Pinned in Menu.test.ts.
+ */
+import { edgeEnabledIndex, nextEnabledIndex } from './listbox';
 
 const { t } = useMessages();
-
-function nextMenuIndex(items: readonly { disabled?: boolean }[], from: number, dir: 1 | -1): number {
-  const n = items.length;
-  if (n === 0) return -1;
-  let i = from;
-  for (let step = 0; step < n; step++) {
-    i = (i + dir + n) % n;
-    if (!items[i]?.disabled) return i;
-  }
-  return from;
-}
-
-/**
- * First / last enabled row. The 'last' arm scans backward EXPLICITLY rather
- * than delegating to nextMenuIndex(items, 0, -1): the delegation returned
- * `from` (0) when EVERY item was disabled — a bogus "last" that let ArrowUp
- * focus a disabled row. Mirrors the listbox.ts fix;
- * phlix-ui-design-039 (S-ui-design-31) — pinned in Menu.test.ts.
- */
-function edgeMenuIndex(items: readonly { disabled?: boolean }[], edge: 'first' | 'last'): number {
-  if (edge === 'first') return nextMenuIndex(items, -1, 1);
-  for (let i = items.length - 1; i >= 0; i--) if (!items[i]?.disabled) return i;
-  return -1;
-}
 
 export interface MenuItem {
   /** Stable dispatch id — consumers switch on this, never on the (translated) label. */
@@ -137,7 +124,7 @@ function openMenu() {
   if (isOpen.value) return;
   pendingOpenFocus = true;
   isOpen.value = true;
-  activeIndex.value = edgeMenuIndex(props.items, 'first');
+  activeIndex.value = edgeEnabledIndex(props.items, 'first');
 }
 
 /**
@@ -159,7 +146,7 @@ function toggleMenu() {
 }
 
 function navigate(dir: 1 | -1) {
-  activeIndex.value = nextMenuIndex(props.items, activeIndex.value, dir);
+  activeIndex.value = nextEnabledIndex(props.items, activeIndex.value, dir);
   nextTick(() => {
     menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' });
   });
@@ -177,7 +164,7 @@ function openMenuAtEdge(edge: 'first' | 'last') {
   if (isOpen.value) return;
   pendingOpenFocus = true;
   isOpen.value = true;
-  activeIndex.value = edgeMenuIndex(props.items, edge);
+  activeIndex.value = edgeEnabledIndex(props.items, edge);
 }
 
 function onTriggerKeydown(e: KeyboardEvent) {
@@ -209,12 +196,12 @@ function onMenuKeydown(e: KeyboardEvent) {
       break;
     case 'Home':
       e.preventDefault();
-  activeIndex.value = edgeMenuIndex(props.items, 'first');
+      activeIndex.value = edgeEnabledIndex(props.items, 'first');
       nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
       break;
     case 'End':
       e.preventDefault();
-      activeIndex.value = edgeMenuIndex(props.items, 'last');
+      activeIndex.value = edgeEnabledIndex(props.items, 'last');
       nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
       break;
     case 'Enter':
@@ -268,7 +255,7 @@ function onDocPointer(e: PointerEvent) {
  */
 function initOpenPanel() {
   document.addEventListener('pointerdown', onDocPointer, true);
-  if (activeIndex.value < 0) activeIndex.value = edgeMenuIndex(props.items, 'first');
+  if (activeIndex.value < 0) activeIndex.value = edgeEnabledIndex(props.items, 'first');
   const focus = pendingOpenFocus;
   pendingOpenFocus = false;
   nextTick(() => {

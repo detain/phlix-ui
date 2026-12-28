@@ -1124,6 +1124,25 @@ describe('Menu — anchored panel tracks scroll/resize while open (phlix-ui-desi
   });
 });
 
+// ui-design-017 (S-design-013): the row-index math below the panel. Menu kept
+// nextMenuIndex/edgeMenuIndex as verbatim twins of listbox.ts's helpers and the
+// pair had already drifted twice — the same fork-the-shared-helper failure the
+// placement test above polices, one seam further down.
+describe('Menu — navigation index math is the shared listbox helper (ui-design-017)', () => {
+  it('imports the helpers and keeps no local twin', () => {
+    const menuSrc = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'),
+      'utf8',
+    );
+    expect(menuSrc).toContain("from './listbox'");
+    expect(menuSrc).toContain('nextEnabledIndex(props.items');
+    expect(menuSrc).toContain("edgeEnabledIndex(props.items, 'first')");
+    expect(menuSrc).toContain("edgeEnabledIndex(props.items, 'last')");
+    expect(menuSrc).not.toMatch(/function\s+nextMenuIndex/);
+    expect(menuSrc).not.toMatch(/function\s+edgeMenuIndex/);
+  });
+});
+
 // phlix-ui-design-039 (S-ui-design-31): the open state is now a defineModel —
 // the contract is byte-identical (every mount above already drives `open`/
 // `update:open` through it), and the public seam gains the `flipped` port.

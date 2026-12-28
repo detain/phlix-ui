@@ -2,16 +2,37 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
-export interface SelectOption {
+/**
+ * The minimum shape the navigation helpers below actually read: a list of
+ * objects that may carry `disabled`. ui-design-017 (S-design-013) cut the
+ * helpers loose from `SelectOption` so a consumer whose model has no `value` /
+ * `label` — Menu's `MenuItem` — can share the math instead of forking a
+ * private twin. Keyed off `disabled` ONLY (S24): a muted-but-enabled entry
+ * stays reachable.
+ */
+export interface Disableable {
+    disabled?: boolean;
+}
+/**
+ * What the two helpers below accept. The `& object` is load-bearing, not
+ * decoration: `Disableable` on its own is a WEAK TYPE (every property
+ * optional), and TS then refuses any argument whose element type shares no
+ * property with it — which is exactly the `{ value, label }` tab shapes
+ * Tabs.vue and the admin pages already pass. Intersecting with `object` lifts
+ * the weak-type restriction while still rejecting primitives and null, so the
+ * signature stays as strict as it was for every existing caller. Do NOT
+ * "simplify" this to `readonly Disableable[]`: that reds the typecheck.
+ */
+type Indexable = readonly (Disableable & object)[];
+export interface SelectOption extends Disableable {
     value: string | number;
     label: string;
-    disabled?: boolean;
 }
 export type SelectOptionInput = SelectOption | string | number;
 /** Normalize string/number/option inputs to SelectOption[]. */
 export declare function normalizeOptions(input: readonly SelectOptionInput[]): SelectOption[];
 /** Next selectable index in `dir` (+1/-1), skipping disabled, wrapping. */
-export declare function nextEnabledIndex(options: SelectOption[], from: number, dir: 1 | -1): number;
+export declare function nextEnabledIndex(options: Indexable, from: number, dir: 1 | -1): number;
 /**
  * First / last enabled index. The 'last' arm scans backward EXPLICITLY
  * rather than delegating to nextEnabledIndex(options, 0, -1): the delegation
@@ -19,4 +40,5 @@ export declare function nextEnabledIndex(options: SelectOption[], from: number, 
  * contradicted 'first''s -1 and let callers focus a disabled row.
  * phlix-ui-design-039 (S-ui-design-31) — pinned in Select.test.ts.
  */
-export declare function edgeEnabledIndex(options: SelectOption[], edge: 'first' | 'last'): number;
+export declare function edgeEnabledIndex(options: Indexable, edge: 'first' | 'last'): number;
+export {};
