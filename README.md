@@ -1127,6 +1127,24 @@ archive directly. (Finding `phlix-ui-shell-053`.)
   next tag is cut; the windows re-point itself rides the next consumer pin wave. Until it lands, any
   change to ui's minifier or build toolchain must be checked against windows first — a byte shift in
   the minified output reddens the consumer's CI, not this repo's. (Finding `phlix-ui-once-009`.)
+- **Tizen focus-trap literal (consumer contract — tag-cut checkpoint)** — `phlix-tizen-client`'s
+  `src/spatial/focusCandidates.ts:73` re-declares the literal `'data-focus-trap'` as its own
+  `FOCUS_TRAP_ATTRIBUTE` instead of importing the named export `FOCUS_TRAP_ATTR`
+  (`src/components/ui/useFocusTrap.ts:46`, barrel-exported at `src/index.ts:640`). Renaming the
+  attribute is therefore a coordinated cross-repo hunt guarded only by test reds, not a local
+  refactor: the literal is frozen at tag-cut time until the filed rider lands — tizen imports the
+  named export and retires its local re-declaration. (Finding `phlix-ui-once-039`.)
+- **Hub maintenanceNotice stacking (consumer contract — tag-cut checkpoint)** — `phlix-hub`'s
+  `web-ui/src/utils/maintenanceNotice.ts` (CSS block, ~:145–183) pins ui's internal CSS geometry:
+  the banner's stacking correctness depends on ui's `.shell__bar` being sticky `top:0` and on
+  out-ranking the vendored `.music-bar` (fixed `bottom:0`, `z-index: 40` —
+  `src/pages/MusicLibraryPage.vue:833`, `src/pages/MusicTracksPage.vue:675`) via a doubled
+  `:root .music-bar.music-bar` selector written specifically to beat ui's scoped
+  `.music-bar[data-v-*]` rule without `!important`. A ui z-index/teleport change or a Vue
+  scope-id mechanism shift silently re-stacks hub chrome, so either pinned shape is a tag-cut
+  checkpoint: check it against hub before the tag. Filed rider: hub may later move to exported
+  stacking tokens (e.g. a `--z-music-bar` custom property, or a ui-side snapshot guard naming
+  consumer-pinned selectors), retiring the selector duel. (Finding `phlix-ui-once-041`.)
 
 ### Known gaps (accepted)
 
