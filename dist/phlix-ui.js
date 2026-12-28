@@ -1731,7 +1731,7 @@ function e2(e) {
 			path: `${t}${uy}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-C8pdK9VE.js")
+			component: () => import("./PlayerPage-Ccm7gwtJ.js")
 		},
 		{
 			path: `${t}/login`,

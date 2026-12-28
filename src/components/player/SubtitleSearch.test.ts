@@ -204,6 +204,137 @@ describe('SubtitleSearch — download', () => {
   });
 });
 
+// ---- failed search renders an alert row with Retry (ui-player-029) ----------
+
+describe('SubtitleSearch — failed search shows an alert row with Retry (ui-player-029)', () => {
+  it('renders a role=alert row with Retry instead of the EmptyState, and Retry re-runs the search', async () => {
+    const { fetch, calls } = makeFetch([
+      { status: 502, body: { error: 'boom' } },
+      { status: 200, body: { candidates: [candidate({ releaseName: 'Alpha' })] } },
+    ]);
+    const client = new ApiClient({ baseUrl: '', tokenStore: new MemoryTokenStore({ access: 't' }), fetchImpl: fetch });
+    mountModal(client);
+
+    searchButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+
+    const row = document.body.querySelector<HTMLDivElement>('.subsearch__error');
+    expect(row).not.toBeNull();
+    expect(row!.getAttribute('role')).toBe('alert');
+    expect(row!.textContent).toContain('Couldn’t search for subtitles');
+    // The empty state must NOT be the failure surface (ui-player-029).
+    expect(document.body.querySelector('.phlix-empty')).toBeNull();
+    // The toast still fires alongside the row.
+    expect(useToastStore().toasts.some((t) => t.tone === 'error')).toBe(true);
+
+    // Retry re-issues the search (spy: a second fetch leaves the row) and the
+    // successful second attempt clears the row + renders the candidates.
+    const retry = Array.from(row!.querySelectorAll('button')).find((b) => b.textContent?.includes('Retry'))!;
+    expect(retry).toBeTruthy();
+    retry.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+
+    expect(calls.length).toBe(2);
+    expect(document.body.querySelector('.subsearch__error')).toBeNull();
+    expect(document.body.querySelectorAll('.subsearch__item').length).toBe(1);
+  });
+});
+
+// ---- stale in-flight results are dropped (ui-player-073) --------------------
+
+/** A fetch whose responses the test releases by hand, to simulate races. */
+function deferredFetch(): { fetch: typeof fetch; calls: { url: string }[]; resolveWith: (s: { status: number; body: unknown }) => void } {
+  const pending: Array<(v: Response) => void> = [];
+  const calls: { url: string }[] = [];
+  const fetchImpl = (url: string): Promise<Response> => {
+    calls.push({ url });
+    return new Promise<Response>((resolve) => pending.push(resolve));
+  };
+  const resolveWith = (scenario: { status: number; body: unknown }) => {
+    const resolve = pending.shift();
+    if (!resolve) throw new Error('no in-flight request to resolve');
+    const body = typeof scenario.body === 'string' ? scenario.body : JSON.stringify(scenario.body);
+    resolve({
+      ok: scenario.status >= 200 && scenario.status < 300,
+      status: scenario.status,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: () => Promise.resolve(scenario.body),
+      text: () => Promise.resolve(body),
+    } as unknown as Response);
+  };
+  return { fetch: fetchImpl as unknown as typeof fetch, calls, resolveWith };
+}
+
+describe('SubtitleSearch — stale in-flight results are dropped (ui-player-073)', () => {
+  it('drops an in-flight search that settles after the modal was reopened', async () => {
+    const { fetch, calls, resolveWith } = deferredFetch();
+    const client = new ApiClient({ baseUrl: '', tokenStore: new MemoryTokenStore({ access: 't' }), fetchImpl: fetch });
+    const w = mountModal(client);
+
+    searchButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(calls.length).toBe(1); // spy: the search is in flight
+
+    // Close + reopen while the request is still outstanding.
+    await w.setProps({ open: false });
+    await w.setProps({ open: true });
+    await nextTick();
+
+    // The previous session's request settles LATE — with a failure, so the
+    // drop is observable: a stale error must not paint the reopened modal
+    // with the alert row or an error toast (guard-spy; disabling the guard
+    // reddens both assertions below).
+    resolveWith({ status: 502, body: { error: 'boom' } });
+    await flushPromises();
+    await nextTick();
+
+    expect(document.body.querySelector('.subsearch__error')).toBeNull();
+    expect(useToastStore().toasts.some((t) => t.tone === 'error')).toBe(false);
+    expect(document.body.querySelectorAll('.subsearch__item').length).toBe(0);
+    // The reopened modal is back in its pre-search state, not showing stale results.
+    expect(document.body.textContent).toContain('Pick a language and search to find subtitles.');
+
+    // A fresh search on the reopened modal still works (the drop did not wedge state).
+    searchButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(calls.length).toBe(2); // spy: the retry search went out
+    resolveWith({ status: 200, body: { candidates: [candidate({ releaseName: 'Fresh' })] } });
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelectorAll('.subsearch__item').length).toBe(1);
+    expect(document.body.querySelector('.subsearch__release')?.textContent).toBe('Fresh');
+  });
+
+  it('drops an in-flight search that settles after the mediaId changed', async () => {
+    const { fetch, calls, resolveWith } = deferredFetch();
+    const client = new ApiClient({ baseUrl: '', tokenStore: new MemoryTokenStore({ access: 't' }), fetchImpl: fetch });
+    const w = mountModal(client);
+
+    searchButton().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(calls.length).toBe(1); // spy: the search is in flight
+
+    // The item swaps under the open modal while the request is outstanding.
+    await w.setProps({ mediaId: 'm-2' });
+    await nextTick();
+
+    // The previous item's request settles LATE — with a failure, so the drop
+    // is observable: a stale error must not paint the new item's modal with
+    // the alert row or an error toast (guard-spy; disabling the guard reddens
+    // both assertions below).
+    resolveWith({ status: 502, body: { error: 'boom' } });
+    await flushPromises();
+    await nextTick();
+
+    expect(document.body.querySelector('.subsearch__error')).toBeNull();
+    expect(useToastStore().toasts.some((t) => t.tone === 'error')).toBe(false);
+    expect(document.body.querySelectorAll('.subsearch__item').length).toBe(0);
+    expect(document.body.textContent).toContain('Pick a language and search to find subtitles.');
+  });
+});
+
 // ---- language names follow the message locale (S-ui-player-07) ---------------
 
 describe('SubtitleSearch — locale-driven language names (S-ui-player-07)', () => {

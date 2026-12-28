@@ -14,7 +14,14 @@
  * action calls `ApiClient.downloadSubtitle`; on success the returned track is
  * parsed and emitted (`added`) so the Player can render it as a `<track>` and make
  * it selectable, plus a success toast. Quota (429) / not-found (404) / other
- * failures surface as clear, friendly toasts.
+ * failures surface as clear, friendly toasts; a failed *search* also renders an
+ * inline role=alert row with a Retry action (finding ui-player-029) so the
+ * modal never dead-ends on the empty state after a broken request.
+ *
+ * In-flight searches carry a generation stamp (finding ui-player-073): when the
+ * modal reopens or `mediaId` changes, the stamp is bumped and any response that
+ * settles afterwards is dropped instead of leaking the previous context's
+ * results into the fresh view.
  *
  * Self-contained: it owns its network client (constructed from `apiBase`, or an
  * injected `client` for tests), its search/download state, and double-submit
@@ -103,7 +110,15 @@ function toggleLang(code: string): void {
 
 const searching = ref(false);
 const searched = ref(false);
+/** Last search failed — renders the role=alert + Retry row (ui-player-029). */
+const searchFailed = ref(false);
 const candidates = ref<SubtitleCandidate[]>([]);
+/**
+ * Monotonic generation counter for in-flight searches (ui-player-073). Bumped
+ * on reopen, on `mediaId` change and on each new search; a settled response
+ * whose stamp no longer matches the current one is stale and is dropped.
+ */
+let searchGen = 0;
 /** provider:downloadId keys currently being downloaded (double-submit guard). */
 const downloading = ref<Set<string>>(new Set());
 /** provider:downloadId keys already added this session (button → done state). */
@@ -126,15 +141,25 @@ function apiClient(): ApiClient {
 
 async function runSearch(): Promise<void> {
   if (!canSearch.value) return;
+  const gen = ++searchGen;
+  const media = props.mediaId;
+  // A response is only applied while this search is still the current one for
+  // this item; a reopen or mediaId change bumps the generation and drops it.
+  const fresh = () => gen === searchGen && media === props.mediaId;
   searching.value = true;
   searched.value = true;
+  searchFailed.value = false;
   try {
-    candidates.value = await apiClient().searchSubtitles(props.mediaId, [...selected.value]);
+    const found = await apiClient().searchSubtitles(media, [...selected.value]);
+    if (!fresh()) return;
+    candidates.value = found;
   } catch {
+    if (!fresh()) return;
     candidates.value = [];
+    searchFailed.value = true;
     toasts.error(t('player.subtitleSearchError'));
   } finally {
-    searching.value = false;
+    if (fresh()) searching.value = false;
   }
 }
 
@@ -212,20 +237,35 @@ async function add(c: SubtitleCandidate): Promise<void> {
   }
 }
 
+/**
+ * Drop every piece of search state, including any in-flight request: bump the
+ * generation so a late response from the previous context is discarded
+ * (ui-player-073), then reset the picker + results for a fresh search.
+ */
+function resetForNewContext(): void {
+  searchGen++;
+  seedSelection();
+  candidates.value = [];
+  searched.value = false;
+  searchFailed.value = false;
+  searching.value = false;
+  downloading.value = new Set();
+  added.value = new Set();
+}
+
 // Reset the picker + results each time the modal opens (a fresh search per item).
 watch(
   () => props.open,
   (v) => {
     if (!v) return;
-    seedSelection();
-    candidates.value = [];
-    searched.value = false;
-    searching.value = false;
-    downloading.value = new Set();
-    added.value = new Set();
+    resetForNewContext();
   },
   { immediate: true },
 );
+
+// …and when the item changes under an open modal: results, quota bookkeeping
+// and in-flight searches all belonged to the previous mediaId.
+watch(() => props.mediaId, resetForNewContext);
 </script>
 
 <template>
@@ -268,6 +308,15 @@ watch(
       <div v-if="searching" class="subsearch__status" role="status">
         <Spinner :label="t('player.subtitleSearching')" />
         <span>{{ t('player.subtitleSearching') }}</span>
+      </div>
+
+      <!-- Failed search: inline alert with Retry, not the empty state (ui-player-029) -->
+      <div v-else-if="searchFailed" class="subsearch__error" role="alert">
+        <Icon name="alert" class="subsearch__error-icon" />
+        <span class="subsearch__error-text">{{ t('player.subtitleSearchError') }}</span>
+        <Button variant="outline" size="sm" left-icon="refresh" @click="runSearch">
+          {{ t('common.retry') }}
+        </Button>
       </div>
 
       <!-- Empty state (searched, no results) -->
@@ -359,6 +408,22 @@ watch(
   color: var(--text-muted);
   font-size: var(--text-sm);
   padding: var(--space-2) 0;
+}
+.subsearch__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--error);
+  font-size: var(--text-sm);
+  padding: var(--space-4) 0;
+}
+.subsearch__error-text {
+  flex: 1;
+  min-width: 0;
+}
+.subsearch__error :deep(svg) {
+  width: 1.1em;
+  height: 1.1em;
 }
 .subsearch__list {
   list-style: none;
