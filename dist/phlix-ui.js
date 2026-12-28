@@ -2097,7 +2097,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-DQJw5Uo_.js")
+	component: () => import("./RemoteAccessPage-CXCXRfZ8.js")
 }, c2 = {
 	name: "admin-livetv",
 	path: "livetv",

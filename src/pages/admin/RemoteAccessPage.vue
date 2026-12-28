@@ -94,6 +94,13 @@ const NETWORK_HEALTH_LOAD_ERROR = "Couldn’t load network health";
 const hubError = ref<string | null>(null);
 const hubUnenrolling = ref(false);
 const hubHeartbeating = ref(false);
+/**
+ * S-admin-027 (ui-admin-034): unenrolling deletes this server's hub enrollment,
+ * which the page cannot undo — so the Unenroll button opens a name-the-risk
+ * confirm modal (mirrors the UsersPage disable / CollectionsPage delete pattern)
+ * instead of firing the POST on a direct click.
+ */
+const showUnenrollConfirm = ref(false);
 
 const showPairModal = ref(false);
 const pairingHubUrl = ref('');
@@ -199,6 +206,14 @@ async function unenrollHub(): Promise<void> {
   }
 }
 
+/** Modal confirm arm (S-admin-027): run the unenroll, then close either way —
+ * the toast carries the failure, so the modal must not trap the operator. */
+async function confirmUnenrollHub(): Promise<void> {
+  if (!showUnenrollConfirm.value || hubUnenrolling.value) return;
+  await unenrollHub();
+  showUnenrollConfirm.value = false;
+}
+
 async function sendHeartbeat(): Promise<void> {
   if (hubHeartbeating.value) return;
   hubHeartbeating.value = true;
@@ -228,6 +243,14 @@ const subdomainLoading = ref(true);
 const subdomainError = ref<string | null>(null);
 const subdomainClaiming = ref(false);
 const subdomainReleasing = ref(false);
+/**
+ * S-admin-027 (ui-admin-034): releasing hands the subdomain back to the hub's
+ * pool, where another server may claim it — this page cannot guarantee a
+ * re-claim — so the Release button opens a name-the-risk confirm modal
+ * (mirrors the UsersPage / CollectionsPage confirm pattern) instead of firing
+ * the POST on a direct click.
+ */
+const showReleaseConfirm = ref(false);
 
 const subdomainSummary = computed(() => {
   if (subdomainLoading.value) return 'Loading…';
@@ -277,6 +300,13 @@ async function releaseSubdomain(): Promise<void> {
   } finally {
     subdomainReleasing.value = false;
   }
+}
+
+/** Modal confirm arm (S-admin-027): run the release, then close either way. */
+async function confirmReleaseSubdomain(): Promise<void> {
+  if (!showReleaseConfirm.value || subdomainReleasing.value) return;
+  await releaseSubdomain();
+  showReleaseConfirm.value = false;
 }
 
 // ── Relay state (S39 honest reframe) ────────────────────────────────────────────
@@ -683,7 +713,7 @@ onMounted(() => {
               >
                 Send heartbeat
               </Button>
-              <Button variant="ghost" size="sm" :loading="hubUnenrolling" @click="unenrollHub">
+              <Button variant="ghost" size="sm" @click="showUnenrollConfirm = true">
                 Unenroll
               </Button>
             </template>
@@ -739,7 +769,7 @@ onMounted(() => {
             >
               Claim subdomain
             </Button>
-            <Button v-else variant="ghost" size="sm" :loading="subdomainReleasing" @click="releaseSubdomain">
+            <Button v-else variant="ghost" size="sm" @click="showReleaseConfirm = true">
               Release subdomain
             </Button>
           </div>
@@ -1192,6 +1222,46 @@ onMounted(() => {
           @click="initiatePairing"
         >
           Initiate pairing
+        </Button>
+      </template>
+    </Modal>
+
+    <!-- Unenroll confirm modal (S-admin-027): name the risk before the teardown -->
+    <Modal
+      :model-value="showUnenrollConfirm"
+      title="Unenroll hub"
+      size="sm"
+      @update:model-value="showUnenrollConfirm = false"
+    >
+      <p>
+        Unenroll from the hub? This tears down the hub link: heartbeats and remote
+        access through the hub stop, and restoring them means starting a new
+        pairing and completing a fresh claim on the hub.
+      </p>
+      <template #footer>
+        <Button variant="ghost" size="sm" @click="showUnenrollConfirm = false">Cancel</Button>
+        <Button variant="danger" size="sm" :loading="hubUnenrolling" @click="confirmUnenrollHub">
+          Unenroll
+        </Button>
+      </template>
+    </Modal>
+
+    <!-- Release-subdomain confirm modal (S-admin-027): the name goes back to the pool -->
+    <Modal
+      :model-value="showReleaseConfirm"
+      title="Release subdomain"
+      size="sm"
+      @update:model-value="showReleaseConfirm = false"
+    >
+      <p>
+        Release <strong>{{ subdomainStatus?.subdomain }}</strong>? The subdomain goes
+        back to the hub's pool and another server may claim it — re-claiming it is
+        not guaranteed.
+      </p>
+      <template #footer>
+        <Button variant="ghost" size="sm" @click="showReleaseConfirm = false">Cancel</Button>
+        <Button variant="danger" size="sm" :loading="subdomainReleasing" @click="confirmReleaseSubdomain">
+          Release
         </Button>
       </template>
     </Modal>

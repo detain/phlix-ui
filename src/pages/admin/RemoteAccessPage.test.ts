@@ -223,7 +223,11 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
     const { client, post, get } = makeClient({ hub: { paired: true } });
     const w = mountPage(client);
     await flushPromises();
+    // S-admin-027: direct click only opens the confirm modal; the POST fires
+    // from the modal's Unenroll arm.
     await findBtn(w, 'Unenroll')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Unenroll')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/hub/unenroll');
     expect(get.mock.calls.filter((c) => c[0] === '/api/v1/admin/remote/hub/status').length).toBeGreaterThan(1);
@@ -237,8 +241,39 @@ describe('Admin RemoteAccessPage — hub pairing', () => {
     await flushPromises();
     await findBtn(w, 'Unenroll')!.trigger('click');
     await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Unenroll')!.trigger('click');
+    await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'unenroll boom')).toBe(true);
+    w.unmount();
+  });
+
+  // S-admin-027 (ui-admin-034) guard tests: the Unenroll button must never
+  // fire the POST directly — it opens a modal that names the risk (hub link
+  // teardown), and only the modal arm mutates.
+  it('clicking Unenroll opens a name-the-risk confirm modal without unenrolling', async () => {
+    const { client, post } = makeClient({ hub: { paired: true } });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Unenroll')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith('/api/v1/admin/remote/hub/unenroll');
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('Unenroll from the hub?');
+    expect(panel.textContent).toContain('tears down the hub link');
+    w.unmount();
+  });
+
+  it('cancelling the unenroll confirm modal fires nothing and closes it', async () => {
+    const { client, post } = makeClient({ hub: { paired: true } });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Unenroll')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith('/api/v1/admin/remote/hub/unenroll');
+    expect(document.querySelector('.phlix-modal__panel')).toBeNull();
     w.unmount();
   });
 });
@@ -407,7 +442,11 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     const w = mountPage(client);
     await flushPromises();
     await expandSection(w, 'Subdomain');
+    // S-admin-027: direct click only opens the confirm modal; the POST fires
+    // from the modal's Release arm.
     await findBtn(w, 'Release subdomain')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Release')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/subdomain/release');
     w.unmount();
@@ -434,8 +473,42 @@ describe('Admin RemoteAccessPage — subdomain', () => {
     await expandSection(w, 'Subdomain');
     await findBtn(w, 'Release subdomain')!.trigger('click');
     await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Release')!.trigger('click');
+    await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'release boom')).toBe(true);
+    w.unmount();
+  });
+
+  // S-admin-027 (ui-admin-034) guard tests: the Release button must never fire
+  // the POST directly — it opens a modal naming the giveaway risk (the name
+  // returns to the hub's pool; re-claim is not guaranteed).
+  it('clicking Release subdomain opens a name-the-risk confirm modal without releasing', async () => {
+    const { client, post } = makeClient({ subdomain: { claimed: true, subdomain: 'myserver' } });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Subdomain');
+    await findBtn(w, 'Release subdomain')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith('/api/v1/admin/remote/subdomain/release');
+    const panel = modalPanel();
+    expect(panel.textContent).toContain('myserver');
+    expect(panel.textContent).toContain("back to the hub's pool");
+    expect(panel.textContent).toContain('not guaranteed');
+    w.unmount();
+  });
+
+  it('cancelling the release confirm modal fires nothing and closes it', async () => {
+    const { client, post } = makeClient({ subdomain: { claimed: true } });
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Subdomain');
+    await findBtn(w, 'Release subdomain')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalledWith('/api/v1/admin/remote/subdomain/release');
+    expect(document.querySelector('.phlix-modal__panel')).toBeNull();
     w.unmount();
   });
 });
