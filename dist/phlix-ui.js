@@ -2133,7 +2133,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "duplicates",
 	label: "nav.duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-DbOXU9It.js")
+	component: () => import("./DuplicatesPage-DytS0BkZ.js")
 }, m2 = {
 	name: "admin-plugins",
 	path: "plugins",

@@ -53,12 +53,43 @@ function findBtn(w: VueWrapper, text: string) {
   return w.findAllComponents(Button).find((b) => b.text().trim() === text);
 }
 
+/**
+ * The ConfirmDialog renders inside a `<Modal>` teleported to `document.body`,
+ * so its footer buttons are reached through the DOM, not the wrapper
+ * (same access pattern as DeviceSessionsPage.test.ts).
+ */
+function findConfirmButton(affirmative: boolean): HTMLButtonElement {
+  const buttons = Array.from(
+    document.body.querySelectorAll<HTMLButtonElement>('.phlix-modal__footer button'),
+  );
+  const btn = affirmative
+    ? buttons.find((b) => b.dataset.testid === 'confirm-dialog-affirmative')
+    : buttons.find((b) => b.dataset.testid !== 'confirm-dialog-affirmative');
+  if (!btn) throw new Error(`ConfirmDialog ${affirmative ? 'affirmative' : 'cancel'} button not found`);
+  return btn;
+}
+
+function affirmConfirmDialog(): void {
+  findConfirmButton(true).click();
+}
+
+function cancelConfirmDialog(): void {
+  findConfirmButton(false).click();
+}
+
+/** The open modal's text, or '' when no dialog is mounted. */
+function dialogText(): string {
+  return document.body.querySelector('.phlix-modal')?.textContent ?? '';
+}
+
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  // Teleported modal panels live on the real body, outside any wrapper.
+  document.body.innerHTML = '';
 });
 
 describe('Admin DuplicatesPage — library picker + load', () => {
@@ -159,6 +190,8 @@ describe('Admin DuplicatesPage — merge', () => {
     const before = get.mock.calls.filter((c) => String(c[0]).endsWith('/duplicates')).length;
     await findBtn(w, 'Merge selected')!.trigger('click');
     await flushPromises();
+    affirmConfirmDialog(); // admin-019: the merge runs only after the gate
+    await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/media/merge', {
       primary_id: 'p1',
       duplicate_ids: ['d1'],
@@ -186,6 +219,8 @@ describe('Admin DuplicatesPage — merge', () => {
     cb.element.checked = false;
     await cb.trigger('change');
     await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    affirmConfirmDialog();
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/media/merge', {
       primary_id: 'p1',
@@ -215,8 +250,180 @@ describe('Admin DuplicatesPage — merge', () => {
     await flushPromises();
     await findBtn(w, 'Merge selected')!.trigger('click');
     await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'merge boom')).toBe(true);
+    w.unmount();
+  });
+});
+
+/**
+ * phlix-ui-admin-019 — the merge used to POST the moment the button was
+ * clicked: nothing named the rows about to be deleted, a second click could
+ * start a concurrent merge, and a groups refresh landing mid-confirm rewrote
+ * the table under the admin's eyes. Merge now arms a ConfirmDialog naming
+ * every duplicate row; the apply call runs only on its affirmative, the
+ * `merging` guard blocks a second in-flight merge, and a list that lands
+ * while the dialog is open is deferred until it closes.
+ */
+describe('Admin DuplicatesPage — confirm modal + in-flight guard (admin-019)', () => {
+  it('Merge opens a modal naming the duplicate rows to be deleted and does not call the API yet', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('.phlix-modal')).not.toBeNull();
+    // The scenario names the keep target and every row about to be deleted.
+    expect(dialogText()).toContain('Hunter x Hunter');
+    expect(dialogText()).toContain('deleted');
+    expect(post).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('the modal names each checked duplicate when a group has several', async () => {
+    const twoDup = group({
+      duplicates: [
+        { id: 'd1', title: 'Copy One', type: 'series', descendant_count: 1 },
+        { id: 'd2', title: 'Copy Two', type: 'series', descendant_count: 2 },
+      ],
+    });
+    const { client, post } = makeClient({ groups: [twoDup] });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    expect(dialogText()).toContain('Copy One');
+    expect(dialogText()).toContain('Copy Two');
+    expect(dialogText()).toContain('2 duplicates');
+    expect(post).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('cancel closes the modal and never calls the API', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    cancelConfirmDialog();
+    await flushPromises();
+    expect(document.body.querySelector('.phlix-modal__footer')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('the merge executes only on confirm, from the ids armed at open time', async () => {
+    const twoDup = group({
+      duplicates: [
+        { id: 'd1', name: 'A', type: 'series', descendant_count: 1 },
+        { id: 'd2', name: 'B', type: 'series', descendant_count: 2 },
+      ],
+    });
+    const { client, post } = makeClient({ groups: [twoDup] });
+    const w = mountPage(client);
+    await flushPromises();
+    // Arm with both checked, then uncheck d2 BEFORE confirming: the armed
+    // snapshot (what the admin read) is what executes, not the moved state.
+    await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    const cb = w.find<HTMLInputElement>('[data-testid="dup-hunterxhunter-d2"]');
+    cb.element.checked = false;
+    await cb.trigger('change');
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/admin/media/merge', {
+      primary_id: 'p1',
+      duplicate_ids: ['d1', 'd2'],
+    });
+    w.unmount();
+  });
+
+  it('a second merge cannot start while one is in flight (merging guard)', async () => {
+    let settleMerge: ((value: unknown) => void) | undefined;
+    const post = vi.fn(
+      () => new Promise((resolve) => { settleMerge = resolve; }),
+    );
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint.endsWith('/duplicates')) {
+        return {
+          groups: [
+            group({ canonical_key: 'key-a' }),
+            group({ canonical_key: 'key-b' }),
+          ],
+        };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+
+    const mergeBtns = w.findAllComponents(Button).filter((b) => b.text().trim() === 'Merge selected');
+    expect(mergeBtns.length).toBe(2);
+
+    // Arm + confirm the first group; its merge is now in flight (held open).
+    await mergeBtns[0].trigger('click');
+    await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // The other group's Merge button is disabled while one is in flight, so
+    // arming a second merge is impossible.
+    const second = w.findAllComponents(Button).find(
+      (b) => b.attributes('aria-label') === 'Merge duplicates of key-b',
+    )!;
+    expect(second.attributes('disabled')).toBeDefined();
+    await second.trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(document.body.querySelector('.phlix-modal')).toBeNull();
+
+    // Let the first merge settle: the guard releases and Merge is armable again.
+    settleMerge!({ moved: 1, deleted: 2 });
+    await flushPromises();
+    const revived = w.findAllComponents(Button).find(
+      (b) => b.attributes('aria-label') === 'Merge duplicates of key-b',
+    )!;
+    await revived.trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('.phlix-modal')).not.toBeNull();
+    w.unmount();
+  });
+
+  it('loadGroups does not rewrite the table while a confirmation is open; the fresh list lands after it closes', async () => {
+    const { client, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+
+    // Arm the confirmation.
+    await findBtn(w, 'Merge selected')!.trigger('click');
+    await flushPromises();
+    expect(document.body.querySelector('.phlix-modal')).not.toBeNull();
+
+    // A groups load lands while the dialog is open: the table keeps its
+    // original group and its seeded checkbox (no mid-confirm rewrite).
+    const fresh = group({
+      canonical_key: 'rewritten',
+      duplicates: [{ id: 'z9', name: 'Late arrival', type: 'series', descendant_count: 0 }],
+    });
+    get.mockImplementationOnce(async () => ({ groups: [fresh] }));
+    w.findComponent(Select).vm.$emit('update:modelValue', 'lib-1');
+    await flushPromises();
+
+    expect(w.find('[data-testid="group-hunterxhunter"]').exists()).toBe(true);
+    expect(w.find('[data-testid="group-rewritten"]').exists()).toBe(false);
+    expect(w.find<HTMLInputElement>('[data-testid="dup-hunterxhunter-d1"]').element.checked).toBe(true);
+
+    // Close the dialog (cancel): the held list lands now, not earlier.
+    cancelConfirmDialog();
+    await flushPromises();
+    expect(w.find('[data-testid="group-rewritten"]').exists()).toBe(true);
+    expect(w.find('[data-testid="group-hunterxhunter"]').exists()).toBe(false);
+    expect(w.find<HTMLInputElement>('[data-testid="dup-rewritten-z9"]').element.checked).toBe(true);
     w.unmount();
   });
 });

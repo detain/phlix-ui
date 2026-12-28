@@ -15,9 +15,12 @@
  * target, and every `duplicate` is an individually checkable merge source. Each
  * row shows its title + `descendant_count` (the child count — episodes/seasons)
  * so the admin can tell "100 eps" from "1 ep" before merging. "Merge selected"
- * calls `mergeDuplicates(primaryId, checkedDuplicateIds)`, surfaces the resulting
- * `{ moved, deleted }` via the toast store, and refreshes the group list so a
- * cleaned group disappears.
+ * ARMS a ConfirmDialog (admin-019) naming the duplicate rows about to be
+ * deleted; `mergeDuplicates(primaryId, checkedDuplicateIds)` runs only when the
+ * dialog is affirmed, a second merge cannot start while one is in flight, and a
+ * groups load cannot rewrite the table while a confirmation is open. A
+ * completed merge surfaces the resulting `{ moved, deleted }` via the toast
+ * store and refreshes the group list so a cleaned group disappears.
  *
  * Resident-safe: no timers, no module-level mutable state — all reactive state is
  * component-scoped refs. Server-provided strings are rendered via text
@@ -43,6 +46,7 @@ import Button from '../../components/ui/Button.vue';
 import Select from '../../components/ui/Select.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue';
 import type { SelectOptionInput } from '../../components/ui/listbox';
 
 const props = defineProps<{
@@ -104,8 +108,21 @@ const groupsLoading = ref(false);
 const groupsError = ref<string | null>(null);
 /** Per-group set of checked duplicate ids, keyed by canonical_key. */
 const checked = ref<Record<string, Set<string>>>({});
-/** canonical_key currently being merged (drives the per-group button spinner). */
+/** canonical_key currently being merged (drives the per-group button spinner
+ * and the in-flight guard: no second merge may start while one runs). */
 const merging = ref<string | null>(null);
+/**
+ * The armed merge (admin-019): the group and duplicate ids the ConfirmDialog
+ * is naming. Non-null == the dialog is open. The ids are a snapshot taken at
+ * arm time, so what executes on confirm is exactly what the admin read.
+ */
+const pendingMerge = ref<{ groupKey: string; primaryId: string; ids: string[] } | null>(null);
+/**
+ * A groups list that landed while a confirmation was open (admin-019): the
+ * table must not be rewritten mid-confirm, so the payload is held here and
+ * applied when the dialog closes.
+ */
+let heldGroups: DuplicateGroup[] | null = null;
 /**
  * Sequencing lane for the groups load (admin-005). Switching libraries while
  * a list request is in flight must not let the older library's response
@@ -158,6 +175,14 @@ async function loadGroups(): Promise<void> {
   groupsError.value = null;
   await groupsFetch.run(() => duplicatesApi.listDuplicates(requestedLibraryId), {
     apply: (list) => {
+      // admin-019: an open confirmation names the rows in the CURRENT table —
+      // swapping groups/seedChecked under it would delete the ground the admin
+      // is reading. The newest payload still wins (the lane discards stale
+      // runs); it is only deferred until the dialog closes.
+      if (pendingMerge.value !== null) {
+        heldGroups = list;
+        return;
+      }
       groups.value = list;
       seedChecked(list);
     },
@@ -171,16 +196,63 @@ async function loadGroups(): Promise<void> {
   });
 }
 
-async function mergeGroup(group: DuplicateGroup): Promise<void> {
+/** The ConfirmDialog scenario (admin-019): name every duplicate row about to
+ * be deleted, and the primary they fold into. */
+const confirmMessage = computed(() => {
+  const armed = pendingMerge.value;
+  if (!armed) return '';
+  const group = groups.value.find((g) => g.canonical_key === armed.groupKey);
+  const names = armed.ids.map((id) => {
+    const dup = group?.duplicates.find((d) => d.id === id);
+    return dup ? memberLabel(dup) : id;
+  });
+  const kept = group ? memberLabel(group.primary) : armed.primaryId;
+  return `Merge ${pluralCount(armed.ids.length, 'duplicate', 'duplicates')} into “${kept}”? The duplicate rows are deleted: ${names.join(', ')}.`;
+});
+
+/** Merge button: arm the confirmation — nothing merges until it is affirmed.
+ * The button is disabled while a merge runs or another confirmation is open,
+ * but the guard is enforced here too (admin-019): one merge in flight at a
+ * time, whatever reaches the handler. */
+function armMerge(group: DuplicateGroup): void {
+  if (merging.value !== null || pendingMerge.value !== null) return;
   const ids = Array.from(checked.value[group.canonical_key] ?? []);
   if (ids.length === 0) {
     toasts.error('Select at least one duplicate to merge.');
     return;
   }
-  merging.value = group.canonical_key;
+  pendingMerge.value = { groupKey: group.canonical_key, primaryId: group.primary.id, ids };
+}
+
+/** Dialog close (cancel, backdrop, Esc, or post-confirm): disarm, then release
+ * any groups list held back while the confirmation was open (admin-019). */
+function onMergeDialogOpen(v: boolean): void {
+  if (v) return;
+  pendingMerge.value = null;
+  if (heldGroups !== null) {
+    const list = heldGroups;
+    heldGroups = null;
+    groups.value = list;
+    seedChecked(list);
+  }
+}
+
+/**
+ * The affirmed merge (admin-019): executes the armed snapshot. `merging` is the
+ * in-flight guard — set synchronously before the first await, and the Merge
+ * buttons are disabled while it (or an open dialog) is non-null, so a second
+ * merge cannot start while one is running.
+ */
+async function confirmMerge(): Promise<void> {
+  const armed = pendingMerge.value;
+  if (!armed || merging.value !== null) return;
+  // Consume the arm before the first await: the dialog is closing, and a
+  // groups payload that lands during the merge must apply, not defer.
+  pendingMerge.value = null;
+  merging.value = armed.groupKey;
   try {
-    const { moved, deleted } = await duplicatesApi.mergeDuplicates(group.primary.id, ids);
-    toasts.success(`Merged ${pluralCount(ids.length, 'duplicate', 'duplicates')}: ${moved} moved, ${deleted} removed.`);
+    const { moved, deleted } = await duplicatesApi.mergeDuplicates(armed.primaryId, armed.ids);
+    toasts.success(`Merged ${pluralCount(armed.ids.length, 'duplicate', 'duplicates')}: ${moved} moved, ${deleted} removed.`);
     // Refresh so a cleaned group disappears from the list.
     await loadGroups();
   } catch (e) {
@@ -274,9 +346,9 @@ onMounted(loadLibraries);
               variant="solid"
               size="sm"
               :loading="merging === group.canonical_key"
-              :disabled="checkedCount(group) === 0"
+              :disabled="checkedCount(group) === 0 || merging !== null || pendingMerge !== null"
               :aria-label="`Merge duplicates of ${group.canonical_key}`"
-              @click="mergeGroup(group)"
+              @click="armMerge(group)"
             >
               Merge selected
             </Button>
@@ -313,6 +385,16 @@ onMounted(loadLibraries);
         </li>
       </ul>
     </template>
+
+    <ConfirmDialog
+      :open="pendingMerge !== null"
+      title="Merge duplicates"
+      :message="confirmMessage"
+      confirm-label="Merge"
+      danger
+      @update:open="onMergeDialogOpen"
+      @confirm="confirmMerge"
+    />
   </section>
 </template>
 
