@@ -7,7 +7,7 @@
 
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -330,6 +330,102 @@ describe('S-ui-design-11 — in-group --accent-contrast consumers (ship-state lo
           const fillHex = tokenHex(bodies[theme], site.bgToken);
           const inkHex = ink.kind === 'token' ? accentContrastHex! : ink.hex;
           expect(contrast(hexToRgb(inkHex), hexToRgb(fillHex))).toBeGreaterThanOrEqual(AA_TEXT);
+        });
+      }
+    });
+  }
+});
+
+/* ---------------- S-design-003 — BulkActionBar real-ink lock ---------------- */
+
+/**
+ * phlix-ui-design-003 — the bar's count and hint rules read
+ * `var(--text-1, #e4e4e7)` / `var(--text-2, #a1a1aa)`. Neither name is
+ * declared by any theme of the pinned @phlix/tokens package, so the light-zinc
+ * fallback was PERMANENT ink: on the daylight `--surface-glass-strong`
+ * (rgba(255, 253, 248, 0.90)) it computes ~1.2:1 — bar text effectively
+ * invisible on a light theme. The cure consumes the real ink tokens
+ * (`--text`, `--text-muted`) with theme-correct fallbacks. This section is the
+ * lock the acceptance names:
+ *   1. undefined-token census — the phantom names may never ship again in any
+ *      source file (anti-vacuity: the corpus is enumerated from disk with a
+ *      minimum size, same posture as the UI-m19 escape gate; `.test.ts` is
+ *      excluded so this lock's own regex literals cannot self-convict);
+ *   2. the shipped rules consume the real tokens, and each hex fallback is
+ *      pinned to the NOCTURNE (`:root` default) value of that token — a
+ *      token-less bundle paints the dark glass fallback and must stay legible
+ *      there;
+ *   3. WCAG AA of the resolved ink on the glass composited over each resting
+ *      content surface, all three themes (same binding set as the main lock).
+ */
+
+/** Every shipped `.vue`/`.ts`/`.css` source file under `src/` (tests excluded). */
+function shippedSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      shippedSources(full, out);
+    } else if (/\.(vue|ts|css)$/.test(entry) && !entry.endsWith('.test.ts')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+/** Phantom ink use: `var(--text-1` / `var(--text-2` with a name boundary (the
+ *  `(?![-\w])` keeps the REAL ramp tokens `--text-2xs` / `--text-2xl` out). */
+const PHANTOM_INK = /var\(\s*--text-[12](?![-\w])/g;
+
+describe('S-design-003 — phantom --text-1/--text-2 ink is extinct in src (token census)', () => {
+  const files = shippedSources(SRC);
+
+  it('the census corpus is large enough to be meaningful', () => {
+    expect(files.length).toBeGreaterThan(100);
+  });
+
+  it('zero var(--text-1/--text-2) uses ship (the names exist in no theme)', () => {
+    const offenders: string[] = [];
+    for (const file of files) {
+      for (const m of readFileSync(file, 'utf8').matchAll(PHANTOM_INK)) {
+        offenders.push(`${file.slice(SRC.length + 1)}: ${m[0]}`);
+      }
+    }
+    expect(offenders, `phantom ink tokens: ${offenders.join(' | ')}`).toEqual([]);
+  });
+});
+
+describe('S-design-003 — BulkActionBar text on --surface-glass-strong (AA lock)', () => {
+  const bar = readFileSync(join(SRC, 'components/ui/BulkActionBar.vue'), 'utf8');
+
+  /** the ink declaration of a bar rule (reuses the accent lock's extractors) */
+  function barInk(selector: string): string {
+    return declaration(accentRuleBlock(bar, selector), 'color');
+  }
+
+  it('the count consumes the real --text ink with the nocturne-default fallback', () => {
+    expect(barInk('.bulk-action-bar__count')).toBe(
+      `var(--text, ${tokenHex(bodies.nocturne, '--text')})`,
+    );
+  });
+
+  it('the no-playlists hint consumes the real --text-muted ink with the nocturne-default fallback', () => {
+    expect(barInk('.bulk-action-bar__empty')).toBe(
+      `var(--text-muted, ${tokenHex(bodies.nocturne, '--text-muted')})`,
+    );
+  });
+
+  for (const theme of THEMES) {
+    describe(`[${theme}] ink ≥ 4.5:1 on --surface-glass-strong over the resting surfaces`, () => {
+      const glass = tokenRgba(bodies[theme], '--surface-glass-strong');
+      const bases = ['--bg', '--surface', '--surface-2'].map(
+        (name) => [name, hexToRgb(tokenHex(bodies[theme], name))] as const,
+      );
+      for (const token of ['--text', '--text-muted'] as const) {
+        it(`${token} passes AA on the glass over ${bases.map(([n]) => n).join('/')}`, () => {
+          const ink = hexToRgb(tokenHex(bodies[theme], token));
+          for (const [, base] of bases) {
+            expect(contrast(ink, compositeOver(glass.rgb, glass.a, base))).toBeGreaterThanOrEqual(AA_TEXT);
+          }
         });
       }
     });

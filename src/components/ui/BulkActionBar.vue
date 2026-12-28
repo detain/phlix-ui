@@ -176,7 +176,14 @@ watch(hasSelection, (on) => {
 }
 .bulk-action-bar__count {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-1, #e4e4e7);
+  /* phlix-ui-design-003: this rule read `--text-1`, a name @phlix/tokens has
+     never declared in any theme, so the light-zinc fallback was PERMANENT ink —
+     ~1.2:1 on the daylight glass, i.e. the count was invisible exactly where
+     the theme is light. `--text` is the real primary ink token (nocturne /
+     daylight / midnight all define it); its fallback is the default-theme
+     (nocturne) value so a token-less bundle stays legible on the dark
+     --surface-glass-strong fallback the bar itself paints. */
+  color: var(--text, #f3ece1);
   white-space: nowrap;
 }
 .bulk-action-bar__spacer {
@@ -189,6 +196,10 @@ watch(hasSelection, (on) => {
 }
 .bulk-action-bar__empty {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-2, #a1a1aa);
+  /* phlix-ui-design-003: was `--text-2` — undefined in every theme, so the
+     zinc fallback painted the hint ~2.5:1 on the daylight glass. `--text-muted`
+     is the real secondary ink token; fallback is its nocturne (:root default)
+     value, the same theme-correct idiom as the count rule above. */
+  color: var(--text-muted, #b8ab98);
 }
 </style>

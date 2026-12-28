@@ -1725,7 +1725,7 @@ function gy(e) {
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-BVxx4TMe.js")
+			component: () => import("./LibraryPage-DCqltb28.js")
 		},
 		{
 			path: `${t}${cy}`,
@@ -1807,7 +1807,7 @@ function gy(e) {
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-CkVcG1KB.js")
+			component: () => import("./PlaylistDetailPage-XclTUmw-.js")
 		}
 	];
 	return e.app === "hub" && n.push({

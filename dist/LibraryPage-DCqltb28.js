@@ -27,7 +27,7 @@ import { a as lt } from "./usePlayerStore-COIkrReu.js";
 import { t as ut } from "./useToastStore-C-q9iRWV.js";
 import { i as dt } from "./usePageTitle-B0s_b3Ed.js";
 import { n as en } from "./useMessages-C2TY88aH.js";
-import { n as tn, r as nn, t as rn } from "./BulkActionBar-5S8cTgjS.js";
+import { n as tn, r as nn, t as rn } from "./BulkActionBar-Cd8AvWWi.js";
 // src/components/MediaListRow.vue?vue&type=script&setup=true&lang.ts
 var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "media-list-row__body" }, on = { class: "media-list-row__title" }, F = ["href", "onClick"], I = ["href"], sn = { class: "media-list-row__meta" }, L = {
 	key: 0,
@@ -919,4 +919,4 @@ var sa = { class: "library-page" }, ca = {
 }), [["__scopeId", "data-v-c117b821"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-BVxx4TMe.js.map
+//# sourceMappingURL=LibraryPage-DCqltb28.js.map
