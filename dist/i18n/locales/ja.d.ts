@@ -87,6 +87,7 @@ export declare const JA_MESSAGES: {
         chunkLoadFailed: string;
         reload: string;
         navAdminGroup: string;
+        custodyStarveBanner: string;
     };
     nav: {
         admin: string;

@@ -89,6 +89,7 @@ export const DE_MESSAGES = {
     chunkLoadFailed: 'Die Seite konnte nicht geladen werden. Möglicherweise wurde die App aktualisiert.',
     reload: 'Neu laden',
     navAdminGroup: 'Verwaltung · {label}',
+    custodyStarveBanner: 'Wiedergabegruppen und Befehle zum Abspielen auf diesem Gerät sind bei Cookie-Anmeldung nicht verfügbar.',
   },
   // S-ui-shell-16 (phlix-ui-shell-025/026) — nav chrome; values mirror the
   // established display strings (frozen-pin law), German-localized.

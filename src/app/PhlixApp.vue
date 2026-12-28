@@ -84,6 +84,16 @@
             <UserMenu />
         </template>
 
+        <!-- phlix-ui__once::S-once-042 (finding ui-once-067): the shell custody-
+             starve banner rides ABOVE the routed page in `<main>`, so it reaches
+             every in-shell surface — the SyncPlayControls rail only exists once
+             the user opens the watch-group controls, and the cookie-class TV user
+             whose relay starved at boot has no devtools to read the console.error
+             in. Gated off in theater (`isFullBleed`): the flush shell's law is
+             that the player owns the WHOLE viewport, and an in-flow banner would
+             push the stage down. Leaving theater re-raises it (the condition, not
+             the dismissal, decides when it is gone). -->
+        <CustodyStarveBanner v-if="!isFullBleed" />
         <RouterView />
         <!-- S82 Who's-watching gate: full-screen takeover while the account has
              >1 profile and no choice has been made this session (gateOpen), OR
@@ -110,6 +120,7 @@
 import { computed, defineAsyncComponent, inject, onScopeDispose, provide, ref, toValue, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppLayout from './AppLayout.vue';
+import CustodyStarveBanner from './CustodyStarveBanner.vue';
 import ThemeToggle from './ThemeToggle.vue';
 import UserMenu from './UserMenu.vue';
 import WhoIsWatching from './WhoIsWatching.vue';

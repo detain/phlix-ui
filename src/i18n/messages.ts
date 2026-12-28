@@ -132,6 +132,16 @@ export const DEFAULT_MESSAGES = {
     // (adminLazy.test.ts/AdminLayout.test.ts pin them verbatim); the casing
     // normalization half of shell-025 is deferred with those pins' owners.
     navAdminGroup: 'Admin · {label}',
+    // phlix-ui__once::S-once-042 (finding ui-once-067): the shell custody-starve
+    // banner. `syncplay.cookieCustodyUnavailable` is the in-page rail's short
+    // voice; this one is the shell's, so it names BOTH starved surfaces — the
+    // watch-party socket and the hub-relay command socket ("Alexa, play X"
+    // reaching the player) — since a cookie-class user hitting either needs to
+    // know which capabilities the sign-in class cannot carry. Status sentence ⇒
+    // period (copy law 3); names the cause, not a retry, because retrying a
+    // custody property is theater (the canonical cure is the cross-target
+    // server-minted WS ticket).
+    custodyStarveBanner: 'Watch parties and play-on-this-device commands are unavailable under cookie sign-in.',
   },
   // S-ui-shell-16 (phlix-ui-shell-025/026) — the navigation chrome catalog:
   // admin sidebar/menu labels and the MCP-token manager entry. The admin

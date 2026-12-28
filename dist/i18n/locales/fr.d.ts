@@ -90,6 +90,7 @@ export declare const FR_MESSAGES: {
         chunkLoadFailed: string;
         reload: string;
         navAdminGroup: string;
+        custodyStarveBanner: string;
     };
     nav: {
         admin: string;

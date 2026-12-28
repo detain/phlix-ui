@@ -18,6 +18,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
+import { useSyncPlayStore } from '../stores/useSyncPlayStore';
 import { useToastStore } from '../stores/useToastStore';
 import { mediaApiBaseFor } from './createPhlixApp';
 import { isRoute } from '../test/route-match';
@@ -1122,6 +1123,57 @@ describe('PhlixApp spatial host (config.spatialNav)', () => {
     document.dispatchEvent(e);
     expect(document.activeElement).toBe(before);
     expect(e.defaultPrevented).toBe(false);
+    w.unmount();
+  });
+});
+
+// phlix-ui__once::S-once-042 (finding ui-once-067) — the shell wiring of the
+// custody-starve banner. The condition and its store mirror are proved in
+// `CustodyStarveBanner.test.ts`; what lives here is the SHELL claim the finding
+// makes: a cookie-class user who never opens the watch-group controls — on any
+// in-shell page — sees the fact, because the announcer was console.error-only
+// and a TV shell has no devtools to read it in. The second case holds the
+// theater law: the flush shell gives the player the WHOLE viewport, so the
+// banner steps out of it there.
+describe('PhlixApp custody-starve banner (S-once-042 / ui-once-067)', () => {
+  it('surfaces the starve on an ordinary route, above the routed page', async () => {
+    const w = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    expect(w.find('.custody-starve').exists()).toBe(false);
+
+    const store = useSyncPlayStore();
+    store.hubRelayCustodyStarved = true; // the relay half alone is enough
+    await flushPromises();
+
+    const main = w.get('.shell__main').element as HTMLElement;
+    const banner = main.firstElementChild;
+    expect(banner?.classList.contains('custody-starve')).toBe(true);
+    // In-flow, at the TOP of `<main>` (the call site precedes `<RouterView/>`;
+    // the routed page itself is not asserted — the catch-all stub component
+    // does not always paint in this harness, per the note at the profiles-gate
+    // tests). The user meets it on whatever in-shell page they are on.
+    expect(w.get('.custody-starve').text()).toContain(
+      'unavailable under cookie sign-in.',
+    );
+    w.unmount();
+  });
+
+  it('stays out of the theater shell (flush layout owns the whole viewport)', async () => {
+    await router.push({ name: 'player', params: { id: '7' } });
+    const w = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const playerUi = usePlayerUiStore();
+    playerUi.setTheaterActive(true);
+    await flushPromises();
+    expect(w.find('.shell--flush').exists()).toBe(true); // the flush arm is live
+
+    const store = useSyncPlayStore();
+    store.syncPlayCustodyStarved = true;
+    await flushPromises();
+    expect(w.find('.custody-starve').exists()).toBe(false);
+
+    // Leaving theater brings it back — the condition, not the route, decides.
+    playerUi.setTheaterActive(false);
+    await flushPromises();
+    expect(w.find('.custody-starve').exists()).toBe(true);
     w.unmount();
   });
 });

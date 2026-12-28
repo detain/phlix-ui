@@ -89,6 +89,7 @@ export const PT_BR_MESSAGES = {
     chunkLoadFailed: 'Não foi possível carregar a página. O aplicativo pode ter sido atualizado.',
     reload: 'Recarregar',
     navAdminGroup: 'Administração · {label}',
+    custodyStarveBanner: 'Os grupos de visualização e os comandos de reprodução neste dispositivo não estão disponíveis com a entrada por cookies.',
   },
   // S-ui-shell-16 (phlix-ui-shell-025/026) — nav chrome; values mirror the
   // established display strings (frozen-pin law), Portuguese-localized.

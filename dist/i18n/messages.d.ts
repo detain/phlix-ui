@@ -116,6 +116,7 @@ export declare const DEFAULT_MESSAGES: {
         chunkLoadFailed: string;
         reload: string;
         navAdminGroup: string;
+        custodyStarveBanner: string;
     };
     nav: {
         admin: string;

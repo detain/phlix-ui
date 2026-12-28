@@ -1828,7 +1828,8 @@ var ui = {
 		parentalControls: "Parental controls",
 		chunkLoadFailed: "Couldn’t load a page. The app may have been updated.",
 		reload: "Reload",
-		navAdminGroup: "Admin · {label}"
+		navAdminGroup: "Admin · {label}",
+		custodyStarveBanner: "Watch parties and play-on-this-device commands are unavailable under cookie sign-in."
 	},
 	nav: {
 		admin: "Admin",

@@ -88,6 +88,7 @@ export declare const ES_MESSAGES: {
         chunkLoadFailed: string;
         reload: string;
         navAdminGroup: string;
+        custodyStarveBanner: string;
     };
     nav: {
         admin: string;

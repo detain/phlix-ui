@@ -86,6 +86,7 @@ export declare const PT_BR_MESSAGES: {
         chunkLoadFailed: string;
         reload: string;
         navAdminGroup: string;
+        custodyStarveBanner: string;
     };
     nav: {
         admin: string;

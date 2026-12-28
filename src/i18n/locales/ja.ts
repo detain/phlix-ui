@@ -90,6 +90,7 @@ export const JA_MESSAGES = {
     chunkLoadFailed: 'ページを読み込めませんでした。アプリが更新された可能性があります。',
     reload: '再読み込み',
     navAdminGroup: '管理 · {label}',
+    custodyStarveBanner: 'Cookie によるサインインでは、視聴グループとこのデバイスでの再生コマンドを利用できません。',
   },
   // S-ui-shell-16 (phlix-ui-shell-025/026) — nav chrome; values mirror the
   // established display strings (frozen-pin law), Japanese-localized.

@@ -93,6 +93,7 @@ export const FR_MESSAGES = {
     chunkLoadFailed: 'Impossible de charger la page. L’application a peut-être été mise à jour.',
     reload: 'Recharger',
     navAdminGroup: 'Administration · {label}',
+    custodyStarveBanner: 'Les groupes de visionnage et les commandes de lecture sur cet appareil sont indisponibles avec une connexion par cookie.',
   },
   // S-ui-shell-16 (phlix-ui-shell-025/026) — nav chrome; values mirror the
   // established display strings (frozen-pin law), French-localized.
