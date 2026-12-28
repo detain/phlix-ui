@@ -54,6 +54,13 @@ export type TranscodeState = 'idle' | 'preparing' | 'ready' | 'error';
  */
 const RUNG_MINI_MASTER_SUFFIX = '_master.m3u8';
 
+/** ui-player-057: ceiling for one rung-index probe. A hung HEAD must never
+ *  stall a pinned-quality switch: at this deadline the in-flight request is
+ *  aborted, the verdict becomes `'unknown'` (NEVER `'absent'` — a dead probe
+ *  may not silently degrade a working stream to the bare rung), the rung
+ *  loads anyway, and a `console.debug` records the missing verdict. */
+export const RUNG_PROBE_TIMEOUT_MS = 5000;
+
 /** Minimal HTTP surface this composable needs (ApiClient-compatible). */
 export interface TranscodeHttpClient {
   post<T = unknown>(endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
@@ -97,8 +104,13 @@ export interface UseHlsTranscodeOptions {
    *  back to the legacy bare rung playlist; `'available'` and `'unknown'`
    *  (5xx / network throw) load the mini-master unchanged so a transient
    *  failure can never silently degrade a working stream. Defaults to a HEAD
-   *  request carrying the same bearer header hls.js uses. Overridden in tests. */
-  probeRungPlaylist?: (url: string) => Promise<RungPlaylistProbe>;
+   *  request carrying the same bearer header hls.js uses. The probe receives
+   *  its attempt's `AbortSignal` (ui-player-036): cleanup/reset and a
+   *  superseding pick abort the in-flight HEAD, and the {@link
+   *  RUNG_PROBE_TIMEOUT_MS} deadline aborts a hung one (ui-player-057) — the
+   *  caller races the verdict against that deadline, so a probe that ignores
+   *  the signal can still never stall the switch. Overridden in tests. */
+  probeRungPlaylist?: (url: string, signal: AbortSignal) => Promise<RungPlaylistProbe>;
 }
 
 /** Outcome of a rung-playlist availability probe — see
@@ -189,7 +201,10 @@ export interface HlsTranscodeController {
    *  PATH-scoped derivation from the master URL.
    *  The chosen index is probed first; only an explicit 404 falls
    *  back to the legacy bare rung playlist (L1 forward-compat — see
-   *  {@link UseHlsTranscodeOptions.probeRungPlaylist}).
+   *  {@link UseHlsTranscodeOptions.probeRungPlaylist}). The probe is bounded:
+   *  cleanup/reset or a superseding pick aborts the in-flight HEAD, and a
+   *  hung probe times out at ~5 s — the rung then loads anyway with an
+   *  'unknown' verdict and a console.debug (ui-player-036 / ui-player-057).
    *  Calling this will clear the buffer and restart playback. */
   loadVariantPlaylist(variantId: string): void;
   /** Start (or restart) the transcode-to-play flow. `profile` is OPTIONAL: when
@@ -325,7 +340,8 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
   // The rung-index probe rides the SAME bearer custody as the playlist itself,
   // so a hub-proxied or token-gated server answers it exactly as it answers hls.
   const probeRungPlaylist =
-    opts.probeRungPlaylist ?? ((url: string) => defaultProbeRungPlaylist(url, getToken));
+    opts.probeRungPlaylist ??
+    ((url: string, signal: AbortSignal) => defaultProbeRungPlaylist(url, getToken, signal));
 
   let handle: HlsHandle | null = null;
   let unsubscribeLevelSwitched: (() => void) | null = null;
@@ -343,6 +359,11 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
   // resolved late — a stale verdict must never load a source into a session
   // that has moved on (mirrors the `runSeq` discipline in start()).
   let rungProbeSeq = 0;
+  // ui-player-036: the LIVE probe attempt's abort handle. The seq token only
+  // discarded the verdict and orphaned the request; cleanup()/reset() and a
+  // superseding pick now abort the in-flight HEAD itself, and the timeout arm
+  // in loadVariantPlaylist aborts a hung one.
+  let rungProbeController: AbortController | null = null;
   let abortController: AbortController | null = null;
   // Per-run generation token: a new start() resets `cancelled`, so the flag
   // alone cannot tell an OLD run's post-`await` guards that it has been
@@ -565,8 +586,12 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
    *  working stream. Exactly ONE `handle.loadSource` call runs per attempt —
    *  the existing session lifecycle, never a parallel half-loaded one. A
    *  cleanup/reset or a superseding rung pick while the probe is in flight
-   *  discards the late verdict. Calling this clears the buffer and restarts
-   *  playback. */
+   *  discards the late verdict AND aborts its in-flight HEAD (ui-player-036 —
+   *  no orphan request per media switch); a probe that answers nothing at all
+   *  times out at {@link RUNG_PROBE_TIMEOUT_MS}, counts as 'unknown' (never
+   *  the silent legacy fallback — a timeout is not a 404), aborts the request
+   *  and loads the rung anyway with a console.debug (ui-player-057). Calling
+   *  this clears the buffer and restarts playback. */
   function loadVariantPlaylist(variantId: string): void {
     if (!handle || !masterUrl.value) return;
     // Advertised URLs win; the PATH-scoped derivation is the un-advertised
@@ -577,18 +602,58 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     const miniMasterUrl = advertised?.playlistUrl ?? derivedRungIndexUrl(masterUrl.value, variantId);
     const legacyPlaylistUrl = advertised?.url ?? derivedRungLegacyUrl(masterUrl.value, variantId);
     const attempt = ++rungProbeSeq;
+    // ui-player-036: one abortable controller per attempt. Aborting the
+    // predecessor here is safe even once settled (abort on a spent controller
+    // is a no-op); cleanup() aborts whatever is live when the session dies.
+    if (rungProbeController) {
+      try {
+        rungProbeController.abort();
+      } catch {
+        /* already aborted */
+      }
+    }
+    const controller = new AbortController();
+    rungProbeController = controller;
+    // ui-player-057: a hung server must not stall a pinned-quality switch
+    // forever. At the deadline the request is aborted and the probe RACE
+    // loses — the verdict becomes 'unknown' (a timeout is never 'absent':
+    // only an explicit 404 may degrade to the silent bare rung), the rung
+    // loads anyway, and a console.debug records the missing verdict. The
+    // race, not just the signal, owns the deadline: an injected probe that
+    // ignores the signal still cannot hang the switch.
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        try {
+          controller.abort();
+        } catch {
+          /* already aborted */
+        }
+        resolve(null);
+      }, RUNG_PROBE_TIMEOUT_MS);
+    });
     void (async () => {
       let outcome: RungPlaylistProbe;
       try {
-        outcome = await probeRungPlaylist(miniMasterUrl);
+        const verdict = await Promise.race([probeRungPlaylist(miniMasterUrl, controller.signal), deadline]);
+        outcome = verdict === null ? 'unknown' : verdict;
       } catch {
         // A throwing probe is unknowable, not absent — the loud path decides.
         outcome = 'unknown';
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
       }
       // The probe may resolve after cleanup()/reset() tore the session down,
       // or after a newer rung pick — a stale verdict must never load a source
       // into (or clobber the state of) the moved-on session.
       if (cancelled || attempt !== rungProbeSeq || !handle) return;
+      if (timedOut) {
+        console.debug(
+          `[phlix-ui] rung mini-master probe timed out after ${RUNG_PROBE_TIMEOUT_MS} ms (${miniMasterUrl}) — loading the rung without a verdict; hls.js's own failure path stays the loud signal.`,
+        );
+      }
       if (outcome === 'absent') {
         console.warn(
           `[phlix-ui] rung mini-master unavailable (${miniMasterUrl}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${legacyPlaylistUrl}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`,
@@ -604,8 +669,18 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
 
   function cleanup(): void {
     cancelled = true;
-    // Invalidate any in-flight rung probe (it checks the token before load).
+    // Invalidate any in-flight rung probe (it checks the token before load)
+    // AND kill its request — ui-player-036: the discarded probe's HEAD is
+    // aborted here, never orphaned.
     rungProbeSeq++;
+    if (rungProbeController) {
+      try {
+        rungProbeController.abort();
+      } catch {
+        /* already aborted */
+      }
+      rungProbeController = null;
+    }
     if (abortController) {
       abortController.abort();
       abortController = null;
@@ -734,19 +809,26 @@ function derivedRungLegacyUrl(masterUrl: string, variantId: string): string {
 
 /**
  * Default rung-mini-master probe: one HEAD request carrying the SAME bearer
- * header hls.js attaches to the playlist itself. Only an explicit HTTP 404 is
- * decisive ('absent'); 2xx is 'available'; any other status or a network throw
- * is 'unknown' — which never triggers the fallback (see the law documented on
- * {@link UseHlsTranscodeOptions.probeRungPlaylist}). Exported so the shipped
- * fetch shape (HEAD / bearer / status mapping) is pinned directly, not only
- * through the injected test seam.
+ * header hls.js attaches to the playlist itself, riding the caller's abort
+ * signal (ui-player-036) so cleanup, a superseding pick, or the timeout arm
+ * kill the in-flight request instead of orphaning it. Only an explicit HTTP
+ * 404 is decisive ('absent'); 2xx is 'available'; any other status, an abort
+ * or a network throw is 'unknown' — which never triggers the fallback (see
+ * the law documented on {@link UseHlsTranscodeOptions.probeRungPlaylist}).
+ * Exported so the shipped fetch shape (HEAD / bearer / signal / status
+ * mapping) is pinned directly, not only through the injected test seam.
  */
-export async function defaultProbeRungPlaylist(url: string, getToken: () => string | null): Promise<RungPlaylistProbe> {
+export async function defaultProbeRungPlaylist(
+  url: string,
+  getToken: () => string | null,
+  signal?: AbortSignal,
+): Promise<RungPlaylistProbe> {
   try {
     const token = getToken();
     const res = await fetch(url, {
       method: 'HEAD',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal,
     });
     if (res.status === 404) return 'absent';
     return res.ok ? 'available' : 'unknown';

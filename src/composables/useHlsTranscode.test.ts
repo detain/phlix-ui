@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { defaultProbeRungPlaylist, useHlsTranscode, type RungPlaylistProbe, type TranscodeHttpClient } from './useHlsTranscode';
+import { defaultProbeRungPlaylist, RUNG_PROBE_TIMEOUT_MS, useHlsTranscode, type RungPlaylistProbe, type TranscodeHttpClient } from './useHlsTranscode';
 import type { AttachHlsOptions, HlsHandle, HlsLevel } from '../components/player/hls-playback';
 
 function fakeVideo(): HTMLVideoElement {
@@ -28,8 +28,10 @@ interface Harness {
   /** Records every inter-poll sleep the composable takes (phlix-ui-player-013:
    *  transient-failure backoff is observable through this). */
   sleeps: number[];
-  /** Records every rung mini-master availability probe (L1 fallback seam). */
-  probe: Mock<(url: string) => Promise<RungPlaylistProbe>>;
+  /** Records every rung mini-master availability probe (L1 fallback seam).
+   *  ui-player-036: the composable passes the attempt's AbortSignal as the
+   *  second argument — cleanup/supersede/timeout abort it. */
+  probe: Mock<(url: string, signal: AbortSignal) => Promise<RungPlaylistProbe>>;
 }
 
 /**
@@ -80,6 +82,9 @@ function harness(opts: {
   /** L1: what the rung mini-master probe answers ('throws' = network boom).
    *  Default 'available' — the shipped-server shape. */
   probeOutcome?: RungPlaylistProbe | 'throws';
+  /** ui-player-036: OMIT the injected probe seam so the controller runs the
+   *  SHIPPED defaultProbeRungPlaylist against a stubbed global fetch. */
+  useDefaultProbe?: boolean;
   /** L2: what the mocked handle's hasAudio() reports (muxed-audio signal). */
   hasAudioValue?: boolean;
   /** phlix-ui-player-013: 0-based indices of GET status polls that reject
@@ -202,7 +207,7 @@ function harness(opts: {
   // L1 seam: records each probed URL; answers `probeOutcome` (default the
   // shipped-server 'available'). Tests override per-call with mockResolvedValueOnce
   // or park the verdict with mockImplementationOnce + a manual resolver.
-  const probe = vi.fn<(url: string) => Promise<RungPlaylistProbe>>(() =>
+  const probe = vi.fn<(url: string, signal: AbortSignal) => Promise<RungPlaylistProbe>>(() =>
     opts.probeOutcome === 'throws'
       ? Promise.reject(new Error('probe network boom'))
       : Promise.resolve(opts.probeOutcome ?? 'available'),
@@ -225,7 +230,7 @@ function harness(opts: {
       sleeps.push(ms);
     },
     hlsConfig: opts.hlsConfig as never,
-    probeRungPlaylist: probe,
+    ...(opts.useDefaultProbe ? {} : { probeRungPlaylist: probe }),
   });
   return { controller, attach, destroy, post, get, hls, loadSource, probe, sleeps };
 }
@@ -974,7 +979,7 @@ describe('useHlsTranscode', () => {
         h.controller.loadVariantPlaylist('original');
         await flushRun();
         expect(h.probe).toHaveBeenCalledTimes(1);
-        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8');
+        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8', expect.any(AbortSignal));
         // Exactly ONE load — the alternate URL through the existing lifecycle,
         // never a parallel attach and never the mini-master too.
         expect(h.loadSource).toHaveBeenCalledTimes(1);
@@ -996,7 +1001,7 @@ describe('useHlsTranscode', () => {
         await h.controller.start(fakeVideo(), 'm');
         h.controller.loadVariantPlaylist('original');
         await flushRun();
-        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8');
+        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8', expect.any(AbortSignal));
         expect(h.loadSource).toHaveBeenCalledTimes(1);
         expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8');
         expect(h.loadSource).not.toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal.m3u8');
@@ -1024,13 +1029,14 @@ describe('useHlsTranscode', () => {
       await flushRun();
       expect(h.probe).toHaveBeenCalledWith(
         'http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=1793986052&sig=Cmw8gp_TEST_SIGNATURE',
+        expect.any(AbortSignal),
       );
       expect(h.loadSource).toHaveBeenCalledTimes(1);
       expect(h.loadSource).toHaveBeenCalledWith(
         'http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=1793986052&sig=Cmw8gp_TEST_SIGNATURE',
       );
       // The mangled incident shape must be impossible, not merely unchosen.
-      expect(h.probe.mock.calls.flat().some((url) => /sig=[^?]*_master\.m3u8$/.test(url))).toBe(false);
+      expect(h.probe.mock.calls.map(([url]) => url).some((url) => /sig=[^?]*_master\.m3u8$/.test(url))).toBe(false);
     });
 
     it('a SIGNED master URL keeps the query on the legacy fallback too (404 probe)', async () => {
@@ -1042,6 +1048,7 @@ describe('useHlsTranscode', () => {
         await flushRun();
         expect(h.probe).toHaveBeenCalledWith(
           'http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=1793986052&sig=Cmw8gp_TEST_SIGNATURE',
+          expect.any(AbortSignal),
         );
         expect(h.loadSource).toHaveBeenCalledTimes(1);
         expect(h.loadSource).toHaveBeenCalledWith(
@@ -1087,7 +1094,7 @@ describe('useHlsTranscode', () => {
       await flushRun();
       // The rung's OWN signature — distinct from the master's by fixture design,
       // so this pin cannot pass via query-re-append or derivation.
-      expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=555&sig=ORIG_INDEX');
+      expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=555&sig=ORIG_INDEX', expect.any(AbortSignal));
       expect(h.loadSource).toHaveBeenCalledTimes(1);
       expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8?exp=555&sig=ORIG_INDEX');
       // The master's token must NEVER ride onto a rung URL (re-append class).
@@ -1101,7 +1108,7 @@ describe('useHlsTranscode', () => {
         await h.controller.start(fakeVideo(), 'm');
         h.controller.loadVariantPlaylist('720p');
         await flushRun();
-        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v720p_master.m3u8?exp=333&sig=RUNG720_INDEX');
+        expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v720p_master.m3u8?exp=333&sig=RUNG720_INDEX', expect.any(AbortSignal));
         expect(h.loadSource).toHaveBeenCalledTimes(1);
         // The server's own signed bare rung (its own token) — not a derivation.
         expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v720p.m3u8?exp=222&sig=RUNG720_BARE');
@@ -1135,7 +1142,7 @@ describe('useHlsTranscode', () => {
       await h.controller.start(fakeVideo(), 'm');
       h.controller.loadVariantPlaylist('480p');
       await flushRun();
-      expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v480p_master.m3u8?exp=111&sig=MASTER_TOKEN');
+      expect(h.probe).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v480p_master.m3u8?exp=111&sig=MASTER_TOKEN', expect.any(AbortSignal));
       expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v480p_master.m3u8?exp=111&sig=MASTER_TOKEN');
     });
 
@@ -1315,6 +1322,101 @@ describe('useHlsTranscode', () => {
       h.hls.fireReady();
       expect(h.controller.audioTracks.value).toHaveLength(1);
       expect(h.controller.currentAudioTrack.value).toBe(0);
+    });
+
+    // ── ui-player-036 / ui-player-057 — the probe REQUEST is bounded ────────
+    // The seq token above only discards a late VERDICT; the HEAD itself used
+    // to live on (one orphan request per media switch) and a hung probe
+    // stalled the switch forever. Both arms now ride an AbortController and
+    // a ~5 s deadline owned by loadVariantPlaylist.
+    it('cleanup() aborts the in-flight probe HEAD — the fetch spy sees the signal abort (ui-player-036)', async () => {
+      let capturedSignal: AbortSignal | undefined;
+      const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+        capturedSignal = init?.signal ?? undefined;
+        // A hung HEAD: settles only via abort, mirroring a stalled socket.
+        return new Promise<Response>((_resolve, reject) => {
+          const kill = () => reject(new Error('AbortError'));
+          if (capturedSignal?.aborted) kill();
+          else capturedSignal?.addEventListener('abort', kill);
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const h = harness({
+          start: { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'completed' },
+          // Pin the SHIPPED probe path — the finding is about the real fetch.
+          useDefaultProbe: true,
+        });
+        await h.controller.start(fakeVideo(), 'm');
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(capturedSignal).toBeInstanceOf(AbortSignal);
+        expect(capturedSignal!.aborted).toBe(false);
+
+        h.controller.cleanup();
+        expect(capturedSignal!.aborted).toBe(true);
+        await flushRun();
+        // The aborted probe rejects → 'unknown' — but the session is gone, so
+        // the stale guard discards the verdict and nothing loads.
+        expect(h.loadSource).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('a superseding rung pick aborts the predecessor in-flight HEAD (ui-player-036)', async () => {
+      let firstSignal: AbortSignal | undefined;
+      let resolveFirst!: (p: RungPlaylistProbe) => void;
+      const h = harness({ start: { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'completed' } });
+      await h.controller.start(fakeVideo(), 'm');
+      h.probe.mockImplementationOnce((_url: string, signal: AbortSignal) => {
+        firstSignal = signal;
+        return new Promise<RungPlaylistProbe>((res) => (resolveFirst = res));
+      });
+      h.controller.loadVariantPlaylist('original');
+      await flushRun();
+      expect(firstSignal?.aborted).toBe(false);
+
+      h.probe.mockResolvedValueOnce('available');
+      h.controller.loadVariantPlaylist('720p');
+      // The old HEAD dies with its discarded verdict, it is not orphaned.
+      expect(firstSignal?.aborted).toBe(true);
+      resolveFirst('absent');
+      await flushRun();
+      expect(h.loadSource).toHaveBeenCalledTimes(1);
+      expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_v720p_master.m3u8');
+    });
+
+    it('a hung probe times out at the ~5 s ceiling: the rung loads anyway (unknown arm), the signal aborts, a console.debug lands (ui-player-057)', async () => {
+      // The acceptance says ~5 s — pin the shipped ceiling itself, so the
+      // fake-timer walk below is anchored to the real number.
+      expect(RUNG_PROBE_TIMEOUT_MS).toBe(5000);
+      vi.useFakeTimers();
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      try {
+        const h = harness({ start: { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'completed' } });
+        await h.controller.start(fakeVideo(), 'm');
+        let probeSignal: AbortSignal | undefined;
+        h.probe.mockImplementationOnce((_url: string, signal: AbortSignal) => {
+          probeSignal = signal;
+          return new Promise<RungPlaylistProbe>(() => {}); // hangs forever, ignores the signal
+        });
+        h.controller.loadVariantPlaylist('original');
+        await vi.advanceTimersByTimeAsync(RUNG_PROBE_TIMEOUT_MS - 1);
+        expect(h.loadSource).not.toHaveBeenCalled(); // still waiting a hair before the ceiling
+        await vi.advanceTimersByTimeAsync(1);
+        expect(h.loadSource).toHaveBeenCalledTimes(1);
+        // 'unknown', never 'absent': the mini-master loads, not the bare rung.
+        expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal_master.m3u8');
+        expect(probeSignal?.aborted).toBe(true);
+        expect(debug).toHaveBeenCalledTimes(1);
+        expect(String(debug.mock.calls[0][0])).toContain('timed out');
+        expect(String(debug.mock.calls[0][0])).toContain('media_voriginal_master.m3u8');
+      } finally {
+        debug.mockRestore();
+        vi.useRealTimers();
+      }
     });
   });
 
@@ -1517,6 +1619,37 @@ describe('defaultProbeRungPlaylist (the shipped HEAD probe)', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       await expect(defaultProbeRungPlaylist(indexUrl, () => 'tok')).resolves.toBe('unknown');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the caller signal rides the fetch init, so the composable can abort the HEAD (ui-player-036)', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async (_i, init) => {
+      expect(init?.signal).toBe(controller.signal);
+      return { status: 200, ok: true } as unknown as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await expect(defaultProbeRungPlaylist(indexUrl, () => 'tok', controller.signal)).resolves.toBe('available');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('an aborted fetch (cleanup/supersede/timeout) is unknowable, never absent', async () => {
+    const fetchMock = vi.fn(async (_i: string, init?: RequestInit) => {
+      // Mirrors the real fetch contract: an aborted request rejects.
+      if (init?.signal?.aborted) throw new Error('AbortError');
+      return { status: 200, ok: true } as unknown as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(defaultProbeRungPlaylist(indexUrl, () => 'tok', controller.signal)).resolves.toBe('unknown');
     } finally {
       vi.unstubAllGlobals();
     }
