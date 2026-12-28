@@ -158,7 +158,7 @@ onMounted(loadStatus);
       Broadcasts your library over <strong>DLNA / UPnP</strong> so smart TVs, game consoles, and
       other players on your network can browse and play it without an app. The
       <strong>Start</strong> / <strong>Stop</strong> button turns the server on or off; the badge
-      shows whether it's running, and once it is you'll see its friendly name, UDN, port, and base
+      shows whether it’s running, and once it is you’ll see its friendly name, UDN, port, and base
       URL.
     </PageHint>
 

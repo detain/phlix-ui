@@ -2114,7 +2114,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-sBsk6Xti.js")
+	component: () => import("./UsersPage-CtjhL-Gd.js")
 }, p2 = {
 	name: "admin-logs",
 	path: "logs",
@@ -2144,25 +2144,25 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "integrations",
 	label: "nav.integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-BvrJaMh8.js")
+	component: () => import("./IntegrationsPage-v8DvPYis.js")
 }, e4 = {
 	name: "admin-backup",
 	path: "backup",
 	label: "nav.backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-BsYlIKNm.js")
+	component: () => import("./BackupPage--Xv-Vmyx.js")
 }, t4 = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-BjaV5A_C.js")
+	component: () => import("./CastDevicesPage-gzebxtJm.js")
 }, n4 = {
 	name: "admin-dlna",
 	path: "dlna",
 	label: "nav.dlnaServer",
 	icon: "monitor",
-	component: () => import("./DlnaServerPage-BqFoL0sC.js")
+	component: () => import("./DlnaServerPage-fRiayLu-.js")
 }, r4 = {
 	name: "admin-remote-access",
 	path: "remote-access",
@@ -2234,7 +2234,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-BiCLIeoT.js")
+	component: () => import("./HubDashboardPage-BIQztVVY.js")
 }, h4 = {
 	name: "admin-metrics",
 	path: "metrics",

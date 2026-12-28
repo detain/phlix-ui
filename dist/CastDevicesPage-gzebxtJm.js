@@ -279,7 +279,7 @@ var oe = {
 					a("strong", null, "Chromecast", -1),
 					o(" and ", -1),
 					a("strong", null, "AirPlay", -1),
-					o(" devices Phlix has found on your network and control what they're playing. Switch between the two with the tabs, click a device to select it, then use ", -1),
+					o(" devices Phlix has found on your network and control what they’re playing. Switch between the two with the tabs, click a device to select it, then use ", -1),
 					a("strong", null, "Play", -1),
 					o(", ", -1),
 					a("strong", null, "Pause", -1),
@@ -425,7 +425,7 @@ var oe = {
 			], 8, ce)
 		]));
 	}
-}), [["__scopeId", "data-v-1bbf5edd"]]);
+}), [["__scopeId", "data-v-17a5ad63"]]);
 export { O as default };
 
-//# sourceMappingURL=CastDevicesPage-BjaV5A_C.js.map
+//# sourceMappingURL=CastDevicesPage-gzebxtJm.js.map

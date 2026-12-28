@@ -200,7 +200,7 @@ var se = { class: "admin-backup" }, ce = {
 					details: p(y).backup.details
 				}, {
 					default: h(() => [...c[6] ||= [
-						o(" Save and restore snapshots of your server's database and settings. ", -1),
+						o(" Save and restore snapshots of your server’s database and settings. ", -1),
 						a("strong", null, "Create backup", -1),
 						o(" makes a new snapshot (with an optional label); ", -1),
 						a("strong", null, "Restore", -1),
@@ -445,7 +445,7 @@ var se = { class: "admin-backup" }, ce = {
 			}, 8, ["model-value"])
 		]));
 	}
-}), [["__scopeId", "data-v-c38fafc9"]]);
+}), [["__scopeId", "data-v-8447d9df"]]);
 export { D as default };
 
-//# sourceMappingURL=BackupPage-BsYlIKNm.js.map
+//# sourceMappingURL=BackupPage--Xv-Vmyx.js.map

@@ -160,7 +160,7 @@ var dt = {
 		async function nl() {
 			let e = D.value;
 			if (e) try {
-				await v.reject(e.id), y.success(`${e.username}'s signup rejected.`), D.value = null, await w();
+				await v.reject(e.id), y.success(`${e.username}’s signup rejected.`), D.value = null, await w();
 			} catch (e) {
 				y.error(h(e, "Couldn’t reject user.", b?.locale)), D.value = null;
 			}
@@ -1190,7 +1190,7 @@ var dt = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-7e200c2c"]]);
+}), [["__scopeId", "data-v-945cab71"]]);
 export { ds as default };
 
-//# sourceMappingURL=UsersPage-sBsk6Xti.js.map
+//# sourceMappingURL=UsersPage-CtjhL-Gd.js.map

@@ -151,7 +151,7 @@ onMounted(() => {
     </header>
 
     <PageHint :links="adminPageHelp['hub-dashboard'].links" :details="adminPageHelp['hub-dashboard'].details">
-      An at-a-glance view of your hub's health: how many <strong>servers</strong> are connected,
+      An at-a-glance view of your hub’s health: how many <strong>servers</strong> are connected,
       active <strong>relay sessions</strong>, <strong>pending requests</strong>, and total
       <strong>users</strong>, plus a feed of recent audit activity. If a section fails to load,
       use its <strong>Retry</strong> button to fetch it again.

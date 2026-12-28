@@ -119,7 +119,7 @@ var D = {
 				details: m(S)["hub-dashboard"].details
 			}, {
 				default: h(() => [...c[2] ||= [
-					o(" An at-a-glance view of your hub's health: how many ", -1),
+					o(" An at-a-glance view of your hub’s health: how many ", -1),
 					a("strong", null, "servers", -1),
 					o(" are connected, active ", -1),
 					a("strong", null, "relay sessions", -1),
@@ -214,7 +214,7 @@ var D = {
 			]))), 128))]))])
 		]));
 	}
-}), [["__scopeId", "data-v-1430b1a9"]]);
+}), [["__scopeId", "data-v-9c09535f"]]);
 export { z as default };
 
-//# sourceMappingURL=HubDashboardPage-BiCLIeoT.js.map
+//# sourceMappingURL=HubDashboardPage-BIQztVVY.js.map

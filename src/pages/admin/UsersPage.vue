@@ -228,7 +228,7 @@ async function confirmRejectUser(): Promise<void> {
   if (!target) return;
   try {
     await api.reject(target.id);
-    toasts.success(`${target.username}'s signup rejected.`);
+    toasts.success(`${target.username}’s signup rejected.`);
     rejectingUser.value = null;
     await loadUsers();
   } catch (e) {

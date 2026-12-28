@@ -403,7 +403,7 @@ onBeforeUnmount(clearSyncTimer);
       from TRaSH-Guides for Radarr/Sonarr — <strong>Sync now</strong> runs it once, and
       <strong>Auto-sync</strong> keeps it updated on a schedule. The
       <strong>OIDC</strong> and <strong>LDAP</strong> sections let people sign in with your
-      company's single-sign-on or directory: flip a section's switch to turn that login method on,
+      company’s single sign-on or directory: flip a section’s switch to turn that login method on,
       then use <strong>Configure</strong> to enter the connection details (provider URL, client
       ID/secret for OIDC; host, port, base DN, and bind credentials for LDAP).
       <strong>Test connection</strong> in the LDAP dialog checks your settings before you

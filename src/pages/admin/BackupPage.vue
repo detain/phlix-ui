@@ -270,7 +270,7 @@ onMounted(() => {
       </header>
 
       <PageHint :links="adminPageHelp.backup.links" :details="adminPageHelp.backup.details">
-        Save and restore snapshots of your server's database and settings.
+        Save and restore snapshots of your server’s database and settings.
         <strong>Create backup</strong> makes a new snapshot (with an optional label);
         <strong>Restore</strong> rolls the server back to a chosen one, and
         <strong>Delete</strong> removes it. <strong>Upload to S3</strong> copies a local backup to

@@ -245,7 +245,7 @@ var rt = {
 					a("strong", null, "OIDC", -1),
 					o(" and ", -1),
 					a("strong", null, "LDAP", -1),
-					o(" sections let people sign in with your company's single-sign-on or directory: flip a section's switch to turn that login method on, then use ", -1),
+					o(" sections let people sign in with your company’s single sign-on or directory: flip a section’s switch to turn that login method on, then use ", -1),
 					a("strong", null, "Configure", -1),
 					o(" to enter the connection details (provider URL, client ID/secret for OIDC; host, port, base DN, and bind credentials for LDAP). ", -1),
 					a("strong", null, "Test connection", -1),
@@ -550,7 +550,7 @@ var rt = {
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-ff82e673"]]);
+}), [["__scopeId", "data-v-459a6926"]]);
 export { C as default };
 
-//# sourceMappingURL=IntegrationsPage-BvrJaMh8.js.map
+//# sourceMappingURL=IntegrationsPage-v8DvPYis.js.map

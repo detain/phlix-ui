@@ -100,7 +100,7 @@ var D = {
 					a("strong", null, "Start", -1),
 					o(" / ", -1),
 					a("strong", null, "Stop", -1),
-					o(" button turns the server on or off; the badge shows whether it's running, and once it is you'll see its friendly name, UDN, port, and base URL. ", -1)
+					o(" button turns the server on or off; the badge shows whether it’s running, and once it is you’ll see its friendly name, UDN, port, and base URL. ", -1)
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
@@ -174,7 +174,7 @@ var D = {
 			}, " The DLNA server announces this Phlix instance on the local network as a UPnP MediaServer. Restart the server to apply configuration changes. ", -1)
 		]));
 	}
-}), [["__scopeId", "data-v-8504dae8"]]);
+}), [["__scopeId", "data-v-c3ed34af"]]);
 export { I as default };
 
-//# sourceMappingURL=DlnaServerPage-BqFoL0sC.js.map
+//# sourceMappingURL=DlnaServerPage-fRiayLu-.js.map

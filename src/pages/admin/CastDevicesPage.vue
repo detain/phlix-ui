@@ -386,7 +386,7 @@ onMounted(() => {
 
     <PageHint :links="adminPageHelp.cast.links" :details="adminPageHelp.cast.details">
       See the <strong>Chromecast</strong> and <strong>AirPlay</strong> devices Phlix has found on
-      your network and control what they're playing. Switch between the two with the tabs, click a
+      your network and control what they’re playing. Switch between the two with the tabs, click a
       device to select it, then use <strong>Play</strong>, <strong>Pause</strong>, and
       <strong>Stop</strong> to control it — for Chromecast you can also drag the position slider to
       seek.
