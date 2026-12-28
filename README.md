@@ -1101,6 +1101,17 @@ archive directly. (Finding `phlix-ui-shell-053`.)
   `phlix-windows-client` pin that same tag and re-vendor the built bundle into their native app
   packages (widget bundle / Electron `package/`). A release is not shipped until every consumer
   re-pins. They always track the same MAJOR.
+- **Windows minified-text pin debt (open — discharge before the next tag)** — `phlix-windows-client`'s
+  `tests/unit/electronBridge.test.ts` still asserts MINIFIED TEXT of the vendored bundle instead of
+  named exports: it reads `node_modules/@phlix/ui/dist/phlix-ui.js` and pins the literals
+  `"/player/:id"` and `let t = e.routerBase ?? "/app"`, and separately scans the installed
+  `shortcuts-*.js` dist chunk for `seekBy(-5)`/`seekBy(5)`. This package minted the named seams the
+  route pins are meant to read — `ROUTER_BASE_DEFAULT` and `PLAYER_ROUTE_PATH`, exported at the root
+  of `src/index.ts` — precisely so that text assertion could be retired, but the windows re-point has
+  not landed: several pin waves came and went without it. The re-point duty discharges BEFORE the
+  next tag is cut; the windows re-point itself rides the next consumer pin wave. Until it lands, any
+  change to ui's minifier or build toolchain must be checked against windows first — a byte shift in
+  the minified output reddens the consumer's CI, not this repo's. (Finding `phlix-ui-once-009`.)
 
 ### Known gaps (accepted)
 
