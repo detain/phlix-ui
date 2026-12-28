@@ -2201,7 +2201,7 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-DQjLHjuv.js")
+	component: () => import("./CastDevicesPage-Bh9Sm6TA.js")
 }, s4 = {
 	name: "admin-dlna",
 	path: "dlna",

@@ -15,7 +15,10 @@
  *
  * Device lists load on mount; selecting a device fetches its status; every
  * transport action optimistically updates the panel and then silently
- * reconciles it with the server (phlix-ui-admin-041). Errors surface as toasts;
+ * reconciles it with the server (phlix-ui-admin-041). Every commit of a
+ * fetched status is identity-checked against the current selection
+ * (ui-admin-017), so a slow response for a de-selected device can never
+ * paint over the selected one. Errors surface as toasts;
  * loading uses Skeleton, empty uses EmptyState. The React Roku/DLNA tabs are out
  * of scope for this step (DLNA is RA.9); only the Chromecast + AirPlay
  * transports backed by `AdminCastApi` are ported here.
@@ -177,6 +180,11 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
   try {
     if (tabId === 'chromecast') {
       const state = await api.getCastStatus(deviceId);
+      // ui-admin-017: a fast A→B switch leaves A's fetch in flight; the
+      // response may only commit while it still describes the selected
+      // device (tab switches clear the selection to null, so the same
+      // check discards those too).
+      if (state.device_id !== selectedDeviceId.value) return;
       transportState.value = {
         isPlaying: state.transport_state === 'PLAYING',
         position: state.position_seconds,
@@ -186,6 +194,7 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
       };
     } else {
       const state = await api.getAirPlayStatus(deviceId);
+      if (state.device_id !== selectedDeviceId.value) return;
       transportState.value = {
         isPlaying: state.transport_state === 'PLAYING',
         position: null,
@@ -197,7 +206,9 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t load playback state.', config?.locale));
   } finally {
-    loadingTransport.value = false;
+    // Same identity rule for the spinner: a stale fetch must not clear the
+    // loading flag belonging to the CURRENT selection's in-flight fetch.
+    if (selectedDeviceId.value === deviceId) loadingTransport.value = false;
   }
 }
 
@@ -215,11 +226,16 @@ async function fetchTransportState(tabId: TabId, deviceId: string): Promise<void
  * refetch would blank the panel on every button press). On failure it catches
  * quietly and keeps the optimistic value — error toasts belong to the transport
  * action's own catch arm, so re-toasting here would double-report one action.
+ *
+ * ui-admin-017: like `fetchTransportState`, the commit is identity-checked —
+ * a slow reconcile of an action taken on A must not overwrite the panel once
+ * the user has moved to B (or cleared the selection by switching tabs).
  */
 async function reconcileTransport(tabId: TabId, deviceId: string): Promise<void> {
   try {
     if (tabId === 'chromecast') {
       const state = await api.getCastStatus(deviceId);
+      if (state.device_id !== selectedDeviceId.value) return;
       transportState.value = {
         isPlaying: state.transport_state === 'PLAYING',
         position: state.position_seconds,
@@ -229,6 +245,7 @@ async function reconcileTransport(tabId: TabId, deviceId: string): Promise<void>
       };
     } else {
       const state = await api.getAirPlayStatus(deviceId);
+      if (state.device_id !== selectedDeviceId.value) return;
       transportState.value = {
         isPlaying: state.transport_state === 'PLAYING',
         position: null,
@@ -467,7 +484,14 @@ onMounted(() => {
         </li>
       </ul>
 
-      <section v-if="selectedDeviceId" class="admin-cast__session" aria-labelledby="transport-heading">
+      <!-- :key re-keys the whole session panel on selection change
+           (ui-admin-017), so no DOM from A's render survives into B's. -->
+      <section
+        v-if="selectedDeviceId"
+        :key="selectedDeviceId"
+        class="admin-cast__session"
+        aria-labelledby="transport-heading"
+      >
         <h2 id="transport-heading" class="admin-cast__subtitle">Playback controls</h2>
 
         <div v-if="loadingTransport" class="admin-cast__player" aria-live="polite">

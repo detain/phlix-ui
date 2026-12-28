@@ -785,3 +785,123 @@ describe('CastDevicesPage — optimistic patch reconciliation (phlix-ui-admin-04
     w.unmount();
   });
 });
+
+describe('CastDevicesPage — transport state identity check (ui-admin-017)', () => {
+  // ui-admin-017: a fetched status may only commit while it still describes
+  // the SELECTED device. Without the check, a fast A→B switch (or a tab
+  // switch that clears the selection) lets A's late response paint A's
+  // position/playing state over B's panel.
+  const deviceA = { ...castDevice, device_id: 'cast-1', name: 'Living Room TV' };
+  const deviceB = { ...castDevice, device_id: 'cast-2', name: 'Bedroom TV' };
+
+  function deferred() {
+    let resolve!: (value: Record<string, unknown>) => void;
+    const promise = new Promise<Record<string, unknown>>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  /** GET mock that gates every cast status call; `pending` records them in
+   * call order so each test resolves them explicitly. */
+  function gatedCastStatusClient() {
+    const pending: Array<{ id: string; gate: ReturnType<typeof deferred> }> = [];
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/cast/devices') return { devices: [deviceA, deviceB] };
+      if (endpoint === '/api/v1/airplay/devices') return { devices: [] };
+      const m = /\/api\/v1\/cast\/devices\/([^/]+)\/status$/.exec(endpoint);
+      if (m?.[1]) {
+        const gate = deferred();
+        pending.push({ id: m[1], gate });
+        return gate.promise;
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async () => ({ success: true }));
+    const client = { get, post } as unknown as ApiClient;
+    return { client, pending };
+  }
+
+  function statusFor(id: string, title: string, position: number, state = 'PLAYING') {
+    return {
+      device_id: id,
+      state,
+      media_status: { media_title: title, position_seconds: position, duration_seconds: 120 },
+    };
+  }
+
+  it('renders only B\'s position/playing on a fast A→B switch (A resolves last)', async () => {
+    const { client, pending } = gatedCastStatusClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const cards = w.findAll('.device-card');
+    await cards[0]!.trigger('click'); // select A → A's fetch in flight
+    await cards[1]!.trigger('click'); // fast switch → B's fetch in flight too
+    await flushPromises();
+    expect(pending.map((p) => p.id)).toEqual(['cast-1', 'cast-2']);
+    // B resolves first: B's truth is on screen.
+    pending[1]!.gate.resolve(statusFor('cast-2', 'B Movie', 77));
+    await flushPromises();
+    expect(w.text()).toContain('B Movie');
+    expect(w.text()).toContain('1:17');
+    // A's stale response lands afterwards: identity-checked away, never shown.
+    pending[0]!.gate.resolve(statusFor('cast-1', 'A Movie', 5, 'PAUSED'));
+    await flushPromises();
+    expect(w.text()).toContain('B Movie');
+    expect(w.text()).not.toContain('A Movie');
+    expect(w.text()).not.toContain('0:05');
+    // And the spinner stays owned by B's fetch: B resolved PLAYING, so the
+    // panel shows controls, not a perpetual 'Loading playback state.'.
+    expect(w.text()).not.toContain('Loading playback state.');
+    expect(w.text()).toContain('Playing');
+    w.unmount();
+  });
+
+  it('discards a stale reconcile that resolves after the selection moved to B', async () => {
+    const { client, pending } = gatedCastStatusClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const cards = w.findAll('.device-card');
+    await cards[0]!.trigger('click');
+    await flushPromises();
+    pending[0]!.gate.resolve(statusFor('cast-1', 'A Movie', 10, 'PAUSED'));
+    await flushPromises();
+    expect(w.text()).toContain('A Movie');
+    // Play on A: optimistic patch + silent reconcile (pending[1]) in flight.
+    await findBtn(w, 'Play').trigger('click');
+    await flushPromises();
+    expect(pending[1]!.id).toBe('cast-1');
+    // Switch to B before the reconcile resolves.
+    await cards[1]!.trigger('click');
+    await flushPromises();
+    expect(pending[2]!.id).toBe('cast-2');
+    pending[2]!.gate.resolve(statusFor('cast-2', 'B Movie', 77));
+    await flushPromises();
+    expect(w.text()).toContain('B Movie');
+    // A's reconcile resolves with A's truth: must not overwrite B's panel.
+    pending[1]!.gate.resolve(statusFor('cast-1', 'A Stale Reconcile', 99, 'PAUSED'));
+    await flushPromises();
+    expect(w.text()).toContain('B Movie');
+    expect(w.text()).not.toContain('A Stale Reconcile');
+    expect(w.text()).not.toContain('1:39');
+    w.unmount();
+  });
+
+  it('drops an in-flight status fetch when a tab switch clears the selection', async () => {
+    const { client, pending } = gatedCastStatusClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await w.find('.device-card').trigger('click');
+    await flushPromises();
+    expect(pending[0]!.id).toBe('cast-1');
+    // Switch tabs while A's fetch is in flight: selection clears to null.
+    await w.findAll('[role="tab"]')[1]!.trigger('click');
+    await flushPromises();
+    pending[0]!.gate.resolve(statusFor('cast-1', 'A Movie', 5));
+    await flushPromises();
+    // The session panel must not resurrect for a de-selected device.
+    expect(w.text()).not.toContain('Playback controls');
+    expect(w.text()).not.toContain('A Movie');
+    w.unmount();
+  });
+});
