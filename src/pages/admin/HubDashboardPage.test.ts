@@ -185,6 +185,38 @@ describe('HubDashboardPage', () => {
   });
 });
 
+describe('HubDashboardPage — shared ticking clock (S-admin-037)', () => {
+  it('advances the age labels on the shared tick without refetching; unmount clears the timer', async () => {
+    const now = new Date('2026-06-02T12:00:00Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const { client, get } = makeClient({
+      activity: [
+        {
+          id: 's',
+          action: 'x',
+          actor: 'a',
+          target: '',
+          created_at: new Date(now.getTime() - 5_000).toISOString(), // 5s ago
+        },
+      ],
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('5s ago');
+
+    // One minute on the SHARED clock — no page-level poll, no second fetch.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.text()).toContain('1m ago');
+    expect(w.text()).not.toContain('5s ago');
+    expect(get).toHaveBeenCalledTimes(2); // summary + activity, once each
+
+    w.unmount();
+    expect(vi.getTimerCount()).toBe(0); // the seam's interval is gone
+    vi.useRealTimers();
+  });
+});
+
 describe('HubDashboardPage — Refresh affordance (HUB-50)', () => {
   it('Refresh re-fetches summary and activity', async () => {
     const { client, get } = makeClient();

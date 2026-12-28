@@ -679,6 +679,9 @@ export type { BuiltInThemeId, ServerTheme, ActiveThemeStyle, ParsedThemeColor } 
 export { useThemesStore } from './stores/useThemesStore';
 export { fetchThemes } from './api/themes';
 export { useOnline } from './composables/useOnline';
+// The shared ticking clock behind relative "X ago" labels (S-admin-037): one
+// module-level interval, refcounted by consumers, cleared on last unmount.
+export { useNow, NOW_TICK_MS } from './composables/useNow';
 export { usePrefetch } from './composables/usePrefetch';
 export { usePreconnect } from './composables/usePreconnect';
 export type { UsePreconnectOptions } from './composables/usePreconnect';

@@ -58,6 +58,7 @@
  */
 import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
+import { useNow } from '../../composables/useNow';
 import { ApiError, errMessage } from '../../api/errors';
 import { AdminUpdatesApi, type CoreUpdateStatus } from '../../api/admin/updates';
 import Icon from '../Icon.vue';
@@ -77,6 +78,9 @@ const apiBase = computed(() =>
 const api = new AdminUpdatesApi(
   new ApiClient({ baseUrl: apiBase.value }),
 );
+
+/** Shared ticking clock (S-admin-037): "Last successful check" re-renders off this. */
+const now = useNow();
 
 // ── State ───────────────────────────────────────────────────────────────────
 
@@ -129,11 +133,12 @@ const lastCheckedLabel = computed(() => {
 
 /**
  * Format a UNIX timestamp in SECONDS (PHP `time()`, which is what both DTOs
- * emit) as a coarse relative age. The `* 1000` is load-bearing: without it every
- * timestamp reads as ~1970 and the label is decades wrong.
+ * emit) as a coarse relative age, read against the shared tick. The `* 1000`
+ * conversion is load-bearing: without it every timestamp reads as ~1970 and
+ * the label is decades wrong.
  */
 function formatRelativeTime(unixSeconds: number): string {
-  const seconds = Math.floor(Date.now() / 1000 - unixSeconds);
+  const seconds = Math.floor(now.value / 1000 - unixSeconds);
   if (seconds < 60) return `${Math.max(seconds, 0)}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;

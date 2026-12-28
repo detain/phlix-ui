@@ -1,0 +1,2 @@
+let e=require("vue");var t=1e3,n=null,r=null,i=0;function a(){n!==null&&(n.value=Date.now())}function o(){return n===null&&(n=(0,e.ref)(Date.now())),n.value=Date.now(),(0,e.getCurrentScope)()!==void 0&&typeof window<`u`&&(i+=1,r===null&&(r=setInterval(a,t)),(0,e.onScopeDispose)(()=>{--i===0&&r!==null&&(clearInterval(r),r=null)})),n}Object.defineProperty(exports,"n",{enumerable:!0,get:function(){return o}}),Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return t}});
+//# sourceMappingURL=useNow-C5AIOxbq.cjs.map

@@ -110,6 +110,35 @@ describe('Admin BackupPage — list', () => {
     w.unmount();
   });
 
+  it('ages the created/next-run labels on the shared tick; unmount clears the timer (S-admin-037)', async () => {
+    const now = new Date('2026-06-02T12:00:00Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const backup = {
+      ...sampleBackup,
+      created_at: new Date(now.getTime() - 30 * 60_000).toISOString(), // 30m ago
+    };
+    const schedule = {
+      ...sampleSchedule,
+      next_scheduled_backup: Math.floor(now.getTime() / 1000) + 86_400, // exactly 24h out
+    };
+    const { client, get } = makeClient({ backups: [backup], schedule });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('30m ago');
+    expect(w.text()).toContain('Tomorrow');
+
+    // One minute on the SHARED clock moves both labels; nothing refetches.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.text()).toContain('31m ago');
+    expect(w.text()).toContain('Today'); // 24h − 1m rolls under a day
+    expect(get).toHaveBeenCalledTimes(2); // list + schedule, once each
+
+    w.unmount();
+    expect(vi.getTimerCount()).toBe(0); // the seam's interval is gone
+    vi.useRealTimers();
+  });
+
   it('formats sub-MB sizes (1024 → 1 KB)', async () => {
     const { client } = makeClient({ backups: [smallBackup] });
     const w = mountPage(client);

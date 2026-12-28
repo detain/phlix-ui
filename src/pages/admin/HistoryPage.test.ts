@@ -238,4 +238,27 @@ describe('Admin HistoryPage — relative time formatting', () => {
     w.unmount();
     vi.useRealTimers();
   });
+
+  it('advances the "Watched X ago" lines on the shared tick; unmount clears the timer (S-admin-037)', async () => {
+    const now = new Date('2026-06-02T12:00:00Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    const iso = (msAgo: number) => new Date(now.getTime() - msAgo).toISOString();
+    const { client, get } = makeClient({
+      data: [{ ...sampleRow, last_watched_at: iso(10 * 1000) }], // just now
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('Watched just now');
+
+    // One minute on the SHARED clock — no page-level poll, no refetch.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.text()).toContain('Watched 1 minute ago');
+    expect(w.text()).not.toContain('Watched just now');
+    expect(get).toHaveBeenCalledTimes(1);
+
+    w.unmount();
+    expect(vi.getTimerCount()).toBe(0); // the seam's interval is gone
+    vi.useRealTimers();
+  });
 });

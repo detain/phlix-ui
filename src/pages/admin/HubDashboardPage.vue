@@ -10,7 +10,8 @@
  * hub-scoped operational metrics: the server fleet (total + online/offline),
  * active relay sessions, pending requests, and the user count, plus a recent
  * audit-event feed. Built on the `@phlix/ui` primitives. Errors surface as toasts
- * and a recoverable in-body EmptyState; there is no auto-refresh timer.
+ * and a recoverable in-body EmptyState; there is no auto-refresh timer — the
+ * activity ages advance on the shared `useNow` tick, not a page-level poll.
  */
 import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
@@ -20,6 +21,7 @@ import {
   type HubAuditEvent,
 } from '../../api/admin/hubDashboard';
 import { useToastStore } from '../../stores/useToastStore';
+import { useNow } from '../../composables/useNow';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
@@ -45,6 +47,9 @@ const api = new AdminHubDashboardApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
 const toasts = useToastStore();
+
+/** Shared ticking clock (S-admin-037): the age labels re-render off this. */
+const now = useNow();
 
 // ---------------------------------------------------------------------------
 // State
@@ -80,11 +85,11 @@ const offlineCount = computed(() => summary.value?.servers.offline ?? 0);
 // Formatting
 // ---------------------------------------------------------------------------
 
-/** Return a relative time string like "2m ago". */
+/** Return a relative time string like "2m ago", read against the shared tick. */
 function relativeTime(isoDate: string): string {
   const t = new Date(isoDate).getTime();
   if (!Number.isFinite(t)) return '';
-  const s = Math.floor((Date.now() - t) / 1000);
+  const s = Math.floor((now.value - t) / 1000);
   if (s < 60) return `${s}s ago`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ago`;

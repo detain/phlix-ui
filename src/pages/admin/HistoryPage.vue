@@ -19,6 +19,7 @@ import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
 import { AdminHistoryApi, type AdminWatchHistoryItem } from '../../api/admin/history';
 import { useToastStore } from '../../stores/useToastStore';
+import { useNow } from '../../composables/useNow';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
@@ -45,6 +46,9 @@ const api = new AdminHistoryApi(
 );
 const toasts = useToastStore();
 
+/** Shared ticking clock (S-admin-037): the "Watched X ago" lines re-render off this. */
+const now = useNow();
+
 const items = ref<AdminWatchHistoryItem[]>([]);
 const loading = ref(true);
 /** One voice per event (pages-029): the card title doubles as the generic
@@ -65,11 +69,10 @@ async function loadHistory(): Promise<void> {
   }
 }
 
-/** Format a relative "X ago" string from an ISO timestamp. */
+/** Format a relative "X ago" string from an ISO timestamp, read against the shared tick. */
 function formatTimeAgo(isoString: string): string {
   const date = new Date(isoString);
-  const now = new Date();
-  const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+  const diffSec = Math.floor((now.value - date.getTime()) / 1000);
   if (diffSec < 60) return 'just now';
   const diffMin = Math.floor(diffSec / 60);
   if (diffMin < 60) return `${pluralCount(diffMin, 'minute', 'minutes')} ago`;

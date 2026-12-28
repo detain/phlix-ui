@@ -20,6 +20,7 @@ import {
   type ScheduleData,
 } from '../../api/admin/backup';
 import { useToastStore } from '../../stores/useToastStore';
+import { useNow } from '../../composables/useNow';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
@@ -45,7 +46,10 @@ const api = new AdminBackupApi(
 );
 const toasts = useToastStore();
 
-// ── Formatting helpers (ported 1:1) ──────────────────────────────────────────
+/** Shared ticking clock (S-admin-037): the age/next-run labels re-render off this. */
+const now = useNow();
+
+// ── Formatting helpers ───────────────────────────────────────────────────────
 /** Human-readable file size from bytes. */
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -55,11 +59,10 @@ function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
-/** Relative time label from an ISO string. */
+/** Relative time label from an ISO string, read against the shared tick. */
 function relativeTime(isoString: string): string {
   const date = new Date(isoString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
+  const diffMs = now.value - date.getTime();
   const diffSec = Math.floor(diffMs / 1000);
   if (diffSec < 60) return 'just now';
   const diffMin = Math.floor(diffSec / 60);
@@ -70,11 +73,10 @@ function relativeTime(isoString: string): string {
   return `${diffDay}d ago`;
 }
 
-/** Next-backup relative label from a unix timestamp. */
+/** Next-backup relative label from a unix timestamp, read against the shared tick. */
 function nextBackupRelative(timestamp: number | null): string {
   if (timestamp === null) return 'Not scheduled';
-  const now = Math.floor(Date.now() / 1000);
-  const diffSec = timestamp - now;
+  const diffSec = timestamp - Math.floor(now.value / 1000);
   if (diffSec < 0) return 'Overdue';
   const diffDay = Math.floor(diffSec / 86400);
   if (diffDay === 0) return 'Today';

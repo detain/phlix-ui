@@ -336,6 +336,26 @@ describe('UpdateAvailableBanner — a broken check is NOT the same as "up to dat
     // past ("20…d ago"); reading it as seconds gives exactly this.
     expect(w.find('.update-banner__versions').text()).toContain('5m ago');
   });
+
+  it('ages the last-check label on the shared tick; unmount clears the timer (S-admin-037)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    const nowSeconds = Math.floor(Date.parse('2026-01-01T12:00:00Z') / 1000);
+    const spy = vi.spyOn(AdminUpdatesApi.prototype, 'getStatus');
+    const w = await mountWithStatus(
+      serverStatus({ updateAvailable: false, lastError: 'boom', lastCheckedAt: nowSeconds - 300 }),
+    );
+    expect(w.find('.update-banner__versions').text()).toContain('5m ago');
+
+    // One minute on the SHARED clock advances the label with no refetch.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.find('.update-banner__versions').text()).toContain('6m ago');
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    w.unmount();
+    expect(vi.getTimerCount()).toBe(0); // the seam's interval is gone
+    vi.useRealTimers();
+  });
 });
 
 describe('UpdateAvailableBanner — request wiring', () => {

@@ -329,6 +329,7 @@ export type { BuiltInThemeId, ServerTheme, ActiveThemeStyle, ParsedThemeColor } 
 export { useThemesStore } from './stores/useThemesStore';
 export { fetchThemes } from './api/themes';
 export { useOnline } from './composables/useOnline';
+export { useNow, NOW_TICK_MS } from './composables/useNow';
 export { usePrefetch } from './composables/usePrefetch';
 export { usePreconnect } from './composables/usePreconnect';
 export type { UsePreconnectOptions } from './composables/usePreconnect';
