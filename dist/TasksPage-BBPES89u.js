@@ -290,7 +290,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						o(" Run the server’s maintenance work by hand. ", -1),
 						a("strong", null, "Sync", -1),
 						o(" tasks finish before the button stops spinning and report their numbers here; ", -1),
-						a("strong", null, "queued", -1),
+						a("strong", null, "Queued", -1),
 						o(" tasks are handed to the maintenance worker and appear in ", -1),
 						a("strong", null, "Recent jobs", -1),
 						o(" below. Firing a queued task that is already running does not start a second one. ", -1)
@@ -306,11 +306,11 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						a("div", st, [
 							a("h3", ct, m(P("dedupe-paths").label), 1),
 							s(y, { tone: "info" }, {
-								default: _(() => [...c[12] ||= [o("queued", -1)]]),
+								default: _(() => [...c[12] ||= [o("Queued", -1)]]),
 								_: 1
 							}),
 							s(y, { tone: "warning" }, {
-								default: _(() => [...c[13] ||= [o("destructive", -1)]]),
+								default: _(() => [...c[13] ||= [o("Destructive", -1)]]),
 								_: 1
 							})
 						]),
@@ -369,7 +369,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					}, "Stats & health", -1),
 					a("div", sn, [
 						a("div", cn, [a("h3", ln, m(P("storage-snapshot").label), 1), s(y, { tone: "info" }, {
-							default: _(() => [...c[21] ||= [o("queued", -1)]]),
+							default: _(() => [...c[21] ||= [o("Queued", -1)]]),
 							_: 1
 						})]),
 						a("p", un, m(P("storage-snapshot").description), 1),
@@ -392,11 +392,11 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						a("div", tr, [
 							a("h3", nr, m(P("cleanup-orphaned-stats").label), 1),
 							s(y, { tone: "neutral" }, {
-								default: _(() => [...c[23] ||= [o("sync", -1)]]),
+								default: _(() => [...c[23] ||= [o("Sync", -1)]]),
 								_: 1
 							}),
 							s(y, { tone: "warning" }, {
-								default: _(() => [...c[24] ||= [o("destructive", -1)]]),
+								default: _(() => [...c[24] ||= [o("Destructive", -1)]]),
 								_: 1
 							})
 						]),
@@ -461,7 +461,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					class: "admin-tasks__subtitle"
 				}, "Backups", -1), a("div", ri, [
 					a("div", ii, [c[31] ||= a("h3", { class: "admin-tasks__card-title" }, "Create a backup now", -1), s(y, { tone: "neutral" }, {
-						default: _(() => [...c[30] ||= [o("sync", -1)]]),
+						default: _(() => [...c[30] ||= [o("Sync", -1)]]),
 						_: 1
 					})]),
 					c[34] ||= a("p", { class: "admin-tasks__desc" }, " Snapshot the database and settings immediately, outside the automatic schedule. ", -1),
@@ -493,7 +493,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					}, "Reapers", -1),
 					a("div", si, [
 						a("div", ci, [a("h3", li, m(P("reap-scan-jobs").label), 1), s(y, { tone: "neutral" }, {
-							default: _(() => [...c[36] ||= [o("sync", -1)]]),
+							default: _(() => [...c[36] ||= [o("Sync", -1)]]),
 							_: 1
 						})]),
 						a("p", ui, m(P("reap-scan-jobs").description), 1),
@@ -514,7 +514,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					]),
 					a("div", ea, [
 						a("div", ta, [a("h3", na, m(P("reap-transcode-jobs").label), 1), s(y, { tone: "neutral" }, {
-							default: _(() => [...c[38] ||= [o("sync", -1)]]),
+							default: _(() => [...c[38] ||= [o("Sync", -1)]]),
 							_: 1
 						})]),
 						a("p", ra, m(P("reap-transcode-jobs").description), 1),
@@ -638,7 +638,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-d786458d"]]);
+}), [["__scopeId", "data-v-514a313f"]]);
 export { w as default };
 
-//# sourceMappingURL=TasksPage-SfTlcM_r.js.map
+//# sourceMappingURL=TasksPage-BBPES89u.js.map

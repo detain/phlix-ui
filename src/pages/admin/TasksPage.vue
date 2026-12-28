@@ -533,7 +533,7 @@ onBeforeUnmount(() => {
 
     <PageHint :links="adminPageHelp.tasks.links" :details="adminPageHelp.tasks.details">
       Run the server’s maintenance work by hand. <strong>Sync</strong> tasks finish before the
-      button stops spinning and report their numbers here; <strong>queued</strong> tasks are handed
+      button stops spinning and report their numbers here; <strong>Queued</strong> tasks are handed
       to the maintenance worker and appear in <strong>Recent jobs</strong> below. Firing a queued
       task that is already running does not start a second one.
     </PageHint>
@@ -545,8 +545,8 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">{{ meta('dedupe-paths').label }}</h3>
-          <Badge tone="info">queued</Badge>
-          <Badge tone="warning">destructive</Badge>
+          <Badge tone="info">Queued</Badge>
+          <Badge tone="warning">Destructive</Badge>
         </div>
         <p class="admin-tasks__desc">{{ meta('dedupe-paths').description }}</p>
 
@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">{{ meta('storage-snapshot').label }}</h3>
-          <Badge tone="info">queued</Badge>
+          <Badge tone="info">Queued</Badge>
         </div>
         <p class="admin-tasks__desc">{{ meta('storage-snapshot').description }}</p>
         <div class="admin-tasks__actions">
@@ -636,8 +636,8 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">{{ meta('cleanup-orphaned-stats').label }}</h3>
-          <Badge tone="neutral">sync</Badge>
-          <Badge tone="warning">destructive</Badge>
+          <Badge tone="neutral">Sync</Badge>
+          <Badge tone="warning">Destructive</Badge>
         </div>
         <p class="admin-tasks__desc">{{ meta('cleanup-orphaned-stats').description }}</p>
         <div class="admin-tasks__actions">
@@ -716,7 +716,7 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">Create a backup now</h3>
-          <Badge tone="neutral">sync</Badge>
+          <Badge tone="neutral">Sync</Badge>
         </div>
         <p class="admin-tasks__desc">
           Snapshot the database and settings immediately, outside the automatic schedule.
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">{{ meta('reap-scan-jobs').label }}</h3>
-          <Badge tone="neutral">sync</Badge>
+          <Badge tone="neutral">Sync</Badge>
         </div>
         <p class="admin-tasks__desc">{{ meta('reap-scan-jobs').description }}</p>
         <div class="admin-tasks__actions">
@@ -768,7 +768,7 @@ onBeforeUnmount(() => {
       <div class="admin-tasks__card">
         <div class="admin-tasks__card-head">
           <h3 class="admin-tasks__card-title">{{ meta('reap-transcode-jobs').label }}</h3>
-          <Badge tone="neutral">sync</Badge>
+          <Badge tone="neutral">Sync</Badge>
         </div>
         <p class="admin-tasks__desc">{{ meta('reap-transcode-jobs').description }}</p>
         <div class="admin-tasks__actions">

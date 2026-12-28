@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => {
 
         <dt>Rescan</dt>
         <dd>
-          Re-scans from disk and prunes only the items whose files are truly gone.
+          Rescans from disk and prunes only the items whose files are truly gone.
           <strong>Non-destructive</strong> — surviving items keep their watch progress, list entries
           and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library
           that has drifted out of sync.

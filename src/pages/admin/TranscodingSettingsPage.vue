@@ -237,8 +237,8 @@ onMounted(loadData);
               />
               <span class="transcoding-settings__accel-name">
                 {{ accel.name }}
-                <Badge v-if="!accel.isHardware" tone="neutral">software</Badge>
-                <Badge v-else tone="accent">hardware</Badge>
+                <Badge v-if="!accel.isHardware" tone="neutral">Software</Badge>
+                <Badge v-else tone="accent">Hardware</Badge>
               </span>
               <span class="transcoding-settings__accel-encoders">
                 {{ accel.encoders.join(', ') }}

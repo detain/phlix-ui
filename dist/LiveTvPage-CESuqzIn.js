@@ -1035,15 +1035,15 @@ var st = {
 					_: 1
 				})]),
 				default: m(() => [a("p", null, [
-					c[69] ||= o("Delete series rule ", -1),
-					a("strong", null, f(X.value?.title_pattern), 1),
+					c[69] ||= o("Delete the series rule with title pattern ", -1),
+					a("strong", null, "“" + f(X.value?.title_pattern) + "”", 1),
 					c[70] ||= o("?", -1)
 				])]),
 				_: 1
 			}, 8, ["model-value"])
 		]));
 	}
-}), [["__scopeId", "data-v-0cd1f523"]]);
+}), [["__scopeId", "data-v-4dfafe36"]]);
 export { tc as default };
 
-//# sourceMappingURL=LiveTvPage-YVVL7l7C.js.map
+//# sourceMappingURL=LiveTvPage-CESuqzIn.js.map

@@ -146,7 +146,7 @@ async function initiatePairing(): Promise<void> {
     if (result.success) {
       pairingClaimCode.value = result.claimCode ?? null;
       pairingClaimId.value = result.claimId ?? null;
-      toasts.success('Pairing initiated. Complete the claim on the hub, then poll.');
+      toasts.success('Pairing initiated. Complete the claim on the hub, then check pairing status.');
     } else {
       // phlix-ui-admin-022: the hub legally answers HTTP 200 with
       // { success:false, message } — mirror the pollPairing false arm below so
@@ -179,7 +179,7 @@ async function pollPairing(): Promise<void> {
       toasts.error(result.message);
     }
   } catch (e) {
-    toasts.error(wireErrorLine(e, 'Couldn’t poll pairing status.', config?.locale));
+    toasts.error(wireErrorLine(e, 'Couldn’t check pairing status.', config?.locale));
   } finally {
     pairingPolling.value = false;
   }
@@ -1181,7 +1181,7 @@ onMounted(() => {
           :loading="pairingPolling"
           @click="pollPairing"
         >
-          Poll for completion
+          Refresh status
         </Button>
         <Button
           v-else

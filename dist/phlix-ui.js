@@ -2213,13 +2213,13 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-B3pxtRh8.js")
+	component: () => import("./RemoteAccessPage-lhks0w9W.js")
 }, l4 = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-YVVL7l7C.js")
+	component: () => import("./LiveTvPage-CESuqzIn.js")
 }, u4 = {
 	name: "admin-collections",
 	path: "collections",
@@ -2243,7 +2243,7 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-CfB537zs.js")
+	component: () => import("./LibrariesPage-Bz2AcdnQ.js")
 }, m4 = {
 	name: "admin-duplicates",
 	path: "duplicates",
@@ -2261,13 +2261,13 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-SfTlcM_r.js")
+	component: () => import("./TasksPage-BBPES89u.js")
 }, _4 = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "nav.transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-rOeUyiHr.js")
+	component: () => import("./TranscodingSettingsPage-RvFI8rez.js")
 }, e3 = {
 	name: "admin-settings",
 	path: "settings",

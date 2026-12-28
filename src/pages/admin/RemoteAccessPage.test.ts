@@ -288,7 +288,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     });
     expect(modalPanel().textContent).toContain('CODE123');
     // Poll → complete.
-    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Refresh status')!.trigger('click');
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/remote/hub/poll', {
       claimId: 'id-456',
@@ -320,7 +320,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     await flushPromises();
     await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Refresh status')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'Claim is still pending.')).toBe(true);
@@ -358,7 +358,7 @@ describe('Admin RemoteAccessPage — pairing modal', () => {
     await flushPromises();
     await findBtnIn(w, modalPanel(), 'Initiate pairing')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Poll for completion')!.trigger('click');
+    await findBtnIn(w, modalPanel(), 'Refresh status')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'poll boom')).toBe(true);

@@ -1119,7 +1119,7 @@ onMounted(() => {
       size="sm"
       @update:model-value="deletingRule = null"
     >
-      <p>Delete series rule <strong>{{ deletingRule?.title_pattern }}</strong>?</p>
+      <p>Delete the series rule with title pattern <strong>“{{ deletingRule?.title_pattern }}”</strong>?</p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingRule = null">Cancel</Button>
         <Button variant="danger" size="sm" @click="confirmDeleteRule">Delete</Button>

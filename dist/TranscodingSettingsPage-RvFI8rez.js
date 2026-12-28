@@ -178,13 +178,13 @@ var nt = class {
 							key: 1,
 							tone: "accent"
 						}, {
-							default: p(() => [...s[4] ||= [a("hardware", -1)]]),
+							default: p(() => [...s[4] ||= [a("Hardware", -1)]]),
 							_: 1
 						})) : (l(), n(g, {
 							key: 0,
 							tone: "neutral"
 						}, {
-							default: p(() => [...s[3] ||= [a("software", -1)]]),
+							default: p(() => [...s[3] ||= [a("Software", -1)]]),
 							_: 1
 						}))]),
 						i("span", j, d(e.encoders.join(", ")), 1)
@@ -223,7 +223,7 @@ var nt = class {
 			], 32)], 64))
 		]));
 	}
-}), [["__scopeId", "data-v-af21c950"]]);
+}), [["__scopeId", "data-v-afde52ec"]]);
 export { L as default };
 
-//# sourceMappingURL=TranscodingSettingsPage-rOeUyiHr.js.map
+//# sourceMappingURL=TranscodingSettingsPage-RvFI8rez.js.map

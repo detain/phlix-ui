@@ -160,20 +160,21 @@ describe('TranscodingSettingsPage — load', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('renders one row per accelerator, labelled hardware or software by isHardware', async () => {
+  it('renders one row per accelerator, labelled Hardware or Software by isHardware', async () => {
     const { client } = await Promise.resolve(makeClient());
     const w = await mountPage(client);
 
     const rows = w.findAll('.transcoding-settings__accel');
     expect(rows).toHaveLength(2);
 
-    // Exact text with toBe, never toContain: "hardware" and "software" are the two
+    // Exact text with toBe, never toContain: "Hardware" and "Software" are the two
     // possible tones and a substring match would let a swapped ternary pass.
+    // (S-admin-039: chips are sentence-cased operator copy, not wire values.)
     const badgeOf = (i: number) => rows[i].findAll('.phlix-badge').at(-1)!.text();
-    expect(rows[0].find('.transcoding-settings__accel-name').text()).toBe('cuda hardware');
-    expect(badgeOf(0)).toBe('hardware');
-    expect(rows[1].find('.transcoding-settings__accel-name').text()).toBe('software software');
-    expect(badgeOf(1)).toBe('software');
+    expect(rows[0].find('.transcoding-settings__accel-name').text()).toBe('cuda Hardware');
+    expect(badgeOf(0)).toBe('Hardware');
+    expect(rows[1].find('.transcoding-settings__accel-name').text()).toBe('software Software');
+    expect(badgeOf(1)).toBe('Software');
   });
 
   it('joins the encoder list with a comma-space', async () => {

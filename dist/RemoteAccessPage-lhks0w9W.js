@@ -167,7 +167,7 @@ var ct = {
 					j.value = !0;
 					try {
 						let e = await b.hubPair(O.value, ll.value);
-						if (e.success) k.value = e.claimCode ?? null, A.value = e.claimId ?? null, x.success("Pairing initiated. Complete the claim on the hub, then poll.");
+						if (e.success) k.value = e.claimCode ?? null, A.value = e.claimId ?? null, x.success("Pairing initiated. Complete the claim on the hub, then check pairing status.");
 						else {
 							let t = e.message;
 							x.error(typeof t == "string" && t !== "" ? t : "Couldn’t initiate pairing.");
@@ -187,7 +187,7 @@ var ct = {
 					let e = await b.hubPoll(A.value, O.value);
 					e.success && e.token ? (await b.hubComplete(e.token, "", e.serverId ?? "", O.value), x.success("Hub paired successfully."), eu(), await N()) : !e.success && e.message && x.error(e.message);
 				} catch (e) {
-					x.error(p(e, "Couldn’t poll pairing status.", y?.locale));
+					x.error(p(e, "Couldn’t check pairing status.", y?.locale));
 				} finally {
 					M.value = !1;
 				}
@@ -792,7 +792,7 @@ var ct = {
 						class: ne(["admin-remote__latency-bar", [`admin-remote__latency-bar--${e.ms < 100 ? "good" : e.ms < 500 ? "warn" : "bad"}`, { "admin-remote__latency-bar--stale": e.stale }]]),
 						style: re({ height: `${Math.min(100, e.ms / 600 * 100)}%` })
 					}, null, 6), a("span", ls, d(e.ms), 1)], 8, cs))), 128))], 8, ss),
-					c[69] ||= ee("<div class=\"admin-remote__latency-legend\" data-v-acb92a01><span class=\"admin-remote__latency-legend-item\" data-v-acb92a01><span class=\"admin-remote__latency-dot admin-remote__latency-dot--good\" data-v-acb92a01></span> &lt;100ms</span><span class=\"admin-remote__latency-legend-item\" data-v-acb92a01><span class=\"admin-remote__latency-dot admin-remote__latency-dot--warn\" data-v-acb92a01></span> 100-500ms</span><span class=\"admin-remote__latency-legend-item\" data-v-acb92a01><span class=\"admin-remote__latency-dot admin-remote__latency-dot--bad\" data-v-acb92a01></span> &gt;500ms</span></div>", 1)
+					c[69] ||= ee("<div class=\"admin-remote__latency-legend\" data-v-9e8d9067><span class=\"admin-remote__latency-legend-item\" data-v-9e8d9067><span class=\"admin-remote__latency-dot admin-remote__latency-dot--good\" data-v-9e8d9067></span> &lt;100ms</span><span class=\"admin-remote__latency-legend-item\" data-v-9e8d9067><span class=\"admin-remote__latency-dot admin-remote__latency-dot--warn\" data-v-9e8d9067></span> 100-500ms</span><span class=\"admin-remote__latency-legend-item\" data-v-9e8d9067><span class=\"admin-remote__latency-dot admin-remote__latency-dot--bad\" data-v-9e8d9067></span> &gt;500ms</span></div>", 1)
 				])) : r("", !0),
 				a("div", us, [s(h, {
 					variant: "outline",
@@ -824,7 +824,7 @@ var ct = {
 					loading: M.value,
 					onClick: nu
 				}, {
-					default: f(() => [...c[75] ||= [o(" Poll for completion ", -1)]]),
+					default: f(() => [...c[75] ||= [o(" Refresh status ", -1)]]),
 					_: 1
 				}, 8, ["loading"])) : (l(), n(h, {
 					key: 1,
@@ -859,7 +859,7 @@ var ct = {
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-acb92a01"]]);
+}), [["__scopeId", "data-v-9e8d9067"]]);
 export { rl as default };
 
-//# sourceMappingURL=RemoteAccessPage-B3pxtRh8.js.map
+//# sourceMappingURL=RemoteAccessPage-lhks0w9W.js.map
