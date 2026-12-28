@@ -50,6 +50,16 @@ function isZeroSize(r: DOMRect): boolean {
   return r.width <= 0 && r.height <= 0;
 }
 
+/**
+ * ui-shell-029: does the rect share any area with the viewport? Partial
+ * visibility (clipped under a header or the fold) counts — only a fully
+ * off-screen rect fails.
+ */
+function intersectsViewport(r: Rect): boolean {
+  if (typeof window === 'undefined') return false;
+  return r.left < window.innerWidth && r.right > 0 && r.top < window.innerHeight && r.bottom > 0;
+}
+
 /** Order: explicit `data-focus-order` (asc) wins, then current registry/DOM order. */
 function orderedRegistry(): HTMLElement[] {
   const els = Array.from(focusableRegistry);
@@ -132,10 +142,20 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
   /**
    * Origin rect. In trap scope (`scope` non-null) the focused control INSIDE
    * the trap is the origin even when it is plain (unregistered) dialog chrome —
-   * the geometry then walks within the layer. With `scope` null the whole
-   * pre-existing page-map resolution runs untouched.
+   * the geometry then walks within the layer. A registered active element
+   * keeps its pre-existing path untouched.
+   *
+   * phlix-ui-shell-029 (ui-shell-029): when focus sits on something the
+   * registry never saw (an unregistered text input, a focused image), the OLD
+   * code fell back to `candidates[0]` — visually the page corner, not where
+   * the user is looking, so the first arrow jumped unexpectedly. The cure
+   * measures the REAL activeElement: a visible, viewport-intersecting active
+   * is the origin whatever its registration. When the position is
+   * unresolvable instead (body / documentElement / zero-size / fully
+   * off-viewport), the press is an honest MISS (`null` → onEdge), never an
+   * arbitrary corner jump.
    */
-  function originRect(byId: Map<string, HTMLElement>, candidates: Candidate[], scope: HTMLElement | null = null): Rect | null {
+  function originRect(scope: HTMLElement | null = null): Rect | null {
     const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     if (scope && active && scope.contains(active)) {
       const r = active.getBoundingClientRect();
@@ -145,9 +165,10 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
       const r = active.getBoundingClientRect();
       if (!isZeroSize(r)) return toRect(r);
     }
-    // Fall back to the first live candidate.
-    const first = candidates[0];
-    if (first && byId.has(first.id)) return first.rect;
+    if (active && active !== document.body && active !== document.documentElement) {
+      const r = active.getBoundingClientRect();
+      if (!isZeroSize(r) && intersectsViewport(toRect(r))) return toRect(r);
+    }
     return null;
   }
 
@@ -162,7 +183,7 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
       opts.onEdge?.(dir);
       return false;
     }
-    const origin = originRect(byId, candidates, scope);
+    const origin = originRect(scope);
     if (!origin) {
       opts.onEdge?.(dir);
       return false;

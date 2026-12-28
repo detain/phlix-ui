@@ -459,3 +459,120 @@ describe('S-ui-design-07 — teleported panel containment in the spatial map (ph
     ew.unmount();
   });
 });
+
+/* ---------------------------------------------------------------------------
+ * phlix-ui__shell::S-shell-027 (finding ui-shell-029) — SPATIAL ORIGIN
+ * MEASURES THE REAL ACTIVEELEMENT.
+ *
+ * At the anchor, `originRect` resolved an active element the registry never
+ * saw by falling back to `candidates[0]` — visually the page corner, so the
+ * first arrow from a mid-screen, unregistered control jumped to geometry
+ * computed from the corner instead of from where the user is looking. The
+ * cure: measure the activeElement itself when it is visible and intersects
+ * the viewport; when its position is unresolvable (body focus, zero-size,
+ * fully off-viewport) the press is an honest MISS (onEdge, default left
+ * alone) — never an arbitrary corner jump.
+ *
+ * jsdom-honesty: rects are stubbed (jsdom lays nothing out), and the keydown
+ * rides the house `fireKey` document path — the engine's typing guard reads
+ * the EVENT target while the origin resolution reads `document.activeElement`,
+ * so these pins exercise exactly the origin contract the finding names.
+ * ------------------------------------------------------------------------- */
+
+describe('S-shell-027 — origin measures the real activeElement (ui-shell-029)', () => {
+  // Cross-test hygiene as in the blocks above: red pins throw before their own
+  // cleanup; DEAD registry nodes keep stubbed rects and turn convictions into
+  // order-dependent false greens.
+  beforeEach(() => focusableRegistry.clear());
+  afterEach(() => {
+    document.body.innerHTML = '';
+    focusableRegistry.clear();
+  });
+
+  /**
+   * Registered page map (each 50x50): the corner row A(0,0) B(100,0) with
+   * C(0,100) below A, plus NEAR(50,300) sitting immediately RIGHT of the
+   * unregistered MID input(0,300) — mid-viewport on jsdom's 1024x768 window.
+   * ArrowRight from the corner origin lands on B; from the real input origin
+   * it lands on NEAR — the two winners the anchor and the cure must disagree on.
+   */
+  function makeCornerHost(opts: { onEdge?: (d: string) => void } = {}) {
+    const Host = defineComponent({
+      setup() {
+        useSpatialNav({ enabled: true, onEdge: opts.onEdge });
+        return () =>
+          h('div', [
+            h('button', { class: 'A' }),
+            h('button', { class: 'B' }),
+            h('button', { class: 'C' }),
+            h('input', { class: 'MID' }),
+            h('button', { class: 'NEAR' }),
+            h('input', { class: 'FAR' }),
+          ]);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    const get = (cls: string) => w.find(`.${cls}`).element as HTMLElement;
+    focusableRegistry.add(get('A'));
+    focusableRegistry.add(get('B'));
+    focusableRegistry.add(get('C'));
+    focusableRegistry.add(get('NEAR'));
+    stubRect(get('A'), 0, 0);
+    stubRect(get('B'), 100, 0);
+    stubRect(get('C'), 0, 100);
+    stubRect(get('NEAR'), 50, 300);
+    stubRect(get('MID'), 0, 300); // visible, mid-viewport — NEVER registered
+    stubRect(get('FAR'), 0, 5000); // unregistered, fully BELOW the viewport
+    return { w, get };
+  }
+
+  it('an unregistered focused input in viewport mid-section navigates from ITS rect', () => {
+    const { get, w } = makeCornerHost();
+    get('MID').focus();
+    expect(focusableRegistry.has(get('MID'))).toBe(false); // the finding's precondition
+    const e = fireKey('ArrowRight');
+    // Cure: origin = input rect (0,300) → NEAR(50,300) is the geometric win.
+    // Anchor: origin = candidates[0] = corner A(0,0) → the row-0 B won instead,
+    // a corner-jump away from where the viewer actually is.
+    expect(document.activeElement).toBe(get('NEAR'));
+    expect(e.defaultPrevented).toBe(true);
+    w.unmount();
+  });
+
+  it('an off-viewport unregistered active treats the press as a miss — no corner jump', () => {
+    const onEdge = vi.fn();
+    const { get, w } = makeCornerHost({ onEdge });
+    get('FAR').focus(); // rect (0,5000) — entirely below the 768px viewport
+    const e = fireKey('ArrowDown');
+    // Cure: position unresolvable → honest miss. Anchor: candidates[0] (corner
+    // A) became the origin and ArrowDown jumped focus to C(0,100).
+    expect(document.activeElement).toBe(get('FAR')); // focus never moved
+    expect(onEdge).toHaveBeenCalledWith('down');
+    expect(e.defaultPrevented).toBe(false); // page scroll keeps the key
+    w.unmount();
+  });
+
+  it('an unresolvable active (body focus) treats the press as a miss — no corner jump', () => {
+    const onEdge = vi.fn();
+    const { w } = makeCornerHost({ onEdge });
+    expect(document.activeElement).toBe(document.body); // nothing focused at all
+    const e = fireKey('ArrowDown');
+    // Same shape as above: body is not a position, so the press is an edge
+    // call, not a navigation seeded from the page corner.
+    expect(document.activeElement).toBe(document.body);
+    expect(onEdge).toHaveBeenCalledWith('down');
+    expect(e.defaultPrevented).toBe(false);
+    w.unmount();
+  });
+
+  it('a registered active still navigates from its own rect (existing path untouched)', () => {
+    const onEdge = vi.fn();
+    const { get, w } = makeCornerHost({ onEdge });
+    get('A').focus();
+    const e = fireKey('ArrowRight');
+    expect(document.activeElement).toBe(get('B'));
+    expect(onEdge).not.toHaveBeenCalled();
+    expect(e.defaultPrevented).toBe(true);
+    w.unmount();
+  });
+});
