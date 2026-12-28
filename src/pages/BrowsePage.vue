@@ -19,7 +19,7 @@
  * a rail fetch failure surfaces inside that rail (HomeRow), and a failure to load
  * the library list surfaces as a canonical EmptyState with Retry.
  */
-import { onMounted, watch, inject, computed, reactive, ref } from 'vue';
+import { onMounted, onBeforeUnmount, watch, inject, computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
@@ -379,13 +379,65 @@ function load(): void {
   void loadRecommendations();
   void loadMostWatched();
 }
+
+/**
+ * S-pages-021 (finding ui-pages-027) — run `fn` in the browser's first idle
+ * period AFTER the current paint, and hand back a cancel for a fan-out that
+ * never got its slot.
+ *
+ * `onMounted` used to fire the library list, the four global rails (favorites /
+ * next-up / recommendations / most-watched) and the resume sync on the SAME
+ * tick, so on TV-class connections five JSON round-trips competed with the
+ * first poster grid for sockets and bandwidth on the landing route (LCP). Only
+ * the library list is critical: the per-library HomeRow rails fan out from it
+ * and are themselves viewport-gated by IntersectionObserver (HomeRow.vue), so
+ * the landing pays for the poster grid and whatever the user scrolls to.
+ * Everything else rides here. `requestIdleCallback` where the host has it; a
+ * `setTimeout(0)` macrotask otherwise (Safari, jsdom), which still lands after
+ * the mount task and its paint rather than inside it.
+ */
+function afterFirstPaint(fn: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const handle = requestIdleCallback(() => {
+      fn();
+    });
+    // The `typeof` check is re-done at CANCEL time, not captured at schedule
+    // time: the vitest auto-unmount teardown order runs `vi.unstubAllGlobals()`
+    // before unmounting wrappers, so a file that stubbed the idle pair in
+    // `beforeEach` finds `cancelIdleCallback` genuinely undeclared when the
+    // `onBeforeUnmount` closure below fires — a bare call there throws
+    // ReferenceError and reddens every mount test in the file. A host that had
+    // `requestIdleCallback` at schedule time has `cancelIdleCallback` in
+    // production; only a test teardown can un-define it mid-lifecycle.
+    return () => {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(handle);
+    };
+  }
+  const handle = setTimeout(fn, 0);
+  return () => clearTimeout(handle);
+}
+
+/** Cancels the mount fan-out if the page goes away before its idle slot. */
+let cancelMountFanOut: (() => void) | null = null;
+
 onMounted(() => {
+  // CRITICAL: the library list drives the landing poster grid (one HomeRow per
+  // library — `libraryRows`), so it stays on the mount tick (ui-pages-027).
   void libraries.load(apiBase.value);
-  void loadFavorites();
-  void loadNextUp();
-  void loadRecommendations();
-  void loadMostWatched();
-  void syncResume(); // U-N8: re-sync positions when entering BrowsePage
+  // Everything non-critical defers to after first paint.
+  cancelMountFanOut = afterFirstPaint(() => {
+    cancelMountFanOut = null;
+    void loadFavorites();
+    void loadNextUp();
+    void loadRecommendations();
+    void loadMostWatched();
+    void syncResume(); // U-N8: re-sync positions when entering BrowsePage
+  });
+});
+onBeforeUnmount(() => {
+  // A queued fan-out must not fire against a torn-down page.
+  cancelMountFanOut?.();
+  cancelMountFanOut = null;
 });
 watch(apiBase, () => {
   // Switching server (hub) or re-logging (direct) re-scopes EVERY rail — bump

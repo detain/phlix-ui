@@ -489,6 +489,20 @@ beforeEach(() => {
   setActivePinia(createPinia());
   // HomeRow loads eagerly without an IntersectionObserver (SSR/jsdom path).
   vi.stubGlobal('IntersectionObserver', undefined);
+  // S-pages-021 (ui-pages-027): the mount fan-out now defers to
+  // `requestIdleCallback`, which jsdom does not implement. Idle callbacks run on
+  // the MICROTASK queue here so the 56 pre-existing tests keep their contract —
+  // a single `await flushPromises()` (whose `setImmediate` is a macrotask) still
+  // sees every rail, and the mount-time `syncResume()` still self-heals the
+  // shared continue-watching ref. A macrotask fallback would race
+  // `flushPromises` for no reason a browser has. The deferral itself is pinned
+  // by the S-pages-021 block at the end of this file, which CAPTURES the
+  // callback instead of letting this stub run it.
+  vi.stubGlobal('requestIdleCallback', (cb: IdleRequestCallback): number => {
+    queueMicrotask(() => cb({ didTimeout: false, timeRemaining: () => 0 }));
+    return 0;
+  });
+  vi.stubGlobal('cancelIdleCallback', (): void => {});
   // Real useResumeSync reads auth.client.get; default to an empty payload so a
   // mount without configured continue-watching clears the shared module ref
   // (self-heals any items retained from a prior test). stubFetch overrides this.
@@ -1681,5 +1695,159 @@ describe('BrowsePage spatial stamping (host enabled)', () => {
     expect((continueRow(w)!.element as HTMLElement).hasAttribute('data-focus-group')).toBe(false);
     expect(focusableRegistry.size).toBe(0);
     w.unmount();
+  });
+});
+
+// S-pages-021 (finding ui-pages-027) — the Browse landing used to fan out the
+// library list, the four global rails AND the resume sync on the SAME mount
+// tick, so on TV-class connections five JSON round-trips competed with the
+// first poster grid for sockets/bandwidth (LCP). The cure: `onMounted` keeps
+// ONLY `libraries.load` critical and defers favorites/next-up/recommendations/
+// most-watched/syncResume to the first idle period after paint
+// (`afterFirstPaint` in BrowsePage.vue). These pins hold the shape:
+//  1. the deferred work is still un-started after the WHOLE microtask queue is
+//     drained (it waits on the idle slot, not on promise resolution — that is
+//     what keeps it out of the landing waterfall), while the library list is
+//     in flight;
+//  2. running the idle slot loads every rail and renders it;
+//  3. unmounting before the slot CANCELS the fan-out (cancelIdleCallback) and
+//     nothing ever fetches;
+//  4. the reload paths (`watch(apiBase)` → `load()`, the error-state Retry)
+//     stay immediate — deferral is a mount-waterfall concern only.
+describe('BrowsePage — mount fan-out deferral (S-pages-021 / ui-pages-027)', () => {
+  /**
+   * Replace the beforeEach auto-running idle stub with a CAPTURING one: each
+   * `requestIdleCallback` parks here until the test runs it, so "not fetched
+   * yet" is observable. `cancelIdleCallback` drops the parked callback, which
+   * is what makes pin 3 (unmount cancels the fan-out) checkable.
+   */
+  function captureIdle() {
+    const pending = new Map<number, IdleRequestCallback>();
+    let handle = 0;
+    vi.stubGlobal('requestIdleCallback', (cb: IdleRequestCallback): number => {
+      const id = (handle += 1);
+      pending.set(id, cb);
+      return id;
+    });
+    vi.stubGlobal('cancelIdleCallback', (h: number): void => {
+      pending.delete(h);
+    });
+    return {
+      pending,
+      runAll(): void {
+        for (const [id, cb] of [...pending]) {
+          pending.delete(id);
+          cb({ didTimeout: false, timeRemaining: () => 0 });
+        }
+      },
+    };
+  }
+
+  /** How many times the stubbed fetch hit `path` (suffix-exact — see isRoute). */
+  function callsFor(fn: ReturnType<typeof stubFetch>, path: string): number {
+    return fn.mock.calls.filter(([u]) => isRoute(u, path)).length;
+  }
+
+  const RAIL_PATHS = [FAVORITES_PATH, NEXT_UP_PATH, RECOMMENDATIONS_PATH, MOST_WATCHED_PATH];
+
+  /** A full-rails payload: every rail and continue-watching has one item. */
+  function fullRailStub() {
+    return stubFetch({
+      libraries: ONE_LIBRARY,
+      favorites: [media({ id: 'f1', name: 'Fave' })],
+      nextUp: [media({ id: 'nu1', name: 'Show A — S01E03', type: 'episode' })],
+      recommendations: [
+        {
+          id: 'rec1',
+          title: 'Because You Watched Dune',
+          posterUrl: null,
+          year: 2024,
+          score: 0.9,
+          reason: 'because_you_watched',
+          computedAt: '2026-07-23T00:00:00Z',
+        },
+      ],
+      mostWatched: [media({ id: 'mw1', name: 'Most Popular' })],
+      continueWatching: [
+        { ...media({ id: 'cw1', name: 'Resumed', type: 'movie' }), position_ticks: 600_000_000 },
+      ],
+    });
+  }
+
+  it('keeps the library list critical and defers the four rails + resume sync past the microtask drain', async () => {
+    const idle = captureIdle();
+    const fn = fullRailStub();
+    mountPage();
+
+    // Drain EVERYTHING the mount synchronously queued (all promise chains). The
+    // library list has hit the wire; the deferred fan-out has NOT — it is
+    // waiting on the idle slot, not on the event loop catching up.
+    await flushPromises();
+    expect(callsFor(fn, LIBRARIES_PATH)).toBeGreaterThan(0);
+    for (const path of RAIL_PATHS) {
+      expect(callsFor(fn, path), `rail fetch ${path} before idle`).toBe(0);
+    }
+    // syncResume rides the same deferred slot (it fetches via auth.client.get).
+    expect(authGet).not.toHaveBeenCalled();
+    expect(idle.pending.size).toBe(1);
+  });
+
+  it('the idle slot loads every rail and renders it', async () => {
+    const idle = captureIdle();
+    const fn = fullRailStub();
+    const w = mountPage();
+    await flushPromises();
+    idle.runAll();
+    await flushPromises();
+
+    for (const path of RAIL_PATHS) {
+      expect(callsFor(fn, path), `rail fetch ${path} after idle`).toBeGreaterThan(0);
+    }
+    expect(authGet).toHaveBeenCalled();
+    // The rails actually surface — the deferral is a delay, not a drop.
+    expect(favoritesRow(w)).toBeTruthy();
+    expect(nextUpRow(w)).toBeTruthy();
+    expect(recommendedRow(w)).toBeTruthy();
+    expect(mostWatchedRow(w)).toBeTruthy();
+    expect(continueRow(w)).toBeTruthy();
+    expect(idle.pending.size).toBe(0);
+  });
+
+  it('unmounting before the idle slot cancels the fan-out and nothing fetches', async () => {
+    const idle = captureIdle();
+    const fn = fullRailStub();
+    const w = mountPage();
+    w.unmount();
+
+    // onBeforeUnmount cancelled the parked callback — the pending map is empty,
+    // so the browser has no slot left to run.
+    expect(idle.pending.size).toBe(0);
+    await flushPromises();
+    expect(callsFor(fn, LIBRARIES_PATH)).toBeGreaterThan(0); // critical load already issued
+    for (const path of RAIL_PATHS) {
+      expect(callsFor(fn, path), `torn-down rail fetch ${path}`).toBe(0);
+    }
+    expect(authGet).not.toHaveBeenCalled();
+  });
+
+  it('the apiBase reload path stays IMMEDIATE (deferral is mount-only)', async () => {
+    const idle = captureIdle();
+    const fn = fullRailStub();
+    const base = ref('');
+    mountPage({ apiBase: computed(() => base.value) });
+    await flushPromises();
+    idle.runAll();
+    await flushPromises();
+    const before = callsFor(fn, FAVORITES_PATH);
+    expect(before).toBeGreaterThan(0);
+
+    // Hub server switch: `watch(apiBase)` re-fans-out through `load()` right
+    // away — the user already has the page painted, so there is no waterfall
+    // left to protect and a stale rail is worse than a competing one.
+    base.value = '/api/v1/servers/s2/proxy';
+    await nextTick();
+    expect(callsFor(fn, FAVORITES_PATH)).toBeGreaterThan(before);
+    // And it did NOT route through the idle deferral: nothing is parked.
+    expect(idle.pending.size).toBe(0);
   });
 });

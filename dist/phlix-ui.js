@@ -1710,7 +1710,7 @@ function e2(e) {
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-PUn7Wbpw.js")
+			component: () => import("./BrowsePage-Dm0Z59GJ.js")
 		},
 		{
 			path: `${t}/media/:id`,
