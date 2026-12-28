@@ -842,6 +842,29 @@ function isTransientRefreshFailure(status: number): boolean {
     return status === 429 || status >= 500;
 }
 
+/**
+ * Is a failure escaping a fetch leg a genuine NETWORK failure — the only kind
+ * that earns the friendly {@link NetworkError} relabel (ui-shell-065)?
+ *
+ * fetch() rejects with a TypeError when a request never reaches the network
+ * (DNS, connection refused, offline) — the platform convention — but so does
+ * any genuine code TypeError thrown inside the try (a bad property read in
+ * header building, in the response handling, …). Relabeling THAT as "you
+ * appear to be offline" hides real bugs from users and logs, so the TypeError
+ * arm fires only when the message carries the network convention's own
+ * vocabulary; anything else propagates unmodified. `isOffline()` stays a
+ * standalone arm: the browser REPORTING itself offline is direct evidence
+ * about the network, whatever error shape the failed request surfaces — that
+ * pairing is pinned by the offline-arm test. One law, both relabel sites
+ * ({@link ApiClient.request} and {@link ApiClient.fetchWithRefreshRetry}).
+ */
+function isNetworkFailure(e: unknown): boolean {
+    return (
+        (e instanceof TypeError && /fetch|network|Failed to fetch/i.test(e.message)) ||
+        isOffline()
+    );
+}
+
 export class ApiClient {
     private baseUrl: string;
     /**
@@ -1051,9 +1074,12 @@ export class ApiClient {
             if (e instanceof ApiError) {
                 throw e;
             }
-            // fetch() rejects with a TypeError on a network failure (DNS,
-            // connection refused, offline) — surface it as a friendly NetworkError.
-            if (e instanceof TypeError || isOffline()) {
+            // A genuine network failure (fetch's TypeError convention, gated on
+            // the network message, or the browser reporting itself offline)
+            // surfaces as a friendly NetworkError; any OTHER error escaping the
+            // try — a code TypeError, a hand-thrown Error — propagates
+            // unmodified so a real bug is never dressed up as "offline".
+            if (isNetworkFailure(e)) {
                 throw new NetworkError();
             }
             throw e;
@@ -1652,9 +1678,10 @@ export class ApiClient {
             if (timedOut) {
                 throw new TimeoutError();
             }
-            // fetch() rejects with a TypeError on a network failure — surface
-            // it as the friendly NetworkError, exactly like request() does.
-            if (e instanceof TypeError || isOffline()) {
+            // Same law as request(): only a GENUINE network failure — the
+            // TypeError carrying fetch's network-message convention, or the
+            // browser reporting itself offline — is relabeled NetworkError.
+            if (isNetworkFailure(e)) {
                 throw new NetworkError();
             }
             throw e;

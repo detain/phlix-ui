@@ -800,6 +800,67 @@ describe('ApiClient', () => {
             await expect(p).rejects.not.toBeInstanceOf(NetworkError);
         });
 
+        // ui-shell-065 (S-shell-053): fetch rejects with a TypeError when a
+        // request never reaches the network, but a genuine CODE TypeError thrown
+        // inside the try is a TypeError too — and used to be relabeled "You
+        // appear to be offline", hiding the real bug from users and logs. The
+        // relabel now requires the network vocabulary in the message.
+        it('propagates a non-network TypeError thrown inside the try unmodified', async () => {
+            const bug = new TypeError("Cannot read properties of undefined (reading 'is_admin')");
+            const throwing = (() => {
+                throw bug;
+            }) as unknown as typeof fetch;
+            const client = new ApiClient({ baseUrl: '', fetchImpl: throwing });
+            await expect(client.get('/x')).rejects.toBe(bug);
+            await expect(client.get('/x')).rejects.not.toBeInstanceOf(NetworkError);
+        });
+
+        it('relabels a TypeError whose message carries the network convention', async () => {
+            // The three wordings real browsers put on a network-reject TypeError:
+            // Chrome, Firefox and Node's undici.
+            for (const message of ['Failed to fetch', 'NetworkError when attempting to fetch a resource.', 'fetch failed']) {
+                const failing = (() => Promise.reject(new TypeError(message))) as unknown as typeof fetch;
+                const client = new ApiClient({ baseUrl: '', fetchImpl: failing });
+                await expect(client.get('/x')).rejects.toBeInstanceOf(NetworkError);
+            }
+        });
+
+        it('keeps the standalone offline arm for a non-network TypeError', async () => {
+            // `isOffline()` is direct evidence about the NETWORK — the browser
+            // reporting itself offline relabels whatever error shape the failed
+            // request surfaces (the arm the 065 narrowing must not remove).
+            const restore = stubOnLine(false);
+            try {
+                const bug = new TypeError('x is not a function');
+                const failing = (() => Promise.reject(bug)) as unknown as typeof fetch;
+                const client = new ApiClient({ baseUrl: '', fetchImpl: failing });
+                await expect(client.get('/x')).rejects.toBeInstanceOf(NetworkError);
+            } finally {
+                restore();
+            }
+        });
+
+        // The SECOND relabel site: the hand-rolled avatar/upload leg
+        // (fetchWithRefreshRetry, reached through uploadAvatar) carried the same
+        // blanket TypeError relabel and must obey the same narrowed law.
+        it('propagates a non-network TypeError on the avatar leg unmodified', async () => {
+            const bug = new TypeError('headers.forEach is not a function');
+            const failing = (() => Promise.reject(bug)) as unknown as typeof fetch;
+            const tokens = new MemoryTokenStore({ access: 't' });
+            const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: failing });
+            const file = new File(['hello'], 'test.png', { type: 'image/png' });
+            await expect(client.uploadAvatar(file)).rejects.toBe(bug);
+            await expect(client.uploadAvatar(file)).rejects.not.toBeInstanceOf(NetworkError);
+        });
+
+        it('relabels a genuine network TypeError on the avatar leg', async () => {
+            const failing = (() => Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch;
+            const tokens = new MemoryTokenStore({ access: 't' });
+            const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: failing });
+            const file = new File(['hello'], 'test.png', { type: 'image/png' });
+            await expect(client.uploadAvatar(file)).rejects.toBeInstanceOf(NetworkError);
+        });
+
         it('surfaces ApiError (non-2xx) unchanged through the timeout wrapper', async () => {
             const client = new ApiClient({
                 baseUrl: '',
