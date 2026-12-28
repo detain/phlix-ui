@@ -82,6 +82,15 @@ export const DEFAULT_MESSAGES = {
     /** Popover header when the consumer passes no `title` prop. */
     defaultTitle: 'Help',
   },
+  /**
+   * phlix-ui__design::S-design-042 (ui-design-058): Tabs chrome. A tablist
+   * with no `label` prop rendered unnamed for screen readers; the fallback
+   * now resolves here, the same posture as `help.defaultTitle`.
+   */
+  tabs: {
+    /** Accessible name for the tablist when the consumer passes no `label` prop. */
+    defaultLabel: 'Tabs',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Are you sure?',

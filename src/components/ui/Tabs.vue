@@ -12,15 +12,20 @@
  *   </Tabs>
  *
  * role=tablist/tab/tabpanel; Left/Right move (skip disabled, wrap), Home/End;
- * selecting moves focus; panel is labelled by its tab. Only the active tab
- * carries aria-controls (phlix-ui-design-045): exactly one panel div is
- * rendered at a time (v-if below), so aria-controls is bound to undefined —
- * and thus removed — on every tab whose panel is not currently in the
- * document.
+ * selecting moves focus; panel is labelled by its tab — but only when a tab
+ * actually carries the modelValue (phlix-ui-design-042): a stale modelValue
+ * renders the fallback panel, and labelling it after an id that was never
+ * emitted would dangle. The tablist is never unnamed either: an omitted
+ * `label` prop resolves the catalog default `tabs.defaultLabel`. Only the
+ * active tab carries aria-controls (phlix-ui-design-045): exactly one panel
+ * div is rendered at a time (v-if below), so aria-controls is bound to
+ * undefined — and thus removed — on every tab whose panel is not currently
+ * in the document.
  */
 import { computed, ref, useId } from 'vue';
 import Icon, { type IconName } from '../Icon.vue';
 import { nextEnabledIndex } from './listbox';
+import { useMessages } from '../../composables/useMessages';
 
 export interface TabItem {
   value: string;
@@ -49,10 +54,21 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>();
 
+const { t } = useMessages();
+
 const baseId = useId();
 const listEl = ref<HTMLElement | null>(null);
 
 const activeIndex = computed(() => props.tabs.findIndex((t) => t.value === props.modelValue));
+// phlix-ui-design-042 (ui-design-058): the tablist is never unnamed — an
+// omitted `label` prop resolves the catalog default (same posture as
+// help.defaultTitle), so the fallback is localizable instead of absent.
+const listLabel = computed(() => props.label ?? t('tabs.defaultLabel'));
+// …and the panel's label relation is match-guarded: `modelValue` is free to
+// hold a stale value no tab carries (v-if still renders the fallback panel),
+// and labelling it after `tabId(modelValue)` would dangle at an id that was
+// never emitted. Only a tab that exists may label the panel.
+const activeTab = computed(() => props.tabs.find((tab) => tab.value === props.modelValue));
 const tabId = (v: string) => `${baseId}-tab-${v}`;
 const panelId = (v: string) => `${baseId}-panel-${v}`;
 // listbox helper operates on {disabled} shapes — TabItem qualifies.
@@ -90,7 +106,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="phlix-tabs">
-    <div ref="listEl" class="phlix-tabs__list" role="tablist" :aria-label="label" @keydown="onKeydown">
+    <div ref="listEl" class="phlix-tabs__list" role="tablist" :aria-label="listLabel" @keydown="onKeydown">
       <button
         v-for="t in tabs"
         :id="tabId(t.value)"
@@ -115,7 +131,7 @@ function onKeydown(e: KeyboardEvent) {
       :id="panelId(modelValue)"
       class="phlix-tabs__panel"
       role="tabpanel"
-      :aria-labelledby="tabId(modelValue)"
+      :aria-labelledby="activeTab ? tabId(activeTab.value) : undefined"
       tabindex="0"
     >
       <slot :name="modelValue"><slot /></slot>

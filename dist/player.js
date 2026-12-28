@@ -1793,6 +1793,7 @@ var ui = {
 		seeAll: "See all"
 	},
 	help: { defaultTitle: "Help" },
+	tabs: { defaultLabel: "Tabs" },
 	confirm: {
 		title: "Are you sure?",
 		cancel: "Cancel",

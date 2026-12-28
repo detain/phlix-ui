@@ -359,3 +359,77 @@ describe('Tabs — arrows release when there is nowhere to move (S-ui-design-06 
     expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['c']);
   });
 });
+
+/**
+ * ui-design-058 (phlix-ui-design-042) — the two halves of the Tabs naming
+ * contract: the tablist is never unnamed (an omitted `label` prop used to
+ * emit no aria-label at all; it now resolves `tabs.defaultLabel` through the
+ * catalog, same posture as help.defaultTitle), and the panel's label relation
+ * is match-guarded (a stale modelValue renders the fallback panel but no tab
+ * carries its id, so the old `aria-labelledby="tabId(modelValue)"` dangled at
+ * a nonexistent element).
+ */
+describe('Tabs — catalog-default tablist label; match-guarded labelledby (phlix-ui-design-042)', () => {
+  const sfcSource = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'Tabs.vue'),
+    'utf8',
+  );
+
+  it('an omitted label prop yields the English catalog default, not an unnamed tablist', () => {
+    const w = mount(Tabs, { props: { modelValue: 'a', tabs } });
+    expect(w.find('[role="tablist"]').attributes('aria-label')).toBe('Tabs');
+  });
+
+  it('the default moves with the consumer catalog — localized, never a baked literal', () => {
+    const w = mount(Tabs, {
+      props: { modelValue: 'a', tabs },
+      global: { provide: { phlixConfig: { messages: { tabs: { defaultLabel: 'Registerkarten' } } } } },
+    });
+    expect(w.find('[role="tablist"]').attributes('aria-label')).toBe('Registerkarten');
+  });
+
+  it('an explicit label prop still wins over the catalog default', () => {
+    const w = mount(Tabs, {
+      props: { modelValue: 'a', tabs, label: 'Seasons' },
+      global: { provide: { phlixConfig: { messages: { tabs: { defaultLabel: 'Registerkarten' } } } } },
+    });
+    expect(w.find('[role="tablist"]').attributes('aria-label')).toBe('Seasons');
+  });
+
+  it('a stale modelValue renders the panel WITHOUT a dangling aria-labelledby', () => {
+    // modelValue is a free string: v-if renders the fallback panel for a value
+    // absent from `tabs` (a filtered-out tab, a not-yet-hydration route). The
+    // old binding labelled it after `${baseId}-tab-ghost` — an id never
+    // emitted, so the screen-reader name resolved to nothing.
+    const w = mount(Tabs, {
+      props: { modelValue: 'ghost', tabs },
+      slots: { default: 'orphan panel' },
+      attachTo: document.body,
+    });
+    const panel = w.find('[role="tabpanel"]');
+    expect(panel.exists()).toBe(true);
+    expect(panel.text()).toContain('orphan panel');
+    expect(panel.attributes('aria-labelledby')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('control — a matched modelValue still labels the panel through a real tab id', () => {
+    const w = mount(Tabs, {
+      props: { modelValue: 'a', tabs },
+      slots: { a: 'Panel A' },
+      attachTo: document.body,
+    });
+    const labelledby = w.find('[role="tabpanel"]').attributes('aria-labelledby');
+    expect(labelledby).toBeDefined();
+    expect(document.getElementById(labelledby!)).toBe(w.findAll('[role="tab"]')[0].element);
+    w.unmount();
+  });
+
+  it('the SFC binds the guarded computeds, not the raw props (source pin)', () => {
+    const flat = sfcSource.replace(/\s+/g, ' ');
+    // The tablist label routes through the catalog-defaulting computed…
+    expect(flat).toContain(':aria-label="listLabel"');
+    // …and the panel label target exists only when a tab matches.
+    expect(flat).toContain(':aria-labelledby="activeTab ? tabId(activeTab.value) : undefined"');
+  });
+});

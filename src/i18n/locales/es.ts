@@ -54,6 +54,9 @@ export const ES_MESSAGES = {
   help: {
     defaultTitle: 'Ayuda',
   },
+  tabs: {
+    defaultLabel: 'Pestañas',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: '¿Estás seguro?',

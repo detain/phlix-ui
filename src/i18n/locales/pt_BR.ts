@@ -52,6 +52,9 @@ export const PT_BR_MESSAGES = {
   help: {
     defaultTitle: 'Ajuda',
   },
+  tabs: {
+    defaultLabel: 'Abas',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Tem certeza?',

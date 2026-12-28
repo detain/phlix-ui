@@ -52,6 +52,9 @@ export const DE_MESSAGES = {
   help: {
     defaultTitle: 'Hilfe',
   },
+  tabs: {
+    defaultLabel: 'Registerkarten',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Bist du sicher?',

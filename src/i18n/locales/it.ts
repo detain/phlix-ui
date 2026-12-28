@@ -52,6 +52,9 @@ export const IT_MESSAGES = {
   help: {
     defaultTitle: 'Aiuto',
   },
+  tabs: {
+    defaultLabel: 'Schede',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Confermi?',

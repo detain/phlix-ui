@@ -56,6 +56,9 @@ export const FR_MESSAGES = {
   help: {
     defaultTitle: 'Aide',
   },
+  tabs: {
+    defaultLabel: 'Onglets',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Confirmer ?',

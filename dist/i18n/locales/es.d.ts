@@ -51,6 +51,9 @@ export declare const ES_MESSAGES: {
     help: {
         defaultTitle: string;
     };
+    tabs: {
+        defaultLabel: string;
+    };
     /** Generic chrome for the shared ConfirmDialog (R13-05). */
     confirm: {
         title: string;
