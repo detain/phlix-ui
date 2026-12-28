@@ -18,6 +18,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useSyncPlayStore } from '../stores/useSyncPlayStore';
 import { useToastStore } from '../stores/useToastStore';
 import { mediaApiBaseFor } from './createPhlixApp';
@@ -1106,12 +1107,16 @@ describe('PhlixApp — MenuItem.children renders one nesting level (S-ui-shell-3
 
 // S-ui-pages-24 (phlix-ui-pages-011) — the shell's optional spatial host. A
 // config that carries `spatialNav` must mount the engine in PhlixApp itself
-// (that is the only wiring the TV/remote story has); a config without it leaves
-// the shell exactly as web ships today. The "absent host" case asserts
-// BEHAVIORAL inertness (arrows move nothing, consume nothing) — a full
+// (that is the only wiring the TV/remote story has). The "absent host" case
+// asserts BEHAVIORAL inertness (arrows move nothing, consume nothing) — a full
 // `keydown`-absence spy is not sound here because the ⌘K hotkey listener also
-// attaches; structural absence of the ENGINE is guaranteed by the
-// `if (config?.spatialNav)` call site in PhlixApp.vue (r1 INFO-3).
+// attaches.
+//
+// phlix-ui__shell::S-shell-045 (finding ui-shell-056) updated the rationale:
+// since the boot-latch retired, an ABSENT host still mounts the engine, gated on
+// the live `prefs.tv` pref (false by default), so it stays inert on web. The
+// third case below pins the NEW behavior — an absent host whose TV pref flips
+// ON at runtime becomes a live engine without a reload.
 describe('PhlixApp spatial host (config.spatialNav)', () => {
   it('present host: the engine listens — an arrow with an empty registry reaches onEdge', async () => {
     const onEdge = vi.fn();
@@ -1131,6 +1136,56 @@ describe('PhlixApp spatial host (config.spatialNav)', () => {
     expect(document.activeElement).toBe(before);
     expect(e.defaultPrevented).toBe(false);
     w.unmount();
+  });
+
+  // S-shell-045: the retired boot-latch, proven on the shell seam. An absent
+  // host boots inert (TV pref false), then flipping `prefs.tv` arms the SAME
+  // mounted engine — a D-pad arrow moves focus with no reload. The stamp seam is
+  // flipped explicitly (as the S-shell-004 chrome tests do) to simulate what
+  // createPhlixApp's runtime watcher drives on a real boot; this isolates the
+  // PhlixApp.vue `enabled: () => prefs.tv` gate.
+  it('absent host + runtime prefs.tv flip: the mounted engine arms without a reload', async () => {
+    setSpatialStampsEnabled(true);
+    const stubRect = (el: Element | null | undefined, x: number, y: number): void => {
+      if (!(el instanceof HTMLElement)) return;
+      el.getBoundingClientRect = () =>
+        ({ left: x, top: y, right: x + 50, bottom: y + 50, width: 50, height: 50, x, y, toJSON() {} }) as DOMRect;
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const w = await mountApp(
+      { app: 'server', apiBase: '', routerBase: '/app', menu: [{ id: 'movies', label: 'Movies', to: '/app/movies' }] },
+      {},
+      host,
+    );
+    await flushPromises();
+
+    const brand = w.find('.brand').element;
+    const movies = w.findAll('a.nav-link')[0]!.element;
+    stubRect(brand, 0, 0);
+    stubRect(movies, 100, 0);
+
+    // TV pref FALSE: the absent host's engine is mounted but gated inert — the
+    // arrow moves nothing and consumes nothing (byte-identical web default).
+    (brand as HTMLElement).focus();
+    const inert = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    brand.dispatchEvent(inert);
+    expect(inert.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(brand);
+
+    // Flip the live pref — the per-event gate re-reads it, no reload.
+    usePreferencesStore().tv = true;
+    await nextTick();
+    (brand as HTMLElement).focus();
+    const armed = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    brand.dispatchEvent(armed);
+    expect(armed.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(movies);
+
+    w.unmount();
+    host.remove();
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
   });
 });
 

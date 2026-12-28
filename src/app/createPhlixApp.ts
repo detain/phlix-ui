@@ -23,11 +23,11 @@ import NotFoundPage from './placeholder/NotFoundPage.vue';
 // are also intentionally NOT re-exported from `index.ts` (same reason as the admin
 // pages); a static re-export would re-merge them into the main chunk and defeat the
 // split (Rollup's INEFFECTIVE_DYNAMIC_IMPORT warning).
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { setDefaultApiHeaders, setDefaultTokenStore } from '../api/client';
 import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
-import { installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
+import { focusableRegistry, installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
 import { captureFocusToken, restoreFocusToken } from '../composables/useSpatialNav';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -664,25 +664,37 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // `applyStoredThemeEarly` just stamped <html data-tv> from the resolved
     // boot decision (stored choice > defaultTv), so the attribute is the SSOT
     // for "tv mode active at boot". When it is on and the host never supplied
-    // the opt-in field, the factory synthesizes `spatialNav: {}`: PhlixApp.vue
-    // then mounts the `useSpatialNav` driver (enabled defaults true for a
-    // present host) and the stamp seam below activates v-focusable — so the
-    // hosted /app SPA walks on a TV without any host code at all (the finding:
-    // the engine exported from index.ts had ZERO mounters in-repo). Host
-    // ownership is absolute: an explicit `spatialNav` field — including
-    // `{ enabled: false }` as the opt-out — passes through untouched. With TV
-    // mode off (every web default) the field stays absent and the spatial
-    // layer remains fully inert, byte-identical to the pre-spatial era. The
-    // `window.__PHLIX__` mirror above deliberately does NOT carry the
-    // synthesis: it mirrors the merged host config, and this is a
-    // boot-resolved runtime decision; no consumer reads spatialNav off the
-    // mirror. Runtime TV toggling does not flip the seam — config/boot-time
-    // like `messages`/locale (CP-014 law; the pages-24 opt-in rule stands).
-    const tvSpatialActive =
+    // the opt-in field, the factory synthesizes a `spatialNav` host: PhlixApp.vue
+    // then mounts the `useSpatialNav` driver and the stamp seam below activates
+    // v-focusable — so the hosted /app SPA walks on a TV without any host code
+    // at all (the finding: the engine exported from index.ts had ZERO mounters
+    // in-repo). Host ownership is absolute: an explicit `spatialNav` field —
+    // including `{ enabled: false }` as the opt-out — passes through untouched
+    // and the runtime pref below never drives it; only the factory-synthesized
+    // host follows `prefs.tv`. With TV mode off (every web default) the field
+    // stays absent at boot and the spatial layer remains fully inert,
+    // byte-identical to the pre-spatial era. The `window.__PHLIX__` mirror
+    // above deliberately does NOT carry the synthesis: it mirrors the merged
+    // host config, and this is a boot-resolved runtime decision; no consumer
+    // reads spatialNav off the mirror.
+    //
+    // phlix-ui__shell::S-shell-045 (finding ui-shell-056) — the CP-014
+    // boot-latch is RETIRED for the synthesized host: a fresh browser-on-TV
+    // session has no stored prefs, so a boot-only latch left the first-run
+    // viewer unable to reach Settings by remote at all. The synthesized gate is
+    // now the live `tvSpatialActive` ref below, and the watcher installed after
+    // the store exists mirrors `prefs.tv` into it AND into the stamp seam, so
+    // arming/disarming TV mode from Settings takes effect without a reload. The
+    // pages-24 host-opt-in rule itself stands untouched.
+    const tvSpatialActive = ref(
         typeof document !== 'undefined' &&
-        document.documentElement.getAttribute('data-tv') === 'true';
-    if (tvSpatialActive && fullConfig.spatialNav === undefined) {
-        fullConfig.spatialNav = {};
+        document.documentElement.getAttribute('data-tv') === 'true',
+    );
+    // Captured BEFORE synthesis: "did the HOST own the field", which synthesis
+    // overwrites. The runtime watcher below serves only factory-owned hosts.
+    const hostOwnsSpatialNav = fullConfig.spatialNav !== undefined;
+    if (tvSpatialActive.value && fullConfig.spatialNav === undefined) {
+        fullConfig.spatialNav = { enabled: () => tvSpatialActive.value };
     }
 
     // S-ui-shell-21 (phlix-ui-shell-029) — per-route focus tokens: the element
@@ -749,7 +761,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         // the focused tile on screen, so viewport and focus agree. Web path is
         // byte-identical: nothing is ever captured when TV mode is off.
         scrollBehavior(to, _from, saved) {
-            if (tvSpatialActive && saved !== null) {
+            if (tvSpatialActive.value && saved !== null) {
                 const token = focusTokens.get(to.fullPath);
                 if (token !== undefined) restoreFocusToken(token);
             }
@@ -903,7 +915,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         // and a cancelled/redirected navigation re-enters with the same `from`
         // while the old view is still mounted — both are exactly right here.
         // TV-mode only: the web default never writes the map.
-        if (tvSpatialActive && from.matched.length > 0) {
+        if (tvSpatialActive.value && from.matched.length > 0) {
             const token = captureFocusToken();
             if (token !== null) {
                 if (!focusTokens.has(from.fullPath) && focusTokens.size >= FOCUS_TOKEN_CAP) {
@@ -1078,6 +1090,42 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // mounts, so every page's stamp sees the final decision. The engine itself
     // mounts in PhlixApp.vue.
     setSpatialStampsEnabled(Boolean(fullConfig.spatialNav));
+
+    // phlix-ui__shell::S-shell-045 (finding ui-shell-056) — the runtime half of
+    // the seam above. When the HOST owns `spatialNav` nothing here may touch
+    // it (pages-24 law: the field is the host's decision, `enabled` included).
+    // When the FACTORY owns it — synthesized at boot or left absent because TV
+    // mode was off — `prefs.tv` is the live switch: flipping TV mode in
+    // Settings must arm the layer for the rest of the session (the first-run
+    // browser-on-TV case: no stored prefs, boot spatial OFF, Settings otherwise
+    // unreachable by remote), and flipping it off must disarm. Arming drives
+    // (a) the synthesized engine gate and (b) the stamp seam; disarming also
+    // DRAINS the registry — the S-ui-pages-24 r1 duty in focusable.ts: flipping
+    // the flag off stops future stamping but never un-stamps, so an honest
+    // `focusableRegistry` after a disarm requires the explicit clear. The arm
+    // half is RETROACTIVE: `setSpatialStampsEnabled(true)` re-plays the stamp
+    // over every mounted `v-focusable` element (S-shell-045's focusable.ts
+    // change), so the already-painted shell chrome of a first-run web boot
+    // enters the registry the moment TV mode arms — no reload, no re-render.
+    // app.unmount() stops the watcher and restores the inert boot default.
+    if (!hostOwnsSpatialNav) {
+        const prefs = usePreferencesStore(pinia);
+        const stopTvWatch = watch(
+            () => prefs.tv,
+            (on) => {
+                tvSpatialActive.value = on;
+                setSpatialStampsEnabled(on);
+                if (!on) focusableRegistry.clear();
+            },
+        );
+        const originalUnmount = app.unmount;
+        app.unmount = () => {
+            stopTvWatch();
+            setSpatialStampsEnabled(false);
+            focusableRegistry.clear();
+            originalUnmount();
+        };
+    }
 
     // phlix-ui-shell-001 — the factory OWNS the relay lifecycle. Opening once
     // at boot was fire-and-forget: nothing closed the socket (a dead app's

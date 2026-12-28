@@ -48,8 +48,24 @@ export const focusableRegistry: Set<HTMLElement> = new Set();
  * commit follows that pattern in its afterEach).
  */
 let stampsEnabled = false;
+/**
+ * phlix-ui__shell::S-shell-045 (finding ui-shell-056) — every mounted
+ * `v-focusable` element and the binding value it last saw, tracked REGARDLESS of
+ * the flag so the opt-in can be applied RETROACTIVELY. Without this the seam
+ * was boot-only: an element that mounted while the flag was OFF stayed unstamped
+ * until it re-mounted, so a runtime `prefs.tv` flip armed the registry only for
+ * FUTURE mounts and left the already-painted shell chrome invisible to the
+ * engine (the finding's first-run browser-on-TV case — Settings reachable by
+ * mouse, but no D-pad path). `setSpatialStampsEnabled(true)` now re-plays the
+ * stamp over the live set; the DOM stays byte-identical while OFF because
+ * `apply` still returns early there.
+ */
+const tracked = new Map<HTMLElement, FocusableOptions | undefined>();
 export function setSpatialStampsEnabled(on: boolean): void {
   stampsEnabled = on;
+  if (on) {
+    for (const [el, opts] of tracked) apply(el, opts);
+  }
 }
 export function spatialStampsEnabled(): boolean {
   return stampsEnabled;
@@ -76,9 +92,13 @@ function apply(el: HTMLElement, opts: FocusableOptions | undefined): void {
 
 export const focusable: Directive<HTMLElement, FocusableOptions | undefined> = {
   mounted(el, binding) {
+    // Track the element + its binding REGARDLESS of the flag so a later
+    // `setSpatialStampsEnabled(true)` can stamp it retroactively (S-shell-045).
+    tracked.set(el, binding.value);
     apply(el, binding.value);
   },
   updated(el, binding) {
+    tracked.set(el, binding.value);
     apply(el, binding.value);
   },
   unmounted(el) {
@@ -86,6 +106,7 @@ export const focusable: Directive<HTMLElement, FocusableOptions | undefined> = {
     // the flag — an element that was registered while stamps were ON must not
     // leak here if the host flips OFF before unmount (S-ui-pages-24 r1,
     // MINOR-2). The web default never adds entries, so this is a no-op there.
+    tracked.delete(el);
     focusableRegistry.delete(el);
   },
 };
@@ -113,5 +134,6 @@ export function installFocusable(app: App): void {
  */
 export function __resetForTesting(): void {
   focusableRegistry.clear();
+  tracked.clear();
   stampsEnabled = false;
 }

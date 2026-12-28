@@ -18,6 +18,7 @@ import { setSpatialStampsEnabled, spatialStampsEnabled } from '../directives/foc
 import { readSocketHint } from '../api/socketHint';
 import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
 import { useAuthStore } from '../stores/useAuthStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useConnectionStore } from '../stores/useConnectionStore';
 import { setDefaultTokenStore, resetCookieSessionProbe } from '../api/client';
 import { CookieTokenStore } from '../api/tokenStore';
@@ -207,13 +208,18 @@ describe('S-ui-shell-21 — TV spatial activation + focus-token restore', () => 
     Reflect.deleteProperty(window.history, 'scrollRestoration');
   });
 
-  it('defaultTv synthesizes the spatial host: stamp seam ON + engine config present', () => {
+  it('defaultTv synthesizes the spatial host: stamp seam ON + reactive engine gate present', () => {
     setSpatialStampsEnabled(false);
     const app = createPhlixApp({ apiBase: '', defaultTv: true });
     // The mount path lights up in-repo: PhlixApp.vue mounts useSpatialNav for a
     // PRESENT config field, and the directive starts stamping v-focusable hosts.
     expect(spatialStampsEnabled()).toBe(true);
-    expect(resolvedConfig(app).spatialNav).toEqual({});
+    // S-shell-045 (ui-shell-056): the synthesized host is no longer the inert
+    // `{}` boot latch — it carries a reactive `enabled` gate bound to the
+    // factory's tvSpatialActive ref, which the prefs.tv watcher mirrors, so a
+    // runtime TV toggle arms/disarms the engine without a reload.
+    const synth = resolvedConfig(app).spatialNav as { enabled?: unknown };
+    expect(typeof synth.enabled).toBe('function');
     app.unmount?.();
   });
 
@@ -252,6 +258,82 @@ describe('S-ui-shell-21 — TV spatial activation + focus-token restore', () => 
     expect(resolvedConfig(app).spatialNav).toBeUndefined();
     app.unmount?.();
   });
+
+  // phlix-ui__shell::S-shell-045 (finding ui-shell-056) — the boot-latch is
+  // retired: a first-run browser-on-TV session has NO stored prefs, so it boots
+  // with the spatial layer OFF and the ONLY way to arm it was a reload — which
+  // the remote could not reach (the finding's compounding with ui-shell-004).
+  // The factory now mirrors the live `prefs.tv` into the seam, so arming TV
+  // mode in Settings arms the engine for the rest of the session with no
+  // reload. This drives the whole runtime path end-to-end: web-default boot
+  // (inert), flip the pref, then walk the D-pad onto the Settings link.
+  it('flipping prefs.tv AT RUNTIME arms the layer — a remote reaches Settings without a reload', async () => {
+    setSpatialStampsEnabled(false);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    // Web-default boot: no stored prefs, no defaultTv, no host spatialNav.
+    const app = createPhlixApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        { id: 'browse', label: 'Browse', to: '/app' },
+        { id: 'settings', label: 'Settings', to: '/app/settings' },
+      ],
+    });
+    // Inert at boot — byte-identical to the pre-spatial web default.
+    expect(spatialStampsEnabled()).toBe(false);
+
+    app.mount(host);
+    const router = routerOf(app);
+    await router.push('/app');
+    await flushPromises();
+
+    // The chrome is mounted but UNS stamped (registry empty): the D-pad has
+    // nothing to walk yet.
+    expect(focusableRegistrySize(host)).toBe(0);
+
+    // The viewer turns TV mode ON in Settings — the runtime pref flip.
+    const prefs = usePreferencesStore(
+      (app.config.globalProperties as { $pinia?: Pinia }).$pinia!,
+    );
+    prefs.tv = true;
+    await nextTick();
+    await flushPromises();
+
+    // …the seam armed WITHOUT a reload, and the mounted chrome re-stamped.
+    expect(spatialStampsEnabled()).toBe(true);
+    const links = Array.from(host.querySelectorAll<HTMLElement>('.nav-link'));
+    expect(links.length).toBeGreaterThanOrEqual(2);
+    expect(links.every((el) => el.hasAttribute('data-focusable'))).toBe(true);
+
+    // Now the remote walk reaches Settings: give the links real geometry
+    // (jsdom rects are all-zero, which the engine treats as invisible), park
+    // focus on the first, and press Right — the engine must move to Settings.
+    links.forEach((el, i) => {
+      el.getBoundingClientRect = () =>
+        ({
+          left: i * 100, top: 0, right: i * 100 + 90, bottom: 40, width: 90, height: 40,
+          x: i * 100, y: 0, toJSON() {},
+        }) as DOMRect;
+    });
+    links[0].focus();
+    expect(document.activeElement).toBe(links[0]);
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(links[links.length - 1]);
+
+    app.unmount?.();
+    host.remove();
+    // Disarm restores the inert boot default (the unmount duty).
+    expect(spatialStampsEnabled()).toBe(false);
+  });
+
+  /** Count of registry members currently mounted inside `host`. */
+  function focusableRegistrySize(host: HTMLElement): number {
+    return host.querySelectorAll('[data-focusable]').length;
+  }
 
   it('push captures the leaving focus, pop restores it through scrollBehavior', async () => {
     // The production pop pipeline (routerHistory -> popstate -> finalize ->

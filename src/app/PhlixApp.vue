@@ -145,6 +145,7 @@ import { useCommandStore } from '../stores/useCommandStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
+import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useCommandPaletteHotkey } from '../composables/useCommandPaletteHotkey';
@@ -238,17 +239,30 @@ const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 // stamping was already enabled at factory time (createPhlixApp), and here the
 // engine itself mounts, reading the stamped registry on every key event. The
 // host's `enabled` gate is re-read per event and defaults TRUE for a present
-// host; hosts without the field never mount the listener at all, so the web
-// server/hub SPA behavior is unchanged. Setup runs before any child mounts, so
-// the listener attaches as the stamped pages' registry is already populated.
-if (config?.spatialNav) {
-    const host = config.spatialNav;
-    useSpatialNav({
-        enabled: () => toValue(host.enabled ?? true),
-        keymap: host.keymap,
-        onEdge: host.onEdge,
-    });
-}
+// host, and host ownership is untouched by the runtime seam below.
+//
+// phlix-ui__shell::S-shell-045 (finding ui-shell-056) — a config WITHOUT the
+// field (every web-hosted server/hub SPA, and a factory-owned boot whose TV
+// mode was off) now mounts the engine too, gated on the live `prefs.tv` pref.
+// The engine re-reads its gate on every keydown and returns at the gate before
+// it scans candidates, inspects the event or calls `preventDefault`, so while
+// TV mode is off the listener is a no-op: the web DOM and every arrow-key
+// behavior stay byte-identical to today (the stamp seam is separately inert —
+// `setSpatialStampsEnabled(false)` keeps the registry empty). What the mount
+// buys is the first-run TV path the boot latch starved: a viewer with no
+// stored prefs who turns TV mode ON in Settings can walk to Settings with the
+// remote in that same session, with no reload. Setup runs before any child
+// mounts, so the listener attaches as the stamped pages' registry is already
+// populated.
+const prefs = usePreferencesStore();
+const spatialHost = config?.spatialNav;
+useSpatialNav({
+    enabled: spatialHost
+        ? () => toValue(spatialHost.enabled ?? true)
+        : () => prefs.tv,
+    keymap: spatialHost?.keymap,
+    onEdge: spatialHost?.onEdge,
+});
 
 // Warm the poster image origin's connection early (R6.2c) when posters are served
 // cross-origin (a CDN/image-proxy via `config.imageOrigin`, or an absolute `apiBase`
