@@ -2285,6 +2285,7 @@ var ui = {
 		revealTitle: "Copy your token now",
 		revealWarn: "This is the only time this token will ever be shown. Phlix stores only a SHA-256 hash of it, so it cannot be looked up, re-sent or recovered. If you lose it, you must revoke this token and create a new one.",
 		copy: "Copy",
+		revealUse: "Give it to your MCP client as an {header} header against {endpoint}. Every token starts {prefix}.",
 		scopesOf: "Scopes: {list}",
 		scopesNone: "none",
 		ackSaved: "I have saved this token somewhere safe.",

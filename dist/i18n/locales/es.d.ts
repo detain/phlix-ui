@@ -545,6 +545,7 @@ export declare const ES_MESSAGES: {
         revealTitle: string;
         revealWarn: string;
         copy: string;
+        revealUse: string;
         scopesOf: string;
         scopesNone: string;
         ackSaved: string;

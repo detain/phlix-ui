@@ -555,9 +555,11 @@ export declare const DEFAULT_MESSAGES: {
     /**
      * Hub-only MCP personal-access-token manager (`/app/mcp-tokens`). Completed to
      * a full page catalog by S-ui-pages-39 (phlix-ui-pages-021) — every chrome
-     * string the surface renders rides these keys except the pageTitles-owned
-     * static <h1> and the two markup-carrying slots (PageHint + reveal <code>
-     * paragraph), both named carve-outs. `sessions.lastUsed` supplies the
+     * string the surface renders rides these keys except the PageHint paragraph,
+     * the one named carve-out left standing after S-pages-026 bound the <h1> to
+     * `title` and folded the reveal's <code> paragraph into `revealUse` (its
+     * chips are `{header}`/`{endpoint}`/`{prefix}` params, so word order is the
+     * translator's, not the markup's). `sessions.lastUsed` supplies the
      * "Last used {date}" line (shared key, no duplicate).
      */
     mcpTokens: {
@@ -596,6 +598,12 @@ export declare const DEFAULT_MESSAGES: {
         revealTitle: string;
         revealWarn: string;
         copy: string;
+        /** The reveal dialog's how-to-use sentence. ONE key: the chips ride it as
+         *  {header}/{endpoint}/{prefix} params (rendered as <code> by the page, the
+         *  values are the protocol constants in api/mcp-tokens.ts), so a translator
+         *  owns the word order around them — this is the S-pages-026 cure for the
+         *  sentence whose markup used to lock English syntax in place. */
+        revealUse: string;
         scopesOf: string;
         scopesNone: string;
         ackSaved: string;

@@ -543,6 +543,7 @@ export declare const IT_MESSAGES: {
         revealTitle: string;
         revealWarn: string;
         copy: string;
+        revealUse: string;
         scopesOf: string;
         scopesNone: string;
         ackSaved: string;
