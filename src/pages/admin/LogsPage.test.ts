@@ -695,3 +695,168 @@ describe('Admin LogsPage — sequenced tails (admin-017)', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// ui-admin-031 / ui-admin-055 — tail-follow discipline. The pane used to write
+// scrollTop = scrollHeight on EVERY apply(): a reader scrolling up into
+// history was yanked back to the bottom by the next 5s tick, and even an idle
+// poll (arrived===0) replaced the array, re-diffing up to 2000 v-html rows.
+// Autoscroll is now earned by sitting within AT_TAIL_PX of the bottom (or by
+// a deliberate re-view, which replaces the content the old position belonged
+// to); off-tail arrivals wait behind a "Jump to latest" button, and a same-
+// view no-op poll keeps the old array identity.
+// ---------------------------------------------------------------------------
+describe('Admin LogsPage — tail-follow discipline (ui-admin-031/055)', () => {
+  /** script-setup binding, unwrapped through the dev-mode instance proxy. */
+  function linesArray(w: ReturnType<typeof mountPage>): string[] {
+    return (w.vm as unknown as Record<string, unknown>).lines as string[];
+  }
+
+  /**
+   * Give the <pre> deterministic scroll geometry (jsdom reports 0/0 and its
+   * own scrollTop slot is not what the component contract needs pinned).
+   */
+  function stubPaneScroll(
+    w: ReturnType<typeof mountPage>,
+    m: { scrollHeight: number; clientHeight: number; scrollTop: number },
+  ): { top: number } {
+    const el = w.find('[data-testid="logs-output"]').element as HTMLElement;
+    const stub = { top: m.scrollTop };
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => m.scrollHeight });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => m.clientHeight });
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => stub.top,
+      set: (v: number) => {
+        stub.top = v;
+      },
+    });
+    return stub;
+  }
+
+  /**
+   * Combined-view client: tail N returns rounds[N] — always a FRESH array
+   * with those contents, so an identity claim is a real same-reference pin,
+   * not an artifact of the mock reusing one object.
+   */
+  function makeGrowingClient(rounds: string[][]) {
+    let tails = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/logs') {
+        return { files: [{ name: 'app.log', size: 1, modified_at: 't' }] };
+      }
+      if (endpoint === '/api/v1/admin/logs/tail-all') {
+        const lines = rounds[Math.min(tails, rounds.length - 1)];
+        tails++;
+        return { files: ['app.log'], lines: [...lines], truncated: false };
+      }
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    return { get, tailCount: () => tails };
+  }
+
+  it('a no-op poll over the same view keeps the lines array identity (ui-admin-055)', async () => {
+    const { get, tailCount } = makeGrowingClient([['line A', 'line B']]);
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+    const before = linesArray(w);
+    expect(before).toEqual(['line A', 'line B']);
+
+    const refreshBtn = w.findAllComponents(Button).find((b) => b.text().includes('Refresh'))!;
+    await refreshBtn.trigger('click');
+    await flushPromises();
+
+    expect(tailCount(), 'the re-read actually happened').toBe(2);
+    expect(linesArray(w), 'nothing arrived → the old array survives untouched').toBe(before);
+    expect(outText(w)).toContain('line A'); // content still on screen
+    w.unmount();
+  });
+
+  it('an off-tail reader keeps their position across a 5s tick; arrivals raise Jump to latest (ui-admin-031)', async () => {
+    vi.useFakeTimers();
+    const { get } = makeGrowingClient([['A', 'B'], ['A', 'B', 'C']]);
+    const w = mountPage({ get } as unknown as ApiClient);
+    await vi.advanceTimersByTimeAsync(0); // flush mount
+
+    // Scrolled to the TOP of a tall pane: 1000 - 0 - 200 = 800px off the tail.
+    const stub = stubPaneScroll(w, { scrollHeight: 1000, clientHeight: 200, scrollTop: 0 });
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(stub.top, 'the tick did NOT yank the reader to the bottom').toBe(0);
+    expect(outText(w), 'the new line still arrived in the model').toContain('C');
+    const jump = w.find('[data-testid="logs-jump-latest"]');
+    expect(jump.exists(), 'the missed arrival is surfaced').toBe(true);
+    expect(jump.text()).toContain('Jump to latest');
+    expect(jump.text()).toContain('1 new line');
+
+    // Pressing it pins the pane to the bottom and retires the affordance.
+    await jump.trigger('click');
+    expect(stub.top).toBe(1000);
+    expect(w.find('[data-testid="logs-jump-latest"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('a tail-following poll still autoscrolls (the earned case)', async () => {
+    vi.useFakeTimers();
+    const { get } = makeGrowingClient([['A', 'B'], ['A', 'B', 'C']]);
+    const w = mountPage({ get } as unknown as ApiClient);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // 1000 - 800 - 200 = 0px from the bottom → within threshold, tail earned.
+    const stub = stubPaneScroll(w, { scrollHeight: 1000, clientHeight: 200, scrollTop: 800 });
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(stub.top, 'the follower is kept pinned to the newest line').toBe(1000);
+    expect(w.find('[data-testid="logs-jump-latest"]').exists(), 'nothing was missed').toBe(false);
+    w.unmount();
+  });
+
+  it('scrolling back down by hand retires the Jump to latest affordance', async () => {
+    vi.useFakeTimers();
+    const { get } = makeGrowingClient([['A', 'B'], ['A', 'B', 'C']]);
+    const w = mountPage({ get } as unknown as ApiClient);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const stub = stubPaneScroll(w, { scrollHeight: 1000, clientHeight: 200, scrollTop: 0 });
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(w.find('[data-testid="logs-jump-latest"]').exists()).toBe(true);
+
+    // The reader scrolls back to within AT_TAIL_PX of the bottom themselves.
+    stub.top = 960; // 1000 - 960 - 200 = 40 → at the tail
+    await w.find('[data-testid="logs-output"]').trigger('scroll');
+    expect(w.find('[data-testid="logs-jump-latest"]').exists(), 'affordance retired').toBe(false);
+    w.unmount();
+  });
+
+  it('a deliberate re-view (file switch) pins to the bottom even when scrolled up', async () => {
+    let fileTails = 0;
+    const get = vi.fn(async (endpoint: string, params?: Record<string, string>) => {
+      if (endpoint === '/api/v1/admin/logs') {
+        return { files: [{ name: 'app.log', size: 1, modified_at: 't' }] };
+      }
+      if (endpoint === '/api/v1/admin/logs/tail-all') {
+        return { files: ['app.log'], lines: ['A', 'B'], truncated: false };
+      }
+      if (endpoint === '/api/v1/admin/logs/tail') {
+        fileTails++;
+        return { file: params?.file, lines: [`x${fileTails}`, `y${fileTails}`], truncated: false };
+      }
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    const w = mountPage({ get } as unknown as ApiClient);
+    await flushPromises();
+
+    const stub = stubPaneScroll(w, { scrollHeight: 1000, clientHeight: 200, scrollTop: 0 });
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'app.log');
+    await flushPromises();
+
+    // The old scroll position belonged to the replaced view: re-views pin.
+    expect(stub.top, 're-view lands at the bottom').toBe(1000);
+    expect(w.find('[data-testid="logs-jump-latest"]').exists(), 'no missed-arrival debt').toBe(false);
+    expect(outText(w)).toContain('x1');
+    w.unmount();
+  });
+});

@@ -498,6 +498,37 @@ const contentError = ref<string | null>(null);
 const preEl = ref<HTMLElement | null>(null);
 let timer: ReturnType<typeof setInterval> | null = null;
 
+// ---------------------------------------------------------------------------
+// ui-admin-031 — tail-follow discipline. The pane used to write
+// `scrollTop = scrollHeight` on EVERY apply(), so a reader scrolling up into
+// history was yanked back to the bottom by the next 5s tick. Autoscroll is
+// now earned: it fires only while the viewport sits within AT_TAIL_PX of the
+// bottom (or the pane has not mounted yet — the first fill still pins to the
+// newest line). Arrivals that land while the reader is off-tail accumulate
+// in missedLines and raise a "Jump to latest" affordance instead; scrolling
+// back down by hand retires it. A deliberate re-view (file or line-count
+// change) is not a poll: it pins to the bottom like before, since the old
+// scroll position belongs to content that is being replaced.
+// ---------------------------------------------------------------------------
+const AT_TAIL_PX = 40;
+const missedLines = ref(0);
+/** `${file}|${count}` of the last applied view — a change means a re-view, not a poll. */
+let appliedView: string | null = null;
+
+/** True when the pane's viewport is within AT_TAIL_PX of its bottom edge. */
+function isAtTail(el: HTMLElement): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= AT_TAIL_PX;
+}
+
+function onPreScroll(): void {
+  if (preEl.value && isAtTail(preEl.value)) missedLines.value = 0;
+}
+
+function jumpToLatest(): void {
+  if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
+  missedLines.value = 0;
+}
+
 /**
  * phlix-ui-admin-017 — sequencing lanes for the two request streams.
  * The list and the tail are different endpoints on different cadences, so
@@ -674,10 +705,21 @@ async function refresh(manual = false): Promise<void> {
       file === ALL_LOGS ? api.tailAll(count) : api.tail(file, count),
     {
       apply: (res) => {
+        // ui-admin-031: a change of the (file, lineCount) pair is a deliberate
+        // re-view, not a poll — the reader's old scroll position belongs to the
+        // content being replaced, so the pane pins to the bottom like the first
+        // fill does. Same view + new response is the auto-refresh case.
+        const view = `${file}|${count}`;
+        const reView = view !== appliedView;
+        appliedView = view;
         const prev = new Set(lines.value);
         let arrived = 0;
         for (const l of res.lines) if (!prev.has(l)) arrived++;
-        lines.value = res.lines;
+        // ui-admin-055: a no-op poll over the same view keeps the OLD array
+        // identity. Nothing arrived, so the whole row list (up to 2000
+        // v-html-highlighted rows) must not re-diff just because the wire
+        // handed back a fresh reference with the same contents.
+        if (arrived > 0 || reView) lines.value = res.lines;
         truncated.value = res.truncated;
         contentError.value = null;
         pollFailedAt.value = null;
@@ -687,9 +729,21 @@ async function refresh(manual = false): Promise<void> {
         updateNote.value = arrived > 0 && prev.size > 0
           ? `${arrived} new ${plural(arrived, { one: 'line', other: 'lines' })}`
           : '';
-        void nextTick(() => {
-          if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
-        });
+        // ui-admin-031: autoscroll is earned. Follow the tail only when the
+        // reader was already within AT_TAIL_PX of the bottom (measured on the
+        // PRE-update layout — the DOM has not re-rendered yet), or this is a
+        // re-view / a pane that has not mounted (both pin, as before). An
+        // off-tail reader keeps their position; the arrivals wait in
+        // missedLines behind the "Jump to latest" button.
+        const el = preEl.value;
+        if (reView || el === null || isAtTail(el)) {
+          missedLines.value = 0;
+          void nextTick(() => {
+            if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
+          });
+        } else {
+          missedLines.value += arrived;
+        }
       },
       fail: (e) => {
         const msg = wireErrorLine(e, CONTENT_LOAD_ERROR, config?.locale);
@@ -801,6 +855,22 @@ onBeforeUnmount(() => {
     <p v-if="updateNote" class="admin-logs__update" role="status" data-testid="logs-update-note">
       {{ updateNote }}
     </p>
+    <!-- ui-admin-031: an off-tail reader is never yanked to the bottom by a
+         poll; the arrivals they did not see wait behind this button, and
+         scrolling back down by hand (or pressing it) retires it. Inserted
+         BEFORE the loading/EmptyState/pre v-else chain so the chain stays
+         contiguous. -->
+    <Button
+      v-if="missedLines > 0"
+      class="admin-logs__jump"
+      variant="outline"
+      size="sm"
+      left-icon="arrow-down"
+      data-testid="logs-jump-latest"
+      @click="jumpToLatest"
+    >
+      Jump to latest ({{ missedLines }} new {{ plural(missedLines, { one: 'line', other: 'lines' }) }})
+    </Button>
 
     <p v-if="truncated" class="admin-logs__truncated" role="note">
       Showing the most recent {{ lineCount }} lines
@@ -833,7 +903,7 @@ onBeforeUnmount(() => {
     <!-- CU-116 (webux #12): the WHOLE tail used to carry aria-live="polite",
        so every 5s tick re-announced every visible byte. The delta note below is
        the announcement channel now. -->
-    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output"><template v-if="processedLines.length === 0">(no output)</template><template v-else v-for="line in processedLines" :key="line.key"><span v-html="line.content"></span>&#10;</template></pre>
+    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output" @scroll="onPreScroll"><template v-if="processedLines.length === 0">(no output)</template><template v-else v-for="line in processedLines" :key="line.key"><span v-html="line.content"></span>&#10;</template></pre>
   </section>
 </template>
 
@@ -890,6 +960,10 @@ onBeforeUnmount(() => {
   margin: 0 0 var(--space-2);
   color: var(--text-subtle);
   font-size: var(--text-2xs);
+}
+/* ui-admin-031: sits directly above the pane it acts on. */
+.admin-logs__jump {
+  margin-bottom: var(--space-2);
 }
 .admin-logs__truncated {
   font-size: var(--text-sm);
