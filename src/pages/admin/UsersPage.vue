@@ -96,8 +96,10 @@ const homePath = computed(() => phlixConfig?.routerBase ?? '/app');
 /**
  * Open the parental-control editor for one profile. The page's own docblock
  * defines the handoff grammar: navigate with `?profile=<id>` (ids pass through
- * as opaque strings — S209 law). Labels stay literal English per this page's
- * established admin-page convention (the only t() sites in the file are the
+ * as opaque strings — S209 law). Labels are still literal English here, but as
+ * transition debt, not convention: the admin body-copy carve-out was retired by
+ * owner ruling (S-admin-029) and this page's sweep is queued in
+ * `src/i18n/ADMIN_ADOPTION.md` (the only t() sites in the file today are the
  * two signup-reject strings carried by S-admin-022).
  */
 function openParental(profile: Profile): void {

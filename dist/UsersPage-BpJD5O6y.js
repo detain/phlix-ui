@@ -1199,7 +1199,7 @@ var tn = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-6f3635c4"]]);
+}), [["__scopeId", "data-v-5cab7522"]]);
 export { tc as default };
 
-//# sourceMappingURL=UsersPage-BekMOIGB.js.map
+//# sourceMappingURL=UsersPage-BpJD5O6y.js.map

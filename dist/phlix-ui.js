@@ -2043,7 +2043,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-BekMOIGB.js")
+	component: () => import("./UsersPage-BpJD5O6y.js")
 }, _y = {
 	name: "admin-logs",
 	path: "logs",

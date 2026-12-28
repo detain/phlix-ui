@@ -22,9 +22,12 @@
  * catalog-bound; the named-pages tripwire in `handCodedRails.test.ts` reddens
  * the suite if new inline English lands on SearchPage or McpTokensPage. Standing
  * carve-outs, each a documented follow-on rather than an accident: the
- * operator-facing admin pages, the photo/audiobook surfaces, the auth-flow entry
- * pages (login/signup/shared-with-me), and markup-carrying slots (the PageHint
- * class) that have no rich-text catalog seam yet. Every key here is backed by a
+ * photo/audiobook surfaces, the auth-flow entry pages (login/signup/shared-with-me),
+ * and markup-carrying slots (the PageHint class) that have no rich-text catalog
+ * seam yet. The operator-facing admin pages are NO LONGER a carve-out: the owner
+ * ruled the body-copy carve-out retired (S-admin-029, RULINGS.tsv 2026-12-28);
+ * per-page adoption order and the live inventory are in `ADMIN_ADOPTION.md`
+ * beside this file. Every key here is backed by a
  * real adoption site, except keys explicitly marked `@deprecated` (kept only so
  * the locale bundles' `satisfies` key identity stays whole; they render nothing).
  *
