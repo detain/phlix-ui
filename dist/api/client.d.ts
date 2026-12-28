@@ -319,7 +319,7 @@ export interface TrailerEntry {
     id: string;
     media_item_id: string;
     title: string;
-    source: string;
+    source: 'local' | 'tmdb';
     url: string;
     duration: number;
     quality: number;

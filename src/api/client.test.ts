@@ -1970,7 +1970,8 @@ describe('getTrailers (S-ui-once-17 / phlix-ui-once-021)', () => {
                     // Partial/foreign row shapes coerce to the wire contract:
                     // missing strings -> '', non-finite numbers -> 0, is_local
                     // is TRUE only when strictly true (server casts bool),
-                    // fractional duration truncates.
+                    // fractional duration truncates, and a missing source
+                    // coerces to 'local' (S-shell-020 — the declared union).
                     trailers: [{ id: 5, url: 'file:///media/x.mp4', duration: 9.7, is_local: 1 }, null],
                 },
             },
@@ -1987,7 +1988,7 @@ describe('getTrailers (S-ui-once-17 / phlix-ui-once-021)', () => {
             id: '',
             media_item_id: '',
             title: '',
-            source: '',
+            source: 'local',
             url: 'file:///media/x.mp4',
             duration: 9,
             quality: 0,
@@ -1995,6 +1996,41 @@ describe('getTrailers (S-ui-once-17 / phlix-ui-once-021)', () => {
             file_path: '',
         });
         expect(rows.trailers[1]!.url).toBe('');
+    });
+
+    it('normalizes TrailerEntry.source to the declared union (S-shell-020)', async () => {
+        const tokens = new MemoryTokenStore({ access: 't' });
+        // Junk sources — anything but the exact wire value 'tmdb' — coerce to
+        // 'local', and 'tmdb' survives. The public type is
+        // TrailerEntry['source'] === 'local' | 'tmdb', so no row may come back
+        // carrying an undeclared string.
+        const { fetch } = makeFetch([
+            {
+                status: 200,
+                body: {
+                    trailers: [
+                        { id: 'j1', source: 'vimeo' },
+                        { id: 'j2', source: '' },
+                        { id: 'j3', source: 'TMDB' },
+                        { id: 'j4', source: 42 },
+                        { id: 'j5', source: null },
+                        { id: 'j6', source: 'tmdb' },
+                        { id: 'j7', source: 'local' },
+                    ],
+                    count: 7,
+                },
+            },
+        ]);
+        const client = new ApiClient({ baseUrl: 'https://h', tokenStore: tokens, fetchImpl: fetch });
+
+        const res = await client.getTrailers('m1');
+
+        expect(res.trailers.map((r) => r.source)).toEqual([
+            'local', 'local', 'local', 'local', 'local', 'tmdb', 'local',
+        ]);
+        // Compile-time pin: the field is the union, not string.
+        const src: 'local' | 'tmdb' = res.trailers[0]!.source;
+        expect(src).toBe('local');
     });
 
     it('throws ApiError on the server 400 missing-id envelope', async () => {

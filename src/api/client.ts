@@ -597,7 +597,7 @@ export interface TrailerEntry {
     id: string;
     media_item_id: string;
     title: string;
-    source: string;
+    source: 'local' | 'tmdb';
     url: string;
     duration: number;
     quality: number;
@@ -621,7 +621,9 @@ function normalizeTrailerEntry(raw: unknown): TrailerEntry {
         id: str(o['id']),
         media_item_id: str(o['media_item_id']),
         title: str(o['title']),
-        source: str(o['source']),
+        // The declared union is enforced here: only the exact wire value 'tmdb'
+        // survives — junk, missing or non-string sources coerce to 'local'.
+        source: o['source'] === 'tmdb' ? 'tmdb' : 'local',
         url: str(o['url']),
         duration: int(o['duration']),
         quality: int(o['quality']),

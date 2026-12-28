@@ -3069,7 +3069,7 @@ function da(e) {
 		id: n(t.id),
 		media_item_id: n(t.media_item_id),
 		title: n(t.title),
-		source: n(t.source),
+		source: t.source === "tmdb" ? "tmdb" : "local",
 		url: n(t.url),
 		duration: r(t.duration),
 		quality: r(t.quality),

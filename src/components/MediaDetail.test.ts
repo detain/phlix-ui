@@ -1555,12 +1555,14 @@ describe('MediaDetail — design-026 catalog routing (S-ui-design-22b)', () => {
 // (failures and unplayable file:// rows never change the page).
 describe('MediaDetail — server-resolved trailers (S-ui-once-17)', () => {
   /** One wire-shaped row from the server's Trailer::toArray() (snake_case). */
-  function trailerRow(over: Partial<{ url: string; source: string; is_local: boolean }> = {}) {
+  function trailerRow(
+    over: Partial<{ url: string; source: 'local' | 'tmdb'; is_local: boolean }> = {},
+  ) {
     return {
       id: 't1',
       media_item_id: 'm1',
       title: 'Official Trailer',
-      source: 'tmdb',
+      source: 'tmdb' as const,
       url: 'https://www.youtube.com/watch?v=srv1',
       duration: 0,
       quality: 0,
