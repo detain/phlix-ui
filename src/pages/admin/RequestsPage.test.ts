@@ -308,6 +308,82 @@ describe('admin/RequestsPage — deny with reason (in-app modal, phlix-ui-admin-
 });
 
 /**
+ * ui-admin-056 (phlix-ui__admin::S-admin-048) — the hub endpoint accepts no
+ * limit/offset, so the client caps its parse to the newest 100 rows and shows
+ * an honest "showing newest N" line. The hub's wire order is oldest-first:
+ * the cap must keep the TAIL (newest), not the head.
+ */
+describe('admin/RequestsPage — newest-N cap (ui-admin-056)', () => {
+  /** `n` rows in the hub's oldest-first wire order: Request 0 … Request n-1. */
+  function makeRows(n: number) {
+    return Array.from({ length: n }, (_, i) => ({
+      ...pendingRow,
+      id: `r${i}`,
+      title: `Req ${String(i).padStart(3, '0')}`,
+      created_at: new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString(),
+    }));
+  }
+
+  /** Titles of the rendered tbody rows, in display order. */
+  function renderedTitles(w: VueWrapper): string[] {
+    return w.findAll('.requests__table tbody .requests__title-text').map((td) => td.text());
+  }
+
+  it('caps an oversized queue at the newest 100 rows and says so honestly', async () => {
+    const { client } = makeClient(makeRows(150));
+    const w = mountPage(client);
+    await flushPromises();
+
+    const titles = renderedTitles(w);
+    expect(titles).toHaveLength(100);
+    // Newest-first, and the dropped rows are the OLDEST ones.
+    expect(titles[0]).toBe('Req 149');
+    expect(titles[99]).toBe('Req 050');
+    expect(w.text()).toContain('Showing the newest 100 of 150 requests');
+    w.unmount();
+  });
+
+  it('renders the whole queue with no cap line when it fits under the cap', async () => {
+    const { client } = makeClient(makeRows(3));
+    const w = mountPage(client);
+    await flushPromises();
+
+    expect(renderedTitles(w)).toEqual(['Req 002', 'Req 001', 'Req 000']);
+    expect(w.text()).not.toContain('Showing the newest');
+    w.unmount();
+  });
+
+  it('exactly at the cap is not "capped": no line at 100 rows', async () => {
+    const { client } = makeClient(makeRows(100));
+    const w = mountPage(client);
+    await flushPromises();
+
+    expect(renderedTitles(w)).toHaveLength(100);
+    expect(w.text()).not.toContain('Showing the newest');
+    w.unmount();
+  });
+
+  it('a tab switch re-caps per payload: the line clears when the next queue is small', async () => {
+    const get = vi.fn(async (_url: string, params?: Record<string, string>) => {
+      const rows = params?.status === 'available' ? makeRows(2) : makeRows(150);
+      return { requests: rows, count: rows.length };
+    });
+    const client = { get, post: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.text()).toContain('Showing the newest 100 of 150 requests');
+
+    const availableTab = w.findAll('[role="tab"]').find((t) => t.text().trim() === 'Available')!;
+    await availableTab.trigger('click');
+    await flushPromises();
+
+    expect(renderedTitles(w)).toEqual(['Req 001', 'Req 000']);
+    expect(w.text()).not.toContain('Showing the newest');
+    w.unmount();
+  });
+});
+
+/**
  * phlix-ui-admin-017 — the tab query was unsequenced: clicking Available and
  * straight back to Pending while the Available list was still in flight let the
  * older response replace the rows under the Pending heading (and its rejection

@@ -112,6 +112,30 @@ function mapRow(r: Record<string, unknown>): AdminRequest {
   };
 }
 
+/**
+ * ui-admin-056 / phlix-ui__admin::S-admin-048 — client-side newest-N cap.
+ *
+ * RULING (owner, RULINGS.tsv 2026-12-27 n22): the hub's
+ * GET /api/v1/admin/requests accepts no limit/offset — it answers with the
+ * whole status collection in oldest-first order — so true server-side
+ * paging is blocked until the endpoint registers it (outside this repo).
+ * Until then the client caps its parse to the newest NEWEST_CAP rows and
+ * says so honestly on the page. When the server grows limit/offset, delete
+ * this cap and send paging params with rendered controls instead.
+ */
+const NEWEST_CAP = 100;
+
+/** Set when a queue read arrived larger than NEWEST_CAP (older rows hidden). */
+const queueCapped = ref(false);
+/** Rows the server actually returned for the current tab (before the cap). */
+const queueTotal = ref(0);
+
+/** Epoch ms of a raw row's created_at; an unparseable date sorts as oldest. */
+function rowTime(r: Record<string, unknown>): number {
+  const t = Date.parse(String(r.created_at ?? ''));
+  return Number.isFinite(t) ? t : 0;
+}
+
 async function loadRequests(tab: string): Promise<void> {
   loading.value = true;
   error.value = null;
@@ -123,7 +147,17 @@ async function loadRequests(tab: string): Promise<void> {
       ),
     {
       apply: (data) => {
-        requests.value = (data.requests || []).map(mapRow);
+        const rows = data.requests || [];
+        queueTotal.value = rows.length;
+        queueCapped.value = rows.length > NEWEST_CAP;
+        // The hub's wire order is oldest-first, so the newest rows are the
+        // TAIL: sort before slicing — a plain slice(0, NEWEST_CAP) would cap
+        // to the OLDEST N and hide exactly what a moderator needs to see.
+        requests.value = rows
+          .slice()
+          .sort((a, b) => rowTime(b) - rowTime(a))
+          .slice(0, NEWEST_CAP)
+          .map(mapRow);
       },
       fail: (e) => {
         error.value = wireErrorLine(e, REQUESTS_LOAD_ERROR, config?.locale);
@@ -312,6 +346,10 @@ onMounted(() => void loadRequests(activeTab.value));
       />
 
       <div v-else class="requests__content">
+        <p v-if="queueCapped" class="requests__cap-note" role="status">
+          Showing the newest {{ NEWEST_CAP }} of {{ queueTotal }} requests. Older
+          requests are hidden until the queue endpoint supports paging.
+        </p>
         <div class="requests__table-wrap">
           <table class="requests__table" aria-label="Content requests">
             <thead>
@@ -469,6 +507,11 @@ onMounted(() => void loadRequests(activeTab.value));
 }
 .requests__skel {
   padding-block: var(--space-2);
+}
+.requests__cap-note {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
 }
 .requests__table-wrap {
   overflow-x: auto;

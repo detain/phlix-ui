@@ -2182,7 +2182,7 @@ var ry = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "requests",
 	label: "nav.requestQueue",
 	icon: "list",
-	component: () => import("./RequestsPage-BLivq6_b.js")
+	component: () => import("./RequestsPage-BcjDWKgp.js")
 }, o4 = [
 	_y,
 	r4,
