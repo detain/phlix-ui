@@ -31,11 +31,20 @@ import { type SeasonGroup } from '../components/series-grouping';
  */
 export type ResumeMap = Record<string, number>;
 /**
- * PURE picker: given a series' already-grouped/ordered seasons and the resume
- * map, return the episode to play — the first resume-in-progress episode in
- * whole-series playback order (so the viewer's furthest-along in-progress
- * episode that the ordering reaches first), else the very first episode, else
- * `null` when there are no episodes.
+ * Last-touched timestamps keyed by item id (epoch ms), the same shape the
+ * player store keeps internally (`usePlayerStore`'s LRU companion map) to
+ * bound the resume map. Pass it to the pickers so "resume" means
+ * last-WATCHED, not first-in-order; an id absent from the map counts as
+ * never touched (oldest), mirroring the store's eviction law.
+ */
+export type TouchedMap = Record<string, number>;
+/**
+ * PURE picker: given a series' already-grouped/ordered seasons, the resume
+ * map and (optionally) the last-touched map, return the episode to play — the
+ * LAST-WATCHED resume-in-progress episode in whole-series playback order (the
+ * most recently touched; with no touch data, the furthest-along by recorded
+ * position), else the very first episode, else `null` when there are no
+ * episodes.
  *
  * Playback order reuses {@link orderEpisodesForPlayback}: numbered seasons in
  * (season, episode) order, Specials excluded — the same sequence prev/next +
@@ -49,26 +58,26 @@ export type ResumeMap = Record<string, number>;
  *
  * No I/O — unit-testable without mocking the client.
  */
-export declare function pickPlayableEpisode(groups: SeasonGroup[], resumeMap: ResumeMap): MediaItem | null;
+export declare function pickPlayableEpisode(groups: SeasonGroup[], resumeMap: ResumeMap, touchedMap?: TouchedMap): MediaItem | null;
 /**
  * PURE single-season picker: the episode to play when Play is pressed on ONE
  * season (a season card on the series page, or the season page's top Play).
- * Prefers the season's first resume-in-progress episode in playback order, else
- * its first episode. For a SPECIALS season that first fallback is the first
- * special: {@link pickPlayableEpisode} also resumes an in-progress special, but
- * its never-watched fallback skips season 0 — an explicit Play on the Specials
- * bucket must still play a special; `null` only when the season has no episodes
- * at all. Auto-advance from the picked episode is the player's existing
- * whole-series chain.
+ * Prefers the season's LAST-WATCHED resume-in-progress episode (recency, then
+ * position — see {@link pickResumed}), else its first episode. For a SPECIALS
+ * season that first fallback is the first special: {@link pickPlayableEpisode}
+ * also resumes an in-progress special, but its never-watched fallback skips
+ * season 0 — an explicit Play on the Specials bucket must still play a
+ * special; `null` only when the season has no episodes at all. Auto-advance
+ * from the picked episode is the player's existing whole-series chain.
  */
-export declare function pickSeasonPlayable(group: SeasonGroup, resumeMap: ResumeMap): MediaItem | null;
+export declare function pickSeasonPlayable(group: SeasonGroup, resumeMap: ResumeMap, touchedMap?: TouchedMap): MediaItem | null;
 /**
  * Resolve the playable item for a Play action. Returns the item whose `.id` the
  * player route should use, or `null` when nothing is playable.
  *
  * - movie / episode / audio / image → the item itself.
- * - season → the first resume-in-progress episode in that season, else its first
- *   episode (fetched + grouped via {@link loadSeriesSeasons}).
+ * - season → the last-watched resume-in-progress episode in that season, else
+ *   its first episode (fetched + grouped via {@link loadSeriesSeasons}).
  * - series → the next-up / resume episode across the whole series, else the
  *   first episode.
  * - a series/season with no episodes → `null`.
@@ -76,6 +85,9 @@ export declare function pickSeasonPlayable(group: SeasonGroup, resumeMap: Resume
  * The optional {@link AbortSignal} is threaded through every client fetch; an
  * aborted fetch rejects with an `AbortError` which propagates to the caller (the
  * host page's in-flight token discards a superseded resolve) — matching the
- * codebase's abort convention.
+ * codebase's abort convention. The optional {@link TouchedMap} (the store's
+ * LRU companion map) makes multi-episode resumes resolve the last-watched
+ * episode; without it the picker falls back to furthest-along position
+ * (finding ui-player-033).
  */
-export declare function resolvePlayable(client: ApiClient, apiBase: string, item: MediaItem, resumeMap: ResumeMap, signal?: AbortSignal): Promise<MediaItem | null>;
+export declare function resolvePlayable(client: ApiClient, apiBase: string, item: MediaItem, resumeMap: ResumeMap, signal?: AbortSignal, touchedMap?: TouchedMap): Promise<MediaItem | null>;

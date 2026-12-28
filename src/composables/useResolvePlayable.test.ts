@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { MediaItem } from '../types/media-item';
 import type { SeasonGroup } from '../components/series-grouping';
-import { resolvePlayable, pickPlayableEpisode, pickSeasonPlayable, type ResumeMap } from './useResolvePlayable';
+import { resolvePlayable, pickPlayableEpisode, pickSeasonPlayable, type ResumeMap, type TouchedMap } from './useResolvePlayable';
 
 function item(over: Partial<MediaItem> = {}): MediaItem {
   return {
@@ -137,6 +137,62 @@ describe('pickPlayableEpisode (pure)', () => {
     expect(pickPlayableEpisode(groups, { sp1: 500, s1e1: 100 })?.id).toBe('s1e1');
   });
 
+  // ui-player-033: multi-episode resume must land on the LAST-WATCHED
+  // episode, not the first one series order happens to reach.
+  const threeEps = () => [
+    group(1, [
+      ep({ id: 's1e1', season_number: 1, episode_number: 1 }),
+      ep({ id: 's1e2', season_number: 1, episode_number: 2 }),
+      ep({ id: 's1e3', season_number: 1, episode_number: 3 }),
+    ]),
+  ];
+
+  it('resumes the furthest-along of several in-progress episodes when no touched map is given (ui-player-033)', () => {
+    // Resume on episodes 1 AND 3, 3 further along → 3, not first-in-order 1.
+    expect(pickPlayableEpisode(threeEps(), { s1e1: 120, s1e3: 900 })?.id).toBe('s1e3');
+  });
+
+  it('resumes the most recently touched episode even when an earlier one is further along (ui-player-033)', () => {
+    const touched: TouchedMap = { s1e1: 1_700_000_000_000, s1e3: 1_700_000_001_000 };
+    // e1 has the bigger position, but e3 was touched later → recency wins.
+    expect(pickPlayableEpisode(threeEps(), { s1e1: 900, s1e3: 120 }, touched)?.id).toBe('s1e3');
+  });
+
+  it('breaks touched-map ties by furthest-along position (ui-player-033)', () => {
+    const touched: TouchedMap = { s1e1: 500, s1e3: 500 };
+    expect(pickPlayableEpisode(threeEps(), { s1e1: 300, s1e3: 900 }, touched)?.id).toBe('s1e3');
+  });
+
+  it('breaks full ties deterministically by earliest playback order (ui-player-033)', () => {
+    const touched: TouchedMap = { s1e1: 500, s1e2: 500 };
+    expect(pickPlayableEpisode(threeEps(), { s1e1: 300, s1e2: 300 }, touched)?.id).toBe('s1e1');
+  });
+
+  it('treats an id absent from the touched map as never touched (oldest)', () => {
+    // s1e3 has no touch stamp; s1e1 was touched → s1e1 wins despite e3's
+    // higher position, because a recorded touch outranks the absent default.
+    const touched: TouchedMap = { s1e1: 1_700_000_000_000 };
+    expect(pickPlayableEpisode(threeEps(), { s1e1: 120, s1e3: 900 }, touched)?.id).toBe('s1e1');
+  });
+
+  it('ranks multi-resume specials by recency then position too (ui-player-033)', () => {
+    const groups: SeasonGroup[] = [
+      {
+        key: 'specials', seasonNumber: null, label: 'Specials', isSpecials: true,
+        episodes: [
+          ep({ id: 'sp1', season_number: 0, episode_number: 1 }),
+          ep({ id: 'sp2', season_number: 0, episode_number: 2 }),
+        ],
+      },
+      group(1, [ep({ id: 's1e1', season_number: 1, episode_number: 1 })]),
+    ];
+    // No numbered resume: specials bucket is consulted and the last-watched
+    // special (position proxy, no touch data) is the target.
+    expect(pickPlayableEpisode(groups, { sp1: 200, sp2: 800 })?.id).toBe('sp2');
+    const touched: TouchedMap = { sp1: 20, sp2: 10 };
+    expect(pickPlayableEpisode(groups, { sp1: 200, sp2: 800 }, touched)?.id).toBe('sp1');
+  });
+
   it('a specials-only series with a resume on a special resolves to that special', () => {
     const groups: SeasonGroup[] = [
       { key: 'specials', seasonNumber: null, label: 'Specials', isSpecials: true, episodes: [ep({ id: 'sp1', season_number: 0, episode_number: 1 })] },
@@ -170,6 +226,19 @@ describe('pickSeasonPlayable (pure — whole-season Play)', () => {
       ep({ id: 's1e2', season_number: 1, episode_number: 2 }),
     ]);
     expect(pickSeasonPlayable(g, { s1e2: 300 })?.id).toBe('s1e2');
+  });
+
+  it('picks the last-watched of several in-progress episodes in one season (ui-player-033)', () => {
+    const g = group(1, [
+      ep({ id: 's1e1', season_number: 1, episode_number: 1 }),
+      ep({ id: 's1e2', season_number: 1, episode_number: 2 }),
+      ep({ id: 's1e3', season_number: 1, episode_number: 3 }),
+    ]);
+    // Position proxy: e3 furthest along → e3, not first-in-order e1.
+    expect(pickSeasonPlayable(g, { s1e1: 600, s1e3: 900 })?.id).toBe('s1e3');
+    // Recency: e1 furthest along but e2 touched last → e2.
+    const touched: TouchedMap = { s1e1: 10, s1e2: 20, s1e3: 5 };
+    expect(pickSeasonPlayable(g, { s1e1: 600, s1e2: 120, s1e3: 900 }, touched)?.id).toBe('s1e2');
   });
 
   it('plays the first special for a SPECIALS season (unlike the series-wide picker)', () => {
@@ -246,6 +315,24 @@ describe('resolvePlayable', () => {
     expect(resolved?.id).toBe('s1e2');
   });
 
+  it('series with resume on episodes 1 AND 3 resolves episode 3 (ui-player-033)', async () => {
+    const children = [
+      ep({ id: 's1e1', season_number: 1, episode_number: 1 }),
+      ep({ id: 's1e2', season_number: 1, episode_number: 2 }),
+      ep({ id: 's1e3', season_number: 1, episode_number: 3 }),
+    ];
+    const { client } = fakeClient(children);
+    const series = item({ id: 'sr1', type: 'series' });
+    // Max-position arm: e3 furthest along.
+    await expect(
+      resolvePlayable(client, apiBase, series, { s1e1: 120, s1e3: 900 }),
+    ).resolves.toHaveProperty('id', 's1e3');
+    // Touched-map recency arm: e1 furthest along but e3 touched last.
+    await expect(
+      resolvePlayable(client, apiBase, series, { s1e1: 900, s1e3: 120 }, undefined, { s1e1: 10, s1e3: 20 }),
+    ).resolves.toHaveProperty('id', 's1e3');
+  });
+
   it('series with no resume resolves to the first episode', async () => {
     const children = [
       ep({ id: 's1e2', season_number: 1, episode_number: 2 }),
@@ -263,7 +350,7 @@ describe('resolvePlayable', () => {
     await expect(resolvePlayable(client, apiBase, series, {})).resolves.toBeNull();
   });
 
-  it('season resolves to its first resume-in-progress episode, else its first', async () => {
+  it('season resolves to its last-watched resume-in-progress episode, else its first', async () => {
     const children = [
       ep({ id: 's2e1', season_number: 2, episode_number: 1 }),
       ep({ id: 's2e2', season_number: 2, episode_number: 2 }),
@@ -275,6 +362,11 @@ describe('resolvePlayable', () => {
     await expect(
       resolvePlayable(client, apiBase, season, { s2e2: 120 }),
     ).resolves.toHaveProperty('id', 's2e2');
+
+    // several in progress: furthest-along wins (ui-player-033)
+    await expect(
+      resolvePlayable(client, apiBase, season, { s2e1: 900, s2e2: 120 }),
+    ).resolves.toHaveProperty('id', 's2e1');
 
     // else first episode
     await expect(
