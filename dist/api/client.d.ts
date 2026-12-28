@@ -402,6 +402,23 @@ export declare class ApiClient {
      * mutating it in place keeps every reference valid rather than swapping it.
      */
     setBaseUrl(baseUrl: string): void;
+    /**
+     * The URL `endpoint` actually resolves to on this client — the ONE base-
+     * resolution law. {@link ApiClient.request} builds every fetch target here,
+     * and a leg that is NOT a fetch (a full-page OAuth hop an admin service
+     * hands to its caller) resolves here too, so no consumer can mint a URL
+     * that ignores the injected base (phlix-ui__admin::S-admin-034).
+     *
+     * Guard against a double-prepend: several media helpers (`buildMediaUrl`)
+     * bake the base INTO the endpoint and are then fetched through a client
+     * whose `baseUrl` is that same base. When `baseUrl` is '' (same-origin
+     * media server) the extra prefix is empty and harmless, but on the hub
+     * `baseUrl` is the relay-proxy path (`/api/v1/servers/{id}/proxy`), so
+     * prepending it again produced
+     * `…/proxy/api/v1/servers/{id}/proxy/api/v1/media` → 404. If the endpoint
+     * already starts with the (non-empty) base, treat it as resolved.
+     */
+    resolveUrl(endpoint: string): string;
     request<T = unknown>(method: string, endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
     /**
      * The boot-probe target for this client's base — the exact URL {@link

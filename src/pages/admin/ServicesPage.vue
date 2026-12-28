@@ -71,7 +71,10 @@ async function loadTraktStatus(): Promise<void> {
 }
 
 function connectTrakt(): void {
-  api.navigateToTraktAuthorize();
+  // S-admin-034 (ui-admin-041): the API layer mints the base-resolved URL and
+  // this browser-only page performs the hop, so the redirect lands on the API
+  // host even when the SPA is mounted off its origin.
+  window.location.href = api.traktAuthorizeUrl();
 }
 
 async function disconnectTrakt(): Promise<void> {
@@ -110,7 +113,8 @@ async function loadLastfmStatus(): Promise<void> {
 }
 
 function connectLastfm(): void {
-  api.navigateToLastfmConnect();
+  // S-admin-034 (ui-admin-041): base-resolved URL from the API layer, hop here.
+  window.location.href = api.lastfmConnectUrl();
 }
 
 async function disconnectLastfm(): Promise<void> {

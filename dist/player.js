@@ -3139,8 +3139,11 @@ var wa = class {
 	setBaseUrl(e) {
 		this.baseUrl = e;
 	}
+	resolveUrl(e) {
+		return this.baseUrl !== "" && e.startsWith(this.baseUrl) ? e : `${this.baseUrl}${e}`;
+	}
 	async request(e, t, n = null, r) {
-		let i = this.baseUrl !== "" && t.startsWith(this.baseUrl) ? t : `${this.baseUrl}${t}`, a = (t) => {
+		let i = this.resolveUrl(t), a = (t) => {
 			let r = {
 				...ea,
 				...this.instanceHeaders,

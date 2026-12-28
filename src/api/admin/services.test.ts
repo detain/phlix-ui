@@ -7,7 +7,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { AdminServicesApi } from './services';
-import type { ApiClient } from '../client';
+import { ApiClient } from '../client';
 
 function clientWith(
   parts: { get?: ReturnType<typeof vi.fn>; post?: ReturnType<typeof vi.fn> } = {},
@@ -60,20 +60,18 @@ describe('AdminServicesApi — Trakt', () => {
     expect(await api.disconnectTrakt()).toEqual({ message: '' });
   });
 
-  it('navigates the browser to the Trakt OAuth URL', () => {
-    const original = window.location.href;
-    const setHref = vi.fn();
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { set href(v: string) { setHref(v); } },
-    });
-    const api = new AdminServicesApi(clientWith());
-    api.navigateToTraktAuthorize();
-    expect(setHref).toHaveBeenCalledWith('/api/v1/oauth/trakt');
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { href: original },
-    });
+  it('mints the Trakt OAuth URL on the API host for an off-origin consumer (ui-admin-041)', () => {
+    // A real client injected with the API's base while the document lives on
+    // another origin: the hop must land on the API host, not the SPA's.
+    const client = new ApiClient({ baseUrl: 'https://api.test', fetchImpl: vi.fn() as unknown as typeof fetch });
+    const api = new AdminServicesApi(client);
+    expect(api.traktAuthorizeUrl()).toBe('https://api.test/api/v1/oauth/trakt');
+  });
+
+  it('mints a relative Trakt OAuth URL for a same-origin (empty-base) client', () => {
+    const client = new ApiClient({ baseUrl: '', fetchImpl: vi.fn() as unknown as typeof fetch });
+    const api = new AdminServicesApi(client);
+    expect(api.traktAuthorizeUrl()).toBe('/api/v1/oauth/trakt');
   });
 });
 
@@ -106,19 +104,15 @@ describe('AdminServicesApi — Last.fm', () => {
     expect(await api.disconnectLastfm()).toEqual({ message: '' });
   });
 
-  it('navigates the browser to the Last.fm OAuth URL', () => {
-    const original = window.location.href;
-    const setHref = vi.fn();
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { set href(v: string) { setHref(v); } },
-    });
-    const api = new AdminServicesApi(clientWith());
-    api.navigateToLastfmConnect();
-    expect(setHref).toHaveBeenCalledWith('/api/v1/oauth/lastfm');
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: { href: original },
-    });
+  it('mints the Last.fm OAuth URL on the API host for an off-origin consumer (ui-admin-041)', () => {
+    const client = new ApiClient({ baseUrl: 'https://api.test', fetchImpl: vi.fn() as unknown as typeof fetch });
+    const api = new AdminServicesApi(client);
+    expect(api.lastfmConnectUrl()).toBe('https://api.test/api/v1/oauth/lastfm');
+  });
+
+  it('mints a relative Last.fm OAuth URL for a same-origin (empty-base) client', () => {
+    const client = new ApiClient({ baseUrl: '', fetchImpl: vi.fn() as unknown as typeof fetch });
+    const api = new AdminServicesApi(client);
+    expect(api.lastfmConnectUrl()).toBe('/api/v1/oauth/lastfm');
   });
 });

@@ -39,9 +39,11 @@ export interface LastfmDisconnectResult {
  * AdminServicesApi (RA.5) — typed wrapper over the admin "Services" endpoints
  * (`/api/v1/admin/services/*`), consolidating the deleted React `TraktApi` +
  * `LastfmApi` into one class. Covers Trakt.tv and Last.fm connect/disconnect +
- * status. OAuth connect is a full-page browser redirect (not a fetch call);
- * disconnect/status are real API calls. Status payloads are normalised so a
- * malformed response degrades gracefully rather than throwing.
+ * status. OAuth connect is a full-page browser redirect the CALLER performs
+ * from the URL these builders mint (not a fetch call — and never a `window`
+ * write from this layer, ui-admin-041); disconnect/status are real API calls.
+ * Status payloads are normalised so a malformed response degrades gracefully
+ * rather than throwing.
  */
 export declare class AdminServicesApi {
     private readonly client;
@@ -53,10 +55,13 @@ export declare class AdminServicesApi {
     /** `POST /api/v1/admin/services/trakt/disconnect` → `{ message }`. */
     disconnectTrakt(): Promise<TraktDisconnectResult>;
     /**
-     * Navigate the browser to the Trakt OAuth authorisation URL.
-     * This is NOT a fetch call — it triggers a full-page redirect.
+     * The Trakt OAuth authorisation URL, resolved against this client's injected
+     * `baseUrl` (ui-admin-041 / S-admin-034). OAuth connect is a full-page
+     * browser redirect the API layer never performs itself: this builds the
+     * target and the caller performs the hop, so a consumer mounted off the
+     * API's origin still lands on the API host. This is NOT a fetch call.
      */
-    navigateToTraktAuthorize(): void;
+    traktAuthorizeUrl(): string;
     /**
      * `GET /api/v1/admin/services/lastfm/status` → `{ connected, username, api_key_set }`.
      */
@@ -64,10 +69,11 @@ export declare class AdminServicesApi {
     /** `POST /api/v1/admin/services/lastfm/disconnect` → `{ message }`. */
     disconnectLastfm(): Promise<LastfmDisconnectResult>;
     /**
-     * Navigate the browser to the Last.fm OAuth authorisation URL
-     * (`/api/v1/oauth/lastfm`). The server either 302s to Last.fm or, when the
-     * API key is unset, 302s back to `/app/admin/services?lastfm=not_configured`.
-     * This is NOT a fetch call — it triggers a full-page redirect.
+     * The Last.fm OAuth authorisation URL (`/api/v1/oauth/lastfm`), resolved
+     * against this client's injected `baseUrl` (ui-admin-041 / S-admin-034).
+     * The server either 302s to Last.fm or, when the API key is unset, 302s back
+     * to `/app/admin/services?lastfm=not_configured`. The caller performs the
+     * full-page hop from this URL; this is NOT a fetch call.
      */
-    navigateToLastfmConnect(): void;
+    lastfmConnectUrl(): string;
 }

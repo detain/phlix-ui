@@ -44,8 +44,12 @@ function makeClient(over: Overrides = {}) {
     throw new Error(`unexpected GET ${endpoint}`);
   });
   const post = vi.fn(async () => ({ message: 'Disconnected' }));
-  const client = { get, post } as unknown as ApiClient;
-  return { client, get, post };
+  // S-admin-034: the OAuth hop is base-resolved through the client, so the
+  // fake resolves like an off-origin API host — the click tests then prove the
+  // page lands on the API host, not on the document's own origin.
+  const resolveUrl = (endpoint: string): string => `https://api.test${endpoint}`;
+  const client = { get, post, resolveUrl } as unknown as ApiClient;
+  return { client, get, post, resolveUrl };
 }
 
 function mountPage(client: ApiClient): VueWrapper {
@@ -168,7 +172,7 @@ describe('Admin ServicesPage — Trakt section', () => {
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Connect to Trakt')!.trigger('click');
-    expect(setHref).toHaveBeenCalledWith('/api/v1/oauth/trakt');
+    expect(setHref).toHaveBeenCalledWith('https://api.test/api/v1/oauth/trakt');
     Object.defineProperty(window, 'location', { configurable: true, value: { href: '' } });
     w.unmount();
   });
@@ -270,7 +274,7 @@ describe('Admin ServicesPage — Last.fm section', () => {
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Connect Last.fm')!.trigger('click');
-    expect(setHref).toHaveBeenCalledWith('/api/v1/oauth/lastfm');
+    expect(setHref).toHaveBeenCalledWith('https://api.test/api/v1/oauth/lastfm');
     Object.defineProperty(window, 'location', { configurable: true, value: { href: '' } });
     w.unmount();
   });
