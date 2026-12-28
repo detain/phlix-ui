@@ -220,9 +220,9 @@ var ue = {
 			I,
 			L
 		], er), ee(() => {
-			q(), typeof document < "u" && document.addEventListener("visibilitychange", tr);
+			q(), document.addEventListener("visibilitychange", tr);
 		}), d(() => {
-			Q(), typeof document < "u" && document.removeEventListener("visibilitychange", tr);
+			Q(), document.removeEventListener("visibilitychange", tr);
 		}), (t, c) => (f(), i("section", ue, [
 			c[12] ||= a("header", { class: "admin-logs__head" }, [a("h1", {
 				id: "logs-heading",
@@ -324,7 +324,7 @@ var ue = {
 			}, [K.value.length === 0 ? (f(), i(e, { key: 0 }, [o("(no output)")], 64)) : (f(!0), i(e, { key: 1 }, te(K.value, (t) => (f(), i(e, { key: t.key }, [a("span", { innerHTML: t.content }, null, 8, ot), c[11] ||= o("\n", -1)], 64))), 128))], 512))
 		]));
 	}
-}), [["__scopeId", "data-v-c1902c3c"]]);
+}), [["__scopeId", "data-v-42780875"]]);
 export { E as default };
 
-//# sourceMappingURL=LogsPage-DDsJ5l9O.js.map
+//# sourceMappingURL=LogsPage-C9ptLybS.js.map

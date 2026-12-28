@@ -2108,7 +2108,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-Bf6f_zGa.js")
+	component: () => import("./DashboardPage-DTm6RaJS.js")
 }, f2 = {
 	name: "admin-users",
 	path: "users",
@@ -2120,7 +2120,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-DDsJ5l9O.js")
+	component: () => import("./LogsPage-C9ptLybS.js")
 }, m2 = {
 	name: "admin-webhooks",
 	path: "webhooks",
@@ -2198,7 +2198,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-CFWJc_wQ.js")
+	component: () => import("./LibrariesPage-Dskj2AZo.js")
 }, l4 = {
 	name: "admin-duplicates",
 	path: "duplicates",
@@ -2216,7 +2216,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-DKN-koba.js")
+	component: () => import("./TasksPage-DBd_4n0-.js")
 }, f4 = {
 	name: "admin-transcoding",
 	path: "transcoding",
@@ -2240,7 +2240,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-CMtFka8O.js").then((e) => e.t)
+	component: () => import("./MetricsPage-C2fcsy_Z.js").then((e) => e.t)
 }, g4 = {
 	name: "admin-audit-logs",
 	path: "audit-logs",

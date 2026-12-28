@@ -1111,9 +1111,7 @@ function closeHistory(): void {
 onMounted(() => {
   void loadSources();
   void loadLibraries();
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 // Tear down EVERY polling schedule — fast intervals and ladder re-probes alike
@@ -1132,9 +1130,7 @@ onBeforeUnmount(() => {
   }
   pausedLibraryIds.clear();
   pausedRetryIds.clear();
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 </script>
 

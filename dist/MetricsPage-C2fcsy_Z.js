@@ -11597,7 +11597,7 @@ var np = {
 	__name: "MetricsPage",
 	props: { client: {} },
 	setup(e) {
-		let u = l(() => import("./vue3-apexcharts-core-B8zdibpn.js")), x = e, C = d("apiBase", ""), ne = d("phlixConfig", null), re = n(() => typeof C == "string" ? C : C?.value ?? ""), ie = new du(x.client ?? new S({ baseUrl: re.value })), ae = w(), oe = null, se = null, ce = null, le = null, F = g(null), I = g([]), L = g([]), R = g([]), ue = g(!0), de = g(!0), et = g(!0), z = g(!0), tt = g(null), B = g(null), V = g(null), H = g(null);
+		let u = l(() => import("./vue3-apexcharts-core-BBX7B7QN.js")), x = e, C = d("apiBase", ""), ne = d("phlixConfig", null), re = n(() => typeof C == "string" ? C : C?.value ?? ""), ie = new du(x.client ?? new S({ baseUrl: re.value })), ae = w(), oe = null, se = null, ce = null, le = null, F = g(null), I = g([]), L = g([]), R = g([]), ue = g(!0), de = g(!0), et = g(!0), z = g(!0), tt = g(null), B = g(null), V = g(null), H = g(null);
 		function U(e) {
 			return e * 8 / 1e6;
 		}
@@ -11718,9 +11718,9 @@ var np = {
 			document.hidden ? an() : on();
 		}
 		m(() => {
-			en(), tn(), nn(), rn(), on(), typeof document < "u" && document.addEventListener("visibilitychange", sn);
+			en(), tn(), nn(), rn(), on(), document.addEventListener("visibilitychange", sn);
 		}), p(() => {
-			an(), typeof document < "u" && document.removeEventListener("visibilitychange", sn);
+			an(), document.removeEventListener("visibilitychange", sn);
 		});
 		let cn = {
 			"text-muted": "#b8ab98",
@@ -12123,7 +12123,7 @@ var np = {
 			])
 		]));
 	}
-}), t_ = /* @__PURE__ */ e({ default: () => n_ }), n_ = /*#__PURE__*/ ne(e_, [["__scopeId", "data-v-15843bf5"]]);
+}), t_ = /* @__PURE__ */ e({ default: () => n_ }), n_ = /*#__PURE__*/ ne(e_, [["__scopeId", "data-v-1b5de129"]]);
 export { n_ as default, au as n, t_ as t };
 
-//# sourceMappingURL=MetricsPage-CMtFka8O.js.map
+//# sourceMappingURL=MetricsPage-C2fcsy_Z.js.map

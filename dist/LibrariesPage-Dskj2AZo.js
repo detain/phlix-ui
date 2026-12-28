@@ -501,12 +501,12 @@ var on = {
 			Q.value = null, $.value = [];
 		}
 		return ae(() => {
-			dc(), j(), typeof document < "u" && document.addEventListener("visibilitychange", ls);
+			dc(), j(), document.addEventListener("visibilitychange", ls);
 		}), ie(() => {
 			O = !0;
 			for (let e of Object.keys(S)) clearInterval(S[e]), delete S[e];
 			for (let e of Object.keys(T)) clearTimeout(T[e]), delete T[e];
-			C.clear(), E.clear(), typeof document < "u" && document.removeEventListener("visibilitychange", ls);
+			C.clear(), E.clear(), document.removeEventListener("visibilitychange", ls);
 		}), (t, c) => (l(), i("section", on, [
 			a("header", sn, [c[10] ||= a("h1", {
 				id: "libraries-heading",
@@ -531,7 +531,7 @@ var on = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			c[38] ||= ee("<details class=\"admin-libraries__help\" open data-v-c7c1f220><summary class=\"admin-libraries__help-summary\" data-v-c7c1f220>What do these operations do?</summary><dl class=\"admin-libraries__help-list\" data-v-c7c1f220><dt data-v-c7c1f220>Scan</dt><dd data-v-c7c1f220> Imports new and changed files from disk, keeping every existing item along with its posters, watch progress and list entries. Does <em data-v-c7c1f220>not</em> contact TMDB/IMDB. Run it after you add, rename or remove media. </dd><dt data-v-c7c1f220>Match metadata</dt><dd data-v-c7c1f220> Fetches TMDB/IMDB details and artwork <em data-v-c7c1f220>only</em> for items that don’t have metadata yet — already-matched items are skipped. Run it after a Scan to fill in the new items. </dd><dt data-v-c7c1f220>Recheck all metadata</dt><dd data-v-c7c1f220> Forces a fresh metadata fetch for <em data-v-c7c1f220>every</em> item: updates existing entries and backfills newly-tracked fields (episode stills, trailers, logos, certifications). Use it after a metadata feature update or to refresh stale data. </dd><dt data-v-c7c1f220>Rescan</dt><dd data-v-c7c1f220> Re-scans from disk and prunes only the items whose files are truly gone. <strong data-v-c7c1f220>Non-destructive</strong> — surviving items keep their watch progress, list entries and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library that has drifted out of sync. </dd><dt data-v-c7c1f220>Prune removed</dt><dd data-v-c7c1f220> Removes only the items whose files no longer exist, without a full rescan. </dd><dt data-v-c7c1f220>Regenerate media assets</dt><dd data-v-c7c1f220> Re-creates the file-based media assets (chapter thumbnails, trickplay sprite, Roku BIF) for the library’s existing items. <strong data-v-c7c1f220>Idempotent</strong> — firing it while a regeneration is already queued is a no-op success, not an error. </dd><dt data-v-c7c1f220>Clear metadata</dt><dd data-v-c7c1f220> Resets items to filesystem basics (the items and your watch data are kept) so a later Match metadata can re-fetch cleanly. </dd><dt data-v-c7c1f220>Clear cached artwork</dt><dd data-v-c7c1f220> Deletes locally cached images to free disk space; they are re-downloaded on the next metadata match. </dd><dt class=\"admin-libraries__help-danger\" data-v-c7c1f220>Delete all items</dt><dd data-v-c7c1f220><strong data-v-c7c1f220>Destructive.</strong> Removes every item in the library <em data-v-c7c1f220>and</em> its watch progress, list entries and ratings. Only use this for a full reset. </dd></dl></details>", 1),
+			c[38] ||= ee("<details class=\"admin-libraries__help\" open data-v-a9a7ca1b><summary class=\"admin-libraries__help-summary\" data-v-a9a7ca1b>What do these operations do?</summary><dl class=\"admin-libraries__help-list\" data-v-a9a7ca1b><dt data-v-a9a7ca1b>Scan</dt><dd data-v-a9a7ca1b> Imports new and changed files from disk, keeping every existing item along with its posters, watch progress and list entries. Does <em data-v-a9a7ca1b>not</em> contact TMDB/IMDB. Run it after you add, rename or remove media. </dd><dt data-v-a9a7ca1b>Match metadata</dt><dd data-v-a9a7ca1b> Fetches TMDB/IMDB details and artwork <em data-v-a9a7ca1b>only</em> for items that don’t have metadata yet — already-matched items are skipped. Run it after a Scan to fill in the new items. </dd><dt data-v-a9a7ca1b>Recheck all metadata</dt><dd data-v-a9a7ca1b> Forces a fresh metadata fetch for <em data-v-a9a7ca1b>every</em> item: updates existing entries and backfills newly-tracked fields (episode stills, trailers, logos, certifications). Use it after a metadata feature update or to refresh stale data. </dd><dt data-v-a9a7ca1b>Rescan</dt><dd data-v-a9a7ca1b> Re-scans from disk and prunes only the items whose files are truly gone. <strong data-v-a9a7ca1b>Non-destructive</strong> — surviving items keep their watch progress, list entries and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library that has drifted out of sync. </dd><dt data-v-a9a7ca1b>Prune removed</dt><dd data-v-a9a7ca1b> Removes only the items whose files no longer exist, without a full rescan. </dd><dt data-v-a9a7ca1b>Regenerate media assets</dt><dd data-v-a9a7ca1b> Re-creates the file-based media assets (chapter thumbnails, trickplay sprite, Roku BIF) for the library’s existing items. <strong data-v-a9a7ca1b>Idempotent</strong> — firing it while a regeneration is already queued is a no-op success, not an error. </dd><dt data-v-a9a7ca1b>Clear metadata</dt><dd data-v-a9a7ca1b> Resets items to filesystem basics (the items and your watch data are kept) so a later Match metadata can re-fetch cleanly. </dd><dt data-v-a9a7ca1b>Clear cached artwork</dt><dd data-v-a9a7ca1b> Deletes locally cached images to free disk space; they are re-downloaded on the next metadata match. </dd><dt class=\"admin-libraries__help-danger\" data-v-a9a7ca1b>Delete all items</dt><dd data-v-a9a7ca1b><strong data-v-a9a7ca1b>Destructive.</strong> Removes every item in the library <em data-v-a9a7ca1b>and</em> its watch progress, list entries and ratings. Only use this for a full reset. </dd></dl></details>", 1),
 			es.value ? (l(), i("div", cn, [s(tn, {
 				variant: "text",
 				lines: 6
@@ -895,7 +895,7 @@ var on = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-c7c1f220"]]);
+}), [["__scopeId", "data-v-a9a7ca1b"]]);
 export { sa as default };
 
-//# sourceMappingURL=LibrariesPage-CFWJc_wQ.js.map
+//# sourceMappingURL=LibrariesPage-Dskj2AZo.js.map

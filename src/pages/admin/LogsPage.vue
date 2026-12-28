@@ -659,16 +659,12 @@ watch([autoRefresh, selected, lineCount], syncTimer);
 
 onMounted(() => {
   loadList();
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onBeforeUnmount(() => {
   stopTimer();
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 </script>
 

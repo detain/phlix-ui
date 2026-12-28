@@ -266,9 +266,9 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			document.hidden ? (H(), G()) : z === 0 ? U() : z < C && V() && K();
 		}
 		return te(() => {
-			typeof document < "u" && document.addEventListener("visibilitychange", os), so(), W();
+			document.addEventListener("visibilitychange", os), so(), W();
 		}), ee(() => {
-			H(), G(), typeof document < "u" && document.removeEventListener("visibilitychange", os);
+			H(), G(), document.removeEventListener("visibilitychange", os);
 		}), (t, c) => {
 			let l = re("RouterLink");
 			return d(), i("div", rt, [
@@ -637,7 +637,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-8593281c"]]);
+}), [["__scopeId", "data-v-c69d3088"]]);
 export { w as default };
 
-//# sourceMappingURL=TasksPage-DKN-koba.js.map
+//# sourceMappingURL=TasksPage-DBd_4n0-.js.map

@@ -229,9 +229,9 @@ var tt = {
 		return ae(M, (e) => {
 			Y(e), X(e);
 		}), ne(() => {
-			J(), la(), Q(x), Y(M.value), X(M.value), ro(), typeof document < "u" && document.addEventListener("visibilitychange", io);
+			J(), la(), Q(x), Y(M.value), X(M.value), ro(), document.addEventListener("visibilitychange", io);
 		}), te(() => {
-			no(), typeof document < "u" && document.removeEventListener("visibilitychange", io);
+			no(), document.removeEventListener("visibilitychange", io);
 		}), (t, c) => {
 			let l = re("RouterLink");
 			return u(), i("section", tt, [
@@ -511,7 +511,7 @@ var tt = {
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-b0b32588"]]);
+}), [["__scopeId", "data-v-aa775aa5"]]);
 export { D as default };
 
-//# sourceMappingURL=DashboardPage-Bf6f_zGa.js.map
+//# sourceMappingURL=DashboardPage-DTm6RaJS.js.map

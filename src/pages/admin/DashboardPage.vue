@@ -426,16 +426,12 @@ onMounted(() => {
   void fetchTopUsers(dateRange.value);
   void fetchTopMedia(dateRange.value);
   resumeRefresh();
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onBeforeUnmount(() => {
   pauseRefresh();
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 </script>
 
