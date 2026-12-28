@@ -22,18 +22,18 @@ export interface UserItemData {
     /** Whether the authenticated user has marked this item watched (the eye toggle). */
     watched: boolean;
 }
+/**
+ * S-shell-037 (ui-shell-047) — hard bound on the per-item cache. The map used
+ * to live for the whole session (its only clears were the profile/account
+ * epoch watchers), so every distinct card ever touched kept an entry forever.
+ * 500 is generous against the biggest realistic single-view set (a library
+ * page grid can carry hundreds of cards, each reading through this cache on
+ * every render) while making the growth bound real; an evicted item is simply
+ * re-seeded by the next `hydrate`, exactly like a cold miss.
+ */
+export declare const ENTRY_MAX = 500;
 export declare const useUserItemDataStore: import("pinia").SetupStoreDefinition<"user-item-data", {
-    entries: import("vue").Ref<Map<string, {
-        favorite: boolean;
-        rating: number | null;
-        like_level: number;
-        watched: boolean;
-    }> & Omit<Map<string, UserItemData>, keyof Map<any, any>>, Map<string, UserItemData> | (Map<string, {
-        favorite: boolean;
-        rating: number | null;
-        like_level: number;
-        watched: boolean;
-    }> & Omit<Map<string, UserItemData>, keyof Map<any, any>>)>;
+    entries: import("vue").ShallowRef<Map<string, UserItemData>, Map<string, UserItemData>>;
     isFavorite: (id: string) => boolean;
     likeLevel: (id: string) => number;
     isWatched: (id: string) => boolean;

@@ -7,12 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { defineComponent, nextTick } from 'vue';
+import { defineComponent, isReactive, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useUserItemDataStore } from './useUserItemDataStore';
+import { useUserItemDataStore, ENTRY_MAX } from './useUserItemDataStore';
 import { useProfileStore } from './useProfileStore';
 import { useAuthStore } from './useAuthStore';
 import { cacheMediaItem, getMediaItemCacheEntry } from '../composables/useMediaItemCache';
@@ -721,6 +721,119 @@ describe('useUserItemDataStore', () => {
       // the EN runtime strings still match by identity.
       expect(source).not.toMatch(/errMessage\(e\)/);
       expect(source).toMatch(/errMessage\(e, t\('errors\.requestFailed'\)\)/);
+    });
+  });
+  // S-shell-037 (ui-shell-047): the entries cache was a deep `ref(new Map())`
+  // that proxy-wrapped every entry on every read and grew for the whole
+  // session. It is now a shallowRef over a shallowReactive Map with a hard
+  // ENTRY_MAX FIFO bound. These tests pin the replacement contract: the
+  // collection stays reactive (every optimistic flip and every external
+  // `store.entries.set(...)` seeding site in the component tests depends on
+  // it), the VALUES stay raw (no per-read proxy — the read-identity that
+  // extends ui-shell-046's prop-identity memoization to rated entries), the
+  // bound evicts the oldest insertion, and the source no longer deep-wraps.
+  describe('bounded shallow entries cache (ui-shell-047 / S-shell-037)', () => {
+    it('the entries map is reactive at the collection level', () => {
+      const store = useUserItemDataStore();
+      expect(isReactive(store.entries)).toBe(true);
+    });
+
+    it('a write to the map re-renders a consumer computed (explicit trigger)', async () => {
+      // The optimistic-flip path the whole UI depends on: the shallowReactive
+      // collection's set fires the trigger the computed subscribes to.
+      const store = useUserItemDataStore();
+      const seen: number[] = [];
+      const Host = defineComponent({
+        setup() {
+          return () => {
+            seen.push(store.likeLevel('m1'));
+            return null;
+          };
+        },
+      });
+      const w = mount(Host);
+      store.hydrate(detail('m1', { favorite: false, rating: null, like_level: 2 }));
+      await nextTick();
+      w.unmount();
+      expect(seen[0]).toBe(0);
+      expect(seen).toContain(2);
+    });
+
+    it('an external entries.set (the component-test seeding pattern) stays reactive', async () => {
+      const store = useUserItemDataStore();
+      const seen: boolean[] = [];
+      const Host = defineComponent({
+        setup() {
+          return () => {
+            seen.push(store.isFavorite('m1'));
+            return null;
+          };
+        },
+      });
+      const w = mount(Host);
+      store.entries.set('m1', { favorite: true, rating: null, like_level: 0, watched: false });
+      await nextTick();
+      w.unmount();
+      expect(seen[0]).toBe(false);
+      expect(seen).toContain(true);
+    });
+
+    it('stored entries are returned raw — no proxy wrapper on read', () => {
+      const store = useUserItemDataStore();
+      const seeded = { favorite: true, rating: 7, like_level: 2, watched: false };
+      store.hydrate(detail('m1', seeded));
+      // Same reference in and out: the per-read proxy the finding convicts is
+      // gone, and prop-identity memoization holds for RATED items too.
+      expect(store.get('m1')).toBe(store.entries.get('m1'));
+      expect(isReactive(store.get('m1'))).toBe(false);
+    });
+
+    it('the map is capped at ENTRY_MAX with FIFO eviction', () => {
+      const store = useUserItemDataStore();
+      for (let i = 0; i <= ENTRY_MAX; i++) store.hydrate(detail(`m${i}`));
+      expect(store.entries.size).toBe(ENTRY_MAX);
+      // m0 (the oldest insertion) is the victim; the newest write survives.
+      expect(store.entries.has('m0')).toBe(false);
+      expect(store.entries.has(`m${ENTRY_MAX - 1}`)).toBe(true);
+    });
+
+    it('an evicted entry re-seeds on the next hydrate and lands at the tail', () => {
+      const store = useUserItemDataStore();
+      for (let i = 0; i <= ENTRY_MAX; i++) store.hydrate(detail(`m${i}`));
+      expect(store.entries.has('m0')).toBe(false);
+      store.hydrate(detail('m0', { favorite: true, rating: null, like_level: 0, watched: false }));
+      expect(store.entries.size).toBe(ENTRY_MAX);
+      expect(store.isFavorite('m0')).toBe(true);
+      // Re-inserted: the PREVIOUS head is now the eviction victim.
+      expect(store.entries.has('m1')).toBe(false);
+    });
+
+    it('a mass hydrate past the cap evicts the oldest and keeps the newest', () => {
+      // 1,200 > ENTRY_MAX: every survivor is from the tail of the batch, every
+      // victim from its head.
+      const store = useUserItemDataStore();
+      const N = 1200;
+      for (let i = 0; i < N; i++) store.hydrate(detail(`x${i}`));
+      expect(store.entries.size).toBe(ENTRY_MAX);
+      expect(store.entries.has('x0')).toBe(false);
+      expect(store.entries.has(`x${N - ENTRY_MAX - 1}`)).toBe(false);
+      expect(store.entries.has(`x${N - ENTRY_MAX}`)).toBe(true);
+      expect(store.entries.has(`x${N - 1}`)).toBe(true);
+    });
+
+    it('the source holds entries in a shallowRef over a shallowReactive map', () => {
+      const source = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'useUserItemDataStore.ts'),
+        'utf8',
+      );
+      expect(source).toMatch(/const entries = shallowRef<Map<string, UserItemData>>\(newEntries\(\)\)/);
+      expect(source).toMatch(/return shallowReactive\(new Map<string, UserItemData>\(\)\)/);
+      // A deep ref() assignment anywhere in the file is the old shape
+      // resurrected (the docblock quotes the old code in backticks — the pin
+      // targets `= ref(`/`= ref<`, which only real code can produce).
+      expect(source).not.toMatch(/=\s*ref[<(]/);
+      // The cap is enforced on the single write path, not by hope.
+      expect(source).toMatch(/while \(map\.size > ENTRY_MAX\)/);
     });
   });
 });

@@ -6,7 +6,7 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { shallowReactive, shallowRef, watch } from 'vue';
 import { ApiClient } from '../api/client';
 import { ApiError, NetworkError, TimeoutError, errMessage } from '../api/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
@@ -42,9 +42,46 @@ const DEFAULT_ENTRY: Readonly<UserItemData> = Object.freeze({
   watched: false,
 });
 
+/**
+ * S-shell-037 (ui-shell-047) — hard bound on the per-item cache. The map used
+ * to live for the whole session (its only clears were the profile/account
+ * epoch watchers), so every distinct card ever touched kept an entry forever.
+ * 500 is generous against the biggest realistic single-view set (a library
+ * page grid can carry hundreds of cards, each reading through this cache on
+ * every render) while making the growth bound real; an evicted item is simply
+ * re-seeded by the next `hydrate`, exactly like a cold miss.
+ */
+export const ENTRY_MAX = 500;
+
+/**
+ * A fresh cache map. `shallowReactive` is the whole point (ui-shell-047): the
+ * COLLECTION is tracked — instrumented set/delete/clear fire the explicit
+ * trigger every card's computeds subscribe to — while the VALUES stay raw, so
+ * `entries.get(id)` no longer proxy-wraps an entry on every read (the
+ * per-read cost the finding convicts, and what keeps ui-shell-046's
+ * prop-identity memoization true for RATED items too, not just the default).
+ */
+function newEntries(): Map<string, UserItemData> {
+  return shallowReactive(new Map<string, UserItemData>());
+}
+
 export const useUserItemDataStore = defineStore('user-item-data', () => {
-  /** Reactive cache of per-item user state, keyed by media item id. */
-  const entries = ref<Map<string, UserItemData>>(new Map());
+  /**
+   * Reactive cache of per-item user state, keyed by media item id.
+   *
+   * ui-shell-047: this used to be a deep `ref(new Map())`, which proxy-wrapped
+   * EVERY entry on every read (a per-render cost on every card) and grew for
+   * the whole session. Now the container is a `shallowRef` — Vue never
+   * deep-wraps the Map handed to `.value`, and the epoch/reset paths that
+   * REPLACE the whole map fire the ref's own trigger — while the Map itself is
+   * `shallowReactive`: the collection keeps its per-key tracking (a `set`/
+   * `delete` fires the trigger every card's computeds subscribe to, so the
+   * external `store.entries.set(...)` sites in the component tests stay
+   * green), but the VALUES come back raw, so an entry is no longer
+   * proxy-wrapped on read. That read-identity is also what makes ui-shell-046's
+   * frozen DEFAULT_ENTRY prop-identity hold for the RATED entries too.
+   */
+  const entries = shallowRef<Map<string, UserItemData>>(newEntries());
 
   // S82 — the favorite/watched/like flags on an item are PER PROFILE (the server
   // scopes them by the JWT profile claim, S79-S81). On any active-profile change
@@ -56,7 +93,7 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
   watch(
     () => profiles.epoch,
     () => {
-      entries.value = new Map();
+      entries.value = newEntries();
       // UI-m48: the last-known-server values were recorded under the OLD
       // profile's scope — S82 law says they cannot outlive it either.
       serverTruth.clear();
@@ -76,7 +113,7 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
   watch(
     () => auth.accountEpoch,
     () => {
-      entries.value = new Map();
+      entries.value = newEntries();
       serverTruth.clear();
       apiClient = null;
       clearMediaItemCache();
@@ -169,6 +206,34 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
   }
 
   /**
+   * The single write path into `entries` (ui-shell-047). Sets the key on the
+   * shallowReactive map (which fires the per-key trigger the card computeds
+   * subscribe to), then bounds the map FIFO: once it grows past ENTRY_MAX the
+   * OLDEST insertion (the Map's head — iteration order is insertion order) is
+   * dropped until back under the cap.
+   *
+   * Eviction rank is pure insertion order, NOT least-recently-USED, and that
+   * is deliberate. The useMediaStore list cache promotes on read (delete +
+   * re-set) because its map is a plain, non-reactive Map. This map is
+   * `shallowReactive`: a read-path reorder would fire a collection trigger on
+   * EVERY card render — re-render storms, and it would break the ui-shell-046
+   * prop-identity memoization this cache also protects. So reads here stay
+   * side-effect-free and the bound is FIFO. An evicted item is re-seeded by
+   * the next `hydrate`, exactly like a cold miss; its `serverTruth` record is
+   * kept (a plain non-reactive map, no proxy cost) so a rare rollback after
+   * eviction still restores the last server-confirmed value.
+   */
+  function commitEntry(id: string, value: UserItemData): void {
+    entries.value.set(id, value);
+    const map = entries.value;
+    while (map.size > ENTRY_MAX) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  }
+
+  /**
    * Seed the cache entry for an item from its server `user_data` block. Safe to
    * call repeatedly (e.g. on each detail open). `user_data` is optional/nullable
    * — when absent the entry defaults to favorite=false, rating=null, like_level=0.
@@ -182,13 +247,13 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       like_level: ud?.like_level ?? 0,
       watched: ud?.watched ?? false,
     };
-    entries.value.set(item.id, seeded);
+    commitEntry(item.id, seeded);
     serverTruth.set(item.id, { ...seeded });
   }
 
   function setEntry(id: string, patch: Partial<UserItemData>): void {
     const current = entries.value.get(id) ?? { ...DEFAULT_ENTRY };
-    entries.value.set(id, { ...current, ...patch });
+    commitEntry(id, { ...current, ...patch });
   }
 
   /**
@@ -289,7 +354,7 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
 
   /** Discard the cached client so the next call rebuilds it (e.g. on logout). */
   function reset(): void {
-    entries.value = new Map();
+    entries.value = newEntries();
     serverTruth.clear(); // UI-m48: stale server records die with the cache
     apiClient = null;
   }
