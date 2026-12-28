@@ -2084,10 +2084,19 @@ onBeforeUnmount(() => {
     @focusin="revealChrome"
   >
     <!-- data-player-surface marks this surface for D-pad input arbitration [S-ui-player-09] -->
-    <!-- ambient ("Ambilight") glow — behind the stage, spills beyond the frame -->
+    <!-- ambient ("Ambilight") glow — behind the stage, spills beyond the frame.
+         `tv-opt-in` (phlix-ui-player-045): the component floors the glow OFF
+         under `data-tv` unless the host raises it, because a TV shell that
+         hardcodes `enabled` would otherwise run the 4 Hz sampler on the
+         weakest SoCs in the estate with no Battery API to stop it. On THIS
+         path the raise signal is the pref itself: `prefs.atmosphere` already
+         defaults OFF on a declared TV host (`defaultAtmosphere()`,
+         phlix-ui-player-032), so a true value here means the user (or a
+         desktop session with TV mode switched on) actually chose it. -->
     <AmbientCanvas
       :video="videoRef"
       :enabled="prefs.atmosphere"
+      :tv-opt-in="prefs.atmosphere"
       :playing="player.playing"
       :reduced-motion="prefs.effectiveReducedMotion"
       :intensity="ambientIntensity"

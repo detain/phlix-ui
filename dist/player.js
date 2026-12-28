@@ -8979,110 +8979,126 @@ var t2 = ["width", "height"], n2 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			type: Boolean,
 			default: !1
 		},
-		intensity: { default: 1 }
+		intensity: { default: 1 },
+		tvOptIn: {
+			type: Boolean,
+			default: !1
+		}
 	},
 	setup(e, { expose: t }) {
-		let n = e, i = S(!1), a = null;
-		function c() {
-			i.value = e2(a);
+		let n = e, i = typeof document < "u" && document.documentElement.getAttribute("data-tv") === "true", a = S(!1), c = null;
+		function l() {
+			a.value = e2(c);
 		}
-		let l = r(() => n.enabled && !n.reducedMotion && !i.value), u = r(() => Math.min(1, .85 * Math.max(0, n.intensity))), d = S(null), f = S(!1), p = S(null), m = null, h = null, b = !1;
-		function C(e) {
-			if (b || typeof document > "u") return !1;
+		let u = r(() => n.enabled && !n.reducedMotion && !a.value && (!i || n.tvOptIn)), d = r(() => Math.min(1, .85 * Math.max(0, n.intensity))), f = S(null), p = S(!1), m = S(null), h = null, b = null, C = !1;
+		function w(e) {
+			if (C || typeof document > "u") return !1;
 			try {
-				if (!h && (m = document.createElement("canvas"), m.width = 112, m.height = 72, !(h = m.getContext("2d")))) throw Error("no 2d context");
-				Ty(h, wy(e));
-				let t = m;
+				if (!b && (h = document.createElement("canvas"), h.width = 112, h.height = 72, !(b = h.getContext("2d")))) throw Error("no 2d context");
+				Ty(b, wy(e));
+				let t = h;
 				if (!t) throw Error("glow canvas missing");
-				let n = p.value;
+				let n = m.value;
 				if (!n) throw Error("overlay not mounted");
 				let r = n.getContext("2d");
 				if (!r) throw Error("no overlay context");
 				return Ey(t, r), !0;
 			} catch {
-				return b = !0, h = null, m = null, !1;
+				return C = !0, b = null, h = null, !1;
 			}
 		}
-		let w = null, T = null, E = !1, D = !1;
-		function O() {
-			if (E) return T;
-			if (D || typeof document > "u") return D = !0, null;
-			w = document.createElement("canvas"), w.width = 32, w.height = 18;
-			try {
-				T = w.getContext("2d", { willReadFrequently: !0 });
-			} catch {
-				T = null;
-			}
-			return T ? (E = !0, T) : (D = !0, null);
-		}
+		let T = null, E = null, D = !1, O = !1;
 		function A() {
+			if (D) return E;
+			if (O || typeof document > "u") return O = !0, null;
+			T = document.createElement("canvas"), T.width = 32, T.height = 18;
+			try {
+				E = T.getContext("2d", { willReadFrequently: !0 });
+			} catch {
+				E = null;
+			}
+			return E ? (D = !0, E) : (O = !0, null);
+		}
+		function j() {
 			let e = n.video;
-			if (!l.value || !e || !e.videoWidth || !e.videoHeight) return;
-			let t = O();
+			if (!u.value || !e || !e.videoWidth || !e.videoHeight) return;
+			let t = A();
 			if (t) try {
 				t.drawImage(e, 0, 0, 32, 18);
 				let { data: n } = t.getImageData(0, 0, 32, 18), r = yy(n, 32, 18);
-				C(r) ? (f.value = !0, d.value = null) : (f.value = !1, d.value = Cy(r));
+				w(r) ? (p.value = !0, f.value = null) : (p.value = !1, f.value = Cy(r));
 			} catch {
-				D = !0, d.value = null, f.value = !1;
+				O = !0, f.value = null, p.value = !1;
 			}
 		}
-		function j(e) {
+		function M(e) {
 			return !!e && typeof e.requestVideoFrameCallback == "function";
 		}
-		let M = null, N = null, P = null, I = 0, L = !1;
-		function R(e) {
-			N = e, M = e.requestVideoFrameCallback(z);
+		let N = null, P = null, I = null, L = !1, R = 0, z = !1;
+		function ee(e) {
+			P = e, N = e.requestVideoFrameCallback(B);
 		}
-		function z(e) {
-			if (!L) return;
-			e - I >= 250 && (I = e, A());
+		function B(e) {
+			if (!z) return;
+			e - R >= 250 && (R = e, j());
 			let t = n.video;
-			j(t) && R(t);
+			M(t) && ee(t);
 		}
-		function ee() {
-			if (L || !l.value || !n.video) return;
+		function V() {
+			I ??= setInterval(j, 250);
+		}
+		function te() {
+			I != null && (clearInterval(I), I = null);
+		}
+		function H() {
+			document.hidden ? te() : z && L && I == null && u.value && n.playing && n.video && (j(), O || V());
+		}
+		function ne() {
+			if (z || !u.value || !n.video) return;
 			let e = n.video;
-			j(e) ? (L = !0, I = 0, R(e)) : (A(), D || (L = !0, P = setInterval(A, 250)));
+			M(e) ? (z = !0, R = 0, ee(e)) : document.hidden ? (z = !0, L = !0) : (j(), O || (z = !0, L = !0, V()));
 		}
-		function B() {
-			L = !1, M != null && N && N.cancelVideoFrameCallback(M), M = null, N = null, P != null && (clearInterval(P), P = null);
+		function re() {
+			z = !1, L = !1, N != null && P && P.cancelVideoFrameCallback(N), N = null, P = null, te();
 		}
 		F(() => [
-			l.value,
+			u.value,
 			n.playing,
 			n.video
 		], ([e, t]) => {
-			B(), e && t && ee();
-		}, { immediate: !0 }), y(() => {
+			re(), e && t && ne();
+		}, { immediate: !0 });
+		let ie = !1;
+		y(() => {
+			typeof document < "u" && document.addEventListener("visibilitychange", H);
 			let e = typeof navigator < "u" ? navigator : null;
 			e && typeof e.getBattery == "function" && e.getBattery().then((e) => {
-				a = e, c(), a.addEventListener?.("chargingchange", c), a.addEventListener?.("levelchange", c);
+				ie || (c = e, l(), c.addEventListener?.("chargingchange", l), c.addEventListener?.("levelchange", l));
 			}).catch(() => {});
 		}), v(() => {
-			B(), a?.removeEventListener?.("chargingchange", c), a?.removeEventListener?.("levelchange", c);
+			ie = !0, re(), typeof document < "u" && document.removeEventListener("visibilitychange", H), c?.removeEventListener?.("chargingchange", l), c?.removeEventListener?.("levelchange", l);
 		});
-		let V = r(() => {
-			let e = { opacity: String(u.value) };
-			return !f.value && d.value && (e.background = d.value), e;
+		let ae = r(() => {
+			let e = { opacity: String(d.value) };
+			return !p.value && f.value && (e.background = f.value), e;
 		});
-		return t({ sampleNow: A }), (e, t) => (x(), o("div", {
+		return t({ sampleNow: j }), (e, t) => (x(), o("div", {
 			class: g(["player__ambient", {
-				"is-active": l.value,
-				"is-bitmap": l.value && f.value
+				"is-active": u.value,
+				"is-bitmap": u.value && p.value
 			}]),
-			style: _(l.value ? V.value : void 0),
+			style: _(u.value ? ae.value : void 0),
 			"aria-hidden": "true"
 		}, [s("canvas", {
 			ref_key: "overlayRef",
-			ref: p,
+			ref: m,
 			class: "player__ambient-overlay",
 			width: k(112),
 			height: k(72),
 			"aria-hidden": "true"
 		}, null, 8, t2)], 6));
 	}
-}), [["__scopeId", "data-v-564a0b08"]]), r2 = ["aria-label"], i2 = { class: "resume__label" }, a2 = { class: "resume__time numeric" }, o2 = { class: "resume__actions" }, s2 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-283ac2a5"]]), r2 = ["aria-label"], i2 = { class: "resume__label" }, a2 = { class: "resume__time numeric" }, o2 = { class: "resume__actions" }, s2 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "ResumePrompt",
 	props: { seconds: {} },
 	emits: ["resume", "restart"],
@@ -12793,12 +12809,14 @@ var bS = { class: "player__stage" }, xS = ["src", "poster"], SS = [
 		}, [u(n2, {
 			video: N.value,
 			enabled: k(_).atmosphere,
+			"tv-opt-in": k(_).atmosphere,
 			playing: k(m).playing,
 			"reduced-motion": k(_).effectiveReducedMotion,
 			intensity: xe.value
 		}, null, 8, [
 			"video",
 			"enabled",
+			"tv-opt-in",
 			"playing",
 			"reduced-motion",
 			"intensity"
@@ -13205,7 +13223,7 @@ var bS = { class: "player__stage" }, xS = ["src", "poster"], SS = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-092962fe"]]), dw = "1.1.2", fw = ["aria-label"], pw = ["src", "poster"], mw = { class: "mini__body" }, hw = { class: "mini__title" }, gw = { class: "mini__controls" }, _w = ["aria-label"], vw = ["aria-label", "aria-pressed"], yw = ["aria-label"], bw = ["aria-label"], xw = {
+}), [["__scopeId", "data-v-a4b25e71"]]), dw = "1.1.2", fw = ["aria-label"], pw = ["src", "poster"], mw = { class: "mini__body" }, hw = { class: "mini__title" }, gw = { class: "mini__controls" }, _w = ["aria-label"], vw = ["aria-label", "aria-pressed"], yw = ["aria-label"], bw = ["aria-label"], xw = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, Sw = /*#__PURE__*/ X(/* @__PURE__ */ d({

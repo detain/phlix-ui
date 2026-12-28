@@ -9,6 +9,14 @@ type __VLS_Props = {
     reducedMotion?: boolean;
     /** Glow brightness multiplier (theater mode boosts it). */
     intensity?: number;
+    /**
+     * TV-posture raise (phlix-ui-player-045): under `data-tv` the glow starts
+     * OFF — `enabled` alone is the default, not an opt-in, because TV hosts
+     * (Tizen/webOS) expose no Battery API for the saver gate below to fall
+     * back on, and the 10-foot settings surface is remote-unreachable. A host
+     * that has genuinely opted the user in passes this to raise the glow.
+     */
+    tvOptIn?: boolean;
 };
 /** Sample the current video frame once and update the live gradient. */
 declare function sampleNow(): void;
@@ -20,6 +28,7 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {
     video: HTMLVideoElement | null;
     playing: boolean;
     reducedMotion: boolean;
+    tvOptIn: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;
 export default _default;

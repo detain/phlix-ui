@@ -21,12 +21,28 @@
  * canvas pipeline is unavailable (jsdom/SSR/blocked 2D contexts).
  *
  * Fully disable-able: `active` = enabled (host passes prefs.atmosphere) &&
- * !reducedMotion && !batterySaving. When inactive — or when there is no usable
- * 2D canvas context (jsdom / SSR / tainted cross-origin frame) — it renders the
- * static fallback glow and runs NO loop, so it is cheap and safe everywhere.
+ * !reducedMotion && !batterySaving && the TV posture below. When inactive — or
+ * when there is no usable 2D canvas context (jsdom / SSR / tainted
+ * cross-origin frame) — it renders the static fallback glow and runs NO loop,
+ * so it is cheap and safe everywhere.
  * Decorative: pointer-events:none + aria-hidden.
+ *
+ * TV posture (phlix-ui-player-045 / finding ui-player-045): the battery-saver
+ * gate is a web-API gate, and Tizen/webOS expose no Battery API at all — so on
+ * the weakest SoCs in the estate `batterySaving` can never fire and the sampler
+ * would run unchecked. Under `data-tv` the glow therefore STARTS OFF: `enabled`
+ * alone is not enough there, and a host that has genuinely opted in raises it
+ * with `tvOptIn`.
+ *
+ * Hidden-tab posture (phlix-ui-player-063 / finding ui-player-063): the rVFC
+ * path parks by itself — no frames are produced while the tab is backgrounded,
+ * so no callbacks fire. The setInterval fallback has no such mercy (it is the
+ * Firefox path, and Firefox keeps firing timers in a hidden tab), so that path
+ * pairs a `visibilitychange` listener: skip the work while hidden, catch up and
+ * re-arm the cadence when the tab returns.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { THEME_TV_ATTR } from '../../composables/useTheme';
 import {
   AMBIENT_SAMPLE_H,
   AMBIENT_SAMPLE_INTERVAL_MS,
@@ -54,9 +70,29 @@ const props = withDefaults(
     reducedMotion?: boolean;
     /** Glow brightness multiplier (theater mode boosts it). */
     intensity?: number;
+    /**
+     * TV-posture raise (phlix-ui-player-045): under `data-tv` the glow starts
+     * OFF — `enabled` alone is the default, not an opt-in, because TV hosts
+     * (Tizen/webOS) expose no Battery API for the saver gate below to fall
+     * back on, and the 10-foot settings surface is remote-unreachable. A host
+     * that has genuinely opted the user in passes this to raise the glow.
+     */
+    tvOptIn?: boolean;
   }>(),
-  { video: null, enabled: true, playing: false, reducedMotion: false, intensity: 1 },
+  { video: null, enabled: true, playing: false, reducedMotion: false, intensity: 1, tvOptIn: false },
 );
+
+/**
+ * TV posture (phlix-ui-player-045): read the `data-tv` attribute useTheme
+ * mirrors on `<html>` (the exported THEME_TV_ATTR is the cross-repo contract —
+ * import the name, never re-declare it). Deliberately read ONCE at setup, not
+ * reactively: TV mode is a boot-resolved posture — the same law
+ * createPhlixApp's spatial seam follows ("runtime TV toggling does not flip
+ * the seam").
+ */
+const tvMode =
+  typeof document !== 'undefined' &&
+  document.documentElement.getAttribute(THEME_TV_ATTR) === 'true';
 
 // ---- battery saver (best-effort; API absent in Firefox/Safari) --------------
 type BatteryManagerLike = BatteryLike & {
@@ -69,7 +105,15 @@ function onBatteryChange(): void {
   batterySaving.value = isBatterySaving(battery);
 }
 
-const active = computed(() => props.enabled && !props.reducedMotion && !batterySaving.value);
+const active = computed(
+  () =>
+    props.enabled &&
+    !props.reducedMotion &&
+    !batterySaving.value &&
+    // TV default-off (phlix-ui-player-045): under data-tv only an explicit
+    // opt-in raises the glow.
+    (!tvMode || props.tvOptIn),
+);
 const glowOpacity = computed(() => Math.min(1, 0.85 * Math.max(0, props.intensity)));
 
 // ---- live glow (canvas-overlay blit, phlix-ui-player-032) -------------------
@@ -188,6 +232,7 @@ function hasRvfc(v: HTMLVideoElement | null | undefined): v is RvfcVideo {
 let rvfcHandle: number | null = null;
 let rvfcVideo: RvfcVideo | null = null; // the element rvfcHandle was issued by
 let intervalId: ReturnType<typeof setInterval> | null = null;
+let intervalPath = false; // the live loop is the setInterval fallback (not rVFC)
 let lastSample = 0;
 let looping = false;
 
@@ -206,6 +251,41 @@ function onRvfc(now: number): void {
   if (hasRvfc(v)) scheduleRvfc(v);
 }
 
+function armInterval(): void {
+  if (intervalId == null) intervalId = setInterval(sampleNow, AMBIENT_SAMPLE_INTERVAL_MS);
+}
+
+function disarmInterval(): void {
+  if (intervalId != null) {
+    clearInterval(intervalId);
+    intervalId = null;
+  }
+}
+
+/**
+ * Hidden-tab pause (phlix-ui-player-063): the rVFC path self-pauses for free
+ * (no frames are produced while the tab is hidden), but the interval fallback
+ * keeps drawing + blitting at 4 Hz against a canvas nobody can see. Tear the
+ * timer down while hidden and re-arm it when the tab returns; the listener is
+ * mounted/removed with the component (pairing per the useResumeSync /
+ * NetworkHealthIndicator precedent).
+ */
+function onVisibilityChange(): void {
+  if (document.hidden) {
+    disarmInterval();
+  } else if (
+    looping &&
+    intervalPath &&
+    intervalId == null &&
+    active.value &&
+    props.playing &&
+    props.video
+  ) {
+    sampleNow(); // catch up on the frame the glow missed while hidden
+    if (!ctxUnavailable) armInterval();
+  }
+}
+
 function startLoop(): void {
   if (looping || !active.value || !props.video) return;
   const v = props.video;
@@ -215,24 +295,30 @@ function startLoop(): void {
     scheduleRvfc(v);
     return;
   }
-  // no rVFC — sample once now; only keep a timer if a 2D context is usable
+  // no rVFC — interval path. A loop started while the tab is hidden begins
+  // PAUSED (phlix-ui-player-063); visibilitychange arms it when the tab shows.
+  if (document.hidden) {
+    looping = true;
+    intervalPath = true;
+    return;
+  }
+  // sample once now; only keep a timer if a 2D context is usable
   sampleNow();
   if (ctxUnavailable) return; // jsdom / SSR / tainted — static glow, no loop
   looping = true;
-  intervalId = setInterval(sampleNow, AMBIENT_SAMPLE_INTERVAL_MS);
+  intervalPath = true;
+  armInterval();
 }
 
 function stopLoop(): void {
   looping = false;
+  intervalPath = false;
   // cancel against the element the handle was issued by (not the current prop,
   // which may already point at a swapped-in video).
   if (rvfcHandle != null && rvfcVideo) rvfcVideo.cancelVideoFrameCallback(rvfcHandle);
   rvfcHandle = null;
   rvfcVideo = null;
-  if (intervalId != null) {
-    clearInterval(intervalId);
-    intervalId = null;
-  }
+  disarmInterval();
 }
 
 // Run the loop only while active AND playing; keep the last glow when paused.
@@ -248,12 +334,24 @@ watch(
 );
 
 // ---- lifecycle --------------------------------------------------------------
+/**
+ * Torn-down flag (phlix-ui-player-074): `getBattery()` resolves against the
+ * long-lived GLOBAL BatteryManager, so its `.then` can land after this
+ * component is gone. Attaching listeners then would leak them forever —
+ * `onBeforeUnmount` already ran with `battery` still null and removed nothing,
+ * and the callbacks would keep a destroyed component's refs writable.
+ */
+let unmounted = false;
 onMounted(() => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
   const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { getBattery?: () => Promise<BatteryManagerLike> }) : null;
   if (nav && typeof nav.getBattery === 'function') {
     nav
       .getBattery()
       .then((b) => {
+        if (unmounted) return; // post-teardown resolution — attach NOTHING (phlix-ui-player-074)
         battery = b;
         onBatteryChange();
         battery.addEventListener?.('chargingchange', onBatteryChange);
@@ -265,7 +363,11 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => {
+  unmounted = true;
   stopLoop();
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  }
   battery?.removeEventListener?.('chargingchange', onBatteryChange);
   battery?.removeEventListener?.('levelchange', onBatteryChange);
 });

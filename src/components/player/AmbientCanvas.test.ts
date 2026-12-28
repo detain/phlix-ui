@@ -382,3 +382,113 @@ describe('AmbientCanvas — canvas-overlay glow blit (phlix-ui-player-032)', () 
     expect(w.attributes('style')).not.toContain('url(');
   });
 });
+
+/**
+ * S-player-040 (findings ui-player-045 / ui-player-063 / ui-player-074) —
+ * the three cheapness/leak legs the ambient layer owes a TV and a hidden tab.
+ */
+describe('AmbientCanvas — TV posture default-off (phlix-ui-player-045)', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-tv');
+  });
+
+  it('is OFF under data-tv even when enabled (the battery API a TV lacks cannot save it)', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const w = mountTracked({ enabled: true });
+    expect(w.classes()).not.toContain('is-active');
+  });
+
+  it('an explicit tvOptIn raises the glow under data-tv', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const w = mountTracked({ enabled: true, tvOptIn: true });
+    expect(w.classes()).toContain('is-active');
+  });
+
+  it('without data-tv the TV gate is inert — enabled alone still activates', () => {
+    const w = mountTracked({ enabled: true });
+    expect(w.classes()).toContain('is-active');
+  });
+});
+
+describe('AmbientCanvas — hidden-tab interval pause (phlix-ui-player-063)', () => {
+  function setHidden(hidden: boolean): void {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  }
+  afterEach(() => {
+    setHidden(false); // jsdom default — leave no sticky descriptor for other files
+  });
+
+  it('starts the interval loop PAUSED while hidden, re-arms + catches up on visibilitychange, and removes the listener on unmount', async () => {
+    vi.useFakeTimers();
+    const ctx = fakeCtx(solid(40, 50, 60));
+    stubCanvas(ctx);
+    const removeSpy = vi.spyOn(document, 'removeEventListener');
+    const { v } = videoEl({ width: 1920, height: 1080 }); // no rVFC → interval path
+    setHidden(true);
+    const w = mount(AmbientCanvas, { props: { enabled: true, playing: true, video: v } });
+    await nextTick();
+    expect(ctx.drawImage).not.toHaveBeenCalled(); // hidden at start — no sample, no timer
+    vi.advanceTimersByTime(1000);
+    expect(ctx.drawImage).not.toHaveBeenCalled(); // and nothing was armed to tick
+
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange')); // re-arm + catch up
+    expect(ctx.drawImage).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(260);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(2); // the cadence is live again
+
+    setHidden(true); // hidden mid-play → the timer is torn down, not just skipped
+    document.dispatchEvent(new Event('visibilitychange'));
+    const painted = ctx.drawImage.mock.calls.length;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(painted);
+
+    setHidden(false);
+    w.unmount(); // unmount while visible: the loop was disarmed, nothing to re-arm
+    vi.advanceTimersByTime(1000);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(painted);
+    expect(removeSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+  });
+
+  it('the rVFC path never arms the interval and ignores visibilitychange', async () => {
+    const ctx = fakeCtx(solid(1, 2, 3));
+    stubCanvas(ctx);
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
+    const { v } = videoEl({ width: 1920, height: 1080, rvfc: true });
+    const w = mount(AmbientCanvas, { props: { enabled: true, playing: true, video: v } });
+    await nextTick();
+    setHidden(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    setHidden(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(setIntervalSpy).not.toHaveBeenCalled(); // frames self-park; no timer to pause
+    w.unmount();
+  });
+});
+
+describe('AmbientCanvas — battery listener leak (phlix-ui-player-074)', () => {
+  it('adds NO battery listeners when unmount beats the getBattery() resolve', async () => {
+    let resolveBattery: ((b: unknown) => void) | null = null;
+    const add = vi.fn();
+    const remove = vi.fn();
+    (navigator as NavWithBattery).getBattery = vi.fn(
+      () => new Promise((r) => { resolveBattery = r; }),
+    );
+    const w = mount(AmbientCanvas, { props: { enabled: true } });
+    w.unmount(); // teardown races the promise — onBeforeUnmount saw battery === null
+    resolveBattery!({ charging: false, level: 0.1, addEventListener: add, removeEventListener: remove });
+    await flushPromises();
+    expect(add).not.toHaveBeenCalled(); // the global BatteryManager stays listener-free
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('still attaches listeners on the normal (resolve-while-mounted) path', async () => {
+    const add = vi.fn();
+    (navigator as NavWithBattery).getBattery = vi.fn(() =>
+      Promise.resolve({ charging: true, level: 0.9, addEventListener: add, removeEventListener: vi.fn() }),
+    );
+    mountTracked({ enabled: true });
+    await flushPromises();
+    expect(add).toHaveBeenCalledTimes(2); // chargingchange + levelchange
+  });
+});
