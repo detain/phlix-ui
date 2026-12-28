@@ -384,7 +384,7 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 			onClick: (t) => r("jump", e.offset)
 		}, [a("span", ta, v(e.label), 1), a("span", q, v(e.label), 1)], 10, ea))), 128))], 8, K));
 	}
-}), [["__scopeId", "data-v-a3a44bb9"]]), J = /* @__PURE__ */ new Map();
+}), [["__scopeId", "data-v-ce3656de"]]), J = /* @__PURE__ */ new Map();
 function Y(e) {
 	for (let [t, n] of J) e - n.ts >= 3e5 && J.delete(t);
 	for (; J.size >= 64;) {
@@ -919,4 +919,4 @@ var sa = { class: "library-page" }, ca = {
 }), [["__scopeId", "data-v-c117b821"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-DCtDZlNM.js.map
+//# sourceMappingURL=LibraryPage-DixBv2Vc.js.map

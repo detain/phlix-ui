@@ -92,6 +92,28 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* phlix-ui-design-046 / S-design-034 (TV-014) — 10-foot hit-box floor. The
+   jump pills ride the rail's em sizing (height 1.4em on a --text-2xs root),
+   which the TV type ramp still leaves ~20-22px — under the TV control tier
+   this repo itself defines (tv.css [data-tv] --control-h: 3.25rem ≈ 52px),
+   so a remote pointer could barely acquire a bucket. min-* is a true floor
+   (it beats the em basis exactly like the S-ui-pages-38 thumbnail floor —
+   the repo-first component-local [data-tv] precedent; the no-local-[data-tv]
+   prohibition is ring-only, and the ring is untouched here). The value
+   DERIVES rather than forks: --tv-control-min is the acceptance token and
+   the future owner of this floor (S-design-021 files it into tv.css, which
+   this step does not lock); until it exists the chain falls through to
+   --control-h — the same token tv.css scales under the same flag — with the
+   literal mirrored as the token-less last resort (Slider design-061
+   var-read idiom: fallback = the pre-cure value, so pointer hosts and any
+   host without the token layer compute byte-identical pixels; the floor
+   rule is [data-tv]-scoped and never applies to them). */
+[data-tv] .index-rail__btn,
+[data-tv] [class$="__btn"] {
+  min-width: var(--tv-control-min, var(--control-h, 3.25rem));
+  min-height: var(--tv-control-min, var(--control-h, 3.25rem));
+}
 .index-rail__btn:hover:not(:disabled),
 [class$="__btn"]:hover:not(:disabled) {
   color: var(--accent-text);

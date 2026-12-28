@@ -12,6 +12,7 @@ import type { IndexBucket } from '../api/index-buckets';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readBuiltCss } from '../test/builtCss';
 
 describe('IndexRail', () => {
   const make = (buckets: IndexBucket[]) =>
@@ -83,5 +84,113 @@ describe('IndexRail — no resting backdrop-filter (S-ui-design-21)', () => {
 
   it('ships no backdrop-filter declaration anywhere in the component (no hover/overlay variant needs it)', () => {
     expect(src).not.toMatch(/[-\w]*backdrop-filter\s*:/);
+  });
+});
+
+/**
+ * phlix-ui-design-046 / S-design-034 (TV-014) — the 10-foot hit-box floor.
+ *
+ * Acceptance: "under data-tv the computed hit box >= --tv-control-min
+ * (geometry test)". jsdom computes neither scoped-SFC CSS nor custom-property
+ * substitution, so per the ratified Slider geometry doctrine (Slider.test.ts,
+ * phlix-ui-design-061) this is the computed-geometry assertion restated at its
+ * parseable ground: the two numbers a real [data-tv] host resolves are parsed
+ * from the shipped sources and compared — the pill's em geometry against the
+ * TV control tier — and the shipped rule is verified in the built stylesheet
+ * (S232 built arm).
+ *
+ * The floor reads `var(--tv-control-min, var(--control-h, 3.25rem))`: the
+ * acceptance token FIRST (S-design-021 owns filing it into tv.css and locks
+ * that file; this step must not), falling through to tv.css's own TV-tier
+ * --control-h, then to its literal mirror for a token-less bundle. So today
+ * the chain resolves to the tier, and the day design-021 ships the token the
+ * pills adopt it with no edit here — derivation, not a fork.
+ */
+describe('IndexRail — TV hit-box floor (phlix-ui-design-046)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfc = readFileSync(join(here, './IndexRail.vue'), 'utf8');
+  const style = sfc.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  const tvRaw = readFileSync(join(here, '../tokens/tv.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  /** The [data-tv] floor rule over the jump pills (both selector arms). */
+  const floorRule = style.match(
+    /\[data-tv\]\s*\.index-rail__btn\s*,\s*\[data-tv\]\s*\[class\$="__btn"\]\s*\{([^}]*)\}/,
+  );
+
+  /** One CSS length → px at the 16px root the tv.css arrow figures assume. */
+  function px(len: string): number {
+    const m = len.trim().match(/^([\d.]+)(rem|px)$/);
+    if (!m) throw new Error(`unparseable CSS length: ${len}`);
+    return Number(m[1]) * (m[2] === 'rem' ? 16 : 1);
+  }
+
+  /** Value of a custom property inside tv.css's [data-tv] block. */
+  function tvVar(name: string): string {
+    const m = tvRaw.match(new RegExp(`--${name}:\\s*([^;]+);`));
+    if (!m) throw new Error(`tv.css [data-tv] block must declare --${name}`);
+    return m[1].trim();
+  }
+
+  it('ships the floor rule, scoped to [data-tv] on BOTH selector arms', () => {
+    expect(floorRule, '[data-tv] floor rule over the jump pills').toBeTruthy();
+  });
+
+  it('derives the floor from --tv-control-min first, falling through to the TV tier', () => {
+    const chain = 'var(--tv-control-min, var(--control-h, 3.25rem))';
+    // Whitespace-tolerant: the authored chain is the contract, minification
+    // is pinned separately by the built arm below.
+    for (const prop of ['min-width', 'min-height'] as const) {
+      const m = new RegExp(`${prop}:\\s*([^;]+);`).exec(floorRule![1]);
+      expect(m, `floor rule declares ${prop}`).toBeTruthy();
+      expect(m![1].replace(/\s+/g, ' ').trim()).toBe(chain);
+    }
+  });
+
+  it('mirrors tv.css exactly: the chain terminal equals the [data-tv] --control-h tier', () => {
+    // If the tier moves, this reddens and the literal mirror must rotate —
+    // the same drift law as the Slider fallback pins.
+    const tier = tvVar('control-h');
+    expect(px(tier)).toBe(52);
+    const terminal = floorRule![1].match(/var\(--control-h,\s*([\d.]+rem)\)/);
+    expect(terminal, 'chain carries the tier literal').toBeTruthy();
+    expect(terminal![1]).toBe(tier);
+  });
+
+  it('convicts the pre-cure geometry: the bare pill is below the TV tier', () => {
+    // height 1.4em on the rail's --text-2xs font-size; tv.css scales that
+    // ramp by --tv-type-scale. ~20px at the TV type scale — the finding's
+    // "~22px pills", i.e. the floor is load-bearing under data-tv.
+    const scale = Number(tvVar('tv-type-scale'));
+    const text2xsRem = Number(/calc\(([\d.]+)rem\s*\*/.exec(tvVar('text-2xs'))![1]);
+    const pillH = 1.4 * text2xsRem * scale * 16;
+    expect(pillH).toBeLessThan(px(tvVar('control-h')));
+  });
+
+  it('meets the acceptance: resolved TV hit box >= the TV control tier', () => {
+    // With --tv-control-min absent (today) the chain resolves to --control-h;
+    // min-* beats the 1.4em basis (true floor, S-ui-pages-38 idiom), so the
+    // computed hit box is exactly the tier. >= --tv-control-min holds by
+    // construction the moment design-021 files the token at or under tier.
+    expect(px(tvVar('control-h'))).toBeGreaterThanOrEqual(52);
+    expect(px(tvVar('control-h'))).toBeGreaterThanOrEqual(44); // WCAG 2.5.5 target size
+  });
+
+  it('leaves pointer hosts byte-identical: base pill rule keeps its original em geometry', () => {
+    const base = /\.index-rail__btn,\s*\[class\$="__btn"\]\s*\{([^}]*)\}/.exec(style);
+    expect(base, 'base pill rule').toBeTruthy();
+    // The pre-cure basis (its own min-width:1.5em included) stands untouched;
+    // nothing of the floor chain leaks into the non-scoped rule.
+    expect(base![1]).toMatch(/height:\s*1\.4em/);
+    expect(base![1]).toMatch(/min-width:\s*1\.5em/);
+    expect(base![1]).not.toMatch(/min-height\s*:/);
+    expect(base![1]).not.toMatch(/--tv-control-min/);
+  });
+
+  it('ships the floor in the built stylesheet (S232 built arm)', () => {
+    const css = readBuiltCss('style.css');
+    const m = /\[data-tv\][^{]*index-rail__btn[^{]*\{([^}]*)\}/.exec(css);
+    expect(m, 'dist/style.css carries the [data-tv] index-rail floor').toBeTruthy();
+    expect(m![1]).toMatch(/min-width:var\(--tv-control-min,var\(--control-h,3\.25rem\)\)/);
+    expect(m![1]).toMatch(/min-height:var\(--tv-control-min,var\(--control-h,3\.25rem\)\)/);
   });
 });

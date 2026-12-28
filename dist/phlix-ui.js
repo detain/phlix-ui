@@ -1725,7 +1725,7 @@ function e2(e) {
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-DCtDZlNM.js")
+			component: () => import("./LibraryPage-DixBv2Vc.js")
 		},
 		{
 			path: `${t}${uy}`,
