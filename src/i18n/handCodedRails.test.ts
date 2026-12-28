@@ -73,10 +73,13 @@ describe('CU-093 — rails and grid empty state ride the catalog', () => {
  *
  * Deliberate scope honesty (mirrors the catalogRouting header): single-word
  * literals are excluded (route names, tones, CSS and prop tokens — same noise
- * class the F3 gate skips); bare-template markup slots (the PageHint slot and
- * the reveal-dialog <code> paragraph on McpTokensPage) carry HTML inside the
- * sentence and are NOT caught by this quoted-literal class — they are named
- * follow-on rows in the plan ledger, not accidents.
+ * class the F3 gate skips); bare-template markup slots (the PageHint slot on
+ * McpTokensPage) carry HTML inside the sentence and are NOT caught by this
+ * quoted-literal class — they are named follow-on rows in the plan ledger, not
+ * accidents. The reveal-dialog <code> paragraph WAS the second such slot until
+ * S-pages-026 folded it into one catalog key whose chips ride as
+ * {header}/{endpoint}/{prefix} params, so the sentence is now copy the catalog
+ * owns; only the untranslated protocol constants sit in the page source.
  */
 const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue'];
 
@@ -84,9 +87,9 @@ const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue'];
 const PAGES_ALLOW_LIST: Array<{ file: string; value: string; reason: string }> = [
   {
     file: 'McpTokensPage.vue',
-    value: 'MCP tokens',
+    value: 'Authorization: Bearer',
     reason:
-      "static <h1> pinned verbatim by pageTitles.test.ts (copywriter m9 'one surface, one name' law); routing the heading itself through t() is the separate M13 option-A decision the RecommendationsPage/WatchHistoryPage catalogRouting entries record — the page-title catalog key (mcpTokens.title) feeds the route meta/nav rail here, not the heading",
+      'not copy but a PROTOCOL CONSTANT: the exact HTTP header name+scheme the hub parses on POST /mcp, interpolated into mcpTokens.revealUse as the {header} chip. Translating it would break the client, not the label — same class as the MCP_TOKEN_PREFIX and the POST /mcp endpoint string (the latter slips past this heuristic on its own, by carrying a /)',
   },
 ];
 
@@ -159,6 +162,9 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
       'mcpTokens.unnamed', 'mcpTokens.loadErrorTitle', 'mcpTokens.emptyTitle',
       'mcpTokens.created', 'mcpTokens.expires', 'mcpTokens.scopesOf',
       'mcpTokens.revokeConfirmBody', 'confirm.cancel',
+      // S-pages-026: the <h1> left the allow-list for the catalog, and the
+      // reveal paragraph became one key whose chips are params.
+      'mcpTokens.title', 'mcpTokens.revealUse',
     ]) {
       expect(mcp, `McpTokensPage lost t('${key}')`).toContain(`t('${key}'`);
     }

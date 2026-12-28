@@ -556,6 +556,7 @@ export const DE_MESSAGES = {
     revealTitle: 'Kopiere dein Token jetzt',
     revealWarn: 'Dies ist das einzige Mal, dass dieses Token angezeigt wird. Phlix speichert nur einen SHA-256-Hash davon, es kann also nicht nachgesehen, erneut gesendet oder wiederhergestellt werden. Wenn du es verlierst, musst du dieses Token widerrufen und ein neues erstellen.',
     copy: 'Kopieren',
+    revealUse: 'Gib ihn deinem MCP-Client als {header}-Header für {endpoint} an. Jedes Token beginnt mit {prefix}.',
     scopesOf: 'Berechtigungen: {list}',
     scopesNone: 'keine',
     ackSaved: 'Ich habe dieses Token sicher gespeichert.',

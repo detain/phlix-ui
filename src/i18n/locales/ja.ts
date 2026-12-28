@@ -557,6 +557,7 @@ export const JA_MESSAGES = {
     revealTitle: '今すぐトークンをコピーしてください',
     revealWarn: 'このトークンが表示されるのは今回限りです。PhlixにはSHA-256ハッシュのみが保存されるため、後から参照・再送・復元はできません。失くした場合は、このトークンを取り消して新しく作成する必要があります。',
     copy: 'コピー',
+    revealUse: '{endpoint} に対する {header} ヘッダーとして MCP クライアントに渡してください。すべてのトークンは {prefix} で始まります。',
     scopesOf: 'スコープ: {list}',
     scopesNone: 'なし',
     ackSaved: 'このトークンを安全な場所に保存しました。',

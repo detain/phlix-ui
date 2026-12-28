@@ -31,6 +31,7 @@ import Button from '../components/ui/Button.vue';
 import { useToastStore } from '../stores/useToastStore';
 import type { ApiClient } from '../api/client';
 import { MCP_SCOPES, MCP_DEFAULT_SCOPES } from '../api/mcp-tokens';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 
 /**
  * What the MOCK HUB reports in `available_scopes` — deliberately a proper
@@ -664,6 +665,34 @@ describe('McpTokensPage — the show-once reveal', () => {
         expect(code?.textContent).toBe(PLAINTEXT);
         expect(bodyText()).toContain('only time this token will ever be shown');
         expect(btn('Copy')).toBeTruthy();
+        w.unmount();
+    });
+
+    it('renders the reveal sentence as ONE catalog key with the chips as params (S-pages-026)', async () => {
+        // ui-pages-033 cure: the sentence used to be raw English with inline
+        // <code> markup locking word order. It is now mcpTokens.revealUse, and
+        // the header/endpoint/prefix are <code> chips interpolated from params
+        // — so a translation may reorder them freely.
+        const { w } = await mint();
+        const para = document.body.querySelector('[data-testid="mcp-token-reveal-use"]');
+        expect(para, 'reveal sentence missing').toBeTruthy();
+        // The English rendering keeps the exact copy the old markup carried.
+        expect(para?.textContent).toBe(
+            'Give it to your MCP client as an Authorization: Bearer header against POST /mcp. Every token starts phlix-mcp-.',
+        );
+        // Three chips, each a <code>, in the order the catalog places them.
+        const chips = [...(para?.querySelectorAll('code') ?? [])].map((c) => c.textContent);
+        expect(chips).toEqual(['Authorization: Bearer', 'POST /mcp', 'phlix-mcp-']);
+        w.unmount();
+    });
+
+    it('the page h1 renders the catalog title, not a hardcoded string (S-pages-026)', async () => {
+        const { client } = makeClient();
+        const w = mountPage(client);
+        await flushPromises();
+        const h1 = document.body.querySelector('.mcp-tokens__title');
+        expect(h1?.tagName).toBe('H1');
+        expect(h1?.textContent?.trim()).toBe(DEFAULT_MESSAGES.mcpTokens.title);
         w.unmount();
     });
 

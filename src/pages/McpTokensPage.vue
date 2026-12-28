@@ -125,6 +125,49 @@ const minted = ref<McpTokenMinted | null>(null);
 const ackSaved = ref(false);
 const copying = ref(false);
 
+/**
+ * The reveal's how-to-use sentence, split for rendering (S-pages-026 /
+ * ui-pages-033). ONE catalog key — `mcpTokens.revealUse` — owns the copy AND
+ * the position of the three chips inside it, so word order is the
+ * translator's, not the markup's. The chip VALUES are protocol facts, not
+ * copy: the header the hub reads, the endpoint it serves (phlix-hub
+ * `Application.php` registers the MCP leg at `POST /mcp`), and the minted-
+ * token prefix (`McpTokenService::TOKEN_PREFIX` via {@link MCP_TOKEN_PREFIX})
+ * — a hub that renamed any of them would break clients, not labels. They ride
+ * the sentence as {header}/{endpoint}/{prefix} params; this computed reads the
+ * RAW template (t() with no params leaves placeholders intact) and cuts it
+ * into text legs and chip legs.
+ */
+const REVEAL_CHIPS: Record<string, string> = {
+    header: 'Authorization: Bearer',
+    endpoint: 'POST /mcp',
+    prefix: MCP_TOKEN_PREFIX,
+};
+
+/** One rendered piece of the reveal sentence: plain text or a <code> chip. */
+interface RevealLeg {
+    kind: 'text' | 'chip';
+    value: string;
+}
+
+const revealUseLegs = computed<RevealLeg[]>(() => {
+    const template = t('mcpTokens.revealUse');
+    const legs: RevealLeg[] = [];
+    const PLACEHOLDER = /\{(\w+)\}/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = PLACEHOLDER.exec(template)) !== null) {
+        if (m.index > last) legs.push({ kind: 'text', value: template.slice(last, m.index) });
+        const chip = REVEAL_CHIPS[m[1] as string];
+        // An unknown placeholder in an override bundle degrades to its literal
+        // text rather than vanishing — same honesty rule as t()'s key echo.
+        legs.push(chip === undefined ? { kind: 'text', value: m[0] } : { kind: 'chip', value: chip });
+        last = m.index + m[0].length;
+    }
+    if (last < template.length) legs.push({ kind: 'text', value: template.slice(last) });
+    return legs;
+});
+
 // ─── Revoke-confirm state ────────────────────────────────────────────────────
 
 const revokeTarget = ref<McpTokenSummary | null>(null);
@@ -359,7 +402,7 @@ onMounted(() => loadTokens(true));
   <section class="mcp-tokens" aria-labelledby="mcp-tokens-heading">
     <header class="mcp-tokens__head">
       <div class="mcp-tokens__head-text">
-        <h1 id="mcp-tokens-heading" class="mcp-tokens__title">MCP tokens</h1>
+        <h1 id="mcp-tokens-heading" class="mcp-tokens__title">{{ t('mcpTokens.title') }}</h1>
         <p class="mcp-tokens__subtitle">{{ t('mcpTokens.subtitle') }}</p>
       </div>
       <Button variant="solid" size="md" left-icon="plus" @click="openCreateModal">
@@ -513,10 +556,10 @@ onMounted(() => loadTokens(true));
           </Button>
         </div>
 
-        <p class="mcp-reveal__use">
-          Give it to your MCP client as an <code>Authorization: Bearer</code> header against
-          <code>POST /mcp</code>. Every token starts <code>{{ MCP_TOKEN_PREFIX }}</code>.
-        </p>
+        <p class="mcp-reveal__use" data-testid="mcp-token-reveal-use"><template
+          v-for="(leg, i) in revealUseLegs"
+          :key="i"
+        ><code v-if="leg.kind === 'chip'" class="mcp-reveal__chip">{{ leg.value }}</code><span v-else>{{ leg.value }}</span></template></p>
 
         <ul class="mcp-reveal__facts">
           <li>{{ t('mcpTokens.scopesOf', { list: minted?.scopes.join(', ') || t('mcpTokens.scopesNone') }) }}</li>

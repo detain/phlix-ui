@@ -560,6 +560,7 @@ export const FR_MESSAGES = {
     revealTitle: 'Copiez votre jeton maintenant',
     revealWarn: 'C’est la seule fois où ce jeton sera affiché. Phlix n’en stocke qu’une empreinte SHA-256, il ne peut donc être consulté, renvoyé ni récupéré. Si vous le perdez, vous devrez révoquer ce jeton et en créer un nouveau.',
     copy: 'Copier',
+    revealUse: 'Donnez-le à votre client MCP sous forme d’en-tête {header} dirigé vers {endpoint}. Chaque jeton commence par {prefix}.',
     scopesOf: 'Scopes : {list}',
     scopesNone: 'aucun',
     ackSaved: 'J’ai enregistré ce jeton dans un endroit sûr.',

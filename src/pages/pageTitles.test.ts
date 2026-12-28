@@ -304,7 +304,6 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
       ['RequestsPage.vue', 'Media requests'],
       ['SharedWithMePage.vue', 'Shared with me'],
       ['MyServersPage.vue', 'My servers'],
-      ['McpTokensPage.vue', 'MCP tokens'],
       ['LibraryScanPage.vue', 'Library scanner'],
       ['AuditLogsPage.vue', 'Audit logs'],
       // ParentalControlsPage.vue dropped from this static list: its h1 now
@@ -312,6 +311,9 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
       // contains the literal. The law is still enforced twice over: the
       // catalog value is pinned sentence-case below, and the suite mounts
       // the page and asserts the rendered h1.
+      // McpTokensPage.vue dropped for the same reason at S-pages-026: its h1
+      // renders t('mcpTokens.title') (the key the route meta/nav rail already
+      // fed on), and McpTokensPage.test.ts asserts the mounted heading.
     ];
     for (const [f, want] of cases) {
       expect(readFileSync(join(PAGES, f), 'utf8'), f).toContain(`>${want}</h1>`);
