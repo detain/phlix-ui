@@ -83,29 +83,31 @@ describe('route gate server — control', () => {
         expect(server.requests[0]!.template).toBe('/api/v1/media');
     });
 
-    it('pins the manifest size — 419 tuples, no more', () => {
-        expect(SERVER_ROUTE_MANIFEST).toHaveLength(419);
+    it('pins the manifest size — 436 tuples, no more', () => {
+        expect(SERVER_ROUTE_MANIFEST).toHaveLength(436);
     });
 
     it('pins the manifest provenance — server sha + generator, never hand-edited', () => {
-        // Canonical contracts export vendored from contracts master at
-        // `50b0a88` (regen #40 — 419 tuples, content-derived at phlix-server
-        // 8bd6a271 — the staircase history: the wave-5 currency lane advanced
-        // this copy off the v0.5.5-era regen #35 bytes to the regen #36 tag
-        // bytes, the ui-session-rows wave rode it to #38, and the route-gate
-        // currency leg [S-ui-admin-31] rode it to #40 under the standing
+        // S-admin-033 currency rotation: the vendored copy re-derived through
+        // the canonical generator at the current phlix-server tip `a2d0e031…`
+        // (436 tuples — the routes byte-identical to the contracts #43 export
+        // at `7c78e57a…`; regen #41/#42 carried the CONTENT +17, this leg the
+        // provenance stamp). The staircase history: the wave-5 currency lane
+        // advanced this copy off the v0.5.5-era regen #35 bytes to the regen #36
+        // tag bytes, the ui-session-rows wave rode it to #38, the route-gate
+        // currency leg [S-ui-admin-31] rode it to #40, all under the standing
         // fixture-bytes-vs-npm-pin ruling; full-literal sha + md5 pins live
-        // in routeGate.api.test.ts's currency block).
+        // in routeGate.api.test.ts's currency block.
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.serverSha).toMatch(/^[0-9a-f]{40}$/);
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.generator).toBe(
             'scripts/generate-server-route-manifest.mjs',
         );
-        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.total).toBe(419);
-        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.shared).toBe(11);
-        // The union source split — 380 Application + 50 WebPortal, 11 shared.
+        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.total).toBe(436);
+        expect(SERVER_ROUTE_MANIFEST_PROVENANCE.shared).toBe(2);
+        // The union source split — 395 Application + 43 WebPortal, 2 shared.
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.sources).toEqual([
-            { file: 'tests/Unit/Server/Core/ApplicationRouterWirePathGuardTest.php', count: 380 },
-            { file: 'tests/Unit/Server/WebPortal/WebPortalRouterWirePathGuardTest.php', count: 50 },
+            { file: 'tests/Unit/Server/Core/ApplicationRouterWirePathGuardTest.php', count: 395 },
+            { file: 'tests/Unit/Server/WebPortal/WebPortalRouterWirePathGuardTest.php', count: 43 },
         ]);
     });
 

@@ -4,7 +4,7 @@
  * outside it.
  *
  * This generalises the S276 harness (`./syncplayServer.ts`, five SyncPlay
- * routes) to the FULL server surface: the 419 `[method, pathTemplate]` tuples
+ * routes) to the FULL server surface: the 436 `[method, pathTemplate]` tuples
  * of `SERVER_ROUTE_MANIFEST` — the canonical phlix-contracts export
  * (`dist/server-route-manifest.json`, the union of the two phlix-server
  * ROUTE_MANIFEST constants), VENDORED VERBATIM, never transcribed by hand.
@@ -47,13 +47,20 @@
  * `./dist/mcp-scopes.json`) — the earlier claim here that the map "ships
  * only `.` and `./package.json` — JSON subpath imports are blocked" was
  * FALSE (cured by S-contracts-20); a tagged subpath import has been
- * mechanically possible since the ≥v0.5.4-era map. This copy is the regen
- * #40 bytes (419 tuples, content-derived at phlix-server `8bd6a271…`,
+ * mechanically possible since the ≥v0.5.4-era map. This copy is the S-admin-033
+ * currency rotation (closes the ui-admin-040 drift-risk disclosure):
+ * re-derived through the canonical generator at the current phlix-server tip
+ * `a2d0e031…` — 436 tuples whose routes array is byte-identical to the
+ * contracts #43 export (`fccfc75`, stamp `7c78e57a…`; the CONTENT +17 —
+ * LiveTV rails x9, people x2, lyrics, readiness, auth password/reset x2,
+ * playlists import/export x2, zero removals — rode contracts regens #41/#42,
+ * so this leg moves the provenance stamp only, ahead-of-master under the same
+ * standing ruling). The superseded #40 bytes (419 tuples at `8bd6a271…`,
  * vendored from contracts master at `50b0a88` by the route-gate currency leg
- * [S-ui-admin-31]; the #38 copy the ui-session-rows wave landed — 418 tuples
- * at `413765b6…` from `6335d818` — brought the `/api/v1/auth/sessions` device-
- * session surface in, and #40 adds the `GET /api/v1/admin/plugins/jobs/{id}`
- * poll route, zero removed). Ladder note at this leg: the
+ * [S-ui-admin-31]) added the `GET /api/v1/admin/plugins/jobs/{id}` poll route;
+ * the #38 copy the ui-session-rows wave landed — 418 tuples at `413765b6…`
+ * from `6335d818` — brought the `/api/v1/auth/sessions` device-session
+ * surface in. Ladder note at this leg: the
  * #v0.5.8 tag (peel e5a33809) embeds the superseded md5 `c2111cd3…`/418 —
  * this copy runs AHEAD of the pinned tag's embed under the same ruling that
  * made ahead-of-tag legal at the #38 leg. Retiring the vendored copy in favour of the tagged import

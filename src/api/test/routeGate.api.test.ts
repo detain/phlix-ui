@@ -3,7 +3,7 @@
  *
  * Every request-issuing method of every server-addressed `src/api` module is
  * driven through {@link makeRouteGateServer}, which answers a real 404 to any
- * url phlix-server does not register (419 routes — the canonical
+ * url phlix-server does not register (436 routes — the canonical
  * phlix-contracts export `dist/server-route-manifest.json`, vendored verbatim
  * here as `server-route-manifest.json`; see {@link routeGateServer}).
  *
@@ -110,12 +110,7 @@ describe('route gate — vendored contracts export (S280 re-adoption)', () => {
      * export, vendored verbatim (interim pattern until the contracts `exports`
      * map ships the JSON subpath — see {@link routeGateServer} header). These
      * pins fail if the vendored file is edited, re-derived locally, or replaced:
-     * the md5 is the byte-identity proof against
-     * `phlix-contracts/dist/server-route-manifest.json` at contracts master
-     * `50b0a88` (regen #40 — 419 tuples, CONTENT re-derivation at phlix-server
-     * `8bd6a271…`: the `GET /api/v1/admin/plugins/jobs/{id}` queued-plugin-job
-     * poll route added, zero removed — advanced under the standing
-     * fixture-bytes-vs-npm-pin ruling, v0.99.16-era precedent), and
+     * the md5 is the byte-identity proof of the vendored bytes, and
      * the sha pin is the server-currency proof. History: the v0.99.16 cut
      * deliberately shipped this copy on the older v0.5.5-tag bytes (regen #35)
      * under that ruling; the wave-5 currency lane then landed the regen #36
@@ -123,10 +118,19 @@ describe('route gate — vendored contracts export (S280 re-adoption)', () => {
      * at phlix-server `413765b6…`: the `GET /api/v1/auth/sessions` +
      * `DELETE /api/v1/auth/sessions/{id}` device-session pair from D-1a plus
      * the `POST /api/v1/auth/logout` carry from the regen #37 step) rode the
-     * ui-session-rows wave; the md5 below is the proof of THIS identity.
+     * ui-session-rows wave; regen #40 (`50b0a88` — 419 tuples at `8bd6a271…`)
+     * was the route-gate currency leg [S-ui-admin-31]. THIS pin is the S-admin-033
+     * currency rotation (ui-admin-040 drift-risk disclosure closed): re-derived
+     * through the canonical generator at the current phlix-server tip
+     * `a2d0e031…` — 436 tuples, the routes array byte-identical to the
+     * contracts #43 export (`7c78e57a…`, regen #41/#42 CONTENT +17: LiveTV
+     * rails x9, people x2, lyrics, readiness, auth password/reset x2,
+     * playlists import/export x2, zero removals), a PROVENANCE-ONLY advance of
+     * the stamp over #43, taken under the standing fixture-bytes-vs-npm-pin
+     * ruling; the md5 below is the proof of THIS identity.
      */
-    const VENDORED_MANIFEST_MD5 = '2b218a7d2d4a94a0e6977ea2a93ecc37';
-    const VENDORED_MANIFEST_SERVER_SHA = '8bd6a271a1eef0287c42af228d2033cff8fbf553';
+    const VENDORED_MANIFEST_MD5 = '72187581cdfac8860373fec6de762d69';
+    const VENDORED_MANIFEST_SERVER_SHA = 'a2d0e0310db56045eb49b4fb6eeca185411472b2';
 
     it('is the canonical artifact byte-for-byte — md5 + provenance sha + size', () => {
         // jsdom makes import.meta.url an http URL — resolve through the file
@@ -137,7 +141,7 @@ describe('route gate — vendored contracts export (S280 re-adoption)', () => {
         );
         const bytes = readFileSync(vendoredFile);
         expect(createHash('md5').update(bytes).digest('hex')).toBe(VENDORED_MANIFEST_MD5);
-        expect(SERVER_ROUTE_MANIFEST).toHaveLength(419);
+        expect(SERVER_ROUTE_MANIFEST).toHaveLength(436);
         expect(SERVER_ROUTE_MANIFEST.length).toBe(SERVER_ROUTE_MANIFEST_PROVENANCE.total);
         expect(SERVER_ROUTE_MANIFEST_PROVENANCE.serverSha).toBe(VENDORED_MANIFEST_SERVER_SHA);
     });
