@@ -654,16 +654,40 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
           `[phlix-ui] rung mini-master probe timed out after ${RUNG_PROBE_TIMEOUT_MS} ms (${miniMasterUrl}) — loading the rung without a verdict; hls.js's own failure path stays the loud signal.`,
         );
       }
-      if (outcome === 'absent') {
-        console.warn(
-          `[phlix-ui] rung mini-master unavailable (${miniMasterUrl}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${legacyPlaylistUrl}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`,
+      // ui-player-056: snapshot the level refs this switch is about to clear,
+      // then run BOTH handle calls inside one guarded try. Before the guard a
+      // throw from hls.js's loadSource (or from the reset) escaped the voided
+      // IIFE as an UNHANDLED rejection: the pinned-quality switch died
+      // silently, nothing was surfaced, and the UI kept whatever the
+      // half-finished reset had left behind. Now a throw restores the prior
+      // level state verbatim — the old stream is what keeps playing — and the
+      // failure lands on console.error.
+      const priorLevels = levels.value;
+      const priorCurrentLevel = currentLevel.value;
+      const priorAutoEnabled = autoEnabled.value;
+      const priorActiveLevelHeight = activeLevelHeight.value;
+      const priorVariants = variants.value;
+      try {
+        if (outcome === 'absent') {
+          console.warn(
+            `[phlix-ui] rung mini-master unavailable (${miniMasterUrl}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${legacyPlaylistUrl}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`,
+          );
+          handle.loadSource(legacyPlaylistUrl);
+        } else {
+          handle.loadSource(miniMasterUrl);
+        }
+        // Reset level state since the variant playlist has different levels
+        resetLevelState();
+      } catch (err) {
+        console.error(
+          `[phlix-ui] pinned-quality switch to rung "${variantId}" failed to load (${outcome === 'absent' ? legacyPlaylistUrl : miniMasterUrl}): ${String(err)} — the previous stream keeps playing and its quality state is restored.`,
         );
-        handle.loadSource(legacyPlaylistUrl);
-      } else {
-        handle.loadSource(miniMasterUrl);
+        levels.value = priorLevels;
+        currentLevel.value = priorCurrentLevel;
+        autoEnabled.value = priorAutoEnabled;
+        activeLevelHeight.value = priorActiveLevelHeight;
+        variants.value = priorVariants;
       }
-      // Reset level state since the variant playlist has different levels
-      resetLevelState();
     })();
   }
 

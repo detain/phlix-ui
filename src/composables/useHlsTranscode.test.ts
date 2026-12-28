@@ -969,6 +969,153 @@ describe('useHlsTranscode', () => {
     });
   });
 
+  // ── ui-player-056 — a throwing loadSource is caught, logged, and rolled back ─
+  // The probe's own try only ever covered the HEAD verdict. `handle.loadSource`
+  // ran AFTER it, still inside the voided async IIFE, so an hls.js throw (a
+  // destroyed instance, a manifest-parser fault) escaped as an UNHANDLED
+  // promise rejection: the pinned-quality switch died in silence, no error
+  // state, and the level refs kept whatever the half-run reset had left. The
+  // load + the reset now share one guarded try: the failure lands on
+  // console.error and the prior level state is restored verbatim, because the
+  // stream that WAS playing is the stream that keeps playing.
+  describe('a throwing loadSource is contained (ui-player-056)', () => {
+    const ladder = [level(0, 1080, 1920, 5_000_000), level(1, 720, 1280, 2_800_000)];
+    const rungStart = { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'completed' };
+
+    /** Attach a controller whose handle reports the ladder pinned at 720p. */
+    async function attachedPinned() {
+      const h = harness({ start: rungStart, levels: ladder });
+      await h.controller.start(fakeVideo(), 'm');
+      h.hls.currentLevel = 1;
+      h.hls.autoLevelEnabled = false;
+      h.hls.fireLevelSwitched(1);
+      expect(h.controller.currentLevel.value).toBe(1);
+      expect(h.controller.activeLevelHeight.value).toBe(720);
+      return h;
+    }
+
+    it('the throw is reported on console.error and never floats as an unhandled rejection', async () => {
+      const unhandled: unknown[] = [];
+      const trap = (reason: unknown) => unhandled.push(reason);
+      process.on('unhandledRejection', trap);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = await attachedPinned();
+        h.loadSource.mockImplementationOnce(() => {
+          throw new Error('hls.js exploded');
+        });
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(String(error.mock.calls[0][0])).toContain('hls.js exploded');
+        expect(String(error.mock.calls[0][0])).toContain('media_voriginal_master.m3u8');
+        // Drain any rejection the IIFE may still have leaked before judging.
+        await new Promise((r) => setTimeout(r, 0));
+        expect(unhandled).toEqual([]);
+      } finally {
+        process.off('unhandledRejection', trap);
+        error.mockRestore();
+      }
+    });
+
+    it('the prior level state is restored intact — no half-reset left on screen', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = await attachedPinned();
+        h.loadSource.mockImplementationOnce(() => {
+          throw new Error('hls.js exploded');
+        });
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        // Every ref resetLevelState touches reads as it did BEFORE the switch.
+        expect(h.controller.levels.value).toEqual(ladder);
+        expect(h.controller.currentLevel.value).toBe(1);
+        expect(h.controller.autoEnabled.value).toBe(false);
+        expect(h.controller.activeLevelHeight.value).toBe(720);
+        expect(h.controller.variants.value).toBeNull();
+        // The session is NOT killed: state stays 'ready' — the old stream is
+        // still attached and playing; only the quality switch failed.
+        expect(h.controller.state.value).toBe('ready');
+      } finally {
+        error.mockRestore();
+      }
+    });
+
+    it('the legacy-fallback arm is guarded too: an absent verdict + a throwing load still rolls back', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const h = harness({ start: rungStart, levels: ladder, probeOutcome: 'absent' });
+        await h.controller.start(fakeVideo(), 'm');
+        h.hls.currentLevel = 0;
+        h.hls.autoLevelEnabled = false;
+        h.hls.fireLevelSwitched(0);
+        h.loadSource.mockImplementationOnce(() => {
+          throw new Error('hls.js exploded on the bare rung');
+        });
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        // The load attempted was the legacy bare playlist, and THAT is the URL
+        // the error line names.
+        expect(h.loadSource).toHaveBeenCalledWith('http://h:8096/hls/job-1/media_voriginal.m3u8');
+        expect(String(error.mock.calls[0][0])).toContain('media_voriginal.m3u8');
+        expect(h.controller.levels.value).toEqual(ladder);
+        expect(h.controller.currentLevel.value).toBe(0);
+        expect(h.controller.activeLevelHeight.value).toBe(1080);
+      } finally {
+        error.mockRestore();
+        warn.mockRestore();
+      }
+    });
+
+    it('a LATER successful pick still works after a contained throw (the guard is per-attempt, not sticky)', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = await attachedPinned();
+        h.loadSource.mockImplementationOnce(() => {
+          throw new Error('hls.js exploded');
+        });
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        expect(error).toHaveBeenCalledTimes(1);
+        // Next attempt uses the harness default (a silent, working loadSource).
+        h.controller.loadVariantPlaylist('720p');
+        await flushRun();
+        expect(h.loadSource).toHaveBeenLastCalledWith('http://h:8096/hls/job-1/media_v720p_master.m3u8');
+        expect(error).toHaveBeenCalledTimes(1); // no second report
+        // The successful attempt DOES clear level state as designed (the new
+        // manifest re-seeds it on MANIFEST_PARSED).
+        expect(h.controller.levels.value).toEqual([]);
+        expect(h.controller.currentLevel.value).toBe(-1);
+      } finally {
+        error.mockRestore();
+      }
+    });
+
+    it('mutation tooth: without the guard the throw escapes the IIFE (red here proves the try is load-bearing)', async () => {
+      // This spec pins the SHAPE of the containment rather than re-asserting
+      // the rollback: loadSource throws exactly once and the attempt settles
+      // (no rejection escapes to the trap above). If the try were deleted the
+      // sibling specs red; this one keeps the planted-throw harness honest —
+      // the mock really does throw synchronously through the composable.
+      const h = await attachedPinned();
+      let threw = false;
+      h.loadSource.mockImplementationOnce(() => {
+        threw = true;
+        throw new Error('hls.js exploded');
+      });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        h.controller.loadVariantPlaylist('original');
+        await flushRun();
+        expect(threw).toBe(true);
+        expect(error).toHaveBeenCalledTimes(1);
+      } finally {
+        error.mockRestore();
+      }
+    });
+  });
+
   // ── L1 — mini-master 404 falls back to the legacy bare rung (once) ────────
   describe('mini-master probe fallback (L1)', () => {
     it('an explicit 404 loads the legacy bare rung exactly once, warned, session intact', async () => {

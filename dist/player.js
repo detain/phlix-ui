@@ -6671,32 +6671,39 @@ function Tm(e) {
 			}(p.value, e), r = t?.url ?? function(e, t) {
 				let [n, r] = eh(e);
 				return `${n.replace("master.m3u8", `media_v${t}`)}.m3u8${r}`;
-			}(p.value, e), i = ++L;
+			}(p.value, e), l = ++L;
 			if (R) try {
 				R.abort();
 			} catch {}
-			let a = new AbortController();
-			R = a;
-			let o = !1, s, c = new Promise((e) => {
-				s = setTimeout(() => {
-					o = !0;
+			let u = new AbortController();
+			R = u;
+			let d = !1, f, m = new Promise((e) => {
+				f = setTimeout(() => {
+					d = !0;
 					try {
-						a.abort();
+						u.abort();
 					} catch {}
 					e(null);
 				}, wm);
 			});
 			(async () => {
-				let e;
+				let t;
 				try {
-					let t = await Promise.race([A(n, a.signal), c]);
-					e = t === null ? "unknown" : t;
+					let e = await Promise.race([A(n, u.signal), m]);
+					t = e === null ? "unknown" : e;
 				} catch {
-					e = "unknown";
+					t = "unknown";
 				} finally {
-					s !== void 0 && clearTimeout(s);
+					f !== void 0 && clearTimeout(f);
 				}
-				!F && i === L && j && (o && console.debug(`[phlix-ui] rung mini-master probe timed out after ${wm} ms (${n}) — loading the rung without a verdict; hls.js's own failure path stays the loud signal.`), e === "absent" ? (console.warn(`[phlix-ui] rung mini-master unavailable (${n}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${r}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`), j.loadSource(r)) : j.loadSource(n), h());
+				if (F || l !== L || !j) return;
+				d && console.debug(`[phlix-ui] rung mini-master probe timed out after ${wm} ms (${n}) — loading the rung without a verdict; hls.js's own failure path stays the loud signal.`);
+				let p = i.value, g = a.value, _ = o.value, v = s.value, y = c.value;
+				try {
+					t === "absent" ? (console.warn(`[phlix-ui] rung mini-master unavailable (${n}) — this server has no per-rung index files; falling back to the legacy bare rung playlist (${r}). Multi-audio titles play silent on the video-only bare rung and the audio menu stays hidden (never a stale rendition list); muxed-audio titles play correctly. The menu returns once the server ships the index.`), j.loadSource(r)) : j.loadSource(n), h();
+				} catch (l) {
+					console.error(`[phlix-ui] pinned-quality switch to rung "${e}" failed to load (${t === "absent" ? r : n}): ${String(l)} — the previous stream keeps playing and its quality state is restored.`), i.value = p, a.value = g, o.value = _, s.value = v, c.value = y;
+				}
 			})();
 		},
 		start: async function(i, a, o, s) {
