@@ -221,6 +221,57 @@ function setStatus(status: HubRelayStatus): void {
 }
 
 /**
+ * S-shell-013 (finding ui-shell-013) — rate-limited drop diagnostics.
+ *
+ * Both drop paths at the parse boundary used to be silent: a `JSON.parse`
+ * failure bare-returned ('malformed frame — ignore'), and `onPendingCommand`
+ * ran inside an empty catch — so a hub-side protocol break or an app-side
+ * consumer bug surfaced only as "commands stopped arriving", with nothing in
+ * the console to convict. Each drop now warns, but ONCE PER CLASS PER
+ * WINDOW: the socket stays open by design through a bad frame, so an
+ * unthrottled voice would flood the console on every frame of a garbage
+ * stream (or every frame a broken consumer rejects).
+ *
+ * METADATA ONLY, NEVER PAYLOAD. Frame bodies and delivered commands carry
+ * user content (the "Alexa, play X" title is third-party text), and a
+ * consumer's `Error.message` routinely interpolates them — so the warns
+ * carry only typeof/length/count facts. `src/api/hubRelay.test.ts` pins
+ * with canary strings that no payload content reaches the console.
+ */
+type DropDiagnosticClass = 'malformedFrame' | 'consumerThrow';
+
+/** Minimum ms between two warnings of the same class. */
+const DROP_DIAGNOSTIC_MIN_MS = 5_000;
+
+/** Per-class wall time of the last emitted warning (0 ⇒ never; Date.now() ≫ window). */
+const dropDiagnosticAt: Record<DropDiagnosticClass, number> = {
+  malformedFrame: 0,
+  consumerThrow: 0,
+};
+
+/**
+ * Emit one rate-limited console.warn for a drop class. `metadata` must be
+ * payload-free (typeof/length/count only — see the law on this block).
+ */
+function dropDiagnostic(cls: DropDiagnosticClass, detail: string, metadata: Record<string, unknown>): void {
+  const now = Date.now();
+  if (now - dropDiagnosticAt[cls] < DROP_DIAGNOSTIC_MIN_MS) return;
+  dropDiagnosticAt[cls] = now;
+  console.warn(
+    `[phlix-ui] hubRelay: ${detail} (this class warns at most once per ${DROP_DIAGNOSTIC_MIN_MS}ms).`,
+    metadata,
+  );
+}
+
+/** Shape facts of a raw frame body — typeof/length/count only, never the content. */
+function frameShape(value: unknown): Record<string, unknown> {
+  if (typeof value === 'string') return { typeof: 'string', length: value.length };
+  if (value === null) return { typeof: 'null' };
+  if (typeof value === 'object') return { typeof: 'object', keys: Object.keys(value as object).length };
+  return { typeof: typeof value };
+}
+
+/**
  * S-ui-once-44 (finding phlix-ui-once-010): custody-starvation announcer —
  * the hub-relay twin of the same block in `src/api/syncplay.ts`.
  *
@@ -424,15 +475,28 @@ function connectHubRelaySocket(): void {
     try {
       raw = JSON.parse(event.data as string);
     } catch {
+      // S-shell-013: the drop keeps its silence-law shape (ignore, stay open)
+      // but gets a voice — rate-limited, metadata only (typeof/length of the
+      // body, never its content).
+      dropDiagnostic('malformedFrame', 'dropped a relay frame that failed JSON.parse', {
+        data: frameShape(event.data),
+      });
       return; // malformed frame — ignore
     }
     const command = parsePendingCommandFrame(raw);
     if (!command) return;
     try {
       hubConfig.onPendingCommand(command);
-    } catch {
+    } catch (err) {
       // A throwing consumer must not kill the socket's message handler; the
-      // hub keeps the connection either way.
+      // hub keeps the connection either way. S-shell-013: the swallowed throw
+      // gets a voice — the error's NAME only (a consumer's `message` routinely
+      // interpolates the command's user content), plus the payload-free shape
+      // of the command being delivered when it blew.
+      dropDiagnostic('consumerThrow', 'onPendingCommand consumer threw on a delivered command', {
+        error: err instanceof Error ? { name: err.name } : { typeof: typeof err },
+        command: frameShape(command),
+      });
     }
   };
 
@@ -543,6 +607,12 @@ export function __resetForTesting(): void {
   hubReconnectAttempts = 0;
   custodyStarveListener = null;
   custodyStarveAnnounced = false;
+  // S-shell-013: the drop-diagnostic rate-limit windows drain too, so the
+  // next scope answers as a fresh import (first drop of each class warns).
+  // Production close() deliberately does NOT touch them — the console budget
+  // is global across reconnects by design.
+  dropDiagnosticAt.malformedFrame = 0;
+  dropDiagnosticAt.consumerThrow = 0;
   hubConfig = null;
 }
 

@@ -935,3 +935,171 @@ describe('S-ui-shell-39 __resetForTesting seam (hubRelay)', () => {
     expect(getHubRelaySocket()).toBeNull();
   });
 });
+
+// ── S-shell-013 (finding ui-shell-013): rate-limited drop diagnostics ────────
+//
+// The two silent drops at the message boundary — a JSON.parse failure and an
+// onPendingCommand throw — now warn, but ONCE PER CLASS PER 5s WINDOW and with
+// METADATA ONLY: frame bodies and delivered commands carry user content (the
+// "Alexa, play X" title), and a consumer's Error.message routinely interpolates
+// it, so every pin here canaries the payload and asserts the console never
+// speaks it. The drop behavior itself (ignore, stay open, keep delivering) is
+// unchanged — the voice rides alongside the silence-law shape.
+
+describe('hub relay — rate-limited metadata-only drop diagnostics (S-shell-013)', () => {
+  const CANARY_TITLE = 'SecretCanaryTitle42';
+  const CANARY_MEDIA = 'media-canary-77';
+
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Drain the module-global diagnostic windows so each test starts with a
+    // fresh voice regardless of what earlier tests warned at (production
+    // close() deliberately does not reset them — only the seam does).
+    __resetForTesting();
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    __resetForTesting();
+    vi.useRealTimers();
+  });
+
+  /** Everything the console.warn channel received, as one haystack. */
+  function spoken(): string {
+    return warnSpy.mock.calls.map((call: unknown[]) => JSON.stringify(call)).join('\n');
+  }
+
+  function throwingConsumer(): (c: PendingPlayMediaCommand) => void {
+    return (c) => {
+      throw new Error(`consumer choked on ${c.title}`);
+    };
+  }
+
+  function openRelay(onPendingCommand: (c: PendingPlayMediaCommand) => void = () => {}): void {
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand,
+    });
+  }
+
+  /** Hub WIRE shape (snake_case, what PendingCommandDispatcher emits) — the
+   *  real parse boundary runs on this, not on the typed camelCase command. */
+  function wire(over: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      type: 'pending_command',
+      command: 'play_media',
+      server_id: SERVER_ID,
+      media_id: 'media-9',
+      title: CANARY_TITLE,
+      issued_at: 1_700_000_000,
+      source: 'alexa',
+      ...over,
+    };
+  }
+
+  it('a malformed frame warns once with typeof/length only — never the payload', () => {
+    // Unterminated JSON carrying user content: the parse must fail, and the
+    // warn may only say HOW BIG the body was, not what was in it.
+    const raw = `{"type":"pending_command","title":"${CANARY_TITLE}","media_id":"${CANARY_MEDIA}"`;
+    openRelay();
+    socket().deliverRaw(raw);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const [message, meta] = warnSpy.mock.calls[0];
+    expect(String(message)).toContain('hubRelay');
+    expect(String(message)).toContain('JSON.parse');
+    expect(meta).toEqual({ data: { typeof: 'string', length: raw.length } });
+    expect(spoken()).not.toContain(CANARY_TITLE);
+    expect(spoken()).not.toContain(CANARY_MEDIA);
+  });
+
+  it('a throwing consumer warns with the error name and command shape — never the command content', () => {
+    openRelay(throwingConsumer());
+    socket().deliver({
+      type: 'pending_command',
+      command: 'play_media',
+      server_id: SERVER_ID,
+      media_id: CANARY_MEDIA,
+      title: CANARY_TITLE,
+      issued_at: 1_700_000_000,
+      source: 'alexa',
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const [message, meta] = warnSpy.mock.calls[0];
+    expect(String(message)).toContain('onPendingCommand consumer threw');
+    // The name ships; the message (`consumer choked on <title>`) is exactly
+    // the payload-leaking surface the metadata-only law excludes.
+    expect(meta).toEqual({
+      error: { name: 'Error' },
+      command: { typeof: 'object', keys: 7 },
+    });
+    expect(spoken()).not.toContain(CANARY_TITLE);
+    expect(spoken()).not.toContain(CANARY_MEDIA);
+    expect(spoken()).not.toContain('consumer choked');
+  });
+
+  it('rate-limits each class to one voice per window, classes independent, voice returns after it', () => {
+    openRelay(throwingConsumer());
+    // A flood inside one 5s window: two drops per class, one warn per class.
+    socket().deliverRaw('{garbage');
+    socket().deliverRaw('{garbage2');
+    socket().deliver(wire());
+    socket().deliver(wire({ media_id: 'm2' }));
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    const messages: string[] = warnSpy.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(messages.filter((m) => m.includes('JSON.parse'))).toHaveLength(1);
+    expect(messages.filter((m) => m.includes('consumer threw'))).toHaveLength(1);
+    // Past the window both classes get a fresh voice — the flood is loud once,
+    // not muted forever.
+    vi.advanceTimersByTime(5_001);
+    socket().deliverRaw('{garbage3');
+    socket().deliver(wire({ media_id: 'm3' }));
+    expect(warnSpy).toHaveBeenCalledTimes(4);
+  });
+
+  it('the drop behavior itself is unchanged: socket stays open, delivery continues', () => {
+    const received: PendingPlayMediaCommand[] = [];
+    openRelay((c) => {
+      received.push(c);
+      if (c.mediaId === 'poison') {
+        throw new Error('boom');
+      }
+    });
+    socket().deliverRaw('{garbage'); // malformed — dropped, warned
+    socket().deliver(wire({ media_id: 'poison' })); // consumer throws — swallowed, warned
+    socket().deliver(wire({ media_id: 'good' })); // still delivered
+    expect(received.map((c) => c.mediaId)).toEqual(['poison', 'good']);
+    expect(getHubRelaySocket()).not.toBeNull(); // no teardown on either drop
+  });
+
+  it('documented silence stays voiceless: other vocabulary and boundary-rejected frames never warn', () => {
+    openRelay();
+    socket().deliver({ type: 'group_join', group_id: 'g1', member_id: 'm1' });
+    socket().deliver({ type: 'room_state', room: 'r1' });
+    // A pending_command the parse boundary rejects (unknown command) is the
+    // documented drop-to-null contract, not a frame-level failure.
+    socket().deliver({
+      type: 'pending_command',
+      command: 'queue_next',
+      server_id: SERVER_ID,
+      media_id: 'm',
+      title: 't',
+    });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('__resetForTesting re-arms the voice; a new scope warns again', () => {
+    openRelay();
+    socket().deliverRaw('{garbage');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    // Same instant, no reset: the window holds the voice.
+    socket().deliverRaw('{garbage again');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    __resetForTesting();
+    openRelay();
+    socket().deliverRaw('{garbage');
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+  });
+});

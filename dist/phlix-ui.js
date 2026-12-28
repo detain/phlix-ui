@@ -7,7 +7,7 @@ import { i as W, n as re, o as ie, t as ae } from "./useFocusTrap-DfJZHafb.js";
 import { n as G, t as oe } from "./useMessages-C2TY88aH.js";
 import { a as se, c as K, d as q, f as J, i as ce, l as le, n as Y, o as ue, r as de, s as fe, t as pe, u as me } from "./messages-CNOgo03i.js";
 import { A as he, C as ge, D as _e, E as et, F as tt, I as nt, L as rt, M as it, N as at, O as ot, P as st, S as ct, T as lt, _ as ut, a as dt, b as ft, i as pt, j as mt, k as ht, n as gt, r as _t, t as en, v as tn, w as nn, x as rn, y as an } from "./usePreferencesStore-DCF7U7J6.js";
-import { a as on, c as sn, d as cn, f as ln, l as un, o as dn, s as fn, t as pn, u as mn } from "./useSyncPlayStore-DT-UNEmw.js";
+import { a as on, c as sn, d as cn, f as ln, l as un, o as dn, s as fn, t as pn, u as mn } from "./useSyncPlayStore-B05lINBN.js";
 import { t as X } from "./useAuthStore-Dqw8-VzK.js";
 import { n as hn, r as gn, t as _n } from "./useProfileStore-CHZSxMpk.js";
 import { i as er, n as tr, r as nr, t as rr } from "./useImageSrc-CaP_4WBe.js";
@@ -18,7 +18,7 @@ import { t as ta } from "./Menu-DExcVMnp.js";
 import { a as na, i as ra, n as ia, r as aa } from "./usePlayerStore-Bo859OIS.js";
 import { a as oa, i as sa, n as ca, o as la, r as ua, s as da, t as fa } from "./ThumbRating-B0tEWocy.js";
 import { n as pa, t as ma } from "./useApiBase-BXD5Hbq6.js";
-import { S as ha, _ as ga, a as _a, b as eo, c as to, d as no, f as ro, g as io, h as ao, i as oo, l as so, m as co, n as lo, o as uo, p as fo, r as po, s as mo, t as ho, u as go, v as _o, x as es, y as ts } from "./cast-CUBl24X3.js";
+import { S as ha, _ as ga, a as _a, b as eo, c as to, d as no, f as ro, g as io, h as ao, i as oo, l as so, m as co, n as lo, o as uo, p as fo, r as po, s as mo, t as ho, u as go, v as _o, x as es, y as ts } from "./cast-DLYWDClk.js";
 import { t as ns } from "./NetworkHealthIndicator-gVwYVTcz.js";
 import { t as Q } from "./useToastStore-C-q9iRWV.js";
 import { n as rs, t as is } from "./useThemesStore-DJeN3_Lq.js";
@@ -1720,7 +1720,7 @@ function gy(e) {
 			path: `${t}${cy}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-DHys1SSu.js")
+			component: () => import("./PlayerPage-CkuJVkSv.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1768,7 +1768,7 @@ function gy(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-Gym5ydUR.js")
+			component: () => import("./SyncPlayPage-B4Xl63x_.js")
 		},
 		{
 			path: `${t}/music`,
