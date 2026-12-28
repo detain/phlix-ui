@@ -47,6 +47,7 @@ import { isBuiltInThemeId } from '../../composables/themeTokens';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
+import { useMessages } from '../../composables/useMessages';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
 import Button from '../../components/ui/Button.vue';
@@ -99,6 +100,9 @@ const api = new AdminMetricsApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
 const toasts = useToastStore();
+// S-admin-040 (ui-admin-065): the chart legends are localized chrome — the
+// series names below resolve through the message catalog.
+const { t } = useMessages();
 
 // ---------------------------------------------------------------------------
 // Polling intervals
@@ -169,16 +173,17 @@ const historyLabels = computed<string[]>(() =>
 /** Bandwidth area chart series. */
 const bandwidthSeries = computed(() => [
   {
-    name: 'In (Mbps)',
+    name: t('admin.metrics.inMbps'),
     data: history.value.map((b) => Number(bpsToMbps(b.bytes_in).toFixed(3))),
   },
   {
-    name: 'Out (Mbps)',
+    name: t('admin.metrics.outMbps'),
     data: history.value.map((b) => Number(bpsToMbps(b.bytes_out).toFixed(3))),
   },
 ]);
 
-/** Latency line chart series (ms). */
+/** Latency line chart series (ms). p50/p95 stay literal: percentile notation,
+ * not prose (ui-admin-065 carve-out). */
 const latencySeries = computed(() => [
   { name: 'p50', data: history.value.map((b) => b.p50_ms) },
   { name: 'p95', data: history.value.map((b) => b.p95_ms) },
@@ -186,8 +191,8 @@ const latencySeries = computed(() => [
 
 /** Request + error rate chart series. */
 const requestSeries = computed(() => [
-  { name: 'Requests', data: history.value.map((b) => b.requests) },
-  { name: 'Errors', data: history.value.map((b) => b.errors) },
+  { name: t('admin.metrics.requests'), data: history.value.map((b) => b.requests) },
+  { name: t('admin.metrics.errors'), data: history.value.map((b) => b.errors) },
 ]);
 
 // ---------------------------------------------------------------------------

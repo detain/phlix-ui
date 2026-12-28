@@ -997,6 +997,10 @@ export const IT_MESSAGES = {
       'Il server non ha potuto applicare queste impostazioni nello stato attuale. Ricarica le impostazioni e riprova.',
     signupRejected: 'Richiesta di registrazione di {name} rifiutata.',
     rejectSignupConfirm: 'Rifiutare la richiesta di registrazione di {name}?',
+    'metrics.inMbps': 'Ingresso (Mbps)',
+    'metrics.outMbps': 'Uscita (Mbps)',
+    'metrics.requests': 'Richieste',
+    'metrics.errors': 'Errori',
   },
   filter: {
     searchHint: 'Cerca titoli, persone, generi…',

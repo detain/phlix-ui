@@ -1345,6 +1345,14 @@ export const DEFAULT_MESSAGES = {
     // variable.
     signupRejected: 'Signup request from {name} rejected.',
     rejectSignupConfirm: 'Reject the signup request from {name}?',
+    // S-admin-040 (ui-admin-065): MetricsPage chart LEGEND names. A legend is
+    // localized chrome, not a data label — it is the one place a chart speaks a
+    // sentence. `p50`/`p95` deliberately stay literal at the call-site: the
+    // finding itself carves them out as percentile notation rather than prose.
+    'metrics.inMbps': 'In (Mbps)',
+    'metrics.outMbps': 'Out (Mbps)',
+    'metrics.requests': 'Requests',
+    'metrics.errors': 'Errors',
   },
   /**
    * S-ui-design-22 (design-026): FilterBar surface vocabulary — the whole

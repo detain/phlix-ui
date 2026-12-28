@@ -997,6 +997,10 @@ export const DE_MESSAGES = {
       'Der Server konnte diese Einstellungen im aktuellen Zustand nicht anwenden. Lade die Einstellungen neu und versuche es erneut.',
     signupRejected: 'Die Registrierungsanfrage von {name} wurde abgelehnt.',
     rejectSignupConfirm: 'Registrierungsanfrage von {name} ablehnen?',
+    'metrics.inMbps': 'Eingang (Mbps)',
+    'metrics.outMbps': 'Ausgang (Mbps)',
+    'metrics.requests': 'Anfragen',
+    'metrics.errors': 'Fehler',
   },
   filter: {
     searchHint: 'Titel, Personen, Genres suchen…',

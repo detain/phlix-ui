@@ -982,6 +982,10 @@ export declare const FR_MESSAGES: {
         settingsConflict: string;
         signupRejected: string;
         rejectSignupConfirm: string;
+        'metrics.inMbps': string;
+        'metrics.outMbps': string;
+        'metrics.requests': string;
+        'metrics.errors': string;
     };
     filter: {
         searchHint: string;

@@ -1000,6 +1000,10 @@ export const JA_MESSAGES = {
       '現在の状態ではサーバーが設定を適用できませんでした。設定を再読み込みしてもう一度お試しください。',
     signupRejected: '{name} の新規登録申請を却下しました。',
     rejectSignupConfirm: '{name} の新規登録申請を却下しますか？',
+    'metrics.inMbps': '受信 (Mbps)',
+    'metrics.outMbps': '送信 (Mbps)',
+    'metrics.requests': 'リクエスト',
+    'metrics.errors': 'エラー',
   },
   filter: {
     searchHint: 'タイトル、人物、ジャンルを検索…',

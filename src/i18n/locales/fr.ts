@@ -1001,6 +1001,10 @@ export const FR_MESSAGES = {
       'Le serveur n’a pas pu appliquer ces paramètres dans l’état actuel. Rechargez les paramètres et réessayez.',
     signupRejected: 'La demande d’inscription de {name} a été rejetée.',
     rejectSignupConfirm: 'Rejeter la demande d’inscription de {name} ?',
+    'metrics.inMbps': 'Entrée (Mbps)',
+    'metrics.outMbps': 'Sortie (Mbps)',
+    'metrics.requests': 'Requêtes',
+    'metrics.errors': 'Erreurs',
   },
   filter: {
     searchHint: 'Rechercher titres, personnes, genres…',

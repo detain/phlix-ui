@@ -2709,7 +2709,11 @@ var ui = {
 		settingsForbidden: "You no longer have permission to change server settings. Sign in again as an administrator and try again.",
 		settingsConflict: "The server could not apply those settings in its current state. Reload the settings and try again.",
 		signupRejected: "Signup request from {name} rejected.",
-		rejectSignupConfirm: "Reject the signup request from {name}?"
+		rejectSignupConfirm: "Reject the signup request from {name}?",
+		"metrics.inMbps": "In (Mbps)",
+		"metrics.outMbps": "Out (Mbps)",
+		"metrics.requests": "Requests",
+		"metrics.errors": "Errors"
 	},
 	filter: {
 		searchHint: "Search titles, people, genres…",

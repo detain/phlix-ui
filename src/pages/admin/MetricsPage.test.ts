@@ -636,3 +636,63 @@ describe('Admin MetricsPage — sequenced polls (admin-017)', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui__admin::S-admin-040 (ui-admin-065) — the chart LEGENDS are localized
+// chrome, so the series names route through the message catalog instead of
+// being baked English literals. This package has no runtime locale switch
+// (see `PhlixAppConfig.locale`), so the honest reactivity pin is the override
+// seam: a mounted page resolves its legend names through `t()`, which means
+// the names track the active locale rather than a frozen string. p50/p95 stay
+// literal by the finding's own carve-out — percentile notation, not prose — and
+// are pinned here so a future sweep cannot "localize" them into the catalog.
+// ---------------------------------------------------------------------------
+describe('Admin MetricsPage — localized chart legends (S-admin-040)', () => {
+  function mountWithMessages(messages: Record<string, object>) {
+    const { client } = makeClient();
+    return mount(MetricsPage, {
+      props: { client },
+      attachTo: document.body,
+      global: {
+        provide: { phlixConfig: { messages } },
+        stubs: { RouterLink: RouterLinkStub, VueApexCharts: ApexChartsStub },
+      },
+    });
+  }
+
+  /** The legend names as the three chart components actually received them. */
+  async function legendNames(w: ReturnType<typeof mountWithMessages>) {
+    await flushPromises();
+    await nextTick();
+    return w.findAllComponents(ApexChartsStub).map((c) =>
+      (c.vm.$attrs.series as { name: string }[]).map((s) => s.name),
+    );
+  }
+
+  it('renders the English catalog defaults (routing is additive, no drift)', async () => {
+    const w = mountWithMessages({});
+    expect(await legendNames(w)).toEqual([
+      ['In (Mbps)', 'Out (Mbps)'],
+      ['p50', 'p95'],
+      ['Requests', 'Errors'],
+    ]);
+    w.unmount();
+  });
+
+  it('resolves legend names through t(): a locale override reaches the charts', async () => {
+    const w = mountWithMessages({
+      admin: {
+        'metrics.inMbps': 'SENTINEL-IN',
+        'metrics.outMbps': 'SENTINEL-OUT',
+        'metrics.requests': 'SENTINEL-REQ',
+        'metrics.errors': 'SENTINEL-ERR',
+      },
+    });
+    expect(await legendNames(w)).toEqual([
+      ['SENTINEL-IN', 'SENTINEL-OUT'],
+      ['p50', 'p95'],
+      ['SENTINEL-REQ', 'SENTINEL-ERR'],
+    ]);
+    w.unmount();
+  });
+});

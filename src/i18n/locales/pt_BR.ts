@@ -997,6 +997,10 @@ export const PT_BR_MESSAGES = {
       'O servidor não pôde aplicar essas configurações no estado atual. Recarregue as configurações e tente novamente.',
     signupRejected: 'Solicitação de cadastro de {name} rejeitada.',
     rejectSignupConfirm: 'Rejeitar a solicitação de cadastro de {name}?',
+    'metrics.inMbps': 'Entrada (Mbps)',
+    'metrics.outMbps': 'Saída (Mbps)',
+    'metrics.requests': 'Solicitações',
+    'metrics.errors': 'Erros',
   },
   filter: {
     searchHint: 'Pesquise títulos, pessoas, gêneros…',

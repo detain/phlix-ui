@@ -1135,6 +1135,10 @@ export declare const DEFAULT_MESSAGES: {
         settingsConflict: string;
         signupRejected: string;
         rejectSignupConfirm: string;
+        'metrics.inMbps': string;
+        'metrics.outMbps': string;
+        'metrics.requests': string;
+        'metrics.errors': string;
     };
     /**
      * S-ui-design-22 (design-026): FilterBar surface vocabulary — the whole

@@ -979,6 +979,10 @@ export declare const JA_MESSAGES: {
         settingsConflict: string;
         signupRejected: string;
         rejectSignupConfirm: string;
+        'metrics.inMbps': string;
+        'metrics.outMbps': string;
+        'metrics.requests': string;
+        'metrics.errors': string;
     };
     filter: {
         searchHint: string;

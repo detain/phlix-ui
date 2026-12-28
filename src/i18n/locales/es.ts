@@ -999,6 +999,10 @@ export const ES_MESSAGES = {
       'El servidor no pudo aplicar estos ajustes en su estado actual. Recarga los ajustes e inténtalo de nuevo.',
     signupRejected: 'Solicitud de registro de {name} rechazada.',
     rejectSignupConfirm: '¿Rechazar la solicitud de registro de {name}?',
+    'metrics.inMbps': 'Entrada (Mbps)',
+    'metrics.outMbps': 'Salida (Mbps)',
+    'metrics.requests': 'Solicitudes',
+    'metrics.errors': 'Errores',
   },
   filter: {
     searchHint: 'Busca títulos, personas, géneros…',
