@@ -696,12 +696,15 @@ async function performSimilarSearch(
 ): Promise<void> {
   // Cancel any in-flight search before starting a new one.
   similarController?.abort();
-  similarController = new AbortController();
+  // ui-player-019: keep this run's controller in a local so the finally can
+  // prove it still owns the spinner — a stale aborted run must not clear the
+  // similarLoading set by a newer run.
+  const my = (similarController = new AbortController());
 
   similarLoading.value = true;
   similarError.value = null;
   try {
-    const res = await markerClient().searchByMarker(type, positionMs, 30, 20, similarController.signal);
+    const res = await markerClient().searchByMarker(type, positionMs, 30, 20, my.signal);
     similarResults.value = Array.isArray(res.items) ? res.items : [];
   } catch (_e) {
     // Silently ignore abort errors — they're expected when the user closes the modal
@@ -710,7 +713,11 @@ async function performSimilarSearch(
     similarError.value = t('player.similarFailed');
     similarResults.value = [];
   } finally {
-    similarLoading.value = false;
+    // ui-player-019: identity gate. abort() makes the old await reject, the
+    // catch early-returns, and an unconditional finally here would clear the
+    // spinner the NEWER run just raised — the template then renders the
+    // "no results" empty state while the real fetch is still in flight.
+    if (similarController === my) similarLoading.value = false;
   }
 }
 
@@ -2059,6 +2066,10 @@ onBeforeUnmount(() => {
     trickplayPrefetchTimer = null;
   }
   cancelPlaybackFallbackWatch(); // W110 S513: never let a stall timer fire after teardown
+  // ui-player-075: the similar-search controller was aborted only at run start
+  // and modal close — a slow search kept running against a destroyed surface
+  // (inert writes in Vue 3, wasted request). Abort it on teardown too.
+  similarController?.abort();
 });
 </script>
 

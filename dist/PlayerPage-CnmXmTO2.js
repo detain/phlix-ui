@@ -2633,15 +2633,17 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			return (oi === null || ci !== e) && (oi = new I({ baseUrl: e }), ci = e), oi;
 		}
 		async function ui(e, t) {
-			ai?.abort(), ai = new AbortController(), ni.value = !0, ri.value = null;
+			ai?.abort();
+			let n = ai = new AbortController();
+			ni.value = !0, ri.value = null;
 			try {
-				let n = await li().searchByMarker(e, t, 30, 20, ai.signal);
-				ti.value = Array.isArray(n.items) ? n.items : [];
+				let r = await li().searchByMarker(e, t, 30, 20, n.signal);
+				ti.value = Array.isArray(r.items) ? r.items : [];
 			} catch (e) {
 				if (e instanceof Error && e.name === "AbortError") return;
 				ri.value = T("player.similarFailed"), ti.value = [];
 			} finally {
-				ni.value = !1;
+				ai === n && (ni.value = !1);
 			}
 		}
 		function di() {
@@ -3097,7 +3099,7 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			let n = `${e.mediaId}@${e.issuedAt}`;
 			su !== n && (su = n, _("pending-media", e.mediaId, e.title));
 		}, { immediate: !0 }), h(() => {
-			tn?.reportFinal?.(), dl(), ia(), X.cleanup(), typeof document < "u" && (document.removeEventListener("fullscreenchange", ol), document.removeEventListener("keydown", eu)), ou?.(), ps?.removeEventListener?.("addtrack", us), ps?.removeEventListener?.("removetrack", us), $ !== null && (clearInterval($), $ = null), ln !== null && (clearTimeout(ln), ln = null), ga();
+			tn?.reportFinal?.(), dl(), ia(), X.cleanup(), typeof document < "u" && (document.removeEventListener("fullscreenchange", ol), document.removeEventListener("keydown", eu)), ou?.(), ps?.removeEventListener?.("addtrack", us), ps?.removeEventListener?.("removetrack", us), $ !== null && (clearInterval($), $ = null), ln !== null && (clearTimeout(ln), ln = null), ga(), ai?.abort();
 		}), (n, l) => (v(), a("div", {
 			ref_key: "containerRef",
 			ref: H,
@@ -3524,7 +3526,7 @@ var i_ = { class: "player__stage" }, a_ = ["src", "poster"], o_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-f5afb550"]]), p0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-092962fe"]]), p0 = "blur(3px) saturate(1.35)";
 async function m0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3846,4 +3848,4 @@ var h0 = { class: "player-page__stage" }, g0 = ["aria-label"], _0 = { class: "pl
 }), [["__scopeId", "data-v-19aaaa66"]]);
 export { ev as default };
 
-//# sourceMappingURL=PlayerPage-2n2Rgmg6.js.map
+//# sourceMappingURL=PlayerPage-CnmXmTO2.js.map

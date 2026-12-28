@@ -3591,6 +3591,86 @@ describe('Player — marker-search routes through apiBase (UI-0.6, U-P6/U-P11)',
     await nextTick();
     expect(capturedSignal!.aborted).toBe(true);
   });
+
+  it('unmounting the Player aborts the in-flight marker-search (ui-player-075)', async () => {
+    // ui-player-075: the controller was aborted only at run start and modal
+    // close — a slow search kept running against a destroyed surface (inert
+    // writes in Vue 3, wasted request). onBeforeUnmount must abort it too.
+    let capturedSignal: AbortSignal | undefined;
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockImplementation(
+      (_type, _pos, _around, _limit, signal) => {
+        capturedSignal = signal;
+        return new Promise(() => {}); // never resolves — stays in-flight
+      },
+    );
+    const { w } = mountPlayer({ apiBase: HUB_BASE, markers: markerFixture });
+    w.findComponent(MarkerTimeline).vm.$emit('similar', 'intro', 5000);
+    await nextTick();
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal!.aborted).toBe(false);
+    w.unmount();
+    expect(capturedSignal!.aborted).toBe(true);
+  });
+
+  it('the aborted legacy run cannot clear the newer run\'s spinner (ui-player-019)', async () => {
+    // ui-player-019: starting search B aborts A; A's await rejects, its catch
+    // early-returns, and its finally used to clear similarLoading UNCONDITIONALLY
+    // — B's spinner vanished while B was still in flight and the template dropped
+    // to the "no results" empty state. The finally must be identity-gated.
+    type SearchResult = Awaited<ReturnType<typeof ApiClient.prototype.searchByMarker>>;
+    interface Run {
+      signal?: AbortSignal;
+      promise: Promise<SearchResult>;
+      resolve: (v: SearchResult) => void;
+    }
+    const runs: Run[] = [];
+    vi.spyOn(ApiClient.prototype, 'searchByMarker').mockImplementation(
+      (_type, _pos, _around, _limit, signal) => {
+        let resolve!: (v: SearchResult) => void;
+        let reject!: (e: unknown) => void;
+        const promise = new Promise<SearchResult>((res, rej) => {
+          resolve = res;
+          reject = rej;
+        });
+        // Mirror the real fetch rejection shape the component's catch inspects
+        // (instanceof Error + name === 'AbortError').
+        signal?.addEventListener('abort', () =>
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+        );
+        runs.push({ signal, promise, resolve });
+        return promise;
+      },
+    );
+    // The Modal teleports its slot content to <body>, so the state nodes are
+    // queried from document, the way the e2e block below does.
+    const loadingEl = () => document.querySelector('.similar-modal__loading');
+    const emptyEl = () => document.querySelector('.similar-modal__state[role="status"]');
+    const { w } = mountPlayer({ apiBase: HUB_BASE, markers: markerFixture });
+
+    // Run A in flight: the spinner is up.
+    w.findComponent(MarkerTimeline).vm.$emit('similar', 'intro', 5000);
+    await nextTick();
+    expect(loadingEl()).not.toBeNull();
+
+    // Run B supersedes A mid-flight: A aborts, B raises the spinner again.
+    w.findComponent(MarkerTimeline).vm.$emit('similar', 'intro', 9000);
+    await nextTick();
+    expect(runs).toHaveLength(2);
+    expect(runs[0].signal!.aborted).toBe(true);
+
+    // Let the rejected legacy run A unwind fully through its finally while B
+    // is still pending. Before the fix, A's finally cleared similarLoading here.
+    await flushPromises();
+    expect(loadingEl()).not.toBeNull();
+    // The empty state must NOT be showing while the real fetch is in flight.
+    expect(emptyEl()).toBeNull();
+
+    // B landing normally still clears the spinner — the gate is identity, not a ban.
+    runs[1].resolve({ items: [], marker_type: 'intro', around: 30, position: 9000 });
+    await flushPromises();
+    expect(loadingEl()).toBeNull();
+    expect(emptyEl()).not.toBeNull(); // honest empty state now
+  });
 });
 
 describe('Player — similar-marker path is live end-to-end (S-ui-player-04)', () => {

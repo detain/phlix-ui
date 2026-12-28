@@ -12243,15 +12243,17 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			return (sn === null || cn !== e) && (sn = new wa({ baseUrl: e }), cn = e), sn;
 		}
 		async function ln(e, t) {
-			on?.abort(), on = new AbortController(), nn.value = !0, rn.value = null;
+			on?.abort();
+			let n = on = new AbortController();
+			nn.value = !0, rn.value = null;
 			try {
-				let n = await K().searchByMarker(e, t, 30, 20, on.signal);
-				tn.value = Array.isArray(n.items) ? n.items : [];
+				let r = await K().searchByMarker(e, t, 30, 20, n.signal);
+				tn.value = Array.isArray(r.items) ? r.items : [];
 			} catch (e) {
 				if (e instanceof Error && e.name === "AbortError") return;
 				rn.value = b("player.similarFailed"), tn.value = [];
 			} finally {
-				nn.value = !1;
+				on === n && (nn.value = !1);
 			}
 		}
 		function un() {
@@ -12704,7 +12706,7 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			let n = `${e.mediaId}@${e.issuedAt}`;
 			Ea !== n && (Ea = n, p("pending-media", e.mediaId, e.title));
 		}, { immediate: !0 }), v(() => {
-			et?.reportFinal?.(), fa(), bn(), W.cleanup(), typeof document < "u" && (document.removeEventListener("fullscreenchange", sa), document.removeEventListener("keydown", va)), Ca?.(), ai?.removeEventListener?.("addtrack", ni), ai?.removeEventListener?.("removetrack", ni), q !== null && (clearInterval(q), q = null), it !== null && (clearTimeout(it), it = null), ir();
+			et?.reportFinal?.(), fa(), bn(), W.cleanup(), typeof document < "u" && (document.removeEventListener("fullscreenchange", sa), document.removeEventListener("keydown", va)), Ca?.(), ai?.removeEventListener?.("addtrack", ni), ai?.removeEventListener?.("removetrack", ni), q !== null && (clearInterval(q), q = null), it !== null && (clearTimeout(it), it = null), ir(), on?.abort();
 		}), (n, r) => (x(), o("div", {
 			ref_key: "containerRef",
 			ref: P,
@@ -13131,7 +13133,7 @@ var gS = { class: "player__stage" }, _S = ["src", "poster"], vS = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-f5afb550"]]), sw = "1.1.2", cw = ["aria-label"], lw = ["src", "poster"], uw = { class: "mini__body" }, dw = { class: "mini__title" }, fw = { class: "mini__controls" }, pw = ["aria-label"], mw = ["aria-label", "aria-pressed"], hw = ["aria-label"], gw = ["aria-label"], _w = {
+}), [["__scopeId", "data-v-092962fe"]]), sw = "1.1.2", cw = ["aria-label"], lw = ["src", "poster"], uw = { class: "mini__body" }, dw = { class: "mini__title" }, fw = { class: "mini__controls" }, pw = ["aria-label"], mw = ["aria-label", "aria-pressed"], hw = ["aria-label"], gw = ["aria-label"], _w = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, vw = /*#__PURE__*/ X(/* @__PURE__ */ d({
