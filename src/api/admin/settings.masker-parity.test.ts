@@ -272,17 +272,37 @@ describe('settings wire-fixture parity (phlix-ui-admin-057)', () => {
     expect(saved.overridden).toEqual(['transcoding.max_streams']);
   });
 
-  it('restart: server replies FLAT, so today the UI shows its own fallback', async () => {
+  it('restart: the FLAT server reply is consumed, not unwrapped from a phantom data envelope', async () => {
     const { fetch } = makeFetch([{ status: 200, body: RESTART_WIRE }]);
 
     const result = await settingsOver(fetch).restartServer();
 
-    // restartServer() unwraps `data` — which restart() NEVER sends (flat
-    // { success, message } at AdminRestartController:203-206). The observable
-    // string is the reader's fallback WITHOUT the server's trailing period.
-    // If a future leg fixes the unwrap to read the flat message, THIS pin goes
-    // red by design: that is the shape hazard made visible, not buried.
-    expect(result.message).toBe('Restart signal sent');
+    // phlix-ui-admin-009: restart() answers FLAT (AdminRestartController:203-206)
+    // and the reader now types against that flat reply — the server's own
+    // trailing-period message survives instead of the reader's old canned
+    // fallback. This pin is the rotated sibling of the one that used to assert
+    // the fallback ('Restart signal sent', no period) as today's truth.
+    expect(result).toEqual({ success: true, message: 'Restart signal sent.' });
+  });
+
+  it('restart: a 200 carrying success:false surfaces the server error, never a canned signal', async () => {
+    const { fetch } = makeFetch([
+      {
+        status: 200,
+        body: {
+          success: false,
+          error: 'PID file not found',
+          message: 'The server may not be running, or the PID file path is wrong.',
+        },
+      },
+    ]);
+
+    // The failure taxonomy the controller's 500 arms use (SH-042 copy) must
+    // surface through the reader even if it ever rides a 200: only a strict
+    // success resolves, so a rejected restart can never toast as a sent signal.
+    await expect(settingsOver(fetch).restartServer()).rejects.toThrow(
+      'The server may not be running, or the PID file path is wrong.',
+    );
   });
 
   it('the fixture bodies carry the envelope the controller wraps (wire truth)', () => {

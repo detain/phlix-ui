@@ -66,7 +66,7 @@ import { t as md } from "./collections-Dc5Ve6pY.js";
 import { t as hd } from "./history-DggmJdO4.js";
 import { t as gd } from "./syncPlay-Bn2k1bKo.js";
 import { n as _d, r as ef, t as tf } from "./libraries-M7nXrrf5.js";
-import { n as nf, r as rf, t as af } from "./useSettingsPrefs-CUuymjQ4.js";
+import { n as nf, r as rf, t as af } from "./useSettingsPrefs-cvZRgnSO.js";
 import { i as of, n as sf, r as cf, t as lf } from "./plugins-llJQ3HKt.js";
 import { n as uf, r as df, t as ff } from "./maintenance-Bf5LuOXQ.js";
 import { t as pf } from "./hubDashboard-Ck1UeRLV.js";
@@ -2228,7 +2228,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "settings",
 	label: "nav.settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-CI4LFQuE.js")
+	component: () => import("./SettingsPage-BvPqjk0D.js")
 }, m4 = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",

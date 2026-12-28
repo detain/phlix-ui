@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as ee, normalizeClass as te, onBeforeUnmount as ne, onMounted as re, openBlock as l, reactive as u, ref as d, renderList as ie, toDisplayString as f, unref as p, withCtx as m, withModifiers as ae } from "vue";
 import { matchedRouteKey as oe, onBeforeRouteLeave as se } from "vue-router";
 import { M as ce, S as le, t as ue } from "./client-BcECtrP-.js";
-import { n as de, t as et } from "./useSettingsPrefs-CUuymjQ4.js";
+import { n as de, t as et } from "./useSettingsPrefs-cvZRgnSO.js";
 import { t as tt } from "./useToastStore-C-q9iRWV.js";
 import { r as nt, t as rt } from "./wireErrors-DUOMCmX8.js";
 import { t as h } from "./Badge-C7GqPYGo.js";
@@ -837,4 +837,4 @@ var nn = {
 }), [["__scopeId", "data-v-333a3aeb"]]);
 export { y as default };
 
-//# sourceMappingURL=SettingsPage-CI4LFQuE.js.map
+//# sourceMappingURL=SettingsPage-BvPqjk0D.js.map

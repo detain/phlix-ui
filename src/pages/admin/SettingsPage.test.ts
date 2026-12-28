@@ -342,7 +342,10 @@ function makeClient(
         overridden: over.overridden ?? [],
       },
     }));
-  const post = over.postImpl ?? vi.fn(async () => ({ data: { message: 'Restart signal sent' } }));
+  // phlix-ui-admin-009: the mock mirrors AdminRestartController's FLAT reply
+  // (`{ success, message }`, no `data` envelope — :203-206) — the shape half of
+  // the contract `restartServer()` now types against.
+  const post = over.postImpl ?? vi.fn(async () => ({ success: true, message: 'Restart signal sent.' }));
   const client = { get, post, put, patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
   return { client, get, put, post };
 }

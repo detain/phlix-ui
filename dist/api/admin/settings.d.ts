@@ -102,6 +102,23 @@ export interface SettingsSaveResponse {
     overridden: string[];
 }
 /**
+ * Shape of the `POST /api/v1/admin/restart` reply — FLAT, no `data` envelope.
+ *
+ * Unlike the GET/PUT settings endpoints, `AdminRestartController::restart()`
+ * never wraps: the success arm (phlix-server origin/master
+ * src/Server/Http/Controllers/Admin/AdminRestartController.php:203-206) is
+ * `{ success: true, message: 'Restart signal sent.' }` and every failure arm
+ * (:154-201, :207-214) is `{ success: false, error, message }` under a 500.
+ * phlix-ui-admin-009: the old reader unwrapped a phantom `{ data }` this
+ * endpoint has never sent, so the UI always showed its own canned string
+ * instead of the truth on the wire.
+ */
+export interface RestartServerResponse {
+    success: boolean;
+    message?: string;
+    error?: string;
+}
+/**
  * AdminSettingsApi (RA.16) — typed wrapper over the admin server-settings
  * endpoints (`/api/v1/admin/settings`), ported 1:1 from the deleted React
  * `SettingsApi`. Reads the full grouped settings map (`get`) and persists a
@@ -138,9 +155,21 @@ export declare class AdminSettingsApi {
     save(settings: Record<string, unknown>): Promise<SettingsSaveResponse>;
     /**
      * `POST /api/v1/admin/restart` → sends a restart signal to the server.
-     * Returns `{ message }` on success.
+     *
+     * Typed against the FLAT {@link RestartServerResponse} reply (phlix-ui-
+     * admin-009): the server answers `{ success: true, message }` with no `data`
+     * envelope, and the old phantom `{ data }` unwrap meant the observable string
+     * was always this reader's canned fallback, never the server's own message.
+     *
+     * Only a strict `success === true` resolves — the same law `secretStatus`'s
+     * `set` already applies at this module's boundary (a malformed payload never
+     * upgrades a control's meaning). A 200 carrying `success: false`, or an
+     * envelope with no boolean success at all, throws an `ApiError` carrying the
+     * server's human `message` (then its `error`, then the catalog generic), so a
+     * failed restart can never be reported as a sent signal.
      */
     restartServer(): Promise<{
+        success: true;
         message: string;
     }>;
 }
