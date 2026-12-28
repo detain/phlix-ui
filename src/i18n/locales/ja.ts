@@ -50,6 +50,9 @@ export const JA_MESSAGES = {
     toggle: 'トグル',
     seeAll: 'すべて表示',
   },
+  help: {
+    defaultTitle: 'ヘルプ',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: '本当によろしいですか？',

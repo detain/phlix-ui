@@ -65,6 +65,15 @@ export declare const DEFAULT_MESSAGES: {
         toggle: string;
         seeAll: string;
     };
+    /**
+     * phlix-ui-design-042 (S-design-030): HelpPopover chrome. The header fell
+     * back to an inline 'Help' literal, bypassing the catalog the trigger name
+     * has used since S-ui-design-23; the fallback now resolves here.
+     */
+    help: {
+        /** Popover header when the consumer passes no `title` prop. */
+        defaultTitle: string;
+    };
     /** Generic chrome for the shared ConfirmDialog (R13-05). */
     confirm: {
         title: string;

@@ -1792,6 +1792,7 @@ var ui = {
 		toggle: "Toggle",
 		seeAll: "See all"
 	},
+	help: { defaultTitle: "Help" },
 	confirm: {
 		title: "Are you sure?",
 		cancel: "Cancel",

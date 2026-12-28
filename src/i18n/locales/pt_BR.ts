@@ -49,6 +49,9 @@ export const PT_BR_MESSAGES = {
     toggle: 'Alternar',
     seeAll: 'Ver tudo',
   },
+  help: {
+    defaultTitle: 'Ajuda',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Tem certeza?',

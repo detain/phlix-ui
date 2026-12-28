@@ -8,10 +8,16 @@
  * HelpPopover — a (?) icon button that reveals help text in a small popover (R0.4).
  *
  *   <HelpPopover help-text="Choose a strong password" title="Password help" />
+ *   <HelpPopover v-model:open="showHelp" help-text="…" />
  *
  * The popover is dismissible by: Escape key, clicking outside, or the close button.
  * On open it traps focus inside the panel; on close focus returns to the trigger.
  * Uses `useFocusTrap` for accessibility. Reduced-motion aware.
+ *
+ * phlix-ui-design-042 (S-design-030): `open` is a `defineModel` — the same
+ * shape Menu/Select/Combobox unified on. It stays fully self-driven when
+ * unbound, and `update:open` is now emitted on every internal open/close, so a
+ * parent can hold the state (and force it) through `v-model:open`.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
@@ -48,7 +54,10 @@ const triggerLabel = computed(() =>
   props.fieldLabel ? t('common.helpFor', { field: props.fieldLabel }) : t('common.help'),
 );
 
-const open = ref(false);
+// phlix-ui-design-042 (S-design-030): local `ref(false)` was the last holdout
+// of the open-state family — Menu.vue/Select.vue/Combobox.vue all drive it
+// through defineModel. Contract note: `update:open` is now emitted.
+const open = defineModel<boolean>('open', { default: false });
 const triggerEl = ref<HTMLButtonElement | null>(null);
 const panelEl = ref<HTMLElement | null>(null);
 /**
@@ -89,13 +98,22 @@ function onDocPointer(e: PointerEvent) {
   }
 }
 
-watch(open, (v) => {
-  if (v) {
-    document.addEventListener('pointerdown', onDocPointer, true);
-  } else {
-    document.removeEventListener('pointerdown', onDocPointer, true);
-  }
-});
+// `immediate` because the model can now be born `true`: a parent that mounts
+// `<HelpPopover :open="showHelp" />` with the flag already set never produces a
+// transition for this watcher to observe, so without it the outside-pointerdown
+// arm would stay detached for the life of an open popover. Same law as
+// useAnchoredPlacement.ts's own `immediate` watch on the same ref.
+watch(
+  open,
+  (v) => {
+    if (v) {
+      document.addEventListener('pointerdown', onDocPointer, true);
+    } else {
+      document.removeEventListener('pointerdown', onDocPointer, true);
+    }
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocPointer, true);
@@ -141,7 +159,7 @@ useFocusTrap(panelEl, open, {
           aria-modal="false"
         >
           <header class="phlix-help-popover__header">
-            <span class="phlix-help-popover__title">{{ title ?? 'Help' }}</span>
+            <span class="phlix-help-popover__title">{{ title ?? t('help.defaultTitle') }}</span>
             <IconButton
               name="x"
               :label="t('common.close')"

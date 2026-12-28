@@ -49,6 +49,9 @@ export const DE_MESSAGES = {
     toggle: 'Umschalten',
     seeAll: 'Alle anzeigen',
   },
+  help: {
+    defaultTitle: 'Hilfe',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Bist du sicher?',

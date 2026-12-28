@@ -10,8 +10,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import HelpPopover from './HelpPopover.vue';
+
+/** Settles the parent re-render a `v-model:open` round-trip needs. */
+const flushPromises = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /**
  * S177 — `HelpPopover.vue` had NO test file and measured `LF:47 LH:0` in
@@ -523,6 +526,234 @@ describe('HelpPopover — body scroll posture (phlix-ui-design-004)', () => {
     await nextTick();
     expect(panel()).toBeNull();
     expect(document.body.style.overflow).toBe('');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui-design-042 / S-design-030 — `open` moved from a private
+// `ref(false)` to `defineModel<boolean>('open', { default: false })`, the
+// shape Menu.vue (Menu.test.ts:317), Select.vue and Combobox.vue already
+// hold. Two things this makes observable that were not before:
+//   • `update:open` is EMITTED on every internal transition (trigger click,
+//     close button, Escape, outside pointerdown);
+//   • a parent that binds `v-model:open` owns the state: the panel follows
+//     the PROP, so an internal close is only a request until the parent
+//     answers it. That is the contract change the queue NOTE flags.
+// Unbound (every in-repo call site today) the model is purely local, so the
+// 20 pre-existing tests above are the uncontrolled-path proof.
+// ─────────────────────────────────────────────────────────────────────────
+describe('HelpPopover — v-model:open (phlix-ui-design-042)', () => {
+  const closeBtn = () =>
+    document.body.querySelector('.phlix-help-popover__close') as HTMLButtonElement;
+
+  /**
+   * A real `v-model:open` parent. `h()` with `open` + `onUpdate:open` is
+   * byte-for-byte what the SFC compiler emits for `v-model:open`, so the
+   * `hasVModel` branch inside `useModel` is entered exactly as it is in an
+   * app — mounting the component with a loose `:open` prop would NOT be the
+   * same test (no listener ⇒ Vue falls back to local state and the round-trip
+   * is unobservable).
+   *
+   * `agree=false` builds the refusal harness: a parent that receives
+   * `update:open` and does nothing with it.
+   */
+  function mountBound(opts: { agree?: boolean; open?: boolean; props?: Record<string, unknown> } = {}) {
+    const agree = opts.agree ?? true;
+    const parentOpen = ref(opts.open ?? false);
+    const requests: boolean[] = [];
+    const Parent = defineComponent({
+      setup() {
+        return () =>
+          h(HelpPopover, {
+            helpText: 'Choose a strong password',
+            ...opts.props,
+            open: parentOpen.value,
+            'onUpdate:open': (v: boolean) => {
+              requests.push(v);
+              if (agree) parentOpen.value = v;
+            },
+          });
+      },
+    });
+    const w = mount(Parent, { attachTo: document.body });
+    return {
+      w,
+      requests,
+      parentOpen,
+      /** The trigger button lives inside the child, reached through the DOM. */
+      btn: () => w.element.querySelector('.phlix-help-popover__trigger') as HTMLButtonElement,
+      child: () => w.findComponent(HelpPopover),
+    };
+  }
+
+  it('a trigger click round-trips: child emits update:open(true), the parent ref drives the panel', async () => {
+    const h1 = mountBound();
+    expect(panel()).toBeNull();
+
+    h1.btn().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+
+    expect(h1.requests).toEqual([true]);
+    expect(h1.parentOpen.value).toBe(true); // the parent took the value
+    expect(panel()).not.toBeNull(); // and the panel exists BECAUSE of the prop
+    expect(h1.btn().getAttribute('aria-expanded')).toBe('true');
+    h1.w.unmount();
+  });
+
+  it('the close button round-trips shut, and the same trigger click reopens it', async () => {
+    const h1 = mountBound();
+    h1.btn().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+
+    closeBtn().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(h1.requests).toEqual([true, false]);
+    expect(h1.parentOpen.value).toBe(false);
+    expect(panel()).toBeNull();
+    expect(h1.btn().getAttribute('aria-expanded')).toBe('false');
+
+    // Full cycle, so the close is not a one-way teardown of the binding.
+    h1.btn().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+    h1.w.unmount();
+  });
+
+  it('the parent drives open and shut with no trigger interaction at all', async () => {
+    // The half of the round-trip the old local `ref(false)` could not do.
+    const h1 = mountBound();
+    h1.parentOpen.value = true;
+    await flushPromises();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+    expect(h1.btn().getAttribute('aria-expanded')).toBe('true');
+    // A parent-driven transition is not a state change the child requests.
+    expect(h1.requests).toEqual([]);
+
+    h1.parentOpen.value = false;
+    await flushPromises();
+    await nextTick();
+    expect(panel()).toBeNull();
+    h1.w.unmount();
+  });
+
+  it('Escape is a REQUEST while bound: the panel stays open until the parent agrees', async () => {
+    // 🔴 Two-sided pin on the new contract. Unbound, Escape closes outright
+    // (the 'closes on Escape' test above); bound, `closePopover()` can only
+    // emit — the prop still says `true`, so `v-if="open"` keeps the panel up.
+    // If defineModel ever regressed to a local ref, this would close
+    // immediately and redden here.
+    const h1 = mountBound({ agree: false });
+    h1.parentOpen.value = true;
+    await flushPromises();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(h1.requests).toEqual([false]);
+    expect(h1.parentOpen.value).toBe(true);
+    expect(panel()).not.toBeNull();
+
+    // The parent changing its own mind is what actually shuts it.
+    h1.parentOpen.value = false;
+    await flushPromises();
+    await nextTick();
+    expect(panel()).toBeNull();
+    h1.w.unmount();
+  });
+
+  it('an outside pointerdown on a parent-driven open is also a request, and the arm is subscribed (immediate watch)', async () => {
+    // `watch(open, …)` carries the document `pointerdown` subscription, and it
+    // now needs `{ immediate: true }`: a popover mounted ALREADY-OPEN by its
+    // parent never produces a transition for a non-immediate watcher to
+    // observe, so the dismissal arm would stay detached for the life of an
+    // open popover. Deleting `immediate` reddens the size check below.
+    const h1 = mountBound({ open: true, agree: false });
+    await flushPromises();
+    await nextTick();
+    expect(panel()).not.toBeNull();
+    expect(livePointerDownHandlers.size).toBe(1);
+
+    const outside = document.createElement('div');
+    document.body.appendChild(outside);
+    outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    await flushPromises();
+    await nextTick();
+    expect(h1.requests).toEqual([false]);
+    expect(panel()).not.toBeNull(); // the refusal kept it open: parent's call
+    h1.w.unmount();
+  });
+
+  it('unbound, the model stays fully self-driven (no parent, no prop, still opens and closes)', async () => {
+    // The back-compat half: every in-repo call site today binds nothing, and
+    // `default: false` must keep the old local-state behavior. `useModel`'s
+    // `set` writes `localValue` when no `onUpdate:` listener is on the vnode
+    // (runtime-core `if (!hasVModel) { localValue = value; trigger(); }`) and
+    // then emits regardless — so `update:open` fires even unbound. That is the
+    // seat's NOTE ("'open' becomes a true v-model (update:open now emitted)"),
+    // pinned here on the UNBOUND path to show the emit is not conditional on a
+    // parent and the panel still opens/closes on its own.
+    const w = mountPopover();
+    await open(w);
+    expect(panel()).not.toBeNull();
+    closeBtn().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await nextTick();
+    expect(panel()).toBeNull();
+    expect(w.emitted('update:open')).toEqual([[true], [false]]);
+    w.unmount();
+  });
+});
+
+describe('HelpPopover — default header title routes through the catalog (phlix-ui-design-042)', () => {
+  function mountTitled(messages: Record<string, unknown>) {
+    return mount(HelpPopover, {
+      props: { helpText: 'Choose a strong password' },
+      attachTo: document.body,
+      global: { provide: { phlixConfig: { messages } } },
+    });
+  }
+
+  it('the un-titled header renders help.defaultTitle from the consumer catalog, not an inline literal', async () => {
+    // The finding was `title ?? 'Help'` — an English literal that made the
+    // header the one string in this component the `messages` seam could not
+    // reach. A localized catalog must move it; the sibling 'Help' trigger
+    // label is deliberately NOT the same key, so pin the header alone.
+    const w = mountTitled({ help: { defaultTitle: 'Hilfe' }, common: { help: 'NOT-THE-HEADER' } });
+    await open(w);
+    expect(document.body.querySelector('.phlix-help-popover__title')?.textContent).toBe('Hilfe');
+    w.unmount();
+  });
+
+  it('an explicit title prop still wins over the catalog default', async () => {
+    const w = mount(HelpPopover, {
+      props: { helpText: 'Choose a strong password', title: 'Password help' },
+      attachTo: document.body,
+      global: { provide: { phlixConfig: { messages: { help: { defaultTitle: 'Hilfe' } } } } },
+    });
+    await open(w);
+    expect(document.body.querySelector('.phlix-help-popover__title')?.textContent).toBe(
+      'Password help',
+    );
+    w.unmount();
+  });
+
+  it('the component source no longer carries the literal', () => {
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'HelpPopover.vue'),
+      'utf8',
+    );
+    expect(src).toContain("t('help.defaultTitle')");
+    expect(src).not.toMatch(/title\s*\?\?\s*'Help'/);
+    // defineModel, not a re-forked local ref.
+    expect(src).toContain("defineModel<boolean>('open'");
+    expect(src).not.toMatch(/const open = ref\(false\)/);
   });
 });
 

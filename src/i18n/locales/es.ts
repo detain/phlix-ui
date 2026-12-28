@@ -51,6 +51,9 @@ export const ES_MESSAGES = {
     toggle: 'Alternar',
     seeAll: 'Ver todo',
   },
+  help: {
+    defaultTitle: 'Ayuda',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: '¿Estás seguro?',

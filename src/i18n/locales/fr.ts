@@ -53,6 +53,9 @@ export const FR_MESSAGES = {
     toggle: 'Basculer',
     seeAll: 'Tout afficher',
   },
+  help: {
+    defaultTitle: 'Aide',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Confirmer ?',

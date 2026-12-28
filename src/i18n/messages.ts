@@ -73,6 +73,15 @@ export const DEFAULT_MESSAGES = {
     // S-ui-design-22 (design-026): shelf "see all" affordance.
     seeAll: 'See all',
   },
+  /**
+   * phlix-ui-design-042 (S-design-030): HelpPopover chrome. The header fell
+   * back to an inline 'Help' literal, bypassing the catalog the trigger name
+   * has used since S-ui-design-23; the fallback now resolves here.
+   */
+  help: {
+    /** Popover header when the consumer passes no `title` prop. */
+    defaultTitle: 'Help',
+  },
   /** Generic chrome for the shared ConfirmDialog (R13-05). */
   confirm: {
     title: 'Are you sure?',
