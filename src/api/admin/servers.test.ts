@@ -56,8 +56,9 @@ describe('AdminServersApi', () => {
       expect(servers[0]!.id).toBe('srv-1');
       expect(servers[0]!.name).toBe('Server One');
       expect(servers[0]!.online).toBe(true);
-      // asBool(false, true) returns true because false doesn't match any condition
-      expect(servers[1]!.online).toBe(true);
+      // ui-admin-004: asBool(false, true) returns FALSE — an explicit false
+      // wire value wins over the fallback (typeof-first tree).
+      expect(servers[1]!.online).toBe(false);
       // lastSeenAt: null -> asNumber(null, 0) = 0 -> 0 || null = null
       expect(servers[1]!.lastSeenAt).toBeNull();
     });
@@ -126,10 +127,10 @@ describe('AdminServersApi', () => {
       expect(servers[0]!.url).toBe('candidate1.example.com');
     });
 
-    it('normalizes online from various truthy values', async () => {
-      // NOTE: asBool in toServerListItem uses fallback=true
-      // So only explicit true-ish values (true, 1, '1', 'true') return true
-      // false and 0 fall through to the fallback (true), so they return true
+    it('normalizes online from explicit truthy and falsey wire values', async () => {
+      // ui-admin-004: asBool in toServerListItem uses fallback=true, but an
+      // explicit falsey wire value (false, 0, '0', 'false') yields false
+      // BEFORE the fallback is consulted. Only a MISSING value falls back.
       const { fetch } = makeFetch([
         {
           status: 200,
@@ -142,6 +143,9 @@ describe('AdminServersApi', () => {
               { id: 'srv-4', name: 'S4', online: 'true' },
               { id: 'srv-5', name: 'S5', online: false },
               { id: 'srv-6', name: 'S6', online: 0 },
+              { id: 'srv-7', name: 'S7', online: '0' },
+              { id: 'srv-8', name: 'S8', online: 'false' },
+              { id: 'srv-9', name: 'S9' }, // missing -> fallback=true
             ],
           },
         },
@@ -150,14 +154,18 @@ describe('AdminServersApi', () => {
 
       const servers = await api.listServers();
 
-      // true, 1, '1', 'true' match the conditions directly
+      // true, 1, '1', 'true' match the truthy arms directly
       expect(servers[0]!.online).toBe(true);  // online: true
       expect(servers[1]!.online).toBe(true);  // online: 1
       expect(servers[2]!.online).toBe(true);  // online: '1'
       expect(servers[3]!.online).toBe(true);  // online: 'true'
-      // false and 0 fall through to fallback=true
-      expect(servers[4]!.online).toBe(true);  // online: false -> fallback=true
-      expect(servers[5]!.online).toBe(true);  // online: 0 -> fallback=true
+      // explicit falsey values beat fallback=true — the negative arms
+      expect(servers[4]!.online).toBe(false); // online: false
+      expect(servers[5]!.online).toBe(false); // online: 0
+      expect(servers[6]!.online).toBe(false); // online: '0'
+      expect(servers[7]!.online).toBe(false); // online: 'false'
+      // missing value -> fallback=true
+      expect(servers[8]!.online).toBe(true);  // no online key
     });
   });
 

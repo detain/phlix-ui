@@ -58,8 +58,15 @@ function asNumber(value: unknown, fallback = 0): number {
   return fallback;
 }
 
+// typeof-first tree (ui-admin-004, after networkHealth.ts): explicit falsey
+// wire values yield false BEFORE fallback is consulted; fallback only applies
+// to missing/unrecognized values. With the old `|| fallback` shape, every
+// call site passing fallback=true made `online` a constant.
 function asBool(value: unknown, fallback = false): boolean {
-  return value === true || value === 1 || value === '1' || value === 'true' || fallback;
+  if (typeof value === 'boolean') return value;
+  if (value === 0 || value === '0' || value === 'false') return false;
+  if (value === 1 || value === '1' || value === 'true') return true;
+  return fallback;
 }
 
 function toServerInfo(r: Raw): ServerInfo {
