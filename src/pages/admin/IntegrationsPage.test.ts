@@ -388,6 +388,129 @@ describe('IntegrationsPage — auth providers', () => {
 });
 
 /**
+ * S-admin-008 — in-flight guard on both switch families.
+ *
+ * The defect: a double-toggle fired the endpoint twice — the second
+ * enable/disable (or setSyncEnabled) request raced the first while the badge
+ * still showed the pre-toggle state, and the two handlers' refetches
+ * interleaved. The fix is the on-page precedent from `triggerSync` (the
+ * "ignores a second sync trigger" test above): one ref set before the first
+ * await, an early return while it is held, cleared in `finally` — plus a
+ * matching `:disabled` on the switch so the blocked click is visible rather
+ * than silently swallowed. The ref is SHARED across the family because both
+ * handlers end by refetching the whole provider list, so loaders stay
+ * sequenced even across two different switches.
+ *
+ * Technique note (carried from the S44-a block): the tests drive the guard by
+ * emitting `update:modelValue` on the Switch component, which is exactly how
+ * the real click reaches the page handler — the Switch itself refuses to emit
+ * when disabled, so the emitted event models the second click landing before
+ * the re-render could disable the button.
+ */
+describe('IntegrationsPage — switch in-flight guard (S-admin-008)', () => {
+  it('issues exactly one setSyncEnabled PUT for a double-toggle of auto-sync', async () => {
+    const { client, put } = makeClient();
+    let resolvePut: (v: { message: string }) => void = () => {};
+    put.mockImplementationOnce(
+      () => new Promise<{ message: string }>((r) => { resolvePut = r; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const syncSwitch = w.findAllComponents(Switch)[0];
+    await syncSwitch.vm.$emit('update:modelValue', false);
+    // Second toggle lands while the PUT is in flight — the handler early-returns.
+    await syncSwitch.vm.$emit('update:modelValue', true);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith('/api/v1/admin/sync/enable', { enabled: false });
+    // The in-flight switch renders disabled.
+    expect(syncSwitch.find('button').attributes('disabled')).toBeDefined();
+    resolvePut({ message: 'ok' });
+    await flushPromises();
+    // The post-toggle refetch swaps the card through the loading skeleton, so
+    // the wrapper above is detached — re-query. The guard releases only after
+    // the refetch completed (loaders sequenced), and the switch is
+    // interactive again: a fresh toggle goes through.
+    const syncSwitch2 = w.findAllComponents(Switch)[0];
+    expect(syncSwitch2.find('button').attributes('disabled')).toBeUndefined();
+    await syncSwitch2.vm.$emit('update:modelValue', true);
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  it('issues exactly one enable POST for a double-toggle of a provider switch', async () => {
+    // Stateful provider list: the enable is accepted server-side before the
+    // response lands, so the refetch the handler performs once the guard
+    // releases reports oidc live — making the NEXT toggle a real disable.
+    let oidcLive = false;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/sync/status') return syncEnabled;
+      if (endpoint === '/api/v1/admin/auth-providers') {
+        return { providers: [
+          { name: 'oidc', supports_authentication: true, enabled: oidcLive, live: oidcLive },
+          { name: 'ldap', supports_authentication: true, enabled: false, live: false },
+        ] };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async (_endpoint: string, _data?: unknown) => ({ success: true, message: 'ok' }));
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    let resolvePost: (v: { success: boolean; message: string }) => void = () => {};
+    post.mockImplementationOnce(
+      () => new Promise<{ success: boolean; message: string }>((r) => { resolvePost = r; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const oidcSwitch = w.findAllComponents(Switch)[1];
+    await oidcSwitch.vm.$emit('update:modelValue', true);
+    // Double-toggle while the enable is in flight: exactly one POST.
+    await oidcSwitch.vm.$emit('update:modelValue', false);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/api/v1/admin/auth-providers/oidc/enable');
+    expect(oidcSwitch.find('button').attributes('disabled')).toBeDefined();
+    oidcLive = true;
+    resolvePost({ success: true, message: 'ok' });
+    await flushPromises();
+    // The post-toggle refetch ran inside the guard: the badge flipped to
+    // "Enabled" and the switch is interactive again — a fresh toggle now
+    // disables, proving the guard released on the SEQUENCED loader, not early.
+    // (The refetch swaps the provider rows through the loading skeleton, so
+    // the wrapper above is detached — re-query.)
+    expect(providerBadgeText(w, 'OIDC')).toBe('Enabled');
+    const oidcSwitch2 = w.findAllComponents(Switch)[1];
+    expect(oidcSwitch2.find('button').attributes('disabled')).toBeUndefined();
+    await oidcSwitch2.vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith('/api/v1/admin/auth-providers/oidc/disable');
+    w.unmount();
+  });
+
+  it('blocks an auto-sync toggle while a provider toggle is in flight (one shared ref)', async () => {
+    const { client, post, put } = makeClient();
+    let resolvePost: (v: { success: boolean; message: string }) => void = () => {};
+    post.mockImplementationOnce(
+      () => new Promise<{ success: boolean; message: string }>((r) => { resolvePost = r; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    // Switch order: [auto-sync, oidc, ldap] — start an oidc enable.
+    await w.findAllComponents(Switch)[1].vm.$emit('update:modelValue', true);
+    // The sync toggle races it: swallowed by the shared guard, no PUT fires.
+    await w.findAllComponents(Switch)[0].vm.$emit('update:modelValue', false);
+    expect(put).not.toHaveBeenCalled();
+    resolvePost({ success: true, message: 'ok' });
+    await flushPromises();
+    // Once the provider flight (and its refetch) completes, the sync toggle
+    // goes through: the guard is in-flight-only, never sticky.
+    await w.findAllComponents(Switch)[0].vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+});
+
+/**
  * S44-a — the provider status badge must report LIVENESS, not "settings saved".
  *
  * The defect: `providerEnabled()` read the settings payload's `configured` flag.

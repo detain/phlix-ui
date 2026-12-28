@@ -2073,7 +2073,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "integrations",
 	label: "nav.integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-Wi9STEoM.js")
+	component: () => import("./IntegrationsPage-C4zKYZLD.js")
 }, i2 = {
 	name: "admin-backup",
 	path: "backup",

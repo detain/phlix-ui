@@ -139,13 +139,34 @@ async function triggerSync(): Promise<void> {
   }
 }
 
+/**
+ * S-admin-008 — the in-flight guard for BOTH switch families (Arr auto-sync +
+ * the OIDC/LDAP provider switches), keyed by the id of the switch whose POST
+ * is running: 'sync' or a provider name, null when nothing is in flight.
+ *
+ * Without it a double-toggle fired the enable/disable (or setSyncEnabled)
+ * endpoint twice — the second request racing the first while the badge and
+ * `model-value` still showed the pre-toggle state — and the two handlers'
+ * refetches interleaved. One shared ref (rather than one per switch) because
+ * each handler ends by refetching the WHOLE provider list, so even toggling
+ * two different providers back-to-back races on the same reload; the guard
+ * serializes the family the way `triggerSync`'s `syncing` ref serializes the
+ * sync button (the on-page precedent: early return + ref set before the
+ * await, cleared in `finally`).
+ */
+const toggling = ref<'sync' | ProviderName | null>(null);
+
 async function toggleSyncEnabled(enabled: boolean): Promise<void> {
+  if (toggling.value !== null) return;
+  toggling.value = 'sync';
   try {
     await api.setSyncEnabled(enabled);
     toasts.success(enabled ? 'Auto-sync enabled.' : 'Auto-sync disabled.');
     await loadSyncStatus();
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t update sync setting.', config?.locale));
+  } finally {
+    toggling.value = null;
   }
 }
 
@@ -195,6 +216,8 @@ function providerEnabled(name: ProviderName): boolean {
 }
 
 async function toggleProvider(name: ProviderName, currentEnabled: boolean): Promise<void> {
+  if (toggling.value !== null) return;
+  toggling.value = name;
   try {
     if (currentEnabled) {
       await api.disableProvider(name);
@@ -206,6 +229,8 @@ async function toggleProvider(name: ProviderName, currentEnabled: boolean): Prom
     await loadProviders();
   } catch (e) {
     toasts.error(wireErrorLine(e, `Couldn’t update ${PROVIDER_LABELS[name]}.`, config?.locale));
+  } finally {
+    toggling.value = null;
   }
 }
 
@@ -539,6 +564,7 @@ onBeforeUnmount(clearSyncTimer);
               <Switch
                 :model-value="syncStatus.enabled"
                 :label="syncStatus.enabled ? 'Enabled' : 'Disabled'"
+                :disabled="toggling === 'sync'"
                 @update:model-value="toggleSyncEnabled"
               />
             </dd>
@@ -583,6 +609,7 @@ onBeforeUnmount(clearSyncTimer);
             <Switch
               :model-value="providerEnabled(name)"
               :label="`Enable ${PROVIDER_LABELS[name]}`"
+              :disabled="toggling === name"
               @update:model-value="() => toggleProvider(name, providerEnabled(name))"
             />
             <Button
