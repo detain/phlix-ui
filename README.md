@@ -79,7 +79,10 @@ into a ready-to-mount Vue app.
 // package.json
 {
   "dependencies": {
-    "@phlix/ui": "github:detain/phlix-ui#v1.1.2"
+    "@phlix/ui": "github:detain/phlix-ui#v1.1.2",
+    "vue": "^3.5.0",
+    "vue-router": "^5.0.0",
+    "pinia": "^3.0.0 || ^4.0.0"
   }
 }
 ```
@@ -97,6 +100,18 @@ You must provide compatible copies of Vue, Pinia, and Vue Router:
 | `vue` | `^3.5.0` |
 | `pinia` | `^3.0.0 \|\| ^4.0.0` |
 | `vue-router` | `^5.0.0` |
+
+These three are **host-provides for the externalized bundle, not optional peers**:
+`dist/phlix-ui.js` is built with `vue`, `vue-router` and `pinia` marked external
+(`vite.config.ts`, `rollupOptions.external`), so the shipped bundle emits live bare
+`import`s of all three and the host runtime must resolve them. Declare each as a
+**runtime dependency** of the consuming app — do not rely on npm ≥ 7 auto-installing
+them from the peer range, because that hoist is exactly what breaks under pnpm, an
+isolated `node_modules`, or any change to peer-backfill behavior. (This is the same
+consumer-risk class the repo already adjudicated for apexcharts — which is why
+apexcharts is deliberately *bundled* rather than externalized; see the note in
+`vite.config.ts`.) The phlix-server and phlix-hub web-ui hosts must carry the trio
+the same way in their own `package.json` dependencies.
 
 Node **≥ 20.19** (or **≥ 22.12**) is required to **build from source** — the engine floor of the
 Vite 8 toolchain named below (running the test suite needs Node **^22.12 \|\| ^24 \|\| ≥26**, the Vitest 5 floor). `package.json` keeps `engines.node: ">=18"` on purpose: it declares the
