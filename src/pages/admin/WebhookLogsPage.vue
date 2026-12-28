@@ -388,7 +388,7 @@ void loadDeliveries('');
 .admin-webhook-logs__title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--color-heading, #1a1a1a);
+  color: var(--text);
   margin: 0;
 }
 
@@ -427,7 +427,7 @@ void loadDeliveries('');
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 6px;
-  background: var(--color-background, #ffffff);
+  background: var(--surface-1, var(--surface));
   color: var(--color-text, #1a1a1a);
   max-width: 200px;
 }
@@ -443,7 +443,7 @@ void loadDeliveries('');
 }
 
 .admin-webhook-logs__content {
-  background: var(--color-background, #ffffff);
+  background: var(--surface);
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 8px;
   overflow: hidden;
@@ -551,7 +551,7 @@ void loadDeliveries('');
 .admin-webhook-logs__detail-value--pre {
   font-family: monospace;
   font-size: 0.8rem;
-  background: var(--color-background, #ffffff);
+  background: var(--surface-1, var(--surface));
   border: 1px solid var(--color-border, #e5e7eb);
   border-radius: 4px;
   padding: 0.5rem;

@@ -59,6 +59,23 @@ import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
  * stays TRUE for everything it covers, and dropping an entry from QUEUED_DEAD
  * is the follow-up step's deliverable: until then any NEW dead name reddens
  * this gate by-name.
+ *
+ * 2026-12-28 S-admin-001 (phlix-ui__admin::S-admin-001): the roster gains
+ * `admin/WebhookLogsPage.vue`. Its title, filter-input, content-panel and
+ * payload-pre seats (:391/:430/:446/:554 at the finding anchor) read
+ * `var(--color-heading, #1a1a1a)` / `var(--color-background, #ffffff)` — names
+ * NO theme block declares, so the declarations were dead ink and the light
+ * fallbacks were PERMANENT: on Nocturne the page painted near-white panels
+ * under near-black title text. The cure maps the four seats onto the live
+ * tokens the acceptance names: `--text` (title ink), `--surface` (content
+ * panel) and `--surface-1` over `--surface` (raised input + payload-pre
+ * backgrounds), matching the estate-wide admin-page idiom
+ * (`BackupPage.vue`, `CastDevicesPage.vue`, …). The near-miss alias ban stays
+ * scoped to the original five pages — pages-004 cured THOSE files off
+ * `--surface-1`, while S-admin-001's acceptance explicitly routes this page's
+ * raised seats through it — so the roster-wide law for the sixth file is (a):
+ * every name it references must be declared, and any NEW undeclared `--color-*`
+ * (or other) name reddens CI here by-name.
  */
 
 const nodeRequire = createRequire(import.meta.url);
@@ -107,14 +124,24 @@ function declaredUniverse(): Set<string> {
 
 const DECLARED = declaredUniverse();
 
-/** Files under this gate (measured at the anchor: 28 dead seats + 1 phantom). */
+/** Files under this gate (measured at the anchors: 28 dead seats + 1 phantom
+ *  for pages-004; 4 dead seats for S-admin-001's sixth roster entry). */
 const PAGES = [
   'PhotoSlideshowPage.vue',
   'PhotoAlbumsPage.vue',
   'PhotoAlbumPage.vue',
   'PhotoViewPage.vue',
   'ParentalControlsPage.vue',
+  'admin/WebhookLogsPage.vue',
 ] as const;
+
+/**
+ * The pages-004 ban cohort (see header): BANNED_IN_PAGES stays scoped to the
+ * original five, because S-admin-001's acceptance deliberately uses the live
+ * `--surface-1` alias on the sixth file's raised seats. Undeclared names are
+ * still impossible there — law (a) is roster-wide.
+ */
+const BAN_PAGES: readonly string[] = PAGES.filter((f) => f !== 'admin/WebhookLogsPage.vue');
 
 /** Dead names pages-004 removed; none of them may ever reappear — and colors.css
  *  still declares none of them (re-verified at the v0.2.4 adoption). */
@@ -149,6 +176,13 @@ const CURE_COUNTS: Record<(typeof PAGES)[number], Record<string, number>> = {
   'PhotoAlbumPage.vue': { 'var(--color-text)': 2, 'var(--color-text-muted)': 3 },
   'PhotoViewPage.vue': { 'var(--color-text)': 4, 'var(--color-text-muted)': 5 },
   'ParentalControlsPage.vue': { 'var(--color-error-bg)': 2, 'var(--surface)': 1 },
+  // S-admin-001: title ink on --text; the content panel on --surface; the two
+  // raised seats (filter input, payload pre) on --surface-1 over --surface.
+  'admin/WebhookLogsPage.vue': {
+    'var(--text)': 1,
+    'background: var(--surface);': 1,
+    'var(--surface-1, var(--surface))': 2,
+  },
 };
 
 function pageSource(file: string): string {
@@ -159,9 +193,9 @@ function varReferences(src: string): string[] {
   return [...src.matchAll(/var\((--[a-zA-Z0-9-]+)/g)].map((m) => m[1]);
 }
 
-describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', () => {
-  it('covers exactly the five files of the finding', () => {
-    expect(PAGES).toHaveLength(5);
+describe('deadColorTokens — the photo/parental pages + admin WebhookLogsPage (S-ui-pages-48, S-admin-001)', () => {
+  it('covers exactly the roster files of the findings', () => {
+    expect(PAGES).toHaveLength(6);
     for (const file of PAGES) expect(pageSource(file).length, file).toBeGreaterThan(0);
   });
 
@@ -199,6 +233,10 @@ describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', ()
       });
 
       it('has none of the dead pages-004 names or the live near-miss aliases', () => {
+        // The ban cohort is the original five pages (see header): pages-004
+        // cured THOSE off --surface-1; S-admin-001's acceptance deliberately
+        // routes WebhookLogsPage's raised seats through it.
+        if (!BAN_PAGES.includes(file)) return;
         for (const dead of BANNED_IN_PAGES) {
           expect(src, `${file} reintroduced ${dead}`).not.toContain(dead);
         }
@@ -213,6 +251,25 @@ describe('deadColorTokens — the five photo/parental pages (S-ui-pages-48)', ()
           expect([...src.matchAll(new RegExp(seat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].length, seat).toBe(count);
         }
       });
+    });
+  }
+});
+
+/**
+ * S-admin-001 — the by-name census the acceptance states verbatim: zero hits
+ * for `var(--color-heading` / `var(--color-background` in WebhookLogsPage.vue.
+ * Law (a) above already reddens these names the moment they are undeclared,
+ * but this lock survives any future widening of the declared universe: the
+ * names were theme-blind phantoms (a light-zinc/white fallback frozen under
+ * every theme), so they may never return to this file regardless of whether
+ * some later tokens release happens to declare them.
+ */
+describe('deadColorTokens — S-admin-001 by-name census on WebhookLogsPage', () => {
+  const src = pageSource('admin/WebhookLogsPage.vue');
+
+  for (const phantom of ['var(--color-heading', 'var(--color-background']) {
+    it(`has zero ${phantom} hits`, () => {
+      expect(src, `${phantom} reintroduced`).not.toContain(phantom);
     });
   }
 });

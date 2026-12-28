@@ -226,7 +226,7 @@ var rt = {
 			]), t.response_body ? (u(), i("div", an, [c[13] ||= a("span", { class: "admin-webhook-logs__detail-label" }, "Response body", -1), a("pre", on, f(t.response_body), 1)])) : r("", !0)])])])) : r("", !0)], 64))), 128))])]), c[15] ||= a("div", { class: "admin-webhook-logs__notice" }, " The server returns one complete view (no pagination); the counts above are of the rows in this response. ", -1)], 64))])
 		]));
 	}
-}), [["__scopeId", "data-v-0a306530"]]);
+}), [["__scopeId", "data-v-6af4ffc3"]]);
 export { R as default };
 
-//# sourceMappingURL=WebhookLogsPage-DXZKax0R.js.map
+//# sourceMappingURL=WebhookLogsPage-BYETF0U6.js.map
