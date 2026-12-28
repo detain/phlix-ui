@@ -986,6 +986,26 @@ export const DE_MESSAGES = {
     'transcoding.preferredAccelerator': 'Bevorzugter Beschleuniger',
     'transcoding.hdrOutput': 'HDR-Ausgabe',
     'transcoding.toneMapMode': 'Ton-Mapping-Modus',
+    'transcoding.help':
+      'Konfiguriere hardwarebeschleunigtes Kodieren und HDR-Ton-Mapping fürs Transkodieren. Der Server erkennt verfügbare Beschleuniger beim Start aus FFmpeg.',
+    'transcoding.accelHelp':
+      'Wähle den Beschleuniger, der bei verfügbarem Hardware-Encoding bevorzugt wird. Software-Encoding (CPU) steht immer als Rückfallebene bereit.',
+    'transcoding.readonlyHelp':
+      'Erkannte Beschleuniger dienen nur der Referenz: Die serverseitige Speicherung des bevorzugten Beschleunigers ist noch nicht verfügbar (W18), daher ist diese Auswahl schreibgeschützt.',
+    'transcoding.hdrHelp':
+      'Steuere das HDR-zu-SDR-Ton-Mapping für Displays, die kein natives HDR darstellen können.',
+    'transcoding.noAccelerators': 'Keine Beschleuniger erkannt.',
+    'transcoding.software': 'Software',
+    'transcoding.hardware': 'Hardware',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'unbekannt',
+    'transcoding.toneNone': 'Keine — Passthrough, kein Ton-Mapping',
+    'transcoding.toneZscale': 'Zscale — leichtes filmisches Ton-Mapping',
+    'transcoding.toneLibplacebo': 'Libplacebo — HDR → SDR-Mapping in hoher Qualität',
+    'transcoding.saveButton': 'Transkodierungseinstellungen speichern',
+    'transcoding.saved': 'Transkodierungseinstellungen gespeichert.',
+    'transcoding.saveError': 'Transkodierungseinstellungen konnten nicht gespeichert werden.',
+    'transcoding.loadErrorTitle': 'Transkodierungseinstellungen konnten nicht geladen werden',
     settingsRejected: 'Der Server hat diese Einstellungen abgelehnt — nichts wurde gespeichert.',
     settingsRejectAllMethods:
       'Mindestens eine Anmelde-Methode muss aktiv bleiben. Lass mindestens eine aktiviert und speichere erneut.',

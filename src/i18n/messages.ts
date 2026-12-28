@@ -1329,10 +1329,36 @@ export const DEFAULT_MESSAGES = {
     retry: 'Retry',
   },
   admin: {
+    // S-admin-046 (ui-admin-026, the ADMIN_ADOPTION.md pilot sweep): the whole
+    // TranscodingSettingsPage screen is catalog-bound — the four chrome labels
+    // below were already adopted, this block adds the rest of the surface.
     'transcoding.title': 'Transcoding',
     'transcoding.preferredAccelerator': 'Preferred accelerator',
     'transcoding.hdrOutput': 'HDR output',
     'transcoding.toneMapMode': 'Tone map mode',
+    'transcoding.help':
+      'Configure hardware-accelerated encoding and HDR tone-mapping for transcoding. The server detects available accelerators from FFmpeg on startup.',
+    'transcoding.accelHelp':
+      'Choose which accelerator to prefer when hardware encoding is available. Software (CPU) encoding is always available as a fallback.',
+    'transcoding.readonlyHelp':
+      'Detected accelerators are shown for reference only: server-side persistence for the preferred accelerator is not exposed yet (W18), so this selection is read-only.',
+    'transcoding.hdrHelp':
+      'Control HDR-to-SDR tone mapping for displays that cannot handle native HDR.',
+    'transcoding.noAccelerators': 'No accelerators detected.',
+    'transcoding.software': 'Software',
+    'transcoding.hardware': 'Hardware',
+    // The FFmpeg version chip is a brand + version-number badge: the template
+    // is identical in every locale (allow-listed in locales.test.ts, same
+    // class as player.subtitleFps); only the empty-version fallback is copy.
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'unknown',
+    'transcoding.toneNone': 'None — passthrough, no tone mapping',
+    'transcoding.toneZscale': 'Zscale — lightweight filmic tone mapping',
+    'transcoding.toneLibplacebo': 'Libplacebo — high-quality HDR → SDR mapping',
+    'transcoding.saveButton': 'Save transcoding settings',
+    'transcoding.saved': 'Transcoding settings saved.',
+    'transcoding.saveError': 'Couldn’t save transcoding settings.',
+    'transcoding.loadErrorTitle': 'Couldn’t load transcoding settings',
     settingsRejected: 'The server rejected these settings — nothing was saved.',
     settingsRejectAllMethods:
       'At least one sign-in method must stay enabled. Keep at least one turned on and save again.',

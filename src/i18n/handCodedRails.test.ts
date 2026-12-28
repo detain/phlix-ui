@@ -83,6 +83,15 @@ describe('CU-093 — rails and grid empty state ride the catalog', () => {
  */
 const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue'];
 
+/**
+ * S-admin-046 (the ADMIN_ADOPTION.md pilot sweep): swept admin pages join the
+ * same tripwire. The adoption contract says each page's step may add its name
+ * to a roster so a regression to inline English reddens the suite — this is
+ * that roster; the 23 worst-first follow-ups append their page here as they
+ * land. Paths are relative to `src/pages/` like NAMED_PAGES above.
+ */
+const ADMIN_SWEPT_PAGES = ['admin/TranscodingSettingsPage.vue'];
+
 /** {file, value, reason} exceptions — each must earn its place. */
 const PAGES_ALLOW_LIST: Array<{ file: string; value: string; reason: string }> = [
   {
@@ -119,7 +128,7 @@ function pageH1Texts(src: string): string[] {
 }
 
 describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)', () => {
-  for (const file of NAMED_PAGES) {
+  for (const file of [...NAMED_PAGES, ...ADMIN_SWEPT_PAGES]) {
     it(`${file} keeps inline English to the frozen allow-list`, () => {
       let src = stripPageComments(readFileSync(join(here, '../pages', file), 'utf8'));
       // Directive-bound attributes (v-*, @…, :…) are expressions, not copy:
@@ -169,6 +178,29 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
       expect(mcp, `McpTokensPage lost t('${key}')`).toContain(`t('${key}'`);
     }
     expect(mcp.split("t('confirm.cancel')").length - 1).toBeGreaterThanOrEqual(2);
+    // S-admin-046: the ADMIN_ADOPTION.md pilot sweep — every string on the
+    // TranscodingSettingsPage screen resolves through the catalog.
+    const transcoding = readFileSync(join(here, '../pages/admin/TranscodingSettingsPage.vue'), 'utf8');
+    for (const key of [
+      'admin.transcoding.title', 'admin.transcoding.preferredAccelerator',
+      'admin.transcoding.hdrOutput', 'admin.transcoding.toneMapMode',
+      'admin.transcoding.help', 'admin.transcoding.accelHelp',
+      'admin.transcoding.readonlyHelp', 'admin.transcoding.hdrHelp',
+      'admin.transcoding.noAccelerators', 'admin.transcoding.software',
+      'admin.transcoding.hardware', 'admin.transcoding.ffmpegVersion',
+      'admin.transcoding.unknownVersion', 'admin.transcoding.toneNone',
+      'admin.transcoding.toneZscale', 'admin.transcoding.toneLibplacebo',
+      'admin.transcoding.saveButton', 'admin.transcoding.saved',
+      'admin.transcoding.saveError', 'admin.transcoding.loadErrorTitle',
+      'common.retry',
+    ]) {
+      expect(transcoding, `TranscodingSettingsPage lost t('${key}')`).toContain(`t('${key}'`);
+    }
+    // ui-admin-026's defect itself: the literal span duplicated the localized
+    // Switch label. A re-added duplicate re-introduces the two-language row.
+    expect(transcoding, 'TranscodingSettingsPage re-added the duplicate toggle span').not.toContain(
+      'transcoding-settings__toggle-label',
+    );
   });
 
   it('the catalog copy equals the strings the surfaces used to hardcode', () => {
@@ -201,5 +233,32 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
     expect(m.revokeConfirmBody).toBe('\u201c{name}\u201d stops working immediately and every MCP client using it loses access. This cannot be undone.');
     expect(m.revokeToken).toBe('Revoke token');
     expect(m.unnamed).toBe('Unnamed token');
+    // S-admin-046 (pilot sweep): the adoption must not silently RE-word the
+    // strings the page used to hardcode.
+    const tc = DEFAULT_MESSAGES.admin;
+    expect(tc['transcoding.help']).toBe(
+      'Configure hardware-accelerated encoding and HDR tone-mapping for transcoding. The server detects available accelerators from FFmpeg on startup.',
+    );
+    expect(tc['transcoding.accelHelp']).toBe(
+      'Choose which accelerator to prefer when hardware encoding is available. Software (CPU) encoding is always available as a fallback.',
+    );
+    expect(tc['transcoding.readonlyHelp']).toBe(
+      'Detected accelerators are shown for reference only: server-side persistence for the preferred accelerator is not exposed yet (W18), so this selection is read-only.',
+    );
+    expect(tc['transcoding.hdrHelp']).toBe(
+      'Control HDR-to-SDR tone mapping for displays that cannot handle native HDR.',
+    );
+    expect(tc['transcoding.noAccelerators']).toBe('No accelerators detected.');
+    expect(tc['transcoding.software']).toBe('Software');
+    expect(tc['transcoding.hardware']).toBe('Hardware');
+    expect(tc['transcoding.ffmpegVersion']).toBe('FFmpeg {version}');
+    expect(tc['transcoding.unknownVersion']).toBe('unknown');
+    expect(tc['transcoding.toneNone']).toBe('None — passthrough, no tone mapping');
+    expect(tc['transcoding.toneZscale']).toBe('Zscale — lightweight filmic tone mapping');
+    expect(tc['transcoding.toneLibplacebo']).toBe('Libplacebo — high-quality HDR → SDR mapping');
+    expect(tc['transcoding.saveButton']).toBe('Save transcoding settings');
+    expect(tc['transcoding.saved']).toBe('Transcoding settings saved.');
+    expect(tc['transcoding.saveError']).toBe('Couldn’t save transcoding settings.');
+    expect(tc['transcoding.loadErrorTitle']).toBe('Couldn’t load transcoding settings');
   });
 });

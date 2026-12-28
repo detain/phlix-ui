@@ -988,6 +988,26 @@ export const ES_MESSAGES = {
     'transcoding.preferredAccelerator': 'Acelerador preferido',
     'transcoding.hdrOutput': 'Salida HDR',
     'transcoding.toneMapMode': 'Modo de mapeo de tono',
+    'transcoding.help':
+      'Configura la codificación con aceleración de hardware y el mapeo de tono HDR para la transcodificación. El servidor detecta los aceleradores disponibles desde FFmpeg al iniciarse.',
+    'transcoding.accelHelp':
+      'Elige el acelerador preferido cuando la codificación por hardware está disponible. La codificación por software (CPU) siempre está disponible como alternativa.',
+    'transcoding.readonlyHelp':
+      'Los aceleradores detectados se muestran solo como referencia: la persistencia en el servidor del acelerador preferido aún no está expuesta (W18), así que esta selección es de solo lectura.',
+    'transcoding.hdrHelp':
+      'Controla el mapeo de tono de HDR a SDR para pantallas que no admiten HDR nativo.',
+    'transcoding.noAccelerators': 'No se detectaron aceleradores.',
+    'transcoding.software': 'Software',
+    'transcoding.hardware': 'Hardware',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'desconocida',
+    'transcoding.toneNone': 'Ninguno — paso directo, sin mapeo de tono',
+    'transcoding.toneZscale': 'Zscale — mapeo de tono cinematográfico ligero',
+    'transcoding.toneLibplacebo': 'Libplacebo — mapeo HDR → SDR de alta calidad',
+    'transcoding.saveButton': 'Guardar ajustes de transcodificación',
+    'transcoding.saved': 'Ajustes de transcodificación guardados.',
+    'transcoding.saveError': 'No se pudieron guardar los ajustes de transcodificación.',
+    'transcoding.loadErrorTitle': 'No se pudieron cargar los ajustes de transcodificación',
     settingsRejected: 'El servidor rechazó estos ajustes; no se guardó nada.',
     settingsRejectAllMethods:
       'Al menos un método de inicio de sesión debe permanecer activado. Deja uno activado y guarda de nuevo.',

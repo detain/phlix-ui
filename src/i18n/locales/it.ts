@@ -986,6 +986,26 @@ export const IT_MESSAGES = {
     'transcoding.preferredAccelerator': 'Acceleratore preferito',
     'transcoding.hdrOutput': 'Output HDR',
     'transcoding.toneMapMode': 'Modalità mappatura toni',
+    'transcoding.help':
+      'Configura la codifica con accelerazione hardware e la mappatura dei toni HDR per il transcoding. Il server rileva gli acceleratori disponibili da FFmpeg all’avvio.',
+    'transcoding.accelHelp':
+      'Scegli l’acceleratore da preferire quando la codifica hardware è disponibile. La codifica software (CPU) è sempre disponibile come ripiego.',
+    'transcoding.readonlyHelp':
+      'Gli acceleratori rilevati sono mostrati solo a titolo informativo: la persistenza lato server dell’acceleratore preferito non è ancora esposta (W18), quindi questa selezione è in sola lettura.',
+    'transcoding.hdrHelp':
+      'Controlla la mappatura dei toni da HDR a SDR per i display che non supportano l’HDR nativo.',
+    'transcoding.noAccelerators': 'Nessun acceleratore rilevato.',
+    'transcoding.software': 'Software',
+    'transcoding.hardware': 'Hardware',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'sconosciuta',
+    'transcoding.toneNone': 'Nessuna — passaggio diretto, senza mappatura toni',
+    'transcoding.toneZscale': 'Zscale — mappatura toni filmica leggera',
+    'transcoding.toneLibplacebo': 'Libplacebo — mappatura HDR → SDR di alta qualità',
+    'transcoding.saveButton': 'Salva impostazioni transcoding',
+    'transcoding.saved': 'Impostazioni transcoding salvate.',
+    'transcoding.saveError': 'Impossibile salvare le impostazioni transcoding.',
+    'transcoding.loadErrorTitle': 'Impossibile caricare le impostazioni transcoding',
     settingsRejected: 'Il server ha rifiutato queste impostazioni: nulla è stato salvato.',
     settingsRejectAllMethods:
       'Almeno un metodo di accesso deve rimanere abilitato. Lasciane almeno uno attivo e salva di nuovo.',

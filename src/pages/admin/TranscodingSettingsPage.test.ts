@@ -41,6 +41,8 @@ import Button from '../../components/ui/Button.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import { ApiError } from '../../api/errors';
 import { ERROR_MESSAGES } from '../../i18n/errors';
+import { DEFAULT_MESSAGES } from '../../i18n/messages';
+import { DE_MESSAGES } from '../../i18n/locales/de';
 import { useToastStore } from '../../stores/useToastStore';
 import type { ApiClient } from '../../api/client';
 import type {
@@ -651,6 +653,94 @@ describe('TranscodingSettingsPage — wire-error survivor law', () => {
     w.unmount();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S-admin-046 (ui-admin-026, the ADMIN_ADOPTION.md pilot sweep): every string
+// on this screen resolves through t('admin.transcoding.*'). The English pins
+// above already prove the rendered copy is byte-identical to the pre-sweep
+// literals; this block proves (a) a localized bundle actually reaches the
+// rendered chrome through the config seam — including the Select options that
+// used to be a module-level literal list — and (b) the duplicated literal
+// "Prefer HDR output" span beside the localized Switch label is gone.
+describe('TranscodingSettingsPage — full localization (pilot sweep)', () => {
+  // The `admin` group's leaf keys themselves contain dots — index the group
+  // with an index signature so the dotted literals type-check.
+  type AdminLeaf = Record<string, string>;
+  const de = DE_MESSAGES.admin as AdminLeaf;
+  const en = DEFAULT_MESSAGES.admin as AdminLeaf;
+
+  it('renders every chrome string from the catalog (English anchors)', async () => {
+    // `accelerators: []` so the no-accelerators line is on screen too; the
+    // Select keeps its three catalog options regardless of the list.
+    const { client } = makeClient({ accelerators: [] });
+    const w = mount(TranscodingSettingsPage, {
+      props: { client },
+      global: { provide: { phlixConfig: {} } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+
+    expect(w.find('.transcoding-settings__title').text()).toBe(en['transcoding.title']);
+    expect(w.text()).toContain(en['transcoding.help']);
+    expect(w.findAll('.transcoding-settings__legend')[0].text()).toBe(en['transcoding.preferredAccelerator']);
+    expect(w.find('.transcoding-settings__empty-accel').text()).toBe(en['transcoding.noAccelerators']);
+    expect(saveButton(w).text()).toBe(en['transcoding.saveButton']);
+    const options = w.findComponent(Select).props('options') as ReadonlyArray<{ label: string }>;
+    expect(options.map((o) => o.label)).toEqual([
+      en['transcoding.toneNone'],
+      en['transcoding.toneZscale'],
+      en['transcoding.toneLibplacebo'],
+    ]);
+  });
+
+  it('a localized bundle reaches the rendered chrome (headings, help, options, badge)', async () => {
+    const { client } = makeClient({ accelerators: [] });
+    const w = mount(TranscodingSettingsPage, {
+      props: { client },
+      global: { provide: { phlixConfig: { locale: 'de', messages: DE_MESSAGES } } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+
+    expect(w.find('.transcoding-settings__title').text()).toBe(de['transcoding.title']);
+    expect(w.findAll('.transcoding-settings__legend')[0].text()).toBe(de['transcoding.preferredAccelerator']);
+    expect(w.find('.transcoding-settings__empty-accel').text()).toBe(de['transcoding.noAccelerators']);
+    expect(saveButton(w).text()).toBe(de['transcoding.saveButton']);
+    const options = w.findComponent(Select).props('options') as ReadonlyArray<{ label: string }>;
+    expect(options.map((o) => o.label)).toEqual([
+      de['transcoding.toneNone'],
+      de['transcoding.toneZscale'],
+      de['transcoding.toneLibplacebo'],
+    ]);
+    // The FFmpeg chip rides the parameterized template, not an inline literal.
+    expect(w.find('.transcoding-settings__meta .phlix-badge').text()).toBe('FFmpeg 6.1.1');
+    expect(w.text()).not.toContain('Save transcoding settings');
+  });
+
+  it('the duplicated literal “Prefer HDR output” span beside the Switch is gone (ui-admin-026)', async () => {
+    const { client } = makeClient();
+    const w = await mountPage(client);
+    expect(w.find('.transcoding-settings__toggle-label').exists()).toBe(false);
+    // The Switch still carries the localized label — the row is one voice now.
+    expect(w.findComponent(Switch).props('label')).toBe(DEFAULT_MESSAGES.admin['transcoding.hdrOutput']);
+  });
+
+  it('the load-error card title and the save toast resolve through the catalog', async () => {
+    const { client } = makeClient({ getAccelError: new ApiError('nope', 500) });
+    const w = mount(TranscodingSettingsPage, {
+      props: { client },
+      global: { provide: { phlixConfig: { locale: 'de', messages: DE_MESSAGES } } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(w.findComponent(EmptyState).props('title')).toBe(de['transcoding.loadErrorTitle']);
+    // The localized voice doubles as the wire-error generic: a code-less
+    // ApiError shows the card title and nothing else.
+    expect(w.findComponent(EmptyState).props('description')).toBeUndefined();
+    w.unmount();
+  });
+});
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // S-ui-admin-07 — phlix-ui-admin-001 (HIGH): the accelerator PUT is unrouted

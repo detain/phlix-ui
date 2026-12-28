@@ -990,6 +990,26 @@ export const FR_MESSAGES = {
     'transcoding.preferredAccelerator': 'Accélérateur préféré',
     'transcoding.hdrOutput': 'Sortie HDR',
     'transcoding.toneMapMode': 'Mode de mappage tonal',
+    'transcoding.help':
+      'Configurez l’encodage avec accélération matérielle et le mappage tonal HDR pour le transcodage. Le serveur détecte les accélérateurs disponibles à partir de FFmpeg au démarrage.',
+    'transcoding.accelHelp':
+      'Choisissez l’accélérateur à privilégier lorsque l’encodage matériel est disponible. L’encodage logiciel (CPU) reste toujours disponible en solution de repli.',
+    'transcoding.readonlyHelp':
+      'Les accélérateurs détectés sont affichés à titre indicatif : la persistance côté serveur de l’accélérateur préféré n’est pas encore exposée (W18), cette sélection est donc en lecture seule.',
+    'transcoding.hdrHelp':
+      'Contrôlez le mappage tonal de HDR vers SDR pour les écrans qui ne prennent pas en charge le HDR natif.',
+    'transcoding.noAccelerators': 'Aucun accélérateur détecté.',
+    'transcoding.software': 'Logiciel',
+    'transcoding.hardware': 'Matériel',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'inconnue',
+    'transcoding.toneNone': 'Aucun — transmission directe, sans mappage tonal',
+    'transcoding.toneZscale': 'Zscale — mappage tonal filmique léger',
+    'transcoding.toneLibplacebo': 'Libplacebo — mappage HDR → SDR de haute qualité',
+    'transcoding.saveButton': 'Enregistrer les paramètres de transcodage',
+    'transcoding.saved': 'Paramètres de transcodage enregistrés.',
+    'transcoding.saveError': 'Impossible d’enregistrer les paramètres de transcodage.',
+    'transcoding.loadErrorTitle': 'Impossible de charger les paramètres de transcodage',
     settingsRejected: 'Le serveur a rejeté ces paramètres — rien n’a été enregistré.',
     settingsRejectAllMethods:
       'Au moins un mode de connexion doit rester activé. Laissez-en au moins un activé et enregistrez à nouveau.',

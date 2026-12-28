@@ -986,6 +986,26 @@ export const PT_BR_MESSAGES = {
     'transcoding.preferredAccelerator': 'Acelerador preferido',
     'transcoding.hdrOutput': 'Saída HDR',
     'transcoding.toneMapMode': 'Modo de mapeamento de tons',
+    'transcoding.help':
+      'Configure a codificação com aceleração de hardware e o mapeamento de tons HDR para transcodificação. O servidor detecta os aceleradores disponíveis a partir do FFmpeg na inicialização.',
+    'transcoding.accelHelp':
+      'Escolha o acelerador preferido quando a codificação por hardware estiver disponível. A codificação por software (CPU) está sempre disponível como alternativa.',
+    'transcoding.readonlyHelp':
+      'Os aceleradores detectados são exibidos apenas como referência: a persistência no servidor do acelerador preferido ainda não está exposta (W18), então esta seleção é somente leitura.',
+    'transcoding.hdrHelp':
+      'Controle o mapeamento de tons de HDR para SDR em telas que não suportam HDR nativo.',
+    'transcoding.noAccelerators': 'Nenhum acelerador detectado.',
+    'transcoding.software': 'Software',
+    'transcoding.hardware': 'Hardware',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': 'desconhecida',
+    'transcoding.toneNone': 'Nenhum — passagem direta, sem mapeamento de tons',
+    'transcoding.toneZscale': 'Zscale — mapeamento de tons cinematográfico leve',
+    'transcoding.toneLibplacebo': 'Libplacebo — mapeamento HDR → SDR de alta qualidade',
+    'transcoding.saveButton': 'Salvar configurações de transcodificação',
+    'transcoding.saved': 'Configurações de transcodificação salvas.',
+    'transcoding.saveError': 'Não foi possível salvar as configurações de transcodificação.',
+    'transcoding.loadErrorTitle': 'Não foi possível carregar as configurações de transcodificação',
     settingsRejected: 'O servidor rejeitou estas configurações — nada foi salvo.',
     settingsRejectAllMethods:
       'Pelo menos um método de login deve permanecer ativado. Deixe pelo menos um ativado e salve novamente.',

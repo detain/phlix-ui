@@ -136,6 +136,12 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'search.kindSeries',
     'search.kindVideo',
     'search.kindAudio',
+    // S-admin-046: 'Software'/'Hardware' are the established Spanish tech
+    // loanwords on this surface, and the FFmpeg chip template is a brand +
+    // version placeholder — identical everywhere by design.
+    'admin.transcoding.software',
+    'admin.transcoding.hardware',
+    'admin.transcoding.ffmpegVersion',
     // S-ui-pages-44: Spanish abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
@@ -184,6 +190,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'search.kindAlbum',
     'search.kindAudio',
     'search.kindPhoto',
+    // S-admin-046: the FFmpeg chip template is a brand + version placeholder —
+    // identical everywhere by design (fr does translate software/matériel).
+    'admin.transcoding.ffmpegVersion',
     // S-ui-pages-44: French abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
@@ -232,6 +241,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-once-38: German keeps the 'Videos'/'Audio' media loanwords verbatim.
     'search.kindVideo',
     'search.kindAudio',
+    // S-admin-046: 'Software'/'Hardware' are the established German tech
+    // loanwords, and the FFmpeg chip template is a brand + version placeholder.
+    'admin.transcoding.software',
+    'admin.transcoding.hardware',
+    'admin.transcoding.ffmpegVersion',
     // S-ui-once-03: device brand names stay Latin everywhere.
     'player.castFamilyChromecast',
     'player.castFamilyAirplay',
@@ -277,6 +291,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-ui-once-38: Italian keeps the 'Audio' loanword (and, in the singular
     // house style, 'Album'/'Video'/'Foto' differ from the English values).
     'search.kindAudio',
+    // S-admin-046: 'Software'/'Hardware' are the established Italian tech
+    // loanwords, and the FFmpeg chip template is a brand + version placeholder.
+    'admin.transcoding.software',
+    'admin.transcoding.hardware',
+    'admin.transcoding.ffmpegVersion',
     // S-ui-pages-44: Italian abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
@@ -312,6 +331,12 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'syncplay.syncPlay',
     'syncplay.title',
     'syncplay.roleEditor',
+    // S-admin-046: 'Software'/'Hardware' are the established Brazilian
+    // Portuguese tech loanwords, and the FFmpeg chip template is a brand +
+    // version placeholder — identical everywhere by design.
+    'admin.transcoding.software',
+    'admin.transcoding.hardware',
+    'admin.transcoding.ffmpegVersion',
     // S-ui-pages-44: Portuguese abbreviates the minute as 'min' — the spaced
     // history pipe is byte-identical to English by legitimate coincidence.
     'history.minutesWatched',
@@ -331,6 +356,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.subtitleHearingImpaired',
     'syncplay.syncPlay',
     'syncplay.title',
+    // S-admin-046: the FFmpeg chip template is a brand + version placeholder —
+    // Latin-script everywhere by design.
+    'admin.transcoding.ffmpegVersion',
     // S-ui-once-03: device brand names stay Latin everywhere.
     'player.castFamilyChromecast',
     'player.castFamilyAirplay',

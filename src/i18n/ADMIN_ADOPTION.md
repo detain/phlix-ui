@@ -42,6 +42,39 @@ landed). Its acceptance is the template for every page after it:
 - new keys land across the full locale set (every-or-none law) in the same
   commit.
 
+The pilot landed; the recipe it proved, for every follow-up to copy:
+
+1. **Key naming** — one dotted leaf per rendered string under the page's
+   group inside the existing `admin` group: `admin.<page>.<camelCaseLeaf>`
+   (e.g. `admin.transcoding.saveButton`). Quoted-key syntax in the group
+   (`'transcoding.help': …`) since the leaf itself carries a dot. The
+   `admin` group already exists — do NOT mint a new top-level group; the
+   44-group pin rides along unchanged.
+2. **Inventory format** — before editing, list every literal on the screen
+   (template prose, script toasts/error fallbacks, option labels, badge
+   copy) and give each a key. A literal that duplicates an already-bound
+   label (the pilot's "Prefer HDR output" span beside the Switch `:label`)
+   is DELETED, not keyed. Brand+value chips ride a `{param}` template
+   (`admin.transcoding.ffmpegVersion` = `FFmpeg {version}`).
+3. **Locale procedure** — add every new key to ALL SEVEN files in one
+   commit: `messages.ts` plus the six bundles under `locales/`. English
+   values are byte-identical to the removed literals (translation-anchor
+   law — the sweep must not re-word). Register per-locale identical-to-
+   English values (loanwords, brand templates) in `UNTRANSLATED_OK` in
+   `locales.test.ts` with a dated reason; ja values must carry CJK unless
+   allow-listed. Keep the `’` typography law (no straight quotes in any
+   value) and the sentence-case heading law.
+4. **Pin rotation** — after the keys land, re-measure (`leaves`/`groups`
+   over `DEFAULT_MESSAGES`) and rotate `995`-class count prose in
+   `src/i18n/errors.ts`, `src/i18n/errors.test.ts` and `README.md` (the
+   `N-key` and `same N groups` claims) in the SAME commit, then rebuild
+   `dist/` (`npm run build`) and commit it — `dist:check` fails on any
+   tracked-input change without a rebuild.
+5. **Tripwire** — append the page path to `ADMIN_SWEPT_PAGES` in
+   `handCodedRails.test.ts` and add its per-key `t('…')` call-site pins +
+   catalog-copy anchors, so a regression to inline English reddens the
+   suite. Flip the ledger row to `swept <sha>` with a re-counted residual.
+
 ## Adoption order
 
 Rule: pilot first, then the other already-queued step, then every remaining
@@ -52,7 +85,7 @@ alphabetically. Update this table as each page's step lands (flip Status to
 
 | # | Page | Status | Residual literals (proxy) | Queued step |
 |---|------|--------|---------------------------|-------------|
-| 1 | TranscodingSettingsPage.vue | partial (4 labels adopted) | 6 | S-admin-046 (pilot) |
+| 1 | TranscodingSettingsPage.vue | swept (S-admin-046) | 0 | S-admin-046 (pilot) |
 | 2 | SettingsPage.vue | partial (5 sites adopted) | 25 | S-admin-013 (incl. PluginsPage `:941` fix) |
 | 3 | RemoteAccessPage.vue | none | 88 | — |
 | 4 | UsersPage.vue | partial (2 signup sites, S-admin-022) | 81 | — |
@@ -85,13 +118,16 @@ rather than double-edit.
 
 ## Inventory for consumers (as of this commit)
 
-- Catalog: **995 leaves / 44 groups**; the `admin` group carries **15 keys**
-  (4 `transcoding.*` labels, 5 settings-reject/forbidden/conflict toasts,
-  2 signup-reject strings, 4 `metrics.*` legend names).
+- Catalog: **1011 leaves / 44 groups** (was 995/44 at S-admin-029; the pilot
+  sweep added 16 `admin.transcoding.*` keys); the `admin` group carries **31
+  keys** (20 `transcoding.*` — the full pilot screen — 5
+  settings-reject/forbidden/conflict toasts, 2 signup-reject strings, 4
+  `metrics.*` legend names).
 - Admin console surface: **25 registered pages** (`src/app/admin.ts`) —
   24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **4 of 25
   import `useMessages`** (UsersPage, MetricsPage, SettingsPage,
-  TranscodingSettingsPage); the other 21 are zero-catalog.
+  TranscodingSettingsPage); the other 21 are zero-catalog. **1 of 25 is
+  fully swept** (TranscodingSettingsPage, S-admin-046).
 - Residual-count method (and its roughness): per page, single/double-quoted
   string literals beginning with a capitalized word, script + template
   counted together. A proxy for census, not a contract — it misses template
@@ -103,11 +139,12 @@ rather than double-edit.
   published message catalog; consumer locale pins rotate at the next tag.
   The mechanical count pins to rotate whenever the catalog grows:
   `src/i18n/errors.ts` (header), `src/i18n/errors.test.ts` (header),
-  `README.md` (groups/keys lines). This step adds no keys, so none moved.
-- Tripwire: `handCodedRails.test.ts` currently pins member-facing pages
-  (SearchPage, McpTokensPage). Each swept admin page may add its name to
-  that roster so a regression to inline English reddens the suite; that is
-  per-sweep-step work, noted here so it isn't forgotten.
+  `README.md` (groups/keys lines). S-admin-046 rotated them 995 → 1011.
+- Tripwire: `handCodedRails.test.ts` pins member-facing pages (SearchPage,
+  McpTokensPage) plus an `ADMIN_SWEPT_PAGES` roster the pilot started:
+  each swept admin page appends its path there (quoted-English offender
+  scan + per-key `t('…')` call-site pins + catalog-copy anchors), so a
+  regression to inline English reddens the suite.
 
 ## Drift notes (review-time claims vs. this commit)
 

@@ -989,6 +989,26 @@ export const JA_MESSAGES = {
     'transcoding.preferredAccelerator': '優先アクセラレータ',
     'transcoding.hdrOutput': 'HDR出力',
     'transcoding.toneMapMode': 'トーンマップモード',
+    'transcoding.help':
+      'トランスコードのハードウェアアクセラレーション・エンコーディングとHDRトーンマッピングを設定します。サーバーは起動時にFFmpegから利用可能なアクセラレータを検出します。',
+    'transcoding.accelHelp':
+      'ハードウェアエンコーディングが利用可能な場合に優先するアクセラレータを選択してください。ソフトウェア（CPU）エンコーディングは常にフォールバックとして利用できます。',
+    'transcoding.readonlyHelp':
+      '検出されたアクセラレータは参考表示です: 優先アクセラレータのサーバー側永続化はまだ公開されていません（W18）ため、この選択は読み取り専用です。',
+    'transcoding.hdrHelp':
+      'ネイティブHDRを表示できないディスプレイ向けのHDR→SDRトーンマッピングを制御します。',
+    'transcoding.noAccelerators': 'アクセラレータが検出されませんでした。',
+    'transcoding.software': 'ソフトウェア',
+    'transcoding.hardware': 'ハードウェア',
+    'transcoding.ffmpegVersion': 'FFmpeg {version}',
+    'transcoding.unknownVersion': '不明',
+    'transcoding.toneNone': 'なし — トーンマップなしでパススルー',
+    'transcoding.toneZscale': 'Zscale — 軽量なフィルム調トーンマップ',
+    'transcoding.toneLibplacebo': 'Libplacebo — 高品質なHDR→SDRマッピング',
+    'transcoding.saveButton': 'トランスコード設定を保存',
+    'transcoding.saved': 'トランスコード設定を保存しました。',
+    'transcoding.saveError': 'トランスコード設定を保存できませんでした。',
+    'transcoding.loadErrorTitle': 'トランスコード設定を読み込めません',
     settingsRejected: 'サーバーがこの設定を拒否しました。何も保存されていません。',
     settingsRejectAllMethods:
       '少なくとも 1 つのサインイン方法を有効のままにする必要があります。少なくとも 1 つを有効にしたまま、もう一度保存してください。',

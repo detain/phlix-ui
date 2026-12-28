@@ -54,11 +54,13 @@ const { t } = useMessages();
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 
 // ── Tone-map mode options ───────────────────────────────────────────────────────
-const TONE_MAP_OPTIONS: ReadonlyArray<SelectOptionInput> = [
-  { value: 'none', label: 'None — passthrough, no tone mapping' },
-  { value: 'zscale', label: 'Zscale — lightweight filmic tone mapping' },
-  { value: 'libplacebo', label: 'Libplacebo — high-quality HDR → SDR mapping' },
-];
+// S-admin-046 (ui-admin-026 pilot sweep): the labels ride the catalog, so the
+// list is a computed over t() — the values stay wire constants.
+const TONE_MAP_OPTIONS = computed<ReadonlyArray<SelectOptionInput>>(() => [
+  { value: 'none', label: t('admin.transcoding.toneNone') },
+  { value: 'zscale', label: t('admin.transcoding.toneZscale') },
+  { value: 'libplacebo', label: t('admin.transcoding.toneLibplacebo') },
+]);
 
 // ── Gate (phlix-ui-admin-001 / W18) ────────────────────────────────────────────
 // The server registers only GET at the accelerators path (see the routeGate pin in
@@ -79,8 +81,9 @@ const toneMapMode = ref<ToneMappingSettings['tone_mapping_mode']>('none');
 const loading = ref(true);
 const submitting = ref(false);
 /** One voice per event (pages-029): the card title doubles as the generic
- * wire line; the description hides itself when that line would echo the title. */
-const TRANSCODING_SETTINGS_LOAD_ERROR = "Couldn’t load transcoding settings";
+ * wire line; the description hides itself when that line would echo the title.
+ * S-admin-046: the voice itself resolves through the catalog. */
+const loadErrorTitle = computed(() => t('admin.transcoding.loadErrorTitle'));
 const error = ref<string | null>(null);
 
 // ── Dirty tracking ──────────────────────────────────────────────────────────────
@@ -127,7 +130,7 @@ async function loadData(): Promise<void> {
       toneData.tone_mapping_mode,
     );
   } catch (e) {
-    error.value = wireErrorLine(e, TRANSCODING_SETTINGS_LOAD_ERROR, config?.locale);
+    error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
     toasts.error(error.value);
   } finally {
     loading.value = false;
@@ -148,13 +151,13 @@ async function handleSubmit(): Promise<void> {
         tone_mapping_mode: toneMapMode.value,
       });
     }
-    toasts.success('Transcoding settings saved.');
+    toasts.success(t('admin.transcoding.saved'));
     // Refresh originals to clear dirty state
     syncOriginals(preferredAccelerator.value, preferHdrOutput.value, toneMapMode.value);
   } catch (e) {
     // Survivor class: registered codes localize, code-less ApiError text is
     // dropped for the generic; non-ApiError throws keep the prior generic arm.
-    toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, 'Couldn’t save transcoding settings.'));
+    toasts.error(errorCodeMessage(wireErrorCode(e), config?.locale, t('admin.transcoding.saveError')));
   } finally {
     submitting.value = false;
   }
@@ -172,8 +175,7 @@ onMounted(loadData);
     </header>
 
     <PageHint :links="adminPageHelp.transcoding.links" :details="adminPageHelp.transcoding.details">
-      Configure hardware-accelerated encoding and HDR tone-mapping for transcoding.
-      The server detects available accelerators from FFmpeg on startup.
+      {{ t('admin.transcoding.help') }}
     </PageHint>
 
     <div v-if="loading" class="transcoding-settings__skel">
@@ -183,8 +185,8 @@ onMounted(loadData);
     <EmptyState
       v-else-if="error"
       icon="alert"
-      :title="TRANSCODING_SETTINGS_LOAD_ERROR"
-      :description="error && error !== TRANSCODING_SETTINGS_LOAD_ERROR ? error : undefined"
+      :title="loadErrorTitle"
+      :description="error && error !== loadErrorTitle ? error : undefined"
       role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadData">
@@ -196,7 +198,7 @@ onMounted(loadData);
     <template v-else>
       <!-- FFmpeg version badge -->
       <div class="transcoding-settings__meta">
-        <Badge tone="neutral">FFmpeg {{ ffmpegVersion || 'unknown' }}</Badge>
+        <Badge tone="neutral">{{ t('admin.transcoding.ffmpegVersion', { version: ffmpegVersion || t('admin.transcoding.unknownVersion') }) }}</Badge>
       </div>
 
       <form class="transcoding-settings__form" @submit.prevent="handleSubmit">
@@ -206,17 +208,14 @@ onMounted(loadData);
             {{ t('admin.transcoding.preferredAccelerator') }}
           </legend>
           <p class="transcoding-settings__help">
-            Choose which accelerator to prefer when hardware encoding is available.
-            Software (CPU) encoding is always available as a fallback.
+            {{ t('admin.transcoding.accelHelp') }}
           </p>
           <p v-if="!ACCELERATOR_PERSISTENCE_LIVE" class="transcoding-settings__help">
-            Detected accelerators are shown for reference only: server-side persistence for
-            the preferred accelerator is not exposed yet (W18), so this selection is
-            read-only.
+            {{ t('admin.transcoding.readonlyHelp') }}
           </p>
 
           <div v-if="accelerators.length === 0" class="transcoding-settings__empty-accel">
-            No accelerators detected.
+            {{ t('admin.transcoding.noAccelerators') }}
           </div>
 
           <div v-else class="transcoding-settings__accelerators">
@@ -237,8 +236,8 @@ onMounted(loadData);
               />
               <span class="transcoding-settings__accel-name">
                 {{ accel.name }}
-                <Badge v-if="!accel.isHardware" tone="neutral">Software</Badge>
-                <Badge v-else tone="accent">Hardware</Badge>
+                <Badge v-if="!accel.isHardware" tone="neutral">{{ t('admin.transcoding.software') }}</Badge>
+                <Badge v-else tone="accent">{{ t('admin.transcoding.hardware') }}</Badge>
               </span>
               <span class="transcoding-settings__accel-encoders">
                 {{ accel.encoders.join(', ') }}
@@ -253,7 +252,7 @@ onMounted(loadData);
             {{ t('admin.transcoding.hdrOutput') }}
           </legend>
           <p class="transcoding-settings__help">
-            Control HDR-to-SDR tone mapping for displays that cannot handle native HDR.
+            {{ t('admin.transcoding.hdrHelp') }}
           </p>
 
           <div class="transcoding-settings__row">
@@ -262,7 +261,6 @@ onMounted(loadData);
               :label="t('admin.transcoding.hdrOutput')"
               @update:model-value="(v) => { preferHdrOutput = v; }"
             />
-            <span class="transcoding-settings__toggle-label">Prefer HDR output</span>
           </div>
 
           <div class="transcoding-settings__field">
@@ -287,7 +285,7 @@ onMounted(loadData);
             :disabled="!hasAnyChanges"
             :loading="submitting"
           >
-            Save transcoding settings
+            {{ t('admin.transcoding.saveButton') }}
           </Button>
         </div>
       </form>
@@ -395,10 +393,6 @@ onMounted(loadData);
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-.transcoding-settings__toggle-label {
-  font-size: var(--text-sm);
-  color: var(--text);
 }
 .transcoding-settings__field {
   display: flex;
