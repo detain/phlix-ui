@@ -629,59 +629,70 @@ var _m = ["aria-label", "aria-expanded"], eh = {
 }, pg = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	__name: "WhoIsWatching",
 	setup(t) {
-		let n = gn(), r = V(), { t: a } = G(), o = h("phlixConfig", null), u = i(() => {
+		let n = gn(), r = X(), a = V(), { t: o } = G(), u = h("phlixConfig", null), f = i(() => {
 			let e = n.error ?? "", t = n.errorCode;
 			if (t === null) return e;
-			if (sr(t)) return mr(t, o?.locale, e);
-			let r = a(t);
+			if (sr(t)) return mr(t, u?.locale, e);
+			let r = o(t);
 			return r === t ? e : r;
-		}), { imgSrc: f } = rr(), p = T(null), m = T(!0);
-		W(p, m), N(() => n.loaded, (e) => {
+		}), { imgSrc: p } = rr(), m = i(() => n.loading && !n.loaded), v = i(() => n.loaded === !1 && n.error !== null), y = T(null), x = T(!0);
+		function C() {
+			r.logout();
+		}
+		W(y, x, { onEscape: () => v.value ? (C(), !0) : !1 }), N(() => n.loaded, (e) => {
 			e && g(() => {
-				let e = p.value?.querySelectorAll(".whos__tile:not([disabled])");
-				e?.length && (p.value?.querySelector(".whos__tile--active:not([disabled])") ?? e[0]).focus();
+				let e = y.value?.querySelectorAll(".whos__tile:not([disabled])");
+				e?.length && (y.value?.querySelector(".whos__tile--active:not([disabled])") ?? e[0]).focus();
 			});
 		}, { immediate: !0 }), b(() => {
 			n.load();
 		});
-		let v = i(() => n.loading && !n.loaded), y = i(() => n.loaded === !1 && n.error !== null);
-		function x(e) {
+		function w(e) {
 			let t = e.trim().split(/\s+/).filter(Boolean);
 			return t.length === 0 ? "?" : t.length === 1 ? t[0].slice(0, 2).toUpperCase() : (t[0][0] + t[t.length - 1][0]).toUpperCase();
 		}
-		async function C(e) {
-			n.switchingId === null && (e === n.activeProfileId ? await n.switchTo(e) : w.value = e);
+		async function D(e) {
+			n.switchingId === null && (e === n.activeProfileId ? await n.switchTo(e) : O.value = e);
 		}
-		let w = T(null), D = i(() => n.profiles.find((e) => e.id === w.value)?.name ?? "");
-		async function O() {
-			let e = w.value;
-			w.value = null, e !== null && await n.switchTo(e);
+		let O = T(null), A = i(() => n.profiles.find((e) => e.id === O.value)?.name ?? "");
+		async function M() {
+			let e = O.value;
+			O.value = null, e !== null && await n.switchTo(e);
 		}
-		function A() {
-			let e = w.value;
-			w.value = null, e !== null && r.push({
+		function P() {
+			let e = O.value;
+			O.value = null, e !== null && a.push({
 				name: "parental",
 				query: { profile: e }
 			});
 		}
 		return (t, r) => (S(), c("div", {
 			ref_key: "rootEl",
-			ref: p,
+			ref: y,
 			class: "whos",
 			role: "dialog",
 			"aria-modal": "true",
 			tabindex: "-1",
-			"aria-label": j(a)("profiles.whoIsWatching")
+			"aria-label": j(o)("profiles.whoIsWatching")
 		}, [l("div", _h, [
-			l("h1", eg, k(j(a)("profiles.whoIsWatching")), 1),
-			v.value ? (S(), c("div", tg, [r[2] ||= l("span", {
+			l("h1", eg, k(j(o)("profiles.whoIsWatching")), 1),
+			m.value ? (S(), c("div", tg, [r[3] ||= l("span", {
 				class: "whos__spinner",
 				"aria-hidden": "true"
-			}, null, -1), l("p", ng, k(j(a)("profiles.loading")), 1)])) : y.value ? (S(), c("div", rg, [l("p", ig, k(u.value), 1), l("button", {
-				type: "button",
-				class: "whos__retry",
-				onClick: r[0] ||= (e) => j(n).retry()
-			}, k(j(a)("common.retry")), 1)])) : (S(), c("ul", ag, [(S(!0), c(e, null, E(j(n).profiles, (e) => (S(), c("li", {
+			}, null, -1), l("p", ng, k(j(o)("profiles.loading")), 1)])) : v.value ? (S(), c("div", rg, [
+				l("p", ig, k(f.value), 1),
+				l("button", {
+					type: "button",
+					class: "whos__retry",
+					onClick: r[0] ||= (e) => j(n).retry()
+				}, k(j(o)("common.retry")), 1),
+				l("button", {
+					type: "button",
+					class: "whos__signout",
+					"data-testid": "whos-signout",
+					onClick: r[1] ||= (e) => C()
+				}, k(j(o)("shell.signOut")), 1)
+			])) : (S(), c("ul", ag, [(S(!0), c(e, null, E(j(n).profiles, (e) => (S(), c("li", {
 				key: e.id,
 				class: "whos__cell"
 			}, [l("button", {
@@ -692,27 +703,27 @@ var _m = ["aria-label", "aria-expanded"], eh = {
 				}]),
 				disabled: e.id === j(n).switchingId,
 				"data-testid": `whos-tile-${e.id}`,
-				onClick: (t) => C(e.id)
+				onClick: (t) => D(e.id)
 			}, [
 				l("span", sg, [e.avatar_url ? (S(), c("img", {
 					key: 0,
-					src: j(f)(e.avatar_url),
+					src: j(p)(e.avatar_url),
 					alt: "",
 					class: "whos__avatar-img"
-				}, null, 8, cg)) : (S(), c("span", lg, k(x(e.name)), 1))]),
+				}, null, 8, cg)) : (S(), c("span", lg, k(w(e.name)), 1))]),
 				l("span", ug, k(e.name), 1),
-				e.is_active ? (S(), c("span", dg, k(j(a)("profiles.active")), 1)) : s("", !0)
+				e.is_active ? (S(), c("span", dg, k(j(o)("profiles.active")), 1)) : s("", !0)
 			], 10, og)]))), 128))])),
-			j(n).error && j(n).loaded ? (S(), c("p", fg, k(u.value), 1)) : s("", !0),
+			j(n).error && j(n).loaded ? (S(), c("p", fg, k(f.value), 1)) : s("", !0),
 			d(hh, {
-				"model-value": w.value !== null,
-				"profile-id": w.value ?? "",
-				"profile-name": D.value,
-				"onUpdate:modelValue": r[1] ||= (e) => {
-					e || (w.value = null);
+				"model-value": O.value !== null,
+				"profile-id": O.value ?? "",
+				"profile-name": A.value,
+				"onUpdate:modelValue": r[2] ||= (e) => {
+					e || (O.value = null);
 				},
-				onVerified: O,
-				onNoPin: A
+				onVerified: M,
+				onNoPin: P
 			}, null, 8, [
 				"model-value",
 				"profile-id",
@@ -720,7 +731,7 @@ var _m = ["aria-label", "aria-expanded"], eh = {
 			])
 		])], 8, gh));
 	}
-}), [["__scopeId", "data-v-76631c60"]]), mg = ["aria-label"], hg = ["src", "poster"], gg = { class: "mini__body" }, _g = { class: "mini__title" }, e_ = { class: "mini__controls" }, t_ = ["aria-label"], n_ = ["aria-label", "aria-pressed"], r_ = ["aria-label"], i_ = ["aria-label"], a_ = {
+}), [["__scopeId", "data-v-9d3b6003"]]), mg = ["aria-label"], hg = ["src", "poster"], gg = { class: "mini__body" }, _g = { class: "mini__title" }, e_ = { class: "mini__controls" }, t_ = ["aria-label"], n_ = ["aria-label", "aria-pressed"], r_ = ["aria-label"], i_ = ["aria-label"], a_ = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, o_ = /*#__PURE__*/ J(/* @__PURE__ */ p({

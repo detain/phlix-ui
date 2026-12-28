@@ -22,6 +22,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import type { Router } from 'vue-router';
 import WhoIsWatching from './WhoIsWatching.vue';
 import { useProfileStore } from '../stores/useProfileStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { isRoute } from '../test/route-match';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
@@ -584,5 +585,83 @@ describe('phlix-ui-shell-002 — WhoIsWatching renders failure copy by code', ()
     const w = mountScreen();
     await flushPromises();
     expect(w.find('[data-testid="whos-error"] .whos__state-text').text()).toBe(DEFAULT_MESSAGES.profiles.loadError);
+  });
+});
+
+/**
+ * ui-shell-055 (S-shell-044) — the error pane's remote escape hatch. The
+ * no-onEscape law exists so a live picker cannot be Esc'd out of a choice it
+ * demands; it never meant the FAILURE arm to be a dead-end. A remote-only
+ * user (phlix-tizen-client's back button dispatches Escape at the trap
+ * surface) whose list read failed has no tile to pick — so while `showError`
+ * holds, Escape signs out, and a focusable Sign out button stands beside
+ * Retry for layouts with no Escape key at all. Sign-out is delegated to
+ * `useAuthStore.logout` (CU-118: the store is the sole navigation owner, the
+ * same law UserMenu's sign-out arm pins).
+ */
+describe('phlix-ui-shell-055 — the error pane is escapable', () => {
+  it('the error arm renders a focusable Sign out action beside Retry', async () => {
+    stub([{ match: LIST, handle: () => jsonResponse({ message: 'profiles offline' }, false, 500) }]);
+    const w = mountScreen();
+    await flushPromises();
+    const err = w.find('[data-testid="whos-error"]');
+    expect(err.exists()).toBe(true);
+    const signout = err.find('[data-testid="whos-signout"]');
+    expect(signout.exists()).toBe(true);
+    // A REAL button (not a text affordance): the D-pad/Tab walk lands on it.
+    expect(signout.element.tagName).toBe('BUTTON');
+    expect((signout.element as HTMLButtonElement).disabled).toBe(false);
+    expect(signout.text()).toBe(DEFAULT_MESSAGES.shell.signOut);
+  });
+
+  it('clicking Sign out delegates to the auth store logout (one navigation owner)', async () => {
+    stub([{ match: LIST, handle: () => jsonResponse({ message: 'profiles offline' }, false, 500) }]);
+    const w = mountScreen();
+    await flushPromises();
+    const auth = useAuthStore();
+    const logout = vi.spyOn(auth, 'logout').mockResolvedValue(undefined);
+    await w.find('[data-testid="whos-signout"]').trigger('click');
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape while the error arm is shown signs out — the remote exit', async () => {
+    stub([{ match: LIST, handle: () => jsonResponse({ message: 'profiles offline' }, false, 500) }]);
+    const w = mountScreen();
+    await flushPromises();
+    expect(w.find('[data-testid="whos-error"]').exists()).toBe(true);
+    const auth = useAuthStore();
+    const logout = vi.spyOn(auth, 'logout').mockResolvedValue(undefined);
+    // Same dispatch shape tizen's back-button uses at the live trap surface
+    // (capture-phase document listener in useFocusTrap).
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('Escape over the LOADED picker still does nothing (the M5 no-escape law stands)', async () => {
+    stub([
+      {
+        match: LIST,
+        handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }),
+      },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    expect(w.findAll('.whos__tile')).toHaveLength(2);
+    const auth = useAuthStore();
+    const logout = vi.spyOn(auth, 'logout').mockResolvedValue(undefined);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('the loaded picker renders no Sign out action (escape hatch is error-arm only)', async () => {
+    stub([
+      {
+        match: LIST,
+        handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true), row('p2', 'Kids', false)] }),
+      },
+    ]);
+    const w = mountScreen();
+    await flushPromises();
+    expect(w.find('[data-testid="whos-signout"]').exists()).toBe(false);
   });
 });

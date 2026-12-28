@@ -38,6 +38,7 @@
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useProfileStore } from '../stores/useProfileStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useMessages } from '../composables/useMessages';
 import { errorCodeMessage, isRegisteredErrorCode } from '../i18n/errors';
 import type { MessageKey } from '../i18n/messages';
@@ -47,6 +48,9 @@ import type { PhlixAppConfig } from './types';
 import PinPrompt from '../components/profile/PinPrompt.vue';
 
 const profiles = useProfileStore();
+// ui-shell-055: the error arm's escape hatch is sign-out, and the auth store
+// is its sole navigation owner (CU-118) — same delegation UserMenu uses.
+const auth = useAuthStore();
 const router = useRouter();
 const { t } = useMessages();
 // phlix-ui-shell-002: locale for CODE-resolved copy (the wire-code arm reads
@@ -71,18 +75,43 @@ const profileErrorText = computed(() => {
 // resolved against the media base (the hub renders it through the relay proxy).
 const { imgSrc } = useImageSrc();
 
+const isBusy = computed(() => profiles.loading && !profiles.loaded);
+const showError = computed(() => profiles.loaded === false && profiles.error !== null);
+
 // M5: this is `role="dialog" aria-modal="true"`, so it MUST behave like one —
 // without a trap the shell beneath stays Tab-reachable while the gate claims
 // modality. The trap lives exactly as long as the component (the gate unmounts
-// it on choice), locks scroll (full-bleed overlay), and deliberately has NO
-// onEscape: the picker is only closable by choosing a profile, so Esc must not
-// pretend otherwise.
+// it on choice), locks scroll (full-bleed overlay), and keeps Esc inert while
+// the picker is live: the picker is only closable by choosing a profile, so
+// Esc must not pretend otherwise. ui-shell-055 carves out the ERROR arm —
+// a remote-only user facing a failed list read has no tile to pick and no
+// mouse; see signOut/onEscape below.
 const rootEl = ref<HTMLElement | null>(null);
 const trapped = ref(true);
 // S-ui-once-04: when a PIN ceremony opens it mounts its own Modal trap ABOVE
 // this one; the CU-106 top-layer gate in useFocusTrap keys this trap silent
-// while the ceremony is live, so no hand-off bookkeeping is needed here.
-useFocusTrap(rootEl, trapped);
+// while the ceremony is live, so no hand-off bookkeeping is needed here (and
+// the ceremony cannot be open while `showError` holds — no list, no tiles).
+/**
+ * ui-shell-055 (S-shell-044) escape hatch: sign out is the honest exit from
+ * the error arm. The store is the SOLE navigation owner (CU-118, the UserMenu
+ * law): logout flips the reactive half synchronously — `isLoggedIn` falls and
+ * PhlixApp unmounts this gate — then hard-navigates to the login path.
+ */
+function signOut(): void {
+  void auth.logout();
+}
+useFocusTrap(rootEl, trapped, {
+  onEscape: () => {
+    // Escape — and phlix-tizen-client's synthetic back-button key, which is
+    // dispatched at this trap surface (FOCUS_TRAP_ATTR wire truth) — acts ONLY
+    // while the error arm is shown. Returning false elsewhere leaves the key
+    // un-prevented for outer handlers: the loaded-picker law stands untouched.
+    if (!showError.value) return false;
+    signOut();
+    return true;
+  },
+});
 
 // The trap's open-focus lands on the first tile it can find; once the grid
 // renders, honour the picker's semantics instead — the ACTIVE profile's tile is
@@ -106,9 +135,6 @@ onMounted(() => {
   // on a session that skipped the shell's boot load still fills itself in.
   void profiles.load();
 });
-
-const isBusy = computed(() => profiles.loading && !profiles.loaded);
-const showError = computed(() => profiles.loaded === false && profiles.error !== null);
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -177,6 +203,17 @@ function onCeremonyNoPin(): void {
         <p class="whos__state-text">{{ profileErrorText }}</p>
         <button type="button" class="whos__retry" @click="profiles.retry()">
           {{ t('common.retry') }}
+        </button>
+        <!-- ui-shell-055: the focusable half of the escape hatch — a real
+             button the Tab/D-pad walk lands on, for remotes whose layout has
+             no Escape. Same action as the Escape arm above. -->
+        <button
+          type="button"
+          class="whos__signout"
+          data-testid="whos-signout"
+          @click="signOut()"
+        >
+          {{ t('shell.signOut') }}
         </button>
       </div>
 
@@ -367,6 +404,17 @@ function onCeremonyNoPin(): void {
   background: var(--accent-soft);
   color: var(--accent-text);
   font-weight: var(--fw-semibold, 600);
+  font-size: var(--text-sm);
+}
+/* ui-shell-055: secondary posture beside Retry — same pill geometry, quiet
+   chrome, so the escape hatch never competes with the retry-first affordance. */
+.whos__signout {
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: var(--fw-medium, 500);
   font-size: var(--text-sm);
 }
 .whos__inline-error {
