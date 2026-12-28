@@ -714,6 +714,75 @@ describe('Menu — teleported panel owns its layer under an outer trap (phlix-ui
     w.unmount();
   });
 
+  /**
+   * phlix-ui-design-043 (S-design-031): the design-009 pins above measure ONE
+   * Tab press. The auditor's finding is about the PERMANENT property — the
+   * nested panel is a cage that never opens — so the seat's acceptance names
+   * that aspect explicitly ("document the intent (trap-owner choice) or add
+   * an exit affordance beyond Escape"). This pin holds the documented choice:
+   * repeated Tab is swallowed forever (more presses than there are enabled
+   * rows, so a leak would show as the panel closing or focus leaving), the
+   * layer count never grows or shrinks, and Escape remains the ONLY exit —
+   * closing the panel alone while the outer trap survives.
+   */
+  it('repeated Tab NEVER escapes the nested panel; Escape is the only exit [design-043 cage leg]', async () => {
+    const { w, modalOpen } = await openNestedMenu();
+    const menu = getMenuEl();
+    expect(menu, 'nested menu should be open').not.toBeNull();
+    expect(layerFocusDepth(), 'Modal trap + panel zone = two layers').toBe(2);
+
+    const enabledLabels = items.filter((i) => !i.disabled).map((i) => i.label);
+    expect(enabledLabels).toEqual(['Watched', 'Unwatched', 'Remove']);
+
+    // Two full cycles plus one: 3 enabled rows × 2 + 1. A single leak (a Tab
+    // that closes the panel or hands focus to the outer trap) would surface
+    // as a null panel, an escaped focus, or a swallowed-default flip.
+    const presses = enabledLabels.length * 2 + 1;
+    for (let i = 0; i < presses; i++) {
+      const evt = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      });
+      (getMenuEl() as HTMLElement).dispatchEvent(evt);
+      await flushPromises();
+      await nextTick();
+      expect(evt.defaultPrevented, `Tab #${i + 1} must be swallowed`).toBe(true);
+      const open = getMenuEl();
+      expect(open, `panel must still be open after Tab #${i + 1}`).not.toBeNull();
+      expect(
+        open!.contains(document.activeElement as Node),
+        `focus must stay inside the panel after Tab #${i + 1}`,
+      ).toBe(true);
+      expect(
+        enabledLabels,
+        `Tab #${i + 1} must land on an ENABLED row, never a disabled one`,
+      ).toContain((document.activeElement as HTMLElement).textContent?.trim());
+      expect(layerFocusDepth(), `layer count must be stable across Tab #${i + 1}`).toBe(2);
+    }
+
+    // The cycle is a ring, not a walk off the end: presses ≡ 1 (mod 3) from
+    // the Watched start lands back on Unwatched — the same row a single press
+    // reaches, proving the ring never drifts out.
+    expect((document.activeElement as HTMLElement).textContent?.trim()).toBe('Unwatched');
+
+    // And the cage has exactly one door.
+    const esc = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    (getMenuEl() as HTMLElement).dispatchEvent(esc);
+    await flushPromises();
+    await nextTick();
+    expect(esc.defaultPrevented).toBe(true);
+    expect(getMenuEl(), 'Escape must be the exit the cage does not deny').toBeNull();
+    expect(modalOpen.value, 'outer Modal must survive the escape').toBe(true);
+    expect(document.body.querySelector('.phlix-modal__panel')).not.toBeNull();
+    expect(layerFocusDepth(), 'the released zone must leave the outer trap standing').toBe(1);
+    w.unmount();
+  });
+
   it('standalone: the zone occupies one layer; Tab still LEAVES via the page path [RED-AT-ANCHOR depth leg]', async () => {
     const w = mount(Menu, {
       props: { items, open: false },

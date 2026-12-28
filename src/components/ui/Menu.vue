@@ -15,6 +15,25 @@
  * items: MenuItem[] — label, disabled?, danger?, onClick?
  *
  * Keyboard: Arrow Up/Down/Home/End/Enter/Space/Escape/Tab.
+ *
+ * Tab carries TWO contracts and `layerFocusDepth()` picks between them — the
+ * trap-owner choice phlix-ui-design-043 asked to have named (S-design-031):
+ *   • depth === 1 (page context) — Tab LEAVES. The design-017 law: no
+ *     preventDefault, no refocus; the panel closes and focus continues in
+ *     document order.
+ *   • depth > 1 (the panel sits under an outer trap, e.g. a Menu inside a
+ *     Modal) — Tab is a PERMANENT cage. Every press is swallowed and cycles
+ *     the enabled rows; the panel never closes on Tab and focus never leaves
+ *     it. Deliberate, not an oversight: the panel is teleported out of the
+ *     host trap's subtree, so the outer trap cannot see a bare Tab, and the
+ *     page-level leave arm would close the panel and strand focus in a
+ *     detached node (the design-009 measurement: focus yanked to
+ *     `.phlix-modal__close`). Escape is therefore the ONLY exit from a nested
+ *     panel — it closes the panel alone and refocuses the trigger, leaving
+ *     the outer trap intact. Pinned in Menu.test.ts: a repeated-Tab leg
+ *     asserting the cage never opens (depth stays 2 across full cycles) and
+ *     that Escape, and only Escape, gets out.
+ *
  * Roving tabindex (only active item has tabindex=0).
  * Click outside / Escape / select all close.
  * Teleported to <body> so overflow:hidden ancestors don't clip it.

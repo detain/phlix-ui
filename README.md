@@ -724,6 +724,18 @@ one exception, flagged where it appears: the Player surface ships on the seconda
 `AppBackdrop` (the atmosphere layer). `Card` and `Input` also live in that directory but are
 internal composition of the built-in pages — deliberately **not** root exports.
 
+**`Menu` keyboard contract — the Tab trap-owner choice (phlix-ui-design-043 / S-design-031).**
+Tab means two different things depending on where the panel sits, and the split is
+deliberate: at `layerFocusDepth() === 1` (page context) Tab **leaves** — the panel closes
+without refocusing the trigger and focus proceeds in document order (design-017 law). Under
+an outer trap (`depth > 1`, e.g. a Menu inside a Modal) Tab is a **permanent cage**: every
+press is swallowed and cycles the enabled rows; the panel never closes on Tab and focus
+never leaves it. The cage is the design-009 cure — the panel is teleported outside the host
+trap's subtree, so a bare Tab would strand focus in a detached node — and **Escape is the
+only exit** from a nested panel: it closes the panel alone and refocuses its trigger,
+leaving the outer trap intact. Both arms are pinned in `src/components/ui/Menu.test.ts`
+(single-press legs plus the repeated-Tab cage leg).
+
 ### Components (`src/components/`, `src/app/`)
 
 `ThumbRating` (like/dislike — the widget the built-in pages use) · `RatingBadge` (0–10 star display)
