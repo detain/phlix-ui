@@ -201,7 +201,7 @@ almost always pass two: `app` and `apiBase`:
 | `onConnectionChange?` | `(url: string \| null) => void` | Called whenever the Connect screen persists (or clears, with `null`) the chosen API base — native shells mirror it into their own durable store. |
 | `connectScan?` | `() => Promise<ConnectCandidate[]>` | Host-injected LAN server scan consumed by the Connect screen's "Scan" affordance. OMITTED ⇒ the affordance is hidden (a web-hosted app has nothing to scan). The row type `ConnectCandidate` is exported from the package root — `import type { ConnectCandidate } from '@phlix/ui'`. |
 | `playerHlsConfig?` | `Partial<HlsConfig>` | Per-app hls.js overrides for the transcode player (e.g. a TV tuning `maxBufferLength` down to cap RAM). Merged OVER the built-in defaults; the auth `xhrSetup` is always preserved. |
-| `tokenStore?` | `TokenStore` | Token custody seam: the store all session tokens flow through — `Authorization` headers, 401 refresh rotation, sign-in/out, the SyncPlay WS token, HLS segment auth. Register a host-owned store (e.g. the Windows client's DPAPI `SafeStorageTokenStore`) to keep credentials out of `localStorage`; omitted keeps the localStorage default (`LocalStorageTokenStore`, bearer custody). Cookie-boot hosts register `CookieTokenStore` (HttpOnly-cookie custody: reads return null, writes are no-ops by design; exported from the package root alongside `LocalStorageTokenStore`) through the same seam. `resolveTokenStoreMode(store)` is the single parse point (`'cookie'` only when `store.mode === 'cookie'`, otherwise `'bearer'`). A cookie-custody boot consults a three-valued session probe (`CookieSessionVerdict`: one `GET /api/v1/auth/me` answers `session` / `none` / `unreachable`) — the boot-time `auth.init()` hydrates through it. `resetCookieSessionProbe()` clears that probe memo on both session transitions: mint/adopt (the auth store's `setTokens` seam, which login, signup and profile-switch all flow through) and logout (`ApiClient.logout`), so a boot after either asks the server again instead of trusting evidence that died with the old cookie. Registered once at boot via `setDefaultTokenStore`; resolved per request, so the boot-time `auth.init()` and the import-constructed `api` singleton both flow through it. |
+| `tokenStore?` | `TokenStore` | Token custody seam: the store all session tokens flow through — `Authorization` headers, 401 refresh rotation, sign-in/out, the SyncPlay WS token, HLS segment auth. Register a host-owned store (e.g. the Windows client's DPAPI `SafeStorageTokenStore`) to keep credentials out of `localStorage`; omitting it keeps the localStorage default (`LocalStorageTokenStore`, bearer custody) — cookie-boot custody, mode resolution and the session-probe mechanics are in [Token custody](#token-custody) below. |
 | `spatialNav?` | `SpatialNavOptions` | Optional spatial-navigation host (S-ui-pages-24): PRESENCE opts the app in — `createPhlixApp` enables `v-focusable` stamping (page-marked regions enter the focus registry; absent ⇒ the directive is fully inert and the DOM is byte-identical to plain web) and the shell mounts the `useSpatialNav` D-pad engine with these options (`enabled` re-read per key event, default TRUE for a present host; `keymap`, `onEdge`). Native TV/console shells pass `spatialNav: {}` and drive the registry instead of scraping the DOM; a web host omits the field. Config-time like `messages` — no runtime switching machinery. |
 
 **MenuItem gating fields.** Beyond `label` / `icon` / `to` / `href` / `target` / `children` /
@@ -243,6 +243,28 @@ createPhlixApp({
   menu: adminMenu('/app'),
 }).mount('#app');
 ```
+
+### Token custody
+
+The `tokenStore` seam, end to end:
+
+1. **A host-owned store** — register one (e.g. the Windows client's DPAPI
+   `SafeStorageTokenStore`) to keep credentials out of `localStorage`. It is set once at boot via
+   `setDefaultTokenStore` and resolved per request, so the boot-time `auth.init()` and the
+   import-constructed `api` singleton both flow through it. Omitting the field keeps the
+   `LocalStorageTokenStore` default (bearer custody).
+2. **Cookie-boot hosts** — register `CookieTokenStore` (HttpOnly-cookie custody: reads return
+   null, writes are no-ops by design; exported from the package root alongside
+   `LocalStorageTokenStore`) through the same seam.
+3. **Mode resolution** — `resolveTokenStoreMode(store)` is the single parse point: `'cookie'`
+   only when `store.mode === 'cookie'`, otherwise `'bearer'`.
+4. **The three-valued session probe** — a cookie-custody boot consults `CookieSessionVerdict`:
+   one `GET /api/v1/auth/me` answers `session` / `none` / `unreachable`, and the boot-time
+   `auth.init()` hydrates through it.
+5. **Probe reset** — `resetCookieSessionProbe()` clears that probe memo on both session
+   transitions: mint/adopt (the auth store's `setTokens` seam, which login, signup and
+   profile-switch all flow through) and logout (`ApiClient.logout`), so a boot after either asks
+   the server again instead of trusting evidence that died with the old cookie.
 
 ### Config resolution
 
