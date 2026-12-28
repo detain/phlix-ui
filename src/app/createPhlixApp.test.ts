@@ -785,10 +785,11 @@ describe('authGuard', () => {
 /**
  * UI-3.2 [U-B1] — drive the REAL `router.beforeEach` guard that `createPhlixApp`
  * installs (NOT the pure `authGuard` helper). These assert the optimistic boot
- * behavior end-to-end: a present token renders a non-admin route WITHOUT
- * awaiting `/auth/me`, admin routes keep the strict await, and an invalid token
- * is corrected (redirect to login) on the next navigation once background
- * validation clears it.
+ * behavior end-to-end: a present token renders a protected route WITHOUT awaiting
+ * `/auth/me`, an invalid token is corrected (redirect to login) on the next
+ * navigation once background validation clears it, and — since ui-shell-060 —
+ * admin routes mount on the same optimistic footing and are redirected
+ * POST-validation instead of blocking first paint on the round trip.
  *
  * The auth store's `ApiClient` binds `globalThis.fetch` at construction, so the
  * `/auth/me` fetch is stubbed BEFORE `createPhlixApp` (which creates the store).
@@ -890,40 +891,118 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
     await flushPromises();
   });
 
-  it('AWAITS /auth/me for an admin route, then bounces a confirmed NON-admin to home (strict path)', async () => {
+  it('mounts an admin route on token PRESENCE while /auth/me is pending, then bounces a confirmed NON-admin to home post-validation (ui-shell-060)', async () => {
+    // ui-shell-060: the admin arm used to `await auth.init()` BEFORE resolving,
+    // so an admin first paint paid the whole `/auth/me` round trip while the
+    // non-admin arm mounted optimistically. Now both mount optimistically and
+    // the admin bounce happens AFTER the route has rendered.
     const me = deferred<Response>();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => {
-        const url = String(input);
-        if (isRoute(url, AUTH_ME_PATH)) return me.promise;
-        return Promise.resolve(jsonResponse(200, {}));
-      }),
+    let meSettled = false;
+    me.promise.then(
+      () => {
+        meSettled = true;
+      },
+      () => {
+        meSettled = true;
+      },
     );
+    const fetchSpy = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (isRoute(url, AUTH_ME_PATH)) return me.promise;
+      return Promise.resolve(jsonResponse(200, {}));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
     localStorage.setItem('access_token', 'present-token');
 
     const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [adminRoute] });
     const router = routerOf(app);
 
-    let navResolved = false;
-    const nav = router.push('/app/admin/users').then(() => {
-      navResolved = true;
-    });
-    // Let the guard run up to its `await auth.init()` for the admin route.
-    await flushPromises();
-    // The admin route is BLOCKED on /auth/me — unlike the optimistic non-admin
-    // path, it must not resolve until isAdmin is confirmed.
-    expect(navResolved).toBe(false);
-    expect(router.currentRoute.value.name).not.toBe('admin-users');
+    // THE ACCEPTANCE PIN: this push settles at all while `/auth/me` is still
+    // pending. Under the old strict admin arm it would hang forever here, so
+    // resolution + `meSettled === false` together ARE the proof that first paint
+    // does not serialize behind the network.
+    await router.push('/app/admin/users');
+    expect(router.currentRoute.value.name).toBe('admin-users');
+    expect(meSettled).toBe(false);
+    // Background validation WAS kicked off from the guard (fire-and-forget) …
+    expect(fetchSpy.mock.calls.some(([u]) => isRoute(u, AUTH_ME_PATH))).toBe(true);
 
-    // /auth/me resolves the user as a NON-admin → the guard bounces to home.
+    // … and its NON-admin answer now redirects post-validation. The viewer saw
+    // the admin shell for the duration of one RTT; the server authorized every
+    // endpoint regardless, so nothing privileged was exposed by the paint.
     me.resolve(jsonResponse(200, { user: { id: 'u1', is_admin: false } }));
-    await nav;
-    expect(navResolved).toBe(true);
+    await waitUntil(() => router.currentRoute.value.name === 'browse');
     expect(router.currentRoute.value.name).toBe('browse');
   });
 
-  it('lets a confirmed admin through to an admin route once /auth/me resolves is_admin=true', async () => {
+  it('keeps a confirmed admin on the admin route once /auth/me resolves is_admin=true (optimistic mount, no bounce)', async () => {
+    const me = deferred<Response>();
+    const fetchSpy = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (isRoute(url, AUTH_ME_PATH)) return me.promise;
+      return Promise.resolve(jsonResponse(200, {}));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    localStorage.setItem('access_token', 'present-token');
+
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [adminRoute] });
+    const router = routerOf(app);
+
+    // First paint again precedes the answer — same optimistic arm as the bounce
+    // test above; the difference is only what the server says next.
+    await router.push('/app/admin/users');
+    expect(router.currentRoute.value.name).toBe('admin-users');
+
+    me.resolve(jsonResponse(200, { user: { id: 'u1', is_admin: true } }));
+    // Pump until the background validation has actually COMPLETED, so the
+    // "no redirect" assertion below proves the guard declined to bounce rather
+    // than merely having been slow to bounce.
+    await waitUntil(() => authStoreOf(app).user?.is_admin === true);
+    for (let i = 0; i < 10; i++) await flushPromises();
+
+    expect(router.currentRoute.value.name).toBe('admin-users');
+  });
+
+  it('bounces an ALREADY-VALIDATED non-admin synchronously — the strict path is kept when init() is settled (ui-shell-060 carve-out)', async () => {
+    // The optimistic mount exists to buy back the RTT, and it can only buy what
+    // is still owed. Once the session is validated (`user` loaded), the admin
+    // decision is LOCAL: awaiting the settled memo is instant, so the guard
+    // keeps its pre-render bounce instead of painting admin chrome at a viewer
+    // it already knows it must send home — the flash the optimistic path trades
+    // for speed would here be pure cost.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (isRoute(url, AUTH_ME_PATH)) {
+          return Promise.resolve(jsonResponse(200, { user: { id: 'u1', username: 'member', is_admin: false } }));
+        }
+        return Promise.resolve(jsonResponse(200, {}));
+      }),
+    );
+    localStorage.setItem('access_token', 'present-token');
+
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [adminRoute] });
+    const router = routerOf(app);
+
+    // Warm the session through a non-admin route (optimistic arm kicks init()).
+    await router.push('/app/settings');
+    await waitUntil(() => authStoreOf(app).user !== null);
+    expect(authStoreOf(app).isAdmin).toBe(false);
+
+    // Admin navigation: the answer is local, so the bounce happens DURING the
+    // guard — the admin route is never the current route, not even for a tick.
+    await router.push('/app/admin/users');
+    expect(router.currentRoute.value.name).toBe('browse');
+  });
+
+  it('keeps the strict await for a cookie-custody admin boot — no optimistic paint without a locally observable token (ui-shell-060 carve-out)', async () => {
+    // Cookie custody's normal boot is an EMPTY bearer store, so `isLoggedIn`
+    // (mere token presence) cannot decide anything locally and there is nothing
+    // to mount optimistically ON. ui-shell-060 deliberately leaves this arm
+    // strict: it is not a serialized first paint, it is the only paint that can
+    // be correct. S-ui-once-35's hydration path stays untouched.
+    resetCookieSessionProbe();
     const me = deferred<Response>();
     vi.stubGlobal(
       'fetch',
@@ -933,22 +1012,35 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
         return Promise.resolve(jsonResponse(200, {}));
       }),
     );
-    localStorage.setItem('access_token', 'present-token');
 
-    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app', extraRoutes: [adminRoute] });
-    const router = routerOf(app);
+    try {
+      // Deliberately NO access_token in localStorage.
+      const app = createPhlixApp({
+        app: 'server',
+        apiBase: '',
+        routerBase: '/app',
+        extraRoutes: [adminRoute],
+        tokenStore: new CookieTokenStore(),
+      });
+      const router = routerOf(app);
 
-    let navResolved = false;
-    const nav = router.push('/app/admin/users').then(() => {
-      navResolved = true;
-    });
-    await flushPromises();
-    expect(navResolved).toBe(false); // still awaiting /auth/me
+      let navResolved = false;
+      const nav = router.push('/app/admin/users').then(() => {
+        navResolved = true;
+      });
+      await flushPromises();
+      // STILL strict here — the other half of the acceptance: the optimistic
+      // mount is scoped to the case that had a round trip to hide.
+      expect(navResolved).toBe(false);
+      expect(router.currentRoute.value.name).not.toBe('admin-users');
 
-    me.resolve(jsonResponse(200, { user: { id: 'u1', is_admin: true } }));
-    await nav;
-    expect(navResolved).toBe(true);
-    expect(router.currentRoute.value.name).toBe('admin-users');
+      me.resolve(jsonResponse(200, { user: { id: 'u-c', username: 'cookie', is_admin: true } }));
+      await nav;
+      expect(router.currentRoute.value.name).toBe('admin-users');
+    } finally {
+      setDefaultTokenStore(null);
+      resetCookieSessionProbe();
+    }
   });
 
   it('optimistically renders first, then redirects to login on the NEXT nav after a bad token clears', async () => {

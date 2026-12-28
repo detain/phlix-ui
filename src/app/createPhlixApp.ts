@@ -934,14 +934,57 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         }
         const auth = useAuthStore(pinia);
 
-        // Admin routes require strict validation: await auth.init() to confirm
-        // isAdmin before rendering. Non-admin routes resolve optimistically on
-        // token presence and validate /auth/me in the background — if the token
-        // is invalid, fetchUser clears it and the next navigation redirects.
+        // ui-shell-060 — admin routes mount optimistically, exactly like the
+        // non-admin arm below. When a bearer token is present but the session is
+        // NOT yet validated (`auth.user` still null), resolving the shell now
+        // stops first paint serializing behind the `/auth/me` round trip; the
+        // guard then validates in the background and redirects POST-validation if
+        // the session turns out to be invalid or non-admin. This is safe because
+        // the server authorizes every admin endpoint regardless (see the authGuard
+        // docblock) — the guard only governs WHEN the admin chrome paints, never
+        // what data it can read. Two cases keep the strict await: an
+        // already-validated session (the await is instant, so bouncing now rather
+        // than optimistically-mounting-then-bouncing flashes nothing), and a boot
+        // with NO bearer token (cookie custody or logged out: presence is not
+        // locally observable, so init()'s probe must settle before the admin
+        // surface can be trusted to render).
         let allowed: true | RouteLocationRaw;
         if (to.meta?.requiresAdmin === true) {
-            await auth.init();
-            allowed = authGuard(to, auth.isLoggedIn, auth.isAdmin, home);
+            if (auth.isLoggedIn === true && auth.user === null) {
+                // Optimistic admin mount: paint now on token presence, validate in
+                // the background, redirect post-validation. `allowed` is the
+                // synchronous yes so the route resolves without awaiting the
+                // network; the store's own memo keeps `init()` to one call.
+                allowed = authGuard(to, true, true, home);
+                void auth
+                    .init()
+                    .then(() => {
+                        // Only correct THIS navigation while the viewer is still on
+                        // it. `init()` was pending when we mounted, so by the time
+                        // it settles the optimistic navigation has confirmed — but
+                        // if they have since navigated elsewhere, a newer navigation
+                        // owns the route and a stale bounce must not yank them off.
+                        if (router.currentRoute.value.fullPath !== to.fullPath) {
+                            return;
+                        }
+                        const verdict = authGuard(to, auth.isLoggedIn, auth.isAdmin, home);
+                        if (verdict !== true) {
+                            void router.replace(verdict).catch(() => undefined);
+                        }
+                    })
+                    // A rejecting `init()` (a client bug — the store keeps tokens
+                    // and RESOLVES on a network blip, so this is not the offline
+                    // path) must not escape as an unhandled rejection, per the
+                    // phlix-ui-shell-014 law on the optimistic arm below; swallow
+                    // and let the next navigation re-validate.
+                    .catch(() => undefined);
+            } else {
+                // Already validated, or no bearer token to paint optimistically on:
+                // the await is either instant or genuinely required, so keep the
+                // strict pre-render decision.
+                await auth.init();
+                allowed = authGuard(to, auth.isLoggedIn, auth.isAdmin, home);
+            }
         } else if (auth.isLoggedIn === true) {
             // Non-admin route: token presence is sufficient to render immediately.
             // Start background validation (fire-and-forget); fetchUser() clears

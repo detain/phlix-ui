@@ -1768,7 +1768,11 @@ function ey(e) {
 		}(e, n.requireConnection === !0, p() !== "");
 		if (i !== null) return i;
 		let a = Y(l), o;
-		return e.meta?.requiresAdmin === !0 ? (await a.init(), o = av(e, a.isLoggedIn, a.isAdmin, d)) : a.isLoggedIn === !0 ? (a.init().catch(() => void 0), o = av(e, !0, !1, d)) : (await a.init(), o = av(e, a.isLoggedIn, a.isAdmin, d)), o === !0 ? _(e) : o;
+		return e.meta?.requiresAdmin === !0 ? a.isLoggedIn === !0 && a.user === null ? (o = av(e, !0, !0, d), a.init().then(() => {
+			if (u.currentRoute.value.fullPath !== e.fullPath) return;
+			let t = av(e, a.isLoggedIn, a.isAdmin, d);
+			t !== !0 && u.replace(t).catch(() => void 0);
+		}).catch(() => void 0)) : (await a.init(), o = av(e, a.isLoggedIn, a.isAdmin, d)) : a.isLoggedIn === !0 ? (a.init().catch(() => void 0), o = av(e, !0, !1, d)) : (await a.init(), o = av(e, a.isLoggedIn, a.isAdmin, d)), o === !0 ? _(e) : o;
 	}), u.afterEach((e) => {
 		al(hv(e, c));
 	});
