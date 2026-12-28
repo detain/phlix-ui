@@ -310,14 +310,49 @@ describe('FederationPage — add peer (createPeer)', () => {
     w.unmount();
   });
 
-  it('disables "Add peer" until name, url, and public key are all entered', async () => {
-    const { client } = makeClient({ peers: [] });
+  it('keeps "Add peer" enabled and names every missing field inline on submit (S-pages-031)', async () => {
+    const { client, post } = makeClient({ peers: [] });
     const w = mountPage(client);
     await flushPromises();
     const add = findBtnByText(w, 'Add peer')!;
-    expect((add.element as HTMLButtonElement).disabled).toBe(true);
-    await fillAddPeer(w);
+    // The button is NEVER disabled for incomplete fields: a screen-reader
+    // user can reach it and is told WHY the submit will not go through.
     expect((add.element as HTMLButtonElement).disabled).toBe(false);
+
+    await w.find('.federation__form').trigger('submit');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalled();
+
+    // Each empty field announces itself: aria-invalid + aria-describedby
+    // pointing at a visible, required-reason message.
+    for (const label of ['Peer name', 'Peer server URL', 'Peer public key']) {
+      const input = w.find(`input[aria-label="${label}"]`);
+      expect(input.attributes('aria-invalid')).toBe('true');
+      const msgId = input.attributes('aria-describedby');
+      expect(msgId).toBeTruthy();
+      const msg = document.getElementById(msgId!);
+      expect(msg).not.toBeNull();
+      expect(msg!.textContent).toContain('required');
+    }
+
+    // Typing into a field clears ITS error while the others stay named.
+    await w.find('input[aria-label="Peer server URL"]').setValue('https://new-peer.example.com');
+    await flushPromises();
+    const url = w.find('input[aria-label="Peer server URL"]');
+    expect(url.attributes('aria-invalid')).toBeUndefined();
+    expect(url.attributes('aria-describedby')).toBeUndefined();
+    expect(w.find('input[aria-label="Peer name"]').attributes('aria-invalid')).toBe('true');
+
+    // Completing the form submits normally.
+    await fillAddPeer(w);
+    await w.find('.federation__form').trigger('submit');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/me/federation/peers', {
+      url: 'https://new-peer.example.com',
+      name: 'New Peer',
+      public_key: 'PUBKEY123',
+    });
+    expect(w.find('input[aria-label="Peer name"]').attributes('aria-invalid')).toBeUndefined();
     w.unmount();
   });
 

@@ -178,6 +178,57 @@ describe('RequestsPage — create', () => {
     expect(post).not.toHaveBeenCalled();
     w.unmount();
   });
+
+  it('keeps "Submit request" enabled and names missing fields inline on submit (S-pages-031)', async () => {
+    const { client, post } = makeClient({ requests: [] });
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtnByText(w, 'New request')!.trigger('click');
+    await flushPromises();
+
+    const submit = findBtnByText(w, 'Submit request')!;
+    // Never disabled-for-emptiness: the reason must be announced, not hidden
+    // behind an unreachable control.
+    expect((submit.element as HTMLButtonElement).disabled).toBe(false);
+
+    await submit.trigger('click');
+    await flushPromises();
+    expect(post).not.toHaveBeenCalled();
+
+    const form = document.querySelector('.request-form') as HTMLElement;
+    for (const sel of ['input[type="number"]', 'input[type="text"]']) {
+      const input = form.querySelector(sel) as HTMLInputElement;
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      const describedBy = input.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const msg = document.getElementById(describedBy as string);
+      expect(msg).not.toBeNull();
+      expect(msg!.textContent).toContain('required');
+    }
+
+    // Filling TMDB ID clears its inline error; Title stays named.
+    const tmdb = form.querySelector('input[type="number"]') as HTMLInputElement;
+    tmdb.value = '550';
+    tmdb.dispatchEvent(new Event('input'));
+    await flushPromises();
+    expect(tmdb.getAttribute('aria-invalid')).toBeNull();
+    const title = form.querySelector('input[type="text"]') as HTMLInputElement;
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+
+    // Completing the form submits normally and clears the remaining error.
+    title.value = 'Fight Club';
+    title.dispatchEvent(new Event('input'));
+    await flushPromises();
+    expect(title.getAttribute('aria-invalid')).toBeNull();
+    await findBtnByText(w, 'Submit request')!.trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledWith('/api/v1/me/requests', {
+      type: 'movie',
+      tmdb_id: 550,
+      title: 'Fight Club',
+    });
+    w.unmount();
+  });
 });
 
 describe('RequestsPage — delete', () => {

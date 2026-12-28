@@ -22,7 +22,7 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */
-import { ref, onMounted, inject } from 'vue';
+import { ref, onMounted, inject, watch } from 'vue';
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
 import { wireErrorLine } from '../utils/wireErrors';
@@ -78,6 +78,23 @@ const peerPublicKey = ref('');
 const connecting = ref(false);
 
 /**
+ * S-pages-031 (ui-pages-039): the Add peer button is no longer disabled while
+ * fields are empty — a native-disabled submit tells a screen-reader user that
+ * the action is unavailable and nothing about WHY. The button stays enabled
+ * and the missing fields are named inline on submit, wired to their input via
+ * aria-invalid + aria-describedby (the ui__webux M19 channel Input ships).
+ */
+const peerNameError = ref<string | null>(null);
+const peerUrlError = ref<string | null>(null);
+const peerKeyError = ref<string | null>(null);
+
+// A field's error clears the moment it has content again, so the inline
+// message never outlives the problem it describes.
+watch(peerName, (v) => { if (v.trim()) peerNameError.value = null; });
+watch(peerUrl, (v) => { if (v.trim()) peerUrlError.value = null; });
+watch(peerPublicKey, (v) => { if (v.trim()) peerKeyError.value = null; });
+
+/**
  * Load the peer list. `initial` shows the full-page skeleton (mount / retry);
  * action-triggered reloads (after connect/disconnect) update the table in place
  * so the list + add-peer form don't flash out.
@@ -109,7 +126,12 @@ async function connectPeer(): Promise<void> {
   const url = peerUrl.value.trim();
   const name = peerName.value.trim();
   const publicKey = peerPublicKey.value.trim();
-  // The hub's createPeer requires all three fields.
+  // The hub's createPeer requires all three fields. S-pages-031: a missing
+  // field is named inline (the button is never disabled-without-a-reason),
+  // and the submit is still a no-op — no POST without the required fields.
+  peerNameError.value = name ? null : 'Peer name is required.';
+  peerUrlError.value = url ? null : 'Peer server URL is required.';
+  peerKeyError.value = publicKey ? null : 'Peer public key is required.';
   if (!url || !name || !publicKey) return;
   connecting.value = true;
   try {
@@ -118,6 +140,9 @@ async function connectPeer(): Promise<void> {
     peerUrl.value = '';
     peerName.value = '';
     peerPublicKey.value = '';
+    peerNameError.value = null;
+    peerUrlError.value = null;
+    peerKeyError.value = null;
     await loadPeers();
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t add peer.', config?.locale));
@@ -290,37 +315,63 @@ onMounted(() => loadPeers(true));
       <section class="federation__add" aria-labelledby="federation-add-heading">
         <h2 id="federation-add-heading" class="federation__section-title">Add peer</h2>
         <form class="federation__form" @submit.prevent="connectPeer">
-          <input
-            v-model="peerName"
-            type="text"
-            dir="auto"
-            class="federation__input"
-            placeholder="Peer name"
-            aria-label="Peer name"
-            autocomplete="off"
-          />
-          <input
-            v-model="peerUrl"
-            type="url"
-            class="federation__input"
-            placeholder="https://other-server.example.com"
-            aria-label="Peer server URL"
-            autocomplete="off"
-          />
-          <input
-            v-model="peerPublicKey"
-            type="text"
-            class="federation__input"
-            placeholder="Peer public key"
-            aria-label="Peer public key"
-            autocomplete="off"
-          />
+          <div class="federation__field">
+            <input
+              v-model="peerName"
+              type="text"
+              dir="auto"
+              class="federation__input"
+              placeholder="Peer name"
+              aria-label="Peer name"
+              autocomplete="off"
+              :aria-invalid="peerNameError ? 'true' : undefined"
+              :aria-describedby="peerNameError ? 'federation-peer-name-error' : undefined"
+            />
+            <p
+              id="federation-peer-name-error"
+              class="federation__field-error"
+              aria-live="polite"
+            >{{ peerNameError || '' }}</p>
+          </div>
+          <div class="federation__field">
+            <input
+              v-model="peerUrl"
+              type="url"
+              class="federation__input"
+              placeholder="https://other-server.example.com"
+              aria-label="Peer server URL"
+              autocomplete="off"
+              :aria-invalid="peerUrlError ? 'true' : undefined"
+              :aria-describedby="peerUrlError ? 'federation-peer-url-error' : undefined"
+            />
+            <p
+              id="federation-peer-url-error"
+              class="federation__field-error"
+              aria-live="polite"
+            >{{ peerUrlError || '' }}</p>
+          </div>
+          <div class="federation__field">
+            <input
+              v-model="peerPublicKey"
+              type="text"
+              class="federation__input"
+              placeholder="Peer public key"
+              aria-label="Peer public key"
+              autocomplete="off"
+              :aria-invalid="peerKeyError ? 'true' : undefined"
+              :aria-describedby="peerKeyError ? 'federation-peer-key-error' : undefined"
+            />
+            <p
+              id="federation-peer-key-error"
+              class="federation__field-error"
+              aria-live="polite"
+            >{{ peerKeyError || '' }}</p>
+          </div>
           <Button
             type="submit"
             variant="solid"
             left-icon="plus"
             :loading="connecting"
-            :disabled="!peerUrl.trim() || !peerName.trim() || !peerPublicKey.trim()"
           >
             Add peer
           </Button>
@@ -447,6 +498,8 @@ onMounted(() => loadPeers(true));
 .federation__input {
   flex: 1;
   min-width: 16rem;
+  width: 100%;
+  box-sizing: border-box;
   height: var(--control-h);
   padding: var(--space-2) var(--control-pad-x);
   border-radius: var(--radius-md);
@@ -456,6 +509,25 @@ onMounted(() => loadPeers(true));
   font: inherit;
   font-size: var(--text-sm);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+/* S-pages-031: each add-peer input carries its inline validation message, so
+   the flex item is now the field wrapper, not the bare input. */
+.federation__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 16rem;
+}
+.federation__field-error {
+  min-height: 1em;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--error);
+}
+.federation__input[aria-invalid='true'] {
+  border-color: var(--error);
 }
 .federation__input:focus-visible {
   outline: none;

@@ -73,6 +73,22 @@ const formSeason = ref<number | string>('');
 const formEpisode = ref<number | string>('');
 const submitting = ref(false);
 
+/**
+ * S-pages-031 (ui-pages-039): the Submit request button is no longer
+ * disabled-while-incomplete — a native-disabled submit tells a screen-reader
+ * user the action is unavailable and nothing about WHY. The button stays
+ * enabled (Button's `loading` still blocks double-submit) and a missing
+ * required field is named inline through Input's ui__webux M19 channel
+ * (aria-invalid + aria-describedby + aria-live).
+ */
+const formTmdbIdError = ref<string | null>(null);
+const formTitleError = ref<string | null>(null);
+
+// A field's error clears the moment it has content again, so the inline
+// message never outlives the problem it describes.
+watch(formTmdbId, (v) => { if (v !== '' && v !== null) formTmdbIdError.value = null; });
+watch(formTitle, (v) => { if (v.trim()) formTitleError.value = null; });
+
 // ── S519 / AD-16: debounced search + status filter on the requests list ──────
 // The list is already fetched in full from `GET /api/v1/me/requests`, so filtering
 // is a pure client-side pass over the loaded rows — no new server surface (era law).
@@ -152,7 +168,13 @@ async function loadRequests(initial = false): Promise<void> {
 
 /** Create a new request, then refresh the list and close the modal. */
 async function createRequest(): Promise<void> {
-  if (!formTmdbId.value || !formTitle.value.trim()) return;
+  // S-pages-031: name the missing fields inline instead of silently refusing
+  // (the button is never disabled-without-a-reason); still no POST without
+  // the required fields.
+  formTmdbIdError.value =
+    formTmdbId.value === '' || formTmdbId.value === null ? 'TMDB ID is required.' : null;
+  formTitleError.value = formTitle.value.trim() ? null : 'Title is required.';
+  if (formTmdbIdError.value || formTitleError.value) return;
   submitting.value = true;
   try {
     const input: CreateRequestInput = {
@@ -197,6 +219,8 @@ function resetForm(): void {
   formPosterUrl.value = '';
   formSeason.value = '';
   formEpisode.value = '';
+  formTmdbIdError.value = null;
+  formTitleError.value = null;
 }
 
 /** Badge tone + label for a request type. */
@@ -392,6 +416,7 @@ onUnmounted(() => applySearch.cancel());
               type="number"
               placeholder="e.g. 550"
               :min="1"
+              :error="formTmdbIdError"
             />
           </div>
         </div>
@@ -403,6 +428,7 @@ onUnmounted(() => applySearch.cancel());
             type="text"
             dir="auto"
             placeholder="e.g. The Matrix"
+            :error="formTitleError"
           />
         </div>
 
@@ -447,7 +473,6 @@ onUnmounted(() => applySearch.cancel());
         <Button
           variant="solid"
           size="sm"
-          :disabled="!formTmdbId || !formTitle.trim() || submitting"
           :loading="submitting"
           @click="createRequest"
         >
