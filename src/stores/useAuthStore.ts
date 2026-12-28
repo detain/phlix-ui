@@ -328,9 +328,14 @@ export const useAuthStore = defineStore('auth', () => {
      * token. A cookie-custody boot (no bearer to restore) first learns whether it
      * HAS a session via {@link hydrateSession}'s one probe — S-ui-shell-05.
      * A NETWORK failure is not a verdict (M4): the tokens are kept and the
-     * memo is dropped so the next protected navigation retries. Memoised: the
-     * validation runs at most once per conclusive outcome, and concurrent callers
-     * await the same in-flight promise.
+     * memo is dropped so the next protected navigation retries. A REJECTION
+     * drops the memo too (phlix-ui-shell-014): the error arm evicts the memo
+     * and rethrows, so the poison cannot outlive the attempt that caught it —
+     * the next navigation retries instead of every later `await init()`
+     * throwing the same stale error forever (the rejected-chunk eviction
+     * precedent, `loadErrorCatalog` in i18n/errors.ts). Memoised: the
+     * validation runs at most once per conclusive outcome, and concurrent
+     * callers await the same in-flight promise.
      */
     async function init(): Promise<void> {
         if (initialized.value) return;
@@ -338,16 +343,28 @@ export const useAuthStore = defineStore('auth', () => {
             // hydrateSession() is a no-op when the boot is conclusively logged
             // out (bearer with no token; cookie probe answered 'none'); on a
             // definitive outcome it either populates `user` or clears the tokens.
-            initPromise = hydrateSession().then((outcome) => {
-                if (outcome === 'unreachable') {
-                    // M4: an offline boot is NOT a verdict. Drop the memo so the
-                    // next protected navigation re-validates, instead of the
-                    // guard trusting token-presence-without-user forever.
+            initPromise = hydrateSession().then(
+                (outcome) => {
+                    if (outcome === 'unreachable') {
+                        // M4: an offline boot is NOT a verdict. Drop the memo so the
+                        // next protected navigation re-validates, instead of the
+                        // guard trusting token-presence-without-user forever.
+                        initPromise = null;
+                        return;
+                    }
+                    initialized.value = true;
+                },
+                (error: unknown) => {
+                    // phlix-ui-shell-014: a boot that THREW (a client bug, an
+                    // unexpected throw below the verdict arms) must not latch
+                    // into the memo — every later `await init()` in a router
+                    // guard would rethrow it and abort that navigation,
+                    // app-wide, forever. Evict so the next call retries, and
+                    // rethrow so the awaiting caller still sees the failure.
                     initPromise = null;
-                    return;
-                }
-                initialized.value = true;
-            });
+                    throw error;
+                },
+            );
         }
         return initPromise;
     }

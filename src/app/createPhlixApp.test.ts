@@ -905,6 +905,69 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
     expect(router.currentRoute.value.query).toMatchObject({ redirect: '/app/parental' });
   });
 
+  it('the optimistic fire-and-forget init cannot leak an unhandled rejection (phlix-ui-shell-014)', async () => {
+    // ui-shell-014, call-site half: the optimistic arm ran `auth.init();` with
+    // no owner, so a REJECTING boot promise escaped as an unhandled rejection
+    // (and the latched memo poisoned every later strict await — pinned in
+    // useAuthStore.test.ts). The guard itself must never abort on it, and the
+    // rejection must be handled at the call site (`void … .catch(…)`, the
+    // libraries.load idiom). Red at base: the orphan below reaches the trap.
+    //
+    // The double is a PLAIN property assignment, NOT vi.spyOn: the vitest mock
+    // machinery attaches its own handler to mocked results (measured — a
+    // spy-returning-reject never fires unhandledRejection), which would blind
+    // exactly the escape this pin exists to catch.
+    const unhandled: unknown[] = [];
+    const onWindowRejection = (event: PromiseRejectionEvent) => unhandled.push(event.reason);
+    const onNodeRejection = (reason: unknown) => unhandled.push(reason);
+    window.addEventListener('unhandledrejection', onWindowRejection);
+    process.on('unhandledRejection', onNodeRejection);
+    try {
+      // /auth/me answers VALID: any boot-time init the guard runs BEFORE the
+      // double is installed must hydrate cleanly and KEEP the token, so the
+      // push below lands on the OPTIMISTIC arm — the call site under test.
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) => {
+          const url = String(input);
+          if (isRoute(url, AUTH_ME_PATH)) {
+            return Promise.resolve(
+              jsonResponse(200, { user: { id: 'u-boot', username: 'boot', is_admin: false } }),
+            );
+          }
+          return Promise.resolve(jsonResponse(200, {}));
+        }),
+      );
+      localStorage.setItem('access_token', 'present-token');
+
+      const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+      const router = routerOf(app);
+      // The guard shares this exact store instance (same pinia), so it calls
+      // whatever `init` holds at navigation time — here, a boot that THROWS.
+      const store = authStoreOf(app);
+      const realInit = store.init;
+      let initCalls = 0;
+      store.init = () => {
+        initCalls += 1;
+        return Promise.reject(new Error('boot exploded'));
+      };
+      try {
+        await router.push('/app/settings');
+        expect(router.currentRoute.value.name).toBe('settings'); // navigation NOT aborted
+        expect(initCalls).toBeGreaterThanOrEqual(1); // the optimistic arm really ran
+
+        await flushPromises();
+        await new Promise((r) => setTimeout(r, 0)); // let the host fire unhandled rejections
+        expect(unhandled).toEqual([]); // red at base: the orphaned rejection lands here
+      } finally {
+        store.init = realInit;
+      }
+    } finally {
+      window.removeEventListener('unhandledrejection', onWindowRejection);
+      process.off('unhandledRejection', onNodeRejection);
+    }
+  });
+
   it('cookie-custody boot: a live HttpOnly session hydrates through the guard and renders the protected route (S-ui-once-35 acceptance (a))', async () => {
     // The finding's headline consumer path: an EMPTY bearer store is the NORMAL
     // cookie-custody state, so the guard's null-token branch must NOT settle

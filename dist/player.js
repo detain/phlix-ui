@@ -4043,6 +4043,8 @@ var bo = null, xo = B("auth", () => {
 		init: async function() {
 			if (!p.value) return m === null && (m = C().then((e) => {
 				e === "unreachable" ? m = null : p.value = !0;
+			}, (e) => {
+				throw m = null, e;
 			})), m;
 		},
 		logout: async function() {

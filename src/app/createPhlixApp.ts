@@ -935,7 +935,16 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
             // Start background validation (fire-and-forget); fetchUser() clears
             // tokens on failure, so the next navigation will see isLoggedIn=false
             // and redirect.
-            auth.init(); // fire-and-forget background validation
+            // phlix-ui-shell-014: the un-awaited boot promise must not be left
+            // unowned. A rejecting init() used to escape THIS call site as an
+            // unhandled rejection (and stay latched in the store's memo, so the
+            // next strict-arm await rethrew it forever — the eviction half is
+            // pinned in useAuthStore.test.ts). Swallow here, the `void
+            // libraries.load(...).catch(...)` idiom above: the optimistic arm's
+            // job is to KICK validation, not to render its outcome — tokens
+            // cleared by a later fetchUser failure still redirect the NEXT
+            // navigation, and nothing may abort the one in flight.
+            void auth.init().catch(() => undefined); // fire-and-forget background validation
             allowed = authGuard(to, true, false, home);
         } else {
             // No token — must validate to confirm (handles edge case where a

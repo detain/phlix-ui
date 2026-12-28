@@ -9,6 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia, disposePinia } from 'pinia';
 import { useAuthStore } from './useAuthStore';
 import { ApiError } from '../api/errors';
+import { resetCookieSessionProbe, setDefaultTokenStore } from '../api/client';
+import { CookieTokenStore } from '../api/tokenStore';
 import { isRoute } from '../test/route-match';
 
 /**
@@ -688,5 +690,47 @@ describe('useAuthStore account epoch (phlix-ui-shell-015, S-ui-shell-08)', () =>
     window.dispatchEvent(new Event('phlix:auth-expired'));
     expect(s.isLoggedIn).toBe(false);
     expect(s.accountEpoch).toBe(1);
+  });
+});
+
+// phlix-ui-shell-014 (finding ui-shell-014): init() memoised the hydrateSession()
+// promise with ONLY a fulfilment arm, so a boot that THREW (anything below the
+// three-valued verdicts — a client bug, an unexpected throw in the hydrate leg)
+// latched a rejected promise into `initPromise` forever. The first awaiting
+// guard aborted its navigation, and because the memo was never dropped every
+// LATER strict-arm `await auth.init()` rethrew the same stale error — every
+// protected navigation app-wide, with no retry. Cure: the evict-rejected
+// precedent (`loadErrorCatalog`, i18n/errors.ts:133-138) — an error arm nulls
+// the memo and rethrows, so the poison cannot outlive the attempt that caught
+// it and the next call retries. The optimistic call-site half of the
+// acceptance is pinned in createPhlixApp.test.ts.
+describe('useAuthStore.init — a rejection evicts the memo (phlix-ui-shell-014)', () => {
+  afterEach(() => {
+    setDefaultTokenStore(null);
+    resetCookieSessionProbe();
+  });
+
+  it('a rejecting init nulls the memo: the first call throws, the next retries (no latched poison)', async () => {
+    // Cookie custody with no bearer witness routes hydrateSession() through
+    // client.probeCookieSession() — the seam forced to reject here. (Under
+    // bearer custody fetchUser() swallows every throw into a verdict, so this
+    // is the only way to produce a rejecting boot without a client bug.)
+    setDefaultTokenStore(new CookieTokenStore());
+    const s = useAuthStore();
+    const probe = vi
+      .spyOn(s.client, 'probeCookieSession')
+      .mockRejectedValueOnce(new Error('boot exploded'))
+      .mockResolvedValue('none');
+
+    // First boot attempt: the rejection reaches the awaiting caller…
+    await expect(s.init()).rejects.toThrow('boot exploded');
+    // …but the memo is EVICTED, not latched. Red at base: the second call
+    // returns the same rejected promise (throws again, probe never re-runs).
+    await s.init();
+    expect(probe).toHaveBeenCalledTimes(2);
+
+    // Settled: a third call rides the memo — zero added probes.
+    await s.init();
+    expect(probe).toHaveBeenCalledTimes(2);
   });
 });
