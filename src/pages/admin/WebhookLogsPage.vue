@@ -179,6 +179,16 @@ function toggleExpand(id: number): void {
   expandedId.value = expandedId.value === id ? null : id;
 }
 
+/**
+ * S-admin-028 (ui-admin-035): the detail row's DOM id, so the keyboard
+ * toggle on the summary row can name it through `aria-controls`. Bound only
+ * while expanded — an idref to a node that isn't rendered is a dangling
+ * reference screen readers cannot follow.
+ */
+function detailDomId(id: number): string {
+  return `webhook-delivery-detail-${id}`;
+}
+
 // ── Init ──────────────────────────────────────────────────────────────────────
 void loadDeliveries('');
 </script>
@@ -244,7 +254,15 @@ void loadDeliveries('');
       </div>
 
       <div class="admin-webhook-logs__filter admin-webhook-logs__filter--right">
-        <span class="admin-webhook-logs__count">
+        <!-- S-admin-028 (ui-admin-068): this status line is the ONLY live
+             region on the page. The blanket aria-live used to sit on the
+             whole content pane, so every poll re-announced the entire table
+             (the LogsPage CU-116 shape). -->
+        <span
+          class="admin-webhook-logs__count"
+          role="status"
+          aria-live="polite"
+        >
           {{ visibleDeliveries.length }} of {{ total }}
           {{ pluralize(total, 'delivery', 'deliveries') }}
           — {{ viewTitle }}
@@ -253,7 +271,10 @@ void loadDeliveries('');
     </div>
 
     <!-- Content -->
-    <div class="admin-webhook-logs__content" aria-live="polite">
+    <!-- S-admin-028 (ui-admin-068): deliberately NOT aria-live — a live
+         wrapper around the whole table made every poll tick re-announce
+         every rendered row. Announcements live on the count line above. -->
+    <div class="admin-webhook-logs__content">
       <div v-if="loading" class="admin-webhook-logs__skel">
         <Skeleton variant="text" :lines="8" />
       </div>
@@ -305,7 +326,13 @@ void loadDeliveries('');
               <tr
                 class="admin-webhook-logs__row"
                 :class="{ 'admin-webhook-logs__row--expanded': expandedId === delivery.id }"
+                tabindex="0"
+                :aria-expanded="expandedId === delivery.id"
+                :aria-controls="expandedId === delivery.id ? detailDomId(delivery.id) : undefined"
+                aria-label="Delivery attempt: press Enter or Space to show details"
                 @click="toggleExpand(delivery.id)"
+                @keydown.enter.prevent="toggleExpand(delivery.id)"
+                @keydown.space.prevent="toggleExpand(delivery.id)"
               >
                 <td class="admin-webhook-logs__cell admin-webhook-logs__cell--event">
                   #{{ delivery.event_id }}
@@ -331,7 +358,11 @@ void loadDeliveries('');
               </tr>
 
               <!-- Expanded detail row -->
-              <tr v-if="expandedId === delivery.id" class="admin-webhook-logs__detail-row">
+              <tr
+                v-if="expandedId === delivery.id"
+                :id="detailDomId(delivery.id)"
+                class="admin-webhook-logs__detail-row"
+              >
                 <td colspan="6" class="admin-webhook-logs__detail">
                   <div class="admin-webhook-logs__detail-inner">
                     <div class="admin-webhook-logs__detail-grid">
@@ -484,6 +515,14 @@ void loadDeliveries('');
 
 .admin-webhook-logs__row:hover {
   background: var(--color-surface, #f8f9fa);
+}
+
+/* S-admin-028: the row is keyboard-operable (tabindex=0), so it must carry a
+   visible focus cue. Outline with a negative offset paints inside the cell
+   grid, where an inset box-shadow would not survive border-collapse. */
+.admin-webhook-logs__row:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: -2px;
 }
 
 .admin-webhook-logs__row--expanded {

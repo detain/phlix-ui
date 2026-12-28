@@ -467,3 +467,80 @@ describe('WebhookLogsPage — help entry is rendered', () => {
     w.unmount();
   });
 });
+
+describe('WebhookLogsPage — a11y: keyboard-expandable rows and scoped aria-live (S-admin-028)', () => {
+  // ui-admin-035: the row used to be mouse-only (a bare @click on a <tr>), so
+  // keyboard users could not reach the detail at all. ui-admin-068: the whole
+  // content pane carried aria-live="polite", so every poll re-announced the
+  // entire table. The pane must not be live; the count line is the channel.
+
+  it('rows are focusable disclosure controls with aria-expanded', async () => {
+    const { client } = makeClient({ deliveries: [delivery({ id: 1 }), delivery({ id: 2 })] });
+    const w = await mountRich(client);
+    const rows = w.findAll('tbody tr.admin-webhook-logs__row');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.attributes('tabindex'), 'row is keyboard-reachable').toBe('0');
+      expect(row.attributes('aria-expanded'), 'collapsed by default').toBe('false');
+      // A dangling idref is worse than none: aria-controls appears only
+      // while the detail row it names exists.
+      expect(row.attributes('aria-controls'), 'no idref to an unrendered row').toBeUndefined();
+    }
+    w.unmount();
+  });
+
+  it('Enter expands the row, reflects aria-expanded and resolves aria-controls to the detail row', async () => {
+    const { client } = makeClient({ deliveries: [delivery({ id: 42, response_body: 'origin said no' })] });
+    const w = await mountRich(client);
+    const row = w.find('tbody tr.admin-webhook-logs__row');
+    await row.trigger('keydown.enter');
+    expect(row.attributes('aria-expanded')).toBe('true');
+    const controls = row.attributes('aria-controls');
+    expect(controls).toBeTruthy();
+    const detail = w.find('.admin-webhook-logs__detail-row');
+    expect(detail.exists()).toBe(true);
+    expect(detail.attributes('id')).toBe(controls);
+    expect(textOf(w)).toContain('origin said no');
+    w.unmount();
+  });
+
+  it('Space toggles the detail row open and closed', async () => {
+    const { client } = makeClient();
+    const w = await mountRich(client);
+    const row = w.find('tbody tr.admin-webhook-logs__row');
+    await row.trigger('keydown.space');
+    expect(row.attributes('aria-expanded')).toBe('true');
+    expect(w.find('.admin-webhook-logs__detail-row').exists()).toBe(true);
+    await row.trigger('keydown.space');
+    expect(row.attributes('aria-expanded')).toBe('false');
+    expect(w.find('.admin-webhook-logs__detail-row').exists()).toBe(false);
+    expect(row.attributes('aria-controls')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('mouse click still toggles and keeps the ARIA state in sync', async () => {
+    const { client } = makeClient();
+    const w = await mountRich(client);
+    const row = w.find('tbody tr.admin-webhook-logs__row');
+    await row.trigger('click');
+    expect(row.attributes('aria-expanded')).toBe('true');
+    await row.trigger('click');
+    expect(row.attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+
+  it('the content pane is NOT live; the status line is the page’s only aria-live region', async () => {
+    const { client } = makeClient({ deliveries: [delivery(), delivery({ id: 2 })] });
+    const w = await mountRich(client);
+    expect(
+      w.find('.admin-webhook-logs__content').attributes('aria-live'),
+      'blanket live region removed — polls must not re-announce the table',
+    ).toBeUndefined();
+    const live = w.findAll('[aria-live]');
+    expect(live).toHaveLength(1);
+    expect(live[0]!.classes()).toContain('admin-webhook-logs__count');
+    expect(live[0]!.attributes('aria-live')).toBe('polite');
+    expect(live[0]!.attributes('role')).toBe('status');
+    w.unmount();
+  });
+});

@@ -2177,7 +2177,7 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "webhook-logs",
 	label: "nav.webhookLogs",
 	icon: "list",
-	component: () => import("./WebhookLogsPage-Dt9CGojY.js")
+	component: () => import("./WebhookLogsPage-C40za-Lr.js")
 }, r4 = {
 	name: "admin-services",
 	path: "services",
