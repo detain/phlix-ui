@@ -37,9 +37,11 @@ interface CacheEntry {
 /** Cache TTL (ms). A query re-issued within this window is served from memory. */
 const CACHE_TTL = 60_000;
 /** Max cache entries — eviction fires once the map grows past this, dropping
- *  the FIRST-INSERTED entry. The cache is FIFO, not LRU: every hit path below
- *  reads with `cache.get` and never re-inserts, so access recency does not
- *  protect an entry — hot pages age out in pure insertion order. */
+ *  the LEAST-RECENTLY-ACCESSED entry. Every hit path below reads through
+ *  `cacheHit`, which re-inserts the entry it serves so it lands at the tail of
+ *  the Map's iteration order: a page that keeps being revisited can no longer
+ *  age out in pure insertion order and take its neighbours with it, the way the
+ *  hit-blind FIFO this replaces did (finding ui-shell-064). */
 const CACHE_MAX = 100;
 /** Debounce for search-driven refetch (ms). */
 const SEARCH_DEBOUNCE = 250;
@@ -267,6 +269,28 @@ export const useMediaStore = defineStore('media', () => {
         return !!entry && Date.now() - entry.ts < CACHE_TTL;
     }
 
+    /**
+     * The store's only cache read. A fresh entry is a hit, and a hit is a
+     * recency signal, so the entry is deleted and re-set: Map iteration order is
+     * insertion order, which means it moves to the tail — the end eviction never
+     * removes from, since the victim is `cache.keys().next().value` (the head).
+     * That single reorder is what turns the eviction order from
+     * least-recently-INSERTED into least-recently-USED.
+     *
+     * Promotion renews eviction recency ONLY: the entry is re-inserted as it
+     * was, `ts` untouched, so a hit never extends the CACHE_TTL window an entry
+     * must still age out under. A STALE read is refused here and left in place,
+     * unpromoted, for the fetch that re-validates it. Delete-then-set cannot
+     * change `cache.size`, so a hit can never itself trigger an eviction.
+     */
+    function cacheHit(key: string): CacheEntry | undefined {
+        const entry = cache.get(key);
+        if (!fresh(entry)) return undefined;
+        cache.delete(key);
+        cache.set(key, entry);
+        return entry;
+    }
+
     function networkFetch(apiBase: string, params: LibraryQueryParams, key: string, track: boolean): Promise<MediaResponse> {
         // A tracked fetch always becomes the active query — even when it dedupes
         // onto an in-flight prefetch — so its result is applied + loading clears.
@@ -301,14 +325,20 @@ export const useMediaStore = defineStore('media', () => {
                 // Write-time epoch check: the account died mid-flight, so the
                 // payload never enters the (already wiped) cache.
                 if (authStore.accountEpoch === epochAtStart) {
+                    // Re-insert even when the key is already in the map: Map.set on
+                    // an EXISTING key overwrites in place and KEEPS its position, so
+                    // a page that expired and was refetched would otherwise carry the
+                    // eviction rank of the fetch that first inserted it — fresh in
+                    // content, stale in rank. Same recency bug as the hit path.
+                    cache.delete(key);
                     cache.set(key, { items: res.items, total: res.total, ts: Date.now() });
-                    // FIFO eviction: cap at CACHE_MAX by deleting the first-inserted
-                    // entry (Map iteration order). Hits never re-insert, so this is
-                    // insertion-order eviction, NOT LRU — pinned by the semantics
-                    // test in useMediaStore.test.ts.
+                    // Access-recency eviction: cap at CACHE_MAX by dropping the head
+                    // of Map iteration order. cacheHit() and the re-insert above keep
+                    // that order meaning least-recently-used FIRST — pinned by the
+                    // semantics test in useMediaStore.test.ts.
                     if (cache.size > CACHE_MAX) {
-                        const oldestKey = cache.keys().next().value;
-                        if (oldestKey !== undefined) cache.delete(oldestKey);
+                        const victimKey = cache.keys().next().value;
+                        if (victimKey !== undefined) cache.delete(victimKey);
                     }
                 }
                 return res;
@@ -418,8 +448,8 @@ export const useMediaStore = defineStore('media', () => {
             if (items.value[off] !== undefined) continue; // page already loaded
             const params = { ...queryParams.value, offset: off };
             const key = cacheKey(params);
-            const cached = cache.get(key);
-            if (fresh(cached)) {
+            const cached = cacheHit(key);
+            if (cached) {
                 if (gen === generation) {
                     placePage(off, cached.items);
                     rangeErrorNotified = false; // a good load re-arms the failure toast
@@ -445,9 +475,10 @@ export const useMediaStore = defineStore('media', () => {
         const key = cacheKey(params);
 
         // Serve from cache on both the first page and appended pages (e.g. a
-        // page warmed by prefetch) without hitting the network.
-        const cached = cache.get(key);
-        if (fresh(cached)) {
+        // page warmed by prefetch) without hitting the network. The read goes
+        // through cacheHit, so being served also promotes the page.
+        const cached = cacheHit(key);
+        if (cached) {
             applyResult(cached, append);
             error.value = null;
             return;
@@ -502,7 +533,7 @@ export const useMediaStore = defineStore('media', () => {
     async function prefetch(apiBase: string, overrides: Partial<LibraryQueryParams> = {}): Promise<void> {
         const params = { ...queryParams.value, ...overrides };
         const key = cacheKey(params);
-        if (fresh(cache.get(key))) return;
+        if (cacheHit(key)) return;
         try {
             await networkFetch(apiBase, params, key, false);
         } catch {
@@ -723,7 +754,7 @@ export const useMediaStore = defineStore('media', () => {
         setTopLevel,
         clearFilters,
         // test helpers — not for production use
-        /** Exposes the internal cache Map for testing FIFO eviction semantics. */
+        /** Exposes the internal cache Map for testing access-recency eviction semantics. */
         get cache() { return cache; },
         /** Exposes cacheKey for testing. */
         cacheKey,

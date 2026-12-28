@@ -626,7 +626,7 @@ describe('useMediaStore — setSort per-field defaults', () => {
   });
 });
 
-describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
+describe('useMediaStore — access-recency cache eviction', () => {
   it('cache size stays at 100 after adding 101+ entries', async () => {
     const store = useMediaStore();
     store.limit = 3;
@@ -665,7 +665,8 @@ describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
       await store.prefetch('', { offset: i * 3 });
     }
 
-    // The first-inserted key must have been evicted (FIFO: earliest insertion removed)
+    // Nothing was read between the inserts, so no entry has any recency claim
+    // and the eviction order collapses onto insertion order: the first key goes.
     expect(store.cache.has(firstKey)).toBe(false);
 
     // The most recent entry (offset=300) should still be in cache
@@ -673,14 +674,16 @@ describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
     expect(store.cache.has(lastKey)).toBe(true);
   });
 
-  it('a cache hit does NOT promote the entry — eviction is insertion-order FIFO, not LRU (S-ui-shell-09 semantics pin)', async () => {
-    // phlix-ui-shell-013: the docblock/comments used to promise LRU while the
-    // implementation is hit-blind FIFO. The two eviction tests above pass
-    // under BOTH policies (they never touch an entry between insert and
-    // evict), so they cannot tell the models apart. This test does: it
-    // accesses the oldest entry through the store's own hit path immediately
-    // before the eviction, so an LRU (delete-then-set on hit) would promote
-    // it past the cut while the real FIFO drops it anyway.
+  it('a cache hit DOES promote the entry — eviction is access-recency, not insertion order (ui-shell-064)', async () => {
+    // phlix-ui-shell-013 pinned the opposite law: the comments promised LRU while
+    // the implementation was hit-blind FIFO, and the two eviction tests above
+    // could not tell the models apart because they never touch an entry between
+    // insert and evict. This test is the discriminator: it accesses the oldest
+    // entry through the store's own hit path immediately before the eviction, so
+    // a hit-blind FIFO drops it while a recency-aware cache must spare it and
+    // take the next-oldest instead. Measured both ways on this checkout: with the
+    // promotion removed from cacheHit() and the write path, the two asserts at the
+    // bottom are the only failures in the file.
     const store = useMediaStore();
     store.limit = 3;
 
@@ -700,7 +703,7 @@ describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
     expect(store.cache.has(oldestKey)).toBe(true);
 
     // Access the oldest entry through the store's hit path (prefetch
-    // short-circuits on a fresh entry WITHOUT re-inserting) — a recency hit.
+    // short-circuits on a fresh entry) — a recency hit that must re-order it.
     await store.prefetch('', { offset: 0 });
     expect(callCount).toBe(100); // the hit never reached the network
     expect(store.cache.has(oldestKey)).toBe(true); // ...and the entry is still there
@@ -709,12 +712,84 @@ describe('useMediaStore — insertion-order (FIFO) cache eviction', () => {
     await store.prefetch('', { offset: 300 });
     expect(store.cache.size).toBe(100);
 
-    // FIFO law: the victim is the first-inserted key even though it was just
-    // accessed. Under true LRU the hit above would have moved it to the tail
-    // and the victim would instead be the offset=3 entry — the two asserts
-    // below fail by name on any implementation that adds re-insert-on-hit.
-    expect(store.cache.has(oldestKey)).toBe(false);
-    expect(store.cache.has(secondOldestKey)).toBe(true);
+    // Recency law: the hit moved offset=0 to the tail, so it survives the cut and
+    // the victim is the entry that has now been least-recently-used the longest —
+    // offset=3. Under the old hit-blind FIFO the two asserts below are exactly the
+    // pair that flips, so neither model can pass both directions.
+    expect(store.cache.has(oldestKey)).toBe(true);
+    expect(store.cache.has(secondOldestKey)).toBe(false);
+  });
+
+  it('promotion renews eviction recency but NOT the TTL clock', async () => {
+    // The other half of the law: a hit is allowed to change an entry's eviction
+    // rank and nothing else. If cacheHit() re-stamped `ts`, a page scrolled back
+    // over every 59s would live forever and the TTL would stop bounding staleness
+    // at all — so this asserts the age survives promotion.
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const store = useMediaStore();
+    store.limit = 3;
+
+    let callCount = 0;
+    fetchMock.mockImplementation((_url: string) => {
+      const i = callCount++;
+      return Promise.resolve(jsonResponse({ items: makeItems(`offset${i}`, 3), total: 303, limit: 3, offset: i * 3 }));
+    });
+
+    await store.prefetch('', { offset: 0 });
+    expect(callCount).toBe(1);
+    const key = store.cacheKey({ ...store.queryParams, offset: 0 });
+
+    // Halfway through its life, hit the entry: served from cache, and its stored
+    // timestamp must be the ORIGINAL insert, not the moment of the hit.
+    vi.setSystemTime(30_000);
+    await store.prefetch('', { offset: 0 });
+    expect(callCount).toBe(1); // the hit was served from cache
+    expect(store.cache.get(key)!.ts).toBe(0); // promotion did not renew the age
+
+    // 61s after the insert — past TTL from the original write, so the hit at t=30s
+    // bought it no extra life. It refetches.
+    vi.setSystemTime(61_000);
+    await store.prefetch('', { offset: 0 });
+    expect(callCount).toBe(2);
+  });
+
+  it('a refetch of an expired entry re-ranks it at the tail, not at its original slot', async () => {
+    // Map.set on an EXISTING key overwrites in place and KEEPS its iteration
+    // position, so a write path that skipped the delete would hand a page refreshed
+    // 100 fetches later the eviction rank of the fetch that first inserted it —
+    // fresh content, stale rank, evicted next. This pins the delete-then-set.
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const store = useMediaStore();
+    store.limit = 3;
+
+    let callCount = 0;
+    fetchMock.mockImplementation((_url: string) => {
+      const i = callCount++;
+      return Promise.resolve(jsonResponse({ items: makeItems(`offset${i}`, 3), total: 303, limit: 3, offset: i * 3 }));
+    });
+
+    // offset=0 is first-inserted; fill the rest of the cache up to CACHE_MAX.
+    await store.prefetch('', { offset: 0 });
+    for (let i = 1; i < 100; i++) {
+      await store.prefetch('', { offset: i * 3 });
+    }
+    const oldestKey = store.cacheKey({ ...store.queryParams, offset: 0 });
+    const secondOldestKey = store.cacheKey({ ...store.queryParams, offset: 3 });
+
+    // Let offset=0 expire, then refetch it. Nothing else is touched, so a
+    // position-preserving write would leave it at the head as the eviction victim.
+    vi.setSystemTime(61_000);
+    await store.prefetch('', { offset: 0 });
+    expect(store.cache.get(oldestKey)!.ts).toBe(61_000);
+
+    // One new entry tips the cap; the victim must be the genuinely least-recently-
+    // used page (offset=3), not the one that was just rewritten.
+    await store.prefetch('', { offset: 300 });
+    expect(store.cache.size).toBe(100);
+    expect(store.cache.has(oldestKey)).toBe(true);
+    expect(store.cache.has(secondOldestKey)).toBe(false);
   });
 });
 
