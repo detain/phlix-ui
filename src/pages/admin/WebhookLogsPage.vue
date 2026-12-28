@@ -22,6 +22,15 @@
  * /prune endpoints are a filed SERVER CHANGE REQUEST; this page must not
  * offer actions the wire cannot serve. Status narrowing here is a client
  * filter over the returned rows and is labeled as such.
+ *
+ * S-admin-043 (ui-admin-022): because the wire has no pagination (server-side
+ * paging of deliveries() is filed separately in the phlix-server lane), the
+ * response is rendered under a client RENDER CEILING
+ * (<code>RENDER_CEILING</code>, this file) — after an outage the
+ * due-retry backlog arrives as thousands of rows and the page must not hand
+ * them all to the DOM. The count line and the notice under the table
+ * disclose the truncation honestly, and keyed rows make each reload a
+ * patch-in-place re-slice rather than a full-table rebuild.
  */
 import { ref, computed, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
@@ -93,11 +102,30 @@ const STATUS_OPTIONS: Array<{ value: WebhookDeliveryStatus | ''; label: string }
   { value: 'failed', label: 'Failed' },
 ];
 
-const visibleDeliveries = computed(() =>
+/**
+ * S-admin-043 (ui-admin-022): client render ceiling. The server answers the
+ * deliveries read with ONE complete view — no pagination, no offset — and
+ * after an outage the due-retry backlog arrives as thousands of rows. The
+ * table therefore renders at most this many rows per pass; the count line
+ * names the slice honestly, and narrowing by status (or scoping by Event ID)
+ * brings the other rows into the window. This is a render-side mitigation
+ * only: the wire is unchanged, and server-side pagination of deliveries() is
+ * filed separately in the phlix-server lane.
+ */
+const RENDER_CEILING = 200;
+
+/** Client-side status narrowing over the returned rows (not a server filter). */
+const filteredDeliveries = computed(() =>
   selectedStatus.value
     ? deliveries.value.filter((d) => d.status === selectedStatus.value)
     : deliveries.value,
 );
+
+/** The rows actually rendered: the filtered set sliced to {@link RENDER_CEILING}. */
+const visibleDeliveries = computed(() => filteredDeliveries.value.slice(0, RENDER_CEILING));
+
+/** True when the slice hides rows the server did return — drives the honest line. */
+const backlogTruncated = computed(() => filteredDeliveries.value.length > RENDER_CEILING);
 
 async function loadDeliveries(eventId?: string): Promise<void> {
   loading.value = true;
@@ -258,7 +286,26 @@ void loadDeliveries('');
              region on the page. The blanket aria-live used to sit on the
              whole content pane, so every poll re-announced the entire table
              (the LogsPage CU-116 shape). -->
+        <!-- S-admin-043 (ui-admin-022): when the render ceiling slices the
+             view, the line must say so — "200 of 5000" is a completeness
+             claim, not a disclosure, unless the M names what is hidden.
+             v-if/v-else keeps the one-live-region invariant: exactly one of
+             these renders at a time. -->
         <span
+          v-if="backlogTruncated"
+          class="admin-webhook-logs__count"
+          role="status"
+          aria-live="polite"
+        >
+          Showing {{ visibleDeliveries.length }} of {{ filteredDeliveries.length }}
+          {{ pluralize(filteredDeliveries.length, 'delivery', 'deliveries') }}
+          {{ isEventScoped ? 'recorded for this event' : 'due for retry' }}
+          — {{ viewTitle }} (render ceiling {{ RENDER_CEILING }}: the rest stay
+          in this response, not in the DOM; narrow the status filter to bring
+          other rows into the window)
+        </span>
+        <span
+          v-else
           class="admin-webhook-logs__count"
           role="status"
           aria-live="polite"
@@ -275,7 +322,13 @@ void loadDeliveries('');
          wrapper around the whole table made every poll tick re-announce
          every rendered row. Announcements live on the count line above. -->
     <div class="admin-webhook-logs__content">
-      <div v-if="loading" class="admin-webhook-logs__skel">
+      <!-- S-admin-043 (ui-admin-022): the skeleton waits for the FIRST rows
+           only. Blanket `v-if="loading"` unmounted the whole table on every
+           reload, so each re-fetch (the seat's 5s-poll shape) was a full-DOM
+           churn: teardown, skeleton, rebuild. While rows are on screen the
+           keyed slice patches in place instead; a failing reload still
+           clears to the error state through the v-else-if arm below. -->
+      <div v-if="loading && deliveries.length === 0" class="admin-webhook-logs__skel">
         <Skeleton variant="text" :lines="8" />
       </div>
 
@@ -400,6 +453,12 @@ void loadDeliveries('');
         <div class="admin-webhook-logs__notice">
           The server returns one complete view (no pagination); the counts above are
           of the rows in this response.
+          <template v-if="backlogTruncated">
+            This view is additionally sliced to the client render ceiling
+            ({{ RENDER_CEILING }} rows) so a large backlog cannot freeze the table;
+            rows past the ceiling are in this response, not on screen. Server-side
+            pagination is a filed phlix-server change request.
+          </template>
         </div>
       </template>
     </div>

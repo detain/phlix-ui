@@ -2062,7 +2062,7 @@ var ry = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "webhook-logs",
 	label: "nav.webhookLogs",
 	icon: "list",
-	component: () => import("./WebhookLogsPage-D3yPEvm1.js")
+	component: () => import("./WebhookLogsPage-CyTlYm3f.js")
 }, i2 = {
 	name: "admin-services",
 	path: "services",

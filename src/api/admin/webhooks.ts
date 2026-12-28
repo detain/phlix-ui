@@ -242,7 +242,11 @@ export interface WebhookDeliveriesResponse {
  * (`status IN (pending, failed) AND attempt <= 3 AND next_retry_at` is null or
  * past-due); with `event_id` it is every attempt recorded for that event,
  * oldest first. There is no server-side status filter, no pagination, and no
- * offset — clients that need either work over the returned rows.
+ * offset — clients that need either work over the returned rows. Since
+ * S-admin-043 (ui-admin-022) the admin console mitigates the unpaginated
+ * shape at render time only: `WebhookLogsPage` slices the returned rows to a
+ * named client render ceiling and discloses the slice; the wire itself is
+ * unchanged and still answers with the whole backlog in one response.
  *
  * NOT shipped by the server, and deliberately not faked here (this module
  * used to call three endpoints — `.../logs`, `.../logs/{id}/retry`,

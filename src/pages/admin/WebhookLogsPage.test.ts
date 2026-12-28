@@ -24,7 +24,11 @@
  *  - the error path toasts, clears rows, and recovers via the EmptyState button;
  *  - expansion shows the full delivery fields incl. response body;
  *  - the manual retry / delete controls are GONE — the endpoints do not exist,
- *    and a re-added button without a served route would be theater.
+ *    and a re-added button without a served route would be theater;
+ *  - S-admin-043 (ui-admin-022): the unpaginated response renders under a
+ *    named client ceiling (200 rows), the truncated count line discloses the
+ *    slice, a re-slice patches keyed rows in place, and a synthetic 5k-row
+ *    backlog stays responsive.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -541,6 +545,181 @@ describe('WebhookLogsPage — a11y: keyboard-expandable rows and scoped aria-liv
     expect(live[0]!.classes()).toContain('admin-webhook-logs__count');
     expect(live[0]!.attributes('aria-live')).toBe('polite');
     expect(live[0]!.attributes('role')).toBe('status');
+    w.unmount();
+  });
+});
+
+describe('WebhookLogsPage — backlog render ceiling (S-admin-043 / ui-admin-022)', () => {
+  // The deliveries endpoint answers with ONE complete view — no pagination,
+  // no offset — and after an outage the due-retry backlog is thousands of
+  // rows. The client mitigation: render at most the named ceiling (200) and
+  // say so honestly; rows past the ceiling stay in the response, not the DOM.
+
+  function backlog(n: number, over: Partial<WebhookDelivery> = {}): WebhookDelivery[] {
+    return Array.from({ length: n }, (_, i) =>
+      delivery({ id: i + 1, event_id: 1000 + i, ...over }),
+    );
+  }
+
+  it('slices the rendered rows to the named ceiling of 200', async () => {
+    const { client } = makeClient({ deliveries: backlog(250) });
+    const w = await mountRich(client);
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    w.unmount();
+  });
+
+  it('the truncated count line names the slice: showing N of M due-for-retry', async () => {
+    const { client } = makeClient({ deliveries: backlog(250) });
+    const w = await mountRich(client);
+    expect(textOf(w)).toMatch(/Showing 200 of 250 deliveries\s+due for retry/);
+    // The ceiling itself is disclosed by name, not just implied by numbers.
+    expect(textOf(w)).toMatch(/render ceiling 200/);
+    w.unmount();
+  });
+
+  it('the truncated line counts the filtered set, not the raw response total', async () => {
+    // 300 pending + 50 failed: the server says total=350, but the honest M on
+    // a truncated "failed" view is the 50 rows the filter left standing.
+    const rows = [...backlog(300), ...backlog(50, { status: 'failed' })];
+    const { client } = makeClient({ deliveries: rows });
+    const w = await mountRich(client);
+    w.findComponent(Select).vm.$emit('update:modelValue', 'failed');
+    await nextTick();
+    await flushPromises();
+    // 50 <= ceiling: not truncated, so the ordinary line renders and counts
+    // against the server total — the disclosure must not invent a slice.
+    expect(textOf(w)).toMatch(/50 of 350 deliveries/);
+    expect(textOf(w)).not.toMatch(/Showing \d+ of \d+ deliveries\s+due/);
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(50);
+    w.unmount();
+  });
+
+  it('a backlog under the ceiling keeps the ordinary count line', async () => {
+    const { client } = makeClient({ deliveries: backlog(200) });
+    const w = await mountRich(client);
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    expect(textOf(w)).toMatch(/200 of 200 deliveries/);
+    expect(textOf(w)).not.toMatch(/render ceiling/);
+    w.unmount();
+  });
+
+  it('the footer notice discloses the slice only while truncated', async () => {
+    const { client } = makeClient({ deliveries: backlog(250) });
+    const w = await mountRich(client);
+    const notice = (w.find('.admin-webhook-logs__notice').element as HTMLElement).textContent ?? '';
+    expect(notice).toMatch(/sliced to the client render ceiling/);
+    expect(notice).toMatch(/pagination is a filed phlix-server change request/);
+    w.unmount();
+
+    const { client: small } = makeClient({ deliveries: backlog(5) });
+    const w2 = await mountRich(small);
+    const notice2 = (w2.find('.admin-webhook-logs__notice').element as HTMLElement).textContent ?? '';
+    expect(notice2).not.toMatch(/render ceiling/);
+    w2.unmount();
+  });
+
+  it('the event-scoped view truncates too, and says “recorded for this event”', async () => {
+    const scoped = backlog(400, { event_id: 7 });
+    const { client } = makeClient({ deliveries: scoped, eventDeliveries: scoped });
+    const w = await mountRich(client);
+    await w.find('#event-id-input').setValue('7');
+    w.findAll('button')
+      .find((b) => b.text().includes('Load event'))!
+      .trigger('click');
+    await flushPromises();
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    expect(textOf(w)).toMatch(/Showing 200 of 400 deliveries\s+recorded for this event/);
+    w.unmount();
+  });
+
+  it('exactly one aria-live region renders in the truncated state (S-admin-028 invariant)', async () => {
+    const { client } = makeClient({ deliveries: backlog(250) });
+    const w = await mountRich(client);
+    const live = w.findAll('[aria-live]');
+    expect(live).toHaveLength(1);
+    expect(live[0]!.classes()).toContain('admin-webhook-logs__count');
+    w.unmount();
+  });
+
+  it('a re-fetch of the same backlog patches keyed rows in place (no full-DOM churn)', async () => {
+    // The acceptance's "5s poll re-slices without full-DOM churn" (the page
+    // has no poll timer today; this is the churn proof for whatever reload
+    // path drives it — manual re-load is the same code path). A re-request
+    // that returns the same keys must patch the existing slice, not tear the
+    // table down: element identity surviving the reload is the whole point
+    // of the keyed v-for over the sliced computed.
+    const { client, get } = makeClient({ deliveries: backlog(250) });
+    const w = await mountRich(client);
+    const before = Array.from(
+      document.querySelectorAll('tbody tr.admin-webhook-logs__row'),
+    ) as HTMLElement[];
+    expect(before).toHaveLength(200);
+
+    // Same scope, same payload: the shape of one poll tick.
+    w.findAll('button')
+      .find((b) => b.text().includes('Pending retries'))!
+      .trigger('click');
+    await flushPromises();
+
+    const after = Array.from(
+      document.querySelectorAll('tbody tr.admin-webhook-logs__row'),
+    ) as HTMLElement[];
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(after).toHaveLength(200);
+    // Same element identities, still connected: a patch, not a rebuild.
+    for (let i = 0; i < after.length; i++) {
+      expect(after[i]).toBe(before[i]);
+      expect(after[i]!.isConnected).toBe(true);
+    }
+    w.unmount();
+  });
+
+  it('narrowing the filter keeps the window inside the ceiling', async () => {
+    // 200 pending + 200 failed: the ceiling window holds either way, and a
+    // status set under the ceiling renders in full.
+    const rows = [...backlog(200), ...backlog(200, { status: 'failed' })];
+    const { client } = makeClient({ deliveries: rows });
+    const w = await mountRich(client);
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    expect(textOf(w)).toMatch(/Showing 200 of 400 deliveries\s+due for retry/);
+
+    w.findComponent(Select).vm.$emit('update:modelValue', 'failed');
+    await nextTick();
+    await flushPromises();
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    // Exactly at the ceiling (200 of 200 failed): not truncated — the
+    // ordinary line counts against the server total.
+    expect(textOf(w)).toMatch(/200 of 400 deliveries/);
+    expect(textOf(w)).not.toMatch(/render ceiling/);
+    w.unmount();
+  });
+
+  it('perf: a synthetic 5k-row backlog mounts and re-slices responsively', async () => {
+    // The finding's harm: after an outage the backlog is thousands of rows and
+    // the table becomes unresponsive. Budget is generous (CI jsdom is slow);
+    // the point is bounded work per pass — an uncapped 5k-row render blows
+    // past it.
+    const { client } = makeClient({ deliveries: backlog(5000) });
+    const mountStart = Date.now();
+    const w = await mountRich(client);
+    const mountMs = Date.now() - mountStart;
+    expect(w.findAll('tbody tr.admin-webhook-logs__row')).toHaveLength(200);
+    expect(textOf(w)).toMatch(/Showing 200 of 5000 deliveries\s+due for retry/);
+
+    // Five re-slices (the shape of five poll/filter passes): each must stay
+    // bounded by the ceiling, not the payload.
+    const sliceStart = Date.now();
+    for (const status of ['failed', 'pending', 'delivered', 'processing', ''] as const) {
+      w.findComponent(Select).vm.$emit('update:modelValue', status);
+      await nextTick();
+      await flushPromises();
+      expect(w.findAll('tbody tr.admin-webhook-logs__row').length).toBeLessThanOrEqual(200);
+    }
+    const sliceMs = Date.now() - sliceStart;
+
+    console.log(`[S-admin-043 perf] mount(5k)=${mountMs}ms re-slice x5=${sliceMs}ms`);
+    expect(mountMs).toBeLessThan(5000);
+    expect(sliceMs).toBeLessThan(5000);
     w.unmount();
   });
 });
