@@ -1188,13 +1188,6 @@ export declare const DEFAULT_MESSAGES: {
         statusLoading: string;
         statusUnavailable: string;
     };
-    /** S-ui-design-22 (design-026): LetterRail jump-to accessibility copy. */
-    rail: {
-        letterNavLabel: string;
-        jumpToCount: string;
-        nonAlphaTitles: string;
-        startingWith: string;
-    };
     /** Item detail surfaces (MediaDetail) — sections, credits, trailer modal copy. */
     detail: {
         director: string;

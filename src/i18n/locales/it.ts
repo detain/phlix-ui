@@ -1063,12 +1063,6 @@ export const IT_MESSAGES = {
     statusLoading: 'Caricamento stato…',
     statusUnavailable: 'Impossibile caricare lo stato',
   },
-  rail: {
-    letterNavLabel: 'Vai a una lettera',
-    jumpToCount: 'Vai a {label} ({count})',
-    nonAlphaTitles: 'titoli non alfabetici',
-    startingWith: 'titoli che iniziano con {letter}',
-  },
   detail: {
     director: 'Regia',
     studios: 'Case di produzione',

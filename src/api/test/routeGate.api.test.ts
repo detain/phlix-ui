@@ -41,7 +41,6 @@ import { fetchRecommendations } from '../recommendations';
 import { fetchNextUp } from '../nextUp';
 import { fetchMostWatched } from '../mostWatched';
 import { fetchLibraries } from '../libraries';
-import { fetchLetterIndex } from '../letter-index';
 import { fetchIndexBuckets, cache as indexBucketsCache } from '../index-buckets';
 import { ProfilesApi } from '../profiles';
 import {
@@ -354,15 +353,6 @@ describe('route gate — libraries.ts (fetchLibraries)', () => {
     it('issues exactly GET /api/v1/libraries', async () => {
         await driveGated(server, 'fetchLibraries', () => fetchLibraries(BASE));
         expectGateClean(server, ['GET /api/v1/libraries'], 1);
-    });
-});
-
-describe('route gate — letter-index.ts (fetchLetterIndex)', () => {
-    it('issues exactly GET /api/v1/media/letter-index', async () => {
-        await driveGated(server, 'fetchLetterIndex', () =>
-            fetchLetterIndex(BASE, { libraryId: 'lib-1' }),
-        );
-        expectGateClean(server, ['GET /api/v1/media/letter-index'], 1);
     });
 });
 

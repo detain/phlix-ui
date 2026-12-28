@@ -1063,12 +1063,6 @@ export const PT_BR_MESSAGES = {
     statusLoading: 'Carregando status…',
     statusUnavailable: 'Não foi possível carregar o status',
   },
-  rail: {
-    letterNavLabel: 'Ir para uma letra',
-    jumpToCount: 'Ir para {label} ({count})',
-    nonAlphaTitles: 'títulos não alfabéticos',
-    startingWith: 'títulos que começam com {letter}',
-  },
   detail: {
     director: 'Direção',
     studios: 'Estúdios',

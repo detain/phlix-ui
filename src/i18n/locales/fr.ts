@@ -1067,12 +1067,6 @@ export const FR_MESSAGES = {
     statusLoading: 'Chargement de l’état…',
     statusUnavailable: 'État indisponible',
   },
-  rail: {
-    letterNavLabel: 'Aller à une lettre',
-    jumpToCount: 'Aller à {label} ({count})',
-    nonAlphaTitles: 'titres non alphabétiques',
-    startingWith: 'titres commençant par {letter}',
-  },
   detail: {
     director: 'Réalisation',
     studios: 'Sociétés de production',

@@ -2779,12 +2779,6 @@ var ui = {
 		statusLoading: "Loading health status…",
 		statusUnavailable: "Unable to load health status"
 	},
-	rail: {
-		letterNavLabel: "Jump to a letter",
-		jumpToCount: "Jump to {label} ({count})",
-		nonAlphaTitles: "non-alphabetic titles",
-		startingWith: "titles starting with {letter}"
-	},
 	detail: {
 		director: "Director",
 		studios: "Studios",

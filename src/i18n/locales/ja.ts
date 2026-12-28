@@ -1066,12 +1066,6 @@ export const JA_MESSAGES = {
     statusLoading: 'ステータスを読み込み中…',
     statusUnavailable: 'ステータスを読み込めません',
   },
-  rail: {
-    letterNavLabel: '文字へ移動',
-    jumpToCount: '{label} へ移動 ({count})',
-    nonAlphaTitles: 'アルファベット以外のタイトル',
-    startingWith: '{letter} で始まるタイトル',
-  },
   detail: {
     director: '監督',
     studios: '制作会社',

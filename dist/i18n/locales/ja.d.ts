@@ -1045,12 +1045,6 @@ export declare const JA_MESSAGES: {
         statusLoading: string;
         statusUnavailable: string;
     };
-    rail: {
-        letterNavLabel: string;
-        jumpToCount: string;
-        nonAlphaTitles: string;
-        startingWith: string;
-    };
     detail: {
         director: string;
         studios: string;

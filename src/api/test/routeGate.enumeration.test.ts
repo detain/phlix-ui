@@ -91,7 +91,6 @@ const GATED_API = [
     'nextUp.ts',
     'mostWatched.ts',
     'libraries.ts',
-    'letter-index.ts',
     'index-buckets.ts',
     'admin/backup.ts',
     'admin/cast.ts',

@@ -1063,12 +1063,6 @@ export const DE_MESSAGES = {
     statusLoading: 'Status wird geladen…',
     statusUnavailable: 'Status konnte nicht geladen werden',
   },
-  rail: {
-    letterNavLabel: 'Zum Buchstaben springen',
-    jumpToCount: 'Zum Bereich {label} ({count}) springen',
-    nonAlphaTitles: 'nicht alphabetische Titel',
-    startingWith: 'Titel mit {letter}',
-  },
   detail: {
     director: 'Regie',
     studios: 'Produktionsfirmen',

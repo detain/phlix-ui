@@ -1382,13 +1382,6 @@ export const DEFAULT_MESSAGES = {
     statusLoading: 'Loading health status…',
     statusUnavailable: 'Unable to load health status',
   },
-  /** S-ui-design-22 (design-026): LetterRail jump-to accessibility copy. */
-  rail: {
-    letterNavLabel: 'Jump to a letter',
-    jumpToCount: 'Jump to {label} ({count})',
-    nonAlphaTitles: 'non-alphabetic titles',
-    startingWith: 'titles starting with {letter}',
-  },
   /** Item detail surfaces (MediaDetail) — sections, credits, trailer modal copy. */
   detail: {
     director: 'Director',

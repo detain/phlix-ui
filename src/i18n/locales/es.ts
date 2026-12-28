@@ -1065,12 +1065,6 @@ export const ES_MESSAGES = {
     statusLoading: 'Cargando estado…',
     statusUnavailable: 'No se pudo cargar el estado',
   },
-  rail: {
-    letterNavLabel: 'Saltar a una letra',
-    jumpToCount: 'Saltar a {label} ({count})',
-    nonAlphaTitles: 'títulos no alfabéticos',
-    startingWith: 'títulos que empiezan por {letter}',
-  },
   detail: {
     director: 'Dirección',
     studios: 'Estudios',
