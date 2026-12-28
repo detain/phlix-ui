@@ -2273,7 +2273,7 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "settings",
 	label: "nav.settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-B4st4fN-.js")
+	component: () => import("./SettingsPage-CfhOgo1K.js")
 }, t3 = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",

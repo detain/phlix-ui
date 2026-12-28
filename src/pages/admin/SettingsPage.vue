@@ -448,15 +448,27 @@ function clearDirty(): void {
  *
  * `secretStatus` is only present on the GET; the PUT response omits it, so it is
  * left untouched on a save and reconciled separately from what was persisted.
+ *
+ * `syncForm` (ui-admin-006) separates the two things this used to do together:
+ * record the server's state, and re-write the form from it. A load or a save
+ * owns both — that payload IS the new truth for the draft. A restart-wait probe
+ * owns only the first, so it passes `false`: re-syncing there deleted every
+ * typed value, dirty flag, reveal toggle and armed secret removal the operator
+ * had, which is how a server that answered mid-keystroke silently discarded an
+ * unsaved edit with no message.
  */
-function applySettings(data: {
-  settings: Record<string, unknown>;
-  overridden: string[];
-  secretStatus?: Record<string, SecretStatus>;
-}): void {
+function applySettings(
+  data: {
+    settings: Record<string, unknown>;
+    overridden: string[];
+    secretStatus?: Record<string, SecretStatus>;
+  },
+  syncForm = true,
+): void {
   settings.value = data.settings;
   overridden.value = data.overridden;
   if (data.secretStatus) secretStatus.value = data.secretStatus;
+  if (!syncForm) return;
   syncFormValues(data.settings);
   clearDirty();
 }
@@ -697,6 +709,14 @@ type ServerWaitOutcome = 'recovered' | 'no-dip' | 'timeout' | 'disposed';
  *
  * The loop is page-scoped (phlix-ui-admin-040): once `disposed` is set by the
  * unmount hook it stops making requests and writing refs.
+ *
+ * A probe is a REFRESH of the server's truth, never a rewrite of the form
+ * (ui-admin-006): while `hasAnyChanges` holds, the successful probe records
+ * settings/overridden/secretStatus but skips the form re-sync, the dirty-clear
+ * and the fieldErrors reset. The operator may be mid-keystroke — the server
+ * answering is no licence to silently discard what they have typed but not
+ * saved. A clean page still re-syncs, so a restart that landed new server-side
+ * state is reflected.
  */
 async function waitForServer(): Promise<ServerWaitOutcome> {
   const start = Date.now();
@@ -711,8 +731,10 @@ async function waitForServer(): Promise<ServerWaitOutcome> {
       if (disposed) return 'disposed'; // unmounted mid-request — no post-unmount writes
       types.value = data.types;
       serverMeta.value = data.meta;
-      applySettings(data);
-      fieldErrors.value = {};
+      // ui-admin-006: never re-apply the form over an unsaved draft.
+      const draftPending = hasAnyChanges.value;
+      applySettings(data, !draftPending);
+      if (!draftPending) fieldErrors.value = {};
       if (sawDown) return 'recovered';
       // Still no down-observation: keep waiting — only the budget can tell a
       // missed dip from a restart that never happened.

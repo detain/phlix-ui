@@ -212,8 +212,8 @@ var nn = {
 			for (let e of Object.keys(F)) delete F[e];
 			for (let e of Object.keys(I)) delete I[e];
 		}
-		function us(e) {
-			oa.value = e.settings, sa.value = e.overridden, e.secretStatus && (T.value = e.secretStatus), cs(e.settings), ls();
+		function us(e, t = !0) {
+			oa.value = e.settings, sa.value = e.overridden, e.secretStatus && (T.value = e.secretStatus), t && (cs(e.settings), ls());
 		}
 		async function ds() {
 			da.value = !0, j.value = null;
@@ -307,7 +307,9 @@ var nn = {
 				try {
 					let e = await b.get();
 					if (V) return "disposed";
-					if (w.value = e.types, E.value = e.meta, us(e), P.value = {}, n) return "recovered";
+					w.value = e.types, E.value = e.meta;
+					let t = eo.value;
+					if (us(e, !t), t || (P.value = {}), n) return "recovered";
 				} catch {
 					n = !0;
 				}
@@ -835,7 +837,7 @@ var nn = {
 			], 64))
 		]));
 	}
-}), [["__scopeId", "data-v-d173c104"]]);
+}), [["__scopeId", "data-v-57834a59"]]);
 export { y as default };
 
-//# sourceMappingURL=SettingsPage-B4st4fN-.js.map
+//# sourceMappingURL=SettingsPage-CfhOgo1K.js.map

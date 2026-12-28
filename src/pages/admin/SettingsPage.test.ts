@@ -1860,6 +1860,131 @@ describe('Admin SettingsPage — restart banner (§3.35)', () => {
     expect(restartBanner(w).exists()).toBe(true);
     w.unmount();
   });
+
+  it('a mid-keystroke draft survives a probe landing (ui-admin-006)', async () => {
+    // The probe that ends the restart wait used to re-apply the server's
+    // settings over the form on every success: syncFormValues deleted every
+    // typed value, clearDirty wiped the dirty flags and the armed secret
+    // removal, and the fieldErrors reset dropped inline validation — silently,
+    // mid-keystroke. The fix records the server's truth and keeps the draft.
+    let calls = 0;
+    const getImpl = vi.fn(async () => {
+      calls += 1;
+      // The probe (call 3) carries a different send_hour AND a new overridden
+      // entry: the truth must still be recorded while the form is untouched.
+      if (calls === 1 || calls > 2) {
+        return {
+          data: {
+            settings: { ...SETTINGS, 'newsletter.send_hour': 3 },
+            overridden: calls === 1 ? [] : ['newsletter.send_hour'],
+            types: { ...TYPES },
+            meta: { ...META },
+          },
+        };
+      }
+      throw new Error('ECONNREFUSED');
+    });
+    let puts = 0;
+    const putImpl = vi.fn(async (_endpoint: string, body: { settings: Record<string, unknown> }) => {
+      puts += 1;
+      if (puts === 1) {
+        return { data: { settings: { ...SETTINGS, ...body.settings }, overridden: [] } };
+      }
+      throw new ApiError('Validation failed', 400, {
+        errors: { 'newsletter.send_hour': 'Must be between 0 and 23' },
+      });
+    });
+    const { client } = makeClient({ getImpl, putImpl });
+    const w = mountPage(client);
+    await flushPromises();
+    // Save a restart:true key: the banner arms and the page is clean.
+    await selectTab(w, 'Subsystem');
+    await fieldSwitch(w, 'Enable library scanner').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    expect(restartBanner(w).exists()).toBe(true);
+    // Arm a secret removal on another tab…
+    await selectTab(w, 'Metadata');
+    const removeBtn = w
+      .findAllComponents(Button)
+      .find((b) => b.text().trim() === 'Remove' && b.attributes('aria-label')?.includes('TMDb'));
+    expect(removeBtn, 'Remove control for tmdb.api_key').toBeTruthy();
+    await removeBtn!.trigger('click');
+    await flushPromises();
+    // …and land a rejected edit whose inline error is on screen (Newsletter).
+    await selectTab(w, 'Newsletter');
+    const input = w.find<HTMLInputElement>('#field-newsletter\\.send_hour');
+    await input.setValue('5');
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    // `.admin-settings__error`, not `[role="alert"]`: the armed restart banner
+    // also carries role=alert and sits earlier in the DOM.
+    expect(w.find('.admin-settings__error').text()).toContain('Must be between 0 and 23');
+    // Mid-keystroke: the operator keeps typing over the rejected value.
+    await input.setValue('17');
+    await flushPromises();
+    expect(w.find('.admin-settings__pending').text()).toContain('2 changes pending');
+    // Fire the restart: dip, then the recovery probe lands on the live draft.
+    await w.find('.settings-restart-banner__btn').trigger('click');
+    // S136 — explicit poller ceiling, same reason as the sibling tests.
+    await vi.waitFor(() => expect(restartBanner(w).exists()).toBe(false), { timeout: 15_000 });
+    await flushPromises();
+    // Every half of the old wipe is still intact:
+    expect(input.element.value, 'typed draft survives the probe').toBe('17');
+    expect(saveBtn(w).attributes('disabled'), 'still dirty after the probe').toBeUndefined();
+    const pending = w.find('.admin-settings__pending').text();
+    expect(pending, 'the armed removal survives').toContain('TMDb API key');
+    expect(pending).toContain('Newsletter send hour');
+    expect(w.find('.admin-settings__error').text(), 'inline error survives the probe').toContain(
+      'Must be between 0 and 23',
+    );
+    // And the probe still recorded the server's truth: the overridden badge
+    // appears only because call 3 re-read `overridden`.
+    expect(w.text(), 'probe truth (overridden badge) still lands').toContain('custom');
+    w.unmount();
+  });
+
+  it('a probe still re-syncs the form when nothing is pending (ui-admin-006)', async () => {
+    // The flip side of the draft guard: with a clean form nothing can be lost,
+    // and a restart may have changed the server's answer — so the probe still
+    // refreshes the inputs.
+    let calls = 0;
+    const getImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1 || calls > 2) {
+        return {
+          data: {
+            // Load renders 8 (the fixture); the recovery probe answers 3. A
+            // clean page MUST pick that up — the draft guard is only for a
+            // page with something to lose.
+            settings: calls === 1 ? { ...SETTINGS } : { ...SETTINGS, 'newsletter.send_hour': 3 },
+            overridden: [],
+            types: { ...TYPES },
+            meta: { ...META },
+          },
+        };
+      }
+      throw new Error('ECONNREFUSED');
+    });
+    const { client } = makeClient({ getImpl });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Subsystem');
+    await fieldSwitch(w, 'Enable library scanner').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    await w.find('.settings-restart-banner__btn').trigger('click');
+    // S136 — explicit poller ceiling, same reason as the sibling tests.
+    await vi.waitFor(() => expect(restartBanner(w).exists()).toBe(false), { timeout: 15_000 });
+    await selectTab(w, 'Newsletter');
+    expect(
+      w.find<HTMLInputElement>('#field-newsletter\\.send_hour').element.value,
+      'the probe refreshed the clean form',
+    ).toBe('3');
+    w.unmount();
+  });
 });
 
 describe('Admin SettingsPage — tab a11y (ui/Tabs adoption, R6.5a.2)', () => {
