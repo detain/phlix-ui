@@ -34,13 +34,15 @@
  *    would be silently discarded (S234). Schedule PUT answers
  *    `$updated?->toArray() ?? []` (:296-297): a vanished row is the JSON EMPTY
  *    ARRAY, not an object — typed on purpose.
- *  - KNOWN DRIFT (pinned, not cured — this step is shape-only): the server's
- *    last-profile 409 goes through `Response::error` →
+ *  - DRIFT CURED (S-admin-031): the server's last-profile 409 goes through
+ *    `Response::error` →
  *    `{error:'This is your last profile, so it cannot be deleted',
- *    code:'profile.last_profile'}` (ProfilesController :277 + Response.php),
- *    while ui `LastProfileConflictBody`/`PROFILE_LAST_ERROR_TEXT` declares the
- *    message text 'Cannot delete the last profile' — a string the server never
- *    emits. The MIRROR case on this surface was CURED by S-admin-002:
+ *    code:'profile.last_profile'}` (ProfilesController :277 + Response.php).
+ *    ui `LastProfileConflictBody`/`PROFILE_LAST_ERROR_TEXT` used to declare
+ *    `{error:<code>, message:'Cannot delete the last profile'}` — a shape and a
+ *    string the server never emits. Both now match the wire, so the 409 leg
+ *    below and the ProfilesPage/useProfileStore fakes drive identical bytes.
+ *    The MIRROR case on this surface was CURED by S-admin-002:
  *    `profileStreamLimits`/`updateProfileStreamLimits` used to pass the
  *    ENVELOPE `{stream_limits:…}` (StreamLimitController :82, :136) straight
  *    through while declaring the flat object; both now unwrap it, and the pins
@@ -385,8 +387,9 @@ describe('users wire-fixture parity (phlix-ui-admin-057)', () => {
     const del = makeFetch([{ status: 200, body: { message: 'Profile deleted successfully.' } }]);
     expect(await apiOver(del.fetch).removeOwnProfile('p-2')).toEqual({ message: 'Profile deleted successfully.' });
     // The REAL wire of the 409 — Response::error puts the prose in `error` and
-    // the stable token in `code`. ui's LastProfileConflictBody names differ;
-    // disclosed drift (docblock), the matchers consumers use stay on `code`.
+    // the stable token in `code`. These are now the SAME names and text
+    // `LastProfileConflictBody` declares (S-admin-031), so this fixture is the
+    // type's witness rather than a disclosed divergence.
     const last = makeFetch([
       { status: 409, body: { error: 'This is your last profile, so it cannot be deleted', code: 'profile.last_profile' } },
     ]);

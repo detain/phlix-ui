@@ -15,7 +15,6 @@ import { setActivePinia, createPinia } from 'pinia';
 import { nextTick, watch } from 'vue';
 import { useProfileStore, ACTIVE_PROFILE_KEY, activeProfileStorageKey } from './useProfileStore';
 import { PROFILE_LAST_ERROR_CODE, PROFILE_LAST_ERROR_TEXT, type LastProfileConflictBody } from '../api/admin/users';
-import { ERROR_MESSAGES } from '../i18n/errors';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { useAuthStore } from './useAuthStore';
 import { isRoute } from '../test/route-match';
@@ -559,15 +558,16 @@ describe('useProfileStore', () => {
       expect(store.activeProfileId).toBe('p1'); // still the live scope
     });
 
-    it('the server’s 409 last-profile refusal surfaces localized and re-lists nothing', async () => {
+    it('the server’s 409 last-profile refusal surfaces the server prose and re-lists nothing', async () => {
       login();
-      // S465 — faithful body shape taken from the real server contract:
-      // machine code in `error`, human text in `message`. R12-06 reversed the
-      // display precedence: the code-shaped `error` slot is never display text.
-      // `profile.last_profile` is a registered contracts code, so per the W4
-      // doctrine the LOCALIZED catalog sentence surfaces (never the raw token).
-      // Typed as the shipped contract interface so a shape drift breaks the build.
-      const refusal: LastProfileConflictBody = { error: PROFILE_LAST_ERROR_CODE, message: PROFILE_LAST_ERROR_TEXT };
+      // S-admin-031 — the stub now carries the shape `Response::error` really
+      // puts on the wire (phlix-server src/Server/Http/Response.php:264-267):
+      // human prose in `error`, the registered token in `code`, NO `message`
+      // key. extractError sees a human `error` slot (never a machine token),
+      // so the server prose passes through verbatim; the token reaches the
+      // store through wireErrorCode, not the display line. Typed as the
+      // shipped contract interface so a shape drift breaks the build.
+      const refusal: LastProfileConflictBody = { error: PROFILE_LAST_ERROR_TEXT, code: PROFILE_LAST_ERROR_CODE };
       const calls = stub([
         { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'Alice', true)] }) },
         {
@@ -578,7 +578,7 @@ describe('useProfileStore', () => {
       const store = useProfileStore();
       await store.load();
       expect(await store.removeProfile('p1')).toBe(false);
-      expect(store.error).toBe(ERROR_MESSAGES.en[PROFILE_LAST_ERROR_CODE]);
+      expect(store.error).toBe(PROFILE_LAST_ERROR_TEXT);
       expect(store.error).not.toContain(PROFILE_LAST_ERROR_CODE);
       expect(store.activeProfileId).toBe('p1'); // untouched
       expect(calls.filter((c) => c.method === 'GET')).toHaveLength(1); // no relist
@@ -671,7 +671,7 @@ describe('useProfileStore', () => {
 
     it('the 409 last-profile refusal exposes profile.last_profile in errorCode', async () => {
       login();
-      const refusal: LastProfileConflictBody = { error: PROFILE_LAST_ERROR_CODE, message: PROFILE_LAST_ERROR_TEXT };
+      const refusal: LastProfileConflictBody = { error: PROFILE_LAST_ERROR_TEXT, code: PROFILE_LAST_ERROR_CODE };
       stub([
         { match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'A', true)] }) },
         { match: REMOVE('p1'), handle: () => jsonResponse(refusal, false, 409) },
@@ -679,8 +679,10 @@ describe('useProfileStore', () => {
       const store = useProfileStore();
       await store.load();
       expect(await store.removeProfile('p1')).toBe(false);
+      // S-admin-031: the token now rides the envelope's own `code` slot, so
+      // wireErrorCode reads it off the body — the real registered-code path.
       expect(store.errorCode).toBe(PROFILE_LAST_ERROR_CODE);
-      expect(store.error).toBe(ERROR_MESSAGES.en[PROFILE_LAST_ERROR_CODE]);
+      expect(store.error).toBe(PROFILE_LAST_ERROR_TEXT);
     });
 
     it('a SERVER-authored 500 with a human message keeps passthrough, code falls to the key', async () => {
