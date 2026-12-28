@@ -326,6 +326,17 @@ function systemPrefersReduced(): boolean {
   );
 }
 
+/** OS light-preference signal (S-shell-050, finding phlix-ui-shell-062) —
+ *  same defensive shape as `systemPrefersReduced`: SSR-safe, and a shell
+ *  without `matchMedia` reads "no preference" (the dark literal). */
+function systemPrefersLight(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: light)').matches
+  );
+}
+
 /**
  * TV-host signal (phlix-ui-player-032): shells that render on a TV pass
  * `PhlixAppConfig.defaultTv: true` to createPhlixApp (the Tizen widget does),
@@ -350,14 +361,31 @@ function defaultAtmosphere(): boolean {
 }
 
 /**
- * Environment-aware base for hydration (phlix-ui-player-032). The literal
- * DEFAULT_PREFERENCES keeps `atmosphere: true` (the no-environment base);
- * this layer flips that one default to OFF on conservative hosts (TV shells,
- * prefers-reduced-motion OSes). Stored keys are spread AFTER this base, so
- * any explicit user choice — and any persisted value at all — always wins.
+ * Theme default seeded from the OS light/dark preference (S-shell-050,
+ * finding phlix-ui-shell-062). Boot used to be dark-only: with no stored
+ * pref, a user whose OS declares `prefers-color-scheme: light` still landed
+ * on 'nocturne' with no automatic path out. Only the DEFAULT is seeded —
+ * 'daylight' (the built-in light base, see `resolveThemeBase`) on a
+ * light-declaring host, the literal otherwise. An explicit stored theme
+ * always wins: stored keys spread AFTER this base in
+ * `readStoredPreferences`, and a blob that predates the change (no `theme`
+ * key) hydrates the seed, exactly like the atmosphere env default below.
+ */
+function defaultTheme(): ThemeName {
+  return systemPrefersLight() ? 'daylight' : DEFAULT_PREFERENCES.theme;
+}
+
+/**
+ * Environment-aware base for hydration (phlix-ui-player-032; theme arm added
+ * by S-shell-050). The literal DEFAULT_PREFERENCES keeps `atmosphere: true`
+ * and `theme: 'nocturne'` (the no-environment base); this layer flips the
+ * atmosphere default to OFF on conservative hosts (TV shells,
+ * prefers-reduced-motion OSes) and seeds the theme default from
+ * `prefers-color-scheme`. Stored keys are spread AFTER this base, so any
+ * explicit user choice — and any persisted value at all — always wins.
  */
 function envBasePreferences(): Preferences {
-  return { ...DEFAULT_PREFERENCES, atmosphere: defaultAtmosphere() };
+  return { ...DEFAULT_PREFERENCES, atmosphere: defaultAtmosphere(), theme: defaultTheme() };
 }
 
 /**
@@ -622,7 +650,9 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
 
   function reset() {
     const d = DEFAULT_PREFERENCES;
-    theme.value = d.theme;
+    // S-shell-050: like atmosphere below, reset re-derives the *environment*
+    // theme default from prefers-color-scheme, not the literal.
+    theme.value = defaultTheme();
     accent.value = d.accent;
     density.value = d.density;
     cardSize.value = d.cardSize;

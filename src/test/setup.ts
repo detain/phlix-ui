@@ -33,6 +33,58 @@ globalThis.fetch = vi.fn();
 // recurrence guard: deleting the line below turns it red.
 enableAutoUnmount(afterEach);
 
+// S-shell-050 (finding phlix-ui-shell-062) — the test environment declares NO
+// color-scheme preference.
+//
+// Measured on this checkout: jsdom evaluates `(prefers-color-scheme: light)` as
+// a MATCH and `(prefers-color-scheme: dark)` as false (a UA whose user has
+// expressed no opinion reports the light scheme — same as Chrome on a machine
+// with no theme). The preferences store now seeds its theme DEFAULT from that
+// query, so with an un-mocked `matchMedia` EVERY test file that builds the
+// store boots in `daylight` instead of the built-in `nocturne`. Ten pins across
+// six files were red on exactly that (ThemeToggle's nocturne→daylight→midnight
+// cycle, AppearanceSettings' radiogroup selection, AppearanceSettings.themes'
+// arrow-key PUT, useThemeSync's echo guard, MetricsPage's chart theme). Those
+// pins assert theme *behavior*, not the OS seed, and must not depend on which
+// scheme jsdom happens to default to.
+//
+// Only the color-scheme arm is pinned: every other query still runs through
+// jsdom's real evaluator, so existing `(prefers-reduced-motion: reduce)` reads
+// are untouched. A test that wants to exercise the light arm replaces
+// `window.matchMedia` wholesale (see `usePreferencesStore.test.ts`, which drives
+// both arms), and a file's own stub wins over this one because setup.ts runs
+// before the file body.
+//
+// A synthetic MediaQueryList, not a prototype-derived fake: jsdom's MQL keeps
+// its state in ES private fields, which are NOT reachable through an
+// `Object.create(mql)` proxy — a real one would throw on addEventListener.
+//
+// Guarded on `window` existing: the `*.browser.test.ts` files run under a pool
+// whose setup phase has no `window` at all, and an unguarded read there is a
+// `ReferenceError: window is not defined` that fails the whole suite.
+{
+  const hasWindow = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  if (hasWindow) {
+    const jsdomMatchMedia = window.matchMedia.bind(window);
+    const noop = (): void => {};
+    window.matchMedia = ((query: string): MediaQueryList => {
+      if (/prefers-color-scheme/i.test(query)) {
+        return {
+          matches: false,
+          media: query,
+          onchange: null,
+          addEventListener: noop,
+          removeEventListener: noop,
+          addListener: noop,
+          removeListener: noop,
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList;
+      }
+      return jsdomMatchMedia(query);
+    }) as typeof window.matchMedia;
+  }
+}
+
 // Ensure real timers are always restored after each test.
 // This prevents timer state pollution when tests forget to call
 // vi.useRealTimers() in their afterEach/afterAll hooks.

@@ -226,6 +226,87 @@ describe('usePreferencesStore', () => {
     });
   });
 
+  /**
+   * S-shell-050 (finding phlix-ui-shell-062) — boot used to be dark-only: with
+   * no stored pref, an OS declaring `prefers-color-scheme: light` still landed
+   * on 'nocturne' with no automatic path out. The theme DEFAULT is now seeded
+   * from that media query — 'daylight' on a light-declaring host, the literal
+   * otherwise — and, like the atmosphere layer above, an explicit stored value
+   * ALWAYS wins: stored keys spread after the env base, and a blob without the
+   * `theme` key hydrates the seed.
+   */
+  describe('theme seeded from prefers-color-scheme (phlix-ui-shell-062)', () => {
+    /** Mock that answers BOTH media queries the store reads, arm by arm. */
+    function mockMedia({ light = false, reduce = false }: { light?: boolean; reduce?: boolean }) {
+      window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+        matches:
+          (q.includes('prefers-color-scheme: light') && light) ||
+          (q.includes('prefers-reduced-motion: reduce') && reduce),
+        media: q,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+    }
+
+    it('seeds the light default when the OS prefers light and nothing is stored', () => {
+      mockMedia({ light: true });
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.theme).toBe('daylight');
+      expect(readStoredPreferences().theme).toBe('daylight');
+      // The literal base is untouched — only the env layer seeds.
+      expect(DEFAULT_PREFERENCES.theme).toBe('nocturne');
+    });
+
+    it('keeps the dark default when the OS prefers light is off (other arm)', () => {
+      mockMedia({ light: false });
+      freshPinia();
+      expect(usePreferencesStore().theme).toBe('nocturne');
+      expect(readStoredPreferences().theme).toBe(DEFAULT_PREFERENCES.theme);
+    });
+
+    it('a stored theme wins over the light preference', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 'midnight' }));
+      mockMedia({ light: true });
+      freshPinia();
+      expect(usePreferencesStore().theme).toBe('midnight');
+    });
+
+    it('a stored dark theme wins even on a light-declaring OS (explicit choice is explicit)', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 'nocturne' }));
+      mockMedia({ light: true });
+      freshPinia();
+      expect(usePreferencesStore().theme).toBe('nocturne');
+    });
+
+    it('a persisted blob WITHOUT the theme key hydrates the environment seed', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ cardSize: 240 }));
+      mockMedia({ light: true });
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.theme).toBe('daylight');
+      expect(s.cardSize).toBe(240); // other stored values untouched
+    });
+
+    it('reset() re-derives the environment theme default, not the literal', () => {
+      mockMedia({ light: true });
+      freshPinia();
+      const s = usePreferencesStore();
+      s.theme = 'midnight';
+      s.reset();
+      expect(s.theme).toBe('daylight'); // reset follows the OS, like atmosphere
+    });
+
+    it('the seed survives the type gate: a hostile stored theme still falls back to the env base', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 42 }));
+      mockMedia({ light: true });
+      expect(readStoredPreferences().theme).toBe('daylight');
+    });
+  });
+
   describe('tv (TV mode flag)', () => {
     it('defaults to false', () => {
       expect(DEFAULT_PREFERENCES.tv).toBe(false);
