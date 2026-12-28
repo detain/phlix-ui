@@ -90,6 +90,19 @@ export default defineConfig({
         globals: true,
         environment: 'jsdom',
         setupFiles: ['./src/test/setup.ts'],
+        // ui-once-061 (S-once-039) — config-level mock hygiene. Vitest calls
+        // `.mockClear()` on every mock/spy before each test: call history and
+        // instances start empty per test, while implementations installed with
+        // `mockImplementation`/`vi.fn(impl)` survive. Without this, the global
+        // fetch stub (`src/test/setup.ts:11`, one `vi.fn()` per file) carries
+        // calls across tests in a file, so negative assertions like the
+        // `expect(fetch).not.toHaveBeenCalled()` ones in ConnectPage.test.ts
+        // and UserRatingPicker.test.ts pass only because of test order and
+        // per-file `afterEach` discipline — the same suite stayed green for
+        // the wrong reason until a reorder. Order-fragility is now structurally
+        // impossible: every test sees a fresh call log; files that legitimately
+        // accumulate calls across tests would have to opt out per test.
+        clearMocks: true,
         // Increase timeout for full-suite runs where accumulated jsdom state can
         // slow individual tests. 5 s default is too short when 2 000+ component
         // instances with scroll/ResizeObserver/intersection observers are active.
