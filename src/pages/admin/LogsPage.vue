@@ -205,31 +205,108 @@ function getChannelBadgeHtml(channel: string): string {
   return `<span class="log-badge log-badge--channel">${escapeHtml(channel)}</span>`;
 }
 
+/** Normalize a Phlix config locale tag for Intl: `pt_BR` → `pt-BR`; empty or
+ *  absent degrades to the canonical operator English (`en`), mirroring the
+ *  error-catalog law in `src/i18n/errors.ts` (unknown tag ⇒ English). */
+function intlTag(locale: string | null | undefined): string {
+  const tag = (locale ?? '').trim().replace(/_/g, '-');
+  return tag === '' ? 'en' : tag;
+}
+
+/** Cached hour-cycle resolution per Intl tag. `config.locale` is a config-time
+ *  value (no runtime switch), so this sees at most a couple of tags per mount. */
+const HOUR_CYCLE_BY_TAG = new Map<string, 'h12' | 'h23'>();
+
 /**
- * Format an ISO timestamp for display in the viewer's LOCAL timezone.
+ * The hour cycle Intl should apply for a tag (ui-admin-066). Phlix's canonical
+ * `en` is the OPERATOR default and means 24-hour syslog order (`h23`), even
+ * though CLDR resolves bare `en` to 12-hour — operators read `HH:mm:ss`
+ * everywhere else. An explicit regional tag keeps its CLDR cycle, so `en-US`
+ * remains the available 12-hour override; the six catalog locales
+ * (`de`/`fr`/`es`/`it`/`pt_BR`/`ja`) all resolve to 24-hour today. A
+ * malformed tag degrades to the canonical English view, like the
+ * error-catalog law.
+ */
+function hourCycleForTag(tag: string): 'h12' | 'h23' {
+  const hit = HOUR_CYCLE_BY_TAG.get(tag);
+  if (hit) return hit;
+  let cycle: 'h12' | 'h23' = 'h23';
+  if (tag !== 'en') {
+    try {
+      const resolved = new Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions()
+        .hourCycle;
+      cycle = resolved === 'h11' || resolved === 'h12' ? 'h12' : 'h23';
+    } catch {
+      cycle = 'h23';
+    }
+  }
+  HOUR_CYCLE_BY_TAG.set(tag, cycle);
+  return cycle;
+}
+
+/** Cached wall-clock formatters keyed `tag|hourCycle` (ui-admin-028 render
+ *  law: every cache-missed line is formatted, so never rebuild Intl per line). */
+const TIME_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+function timeFormatter(tag: string, hourCycle: 'h12' | 'h23'): Intl.DateTimeFormat {
+  const key = `${tag}|${hourCycle}`;
+  let fmt = TIME_FORMATTERS.get(key);
+  if (!fmt) {
+    const opts: Intl.DateTimeFormatOptions = {
+      hourCycle,
+      // Syslog pads the hour field; the 12-hour view keeps the legacy bare hour.
+      hour: hourCycle === 'h23' ? '2-digit' : 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+    };
+    try {
+      fmt = new Intl.DateTimeFormat(tag, opts);
+    } catch {
+      fmt = new Intl.DateTimeFormat('en', { ...opts, hourCycle: 'h23', hour: '2-digit' });
+    }
+    TIME_FORMATTERS.set(key, fmt);
+  }
+  return fmt;
+}
+
+/**
+ * Format an ISO timestamp for display in the viewer's LOCAL timezone, with the
+ * hour cycle taken from the configured locale (ui-admin-066).
  *
- * Format: `h:mm:ss.<micros>AM/PM` (12-hour). When the entry's local date is not
- * today, a compact `YYYY-MM-DD ` prefix is prepended. Sub-second precision is
- * preserved from the RAW ISO string (JS `Date` truncates to milliseconds, so we
- * splice the original micro-/nanoseconds back in). This is deliberately the one
- * place that owns the wall-clock format, so it is easy to tweak.
+ * 24-hour locales (including canonical `en`) render syslog-style order
+ * `HH:mm:ss.<micros>`; 12-hour ones (e.g. the `en-US` override) keep the
+ * legacy `h:mm:ss.<micros>AM/PM`. When the entry's local date is not today, a
+ * compact `YYYY-MM-DD ` prefix is prepended (ISO date order, unchanged).
+ * Sub-second precision is preserved from the RAW ISO string (JS `Date`
+ * truncates to milliseconds, so we splice the original micro-/nanoseconds
+ * back in). This is deliberately the one place that owns the wall-clock
+ * format, so it is easy to tweak.
  *
  * @param d   the already-parsed Date (its offset came from the raw string).
  * @param iso the raw ISO string, used only to recover fractional seconds.
  * @param now injectable "today" reference (defaults to real now).
+ * @param locale the configured UI locale (`config.locale`, already threaded
+ *   into this page); absent/unknown ⇒ canonical `en` ⇒ 24-hour.
  */
-function formatLocalTimestamp(d: Date, iso: string, now: Date = new Date()): string {
+function formatLocalTimestamp(
+  d: Date,
+  iso: string,
+  now: Date = new Date(),
+  locale: string | null | undefined = 'en',
+): string {
   if (isNaN(d.getTime())) return iso;
 
   // Recover the full fractional seconds from the raw string (Date loses them).
   const fracMatch = iso.match(/T\d{2}:\d{2}:\d{2}\.(\d+)/);
   const frac = fracMatch ? `.${fracMatch[1]}` : '';
 
-  const period = d.getHours() >= 12 ? 'PM' : 'AM';
-  const hour12 = d.getHours() % 12 || 12;
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  const time = `${hour12}:${mm}:${ss}${frac}${period}`;
+  const tag = intlTag(locale);
+  const hourCycle = hourCycleForTag(tag);
+  const timeParts = timeFormatter(tag, hourCycle).formatToParts(d);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    timeParts.find((p) => p.type === type)?.value ?? '';
+  const period = hourCycle === 'h12' ? part('dayPeriod') : '';
+  const time = `${part('hour')}:${part('minute')}:${part('second')}${frac}${period}`;
 
   const sameDay =
     d.getFullYear() === now.getFullYear() &&
@@ -258,8 +335,15 @@ const INLINE_LEVEL_PREFIX =
  * @param fallbackSource used as the source when no filename column is present
  *   (i.e. the single-file view's selected file), so `source` is populated in
  *   both shapes.
+ * @param locale the configured UI locale driving the timestamp hour cycle
+ *   (ui-admin-066); defaults to the canonical operator `en` (24-hour).
  */
-function processLine(line: string, fallbackSource = '', isCombined = false): RawLine {
+function processLine(
+  line: string,
+  fallbackSource = '',
+  isCombined = false,
+  locale: string | null | undefined = 'en',
+): RawLine {
   const raw = line;
   let cleaned = stripEmptyJson(line);
 
@@ -291,7 +375,7 @@ function processLine(line: string, fallbackSource = '', isCombined = false): Raw
     const d = new Date(iso);
     if (!isNaN(d.getTime())) {
       timestamp = d.getTime();
-      localTime = formatLocalTimestamp(d, iso);
+      localTime = formatLocalTimestamp(d, iso, new Date(), locale);
     } else {
       localTime = iso;
     }
@@ -363,8 +447,9 @@ function contentFingerprint(text: string): string {
 /**
  * ui-admin-028 render-cost cure: a line's parse + decorate result depends
  * only on the raw text and the view context (selected file / combined mode,
- * plus the viewer's LOCAL calendar day — `formatLocalTimestamp` bakes a
- * "today or not" date prefix into every row, so the context rolls over once
+ * the configured locale, plus the viewer's LOCAL calendar day —
+ * `formatLocalTimestamp` bakes a "today or not" date prefix into every row,
+ * so the context rolls over once
  * per day and cached rows re-render after local midnight), so each distinct
  * line is processed once per context. A background poll mostly re-delivers
  * the same window — cache hits skip the regex/Date/escapeHtml/highlightJson
@@ -445,9 +530,13 @@ const processedLines = computed<ProcessedLine[]>(() => {
   // goes stale at local midnight (a tab left open across midnight would keep
   // rendering yesterday's lines date-less). Local components, NOT toISOString
   // (UTC), so the rebuild lands on the same boundary the formatter uses.
+  // The configured locale (ui-admin-066) joins it: it is config-time, so this
+  // only makes the cache-context law explicit — the baked hour cycle changes
+  // with the tag, never mid-mount.
   const now = new Date();
   const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
-  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}|${dayKey}`;
+  const localeKey = config?.locale ?? 'en';
+  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}|${dayKey}|${localeKey}`;
   if (context !== renderCacheContext) {
     renderCache = new Map();
     renderCacheContext = context;
@@ -455,7 +544,7 @@ const processedLines = computed<ProcessedLine[]>(() => {
   const render = (l: string): RenderedLine => {
     const hit = renderCache.get(l);
     if (hit) return hit;
-    const info = processLine(l, fallbackSource, isCombined);
+    const info = processLine(l, fallbackSource, isCombined, localeKey);
     const single = formatLine(info);
     const entry: RenderedLine = { info, single, fingerprint: contentFingerprint(single) };
     if (renderCache.size >= RENDER_CACHE_MAX) renderCache.clear();

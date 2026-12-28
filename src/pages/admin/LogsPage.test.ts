@@ -33,8 +33,12 @@ function makeClient(over: Partial<Record<string, unknown>> = {}) {
   return { client: { get } as unknown as ApiClient, get };
 }
 
-function mountPage(client: ApiClient) {
-  return mount(LogsPage, { props: { client }, attachTo: document.body });
+function mountPage(client: ApiClient, config?: Record<string, unknown>) {
+  return mount(LogsPage, {
+    props: { client },
+    attachTo: document.body,
+    ...(config ? { global: { provide: { phlixConfig: config } } } : {}),
+  });
 }
 
 beforeEach(() => {
@@ -192,17 +196,21 @@ function makeRenderClient(opts: { files?: FakeFiles; tail?: string[]; tailAll?: 
 }
 
 /** Mount and stay in the combined "All logs" view (the default selection). */
-async function mountAll(tailAll: string[], files?: FakeFiles) {
+async function mountAll(tailAll: string[], files?: FakeFiles, config?: Record<string, unknown>) {
   const { client } = makeRenderClient({ files, tailAll });
-  const w = mountPage(client);
+  const w = mountPage(client, config);
   await flushPromises();
   return w;
 }
 
 /** Mount and switch to a single file so its `tail` lines render. */
-async function mountSingle(tail: string[], name = 'app-2026-07-18.log') {
+async function mountSingle(
+  tail: string[],
+  name = 'app-2026-07-18.log',
+  config?: Record<string, unknown>,
+) {
   const { client } = makeRenderClient({ files: [{ name, size: 1, modified_at: 't' }], tail });
-  const w = mountPage(client);
+  const w = mountPage(client, config);
   await flushPromises();
   w.findAllComponents(Select)[0].vm.$emit('update:modelValue', name);
   await flushPromises();
@@ -280,11 +288,14 @@ describe('Admin LogsPage — renderer overhaul', () => {
     w.unmount();
   });
 
-  it('renders local 12-hour time with micros and OMITS today\'s date', async () => {
+  it('renders local 24-hour time with micros (operator default) and OMITS today\'s date', async () => {
+    // ui-admin-066: with no configured locale (canonical `en`) the viewer
+    // reads syslog-style order, not the legacy US 12-hour AM/PM.
     const iso = new Date().toISOString().replace('Z', '+00:00');
     const w = await mountSingle([`[${iso}] http.INFO: today happened`]);
     const text = outText(w);
-    expect(text).toMatch(/\d{1,2}:\d{2}:\d{2}\.\d+(AM|PM)/); // h:mm:ss.micros AM/PM
+    expect(text).toMatch(/\d{2}:\d{2}:\d{2}\.\d+/); // HH:mm:ss.micros
+    expect(text).not.toMatch(/(AM|PM)/); // no day-period on the operator default
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/); // today's YYYY-MM-DD is dropped
     w.unmount();
   });
@@ -295,7 +306,7 @@ describe('Admin LogsPage — renderer overhaul', () => {
     expect(text).toMatch(/\d{4}-\d{2}-\d{2}/); // date shown for a non-today entry
     expect(text).toContain('2000');
     expect(text).toContain('.123456'); // full sub-second precision retained (beyond ms)
-    expect(text).toMatch(/(AM|PM)/);
+    expect(text).toMatch(/\d{2}:\d{2}:\d{2}\.123456/); // 24-hour order on the default
     w.unmount();
   });
 
@@ -419,6 +430,61 @@ describe('Admin LogsPage — renderer overhaul', () => {
     // vacuous pass).
     expect(pre.element.querySelector('.json-key')).not.toBeNull();
     expect(pre.element.querySelector('.json-number')).not.toBeNull();
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ui-admin-066 (S-admin-041): the wall-clock hour cycle follows the
+// configured locale (config.locale, already threaded into this page).
+// Canonical `en` = operator default = 24-hour syslog order; an explicit
+// regional tag keeps its CLDR cycle, so `en-US` is the 12-hour override.
+// ---------------------------------------------------------------------------
+describe('Admin LogsPage — locale-aware timestamps (ui-admin-066)', () => {
+  // A fixed non-today instant so the row also carries its compact date; the
+  // assertions below derive the expected local fields from the same Date,
+  // so the test holds in any CI timezone.
+  const ISO = '2026-07-18T07:09:44.079957+00:00';
+  const at = new Date(ISO);
+  const hh = String(at.getHours()).padStart(2, '0');
+  const hour12 = String(at.getHours() % 12 || 12);
+  const period = at.getHours() >= 12 ? 'PM' : 'AM';
+
+  it('canonical en (and the no-config default) renders 24-hour syslog-style order', async () => {
+    const expected = `2026-07-18 ${hh}:09:44.079957`; // YYYY-MM-DD HH:mm:ss.micros
+    for (const locale of ['en', undefined]) {
+      const w = await mountSingle(
+        [`[${ISO}] http.INFO: en order`],
+        'app-2026-07-18.log',
+        locale === undefined ? undefined : { locale },
+      );
+      const text = outText(w);
+      expect(text).toContain(expected);
+      expect(text).not.toMatch(/(AM|PM)/); // no day-period in 24-hour order
+      w.unmount();
+    }
+  });
+
+  it('en-US override renders 12-hour order with the day period', async () => {
+    const w = await mountSingle(
+      [`[${ISO}] http.INFO: us order`],
+      'app-2026-07-18.log',
+      { locale: 'en-US' },
+    );
+    const text = outText(w);
+    expect(text).toContain(`2026-07-18 ${hour12}:09:44.079957${period}`);
+    w.unmount();
+  });
+
+  it('catalog locales render 24-hour order (pt_BR tag normalized for Intl)', async () => {
+    const w = await mountSingle(
+      [`[${ISO}] http.INFO: br order`],
+      'app-2026-07-18.log',
+      { locale: 'pt_BR' },
+    );
+    const text = outText(w);
+    expect(text).toContain(`2026-07-18 ${hh}:09:44.079957`);
+    expect(text).not.toMatch(/(AM|PM)/);
     w.unmount();
   });
 });

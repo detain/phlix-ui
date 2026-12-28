@@ -2120,7 +2120,7 @@ var hy = /*#__PURE__*/ J(/* @__PURE__ */ p({
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-C9ptLybS.js")
+	component: () => import("./LogsPage-CJ7ybGpW.js")
 }, m2 = {
 	name: "admin-webhooks",
 	path: "webhooks",
