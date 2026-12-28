@@ -3979,7 +3979,7 @@ var bo = null, xo = B("auth", () => {
 		e.setAccessToken(t), e.setRefreshToken(n), d.value = vi(e) === "cookie" || t, Sa();
 	}
 	async function x() {
-		if (!_.value) return "valid";
+		if (!_.value) return "skipped";
 		u.value = null;
 		try {
 			return s.value = await o.getCurrentUser(), "valid";

@@ -950,6 +950,12 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
             // No token — must validate to confirm (handles edge case where a
             // cleared token hasn't propagated to isLoggedIn yet via the reactive
             // update).
+            // ui-shell-052: the decision is read off `auth.isLoggedIn`, never off
+            // init()'s verdict, and that is load-bearing now rather than merely
+            // tidy. A conclusively logged-out boot settles through fetchUser's
+            // `'skipped'` arm (the union widened from three to four values):
+            // 'valid' is reserved for a session /auth/me actually confirmed, so
+            // nothing here could mistake a zero-network no-op for proof.
             await auth.init();
             allowed = authGuard(to, auth.isLoggedIn, auth.isAdmin, home);
         }

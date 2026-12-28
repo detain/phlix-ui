@@ -202,10 +202,21 @@ describe('useAuthStore', () => {
     expect(s.user).toBeNull();
   });
 
-  it('fetchUser is a no-op when logged out', async () => {
+  it('fetchUser is a no-op when logged out and reports \'skipped\', never \'valid\'', async () => {
+    // ui-shell-052: the no-token guard never asks the server anything, so it
+    // must not return the verdict that means "server confirmed". The next test
+    // pins 'valid' as reserved for a real /auth/me answer.
     const s = useAuthStore();
-    await s.fetchUser();
+    expect(await s.fetchUser()).toBe('skipped');
     expect(s.user).toBeNull();
+  });
+
+  it('fetchUser reports \'valid\' only when /auth/me confirms the session (ui-shell-052)', async () => {
+    localStorage.setItem('access_token', 'GOOD');
+    routes['/api/v1/auth/me'] = () => jsonResponse({ user: { id: 1, username: 'detain', is_admin: false } });
+    const s = useAuthStore();
+    expect(await s.fetchUser()).toBe('valid');
+    expect(s.user?.username).toBe('detain');
   });
 
   it('fetchUser clears tokens when the session is invalid', async () => {

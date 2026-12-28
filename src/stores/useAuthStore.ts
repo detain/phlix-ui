@@ -247,8 +247,14 @@ export const useAuthStore = defineStore('auth', () => {
         }
     }
 
-    async function fetchUser(): Promise<'valid' | 'invalid' | 'unreachable'> {
-        if (!isLoggedIn.value) return 'valid';
+    async function fetchUser(): Promise<'valid' | 'invalid' | 'unreachable' | 'skipped'> {
+        // ui-shell-052: a logged-out no-op is NOT a server-confirmed session. It
+        // used to return 'valid', so any caller reading 'valid' as "the back end
+        // vouched for this session" mis-read a boot that never asked the server
+        // anything as proof of a live login. 'skipped' names the no-network guard
+        // for what it is; the guard itself and the code-reset behaviour below are
+        // unchanged.
+        if (!isLoggedIn.value) return 'skipped';
         // Only a real attempt resets the code — the logged-out guard above keeps
         // a failure code the form is currently displaying from being wiped.
         errorCode.value = null;
@@ -297,8 +303,12 @@ export const useAuthStore = defineStore('auth', () => {
      * purpose: ONE `GET /api/v1/auth/me` per cookie boot, and the router guard
      * awaits it; every later boot attempt rides the probe memo (S-39 owns the
      * reset-seam half, this step the map-growth half).
+     *
+     * ui-shell-052: the tail call is {@link fetchUser}, so the union carries its
+     * `'skipped'` too — a bearer boot with no token never reaches the probe and
+     * settles conclusively logged-out through that arm.
      */
-    async function hydrateSession(): Promise<'valid' | 'invalid' | 'unreachable'> {
+    async function hydrateSession(): Promise<'valid' | 'invalid' | 'unreachable' | 'skipped'> {
         if (accessToken.value === null && resolveTokenStoreMode(tokenStore) === 'cookie') {
             const verdict = await client.probeCookieSession();
             if (verdict === 'session') {

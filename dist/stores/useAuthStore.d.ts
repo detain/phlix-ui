@@ -35,7 +35,7 @@ export declare const useAuthStore: import("pinia").SetupStoreDefinition<"auth", 
     login: (identifier: string, password: string) => Promise<boolean>;
     signup: (email: string, username: string, password: string) => Promise<boolean>;
     setTokens: (access: string, refresh: string) => void;
-    fetchUser: () => Promise<"valid" | "invalid" | "unreachable">;
+    fetchUser: () => Promise<"valid" | "invalid" | "unreachable" | "skipped">;
     init: () => Promise<void>;
     logout: () => Promise<void>;
     resetAllForAccount: () => void;
