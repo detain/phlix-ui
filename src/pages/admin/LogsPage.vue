@@ -998,33 +998,49 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
   vertical-align: middle;
 }
+/* ui-admin-032 (S-admin-025): the severity palette rides the Badge.vue token
+   idiom — tone ink on the tone's translucent tile — so every level is
+   theme-adaptive (the old Tailwind hexes were legible only on Nocturne).
+   The token universe ships four status tones for five badge palettes, so
+   critical shares the error tone (alert/emergency already collapse onto it)
+   and is told from error by its full-strength border and bold weight.
+   The debug seat takes the Badge neutral surface (--text on
+   --surface-glass-strong); its AA pair is locked in
+   src/tokens/contrast.test.ts. */
 :deep(.log-badge--info) {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  background: var(--info-bg);
+  color: var(--info);
+  border: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
 }
 :deep(.log-badge--debug) {
-  background: rgba(107, 114, 128, 0.15);
-  color: #6b7280;
-  border: 1px solid rgba(107, 114, 128, 0.3);
+  background: var(--surface-glass-strong);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
 }
 :deep(.log-badge--warning) {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
 }
 :deep(.log-badge--error) {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  /* No --error-bg tile here: the badges rest on the output pane
+     (--surface-1 = --surface-2), and --error ink on its 0.14 alpha tile over
+     the Nocturne surface-2 computes 4.30:1 — below AA. Bare --error ink is
+     5.16:1+ on every resting surface; the border carries the tone. */
+  background: transparent;
+  color: var(--error);
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
 }
 :deep(.log-badge--critical) {
-  background: rgba(153, 27, 27, 0.2);
-  color: #991b1b;
-  border: 1px solid rgba(153, 27, 27, 0.4);
+  background: transparent;
+  color: var(--error);
+  border: 1px solid var(--error);
   font-weight: var(--font-bold);
 }
-/* Channel badge — distinct from level tones; keep the channel's own casing. */
+/* Channel badge — distinct from level tones; keep the channel's own casing.
+   Identity colour, not a severity tone or json token: no purple counterpart
+   exists in the pinned @phlix/tokens universe, so it stays outside the
+   S-admin-025 cure (disclosed in the commit body). */
 :deep(.log-badge--channel) {
   background: rgba(139, 92, 246, 0.15);
   color: #8b5cf6;
@@ -1033,20 +1049,23 @@ onBeforeUnmount(() => {
   letter-spacing: 0;
 }
 
-/* JSON syntax highlighting */
+/* JSON syntax highlighting — ui-admin-032 (S-admin-025): the pane's base is
+   --surface-1 (= --surface-2), so each json ink is a bare AA-pinned theme
+   token (the old Tailwind hexes were Nocturne-only). boolean rides --error,
+   null the lightest AA tier --text-subtle. Locked in contrast.test.ts. */
 :deep(.json-key) {
-  color: #60a5fa;
+  color: var(--info);
 }
 :deep(.json-string) {
-  color: #34d399;
+  color: var(--success);
 }
 :deep(.json-number) {
-  color: #fbbf24;
+  color: var(--warning);
 }
 :deep(.json-boolean) {
-  color: #f472b6;
+  color: var(--error);
 }
 :deep(.json-null) {
-  color: #a78bfa;
+  color: var(--text-subtle);
 }
 </style>

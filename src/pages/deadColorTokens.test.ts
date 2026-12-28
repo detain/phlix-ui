@@ -76,6 +76,21 @@ import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
  * raised seats through it — so the roster-wide law for the sixth file is (a):
  * every name it references must be declared, and any NEW undeclared `--color-*`
  * (or other) name reddens CI here by-name.
+ *
+ * 2026-12-28 S-admin-025 (phlix-ui__admin::S-admin-025): the roster gains
+ * `admin/LogsPage.vue`. Its five level badges and five json syntax inks shipped
+ * as raw Tailwind hexes (#991b1b critical ink ~2.0:1 on the Nocturne pane,
+ * #60a5fa/#34d399/#fbbf24 collapsing on the Daylight light surfaces) — the
+ * ui-admin-032 cure maps them onto the Badge.vue tone idiom (`--info` over
+ * `--info-bg`, `--warning` over `--warning-bg`, bare `--error` ink, `--text` on
+ * `--surface-glass-strong` for debug, `--success`/`--text-subtle` json inks),
+ * and law (a) now censuses every `var(--*)` name the page references, so any
+ * NEW undeclared token there reddens CI by-name — the posture S-admin-001
+ * established for WebhookLogsPage. The near-miss alias ban stays scoped to the
+ * original five pages: this page deliberately rides the live `--surface-1`
+ * alias on its output pane, as both admin roster entries before it do. The AA
+ * math of the mapped pairs is locked in `../tokens/contrast.test.ts` — the
+ * acceptance's contrast census — not here.
  */
 
 const nodeRequire = createRequire(import.meta.url);
@@ -125,7 +140,8 @@ function declaredUniverse(): Set<string> {
 const DECLARED = declaredUniverse();
 
 /** Files under this gate (measured at the anchors: 28 dead seats + 1 phantom
- *  for pages-004; 4 dead seats for S-admin-001's sixth roster entry). */
+ *  for pages-004; 4 dead seats for S-admin-001's sixth roster entry; 10
+ *  hardcoded-hex seats for S-admin-025's seventh). */
 const PAGES = [
   'PhotoSlideshowPage.vue',
   'PhotoAlbumsPage.vue',
@@ -133,6 +149,7 @@ const PAGES = [
   'PhotoViewPage.vue',
   'ParentalControlsPage.vue',
   'admin/WebhookLogsPage.vue',
+  'admin/LogsPage.vue',
 ] as const;
 
 /**
@@ -141,7 +158,7 @@ const PAGES = [
  * `--surface-1` alias on the sixth file's raised seats. Undeclared names are
  * still impossible there — law (a) is roster-wide.
  */
-const BAN_PAGES: readonly string[] = PAGES.filter((f) => f !== 'admin/WebhookLogsPage.vue');
+const BAN_PAGES: readonly string[] = PAGES.filter((f) => !f.startsWith('admin/'));
 
 /** Dead names pages-004 removed; none of them may ever reappear — and colors.css
  *  still declares none of them (re-verified at the v0.2.4 adoption). */
@@ -183,6 +200,19 @@ const CURE_COUNTS: Record<(typeof PAGES)[number], Record<string, number>> = {
     'background: var(--surface);': 1,
     'var(--surface-1, var(--surface))': 2,
   },
+  // S-admin-025: the info/warning badges keep the Badge tile pattern; the
+  // error/critical badges ride bare --error ink (the tile fails AA over the
+  // surface-2 output pane under Nocturne — see contrast.test.ts); debug is
+  // the Badge neutral surface; the critical full-strength border is pinned.
+  'admin/LogsPage.vue': {
+    'var(--info-bg)': 1,
+    'var(--warning-bg)': 1,
+    'var(--surface-glass-strong)': 1,
+    'border: 1px solid var(--error);': 1,
+    'color: var(--info);': 2,
+    'color: var(--success);': 1,
+    'color: var(--error);': 3,
+  },
 };
 
 function pageSource(file: string): string {
@@ -193,9 +223,9 @@ function varReferences(src: string): string[] {
   return [...src.matchAll(/var\((--[a-zA-Z0-9-]+)/g)].map((m) => m[1]);
 }
 
-describe('deadColorTokens — the photo/parental pages + admin WebhookLogsPage (S-ui-pages-48, S-admin-001)', () => {
+describe('deadColorTokens — the photo/parental pages + admin roster (S-ui-pages-48, S-admin-001, S-admin-025)', () => {
   it('covers exactly the roster files of the findings', () => {
-    expect(PAGES).toHaveLength(6);
+    expect(PAGES).toHaveLength(7);
     for (const file of PAGES) expect(pageSource(file).length, file).toBeGreaterThan(0);
   });
 

@@ -431,3 +431,92 @@ describe('S-design-003 — BulkActionBar text on --surface-glass-strong (AA lock
     });
   }
 });
+
+/* ---------------- S-admin-025 — LogsPage severity badges + json ink ---------------- */
+
+/**
+ * phlix-ui__admin::S-admin-025 (ui-admin-032) — LogsPage's five level badges
+ * and five json syntax inks shipped as raw Tailwind hexes: the critical pair
+ * (#991b1b ink on rgba(153,27,27,.2)) measured ~2.0:1 on the Nocturne output
+ * pane, and json-key #60a5fa / json-string #34d399 / json-number #fbbf24
+ * collapse on the Daylight light surfaces. The cure rides the Badge.vue
+ * token idiom (tone ink on the tone's tile) with two deviations the real
+ * resting base forces: the badges/json inks sit on the output pane
+ * (--surface-1 = --surface-2), and --error ink on its 0.14-alpha tile over
+ * the Nocturne surface-2 computes 4.30:1 — below AA — so the error/critical
+ * badges drop the tile and paint bare --error ink (5.16:1+ on every resting
+ * surface, border carries the tone); the debug seat takes the Badge neutral
+ * pattern (--text on --surface-glass-strong, same binding set as the
+ * BulkActionBar glass lock above). This section is the acceptance's census:
+ * the six cured hexes are extinct in the file, the shipped rules consume the
+ * named tokens, and every cured pair is AA on the surfaces it renders on.
+ * The channel badge keeps its violet identity hex (no purple counterpart in
+ * the pinned token universe; it is neither a level tone nor a json token).
+ */
+
+const logsPage = readFileSync(join(SRC, 'pages/admin/LogsPage.vue'), 'utf8');
+
+describe('S-admin-025 — LogsPage severity badges + json ink (ship-state + AA lock)', () => {
+  it('ships none of the cured hardcoded hexes', () => {
+    for (const hex of ['#991b1b', '#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa']) {
+      expect(logsPage.toLowerCase(), hex).not.toContain(hex);
+    }
+  });
+
+  it('the shipped rules consume the mapped theme tokens', () => {
+    expect(logsPage).toContain('background: var(--info-bg);');
+    expect(logsPage).toContain('background: var(--warning-bg);');
+    expect(logsPage).toContain('background: var(--surface-glass-strong);');
+    expect(logsPage).toContain('border: 1px solid var(--error);'); // critical badge, full-strength tone border
+    for (const ink of [
+      'color: var(--info);',
+      'color: var(--success);',
+      'color: var(--warning);',
+      'color: var(--error);',
+      'color: var(--text-subtle);',
+      'color: var(--text);',
+    ]) {
+      expect(logsPage).toContain(ink);
+    }
+  });
+
+  for (const theme of THEMES) {
+    describe(`[${theme}]`, () => {
+      const body = bodies[theme];
+      const bases = ['--bg', '--surface', '--surface-2'].map(
+        (name) => [name, hexToRgb(tokenHex(body, name))] as const,
+      );
+
+      it('the critical/error ink ≥ 4.5:1 bare on every resting surface', () => {
+        const ink = hexToRgb(tokenHex(body, '--error'));
+        for (const [name, base] of bases) {
+          expect(contrast(ink, base), name).toBeGreaterThanOrEqual(AA_TEXT);
+        }
+      });
+
+      it('the info/warning tiles hold AA over the output pane (--surface-2)', () => {
+        for (const tone of ['info', 'warning'] as const) {
+          const ink = hexToRgb(tokenHex(body, `--${tone}`));
+          const tile = tokenRgba(body, `--${tone}-bg`);
+          expect(contrast(ink, compositeOver(tile.rgb, tile.a, hexToRgb(tokenHex(body, '--surface-2')))), tone)
+            .toBeGreaterThanOrEqual(AA_TEXT);
+        }
+      });
+
+      it('the debug badge ink ≥ 4.5:1 on --surface-glass-strong over the resting surfaces', () => {
+        const glass = tokenRgba(body, '--surface-glass-strong');
+        const ink = hexToRgb(tokenHex(body, '--text'));
+        for (const [name, base] of bases) {
+          expect(contrast(ink, compositeOver(glass.rgb, glass.a, base)), name).toBeGreaterThanOrEqual(AA_TEXT);
+        }
+      });
+
+      it('every json ink ≥ 4.5:1 on the output pane --surface-2', () => {
+        const pane = hexToRgb(tokenHex(body, '--surface-2'));
+        for (const token of ['--info', '--success', '--warning', '--error', '--text-subtle']) {
+          expect(contrast(hexToRgb(tokenHex(body, token)), pane), token).toBeGreaterThanOrEqual(AA_TEXT);
+        }
+      });
+    });
+  }
+});
