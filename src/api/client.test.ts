@@ -2699,3 +2699,111 @@ describe('S-ui-shell-39 __resetForTesting seam', () => {
         expect(headers['X-Phlix-Device-Type']).toBeUndefined();
     });
 });
+
+/* ---------------------------------------------------------------------------
+ * S-shell-011 (finding ui-shell-011) — the cookie-custody logout leg must not
+ * fail SILENTLY. A rejected postLogoutClear means the server never learned
+ * about the logout, so the HttpOnly session may outlive the local teardown
+ * (phantom sign-out, resurrection on the next boot's probe). The shipped
+ * posture: the leg stays best-effort — logout still resolves and the redirect
+ * still lands — but the failure is voiced through ONE console.error, per the
+ * package-wide fail-loud law (syncplay.ts S-ui-once-44, hubRelay.ts
+ * config-degrade). The stale 'swallows every failure mode' docblock is pinned
+ * corrected by the source arm below.
+ * ------------------------------------------------------------------------- */
+describe('S-shell-011 logout surfaces postLogoutClear failure', () => {
+    it('a rejecting logout POST is announced on console.error, not swallowed', async () => {
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fetchImpl = vi.fn().mockRejectedValue(new TypeError('offline')) as unknown as typeof fetch;
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new CookieTokenStore(),
+            fetchImpl,
+        });
+
+        try {
+            await expect(client.logout(false)).resolves.toBeUndefined();
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+            expect(errSpy).toHaveBeenCalledTimes(1);
+            const [voice, cause] = errSpy.mock.calls[0]!;
+            expect(voice).toContain('logout');
+            // The announcement names the exact risk the finding describes.
+            expect(voice).toContain('may still be active');
+            expect(cause).toBeInstanceOf(TypeError);
+        } finally {
+            errSpy.mockRestore();
+        }
+    });
+
+    it('the announcement never strands the user: local teardown AND redirect still land', async () => {
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const locationObj = { href: '' };
+        const locationSpy = vi.spyOn(window, 'location', 'get').mockReturnValue(locationObj as Location);
+        const fetchImpl = vi.fn().mockRejectedValue(new TypeError('offline')) as unknown as typeof fetch;
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new CookieTokenStore(),
+            fetchImpl,
+            loginPath: '/app/login',
+        });
+
+        try {
+            await expect(client.logout()).resolves.toBeUndefined();
+            // Surfaced…
+            expect(errSpy).toHaveBeenCalledTimes(1);
+            // …and the L2/L3 navigation posture is untouched: the redirect
+            // fired after the settled leg, exactly as on the success path.
+            expect(locationObj.href).toBe('/app/login');
+        } finally {
+            locationSpy.mockRestore();
+            errSpy.mockRestore();
+        }
+    });
+
+    it('a successful logout leg stays silent — the voice is the failure arm only', async () => {
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new CookieTokenStore(),
+            fetchImpl: fetch,
+        });
+
+        try {
+            await expect(client.logout(false)).resolves.toBeUndefined();
+            expect(calls).toHaveLength(1);
+            expect(errSpy).not.toHaveBeenCalled();
+        } finally {
+            errSpy.mockRestore();
+        }
+    });
+
+    it('bearer custody pays nothing extra: zero legs, zero announcements', async () => {
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
+        const tokens = new MemoryTokenStore({ access: 'a', refresh: 'r' });
+        const client = new ApiClient({ baseUrl: SAME_ORIGIN_UO25, tokenStore: tokens, fetchImpl: fetch });
+
+        try {
+            await expect(client.logout(false)).resolves.toBeUndefined();
+            expect(calls).toHaveLength(0);
+            expect(tokens.getAccessToken()).toBeNull();
+            expect(errSpy).not.toHaveBeenCalled();
+        } finally {
+            errSpy.mockRestore();
+        }
+    });
+
+    it('the client.ts docblock no longer claims the swallow, and the catch really voices', () => {
+        const source = readFileSync(
+            join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+            'utf8',
+        );
+        // The stale self-conviction is gone…
+        expect(source).not.toContain('swallows every failure mode');
+        // …and postLogoutClear's catch arm carries the console.error.
+        expect(source).toMatch(
+            /private async postLogoutClear\(\)[^]*?catch \(err\)[^]*?console\.error\([^]*?\n\s*\} finally/,
+        );
+    });
+});

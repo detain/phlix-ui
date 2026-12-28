@@ -1046,7 +1046,21 @@ export declare class ApiClient {
      * there was no leg to deliver at all.
      */
     logout(redirect?: boolean): Promise<void>;
-    /** The cookie-clearing POST (CP-016 §4.3(5)); swallows every failure mode. */
+    /**
+     * The cookie-clearing POST (CP-016 §4.3(5)).
+     *
+     * Best-effort, never a blocker: it resolves whatever the leg does, so the
+     * caller's local teardown and redirect always land (the L2/L6 pins in
+     * `cookieAuthFlow.test.ts`). But a failure is no longer SILENT
+     * (ui-shell-011): the catch voices ONE `console.error` saying the server
+     * session may still be active, per the package-wide fail-loud law (precedent:
+     * `syncplay.ts` S-ui-once-44 custody-starve announcer, `hubRelay.ts`
+     * config-degrade warn) — deliberately `console.error`, not a host-silenceable
+     * seam, because a diagnostic a host can mute is the same silence with extra
+     * steps. Surfacing the fact is not the same as stranding the user: the
+     * redirect posture is UNCHANGED — a too-old or unreachable server must not
+     * hold someone on a page that still looks logged-in.
+     */
     private postLogoutClear;
 }
 /**

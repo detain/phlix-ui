@@ -2346,7 +2346,21 @@ export class ApiClient {
         });
     }
 
-    /** The cookie-clearing POST (CP-016 §4.3(5)); swallows every failure mode. */
+    /**
+     * The cookie-clearing POST (CP-016 §4.3(5)).
+     *
+     * Best-effort, never a blocker: it resolves whatever the leg does, so the
+     * caller's local teardown and redirect always land (the L2/L6 pins in
+     * `cookieAuthFlow.test.ts`). But a failure is no longer SILENT
+     * (ui-shell-011): the catch voices ONE `console.error` saying the server
+     * session may still be active, per the package-wide fail-loud law (precedent:
+     * `syncplay.ts` S-ui-once-44 custody-starve announcer, `hubRelay.ts`
+     * config-degrade warn) — deliberately `console.error`, not a host-silenceable
+     * seam, because a diagnostic a host can mute is the same silence with extra
+     * steps. Surfacing the fact is not the same as stranding the user: the
+     * redirect posture is UNCHANGED — a too-old or unreachable server must not
+     * hold someone on a page that still looks logged-in.
+     */
     private async postLogoutClear(): Promise<void> {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -2364,10 +2378,21 @@ export class ApiClient {
                 redirect: 'manual',
                 signal: controller.signal,
             });
-        } catch {
-            // Unknown is fine HERE by design: the local teardown already
-            // happened, and a too-old or unreachable server simply never
-            // learns about the logout — the cookies expire on their own.
+        } catch (err) {
+            // ui-shell-011: ANNOUNCED, not swallowed. The local teardown already
+            // happened and a too-old or unreachable server simply never learns
+            // about the logout — the cookies expire on their own TTL — but
+            // "never learns" is precisely the phantom sign-out the finding names
+            // (and the cookie session can resurrect on the next boot's probe), so
+            // the failure is voiced once. Still resolves: surfacing must never
+            // strand the user on a page that looks logged-in.
+            console.error(
+                '[phlix-ui] logout: the server-side session-clear POST did not land — the ' +
+                    'local teardown is complete and the redirect still fires, but the HttpOnly ' +
+                    'cookie session may still be active on a too-old or unreachable server ' +
+                    'until its own TTL expires.',
+                err,
+            );
         } finally {
             clearTimeout(timer);
         }

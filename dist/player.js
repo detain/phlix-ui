@@ -3557,7 +3557,9 @@ var Ta = class {
 				redirect: "manual",
 				signal: e.signal
 			});
-		} catch {} finally {
+		} catch (e) {
+			console.error("[phlix-ui] logout: the server-side session-clear POST did not land — the local teardown is complete and the redirect still fires, but the HttpOnly cookie session may still be active on a too-old or unreachable server until its own TTL expires.", e);
+		} finally {
 			clearTimeout(t);
 		}
 	}
