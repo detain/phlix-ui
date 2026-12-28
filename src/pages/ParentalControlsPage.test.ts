@@ -149,7 +149,12 @@ function makeClient(seed: Seed = {}) {
     }
     if (url === SCHEDULES_URL) return { schedules: seed.schedules ?? [schedule1, schedule2] };
     if (url === TAGS_URL) return { tags: seed.tags ?? [tagBlocked, tagAllowed] };
-    if (url === LIMITS_URL) return seed.limits ?? limits;
+    // Wire truth (S-admin-002): the stream-limits route answers the ENVELOPE
+    // `{ stream_limits: {…} }` (StreamLimitController :82) and `AdminUsersApi`
+    // unwraps it. Seeding the flat object here is what let the passthrough bug
+    // hide — the mock matched the lie in the old return type instead of the
+    // server, so the page looked correct while a real reply read as "no caps".
+    if (url === LIMITS_URL) return { stream_limits: seed.limits ?? limits };
     throw new Error(`unexpected GET ${url}`);
   });
   const post = vi.fn(async () => ({ id: 99, message: 'ok' }));
@@ -1217,7 +1222,7 @@ describe('ParentalControlsPage — stream limits', () => {
     expect(w.text()).toContain("Couldn’t load stream limits");
     expect(w.text()).toContain('limits boom');
 
-    get.mockImplementation(async () => limits);
+    get.mockImplementation(async () => ({ stream_limits: limits }));
     await findBtn(w, 'Retry')!.trigger('click');
     await flushPromises();
     expect(w.find('.parental-section__limits-card').exists()).toBe(true);
@@ -1243,6 +1248,51 @@ describe('ParentalControlsPage — stream limits', () => {
     const inputs = modalPanel().querySelectorAll<HTMLInputElement>('.phlix-input__field');
     expect(inputs[0]!.value).toBe('2');
     expect(inputs[1]!.value).toBe('8000');
+  });
+
+  /**
+   * S-admin-002 regression — the prefill must never overwrite real caps.
+   *
+   * `AdminUsersApi.profileStreamLimits` used to hand callers the WHOLE
+   * `{ stream_limits }` envelope while declaring the flat object, so
+   * `streamLimits.value.max_concurrent_streams` and
+   * `.max_total_bandwidth_kbps` were BOTH `undefined` against a real server.
+   * `openStreamLimitsEdit` then fell through `?? 1` / `?? ''` and seeded the
+   * form with DEFAULTS, and the read-only card rendered `'Not set'` for a
+   * profile that had caps. The trap is that a save from that form PUTs the
+   * defaults, silently RAISING a kid profile's cap to 1 / dropping a bandwidth
+   * cap — an access-control regression with no error anywhere on screen.
+   *
+   * Caps here are deliberately DISTINCT from both the defaults (1 / '') and
+   * the shared `limits` fixture (2 / 8000), so a pass cannot come from either.
+   */
+  it('prefill carries the real caps end-to-end — a save never overwrites them with defaults', async () => {
+    const realCaps = { max_concurrent_streams: 5, max_total_bandwidth_kbps: 12000 };
+    const { client, put } = makeClient({ limits: realCaps });
+    const w = await mountPage(client);
+    await goToLimits(w);
+
+    // (1) The read-only card shows the server's numbers, not 'Not set'.
+    expect(w.findAll('.parental-section__limits-value').map((v) => v.text())).toEqual([
+      '5',
+      '12000',
+    ]);
+
+    // (2) The edit form is seeded from those numbers, not the ?? 1 / ?? '' arms.
+    await findBtn(w, 'Update limits')!.trigger('click');
+    await flushPromises();
+    const inputs = modalPanel().querySelectorAll<HTMLInputElement>('.phlix-input__field');
+    expect(inputs[0]!.value).toBe('5');
+    expect(inputs[1]!.value).toBe('12000');
+
+    // (3) Submitting WITHOUT touching a field round-trips the caps unchanged.
+    await submitForm();
+    expect(put).toHaveBeenCalledWith(LIMITS_URL, {
+      max_concurrent_streams: 5,
+      max_total_bandwidth_kbps: 12000,
+    });
+    expect(componentErrors).toEqual([]);
+    w.unmount();
   });
 
   it('defaults to 1 stream and a blank cap when limits failed to load', async () => {

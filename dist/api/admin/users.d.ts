@@ -429,12 +429,22 @@ export interface ProfileTag {
     tag_type: 'blocked' | 'allowed';
 }
 /**
- * Stream limit settings for a profile.
+ * The `stream_limits` INNER object both stream-limit routes answer with — the
+ * shape {@link unwrapStreamLimits} hands callers.
  *
- * Carries no id of its own on the wire — `profile_stream_limits` is keyed by
- * `profile_id CHAR(36) PRIMARY KEY` (`migrations/063_device_stream_limits.sql:7`),
- * which the client supplies in the URL rather than reading back. Both remaining
- * fields are `INT UNSIGNED` (`:8`, `:9`) and correctly stay numbers.
+ * ⚠ This type is a PROJECTION, not the whole wire object. The server's inner
+ * object carries a third key, `profile_id`
+ * (`phlix-server src/Access/ProfileStreamLimit.php:76-83`), which is left
+ * undeclared here on purpose: the client supplied that id in the URL, so
+ * reading it back is dead weight. It is still PRESENT at runtime — the unwrap
+ * passes the object through verbatim rather than picking keys — and
+ * `users.fixtures.test.ts` pins it so the omission stays a documented choice
+ * instead of a second drift.
+ *
+ * The two declared fields are `INT UNSIGNED` on
+ * `profile_stream_limits` (`migrations/063_device_stream_limits.sql:8`, `:9`),
+ * which is `NOT NULL` / `NULL`-able respectively, so the bandwidth cap really is
+ * `number | null` and the stream cap really is a plain number.
  */
 export interface ProfileStreamLimit {
     max_concurrent_streams: number;
@@ -772,13 +782,28 @@ export declare class AdminUsersApi {
         message: string;
     }>;
     /**
-     * `GET /api/v1/admin/profiles/{id}/stream-limits` → stream limit settings.
+     * `GET /api/v1/admin/profiles/{id}/stream-limits` → the stream limit settings.
+     *
+     * The wire answer is the ENVELOPE `{ stream_limits: {…} }`, so the reply is
+     * unwrapped here before it reaches callers (S-admin-002) — see
+     * {@link unwrapStreamLimits}. `null` means the body carried no usable
+     * `stream_limits` object.
      */
-    profileStreamLimits(profileId: string | number): Promise<ProfileStreamLimit>;
+    profileStreamLimits(profileId: string | number): Promise<ProfileStreamLimit | null>;
     /**
-     * `PUT /api/v1/admin/profiles/{id}/stream-limits` → `{ message }`.
+     * `PUT /api/v1/admin/profiles/{id}/stream-limits` →
+     * `{ stream_limits, message }` with the caps UNWRAPPED (S-admin-002).
+     *
+     * `StreamLimitController::updateStreamLimits` re-reads the row and answers
+     * `{ stream_limits: $updatedLimits->toArray(), message: 'Stream limits updated.' }`
+     * (`:135-138`) — it does NOT answer a bare `{ message }`, which is what the
+     * old signature claimed. `stream_limits` is the same inner object the GET
+     * hands out (so the server's stored truth is visible without a refetch);
+     * `null` there means an envelope the client could not read, exactly as in
+     * {@link profileStreamLimits}.
      */
     updateProfileStreamLimits(profileId: string | number, maxConcurrentStreams: number, maxTotalBandwidthKbps: number | null): Promise<{
+        stream_limits: ProfileStreamLimit | null;
         message: string;
     }>;
 }

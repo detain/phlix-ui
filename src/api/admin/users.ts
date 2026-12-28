@@ -622,16 +622,61 @@ export interface ProfileTag {
 }
 
 /**
- * Stream limit settings for a profile.
+ * The `stream_limits` INNER object both stream-limit routes answer with — the
+ * shape {@link unwrapStreamLimits} hands callers.
  *
- * Carries no id of its own on the wire — `profile_stream_limits` is keyed by
- * `profile_id CHAR(36) PRIMARY KEY` (`migrations/063_device_stream_limits.sql:7`),
- * which the client supplies in the URL rather than reading back. Both remaining
- * fields are `INT UNSIGNED` (`:8`, `:9`) and correctly stay numbers.
+ * ⚠ This type is a PROJECTION, not the whole wire object. The server's inner
+ * object carries a third key, `profile_id`
+ * (`phlix-server src/Access/ProfileStreamLimit.php:76-83`), which is left
+ * undeclared here on purpose: the client supplied that id in the URL, so
+ * reading it back is dead weight. It is still PRESENT at runtime — the unwrap
+ * passes the object through verbatim rather than picking keys — and
+ * `users.fixtures.test.ts` pins it so the omission stays a documented choice
+ * instead of a second drift.
+ *
+ * The two declared fields are `INT UNSIGNED` on
+ * `profile_stream_limits` (`migrations/063_device_stream_limits.sql:8`, `:9`),
+ * which is `NOT NULL` / `NULL`-able respectively, so the bandwidth cap really is
+ * `number | null` and the stream cap really is a plain number.
  */
 export interface ProfileStreamLimit {
   max_concurrent_streams: number;
   max_total_bandwidth_kbps: number | null;
+}
+
+/**
+ * Strip the `{ stream_limits }` envelope both stream-limit routes answer with
+ * (S-admin-002).
+ *
+ * `StreamLimitController` never emits the flat object: GET answers
+ * `{ stream_limits: $limits->toArray() }`
+ * (`phlix-server src/Server/Http/Controllers/StreamLimitController.php:82-84`)
+ * and PUT answers `{ stream_limits: …, message: … }` (`:135-138`). Before this
+ * helper existed both client methods returned `this.client.get<ProfileStreamLimit>()`
+ * / `put<…>()` straight through, so callers were handed the WRAPPER while the
+ * signature promised the flat object — every field read was `undefined` at
+ * runtime and type-checked only because the lie sat in the declaration.
+ * `ParentalControlsPage.vue` paid for it: its prefill fell through `?? 1` /
+ * `?? ''` and the read-only card rendered `'Not set'` for a profile that had
+ * real caps.
+ *
+ * Returns `null` when the body carries no usable `stream_limits` OBJECT. That is
+ * the honest answer for a proxy or an older build that hands back something
+ * else: the server itself always produces a DTO
+ * (`StreamSessionService::getStreamLimit` falls back to
+ * `access.default_concurrent_streams` when no `profile_stream_limits` row
+ * exists), so a missing wrapper is a foreign shape, not a "profile has no
+ * limits" signal — the latter arrives as a real object with a `null` cap.
+ *
+ * Deliberately NO coercion of the two numeric fields: wire-boundary hardening
+ * across the admin API is S-admin-010's remit, and inventing a cast here would
+ * pre-empt its per-row ruling.
+ */
+function unwrapStreamLimits(body: unknown): ProfileStreamLimit | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const limits = (body as { stream_limits?: unknown }).stream_limits;
+  if (typeof limits !== 'object' || limits === null || Array.isArray(limits)) return null;
+  return limits as ProfileStreamLimit;
 }
 
 /**
@@ -1185,29 +1230,53 @@ export class AdminUsersApi {
   }
 
   /**
-   * `GET /api/v1/admin/profiles/{id}/stream-limits` → stream limit settings.
+   * `GET /api/v1/admin/profiles/{id}/stream-limits` → the stream limit settings.
+   *
+   * The wire answer is the ENVELOPE `{ stream_limits: {…} }`, so the reply is
+   * unwrapped here before it reaches callers (S-admin-002) — see
+   * {@link unwrapStreamLimits}. `null` means the body carried no usable
+   * `stream_limits` object.
    */
-  async profileStreamLimits(profileId: string | number): Promise<ProfileStreamLimit> {
-    return this.client.get<ProfileStreamLimit>(
+  async profileStreamLimits(
+    profileId: string | number,
+  ): Promise<ProfileStreamLimit | null> {
+    const body = await this.client.get<unknown>(
       `/api/v1/admin/profiles/${encodeURIComponent(profileId)}/stream-limits`,
     );
+    return unwrapStreamLimits(body);
   }
 
   /**
-   * `PUT /api/v1/admin/profiles/{id}/stream-limits` → `{ message }`.
+   * `PUT /api/v1/admin/profiles/{id}/stream-limits` →
+   * `{ stream_limits, message }` with the caps UNWRAPPED (S-admin-002).
+   *
+   * `StreamLimitController::updateStreamLimits` re-reads the row and answers
+   * `{ stream_limits: $updatedLimits->toArray(), message: 'Stream limits updated.' }`
+   * (`:135-138`) — it does NOT answer a bare `{ message }`, which is what the
+   * old signature claimed. `stream_limits` is the same inner object the GET
+   * hands out (so the server's stored truth is visible without a refetch);
+   * `null` there means an envelope the client could not read, exactly as in
+   * {@link profileStreamLimits}.
    */
-  updateProfileStreamLimits(
+  async updateProfileStreamLimits(
     profileId: string | number,
     maxConcurrentStreams: number,
     maxTotalBandwidthKbps: number | null,
-  ): Promise<{ message: string }> {
-    return this.client.put<{ message: string }>(
+  ): Promise<{ stream_limits: ProfileStreamLimit | null; message: string }> {
+    const body = await this.client.put<unknown>(
       `/api/v1/admin/profiles/${encodeURIComponent(profileId)}/stream-limits`,
       {
         max_concurrent_streams: maxConcurrentStreams,
         max_total_bandwidth_kbps: maxTotalBandwidthKbps,
       },
     );
+    const message =
+      typeof body === 'object' &&
+      body !== null &&
+      typeof (body as { message?: unknown }).message === 'string'
+        ? (body as { message: string }).message
+        : '';
+    return { stream_limits: unwrapStreamLimits(body), message };
   }
 }
 /**

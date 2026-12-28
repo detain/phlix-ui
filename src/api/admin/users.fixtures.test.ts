@@ -40,9 +40,11 @@
  *    code:'profile.last_profile'}` (ProfilesController :277 + Response.php),
  *    while ui `LastProfileConflictBody`/`PROFILE_LAST_ERROR_TEXT` declares the
  *    message text 'Cannot delete the last profile' — a string the server never
- *    emits. Likewise `profileStreamLimits` GET answers the ENVELOPE
- *    `{stream_limits:…}` (StreamLimitController :82) while the ui return type
- *    is the flat object — the passthrough hands callers the wrapper.
+ *    emits. The MIRROR case on this surface was CURED by S-admin-002:
+ *    `profileStreamLimits`/`updateProfileStreamLimits` used to pass the
+ *    ENVELOPE `{stream_limits:…}` (StreamLimitController :82, :136) straight
+ *    through while declaring the flat object; both now unwrap it, and the pins
+ *    below drive the envelope on the wire and assert the FLAT object out.
  *
  * backup .fixtures.test.ts is the model; [S-ui-admin-31b] part 2/2.
  */
@@ -54,6 +56,20 @@ import { MemoryTokenStore, makeFetch } from '../test/memoryTokenStore';
 
 /** Manager-generated CHAR(36) UUID — BOTH profile-create paths emit it verbatim. */
 const PROFILE_UUID = '7c9e6679-7425-40de-988b-e1b8f2a3c4d5';
+
+/**
+ * The inner object both stream-limit routes answer with, key-for-key, straight
+ * off `ProfileStreamLimit::toArray()` (phlix-server
+ * `src/Access/ProfileStreamLimit.php:76-83`) — `profile_id` FIRST, then the two
+ * `INT UNSIGNED` caps (`migrations/063_device_stream_limits.sql:8-9`).
+ * `StreamLimitController` wraps it in `{ stream_limits }` on GET (:82-84) and
+ * adds `message` on PUT (:135-138); see the stream-limits pins below.
+ */
+const STREAM_LIMITS_CONTROLLER_TRUTH = {
+  profile_id: PROFILE_UUID,
+  max_concurrent_streams: 3,
+  max_total_bandwidth_kbps: 8000,
+};
 
 /** Raw server row: `is_admin` is TINYINT on the wire, NOT a boolean. */
 const USER_ADMIN_WIRE = {
@@ -274,18 +290,81 @@ describe('users wire-fixture parity (phlix-ui-admin-057)', () => {
     expect(await apiOver(del.fetch).deleteProfileTag('12', 2)).toEqual({ message: 'Tag removed successfully.' });
   });
 
-  it('stream-limits: server answers the {stream_limits} ENVELOPE — pinned (known ui flat-type drift)', async () => {
-    const { fetch, calls } = makeFetch([{ status: 200, body: { stream_limits: { max_concurrent_streams: 3, max_total_bandwidth_kbps: 8000 } } }]);
-    const result = await apiOver(fetch).profileStreamLimits('12');
-    expect(calls[0]!.url).toBe('https://srv.example.com/api/v1/admin/profiles/12/stream-limits');
-    // The passthrough hands callers the WHOLE envelope — ui's flat return type does not unwrap.
-    expect(result).toStrictEqual({ stream_limits: { max_concurrent_streams: 3, max_total_bandwidth_kbps: 8000 } });
-    const put = makeFetch([{ status: 200, body: { message: 'Stream limits updated.' } }]);
-    expect(await apiOver(put.fetch).updateProfileStreamLimits('12', 3, 8000)).toEqual({ message: 'Stream limits updated.' });
+  it('stream-limits: GET/PUT unwrap the {stream_limits} ENVELOPE (S-admin-002 cure)', async () => {
+    // The REAL inner object is THREE keys — `profile_id` first
+    // (ProfileStreamLimit::toArray, phlix-server :76-83). It rides through
+    // verbatim; ui's type simply does not declare it (documented projection).
+    const wireLimits = {
+      profile_id: PROFILE_UUID,
+      max_concurrent_streams: 3,
+      max_total_bandwidth_kbps: 8000,
+    };
+    const { fetch, calls } = makeFetch([{ status: 200, body: { stream_limits: wireLimits } }]);
+    const result = await apiOver(fetch).profileStreamLimits(PROFILE_UUID);
+    expect(calls[0]!.url).toBe(`https://srv.example.com/api/v1/admin/profiles/${PROFILE_UUID}/stream-limits`);
+    // Callers get the FLAT object, not the wrapper — the old passthrough handed
+    // them `{stream_limits:…}` typed as the flat object, so every field read
+    // was undefined and ParentalControlsPage prefilled defaults over real caps.
+    expect(result).toStrictEqual(wireLimits);
+    const put = makeFetch([{ status: 200, body: { stream_limits: wireLimits, message: 'Stream limits updated.' } }]);
+    expect(await apiOver(put.fetch).updateProfileStreamLimits(PROFILE_UUID, 3, 8000)).toStrictEqual({
+      stream_limits: wireLimits,
+      message: 'Stream limits updated.',
+    });
     expect(JSON.parse(put.calls[0]!.init!.body as string)).toStrictEqual({
       max_concurrent_streams: 3,
       max_total_bandwidth_kbps: 8000,
     });
+  });
+
+  it('stream-limits: a body with no usable {stream_limits} object unwraps to null', async () => {
+    // The server always answers the envelope — a DTO comes back even when no
+    // profile_stream_limits row exists (StreamSessionService::getStreamLimit
+    // falls back to access.default_concurrent_streams) — so these shapes are
+    // FOREIGN (a proxy, an older build). The honest answer is null, which the
+    // page renders as "Not set"/defaults; the old code returned the foreign
+    // body itself and the flat `?? 1` read it as "no caps".
+    for (const body of [
+      {},
+      { message: 'Stream limits updated.' },
+      { stream_limits: null },
+      { stream_limits: 'nope' },
+      { stream_limits: [] },
+      null,
+      'nope',
+    ]) {
+      expect(await apiOver(makeFetch([{ status: 200, body }]).fetch).profileStreamLimits('12')).toBeNull();
+    }
+    // PUT keeps its prose even when the inner object is unreadable.
+    const put = makeFetch([{ status: 200, body: { message: 'Stream limits updated.' } }]);
+    expect(await apiOver(put.fetch).updateProfileStreamLimits('12', 3, 8000)).toStrictEqual({
+      stream_limits: null,
+      message: 'Stream limits updated.',
+    });
+  });
+
+  it('stream-limits: the envelope keys are pinned against StreamLimitController', () => {
+    // "Guards the guards" (the idiom of the last test in this file): the shape
+    // both routes answer with, restated from the controller's own docblocks —
+    // GET 200 `{ stream_limits: array }` (:66) and PUT 200
+    // `{ stream_limits: array, message: string }` (:96) — plus the three inner
+    // keys `ProfileStreamLimit::toArray()` emits. If the server ever flattens
+    // or renames, this roster is the first red; the client unwrap above tracks it.
+    const getEnvelope = { stream_limits: STREAM_LIMITS_CONTROLLER_TRUTH };
+    const putEnvelope = { stream_limits: STREAM_LIMITS_CONTROLLER_TRUTH, message: 'Stream limits updated.' };
+    expect(Object.keys(getEnvelope)).toStrictEqual(['stream_limits']);
+    expect(Object.keys(putEnvelope)).toStrictEqual(['stream_limits', 'message']);
+    expect(Object.keys(STREAM_LIMITS_CONTROLLER_TRUTH)).toStrictEqual([
+      'profile_id',
+      'max_concurrent_streams',
+      'max_total_bandwidth_kbps',
+    ]);
+    // The wire types: INT UNSIGNED / NULL columns (migration 063:8-9).
+    expect(typeof STREAM_LIMITS_CONTROLLER_TRUTH.max_concurrent_streams).toBe('number');
+    expect(
+      STREAM_LIMITS_CONTROLLER_TRUTH.max_total_bandwidth_kbps === null ||
+        typeof STREAM_LIMITS_CONTROLLER_TRUTH.max_total_bandwidth_kbps === 'number',
+    ).toBe(true);
   });
 
   it('self-service profiles: bool coercion, un-cast UUID create, last-profile 409 truth', async () => {
