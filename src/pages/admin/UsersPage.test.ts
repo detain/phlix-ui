@@ -1864,3 +1864,132 @@ describe('Admin UsersPage — server-window pagination (S-ui-admin-28)', () => {
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui__admin::S-admin-014 (ui-admin-015/050) — sequencing adoption for
+// the users window. Mount, pager clicks, the Retry button and EVERY mutation
+// reload write the same state; two can be in flight when back-to-back
+// mutations resolve their POSTs in the same tick. Unsequenced, the OLDER
+// window response that lands last repaints the table back to the superseded
+// view, and an older rejection toasts and stamps the error state under a view
+// that has already reloaded. The ticket makes the newest run the only writer,
+// and the banner clears on SUCCESS only — not at fetch time.
+// ---------------------------------------------------------------------------
+describe('Admin UsersPage — sequenced window loads (S-admin-014)', () => {
+  const allUsers = Array.from({ length: 51 }, (_, i) => ({
+    ...userA,
+    id: i + 1,
+    username: `user${String(i + 1).padStart(2, '0')}`,
+  }));
+
+  function windowPayload(offset: number) {
+    const win = allUsers.slice(offset, offset + 50);
+    return {
+      users: win,
+      pagination: { limit: 50, offset, total: allUsers.length, count: win.length },
+    };
+  }
+
+  type WindowStep = 'page1' | 'page2' | 'hold' | 'fail';
+
+  /**
+   * Window GETs walk `script` (the last step repeats for later loads); the
+   * status-queue leg always resolves empty. 'hold' parks a response the test
+   * lands by hand — the superseded writer.
+   */
+  function makeSequencedClient(script: WindowStep[]) {
+    const parked: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }> = [];
+    let i = 0;
+    const get = vi.fn((endpoint: string) => {
+      const [path, qs] = endpoint.split('?');
+      if (path === '/api/v1/admin/users') {
+        const params = new URLSearchParams(qs ?? '');
+        if (params.get('status')) return Promise.resolve({ users: [] });
+        if (params.has('limit')) {
+          const step = script[Math.min(i++, script.length - 1)];
+          if (step === 'hold') {
+            return new Promise((resolve, reject) => parked.push({ resolve, reject }));
+          }
+          if (step === 'fail') return Promise.reject(new Error('stale load boom'));
+          return Promise.resolve(windowPayload(step === 'page2' ? 50 : 0));
+        }
+        return Promise.resolve({ users: allUsers });
+      }
+      return Promise.reject(new Error(`unexpected GET ${endpoint}`));
+    });
+    const post = vi.fn(async () => ({ message: 'ok' }));
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const landStale = async (offset: number) => {
+      parked.shift()!.resolve(windowPayload(offset));
+      await flushPromises();
+    };
+    const rejectStale = async () => {
+      parked.shift()!.reject(new Error('stale load boom'));
+      await flushPromises();
+    };
+    return { client, get, post, landStale, rejectStale };
+  }
+
+  /** Fire two row admin-toggles in the SAME tick: both POSTs, then both reloads. */
+  async function doubleToggle(w: VueWrapper): Promise<void> {
+    const rowBtn = (label: string) =>
+      w.findAllComponents(Button).find((b) => b.attributes('aria-label') === label)!;
+    // Capture BOTH wrappers before either click: the first toggle's reload
+    // flips `loading` and the v-if skeleton detaches the table, so a second
+    // lookup would find nothing (same re-find law the pager tests document).
+    const a = rowBtn('Demote user01');
+    const b = rowBtn('Demote user02');
+    void a.trigger('click');
+    void b.trigger('click');
+    await flushPromises(); // POSTs land → reload A parks, reload B applies
+  }
+
+  const mainTable = (w: VueWrapper) => w.find('table[aria-label="Users"]').text();
+
+  it('an older reload that lands last cannot repaint the table (S-admin-014)', async () => {
+    const { client, landStale } = makeSequencedClient(['page1', 'hold', 'page2']);
+    const w = mountPage(client);
+    await flushPromises();
+    expect(mainTable(w)).toContain('user01');
+
+    await doubleToggle(w);
+    expect(mainTable(w)).toContain('user51'); // the newer reload applied
+
+    await landStale(0); // reload A lands late with the pre-mutation page-1 view
+    expect(mainTable(w)).toContain('user51');
+    expect(mainTable(w)).not.toContain('user01');
+    w.unmount();
+  });
+
+  it('a superseded rejection cannot toast or replace the reloaded table (S-admin-014)', async () => {
+    const { client, rejectStale } = makeSequencedClient(['page1', 'hold', 'page1']);
+    const w = mountPage(client);
+    await flushPromises();
+
+    await doubleToggle(w);
+    expect(w.find('table[aria-label="Users"]').exists()).toBe(true);
+    const toasts = useToastStore();
+    toasts.toasts.length = 0; // drop the two success toasts from the toggles
+
+    await rejectStale(); // reload A fails late — under a view that already reloaded
+    expect(w.find('table[aria-label="Users"]').exists()).toBe(true);
+    expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
+    expect(w.text()).not.toContain('Couldn’t load users');
+    w.unmount();
+  });
+
+  it('the error state clears on a successful reload, not at click time (S-admin-014)', async () => {
+    const { client } = makeSequencedClient(['fail', 'page1']);
+    const w = mountPage(client);
+    await flushPromises();
+    const empty = w.findComponent(EmptyState);
+    expect(empty.exists()).toBe(true);
+    expect(empty.text()).toContain('load users');
+
+    await empty.find('button').trigger('click'); // Retry
+    await flushPromises();
+    expect(w.findComponent(EmptyState).exists()).toBe(false);
+    expect(w.find('table[aria-label="Users"]').exists()).toBe(true);
+    w.unmount();
+  });
+});

@@ -74,6 +74,7 @@ import { AdminBackupApi } from '../../api/admin/backup';
 import { AdminUpdatesApi, type CoreUpdateStatus } from '../../api/admin/updates';
 import { useToastStore } from '../../stores/useToastStore';
 import { wireErrorLine } from '../../utils/wireErrors';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import type { PhlixAppConfig } from '../../app/types';
 import Badge from '../../components/ui/Badge.vue';
 import Button from '../../components/ui/Button.vue';
@@ -257,31 +258,47 @@ function syncPolling(): void {
  * Pull the job table. `manual` marks user-initiated calls (Refresh / Retry):
  * those never count against the failure streak and always fire immediately,
  * so a stalled backoff ladder cannot swallow a deliberate click.
+ *
+ * phlix-ui__admin::S-admin-014 (ui-admin-015/050) — this one card has THREE
+ * writers: the 5 s interval, the 10 s failure-ladder re-probe, and manual
+ * Refresh/Retry clicks. Unsequenced, an in-flight tick that lands AFTER a
+ * newer answer overwrites the fresher table, and a superseded rejection
+ * stamps the banner and tears down the healthy poll of a view that has
+ * already reloaded. The generation ticket makes the newest run the only one
+ * allowed to write jobs, jobsError, the streak or the timers — so the
+ * sync/stop-polling decision in `settle` always reads THIS run's result, and
+ * the error banner clears on success only (not at click time).
  */
+const jobsFetch = useSequencedFetch();
+
 async function refreshJobs(manual = false): Promise<void> {
-  jobsError.value = null;
-  try {
-    jobs.value = await api.listJobs({ limit: 20 });
-    failureStreak = 0;
-    clearRetry();
-  } catch (e) {
-    jobsError.value = wireErrorLine(e, JOBS_LOAD_ERROR, config?.locale);
-    if (!manual) {
-      failureStreak += 1;
-    }
-  } finally {
-    jobsLoading.value = false;
-    if (jobsError.value === null) {
-      syncPolling();
-    } else {
-      // phlix-ui-admin-049: drop the fast interval on failure and re-probe
-      // slowly while a job is still in flight, instead of hammering.
-      stopPolling();
-      if (hasActiveJob() && failureStreak < POLL_FAILURE_STRIKE_LIMIT) {
-        armRetry();
+  await jobsFetch.run(() => api.listJobs({ limit: 20 }), {
+    apply: (data) => {
+      jobs.value = data;
+      jobsError.value = null;
+      failureStreak = 0;
+      clearRetry();
+    },
+    fail: (e) => {
+      jobsError.value = wireErrorLine(e, JOBS_LOAD_ERROR, config?.locale);
+      if (!manual) {
+        failureStreak += 1;
       }
-    }
-  }
+    },
+    settle: () => {
+      jobsLoading.value = false;
+      if (jobsError.value === null) {
+        syncPolling();
+      } else {
+        // phlix-ui-admin-049: drop the fast interval on failure and re-probe
+        // slowly while a job is still in flight, instead of hammering.
+        stopPolling();
+        if (hasActiveJob() && failureStreak < POLL_FAILURE_STRIKE_LIMIT) {
+          armRetry();
+        }
+      }
+    },
+  });
 }
 
 function clearRetry(): void {

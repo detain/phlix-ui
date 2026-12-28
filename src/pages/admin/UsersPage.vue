@@ -42,6 +42,7 @@ import {
 import type { PhlixAppConfig } from '../../app/types';
 import { useToastStore } from '../../stores/useToastStore';
 import { useMessages } from '../../composables/useMessages';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 import { wireErrorLine } from '../../utils/wireErrors';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -134,32 +135,59 @@ const pendingUsers = ref<User[]>([]);
  * over one loaded array is gone. The window request carries BOTH limit and
  * offset (their presence is the server's mode switch); `pagination.total` is
  * the render truth.
+ *
+ * phlix-ui__admin::S-admin-014 (ui-admin-015/050) — the window is written by
+ * several hands (mount, pagination clicks, every mutation's reload, the Retry
+ * button), and two can be in flight at once: a mutation reload racing a
+ * pagination click lets the OLDER answer land last and repaint the table back
+ * to the superseded page. The generation ticket makes the newest run the only
+ * one allowed to write users, the pager, the banner or the spinner. The error
+ * banner now clears on SUCCESS only (it used to clear at click time, so a
+ * superseded rejection could stamp the banner of a view that had already
+ * reloaded), and the bounded self-heal reads THIS run's result — a stale run
+ * cannot trigger a follow-up fetch.
  */
+const usersFetch = useSequencedFetch();
+
 async function fetchUsers(pageNum: number): Promise<void> {
   loading.value = true;
-  error.value = null;
-  try {
-    const offset = Math.max(0, (pageNum - 1) * PAGE_SIZE);
-    const [pageWindow, pending] = await Promise.all([
-      api.listPage({ limit: PAGE_SIZE, offset }),
-      api.list({ status: 'pending' }),
-    ]);
-    users.value = pageWindow.users;
-    pendingUsers.value = pending;
-    const limit = pageWindow.pagination.limit > 0 ? pageWindow.pagination.limit : PAGE_SIZE;
-    page.value = pageNum;
-    totalPages.value = Math.max(1, Math.ceil(pageWindow.pagination.total / limit));
-    // Self-heal (bounded): a page that drifted past the end (rows deleted
-    // meanwhile) re-reads the last valid page instead of rendering an empty
-    // table above a valid pager.
-    if (pageWindow.users.length === 0 && pageNum > totalPages.value) {
-      await fetchUsers(totalPages.value);
-    }
-  } catch (e) {
-    error.value = wireErrorLine(e, USERS_LOAD_ERROR, phlixConfig?.locale);
-    toasts.error(error.value);
-  } finally {
-    loading.value = false;
+  let healTo: number | null = null;
+  await usersFetch.run(
+    async () => {
+      const offset = Math.max(0, (pageNum - 1) * PAGE_SIZE);
+      const [pageWindow, pending] = await Promise.all([
+        api.listPage({ limit: PAGE_SIZE, offset }),
+        api.list({ status: 'pending' }),
+      ]);
+      return { pageWindow, pending };
+    },
+    {
+      apply: ({ pageWindow, pending }) => {
+        users.value = pageWindow.users;
+        pendingUsers.value = pending;
+        error.value = null;
+        const limit = pageWindow.pagination.limit > 0 ? pageWindow.pagination.limit : PAGE_SIZE;
+        page.value = pageNum;
+        totalPages.value = Math.max(1, Math.ceil(pageWindow.pagination.total / limit));
+        // Self-heal (bounded): a page that drifted past the end (rows deleted
+        // meanwhile) re-reads the last valid page instead of rendering an empty
+        // table above a valid pager. Queued, not awaited inline: the follow-up
+        // is a NEW run and only the current one's result may schedule it.
+        if (pageWindow.users.length === 0 && pageNum > totalPages.value) {
+          healTo = totalPages.value;
+        }
+      },
+      fail: (e) => {
+        error.value = wireErrorLine(e, USERS_LOAD_ERROR, phlixConfig?.locale);
+        toasts.error(error.value);
+      },
+      settle: () => {
+        loading.value = false;
+      },
+    },
+  );
+  if (healTo !== null) {
+    await fetchUsers(healTo);
   }
 }
 

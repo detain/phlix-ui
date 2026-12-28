@@ -1,66 +1,67 @@
-import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeClass as u, onBeforeUnmount as ee, onMounted as te, openBlock as d, reactive as f, ref as p, renderList as ne, resolveComponent as re, toDisplayString as m, unref as h, vModelRadio as g, withCtx as _, withDirectives as v } from "vue";
-import { t as ie } from "./client-rwzPLkyt.js";
-import { t as ae } from "./maintenance-CDwK0_37.js";
-import { t as oe } from "./backup-DQFVF5gH.js";
-import { t as se } from "./updates-D4Oon1fv.js";
-import { t as ce } from "./useToastStore-C-q9iRWV.js";
-import { r as le } from "./wireErrors-45dNZS2d.js";
+import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeClass as u, onBeforeUnmount as ee, onMounted as te, openBlock as d, reactive as f, ref as p, renderList as ne, resolveComponent as re, toDisplayString as m, unref as h, vModelRadio as ie, withCtx as g, withDirectives as _ } from "vue";
+import { t as ae } from "./client-rwzPLkyt.js";
+import { t as oe } from "./maintenance-CDwK0_37.js";
+import { t as se } from "./backup-DQFVF5gH.js";
+import { t as ce } from "./updates-D4Oon1fv.js";
+import { t as le } from "./useToastStore-C-q9iRWV.js";
+import { r as v } from "./wireErrors-45dNZS2d.js";
+import { t as ue } from "./useSequencedFetch-CL2OpUsD.js";
 import { t as y } from "./Badge-u0QdzKlo.js";
 import { t as b } from "./Button-n-RtX8oL.js";
-import { t as ue } from "./Modal-SGE3zlRf.js";
-import { t as de } from "./Skeleton-C0omMph1.js";
-import { t as et } from "./EmptyState-DV5LJXhi.js";
-import { t as tt } from "./PageHint-DL2folj6.js";
-import { t as x } from "./helpLinks-CN9XVFOD.js";
-import { f as nt } from "./messages-CGC3Uf5_.js";
+import { t as de } from "./Modal-SGE3zlRf.js";
+import { t as et } from "./Skeleton-C0omMph1.js";
+import { t as tt } from "./EmptyState-DV5LJXhi.js";
+import { t as nt } from "./PageHint-DL2folj6.js";
+import { t as rt } from "./helpLinks-CN9XVFOD.js";
+import { f as it } from "./messages-CGC3Uf5_.js";
 // src/pages/admin/TasksPage.vue?vue&type=script&setup=true&lang.ts
-var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
+var at = { class: "admin-tasks" }, ot = { class: "admin-tasks__head" }, st = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-library-heading"
-}, ot = { class: "admin-tasks__card" }, st = { class: "admin-tasks__card-head" }, ct = { class: "admin-tasks__card-title" }, lt = { class: "admin-tasks__desc" }, ut = { class: "admin-tasks__modes" }, dt = { class: "admin-tasks__mode" }, en = { class: "admin-tasks__mode" }, tn = {
+}, ct = { class: "admin-tasks__card" }, lt = { class: "admin-tasks__card-head" }, ut = { class: "admin-tasks__card-title" }, dt = { class: "admin-tasks__desc" }, en = { class: "admin-tasks__modes" }, tn = { class: "admin-tasks__mode" }, nn = { class: "admin-tasks__mode" }, rn = {
 	key: 0,
 	class: "admin-tasks__armed",
 	role: "status"
-}, nn = {
+}, an = {
 	key: 1,
 	class: "admin-tasks__safe",
 	role: "status"
-}, rn = { class: "admin-tasks__actions" }, an = { class: "admin-tasks__note" }, on = {
+}, on = { class: "admin-tasks__actions" }, sn = { class: "admin-tasks__note" }, cn = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-stats-heading"
-}, sn = { class: "admin-tasks__card" }, cn = { class: "admin-tasks__card-head" }, ln = { class: "admin-tasks__card-title" }, un = { class: "admin-tasks__desc" }, dn = { class: "admin-tasks__actions" }, er = { class: "admin-tasks__card" }, tr = { class: "admin-tasks__card-head" }, nr = { class: "admin-tasks__card-title" }, rr = { class: "admin-tasks__desc" }, ir = { class: "admin-tasks__actions" }, ar = { class: "admin-tasks__card" }, or = {
+}, ln = { class: "admin-tasks__card" }, un = { class: "admin-tasks__card-head" }, dn = { class: "admin-tasks__card-title" }, er = { class: "admin-tasks__desc" }, tr = { class: "admin-tasks__actions" }, nr = { class: "admin-tasks__card" }, rr = { class: "admin-tasks__card-head" }, ir = { class: "admin-tasks__card-title" }, ar = { class: "admin-tasks__desc" }, or = { class: "admin-tasks__actions" }, sr = { class: "admin-tasks__card" }, cr = {
 	key: 0,
 	class: "admin-tasks__skel"
-}, sr = {
+}, lr = {
 	key: 1,
 	class: "admin-tasks__desc"
-}, cr = {
+}, ur = {
 	key: 0,
 	class: "admin-tasks__poll-failure",
 	role: "alert"
-}, lr = { class: "admin__table-wrap" }, ur = {
+}, dr = { class: "admin__table-wrap" }, ei = {
 	class: "admin-tasks__table",
 	"aria-label": "Recent maintenance jobs"
-}, dr = { class: "admin-tasks__date" }, ei = { class: "admin-tasks__date" }, ti = { class: "admin-tasks__err" }, ni = {
+}, ti = { class: "admin-tasks__date" }, ni = { class: "admin-tasks__date" }, ri = { class: "admin-tasks__err" }, ii = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-backup-heading"
-}, ri = { class: "admin-tasks__card" }, ii = { class: "admin-tasks__card-head" }, ai = { class: "admin-tasks__actions" }, oi = {
+}, ai = { class: "admin-tasks__card" }, oi = { class: "admin-tasks__card-head" }, si = { class: "admin-tasks__actions" }, ci = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-reapers-heading"
-}, si = { class: "admin-tasks__card" }, ci = { class: "admin-tasks__card-head" }, li = { class: "admin-tasks__card-title" }, ui = { class: "admin-tasks__desc" }, di = { class: "admin-tasks__actions" }, ea = { class: "admin-tasks__card" }, ta = { class: "admin-tasks__card-head" }, na = { class: "admin-tasks__card-title" }, ra = { class: "admin-tasks__desc" }, ia = { class: "admin-tasks__actions" }, aa = {
+}, li = { class: "admin-tasks__card" }, ui = { class: "admin-tasks__card-head" }, di = { class: "admin-tasks__card-title" }, ea = { class: "admin-tasks__desc" }, ta = { class: "admin-tasks__actions" }, na = { class: "admin-tasks__card" }, ra = { class: "admin-tasks__card-head" }, ia = { class: "admin-tasks__card-title" }, aa = { class: "admin-tasks__desc" }, oa = { class: "admin-tasks__actions" }, sa = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-plugins-heading"
-}, oa = { class: "admin-tasks__note" }, sa = {
+}, ca = { class: "admin-tasks__note" }, la = {
 	class: "admin-tasks__section",
 	"aria-labelledby": "tasks-server-heading"
-}, ca = { class: "admin-tasks__card" }, la = { class: "admin-tasks__actions" }, ua = {
+}, ua = { class: "admin-tasks__card" }, da = { class: "admin-tasks__actions" }, eo = {
 	key: 0,
 	class: "admin-tasks__desc"
-}, da = { class: "admin-tasks__note" }, S = "Couldn’t load maintenance jobs", eo = 5e3, C = 3, to = 1e4, w = /*#__PURE__*/ nt(/* @__PURE__ */ c({
+}, to = { class: "admin-tasks__note" }, x = "Couldn’t load maintenance jobs", no = 5e3, S = 3, ro = 1e4, C = /*#__PURE__*/ it(/* @__PURE__ */ c({
 	__name: "TasksPage",
 	props: { client: {} },
 	setup(c) {
-		let nt = c, w = l("apiBase", ""), no = l("phlixConfig", null), ro = t(() => typeof w == "string" ? w : w?.value ?? ""), T = nt.client ?? new ie({ baseUrl: ro.value }), E = new ae(T), io = new oe(T), ao = new se(T), D = ce(), O = [
+		let it = c, C = l("apiBase", ""), w = l("phlixConfig", null), io = t(() => typeof C == "string" ? C : C?.value ?? ""), T = it.client ?? new ae({ baseUrl: io.value }), E = new oe(T), ao = new se(T), oo = new ce(T), D = le(), O = [
 			"dedupe-paths",
 			"storage-snapshot",
 			"cleanup-orphaned-stats",
@@ -76,13 +77,13 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			}, D.success(t);
 		}
 		function M(e, t, n) {
-			let r = le(t, n, no?.locale);
+			let r = v(t, n, w?.locale);
 			A[e] = {
 				tone: "error",
 				text: r
 			}, D.error(r);
 		}
-		let oo = {
+		let so = {
 			"storage-snapshot": {
 				mode: "queued",
 				label: "Storage snapshot",
@@ -115,9 +116,9 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			}
 		}, N = p([]);
 		function P(e) {
-			return N.value.find((t) => t.task === e) ?? oo[e];
+			return N.value.find((t) => t.task === e) ?? so[e];
 		}
-		async function so() {
+		async function co() {
 			try {
 				N.value = await E.listTasks();
 			} catch {
@@ -134,17 +135,21 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 		function U() {
 			V() ? R === null && (R = setInterval(() => {
 				W();
-			}, eo)) : H();
+			}, no)) : H();
 		}
+		let lo = ue();
 		async function W(e = !1) {
-			L.value = null;
-			try {
-				F.value = await E.listJobs({ limit: 20 }), z = 0, G();
-			} catch (t) {
-				L.value = le(t, S, no?.locale), e || (z += 1);
-			} finally {
-				I.value = !1, L.value === null ? U() : (H(), V() && z < C && K());
-			}
+			await lo.run(() => E.listJobs({ limit: 20 }), {
+				apply: (e) => {
+					F.value = e, L.value = null, z = 0, G();
+				},
+				fail: (t) => {
+					L.value = v(t, x, w?.locale), e || (z += 1);
+				},
+				settle: () => {
+					I.value = !1, L.value === null ? U() : (H(), V() && z < S && K());
+				}
+			});
 		}
 		function G() {
 			B !== null && (clearTimeout(B), B = null);
@@ -152,7 +157,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 		function K() {
 			B === null && (B = setTimeout(() => {
 				B = null, W();
-			}, to));
+			}, ro));
 		}
 		function q(e, t, n) {
 			let r = function(e, t) {
@@ -175,7 +180,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			}(e, r.text);
 		}
 		let J = p("preview"), Y = p(!1), X = t(() => J.value === "apply");
-		async function co() {
+		async function uo() {
 			k["dedupe-paths"] = !0;
 			let e = X.value;
 			try {
@@ -186,13 +191,13 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 				k["dedupe-paths"] = !1;
 			}
 		}
-		function lo() {
-			X.value ? Y.value = !0 : co();
+		function es() {
+			X.value ? Y.value = !0 : uo();
 		}
-		function uo() {
-			Y.value = !1, co();
+		function ts() {
+			Y.value = !1, uo();
 		}
-		async function es() {
+		async function ns() {
 			k["storage-snapshot"] = !0;
 			try {
 				q("storage-snapshot", await E.storageSnapshot(), "Storage snapshot");
@@ -203,7 +208,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			}
 		}
 		let Z = p(!1);
-		async function ts() {
+		async function rs() {
 			Z.value = !1, k["cleanup-orphaned-stats"] = !0;
 			try {
 				let { data: e } = await E.cleanupOrphanedStats(), t = e.truncated ? ` The per-table cap of ${e.limit} was reached — run it again to continue.` : "";
@@ -214,7 +219,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 				k["cleanup-orphaned-stats"] = !1;
 			}
 		}
-		async function ns() {
+		async function is() {
 			k["reap-scan-jobs"] = !0;
 			try {
 				let { data: e } = await E.reapScanJobs(), t = e.floor_applied ? ` The requested age of ${e.requested_older_than_seconds}s was raised to the ${e.older_than_seconds}s minimum.` : "";
@@ -225,7 +230,7 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 				k["reap-scan-jobs"] = !1;
 			}
 		}
-		async function rs() {
+		async function as() {
 			k["reap-transcode-jobs"] = !0;
 			try {
 				let { data: e } = await E.reapTranscodeJobs();
@@ -236,10 +241,10 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 				k["reap-transcode-jobs"] = !1;
 			}
 		}
-		async function is() {
+		async function os() {
 			k["backup-create"] = !0;
 			try {
-				j("backup-create", (await io.create({})).message || "Backup created.");
+				j("backup-create", (await ao.create({})).message || "Backup created.");
 			} catch (e) {
 				M("backup-create", e, "Couldn’t create a backup.");
 			} finally {
@@ -247,10 +252,10 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			}
 		}
 		let Q = p(null);
-		async function as() {
+		async function ss() {
 			k["update-status"] = !0;
 			try {
-				let e = await ao.check();
+				let e = await oo.check();
 				Q.value = e, j("update-status", e.updateAvailable ? `Check dispatched. Update available: ${e.latestVersion ?? "unknown"} (running ${e.currentVersion}).` : `Check dispatched. Up to date on ${e.currentVersion}.`);
 			} catch (e) {
 				M("update-status", e, "Couldn’t trigger the update check.");
@@ -262,31 +267,31 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 			let t = A[e];
 			return t === null ? "" : `admin-tasks__feedback--${t.tone}`;
 		}
-		function os() {
-			document.hidden ? (H(), G()) : z === 0 ? U() : z < C && V() && K();
+		function cs() {
+			document.hidden ? (H(), G()) : z === 0 ? U() : z < S && V() && K();
 		}
 		return te(() => {
-			document.addEventListener("visibilitychange", os), so(), W();
+			document.addEventListener("visibilitychange", cs), co(), W();
 		}), ee(() => {
-			H(), G(), document.removeEventListener("visibilitychange", os);
+			H(), G(), document.removeEventListener("visibilitychange", cs);
 		}), (t, c) => {
 			let l = re("RouterLink");
-			return d(), i("div", rt, [
-				a("header", it, [c[10] ||= a("h1", { class: "admin-tasks__title" }, "Tasks", -1), s(b, {
+			return d(), i("div", at, [
+				a("header", ot, [c[10] ||= a("h1", { class: "admin-tasks__title" }, "Tasks", -1), s(b, {
 					variant: "ghost",
 					size: "sm",
 					"left-icon": "refresh",
 					loading: I.value,
 					onClick: c[0] ||= (e) => W(!0)
 				}, {
-					default: _(() => [...c[9] ||= [o(" Refresh jobs ", -1)]]),
+					default: g(() => [...c[9] ||= [o(" Refresh jobs ", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
-				s(tt, {
-					links: h(x).tasks.links,
-					details: h(x).tasks.details
+				s(nt, {
+					links: h(rt).tasks.links,
+					details: h(rt).tasks.details
 				}, {
-					default: _(() => [...c[11] ||= [
+					default: g(() => [...c[11] ||= [
 						o(" Run the server’s maintenance work by hand. ", -1),
 						a("strong", null, "Sync", -1),
 						o(" tasks finish before the button stops spinning and report their numbers here; ", -1),
@@ -297,47 +302,47 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					]]),
 					_: 1
 				}, 8, ["links", "details"]),
-				a("section", at, [
+				a("section", st, [
 					c[20] ||= a("h2", {
 						id: "tasks-library-heading",
 						class: "admin-tasks__subtitle"
 					}, "Library", -1),
-					a("div", ot, [
-						a("div", st, [
-							a("h3", ct, m(P("dedupe-paths").label), 1),
+					a("div", ct, [
+						a("div", lt, [
+							a("h3", ut, m(P("dedupe-paths").label), 1),
 							s(y, { tone: "info" }, {
-								default: _(() => [...c[12] ||= [o("Queued", -1)]]),
+								default: g(() => [...c[12] ||= [o("Queued", -1)]]),
 								_: 1
 							}),
 							s(y, { tone: "warning" }, {
-								default: _(() => [...c[13] ||= [o("Destructive", -1)]]),
+								default: g(() => [...c[13] ||= [o("Destructive", -1)]]),
 								_: 1
 							})
 						]),
-						a("p", lt, m(P("dedupe-paths").description), 1),
-						a("fieldset", ut, [
+						a("p", dt, m(P("dedupe-paths").description), 1),
+						a("fieldset", en, [
 							c[16] ||= a("legend", { class: "admin-tasks__legend" }, "Mode", -1),
-							a("label", dt, [v(a("input", {
+							a("label", tn, [_(a("input", {
 								"onUpdate:modelValue": c[1] ||= (e) => J.value = e,
 								type: "radio",
 								name: "dedupe-mode",
 								value: "preview"
-							}, null, 512), [[g, J.value]]), c[14] ||= a("span", null, "Dry run — report what would be merged, change nothing", -1)]),
-							a("label", en, [v(a("input", {
+							}, null, 512), [[ie, J.value]]), c[14] ||= a("span", null, "Dry run — report what would be merged, change nothing", -1)]),
+							a("label", nn, [_(a("input", {
 								"onUpdate:modelValue": c[2] ||= (e) => J.value = e,
 								type: "radio",
 								name: "dedupe-mode",
 								value: "apply"
-							}, null, 512), [[g, J.value]]), c[15] ||= a("span", null, "Apply — permanently merge the duplicate rows", -1)])
+							}, null, 512), [[ie, J.value]]), c[15] ||= a("span", null, "Apply — permanently merge the duplicate rows", -1)])
 						]),
-						X.value ? (d(), i("p", tn, " Apply mode is armed: this run will delete duplicate media rows. ")) : (d(), i("p", nn, " Dry-run mode: nothing will be changed. ")),
-						a("div", rn, [s(b, {
+						X.value ? (d(), i("p", rn, " Apply mode is armed: this run will delete duplicate media rows. ")) : (d(), i("p", an, " Dry-run mode: nothing will be changed. ")),
+						a("div", on, [s(b, {
 							variant: X.value ? "danger" : "solid",
 							size: "sm",
 							loading: k["dedupe-paths"],
-							onClick: lo
+							onClick: es
 						}, {
-							default: _(() => [o(m(X.value ? "Merge duplicate paths (apply)" : "Merge duplicate paths (dry run)"), 1)]),
+							default: g(() => [o(m(X.value ? "Merge duplicate paths (apply)" : "Merge duplicate paths (dry run)"), 1)]),
 							_: 1
 						}, 8, ["variant", "loading"])]),
 						A["dedupe-paths"] ? (d(), i("p", {
@@ -346,10 +351,10 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 							role: "status"
 						}, m(A["dedupe-paths"]?.text), 3)) : r("", !0)
 					]),
-					a("p", an, [
+					a("p", sn, [
 						c[18] ||= o(" There is no server endpoint that scans every library at once. Scans are started per library on the ", -1),
 						s(l, { to: { name: "admin-libraries" } }, {
-							default: _(() => [...c[17] ||= [o("Libraries", -1)]]),
+							default: g(() => [...c[17] ||= [o("Libraries", -1)]]),
 							_: 1
 						}),
 						c[19] ||= o(" page. ", -1)
@@ -362,24 +367,24 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					id: "tasks-recommendations-heading",
 					class: "admin-tasks__subtitle"
 				}, "Recommendations"), a("p", { class: "admin-tasks__note" }, " There is no server endpoint that recomputes similarity across every item. Similarity is computed per item in the background as media is scanned, and recommendations are derived from those scores automatically. ")], -1),
-				a("section", on, [
+				a("section", cn, [
 					c[29] ||= a("h2", {
 						id: "tasks-stats-heading",
 						class: "admin-tasks__subtitle"
 					}, "Stats & health", -1),
-					a("div", sn, [
-						a("div", cn, [a("h3", ln, m(P("storage-snapshot").label), 1), s(y, { tone: "info" }, {
-							default: _(() => [...c[21] ||= [o("Queued", -1)]]),
+					a("div", ln, [
+						a("div", un, [a("h3", dn, m(P("storage-snapshot").label), 1), s(y, { tone: "info" }, {
+							default: g(() => [...c[21] ||= [o("Queued", -1)]]),
 							_: 1
 						})]),
-						a("p", un, m(P("storage-snapshot").description), 1),
-						a("div", dn, [s(b, {
+						a("p", er, m(P("storage-snapshot").description), 1),
+						a("div", tr, [s(b, {
 							variant: "solid",
 							size: "sm",
 							loading: k["storage-snapshot"],
-							onClick: es
+							onClick: ns
 						}, {
-							default: _(() => [...c[22] ||= [o(" Take storage snapshot ", -1)]]),
+							default: g(() => [...c[22] ||= [o(" Take storage snapshot ", -1)]]),
 							_: 1
 						}, 8, ["loading"])]),
 						A["storage-snapshot"] ? (d(), i("p", {
@@ -388,26 +393,26 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 							role: "status"
 						}, m(A["storage-snapshot"]?.text), 3)) : r("", !0)
 					]),
-					a("div", er, [
-						a("div", tr, [
-							a("h3", nr, m(P("cleanup-orphaned-stats").label), 1),
+					a("div", nr, [
+						a("div", rr, [
+							a("h3", ir, m(P("cleanup-orphaned-stats").label), 1),
 							s(y, { tone: "neutral" }, {
-								default: _(() => [...c[23] ||= [o("Sync", -1)]]),
+								default: g(() => [...c[23] ||= [o("Sync", -1)]]),
 								_: 1
 							}),
 							s(y, { tone: "warning" }, {
-								default: _(() => [...c[24] ||= [o("Destructive", -1)]]),
+								default: g(() => [...c[24] ||= [o("Destructive", -1)]]),
 								_: 1
 							})
 						]),
-						a("p", rr, m(P("cleanup-orphaned-stats").description), 1),
-						a("div", ir, [s(b, {
+						a("p", ar, m(P("cleanup-orphaned-stats").description), 1),
+						a("div", or, [s(b, {
 							variant: "danger",
 							size: "sm",
 							loading: k["cleanup-orphaned-stats"],
 							onClick: c[3] ||= (e) => Z.value = !0
 						}, {
-							default: _(() => [...c[25] ||= [o(" Clean up orphaned stats ", -1)]]),
+							default: g(() => [...c[25] ||= [o(" Clean up orphaned stats ", -1)]]),
 							_: 1
 						}, 8, ["loading"])]),
 						A["cleanup-orphaned-stats"] ? (d(), i("p", {
@@ -416,27 +421,27 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 							role: "status"
 						}, m(A["cleanup-orphaned-stats"]?.text), 3)) : r("", !0)
 					]),
-					a("div", ar, [c[28] ||= a("div", { class: "admin-tasks__card-head" }, [a("h3", { class: "admin-tasks__card-title" }, "Recent jobs")], -1), I.value ? (d(), i("div", or, [s(de, {
+					a("div", sr, [c[28] ||= a("div", { class: "admin-tasks__card-head" }, [a("h3", { class: "admin-tasks__card-title" }, "Recent jobs")], -1), I.value ? (d(), i("div", cr, [s(et, {
 						variant: "text",
 						lines: 3
-					})])) : F.value.length === 0 ? (d(), i(e, { key: 1 }, [L.value ? (d(), n(et, {
+					})])) : F.value.length === 0 ? (d(), i(e, { key: 1 }, [L.value ? (d(), n(tt, {
 						key: 0,
 						icon: "alert",
-						title: S,
-						description: L.value && L.value !== S ? L.value : void 0,
+						title: x,
+						description: L.value && L.value !== x ? L.value : void 0,
 						role: "alert"
 					}, {
-						actions: _(() => [s(b, {
+						actions: g(() => [s(b, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
 							onClick: c[4] ||= (e) => W(!0)
 						}, {
-							default: _(() => [...c[26] ||= [o("Retry jobs", -1)]]),
+							default: g(() => [...c[26] ||= [o("Retry jobs", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : (d(), i("p", sr, "No maintenance jobs yet."))], 64)) : (d(), i(e, { key: 2 }, [L.value ? (d(), i("p", cr, m(L.value), 1)) : r("", !0), a("div", lr, [a("table", ur, [c[27] ||= a("thead", null, [a("tr", null, [
+					}, 8, ["description"])) : (d(), i("p", lr, "No maintenance jobs yet."))], 64)) : (d(), i(e, { key: 2 }, [L.value ? (d(), i("p", ur, m(L.value), 1)) : r("", !0), a("div", dr, [a("table", ei, [c[27] ||= a("thead", null, [a("tr", null, [
 						a("th", { scope: "col" }, "Task"),
 						a("th", { scope: "col" }, "Status"),
 						a("th", { scope: "col" }, "Queued"),
@@ -447,37 +452,37 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						return d(), i("tr", { key: e.id }, [
 							a("td", null, m(e.task), 1),
 							a("td", null, [s(y, { tone: (t = e.status) === "completed" ? "success" : t === "failed" ? "error" : t === "running" ? "info" : "neutral" }, {
-								default: _(() => [o(m(e.status), 1)]),
+								default: g(() => [o(m(e.status), 1)]),
 								_: 2
 							}, 1032, ["tone"])]),
-							a("td", dr, m(e.queued_at ?? "—"), 1),
-							a("td", ei, m(e.completed_at ?? "—"), 1),
-							a("td", ti, m(e.error ?? ""), 1)
+							a("td", ti, m(e.queued_at ?? "—"), 1),
+							a("td", ni, m(e.completed_at ?? "—"), 1),
+							a("td", ri, m(e.error ?? ""), 1)
 						]);
 					}), 128))])])])], 64))])
 				]),
-				a("section", ni, [c[35] ||= a("h2", {
+				a("section", ii, [c[35] ||= a("h2", {
 					id: "tasks-backup-heading",
 					class: "admin-tasks__subtitle"
-				}, "Backups", -1), a("div", ri, [
-					a("div", ii, [c[31] ||= a("h3", { class: "admin-tasks__card-title" }, "Create a backup now", -1), s(y, { tone: "neutral" }, {
-						default: _(() => [...c[30] ||= [o("Sync", -1)]]),
+				}, "Backups", -1), a("div", ai, [
+					a("div", oi, [c[31] ||= a("h3", { class: "admin-tasks__card-title" }, "Create a backup now", -1), s(y, { tone: "neutral" }, {
+						default: g(() => [...c[30] ||= [o("Sync", -1)]]),
 						_: 1
 					})]),
 					c[34] ||= a("p", { class: "admin-tasks__desc" }, " Snapshot the database and settings immediately, outside the automatic schedule. ", -1),
-					a("div", ai, [s(b, {
+					a("div", si, [s(b, {
 						variant: "solid",
 						size: "sm",
 						loading: k["backup-create"],
-						onClick: is
+						onClick: os
 					}, {
-						default: _(() => [...c[32] ||= [o(" Create backup now ", -1)]]),
+						default: g(() => [...c[32] ||= [o(" Create backup now ", -1)]]),
 						_: 1
 					}, 8, ["loading"]), s(l, {
 						to: { name: "admin-backup" },
 						class: "admin-tasks__link"
 					}, {
-						default: _(() => [...c[33] ||= [o(" Go to Backup ", -1)]]),
+						default: g(() => [...c[33] ||= [o(" Go to Backup ", -1)]]),
 						_: 1
 					})]),
 					A["backup-create"] ? (d(), i("p", {
@@ -486,24 +491,24 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						role: "status"
 					}, m(A["backup-create"]?.text), 3)) : r("", !0)
 				])]),
-				a("section", oi, [
+				a("section", ci, [
 					c[40] ||= a("h2", {
 						id: "tasks-reapers-heading",
 						class: "admin-tasks__subtitle"
 					}, "Reapers", -1),
-					a("div", si, [
-						a("div", ci, [a("h3", li, m(P("reap-scan-jobs").label), 1), s(y, { tone: "neutral" }, {
-							default: _(() => [...c[36] ||= [o("Sync", -1)]]),
+					a("div", li, [
+						a("div", ui, [a("h3", di, m(P("reap-scan-jobs").label), 1), s(y, { tone: "neutral" }, {
+							default: g(() => [...c[36] ||= [o("Sync", -1)]]),
 							_: 1
 						})]),
-						a("p", ui, m(P("reap-scan-jobs").description), 1),
-						a("div", di, [s(b, {
+						a("p", ea, m(P("reap-scan-jobs").description), 1),
+						a("div", ta, [s(b, {
 							variant: "solid",
 							size: "sm",
 							loading: k["reap-scan-jobs"],
-							onClick: ns
+							onClick: is
 						}, {
-							default: _(() => [...c[37] ||= [o(" Reap stale scan jobs ", -1)]]),
+							default: g(() => [...c[37] ||= [o(" Reap stale scan jobs ", -1)]]),
 							_: 1
 						}, 8, ["loading"])]),
 						A["reap-scan-jobs"] ? (d(), i("p", {
@@ -512,19 +517,19 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 							role: "status"
 						}, m(A["reap-scan-jobs"]?.text), 3)) : r("", !0)
 					]),
-					a("div", ea, [
-						a("div", ta, [a("h3", na, m(P("reap-transcode-jobs").label), 1), s(y, { tone: "neutral" }, {
-							default: _(() => [...c[38] ||= [o("Sync", -1)]]),
+					a("div", na, [
+						a("div", ra, [a("h3", ia, m(P("reap-transcode-jobs").label), 1), s(y, { tone: "neutral" }, {
+							default: g(() => [...c[38] ||= [o("Sync", -1)]]),
 							_: 1
 						})]),
-						a("p", ra, m(P("reap-transcode-jobs").description), 1),
-						a("div", ia, [s(b, {
+						a("p", aa, m(P("reap-transcode-jobs").description), 1),
+						a("div", oa, [s(b, {
 							variant: "solid",
 							size: "sm",
 							loading: k["reap-transcode-jobs"],
-							onClick: rs
+							onClick: as
 						}, {
-							default: _(() => [...c[39] ||= [o(" Reap stale transcode jobs ", -1)]]),
+							default: g(() => [...c[39] ||= [o(" Reap stale transcode jobs ", -1)]]),
 							_: 1
 						}, 8, ["loading"])]),
 						A["reap-transcode-jobs"] ? (d(), i("p", {
@@ -534,13 +539,13 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 						}, m(A["reap-transcode-jobs"]?.text), 3)) : r("", !0)
 					])
 				]),
-				a("section", aa, [c[44] ||= a("h2", {
+				a("section", sa, [c[44] ||= a("h2", {
 					id: "tasks-plugins-heading",
 					class: "admin-tasks__subtitle"
-				}, "Plugins", -1), a("p", oa, [
+				}, "Plugins", -1), a("p", ca, [
 					c[42] ||= o(" Checking for and applying plugin updates lives on the ", -1),
 					s(l, { to: { name: "admin-plugins" } }, {
-						default: _(() => [...c[41] ||= [o("Plugins", -1)]]),
+						default: g(() => [...c[41] ||= [o("Plugins", -1)]]),
 						_: 1
 					}),
 					c[43] ||= o(" page, which already owns the per-plugin update list and the catalogue pin. ", -1)
@@ -552,93 +557,93 @@ var rt = { class: "admin-tasks" }, it = { class: "admin-tasks__head" }, at = {
 					id: "tasks-newsletter-heading",
 					class: "admin-tasks__subtitle"
 				}, "Newsletter"), a("p", { class: "admin-tasks__note" }, " There is no server endpoint that sends the newsletter immediately. It is sent on the server's weekly schedule, configured in the server settings. ")], -1),
-				a("section", sa, [
+				a("section", la, [
 					c[51] ||= a("h2", {
 						id: "tasks-server-heading",
 						class: "admin-tasks__subtitle"
 					}, "Server", -1),
-					a("div", ca, [
+					a("div", ua, [
 						c[46] ||= a("div", { class: "admin-tasks__card-head" }, [a("h3", { class: "admin-tasks__card-title" }, "Update status")], -1),
 						c[47] ||= a("p", { class: "admin-tasks__desc" }, " The version check also runs in the background on the server. This triggers one check now; the reply carries the status persisted at response time, so an async transport's own result lands on the next trigger or the background poll. ", -1),
-						a("div", la, [s(b, {
+						a("div", da, [s(b, {
 							variant: "solid",
 							size: "sm",
 							loading: k["update-status"],
-							onClick: as
+							onClick: ss
 						}, {
-							default: _(() => [...c[45] ||= [o(" Check for updates now ", -1)]]),
+							default: g(() => [...c[45] ||= [o(" Check for updates now ", -1)]]),
 							_: 1
 						}, 8, ["loading"])]),
-						Q.value ? (d(), i("p", ua, " Running " + m(Q.value.currentVersion) + " · latest seen " + m(Q.value.latestVersion ?? "unknown"), 1)) : r("", !0),
+						Q.value ? (d(), i("p", eo, " Running " + m(Q.value.currentVersion) + " · latest seen " + m(Q.value.latestVersion ?? "unknown"), 1)) : r("", !0),
 						A["update-status"] ? (d(), i("p", {
 							key: 1,
 							class: u(["admin-tasks__feedback", $("update-status")]),
 							role: "status"
 						}, m(A["update-status"]?.text), 3)) : r("", !0)
 					]),
-					a("p", da, [
+					a("p", to, [
 						c[49] ||= o(" Restarting the server is on the ", -1),
 						s(l, { to: { name: "admin-settings" } }, {
-							default: _(() => [...c[48] ||= [o("Settings", -1)]]),
+							default: g(() => [...c[48] ||= [o("Settings", -1)]]),
 							_: 1
 						}),
 						c[50] ||= o(" page, which already owns that control. ", -1)
 					])
 				]),
-				s(ue, {
+				s(de, {
 					"model-value": Z.value,
 					title: "Clean up orphaned stats",
 					size: "sm",
 					"onUpdate:modelValue": c[6] ||= (e) => Z.value = !1
 				}, {
-					footer: _(() => [s(b, {
+					footer: g(() => [s(b, {
 						variant: "ghost",
 						size: "sm",
 						onClick: c[5] ||= (e) => Z.value = !1
 					}, {
-						default: _(() => [...c[52] ||= [o("Cancel", -1)]]),
+						default: g(() => [...c[52] ||= [o("Cancel", -1)]]),
 						_: 1
 					}), s(b, {
 						variant: "danger",
 						size: "sm",
 						loading: k["cleanup-orphaned-stats"],
-						onClick: ts
+						onClick: rs
 					}, {
-						default: _(() => [...c[53] ||= [o(" Delete orphaned stats ", -1)]]),
+						default: g(() => [...c[53] ||= [o(" Delete orphaned stats ", -1)]]),
 						_: 1
 					}, 8, ["loading"])]),
-					default: _(() => [c[54] ||= a("p", null, [o(" This permanently deletes statistics rows whose media item no longer exists. It cannot be undone. "), a("strong", null, "Continue?")], -1)]),
+					default: g(() => [c[54] ||= a("p", null, [o(" This permanently deletes statistics rows whose media item no longer exists. It cannot be undone. "), a("strong", null, "Continue?")], -1)]),
 					_: 1
 				}, 8, ["model-value"]),
-				s(ue, {
+				s(de, {
 					"model-value": Y.value,
 					title: "Apply duplicate-path merge",
 					size: "sm",
 					"onUpdate:modelValue": c[8] ||= (e) => Y.value = !1
 				}, {
-					footer: _(() => [s(b, {
+					footer: g(() => [s(b, {
 						variant: "ghost",
 						size: "sm",
 						onClick: c[7] ||= (e) => Y.value = !1
 					}, {
-						default: _(() => [...c[55] ||= [o("Cancel", -1)]]),
+						default: g(() => [...c[55] ||= [o("Cancel", -1)]]),
 						_: 1
 					}), s(b, {
 						variant: "danger",
 						size: "sm",
 						loading: k["dedupe-paths"],
-						onClick: uo
+						onClick: ts
 					}, {
-						default: _(() => [...c[56] ||= [o(" Merge for real ", -1)]]),
+						default: g(() => [...c[56] ||= [o(" Merge for real ", -1)]]),
 						_: 1
 					}, 8, ["loading"])]),
-					default: _(() => [c[57] ||= a("p", null, [o(" Apply mode permanently merges duplicate media rows and deletes the losers. Run a dry run first if you have not. "), a("strong", null, "Continue?")], -1)]),
+					default: g(() => [c[57] ||= a("p", null, [o(" Apply mode permanently merges duplicate media rows and deletes the losers. Run a dry run first if you have not. "), a("strong", null, "Continue?")], -1)]),
 					_: 1
 				}, 8, ["model-value"])
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-514a313f"]]);
-export { w as default };
+}), [["__scopeId", "data-v-5be2c062"]]);
+export { C as default };
 
-//# sourceMappingURL=TasksPage-C0p-g_xy.js.map
+//# sourceMappingURL=TasksPage-DPq5Jd3J.js.map

@@ -2043,7 +2043,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-A9ebz0MG.js")
+	component: () => import("./UsersPage-BekMOIGB.js")
 }, _y = {
 	name: "admin-logs",
 	path: "logs",
@@ -2145,7 +2145,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-C0p-g_xy.js")
+	component: () => import("./TasksPage-DPq5Jd3J.js")
 }, g2 = {
 	name: "admin-transcoding",
 	path: "transcoding",

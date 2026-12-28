@@ -861,3 +861,161 @@ describe('Admin TasksPage — poll-failure tolerance + hidden-tab pause (phlix-u
     w.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// phlix-ui__admin::S-admin-014 (ui-admin-015/050) — sequencing adoption for
+// the jobs card. THREE writers land in refreshJobs: the 5s interval, the 10s
+// failure-ladder re-probe, and manual Refresh/Retry clicks. Unsequenced, an
+// older response overwrites the newer table, and an older rejection stamps
+// the banner and tears down the healthy poll of a view that has already
+// reloaded. The ticket makes the newest run the only one allowed to write
+// jobs, jobsError, the streak or the timers, and the banner now clears on
+// SUCCESS only — not at fetch time.
+// ---------------------------------------------------------------------------
+describe('Admin TasksPage — sequenced job refreshes (S-admin-014)', () => {
+  const freshJob = { ...queuedJob, id: 'job-fresh', status: 'running', queued_at: '2021-06-06 06:06:06' };
+  const fresherJob = { ...queuedJob, id: 'job-fresher', status: 'running', queued_at: '2022-02-02 02:02:02' };
+  const staleJob = { ...queuedJob, id: 'job-stale', status: 'running', queued_at: '2020-01-01 00:00:00' };
+
+  type JobsStep = 'fresh' | 'fresher' | 'hold' | 'fail';
+
+  /**
+   * Jobs GETs walk `script`; the last step repeats for every later tick.
+   * 'hold' parks a response the test lands by hand — the stale writer.
+   */
+  function makeSequencedClient(script: JobsStep[]) {
+    const parked: Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }> = [];
+    let i = 0;
+    const get = vi.fn((endpoint: string) => {
+      if (endpoint === TASKS_PATH) return Promise.resolve({ success: true, data: catalogue });
+      if (endpoint === JOBS_PATH) {
+        const step = script[Math.min(i++, script.length - 1)];
+        if (step === 'hold') {
+          return new Promise((resolve, reject) => parked.push({ resolve, reject }));
+        }
+        if (step === 'fail') return Promise.reject(new ApiError('stale tick boom', 500));
+        return Promise.resolve({ success: true, data: [step === 'fresher' ? fresherJob : freshJob] });
+      }
+      return Promise.reject(new Error(`unexpected GET ${endpoint}`));
+    });
+    const post = vi.fn(async (endpoint: string) => {
+      throw new Error(`unexpected POST ${endpoint}`);
+    });
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const landStale = async () => {
+      parked.shift()!.resolve({ success: true, data: [staleJob] });
+      await flushPromises();
+    };
+    const rejectStale = async () => {
+      parked.shift()!.reject(new ApiError('stale tick boom', 500));
+      await flushPromises();
+    };
+    const resolveFresh = async () => {
+      parked.shift()!.resolve({ success: true, data: [fresherJob] });
+      await flushPromises();
+    };
+    return { client, get, landStale, rejectStale, resolveFresh };
+  }
+
+  it('an older 5s tick cannot overwrite a newer tick’s table (S-admin-014)', async () => {
+    vi.useFakeTimers();
+    const { client, landStale } = makeSequencedClient(['fresh', 'hold', 'fresher']);
+    const w = mountPage(client);
+    await flushPromises(); // mount applied; the 5s interval is armed
+    await vi.advanceTimersByTimeAsync(5_000); // tick #1 parked mid-flight
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick #2 → fresher row applied
+    await flushPromises();
+    expect(w.find('table').text()).toContain('2022-02-02');
+
+    await landStale(); // tick #1 lands late — it must write nothing
+    expect(w.find('table').text()).toContain('2022-02-02');
+    expect(w.find('table').text()).not.toContain('2020-01-01');
+    w.unmount();
+  });
+
+  it('a stale tick rejection cannot stamp the banner or stop the healthy poll (S-admin-014)', async () => {
+    vi.useFakeTimers();
+    const { client, get, rejectStale } = makeSequencedClient(['fresh', 'hold', 'fresher']);
+    const w = mountPage(client);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick #1 parked
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick #2 succeeds
+    await flushPromises();
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+
+    await rejectStale(); // the superseded rejection lands
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    expect(w.find('table').text()).toContain('2022-02-02');
+    // The interval the newer SUCCESS armed must survive: the next tick still fires.
+    const before = paths(get as unknown as ReturnType<typeof vi.fn>).length;
+    await vi.advanceTimersByTimeAsync(5_000);
+    await flushPromises();
+    expect(paths(get as unknown as ReturnType<typeof vi.fn>).length).toBeGreaterThan(before);
+    w.unmount();
+  });
+
+  it('a manual Refresh wins the race against an in-flight tick; the late tick writes nothing (S-admin-014)', async () => {
+    vi.useFakeTimers();
+    const { client, landStale } = makeSequencedClient(['fresh', 'hold', 'fresher']);
+    const w = mountPage(client);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick parked
+    await flushPromises();
+
+    await findBtn(w, 'Refresh jobs')!.trigger('click'); // manual → fresher
+    await flushPromises();
+    expect(w.find('table').text()).toContain('2022-02-02');
+
+    await landStale(); // the parked tick lands late
+    expect(w.find('table').text()).toContain('2022-02-02');
+    expect(w.find('table').text()).not.toContain('2020-01-01');
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('a stale ladder re-probe cannot undo a manual success (S-admin-014)', async () => {
+    vi.useFakeTimers();
+    const { client, landStale } = makeSequencedClient(['fresh', 'fail', 'hold', 'fresher']);
+    const w = mountPage(client);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick fails → banner + 10s ladder
+    await flushPromises();
+    expect(w.find('.admin-tasks__poll-failure').text()).toBe('Couldn’t load maintenance jobs');
+
+    await vi.advanceTimersByTimeAsync(10_000); // the ladder re-probe parks
+    await flushPromises();
+    await findBtn(w, 'Refresh jobs')!.trigger('click'); // manual → fresher, banner clears
+    await flushPromises();
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+
+    await landStale(); // the parked re-probe lands late
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    expect(w.find('table').text()).toContain('2022-02-02');
+    expect(w.find('table').text()).not.toContain('2020-01-01');
+    w.unmount();
+  });
+
+  it('the poll-failure banner clears on success only, not at fetch time (S-admin-014)', async () => {
+    vi.useFakeTimers();
+    const { client, resolveFresh } = makeSequencedClient(['fresh', 'fail', 'hold', 'fresher']);
+    const w = mountPage(client);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5_000); // tick fails → banner
+    await flushPromises();
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000); // re-probe IN FLIGHT
+    await flushPromises();
+    // The old code blanked jobsError at the top of every fetch, so the banner
+    // vanished while a retry was still in flight — a cleared error that meant
+    // nothing. It now survives until a newer SUCCESS replaces the table.
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(true);
+
+    await resolveFresh(); // the re-probe succeeds
+    expect(w.find('.admin-tasks__poll-failure').exists()).toBe(false);
+    expect(w.find('table').text()).toContain('2022-02-02');
+    w.unmount();
+  });
+});
