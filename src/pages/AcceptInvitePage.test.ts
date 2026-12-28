@@ -141,11 +141,12 @@ describe('AcceptInvitePage — configured routerBase (ui__webux CU-112)', () => 
     });
     const { client } = makeClient();
     const { w } = await mountPage({ loggedIn: true, client, router, config: { routerBase: '/hub' } });
-    const push = vi.spyOn(router, 'push');
+    // ui-once-030: the post-redeem hop is a replace, not a push.
+    const replace = vi.spyOn(router, 'replace');
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
     await findBtnByText(w, 'View shared libraries')!.trigger('click');
-    expect(push).toHaveBeenCalledWith('/hub/shared-with-me');
+    expect(replace).toHaveBeenCalledWith('/hub/shared-with-me');
     w.unmount();
   });
 });
@@ -179,31 +180,65 @@ describe('AcceptInvitePage — logged in (accept flow)', () => {
     w.unmount();
   });
 
-  it('View Shared Libraries navigates to /app/shared-with-me', async () => {
+  it('View Shared Libraries replaces to /app/shared-with-me', async () => {
     const { client } = makeClient();
     const { w, router } = await mountPage({ loggedIn: true, client });
+    // ui-once-030: post-redeem hop is a replace — the secret-bearing
+    // /invite/:token entry must never stay behind as a push history entry.
+    const replace = vi.spyOn(router, 'replace');
     const push = vi.spyOn(router, 'push');
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
+    // consumed (granted) state shown up front, before the hop
+    expect(w.text()).toContain('granted access');
     await findBtnByText(w, 'View shared libraries')!.trigger('click');
-    expect(push).toHaveBeenCalledWith('/app/shared-with-me');
+    await flushPromises();
+    expect(replace).toHaveBeenCalledWith('/app/shared-with-me');
+    expect(push).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('shared-with-me');
+    w.unmount();
+  });
+
+  it('ui-once-030: after the success hop the invite route is NOT a stay-behind history entry', async () => {
+    const { client } = makeClient();
+    const { w, router } = await mountPage({ loggedIn: true, client });
+    await findBtnByText(w, 'Accept invite')!.trigger('click');
+    await flushPromises();
+    await findBtnByText(w, 'View shared libraries')!.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/app/shared-with-me');
+    // Back must land on the entry that PRECEDED the invite, never on the
+    // redeemed /invite/{token} URL a push would have left behind.
+    router.back();
+    await flushPromises();
+    expect(router.currentRoute.value.name).not.toBe('accept-invite');
+    expect(router.currentRoute.value.path).not.toContain('/invite/');
     w.unmount();
   });
 });
 
 describe('AcceptInvitePage — redeem error mapping', () => {
-  it('401 → session-expired message AND redirects to login (carrying redirect)', async () => {
+  it('401 → session-expired message AND replaces to login (carrying redirect)', async () => {
     const post = vi.fn().mockRejectedValue(new ApiError('nope', 401));
     const { client } = makeClient(post);
     const { w, router } = await mountPage({ loggedIn: true, client });
-    const push = vi.spyOn(router, 'push');
+    // ui-once-030: terminal-failure hop replaces — the invite URL with its
+    // secret must not persist in history behind the login screen.
+    const replace = vi.spyOn(router, 'replace');
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
+    // consumed state shown up front, before the hop
     expect(w.text()).toContain('Session expired');
-    expect(push).toHaveBeenCalledWith({
+    expect(replace).toHaveBeenCalledWith({
       path: '/app/login',
       query: { redirect: `/app/invite/${TOKEN}` },
     });
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('login');
+    router.back();
+    await flushPromises();
+    expect(router.currentRoute.value.name).not.toBe('accept-invite');
+    expect(router.currentRoute.value.path).not.toContain('/invite/');
     w.unmount();
   });
 
@@ -212,10 +247,13 @@ describe('AcceptInvitePage — redeem error mapping', () => {
     const { client } = makeClient(post);
     const { w, router } = await mountPage({ loggedIn: true, client });
     const push = vi.spyOn(router, 'push');
+    const replace = vi.spyOn(router, 'replace');
     await findBtnByText(w, 'Accept invite')!.trigger('click');
     await flushPromises();
+    // consumed state shown up front, in place — no hop at all
     expect(w.text()).toContain('expired or been exhausted');
     expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     w.unmount();
   });
 

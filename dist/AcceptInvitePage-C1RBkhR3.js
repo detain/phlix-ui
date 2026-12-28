@@ -42,7 +42,7 @@ var C = {
 					await j.post(`/api/v1/me/invite-links/${encodeURIComponent(S.token)}/redeem`), R.value = !0;
 				} catch (e) {
 					let t = e instanceof h ? e.status : 0;
-					if (t === 401) z.value = F("invite.sessionExpired"), N.push(V.value);
+					if (t === 401) z.value = F("invite.sessionExpired"), N.replace(V.value);
 					else if (t === 410) z.value = F("invite.expired");
 					else if (t === 404) z.value = F("invite.notFound");
 					else {
@@ -55,7 +55,7 @@ var C = {
 			}
 		}
 		function W() {
-			N.push(`${B.value}/shared-with-me`);
+			N.replace(`${B.value}/shared-with-me`);
 		}
 		return (t, s) => (l(), r("section", C, [i("div", w, [i("h1", T, d(f(F)("invite.title")), 1), I.value ? (l(), r(e, { key: 0 }, [R.value ? (l(), r(e, { key: 0 }, [i("div", E, [i("p", null, d(f(F)("invite.granted")), 1)]), o(x, {
 			variant: "solid",
@@ -96,7 +96,7 @@ var C = {
 			_: 1
 		})])], 64))])]));
 	}
-}), [["__scopeId", "data-v-cb9c844b"]]);
+}), [["__scopeId", "data-v-7e235058"]]);
 export { j as default };
 
-//# sourceMappingURL=AcceptInvitePage-CRTFWlqE.js.map
+//# sourceMappingURL=AcceptInvitePage-C1RBkhR3.js.map

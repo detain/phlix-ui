@@ -21,6 +21,13 @@
  *     to `/app/shared-with-me`. Errors map: 401 re-login, 404 not found, 410
  *     expired/exhausted, else generic.
  *
+ * ui-once-030: the redeem consumes (or burns a use of) a secret that rides the
+ * URL, so every post-redeem hop uses `router.replace`, never `router.push` —
+ * a pushed `/invite/{token}` entry would stay behind in history/omnibox
+ * suggestions, where multi-use links are re-redeemable and a single-use link
+ * leaves a grant-shaped URL on shared machines. The consumed state (granted
+ * confirmation, expired error) is shown up front before any hop.
+ *
  * The route is `meta: { public: true }` so the auth guard lets an unauthenticated
  * visitor reach it. `isLoggedIn` here is only a token-PRESENCE flag (the public
  * route skips `auth.init()`); a stale token simply surfaces as a 401 on redeem,
@@ -98,7 +105,9 @@ async function accept(): Promise<void> {
     const status = e instanceof ApiError ? e.status : 0;
     if (status === 401) {
       error.value = t('invite.sessionExpired');
-      void router.push(loginTo.value);
+      // ui-once-030: terminal failure after redeem settles — replace so the
+      // secret-bearing /invite/:token entry never stays behind in history.
+      void router.replace(loginTo.value);
     } else if (status === 410) {
       error.value = t('invite.expired');
     } else if (status === 404) {
@@ -128,7 +137,9 @@ async function accept(): Promise<void> {
 }
 
 function viewShared(): void {
-  void router.push(`${base.value}/shared-with-me`);
+  // ui-once-030: redeem settled with success — replace, not push, for the
+  // same stay-behind-history reason as the 401 arm above.
+  void router.replace(`${base.value}/shared-with-me`);
 }
 </script>
 
