@@ -968,6 +968,8 @@ export declare const PT_BR_MESSAGES: {
         settingsRejectAdminLockout: string;
         settingsForbidden: string;
         settingsConflict: string;
+        signupRejected: string;
+        rejectSignupConfirm: string;
     };
     filter: {
         searchHint: string;

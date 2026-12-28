@@ -970,6 +970,8 @@ export declare const ES_MESSAGES: {
         settingsRejectAdminLockout: string;
         settingsForbidden: string;
         settingsConflict: string;
+        signupRejected: string;
+        rejectSignupConfirm: string;
     };
     filter: {
         searchHint: string;

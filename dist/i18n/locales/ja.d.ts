@@ -969,6 +969,8 @@ export declare const JA_MESSAGES: {
         settingsRejectAdminLockout: string;
         settingsForbidden: string;
         settingsConflict: string;
+        signupRejected: string;
+        rejectSignupConfirm: string;
     };
     filter: {
         searchHint: string;

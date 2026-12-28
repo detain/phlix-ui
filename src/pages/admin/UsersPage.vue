@@ -41,6 +41,7 @@ import {
 } from '../../api/admin/users';
 import type { PhlixAppConfig } from '../../app/types';
 import { useToastStore } from '../../stores/useToastStore';
+import { useMessages } from '../../composables/useMessages';
 import { wireErrorLine } from '../../utils/wireErrors';
 import Badge from '../../components/ui/Badge.vue';
 import PageHint from '../../components/ui/PageHint.vue';
@@ -68,6 +69,11 @@ const api = new AdminUsersApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
 const toasts = useToastStore();
+// S-admin-022 (ui-admin-029): the signup-reject toast + confirm sentence are
+// the file's first catalog-bound sites — the possessive clitic has to go, so
+// the copy moves to admin.signupRejected / admin.rejectSignupConfirm with a
+// {name} slot. Everything else on this page stays literal English.
+const { t } = useMessages();
 
 // ── Hub-only relay control gate ──────────────────────────────────────────────
 // The per-user relay quota/throttle endpoints (UserQuotaController) are served by
@@ -90,7 +96,8 @@ const homePath = computed(() => phlixConfig?.routerBase ?? '/app');
  * Open the parental-control editor for one profile. The page's own docblock
  * defines the handoff grammar: navigate with `?profile=<id>` (ids pass through
  * as opaque strings — S209 law). Labels stay literal English per this page's
- * established admin-page convention (zero t() sites in the file).
+ * established admin-page convention (the only t() sites in the file are the
+ * two signup-reject strings carried by S-admin-022).
  */
 function openParental(profile: Profile): void {
   if (!router) return;
@@ -228,7 +235,7 @@ async function confirmRejectUser(): Promise<void> {
   if (!target) return;
   try {
     await api.reject(target.id);
-    toasts.success(`${target.username}’s signup rejected.`);
+    toasts.success(t('admin.signupRejected', { name: target.username }));
     rejectingUser.value = null;
     await loadUsers();
   } catch (e) {
@@ -1135,8 +1142,8 @@ onMounted(loadUsers);
       @update:model-value="rejectingUser = null"
     >
       <p>
-        Reject <strong>{{ rejectingUser?.username }}</strong>'s signup request? This removes the
-        pending account.
+        {{ t('admin.rejectSignupConfirm', { name: rejectingUser?.username ?? '' }) }} This removes
+        the pending account.
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="rejectingUser = null">Cancel</Button>

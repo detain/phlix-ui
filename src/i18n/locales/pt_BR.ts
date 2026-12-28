@@ -987,6 +987,8 @@ export const PT_BR_MESSAGES = {
       'Você não tem mais permissão para alterar as configurações do servidor. Entre novamente como administrador e tente de novo.',
     settingsConflict:
       'O servidor não pôde aplicar essas configurações no estado atual. Recarregue as configurações e tente novamente.',
+    signupRejected: 'Solicitação de cadastro de {name} rejeitada.',
+    rejectSignupConfirm: 'Rejeitar a solicitação de cadastro de {name}?',
   },
   filter: {
     searchHint: 'Pesquise títulos, pessoas, gêneros…',

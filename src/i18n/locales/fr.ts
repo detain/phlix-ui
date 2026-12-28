@@ -991,6 +991,8 @@ export const FR_MESSAGES = {
       'Vous n’avez plus l’autorisation de modifier les paramètres du serveur. Reconnectez-vous en tant qu’administrateur et réessayez.',
     settingsConflict:
       'Le serveur n’a pas pu appliquer ces paramètres dans l’état actuel. Rechargez les paramètres et réessayez.',
+    signupRejected: 'La demande d’inscription de {name} a été rejetée.',
+    rejectSignupConfirm: 'Rejeter la demande d’inscription de {name} ?',
   },
   filter: {
     searchHint: 'Rechercher titres, personnes, genres…',

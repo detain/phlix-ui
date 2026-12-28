@@ -1106,6 +1106,8 @@ export declare const DEFAULT_MESSAGES: {
         settingsRejectAdminLockout: string;
         settingsForbidden: string;
         settingsConflict: string;
+        signupRejected: string;
+        rejectSignupConfirm: string;
     };
     /**
      * S-ui-design-22 (design-026): FilterBar surface vocabulary — the whole

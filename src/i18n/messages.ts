@@ -1287,6 +1287,12 @@ export const DEFAULT_MESSAGES = {
       'You no longer have permission to change server settings. Sign in again as an administrator and try again.',
     settingsConflict:
       'The server could not apply those settings in its current state. Reload the settings and try again.',
+    // S-admin-022 (ui-admin-029): the signup-reject toast + confirm sentence.
+    // The possessive clitic (`{username}’s signup …`) is restructured into the
+    // catalog `{name}` shape so no locale has to bolt an apostrophe onto a
+    // variable.
+    signupRejected: 'Signup request from {name} rejected.',
+    rejectSignupConfirm: 'Reject the signup request from {name}?',
   },
   /**
    * S-ui-design-22 (design-026): FilterBar surface vocabulary — the whole

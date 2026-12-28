@@ -987,6 +987,8 @@ export const IT_MESSAGES = {
       'Non hai più l’autorizzazione per modificare le impostazioni del server. Accedi di nuovo come amministratore e riprova.',
     settingsConflict:
       'Il server non ha potuto applicare queste impostazioni nello stato attuale. Ricarica le impostazioni e riprova.',
+    signupRejected: 'Richiesta di registrazione di {name} rifiutata.',
+    rejectSignupConfirm: 'Rifiutare la richiesta di registrazione di {name}?',
   },
   filter: {
     searchHint: 'Cerca titoli, persone, generi…',

@@ -990,6 +990,8 @@ export const JA_MESSAGES = {
       'サーバー設定を変更する権限がありません。管理者として再度サインインしてから、もう一度お試しください。',
     settingsConflict:
       '現在の状態ではサーバーが設定を適用できませんでした。設定を再読み込みしてもう一度お試しください。',
+    signupRejected: '{name} の新規登録申請を却下しました。',
+    rejectSignupConfirm: '{name} の新規登録申請を却下しますか？',
   },
   filter: {
     searchHint: 'タイトル、人物、ジャンルを検索…',

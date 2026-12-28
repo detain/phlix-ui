@@ -2702,7 +2702,9 @@ var ui = {
 		settingsRejectAllMethods: "At least one sign-in method must stay enabled. Keep at least one turned on and save again.",
 		settingsRejectAdminLockout: "This change would leave an active administrator with no usable way to sign in. Enable another sign-in method for them first, then save again.",
 		settingsForbidden: "You no longer have permission to change server settings. Sign in again as an administrator and try again.",
-		settingsConflict: "The server could not apply those settings in its current state. Reload the settings and try again."
+		settingsConflict: "The server could not apply those settings in its current state. Reload the settings and try again.",
+		signupRejected: "Signup request from {name} rejected.",
+		rejectSignupConfirm: "Reject the signup request from {name}?"
 	},
 	filter: {
 		searchHint: "Search titles, people, genres…",
