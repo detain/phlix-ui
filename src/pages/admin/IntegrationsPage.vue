@@ -18,6 +18,13 @@
  *      in password inputs with a show/hide toggle and are omitted from the save
  *      body when left blank so the server keeps the existing value.
  *
+ *  The config dialogs open ONLY after their settings load succeeded (S-admin-005),
+ *  and the save bodies carry touched keys only: the OIDC/LDAP admin controllers
+ *  honour an absent-key contract (an omitted key keeps its stored value), so a
+ *  client-seeded default POSTed over untouched config would overwrite it. The
+ *  LDAP "Test connection" body is the deliberate exception — that endpoint
+ *  merges nothing, so the whole effective form must ride.
+ *
  * Each mutation awaits a refetch afterward. Errors surface as toasts; form
  * validation errors render inline. The sync-timeout timer clears on unmount.
  */
@@ -31,6 +38,7 @@ import {
   type LdapSettings,
   type SaveOidcInput,
   type SaveLdapInput,
+  type LdapTestInput,
 } from '../../api/admin/integrations';
 import { useToastStore } from '../../stores/useToastStore';
 import { wireErrorLine } from '../../utils/wireErrors';
@@ -54,7 +62,6 @@ const PROVIDER_LABELS: Record<ProviderName, string> = {
 
 const PROVIDER_NAMES: ProviderName[] = ['oidc', 'ldap'];
 const SYNC_TIMEOUT_MS = 30_000;
-const DEFAULT_SCOPES = 'openid profile email';
 
 const props = defineProps<{
   /** Inject a pre-built API client for tests; otherwise one is built from `apiBase`. */
@@ -204,11 +211,25 @@ async function toggleProvider(name: ProviderName, currentEnabled: boolean): Prom
 
 // ── OIDC config modal ─────────────────────────────────────────────────────────
 const oidcModalOpen = ref(false);
-const oidcForm = ref({ provider_url: '', client_id: '', client_secret: '', scopes: DEFAULT_SCOPES });
+const oidcForm = ref({ provider_url: '', client_id: '', client_secret: '', scopes: '' });
 const oidcSaving = ref(false);
 const oidcFormError = ref('');
 const showOidcSecret = ref(false);
 
+/**
+ * S-admin-005 — the dialog opens ONLY on a successful load.
+ *
+ * The old code opened the modal unconditionally, even when the GET threw: the
+ * form then held its module-initial values (`scopes: DEFAULT_SCOPES`) while the
+ * operator believed they were retyping their live config, and the next Save
+ * POSTed those seeds over the stored settings — `OidcAdminController` honours
+ * the absent-key contract (S48/S337), so a POSTED `scopes` REPLACES whatever
+ * is stored. A failed load is now loud (toast) and the modal stays shut; the
+ * Configure button simply refetches on the next click.
+ *
+ * `oidcSettings` doubles as the touched-keys diff baseline for `saveOidc()`
+ * below, so it is assigned only from a successful GET.
+ */
 async function openOidcConfig(): Promise<void> {
   oidcFormError.value = '';
   showOidcSecret.value = false;
@@ -219,17 +240,46 @@ async function openOidcConfig(): Promise<void> {
       provider_url: settings.provider_url ?? '',
       client_id: settings.client_id ?? '',
       client_secret: '',
-      scopes: settings.scopes ?? DEFAULT_SCOPES,
+      scopes: settings.scopes ?? '',
     };
+    oidcModalOpen.value = true;
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t load OIDC settings.', config?.locale));
   }
-  oidcModalOpen.value = true;
 }
 
 function closeOidcConfig(): void {
   oidcModalOpen.value = false;
   oidcFormError.value = '';
+  // Drop the diff baseline: a save may only ever diff against settings this
+  // modal actually loaded, never against a previous open's payload.
+  oidcSettings.value = null;
+}
+
+/**
+ * Build the OIDC save body from TOUCHED keys only (S-admin-005).
+ *
+ * `provider_url`/`client_id` always ride — the server 400s without them and the
+ * form requires them. `scopes` rides only when it differs from the loaded
+ * settings, so an untouched box can never seed a value over live config; the
+ * client-side `DEFAULT_SCOPES` fallback is gone — the server's own
+ * `defaultedScopes()` is the only defaulter. `client_secret` is write-only (it
+ * never rides the GET), so blank means "unchanged" and it rides only when typed.
+ */
+function buildOidcInput(): SaveOidcInput {
+  const loaded = oidcSettings.value;
+  const input: SaveOidcInput = {
+    provider_url: oidcForm.value.provider_url.trim(),
+    client_id: oidcForm.value.client_id.trim(),
+  };
+  const scopes = oidcForm.value.scopes.trim();
+  if (!loaded || scopes !== (loaded.scopes ?? '')) {
+    input.scopes = scopes;
+  }
+  if (oidcForm.value.client_secret.trim()) {
+    input.client_secret = oidcForm.value.client_secret;
+  }
+  return input;
 }
 
 async function saveOidc(): Promise<void> {
@@ -244,15 +294,7 @@ async function saveOidc(): Promise<void> {
   }
   oidcSaving.value = true;
   try {
-    const input: SaveOidcInput = {
-      provider_url: oidcForm.value.provider_url.trim(),
-      client_id: oidcForm.value.client_id.trim(),
-      scopes: oidcForm.value.scopes.trim() || DEFAULT_SCOPES,
-    };
-    if (oidcForm.value.client_secret.trim()) {
-      input.client_secret = oidcForm.value.client_secret;
-    }
-    await api.saveOidcSettings(input);
+    await api.saveOidcSettings(buildOidcInput());
     toasts.success('OIDC settings saved.');
     oidcModalOpen.value = false;
     // Refetch the settings too — the modal's secret hint reads
@@ -285,6 +327,19 @@ const ldapTesting = ref(false);
 const ldapFormError = ref('');
 const showLdapBindPw = ref(false);
 
+/**
+ * S-admin-005 — the dialog opens ONLY on a successful load (see the OIDC twin).
+ *
+ * The LDAP seeds were the worse half of the defect: the module-initial form
+ * carries `port: 389, ssl: false` and empty DNs/filter, and the old save POSTed
+ * ALL of them unconditionally. Against a live `ldaps://…:636` directory with an
+ * AD user filter, a failed GET + retype + Save reset `ssl` to false — a silent
+ * plaintext-bind downgrade per `LdapAdminController`'s S117 docblock — and
+ * blanked `bind_dn`/`admin_group`/`user_filter` down to server defaults.
+ *
+ * `ldapSettings` doubles as the touched-keys diff baseline for
+ * `buildLdapInput()` below, so it is assigned only from a successful GET.
+ */
 async function openLdapConfig(): Promise<void> {
   ldapFormError.value = '';
   showLdapBindPw.value = false;
@@ -301,29 +356,70 @@ async function openLdapConfig(): Promise<void> {
       user_filter: settings.user_filter ?? '',
       admin_group: settings.admin_group ?? '',
     };
+    ldapModalOpen.value = true;
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t load LDAP settings.', config?.locale));
   }
-  ldapModalOpen.value = true;
 }
 
 function closeLdapConfig(): void {
   ldapModalOpen.value = false;
   ldapFormError.value = '';
+  // Drop the diff baseline (see the OIDC twin).
+  ldapSettings.value = null;
 }
 
+/**
+ * Build the LDAP save body from TOUCHED keys only (S-admin-005).
+ *
+ * `host`/`base_dn` always ride — the server 400s without them and the form
+ * requires them. Every optional key rides ONLY when it differs from the loaded
+ * settings, per the server's absent-key contract (S117/S337): an omitted key
+ * keeps its stored value, so an untouched box can never seed 389/false/'' over
+ * live config. `bind_pw` is write-only (masked off the GET), so blank means
+ * "unchanged" and it rides only when typed.
+ */
 function buildLdapInput(): SaveLdapInput {
+  const loaded = ldapSettings.value;
+  const f = ldapForm.value;
   const input: SaveLdapInput = {
-    host: ldapForm.value.host.trim(),
-    port: ldapForm.value.port,
-    ssl: ldapForm.value.ssl,
-    base_dn: ldapForm.value.base_dn.trim(),
-    bind_dn: ldapForm.value.bind_dn.trim(),
-    user_filter: ldapForm.value.user_filter.trim(),
-    admin_group: ldapForm.value.admin_group.trim(),
+    host: f.host.trim(),
+    base_dn: f.base_dn.trim(),
   };
-  if (ldapForm.value.bind_pw.trim()) {
-    input.bind_pw = ldapForm.value.bind_pw;
+  if (!loaded || f.port !== (loaded.port ?? 389)) input.port = f.port;
+  if (!loaded || f.ssl !== (loaded.ssl ?? false)) input.ssl = f.ssl;
+  if (!loaded || f.bind_dn.trim() !== (loaded.bind_dn ?? '')) input.bind_dn = f.bind_dn.trim();
+  if (f.bind_pw.trim()) input.bind_pw = f.bind_pw;
+  if (!loaded || f.user_filter.trim() !== (loaded.user_filter ?? '')) {
+    input.user_filter = f.user_filter.trim();
+  }
+  if (!loaded || f.admin_group.trim() !== (loaded.admin_group ?? '')) {
+    input.admin_group = f.admin_group.trim();
+  }
+  return input;
+}
+
+/**
+ * The connection-test body is the WHOLE effective form, not a touched-key diff
+ * (S-admin-005 deliberate split): `LdapAdminController::testConnection()` reads
+ * its payload verbatim with hardcoded fallbacks (`port`→389, `ssl`→false) and
+ * merges NOTHING from stored settings, so a diff here would test a different
+ * server than the one the operator configured. Save and test therefore take
+ * different types on purpose — `SaveLdapInput` vs `LdapTestInput`.
+ */
+function buildLdapTestInput(): LdapTestInput {
+  const f = ldapForm.value;
+  const input: LdapTestInput = {
+    host: f.host.trim(),
+    port: f.port,
+    ssl: f.ssl,
+    base_dn: f.base_dn.trim(),
+    bind_dn: f.bind_dn.trim(),
+    user_filter: f.user_filter.trim(),
+    admin_group: f.admin_group.trim(),
+  };
+  if (f.bind_pw.trim()) {
+    input.bind_pw = f.bind_pw;
   }
   return input;
 }
@@ -359,7 +455,7 @@ async function saveLdap(): Promise<void> {
 async function testLdap(): Promise<void> {
   ldapTesting.value = true;
   try {
-    const result = await api.testLdapConnection(buildLdapInput());
+    const result = await api.testLdapConnection(buildLdapTestInput());
     if (result.success) {
       toasts.success(result.message || 'Connection OK.');
     } else {

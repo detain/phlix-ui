@@ -574,7 +574,7 @@ describe('IntegrationsPage — OIDC config modal', () => {
     await flushPromises();
   }
 
-  it('opens, prefills from settings and saves OIDC', async () => {
+  it('opens, prefills from settings and saves OIDC (untouched scopes are omitted)', async () => {
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
@@ -588,16 +588,18 @@ describe('IntegrationsPage — OIDC config modal', () => {
     await flushPromises();
     await findBtnIn(w, panel, 'Save OIDC')!.trigger('click');
     await flushPromises();
+    // S-admin-005: scopes rode the loaded value untouched, so it is ABSENT from
+    // the body — the server's absent-key contract preserves the stored scopes,
+    // and the client no longer POSTs any default of its own.
     expect(post).toHaveBeenCalledWith('/api/v1/admin/auth-providers/oidc/config', {
       provider_url: 'https://idp.example.com',
       client_id: 'client-123',
-      scopes: 'openid profile email',
       client_secret: 'newsecret',
     });
     w.unmount();
   });
 
-  it('omits client_secret when left blank and defaults empty scopes', async () => {
+  it('omits client_secret and untouched scopes when both are left blank', async () => {
     const { client, post } = makeClient({ oidc: { ...oidcUnconfigured } });
     const w = mountPage(client);
     await flushPromises();
@@ -609,11 +611,35 @@ describe('IntegrationsPage — OIDC config modal', () => {
     await flushPromises();
     await findBtnIn(w, panel, 'Save OIDC')!.trigger('click');
     await flushPromises();
+    // S-admin-005 replaced the old `scopes: '' || DEFAULT_SCOPES` seed: the
+    // box was never touched (the loaded scopes were ''), so nothing rides for
+    // it and the server's own defaultedScopes() is the only defaulter.
     expect(post).toHaveBeenCalledWith('/api/v1/admin/auth-providers/oidc/config', {
       provider_url: 'https://idp',
       client_id: 'cid',
-      scopes: 'openid profile email',
     });
+    w.unmount();
+  });
+
+  it('sends scopes when the operator edits it, verbatim — even when blanked', async () => {
+    const { client, post } = makeClient({
+      oidc: { ...oidcConfig, scopes: 'openid email' },
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    await openOidc(w);
+    const panel = modalPanel();
+    const inputs = panel.querySelectorAll<HTMLInputElement>('.admin-integrations__input');
+    expect(inputs[3].value).toBe('openid email');
+    inputs[3].value = '   '; inputs[3].dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, panel, 'Save OIDC')!.trigger('click');
+    await flushPromises();
+    // A touched box rides what the operator typed ('' after trim) — the client
+    // must NOT substitute DEFAULT_SCOPES behind their back; the server decides
+    // what an empty scopes value means.
+    const call = post.mock.calls.find((c) => c[0] === '/api/v1/admin/auth-providers/oidc/config')!;
+    expect((call[1] as Record<string, unknown>).scopes).toBe('');
     w.unmount();
   });
 
@@ -673,7 +699,7 @@ describe('IntegrationsPage — OIDC config modal', () => {
     w.unmount();
   });
 
-  it('toasts when loading OIDC settings fails but still opens the modal', async () => {
+  it('S-admin-005: toasts and keeps the modal CLOSED when loading OIDC settings fails', async () => {
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === '/api/v1/admin/sync/status') return syncEnabled;
       if (endpoint === '/api/v1/admin/auth-providers') {
@@ -688,7 +714,59 @@ describe('IntegrationsPage — OIDC config modal', () => {
     await openOidc(w);
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'oidc load boom')).toBe(true);
-    expect(modalPanel().textContent).toContain('Configure OIDC');
+    // The defect this step removes: the modal used to open anyway, prefilled
+    // with module-seed values the operator mistook for their live config.
+    expect(document.querySelectorAll('.phlix-modal__panel').length).toBe(0);
+    w.unmount();
+  });
+
+  it('S-admin-005: stored OIDC config survives a failed GET — no seed can be saved over it', async () => {
+    // The failure path the finding describes: the config GET fails, the
+    // operator reaches for the keyboard anyway. Because the dialog never
+    // opens, there is nothing to retype and no Save to press — the old flow
+    // would have POSTed DEFAULT_SCOPES over live scopes here.
+    let oidcGetCalls = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/sync/status') return syncEnabled;
+      if (endpoint === '/api/v1/admin/auth-providers') {
+        return { providers: [{ name: 'oidc', supports_authentication: true }, { name: 'ldap', supports_authentication: true }] };
+      }
+      if (endpoint === '/api/v1/admin/auth-providers/oidc/config') {
+        oidcGetCalls++;
+        if (oidcGetCalls === 1) throw new Error('oidc load boom');
+        return { ...oidcConfig, scopes: 'openid offline_access' };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async (_endpoint: string, _data?: unknown) => ({ success: true, message: 'ok' }));
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+    await openOidc(w);
+    // Failed load: closed dialog, and NOTHING posted to the config endpoint.
+    expect(document.querySelectorAll('.phlix-modal__panel').length).toBe(0);
+    expect(
+      post.mock.calls.some((c) => c[0] === '/api/v1/admin/auth-providers/oidc/config'),
+    ).toBe(false);
+
+    // Configure simply refetches: the second click (load now succeeds) opens a
+    // dialog prefilled with the STORED scopes, not a client seed.
+    await openOidc(w);
+    const panel = modalPanel();
+    const inputs = panel.querySelectorAll<HTMLInputElement>('.admin-integrations__input');
+    expect(inputs[3].value).toBe('openid offline_access');
+    // Save with nothing touched: scopes is absent from the body, so the
+    // stored 'openid offline_access' can never be overwritten by a seed.
+    inputs[2].value = 'rotated-secret'; inputs[2].dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, panel, 'Save OIDC')!.trigger('click');
+    await flushPromises();
+    const call = post.mock.calls.find((c) => c[0] === '/api/v1/admin/auth-providers/oidc/config')!;
+    expect(call[1]).toStrictEqual({
+      provider_url: 'https://idp.example.com',
+      client_id: 'client-123',
+      client_secret: 'rotated-secret',
+    });
     w.unmount();
   });
 
@@ -712,7 +790,7 @@ describe('IntegrationsPage — LDAP config modal', () => {
     await flushPromises();
   }
 
-  it('opens, prefills and saves LDAP', async () => {
+  it('opens, prefills and saves LDAP with touched keys only', async () => {
     const { client, post } = makeClient();
     const w = mountPage(client);
     await flushPromises();
@@ -728,10 +806,39 @@ describe('IntegrationsPage — LDAP config modal', () => {
     await flushPromises();
     const call = post.mock.calls.find((c) => c[0] === '/api/v1/admin/auth-providers/ldap/config')!;
     const body = call[1] as Record<string, unknown>;
-    expect(body.host).toBe('ldap.example.com');
-    expect(body.port).toBe(636);
-    expect(body.ssl).toBe(true);
-    expect(body.bind_pw).toBe('pw');
+    // S-admin-005: nothing but host/base_dn (required) and bind_pw (typed)
+    // rides. port/ssl/bind_dn/user_filter/admin_group were left at their
+    // loaded values, so they are ABSENT — under the server's absent-key
+    // contract (S117) the stored 636/ssl:true/AD-filter survive verbatim.
+    // The old body posted port:636/ssl:true from the prefill, which read the
+    // same here only by luck; with a failed load it posted 389/false seeds.
+    expect(body).toStrictEqual({
+      host: 'ldap.example.com',
+      base_dn: 'dc=example,dc=com',
+      bind_pw: 'pw',
+    });
+    w.unmount();
+  });
+
+  it('sends port and ssl when the operator changes them', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openLdap(w);
+    const panel = modalPanel();
+    const portInput = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+    portInput.value = '1389'; portInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    // Flip the Use SSL switch (the LDAP modal's switch, after auto-sync + OIDC/LDAP provider switches).
+    const switches = w.findAllComponents(Switch);
+    await switches[switches.length - 1].vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await findBtnIn(w, panel, 'Save LDAP')!.trigger('click');
+    await flushPromises();
+    const call = post.mock.calls.find((c) => c[0] === '/api/v1/admin/auth-providers/ldap/config')!;
+    const body = call[1] as Record<string, unknown>;
+    expect(body.port).toBe(1389);
+    expect(body.ssl).toBe(false);
     w.unmount();
   });
 
@@ -833,7 +940,7 @@ describe('IntegrationsPage — LDAP config modal', () => {
     w.unmount();
   });
 
-  it('toasts when loading LDAP settings fails but still opens the modal', async () => {
+  it('S-admin-005: toasts and keeps the modal CLOSED when loading LDAP settings fails', async () => {
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === '/api/v1/admin/sync/status') return syncEnabled;
       if (endpoint === '/api/v1/admin/auth-providers') {
@@ -848,7 +955,61 @@ describe('IntegrationsPage — LDAP config modal', () => {
     await openLdap(w);
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'ldap load boom')).toBe(true);
-    expect(modalPanel().textContent).toContain('Configure LDAP');
+    // The dialog used to open on the seeds — port 389 / ssl false — over a
+    // live ldaps://636 directory. It must now stay shut.
+    expect(document.querySelectorAll('.phlix-modal__panel').length).toBe(0);
+    w.unmount();
+  });
+
+  it('S-admin-005: stored LDAP config survives a failed GET — no seeds can be saved over it', async () => {
+    // The exact S117-documented downgrade scenario, driven from the UI: a live
+    // ldaps://636 directory with an AD user filter; the config GET fails; the
+    // operator tries to retype and save. Old behaviour POSTed
+    // port:389/ssl:false and blanked the filter and DNs. New behaviour: the
+    // dialog never opens, and an untouched save omits every optional key.
+    let ldapGetCalls = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/sync/status') return syncEnabled;
+      if (endpoint === '/api/v1/admin/auth-providers') {
+        return { providers: [{ name: 'oidc', supports_authentication: true }, { name: 'ldap', supports_authentication: true }] };
+      }
+      if (endpoint === '/api/v1/admin/auth-providers/ldap/config') {
+        ldapGetCalls++;
+        if (ldapGetCalls === 1) throw new Error('ldap load boom');
+        return ldapConfig;
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const post = vi.fn(async (_endpoint: string, _data?: unknown) => ({ success: true, message: 'ok' }));
+    const client = { get, post, put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+    await openLdap(w);
+    expect(document.querySelectorAll('.phlix-modal__panel').length).toBe(0);
+    expect(
+      post.mock.calls.some((c) => c[0] === '/api/v1/admin/auth-providers/ldap/config'),
+    ).toBe(false);
+
+    // Second click refetches and opens on the LIVE values.
+    await openLdap(w);
+    const panel = modalPanel();
+    const inputs = panel.querySelectorAll<HTMLInputElement>('.admin-integrations__input');
+    expect(inputs[0].value).toBe('ldap.example.com');
+    // Touch only the bind password and save.
+    const bindPw = panel.querySelector<HTMLInputElement>('.admin-integrations__password-row .admin-integrations__input')!;
+    bindPw.value = 'rotated'; bindPw.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, panel, 'Save LDAP')!.trigger('click');
+    await flushPromises();
+    const call = post.mock.calls.find((c) => c[0] === '/api/v1/admin/auth-providers/ldap/config')!;
+    // Only the required keys + the one touched key ride. ssl/port/user_filter/
+    // bind_dn/admin_group are ABSENT, so the server preserves the stored
+    // ldaps:636 posture and the AD filter verbatim.
+    expect(call[1]).toStrictEqual({
+      host: 'ldap.example.com',
+      base_dn: 'dc=example,dc=com',
+      bind_pw: 'rotated',
+    });
     w.unmount();
   });
 

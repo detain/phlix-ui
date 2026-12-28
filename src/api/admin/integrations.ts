@@ -98,13 +98,23 @@ export interface OidcSettings {
   configured: boolean;
 }
 
-/** Input for saving OIDC settings. */
+/**
+ * Input for saving OIDC settings.
+ *
+ * S-admin-005: `provider_url`/`client_id` are required in every body (the
+ * server answers `400 missing_*` without them); every other key follows the
+ * server's absent-key contract (`OidcAdminController` class docblock,
+ * S48/S337): an OMITTED key keeps its stored value, only a posted value
+ * replaces it. Callers must therefore send a key only when the operator
+ * changed it — never a client-seeded default over live config.
+ */
 export interface SaveOidcInput {
   provider_url: string;
   client_id: string;
   /** Optional — omit to keep existing secret server-side. */
   client_secret?: string;
-  scopes: string;
+  /** Optional — omit to keep the stored scopes (absent-key contract). */
+  scopes?: string;
 }
 
 /** LDAP settings shape from `GET /api/v1/admin/auth-providers/ldap/config`. */
@@ -119,14 +129,50 @@ export interface LdapSettings {
   configured: boolean;
 }
 
-/** Input for saving LDAP settings. */
+/**
+ * Input for saving LDAP settings.
+ *
+ * S-admin-005: `host`/`base_dn` are required in every body (the server answers
+ * `400 missing_*` without them); every other key follows the server's
+ * absent-key contract (`LdapAdminController` class docblock, S117/S337): an
+ * OMITTED key keeps its stored value, only a posted value replaces it. Before
+ * S117 a partial body RESET the omitted keys (`port`→389, `ssl`→false — a
+ * silent plaintext-bind downgrade, `user_filter`→the default — which breaks AD
+ * logins), so callers must send a key only when the operator changed it, never
+ * a client-seeded default over live config.
+ */
 export interface SaveLdapInput {
+  host: string;
+  base_dn: string;
+  /** Optional — omit to keep the stored port (absent-key contract). */
+  port?: number;
+  /** Optional — omit to keep the stored ssl posture (absent-key contract). */
+  ssl?: boolean;
+  /** Optional — omit to keep the stored bind DN (absent-key contract). */
+  bind_dn?: string;
+  /** Optional — omit to keep existing password server-side. */
+  bind_pw?: string;
+  /** Optional — omit to keep the stored filter (absent-key contract). */
+  user_filter?: string;
+  /** Optional — omit to keep the stored group DN (absent-key contract). */
+  admin_group?: string;
+}
+
+/**
+ * Body for `POST /api/v1/admin/auth-providers/ldap/test`.
+ *
+ * Deliberately a DIFFERENT shape from {@link SaveLdapInput}: the test handler
+ * reads its payload verbatim with hardcoded fallbacks (`port`→389,
+ * `ssl`→false) and does NOT merge stored values, so the full effective form
+ * must ride or the test dials a different server than the one configured.
+ */
+export interface LdapTestInput {
   host: string;
   port: number;
   ssl: boolean;
   base_dn: string;
   bind_dn: string;
-  /** Optional — omit to keep existing password server-side. */
+  /** Optional — omit (blank) to test with an anonymous bind. */
   bind_pw?: string;
   user_filter: string;
   admin_group: string;
@@ -223,7 +269,7 @@ export class AdminIntegrationsApi {
   }
 
   /** `POST /api/v1/admin/auth-providers/ldap/test` → `{ success, message }` | 400. */
-  async testLdapConnection(input: SaveLdapInput): Promise<LdapTestResult> {
+  async testLdapConnection(input: LdapTestInput): Promise<LdapTestResult> {
     return this.client.post<LdapTestResult>(
       '/api/v1/admin/auth-providers/ldap/test',
       input,
