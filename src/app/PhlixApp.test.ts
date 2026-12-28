@@ -21,6 +21,7 @@ import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { useSyncPlayStore } from '../stores/useSyncPlayStore';
 import { useToastStore } from '../stores/useToastStore';
 import { mediaApiBaseFor } from './createPhlixApp';
+import { focusableRegistry, setSpatialStampsEnabled, __resetForTesting } from '../directives/focusable';
 import { isRoute } from '../test/route-match';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { PhlixAppConfig } from './types';
@@ -67,8 +68,13 @@ let pinia: Pinia;
 let router: Router;
 let wrapper: VueWrapper | null = null;
 
-async function mountApp(config: Partial<PhlixAppConfig> | null, extraProvide: Record<string, unknown> = {}) {
+async function mountApp(
+  config: Partial<PhlixAppConfig> | null,
+  extraProvide: Record<string, unknown> = {},
+  attachTo?: HTMLElement,
+) {
   const w = mount(PhlixApp, {
+    ...(attachTo ? { attachTo } : {}),
     global: {
       plugins: [pinia, router],
       provide: {
@@ -541,7 +547,8 @@ describe('PhlixApp — command palette trigger', () => {
     expect(document.body.querySelector('.phlix-cmdk')).toBeNull();
     const store = useCommandStore();
     store.openPalette();
-    // …opening activates the lazy `defineAsyncComponent`: run the watcher → render
+    // …opening flips `commands.open`, the v-if that fetches + mounts the lazy
+    // `defineAsyncComponent`: run the re-render
     // (which invokes the dynamic import) → wait for that import to settle
     // (deterministic — avoids racing a fixed flush count) → re-render to mount.
     await nextTick();
@@ -1175,5 +1182,159 @@ describe('PhlixApp custody-starve banner (S-once-042 / ui-once-067)', () => {
     await flushPromises();
     expect(w.find('.custody-starve').exists()).toBe(true);
     w.unmount();
+  });
+});
+
+// phlix-ui__shell::S-shell-004 (findings ui-shell-004 + ui-shell-057) — the
+// shell chrome must be a candidate pool the TV D-pad engine can see, and the
+// palette must not keep a hidden tree mounted after the first open.
+//
+// ui-shell-004: `liveCandidates()` draws exclusively from `focusableRegistry`,
+// so every chrome control named in the finding (brand link, Menu group
+// trigger, nav components, fallback links, search button) now carries
+// `v-focusable`. The stamps ride the S-ui-pages-24 seam: with the flag OFF
+// (every web-hosted SPA) the directive touches nothing and the registry stays
+// empty; tests flip it explicitly, exactly like createPhlixApp would.
+describe('PhlixApp — shell chrome spatial registration (S-shell-004 / ui-shell-004)', () => {
+  afterEach(() => {
+    // Truthful module state for the next file-local test: drain the registry
+    // and return stamps to the inert boot default (the S-ui-pages-24 duty).
+    __resetForTesting();
+  });
+
+  function stubRect(el: Element | null | undefined, x: number, y: number, w = 50, h = 50): void {
+    if (!(el instanceof HTMLElement)) return;
+    el.getBoundingClientRect = () =>
+      ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y, toJSON() {} }) as DOMRect;
+  }
+
+  it('flag OFF (web default): chrome carries no stamp and the registry stays empty', async () => {
+    wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    expect(focusableRegistry.size).toBe(0);
+    expect(wrapper.get('.brand').attributes('tabindex')).toBeUndefined();
+    expect(wrapper.get('.brand').attributes('data-focusable')).toBeUndefined();
+    expect(wrapper.find('.nav-link').attributes('data-focusable')).toBeUndefined();
+  });
+
+  it('flag ON: brand, group trigger, flat nav, library sub-links, fallback links and the search button all register', async () => {
+    localStorage.setItem('access_token', 'tok'); // libraryLinks expand on login
+    const fetchMock = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({ libraries: [{ id: 'mv', name: 'Movies', type: 'movie', display_order: 0 }] }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setSpatialStampsEnabled(true);
+    wrapper = await mountApp({
+      app: 'server',
+      apiBase: '',
+      routerBase: '/app',
+      menu: [
+        { id: 'browse', label: 'Browse', to: '/app', libraryLinks: true },
+        { id: 'g', label: 'Group', children: [{ id: 'c1', label: 'Child one', to: '/app/movies' }] },
+      ],
+    });
+    await flushPromises();
+
+    const registered = (sel: string) => {
+      const el = wrapper!.find(sel).element;
+      return focusableRegistry.has(el as HTMLElement);
+    };
+    expect(registered('.brand')).toBe(true); // brand RouterLink
+    expect(registered('.nav-link--group')).toBe(true); // Menu trigger button
+    expect(registered('a.nav-link')).toBe(true); // flat nav component
+    expect(registered('a.nav-link--sub')).toBe(true); // libraryLinks expansion
+    expect(registered('.phlix-iconbtn')).toBe(true); // search IconButton (actions cluster)
+    // The stamp is additive: tabindex 0 (never the old -1 trap-orphan) + marker.
+    const brand = wrapper.get('.brand').element as HTMLElement;
+    expect(brand.getAttribute('tabindex')).toBe('0');
+    expect(brand.getAttribute('data-focusable')).toBe('');
+  });
+
+  it('flag ON: the fallback nav links register too', async () => {
+    setSpatialStampsEnabled(true);
+    wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const links = wrapper.findAll('.nav-link');
+    expect(links).toHaveLength(7); // Browse…Settings fallback set
+    for (const link of links) {
+      expect(focusableRegistry.has(link.element as HTMLElement)).toBe(true);
+    }
+  });
+
+  it('arrow-on-chrome no-scroll regression: the engine moves focus and preventDefaults (liveCandidates sees the chrome)', async () => {
+    setSpatialStampsEnabled(true);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const w = await mountApp(
+      { app: 'server', apiBase: '', routerBase: '/app', spatialNav: {}, menu: [
+        { id: 'movies', label: 'Movies', to: '/app/movies' },
+      ] },
+      {},
+      host,
+    );
+    await flushPromises();
+
+    // Give the chrome geometry jsdom cannot compute: brand | Movies | search,
+    // one row left-to-right. (Zero-size candidates are skipped by design.)
+    const brand = w.find('.brand').element;
+    const movies = w.findAll('a.nav-link')[0]!.element;
+    const search = w.find('.phlix-iconbtn').element;
+    stubRect(brand, 0, 0);
+    stubRect(movies, 100, 0);
+    stubRect(search, 200, 0);
+
+    (brand as HTMLElement).focus();
+    const e = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    brand.dispatchEvent(e); // realistic path: from the focused control, bubbling to the document engine
+
+    // A HIT: focus moved off the brand into the chrome row, and the engine
+    // preventDefaulted — the old invisible-chrome bug fell through to page
+    // scroll instead (ui-shell-004's exact symptom).
+    expect(e.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(movies);
+    expect(document.activeElement).not.toBe(brand);
+
+    w.unmount();
+    host.remove();
+  });
+});
+
+// ui-shell-057 (same step): the palette's mount used to key off a one-way
+// `paletteActivated` latch, so the hidden tree (instance + watchers + Teleport)
+// persisted forever after the first open. It now keys off `commands.open`:
+// closing UNMOUNTS, reopening re-mounts, and the command registration +
+// recents survive in the store — the palette's own onMounted/onBeforeUnmount
+// pair rebuilds the registration each cycle.
+describe('PhlixApp — command palette mount scoped to the open state (S-shell-004 / ui-shell-057)', () => {
+  it('closing the palette unmounts the tree; reopening re-mounts it', async () => {
+    wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const store = useCommandStore();
+
+    store.openPalette();
+    await nextTick();
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelector('.phlix-cmdk')).not.toBeNull();
+
+    store.closePalette();
+    await nextTick();
+    await flushPromises();
+    // The latch era left the (null-rendering) component mounted here; now the
+    // tree is gone entirely — proved by the palette's own teardown: its
+    // onBeforeUnmount disposes the built-in command registration.
+    expect(document.body.querySelector('.phlix-cmdk')).toBeNull();
+    expect(store.all.some((c) => c.id === 'nav.browse')).toBe(false);
+
+    // Re-arm: the lazy chunk is cached, so a second open lands without the
+    // import settle dance, and the registration rebuilds on remount.
+    store.openPalette();
+    await flushPromises();
+    await nextTick();
+    expect(document.body.querySelector('.phlix-cmdk')).not.toBeNull();
+    expect(store.all.some((c) => c.id === 'nav.browse')).toBe(true);
   });
 });

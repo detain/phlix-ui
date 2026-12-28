@@ -6,7 +6,13 @@
 <template>
     <AppLayout :class="{ 'shell--flush': isFullBleed }">
         <template #logo>
-            <RouterLink :to="homePath" class="brand">
+            <!-- phlix-ui__shell::S-shell-004 (finding ui-shell-004): the shell
+                 chrome stamps itself with v-focusable so the D-pad engine's
+                 liveCandidates() sees it. The directive is inert unless the host
+                 opted into spatialNav at boot (S-ui-pages-24 seam), so web DOM is
+                 byte-identical; on TV it only adds tabindex="0" + registry
+                 membership. -->
+            <RouterLink v-focusable :to="homePath" class="brand">
                 <img v-if="branding.logoSrc" :src="branding.logoSrc" :alt="branding.logoAlt ?? wordmark" class="brand-logo" />
                 <span class="brand-wordmark">{{ wordmark }}<span class="brand-dot">.</span></span>
                 <span v-if="branding.tagline" class="brand-tagline">{{ branding.tagline }}</span>
@@ -25,6 +31,7 @@
                     <Menu v-if="visibleChildren(item).length" :items="navMenuItems(item)">
                         <template #default="{ open }">
                             <button
+                                v-focusable
                                 type="button"
                                 class="nav-link nav-link--group"
                                 :class="{ 'nav-link--group-open': open }"
@@ -38,6 +45,7 @@
                     </Menu>
                     <template v-else-if="!isMenuGroup(item)">
                         <component
+                            v-focusable
                             :is="item.href ? 'a' : RouterLink"
                             :to="item.href ? undefined : item.to"
                             :href="item.href ? safeHref(item.href) : undefined"
@@ -52,6 +60,7 @@
                              (the media server's "Browse"); the hub never sets it. -->
                         <RouterLink
                             v-for="lib in (item.libraryLinks ? libraries.items : [])"
+                            v-focusable
                             :key="`${item.id}-${lib.id}`"
                             :to="{ name: 'library', params: { id: lib.id } }"
                             class="nav-link nav-link--sub"
@@ -62,18 +71,19 @@
                 </template>
             </template>
             <template v-else>
-                <RouterLink :to="homePath" class="nav-link">{{ t('shell.browse') }}</RouterLink>
-                <RouterLink :to="`${navBase}/recommendations`" class="nav-link">{{ t('shell.recommendations') }}</RouterLink>
-                <RouterLink :to="`${navBase}/explore`" class="nav-link">{{ t('shell.explore') }}</RouterLink>
-                <RouterLink :to="`${navBase}/syncplay`" class="nav-link">{{ t('syncplay.syncPlay') }}</RouterLink>
-                <RouterLink :to="`${navBase}/music`" class="nav-link">{{ t('music.nav') }}</RouterLink>
-                <RouterLink :to="`${navBase}/playlists`" class="nav-link">{{ t('shell.playlists') }}</RouterLink>
-                <RouterLink :to="`${navBase}/settings`" class="nav-link">{{ t('shell.settings') }}</RouterLink>
+                <RouterLink v-focusable :to="homePath" class="nav-link">{{ t('shell.browse') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/recommendations`" class="nav-link">{{ t('shell.recommendations') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/explore`" class="nav-link">{{ t('shell.explore') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/syncplay`" class="nav-link">{{ t('syncplay.syncPlay') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/music`" class="nav-link">{{ t('music.nav') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/playlists`" class="nav-link">{{ t('shell.playlists') }}</RouterLink>
+                <RouterLink v-focusable :to="`${navBase}/settings`" class="nav-link">{{ t('shell.settings') }}</RouterLink>
             </template>
         </template>
 
         <template #actions>
             <IconButton
+                v-focusable
                 name="search"
                 :label="t('shell.openCommandPalette', { chord: commandPaletteChord() })"
                 variant="ghost"
@@ -103,7 +113,7 @@
              failed boot read; without it that click would be dead. The shell
              stays mounted underneath; the screen owns its states. -->
         <WhoIsWatching v-if="profiles.gateOpen || (profiles.arming && !profiles.loaded)" />
-        <CommandPalette v-if="paletteActivated" />
+        <CommandPalette v-if="commands.open" />
         <MiniPlayer v-if="auth.isLoggedIn" @expand="onExpandMini" />
         <!-- Review ui__webux C1: the toast host is the shell's runtime contract
              for every useToastStore() caller in the library (copy proofs, success
@@ -117,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onScopeDispose, provide, ref, toValue, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onScopeDispose, provide, toValue, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppLayout from './AppLayout.vue';
 import CustodyStarveBanner from './CustodyStarveBanner.vue';
@@ -143,6 +153,10 @@ import { useResumeSync } from '../composables/useResumeSync';
 import { useResumeReporter } from '../composables/useResumeReporter';
 import { useMessages } from '../composables/useMessages';
 import { useSpatialNav } from '../composables/useSpatialNav';
+// phlix-ui__shell::S-shell-004 (finding ui-shell-004): `v-focusable` resolves
+// from this script-setup binding (PhotoAlbumsPage convention) — the chrome
+// stamps below are inert on web and register with the D-pad engine on TV hosts.
+import { focusable as vFocusable } from '../directives/focusable';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { safeHref } from '../utils/safeHref';
 import { shellBase, shellHome } from './shellPaths';
@@ -196,20 +210,15 @@ if (typeof window !== 'undefined') {
   onScopeDispose(() => window.removeEventListener('phlix:auth-expired', onAuthExpired));
 }
 
-// The command palette is a lazy chunk (R6.1b): fetch + mount it only once it has
-// been opened at least once — via the ⌘K hotkey, the actions-cluster button, or any
-// programmatic open. `commands.open` is the single source of truth for "is the
-// palette open", so watching it covers every open path. Once activated it stays
-// mounted, so command registration + recents persist across subsequent opens
-// (matching the pre-lazy always-mounted behavior).
+// The command palette is a lazy chunk (R6.1b): fetch + mount it only when it is
+// open. ui-shell-057: the v-if keys off `commands.open` — the single source of
+// truth for "is the palette open" — NOT a one-way "activated" latch. The old
+// latch kept the hidden tree mounted forever after the first open (its closed
+// state renders null, but the component instance, watchers and Teleport persist
+// — memory matters on TV-class boxes). Closing now unmounts: the palette's own
+// onMounted/onBeforeUnmount pair (store.register + dispose) rebuilds the command
+// registration on the next open, and recents live in the store, not the tree.
 const CommandPalette = defineAsyncComponent(() => import('../components/CommandPalette.vue'));
-const paletteActivated = ref(false);
-watch(
-  () => commands.open,
-  (open) => {
-    if (open) paletteActivated.value = true;
-  },
-);
 
 /** Expanding the persistent mini-player navigates to the full player route.
  *  Resolved through the ROUTE TABLE (S-ui-shell-32): a `${home}/player/...`
