@@ -395,7 +395,7 @@ var ce = {
 			}, [sr.value.length === 0 ? (p(), i(e, { key: 0 }, [o("(no output)")], 64)) : (p(!0), i(e, { key: 1 }, ee(sr.value, (t) => (p(), i(e, { key: t.key }, [a("span", { innerHTML: t.content }, null, 8, it), c[11] ||= o("\n", -1)], 64))), 128))], 544))
 		]));
 	}
-}), [["__scopeId", "data-v-6d88897d"]]);
+}), [["__scopeId", "data-v-19138cbe"]]);
 export { ct as default };
 
-//# sourceMappingURL=LogsPage-U3Fvh6K5.js.map
+//# sourceMappingURL=LogsPage-DNXrRqJc.js.map

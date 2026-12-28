@@ -1068,4 +1068,18 @@ onBeforeUnmount(() => {
 :deep(.json-null) {
   color: var(--text-subtle);
 }
+/* CU-076 (review ui__crossfe) — CSS floor law: color-mix() needs Chrome/Edge
+   111+ (2023) while the declared floor is 85+ (Tizen 6.5's Chromium predates
+   it), where the whole border shorthand is DROPPED at parse time. Static
+   approximations from the default (Nocturne) palette, per the repo's own
+   @supports-not doctrine (cf. the .admin-users__pending block in
+   UsersPage.vue). Full shorthand, not border-color: the base .log-badge rule
+   declares no border, so a dropped shorthand leaves border-style: none and a
+   lone border-color would paint nothing. Themed consumers get the
+   default-palette approximation on older engines. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  :deep(.log-badge--info) { border: 1px solid rgba(90, 169, 214, 0.35); }
+  :deep(.log-badge--warning) { border: 1px solid rgba(232, 163, 61, 0.35); }
+  :deep(.log-badge--error) { border: 1px solid rgba(239, 94, 87, 0.35); }
+}
 </style>

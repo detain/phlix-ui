@@ -2049,7 +2049,7 @@ var ty = /*#__PURE__*/ q(/* @__PURE__ */ p({
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-U3Fvh6K5.js")
+	component: () => import("./LogsPage-DNXrRqJc.js")
 }, e2 = {
 	name: "admin-webhooks",
 	path: "webhooks",
