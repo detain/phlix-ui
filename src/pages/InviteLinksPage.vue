@@ -414,7 +414,7 @@ onMounted(() => loadLinks(true));
       icon="alert"
       :title="INVITE_LINKS_LOAD_ERROR"
       :description="error && error !== INVITE_LINKS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLinks(true)">Retry</Button>
       </template>

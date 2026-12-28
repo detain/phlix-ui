@@ -198,7 +198,7 @@ function onLove(next: number): void {
             icon="alert"
             :title="t('season.loadErrorTitle')"
             :description="error"
-        >
+            role="alert">
             <template #actions>
                 <Button variant="solid" @click="load">{{ t('common.retry') }}</Button>
                 <Button variant="ghost" @click="onBackToSeries">{{ t('season.backToSeries') }}</Button>

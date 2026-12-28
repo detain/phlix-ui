@@ -292,7 +292,7 @@ onMounted(loadCollections);
       icon="alert"
       :title="COLLECTIONS_LOAD_ERROR"
       :description="error && error !== COLLECTIONS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadCollections">Retry</Button>
       </template>

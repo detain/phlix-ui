@@ -178,7 +178,7 @@ onMounted(loadGroups);
       icon="alert"
       :title="SYNC_PLAY_LOAD_ERROR"
       :description="error && error !== SYNC_PLAY_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadGroups">Retry</Button>
       </template>

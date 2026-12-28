@@ -252,7 +252,7 @@ onMounted(loadLibraries);
       icon="alert"
       :title="LIBRARY_SCAN_LOAD_ERROR"
       :description="error && error !== LIBRARY_SCAN_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>
       </template>

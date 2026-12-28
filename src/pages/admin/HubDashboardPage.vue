@@ -164,7 +164,7 @@ onMounted(() => {
       icon="alert"
       :title="SUMMARY_LOAD_ERROR"
       :description="summaryError && summaryError !== SUMMARY_LOAD_ERROR ? summaryError : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="fetchSummary">Retry</Button>
       </template>
@@ -190,7 +190,7 @@ onMounted(() => {
         icon="alert"
         title="Couldn’t load activity"
         :description="activityError"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="fetchActivity">Retry</Button>
         </template>

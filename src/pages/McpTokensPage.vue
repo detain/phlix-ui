@@ -388,7 +388,7 @@ onMounted(() => loadTokens(true));
       icon="alert"
       :title="t('mcpTokens.loadErrorTitle')"
       :description="error"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="loadTokens(true)">
           {{ t('common.retry') }}

@@ -756,7 +756,7 @@ function onSeeAll(row: HomeRowConfig): void {
       icon="alert"
       :title="errorInfo.title"
       :description="errorInfo.description"
-    >
+      role="alert">
       <template #actions>
         <Button v-focusable="{ group: 'actions', order: 0 }" variant="solid" size="sm" left-icon="rewind" @click="load">{{ t('common.retry') }}</Button>
       </template>

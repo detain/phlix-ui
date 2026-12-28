@@ -627,7 +627,7 @@ onMounted(() => {
           icon="alert"
           :title="TUNERS_LOAD_ERROR"
           :description="tunersError && tunersError !== TUNERS_LOAD_ERROR ? tunersError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadTuners">Retry</Button>
           </template>
@@ -732,7 +732,7 @@ onMounted(() => {
           icon="alert"
           :title="PROGRAMS_LOAD_ERROR"
           :description="programsError && programsError !== PROGRAMS_LOAD_ERROR ? programsError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadGuide(guideOffset)">Retry</Button>
           </template>
@@ -841,7 +841,7 @@ onMounted(() => {
           icon="alert"
           :title="RECORDINGS_LOAD_ERROR"
           :description="recordingsError && recordingsError !== RECORDINGS_LOAD_ERROR ? recordingsError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRecordings">Retry</Button>
           </template>
@@ -914,7 +914,7 @@ onMounted(() => {
           icon="alert"
           :title="RULES_LOAD_ERROR"
           :description="rulesError && rulesError !== RULES_LOAD_ERROR ? rulesError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRules">Retry</Button>
           </template>

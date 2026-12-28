@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" :title="error">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="error" role="alert">
             <Button variant="solid" @click="loadAlbum">Retry</Button>
         </EmptyState>
 

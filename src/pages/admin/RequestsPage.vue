@@ -298,7 +298,7 @@ onMounted(() => void loadRequests(activeTab.value));
         icon="alert"
         :title="REQUESTS_LOAD_ERROR"
         :description="error && error !== REQUESTS_LOAD_ERROR ? error : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(activeTab)">Retry</Button>
         </template>

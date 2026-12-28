@@ -262,7 +262,7 @@ onMounted(() => loadServer(true));
       icon="alert"
       :title="SERVER_DETAIL_LOAD_ERROR"
       :description="error && error !== SERVER_DETAIL_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadServer(true)">Retry</Button>
       </template>

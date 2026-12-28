@@ -1315,7 +1315,7 @@ onMounted(() => {
       icon="alert"
       title="Couldn’t load installed plugins"
       :description="error"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadPlugins">Retry</Button>
       </template>

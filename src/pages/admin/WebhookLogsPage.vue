@@ -270,7 +270,7 @@ void loadDeliveries('');
         v-else-if="error"
         :title="WEBHOOK_LOGS_LOAD_ERROR"
         :description="error && error !== WEBHOOK_LOGS_LOAD_ERROR ? error : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" @click="loadDeliveries(scopedEventId)">Retry</Button>
         </template>

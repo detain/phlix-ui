@@ -462,7 +462,7 @@ async function confirmRemove(): Promise<void> {
       icon="alert"
       title="Couldn’t load this title"
       :description="error"
-    >
+      role="alert">
       <template #actions>
         <Button v-focusable="{ group: 'actions', order: 0 }" variant="solid" @click="load">Retry</Button>
         <Button v-focusable="{ group: 'actions', order: 1 }" variant="ghost" @click="onBack">Back</Button>

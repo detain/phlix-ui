@@ -628,7 +628,7 @@ async function confirmRemove(): Promise<void> {
         icon="alert"
         :title="t('library.loadTitlesError')"
         :description="store.error"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="reload">Retry</Button>
         </template>

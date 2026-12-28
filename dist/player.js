@@ -8587,10 +8587,7 @@ var c1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			class: "phlix-badge__icon"
 		}, null, 8, ["name"])) : a("", !0), w(t.$slots, "default", {}, void 0, !0)], 10, mv));
 	}
-}), [["__scopeId", "data-v-1e0d86a2"]]), gv = {
-	class: "phlix-empty",
-	role: "status"
-}, _v = { class: "phlix-empty__icon" }, vv = { class: "phlix-empty__title" }, yv = {
+}), [["__scopeId", "data-v-1e0d86a2"]]), gv = ["role"], _v = { class: "phlix-empty__icon" }, vv = { class: "phlix-empty__title" }, yv = {
 	key: 0,
 	class: "phlix-empty__desc"
 }, bv = {
@@ -8601,17 +8598,21 @@ var c1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	props: {
 		icon: { default: "film" },
 		title: {},
-		description: {}
+		description: {},
+		role: { default: "status" }
 	},
 	setup(e) {
-		return (t, n) => (x(), o("div", gv, [
+		return (t, n) => (x(), o("div", {
+			class: "phlix-empty",
+			role: e.role
+		}, [
 			s("span", _v, [u(Y, { name: e.icon }, null, 8, ["name"])]),
 			s("h3", vv, D(e.title), 1),
 			e.description || t.$slots.default ? (x(), o("p", yv, [w(t.$slots, "default", {}, () => [l(D(e.description), 1)], !0)])) : a("", !0),
 			t.$slots.actions ? (x(), o("div", bv, [w(t.$slots, "actions", {}, void 0, !0)])) : a("", !0)
-		]));
+		], 8, gv));
 	}
-}), [["__scopeId", "data-v-1790dcf5"]]), Sv = { class: "subsearch" }, Cv = { class: "subsearch__langs" }, wv = { class: "subsearch__legend" }, Tv = { class: "subsearch__chips" }, Ev = { class: "subsearch__actions" }, ey = {
+}), [["__scopeId", "data-v-2f67f260"]]), Sv = { class: "subsearch" }, Cv = { class: "subsearch__langs" }, wv = { class: "subsearch__legend" }, Tv = { class: "subsearch__chips" }, Ev = { class: "subsearch__actions" }, ey = {
 	key: 0,
 	class: "subsearch__status",
 	role: "status"

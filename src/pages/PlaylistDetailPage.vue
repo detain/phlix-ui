@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
       icon="alert"
       :title="t('playlist.loadErrorTitle')"
       :description="error"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="load">{{ t('common.retry') }}</Button>
       </template>

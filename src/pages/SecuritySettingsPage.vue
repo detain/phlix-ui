@@ -395,7 +395,7 @@ onMounted(() => {
                     icon="alert"
                     title="Couldn’t load passkeys"
                     :description="error"
-                >
+                    role="alert">
                     <template #actions>
                         <Button variant="solid" size="sm" left-icon="refresh" @click="retry">
                             Retry

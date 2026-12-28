@@ -1216,7 +1216,7 @@ onBeforeUnmount(() => {
       icon="alert"
       :title="LIBRARIES_LOAD_ERROR"
       :description="error && error !== LIBRARIES_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>
       </template>

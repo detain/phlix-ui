@@ -634,7 +634,7 @@ const requestOptions = computed(() => ({
           icon="alert"
           title="Couldn’t load bandwidth history"
           :description="historyError"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
@@ -665,7 +665,7 @@ const requestOptions = computed(() => ({
           icon="alert"
           title="Couldn’t load latency history"
           :description="historyError"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
@@ -692,7 +692,7 @@ const requestOptions = computed(() => ({
           icon="alert"
           title="Couldn’t load request history"
           :description="historyError"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchHistory(true)">Retry</Button>
           </template>
@@ -725,7 +725,7 @@ const requestOptions = computed(() => ({
           icon="alert"
           :title="CONNECTIONS_LOAD_ERROR"
           :description="connectionsError && connectionsError !== CONNECTIONS_LOAD_ERROR ? connectionsError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchConnections(true)">Retry</Button>
           </template>
@@ -789,7 +789,7 @@ const requestOptions = computed(() => ({
           icon="alert"
           :title="ROUTES_LOAD_ERROR"
           :description="routesError && routesError !== ROUTES_LOAD_ERROR ? routesError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="fetchRoutes(true)">Retry</Button>
           </template>

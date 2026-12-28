@@ -1051,7 +1051,7 @@ onMounted(() => {
       icon="alert"
       title="Couldn’t load settings"
       :description="error"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadSettings">Retry</Button>
       </template>

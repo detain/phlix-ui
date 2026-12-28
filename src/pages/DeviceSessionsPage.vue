@@ -318,7 +318,7 @@ onMounted(() => {
           icon="alert"
           :title="t('sessions.loadErrorTitle')"
           :description="error"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="refresh" data-testid="sessions-retry" @click="retry">
               {{ t('sessions.refresh') }}

@@ -338,7 +338,7 @@ onMounted(() => loadAll());
         icon="alert"
         title="Couldn’t load incoming offers"
         :description="errorIncoming"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadIncoming">Retry</Button>
         </template>
@@ -413,7 +413,7 @@ onMounted(() => loadAll());
         icon="alert"
         :title="ERROR_OUTGOING_LOAD_ERROR"
         :description="errorOutgoing && errorOutgoing !== ERROR_OUTGOING_LOAD_ERROR ? errorOutgoing : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadOutgoing">Retry</Button>
         </template>

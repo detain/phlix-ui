@@ -426,7 +426,7 @@ onBeforeUnmount(clearSyncTimer);
           icon="alert"
           :title="SYNC_LOAD_ERROR"
           :description="syncError && syncError !== SYNC_LOAD_ERROR ? syncError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadSyncStatus">Retry</Button>
           </template>
@@ -470,7 +470,7 @@ onBeforeUnmount(clearSyncTimer);
         icon="alert"
         :title="PROVIDERS_LOAD_ERROR"
         :description="providersError && providersError !== PROVIDERS_LOAD_ERROR ? providersError : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadProviders">Retry</Button>
         </template>

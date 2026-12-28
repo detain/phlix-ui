@@ -185,7 +185,7 @@ onMounted(loadData);
       icon="alert"
       :title="TRANSCODING_SETTINGS_LOAD_ERROR"
       :description="error && error !== TRANSCODING_SETTINGS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadData">
           {{ t('common.retry') }}

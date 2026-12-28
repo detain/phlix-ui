@@ -220,7 +220,7 @@ onMounted(loadLibraries);
       icon="alert"
       :title="LIBRARIES_LOAD_ERROR"
       :description="librariesError && librariesError !== LIBRARIES_LOAD_ERROR ? librariesError : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLibraries">Retry</Button>
       </template>
@@ -247,7 +247,7 @@ onMounted(loadLibraries);
         icon="alert"
         :title="GROUPS_LOAD_ERROR"
         :description="groupsError && groupsError !== GROUPS_LOAD_ERROR ? groupsError : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadGroups">Retry</Button>
         </template>

@@ -434,7 +434,7 @@ onMounted(() => {
         icon="alert"
         :title="loadErrorTitle"
         :description="currentError && currentError !== loadErrorTitle ? currentError : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="retryDevices">Retry</Button>
         </template>

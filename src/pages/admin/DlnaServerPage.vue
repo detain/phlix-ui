@@ -172,7 +172,7 @@ onMounted(loadStatus);
         icon="alert"
         :title="DLNA_SERVER_LOAD_ERROR"
         :description="error && error !== DLNA_SERVER_LOAD_ERROR ? error : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadStatus">Retry</Button>
         </template>

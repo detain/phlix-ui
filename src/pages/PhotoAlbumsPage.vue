@@ -205,7 +205,7 @@ function selectLibrary(id: string): void {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_ALBUMS_LOAD_ERROR" :description="error && error !== PHOTO_ALBUMS_LOAD_ERROR ? error : undefined">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_ALBUMS_LOAD_ERROR" :description="error && error !== PHOTO_ALBUMS_LOAD_ERROR ? error : undefined" role="alert">
             <template #actions>
                 <Button variant="solid" @click="loadAlbums">Retry</Button>
             </template>

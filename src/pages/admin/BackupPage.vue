@@ -285,7 +285,7 @@ onMounted(() => {
         icon="alert"
         :title="BACKUPS_LOAD_ERROR"
         :description="backupsError && backupsError !== BACKUPS_LOAD_ERROR ? backupsError : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadBackups">Retry</Button>
         </template>
@@ -374,7 +374,7 @@ onMounted(() => {
         icon="alert"
         :title="SCHEDULE_LOAD_ERROR"
         :description="scheduleError && scheduleError !== SCHEDULE_LOAD_ERROR ? scheduleError : undefined"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" size="sm" left-icon="rewind" @click="loadSchedule">Retry</Button>
         </template>

@@ -730,7 +730,7 @@ function onBlockingErrorOk(): void {
         icon="alert"
         :title="t('player.transcodeHeading')"
         :description="error"
-      >
+        role="alert">
         <template #actions>
           <Button variant="solid" @click="load">{{ t('common.retry') }}</Button>
           <Button variant="ghost" @click="onBack">{{ t('player.goBack') }}</Button>

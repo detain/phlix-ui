@@ -275,7 +275,7 @@ onMounted(loadWebhooks);
       icon="alert"
       :title="WEBHOOKS_LOAD_ERROR"
       :description="error && error !== WEBHOOKS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadWebhooks">Retry</Button>
       </template>

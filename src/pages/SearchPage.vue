@@ -526,7 +526,7 @@ async function confirmRemove(): Promise<void> {
             icon="alert"
             :title="error?.title ?? t('search.failedTitle')"
             :description="error?.description"
-        >
+            role="alert">
             <template #actions>
                 <Button variant="solid" size="sm" @click="doSearch">{{ t('common.retry') }}</Button>
             </template>

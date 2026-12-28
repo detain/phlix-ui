@@ -622,7 +622,7 @@ function askDeleteTag(tag: ProfileTag): void {
               icon="alert"
               :title="t('parental.loadErrorSchedulesTitle')"
               :description="schedulesError"
-            >
+              role="alert">
               <template #actions>
                 <Button variant="ghost" size="sm" left-icon="rewind" @click="loadSchedules">{{ t('parental.retry') }}</Button>
               </template>
@@ -701,7 +701,7 @@ function askDeleteTag(tag: ProfileTag): void {
               icon="alert"
               :title="t('parental.loadErrorTagsTitle')"
               :description="tagsError"
-            >
+              role="alert">
               <template #actions>
                 <Button variant="ghost" size="sm" left-icon="rewind" @click="loadTags">{{ t('parental.retry') }}</Button>
               </template>
@@ -766,7 +766,7 @@ function askDeleteTag(tag: ProfileTag): void {
               icon="alert"
               :title="t('parental.loadErrorStreamLimitsTitle')"
               :description="streamLimitsError"
-            >
+              role="alert">
               <template #actions>
                 <Button variant="ghost" size="sm" left-icon="rewind" @click="loadStreamLimits">{{ t('parental.retry') }}</Button>
               </template>

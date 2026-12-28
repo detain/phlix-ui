@@ -7,17 +7,29 @@
 /**
  * EmptyState (R0.4e) — empty / error / no-results surface. icon + title +
  * description (prop or default slot) + optional #actions slot.
+ *
+ * S-design-025: `role` is the live-region announcement. An empty list is an
+ * ordinary state change, so the DEFAULT stays `status` (polite) and every
+ * existing caller keeps its current behaviour; an error-mode usage site opts
+ * into `alert` so the failure is announced assertively instead of queued
+ * behind whatever the screen reader was already reading.
  */
 import Icon, { type IconName } from '../Icon.vue';
 
 withDefaults(
-  defineProps<{ icon?: IconName; title: string; description?: string }>(),
-  { icon: 'film' },
+  defineProps<{
+    icon?: IconName;
+    title: string;
+    description?: string;
+    /** ARIA live-region role: polite `status` (default) or assertive `alert`. */
+    role?: 'status' | 'alert';
+  }>(),
+  { icon: 'film', role: 'status' },
 );
 </script>
 
 <template>
-  <div class="phlix-empty" role="status">
+  <div class="phlix-empty" :role="role">
     <span class="phlix-empty__icon"><Icon :name="icon" /></span>
     <h3 class="phlix-empty__title">{{ title }}</h3>
     <p v-if="description || $slots.default" class="phlix-empty__desc"><slot>{{ description }}</slot></p>

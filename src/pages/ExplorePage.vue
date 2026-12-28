@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
       icon="alert"
       :title="EXPLORE_LOAD_ERROR"
       :description="error && error !== EXPLORE_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>
       </template>

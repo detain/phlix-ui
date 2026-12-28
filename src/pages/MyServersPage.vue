@@ -331,7 +331,7 @@ onMounted(loadServers);
       icon="alert"
       :title="MY_SERVERS_LOAD_ERROR"
       :description="error && error !== MY_SERVERS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadServers">Retry</Button>
       </template>

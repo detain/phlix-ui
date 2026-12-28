@@ -114,7 +114,7 @@ watch(() => profiles.epoch, () => void load());
       icon="alert"
       :title="PLAYLISTS_LOAD_ERROR"
       :description="error && error !== PLAYLISTS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="load">Retry</Button>
       </template>

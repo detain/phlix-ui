@@ -257,7 +257,7 @@ onUnmounted(() => applySearch.cancel());
       icon="alert"
       :title="REQUESTS_LOAD_ERROR"
       :description="error && error !== REQUESTS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadRequests(true)">Retry</Button>
       </template>

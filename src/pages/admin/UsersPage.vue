@@ -840,7 +840,7 @@ onMounted(loadUsers);
       icon="alert"
       :title="USERS_LOAD_ERROR"
       :description="error && error !== USERS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadUsers">Retry</Button>
       </template>

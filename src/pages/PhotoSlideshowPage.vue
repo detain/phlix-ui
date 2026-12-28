@@ -512,7 +512,7 @@ watch([libraryId, albumId], () => {
         </div>
 
         <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_SLIDESHOW_LOAD_ERROR" :description="error && error !== PHOTO_SLIDESHOW_LOAD_ERROR ? error : undefined">
+        <EmptyState v-else-if="error" icon="alert-circle" :title="PHOTO_SLIDESHOW_LOAD_ERROR" :description="error && error !== PHOTO_SLIDESHOW_LOAD_ERROR ? error : undefined" role="alert">
             <template #actions>
                 <Button variant="solid" @click="loadSlideshow">Retry</Button>
                 <Button variant="subtle" @click="exit">Exit</Button>

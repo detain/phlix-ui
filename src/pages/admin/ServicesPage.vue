@@ -216,7 +216,7 @@ onMounted(() => {
           icon="alert"
           title="Couldn’t load Trakt"
           :description="traktError ?? undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadTraktStatus">Retry</Button>
           </template>
@@ -289,7 +289,7 @@ onMounted(() => {
           icon="alert"
           title="Couldn’t load Last.fm"
           :description="lastfmError ?? undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadLastfmStatus">Retry</Button>
           </template>

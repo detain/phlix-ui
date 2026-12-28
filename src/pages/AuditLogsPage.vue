@@ -141,7 +141,7 @@ onMounted(() => loadLogs());
       icon="alert"
       :title="AUDIT_LOGS_LOAD_ERROR"
       :description="error && error !== AUDIT_LOGS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadLogs(page)">Retry</Button>
       </template>

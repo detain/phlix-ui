@@ -172,7 +172,7 @@ onMounted(() => {
       icon="alert"
       :title="RECOMMENDATIONS_LOAD_ERROR"
       :description="error && error !== RECOMMENDATIONS_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>
       </template>

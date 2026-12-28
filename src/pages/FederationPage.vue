@@ -229,7 +229,7 @@ onMounted(() => loadPeers(true));
       icon="alert"
       :title="FEDERATION_LOAD_ERROR"
       :description="error && error !== FEDERATION_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadPeers(true)">Retry</Button>
       </template>

@@ -654,7 +654,7 @@ onMounted(() => {
           icon="alert"
           :title="HUB_LOAD_ERROR"
           :description="hubError && hubError !== HUB_LOAD_ERROR ? hubError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadHubStatus">Retry</Button>
           </template>
@@ -714,7 +714,7 @@ onMounted(() => {
           icon="alert"
           :title="SUBDOMAIN_LOAD_ERROR"
           :description="subdomainError && subdomainError !== SUBDOMAIN_LOAD_ERROR ? subdomainError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadSubdomainStatus">Retry</Button>
           </template>
@@ -769,7 +769,7 @@ onMounted(() => {
           icon="alert"
           :title="RELAY_LOAD_ERROR"
           :description="relayError && relayError !== RELAY_LOAD_ERROR ? relayError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadRelayStatus">Retry</Button>
           </template>
@@ -889,7 +889,7 @@ onMounted(() => {
           icon="alert"
           :title="PORT_FORWARD_LOAD_ERROR"
           :description="portForwardError && portForwardError !== PORT_FORWARD_LOAD_ERROR ? portForwardError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadPortForwardStatus">Retry</Button>
           </template>
@@ -969,7 +969,7 @@ onMounted(() => {
           icon="alert"
           :title="NETWORK_HEALTH_LOAD_ERROR"
           :description="networkHealthError && networkHealthError !== NETWORK_HEALTH_LOAD_ERROR ? networkHealthError : undefined"
-        >
+          role="alert">
           <template #actions>
             <Button variant="solid" size="sm" left-icon="rewind" @click="loadNetworkHealth">Retry</Button>
           </template>

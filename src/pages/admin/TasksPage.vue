@@ -672,7 +672,7 @@ onBeforeUnmount(() => {
             icon="alert"
             :title="JOBS_LOAD_ERROR"
             :description="jobsError && jobsError !== JOBS_LOAD_ERROR ? jobsError : undefined"
-          >
+            role="alert">
             <template #actions>
               <Button variant="solid" size="sm" left-icon="rewind" @click="refreshJobs(true)">Retry jobs</Button>
             </template>

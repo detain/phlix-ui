@@ -123,7 +123,7 @@ onMounted(loadHistory);
       icon="alert"
       :title="HISTORY_LOAD_ERROR"
       :description="error && error !== HISTORY_LOAD_ERROR ? error : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadHistory">Retry</Button>
       </template>

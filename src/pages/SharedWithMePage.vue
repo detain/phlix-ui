@@ -185,7 +185,7 @@ onMounted(() => loadShares(true));
             icon="alert"
             :title="SHARED_WITH_ME_LOAD_ERROR"
             :description="error && error !== SHARED_WITH_ME_LOAD_ERROR ? error : undefined"
-        >
+            role="alert">
             <template #actions>
                 <Button variant="solid" size="sm" left-icon="rewind" @click="loadShares(true)">
                     Retry

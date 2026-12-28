@@ -815,7 +815,7 @@ onBeforeUnmount(() => {
       icon="alert"
       title="Couldn’t load log files"
       :description="listError"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="loadList">Retry</Button>
       </template>
@@ -825,7 +825,7 @@ onBeforeUnmount(() => {
       icon="alert"
       :title="CONTENT_LOAD_ERROR"
       :description="contentError && contentError !== CONTENT_LOAD_ERROR ? contentError : undefined"
-    >
+      role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="() => void refresh(true)">Retry</Button>
       </template>
