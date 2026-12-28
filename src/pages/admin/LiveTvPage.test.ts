@@ -1523,3 +1523,105 @@ describe('LiveTvPage — channels error surfacing (admin-047)', () => {
     w.unmount();
   });
 });
+
+// ── Zone-explicit schedule times (ui-admin-053 / S-admin-038) ────────────────
+// The schedule form collects a wall-clock intent (type=date + type=time, no
+// zone) and the server DVR rule shape carries no timezone field — the
+// UTC-vs-IANA ruling is pending, so the client change ships the zone on the
+// wire (ISO with explicit numeric offset) beside the epoch pair the endpoint
+// reads today. These pins follow the house TZ pattern from metrics.test.ts
+// (S-ui-admin-16): set process.env.TZ, restore in finally.
+describe('LiveTvPage — zone-explicit schedule times (ui-admin-053)', () => {
+  const ORIGINAL_TZ = process.env.TZ;
+
+  function restoreZone() {
+    if (ORIGINAL_TZ === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = ORIGINAL_TZ;
+    }
+  }
+
+  /** Fill the schedule modal with the same wall-clock intent (18:00–18:30 on
+   * 2026-06-02) under the CURRENT process TZ and return the POST body. */
+  async function scheduleInCurrentZone(): Promise<Record<string, unknown>> {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Recordings');
+    await findBtn(w, 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    const inputs = modalPanel().querySelectorAll<HTMLInputElement>('input');
+    const setInput = async (el: HTMLInputElement, val: string) => {
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await flushPromises();
+    };
+    await setInput(inputs[0]!, 'News at Six');
+    await setInput(inputs[1]!, '2026-06-02');
+    await setInput(inputs[2]!, '18:00');
+    await setInput(inputs[3]!, '2026-06-02');
+    await setInput(inputs[4]!, '18:30');
+    await findBtnIn(w, modalPanel(), 'Schedule recording')!.trigger('click');
+    await flushPromises();
+    const calls = (post as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    const call = calls.find((c) => c[0] === '/api/v1/admin/livetv/recordings');
+    w.unmount();
+    if (!call) throw new Error('schedule POST never fired');
+    return call[1] as Record<string, unknown>;
+  }
+
+  it('voices the operator’s zone on the wire: same wall clock, per-TZ ISO offset', async () => {
+    let ny: Record<string, unknown>;
+    process.env.TZ = 'America/New_York'; // EDT = UTC-4 on 2026-06-02
+    try {
+      ny = await scheduleInCurrentZone();
+    } finally {
+      restoreZone();
+    }
+    let khi: Record<string, unknown>;
+    process.env.TZ = 'Asia/Karachi'; // UTC+5, no DST
+    try {
+      khi = await scheduleInCurrentZone();
+    } finally {
+      restoreZone();
+    }
+    expect(ny.start_time_iso).toBe('2026-06-02T18:00:00-04:00');
+    expect(ny.end_time_iso).toBe('2026-06-02T18:30:00-04:00');
+    expect(khi.start_time_iso).toBe('2026-06-02T18:00:00+05:00');
+    expect(khi.end_time_iso).toBe('2026-06-02T18:30:00+05:00');
+    // The same wall-clock intent is 9 absolute hours apart across the two
+    // operator zones (Karachi lands EARLIER), and each epoch pair agrees
+    // with its own offset-qualified ISO string.
+    expect(((ny.start_time as number) - (khi.start_time as number)) / 3600).toBe(9);
+    expect(Date.parse(ny.start_time_iso as string)).toBe((ny.start_time as number) * 1000);
+    expect(Date.parse(khi.end_time_iso as string)).toBe((khi.end_time as number) * 1000);
+  });
+
+  it('lands the same instant on a zone-blind server under any server TZ', async () => {
+    // The acceptance's cross-timezone proof: an offset-qualified ISO string
+    // parses to ONE instant wherever it is read — unlike the old zone-less
+    // `new Date('YYYY-MM-DDTHH:mm')` concat, whose meaning was engine
+    // history (UTC in ES5, browser-local since ES2016).
+    let payload: Record<string, unknown>;
+    process.env.TZ = 'America/New_York';
+    try {
+      payload = await scheduleInCurrentZone();
+    } finally {
+      restoreZone();
+    }
+    for (const serverZone of ['UTC', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
+      process.env.TZ = serverZone;
+      try {
+        expect(Date.parse(payload.start_time_iso as string)).toBe(
+          (payload.start_time as number) * 1000,
+        );
+        expect(Date.parse(payload.end_time_iso as string)).toBe(
+          (payload.end_time as number) * 1000,
+        );
+      } finally {
+        restoreZone();
+      }
+    }
+  });
+});

@@ -2219,7 +2219,7 @@ var n2 = /*#__PURE__*/ Y(/* @__PURE__ */ p({
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-BzQMqoGl.js")
+	component: () => import("./LiveTvPage-YVVL7l7C.js")
 }, u4 = {
 	name: "admin-collections",
 	path: "collections",

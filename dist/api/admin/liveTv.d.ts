@@ -90,6 +90,15 @@ export interface CreateRecordingInput {
     channel_id: string;
     start_time: number;
     end_time: number;
+    /**
+     * ui-admin-053 (S-admin-038): the same instants as ISO-8601 strings with an
+     * explicit numeric UTC offset (the operator's zone at that instant).
+     * Additive — the server casts the epoch pair today and ignores these until
+     * the pending UTC-vs-IANA ruling lands; parsing an offset-qualified ISO
+     * string is zone-independent, so the intent survives any server zone.
+     */
+    start_time_iso?: string;
+    end_time_iso?: string;
     title?: string;
     program_id?: string;
     priority?: number;

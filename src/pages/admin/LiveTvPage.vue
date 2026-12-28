@@ -401,6 +401,42 @@ function closeScheduleModal(): void {
   scheduleOpen.value = false;
 }
 
+/**
+ * ui-admin-053 (S-admin-038) — `type=date` + `type=time` collect a wall-clock
+ * intent with no zone. The old conversion concatenated them into
+ * `new Date('YYYY-MM-DDTHH:mm')`, a zone-less string whose meaning is engine
+ * history (ES5 parsed it as UTC, ES2016+ as browser-local) — and the DVR rule
+ * shape carries no timezone field, so the server could never recover which
+ * zone the operator meant. The parts now go through the Date constructor,
+ * whose numeric arguments are spec-guaranteed browser-local: the operator's
+ * zone is a chosen interpretation, not an accident of the parse.
+ */
+function wallClockDate(dateStr: string, timeStr: string): Date {
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const [h, mi, s = 0] = timeStr.split(':').map(Number);
+  return new Date(y, mo - 1, d, h, mi, s);
+}
+
+/**
+ * The instant as ISO-8601 with an explicit numeric UTC offset — the offset in
+ * effect AT that instant (not today's), so a DST boundary between the click
+ * and the recording is carried. The pending UTC-vs-IANA server ruling decides
+ * whether the scheduler adopts these; shipping them now puts the zone on the
+ * wire ahead of that decision while the epoch pair stays the contract the
+ * endpoint reads today.
+ */
+function zoneExplicitIso(at: Date): string {
+  const pad = (n: number): string => String(Math.abs(n)).padStart(2, '0');
+  const offsetMin = -at.getTimezoneOffset();
+  const local = new Date(at.getTime() + offsetMin * 60_000);
+  const sign = offsetMin < 0 ? '-' : '+';
+  return (
+    `${local.getUTCFullYear()}-${pad(local.getUTCMonth() + 1)}-${pad(local.getUTCDate())}` +
+    `T${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}:${pad(local.getUTCSeconds())}` +
+    `${sign}${pad(Math.floor(Math.abs(offsetMin) / 60))}:${pad(Math.abs(offsetMin) % 60)}`
+  );
+}
+
 async function submitSchedule(): Promise<void> {
   if (!schedChannelId.value) {
     toasts.error('Channel is required.');
@@ -414,8 +450,10 @@ async function submitSchedule(): Promise<void> {
     toasts.error('Start and end date/time are required.');
     return;
   }
-  const start = Math.floor(new Date(`${schedStartDate.value}T${schedStartTime.value}`).getTime() / 1000);
-  const end = Math.floor(new Date(`${schedEndDate.value}T${schedEndTime.value}`).getTime() / 1000);
+  const startAt = wallClockDate(schedStartDate.value, schedStartTime.value);
+  const endAt = wallClockDate(schedEndDate.value, schedEndTime.value);
+  const start = Math.floor(startAt.getTime() / 1000);
+  const end = Math.floor(endAt.getTime() / 1000);
   if (end <= start) {
     toasts.error('End must be after start.');
     return;
@@ -426,6 +464,14 @@ async function submitSchedule(): Promise<void> {
       channel_id: schedChannelId.value,
       start_time: start,
       end_time: end,
+      // ui-admin-053: the wall-clock intent with its zone on the wire. The
+      // server rule shape carries no timezone field yet (the UTC-vs-IANA
+      // ruling is pending), so the epoch pair stays the contract the
+      // endpoint reads today; these ISO-with-offset values put the zone on
+      // the wire ahead of that decision — Date.parse on them is
+      // zone-independent, so the instant lands identically server-side.
+      start_time_iso: zoneExplicitIso(startAt),
+      end_time_iso: zoneExplicitIso(endAt),
       title: schedTitle.value.trim(),
     });
     recordings.value = [...recordings.value, recording];
