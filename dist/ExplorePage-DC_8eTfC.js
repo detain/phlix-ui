@@ -96,7 +96,7 @@ var D = { class: "explore-page" }, O = { class: "explore-header" }, k = { class:
 			X.value = e, Z.value = !0;
 		}
 		function st(e) {
-			V.value = V.value.map((t) => t.id === e.id ? e : t), N.success(`Updated metadata for “${e.name}”.`);
+			V.value = V.value.map((t) => t.id === e.id ? e : t), N.success(P("library.metadataUpdated", { name: e.name }));
 		}
 		function ct() {
 			J();
@@ -178,7 +178,7 @@ var D = { class: "explore-page" }, O = { class: "explore-header" }, k = { class:
 			}, null, 8, ["modelValue", "item"])) : n("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-d2b250e6"]]);
+}), [["__scopeId", "data-v-4ca2666e"]]);
 export { j as default };
 
-//# sourceMappingURL=ExplorePage-Dnj8N8Av.js.map
+//# sourceMappingURL=ExplorePage-DC_8eTfC.js.map

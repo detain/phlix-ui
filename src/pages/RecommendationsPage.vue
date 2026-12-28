@@ -126,9 +126,9 @@ function onWatchlist(item: MediaItem): void {
 
 function onMarkWatched(item: MediaItem): void {
   if (userItemData.isWatched(item.id)) {
-    toasts.success(`Marked “${item.name}” as watched.`);
+    toasts.success(t('library.markedWatched', { name: item.name }));
   } else {
-    toasts.info(`Marked “${item.name}” as unwatched.`);
+    toasts.info(t('library.markedUnwatched', { name: item.name }));
   }
 }
 
@@ -146,7 +146,7 @@ function onMatch(item: MediaItem): void {
 }
 function onMatchApplied(updated: MediaItem): void {
   items.value = items.value.map((i) => (i.id === updated.id ? updated : i));
-  toasts.success(`Updated metadata for “${updated.name}”.`);
+  toasts.success(t('library.metadataUpdated', { name: updated.name }));
 }
 
 function retry(): void {

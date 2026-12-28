@@ -65,14 +65,14 @@ var k = { class: "recommendations-page" }, A = "Couldn’t load recommendations"
 			I.isFavorite(e.id) ? M.success(N("itemActions.addedToList", { name: e.name })) : M.info(N("itemActions.removedFromList", { name: e.name }));
 		}
 		function oe(e) {
-			I.isWatched(e.id) ? M.success(`Marked “${e.name}” as watched.`) : M.info(`Marked “${e.name}” as unwatched.`);
+			I.isWatched(e.id) ? M.success(N("library.markedWatched", { name: e.name })) : M.info(N("library.markedUnwatched", { name: e.name }));
 		}
 		let X = d(null), Z = d(!1), { inspectorItem: se, inspectorOpen: Q, openInspector: ce } = b();
 		function $(e) {
 			X.value = e, Z.value = !0;
 		}
 		function le(e) {
-			z.value = z.value.map((t) => t.id === e.id ? e : t), M.success(`Updated metadata for “${e.name}”.`);
+			z.value = z.value.map((t) => t.id === e.id ? e : t), M.success(N("library.metadataUpdated", { name: e.name }));
 		}
 		function ue() {
 			G();
@@ -145,7 +145,7 @@ var k = { class: "recommendations-page" }, A = "Couldn’t load recommendations"
 			}, null, 8, ["modelValue", "item"])) : t("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-8f370b3e"]]);
+}), [["__scopeId", "data-v-137d663b"]]);
 export { j as default };
 
-//# sourceMappingURL=RecommendationsPage-CpguQCRF.js.map
+//# sourceMappingURL=RecommendationsPage-DwLHYJVh.js.map

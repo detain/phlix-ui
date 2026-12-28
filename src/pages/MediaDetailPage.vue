@@ -411,7 +411,7 @@ function onPosterApplied(updated: MediaItem): void {
   // pages-015 (S-ui-pages-11): same write-back law as onMatchApplied — the poster
   // edit must survive a revisit within the cache TTL.
   cacheMediaItem(currentId.value, updated);
-  toasts.success(`Updated poster for “${updated.name}”.`);
+  toasts.success(t('library.posterUpdated', { name: updated.name }));
 }
 
 let removeController: AbortController | null = null;
@@ -433,11 +433,11 @@ async function confirmRemove(): Promise<void> {
     await client.deleteMediaItem(m.id);
     if (stale()) return;
     item.value = null;
-    toasts.success(`Removed “${m.name}”.`);
+    toasts.success(t('library.itemRemoved', { name: m.name }));
     backOrHome(); // R13-08: deleting from a cold deep-link needs a home, not a dead back
   } catch (e) {
     if (stale() || isAbort(e)) return;
-    toasts.error(`Couldn’t remove “${m.name}”.`, {
+    toasts.error(t('library.itemRemoveFailed', { name: m.name }), {
       message: wireErrorLine(e, 'Unknown error', phlixConfig?.locale),
     });
   }

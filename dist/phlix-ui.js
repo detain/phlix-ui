@@ -1704,7 +1704,7 @@ function gy(e) {
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-QPnDzlh8.js")
+			component: () => import("./MediaDetailPage-BDanx5nf.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
@@ -1750,13 +1750,13 @@ function gy(e) {
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-Dnj8N8Av.js")
+			component: () => import("./ExplorePage-DC_8eTfC.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-CpguQCRF.js")
+			component: () => import("./RecommendationsPage-DwLHYJVh.js")
 		},
 		{
 			path: `${t}/history`,

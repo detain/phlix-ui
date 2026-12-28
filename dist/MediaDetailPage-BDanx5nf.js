@@ -291,7 +291,7 @@ var E = { class: "series-detail" }, D = ["aria-label"], O = { class: "series-det
 			K.value = e, J.value = !0;
 		}
 		function ti(e) {
-			k.value = e, K.value = e, y(I.value, e), S.success(`Updated poster for “${e.name}”.`);
+			k.value = e, K.value = e, y(I.value, e), S.success(E("library.posterUpdated", { name: e.name }));
 		}
 		let Z = null, Q = p(null);
 		function $(e) {
@@ -306,10 +306,10 @@ var E = { class: "series-detail" }, D = ["aria-label"], O = { class: "series-det
 			let n = () => t !== Z;
 			try {
 				if (await new v({ baseUrl: d.value }).deleteMediaItem(e.id), n()) return;
-				k.value = null, S.success(`Removed “${e.name}”.`), rr();
+				k.value = null, S.success(E("library.itemRemoved", { name: e.name })), rr();
 			} catch (t) {
 				if (n() || z(t)) return;
-				S.error(`Couldn’t remove “${e.name}”.`, { message: ie(t, "Unknown error", m?.locale) });
+				S.error(E("library.itemRemoveFailed", { name: e.name }), { message: ie(t, "Unknown error", m?.locale) });
 			}
 		}
 		return (t, c) => (f(), i("div", on, [
@@ -453,7 +453,7 @@ var E = { class: "series-detail" }, D = ["aria-label"], O = { class: "series-det
 			}, null, 8, ["modelValue", "item"])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-9293fe53"]]);
+}), [["__scopeId", "data-v-32e04ddb"]]);
 export { j as default };
 
-//# sourceMappingURL=MediaDetailPage-QPnDzlh8.js.map
+//# sourceMappingURL=MediaDetailPage-BDanx5nf.js.map
