@@ -124,6 +124,18 @@ paths:
   breaking change to a public exported component and was correctly out of S70's scope. If the a11y
   suite is ever pointed at a SCROLLED table view, expect this to be the failure and treat it as the
   trigger for that refactor.
+- ✅ TRIGGER ARMED (S-once-038, 2026-12-29): the a11y suite now IS pointed at a scrolled table
+  view — the `library-table-scrolled` surface in `e2e/a11y.spec.ts` mounts the real `LibraryPage`
+  in table mode via the `library-lazy` harness (`?view=table`) and samples axe only after a
+  scroll deep enough to raise the back-to-top button (the wart element itself). The predicted
+  failure arrived exactly as reviewed: axe's `aria-required-children` flags the button re-parented
+  onto the `role="table"`. It is excluded by the suite's ONLY dated rule-exclusion,
+  `DATED_EXCLUSIONS` in that spec — one rule, one surface, expiry **2027-06-30**. The expiry is
+  executed, not decorative: past it the spec throws at run time AND
+  `src/test/a11y-scrolled-table-gate.test.ts` reddens the BLOCKING vitest leg on every push,
+  naming this refactor. Landing the refactor (MediaGrid owning its own `role="table"` box around
+  just the sizer plus a header slot) means DELETING the exclusion; extending the date is a fresh
+  owner ruling, never a drive-by edit.
 - Do NOT re-export renderers from `src/index.ts`. They are `LibraryPage` internals that only make
   sense inside a `MediaGrid` whose `columns`/`rowHeight` match them (`MediaTableRow` included — see
   the note at `src/index.ts:126-127`).

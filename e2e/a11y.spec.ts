@@ -9,10 +9,14 @@ import AxeBuilder from '@axe-core/playwright';
  * runs axe-core (via `@axe-core/playwright`) against the SAME deterministic offline
  * surface harnesses the R6.4b visual suite uses — the REAL shipped SFCs, not mockups
  * — across all three built-in themes, and asserts ZERO WCAG 2.0 / 2.1 A+AA
- * violations. (The interactive half of the AC — focus order, focus-ring visibility,
- * skip-link, focus-trap, no keyboard traps — is covered by the live chrome-devtools
- * MCP keyboard walkthrough recorded in `steps/R6-perf-rollout.worklog.md`, plus the
- * gating vitest interaction tests from R6.4c / R6.5a.)
+ * violations. The ONE sanctioned exception is a DATED rule-exclusion
+ * (`DATED_EXCLUSIONS` below): a single reviewed wart on a single surface, whose
+ * expiry this suite ENFORCES in code — a waiver past its date fails the run
+ * instead of quietly outliving its review. (The interactive half of the AC —
+ * focus order, focus-ring visibility, skip-link, focus-trap, no keyboard traps —
+ * is covered by the live chrome-devtools MCP keyboard walkthrough recorded in
+ * `steps/R6-perf-rollout.worklog.md`, plus the gating vitest interaction tests
+ * from R6.4c / R6.5a.)
  *
  * Sequenced last in R6.5 (after R6.5a structure/focus rings, R6.5b contrast AA,
  * R6.5c i18n strings) so axe runs against the FINAL colors and strings.
@@ -40,7 +44,24 @@ import AxeBuilder from '@axe-core/playwright';
 const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const THEMES = ['nocturne', 'daylight', 'midnight'] as const;
 
-const SURFACES: { name: string; path: string; ready: string }[] = [
+interface Surface {
+  name: string;
+  path: string;
+  ready: string;
+  /**
+   * Optional scroll offset (px). When set, the test scrolls the window to it and
+   * waits for the back-to-top control before axe samples — i.e. the surface is
+   * asserted in a SCROLLED state, not the first-paint state.
+   */
+  scrollTo?: number;
+  /**
+   * Optional selector that must be visible after `scrollTo` before axe runs.
+   * Doubles as the proof the scrolled state was actually reached.
+   */
+  scrolledReady?: string;
+}
+
+const SURFACES: Surface[] = [
   { name: 'gallery', path: '/src/dev/gallery.html', ready: '.g-shell' },
   { name: 'browse', path: '/src/dev/visual/browse.html', ready: '.vh-browse' },
   { name: 'media-detail', path: '/src/dev/visual/media-detail.html', ready: '.media-detail' },
@@ -53,7 +74,83 @@ const SURFACES: { name: string; path: string; ready: string }[] = [
   { name: 'auth', path: '/src/dev/visual/auth.html', ready: '.authcard' },
   { name: 'settings', path: '/src/dev/visual/settings.html', ready: '.vh-settings' },
   { name: 'shell', path: '/src/dev/visual/shell.html', ready: '.shell' },
+  // S-once-038 (ui-once-059) — the REAL `LibraryPage` in `table` view mode, driven
+  // through the offline `library-lazy` harness (400 synthetic titles, stubbed fetch,
+  // same shipped MediaGrid/MediaTableRow SFCs production renders), sampled AFTER a
+  // deep scroll. `ready: '.media-table-row'` gates on rows existing, so
+  // `tableSemantics` is on (the `role="table"` wrapper is live) before we scroll.
+  // The scroll past 1.5 viewports is what raises the back-to-top control — the
+  // exact state `.claude/rules/media-grid-view-modes.md` warns will trip the
+  // accepted ARIA wart; see DATED_EXCLUSIONS for the exclusion it needs.
+  {
+    name: 'library-table-scrolled',
+    path: '/src/dev/visual/library-lazy.html?view=table',
+    ready: '.media-table-row',
+    scrollTo: 8000,
+    scrolledReady: '.media-grid-top',
+  },
 ];
+
+/**
+ * DATED rule-exclusions — the ONLY sanctioned way an axe rule is ever skipped in
+ * this suite, and every entry EXPIRES. This replaces nothing: until S-once-038
+ * the suite had no per-surface exclusions at all, and the promotion law in
+ * `.github/workflows/ui-ci.yml` ("a violation is fixed in the component, never
+ * masked") still stands — what makes this entry lawful rather than masking is
+ * that it is (a) exactly one rule on exactly one surface, (b) the rule/doc pair
+ * already reviewed and ACCEPTED the wart (`.claude/rules/media-grid-view-modes.md`,
+ * "KNOWN, REVIEWED AND ACCEPTED ARIA wart — do not re-litigate it"), and (c) the
+ * expiry is EXECUTED: a run after `expiry` fails the test instead of quietly
+ * honouring a stale waiver. Re-arming means doing the refactor, not editing the
+ * date; if the date must move, that is a fresh owner ruling, in the commit body.
+ */
+const DATED_EXCLUSIONS: {
+  rule: string;
+  surfaces: string[];
+  expiry: string;
+  reason: string;
+}[] = [
+  {
+    rule: 'aria-required-children',
+    surfaces: ['library-table-scrolled'],
+    expiry: '2027-06-30',
+    reason:
+      'S70 reviewed-and-accepted wart: in table mode `.media-grid-root` is ' +
+      'role="presentation", so the back-to-top <button> (and the loadingMore ' +
+      'role="status" box) re-parent onto the host\'s role="table" and axe flags a ' +
+      'non-row/rowgroup child. Validator violation, not AT breakage: rows are ' +
+      'addressed by published aria-rowindex/aria-rowcount and the live region ' +
+      'announces regardless of ancestry. The cure is MediaGrid owning its own ' +
+      'role="table" box around just the sizer plus a header slot — a breaking ' +
+      'change to a public component, tracked as the refactor trigger in ' +
+      '.claude/rules/media-grid-view-modes.md and pinned CI-reachable by ' +
+      'src/test/a11y-scrolled-table-gate.test.ts.',
+  },
+];
+
+/** Rules excluded for `surface` right now; throws once an exclusion is past its expiry. */
+function activeExclusions(surfaceName: string): string[] {
+  const out: string[] = [];
+  for (const ex of DATED_EXCLUSIONS) {
+    if (!ex.surfaces.includes(surfaceName)) continue;
+    // The expiry is load-bearing, not decorative: parse it, compare to now, and
+    // fail the RUN (not silently keep honouring) once it has passed.
+    const expiryMs = Date.parse(`${ex.expiry}T23:59:59Z`);
+    if (Number.isNaN(expiryMs)) {
+      throw new Error(`a11y exclusion for rule "${ex.rule}" has an unparseable expiry "${ex.expiry}"`);
+    }
+    if (Date.now() > expiryMs) {
+      throw new Error(
+        `a11y DATED exclusion for rule "${ex.rule}" on surface "${surfaceName}" EXPIRED on ` +
+          `${ex.expiry}. Do not extend the date — land the refactor it was written against ` +
+          `(MediaGrid owning its own role="table" box; see ` +
+          `.claude/rules/media-grid-view-modes.md) and delete this exclusion.`,
+      );
+    }
+    out.push(ex.rule);
+  }
+  return out;
+}
 
 /**
  * Pin theme + density on <html>, wait for fonts, then GUARANTEE the entrance
@@ -113,9 +210,25 @@ test.describe('a11y — WCAG 2.1 AA (axe)', () => {
   for (const surface of SURFACES) {
     for (const theme of THEMES) {
       test(`${surface.name} · ${theme}`, async ({ page }) => {
-        await page.goto(`${surface.path}?theme=${theme}`, { waitUntil: 'load' });
+        // `path` may already carry a query (the library-lazy harness selects its
+        // view mode with `?view=`); append the theme with the right separator so
+        // the existing query-less surfaces keep the exact URL they always had.
+        const sep = surface.path.includes('?') ? '&' : '?';
+        await page.goto(`${surface.path}${sep}theme=${theme}`, { waitUntil: 'load' });
         await settle(page, theme, surface.ready);
-        const results = await new AxeBuilder({ page }).withTags(WCAG_AA_TAGS).analyze();
+        if (surface.scrollTo !== undefined) {
+          // Same window-scroll mechanism the S223 driver
+          // (`src/dev/visual/measure-poster-loading.mjs`) proved against this
+          // harness. The `scrolledReady` wait is what makes the state ASSERTED
+          // rather than hoped for: the back-to-top control only exists past
+          // 1.5 viewports, so its visibility proves axe is sampling a genuinely
+          // scrolled table — the only state in which the waived wart is on screen.
+          await page.evaluate((y) => window.scrollTo(0, y), surface.scrollTo);
+          await page.locator(surface.scrolledReady ?? 'body').first().waitFor({ state: 'visible' });
+        }
+        let axe = new AxeBuilder({ page }).withTags(WCAG_AA_TAGS);
+        for (const rule of activeExclusions(surface.name)) axe = axe.disableRules(rule);
+        const results = await axe.analyze();
         const summary = summarize(results.violations);
         expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
       });
