@@ -346,14 +346,42 @@ function openScheduleEdit(schedule: AccessSchedule): void {
   showScheduleForm.value = true;
 }
 
+/**
+ * A schedule time as the FORM holds it: strict 24-hour `HH:MM` (S-pages-017).
+ *
+ * The old pattern was `^\d{1,2}:\d{2}(:\d{2})?$` — shape, not validation. It
+ * admitted `25:70` (no range check on either field: 25 o'clock, 70 minutes)
+ * and an `HH:MM:SS` tail, and the submit then padded whatever passed with a
+ * second `:00`, so a user typing `08:00:00` shipped `08:00:00:00` to the
+ * wire. The ranges are the rule here, and seconds have no route in: the
+ * `HH:MM:SS` wire shape is produced by {@link toWireTime}, never by the user.
+ */
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Form `HH:MM` → wire `HH:MM:SS` — the single normalize both submit arms use.
+ *
+ * ⚠ The `:00` pad is appended ONLY after the length-5 guard (S-pages-017).
+ * The old code was a bare `startTime + ':00'` at every call site, so a value
+ * that already carried seconds shipped as `08:00:00:00` — a string no TIME
+ * parser reads as 8 AM. The strict validator above means a length-8 value
+ * cannot reach this through the form, but the guard stays: it is what makes
+ * the double-append STRUCTURALLY dead rather than merely unreachable on
+ * today's happy path, and it is pinned as such (the normalize is the wire
+ * format's single point of truth, not the validator's accident).
+ */
+function toWireTime(time: string): string {
+  return time.length === 5 ? `${time}:00` : time;
+}
+
 function validateScheduleForm(): string | null {
   if (!scheduleForm.value.name.trim()) return 'Name is required.';
   if (scheduleForm.value.name.length > 100) return 'Name must be 100 characters or less.';
-  if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(scheduleForm.value.startTime)) {
-    return 'Invalid start time. Use HH:MM or HH:MM:SS.';
+  if (!HHMM_RE.test(scheduleForm.value.startTime)) {
+    return 'Invalid start time. Use HH:MM (24-hour).';
   }
-  if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(scheduleForm.value.endTime)) {
-    return 'Invalid end time. Use HH:MM or HH:MM:SS.';
+  if (!HHMM_RE.test(scheduleForm.value.endTime)) {
+    return 'Invalid end time. Use HH:MM (24-hour).';
   }
   if (scheduleForm.value.daysOfWeek.length === 0) return 'At least one day is required.';
   return null;
@@ -397,8 +425,8 @@ async function submitScheduleForm(): Promise<void> {
         selectedProfileId.value,
         editingSchedule.value.id,
         scheduleForm.value.name.trim(),
-        scheduleForm.value.startTime + ':00',
-        scheduleForm.value.endTime + ':00',
+        toWireTime(scheduleForm.value.startTime),
+        toWireTime(scheduleForm.value.endTime),
         scheduleForm.value.daysOfWeek,
         scheduleForm.value.isActive,
       );
@@ -406,8 +434,8 @@ async function submitScheduleForm(): Promise<void> {
       await api.createProfileSchedule(
         selectedProfileId.value,
         scheduleForm.value.name.trim(),
-        scheduleForm.value.startTime + ':00',
-        scheduleForm.value.endTime + ':00',
+        toWireTime(scheduleForm.value.startTime),
+        toWireTime(scheduleForm.value.endTime),
         scheduleForm.value.daysOfWeek,
         scheduleForm.value.isActive,
       );

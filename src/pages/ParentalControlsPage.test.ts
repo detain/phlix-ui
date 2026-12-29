@@ -625,10 +625,23 @@ describe('ParentalControlsPage — schedule validation blocks the write', () => 
     expect(post).toHaveBeenCalledTimes(1);
   });
 
+  /**
+   * S-pages-017 — the old pattern was `^\d{1,2}:\d{2}(:\d{2})?$`: a SHAPE, not
+   * a validation. `25:70` passed it, `24:00` passed it, `08:60` passed it, and
+   * a seconds tail passed it — and the submit then blindly appended `:00` to
+   * whatever had gotten through. The rows below are exactly the values the old
+   * regex admitted; each must now block the write.
+   */
   it.each([
     ['an empty start time', 1, ''],
     ['a wordy start time', 1, 'morning'],
     ['a start time with no minutes', 1, '8'],
+    ['a one-digit hour', 1, '8:00'],
+    ['an out-of-range hour and minute (25:70)', 1, '25:70'],
+    ['hour 24 — one past the 24-hour boundary', 1, '24:00'],
+    ['minute 60 — one past the 60-minute boundary', 1, '08:60'],
+    ['an HH:MM:SS seconds input', 1, '08:00:30'],
+    ['the wire HH:MM:SS shape itself (08:00:00)', 1, '08:00:00'],
   ])('refuses %s', async (_label, idx, value) => {
     const { client, post } = makeClient();
     const w = await mountPage(client);
@@ -636,7 +649,7 @@ describe('ParentalControlsPage — schedule validation blocks the write', () => 
     await setInput(0, 'Nightly');
     await setInput(idx, value);
     await submitForm();
-    expect(formError()).toBe('Invalid start time. Use HH:MM or HH:MM:SS.');
+    expect(formError()).toBe('Invalid start time. Use HH:MM (24-hour).');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -647,18 +660,26 @@ describe('ParentalControlsPage — schedule validation blocks the write', () => 
     await setInput(0, 'Nightly');
     await setInput(2, 'later');
     await submitForm();
-    expect(formError()).toBe('Invalid end time. Use HH:MM or HH:MM:SS.');
+    expect(formError()).toBe('Invalid end time. Use HH:MM (24-hour).');
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('accepts an HH:MM:SS time as well as HH:MM', async () => {
+  /**
+   * S-pages-017 — this test used to read `accepts an HH:MM:SS time as well as
+   * HH:MM` and asserted `post` fired once for input `08:00:30`. It was pinning
+   * the defect: the accepted seconds value then got a second `:00` appended and
+   * shipped as `08:00:30:00`. The form speaks HH:MM only now; the wire
+   * `HH:MM:SS` is produced by `toWireTime`, never typed.
+   */
+  it('refuses an HH:MM:SS time on the END field too', async () => {
     const { client, post } = makeClient();
     const w = await mountPage(client);
     await openCreate(w);
     await setInput(0, 'Nightly');
-    await setInput(1, '08:00:30');
+    await setInput(2, '21:00:30');
     await submitForm();
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(formError()).toBe('Invalid end time. Use HH:MM (24-hour).');
+    expect(post).not.toHaveBeenCalled();
   });
 
   /**
@@ -705,6 +726,67 @@ describe('ParentalControlsPage — schedule validation blocks the write', () => 
       SCHEDULES_URL,
       expect.objectContaining({ days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'] }),
     );
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 3b. The schedule-time normalize — toWireTime (S-pages-017)                 */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ui-pages-022 — the old submit body was a bare `startTime + ':00'` at every
+ * call site, no guard: a value that already carried seconds shipped as
+ * `08:00:00:00`, a string no TIME parser reads as 8 AM. The strict-HH:MM
+ * validator above makes that value unreachable through the form, but the pad
+ * itself is guarded too (`time.length === 5 ? time + ':00' : time`), and the
+ * guard is what the acceptance names — "'08:00:00' never ships as
+ * '08:00:00:00'". So it is pinned DIRECTLY, the way the handleTabChange pin
+ * targets its handler rather than its caller: "unreachable through today's
+ * validator" is not the same claim as "structurally dead", and a direct call
+ * reddens the moment anyone reverts toWireTime to the blind append.
+ */
+describe('ParentalControlsPage — toWireTime pads once, never twice (S-pages-017)', () => {
+  interface PageVm {
+    toWireTime: (time: string) => string;
+  }
+
+  async function pageVm(): Promise<PageVm> {
+    const { client } = makeClient();
+    const w = await mountPage(client);
+    return w.vm as unknown as PageVm;
+  }
+
+  it('AC: a length-8 input is passed through — 08:00:00 never ships as 08:00:00:00', async () => {
+    const vm = await pageVm();
+    expect(vm.toWireTime('08:00:00')).toBe('08:00:00');
+    expect(vm.toWireTime('08:00:00')).not.toBe('08:00:00:00');
+  });
+
+  it('pads a length-5 HH:MM exactly once', async () => {
+    const vm = await pageVm();
+    expect(vm.toWireTime('08:00')).toBe('08:00:00');
+    expect(vm.toWireTime('23:59')).toBe('23:59:00');
+  });
+
+  it('the create POST carries exactly one :00 pad on each time', async () => {
+    // The end-to-end twin: the wire value asserted field-by-field, so a
+    // re-introduced double append anywhere between form and payload lands
+    // red here even if toWireTime itself stays correct.
+    const { client, post } = makeClient();
+    const w = await mountPage(client);
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'Nightly');
+    await setInput(1, '08:00');
+    await setInput(2, '22:30');
+    await submitForm();
+    expect(post).toHaveBeenCalledWith(SCHEDULES_URL, {
+      name: 'Nightly',
+      start_time: '08:00:00',
+      end_time: '22:30:00',
+      days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri'],
+      is_active: true,
+    });
   });
 });
 
