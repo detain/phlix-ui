@@ -98,6 +98,26 @@ export declare const REM_BASIS_PX = 16;
  */
 export declare const LABEL_HEIGHT_FIXED_PX = 2;
 /**
+ * The part of {@link LABEL_HEIGHT}'s rem half that is the caption's TEXT — the
+ * title line (`var(--text-base)` × `var(--leading-snug)` = 19.5px at the 16px
+ * basis) plus the sub line (`var(--text-xs)` × `var(--leading-normal)` =
+ * 18.6px) = 38.1px — i.e. the part a TYPE-RAMP multiplier grows.
+ *
+ * This exists because the root font size is not the only input to those two
+ * lines: `src/tokens/tv.css` re-declares every `--text-*` token as
+ * `calc(<literal> * var(--tv-type-scale))` under `[data-tv]` (phlix-ui-shell-030),
+ * so a TV caption's text is 1.3× taller at a perfectly ordinary 16px root —
+ * a second axis the {@link labelHeightForRootFontSize} root-scaling alone could
+ * not see (phlix-ui-design-006). The rest of the rem half — the `--space-3`
+ * padding (12px) and the ~4px of derived slack — rides the DENSITY tokens,
+ * which `[data-tv]` does not touch, and stays on the root axis only.
+ *
+ * `virtual-grid.test.ts` reads the scale token back out of `tv.css` and asserts
+ * the reserve still covers the measured caption at that scale, so this split
+ * cannot silently rot.
+ */
+export declare const LABEL_HEIGHT_TEXT_PX = 38.1;
+/**
  * {@link LABEL_HEIGHT} corrected for the viewer's actual root font size (S69 review
  * r2, finding 2a).
  *
@@ -118,6 +138,19 @@ export declare const LABEL_HEIGHT_FIXED_PX = 2;
  * Non-finite / non-positive input (jsdom reports the root font size as `"medium"`,
  * SSR has no CSSOM at all) falls back to `LABEL_HEIGHT` unchanged.
  *
+ * `typeScale` is the SECOND axis (phlix-ui-design-006): the `[data-tv]` block in
+ * `src/tokens/tv.css` re-declares every `--text-*` token as
+ * `calc(<literal> * var(--tv-type-scale))` (1.3), so a TV caption's TEXT grows
+ * while the root font size stays 16px — invisible to root-scaling alone, and it
+ * under-reserved ≈7.5px/row (real caption 63.5px against a 56px reserve). The
+ * factor therefore multiplies ONLY {@link LABEL_HEIGHT_TEXT_PX}: the density
+ * padding and the px margin do not ride the type ramp. Absent / non-finite /
+ * non-positive input (jsdom does not cascade a stylesheet-declared custom
+ * property, so every non-TV and every jsdom read is "unset") means 1, which
+ * returns the root-only arithmetic byte-identically. At scale 1.3 this reserves
+ * `56 + 38.1 × 0.3` = 67.43px against the measured 63.53px — over-reserved
+ * in the safe direction, the same slack discipline as the root axis.
+ *
  * ⚠ BOUND OF THE MODEL, deliberately not compensated (S69 review r3, LOW-3): the
  * result over-reserves at every root size — measured 12→32px in Chrome, slack a
  * constant +7.5% (+2.9px at a 12px root, +7.8px at 32px), monotonic, never clipping —
@@ -129,7 +162,7 @@ export declare const LABEL_HEIGHT_FIXED_PX = 2;
  * mount instead — see {@link LABEL_HEIGHT}'s docblock for the full derivation and the
  * measured table.
  */
-export declare function labelHeightForRootFontSize(rootFontSizePx?: number | null): number;
+export declare function labelHeightForRootFontSize(rootFontSizePx?: number | null, typeScale?: number | null): number;
 /**
  * Width (px) of the `list` view mode's poster column (S68). FIXED — unlike the
  * poster grid, a list row's thumbnail does not grow with the row width.

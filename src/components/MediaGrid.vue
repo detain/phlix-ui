@@ -222,6 +222,19 @@ const scrollTop = ref(0); // grid-top scrolled above viewport top (≥ 0)
 const rootFontSize = ref(REM_BASIS_PX);
 
 /**
+ * The `[data-tv]` type-ramp factor (phlix-ui-design-006) — the SECOND axis the
+ * caption's height rides. `src/tokens/tv.css` scales every `--text-*` token by
+ * `var(--tv-type-scale)` (1.3), so a TV caption's TEXT grows ~11.4px while the
+ * root font size stays a perfectly ordinary 16px, and the root-only math
+ * under-reserved ≈7.5px/row. Read from the document root next to the font size
+ * (the flag lives on `<html>`, so a global read is the right one); unset — every
+ * non-TV viewer, and jsdom, which does not cascade a stylesheet-declared custom
+ * property — keeps 1, i.e. the pre-existing arithmetic byte-identically. Same
+ * liveness bound as `rootFontSize`: refreshed on `measure()`, not per scroll tick.
+ */
+const tvTypeScale = ref(1);
+
+/**
  * Cached offset of the sizer element's top edge from the document top (px).
  * Invalidated by the ResizeObserver (layout changes) and recomputed in measure().
  * Using this instead of getBoundingClientRect() per scroll tick eliminates a
@@ -256,8 +269,14 @@ function measure(): void {
     typeof document !== 'undefined' &&
     typeof window.getComputedStyle === 'function'
   ) {
-    const px = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+    const cs = window.getComputedStyle(document.documentElement);
+    const px = Number.parseFloat(cs.fontSize);
     if (Number.isFinite(px) && px > 0) rootFontSize.value = px;
+    // phlix-ui-design-006 — the [data-tv] type ramp on the SAME axis-less read:
+    // an unset custom property (every non-TV viewer; a browser without the
+    // token) yields NaN and the ref stays 1, i.e. the pre-fix arithmetic.
+    const scale = Number.parseFloat(cs.getPropertyValue('--tv-type-scale'));
+    tvTypeScale.value = Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 }
 
@@ -345,8 +364,10 @@ const effectiveRowHeight = computed(
     computeRowHeight(
       computeCardWidth(containerWidth.value, effectiveColumns.value, COL_GAP),
       // The caption block is rem-valued, so its height follows the root font size
-      // even though the gap above it no longer does (S69 review r2, finding 2a).
-      labelHeightForRootFontSize(rootFontSize.value),
+      // even though the gap above it no longer does (S69 review r2, finding 2a) —
+      // and its TEXT lines additionally ride the [data-tv] type ramp, which leaves
+      // the root alone entirely (phlix-ui-design-006).
+      labelHeightForRootFontSize(rootFontSize.value, tvTypeScale.value),
     ),
 );
 

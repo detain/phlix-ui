@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -25,6 +26,7 @@ import {
   BACKDROP_ROW_POSTER_WIDTH,
   LABEL_HEIGHT,
   LABEL_HEIGHT_FIXED_PX,
+  LABEL_HEIGHT_TEXT_PX,
   LIST_ROW_HEIGHT,
   LIST_ROW_POSTER_WIDTH,
   POSTER_RATIO,
@@ -264,6 +266,130 @@ describe('virtual-grid — labelHeightForRootFontSize', () => {
     // …and nothing in there may be px-valued except that margin, or the rem/px split
     // labelHeightForRootFontSize() applies would be wrong.
     expect(`${caption}${title}`).not.toMatch(/\d+px/);
+  });
+});
+
+/**
+ * phlix-ui-design-006 — the `[data-tv]` TYPE RAMP is a second axis under the
+ * caption's height. `src/tokens/tv.css` re-declares every `--text-*` token as
+ * `calc(<literal> * var(--tv-type-scale))` (phlix-ui-shell-030), so a TV caption's
+ * TEXT grows 1.3× at a perfectly ordinary 16px root — invisible to the root
+ * scaling above, which only knows the root font size. Measured against the real
+ * ramp, the flat `LABEL_HEIGHT` under-reserved 7.53px/row (real caption 63.53px),
+ * accumulating through `padTop`/`totalHeight` exactly like the gap once did.
+ *
+ * The fix splits the rem half of `LABEL_HEIGHT` so only the TEXT lines
+ * ({@link LABEL_HEIGHT_TEXT_PX}: title 19.5 + sub 18.6 at the 16px basis) ride the
+ * ramp; the `--space-3` padding and the px margin do not, because `[data-tv]`
+ * scales neither. EVERY number below is READ from disk, not remembered — the
+ * scale factor from `tv.css`, the ramp literals from its `calc()` forms, the
+ * leading ratios and `--space-3` from the @phlix/tokens package — so a restyle or
+ * a re-tuned scale moves the expectation with it and a stale reserve reddens the
+ * geometry assertion instead of rotting silently.
+ */
+const requirePkg = createRequire(import.meta.url);
+function resolveTokenCss(name: string): string {
+  try {
+    return requirePkg.resolve(`@phlix/tokens/css/${name}`);
+  } catch {
+    return join(dirname(requirePkg.resolve('@phlix/tokens/package.json')), 'src/css', name);
+  }
+}
+
+describe('virtual-grid — the [data-tv] type ramp feeds the label reserve (phlix-ui-design-006)', () => {
+  const tvCss = readFileSync(join(SRC_DIR, 'tokens/tv.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const pkgTypography = readFileSync(resolveTokenCss('typography.css'), 'utf8');
+  const pkgSpacing = readFileSync(resolveTokenCss('spacing.css'), 'utf8');
+
+  const decl = (source: string, token: string): string =>
+    new RegExp(`${token}:\\s*([^;]+);`).exec(source)?.[1].trim() ?? '';
+
+  // tv.css writes the ramp as `calc(0.9375rem * var(--tv-type-scale))`, so pull
+  // the rem literal out of whatever form the declaration is in.
+  const remLiteral = (source: string, token: string): number => {
+    const value = decl(source, token);
+    const m = /([0-9]*\.?[0-9]+)rem/.exec(value);
+    return Number.parseFloat(m ? m[1] : value);
+  };
+
+  // The scale factor as it STANDS in tv.css today — never hardcoded from memory.
+  const tvScale = Number.parseFloat(decl(tvCss, '--tv-type-scale'));
+  // The ramp literals mirrored inside tv.css's own calc() forms.
+  const textBaseRem = remLiteral(tvCss, '--text-base');
+  const textXsRem = remLiteral(tvCss, '--text-xs');
+  // Unitless line-height ratios: the package owns them and tv.css deliberately
+  // does NOT override them (overriding would stack a second factor).
+  const leadingSnug = Number.parseFloat(decl(pkgTypography, '--leading-snug'));
+  const leadingNormal = Number.parseFloat(decl(pkgTypography, '--leading-normal'));
+  const space3Rem = remLiteral(pkgSpacing, '--space-3');
+
+  it('reads a real ramp from tv.css (the guard has something to guard)', () => {
+    expect(Number.isFinite(tvScale) && tvScale > 1).toBe(true);
+    expect(textBaseRem).toBeGreaterThan(0);
+    expect(textXsRem).toBeGreaterThan(0);
+  });
+
+  it('LABEL_HEIGHT_TEXT_PX is still the caption’s two text lines at the 16px basis', () => {
+    // title: --text-base × --leading-snug; sub: --text-xs × --leading-normal
+    // (the sub line inherits --leading-normal — MediaCard sets no line-height).
+    const measured =
+      textBaseRem * REM_BASIS_PX * leadingSnug + textXsRem * REM_BASIS_PX * leadingNormal;
+    expect(LABEL_HEIGHT_TEXT_PX).toBeCloseTo(measured, 6);
+  });
+
+  it('scale 1 is byte-identical to the root-only arithmetic (non-TV zero-regression)', () => {
+    for (const root of [12, 16, 20, 32]) {
+      expect(labelHeightForRootFontSize(root, 1)).toBe(labelHeightForRootFontSize(root));
+      expect(labelHeightForRootFontSize(root, undefined)).toBe(labelHeightForRootFontSize(root));
+      expect(labelHeightForRootFontSize(root, Number.NaN)).toBe(labelHeightForRootFontSize(root));
+      expect(labelHeightForRootFontSize(root, 0)).toBe(labelHeightForRootFontSize(root));
+    }
+  });
+
+  it('at the TV ramp the reserve covers the measured caption — no ~7px/row deficit', () => {
+    // The REAL caption height under [data-tv] at the default root: padding
+    // (--space-3, unscaled) + title × tv scale + sub × tv scale + the 2px margin.
+    const measuredTvCaption =
+      space3Rem * REM_BASIS_PX +
+      textBaseRem * REM_BASIS_PX * tvScale * leadingSnug +
+      textXsRem * REM_BASIS_PX * tvScale * leadingNormal +
+      LABEL_HEIGHT_FIXED_PX;
+    const reserve = labelHeightForRootFontSize(REM_BASIS_PX, tvScale);
+
+    // The defect this step retired: the flat constant UNDER-reserved, in the
+    // unsafe direction. Asserting it stays red keeps the guard honest — if the
+    // ramp ever dropped below the slack the flat number carries, this half
+    // would (correctly) stop applying and the pin above is the live one.
+    expect(LABEL_HEIGHT).toBeLessThan(measuredTvCaption);
+
+    expect(
+      reserve,
+      `reserve ${reserve} vs measured TV caption ${measuredTvCaption}: the grid would ` +
+        'under-reserve every row and accumulate the error through padTop/totalHeight',
+    ).toBeGreaterThanOrEqual(measuredTvCaption);
+    // …and it stays an over-reserve, not a razor clamp: slack, in the safe direction.
+    expect(reserve - measuredTvCaption).toBeGreaterThan(0);
+  });
+
+  it('the ramp composes multiplicatively with the root axis, never once-corrected', () => {
+    // A 20px root AND data-tv: both factors reach the text lines; the padding
+    // rides the root only. Monotonic in k, so a bigger ramp can never reserve less.
+    expect(labelHeightForRootFontSize(20, tvScale)).toBeGreaterThan(
+      labelHeightForRootFontSize(20, 1),
+    );
+    expect(labelHeightForRootFontSize(16, tvScale)).toBeGreaterThan(
+      labelHeightForRootFontSize(16, 1),
+    );
+    // The text part scales by BOTH; the density part by the root alone.
+    const text = LABEL_HEIGHT_TEXT_PX;
+    const density = LABEL_HEIGHT - LABEL_HEIGHT_FIXED_PX - text;
+    expect(labelHeightForRootFontSize(20, tvScale)).toBeCloseTo(
+      (density + text * tvScale) * (20 / REM_BASIS_PX) + LABEL_HEIGHT_FIXED_PX,
+      6,
+    );
   });
 });
 

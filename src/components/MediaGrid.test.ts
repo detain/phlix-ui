@@ -427,6 +427,44 @@ describe('MediaGrid — forced columns / rowHeight (S68 alternate views)', () =>
     }
   });
 
+  /**
+   * phlix-ui-design-006 — the OTHER axis the caption rides. `[data-tv]` scales the
+   * `--text-*` ramp by `--tv-type-scale` (1.3) WITHOUT touching the root font size,
+   * so the root-only math above still under-reserved ~7.5px/row on a TV: the real
+   * caption is 63.53px against the flat 56. `measure()` now reads the scale token
+   * off the document root next to the font size and feeds it to
+   * `labelHeightForRootFontSize`, which multiplies ONLY the text part of the
+   * reserve (the `--space-3` padding does not ride the type ramp).
+   *
+   * The token is set INLINE here because jsdom does not cascade `tv.css`'s
+   * `[data-tv]` rule — in the browser `useTheme` lands the attribute on <html> and
+   * the cascade resolves the same custom property. The arithmetic itself (that the
+   * reserve covers the measured caption at the CURRENT tv.css numbers) is pinned
+   * against the real stylesheet in `virtual-grid.test.ts`.
+   */
+  it('grows the poster row reserve with the [data-tv] type ramp at an unchanged root', async () => {
+    mockLayout(1000, 0);
+    window.innerHeight = 768;
+    document.documentElement.style.setProperty('--tv-type-scale', '1.3');
+    try {
+      const w = mount(MediaGrid, {
+        props: { items: makeItems(200), total: 200, cardSize: 200 },
+      });
+      await nextTick();
+      await nextTick();
+      const sizer = w.find('.media-grid-sizer').attributes('style') ?? '';
+      // 4 columns in 1000px → 235px card → 352.5px poster; the reserve moves
+      // 56 → 56 + 38.1 × 0.3 = 67.43, so 50 × (352.5 + 67.43 + 24) = 22196.5px.
+      expect(sizer).toContain('height: 22196.5px');
+      expect(
+        sizer,
+        'the row height must not stay on the unscaled label at a TV type ramp',
+      ).not.toContain('height: 21625px');
+    } finally {
+      document.documentElement.style.removeProperty('--tv-type-scale');
+    }
+  });
+
   it('leaves the poster grid free-flowing (no grid-auto-rows without a rowHeight)', async () => {
     mockLayout(1000, 0);
     const w = mount(MediaGrid, { props: { items: makeItems(20), total: 20 } });
