@@ -16,6 +16,7 @@ import { buildMediaQuery, buildMediaUrl } from '../api/media-query';
 import { useMessages } from '../composables/useMessages';
 import { useServerStore } from './useServerStore';
 import { useAuthStore } from './useAuthStore';
+import { useProfileStore } from './useProfileStore';
 import { useToastStore } from './useToastStore';
 
 export type SortField = 'name' | 'year' | 'rating' | 'date_added' | 'runtime' | 'genre' | 'artist';
@@ -95,6 +96,19 @@ export const useMediaStore = defineStore('media', () => {
     // keys. Every cache/facet a dead account warmed is refused read and
     // refused write; the watcher below drops the displayed state outright.
     const authStore = useAuthStore();
+    // phlix-ui__shell::S-shell-006: the PROFILE epoch. A profile switch
+    // re-mints the JWT (the profile claim scopes favorites/history/watched
+    // server-side) but does NOT move `accountEpoch` — the account is alive and
+    // unchanged — so every arm of the account watcher below is blind to it,
+    // and the cache keys carry no profile fragment. Until this watcher landed
+    // the invalidation on switch lived ONLY in each consuming page's own
+    // `watch(() => profiles.epoch, … store.clearCache())`; any consumer that
+    // reads the store without installing that watcher (a prefetch, a future
+    // page) served the previous profile's rows — including their per-profile
+    // watched-state — under byte-identical keys. The useProfileStore docblock
+    // has always advertised "the media grid cache watches profiles.epoch";
+    // this makes the claim shipped behavior instead of a page-level courtesy.
+    const profileStore = useProfileStore();
 
     /** Lazily-constructed, long-lived ApiClient — reused across all fetch calls.
      *  When apiBase changes between calls we call setBaseUrl() instead of
@@ -210,7 +224,7 @@ export const useMediaStore = defineStore('media', () => {
 
     // ---- cache + in-flight --------------------------------------------------
     const cache = new Map<string, CacheEntry>();
-    const inflight = new Map<string, { promise: Promise<MediaResponse>; controller: AbortController; epoch: number }>();
+    const inflight = new Map<string, { promise: Promise<MediaResponse>; controller: AbortController; epoch: number; profileEpoch: number }>();
     let activeKey: string | null = null;
     let activeController: AbortController | null = null;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -265,6 +279,29 @@ export const useMediaStore = defineStore('media', () => {
         },
     );
 
+    // Profile transition (finding phlix-ui__shell::S-shell-006): same shape as
+    // the account watcher — the grid and the whole cache die with the scope
+    // that wrote them. `profiles.epoch` bumps only on a real id → different-id
+    // swap (and the S463 delete-heal adoption), so the acknowledged same-profile
+    // no-op never refetches. The clear is what makes the store's own docblock
+    // claim true; the write/dedupe guards in networkFetch below close the
+    // in-flight half (a switch WHILE a page is loading must not let the old
+    // profile's payload repopulate the cache the watcher just wiped).
+    watch(
+        () => profileStore.epoch,
+        () => {
+            items.value = [];
+            total.value = 0;
+            offset.value = 0;
+            loading.value = false;
+            error.value = null;
+            cancelScheduled();
+            generation += 1;
+            rangeErrorNotified = false;
+            cache.clear();
+        },
+    );
+
     function fresh(entry: CacheEntry | undefined): entry is CacheEntry {
         return !!entry && Date.now() - entry.ts < CACHE_TTL;
     }
@@ -302,12 +339,18 @@ export const useMediaStore = defineStore('media', () => {
         // phlix-ui-shell-015: the epoch this request was ISSUED under. A
         // response landing after an account bump belongs to the dead account —
         // it is refused its cache write below and re-checked at dedupe time.
+        // S-shell-006 adds the profile epoch beside it: the account survives a
+        // switch, so the account arm alone would let the previous profile's
+        // payload enter the cache the profile watcher just wiped.
         const epochAtStart = authStore.accountEpoch;
+        const profileEpochAtStart = profileStore.epoch;
 
         const existing = inflight.get(key);
-        // An in-flight promise only dedupes for the SAME account: B's request
-        // must never resolve from A's half-finished call under the shared key.
-        if (existing && existing.epoch === authStore.accountEpoch) {
+        // An in-flight promise only dedupes for the SAME account AND the same
+        // profile scope: the kid's request must never resolve from the adult's
+        // half-finished call under the shared key (the rows carry per-profile
+        // watched-state).
+        if (existing && existing.epoch === authStore.accountEpoch && existing.profileEpoch === profileStore.epoch) {
             if (track) activeController = existing.controller;
             return existing.promise;
         }
@@ -322,9 +365,10 @@ export const useMediaStore = defineStore('media', () => {
         const promise = apiClient
             .get<MediaResponse>(buildApiQuery(apiBase, params), undefined, controller.signal)
             .then((res) => {
-                // Write-time epoch check: the account died mid-flight, so the
-                // payload never enters the (already wiped) cache.
-                if (authStore.accountEpoch === epochAtStart) {
+                // Write-time epoch check: the account died or the profile
+                // switched mid-flight, so the payload never enters the
+                // (already wiped) cache.
+                if (authStore.accountEpoch === epochAtStart && profileStore.epoch === profileEpochAtStart) {
                     // Re-insert even when the key is already in the map: Map.set on
                     // an EXISTING key overwrites in place and KEEPS its position, so
                     // a page that expired and was refetched would otherwise carry the
@@ -349,7 +393,7 @@ export const useMediaStore = defineStore('media', () => {
                 // dead account's late finally must not delete that newer entry.
                 if (inflight.get(key)?.controller === controller) inflight.delete(key);
             });
-        inflight.set(key, { promise, controller, epoch: epochAtStart });
+        inflight.set(key, { promise, controller, epoch: epochAtStart, profileEpoch: profileEpochAtStart });
         return promise;
     }
 
@@ -498,11 +542,16 @@ export const useMediaStore = defineStore('media', () => {
         // phlix-ui-shell-015: an account swap mid-flight makes the result
         // belong to the dead account's view even when key + server scope are
         // unchanged (on a plain server they never differ between accounts).
+        // S-shell-006: the same law one level down — a profile swap mid-flight
+        // makes the result belong to the previous profile's view (watched-state
+        // is per-profile), even though key/account/server never moved.
         const accountAtStart = authStore.accountEpoch;
+        const profileAtStart = profileStore.epoch;
         const superseded = () =>
             (append ? activeAtStart !== activeKey : key !== activeKey) ||
             scopeAtStart !== serverStore.currentServerId ||
-            accountAtStart !== authStore.accountEpoch;
+            accountAtStart !== authStore.accountEpoch ||
+            profileAtStart !== profileStore.epoch;
         try {
             const res = await networkFetch(apiBase, params, key, !append);
             // drop a superseded result even if its request resolved late un-aborted

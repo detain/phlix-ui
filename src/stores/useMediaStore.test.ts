@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { useMediaStore } from './useMediaStore';
 import { useServerStore } from './useServerStore';
 import { useAuthStore } from './useAuthStore';
+import { useProfileStore } from './useProfileStore';
 import { useToastStore } from './useToastStore';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
 import type { MediaItem } from '../types/media-item';
@@ -1010,5 +1011,211 @@ describe('useMediaStore — account-scope reset (phlix-ui-shell-015, S-ui-shell-
     await s.fetchMedia('');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(s.items[0]).toMatchObject({ id: 'a-0' });
+  });
+});
+
+// phlix-ui__shell::S-shell-006 — the PROFILE epoch. The useProfileStore.ts:14
+// docblock advertises that "the media grid cache ... watches profiles.epoch";
+// before this landed the claim was a page-level courtesy (LibraryPage/BrowsePage
+// each called store.clearCache() from their OWN watcher) and the store itself
+// was blind to a switch — its keys carry server scope only and `accountEpoch`
+// does not move when the account stays alive and only the profile changes. So
+// any consumer that read the store without installing that page watcher served
+// the previous profile's rows — including their per-profile watched-state —
+// under byte-identical keys. These cases pin the STORE-level invalidation as
+// shipped behavior, and they assert the OBSERVABLE consequence (the cache entry
+// is dropped, the kid's re-issued query goes to the network and comes back
+// kid-scoped), never merely "epoch changed value" — the vacuous-green this
+// finding exists to prevent.
+describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shell-006)', () => {
+  const ADULT_TOKEN = 'AT-ADULT';
+  const KID_TOKEN = 'AT-KID';
+
+  /** A media row carrying per-profile watched-state, exactly as the server
+   *  shapes it (user_data.watched is the per-profile eye toggle). */
+  function watchedItem(id: string, watched: boolean): MediaItem {
+    return {
+      id,
+      name: id,
+      type: 'movie',
+      poster_url: null,
+      genres: [],
+      year: 2000,
+      rating: null,
+      runtime: null,
+      overview: null,
+      actors: [],
+      director: null,
+      created_at: null,
+      updated_at: null,
+      user_data: { favorite: false, rating: null, watched },
+    };
+  }
+
+  function profileRow(id: string, isActive: boolean): Record<string, unknown> {
+    return {
+      id,
+      user_id: 'u1',
+      name: id,
+      avatar_url: null,
+      is_active: isActive,
+      is_admin: false,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+  }
+
+  /**
+   * Fake the server's per-profile scoping: `GET /api/v1/media` answers with the
+   * ADULT's watched=true rows under the adult bearer and the KID's watched=false
+   * rows under the kid bearer — the JWT profile claim that
+   * `ProfilesController::switchProfile` re-mints. Records each media request's
+   * Authorization header so a test can prove the kid's call carried the NEW
+   * token (a real scope change, not a same-token replay).
+   */
+  function stubProfileScopedBackend(): { mediaAuth: string[]; mediaCalls: () => number } {
+    const mediaAuth: string[] = [];
+    let mediaCount = 0;
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      const u = String(url);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (method === 'GET' && /\/api\/v1\/profiles$/.test(u)) {
+        return Promise.resolve(jsonResponse({ profiles: [profileRow('p1', true), profileRow('p2', false)] }));
+      }
+      if (method === 'POST' && /\/api\/v1\/profiles\/p2\/switch$/.test(u)) {
+        return Promise.resolve(jsonResponse({
+          access_token: KID_TOKEN,
+          refresh_token: 'RT-KID',
+          profile_id: 'p2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          user: { id: 'u1', email: 'a@b.c', is_admin: false },
+        }));
+      }
+      if (method === 'GET' && /\/api\/v1\/media/.test(u)) {
+        const auth = headers['Authorization'] ?? '';
+        mediaAuth.push(auth);
+        mediaCount += 1;
+        const isKid = auth.includes(KID_TOKEN);
+        const items = isKid ? [watchedItem('kid-1', false)] : [watchedItem('adult-1', true)];
+        return Promise.resolve(jsonResponse({ items, total: items.length, limit: 24, offset: 0 }));
+      }
+      throw new Error(`unstubbed route: ${method} ${u}`);
+    });
+    return { mediaAuth, mediaCalls: () => mediaCount };
+  }
+
+  function loginAsAdult(): void {
+    localStorage.clear();
+    localStorage.setItem('access_token', ADULT_TOKEN);
+    localStorage.setItem('refresh_token', 'RT-ADULT');
+    useAuthStore().user = { id: 'u1', email: 'a@b.c', is_admin: false } as never;
+  }
+
+  it('switchTo drops the cached adult rows; the kid refetches kid-scoped data and never reads the adult watched-state from cache', async () => {
+    const { mediaAuth, mediaCalls } = stubProfileScopedBackend();
+    loginAsAdult();
+    const profiles = useProfileStore();
+    const s = useMediaStore();
+
+    await profiles.load(); // boot adoption: activeProfileId null → p1 (no epoch bump)
+    expect(profiles.activeProfileId).toBe('p1');
+    expect(profiles.epoch).toBe(0);
+
+    await s.fetchMedia(''); // adult's query, cached under the shared (profile-blind) key
+    expect(s.items.map((i) => i.id)).toEqual(['adult-1']);
+    expect(s.items[0]!.user_data?.watched).toBe(true);
+    expect(s.cache.size).toBe(1);
+    expect(mediaCalls()).toBe(1);
+
+    expect(await profiles.switchTo('p2')).toBe(true); // p1 → p2: a real scope change
+    expect(profiles.epoch).toBe(1);
+    await nextTick(); // settle the id→epoch watcher and the store's epoch→clear watcher
+
+    // OBSERVABLE invalidation: the entry the adult wrote is GONE and the grid is
+    // wiped — not merely "epoch incremented". A store that ignored the epoch
+    // would still hold the adult's watched=true row here.
+    expect(s.cache.size).toBe(0);
+    expect(s.items).toEqual([]);
+    expect(s.total).toBe(0);
+
+    // The kid's re-issued IDENTICAL query must go to the NETWORK (no cache hit)
+    // and come back kid-scoped: watched=false. This is the load-bearing arm —
+    // it is exactly the leak the docblock claims is closed.
+    await s.fetchMedia('');
+    expect(mediaCalls()).toBe(2);
+    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items[0]!.user_data?.watched).toBe(false);
+    // And the kid's request carried the re-minted kid bearer, proving the
+    // server-side scope actually moved (not a same-token replay of the adult).
+    expect(mediaAuth[mediaAuth.length - 1]).toBe(`Bearer ${KID_TOKEN}`);
+  });
+
+  it('an adult response in flight across the switch neither applies to the kid grid nor repopulates the cache', async () => {
+    // The in-flight half: networkFetch's write-time and dedupe guards must carry
+    // the PROFILE epoch (not only the account epoch), so an adult payload that
+    // lands AFTER the switch cannot re-enter the cache the profile watcher just
+    // wiped, and the kid's identical query does not dedupe onto the adult's
+    // half-finished call.
+    loginAsAdult();
+    let resolveAdult: (r: Response) => void = () => {};
+    let mediaCount = 0;
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      const u = String(url);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (method === 'GET' && /\/api\/v1\/profiles$/.test(u)) {
+        return Promise.resolve(jsonResponse({ profiles: [profileRow('p1', true), profileRow('p2', false)] }));
+      }
+      if (method === 'POST' && /\/api\/v1\/profiles\/p2\/switch$/.test(u)) {
+        return Promise.resolve(jsonResponse({
+          access_token: KID_TOKEN,
+          refresh_token: 'RT-KID',
+          profile_id: 'p2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          user: { id: 'u1', email: 'a@b.c', is_admin: false },
+        }));
+      }
+      if (method === 'GET' && /\/api\/v1\/media/.test(u)) {
+        mediaCount += 1;
+        if ((headers['Authorization'] ?? '').includes(KID_TOKEN)) {
+          return Promise.resolve(jsonResponse({ items: [watchedItem('kid-1', false)], total: 1, limit: 24, offset: 0 }));
+        }
+        // adult's request: held open so the switch lands mid-flight
+        return new Promise<Response>((res) => (resolveAdult = res));
+      }
+      throw new Error(`unstubbed route: ${method} ${u}`);
+    });
+
+    const profiles = useProfileStore();
+    const s = useMediaStore();
+    await profiles.load();
+    const p = s.fetchMedia(''); // adult's request, in flight (held)
+    await nextTick(); // let networkFetch register the in-flight entry
+
+    expect(await profiles.switchTo('p2')).toBe(true);
+    await nextTick(); // settle the profile watcher's cache clear
+
+    // The kid's identical query must NOT dedupe onto the adult's in-flight
+    // promise — it issues its own request.
+    await s.fetchMedia('');
+    expect(mediaCount).toBe(2);
+    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items[0]!.user_data?.watched).toBe(false);
+
+    // The adult's late payload now resolves: it is dropped by the supersede arm
+    // and its cache write is refused (profile epoch moved on). A third identical
+    // kid query still serves from the KID's cache entry — the adult payload never
+    // poisoned it.
+    resolveAdult(jsonResponse({ items: [watchedItem('adult-1', true)], total: 1, limit: 24, offset: 0 }));
+    await p;
+    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items[0]!.user_data?.watched).toBe(false);
+    await s.fetchMedia('');
+    expect(mediaCount).toBe(2); // cache hit — no third network call, and it is the kid's entry
   });
 });
