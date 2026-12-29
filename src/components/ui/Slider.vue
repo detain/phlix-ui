@@ -167,6 +167,16 @@ function onKeydown(e: KeyboardEvent) {
      pins for the focus ring). */
   --_thumb: var(--thumb-size, 14px);
   --_track: var(--track-height, 5px);
+  /* S-design-020 (ui-design-025) — invisible hit band. The visible rail is
+     --_track tall (5px on a non-TV host: far below anything a thumb or a D-pad
+     can land on), so the TRACK owns a --_hit-tall transparent band centred on
+     itself. --_hit-pad is the overhang past the rail; --_hit is that overhang
+     doubled, floored at the 24px minimum-target rule so a host that shrinks
+     the rail still cannot shrink the band below 24px. Deriving the band from
+     --_track is what makes it grow with the rail on a TV host — the bump
+     stays token-owned, exactly like the thumb/track aliases above. */
+  --_hit-pad: 10px;
+  --_hit: max(24px, calc(var(--_track) + 2 * var(--_hit-pad)));
   display: flex;
   align-items: center;
   padding-block: var(--space-2);
@@ -176,11 +186,31 @@ function onKeydown(e: KeyboardEvent) {
 .phlix-slider.is-disabled { opacity: 0.5; pointer-events: none; }
 .phlix-slider__track {
   position: relative;
+  /* S-design-020: the band below is z-index:-1, and a negative child without a
+     stacking context here would be promoted to an ANCESTOR context, where that
+     ancestor's own background paints over the band and swallows the very
+     pointerdown it exists to catch. `isolate` keeps the -1 local to the track. */
+  isolation: isolate;
   width: 100%;
   height: var(--_track);
   border-radius: var(--radius-full);
   background: var(--surface-3);
   cursor: pointer;
+}
+/* S-design-020 (ui-design-025) — the invisible >=24px hit band. Pseudo-elements
+   are hit-tested as part of their originating element, so a pointerdown anywhere
+   in the band runs the track's own onPointerdown and the existing
+   clientX→value mapping scrubs unchanged. Paint-neutral: no background, and
+   z-index:-1 so the band can never steal a click that lands on a real control.
+   inset-inline stays 0 — the band is exactly the rail's width, so the rails at
+   0% and 100% keep their old geometry (clampStep would absorb an overshoot, but
+   there is none to absorb). */
+.phlix-slider__track::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((var(--_track) - var(--_hit)) / 2);
+  inset-inline: 0;
+  z-index: -1;
 }
 .phlix-slider__fill {
   position: absolute;

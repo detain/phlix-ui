@@ -317,3 +317,160 @@ describe('Slider — geometry tokens + [data-tv] scale (phlix-ui-design-061)', (
     }
   });
 });
+
+/**
+ * S-design-020 (finding ui-design-025) — the Slider gets a >=24px invisible hit band.
+ *
+ * The visible rail is 5px tall on a non-TV host. Five pixels is not a target: a
+ * thumb is 14px, a fingertip is ~40px, a D-pad cursor arrives in discrete steps.
+ * Before this step, a pointerdown 10px off the rail's vertical centre fell
+ * through to whatever was behind the slider and scrubbed nothing, so the
+ * component's own acceptance ("pointerdown 10px off-track-center still scrubs
+ * value") was unmet on every host.
+ *
+ * The cure is the one Scrubber.vue already ships for the player bar
+ * (phlix-ui-player-055): a transparent `::before` on the element that OWNS the
+ * pointer handlers, sized by `inset` and hit-tested as part of that element.
+ * Pseudo-elements are not a separate hit target in the DOM — the browser
+ * resolves the pointer to `.phlix-slider__track`, whose `onPointerdown` maps
+ * `clientX` to a value exactly as before. So the band adds acquisition area and
+ * changes neither the paint nor the maths.
+ *
+ * jsdom computes neither scoped-SFC CSS nor custom-property substitution (the
+ * constraint design-061 above records for the geometry pins), so the band is
+ * pinned as an honest file-level style contract: the two numbers a real host
+ * would resolve are parsed from the shipped sources and compared, and the same
+ * rule is re-read from the committed bundle so a minifier that erases it turns
+ * the pin red rather than quietly shipping a slider with no band.
+ */
+describe('Slider — invisible >=24px hit band (S-design-020 / ui-design-025)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sliderSrc = readFileSync(join(here, 'Slider.vue'), 'utf8');
+  const style = sliderSrc.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  const band = style.match(/\.phlix-slider__track::before\s*\{([^}]*)\}/)?.[1] ?? '';
+  const trackRule = style.match(/\.phlix-slider__track\s*\{([^}]*)\}/)?.[1] ?? '';
+
+  /** A px literal declared in Slider.vue's stylesheet, or a loud failure. */
+  function declaredPx(re: RegExp, what: string): number {
+    const m = style.match(re);
+    if (!m) throw new Error(`Slider.vue: ${what} is missing — the band is no longer derived`);
+    return Number(m[1]);
+  }
+
+  const railFallback = declaredPx(/--_track:\s*var\(--track-height,\s*([\d.]+)px\)/, '--_track fallback');
+  const hitPad = declaredPx(/--_hit-pad:\s*([\d.]+)px/, '--_hit-pad overhang');
+  const hitFloor = declaredPx(/--_hit:\s*max\(\s*([\d.]+)px/, '--_hit minimum-target floor');
+
+  /** What `--_hit` resolves to on a host whose rail is `rail` px tall. */
+  const bandHeight = (rail: number) => Math.max(hitFloor, rail + 2 * hitPad);
+
+  it('the band hangs off the element that owns the pointer handlers', () => {
+    // Not the root: the root's own padding is 8px, and a band on the root would
+    // have to be re-derived from the rail anyway. The track carries
+    // onPointerdown/move/up/cancel, so it is the element that must grow.
+    expect(band, 'no .phlix-slider__track::before rule — the hit band was removed').not.toBe('');
+    expect(band).toMatch(/content:\s*''/);
+    expect(band).toMatch(/position:\s*absolute/);
+    // Centred on the rail: one derived value serves both block edges, so the
+    // band cannot drift above or below the visible bar as the rail changes size.
+    expect(band).toMatch(/inset-block:\s*calc\(\(var\(--_track\) - var\(--_hit\)\) \/ 2\)/);
+  });
+
+  it('reaches >=10px off the rail centre on a non-TV host (seat acceptance)', () => {
+    const height = bandHeight(railFallback);
+    expect(height, 'non-TV band height').toBeGreaterThanOrEqual(24);
+    // The acceptance is measured from the track CENTRE, so half the band is the
+    // distance a pointerdown may miss by and still scrub.
+    expect(height / 2, 'pointerdown offset still inside the band').toBeGreaterThanOrEqual(10);
+  });
+
+  it('is floored at the 24px minimum-target rule, whatever a host does to the rail', () => {
+    // max() is the whole point of the formula: a host that shrinks the rail must
+    // shrink the visible bar only, never the acquisition target.
+    expect(bandHeight(0)).toBe(24);
+    expect(bandHeight(hitFloor)).toBeGreaterThanOrEqual(24);
+    for (const rail of [0, 1, 2, 5, 12]) {
+      expect(bandHeight(rail), `band for a ${rail}px rail`).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it('is paint-neutral, so the visual snapshot is unchanged', () => {
+    // "Visual snapshot unchanged" is an acceptance clause, not a vibe: the band
+    // may add area and nothing else. Any ink here would be a visible halo.
+    for (const prop of ['background', 'border', 'box-shadow', 'outline', 'opacity', 'filter']) {
+      expect(band, `the hit band must not declare ${prop}()`).not.toMatch(new RegExp(`(^|[;\\s])${prop}[\\s:]`));
+    }
+    expect(band).not.toMatch(/display:\s*none/); // display:none would unmake the hit target
+    expect(band).not.toMatch(/pointer-events:\s*none/); // and so would pointer-events:none
+  });
+
+  it('keeps its -1 local to the track, and never steals a real control', () => {
+    expect(band).toMatch(/z-index:\s*-1/);
+    // A negative child with no stacking context on its parent is promoted to an
+    // ANCESTOR context, where that ancestor's own background paints over the
+    // band — hit-testing follows paint order, so the band would stop receiving
+    // the pointerdown it exists to catch. `isolate` is what makes z-index:-1 work.
+    expect(trackRule).toMatch(/isolation:\s*isolate/);
+  });
+
+  it('does not widen past the rails: the band is exactly the rail width', () => {
+    // clampStep would absorb an x overshoot, but a band that hung past 0%/100%
+    // would steal horizontal clicks from whatever sits beside the slider.
+    expect(band).toMatch(/inset-inline:\s*0/);
+  });
+
+  it('grows with the rail on a TV host, and the bump stays token-owned', () => {
+    const tvRaw = readFileSync(join(here, '../../tokens/tv.css'), 'utf8');
+    const m = tvRaw.match(/--track-height:\s*([\d.]+)px/);
+    expect(m, 'tv.css must still set --track-height for the 10-foot rail').toBeTruthy();
+    const tvRail = Number(m![1]);
+    expect(bandHeight(tvRail), 'TV band must be roomier than the non-TV band')
+      .toBeGreaterThan(bandHeight(railFallback));
+    // Same law design-061 pins: no TV selector in the component's own sheet.
+    expect(style).not.toMatch(/data-tv/);
+  });
+
+  it('survives the minifier in the shipped bundle (S232 built arm)', () => {
+    // builtCss.ts doctrine: a source-text pin cannot see the build. Asserted on
+    // committed bytes, so a minifier/target change that drops the band — or
+    // drops the two custom properties its calc() depends on — turns this red
+    // instead of shipping a slider back to a 5px acquisition target.
+    const built = readBuiltCss('style.css');
+    // lightningcss rewrites `::before` to `:before` and `inset-inline:0` to a
+    // left/right pair, so the arm matches the SHIPPED spelling.
+    const builtBand =
+      [...built.matchAll(/\.phlix-slider__track\[data-v-[0-9a-f]+\]:{1,2}before\s*\{([^}]*)\}/g)]
+        .map((m) => m[1])
+        .at(-1) ?? '';
+    expect(builtBand, 'shipped style.css lost the hit band').not.toBe('');
+    expect(builtBand).toMatch(/inset-block:\s*calc\(\(var\(--_track\) - var\(--_hit\)\) \/ 2\)/);
+    expect(builtBand).toMatch(/z-index:\s*-1/);
+    expect(builtBand).not.toMatch(/background/);
+    const builtTrack = built.match(/\.phlix-slider__track\[data-v-[0-9a-f]+\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(builtTrack, 'shipped track lost the stacking context that keeps -1 local').toMatch(/isolation:\s*isolate/);
+    // the band's inputs must still be declared where the band can resolve them
+    expect(built).toMatch(/--_hit-pad:\s*10px/);
+    expect(built).toMatch(/--_hit:\s*max\(24px,\s*calc\(var\(--_track\) \+ 2 \* var\(--_hit-pad\)\)\)/);
+  });
+
+  it('a pointerdown beyond the rail box still resolves to a clamped rail value (EXPECTED-PASS regression)', async () => {
+    // The band makes off-rail pointerdowns reachable, so the clientX→value map
+    // is now genuinely exercised outside the rail's own rect. It must stay
+    // in-range: an out-of-bounds emit would drive volume/scrub past its rails.
+    const w = mount(Slider, { props: { modelValue: 50, min: 0, max: 100, step: 1 }, attachTo: document.body });
+    const track = w.find('.phlix-slider__track').element as HTMLElement;
+    track.getBoundingClientRect = () =>
+      ({ left: 0, width: 200, top: 0, right: 200, bottom: 5, height: 5, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    const fire = (clientX: number) => {
+      const ev = new Event('pointerdown', { bubbles: true });
+      Object.defineProperty(ev, 'clientX', { value: clientX });
+      Object.defineProperty(ev, 'pointerId', { value: 1 });
+      track.dispatchEvent(ev);
+    };
+    fire(-40); // left of the rail
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([0]);
+    fire(260); // right of the rail
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual([100]);
+    w.unmount();
+  });
+});

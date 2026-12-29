@@ -4,7 +4,7 @@ import { n } from "./useMessages-Io0kI8ve.js";
 import { a as r } from "./usePreferencesStore-2FthqVWQ.js";
 import { t as i } from "./client-BLN7bmAX.js";
 import { a } from "./usePlayerStore-COIkrReu.js";
-import { t as o } from "./Slider-Pi9xz655.js";
+import { t as o } from "./Slider-eV7oWs2b.js";
 import { Fragment as s, computed as c, createCommentVNode as l, createElementBlock as u, createElementVNode as d, createVNode as f, defineComponent as p, normalizeClass as m, normalizeStyle as h, onBeforeUnmount as g, openBlock as _, ref as v, renderList as y, toDisplayString as b, unref as x, watch as S } from "vue";
 // src/components/player/format-time.ts
 function C(e) {
@@ -290,4 +290,4 @@ var k = [
 }), [["__scopeId", "data-v-e76a3b82"]]);
 export { C as i, P as n, O as r, I as t };
 
-//# sourceMappingURL=VolumeControl-CA-12lZ1.js.map
+//# sourceMappingURL=VolumeControl-eyiWuMXA.js.map

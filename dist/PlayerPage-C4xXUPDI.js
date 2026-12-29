@@ -12,7 +12,7 @@ import { n as _e, r as et } from "./playerErrors-B1eXQDFa.js";
 import { a as tt, c as nt, d as rt, f as it, g as at, h as ot, l as q, m as st, o as ct, p as lt, s as ut } from "./usePreferencesStore-2FthqVWQ.js";
 import { t as dt } from "./useToastStore-C-q9iRWV.js";
 import { d as J, f as Y } from "./messages-DK5SZmXa.js";
-import { i as ft, n as pt, r as mt, t as ht } from "./VolumeControl-CA-12lZ1.js";
+import { i as ft, n as pt, r as mt, t as ht } from "./VolumeControl-eyiWuMXA.js";
 import { t as gt } from "./IconButton-C4NYqY8y.js";
 import { i as _t } from "./useFocusTrap-DIGnCghz.js";
 import { i as en, n as tn, o as nn, r as rn, s as an, t as on } from "./shortcuts-L7XCGyIu.js";
@@ -3923,4 +3923,4 @@ var ev = { class: "player-page__stage" }, tv = ["aria-label"], nv = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { rv as default };
 
-//# sourceMappingURL=PlayerPage-BNPh7225.js.map
+//# sourceMappingURL=PlayerPage-C4xXUPDI.js.map

@@ -7429,7 +7429,7 @@ var fg = ["aria-label"], pg = { class: "shortcuts__head" }, mg = { class: "short
 			style: _({ left: l.value + "%" })
 		}, null, 4)], 544)], 42, xg));
 	}
-}), [["__scopeId", "data-v-5f0282a2"]]), Cg = { class: "volume" }, wg = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-95fe5f1c"]]), Cg = { class: "volume" }, wg = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = xt(), n = st(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");
