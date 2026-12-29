@@ -2511,3 +2511,198 @@ describe('ParentalControlsPage — double-submit guards (S-pages-003)', () => {
     }
   });
 });
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 13. ?profile= reactivity + loadGen supersede (phlix-ui__pages::S-pages-002) */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ui-pages-002 — the page read `?profile=` exactly once, in `onMounted`. The
+ * admin users list pushes a NEW QUERY ON THE SAME ROUTE RECORD, so the
+ * component is reused and `onMounted` never re-runs: the pane kept showing —
+ * and every submit kept WRITING to — the profile first arrived with, while
+ * the URL named another child. On an access-control surface that is the worst
+ * stale state there is, so the cure has two halves:
+ *
+ *   1. `watch(parseProfileQuery(route.query.profile))` re-selects, reloads the
+ *      header AND reloads the active tab — the same pair `onMounted` issues.
+ *   2. A loadGen supersede stamp on all four loaders (the SeasonPage /
+ *      BookDetailPage idiom, BookDetailPage.vue:60) so a slow arrival for the
+ *      OLD profile cannot repaint the NEW one's pane when it lands.
+ *
+ * Both halves are driven through a real `router.push` on a MOUNTED page — the
+ * exact reuse shape the defect needs — never through a remount, which would
+ * pass without the watch existing at all.
+ */
+describe('ParentalControlsPage — ?profile= change re-selects and re-loads (S-pages-002)', () => {
+  const PROFILE_B = 'b7e4d3c2-1a6f-4b8d-9c0e-2f3a4b5c6d7e';
+  const PROFILE_B_URL = `/api/v1/admin/profiles/${PROFILE_B}`;
+  const SCHEDULES_B_URL = `${PROFILE_B_URL}/schedules`;
+
+  const profileRowB: Profile = { ...profileRow, id: PROFILE_B, name: 'Juno' };
+  const scheduleB: AccessSchedule = {
+    id: 31,
+    profile_id: PROFILE_B,
+    name: 'Lights out',
+    start_time: '20:00:00',
+    end_time: '20:30:00',
+    days_of_week: ['sun'],
+    is_active: true,
+  };
+
+  function makeTwoProfileClient() {
+    const get = vi.fn(async (url: string): Promise<unknown> => {
+      if (url === PROFILE_URL) return { profile: profileRow };
+      if (url === SCHEDULES_URL) return { schedules: [schedule1, schedule2] };
+      if (url === PROFILE_B_URL) return { profile: profileRowB };
+      if (url === SCHEDULES_B_URL) return { schedules: [scheduleB] };
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const post = vi.fn(async (_url: string, _body: unknown) => ({ id: 99, message: 'ok' }));
+    const put = vi.fn(async () => ({ message: 'ok' }));
+    const del = vi.fn(async () => ({ message: 'ok' }));
+    const client = { get, post, put, patch: vi.fn(), delete: del } as unknown as ApiClient;
+    return { client, get, post, put, del };
+  }
+
+  /** Mount at `?profile=<id>` and hand back the router so a test can MOVE. */
+  async function mountedLive(
+    client: ApiClient,
+    profileId: string,
+  ): Promise<{ w: VueWrapper; router: Router }> {
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls?profile=${profileId}`);
+    await router.isReady();
+    const w = mount(ParentalControlsPage, {
+      props: { client },
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: { apiBase: 'https://media.test' },
+        config: { errorHandler: (err: unknown) => { componentErrors.push(err); } },
+      },
+    });
+    await flushPromises();
+    return { w, router };
+  }
+
+  function idOf(w: VueWrapper): string | null {
+    return (w.vm as unknown as { selectedProfileId: string | null }).selectedProfileId;
+  }
+
+  it('AC: query change A→B swaps the selection and the subsequent submit writes B', async () => {
+    const { client, get, post } = makeTwoProfileClient();
+    const { w, router } = await mountedLive(client, PROFILE);
+    expect(w.find('.parental-page__profile-badge').text()).toContain('Robin');
+    expect(idOf(w)).toBe(PROFILE);
+
+    await router.push(`/app/parental-controls?profile=${PROFILE_B}`);
+    await flushPromises();
+
+    // The selection swapped on the STATE, not just somewhere in the DOM.
+    expect(idOf(w)).toBe(PROFILE_B);
+    // The header re-fetched B and the badge shows WHOSE controls these are now.
+    expect(get).toHaveBeenCalledWith(PROFILE_B_URL);
+    expect(w.find('.parental-page__profile-badge').text()).toContain('Juno');
+    // The ACTIVE tab re-loaded for B — the schedules on screen are B's.
+    expect(get).toHaveBeenCalledWith(SCHEDULES_B_URL);
+    expect(w.findAll('.parental-section__item-name').map((r) => r.text())).toEqual(['Lights out']);
+
+    // The whole point: a write started after the swap lands on B.
+    await findBtn(w, 'Create schedule')!.trigger('click');
+    await flushPromises();
+    await setInput(0, 'Homework hour');
+    await submitForm();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(SCHEDULES_B_URL, expect.objectContaining({ name: 'Homework hour' }));
+    expect(post).not.toHaveBeenCalledWith(SCHEDULES_URL, expect.anything());
+    expect(componentErrors).toEqual([]);
+    w.unmount();
+  });
+
+  /**
+   * The loadGen half, isolated: A's header AND schedules are held in flight
+   * across the move to B, then land LATE. Without the stamp the profile
+   * arrival would overwrite the badge with 'Robin' and the schedules arrival
+   * would repaint A's two rows over B's one — the last ARRIVAL wins, not the
+   * last route. With it, both stale writes are dropped at the check.
+   */
+  it('a late arrival for the OLD profile cannot repaint the NEW profile pane', async () => {
+    const resolvers: Array<(v: unknown) => void> = [];
+    const get = vi.fn((url: string): Promise<unknown> => {
+      // A's two mount loads park; B's watch loads resolve immediately.
+      if (url === PROFILE_URL || url === SCHEDULES_URL) {
+        return new Promise((r) => { resolvers.push(r); });
+      }
+      if (url === PROFILE_B_URL) return Promise.resolve({ profile: profileRowB });
+      if (url === SCHEDULES_B_URL) return Promise.resolve({ schedules: [scheduleB] });
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+    const client = {
+      get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn(),
+    } as unknown as ApiClient;
+    const { w, router } = await mountedLive(client, PROFILE);
+    expect(resolvers).toHaveLength(2); // header + active tab, both A's, both in flight
+
+    await router.push(`/app/parental-controls?profile=${PROFILE_B}`);
+    await flushPromises();
+    expect(w.find('.parental-page__profile-badge').text()).toContain('Juno');
+    expect(w.findAll('.parental-section__item-name').map((r) => r.text())).toEqual(['Lights out']);
+
+    // A's stale arrivals land now — the generation stamp must drop both.
+    resolvers[0]!({ profile: profileRow });
+    resolvers[1]!({ schedules: [schedule1, schedule2] });
+    await flushPromises();
+
+    const badge = w.find('.parental-page__profile-badge');
+    expect(badge.text()).toContain('Juno');
+    expect(badge.text()).not.toContain('Robin');
+    expect(w.findAll('.parental-section__item-name').map((r) => r.text())).toEqual(['Lights out']);
+    // The stale schedules arrival must not re-arm A's loading flag either.
+    expect(w.find('.parental-section__loading').exists()).toBe(false);
+    expect(componentErrors).toEqual([]);
+    w.unmount();
+  });
+
+  it('an unrelated query change on the SAME profile re-fetches nothing', async () => {
+    // The watch keys on the PARSED id, not the query object: `A` → `A&x=1`
+    // must not double-fetch the header and the active tab for a no-op move.
+    const { client, get } = makeTwoProfileClient();
+    const { w, router } = await mountedLive(client, PROFILE);
+    const before = get.mock.calls.length;
+    await router.push(`/app/parental-controls?profile=${PROFILE}&x=1`);
+    await flushPromises();
+    expect(get.mock.calls.length).toBe(before);
+    expect(idOf(w)).toBe(PROFILE);
+    w.unmount();
+  });
+
+  it('dropping ?profile= mid-session returns the page to the fail-closed empty state', async () => {
+    const { client } = makeTwoProfileClient();
+    const { w, router } = await mountedLive(client, PROFILE);
+    await router.push('/app/parental-controls');
+    await flushPromises();
+    expect(idOf(w)).toBeNull();
+    expect(w.find('.parental-page__no-profile').exists()).toBe(true);
+    expect(w.findAll('[role="tab"]').length).toBe(0);
+    expect(componentErrors).toEqual([]);
+    w.unmount();
+  });
+
+  /**
+   * The extraction is load-bearing for the watch: the S209 parse (single
+   * non-empty string, arrays refused) now guards BOTH entry paths. A
+   * repeated param arriving through the watch must fail closed exactly as it
+   * does at mount — not silently take the first of two ids.
+   */
+  it('a repeated ?profile= arriving through the watch is treated as no id', async () => {
+    const { client } = makeTwoProfileClient();
+    const { w, router } = await mountedLive(client, PROFILE);
+    await router.push(`/app/parental-controls?profile=${PROFILE}&profile=${PROFILE_B}`);
+    await flushPromises();
+    expect(idOf(w)).toBeNull();
+    expect(w.find('.parental-page__no-profile').exists()).toBe(true);
+    w.unmount();
+  });
+});

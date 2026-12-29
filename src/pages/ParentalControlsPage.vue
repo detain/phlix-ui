@@ -15,7 +15,7 @@
  * The profile is selected via route query `?profile=<id>`. When opened from
  * the admin users list the parent component should navigate with that query.
  */
-import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiClient } from '../api/client';
 import {
@@ -95,6 +95,16 @@ const selectedProfile = computed(
 );
 
 /**
+ * S-pages-002 — loadGen supersede stamp, the SeasonPage / BookDetailPage
+ * idiom (BookDetailPage.vue:60): one generation counter per loader, captured
+ * at the start of each run, with every write checked against it before it
+ * paints. When the `?profile=` watch below moves the page from A to B, a
+ * slow A response must not re-render A's identity over B's header — the
+ * newer load owns the pane, and the older one is dropped on arrival.
+ */
+let profilesGen = 0;
+
+/**
  * Load the profile named by `?profile=<id>` so the header can say WHOSE
  * restrictions are being edited (S203).
  *
@@ -117,20 +127,25 @@ const selectedProfile = computed(
 async function loadProfiles(): Promise<void> {
   const profileId = selectedProfileId.value;
   if (!profileId) {
+    profilesGen += 1; // the id is gone — nothing in flight may paint
     profiles.value = [];
     profilesError.value = null;
     loadingProfiles.value = false;
     return;
   }
+  const gen = ++profilesGen;
   loadingProfiles.value = true;
   profilesError.value = null;
   try {
-    profiles.value = [await api.getProfile(profileId)];
+    const profile = await api.getProfile(profileId);
+    if (gen !== profilesGen) return; // superseded — the newer id owns the header
+    profiles.value = [profile];
   } catch (e) {
+    if (gen !== profilesGen) return; // a stale failure must not blank a newer pane
     profiles.value = [];
     profilesError.value = wireErrorLine(e, t('parental.profileLoadError'), config?.locale);
   } finally {
-    loadingProfiles.value = false;
+    if (gen === profilesGen) loadingProfiles.value = false;
   }
 }
 
@@ -164,16 +179,65 @@ async function loadProfiles(): Promise<void> {
  * which vue-router hands over as an array. There is no defensible way to choose
  * between two ids on an access-control screen, so an array is treated as "no id
  * given" rather than silently taking the first.
+ *
+ * S-pages-002 extracted this from the `onMounted` body into a named function:
+ * the same parse now feeds BOTH the mount and the query-watch below, so the
+ * two paths cannot drift on what counts as a profile id.
  */
+function parseProfileQuery(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null; // array (repeated param) or absent
+  const id = raw.trim();
+  return id === '' ? null : id;
+}
+
 onMounted(() => {
-  const queryProfileId = route.query.profile;
-  if (typeof queryProfileId === 'string' && queryProfileId.trim() !== '') {
-    selectedProfileId.value = queryProfileId.trim();
-  }
+  selectedProfileId.value = parseProfileQuery(route.query.profile);
   void loadProfiles();
   if (selectedProfileId.value) {
     void loadSectionData(activeTab.value);
   }
+});
+
+/**
+ * S-pages-002 — re-select when `?profile=` changes while this component is
+ * ALIVE. The route record is reused across profile ids (the admin users list
+ * pushes a new query on the same path), so `onMounted` never re-runs and the
+ * pane kept showing — and every submit kept WRITING to — the profile the user
+ * first arrived with, while the URL named another child. On an access-control
+ * surface that is the worst stale state there is: the admin tightens one
+ * child's hours believing another's are on screen.
+ *
+ * The watch keys on the PARSED id, so a query reshuffle that does not change
+ * the selected profile (an unrelated param, `A` → `A `) re-fetches nothing.
+ * On a real change: supersede every in-flight load of the OLD profile, then
+ * issue the same pair `onMounted` does — header plus the ACTIVE tab.
+ */
+watch(
+  () => parseProfileQuery(route.query.profile),
+  (id) => {
+    supersedeAllLoads();
+    selectedProfileId.value = id;
+    void loadProfiles();
+    if (id) {
+      void loadSectionData(activeTab.value);
+    }
+  },
+);
+
+/**
+ * Advance every loader generation at once: nothing captured before this call
+ * may paint any more. Used by the profile watch (the old profile owns nothing
+ * on screen now) and by unmount (the shell is gone).
+ */
+function supersedeAllLoads(): void {
+  profilesGen += 1;
+  schedulesGen += 1;
+  tagsGen += 1;
+  streamLimitsGen += 1;
+}
+
+onBeforeUnmount(() => {
+  supersedeAllLoads(); // nothing in flight may paint into an unmounted shell
 });
 
 // ── Tab state ─────────────────────────────────────────────────────────────────
@@ -235,17 +299,24 @@ const showDeleteScheduleModal = computed({
   set: (val: boolean) => { if (!val) pendingDeleteSchedule.value = null; },
 });
 
+// S-pages-002 — supersede stamp; the idiom is documented at profilesGen.
+let schedulesGen = 0;
+
 async function loadSchedules(): Promise<void> {
   if (!selectedProfileId.value) return;
+  const gen = ++schedulesGen;
   loadingSchedules.value = true;
   schedulesError.value = null;
   try {
-    schedules.value = await api.profileSchedules(selectedProfileId.value);
+    const rows = await api.profileSchedules(selectedProfileId.value);
+    if (gen !== schedulesGen) return; // superseded — the newer load owns the list
+    schedules.value = rows;
     selectedScheduleIndex.value = Math.min(selectedScheduleIndex.value, schedules.value.length - 1);
   } catch (e) {
+    if (gen !== schedulesGen) return; // a stale failure must not blank a newer pane
     schedulesError.value = wireErrorLine(e, t('parental.loadErrorSchedules'), config?.locale);
   } finally {
-    loadingSchedules.value = false;
+    if (gen === schedulesGen) loadingSchedules.value = false;
   }
 }
 
@@ -411,17 +482,24 @@ const showDeleteTagModal = computed({
   set: (val: boolean) => { if (!val) pendingDeleteTag.value = null; },
 });
 
+// S-pages-002 — supersede stamp; the idiom is documented at profilesGen.
+let tagsGen = 0;
+
 async function loadTags(): Promise<void> {
   if (!selectedProfileId.value) return;
+  const gen = ++tagsGen;
   loadingTags.value = true;
   tagsError.value = null;
   try {
-    tags.value = await api.profileTags(selectedProfileId.value);
+    const rows = await api.profileTags(selectedProfileId.value);
+    if (gen !== tagsGen) return; // superseded — the newer load owns the list
+    tags.value = rows;
     selectedTagIndex.value = Math.min(selectedTagIndex.value, tags.value.length - 1);
   } catch (e) {
+    if (gen !== tagsGen) return; // a stale failure must not blank a newer pane
     tagsError.value = wireErrorLine(e, t('parental.loadErrorTags'), config?.locale);
   } finally {
-    loadingTags.value = false;
+    if (gen === tagsGen) loadingTags.value = false;
   }
 }
 
@@ -513,16 +591,23 @@ function parseNumericInput(value: string | number, min: number): number | null {
   return Math.trunc(n);
 }
 
+// S-pages-002 — supersede stamp; the idiom is documented at profilesGen.
+let streamLimitsGen = 0;
+
 async function loadStreamLimits(): Promise<void> {
   if (!selectedProfileId.value) return;
+  const gen = ++streamLimitsGen;
   loadingStreamLimits.value = true;
   streamLimitsError.value = null;
   try {
-    streamLimits.value = await api.profileStreamLimits(selectedProfileId.value);
+    const res = await api.profileStreamLimits(selectedProfileId.value);
+    if (gen !== streamLimitsGen) return; // superseded — the newer load owns the card
+    streamLimits.value = res;
   } catch (e) {
+    if (gen !== streamLimitsGen) return; // a stale failure must not blank a newer pane
     streamLimitsError.value = wireErrorLine(e, t('parental.loadErrorStreamLimits'), config?.locale);
   } finally {
-    loadingStreamLimits.value = false;
+    if (gen === streamLimitsGen) loadingStreamLimits.value = false;
   }
 }
 
