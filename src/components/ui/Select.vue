@@ -161,7 +161,7 @@ function selectIndex(i: number) {
     emit('change', o.value);
   }
   closeList();
-  rootEl.value?.querySelector<HTMLButtonElement>('.phlix-select__trigger')?.focus();
+  triggerEl.value?.focus();
 }
 function move(dir: 1 | -1) {
   active.value = nextEnabledIndex(opts.value, active.value, dir);
@@ -207,7 +207,7 @@ function onTriggerKeydown(e: KeyboardEvent) {
       else {
         // phlix-ui-design-008 pin (d): nothing open → Escape exits the widget.
         e.preventDefault();
-        rootEl.value?.querySelector<HTMLButtonElement>('.phlix-select__trigger')?.blur();
+        triggerEl.value?.blur();
       }
       break;
     case 'Tab': closeList(); break;
@@ -236,7 +236,7 @@ function onTypeahead(ch: string) {
 
 function onDocPointer(e: PointerEvent) {
   if (!isOpen.value) return;
-  const target = e.target as Node;
+  const target = e.target instanceof Node ? e.target : null;
   // The list is teleported to <body> and is no longer inside rootEl, so a click
   // on an option is not "outside" — test both subtrees (phlix-ui-design-016).
   if (rootEl.value?.contains(target) || listEl.value?.contains(target)) return;

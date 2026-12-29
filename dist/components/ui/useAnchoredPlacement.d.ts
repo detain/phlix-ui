@@ -6,9 +6,10 @@ import { type Ref } from 'vue';
 /**
  * Shared anchored-panel placement (phlix-ui-design-014 / S-ui-design-12).
  *
- * Menu.vue and HelpPopover.vue teleport a `position: fixed` panel to
- * `<body>` and anchor it to their trigger by measuring the trigger rect
- * once on open. Fixed positioning means the panel does NOT move with page
+ * Menu.vue, HelpPopover.vue, Select.vue and Combobox.vue teleport a
+ * `position: fixed` panel to `<body>` and anchor it to their trigger by
+ * measuring the trigger rect once on open. Fixed positioning means the panel
+ * does NOT move with page
  * or container scroll afterwards: scrolling a Modal body (or resizing the
  * window) while the panel is open strands it at stale coordinates, away
  * from its trigger. This module owns both halves of the cure:
@@ -35,6 +36,15 @@ export interface AnchoredBox {
     flipped: boolean;
 }
 /**
+ * Inline style the teleported panel binds (ui-design-039): the concrete
+ * placement shape instead of an open `Record<string, string>`. Properties
+ * are optional because the style is empty until the first measurement.
+ */
+export type AnchoredPlacementStyle = {
+    left?: string;
+    top?: string;
+};
+/**
  * Pure anchor math: place the panel below the trigger, flipped above when
  * the space below cannot fit it AND the space above is larger; clamp the
  * left edge so the panel stays inside the viewport gutter.
@@ -58,6 +68,6 @@ export declare function computeAnchoredBox(rect: Pick<DOMRect, 'top' | 'bottom' 
  */
 export declare function useAnchoredPlacement<T extends HTMLElement, P extends HTMLElement>(triggerEl: Ref<T | null>, panelEl: Ref<P | null>, options: AnchoredPlacementOptions, isOpen: Ref<boolean>): {
     flipped: Ref<boolean>;
-    style: Ref<Record<string, string>>;
+    style: Ref<AnchoredPlacementStyle>;
     updatePosition: () => void;
 };

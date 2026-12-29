@@ -7,7 +7,7 @@
 /**
  * Button — token-driven action button (R0.4a).
  *
- * Variants: solid (accent) · ghost · outline · subtle.
+ * Variants: solid (accent) · ghost · outline · subtle · danger.
  * Sizes: sm · md · lg (height from the density scale).
  * Loading shows a spinner + sets aria-busy and blocks interaction — but NOT via
  * the native `disabled` attribute: a native-disabled button is dropped from the

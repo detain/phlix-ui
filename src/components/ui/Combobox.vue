@@ -191,8 +191,8 @@ function scrollActiveIntoView() {
   listEl.value?.querySelector<HTMLElement>('.is-active')?.scrollIntoView?.({ block: 'nearest' });
 }
 
-function onInput(e: Event) {
-  query.value = (e.target as HTMLInputElement).value;
+function onInput() {
+  query.value = inputEl.value?.value ?? '';
   dirty.value = true;
   open.value = true;
   active.value = edgeEnabledIndex(filtered.value, 'first');
@@ -238,7 +238,7 @@ function onKeydown(e: KeyboardEvent) {
 
 function onDocPointer(e: PointerEvent) {
   if (!open.value) return;
-  const target = e.target as Node;
+  const target = e.target instanceof Node ? e.target : null;
   // The list is teleported to <body> and no longer inside rootEl, so a click on
   // an option is not "outside" — both subtrees count as inside (design-016).
   if (rootEl.value?.contains(target) || listEl.value?.contains(target)) return;

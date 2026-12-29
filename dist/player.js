@@ -7572,7 +7572,7 @@ var r_ = [
 		}
 		function oe(e) {
 			let t = y.value[e];
-			t && !t.disabled && (t.value !== f.modelValue && (m("update:modelValue", t.value), m("change", t.value)), ae(), E.value?.querySelector(".phlix-select__trigger")?.focus());
+			t && !t.disabled && (t.value !== f.modelValue && (m("update:modelValue", t.value), m("change", t.value)), ae(), D.value?.focus());
 		}
 		function se(e) {
 			T.value = Tg(y.value, T.value, e), h(ce);
@@ -7607,7 +7607,7 @@ var r_ = [
 					e.preventDefault(), w.value && T.value >= 0 ? oe(T.value) : ie();
 					break;
 				case "Escape":
-					w.value ? (e.preventDefault(), ae()) : (e.preventDefault(), E.value?.querySelector(".phlix-select__trigger")?.blur());
+					w.value ? (e.preventDefault(), ae()) : (e.preventDefault(), D.value?.blur());
 					break;
 				case "Tab":
 					ae();
@@ -7622,7 +7622,7 @@ var r_ = [
 		}
 		function de(e) {
 			if (!w.value) return;
-			let t = e.target;
+			let t = e.target instanceof Node ? e.target : null;
 			E.value?.contains(t) || k.value?.contains(t) || ae();
 		}
 		return I(w, (e) => {
@@ -7682,7 +7682,7 @@ var r_ = [
 			name: "check"
 		})) : a("", !0)]), l(" " + O(e.label), 1)], 42, a_))), 128))], 14, i_), [[F, w.value]])]))], 2));
 	}
-}), [["__scopeId", "data-v-00cd26b9"]]), c_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-66b9d2c5"]]), c_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [
@@ -8526,7 +8526,7 @@ var f1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			}, null, 8, ["name"])) : a("", !0)
 		], 10, cv));
 	}
-}), [["__scopeId", "data-v-6b86684a"]]), fv = [
+}), [["__scopeId", "data-v-9d7342d5"]]), fv = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"

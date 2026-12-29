@@ -305,11 +305,11 @@ function throttledMeasure(): void {
 }
 
 // rAF-coalesced scroll/resize so we measure at most once per frame.
-let frame = 0;
+let frame: number | ReturnType<typeof setTimeout> = 0;
 function scheduleMeasure(): void {
   if (frame) return;
-  const raf =
-    typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb: FrameRequestCallback) => setTimeout(() => cb(0), 16) as unknown as number;
+  const raf: (cb: FrameRequestCallback) => number | ReturnType<typeof setTimeout> =
+    typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(() => cb(0), 16);
   frame = raf(() => {
     frame = 0;
     measure();
@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', scheduleMeasure);
   }
   if (frame) {
-    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    if (typeof frame === 'number') cancelAnimationFrame(frame);
     else clearTimeout(frame);
     frame = 0;
   }
