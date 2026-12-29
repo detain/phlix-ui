@@ -91,6 +91,68 @@ into a ready-to-mount Vue app.
 npm install
 ```
 
+The pin above is one of **two** fetch forms in use across the estate, and they do not
+deliver the same bytes — read [Install shapes in the field](#install-shapes-in-the-field)
+before choosing one.
+
+### Install shapes in the field
+
+`@phlix/ui` is not on the npm registry; every consumer installs it from a git tag. Two
+fetch forms are live in the estate today, and **which one becomes the single supported
+shape is an open owner call** (row `phlix-ui__once::S-once-036`; `reviews/RULINGS.tsv`
+carries this step's decision as `pending`, source `owner-index:B`). Nothing below declares
+a standard — it records what each form actually delivers, measured on the consumer trees in
+this estate, so a lane converting a pin starts from facts rather than from the `files`
+field's promise.
+
+**Form 1 — the git-ref pin**: the `github:` shorthand exactly as the snippet at the head of
+[Install](#install) shows it, with the tag you want after the `#`. `phlix-tizen-client` pins
+`#v1.1.2` and `phlix-windows-client` pins `#v1.1.1` that way. npm resolves the tag to a sha
+(`resolved: git+ssh://git@github.com/detain/phlix-ui.git#<sha>` in the consumer lock), checks
+it out, and installs a **packed** tree: the packer runs `npm-packlist`, which **does** honor
+this package's `files: ["dist", "!dist/**/*.map"]`.
+Measured on the tizen `node_modules/@phlix/ui` tree 2026-12-29: 750 files, **0** `.map`, no
+`src/` — just `dist/`, `package.json`, `README.md`, `LICENSE`.
+
+**Form 2 — the raw archive URL**
+(`https://github.com/detain/phlix-ui/archive/refs/tags/v1.1.1.tar.gz`), which is what
+`phlix-server/web-ui` and `phlix-hub/web-ui` carry:
+
+```jsonc
+{ "dependencies": { "@phlix/ui": "https://github.com/detain/phlix-ui/archive/refs/tags/v1.1.1.tar.gz" } }
+```
+
+That is a plain tarball: npm takes the committed bytes as they are and applies **no**
+`files` filter. Measured on the server web-ui tree the same day: 2033 files, **402** `.map`,
+plus `src/`, `e2e/`, the eslint config and this package's own `package-lock.json`.
+
+| Pin form | Used by | `files[]` applied? | What lands in `node_modules/@phlix/ui` |
+| --- | --- | --- | --- |
+| `github:…/phlix-ui#vX` (git-ref) | tizen, windows | **yes** | `dist/` minus every `.map`, + manifest/README/LICENSE |
+| `…/archive/refs/tags/vX.tar.gz` | server web-ui, hub web-ui | **no** | the full tracked tree, maps included |
+| registry `npm pack` / publish (unused) | — | **yes** | `dist/` minus every `.map` |
+
+Measured with npm 11.19.1 / node v24.22.3. `dist/` at `v1.1.2` is 1153 tracked files of
+which 404 are `.map`, so the map exclusion is most of the size difference between the two
+rows above.
+
+**The open decision, stated honestly.** Two ways to close the divergence are on the table
+and neither is adopted:
+
+- **A — standardize consumers on the git-ref pin.** The lean `files[]`-filtered shape comes
+  free, and this repo changes nothing in its release tooling. Cost: consumers lose the maps
+  the archive form hands them today (mapped stack traces stop working without a second
+  fetch), and four consumer pins plus their locks must move in lockstep.
+- **B — keep raw archives canonical and ship an export-ignore story** (a `.gitattributes`
+  `export-ignore` set, or a lean release artifact), so the archive stops carrying `src/`,
+  `e2e/` and the maps. Cost: real work on this repo's release side, and every consumer lock
+  churns again when the archive bytes change.
+
+Until that ruling lands, **both forms above are supported** and the difference is a
+consumer-visible property of the pin a consumer writes. Converting the four consumer pins
+is a cross-repo step outside this package's docs, and is deliberately not claimed here.
+(Finding `ui-once-062`.)
+
 ### Peer dependencies
 
 You must provide compatible copies of Vue, Pinia, and Vue Router:
@@ -1079,17 +1141,23 @@ byte-exact comparison. The **npm pack/publish shape excludes them**: `package.js
 carries `files: ["dist", "!dist/**/*.map"]`, cutting a pack artifact from 916 files /
 32.3 MB unpacked to 626 / 8.8 MB (measured by `npm pack --dry-run`, same date).
 
-What that does **not** change: `@phlix/ui` ships by **git tag**, and npm applies no
-`files[]` filter to git archives — the `github:`-pinned install and a codeload
-`refs/tags/vX.tar.gz` download still deliver the full tracked tree, maps included (the
-tizen/windows `node_modules` carried 284 maps at `v1.0.3` when this posture was decided).
-Only registry/`npm pack` consumers get the slimmed shape.
+What that excludes depends on **which git pin a consumer writes**, and the estate uses both
+— see [Install shapes in the field](#install-shapes-in-the-field). A
+`github:…/phlix-ui#vX` pin is installed through npm's git packer, which **does** apply
+`files[]`, so the maps are filtered out of it (measured on the tizen tree 2026-12-29: 750
+files, 0 maps). A `…/archive/refs/tags/vX.tar.gz` pin is a raw codeload tarball that npm
+takes as committed, so **no** `files[]` filter applies and the whole tracked tree lands
+(measured on the server web-ui tree the same date: 2033 files, 402 maps). Only registry and
+`npm pack` consumers get the slimmed shape for certain. (This paragraph previously asserted
+both git forms delivered maps; that was true of the raw-archive form only, and the tizen and
+windows trees are the counter-evidence. The 284-maps-at-`v1.0.3` observation this posture was
+decided from predates the packer behavior being checked.)
 
 Error tooling: the built JS keeps its `//# sourceMappingURL=` references — emission policy
-is unchanged. Where a map is absent (a pack-only install), devtools and error reporters
-simply degrade to unmapped frames; never a runtime failure. Consumers that need mapped
-stack traces take the git-tag install (maps ride it) or fetch `dist/*.map` from the tag
-archive directly. (Finding `phlix-ui-shell-053`.)
+is unchanged. Where a map is absent (a pack-shape or `github:`-pinned install), devtools and
+error reporters simply degrade to unmapped frames; never a runtime failure. Consumers that
+need mapped stack traces take the raw-archive pin, or fetch `dist/*.map` from the tag
+directly. (Finding `phlix-ui-shell-053`.)
 
 ---
 
