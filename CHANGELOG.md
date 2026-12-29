@@ -1,5 +1,47 @@
 ## [Unreleased]
 
+## Unreleased — phlix-ui__once 2026-12-29 (phlix-ui__once::S-once-043)
+
+### Added
+
+- **`PhlixAppConfig.enforceSecureSockets` — the config-time plaintext-socket guard**
+  (finding ui-once-068). The two WebSocket dials (`:8097` SyncPlay direct,
+  `src/api/syncplay.ts`; `:8804` hub relay, `src/api/hubRelay.ts`) derive
+  `ws://` whenever the PAGE is `http:` and no `wsUrl` seam pins a `wss:`
+  endpoint, and until now an operator who must never let a plaintext socket
+  leave the device had no lever short of HTTPS discipline. When the flag is
+  `true`, each dial checks its FINAL URL before constructing the socket and
+  throws the typed `InsecureSocketError` (exported from `src/api/syncplay.ts`,
+  the repo's typed-error precedent — `HubRelayConfigError`/`ClaimError` shape:
+  `name` stamped in the constructor, message names the offending URL and the
+  TLS path: serve over `https:` or pin `wsUrl: 'wss://…'`). OFF is the
+  default and the LAN law: omitted/`false` ⇒ `ws://` dials ship byte-identical
+  to every previous bundle. Bind and read mirror the `wsUrl`/`wsPath` seam
+  exactly — `createPhlixApp` seeds the field into `window.__PHLIX__` with the
+  S-ui-shell-15 host-seed-wins precedence, `readEnforceSecureSockets()` reads
+  the live mirror at DIAL time (a post-import page seed lands; the ladder's
+  next rung sees the current value), and only a literal `true` arms the guard
+  (fail-soft grammar law, `socketHint.ts`). The guard refuses dials, never
+  kills a live connection; a refused reconnect rung parks the ladder through
+  the injectable logger instead of throwing unhandled out of a timer
+  (phlix-ui-shell-001's lesson). One shared check, zero duplication:
+  `hubRelay.ts` imports `assertSecureSocketUrl` from its syncplay home (the
+  one-way edge adds no cycle). `README.md` config table gained the
+  `enforceSecureSockets?` row + an "Operator seam: refusing plaintext sockets"
+  section (pinned by the `phlixAppConfigDocs` guard); `dist/` rebuilt in this
+  commit (S176: the committed `dist/` IS the published package).
+- **Teeth.** `src/api/enforceSecureSockets.test.ts` (19 pins) proves BOTH
+  modes at every site: ON — an http-page `ws://` dial throws at each of the
+  two surfaces with a message naming the URL and the TLS path, and the
+  refusal writes no module state (no socket, no adopted room); OFF/default —
+  the legacy `ws://` dial ships unchanged (the LAN law); `wss://` never
+  refuses (https-page escalation + a `wss` hint); the non-`true` seed
+  grammar (string/object/undefined/windowless ⇒ OFF); dial-time re-read
+  (a flip between dials takes effect on the next one); the parked-ladder
+  path (a refused rung never throws unhandled out of the timer); and the
+  `createPhlixApp` bind + host-seed-wins precedence through the real boot
+  mirror.
+
 ## 1.1.2 - 2026-12-27
 
 ### Release

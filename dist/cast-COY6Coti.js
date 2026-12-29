@@ -1,7 +1,7 @@
 import { d as e, f as t } from "./messages-DK5SZmXa.js";
 import { n } from "./useMessages-Io0kI8ve.js";
 import { L as r, N as i, T as a, a as o, i as s, k as c, r as l, u, w as d } from "./usePreferencesStore-2FthqVWQ.js";
-import { i as f, t as p } from "./useSyncPlayStore-XOKNOukI.js";
+import { f, t as p } from "./useSyncPlayStore-BAmVsN79.js";
 import { S as ee, t as m } from "./client-BLN7bmAX.js";
 import { n as te, t as h } from "./useApiBase-BXD5Hbq6.js";
 import { t as g } from "./useAuthStore-CKY9PbKp.js";
@@ -582,4 +582,4 @@ function $(e) {
 }
 export { lt as C, nt as E, H as S, V as T, ti as _, or as a, tr as b, ci as c, ei as d, li as f, oi as g, si as h, cr as i, ii as l, ri as m, sr as n, ai as o, ni as p, ar as r, dr as s, rr as t, ur as u, ui as v, ut as w, dt as x, lr as y };
 
-//# sourceMappingURL=cast-WiS6Vyj2.js.map
+//# sourceMappingURL=cast-COY6Coti.js.map

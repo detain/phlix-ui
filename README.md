@@ -258,6 +258,7 @@ almost always pass two: `app` and `apiBase`:
 | `locale?` | `PhlixErrorLocale` | Selects which of the seven complete error-code catalogs (`src/i18n/errors.ts`) renders. Omit (or pass an unknown tag) ⇒ English. Config-time like `messages` — no runtime locale switch. |
 | `wsUrl?` | `string \| null` | Operator-pinned WebSocket endpoint for the SPA's sockets (`ws(s)://host[:port]`, NO path/query/userinfo; hub env `HUB_WS_URL`). A valid value overrides the legacy same-origin port derivations (`:8097` SyncPlay direct, `:8804` hub relay); null/absent/invalid ⇒ legacy behavior unchanged. |
 | `wsPath?` | `string \| null` | Path companion to `wsUrl` (a single absolute path, e.g. `/syncplay`; hub env `HUB_WS_PATH`). Only refines a present `wsUrl`; the hub relay defaults its `/syncplay` prefix when omitted. |
+| `enforceSecureSockets?` | `boolean` | S-once-043 plaintext-socket guard. When `true`, a WebSocket dial whose FINAL URL is `ws://` throws a typed `InsecureSocketError` naming the TLS path instead of opening the socket — both dial sites: the `:8097` SyncPlay direct socket and the `:8804` hub relay. Omitted/`false` (the default) ⇒ LAN `ws://` dials ship byte-identical to legacy. Read at DIAL time from the live `window.__PHLIX__` mirror (a host seed wins over the config object, same precedence as `wsUrl`); refused dials never touch a live connection. See [Operator seam: refusing plaintext sockets](#operator-seam-refusing-plaintext-sockets). |
 | `deviceHeaders?` | `Record<string, string>` | Extra headers sent on every API request — native-device identity (`X-Phlix-Device-ID` / `-Name` / `-Type`, `X-Phlix-Session-ID`). Registered once at boot via `setDefaultApiHeaders`; this is how the Windows/Tizen apps identify as devices. |
 | `requireConnection?` | `boolean` | When true, any route visited with no resolved API base redirects to the Connect screen. Native desktop/TV clients set this (they ship with no baked-in server origin); web-hosted server/hub leave it false. |
 | `onConnectionChange?` | `(url: string \| null) => void` | Called whenever the Connect screen persists (or clears, with `null`) the chosen API base — native shells mirror it into their own durable store. |
@@ -343,6 +344,29 @@ defaults**.
   the default object wholesale, so a field it omits is `undefined`, not the default above (the
   `routerBase` and `loginPath` reads still fall back to `'/app'`). Nested values such as `features` or
   `branding` are replaced, not merged, by an explicit argument.
+
+### Operator seam: refusing plaintext sockets
+
+`enforceSecureSockets: true` is the operator's lever against a plaintext WebSocket leaving the
+device (S-once-043, finding ui-once-068). Both dial sites check the FINAL URL before constructing
+the socket — the `:8097` SyncPlay direct socket (`src/api/syncplay.ts`) and the `:8804` hub relay
+(`src/api/hubRelay.ts`, which imports the shared guard rather than restating it). A `ws://` dial
+under the guard throws the typed `InsecureSocketError` whose message names the offending URL and
+the fix:
+
+- **Keep the guard, move to TLS** — serve the page over `https:` (the same-origin derivation then
+  dials `wss://`), or pin a TLS endpoint through the `wsUrl` seam above
+  (`window.__PHLIX__ = { wsUrl: 'wss://sync.example.com:9097' }`).
+- **Allow plaintext again** — omit the field or set `false`. That is the default: an `http://`
+  LAN page keeps dialing `ws://` byte-identically to every previous bundle.
+
+Mechanics: the flag binds like `wsUrl`/`wsPath` (a host-seeded `window.__PHLIX__` member wins over
+the config object — S-ui-shell-15 precedence) and is read at DIAL time off the live mirror, so a
+page-level seed set after module import still lands and the reconnect ladder's next dial sees the
+current value. Fail-soft like the socketHint grammar: only a literal `true` arms the guard; a
+non-`true` seed degrades to OFF. The guard refuses DIALS and never kills a live connection — a
+mid-session flip takes effect on the next dial (a refused reconnect rung parks the ladder and
+reports through the injectable logger rather than throwing unhandled out of a timer).
 
 ### What `createPhlixApp` controls
 

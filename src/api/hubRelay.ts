@@ -46,6 +46,11 @@
 import { readSocketHint } from './socketHint';
 import { defaultTokenStore } from './client';
 import { resolveTokenStoreMode } from './tokenStore';
+// S-once-043 (finding ui-once-068): the plaintext-dial guard is ONE estate law
+// shared with the :8097 socket — imported from its home module rather than
+// restated (hubRelay→syncplay is a one-way edge: syncplay imports nothing from
+// here, so no cycle).
+import { assertSecureSocketUrl } from './syncplay';
 
 /** The hub relay's SyncPlay WebSocket port (SyncPlayRelayWorker::DEFAULT_PORT). */
 export const HUB_SYNC_PLAY_PORT = 8804;
@@ -451,6 +456,13 @@ function connectHubRelaySocket(): void {
   // a healthy bearer flow stays silent, zero listener traffic).
   announceCustodyStarve(false);
   const url = buildHubRelayUrl(hubConfig.hubBaseUrl, hubConfig.serverId);
+  // S-once-043: refuse a plaintext FINAL URL before claiming a status or
+  // constructing the socket — an ON `enforceSecureSockets` throws the shared
+  // typed error naming the TLS path. The caller door propagates it (at boot,
+  // createPhlixApp's shell-010 belt catches: warn + continue); a mid-session
+  // flip lands in the reconnect rung's existing shell-001 try/catch, which
+  // demotes to closed and stops — never an unhandled timer throw.
+  assertSecureSocketUrl(url, 'hub relay :8804 dial');
   setStatus(hubReconnectAttempts > 0 ? 'reconnecting' : 'connecting');
 
   let socket: WebSocket;

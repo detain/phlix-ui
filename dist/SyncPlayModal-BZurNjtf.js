@@ -3,7 +3,7 @@ import { t as ie } from "./Modal-Djzb0abX.js";
 import { t as y } from "./Button-QQDb-ndZ.js";
 import { d as b, f as x } from "./messages-DK5SZmXa.js";
 import { n as ae } from "./useMessages-Io0kI8ve.js";
-import { n as oe, r as se, t as ce } from "./useSyncPlayStore-XOKNOukI.js";
+import { d as oe, t as se, u as ce } from "./useSyncPlayStore-BAmVsN79.js";
 import { t as le } from "./playerErrors-B1eXQDFa.js";
 import { S as ue } from "./client-BLN7bmAX.js";
 import { n as de } from "./useApiBase-BXD5Hbq6.js";
@@ -61,7 +61,7 @@ var et = ["aria-label"], tt = ["aria-checked", "tabindex"], nt = ["aria-checked"
 	},
 	emits: ["update:modelValue", "joined"],
 	setup(c, { emit: x }) {
-		let A = c, j = x, { t: M } = ae(), N = ce(), tr = de(), P = t(() => A.apiBase ?? tr.value), F = f("create"), I = f(null), L = f(null);
+		let A = c, j = x, { t: M } = ae(), N = se(), tr = de(), P = t(() => A.apiBase ?? tr.value), F = f("create"), I = f(null), L = f(null);
 		function nr(e) {
 			switch (e.key) {
 				case "ArrowLeft":
@@ -79,7 +79,7 @@ var et = ["aria-label"], tt = ["aria-checked", "tabindex"], nt = ["aria-checked"
 		async function Z() {
 			Y.value = !0, q.value = !1;
 			try {
-				let e = new oe(P.value);
+				let e = new ce(P.value);
 				J.value = await e.listGroups();
 			} catch (e) {
 				J.value = [], q.value = !0, console.error("[phlix-ui] SyncPlay room listing failed:", e instanceof Error ? e.message : e);
@@ -96,7 +96,7 @@ var et = ["aria-label"], tt = ["aria-checked", "tabindex"], nt = ["aria-checked"
 						password: B.value
 					}) : await N.joinRoom(P.value, z.value.trim(), B.value), N.currentRoom && j("joined", N.currentRoom), j("update:modelValue", !1);
 				} catch (e) {
-					F.value === "join" && se(e) ? (H.value = !0, K.value = ue("syncplay.invalid_password", W?.locale, null), ee(() => U.value?.focus())) : K.value = le(e, W?.locale, F.value === "create" ? M("syncplay.errorCreate") : M("syncplay.errorJoin"));
+					F.value === "join" && oe(e) ? (H.value = !0, K.value = ue("syncplay.invalid_password", W?.locale, null), ee(() => U.value?.focus())) : K.value = le(e, W?.locale, F.value === "create" ? M("syncplay.errorCreate") : M("syncplay.errorJoin"));
 				} finally {
 					G.value = !1;
 				}
@@ -248,4 +248,4 @@ var et = ["aria-label"], tt = ["aria-checked", "tabindex"], nt = ["aria-checked"
 }), [["__scopeId", "data-v-4564f3ca"]]);
 export { A as t };
 
-//# sourceMappingURL=SyncPlayModal-BElH9poM.js.map
+//# sourceMappingURL=SyncPlayModal-BZurNjtf.js.map

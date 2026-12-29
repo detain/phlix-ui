@@ -627,6 +627,14 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         ...config,
         wsUrl: hostSeeded?.wsUrl ?? config?.wsUrl,
         wsPath: hostSeeded?.wsPath ?? config?.wsPath,
+        // S-once-043 (finding ui-once-068): the plaintext-socket guard binds
+        // through the SAME host-seed-wins precedence as the wsUrl/wsPath pair —
+        // the operator's injected `window.__PHLIX__` word outranks a later
+        // config object, and the dial sites read it off the live mirror below
+        // (`readEnforceSecureSockets()`), so the value is judged at dial time,
+        // never captured at boot.
+        enforceSecureSockets:
+            hostSeeded?.enforceSecureSockets ?? config?.enforceSecureSockets,
     };
 
     // phlix-ui-player-032 (r1 M-1) — mirror the merged config onto the global,

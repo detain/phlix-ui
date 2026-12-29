@@ -390,6 +390,47 @@ export type SyncPlayMessageFrame = Omit<SyncPlayPlaybackCommand, 'issuedBy' | 'i
 /** Callback invoked when the server sends a SyncPlay message over the WebSocket. */
 type SyncPlayMessageHandler = (msg: SyncPlayMessageFrame) => void;
 /**
+ * S-once-043 (finding ui-once-068) — the plaintext-dial refusal.
+ *
+ * `PhlixAppConfig.enforceSecureSockets` (src/app/types.ts) is the operator's
+ * lever: when ON, a dial whose FINAL URL is plaintext `ws://` throws THIS
+ * typed error instead of constructing the socket. Shaped like the repo's
+ * typed-error precedent (`hubRelay.ts` `HubRelayConfigError`,
+ * `claimServer.ts` `ClaimError`): exported class, `extends Error`, `name`
+ * stamped in the constructor, message names the offending URL and the fix.
+ * Developer/operator-facing, NOT a UI render string — the i18n catalog stays
+ * out of it (same law as `HubRelayConfigError`).
+ */
+export declare class InsecureSocketError extends Error {
+    constructor(message: string, options?: ErrorOptions);
+}
+/**
+ * Read the `enforceSecureSockets` flag off the LIVE `window.__PHLIX__` mirror
+ * at dial time.
+ *
+ * Why the mirror and not a module slot: `createPhlixApp` binds the typed
+ * config field into the mirror under the same host-seed-wins precedence as the
+ * `wsUrl`/`wsPath` pair (S-ui-shell-15 law), and `readSocketHint()` already
+ * reads that object per call — a page-level config set after module import
+ * still lands, and the reconnect ladder's next dial re-reads the current
+ * value. Fail-soft grammar law (socketHint.ts header): only a literal `true`
+ * arms the guard; anything else — absent, null, a string, a windowless SSR
+ * host — is OFF, so the LAN default ships byte-identical.
+ */
+export declare function readEnforceSecureSockets(): boolean;
+/**
+ * Guard one final dial URL against the operator's plaintext policy: throws
+ * {@link InsecureSocketError} when the guard is ON and `url` is a plaintext
+ * `ws://` dial; inert otherwise (an `https:` page's `wss://` escalation and a
+ * `wss://` hint pass untouched, and OFF is the byte-identical legacy path).
+ * Case-insensitive scheme match: the `wsUrl` hint grammar accepts `WS://`
+ * (pinned in socketHint.test.ts) and the browser lowercases the scheme, so a
+ * capitalized plaintext URL must not slip past the policy. `surface` names the
+ * dial site in the message — both sockets share this check (the hub relay
+ * imports it from here; the one-way hubRelay→syncplay edge adds no cycle).
+ */
+export declare function assertSecureSocketUrl(url: string, surface: string): void;
+/**
  * Open a WebSocket connection to the SyncPlay server for the given room.
  * If a connection is already open for a different room, it is closed first.
  *

@@ -22,273 +22,8 @@ function h(e) {
 function g() {
 	return typeof window > "u" ? f : h(window.__PHLIX__);
 }
-// src/api/hubRelay.ts
-var _ = 8804, v = class extends Error {
-	constructor(e, t) {
-		super(e, t), this.name = "HubRelayConfigError";
-	}
-};
-function y(e) {
-	try {
-		return new URL(e);
-	} catch (t) {
-		throw new v(`buildHubRelayUrl: hubBaseUrl ${JSON.stringify(e)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com')`, { cause: t });
-	}
-}
-var b = 5, x = 1e3;
-function S(e) {
-	if (typeof e != "object" || !e) return null;
-	let t = e;
-	if (t.type !== "pending_command" || t.command !== "play_media" || typeof t.server_id != "string" || t.server_id === "" || typeof t.media_id != "string" || t.media_id === "" || typeof t.title != "string" || t.title === "") return null;
-	let n = typeof t.issued_at == "number" && Number.isFinite(t.issued_at) ? t.issued_at : Math.floor(Date.now() / 1e3);
-	return {
-		type: "pending_command",
-		command: "play_media",
-		serverId: t.server_id,
-		mediaId: t.media_id,
-		title: t.title,
-		issuedAt: n,
-		source: typeof t.source == "string" ? t.source : "unknown"
-	};
-}
-function C(e, t) {
-	let n = g();
-	if (n.wsUrl !== null) {
-		let e = n.wsPath ?? "/syncplay";
-		return `${n.wsUrl}${e}/${encodeURIComponent(t)}`;
-	}
-	let r = e ? y(e) : null, i = r ? r.hostname : typeof window < "u" && typeof window.location?.hostname == "string" ? window.location.hostname : "localhost", a = typeof window < "u" ? window.location : null;
-	return `${r?.protocol === "https:" || a?.protocol === "https:" ? "wss:" : "ws:"}//${i}:${_}/syncplay/${encodeURIComponent(t)}`;
-}
-var w = null, T = null, E = 0, D = null;
-function O(e) {
-	T?.onStatusChange?.(e);
-}
-var k = 5e3, A = {
-	malformedFrame: 0,
-	consumerThrow: 0
-};
-function j(e, t, n) {
-	let r = Date.now();
-	r - A[e] < k || (A[e] = r, console.warn(`[phlix-ui] hubRelay: ${t} (this class warns at most once per ${k}ms).`, n));
-}
-function M(e) {
-	return typeof e == "string" ? {
-		typeof: "string",
-		length: e.length
-	} : e === null ? { typeof: "null" } : typeof e == "object" ? {
-		typeof: "object",
-		keys: Object.keys(e).length
-	} : { typeof: typeof e };
-}
-var N = null, ee = !1;
-function te(e) {
-	N = e;
-}
-function ne() {
-	return ee;
-}
-function P(e) {
-	e !== ee && (ee = e, e && console.error("[phlix-ui] hubRelay: the hub relay is unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the token seam supplies nothing permanently and the :8804 socket stays closed. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), N?.(e));
-}
-function re(e) {
-	if (e.hubBaseUrl !== void 0) try {
-		y(e.hubBaseUrl);
-	} catch (t) {
-		console.warn(`[phlix-ui] hubRelay: hubBaseUrl ${JSON.stringify(e.hubBaseUrl)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com') — relay disabled, app boot continues.`, t);
-		return;
-	}
-	if (w && T?.serverId === e.serverId && T?.hubBaseUrl === e.hubBaseUrl) T = e;
-	else {
-		if (w) {
-			let e = w;
-			e.onclose = null, e.onmessage = null, e.onerror = null, e.close(), w = null;
-		}
-		T = e, D !== null && (clearTimeout(D), D = null), E = 0, ie();
-	}
-}
-function ie() {
-	if (!T) return;
-	let e = T.tokenProvider();
-	if (!e) {
-		o(s()) === "cookie" ? P(!0) : P(!1), O("closed");
-		return;
-	}
-	P(!1);
-	let t = C(T.hubBaseUrl, T.serverId);
-	O(E > 0 ? "reconnecting" : "connecting");
-	let n;
-	try {
-		n = new WebSocket(t, ["bearer", e]);
-	} catch {
-		ae();
-		return;
-	}
-	w = n, n.onopen = () => {
-		E = 0, O("open");
-	}, n.onmessage = (e) => {
-		if (!T) return;
-		let t;
-		try {
-			t = JSON.parse(e.data);
-		} catch {
-			j("malformedFrame", "dropped a relay frame that failed JSON.parse", { data: M(e.data) });
-			return;
-		}
-		let n = S(t);
-		if (n) try {
-			T.onPendingCommand(n);
-		} catch (e) {
-			j("consumerThrow", "onPendingCommand consumer threw on a delivered command", {
-				error: e instanceof Error ? { name: e.name } : { typeof: typeof e },
-				command: M(n)
-			});
-		}
-	}, n.onclose = () => {
-		w === n && (w = null, ae());
-	}, n.onerror = () => {};
-}
-function ae() {
-	if (!T || w !== null) return;
-	if (E >= b) {
-		O("closed"), E = 0;
-		return;
-	}
-	let e = x * 2 ** E;
-	E++, O("reconnecting"), D = setTimeout(() => {
-		D = null;
-		try {
-			ie();
-		} catch (e) {
-			console.warn("[phlix-ui] hub relay reconnect attempt threw — status demoted to closed.", e), E = 0, O("closed");
-		}
-	}, e);
-}
-function oe() {
-	D !== null && (clearTimeout(D), D = null), w &&= (w.onclose = null, w.close(), null), E = 0, P(!1);
-	let e = T;
-	T = null, e?.onStatusChange?.("closed");
-}
-function se() {
-	return w;
-}
-// src/utils/syncplaySha256.ts
-var ce = [
-	0x428a2f98,
-	0x71374491,
-	0xb5c0fbcf,
-	0xe9b5dba5,
-	961987163,
-	0x59f111f1,
-	0x923f82a4,
-	0xab1c5ed5,
-	0xd807aa98,
-	310598401,
-	607225278,
-	0x550c7dc3,
-	0x72be5d74,
-	0x80deb1fe,
-	0x9bdc06a7,
-	0xc19bf174,
-	0xe49b69c1,
-	0xefbe4786,
-	0xfc19dc6,
-	604807628,
-	770255983,
-	0x4a7484aa,
-	0x5cb0a9dc,
-	0x76f988da,
-	0x983e5152,
-	0xa831c66d,
-	0xb00327c8,
-	0xbf597fc7,
-	0xc6e00bf3,
-	0xd5a79147,
-	0x6ca6351,
-	338241895,
-	666307205,
-	773529912,
-	0x4d2c6dfc,
-	0x53380d13,
-	0x650a7354,
-	0x766a0abb,
-	0x81c2c92e,
-	0x92722c85,
-	0xa2bfe8a1,
-	0xa81a664b,
-	0xc24b8b70,
-	0xc76c51a3,
-	0xd192e819,
-	0xd6990624,
-	0xf40e3585,
-	275423344,
-	430227734,
-	506948616,
-	659060556,
-	883997877,
-	958139571,
-	0x4ed8aa4a,
-	0x5b9cca4f,
-	0x682e6ff3,
-	0x748f82ee,
-	0x78a5636f,
-	0x84c87814,
-	0x8cc70208,
-	0x90befffa,
-	0xa4506ceb,
-	0xbef9a3f7,
-	0xc67178f2
-];
-function F(e, t) {
-	return (e >>> t | e << 32 - t) >>> 0;
-}
-function le(e) {
-	let t = [];
-	for (let n = 0; n < e.length; n += 1) {
-		let r = e.codePointAt(n);
-		r > 65535 && (n += 1), r < 128 ? t.push(r) : r < 2048 ? t.push(192 | r >>> 6, 128 | r & 63) : r < 65536 ? t.push(224 | r >>> 12, 128 | r >>> 6 & 63, 128 | r & 63) : t.push(240 | r >>> 18, 128 | r >>> 12 & 63, 128 | r >>> 6 & 63, 128 | r & 63);
-	}
-	return t;
-}
-function ue(e) {
-	let t = le(e), n = t.length * 8;
-	for (t.push(128); t.length % 64 != 56;) t.push(0);
-	let r = Math.floor(n / 4294967296), i = n % 4294967296;
-	t.push(r >>> 24 & 255, r >>> 16 & 255, r >>> 8 & 255, r & 255, i >>> 24 & 255, i >>> 16 & 255, i >>> 8 & 255, i & 255);
-	let a = 0x6a09e667, o = 0xbb67ae85, s = 0x3c6ef372, c = 0xa54ff53a, l = 0x510e527f, u = 0x9b05688c, d = 528734635, f = 0x5be0cd19, p = /* @__PURE__ */ new Int32Array(64);
-	for (let e = 0; e < t.length; e += 64) {
-		for (let n = 0; n < 16; n += 1) {
-			let r = e + n * 4;
-			p[n] = (t[r] << 24 | t[r + 1] << 16 | t[r + 2] << 8 | t[r + 3]) >>> 0;
-		}
-		for (let e = 16; e < 64; e += 1) {
-			let t = (F(p[e - 15], 7) ^ F(p[e - 15], 18) ^ p[e - 15] >>> 3) >>> 0, n = (F(p[e - 2], 17) ^ F(p[e - 2], 19) ^ p[e - 2] >>> 10) >>> 0;
-			p[e] = p[e - 16] + t + p[e - 7] + n >>> 0;
-		}
-		let n = a, r = o, i = s, m = c, h = l, g = u, _ = d, v = f;
-		for (let e = 0; e < 64; e += 1) {
-			let t = (F(h, 6) ^ F(h, 11) ^ F(h, 25)) >>> 0, a = (h & g ^ ~h & _) >>> 0, o = v + t + a + ce[e] + p[e] >>> 0, s = ((F(n, 2) ^ F(n, 13) ^ F(n, 22)) >>> 0) + ((n & r ^ n & i ^ r & i) >>> 0) >>> 0;
-			v = _, _ = g, g = h, h = m + o >>> 0, m = i, i = r, r = n, n = o + s >>> 0;
-		}
-		a = a + n >>> 0, o = o + r >>> 0, s = s + i >>> 0, c = c + m >>> 0, l = l + h >>> 0, u = u + g >>> 0, d = d + _ >>> 0, f = f + v >>> 0;
-	}
-	return [
-		a,
-		o,
-		s,
-		c,
-		l,
-		u,
-		d,
-		f
-	].map((e) => (e >>> 0).toString(16).padStart(8, "0")).join("");
-}
-function de(e) {
-	if (e === "") throw Error("hashGroupPassword: refusing to hash an empty password — omit the password_hash field instead");
-	return ue(e);
-}
 // node_modules/@phlix/syncplay/dist/phlix-syncplay.js
-var I = {
+var _ = {
 	GROUP_CREATE: "syncplay_group_create",
 	GROUP_JOIN: "syncplay_group_join",
 	GROUP_LEAVE: "syncplay_group_leave",
@@ -308,49 +43,49 @@ var I = {
 	TIME_SYNC: "syncplay_time_sync",
 	ERROR: "syncplay_error",
 	INFO: "syncplay_info"
-}, et = Object.freeze([
-	I.GROUP_CREATE,
-	I.GROUP_JOIN,
-	I.GROUP_LEAVE,
-	I.GROUP_STATE,
-	I.GROUP_LIST,
-	I.PLAYBACK_PLAY,
-	I.PLAYBACK_PAUSE,
-	I.PLAYBACK_SEEK,
-	I.PLAYBACK_QUEUE,
-	I.PLAYBACK_SYNC,
-	I.CHAT,
-	I.TYPING,
-	I.HOST_TRANSFER,
-	I.HOST_ELECT,
-	I.TIME_PING,
-	I.TIME_PONG,
-	I.TIME_SYNC,
-	I.ERROR,
-	I.INFO
+}, v = Object.freeze([
+	_.GROUP_CREATE,
+	_.GROUP_JOIN,
+	_.GROUP_LEAVE,
+	_.GROUP_STATE,
+	_.GROUP_LIST,
+	_.PLAYBACK_PLAY,
+	_.PLAYBACK_PAUSE,
+	_.PLAYBACK_SEEK,
+	_.PLAYBACK_QUEUE,
+	_.PLAYBACK_SYNC,
+	_.CHAT,
+	_.TYPING,
+	_.HOST_TRANSFER,
+	_.HOST_ELECT,
+	_.TIME_PING,
+	_.TIME_PONG,
+	_.TIME_SYNC,
+	_.ERROR,
+	_.INFO
 ]);
-function L(e) {
+function y(e) {
 	"@babel/helpers - typeof";
-	return L = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+	return y = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
 		return typeof e;
 	} : function(e) {
 		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
-	}, L(e);
+	}, y(e);
 }
-function tt(e, t) {
-	if (L(e) != "object" || !e) return e;
+function b(e, t) {
+	if (y(e) != "object" || !e) return e;
 	var n;
 	if (typeof Symbol < "u" && (n = e[Symbol.toPrimitive]) !== void 0) {
 		var r = n.call(e, t || "default");
-		if (L(r) != "object") return r;
+		if (y(r) != "object") return r;
 		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
 	return (t === "string" ? String : Number)(e);
 }
-function R(e, t, n) {
+function x(e, t, n) {
 	return (t = function(e) {
-		var t = tt(e, "string");
-		return L(t) == "symbol" ? t : t + "";
+		var t = b(e, "string");
+		return y(t) == "symbol" ? t : t + "";
 	}(t)) in e ? Object.defineProperty(e, t, {
 		value: n,
 		enumerable: !0,
@@ -358,7 +93,7 @@ function R(e, t, n) {
 		writable: !0
 	}) : e[t] = n, e;
 }
-function nt(e, t) {
+function S(e, t) {
 	var n = Object.keys(e);
 	if (Object.getOwnPropertySymbols) {
 		var r = Object.getOwnPropertySymbols(e);
@@ -368,25 +103,25 @@ function nt(e, t) {
 	}
 	return n;
 }
-function z(e) {
+function C(e) {
 	for (var t = 1; t < arguments.length; t++) {
 		var n = arguments[t] == null ? {} : arguments[t];
-		t % 2 ? nt(Object(n), !0).forEach(function(t) {
-			R(e, t, n[t]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : nt(Object(n)).forEach(function(t) {
+		t % 2 ? S(Object(n), !0).forEach(function(t) {
+			x(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : S(Object(n)).forEach(function(t) {
 			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
-function rt(e, t, n) {
-	return z(z({}, t), {}, {
+function w(e, t, n) {
+	return C(C({}, t), {}, {
 		type: e,
 		protocol_version: 1,
 		timestamp: n()
 	});
 }
-function it(e) {
+function T(e) {
 	let t = e;
 	if (typeof e == "string") try {
 		t = JSON.parse(e);
@@ -404,18 +139,18 @@ function it(e) {
 			writable: !0,
 			configurable: !0
 		});
-		return z(z({}, r), e);
+		return C(C({}, r), e);
 	})() : n;
-	return at(i), i;
+	return E(i), i;
 }
-function at(e) {
+function E(e) {
 	return typeof e.type == "string" && function(e) {
-		return et.includes(e);
+		return v.includes(e);
 	}(e.type);
 }
-var ot = .1, st = .99, ct = 1.01, lt = class {
+var ee = .1, te = .99, D = 1.01, ne = class {
 	constructor(e) {
-		R(this, "samples", []), R(this, "driftRate", 1), R(this, "now", void 0), R(this, "samplesVersion", 0), R(this, "cacheVersion", -1), R(this, "cachedOffset", 0), R(this, "cachedLatency", 0), R(this, "cachedIsStable", !1), this.now = e;
+		x(this, "samples", []), x(this, "driftRate", 1), x(this, "now", void 0), x(this, "samplesVersion", 0), x(this, "cacheVersion", -1), x(this, "cachedOffset", 0), x(this, "cachedLatency", 0), x(this, "cachedIsStable", !1), this.now = e;
 	}
 	addSample(e, t, n, r) {
 		let i = r - e - (n - t);
@@ -470,7 +205,7 @@ var ot = .1, st = .99, ct = 1.01, lt = class {
 		let t = e[0], n = e[e.length - 1], r = n.timestamp - t.timestamp;
 		if (r <= 0) return;
 		let i = (n.offset - t.offset) / r;
-		this.driftRate = 1 + ot * i / 1e3, this.driftRate = Math.min(ct, Math.max(st, this.driftRate));
+		this.driftRate = 1 + ee * i / 1e3, this.driftRate = Math.min(D, Math.max(te, this.driftRate));
 	}
 	getDriftRate() {
 		return this.driftRate;
@@ -501,21 +236,21 @@ var ot = .1, st = .99, ct = 1.01, lt = class {
 			sampleCount: this.samples.length
 		};
 	}
-}, ut = 3e4;
-function dt(e, t) {
+}, O = 3e4;
+function k(e, t) {
 	if (e === null) return !0;
 	let n = t - e;
 	return !(n >= 0 && n <= 1e3);
 }
-function en(e) {
+function re(e) {
 	let { schedule: t, cancel: n, ping: r, now: i } = e;
 	if (typeof t != "function" || typeof n != "function" || typeof r != "function" || typeof i != "function") throw TypeError("startPinger requires schedule, cancel, ping and now functions");
-	let a = e.intervalMs ?? ut;
+	let a = e.intervalMs ?? O;
 	if (!Number.isInteger(a) || a < 1) throw RangeError(`startPinger intervalMs must be an integer >= 1, got ${String(a)}`);
 	let o = !1, s = null, c = null, l = () => {
 		if (o) return;
 		let e = Math.trunc(i());
-		dt(c, e) && (c = e, r()), o || (s = t(l, a));
+		k(c, e) && (c = e, r()), o || (s = t(l, a));
 	};
 	return l(), { stop() {
 		if (o) return;
@@ -524,12 +259,12 @@ function en(e) {
 		s = null, e !== null && n(e);
 	} };
 }
-var tn = 250, nn = 2e3, rn = class e {
+var ie = 250, ae = 2e3, oe = class e {
 	constructor(t) {
-		R(this, "send", void 0), R(this, "now", void 0), R(this, "memberId", void 0), R(this, "memberName", void 0), R(this, "options", void 0), R(this, "timeSync", void 0), R(this, "seekThrottleMs", void 0), R(this, "seekWindowOpen", !1), R(this, "pendingSeek", null), R(this, "seekFlushTimer", null), R(this, "group", null), R(this, "stateFoldStamp", null), R(this, "intendsMembership", !0), R(this, "destroyed", !1), R(this, "lastPingSendTime", null), R(this, "connectionEpoch", 0), R(this, "pingEpoch", 0), R(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "Host", this.timeSync = new lt(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
+		x(this, "send", void 0), x(this, "now", void 0), x(this, "memberId", void 0), x(this, "memberName", void 0), x(this, "options", void 0), x(this, "timeSync", void 0), x(this, "seekThrottleMs", void 0), x(this, "seekWindowOpen", !1), x(this, "pendingSeek", null), x(this, "seekFlushTimer", null), x(this, "group", null), x(this, "stateFoldStamp", null), x(this, "intendsMembership", !0), x(this, "destroyed", !1), x(this, "lastPingSendTime", null), x(this, "connectionEpoch", 0), x(this, "pingEpoch", 0), x(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "Host", this.timeSync = new ne(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
 	}
 	static parseSeekThrottleMs(e) {
-		if (e === void 0) return tn;
+		if (e === void 0) return ie;
 		if (typeof e != "number" || !Number.isFinite(e) || e < 0 || e > 0x7fffffff) throw TypeError(`SyncPlayClient: seekThrottleMs must be a finite number in [0, 2147483647] (0 disables the seek coalescing throttle), got ${String(e)}`);
 		return e;
 	}
@@ -572,7 +307,7 @@ var tn = 250, nn = 2e3, rn = class e {
 			member_id: this.memberId,
 			member_name: this.memberName
 		};
-		r !== void 0 && (i.password_hash = r), this.intendsMembership = !0, this.dispatch(I.GROUP_CREATE, i);
+		r !== void 0 && (i.password_hash = r), this.intendsMembership = !0, this.dispatch(_.GROUP_CREATE, i);
 	}
 	joinGroup(t, n) {
 		let r = e.parsePasswordHash(n);
@@ -582,26 +317,26 @@ var tn = 250, nn = 2e3, rn = class e {
 			member_id: this.memberId,
 			member_name: this.memberName
 		};
-		r !== void 0 && (i.password_hash = r), this.intendsMembership = !0, this.dispatch(I.GROUP_JOIN, i);
+		r !== void 0 && (i.password_hash = r), this.intendsMembership = !0, this.dispatch(_.GROUP_JOIN, i);
 	}
 	leaveGroup() {
 		if (this.group === null) return !1;
 		this.cancelSeekCoalescing();
 		let e = this.group.group_id;
-		return this.group = null, this.intendsMembership = !1, this.dispatch(I.GROUP_LEAVE, {
+		return this.group = null, this.intendsMembership = !1, this.dispatch(_.GROUP_LEAVE, {
 			group_id: e,
 			member_id: this.memberId
 		}), !0;
 	}
 	sendPlay(t) {
-		return e.assertPosition("position", t), this.group !== null && (this.dispatch(I.PLAYBACK_PLAY, z({
+		return e.assertPosition("position", t), this.group !== null && (this.dispatch(_.PLAYBACK_PLAY, C({
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			position: t
 		}, this.isSyncReady() ? { server_time: this.getSynchronizedTime() } : {})), !0);
 	}
 	sendPause(t) {
-		return e.assertPosition("position", t), this.group !== null && (this.dispatch(I.PLAYBACK_PAUSE, z({
+		return e.assertPosition("position", t), this.group !== null && (this.dispatch(_.PLAYBACK_PAUSE, C({
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			position: t
@@ -619,7 +354,7 @@ var tn = 250, nn = 2e3, rn = class e {
 		return !Number.isFinite(n) || n < 0 ? !1 : this.sendSeek(n, t);
 	}
 	dispatchSeek(e, t) {
-		this.group !== null && this.dispatch(I.PLAYBACK_SEEK, z({
+		this.group !== null && this.dispatch(_.PLAYBACK_SEEK, C({
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			from_position: e,
@@ -647,7 +382,7 @@ var tn = 250, nn = 2e3, rn = class e {
 		this.pendingSeek = null, this.seekFlushTimer !== null && (clearTimeout(this.seekFlushTimer), this.seekFlushTimer = null), this.seekWindowOpen = !1;
 	}
 	reportPosition(t, n) {
-		return e.assertPosition("position", t), this.group !== null && (this.dispatch(I.PLAYBACK_SYNC, z({
+		return e.assertPosition("position", t), this.group !== null && (this.dispatch(_.PLAYBACK_SYNC, C({
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			position: t,
@@ -655,7 +390,7 @@ var tn = 250, nn = 2e3, rn = class e {
 		}, this.isSyncReady() ? { server_time: this.getSynchronizedTime() } : {})), !0);
 	}
 	listGroups() {
-		return !this.destroyed && (this.dispatch(I.GROUP_LIST, {}), !0);
+		return !this.destroyed && (this.dispatch(_.GROUP_LIST, {}), !0);
 	}
 	sendQueue(e) {
 		if (!Array.isArray(e)) throw TypeError("SyncPlayClient: queue must be an array");
@@ -665,28 +400,28 @@ var tn = 250, nn = 2e3, rn = class e {
 			let e = { media_id: n.media_id };
 			n.media_info !== void 0 && (e.media_info = n.media_info), t.push(e);
 		}
-		return this.group !== null && (this.dispatch(I.PLAYBACK_QUEUE, {
+		return this.group !== null && (this.dispatch(_.PLAYBACK_QUEUE, {
 			group_id: this.group.group_id,
 			queue: t
 		}), !0);
 	}
 	transferHost(e) {
 		if (typeof e != "string" || e === "") throw TypeError("SyncPlayClient: newHostId must be a non-empty string");
-		return this.group !== null && (this.dispatch(I.HOST_TRANSFER, {
+		return this.group !== null && (this.dispatch(_.HOST_TRANSFER, {
 			group_id: this.group.group_id,
 			current_host_id: this.memberId,
 			new_host_id: e
 		}), !0);
 	}
 	sendChat(e) {
-		return this.group !== null && (this.dispatch(I.CHAT, {
+		return this.group !== null && (this.dispatch(_.CHAT, {
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			message: e
 		}), !0);
 	}
 	sendTyping(e) {
-		return this.group !== null && (this.dispatch(I.TYPING, {
+		return this.group !== null && (this.dispatch(_.TYPING, {
 			group_id: this.group.group_id,
 			member_id: this.memberId,
 			is_typing: e
@@ -695,7 +430,7 @@ var tn = 250, nn = 2e3, rn = class e {
 	pingTime() {
 		if (this.destroyed) return;
 		let e = Math.trunc(this.now());
-		dt(this.lastPingSendTime, e) && (this.lastPingSendTime = e, this.pingEpoch = this.connectionEpoch, this.dispatch(I.TIME_PING, { client_time: e }));
+		k(this.lastPingSendTime, e) && (this.lastPingSendTime = e, this.pingEpoch = this.connectionEpoch, this.dispatch(_.TIME_PING, { client_time: e }));
 	}
 	onDisconnect() {
 		var e, t;
@@ -706,13 +441,13 @@ var tn = 250, nn = 2e3, rn = class e {
 	}
 	handleIncoming(e) {
 		if (this.destroyed) return;
-		let t = it(e);
+		let t = T(e);
 		if (t === null) {
 			var n, r;
 			(n = (r = this.options).onFrameDropped) == null || n.call(r, "undecodable", e);
 			return;
 		}
-		if (!at(t)) {
+		if (!E(t)) {
 			var i, a;
 			(i = (a = this.options).onUnknownFrame) == null || i.call(a, t);
 			return;
@@ -727,49 +462,49 @@ var tn = 250, nn = 2e3, rn = class e {
 			}
 		}
 		switch (o.type) {
-			case I.TIME_PONG:
+			case _.TIME_PONG:
 				this.handleTimePong(o);
 				break;
-			case I.GROUP_STATE:
+			case _.GROUP_STATE:
 				this.handleGroupState(o);
 				break;
-			case I.PLAYBACK_PLAY:
+			case _.PLAYBACK_PLAY:
 				this.handlePlayback("play", o);
 				break;
-			case I.PLAYBACK_PAUSE:
+			case _.PLAYBACK_PAUSE:
 				this.handlePlayback("pause", o);
 				break;
-			case I.PLAYBACK_SEEK:
+			case _.PLAYBACK_SEEK:
 				this.handleSeek(o);
 				break;
-			case I.HOST_ELECT:
+			case _.HOST_ELECT:
 				this.handleHostElect(o);
 				break;
-			case I.INFO:
+			case _.INFO:
 				this.handleInfo(o);
 				break;
-			case I.ERROR:
+			case _.ERROR:
 				this.handleError(o);
 				break;
-			case I.TYPING:
+			case _.TYPING:
 				this.handleTyping(o);
 				break;
-			case I.HOST_TRANSFER:
+			case _.HOST_TRANSFER:
 				this.handleHostTransfer(o);
 				break;
-			case I.PLAYBACK_SYNC:
+			case _.PLAYBACK_SYNC:
 				this.handlePlaybackSync(o);
 				break;
-			case I.TIME_SYNC:
+			case _.TIME_SYNC:
 				this.handleTimeSync(o);
 				break;
-			case I.GROUP_LIST:
+			case _.GROUP_LIST:
 				this.handleGroupList(o);
 				break;
-			case I.CHAT:
+			case _.CHAT:
 				this.handleChat(o);
 				break;
-			case I.PLAYBACK_QUEUE:
+			case _.PLAYBACK_QUEUE:
 				this.handlePlaybackQueueBroadcast(o);
 				break;
 			default:
@@ -801,7 +536,7 @@ var tn = 250, nn = 2e3, rn = class e {
 		}
 	}
 	static normalizeMembers(e, t) {
-		return (Array.isArray(e) ? e.filter((e) => typeof e == "object" && !!e) : e && typeof e == "object" ? Object.entries(e).filter(([, e]) => typeof e == "object" && !!e).map(([e, t]) => z(z({}, t), {}, { id: e })) : []).map((e) => ({
+		return (Array.isArray(e) ? e.filter((e) => typeof e == "object" && !!e) : e && typeof e == "object" ? Object.entries(e).filter(([, e]) => typeof e == "object" && !!e).map(([e, t]) => C(C({}, t), {}, { id: e })) : []).map((e) => ({
 			id: typeof e.id == "string" ? e.id : "",
 			name: typeof e.name == "string" ? e.name : "",
 			is_host: e.id === t,
@@ -817,9 +552,9 @@ var tn = 250, nn = 2e3, rn = class e {
 		return Object.freeze(e);
 	}
 	static foldHostId(t, n) {
-		return e.freezeGroup(z(z({}, t), {}, {
+		return e.freezeGroup(C(C({}, t), {}, {
 			host_id: n,
-			members: t.members.map((e) => z(z({}, e), {}, { is_host: e.id === n }))
+			members: t.members.map((e) => C(C({}, e), {}, { is_host: e.id === n }))
 		}));
 	}
 	static serverTimeToMs(e) {
@@ -914,7 +649,7 @@ var tn = 250, nn = 2e3, rn = class e {
 			return;
 		}
 		let m = s.group_id, h = e.strOrNull(s.host_id), g = e.saneServerStamp(t.timestamp);
-		if (g !== void 0 && this.stateFoldStamp !== null && this.stateFoldStamp.groupId === m && this.stateFoldStamp.stampMs - g > nn) {
+		if (g !== void 0 && this.stateFoldStamp !== null && this.stateFoldStamp.groupId === m && this.stateFoldStamp.stampMs - g > ae) {
 			var _, v;
 			(_ = (v = this.options).onFrameDropped) == null || _.call(v, "malformed", t);
 			return;
@@ -1004,7 +739,7 @@ var tn = 250, nn = 2e3, rn = class e {
 			if (r.length !== n.members.length) {
 				var o, s;
 				let i = n.members.find((e) => e.id === t);
-				if (n = z(z({}, n), {}, { members: r }), this.group = e.foldHostId(n, a), i !== void 0) {
+				if (n = C(C({}, n), {}, { members: r }), this.group = e.foldHostId(n, a), i !== void 0) {
 					var c, l;
 					(c = (l = this.options).onMemberLeft) == null || c.call(l, {
 						id: i.id,
@@ -1072,7 +807,7 @@ var tn = 250, nn = 2e3, rn = class e {
 		if (c === void 0) {
 			var l, u;
 			(l = (u = this.options).onFrameDropped) == null || l.call(u, "malformed", t);
-		} else this.group = e.freezeGroup(z(z({}, i), {}, { queue: c })), (n = (r = this.options).onQueueChanged) == null || n.call(r, c);
+		} else this.group = e.freezeGroup(C(C({}, i), {}, { queue: c })), (n = (r = this.options).onQueueChanged) == null || n.call(r, c);
 	}
 	handleHostTransfer(t) {
 		var n, r;
@@ -1141,24 +876,24 @@ var tn = 250, nn = 2e3, rn = class e {
 		(n = (r = this.options).onGroupList) == null || n.call(r, s);
 	}
 	dispatch(e, t) {
-		this.send(rt(e, t, this.now));
+		this.send(w(e, t, this.now));
 	}
 };
 // src/api/syncplay.ts
-function B(e, t = 0) {
+function A(e, t = 0) {
 	return typeof e == "number" && Number.isFinite(e) ? e : typeof e == "string" && e.trim() !== "" && Number.isFinite(Number(e)) ? Number(e) : t;
 }
-function an(e) {
+function se(e) {
 	return e / 1e3;
 }
-function V(e) {
-	let t = B(e, 0);
+function j(e) {
+	let t = A(e, 0);
 	return (/* @__PURE__ */ new Date((t > 0 ? t : Date.now() / 1e3) * 1e3)).toISOString();
 }
-function on(e) {
+function ce(e) {
 	return e.group_id ?? e.id ?? "";
 }
-function H(e) {
+function M(e) {
 	let t = e?.members;
 	return t ? (Array.isArray(t) ? t : Object.entries(t).map(([e, t]) => ({
 		id: e,
@@ -1168,133 +903,140 @@ function H(e) {
 		name: e.name ?? "Unknown",
 		role: e.is_host === !0 ? "owner" : "contributor",
 		isOnline: !0,
-		lastSeen: V(e.joined_at)
+		lastSeen: j(e.joined_at)
 	})) : [];
 }
-function sn(e) {
+function le(e) {
 	switch (e.playback_state) {
 		case "playing": return "playing";
 		case "paused": return "paused";
 		default: return e.is_playing === !0 ? "playing" : "waiting";
 	}
 }
-function cn(e) {
-	let t = e ?? {}, n = on(t);
+function ue(e) {
+	let t = e ?? {}, n = ce(t);
 	return {
 		id: n,
 		name: t.group_name ?? t.name ?? "",
 		isPublic: t.has_password !== !0,
-		memberCount: B(t.member_count, H(t).length),
+		memberCount: A(t.member_count, M(t).length),
 		roomId: n,
 		hostUserId: t.host_id ?? void 0,
-		createdAt: V(t.created_at)
+		createdAt: j(t.created_at)
 	};
 }
-function ln(e) {
-	let t = e ?? {}, n = on(t), r = sn(t);
+function de(e) {
+	let t = e ?? {}, n = ce(t), r = le(t);
 	return {
 		id: n,
 		roomId: n,
 		createdBy: t.host_id ?? "",
-		createdAt: V(t.created_at),
+		createdAt: j(t.created_at),
 		state: r,
 		currentMediaId: t.current_media_id ?? null,
-		playbackPosition: an(B(t.playback_position)),
+		playbackPosition: se(A(t.playback_position)),
 		playbackRate: +(r === "playing"),
-		serverTime: B(t.last_activity_at, Math.floor(Date.now() / 1e3)),
-		lastSync: V(t.last_activity_at),
-		activeUsers: H(t),
-		roles: Object.fromEntries(H(t).map((e) => [e.id, e.role]))
+		serverTime: A(t.last_activity_at, Math.floor(Date.now() / 1e3)),
+		lastSync: j(t.last_activity_at),
+		activeUsers: M(t),
+		roles: Object.fromEntries(M(t).map((e) => [e.id, e.role]))
 	};
 }
-var un = class {
+var et = class {
 	constructor(e) {
 		a(this, "client", void 0), this.client = new c({ baseUrl: e });
 	}
 	async createRoom(e) {
-		return cn((await this.client.post("/api/v1/syncplay/groups", e)).group);
+		return ue((await this.client.post("/api/v1/syncplay/groups", e)).group);
 	}
 	async joinRoom(e, t, n) {
 		let r = {};
 		t !== void 0 && t !== "" && (r.memberName = t), n !== void 0 && n !== "" && (r.password = n);
 		let i = await this.client.post(`/api/v1/syncplay/groups/${encodeURIComponent(e)}/join`, Object.keys(r).length > 0 ? r : void 0);
 		return {
-			room: cn(i.group),
-			session: ln(i.group)
+			room: ue(i.group),
+			session: de(i.group)
 		};
 	}
 	async leaveRoom(e) {
 		await this.client.post(`/api/v1/syncplay/groups/${encodeURIComponent(e)}/leave`);
 	}
 	async getState(e) {
-		return ln((await this.client.get(`/api/v1/syncplay/groups/${encodeURIComponent(e)}`)).group);
+		return de((await this.client.get(`/api/v1/syncplay/groups/${encodeURIComponent(e)}`)).group);
 	}
 	async getMembers(e) {
-		return H((await this.client.get(`/api/v1/syncplay/groups/${encodeURIComponent(e)}`)).group);
+		return M((await this.client.get(`/api/v1/syncplay/groups/${encodeURIComponent(e)}`)).group);
 	}
 	async listGroups() {
 		let e = await this.client.get("/api/v1/syncplay/groups");
-		return Array.isArray(e.groups) ? e.groups.map(cn) : [];
+		return Array.isArray(e.groups) ? e.groups.map(ue) : [];
 	}
 	async listPublicRooms() {
 		return (await this.listGroups()).filter((e) => e.isPublic);
 	}
 };
-function dn(e) {
+function tt(e) {
 	if (!(e instanceof i) || e.status !== 400) return !1;
 	let t = e.body;
 	return typeof t == "object" && !!t && t.error === "Invalid password";
 }
-var er = null, tr = null;
-function U(e) {
-	return er && tr === e || (er = new un(e), tr = e), er;
+var nt = null, rt = null;
+function N(e) {
+	return nt && rt === e || (nt = new et(e), rt = e), nt;
 }
-var W = {
+var P = {
 	log: () => {},
 	warn: () => {},
 	error: () => {}
-}, nr = null;
-function rr(e) {
-	nr = e;
+}, it = null;
+function at(e) {
+	it = e;
 }
-var ir = null;
-function ar(e) {
-	ir = e;
+var ot = null;
+function st(e) {
+	ot = e;
 }
-var G = null, K = null, q = 0, or = 5, sr = 1e3, J = null;
-function cr() {
-	J !== null && (clearTimeout(J), J = null);
+var F = null, I = null, L = 0, ct = 5, lt = 1e3, R = null;
+function ut() {
+	R !== null && (clearTimeout(R), R = null);
 }
-var lr = 0, ur = !1, Y = !1, dr = null, ei = null, X = !1;
-function ti(e) {
-	e !== X && (X = e, e && console.error("[phlix-ui] SyncPlay: watch group unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the :8097 dial goes out credential-free and a secret-configured server refuses it pre-101. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), ei?.(e));
+var dt = 0, en = !1, z = !1, tn = null, nn = null, B = !1;
+function rn(e) {
+	e !== B && (B = e, e && console.error("[phlix-ui] SyncPlay: watch group unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the :8097 dial goes out credential-free and a secret-configured server refuses it pre-101. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), nn?.(e));
 }
-var ni = () => {
-	Y && (W.log("[SyncPlay] online wake — retrying the remembered room with a fresh budget"), oi());
-}, ri = () => {
-	typeof document < "u" && document.visibilityState === "visible" && ni();
-}, ii = !1;
-function ai(e) {
-	ii !== e && (typeof window < "u" && (e ? (window.addEventListener("online", ni), document.addEventListener("visibilitychange", ri)) : (window.removeEventListener("online", ni), document.removeEventListener("visibilitychange", ri))), ii = e);
+var an = () => {
+	z && (P.log("[SyncPlay] online wake — retrying the remembered room with a fresh budget"), ln());
+}, on = () => {
+	typeof document < "u" && document.visibilityState === "visible" && an();
+}, sn = !1;
+function cn(e) {
+	sn !== e && (typeof window < "u" && (e ? (window.addEventListener("online", an), document.addEventListener("visibilitychange", on)) : (window.removeEventListener("online", an), document.removeEventListener("visibilitychange", on))), sn = e);
 }
-function Z(e) {
-	Y !== e && (Y = e, ai(e), dr?.(e));
+function V(e) {
+	z !== e && (z = e, cn(e), tn?.(e));
 }
-function oi() {
-	return !Y || !K ? !1 : (Z(!1), q = 0, ia(K), !0);
+function ln() {
+	if (!z || !I) return !1;
+	V(!1), L = 0;
+	try {
+		sr(I);
+	} catch (e) {
+		return P.error("[SyncPlay] Wake retry refused by enforceSecureSockets — staying parked", e), V(!0), !1;
+	}
+	return !0;
 }
-var Q = null, si = null, ci = null, li = null, ui = null;
-function di() {
-	ui?.stop(), ui = null;
+var H = null, un = null, dn = null, U = null, er = null;
+function W() {
+	er?.stop(), er = null;
 }
-var $ = null;
-function ea(e) {
+var G = null;
+function tr(e) {
 	let t = g();
 	if (t.wsUrl !== null) return `${t.wsUrl}${t.wsPath ?? ""}?room=${encodeURIComponent(e)}`;
 	let n = typeof window < "u" ? window.location : null, r = n?.hostname ?? "localhost";
 	return `${n?.protocol === "https:" ? "wss:" : "ws:"}//${r}:8097?room=${encodeURIComponent(e)}`;
 }
-function ta() {
+function nr() {
 	let e = function() {
 		try {
 			return s().getAccessToken();
@@ -1304,128 +1046,404 @@ function ta() {
 	}();
 	return e ? ["bearer", e] : void 0;
 }
-function na(e) {
-	if (Q) try {
+var rr = class extends Error {
+	constructor(e, t) {
+		super(e, t), this.name = "InsecureSocketError";
+	}
+};
+function ir(e, t) {
+	if (/^ws:/i.test(e) && typeof window < "u" && window.__PHLIX__?.enforceSecureSockets === !0) throw new rr(`[phlix-ui] ${t}: refusing the plaintext ws:// dial to ${e} — enforceSecureSockets is ON. To keep the guard AND the socket: serve the page over https: (the same-origin derivation then dials wss://), or pin a TLS endpoint with __PHLIX__.wsUrl='wss://host[:port]' (the R12-02 operator seam). To allow plaintext LAN dials again, set enforceSecureSockets: false (the default).`);
+}
+function ar(e) {
+	if (H) try {
 		let t = JSON.parse(e.data);
-		Q.handleIncoming(t);
+		H.handleIncoming(t);
 	} catch {
-		lr++, ur || (ur = !0, W.warn("[SyncPlay] Dropping malformed WebSocket frame (JSON parse failed); further parse failures this session are counted silently"));
+		dt++, en || (en = !0, P.warn("[SyncPlay] Dropping malformed WebSocket frame (JSON parse failed); further parse failures this session are counted silently"));
 	}
 }
-function ra(e) {
-	if (!(e && e.target !== G) && !Y) {
-		if (G = null, di(), Q && Q.onDisconnect(), K && J === null && q < or) {
-			let e = sr * 2 ** q;
-			q++;
-			let t = K;
-			W.log(`[SyncPlay] WebSocket closed, reconnecting in ${e}ms (attempt ${q})`), J = setTimeout(() => {
-				J = null, Y || K === t && ia(t);
+function or(e) {
+	if (!(e && e.target !== F) && !z) {
+		if (F = null, W(), H && H.onDisconnect(), I && R === null && L < ct) {
+			let e = lt * 2 ** L;
+			L++;
+			let t = I;
+			P.log(`[SyncPlay] WebSocket closed, reconnecting in ${e}ms (attempt ${L})`), R = setTimeout(() => {
+				if (R = null, !z && I === t) try {
+					sr(t);
+				} catch (e) {
+					P.error("[SyncPlay] Reconnect dial refused by enforceSecureSockets — parking the ladder", e), L = 0, H = null, V(!0);
+				}
 			}, e);
-		} else q >= or && (W.warn("[SyncPlay] Max reconnect attempts reached, giving up"), q = 0, Q = null, cr(), Z(!0));
+		} else L >= ct && (P.warn("[SyncPlay] Max reconnect attempts reached, giving up"), L = 0, H = null, ut(), V(!0));
 	}
 }
-function ia(e, t, n, r) {
-	if (t && ($ = t), G && K !== e) {
-		let e = G;
-		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), Q = K = G = null, di();
+function sr(e, t, n, r) {
+	let i = tr(e);
+	if (ir(i, "SyncPlay :8097 dial"), t && (G = t), F && I !== e) {
+		let e = F;
+		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), H = I = F = null, W();
 	}
-	if (G && K === e) return;
-	K = e;
-	let i = n ?? si ?? `member_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`, a = r ?? ci ?? "Anonymous";
-	si = i, ci = a, Q = new rn({
+	if (F && I === e) return;
+	I = e;
+	let a = n ?? un ?? `member_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`, c = r ?? dn ?? "Anonymous";
+	un = a, dn = c, H = new oe({
 		send: (e) => {
-			G && G.readyState === WebSocket.OPEN && G.send(function(e) {
+			F && F.readyState === WebSocket.OPEN && F.send(function(e) {
 				return JSON.stringify(e);
 			}(e));
 		},
 		now: () => Date.now(),
-		memberId: i,
-		memberName: a,
+		memberId: a,
+		memberName: c,
 		onPlaybackCommand: (e) => {
-			$ && $({
+			G && G({
 				type: e.type,
-				position: an(e.position),
-				roomId: K ?? void 0
+				position: se(e.position),
+				roomId: I ?? void 0
 			});
 		},
 		onPlaybackSync: (e, t, n, r, i) => {
-			$ && $({
+			G && G({
 				type: n ? "play" : "pause",
-				position: an(t),
-				roomId: K ?? void 0,
+				position: se(t),
+				roomId: I ?? void 0,
 				serverTimeMs: r,
 				...i?.suggested_rate === void 0 ? {} : { rate: i.suggested_rate }
 			});
 		},
 		onNudge: (e, t) => {
-			W.log(`[SyncPlay] Server nudge for ${e}: rate=${t.suggested_rate ?? "n/a"} drift=${t.drift_ms ?? "n/a"}ms direction=${t.direction ?? "n/a"}`);
+			P.log(`[SyncPlay] Server nudge for ${e}: rate=${t.suggested_rate ?? "n/a"} drift=${t.drift_ms ?? "n/a"}ms direction=${t.direction ?? "n/a"}`);
 		},
 		onDisconnect: () => {},
 		onError: (e, t) => {
-			W.error(`[SyncPlay] Error: ${e} - ${t}`), nr?.(e, t), ir?.(e, t);
+			P.error(`[SyncPlay] Error: ${e} - ${t}`), it?.(e, t), ot?.(e, t);
 		},
 		onInfo: (e) => {
-			W.log(`[SyncPlay] Info: ${e}`);
+			P.log(`[SyncPlay] Info: ${e}`);
 		}
-	});
-	let c = ea(e);
-	W.log(`[SyncPlay] Opening WebSocket to ${c}`);
-	let l = ta(), u;
-	!l && o(s()) === "cookie" ? ti(!0) : X && ti(!1);
+	}), P.log(`[SyncPlay] Opening WebSocket to ${i}`);
+	let l = nr(), u;
+	!l && o(s()) === "cookie" ? rn(!0) : B && rn(!1);
 	try {
-		u = new WebSocket(c, l);
+		u = new WebSocket(i, l);
 	} catch (e) {
-		W.error("[SyncPlay] WebSocket constructor refused the handshake", e), ra();
+		P.error("[SyncPlay] WebSocket constructor refused the handshake", e), or();
 		return;
 	}
-	G = u, u.onopen = () => {
-		W.log("[SyncPlay] WebSocket connected"), q = 0, Q && K && (Q.joinGroup(K, li ?? void 0), function(e) {
-			di(), ui = en({
+	F = u, u.onopen = () => {
+		P.log("[SyncPlay] WebSocket connected"), L = 0, H && I && (H.joinGroup(I, U ?? void 0), function(e) {
+			W(), er = re({
 				ping: () => e.pingTime(),
 				now: () => Date.now(),
 				schedule: (e, t) => setTimeout(e, t),
 				cancel: (e) => clearTimeout(e),
-				intervalMs: ut
+				intervalMs: O
 			});
-		}(Q));
-	}, u.onmessage = na, u.onclose = ra, u.onerror = (e) => {
-		W.error("[SyncPlay] WebSocket error", e);
+		}(H));
+	}, u.onmessage = ar, u.onclose = or, u.onerror = (e) => {
+		P.error("[SyncPlay] WebSocket error", e);
 	};
 }
-function aa() {
-	if (Q) {
+function cr() {
+	if (H) {
 		try {
-			Q.leaveGroup();
+			H.leaveGroup();
 		} catch {}
-		Q.onDisconnect(), Q = null;
+		H.onDisconnect(), H = null;
 	}
-	if (di(), G) {
-		let e = G;
-		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), G = null;
+	if (W(), F) {
+		let e = F;
+		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), F = null;
 	}
-	K = null, q = 0, cr(), Z(!1), ti(!1), li = null;
+	I = null, L = 0, ut(), V(!1), rn(!1), U = null;
 }
-function oa(e) {
-	if (!Q || !G || G.readyState !== WebSocket.OPEN) return !1;
+function lr(e) {
+	if (!H || !F || F.readyState !== WebSocket.OPEN) return !1;
 	switch (e.type) {
-		case "play": return Q.sendPlay(e.position ?? 0), !0;
-		case "pause": return Q.sendPause(e.position ?? 0), !0;
+		case "play": return H.sendPlay(e.position ?? 0), !0;
+		case "pause": return H.sendPause(e.position ?? 0), !0;
 		case "seek":
 			if (e.position !== void 0) {
-				let t = Q.getGroup()?.playback_position;
-				return typeof t != "number" || !Number.isFinite(t) || t < 0 ? !1 : Q.sendSeek(t, e.position);
+				let t = H.getGroup()?.playback_position;
+				return typeof t != "number" || !Number.isFinite(t) || t < 0 ? !1 : H.sendSeek(t, e.position);
 			}
 			return !1;
 		case "sync":
 			if (e.position !== void 0) {
-				let t = e.rate === void 0 ? Q.getGroup()?.playback_state === "playing" : e.rate > 0;
-				return Q.reportPosition(e.position, t);
+				let t = e.rate === void 0 ? H.getGroup()?.playback_state === "playing" : e.rate > 0;
+				return H.reportPosition(e.position, t);
 			}
 			return !1;
 	}
 }
-var sa = .25;
-function ca(e, t) {
+// src/api/hubRelay.ts
+var ur = 8804, dr = class extends Error {
+	constructor(e, t) {
+		super(e, t), this.name = "HubRelayConfigError";
+	}
+};
+function ei(e) {
+	try {
+		return new URL(e);
+	} catch (t) {
+		throw new dr(`buildHubRelayUrl: hubBaseUrl ${JSON.stringify(e)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com')`, { cause: t });
+	}
+}
+var ti = 5, ni = 1e3;
+function ri(e) {
+	if (typeof e != "object" || !e) return null;
+	let t = e;
+	if (t.type !== "pending_command" || t.command !== "play_media" || typeof t.server_id != "string" || t.server_id === "" || typeof t.media_id != "string" || t.media_id === "" || typeof t.title != "string" || t.title === "") return null;
+	let n = typeof t.issued_at == "number" && Number.isFinite(t.issued_at) ? t.issued_at : Math.floor(Date.now() / 1e3);
+	return {
+		type: "pending_command",
+		command: "play_media",
+		serverId: t.server_id,
+		mediaId: t.media_id,
+		title: t.title,
+		issuedAt: n,
+		source: typeof t.source == "string" ? t.source : "unknown"
+	};
+}
+function ii(e, t) {
+	let n = g();
+	if (n.wsUrl !== null) {
+		let e = n.wsPath ?? "/syncplay";
+		return `${n.wsUrl}${e}/${encodeURIComponent(t)}`;
+	}
+	let r = e ? ei(e) : null, i = r ? r.hostname : typeof window < "u" && typeof window.location?.hostname == "string" ? window.location.hostname : "localhost", a = typeof window < "u" ? window.location : null;
+	return `${r?.protocol === "https:" || a?.protocol === "https:" ? "wss:" : "ws:"}//${i}:${ur}/syncplay/${encodeURIComponent(t)}`;
+}
+var K = null, q = null, J = 0, Y = null;
+function X(e) {
+	q?.onStatusChange?.(e);
+}
+var ai = 5e3, oi = {
+	malformedFrame: 0,
+	consumerThrow: 0
+};
+function si(e, t, n) {
+	let r = Date.now();
+	r - oi[e] < ai || (oi[e] = r, console.warn(`[phlix-ui] hubRelay: ${t} (this class warns at most once per ${ai}ms).`, n));
+}
+function ci(e) {
+	return typeof e == "string" ? {
+		typeof: "string",
+		length: e.length
+	} : e === null ? { typeof: "null" } : typeof e == "object" ? {
+		typeof: "object",
+		keys: Object.keys(e).length
+	} : { typeof: typeof e };
+}
+var li = null, Z = !1;
+function ui(e) {
+	li = e;
+}
+function di() {
+	return Z;
+}
+function Q(e) {
+	e !== Z && (Z = e, e && console.error("[phlix-ui] hubRelay: the hub relay is unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the token seam supplies nothing permanently and the :8804 socket stays closed. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), li?.(e));
+}
+function ea(e) {
+	if (e.hubBaseUrl !== void 0) try {
+		ei(e.hubBaseUrl);
+	} catch (t) {
+		console.warn(`[phlix-ui] hubRelay: hubBaseUrl ${JSON.stringify(e.hubBaseUrl)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com') — relay disabled, app boot continues.`, t);
+		return;
+	}
+	if (K && q?.serverId === e.serverId && q?.hubBaseUrl === e.hubBaseUrl) q = e;
+	else {
+		if (K) {
+			let e = K;
+			e.onclose = null, e.onmessage = null, e.onerror = null, e.close(), K = null;
+		}
+		q = e, Y !== null && (clearTimeout(Y), Y = null), J = 0, ta();
+	}
+}
+function ta() {
+	if (!q) return;
+	let e = q.tokenProvider();
+	if (!e) {
+		o(s()) === "cookie" ? Q(!0) : Q(!1), X("closed");
+		return;
+	}
+	Q(!1);
+	let t = ii(q.hubBaseUrl, q.serverId);
+	ir(t, "hub relay :8804 dial"), X(J > 0 ? "reconnecting" : "connecting");
+	let n;
+	try {
+		n = new WebSocket(t, ["bearer", e]);
+	} catch {
+		na();
+		return;
+	}
+	K = n, n.onopen = () => {
+		J = 0, X("open");
+	}, n.onmessage = (e) => {
+		if (!q) return;
+		let t;
+		try {
+			t = JSON.parse(e.data);
+		} catch {
+			si("malformedFrame", "dropped a relay frame that failed JSON.parse", { data: ci(e.data) });
+			return;
+		}
+		let n = ri(t);
+		if (n) try {
+			q.onPendingCommand(n);
+		} catch (e) {
+			si("consumerThrow", "onPendingCommand consumer threw on a delivered command", {
+				error: e instanceof Error ? { name: e.name } : { typeof: typeof e },
+				command: ci(n)
+			});
+		}
+	}, n.onclose = () => {
+		K === n && (K = null, na());
+	}, n.onerror = () => {};
+}
+function na() {
+	if (!q || K !== null) return;
+	if (J >= ti) {
+		X("closed"), J = 0;
+		return;
+	}
+	let e = ni * 2 ** J;
+	J++, X("reconnecting"), Y = setTimeout(() => {
+		Y = null;
+		try {
+			ta();
+		} catch (e) {
+			console.warn("[phlix-ui] hub relay reconnect attempt threw — status demoted to closed.", e), J = 0, X("closed");
+		}
+	}, e);
+}
+function ra() {
+	Y !== null && (clearTimeout(Y), Y = null), K &&= (K.onclose = null, K.close(), null), J = 0, Q(!1);
+	let e = q;
+	q = null, e?.onStatusChange?.("closed");
+}
+function ia() {
+	return K;
+}
+// src/utils/syncplaySha256.ts
+var aa = [
+	0x428a2f98,
+	0x71374491,
+	0xb5c0fbcf,
+	0xe9b5dba5,
+	961987163,
+	0x59f111f1,
+	0x923f82a4,
+	0xab1c5ed5,
+	0xd807aa98,
+	310598401,
+	607225278,
+	0x550c7dc3,
+	0x72be5d74,
+	0x80deb1fe,
+	0x9bdc06a7,
+	0xc19bf174,
+	0xe49b69c1,
+	0xefbe4786,
+	0xfc19dc6,
+	604807628,
+	770255983,
+	0x4a7484aa,
+	0x5cb0a9dc,
+	0x76f988da,
+	0x983e5152,
+	0xa831c66d,
+	0xb00327c8,
+	0xbf597fc7,
+	0xc6e00bf3,
+	0xd5a79147,
+	0x6ca6351,
+	338241895,
+	666307205,
+	773529912,
+	0x4d2c6dfc,
+	0x53380d13,
+	0x650a7354,
+	0x766a0abb,
+	0x81c2c92e,
+	0x92722c85,
+	0xa2bfe8a1,
+	0xa81a664b,
+	0xc24b8b70,
+	0xc76c51a3,
+	0xd192e819,
+	0xd6990624,
+	0xf40e3585,
+	275423344,
+	430227734,
+	506948616,
+	659060556,
+	883997877,
+	958139571,
+	0x4ed8aa4a,
+	0x5b9cca4f,
+	0x682e6ff3,
+	0x748f82ee,
+	0x78a5636f,
+	0x84c87814,
+	0x8cc70208,
+	0x90befffa,
+	0xa4506ceb,
+	0xbef9a3f7,
+	0xc67178f2
+];
+function $(e, t) {
+	return (e >>> t | e << 32 - t) >>> 0;
+}
+function oa(e) {
+	let t = [];
+	for (let n = 0; n < e.length; n += 1) {
+		let r = e.codePointAt(n);
+		r > 65535 && (n += 1), r < 128 ? t.push(r) : r < 2048 ? t.push(192 | r >>> 6, 128 | r & 63) : r < 65536 ? t.push(224 | r >>> 12, 128 | r >>> 6 & 63, 128 | r & 63) : t.push(240 | r >>> 18, 128 | r >>> 12 & 63, 128 | r >>> 6 & 63, 128 | r & 63);
+	}
+	return t;
+}
+function sa(e) {
+	let t = oa(e), n = t.length * 8;
+	for (t.push(128); t.length % 64 != 56;) t.push(0);
+	let r = Math.floor(n / 4294967296), i = n % 4294967296;
+	t.push(r >>> 24 & 255, r >>> 16 & 255, r >>> 8 & 255, r & 255, i >>> 24 & 255, i >>> 16 & 255, i >>> 8 & 255, i & 255);
+	let a = 0x6a09e667, o = 0xbb67ae85, s = 0x3c6ef372, c = 0xa54ff53a, l = 0x510e527f, u = 0x9b05688c, d = 528734635, f = 0x5be0cd19, p = /* @__PURE__ */ new Int32Array(64);
+	for (let e = 0; e < t.length; e += 64) {
+		for (let n = 0; n < 16; n += 1) {
+			let r = e + n * 4;
+			p[n] = (t[r] << 24 | t[r + 1] << 16 | t[r + 2] << 8 | t[r + 3]) >>> 0;
+		}
+		for (let e = 16; e < 64; e += 1) {
+			let t = ($(p[e - 15], 7) ^ $(p[e - 15], 18) ^ p[e - 15] >>> 3) >>> 0, n = ($(p[e - 2], 17) ^ $(p[e - 2], 19) ^ p[e - 2] >>> 10) >>> 0;
+			p[e] = p[e - 16] + t + p[e - 7] + n >>> 0;
+		}
+		let n = a, r = o, i = s, m = c, h = l, g = u, _ = d, v = f;
+		for (let e = 0; e < 64; e += 1) {
+			let t = ($(h, 6) ^ $(h, 11) ^ $(h, 25)) >>> 0, a = (h & g ^ ~h & _) >>> 0, o = v + t + a + aa[e] + p[e] >>> 0, s = (($(n, 2) ^ $(n, 13) ^ $(n, 22)) >>> 0) + ((n & r ^ n & i ^ r & i) >>> 0) >>> 0;
+			v = _, _ = g, g = h, h = m + o >>> 0, m = i, i = r, r = n, n = o + s >>> 0;
+		}
+		a = a + n >>> 0, o = o + r >>> 0, s = s + i >>> 0, c = c + m >>> 0, l = l + h >>> 0, u = u + g >>> 0, d = d + _ >>> 0, f = f + v >>> 0;
+	}
+	return [
+		a,
+		o,
+		s,
+		c,
+		l,
+		u,
+		d,
+		f
+	].map((e) => (e >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function ca(e) {
+	if (e === "") throw Error("hashGroupPassword: refusing to hash an empty password — omit the password_hash field instead");
+	return sa(e);
+}
+var la = .25;
+function ua(e, t) {
 	let n = t.position === void 0 ? {} : { playbackPosition: t.position };
 	switch (t.type) {
 		case "play": return {
@@ -1466,18 +1484,18 @@ function ca(e, t) {
 		};
 	}
 }
-var la = .5;
-function ua(e, t, n) {
+var da = .5;
+function eo(e, t, n) {
 	if (!e) return !0;
 	switch (t) {
 		case "play": return e.state !== "playing";
 		case "pause": return e.state !== "paused";
-		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > la;
+		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > da;
 		default: return !1;
 	}
 }
-var da = 5e3;
-function eo() {
+var to = 5e3;
+function no() {
 	let e = d().user;
 	if (e) {
 		for (let t of [
@@ -1487,25 +1505,25 @@ function eo() {
 		]) if (typeof t == "string" && t.trim() !== "") return t.trim();
 	}
 }
-var to = class extends Error {
+var ro = class extends Error {
 	constructor(e) {
 		super(`SyncPlay '${e}' command was not delivered to the group`), a(this, "commandType", void 0), this.commandType = e, this.name = "SyncPlayCommandNotDeliveredError";
 	}
-}, no = e("phlix-syncplay", () => {
+}, io = e("phlix-syncplay", () => {
 	let { t: e } = l(), i = n("phlixConfig", null), a = r(null), o = r(null), s = r(null), c = r([]), d = r(null), f = r(!1), p = r(!1);
 	(function(e) {
-		dr = e;
+		tn = e;
 	})((e) => {
 		p.value = e;
 	});
-	let m = r(X);
+	let m = r(B);
 	(function(e) {
-		ei = e;
+		nn = e;
 	})((e) => {
 		m.value = e;
 	});
-	let h = r(ne());
-	te((e) => {
+	let h = r(di());
+	ui((e) => {
 		h.value = e;
 	});
 	let g = r(0), _ = 0, v = r(null), y = null, b = null;
@@ -1523,61 +1541,61 @@ var to = class extends Error {
 			return;
 		}
 		let r = t - n;
-		Math.abs(r) <= 500 ? v.value = n + r * sa : v.value = t;
+		Math.abs(r) <= 500 ? v.value = n + r * la : v.value = t;
 	}
-	let w = t(() => o.value !== null), T = t(() => o.value ? o.value.state === "playing" || o.value.state === "paused" : !1), E = t(() => c.value.filter((e) => e.isOnline)), D = t(() => {
+	let w = t(() => o.value !== null), T = t(() => o.value ? o.value.state === "playing" || o.value.state === "paused" : !1), E = t(() => c.value.filter((e) => e.isOnline)), ee = t(() => {
 		let e = o.value;
 		if (!e || e.state === "paused" || e.state === "waiting") return 0;
 		let t = (x() - _) / 1e3, n = e.playbackPosition + t * e.playbackRate;
 		return g.value - n;
 	});
-	function O() {
+	function te() {
 		let e = o.value;
 		e ? e.state === "playing" && function(e) {
-			Q && G && G.readyState === WebSocket.OPEN && Q.reportPosition(e.playbackPosition, e.playbackRate > 0);
+			H && F && F.readyState === WebSocket.OPEN && H.reportPosition(e.playbackPosition, e.playbackRate > 0);
 		}({
 			sessionId: e.id,
 			playbackPosition: g.value * 1e3,
 			playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
 			serverTime: e.serverTime,
 			timestamp: (/* @__PURE__ */ new Date()).toISOString()
-		}) : k();
+		}) : D();
 	}
-	function k() {
+	function D() {
 		y !== null && (clearInterval(y), y = null);
 	}
-	function A(e, t, n, r, i) {
+	function ne(e, t, n, r, i) {
 		let { room: s, session: l } = n;
 		o.value = l, v.value = null, S(), a.value = {
 			...a.value ?? {},
 			...s,
 			currentSession: l
 		}, c.value = l.activeUsers, function(e, t, n, r, i) {
-			q = 0, Z(!1), li = i ?? null, cr(), lr = 0, ur = !1, ia(e, t, n, r);
+			L = 0, V(!1), U = i ?? null, ut(), dt = 0, en = !1, sr(e, t, n, r);
 		}(t, (e) => {
-			j(e);
-		}, void 0, r, i), b = e, ar(() => function() {
+			O(e);
+		}, void 0, r, i), b = e, st(() => function() {
 			let e = b;
-			o.value && e && N(e).catch(() => {});
-		}()), k(), y = setInterval(O, da);
+			o.value && e && re(e).catch(() => {});
+		}()), D(), y = setInterval(te, to);
 	}
-	function j(e) {
+	function O(e) {
 		if (!o.value) return;
 		C("serverTimeMs" in e ? e.serverTimeMs : void 0);
-		let t = ca(o.value, e);
+		let t = ua(o.value, e);
 		t.reanchor && S(), o.value = t.session;
 	}
-	function M(t, n, r) {
+	function k(t, n, r) {
 		if (o.value) {
-			if (!oa({
+			if (!lr({
 				type: n,
 				position: r?.position === void 0 ? void 0 : r.position * 1e3,
 				rate: r?.rate,
 				issuedBy: o.value.createdBy,
 				issuedAt: (/* @__PURE__ */ new Date()).toISOString()
-			})) throw d.value = e("syncplay.commandNotDelivered"), new to(n);
+			})) throw d.value = e("syncplay.commandNotDelivered"), new ro(n);
 			if (o.value) {
-				let e = ca(o.value, {
+				let e = ua(o.value, {
 					type: n,
 					position: r?.position,
 					rate: r?.rate
@@ -1586,9 +1604,9 @@ var to = class extends Error {
 			}
 		}
 	}
-	async function N(t) {
+	async function re(t) {
 		if (o.value) try {
-			let e = await U(t).getState(o.value.id);
+			let e = await N(t).getState(o.value.id);
 			o.value = e, S();
 		} catch (t) {
 			throw d.value = u(t, i?.locale, e("syncplay.errorRefreshState")), t;
@@ -1608,24 +1626,24 @@ var to = class extends Error {
 		isInRoom: w,
 		isSynced: T,
 		onlineMembers: E,
-		syncStatus: t(() => o.value ? o.value.state === "waiting" ? "re-syncing" : Math.abs(D.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
-		driftAmount: D,
+		syncStatus: t(() => o.value ? o.value.state === "waiting" ? "re-syncing" : Math.abs(ee.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
+		driftAmount: ee,
 		serverClockOffsetMs: v,
 		createAndJoinRoom: async function(t, n) {
 			f.value = !0, d.value = null;
 			let r = null;
 			try {
-				let e = U(t), i = eo(), o = n.password !== void 0 && n.password.trim() !== "" ? n.password : void 0, s = o === void 0 ? void 0 : de(o), c = await e.createRoom({
+				let e = N(t), i = no(), o = n.password !== void 0 && n.password.trim() !== "" ? n.password : void 0, s = o === void 0 ? void 0 : ca(o), c = await e.createRoom({
 					name: n.name,
 					...o === void 0 ? {} : { password: o },
 					memberName: i
 				});
 				r = c.id;
 				let l = await e.joinRoom(c.id, i, o);
-				a.value = c, A(t, c.id, l, i, s);
+				a.value = c, ne(t, c.id, l, i, s);
 			} catch (n) {
 				if (d.value = u(n, i?.locale, e("syncplay.errorCreate")), r !== null) try {
-					await U(t).leaveRoom(r);
+					await N(t).leaveRoom(r);
 				} catch {}
 				throw n;
 			} finally {
@@ -1635,8 +1653,8 @@ var to = class extends Error {
 		joinRoom: async function(t, n, r) {
 			f.value = !0, d.value = null;
 			try {
-				let e = U(t), i = eo(), a = r !== void 0 && r !== "" ? r : void 0, o = a === void 0 ? void 0 : de(a);
-				A(t, n, await e.joinRoom(n, i, a), i, o);
+				let e = N(t), i = no(), a = r !== void 0 && r !== "" ? r : void 0, o = a === void 0 ? void 0 : ca(a);
+				ne(t, n, await e.joinRoom(n, i, a), i, o);
 			} catch (t) {
 				throw d.value = u(t, i?.locale, e("syncplay.errorJoin")), t;
 			} finally {
@@ -1647,29 +1665,29 @@ var to = class extends Error {
 			if (a.value) {
 				f.value = !0, d.value = null;
 				try {
-					let n = U(t);
+					let n = N(t);
 					try {
 						await n.leaveRoom(a.value.id);
 					} catch (t) {
 						d.value = u(t, i?.locale, e("syncplay.errorLeave"));
 					}
 				} finally {
-					k(), aa(), a.value = null, o.value = null, c.value = [], g.value = 0, v.value = null, ar(null), b = null, s.value = null, f.value = !1;
+					D(), cr(), a.value = null, o.value = null, c.value = [], g.value = 0, v.value = null, st(null), b = null, s.value = null, f.value = !1;
 				}
 			}
 		},
-		onRemoteStateUpdate: j,
-		sendCommand: M,
+		onRemoteStateUpdate: O,
+		sendCommand: k,
 		notifyTransportCommand: function(e, t, n) {
 			let r = o.value;
-			if (r && ua(r, t, n?.position)) try {
-				M(e, t, n);
+			if (r && eo(r, t, n?.position)) try {
+				k(e, t, n);
 			} catch {}
 		},
-		refreshState: N,
+		refreshState: re,
 		refreshMembers: async function(t) {
 			if (a.value) try {
-				let e = await U(t).getMembers(a.value.id);
+				let e = await N(t).getMembers(a.value.id);
 				c.value = e;
 			} catch (t) {
 				throw d.value = u(t, i?.locale, e("syncplay.errorRefreshMembers")), t;
@@ -1679,7 +1697,7 @@ var to = class extends Error {
 			d.value = null;
 		},
 		retryRealtimeConnection: function() {
-			return oi();
+			return ln();
 		},
 		updateLocalPosition: function(e) {
 			Object.is(g.value, e) || (g.value = e);
@@ -1695,6 +1713,6 @@ var to = class extends Error {
 		}
 	};
 });
-export { _ as a, se as c, S as d, te as f, rr as i, ne as l, un as n, C as o, dn as r, oe as s, no as t, re as u };
+export { ia as a, ri as c, tt as d, at as f, ra as i, ui as l, ur as n, di as o, ii as r, ea as s, io as t, et as u };
 
-//# sourceMappingURL=useSyncPlayStore-XOKNOukI.js.map
+//# sourceMappingURL=useSyncPlayStore-BAmVsN79.js.map

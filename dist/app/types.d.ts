@@ -162,6 +162,21 @@ export interface PhlixAppConfig {
      *  Binds through the same boot seed + host-wins precedence law as
      *  {@link wsUrl} (S-ui-shell-15). */
     wsPath?: string | null;
+    /** S-once-043 (finding ui-once-068) — config-time guard against PLAINTEXT
+     *  sockets. When TRUE, every WebSocket dial whose final URL is `ws://`
+     *  throws a typed, actionable `InsecureSocketError` (src/api/syncplay.ts)
+     *  naming the TLS path instead of constructing the socket: an `http://`
+     *  page derives `ws://` at BOTH dial sites (the `:8097` SyncPlay direct
+     *  socket and the `:8804` hub relay), and today an operator who must never
+     *  let a plaintext socket leave the device has no lever short of HTTPS
+     *  discipline. Omitted or FALSE ⇒ byte-identical legacy behavior — LAN
+     *  deployments keep dialing `ws://`. Config-time like {@link wsUrl}: read
+     *  off the live `window.__PHLIX__` mirror at dial time and bound with the
+     *  same host-seed-wins precedence (S-ui-shell-15 law); a non-`true` seed
+     *  degrades to OFF (fail-soft grammar law, socketHint.ts). The guard
+     *  refuses DIALS, never kills a live connection — a mid-session flip takes
+     *  effect on the next dial. */
+    enforceSecureSockets?: boolean;
     /** Extra headers sent on every API request — e.g. native-device identity
      *  (`X-Phlix-Device-ID` / `X-Phlix-Device-Name` / `X-Phlix-Device-Type` /
      *  `X-Phlix-Session-ID`). Registered once at boot via `setDefaultApiHeaders`,

@@ -710,7 +710,20 @@ export function retrySyncPlayConnection(): boolean {
   if (!syncPlayReconnectExhausted || !syncPlayRoomId) return false;
   setReconnectExhausted(false);
   syncPlayReconnectAttempts = 0;
-  connectSyncPlaySocket(syncPlayRoomId);
+  try {
+    connectSyncPlaySocket(syncPlayRoomId);
+  } catch (err) {
+    // S-once-043: a wake signal never changed the plaintext policy — a
+    // refusal stays PARKED and reports `false` (the dial did not happen),
+    // instead of throwing unhandled out of an `online`/`visibilitychange`
+    // listener. Same shape as the rung catch in `handleWsClose`.
+    syncPlayLogger.error(
+      '[SyncPlay] Wake retry refused by enforceSecureSockets — staying parked',
+      err,
+    );
+    setReconnectExhausted(true);
+    return false;
+  }
   return true;
 }
 
@@ -944,6 +957,68 @@ function buildWsProtocols(): string[] | undefined {
 }
 
 /**
+ * S-once-043 (finding ui-once-068) — the plaintext-dial refusal.
+ *
+ * `PhlixAppConfig.enforceSecureSockets` (src/app/types.ts) is the operator's
+ * lever: when ON, a dial whose FINAL URL is plaintext `ws://` throws THIS
+ * typed error instead of constructing the socket. Shaped like the repo's
+ * typed-error precedent (`hubRelay.ts` `HubRelayConfigError`,
+ * `claimServer.ts` `ClaimError`): exported class, `extends Error`, `name`
+ * stamped in the constructor, message names the offending URL and the fix.
+ * Developer/operator-facing, NOT a UI render string — the i18n catalog stays
+ * out of it (same law as `HubRelayConfigError`).
+ */
+export class InsecureSocketError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'InsecureSocketError';
+  }
+}
+
+/**
+ * Read the `enforceSecureSockets` flag off the LIVE `window.__PHLIX__` mirror
+ * at dial time.
+ *
+ * Why the mirror and not a module slot: `createPhlixApp` binds the typed
+ * config field into the mirror under the same host-seed-wins precedence as the
+ * `wsUrl`/`wsPath` pair (S-ui-shell-15 law), and `readSocketHint()` already
+ * reads that object per call — a page-level config set after module import
+ * still lands, and the reconnect ladder's next dial re-reads the current
+ * value. Fail-soft grammar law (socketHint.ts header): only a literal `true`
+ * arms the guard; anything else — absent, null, a string, a windowless SSR
+ * host — is OFF, so the LAN default ships byte-identical.
+ */
+export function readEnforceSecureSockets(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    (window as { __PHLIX__?: { enforceSecureSockets?: unknown } }).__PHLIX__
+      ?.enforceSecureSockets === true
+  );
+}
+
+/**
+ * Guard one final dial URL against the operator's plaintext policy: throws
+ * {@link InsecureSocketError} when the guard is ON and `url` is a plaintext
+ * `ws://` dial; inert otherwise (an `https:` page's `wss://` escalation and a
+ * `wss://` hint pass untouched, and OFF is the byte-identical legacy path).
+ * Case-insensitive scheme match: the `wsUrl` hint grammar accepts `WS://`
+ * (pinned in socketHint.test.ts) and the browser lowercases the scheme, so a
+ * capitalized plaintext URL must not slip past the policy. `surface` names the
+ * dial site in the message — both sockets share this check (the hub relay
+ * imports it from here; the one-way hubRelay→syncplay edge adds no cycle).
+ */
+export function assertSecureSocketUrl(url: string, surface: string): void {
+  if (!/^ws:/i.test(url) || !readEnforceSecureSockets()) return;
+  throw new InsecureSocketError(
+    `[phlix-ui] ${surface}: refusing the plaintext ws:// dial to ${url} — ` +
+      'enforceSecureSockets is ON. To keep the guard AND the socket: serve the page over ' +
+      "https: (the same-origin derivation then dials wss://), or pin a TLS endpoint with " +
+      `__PHLIX__.wsUrl='wss://host[:port]' (the R12-02 operator seam). To allow plaintext ` +
+      'LAN dials again, set enforceSecureSockets: false (the default).',
+  );
+}
+
+/**
  * Handle an incoming WebSocket message from the server.
  * Uses @phlix/syncplay decodeMessage for proper protocol handling.
  */
@@ -1018,7 +1093,25 @@ function handleWsClose(event?: { target?: unknown }): void {
       // path owns the next dial from here.
       if (syncPlayReconnectExhausted) return;
       if (syncPlayRoomId !== scheduledRoomId) return;
-      connectSyncPlaySocket(scheduledRoomId);
+      // S-once-043: the rung is a bare async context — a refused plaintext
+      // dial (guard flipped ON mid-session) must not escape as an unhandled
+      // error with the ladder stuck (phlix-ui-shell-001's lesson, taken from
+      // hubRelay). A policy refusal can never succeed on a retry, so the rung
+      // PARKS in the give-up branch's shape: budget reset, client torn down,
+      // wake watchers own the next dial (which refuses again — honestly,
+      // through retrySyncPlayConnection's catch — until the operator moves to
+      // TLS or flips the guard off).
+      try {
+        connectSyncPlaySocket(scheduledRoomId);
+      } catch (err) {
+        syncPlayLogger.error(
+          '[SyncPlay] Reconnect dial refused by enforceSecureSockets — parking the ladder',
+          err,
+        );
+        syncPlayReconnectAttempts = 0;
+        syncPlayClient = null;
+        setReconnectExhausted(true);
+      }
     }, delay);
   } else if (syncPlayReconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
     syncPlayLogger.warn('[SyncPlay] Max reconnect attempts reached, giving up');
@@ -1103,6 +1196,18 @@ function connectSyncPlaySocket(
   memberId?: string,
   memberName?: string,
 ): void {
+  // S-once-043 (finding ui-once-068): the plaintext-guard check runs FIRST on
+  // the FINAL dial URL (hint wins over the legacy derivation), before the
+  // message-handler write and before the room-switch teardown below — a
+  // refused dial constructs no client, adopts no room, and never closes a
+  // live connection. The throw reaches the caller through
+  // `openSyncPlayConnection` (the acceptance law: refuse LOUDLY, with the TLS
+  // path named); the two internal dialers (reconnect rung, wake retry) catch
+  // it and park, because a throw inside a bare async context is the
+  // unhandled-error class phlix-ui-shell-001 named.
+  const url = buildWsUrl(roomId);
+  assertSecureSocketUrl(url, 'SyncPlay :8097 dial');
+
   // Register or update the message handler.
   if (onMessage) messageHandler = onMessage;
 
@@ -1216,7 +1321,6 @@ function connectSyncPlaySocket(
     },
   });
 
-  const url = buildWsUrl(roomId);
   syncPlayLogger.log(`[SyncPlay] Opening WebSocket to ${url}`);
   const protocols = buildWsProtocols();
   // S-ui-once-44 (phlix-ui-once-010): a credential-free offer is normal under
