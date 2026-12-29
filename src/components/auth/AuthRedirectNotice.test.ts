@@ -2,10 +2,10 @@
  * AuthRedirectNotice (S-ui-once-08 / phlix-ui-once-015) — direct render tests for
  * the redirect-envelope notice mounted by Login/Signup: kind→role/class mapping
  * (error = alert, notice = status), data-code custody for machine codes and its
- * ABSENCE for human-only text, catalog-first message resolution with verbatim
- * human fallback, the OAuth bare-code alias path, the unknown-bare-code generic
- * (never echoing the raw code as prose), and the renders-nothing arm when the
- * query carries no envelope.
+ * ABSENCE for human-only text, catalog-first message resolution, the ui-design-007
+ * collapse (an unmapped ?error= renders the generic sign-in-failed line; the raw
+ * value never reaches DOM text), the OAuth bare-code alias path, and the
+ * renders-nothing arm when the query carries no envelope.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -49,10 +49,13 @@ describe('AuthRedirectNotice — redirect-carried auth envelope', () => {
     expect(n.attributes('data-code')).toBe('auth.invalid_credentials');
   });
 
-  it('human-only error: verbatim text, alert role, and NO data-code attribute', async () => {
+  it('unmapped human-text error: generic sign-in-failed line, alert role, raw value never in the DOM', async () => {
     const { w } = await mountNotice('?error=Passwords%20do%20not%20match');
     const n = notice(w);
-    expect(n.text()).toBe('Passwords do not match');
+    expect(n.text()).toBe('Sign-in failed. Please try again.');
+    // ui-design-007: the raw ?error= value is logger-only — it must not ride
+    // into any DOM text or attribute of the notice.
+    expect(w.html()).not.toContain('Passwords do not match');
     expect(n.attributes('role')).toBe('alert');
     expect(n.attributes('data-code')).toBeUndefined();
   });
@@ -73,10 +76,13 @@ describe('AuthRedirectNotice — redirect-carried auth envelope', () => {
     expect(n.text()).toBe('You must change your password before continuing.');
   });
 
-  it('unknown bare code never echoes as prose — generic message, code still exposed as data', async () => {
+  it('unknown bare code never echoes as prose — generic sign-in-failed line, code still exposed as data', async () => {
     const { w } = await mountNotice('?error=access_denied');
     const n = notice(w);
-    expect(n.text()).toBe('Something went wrong.');
+    expect(n.text()).toBe('Sign-in failed. Please try again.');
+    // The raw code rides only the data-code attribute and the console — never
+    // the rendered sentence.
+    expect(n.text()).not.toContain('access_denied');
     expect(n.attributes('data-code')).toBe('access_denied');
   });
 

@@ -96,6 +96,15 @@ export declare function isPhlixErrorLocaleCode(tag: string): tag is PhlixErrorLo
 export declare const ERROR_TITLES: Record<PhlixErrorLocale, Partial<Record<ErrorCode, string>>>;
 /** Last-resort label when a code is unknown AND the caller has no fallback. */
 export declare const GENERIC_ERROR_MESSAGE: Record<PhlixErrorLocale, string>;
+/**
+ * Generic sign-in-failed line (ui-design-007). The auth redirect error
+ * channel renders ONLY catalog-mapped text: an unmapped `?error=` value —
+ * arbitrary human prose or an unregistered code — is a trust-laundering
+ * vector inside the `role=alert` box (any third-party link can author it),
+ * so it collapses to THIS line and the raw value goes to the console only.
+ * Same seven-locale shape and degradation law as {@link GENERIC_ERROR_MESSAGE}.
+ */
+export declare const GENERIC_SIGN_IN_FAILED: Record<PhlixErrorLocale, string>;
 /** Is `value` an exact wire code from the contracts registry? */
 export declare function isRegisteredErrorCode(value: unknown): value is ErrorCode;
 /**
@@ -109,6 +118,12 @@ export declare function isRegisteredErrorCode(value: unknown): value is ErrorCod
  * own-property probe below is unaffected.
  */
 export declare const ERROR_MESSAGES: Record<PhlixErrorLocale, PhlixErrorCatalog>;
+/**
+ * Localized generic sign-in-failed line for an unmapped auth redirect error
+ * (ui-design-007). Degrades through the same locale law as
+ * {@link errorCodeMessage}: unknown/unprimed tags speak English.
+ */
+export declare function genericSignInFailedMessage(locale?: PhlixErrorLocale | null): string;
 /**
  * Localize a wire error code.
  *

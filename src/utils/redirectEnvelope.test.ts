@@ -2,7 +2,7 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
-import { beforeAll, describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { resolveRedirectEnvelope } from './redirectEnvelope';
 import { loadErrorCatalog } from '../i18n/errors';
 
@@ -25,9 +25,23 @@ describe('resolveRedirectEnvelope', () => {
     const r = resolveRedirectEnvelope({ error: 'x', code: 'provider_unavailable' }, 'es');
     expect(r?.message).toBe('El proveedor de autenticación no está disponible. Inténtalo de nuevo más tarde.');
   });
-  it('falls back to human text for an unknown code or no code', () => {
-    expect(resolveRedirectEnvelope({ error: 'Username taken', code: 'zzz.unknown' })?.message).toBe('Username taken');
-    expect(resolveRedirectEnvelope({ error: 'Passwords do not match' })?.message).toBe('Passwords do not match');
+  it('collapses an unmapped error to the generic sign-in-failed line (ui-design-007)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // Unknown code + human text: the raw value never reaches the message.
+    expect(resolveRedirectEnvelope({ error: 'Username taken', code: 'zzz.unknown' })?.message).toBe(
+      'Sign-in failed. Please try again.',
+    );
+    // Human prose with no code at all: same collapse.
+    expect(resolveRedirectEnvelope({ error: 'Passwords do not match' })?.message).toBe(
+      'Sign-in failed. Please try again.',
+    );
+    // The raw value is console-logged for diagnosis.
+    expect(warn.mock.calls.map((c) => c.join(' ')).join('\n')).toContain('Passwords do not match');
+    warn.mockRestore();
+  });
+  it('localizes the generic sign-in-failed line per locale', () => {
+    const r = resolveRedirectEnvelope({ error: 'arbitrary prose' }, 'es');
+    expect(r?.message).toBe('El inicio de sesión falló. Inténtalo de nuevo.');
   });
   it('treats a bare OAuth code in error as the machine code', () => {
     const r = resolveRedirectEnvelope({ error: 'password_change_required' });
@@ -36,7 +50,11 @@ describe('resolveRedirectEnvelope', () => {
     expect(resolveRedirectEnvelope({ error: 'internal' })?.message).toBe('An unexpected error occurred.');
   });
   it('does not echo an unknown bare code as text', () => {
-    expect(resolveRedirectEnvelope({ error: 'access_denied' })?.message).toBe('Something went wrong.');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(resolveRedirectEnvelope({ error: 'access_denied' })?.message).toBe(
+      'Sign-in failed. Please try again.',
+    );
+    warn.mockRestore();
   });
   it('renders notice kind', () => {
     expect(resolveRedirectEnvelope({ notice: 'Account pending approval' })).toMatchObject({

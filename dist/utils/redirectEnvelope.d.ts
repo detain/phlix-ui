@@ -12,8 +12,19 @@ export interface RedirectEnvelope {
 }
 /**
  * Resolve the server's redirect envelope (`?error=` | `?notice=`, optional `&code=`)
- * into display text: machine code (`code ?? error` when code-shaped) localizes
- * through the error catalog; otherwise the server's human text is shown verbatim.
+ * into display text.
+ *
+ * ERROR CHANNEL (ui-design-007): renders ONLY catalog-mapped messages. A
+ * registered machine code (`code ?? error` when code-shaped, via the OAuth
+ * bare aliases) localizes through the error catalog; anything unmapped —
+ * arbitrary human prose or an unregistered code — collapses to the generic
+ * sign-in-failed line and the raw value is console-logged, never DOM text.
+ * A third-party link authors `?error=`, so verbatim rendering there is a
+ * trust-laundering vector inside the `role=alert` box.
+ *
+ * NOTICE CHANNEL: server-authored human text, rendered verbatim (role=status;
+ * the seat's scope is the error channel).
+ *
  * Returns null when the query carries no envelope.
  */
 export declare function resolveRedirectEnvelope(query: Record<string, unknown>, locale?: PhlixErrorLocale | null): RedirectEnvelope | null;

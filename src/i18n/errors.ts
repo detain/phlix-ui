@@ -206,6 +206,24 @@ export const GENERIC_ERROR_MESSAGE: Record<PhlixErrorLocale, string> = {
   ja: '問題が発生しました。',
 };
 
+/**
+ * Generic sign-in-failed line (ui-design-007). The auth redirect error
+ * channel renders ONLY catalog-mapped text: an unmapped `?error=` value —
+ * arbitrary human prose or an unregistered code — is a trust-laundering
+ * vector inside the `role=alert` box (any third-party link can author it),
+ * so it collapses to THIS line and the raw value goes to the console only.
+ * Same seven-locale shape and degradation law as {@link GENERIC_ERROR_MESSAGE}.
+ */
+export const GENERIC_SIGN_IN_FAILED: Record<PhlixErrorLocale, string> = {
+  en: 'Sign-in failed. Please try again.',
+  es: 'El inicio de sesión falló. Inténtalo de nuevo.',
+  fr: 'Échec de la connexion. Veuillez réessayer.',
+  de: 'Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
+  it: 'Accesso non riuscito. Riprova.',
+  pt_BR: 'Falha ao entrar. Tente novamente.',
+  ja: 'サインインに失敗しました。もう一度お試しください。',
+};
+
 /** The registry membership set — parse boundary for untrusted wire strings. */
 const REGISTERED_ERROR_CODES: ReadonlySet<string> = new Set<string>(ERROR_CODES);
 
@@ -254,6 +272,15 @@ function resolveErrorLocale(locale: PhlixErrorLocale | null | undefined): PhlixE
     return locale as PhlixErrorLocale;
   }
   return 'en';
+}
+
+/**
+ * Localized generic sign-in-failed line for an unmapped auth redirect error
+ * (ui-design-007). Degrades through the same locale law as
+ * {@link errorCodeMessage}: unknown/unprimed tags speak English.
+ */
+export function genericSignInFailedMessage(locale?: PhlixErrorLocale | null): string {
+  return GENERIC_SIGN_IN_FAILED[resolveErrorLocale(locale)];
 }
 
 /**

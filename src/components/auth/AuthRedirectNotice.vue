@@ -8,7 +8,9 @@
  * AuthRedirectNotice — renders the message the server carries on a legacy
  * auth redirect (`/login?error=…&code=…`, `/login?notice=…`,
  * `/auth/register?error=…`, OAuth `?error=<code>`). Machine code first
- * (localized), human text fallback. Renders nothing when no envelope is present.
+ * (localized); an unmapped `?error=` value renders the generic sign-in-failed
+ * line with the raw value console-logged, never as DOM text (ui-design-007).
+ * Renders nothing when no envelope is present.
  */
 import { computed, inject } from 'vue';
 import { useRoute } from 'vue-router';
