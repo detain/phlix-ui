@@ -9,8 +9,23 @@ type __VLS_Props = {
     confirmLabel?: string;
     /** Style the affirmative button as destructive (R13-13 pairs this with truth). */
     danger?: boolean;
+    /**
+     * Async arm (ui-design-054): when set, confirming runs this instead of
+     * emitting `confirm`. While its promise is pending the dialog stays open
+     * and every close path is ignored; it resolves → close, rejects → stays
+     * open with the affirmative re-armed (the retry) and the rejection
+     * published to the scoped `error` slot.
+     */
+    action?: () => unknown;
 };
-declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
+type __VLS_Slots = {
+    /** Failure chrome for the async arm; rendered only while a rejection stands. */
+    error?: (props: {
+        error: unknown;
+        retry: () => void;
+    }) => unknown;
+};
+declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
     cancel: () => any;
     confirm: () => any;
     "update:open": (v: boolean) => any;
@@ -21,7 +36,14 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
 }>, {
     title: string;
     danger: boolean;
+    action: () => unknown;
     confirmLabel: string;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
+declare const __VLS_export: __VLS_WithSlots<typeof __VLS_base, __VLS_Slots>;
 declare const _default: typeof __VLS_export;
 export default _default;
+type __VLS_WithSlots<T, S> = T & {
+    new (): {
+        $slots: S;
+    };
+};
