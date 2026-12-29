@@ -14,7 +14,10 @@
  * Trigger slot: the element that opens the menu.
  * items: MenuItem[] — label, disabled?, danger?, onClick?
  *
- * Keyboard: Arrow Up/Down/Home/End/Enter/Space/Escape/Tab.
+ * Keyboard: Arrow Up/Down/Home/End/Enter/Space/Escape/Tab + printable-key
+ * typeahead (ui-design-059 / S-design-043: while the panel is open, typing a
+ * letter jumps to the first enabled item whose label starts with the typed
+ * prefix — the same arm Select's type-to-jump uses, shared via listbox.ts).
  *
  * Tab carries TWO contracts and `layerFocusDepth()` picks between them — the
  * trap-owner choice phlix-ui-design-043 asked to have named (S-design-031):
@@ -54,7 +57,7 @@ import { useAnchoredPlacement } from './useAnchoredPlacement';
  * `MenuItem` (which has no `value`) feeds them directly — that missing seam, not
  * any Menu-specific need, is why the twins existed at all. Pinned in Menu.test.ts.
  */
-import { edgeEnabledIndex, nextEnabledIndex } from './listbox';
+import { edgeEnabledIndex, nextEnabledIndex, createTypeahead } from './listbox';
 
 const { t } = useMessages();
 
@@ -94,6 +97,15 @@ const triggerEl = ref<HTMLElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);
 const activeIndex = ref(-1);
 /**
+ * Printable-key typeahead (ui-design-059 / S-design-043): the buffer, the
+ * idle window and the miss-clears-the-buffer law all live in listbox's
+ * shared arm — the same one Select.vue delegates to — so a fix to the jump
+ * math lands once. The arm owns NOTHING but the buffer: opening and focus
+ * stay here, because Menu's contract differs from Select's (typing acts on
+ * an ALREADY-OPEN panel; it never opens a closed one).
+ */
+const typeahead = createTypeahead();
+/**
  * Anchored placement (phlix-ui-design-014 / S-ui-design-12). The list is
  * `position: fixed` and teleported to <body>, so it CANNOT use `top: 100%`
  * relative to the trigger (that resolves to 100vh — off-screen); the
@@ -124,6 +136,7 @@ function openMenu() {
   if (isOpen.value) return;
   pendingOpenFocus = true;
   isOpen.value = true;
+  typeahead.dispose();
   activeIndex.value = edgeEnabledIndex(props.items, 'first');
 }
 
@@ -137,6 +150,7 @@ function openMenu() {
 function closeMenu(refocusTrigger = true) {
   isOpen.value = false;
   activeIndex.value = -1;
+  typeahead.dispose();
   if (!refocusTrigger) return;
   triggerEl.value?.querySelector<HTMLElement>('button,[contenteditable]')?.focus?.();
 }
@@ -229,6 +243,21 @@ function onMenuKeydown(e: KeyboardEvent) {
       closeMenu(false);
       break;
     }
+    default: {
+      // ui-design-059 / S-design-043: printable-key typeahead — the shared
+      // listbox arm (same buffer/idle/miss-clear law Select's suite pins).
+      // A hit moves the active row exactly like Home/End do (roving tabindex
+      // + scroll-into-view); a miss clears the buffer and moves nothing.
+      // Modifier chords are excluded so Ctrl/Cmd/Meta combos never feed the
+      // buffer. Space is handled above as 'select', so it never types.
+      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const match = typeahead.jump(props.items, e.key);
+        if (match >= 0) {
+          activeIndex.value = match;
+          nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
+        }
+      }
+    }
   }
 }
 
@@ -265,6 +294,7 @@ function initOpenPanel() {
 }
 function teardownOpenPanel() {
   document.removeEventListener('pointerdown', onDocPointer, true);
+  typeahead.dispose();
 }
 
 watch(isOpen, (v) => (v ? initOpenPanel() : teardownOpenPanel()), { immediate: true });

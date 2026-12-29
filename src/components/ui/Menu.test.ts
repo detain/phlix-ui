@@ -402,6 +402,109 @@ describe('Menu', () => {
 });
 
 /**
+ * Printable-key typeahead (ui-design-059 / S-design-043): Menu jumps from the
+ * SAME listbox arm Select's suite pins — prefix accumulation, the miss-clears-
+ * the-buffer law (phlix-ui-design-036), disabled rows never matching. The
+ * legs mirror Select.test.ts one-for-one; the one deliberate divergence is
+ * the closed-panel leg: Select opens on a typed key, Menu does not (a typed
+ * key acts on an already-open panel — Menu's trigger contract is arrows-
+ * only entry).
+ */
+describe('Menu — printable-key typeahead from the shared listbox arm (ui-design-059)', () => {
+  function activeItemText() {
+    const el = document.querySelector('[role="menuitem"][tabindex="0"]');
+    return el?.textContent?.trim() ?? '';
+  }
+
+  it('type-to-jump highlights the matching item', async () => {
+    const w = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'r' });
+    // 'Refresh' also starts with r but is disabled — the arm skips it.
+    expect(activeItemText()).toBe('Remove');
+    w.unmount();
+  });
+
+  it('typeahead: a no-match keystroke resets the buffer — the next search runs fresh (design-036 law)', async () => {
+    const w = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'z' }); // miss — nothing starts with 'z'
+    expect(activeItemText()).toBe('Watched'); // miss moves nothing
+    await w.find('.phlix-menu').trigger('keydown', { key: 'u' }); // fresh 'u' -> 'Unwatched'
+    expect(activeItemText()).toBe('Unwatched');
+    w.unmount();
+  });
+
+  it('typeahead: the reset fires on a miss mid-prefix and the suffix search starts fresh (design-036)', async () => {
+    const fruits = [{ label: 'Apple' }, { label: 'Apricot' }, { label: 'Banana' }];
+    const w = mount(Menu, { props: { items: fruits, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'a' }); // 'a'  -> Apple(0)
+    await w.find('.phlix-menu').trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
+    await w.find('.phlix-menu').trigger('keydown', { key: 'q' }); // 'apq' -> miss, buffer resets
+    await w.find('.phlix-menu').trigger('keydown', { key: 'b' }); // fresh 'b' -> Banana(2)
+    expect(activeItemText()).toBe('Banana');
+    w.unmount();
+  });
+
+  it('typeahead: a matching multi-char prefix still accumulates — the reset is miss-only (design-036 companion guard)', async () => {
+    const fruits = [{ label: 'Apple' }, { label: 'Apricot' }, { label: 'Banana' }];
+    const w = mount(Menu, { props: { items: fruits, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'a' }); // 'a' -> Apple(0)
+    expect(activeItemText()).toBe('Apple');
+    await w.find('.phlix-menu').trigger('keydown', { key: 'p' }); // 'ap' -> still Apple(0)
+    expect(activeItemText()).toBe('Apple');
+    await w.find('.phlix-menu').trigger('keydown', { key: 'r' }); // 'apr' -> Apricot(1)
+    expect(activeItemText()).toBe('Apricot');
+    await w.find('.phlix-menu').trigger('keydown', { key: 'i' }); // 'apri' -> still Apricot(1)
+    expect(activeItemText()).toBe('Apricot');
+    w.unmount();
+  });
+
+  it('typeahead: modifier chords never feed the buffer (Ctrl/Cmd/Meta guarded)', async () => {
+    const w = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'r', ctrlKey: true });
+    expect(activeItemText()).toBe('Watched'); // untouched
+    await w.find('.phlix-menu').trigger('keydown', { key: 'r' }); // plain 'r' still jumps
+    expect(activeItemText()).toBe('Remove');
+    w.unmount();
+  });
+
+  it('typeahead: a typed key does NOT open a closed menu (Menu entry stays arrows-only)', async () => {
+    const w = mount(Menu, { props: { items, open: false }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'r' });
+    expect(getMenuEl()).toBeNull();
+    w.unmount();
+  });
+
+  it('typeahead: closing resets the buffer — a reopen types from scratch', async () => {
+    const w = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'u' }); // 'u' -> Unwatched
+    expect(activeItemText()).toBe('Unwatched');
+    await w.find('.phlix-menu').trigger('keydown', { key: 'Escape' }); // close, buffer disposed
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'ArrowDown' }); // reopen at first
+    await flushPromises();
+    await nextTick();
+    await w.find('.phlix-menu').trigger('keydown', { key: 'w' }); // fresh 'w' -> Watched
+    expect(activeItemText()).toBe('Watched');
+    w.unmount();
+  });
+});
+
+/**
  * CSS-contract pin (phlix-ui-design-044 / S-ui-design-36): the flipped-menu
  * transition offset must use a COMPOUND selector. Vue's <Transition
  * name="phlix-menu"> classes (phlix-menu-enter-from / phlix-menu-leave-to)
