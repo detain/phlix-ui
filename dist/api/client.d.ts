@@ -716,7 +716,11 @@ export declare class ApiClient {
     postFormData(endpoint: string, body: FormData): Promise<unknown>;
     /**
      * Upload the authenticated user's avatar image (`POST /api/v1/users/me/avatar`).
-     * The server returns `{ avatar_url }`. Non-2xx throws the shared {@link ApiError}.
+     * The server returns `{ avatar_url }`. Non-2xx throws the shared {@link ApiError};
+     * a 2xx whose `avatar_url` is not string-shaped is rejected by the same shared
+     * validator ({@link musicStr}) every other boundary in this file narrows
+     * through — the declared shape is minted here, never asserted by a cast
+     * (phlix-ui-shell-033). Unknown extra fields ride along, as they always did.
      */
     uploadAvatar(file: File): Promise<{
         avatar_url: string;

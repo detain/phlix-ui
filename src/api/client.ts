@@ -1737,12 +1737,22 @@ export class ApiClient {
 
     /**
      * Upload the authenticated user's avatar image (`POST /api/v1/users/me/avatar`).
-     * The server returns `{ avatar_url }`. Non-2xx throws the shared {@link ApiError}.
+     * The server returns `{ avatar_url }`. Non-2xx throws the shared {@link ApiError};
+     * a 2xx whose `avatar_url` is not string-shaped is rejected by the same shared
+     * validator ({@link musicStr}) every other boundary in this file narrows
+     * through — the declared shape is minted here, never asserted by a cast
+     * (phlix-ui-shell-033). Unknown extra fields ride along, as they always did.
      */
     async uploadAvatar(file: File): Promise<{ avatar_url: string }> {
         const formData = new FormData();
         formData.append('avatar', file);
-        return this.postFormData('/api/v1/users/me/avatar', formData) as Promise<{ avatar_url: string }>;
+        const raw = await this.postFormData('/api/v1/users/me/avatar', formData);
+        const fields = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+        const avatarUrl = musicStr(fields['avatar_url']);
+        if (avatarUrl === null) {
+            throw new ApiError('Malformed avatar upload response: missing avatar_url', 200, raw);
+        }
+        return { ...fields, avatar_url: avatarUrl };
     }
 
     /**
@@ -1854,7 +1864,25 @@ export class ApiClient {
             throw new ApiError('Malformed /auth/me response: missing user object', 200, raw);
         }
         const fields = user as Record<string, unknown>;
-        return { ...(user as AuthUser), is_admin: normalizeBool(fields['is_admin']) };
+        // phlix-ui-shell-033: the remaining declared fields go through the SAME
+        // shared validators as every other boundary here. `id` is the one required
+        // string on AuthUser, so a non-conforming one fails loud exactly like the
+        // envelope guard above; the optional ones narrow through musicStr instead
+        // of riding the old blind `user as AuthUser` cast. Unknown extra fields
+        // still ride along (the index signature is part of the contract).
+        const id = musicStr(fields['id']);
+        if (id === null) {
+            throw new ApiError('Malformed /auth/me response: user.id is not a string', 200, raw);
+        }
+        return {
+            ...fields,
+            id,
+            email: musicStr(fields['email']) ?? undefined,
+            username: musicStr(fields['username']) ?? undefined,
+            name: musicStr(fields['name']) ?? undefined,
+            avatar_url: musicStr(fields['avatar_url']),
+            is_admin: normalizeBool(fields['is_admin']),
+        };
     }
 
     /**
@@ -1883,7 +1911,36 @@ export class ApiClient {
             around: String(aroundSec),
             limit: String(limit),
         };
-        return this.get('/api/v1/media/search/by-marker', params, signal);
+        // phlix-ui-shell-033: the old body was a bare `return this.get(...)` — the
+        // declared envelope was a contextual type argument, i.e. a blind cast of
+        // whatever JSON arrived. The envelope now goes through the same shared
+        // validators as every other seam in this file (musicStr/musicNum + an
+        // Array.isArray gate on `items`), and a malformed 200 fails loud with an
+        // ApiError(…, 200) like {@link getCurrentUser} rather than shipping junk
+        // typed as truth. Item rows pass through shaped-by-the-server, exactly as
+        // {@link listFavorites} already does for its MediaItem rows.
+        const raw = await this.get<Record<string, unknown> | null>(
+            '/api/v1/media/search/by-marker',
+            params,
+            signal,
+        );
+        const fields = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+        const markerType = musicStr(fields['marker_type']);
+        const around = musicNum(fields['around']);
+        const position = musicNum(fields['position']);
+        if (
+            !Array.isArray(fields['items']) ||
+            markerType === null ||
+            around === null ||
+            position === null
+        ) {
+            throw new ApiError(
+                'Malformed /media/search/by-marker response: expected { items, marker_type, around, position }',
+                200,
+                raw,
+            );
+        }
+        return { items: fields['items'] as MediaItem[], marker_type: markerType, around, position };
     }
 
     /**

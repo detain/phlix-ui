@@ -2807,3 +2807,199 @@ describe('S-shell-011 logout surfaces postLogoutClear failure', () => {
         );
     });
 });
+
+// ── S-shell-033 (phlix-ui__shell::S-shell-033) ────────────────────────────────
+// getCurrentUser, uploadAvatar and searchByMarker were the last three seams that
+// shipped their declared return type by BLIND CAST — `user as AuthUser`,
+// `as Promise<{ avatar_url: string }>` and a contextual type argument on a bare
+// `return this.get(...)`. Every other boundary in the file narrows through the
+// shared validators (musicStr / musicNum / normalizeBool + an Array.isArray
+// envelope gate) and fails loud on a malformed 200. These pins close the gap:
+// a malformed shape must be REJECTED by the validators, never cast into the
+// declared type — and the comment-stripped source scans below convict the
+// byte-identical inline re-implementation of any validator (shell-017 law: a
+// behavior-identical refactor is invisible to purely behavioral tests).
+describe('normalize seams use the shared validators (phlix-ui__shell::S-shell-033)', () => {
+    function makeClient(fetchImpl: typeof fetch): ApiClient {
+        return new ApiClient({
+            baseUrl: 'https://h',
+            tokenStore: new MemoryTokenStore({ access: 't' }),
+            fetchImpl,
+        });
+    }
+
+    // ── getCurrentUser ────────────────────────────────────────────────────────
+
+    it('getCurrentUser rejects a non-stringifiable user.id instead of casting it through', async () => {
+        // The blind-cast era shipped `{ id: { evil: true } }` as `AuthUser.id: string`
+        // straight into useAuthStore's user ref. The validator convicts it.
+        const { fetch } = makeFetch([{ status: 200, body: { user: { id: { evil: true } } } }]);
+        const err = await makeClient(fetch).getCurrentUser().catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 200, message: /user\.id is not a string/ });
+    });
+
+    it('getCurrentUser drops an object-shaped username instead of casting it as string', async () => {
+        // Old spread `...(user as AuthUser)` kept the object under a `string`
+        // declaration; musicStr narrows it away to undefined.
+        const { fetch } = makeFetch([
+            { status: 200, body: { user: { id: 'me', username: { deep: 'no' }, is_admin: 1 } } },
+        ]);
+        const user = await makeClient(fetch).getCurrentUser();
+        expect(user.username).toBeUndefined();
+        expect(user.is_admin).toBe(true);
+    });
+
+    it('getCurrentUser normalizes through the shared validators (number id stringifies, number email stringifies)', async () => {
+        // musicStr's documented semantics: numbers stringify, junk narrows away.
+        // Pinning the NORMALIZE (not just the reject) — "normalize like the rest
+        // of the file" is the acceptance.
+        const { fetch } = makeFetch([
+            {
+                status: 200,
+                body: { user: { id: 7, email: 42, username: 'u', avatar_url: null, is_admin: 'true' } },
+            },
+        ]);
+        const user = await makeClient(fetch).getCurrentUser();
+        expect(user).toMatchObject({
+            id: '7',
+            email: '42',
+            username: 'u',
+            avatar_url: null,
+            is_admin: true,
+        });
+    });
+
+    it('getCurrentUser still passes unknown fields through (the index signature is the contract)', async () => {
+        const { fetch } = makeFetch([
+            { status: 200, body: { user: { id: 'me', preferred_lang: 'fr' } } },
+        ]);
+        const user = await makeClient(fetch).getCurrentUser();
+        expect(user['preferred_lang']).toBe('fr');
+    });
+
+    // ── uploadAvatar ──────────────────────────────────────────────────────────
+
+    it('uploadAvatar rejects a 200 without avatar_url instead of resolving a cast undefined', async () => {
+        // The old body was `return this.postFormData(...) as Promise<{avatar_url}>`:
+        // a relay-answered `{}` resolved with `result.avatar_url === undefined`
+        // typed as string, and useAuthStore wrote that undefined into the user.
+        const { fetch } = makeFetch([{ status: 200, body: {} }]);
+        const err = await makeClient(fetch)
+            .uploadAvatar(new File(['x'], 'a.png'))
+            .catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 200, message: /missing avatar_url/ });
+    });
+
+    it('uploadAvatar rejects an object-shaped avatar_url (validator, not cast)', async () => {
+        const { fetch } = makeFetch([
+            { status: 200, body: { avatar_url: { href: 'https://evil' } } },
+        ]);
+        const err = await makeClient(fetch)
+            .uploadAvatar(new File(['x'], 'a.png'))
+            .catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 200, message: /missing avatar_url/ });
+    });
+
+    it('uploadAvatar normalizes a numeric avatar_url through musicStr and keeps extra fields', async () => {
+        const { fetch } = makeFetch([
+            { status: 200, body: { avatar_url: 99, size_bytes: 1234 } },
+        ]);
+        const result = await makeClient(fetch).uploadAvatar(new File(['x'], 'a.png'));
+        expect(result).toMatchObject({ avatar_url: '99', size_bytes: 1234 });
+    });
+
+    // ── searchByMarker ────────────────────────────────────────────────────────
+
+    it('searchByMarker rejects a 200 with a non-array items instead of typing junk as MediaItem[]', async () => {
+        // The bare `return this.get(...)` let `{ items: 'nope' }` through as
+        // `MediaItem[]`; the Array.isArray gate (the file's listPosters/
+        // getTrailers idiom, here fail-loud) convicts it.
+        const { fetch } = makeFetch([
+            { status: 200, body: { items: 'nope', marker_type: 'intro', around: 5, position: 1 } },
+        ]);
+        const err = await makeClient(fetch).searchByMarker('intro', 1000).catch((e) => e);
+        expect(err).toBeInstanceOf(ApiError);
+        expect(err).toMatchObject({ status: 200, message: /Malformed \/media\/search\/by-marker/ });
+    });
+
+    it('searchByMarker rejects an object-shaped marker_type and a non-numeric around', async () => {
+        for (const body of [
+            { items: [], marker_type: { deep: 'intro' }, around: 5, position: 1 },
+            { items: [], marker_type: 'intro', around: 'soon', position: 1 },
+            { items: [], marker_type: 'intro', around: 5 },
+        ]) {
+            const { fetch } = makeFetch([{ status: 200, body }]);
+            const err = await makeClient(fetch).searchByMarker('intro', 1000).catch((e) => e);
+            expect(err).toBeInstanceOf(ApiError);
+            expect(err).toMatchObject({ status: 200, message: /Malformed \/media\/search\/by-marker/ });
+        }
+    });
+
+    it('searchByMarker normalizes the well-formed envelope and numeric-string page fields', async () => {
+        const { fetch, calls } = makeFetch([
+            { status: 200, body: { items: [{ id: 'm1' }], marker_type: 'intro', around: '30', position: 1000 } },
+        ]);
+        const res = await makeClient(fetch).searchByMarker('intro', 1000, 30, 20);
+        expect(res).toEqual({ items: [{ id: 'm1' }], marker_type: 'intro', around: 30, position: 1000 });
+        // The query legs are unchanged by the normalize (route contract).
+        expect(calls[0]!.url).toContain('/api/v1/media/search/by-marker?type=intro');
+        expect(calls[0]!.url).toContain('position=1000');
+    });
+
+    // ── source-form pins (shell-017 law: comment-stripped, name the SHARED validators) ──
+
+    // Comments MUST be stripped before these assertions (proven S-shell-017):
+    // a prose mention of the validators above the line would otherwise satisfy
+    // the scan while the guard itself sits replaced by a byte-identical inline
+    // duplicate.
+    const stripped = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+        'utf8',
+    )
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+
+    function methodBody(startMarker: string, endMarker: string): string {
+        const start = stripped.indexOf(startMarker);
+        expect(start).toBeGreaterThan(-1);
+        const end = stripped.indexOf(endMarker, start);
+        expect(end).toBeGreaterThan(start);
+        return stripped.slice(start, end);
+    }
+
+    it('getCurrentUser narrows through musicStr/normalizeBool — no blind AuthUser cast, no inline duplicate', () => {
+        const code = methodBody('async getCurrentUser(', 'async searchByMarker(');
+        // The declared fields go through the SHARED validators by name…
+        expect(code).toContain('musicStr(');
+        expect(code).toContain('normalizeBool(');
+        // …the blind cast is gone…
+        expect(code).not.toContain('as AuthUser');
+        // …and the byte-identical inline re-implementations convict: a local
+        // `typeof … === 'string' ? … : null` or a duplicated truthiness table
+        // passes every behavioral pin above while drifting the moment the
+        // shared validator's semantics move.
+        expect(code).not.toMatch(/typeof fields\[[^\]]+\] === 'string'/);
+        expect(code).not.toMatch(/=== true \|\| .*=== 1 \|\|/);
+    });
+
+    it('uploadAvatar narrows avatar_url through musicStr — no blind Promise cast', () => {
+        const code = methodBody('async uploadAvatar(', 'async deleteAvatar(');
+        expect(code).toContain('musicStr(');
+        expect(code).not.toContain('as Promise<');
+        expect(code).not.toMatch(/typeof fields\['avatar_url'\] === 'string'/);
+    });
+
+    it('searchByMarker gates items with Array.isArray and page fields with musicStr/musicNum — no blind return-cast', () => {
+        const code = methodBody('async searchByMarker(', 'async getTrickplay(');
+        expect(code).toContain('Array.isArray(');
+        expect(code).toContain('musicStr(');
+        expect(code).toContain('musicNum(');
+        // The old shape was one bare `return this.get('/api/v1/media/search/
+        // by-marker', params, signal);` — the declared type was the cast.
+        expect(code).not.toMatch(/return this\.get\('\/api\/v1\/media\/search\/by-marker'/);
+        expect(code).not.toMatch(/typeof fields\['marker_type'\] === 'string'/);
+    });
+});
