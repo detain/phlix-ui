@@ -65,7 +65,9 @@ describe('S528 admin-label seam', () => {
     expect(resolveRouteTitle(route('admin-users'), t)).toBeNull();
     expect(buildHubAdminRoutes().length).toBe(1);
     expect(resolveRouteTitle(route('admin-users'), t)).toBe('Admin · Users');
-    expect(resolveRouteTitle(route('admin-audit-logs'), t)).toBe('Admin · Audit Logs');
+    // S-pages-042 (ui-pages-057): 'Audit logs' — the catalog value moved to
+    // sentence case; the composed title follows it.
+    expect(resolveRouteTitle(route('admin-audit-logs'), t)).toBe('Admin · Audit logs');
   });
 
   it('adminPageLabel stays lazy-safe and self-consistent for direct consumers', () => {

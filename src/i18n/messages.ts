@@ -24,10 +24,21 @@ import { isPluralTemplate, selectPluralTemplate } from '../utils/plural';
  * Search, the MCP-token manager, and the detail/explore toast rails — are now
  * catalog-bound; the named-pages tripwire in `handCodedRails.test.ts` reddens
  * the suite if new inline English lands on SearchPage or McpTokensPage. Standing
- * carve-outs, each a documented follow-on rather than an accident: the
- * photo/audiobook surfaces, the auth-flow entry pages (login/signup/shared-with-me),
- * and markup-carrying slots (the PageHint class) that have no rich-text catalog
- * seam yet. The operator-facing admin pages are NO LONGER a carve-out: the owner
+ * carve-outs are NO LONGER prose-only: since S-pages-042 (ui-pages-058) each
+ * carved page carries a `PHLIX-COPY-CARVEOUT` marker in its top comment and the
+ * roster is pinned by census in `../pages/copySweepPins.test.ts` — a non-carved
+ * page that grows a marker (or a carved page that quietly drops one) reddens the
+ * suite. The class today: the photo/audiobook surfaces and the operator-facing
+ * federation/shares/scan/requests/invite surfaces. The auth ENTRY pages
+ * (login/signup) need no marker: they are thin hosts whose copy lives in
+ * `components/LoginForm.vue` (measured 0 raw literals on disk; that component is
+ * another review group's path). Markup-carrying slots (the PageHint class) stay
+ * exempt from a full sweep for want of a rich-text catalog seam — but a
+ * template-literal SENTENCE on a carved surface is NOT exempt: it converts to a
+ * param key even there (S-pages-026 revealUse legs; S-pages-042 moved
+ * FederationPage's peer confirm, AuditLogsPage's pager, PhotoSlideshowPage's
+ * no-album body and McpTokensPage's hint paragraph). The operator-facing admin
+ * pages are NO LONGER a carve-out: the owner
  * ruled the body-copy carve-out retired (S-admin-029, RULINGS.tsv 2026-12-28);
  * per-page adoption order and the live inventory are in `ADMIN_ADOPTION.md`
  * beside this file. Every key here is backed by a
@@ -68,6 +79,11 @@ export const DEFAULT_MESSAGES = {
     searchPlaceholder: 'Search…',
     selectPlaceholder: 'Select…',
     breadcrumb: 'Breadcrumb',
+    // S-pages-042 (ui-pages-058): generic pagination chrome. AuditLogsPage's
+    // pager shipped a raw `Page {{ page }} of {{ totalPages }}` template that
+    // locked English word order on a carved-out surface; the sentence moves to
+    // the catalog so a translator owns it. Mirrors the music.pageOf value.
+    pageOf: 'Page {page} of {pages}',
     // S-ui-design-23 (design-027/028/050/051/052/054): one-liner chrome copy in
     // HelpPopover/PageHint/Switch/MediaRow/Sheet now routes through the catalog.
     help: 'Help',
@@ -226,7 +242,9 @@ export const DEFAULT_MESSAGES = {
     transcoding: 'Transcoding',
     settings: 'Settings',
     serverTraffic: 'Server traffic',
-    auditLogs: 'Audit Logs',
+    // ui-pages-057 (S-pages-042): sentence case per copy law §1 — the page's own
+    // <h1> already read 'Audit logs'; the catalog value moved to match it.
+    auditLogs: 'Audit logs',
     requestQueue: 'Request Queue',
     mcpTokens: 'MCP tokens',
   },
@@ -628,6 +646,18 @@ export const DEFAULT_MESSAGES = {
     revoked: 'Share revoked.',
     revokeFailed: 'Couldn’t revoke the share.',
   },
+  /**
+   * FederationPage (`/app/federation`) peer-management surfaces
+   * (phlix-ui__pages::S-pages-042 / ui-pages-058). The page stays a documented
+   * copy carve-out (its body prose is not swept), but the peer-removal
+   * confirmation shipped as a JS template literal whose `${name}` slot locked
+   * the whole sentence's word order regardless of locale — that one sentence is
+   * the exception pulled onto the catalog here, as a `{name}` param key.
+   */
+  federation: {
+    removeConfirm:
+      'Remove “{name}” from your peers? The connection and every library shared with it end immediately — re-adding later requires pairing again from scratch (their URL and public key). This cannot be undone.',
+  },
   itemActions: {
     addFavorite: 'Add to my list',
     removeFavorite: 'Remove from my list',
@@ -728,6 +758,19 @@ export const DEFAULT_MESSAGES = {
     revokeSuccess: 'Revoked “{name}”.',
     revokeFailed: 'Couldn’t revoke the token.',
     subtitle: 'Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.',
+    /**
+     * The PageHint paragraph (S-pages-042 / ui-pages-058): the last
+     * markup-carrying slot on this page. It shipped as raw template text with
+     * three <strong> chips inside, so the emphasis words locked English word
+     * order; the S-pages-026 revealUse legs idiom moves it onto the catalog —
+     * the sentence rides {you}/{once}/{revoke} params, the chip VALUES are
+     * catalog too (hintYou/hintOnce; {revoke} reuses the button label key), so
+     * a translator owns the whole line. The COPY-012 tone leg rode here: the
+     * casual 'Revoke kills it immediately.' became 'removes it immediately'.
+     */
+    hintUse: 'An MCP token lets an assistant reach the servers {you} own, and nothing else. The token is shown {once} when you create it and is never recoverable afterwards. {revoke} removes it immediately.',
+    hintYou: 'you',
+    hintOnce: 'once',
     newToken: 'New token',
     loadErrorTitle: 'Couldn’t load MCP tokens',
     /** Toast fallback when the load fails with no wire message; the old raw
@@ -1076,6 +1119,10 @@ export const DEFAULT_MESSAGES = {
   /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
   photos: {
     undated: 'Undated',
+    // S-pages-042 (ui-pages-058): PhotoSlideshowPage's no-album EmptyState body
+    // shipped raw. The COPY-012 tone leg rode here too — the old stiff "Please
+    // access the slideshow from an album." becomes a direct imperative.
+    slideshowNoLibrary: 'Open the slideshow from an album.',
   },
   /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
   search: {

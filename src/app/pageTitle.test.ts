@@ -50,7 +50,9 @@ describe('resolveRouteTitle (U1)', () => {
     buildAdminRoutes();
     expect(resolveRouteTitle(route('admin-users'), t)).toBe('Admin · Users');
     expect(resolveRouteTitle(route('admin-settings'), t)).toBe('Admin · Settings');
-    expect(resolveRouteTitle(route('admin-audit-logs'), t)).toBe('Admin · Audit Logs');
+    // S-pages-042 (ui-pages-057): the catalog value moved to sentence case,
+    // so the composed title reads 'Admin · Audit logs'.
+    expect(resolveRouteTitle(route('admin-audit-logs'), t)).toBe('Admin · Audit logs');
   });
 
   it('renders the DE group prefix + label through the catalog (S-ui-shell-16 / shell-032)', () => {

@@ -156,14 +156,14 @@ describe('AdminLayout — hub set', () => {
       'Users',
       'Logs',
       'Settings',
-      'Audit Logs',
+      'Audit logs',
       'Request Queue',
     ]);
   });
 
   it('links the hub dashboard + audit logs to their /app/admin/* URLs', async () => {
     const { wrapper } = await mountAdmin(buildHubAdminRoutes);
-    const audit = wrapper.findAll('.admin__link').find((l) => l.text() === 'Audit Logs')!;
+    const audit = wrapper.findAll('.admin__link').find((l) => l.text() === 'Audit logs')!;
     expect(audit.attributes('href')).toBe('/app/admin/audit-logs');
     const dash = wrapper.findAll('.admin__link').find((l) => l.text() === 'Dashboard')!;
     expect(dash.attributes('href')).toBe('/app/admin/dashboard');

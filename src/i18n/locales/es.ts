@@ -44,6 +44,7 @@ export const ES_MESSAGES = {
     searchPlaceholder: 'Buscar…',
     selectPlaceholder: 'Seleccionar…',
     breadcrumb: 'Miga de pan',
+    pageOf: 'Página {page} de {pages}',
     help: 'Ayuda',
     helpFor: 'Ayuda para {field}',
     learnMore: 'Más información',
@@ -471,6 +472,10 @@ export const ES_MESSAGES = {
     revoked: 'Recurso revocado.',
     revokeFailed: 'No se pudo revocar el recurso.',
   },
+  federation: {
+    removeConfirm:
+      '¿Quitar “{name}” de tus pares? La conexión y todas las bibliotecas compartidas con él terminan de inmediato; para volver a añadirlo deberás emparejarlo de nuevo desde cero (su URL y su clave pública). Esto no se puede deshacer.',
+  },
   itemActions: {
     addFavorite: 'Añadir a mi lista',
     removeFavorite: 'Quitar de mi lista',
@@ -548,6 +553,9 @@ export const ES_MESSAGES = {
     revokeSuccess: '“{name}” revocado.',
     revokeFailed: 'No se pudo revocar el token.',
     subtitle: 'Tokens de acceso personales que un cliente de MCP (Claude Desktop, un ejecutor de agentes, un plugin de editor) presenta a este hub.',
+    hintUse: 'Un token de MCP permite a un asistente acceder a los servidores que {you} posee, y a nada más. El token se muestra {once} al crearlo y luego nunca se puede recuperar. {revoke} lo elimina de inmediato.',
+    hintYou: 'tú',
+    hintOnce: 'una sola vez',
     newToken: 'Nuevo token',
     loadErrorTitle: 'No se pudieron cargar los tokens de MCP',
     loadFailedToast: 'No se pudieron cargar los tokens de MCP.',
@@ -803,6 +811,7 @@ export const ES_MESSAGES = {
   },
   photos: {
     undated: 'Sin fecha',
+    slideshowNoLibrary: 'Abre la presentación desde un álbum.',
   },
   search: {
     showingOf: 'Mostrando {shown} de {total} resultados',

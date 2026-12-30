@@ -46,6 +46,7 @@ export const FR_MESSAGES = {
     searchPlaceholder: 'Rechercher…',
     selectPlaceholder: 'Sélectionner…',
     breadcrumb: 'Fil d’Ariane',
+    pageOf: 'Page {page} sur {pages}',
     help: 'Aide',
     helpFor: 'Aide pour {field}',
     learnMore: 'En savoir plus',
@@ -473,6 +474,10 @@ export const FR_MESSAGES = {
     revoked: 'Partage révoqué.',
     revokeFailed: 'Échec de la révocation du partage.',
   },
+  federation: {
+    removeConfirm:
+      'Retirer « {name} » de vos pairs ? La connexion et toutes les bibliothèques partagées avec lui prennent fin immédiatement — pour le rajouter plus tard, il faudra le réappairer depuis le début (son URL et sa clé publique). Cette action est irréversible.',
+  },
   itemActions: {
     addFavorite: 'Ajouter à ma liste',
     removeFavorite: 'Retirer de ma liste',
@@ -550,6 +555,9 @@ export const FR_MESSAGES = {
     revokeSuccess: '« {name} » révoqué.',
     revokeFailed: 'Échec de la révocation du jeton.',
     subtitle: 'Jetons d’accès personnels qu’un client MCP (Claude Desktop, un exécuteur d’agents, un plugin d’éditeur) présente à ce hub.',
+    hintUse: 'Un jeton MCP permet à un assistant d’accéder aux serveurs que {you} possédez, et à rien d’autre. Le jeton n’est affiché {once} lors de sa création, puis il n’est jamais récupérable. {revoke} le supprime immédiatement.',
+    hintYou: 'vous',
+    hintOnce: 'une seule fois',
     newToken: 'Nouveau jeton',
     loadErrorTitle: 'Impossible de charger les jetons MCP',
     loadFailedToast: 'Impossible de charger les jetons MCP.',
@@ -805,6 +813,7 @@ export const FR_MESSAGES = {
   },
   photos: {
     undated: 'Sans date',
+    slideshowNoLibrary: 'Ouvrez le diaporama depuis un album.',
   },
   search: {
     showingOf: 'Affichage de {shown} résultats sur {total}',

@@ -3,6 +3,8 @@
   * @license MIT
   -->
 
+<!-- PHLIX-COPY-CARVEOUT (ui-pages-058, phlix-ui__pages::S-pages-042): documented copy carve-out — this page's body copy is raw English until its own catalog-adoption step lands. The roster is pinned in copySweepPins.test.ts; adding this marker to a page not on that roster reddens the suite. Template-literal SENTENCES on carved surfaces still ride catalog param keys. -->
+
 <script setup lang="ts">
 /**
  * AudiobooksPage — audiobooks library grid listing.

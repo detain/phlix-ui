@@ -168,6 +168,37 @@ const revealUseLegs = computed<RevealLeg[]>(() => {
     return legs;
 });
 
+/**
+ * The PageHint paragraph, split for rendering (S-pages-042 / ui-pages-058):
+ * the last markup-carrying slot on this page. It shipped as raw template text
+ * whose three <strong> chips locked English word order; the same legs idiom
+ * as revealUseLegs moves the sentence onto the catalog as mcpTokens.hintUse
+ * with {you}/{once}/{revoke} params. Unlike the reveal chips these values ARE
+ * copy, so each rides its own catalog key ({revoke} reuses the button label).
+ * The COPY-012 tone leg rode here: the casual register of the old closing
+ * sentence becomes 'removes it immediately' in the catalog value.
+ */
+const hintLegs = computed<RevealLeg[]>(() => {
+    const template = t('mcpTokens.hintUse');
+    const chips: Record<string, string> = {
+        you: t('mcpTokens.hintYou'),
+        once: t('mcpTokens.hintOnce'),
+        revoke: t('mcpTokens.revoke'),
+    };
+    const legs: RevealLeg[] = [];
+    const PLACEHOLDER = /\{(\w+)\}/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = PLACEHOLDER.exec(template)) !== null) {
+        if (m.index > last) legs.push({ kind: 'text', value: template.slice(last, m.index) });
+        const chip = chips[m[1] as string];
+        legs.push(chip === undefined ? { kind: 'text', value: m[0] } : { kind: 'chip', value: chip });
+        last = m.index + m[0].length;
+    }
+    if (last < template.length) legs.push({ kind: 'text', value: template.slice(last) });
+    return legs;
+});
+
 // ─── Revoke-confirm state ────────────────────────────────────────────────────
 
 const revokeTarget = ref<McpTokenSummary | null>(null);
@@ -413,11 +444,10 @@ onMounted(() => loadTokens(true));
     <PageHint
       :links="hubPageHelp['mcp-tokens'].links"
       :details="hubPageHelp['mcp-tokens'].details"
-    >
-      An MCP token lets an assistant reach the servers <strong>you</strong> own, and nothing
-      else. The token is shown <strong>once</strong> when you create it and is never
-      recoverable afterwards. <strong>Revoke</strong> kills it immediately.
-    </PageHint>
+    ><template
+      v-for="(leg, i) in hintLegs"
+      :key="i"
+    ><strong v-if="leg.kind === 'chip'">{{ leg.value }}</strong><span v-else>{{ leg.value }}</span></template></PageHint>
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="mcp-tokens__skel">

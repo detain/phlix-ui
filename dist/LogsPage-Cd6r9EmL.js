@@ -1,0 +1,497 @@
+import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, nextTick as u, onBeforeUnmount as d, onMounted as f, openBlock as p, ref as m, renderList as ee, toDisplayString as h, unref as g, watch as te, withCtx as _ } from "vue";
+import { t as ne } from "./client-D0lWxt7P.js";
+import { n as re, t as v } from "./logs-uOII96aN.js";
+import { t as ie } from "./useToastStore-C-q9iRWV.js";
+import { o as ae } from "./messages-MQ4md42K.js";
+import { r as oe } from "./wireErrors-DlQjO-Xi.js";
+import { t as se } from "./useSequencedFetch-CL2OpUsD.js";
+import { n as ce } from "./useMessages-CHsy9sAJ.js";
+import { t as le } from "./Select-xQN3OJW6.js";
+import { t as ue } from "./Input-BHyVgND6.js";
+import { t as de } from "./Chip-CrVB-Nvx.js";
+import { t as et } from "./PageHint-CS9Mb-Uc.js";
+import { t as tt } from "./helpLinks-CN9XVFOD.js";
+import { t as nt } from "./Switch-iGhMB-Ix.js";
+import { t as y } from "./Button-D2q2A-Hr.js";
+import { t as rt } from "./Skeleton-C0xAhLqP.js";
+import { t as b } from "./EmptyState-CWbF6ybR.js";
+import { n as it } from "./Icon-CkPyiVbe.js";
+// src/pages/admin/LogsPage.vue?vue&type=script&setup=true&lang.ts
+var at = {
+	class: "admin-logs",
+	"aria-labelledby": "logs-heading"
+}, ot = { class: "admin-logs__controls" }, st = { class: "admin-logs__field" }, ct = { class: "admin-logs__field" }, lt = { class: "admin-logs__filterbar" }, ut = ["aria-label"], dt = { class: "admin-logs__label" }, en = { class: "admin-logs__chips" }, tn = {
+	key: 0,
+	class: "admin-logs__filtered",
+	"data-testid": "logs-filtered-count"
+}, nn = {
+	key: 1,
+	class: "admin-logs__poll-error",
+	role: "status"
+}, rn = {
+	key: 2,
+	class: "admin-logs__update",
+	role: "status",
+	"data-testid": "logs-update-note"
+}, an = {
+	key: 4,
+	class: "admin-logs__truncated",
+	role: "note"
+}, on = {
+	key: 5,
+	class: "admin-logs__loading",
+	"aria-hidden": "true"
+}, sn = ["innerHTML"], cn = 5e3, ln = 6e3, x = "Couldn’t read log", un = 40, S = /*#__PURE__*/ it(/* @__PURE__ */ c({
+	__name: "LogsPage",
+	props: { client: {} },
+	setup(c) {
+		let it = [
+			200,
+			500,
+			1e3,
+			2e3
+		], S = {
+			debug: "debug",
+			info: "info",
+			notice: "info",
+			warning: "warning",
+			error: "error",
+			critical: "critical",
+			alert: "critical",
+			emergency: "critical"
+		}, dn = [
+			["critical", /\b(critical|crit|alert|emerg)\b/i],
+			["error", /\b(error|err)\b/i],
+			["warning", /\b(warning|warn)\b/i],
+			["notice", /\bnotice\b/i],
+			["info", /\binfo\b/i],
+			["debug", /\bdebug\b/i]
+		];
+		function C(e) {
+			return e.replace(/[.-]\d{4}-\d{2}-\d{2}\.log$/, "");
+		}
+		function er(e) {
+			let t = e.slice(0, 100);
+			for (let [e, n] of dn) if (n.test(t)) return e;
+			return null;
+		}
+		function tr(e) {
+			let t = /("([^"]+)":\s*)("(?:[^"\\]|\\.)*"|\d+\.?\d*|true|false|null)/g, n = "", r = 0, i;
+			for (; (i = t.exec(e)) !== null;) {
+				n += w(e.slice(r, i.index));
+				let t;
+				t = i[3].startsWith("\"") ? `<span class="json-string">${w(i[3])}</span>` : i[3] === "true" || i[3] === "false" ? `<span class="json-boolean">${w(i[3])}</span>` : i[3] === "null" ? `<span class="json-null">${w(i[3])}</span>` : `<span class="json-number">${w(i[3])}</span>`, n += `<span class="json-key">${w(i[1])}</span>` + t, r = i.index + i[0].length;
+			}
+			return n += w(e.slice(r));
+		}
+		function w(e) {
+			return e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+		}
+		let nr = /* @__PURE__ */ new Map();
+		function rr(e) {
+			let t = nr.get(e);
+			if (t) return t;
+			let n = "h23";
+			if (e !== "en") try {
+				let t = new Intl.DateTimeFormat(e, { hour: "numeric" }).resolvedOptions().hourCycle;
+				n = t === "h11" || t === "h12" ? "h12" : "h23";
+			} catch {
+				n = "h23";
+			}
+			return nr.set(e, n), n;
+		}
+		let ir = /* @__PURE__ */ new Map();
+		function ar(e, t) {
+			let n = `${e}|${t}`, r = ir.get(n);
+			if (!r) {
+				let i = {
+					hourCycle: t,
+					hour: t === "h23" ? "2-digit" : "numeric",
+					minute: "2-digit",
+					second: "2-digit"
+				};
+				try {
+					r = new Intl.DateTimeFormat(e, i);
+				} catch {
+					r = new Intl.DateTimeFormat("en", {
+						...i,
+						hourCycle: "h23",
+						hour: "2-digit"
+					});
+				}
+				ir.set(n, r);
+			}
+			return r;
+		}
+		function or(e, t, n = /* @__PURE__ */ new Date(), r = "en") {
+			if (isNaN(e.getTime())) return t;
+			let i = t.match(/T\d{2}:\d{2}:\d{2}\.(\d+)/), a = i ? `.${i[1]}` : "", o = function(e) {
+				let t = (e ?? "").trim().replace(/_/g, "-");
+				return t === "" ? "en" : t;
+			}(r), s = rr(o), c = ar(o, s).formatToParts(e), l = (e) => c.find((t) => t.type === e)?.value ?? "", u = s === "h12" ? l("dayPeriod") : "", d = `${l("hour")}:${l("minute")}:${l("second")}${a}${u}`;
+			return e.getFullYear() === n.getFullYear() && e.getMonth() === n.getMonth() && e.getDate() === n.getDate() ? d : `${e.getFullYear()}-${String(e.getMonth() + 1).padStart(2, "0")}-${String(e.getDate()).padStart(2, "0")} ${d}`;
+		}
+		let sr = /^\[(?:DEBUG|INFO|WARNING|ERROR|CRITICAL|NOTICE|ALERT|EMERGENCY)\]\s+\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+/i;
+		function cr(e, t = "", n = !1, r = "en") {
+			let i = e, a = e.replace(/\s+\[\]$/, ""), o = t;
+			if (n) {
+				let e = a.match(/^(\S+\.log)\s+/i);
+				e && (o = C(e[1]), a = a.slice(e[0].length));
+			}
+			let s = NaN, c = "", l = a.match(/^\[([^\]]+)\]\s*/);
+			if (l) {
+				let e = l[1], t = new Date(e);
+				isNaN(t.getTime()) ? c = e : (s = t.getTime(), c = or(t, e, /* @__PURE__ */ new Date(), r)), a = a.slice(l[0].length);
+			}
+			let u = "", d = null, f = a.match(/^([^.\s]+)\.(DEBUG|INFO|NOTICE|WARNING|ERROR|CRITICAL|ALERT|EMERGENCY):\s*/i);
+			return f && (u = f[1], d = f[2].toLowerCase(), a = a.slice(f[0].length)), a = a.replace(sr, ""), d === null && u === "" && (d = er(a)), {
+				raw: i,
+				timestamp: s,
+				localTime: c,
+				source: o,
+				channel: u,
+				level: d,
+				message: a.trim()
+			};
+		}
+		function lr(e, t) {
+			var n;
+			let r = t ?? e.source;
+			return `${r ? `${w(r)} ` : ""}${e.localTime ? `${w(e.localTime)} ` : ""}${e.channel ? `${function(e) {
+				return `<span class="log-badge log-badge--channel">${w(e)}</span>`;
+			}(e.channel)} ` : ""}${e.level ? `${n = e.level, `<span class="log-badge log-badge--${S[n] ?? "debug"}">${w(n.toUpperCase())}</span>`}: ` : ""}${e.message ? tr(e.message) : ""}`;
+		}
+		function ur(e, t) {
+			return [
+				t ?? e.source,
+				e.localTime,
+				e.channel,
+				e.level ?? "",
+				e.message
+			].filter((e) => e !== "").join(" ");
+		}
+		function dr(e) {
+			let t = 0x811c9dc5;
+			for (let n = 0; n < e.length; n++) t ^= e.charCodeAt(n), t = Math.imul(t, 16777619);
+			return `${(t >>> 0).toString(36)}:${e.length}`;
+		}
+		let T = /* @__PURE__ */ new Map(), ei = "", ti = c, E = l("apiBase", ""), D = l("phlixConfig", null), ni = t(() => typeof E == "string" ? E : E?.value ?? ""), O = new re(ti.client ?? new ne({ baseUrl: ni.value })), ri = ie(), { t: k } = ce(), A = m([]), j = m(""), M = m(200), N = m([]), ii = m(!1), P = m(!1), F = m(!0), I = m(null), L = m(null), R = m(null), z = null, B = m(0), ai = null;
+		function oi(e) {
+			return e.scrollHeight - e.scrollTop - e.clientHeight <= un;
+		}
+		function si() {
+			R.value && oi(R.value) && (B.value = 0);
+		}
+		function ci() {
+			R.value && (R.value.scrollTop = R.value.scrollHeight), B.value = 0;
+		}
+		let li = se(), ui = se(), di = t(() => A.value.length === 0 ? [{
+			value: "",
+			label: "(no log files)"
+		}] : [{
+			value: v,
+			label: "All logs (combined)"
+		}, ...A.value.map((e) => ({
+			value: e.name,
+			label: C(e.name)
+		}))]);
+		function ea() {
+			let e = j.value === v, t = j.value && j.value !== "__all__" ? C(j.value) : "", n = /* @__PURE__ */ new Date(), r = `${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`, i = D?.locale ?? "en";
+			return {
+				isCombined: e,
+				fallbackSource: t,
+				localeKey: i,
+				context: `${e ? "all" : "file"}|${t}|${r}|${i}`
+			};
+		}
+		function ta(e) {
+			let { isCombined: t, fallbackSource: n, localeKey: r, context: i } = ea();
+			i !== ei && (T = /* @__PURE__ */ new Map(), ei = i);
+			let a = T.get(e);
+			if (a) return a;
+			let o = cr(e, n, t, r), s = lr(o), c = {
+				info: o,
+				single: s,
+				plain: ur(o),
+				fingerprint: dr(s)
+			};
+			return T.size >= ln && T.clear(), T.set(e, c), c;
+		}
+		let V = t(() => {
+			let e = N.value.map(ta), t = [], n = /* @__PURE__ */ new Map(), r = (e, r) => {
+				let i = r === void 0, a = i ? e.single : lr(e.info, r), o = i ? e.plain : ur(e.info, r), s = i ? e.fingerprint : dr(a), c = n.get(s) ?? 0;
+				n.set(s, c + 1), t.push({
+					level: e.info.level,
+					content: a,
+					text: o,
+					key: c === 0 ? s : `${s}#${c}`
+				});
+			}, i = 0;
+			for (; i < e.length;) {
+				let t = e[i];
+				if (Number.isNaN(t.info.timestamp) && t.info.source === "") {
+					r(t), i++;
+					continue;
+				}
+				let n = [t], a = /* @__PURE__ */ new Set([t.info.source]), o = t.info.timestamp, s = i + 1;
+				for (; s < e.length;) {
+					let r = e[s];
+					if (Math.abs(r.info.timestamp - o) <= 1e3 && r.info.message === t.info.message && !a.has(r.info.source)) n.push(r), a.add(r.info.source), o = r.info.timestamp, s++;
+					else break;
+				}
+				n.length === 1 ? r(t) : r(t, [...new Set(n.map((e) => e.info.source))].sort().join(", ")), i = s;
+			}
+			return t;
+		}), na = t(() => it.map((e) => ({
+			value: e,
+			label: String(e)
+		}))), H = m(""), U = m(/* @__PURE__ */ new Set()), ra = [...new Set(Object.values(S))], ia = t(() => H.value.trim().toLowerCase()), W = t(() => ia.value !== "" || U.value.size > 0);
+		function aa(e, t) {
+			if (U.value.size > 0 && (e === null || !U.value.has(S[e]))) return !1;
+			let n = ia.value;
+			return n === "" || t.toLowerCase().includes(n);
+		}
+		let G = t(() => W.value ? V.value.filter((e) => aa(e.level, e.text)) : V.value);
+		function oa() {
+			H.value = "", U.value = /* @__PURE__ */ new Set();
+		}
+		async function K() {
+			F.value = !0, I.value = null, await li.run(() => O.list(), {
+				apply: (e) => {
+					A.value = e, e.length > 0 && j.value === "" && (j.value = v), j.value !== "" && j.value !== "__all__" && !e.some((e) => e.name === j.value) && (j.value = v);
+				},
+				fail: (e) => {
+					I.value = oe(e, "Couldn’t list logs.", D?.locale), ri.error(I.value);
+				},
+				settle: () => {
+					F.value = !1;
+				}
+			});
+		}
+		let q = m(null), J = 0, Y = m("");
+		async function X(e = !1) {
+			let t = j.value;
+			if (t === "") return;
+			let n = M.value;
+			P.value = !0, await ui.run(async () => t === "__all__" ? O.tailAll(n) : O.tail(t, n), {
+				apply: (e) => {
+					let r = `${t}|${n}`, i = r !== ai;
+					ai = r;
+					let a = new Set(N.value), o = 0, s = 0;
+					for (let t of e.lines) {
+						if (a.has(t)) continue;
+						o++;
+						let e = ta(t);
+						aa(e.info.level, e.plain) && s++;
+					}
+					(o > 0 || i) && (N.value = e.lines), ii.value = e.truncated, L.value = null, q.value = null, J = 0, Y.value = s > 0 && a.size > 0 ? `${s} new ${ae(s, {
+						one: "line",
+						other: "lines"
+					})}` : "";
+					let c = R.value;
+					i || c === null || oi(c) ? (B.value = 0, u(() => {
+						R.value && (R.value.scrollTop = R.value.scrollHeight);
+					})) : B.value += s;
+				},
+				fail: (t) => {
+					let n = oe(t, x, D?.locale);
+					N.value.length === 0 && (L.value = n), q.value = (/* @__PURE__ */ new Date()).toLocaleTimeString(), (e || J === 0) && ri.error(n), J++;
+				},
+				settle: () => {
+					P.value = !1;
+				}
+			});
+		}
+		function Z() {
+			z !== null && (clearInterval(z), z = null);
+		}
+		function sa() {
+			Z(), $.value && j.value !== "" && (z = setInterval(() => void X(), cn));
+		}
+		function Q() {
+			document.hidden ? Z() : sa();
+		}
+		let $ = m(!1);
+		return te([j, M], () => void X()), te([
+			$,
+			j,
+			M
+		], sa), f(() => {
+			K(), document.addEventListener("visibilitychange", Q);
+		}), d(() => {
+			Z(), document.removeEventListener("visibilitychange", Q);
+		}), (t, c) => (p(), i("section", at, [
+			c[13] ||= a("header", { class: "admin-logs__head" }, [a("h1", {
+				id: "logs-heading",
+				class: "admin-logs__title"
+			}, "Logs")], -1),
+			s(et, {
+				links: g(tt).logs.links,
+				details: g(tt).logs.details
+			}, {
+				default: _(() => [...c[6] ||= [
+					o(" Read the server's log files to troubleshoot problems. Pick a file with the ", -1),
+					a("strong", null, "File", -1),
+					o(" menu (or ", -1),
+					a("strong", null, "All logs", -1),
+					o(" to merge them), set how many recent lines to show with ", -1),
+					a("strong", null, "Lines", -1),
+					o(", and press ", -1),
+					a("strong", null, "Refresh", -1),
+					o(" to reload. Turn on ", -1),
+					a("strong", null, "Auto-refresh", -1),
+					o(" to keep the newest entries streaming in every few seconds. ", -1)
+				]]),
+				_: 1
+			}, 8, ["links", "details"]),
+			a("div", ot, [
+				a("label", st, [c[7] ||= a("span", { class: "admin-logs__label" }, "File", -1), s(le, {
+					modelValue: j.value,
+					"onUpdate:modelValue": c[0] ||= (e) => j.value = e,
+					options: di.value,
+					label: "Log file"
+				}, null, 8, ["modelValue", "options"])]),
+				a("label", ct, [c[8] ||= a("span", { class: "admin-logs__label" }, "Lines", -1), s(le, {
+					"model-value": M.value,
+					options: na.value,
+					label: "Line count",
+					"onUpdate:modelValue": c[1] ||= (e) => M.value = Number(e)
+				}, null, 8, ["model-value", "options"])]),
+				s(y, {
+					variant: "outline",
+					size: "sm",
+					loading: P.value,
+					disabled: j.value === "",
+					onClick: c[2] ||= () => void X(!0)
+				}, {
+					default: _(() => [...c[9] ||= [o(" Refresh ", -1)]]),
+					_: 1
+				}, 8, ["loading", "disabled"]),
+				s(nt, {
+					modelValue: $.value,
+					"onUpdate:modelValue": c[3] ||= (e) => $.value = e,
+					label: "Auto-refresh (5s)",
+					class: "admin-logs__toggle"
+				}, null, 8, ["modelValue"])
+			]),
+			a("div", lt, [s(ue, {
+				modelValue: H.value,
+				"onUpdate:modelValue": c[4] ||= (e) => H.value = e,
+				class: "admin-logs__filter-field",
+				"data-testid": "logs-filter-text",
+				label: g(k)("admin.logs.filterLabel"),
+				placeholder: g(k)("admin.logs.filterPlaceholder")
+			}, null, 8, [
+				"modelValue",
+				"label",
+				"placeholder"
+			]), a("div", {
+				class: "admin-logs__levels",
+				role: "group",
+				"aria-label": g(k)("admin.logs.levelsLabel")
+			}, [a("span", dt, h(g(k)("admin.logs.levelsLabel")), 1), a("div", en, [(p(), i(e, null, ee(ra, (e) => s(de, {
+				key: e,
+				selected: U.value.has(e),
+				"aria-label": g(k)("admin.logs.levelChip", { level: e.toUpperCase() }),
+				"onUpdate:selected": () => function(e) {
+					let t = new Set(U.value);
+					t.has(e) ? t.delete(e) : t.add(e), U.value = t;
+				}(e)
+			}, {
+				default: _(() => [o(h(e.toUpperCase()), 1)]),
+				_: 2
+			}, 1032, [
+				"selected",
+				"aria-label",
+				"onUpdate:selected"
+			])), 64))])], 8, ut)]),
+			W.value ? (p(), i("p", tn, h(g(k)("admin.logs.filteredCount", {
+				shown: G.value.length,
+				total: V.value.length
+			})), 1)) : r("", !0),
+			q.value ? (p(), i("p", nn, " Last update failed at " + h(q.value) + " — showing the most recent successful read. ", 1)) : r("", !0),
+			Y.value ? (p(), i("p", rn, h(Y.value), 1)) : r("", !0),
+			B.value > 0 ? (p(), n(y, {
+				key: 3,
+				class: "admin-logs__jump",
+				variant: "outline",
+				size: "sm",
+				"left-icon": "arrow-down",
+				"data-testid": "logs-jump-latest",
+				onClick: ci
+			}, {
+				default: _(() => [o(" Jump to latest (" + h(B.value) + " new " + h(g(ae)(B.value, {
+					one: "line",
+					other: "lines"
+				})) + ") ", 1)]),
+				_: 1
+			})) : r("", !0),
+			ii.value ? (p(), i("p", an, " Showing the most recent " + h(M.value) + " lines (" + h(j.value === g("__all__") ? "more lines available across files" : "file is larger") + "). ", 1)) : r("", !0),
+			(F.value || P.value) && N.value.length === 0 ? (p(), i("div", on, [s(rt, {
+				variant: "text",
+				lines: 8
+			})])) : I.value ? (p(), n(b, {
+				key: 6,
+				icon: "alert",
+				title: "Couldn’t load log files",
+				description: I.value,
+				role: "alert"
+			}, {
+				actions: _(() => [s(y, {
+					variant: "solid",
+					size: "sm",
+					"left-icon": "rewind",
+					onClick: K
+				}, {
+					default: _(() => [...c[10] ||= [o("Retry", -1)]]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["description"])) : L.value ? (p(), n(b, {
+				key: 7,
+				icon: "alert",
+				title: x,
+				description: L.value && L.value !== x ? L.value : void 0,
+				role: "alert"
+			}, {
+				actions: _(() => [s(y, {
+					variant: "solid",
+					size: "sm",
+					"left-icon": "rewind",
+					onClick: c[5] ||= () => void X(!0)
+				}, {
+					default: _(() => [...c[11] ||= [o("Retry", -1)]]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["description"])) : W.value && G.value.length === 0 && V.value.length > 0 ? (p(), n(b, {
+				key: 8,
+				icon: "search",
+				"data-testid": "logs-filter-empty",
+				title: g(k)("admin.logs.noMatchesTitle"),
+				description: g(k)("admin.logs.noMatchesHint")
+			}, {
+				actions: _(() => [s(y, {
+					variant: "solid",
+					size: "sm",
+					"data-testid": "logs-clear-filter-empty",
+					onClick: oa
+				}, {
+					default: _(() => [o(h(g(k)("admin.logs.clearFilters")), 1)]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["title", "description"])) : (p(), i("pre", {
+				key: 9,
+				ref_key: "preEl",
+				ref: R,
+				class: "admin-logs__output",
+				"data-testid": "logs-output",
+				onScroll: si
+			}, [G.value.length === 0 ? (p(), i(e, { key: 0 }, [o("(no output)")], 64)) : (p(!0), i(e, { key: 1 }, ee(G.value, (t) => (p(), i(e, { key: t.key }, [a("span", { innerHTML: t.content }, null, 8, sn), c[12] ||= o("\n", -1)], 64))), 128))], 544))
+		]));
+	}
+}), [["__scopeId", "data-v-ee150393"]]);
+export { S as default };
+
+//# sourceMappingURL=LogsPage-Cd6r9EmL.js.map

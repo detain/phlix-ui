@@ -21,10 +21,21 @@
  * Search, the MCP-token manager, and the detail/explore toast rails — are now
  * catalog-bound; the named-pages tripwire in `handCodedRails.test.ts` reddens
  * the suite if new inline English lands on SearchPage or McpTokensPage. Standing
- * carve-outs, each a documented follow-on rather than an accident: the
- * photo/audiobook surfaces, the auth-flow entry pages (login/signup/shared-with-me),
- * and markup-carrying slots (the PageHint class) that have no rich-text catalog
- * seam yet. The operator-facing admin pages are NO LONGER a carve-out: the owner
+ * carve-outs are NO LONGER prose-only: since S-pages-042 (ui-pages-058) each
+ * carved page carries a `PHLIX-COPY-CARVEOUT` marker in its top comment and the
+ * roster is pinned by census in `../pages/copySweepPins.test.ts` — a non-carved
+ * page that grows a marker (or a carved page that quietly drops one) reddens the
+ * suite. The class today: the photo/audiobook surfaces and the operator-facing
+ * federation/shares/scan/requests/invite surfaces. The auth ENTRY pages
+ * (login/signup) need no marker: they are thin hosts whose copy lives in
+ * `components/LoginForm.vue` (measured 0 raw literals on disk; that component is
+ * another review group's path). Markup-carrying slots (the PageHint class) stay
+ * exempt from a full sweep for want of a rich-text catalog seam — but a
+ * template-literal SENTENCE on a carved surface is NOT exempt: it converts to a
+ * param key even there (S-pages-026 revealUse legs; S-pages-042 moved
+ * FederationPage's peer confirm, AuditLogsPage's pager, PhotoSlideshowPage's
+ * no-album body and McpTokensPage's hint paragraph). The operator-facing admin
+ * pages are NO LONGER a carve-out: the owner
  * ruled the body-copy carve-out retired (S-admin-029, RULINGS.tsv 2026-12-28);
  * per-page adoption order and the live inventory are in `ADMIN_ADOPTION.md`
  * beside this file. Every key here is backed by a
@@ -61,6 +72,7 @@ export declare const DEFAULT_MESSAGES: {
         searchPlaceholder: string;
         selectPlaceholder: string;
         breadcrumb: string;
+        pageOf: string;
         help: string;
         helpFor: string;
         learnMore: string;
@@ -506,6 +518,17 @@ export declare const DEFAULT_MESSAGES: {
         revoked: string;
         revokeFailed: string;
     };
+    /**
+     * FederationPage (`/app/federation`) peer-management surfaces
+     * (phlix-ui__pages::S-pages-042 / ui-pages-058). The page stays a documented
+     * copy carve-out (its body prose is not swept), but the peer-removal
+     * confirmation shipped as a JS template literal whose `${name}` slot locked
+     * the whole sentence's word order regardless of locale — that one sentence is
+     * the exception pulled onto the catalog here, as a `{name}` param key.
+     */
+    federation: {
+        removeConfirm: string;
+    };
     itemActions: {
         addFavorite: string;
         removeFavorite: string;
@@ -598,6 +621,19 @@ export declare const DEFAULT_MESSAGES: {
         revokeSuccess: string;
         revokeFailed: string;
         subtitle: string;
+        /**
+         * The PageHint paragraph (S-pages-042 / ui-pages-058): the last
+         * markup-carrying slot on this page. It shipped as raw template text with
+         * three <strong> chips inside, so the emphasis words locked English word
+         * order; the S-pages-026 revealUse legs idiom moves it onto the catalog —
+         * the sentence rides {you}/{once}/{revoke} params, the chip VALUES are
+         * catalog too (hintYou/hintOnce; {revoke} reuses the button label key), so
+         * a translator owns the whole line. The COPY-012 tone leg rode here: the
+         * casual 'Revoke kills it immediately.' became 'removes it immediately'.
+         */
+        hintUse: string;
+        hintYou: string;
+        hintOnce: string;
         newToken: string;
         loadErrorTitle: string;
         /** Toast fallback when the load fails with no wire message; the old raw
@@ -908,6 +944,7 @@ export declare const DEFAULT_MESSAGES: {
     /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
     photos: {
         undated: string;
+        slideshowNoLibrary: string;
     };
     /** SearchPage (`/app/search`) surfaces (ui__webux M5). */
     search: {

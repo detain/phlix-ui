@@ -42,6 +42,7 @@ export const PT_BR_MESSAGES = {
     searchPlaceholder: 'Pesquisar…',
     selectPlaceholder: 'Selecionar…',
     breadcrumb: 'Trilha de navegação',
+    pageOf: 'Página {page} de {pages}',
     help: 'Ajuda',
     helpFor: 'Ajuda para {field}',
     learnMore: 'Saiba mais',
@@ -469,6 +470,10 @@ export const PT_BR_MESSAGES = {
     revoked: 'Compartilhamento revogado.',
     revokeFailed: 'Falha ao revogar o compartilhamento.',
   },
+  federation: {
+    removeConfirm:
+      'Remover “{name}” dos seus pares? A conexão e todas as bibliotecas compartilhadas com ele terminam imediatamente; para adicioná-lo novamente será preciso parear tudo do zero (a URL e a chave pública dele). Isso não pode ser desfeito.',
+  },
   itemActions: {
     addFavorite: 'Adicionar à minha lista',
     removeFavorite: 'Remover da minha lista',
@@ -546,6 +551,9 @@ export const PT_BR_MESSAGES = {
     revokeSuccess: '“{name}” revogado.',
     revokeFailed: 'Falha ao revogar o token.',
     subtitle: 'Tokens de acesso pessoais que um cliente MCP (Claude Desktop, um executor de agentes, um plugin de editor) apresenta a este hub.',
+    hintUse: 'Um token MCP permite que um assistente acesse os servidores que {you} possui, e nada mais. O token é exibido {once} ao ser criado e nunca pode ser recuperado depois. {revoke} remove-o imediatamente.',
+    hintYou: 'você',
+    hintOnce: 'uma única vez',
     newToken: 'Novo token',
     loadErrorTitle: 'Não foi possível carregar os tokens de MCP',
     loadFailedToast: 'Não foi possível carregar os tokens de MCP.',
@@ -801,6 +809,7 @@ export const PT_BR_MESSAGES = {
   },
   photos: {
     undated: 'Sem data',
+    slideshowNoLibrary: 'Abra o slide show a partir de um álbum.',
   },
   search: {
     showingOf: 'Exibindo {shown} de {total} resultados',

@@ -1785,6 +1785,7 @@ var di = {
 		searchPlaceholder: "Search…",
 		selectPlaceholder: "Select…",
 		breadcrumb: "Breadcrumb",
+		pageOf: "Page {page} of {pages}",
 		help: "Help",
 		helpFor: "Help for {field}",
 		learnMore: "Learn more",
@@ -1867,7 +1868,7 @@ var di = {
 		transcoding: "Transcoding",
 		settings: "Settings",
 		serverTraffic: "Server traffic",
-		auditLogs: "Audit Logs",
+		auditLogs: "Audit logs",
 		requestQueue: "Request Queue",
 		mcpTokens: "MCP tokens"
 	},
@@ -2195,6 +2196,7 @@ var di = {
 		revoked: "Share revoked.",
 		revokeFailed: "Couldn’t revoke the share."
 	},
+	federation: { removeConfirm: "Remove “{name}” from your peers? The connection and every library shared with it end immediately — re-adding later requires pairing again from scratch (their URL and public key). This cannot be undone." },
 	itemActions: {
 		addFavorite: "Add to my list",
 		removeFavorite: "Remove from my list",
@@ -2271,6 +2273,9 @@ var di = {
 		revokeSuccess: "Revoked “{name}”.",
 		revokeFailed: "Couldn’t revoke the token.",
 		subtitle: "Personal access tokens an MCP client (Claude Desktop, an agent runner, an editor plugin) presents to this hub.",
+		hintUse: "An MCP token lets an assistant reach the servers {you} own, and nothing else. The token is shown {once} when you create it and is never recoverable afterwards. {revoke} removes it immediately.",
+		hintYou: "you",
+		hintOnce: "once",
 		newToken: "New token",
 		loadErrorTitle: "Couldn’t load MCP tokens",
 		loadFailedToast: "Couldn’t load MCP tokens.",
@@ -2523,7 +2528,10 @@ var di = {
 		missingBookId: "No book was selected. Choose one from your library.",
 		notFound: "Book not found"
 	},
-	photos: { undated: "Undated" },
+	photos: {
+		undated: "Undated",
+		slideshowNoLibrary: "Open the slideshow from an album."
+	},
 	search: {
 		showingOf: "Showing {shown} of {total} results",
 		inputLabel: "Search movies, shows, music, books",

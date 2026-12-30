@@ -43,6 +43,7 @@ export const JA_MESSAGES = {
     searchPlaceholder: '検索…',
     selectPlaceholder: '選択…',
     breadcrumb: 'パンくずリスト',
+    pageOf: '{pages}ページ中 {page}ページ',
     help: 'ヘルプ',
     helpFor: '{field} のヘルプ',
     learnMore: '詳細を見る',
@@ -470,6 +471,10 @@ export const JA_MESSAGES = {
     revoked: '共有を取り消しました。',
     revokeFailed: '共有の取り消しに失敗しました。',
   },
+  federation: {
+    removeConfirm:
+      '「{name}」をピアから削除しますか？接続と、そのピアと共有しているすべてのライブラリはただちに終了します。後で再度追加するには、最初からペアリングし直す必要があります（相手のURLと公開鍵）。この操作は元に戻せません。',
+  },
   itemActions: {
     addFavorite: 'マイリストに追加',
     removeFavorite: 'マイリストから削除',
@@ -547,6 +552,9 @@ export const JA_MESSAGES = {
     revokeSuccess: '「{name}」を取り消しました。',
     revokeFailed: 'トークンの取り消しに失敗しました。',
     subtitle: 'MCPクライアント（Claude Desktop、エージェントランナー、エディタプラグイン）がこのハブに提示する個人アクセストークンです。',
+    hintUse: 'MCPトークンを使うと、アシスタントは{you}が所有するサーバーにだけアクセスできます。トークンは作成時に{once}だけ表示され、後から取り直すことはできません。{revoke}するとただちに取り除かれます。',
+    hintYou: 'あなた',
+    hintOnce: '1回',
     newToken: '新規トークン',
     loadErrorTitle: 'MCPトークンを読み込めません',
     loadFailedToast: 'MCPトークンを読み込めませんでした。',
@@ -802,6 +810,7 @@ export const JA_MESSAGES = {
   },
   photos: {
     undated: '日付なし',
+    slideshowNoLibrary: 'スライドショーはアルバムから開いてください。',
   },
   search: {
     showingOf: '{total}件中 {shown}件を表示',

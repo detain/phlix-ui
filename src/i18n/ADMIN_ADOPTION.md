@@ -118,7 +118,7 @@ rather than double-edit.
 
 ## Inventory for consumers (as of this commit)
 
-- Catalog: **1049 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
+- Catalog: **1055 leaves / 45 groups** (was 995/44 at S-admin-029, 1011/44
   after the pilot sweep added 16 `admin.transcoding.*` keys; S-admin-013 adds
   5 more `admin.*` save/validation keys; S-admin-042 adds 8 `admin.logs.*`
   filter-chrome keys; S-design-016 adds 3 component-surface keys —
@@ -127,7 +127,11 @@ rather than double-edit.
   action chrome in `common` (`edit`, `delete`, `remove`, `cancel`, `create`,
   `update`, `notSet`, `notFound`) and 14 in `parental` (the eyebrow, the
   unidentified-profile badge, the tablist name, three confirm-modal titles and
-  the eight validation sentences); the
+  the eight validation sentences); S-pages-042 adds 6 leaves and the first
+  new top-level group since the pilot era — `federation.removeConfirm`,
+  `common.pageOf`, `photos.slideshowNoLibrary`, `mcpTokens.hintUse`/
+  `hintYou`/`hintOnce` — member-facing carve-out governance keys, not admin
+  keys, so the admin-group naming law above is untouched; the
   `admin` group carries **44 keys** (20
   `transcoding.*` — the full pilot screen — 5
   settings-reject/forbidden/conflict toasts, 2 signup-reject strings, 4
@@ -158,7 +162,8 @@ rather than double-edit.
   The mechanical count pins to rotate whenever the catalog grows:
   `src/i18n/errors.ts` (header), `src/i18n/errors.test.ts` (header),
   `README.md` (groups/keys lines). S-admin-046 rotated them 995 → 1011;
-  S-admin-013 rotated them 1011 → 1016; S-pages-025 rotated them 1027 → 1049.
+  S-admin-013 rotated them 1011 → 1016; S-pages-025 rotated them 1027 → 1049;
+  S-pages-042 rotated them 1049 → 1055 (and the README group claim 44 → 45).
 - Tripwire: `handCodedRails.test.ts` pins member-facing pages (SearchPage,
   McpTokensPage) plus an `ADMIN_SWEPT_PAGES` roster the pilot started:
   each swept admin page appends its path there (quoted-English offender

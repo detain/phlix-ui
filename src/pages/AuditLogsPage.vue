@@ -19,6 +19,7 @@ import { ref, onMounted, inject } from 'vue';
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
 import { wireErrorLine } from '../utils/wireErrors';
+import { useMessages } from '../composables/useMessages';
 import type { PhlixAppConfig } from '../app/types';
 import Badge from '../components/ui/Badge.vue';
 import PageHint from '../components/ui/PageHint.vue';
@@ -61,6 +62,10 @@ const http: Pick<ApiClient, 'get'> = props.client ?? api;
 const toasts = useToastStore();
 // Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+// S-pages-042 (ui-pages-058): the pager sentence moves to the catalog as a
+// {page}/{pages} param key — the raw `Page {{ }} of {{ }}` template locked
+// English word order even on this carved-out surface.
+const { t } = useMessages();
 
 const logs = ref<AuditLog[]>([]);
 const loading = ref(true);
@@ -194,7 +199,7 @@ onMounted(() => loadLogs());
         >
           Previous
         </Button>
-        <span class="audit__page-info" aria-live="polite">Page {{ page }} of {{ totalPages }}</span>
+        <span class="audit__page-info" aria-live="polite">{{ t('common.pageOf', { page, pages: totalPages }) }}</span>
         <Button
           variant="ghost"
           size="sm"

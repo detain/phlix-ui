@@ -3,6 +3,8 @@
  * @license MIT
 -->
 
+<!-- PHLIX-COPY-CARVEOUT (ui-pages-058, phlix-ui__pages::S-pages-042): documented copy carve-out — this page's body copy is raw English until its own catalog-adoption step lands. The roster is pinned in copySweepPins.test.ts; adding this marker to a page not on that roster reddens the suite. Template-literal SENTENCES on carved surfaces still ride catalog param keys. -->
+
 <script setup lang="ts">
 /**
  * FederationPage (R5.2c) — the hub's peer-federation page, re-skinned onto the
@@ -26,6 +28,7 @@ import { ref, onMounted, inject, watch } from 'vue';
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
 import { wireErrorLine } from '../utils/wireErrors';
+import { useMessages } from '../composables/useMessages';
 import type { PhlixAppConfig } from '../app/types';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
@@ -64,6 +67,9 @@ const http: Pick<ApiClient, 'get' | 'post' | 'delete'> = props.client ?? api;
 const toasts = useToastStore();
 // Locale seam for the wire-error classifier (same idiom as BrowsePage/SearchPage).
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+// S-pages-042 (ui-pages-058): the peer-removal sentence moves to the catalog as
+// a {name} param key — a JS template literal locked its word order in English.
+const { t } = useMessages();
 
 const peers = ref<FederationPeer[]>([]);
 const loading = ref(true);
@@ -387,7 +393,7 @@ onMounted(() => loadPeers(true));
     <ConfirmDialog
       :open="removeTarget !== null"
       :message="removeTarget
-        ? `Remove “${removeTarget.name}” from your peers? The connection and every library shared with it end immediately — re-adding later requires pairing again from scratch (their URL and public key). This cannot be undone.`
+        ? t('federation.removeConfirm', { name: removeTarget.name })
         : ''"
       confirm-label="Remove peer"
       danger

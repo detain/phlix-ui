@@ -41,6 +41,7 @@ export declare const ES_MESSAGES: {
         searchPlaceholder: string;
         selectPlaceholder: string;
         breadcrumb: string;
+        pageOf: string;
         help: string;
         helpFor: string;
         learnMore: string;
@@ -457,6 +458,9 @@ export declare const ES_MESSAGES: {
         revoked: string;
         revokeFailed: string;
     };
+    federation: {
+        removeConfirm: string;
+    };
     itemActions: {
         addFavorite: string;
         removeFavorite: string;
@@ -534,6 +538,9 @@ export declare const ES_MESSAGES: {
         revokeSuccess: string;
         revokeFailed: string;
         subtitle: string;
+        hintUse: string;
+        hintYou: string;
+        hintOnce: string;
         newToken: string;
         loadErrorTitle: string;
         loadFailedToast: string;
@@ -789,6 +796,7 @@ export declare const ES_MESSAGES: {
     };
     photos: {
         undated: string;
+        slideshowNoLibrary: string;
     };
     search: {
         showingOf: string;

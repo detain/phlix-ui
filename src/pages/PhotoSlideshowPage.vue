@@ -3,6 +3,8 @@
   * @license MIT
 -->
 
+<!-- PHLIX-COPY-CARVEOUT (ui-pages-058, phlix-ui__pages::S-pages-042): documented copy carve-out — this page's body copy is raw English until its own catalog-adoption step lands. The roster is pinned in copySweepPins.test.ts; adding this marker to a page not on that roster reddens the suite. Template-literal SENTENCES on carved surfaces still ride catalog param keys. -->
+
 <script setup lang="ts">
 /**
  * PhotoSlideshowPage (`/app/photo/slideshow`) — photo slideshow.
@@ -36,6 +38,7 @@
 import { inject, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import type { PhlixAppConfig } from '../app/types';
 import { wireErrorLine } from '../utils/wireErrors';
+import { useMessages } from '../composables/useMessages';
 
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
@@ -51,6 +54,9 @@ import { layerFocusDepth } from '../components/ui/useFocusTrap';
 import { computeStripWindow, STRIP_WINDOW_RADIUS } from '../components/virtual-grid';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
+// S-pages-042 (ui-pages-058): the no-album EmptyState sentence moves to the
+// catalog; the COPY-012 tone leg (stiff "Please access …") rides with it.
+const { t } = useMessages();
 const apiBase = useMediaApiBase();
 /** S241: image URLs in the media payload are ROOT-RELATIVE server paths; resolve
  *  them against the same (possibly relay-proxied) base the payload came from. */
@@ -521,7 +527,7 @@ watch([libraryId, albumId], () => {
 
         <!-- No library selected -->
         <EmptyState v-else-if="!libraryId" icon="image" title="No library selected">
-            <p>Please access the slideshow from an album.</p>
+            <p>{{ t('photos.slideshowNoLibrary') }}</p>
             <Button variant="subtle" @click="exit">Go back</Button>
         </EmptyState>
 

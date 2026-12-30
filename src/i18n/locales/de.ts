@@ -42,6 +42,7 @@ export const DE_MESSAGES = {
     searchPlaceholder: 'Suchen…',
     selectPlaceholder: 'Auswählen…',
     breadcrumb: 'Brotkrumenavigation',
+    pageOf: 'Seite {page} von {pages}',
     help: 'Hilfe',
     helpFor: 'Hilfe zu {field}',
     learnMore: 'Mehr erfahren',
@@ -469,6 +470,10 @@ export const DE_MESSAGES = {
     revoked: 'Freigabe widerrufen.',
     revokeFailed: 'Widerrufen der Freigabe fehlgeschlagen.',
   },
+  federation: {
+    removeConfirm:
+      'Entferne „{name}“ wirklich aus deinen Peers? Die Verbindung und alle damit geteilten Bibliotheken enden sofort — zum erneuten Hinzufügen muss komplett neu gepairt werden (deren URL und öffentlicher Schlüssel). Das lässt sich nicht rückgängig machen.',
+  },
   itemActions: {
     addFavorite: 'Zu meiner Liste hinzufügen',
     removeFavorite: 'Aus meiner Liste entfernen',
@@ -546,6 +551,9 @@ export const DE_MESSAGES = {
     revokeSuccess: '„{name}“ wurde widerrufen.',
     revokeFailed: 'Widerrufen des Tokens fehlgeschlagen.',
     subtitle: 'Persönliche Zugriffstokens, die ein MCP-Client (Claude Desktop, ein Agent-Runner, ein Editor-Plugin) diesem Hub vorlegt.',
+    hintUse: 'Ein MCP-Token erlaubt einem Assistenten den Zugriff auf die Server, die {you} besitzt, und auf nichts anderes. Das Token wird beim Erstellen nur {once} angezeigt und ist danach nie wiederherstellbar. {revoke} entfernt es sofort.',
+    hintYou: 'du',
+    hintOnce: 'einmal',
     newToken: 'Neues Token',
     loadErrorTitle: 'MCP-Tokens konnten nicht geladen werden',
     loadFailedToast: 'MCP-Tokens konnten nicht geladen werden.',
@@ -801,6 +809,7 @@ export const DE_MESSAGES = {
   },
   photos: {
     undated: 'Undatiert',
+    slideshowNoLibrary: 'Öffne die Diashow aus einem Album.',
   },
   search: {
     showingOf: '{shown} von {total} Ergebnissen werden angezeigt',
