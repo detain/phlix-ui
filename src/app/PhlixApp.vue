@@ -127,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onScopeDispose, provide, toValue, watch } from 'vue';
+import { computed, defineAsyncComponent, getCurrentScope, inject, onScopeDispose, provide, shallowRef, toValue, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppLayout from './AppLayout.vue';
 import CustodyStarveBanner from './CustodyStarveBanner.vue';
@@ -137,21 +137,17 @@ import WhoIsWatching from './WhoIsWatching.vue';
 import Icon from '../components/Icon.vue';
 import IconButton from '../components/ui/IconButton.vue';
 import Menu from '../components/ui/Menu.vue';
-import MiniPlayer from '../components/MiniPlayer.vue';
 import NetworkHealthIndicator from '../components/NetworkHealthIndicator.vue';
 import ToastHost from '../components/ui/ToastHost.vue';
 import { useTheme } from '../composables/useTheme';
 import { useCommandStore } from '../stores/useCommandStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
-import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useCommandPaletteHotkey } from '../composables/useCommandPaletteHotkey';
 import { usePreconnect, resolveImageOrigin } from '../composables/usePreconnect';
-import { useResumeSync } from '../composables/useResumeSync';
-import { useResumeReporter } from '../composables/useResumeReporter';
 import { useMessages } from '../composables/useMessages';
 import { useSpatialNav } from '../composables/useSpatialNav';
 // phlix-ui__shell::S-shell-004 (finding ui-shell-004): `v-focusable` resolves
@@ -165,6 +161,13 @@ import { commandPaletteChord } from '../utils/commandPaletteChord';
 import { profilesFeatureEnabled } from './profilesFeature';
 import type { PhlixAppConfig, MenuItem, BrandingConfig } from './types';
 import type { MenuItem as UiMenuItem } from '../components/ui/Menu.vue';
+// Type-only edges: erased at build time, so importing the SHAPE costs the boot
+// chunk nothing while the VALUE behind it stays lazy (S-shell-046).
+import type { UseResumeReporter } from '../composables/useResumeReporter';
+import type { usePlayerUiStore } from '../stores/usePlayerUiStore';
+
+/** The store instance type, read off the type-only import above. */
+type PlayerUiStore = ReturnType<typeof usePlayerUiStore>;
 
 // Reflect the preferences store onto <html> (theme / accent / density / motion).
 useTheme();
@@ -185,8 +188,30 @@ const toasts = useToastStore();
 // the player's existing `@theater` toggle, surfaced via usePlayerUiStore (PlayerPage
 // mirrors the toggle into it and clears it on unmount). MiniPlayer/CommandPalette are
 // fixed-position overlays, so the flush layout never hides or shifts them.
-const playerUi = usePlayerUiStore();
-const isFullBleed = computed(() => route.meta?.fullBleed === true && playerUi.theaterActive);
+// phlix-ui__shell::S-shell-046 (finding ui-shell-058): the player-UI store is a
+// PLAYER edge. The shell only ever reads `theaterActive`, and only while the
+// player route (`meta.fullBleed`) is mounted — but importing the store statically
+// pulled it (and, through the resume composables armed below, the whole
+// `usePlayerStore` state machine) into the shell's boot chunk, so every
+// logged-out screen shipped player code. It is now resolved through a dynamic
+// import armed the first time a full-bleed route mounts. `isFullBleed` reads the
+// resolved instance through a `shallowRef`, so the flush still flips the instant
+// PlayerPage mirrors the theater toggle (they share the one pinia store), and
+// stays false — correctly — on the beat before the chunk lands, since the store
+// is `false` until PlayerPage sets it anyway.
+const playerUi = shallowRef<PlayerUiStore | null>(null);
+let playerUiLoading: Promise<PlayerUiStore> | null = null;
+function ensurePlayerUi(): void {
+  if (playerUiLoading) return;
+  playerUiLoading = import('../stores/usePlayerUiStore').then((m) => m.usePlayerUiStore());
+  void playerUiLoading.then((store) => { playerUi.value = store; });
+}
+watch(
+  () => route.meta?.fullBleed === true,
+  (fullBleed) => { if (fullBleed) ensurePlayerUi(); },
+  { immediate: true },
+);
+const isFullBleed = computed(() => route.meta?.fullBleed === true && playerUi.value?.theaterActive === true);
 
 // Always-on ⌘K hotkey (stays in the main bundle); the palette UI is lazy below.
 useCommandPaletteHotkey();
@@ -220,6 +245,15 @@ if (typeof window !== 'undefined') {
 // onMounted/onBeforeUnmount pair (store.register + dispose) rebuilds the command
 // registration on the next open, and recents live in the store, not the tree.
 const CommandPalette = defineAsyncComponent(() => import('../components/CommandPalette.vue'));
+
+// phlix-ui__shell::S-shell-046 (finding ui-shell-058): the mini-player rides the
+// SAME `defineAsyncComponent` pattern as the palette above, behind the existing
+// `v-if="auth.isLoggedIn"` in the template. MiniPlayer statically imports the
+// player store, the SyncPlay store and the HLS playback helper, so a static
+// import of it shipped all of that to every logged-out screen. Gated on the
+// login the v-if already enforces, the chunk is fetched only once a signed-in
+// shell actually mounts it — the CommandPalette precedent (:194-196) verbatim.
+const MiniPlayer = defineAsyncComponent(() => import('../components/MiniPlayer.vue'));
 
 /** Expanding the persistent mini-player navigates to the full player route.
  *  Resolved through the ROUTE TABLE (S-ui-shell-32): a `${home}/player/...`
@@ -298,20 +332,73 @@ watch(
 // load; the watch re-runs it on a later login. Gated by the `resumeSync` feature
 // (default: on for the media server, off for the hub) — the continue-watching
 // endpoint is a media-server surface, so firing it on the hub only 404s.
+//
+// phlix-ui__shell::S-shell-046 (finding ui-shell-058): the resume READ
+// (`useResumeSync`) and WRITE (`useResumeReporter`) composables both watch the
+// shared PLAYER store, so a static import of either dragged `usePlayerStore` — the
+// whole playback state machine — into the shell's boot chunk and shipped it to
+// every logged-out screen. Both now ride ONE dynamic import armed the first time
+// auth is real: `syncResume` already fired only when `isLoggedIn`, and the
+// reporter only ever POSTs for a signed-in user, so arming on login instead of at
+// shell setup moves no observable behavior — a logged-out boot never synced and
+// never reported. Construction runs inside the shell's captured effect scope so
+// the reporter's watchers still tear down with the shell, exactly as the old
+// synchronous call did.
+const resumeScope = getCurrentScope();
+interface ResumeHandles {
+  syncResume: () => Promise<void>;
+  reporter: UseResumeReporter;
+}
+let resumeLoading: Promise<ResumeHandles> | null = null;
+function loadResume(): Promise<ResumeHandles> {
+  if (!resumeLoading) {
+    resumeLoading = Promise.all([
+      import('../composables/useResumeSync'),
+      import('../composables/useResumeReporter'),
+    ]).then(([syncMod, reportMod]) => {
+      const build = (): ResumeHandles => ({
+        syncResume: syncMod.useResumeSync().syncResume,
+        reporter: reportMod.useResumeReporter(),
+      });
+      // Re-enter the shell's scope so `useResumeReporter`'s `onScopeDispose` (and
+      // the sync composable's refcounted teardown) register against the shell, not
+      // the microtask. Fall back to an unscoped build if the shell is already gone.
+      if (resumeScope?.active) {
+        const scoped = resumeScope.run(build);
+        if (scoped) return scoped;
+      }
+      return build();
+    });
+  }
+  return resumeLoading;
+}
+
 const resumeSyncEnabled = config?.features?.resumeSync ?? (config?.app !== 'hub');
-const { syncResume } = useResumeSync();
 watch(
     () => auth.isLoggedIn,
-    (loggedIn) => { if (loggedIn && resumeSyncEnabled) void syncResume(); },
+    (loggedIn) => {
+      if (!loggedIn) return;
+      // Arm the subsystem (builds the reporter + its player-store watchers and
+      // attaches the visibility listener); pull the server-side positions only
+      // where the endpoint exists. Both were already login-gated by their own
+      // contracts, so arming here is the earliest point they can do anything.
+      void loadResume().then((h) => { if (resumeSyncEnabled) void h.syncResume(); });
+    },
     { immediate: true },
 );
 
 // Write path: report THIS device's playback position back to the server (throttled,
-// best-effort) so resume syncs cross-device. Mounted once here — it watches the
-// shared player store, covering both the full player and the mini-player. Provided
-// to descendants (the Player) so end-of-playback can call `finish()` on the SAME
-// instance — reusing its live session id instead of spawning a second reporter.
-provide('resumeReporter', useResumeReporter());
+// best-effort) so resume syncs cross-device. Provided once here — it watches the
+// shared player store, covering both the full player and the mini-player. The
+// handle is provided eagerly so descendants (the Player, MiniPlayer) keep injecting
+// the same shape, but every method forwards to the lazily constructed reporter
+// (arming it if a call ever beats the login watch), so satisfying the provide no
+// longer pulls the player store into the boot chunk.
+provide('resumeReporter', {
+  report: (force?: boolean) => loadResume().then((h) => h.reporter.report(force)),
+  finish: () => loadResume().then((h) => h.reporter.finish()),
+  reportFinal: () => loadResume().then((h) => h.reporter.reportFinal()),
+} satisfies UseResumeReporter);
 
 const branding = computed<BrandingConfig>(() => config?.branding ?? {});
 const wordmark = computed(() => branding.value.wordmark ?? 'Phlix');

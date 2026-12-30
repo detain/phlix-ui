@@ -91,6 +91,18 @@ async function mountApp(
   return w;
 }
 
+/**
+ * S-shell-046 (finding ui-shell-058): the shell's MiniPlayer and player-store
+ * edges are now `defineAsyncComponent`/dynamic-import lazy. A test that needs
+ * them mounted/resolved must settle the import hop deterministically — the same
+ * `dynamicImportSettled` + flush cadence the CommandPalette precedent test uses.
+ */
+async function settleLazy(): Promise<void> {
+  await vi.dynamicImportSettled();
+  await flushPromises();
+  await nextTick();
+}
+
 beforeEach(() => {
   localStorage.clear();
   document.body.innerHTML = '';
@@ -513,6 +525,9 @@ describe('PhlixApp — resume sync gating', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     wrapper = await mountApp({ app: 'hub', apiBase: '', routerBase: '/app', home: '/app/servers' });
+    // S-shell-046: settle the lazy resume edge first — the negative must hold AFTER
+    // the subsystem has armed, not merely because its chunk never landed.
+    await vi.dynamicImportSettled();
     await flushPromises();
 
     // Substring, NOT `isRoute` — see the negative-assertion note above.
@@ -527,6 +542,10 @@ describe('PhlixApp — resume sync gating', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    // S-shell-046: the resume subsystem is now a lazy edge (it pulls the player
+    // store), so the shell arms it through a dynamic import on login — settle that
+    // hop before asserting the continue-watching fetch it performs.
+    await vi.dynamicImportSettled();
     await flushPromises();
 
     expect(fetchMock.mock.calls.some(([u]) => isRoute(u, CONTINUE_WATCHING_PATH))).toBe(true);
@@ -567,6 +586,9 @@ describe('PhlixApp — persistent mini-player', () => {
     // MiniPlayer is gated on auth.isLoggedIn — set a token so it mounts
     localStorage.setItem('access_token', 'test-token');
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    // S-shell-046: the mini-player chunk is fetched + mounted on the login v-if —
+    // settle the async hop, then the shell-level component is findable as before.
+    await settleLazy();
     const mini = wrapper.findComponent(MiniPlayer);
     expect(mini.exists()).toBe(true); // lives at the shell level, surviving route changes
     mini.vm.$emit('expand', 'm1');
@@ -582,6 +604,7 @@ describe('PhlixApp — persistent mini-player', () => {
     localStorage.setItem('access_token', 'test-token');
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ profiles: [] })));
     wrapper = await mountApp({ app: 'hub', apiBase: '', routerBase: '/app', home: '/app/servers' });
+    await settleLazy(); // S-shell-046: resolve the lazy mini-player chunk first
     const mini = wrapper.findComponent(MiniPlayer);
     expect(mini.exists()).toBe(true);
     mini.vm.$emit('expand', 'm1');
@@ -594,6 +617,9 @@ describe('PhlixApp — persistent mini-player', () => {
     // No access token and no admin user → the login-page shell must not spin up the
     // persistent mini-player (isLoggedIn) nor the admin health poller (isAdmin).
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    // S-shell-046: settle any lazy hop first — the negative must hold even after
+    // the chunk COULD have loaded, not merely because it hadn't yet.
+    await settleLazy();
     expect(wrapper.findComponent(MiniPlayer).exists()).toBe(false);
     expect(wrapper.findComponent(NetworkHealthIndicator).exists()).toBe(false);
   });
@@ -627,6 +653,10 @@ describe('PhlixApp — full-bleed theater shell (S34)', () => {
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
     await router.push('/app/player/m1');
     await flushPromises();
+    // S-shell-046: the shell resolves usePlayerUiStore lazily off the full-bleed
+    // route; settle that import so the shared store instance is live before the
+    // theater toggle below flips it (same pinia store id → same instance).
+    await settleLazy();
     // Not flushed until theater is entered…
     expect(wrapper.find('.shell').classes()).not.toContain('shell--flush');
 
@@ -661,6 +691,7 @@ describe('PhlixApp — full-bleed theater shell (S34)', () => {
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
     const playerUi = usePlayerUiStore();
     await router.push('/app/player/m1');
+    await settleLazy(); // S-shell-046: lazy playerUi store must be live before flush
     playerUi.setTheaterActive(true);
     await flushPromises();
     expect(wrapper.find('.shell').classes()).toContain('shell--flush');
@@ -674,6 +705,7 @@ describe('PhlixApp — full-bleed theater shell (S34)', () => {
 
     // A later visit to the player route starts NON-theater → no stale flush.
     await router.push('/app/player/m2');
+    await settleLazy();
     await flushPromises();
     expect(wrapper.find('.shell').classes()).not.toContain('shell--flush');
   });
@@ -682,6 +714,7 @@ describe('PhlixApp — full-bleed theater shell (S34)', () => {
     localStorage.setItem('access_token', 'tok'); // MiniPlayer is gated on isLoggedIn
     wrapper = await mountApp({ app: 'server', apiBase: '', routerBase: '/app' });
     await router.push('/app/player/m1');
+    await settleLazy(); // S-shell-046: lazy playerUi store + lazy MiniPlayer chunk
     usePlayerUiStore().setTheaterActive(true);
     await flushPromises();
 

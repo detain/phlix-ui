@@ -1,0 +1,2 @@
+const e=require("./rolldown-runtime-BeOu8PzR.cjs");let t=require("pinia"),n=require("vue");var r=e.t({usePlayerUiStore:()=>i}),i=(0,t.defineStore)(`phlix-player-ui`,()=>{let e=(0,n.ref)(!1);return{theaterActive:e,setTheaterActive:function(t){e.value=t},reset:function(){e.value=!1}}});Object.defineProperty(exports,"n",{enumerable:!0,get:function(){return r}}),Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return i}});
+//# sourceMappingURL=usePlayerUiStore-8lWW-IFN.cjs.map
