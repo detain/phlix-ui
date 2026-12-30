@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, isRef as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, toDisplayString as v, unref as y, watch as b, withCtx as x, withModifiers as S } from "vue";
 import { RouterLink as C, routerKey as w, useRoute as T, useRouter as ee } from "vue-router";
 import { n as te } from "./useApiBase-BXD5Hbq6.js";
-import { t as ne } from "./useMediaStore-WCnYBJks.js";
+import { t as ne } from "./useMediaStore-Dio2t7ue.js";
 import { t as re } from "./useLibrariesStore-Cb1biFYe.js";
 import { t as E } from "./useAuthStore-DYn30g-7.js";
 import { n as D } from "./ThumbRating-CL6cYEud.js";
@@ -13,7 +13,7 @@ import { a as k, n as ce, t as le } from "./virtual-grid-BEIUBLsd.js";
 import { f as A } from "./messages-DK5SZmXa.js";
 import { t as j } from "./useImageSrc-CaP_4WBe.js";
 import { t as M } from "./safeUrl-BwQkGg02.js";
-import { t as ue } from "./FilterBar-BSDJ06hl.js";
+import { t as ue } from "./FilterBar-BIJ9S0fQ.js";
 import { t as de } from "./EmptyState-BBZbW_A-.js";
 import { t as et } from "./Button-QQDb-ndZ.js";
 import { t as tt } from "./MetadataMatchModal-C52sNL-j.js";
@@ -919,4 +919,4 @@ var sa = { class: "library-page" }, ca = {
 }), [["__scopeId", "data-v-c117b821"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-CzovPDVA.js.map
+//# sourceMappingURL=LibraryPage-D6quJ0D0.js.map

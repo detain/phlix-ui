@@ -56,6 +56,26 @@ const SEARCH_DEBOUNCE = 250;
 const ENSURE_RANGE_MAX_ATTEMPTS = 3;
 const ENSURE_RANGE_RETRY_DELAY_MS = 500;
 
+/**
+ * The sortable columns and the order each one defaults to. Declared at module
+ * scope (it was inside the setup body until phlix-ui__shell::S-shell-017) so
+ * `applyQuery` — which validates an untrusted `sort` against THIS key set — can
+ * read it without a forward reference, and so the table has exactly one owner.
+ * A new sortable column is added here and nowhere else.
+ */
+const FIELD_DEFAULTS: Record<SortField, SortOrder> = {
+    name: 'asc',
+    year: 'desc',
+    rating: 'desc',
+    runtime: 'desc',
+    date_added: 'desc',
+    genre: 'asc',
+    artist: 'asc',
+};
+
+/** The orders a route may ask for — the two members of `SortOrder`. */
+const SORT_ORDERS: readonly SortOrder[] = ['asc', 'desc'];
+
 function isAbort(e: unknown): boolean {
     return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
 }
@@ -620,24 +640,54 @@ export const useMediaStore = defineStore('media', () => {
         if (v == null) return [];
         return Array.isArray(v) ? v.filter((x): x is string => x != null) : [v];
     }
-    /** Restore filters from a route query object (back/forward, deep links). */
+    /** Parse a route year param into a number the request may carry. A blank or
+     *  whitespace value is "unset" (Number('  ') is 0, which would silently
+     *  filter the grid to yearTo=0), and anything that does not parse to a
+     *  finite number is dropped rather than forwarded as `yearFrom=NaN`. */
+    function parseYearParam(v: string | string[] | null | undefined): number | undefined {
+        const raw = Array.isArray(v) ? v[0] : v;
+        if (raw == null || raw.trim() === '') return undefined;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : undefined;
+    }
+    /** Restore filters from a route query object (back/forward, deep links).
+     *
+     *  The query is UNTRUSTED input (phlix-ui__shell::S-shell-017): a typed or
+     *  bookmarked URL, a shared deep link, and the same shape read back out of
+     *  localStorage by FilterBar's saved presets. Everything written here flows
+     *  into `queryParams`, into the cache key (buildMediaQuery) and into the
+     *  request URL, so each leg is membership-checked against the store's OWN
+     *  sets before it lands — `types` against availableTypes, `sort` against the
+     *  FIELD_DEFAULTS keys, `order` against SORT_ORDERS, the year pair through
+     *  Number.isFinite. A junk value falls back to its default; it is never
+     *  shipped to the server. (match already had this shape; the rest did not.) */
     function applyQuery(q: Record<string, string | string[] | null | undefined>): void {
         search.value = (Array.isArray(q.search) ? q.search[0] : q.search) ?? '';
         selectedGenres.value = asArray(q.genres);
         selectedRatings.value = asArray(q.ratings);
-        selectedTypes.value = asArray(q.types) as MediaType[];
+        selectedTypes.value = asArray(q.types).filter(
+            (t): t is MediaType => (availableTypes as string[]).includes(t),
+        );
         const m = Array.isArray(q.match) ? q.match[0] : q.match;
         matchStatus.value = m === 'matched' || m === 'unmatched' ? m : '';
         selectedActors.value = asArray(q.actors);
         selectedCompanies.value = asArray(q.companies);
-        const yf = Array.isArray(q.yearFrom) ? q.yearFrom[0] : q.yearFrom;
-        const yt = Array.isArray(q.yearTo) ? q.yearTo[0] : q.yearTo;
-        yearFrom.value = yf ? Number(yf) : undefined;
-        yearTo.value = yt ? Number(yt) : undefined;
-        const s = (Array.isArray(q.sort) ? q.sort[0] : q.sort) as SortField | undefined;
-        const o = (Array.isArray(q.order) ? q.order[0] : q.order) as SortOrder | undefined;
-        sort.value = s ?? 'name';
-        order.value = o ?? 'asc';
+        yearFrom.value = parseYearParam(q.yearFrom);
+        yearTo.value = parseYearParam(q.yearTo);
+        const s = Array.isArray(q.sort) ? q.sort[0] : q.sort;
+        const o = Array.isArray(q.order) ? q.order[0] : q.order;
+        // hasOwnProperty on FIELD_DEFAULTS: the key set IS the sortable-column
+        // list, so a column added there is accepted here with no second list to
+        // keep in sync (a duplicated whitelist would silently reject a filter
+        // the UI offers the moment either side drifts).
+        sort.value =
+            s !== undefined && s !== null && Object.prototype.hasOwnProperty.call(FIELD_DEFAULTS, s)
+                ? (s as SortField)
+                : 'name';
+        order.value =
+            o !== undefined && o !== null && (SORT_ORDERS as readonly string[]).includes(o)
+                ? (o as SortOrder)
+                : 'asc';
         offset.value = 0;
     }
 
@@ -686,16 +736,8 @@ export const useMediaStore = defineStore('media', () => {
         selectedCompanies.value = v;
         offset.value = 0;
     }
-    const FIELD_DEFAULTS: Record<SortField, SortOrder> = {
-        name: 'asc',
-        year: 'desc',
-        rating: 'desc',
-        runtime: 'desc',
-        date_added: 'desc',
-        genre: 'asc',
-        artist: 'asc',
-    };
-
+    // FIELD_DEFAULTS moved to module scope (S-shell-017) so applyQuery can
+    // validate against it; setSort below reads the same table.
     function setSort(field: SortField, ord?: SortOrder): void {
         sort.value = field;
         order.value = ord ?? FIELD_DEFAULTS[field];

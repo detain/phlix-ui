@@ -304,6 +304,153 @@ describe('useMediaStore — URL sync', () => {
   });
 });
 
+// ---- untrusted route query (finding phlix-ui-shell-017, step S-shell-017) ----
+//
+// applyQuery is the one place a string the visitor controls — a typed or
+// bookmarked URL, a shared deep link, and the same shape read back out of
+// localStorage by FilterBar's saved presets (applyPreset calls applyQuery) —
+// becomes store state. Everything it writes flows into `queryParams`, into the
+// cache key (buildMediaQuery) and into the request URL, so an unvalidated value
+// is shipped to the server rather than dropped locally.
+describe('useMediaStore — applyQuery validates the untrusted route query (phlix-ui__shell::S-shell-017)', () => {
+  it('drops a type the filter bar does not offer instead of sending types[]=junk', () => {
+    const s = useMediaStore();
+    // `season` is the real-world case: a genuine media_items.type that the
+    // filter bar deliberately never offers (it is reachable by drilling into a
+    // series), so a hand-written link asking for it must not go out as a filter.
+    s.applyQuery({ types: ['movie', 'not-a-type', 'season'] });
+    expect(s.selectedTypes).toEqual(['movie']);
+    expect(s.queryParams.types).toEqual(['movie']);
+  });
+
+  it('accepts exactly the types the store advertises (availableTypes is the filter set)', () => {
+    const s = useMediaStore();
+    const all = [...s.availableTypes];
+    s.applyQuery({ types: [...all, 'image', 'bogus'] });
+    // nothing of the valid set is over-filtered away…
+    expect(s.selectedTypes).toEqual(all);
+    // …and the junk is what did not survive.
+    expect(all).toContain('photo');
+    expect(s.selectedTypes).not.toContain('image');
+  });
+
+  it.each(['name', 'year', 'rating', 'runtime', 'date_added', 'genre', 'artist'])(
+    'accepts the real sort field %s',
+    (f) => {
+      const s = useMediaStore();
+      s.applyQuery({ sort: f, order: 'desc' });
+      expect(s.sort).toBe(f);
+      expect(s.order).toBe('desc');
+    },
+  );
+
+  it('refuses a sort field outside the FIELD_DEFAULTS key set', () => {
+    const s = useMediaStore();
+    s.applyQuery({ sort: 'password' });
+    expect(s.sort).toBe('name');
+    expect(s.queryParams.sort).toBe('name');
+  });
+
+  it('refuses a repeated junk sort instead of taking its tail', () => {
+    const s = useMediaStore();
+    s.applyQuery({ sort: ['year', 'password'] });
+    expect(s.sort).toBe('year');
+    s.applyQuery({ sort: ['password', 'year'] });
+    expect(s.sort).toBe('name');
+  });
+
+  it('refuses an order that is not asc/desc, and keeps a valid one beside a junk sort', () => {
+    const s = useMediaStore();
+    s.applyQuery({ order: 'ascending' });
+    expect(s.order).toBe('asc');
+    // a junk sort must not silently rewrite a legitimate order
+    s.applyQuery({ sort: 'DROP TABLE media_items', order: 'desc' });
+    expect(s.sort).toBe('name');
+    expect(s.order).toBe('desc');
+  });
+
+  it.each([
+    // [yearFrom, yearTo, expected yearFrom, expected yearTo]
+    ['abc', 'NaN', undefined, undefined],
+    ['1998abc', '2024', undefined, 2024],
+    ['Infinity', '-Infinity', undefined, undefined],
+    ['2000', '  ', 2000, undefined],
+  ])('drops the unparseable year leg instead of sending it (%s, %s)', (from, to, expFrom, expTo) => {
+    const s = useMediaStore();
+    s.applyQuery({ yearFrom: from, yearTo: to });
+    expect(s.yearFrom).toBe(expFrom);
+    expect(s.yearTo).toBe(expTo);
+    expect(s.queryParams.yearFrom).toBe(expFrom);
+    expect(s.queryParams.yearTo).toBe(expTo);
+  });
+
+  it('keeps a well-formed year range untouched', () => {
+    const s = useMediaStore();
+    s.applyQuery({ yearFrom: '1998', yearTo: '2024' });
+    expect(s.yearFrom).toBe(1998);
+    expect(s.yearTo).toBe(2024);
+    expect(s.queryParams.yearFrom).toBe(1998);
+    expect(s.queryParams.yearTo).toBe(2024);
+  });
+
+  it('REGRESSION: a junk/NaN route query never reaches the request URL', async () => {
+    const s = useMediaStore();
+    s.applyQuery({
+      types: ['garbage'],
+      sort: 'password',
+      order: 'sideways',
+      yearFrom: 'not-a-year',
+      yearTo: 'NaN',
+    });
+    await s.fetchMedia('');
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).not.toContain('garbage');
+    expect(url).not.toContain('password');
+    expect(url).not.toContain('sideways');
+    expect(url).not.toContain('not-a-year');
+    expect(url).not.toContain('NaN');
+    expect(url).not.toMatch(/types(\[\]|%5B%5D)=/);
+    expect(url).not.toMatch(/yearFrom=/);
+    expect(url).not.toMatch(/yearTo=/);
+    // and the legs it does carry are the validated defaults
+    expect(url).toContain('sort=name');
+    expect(url).toContain('order=asc');
+  });
+
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useMediaStore.ts'), 'utf8');
+  const applyQueryCode = source
+    .slice(source.indexOf('function applyQuery('), source.indexOf('function reset('))
+    // Comments MUST be stripped before these assertions. Measured during this
+    // step: with them in place, replacing the FIELD_DEFAULTS membership test
+    // with a duplicated hardcoded list still passed, because the surrounding
+    // prose names the table — a check that matches a comment is decoration.
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+
+  it('applyQuery membership-tests types against availableTypes and sort against FIELD_DEFAULTS (no duplicated list)', () => {
+    // These two legs are the whole point of the step, and both must read the
+    // store's OWN sets: a second hardcoded whitelist here would drift the moment
+    // a chip or a sortable column is added, and the drift would be a silent
+    // rejection of a filter the UI offers.
+    expect(applyQueryCode).toContain('availableTypes');
+    expect(applyQueryCode).toContain('FIELD_DEFAULTS');
+    expect(applyQueryCode).toContain('SORT_ORDERS');
+    expect(applyQueryCode).toMatch(/parseYearParam\(q\.yearFrom\)/);
+    expect(applyQueryCode).toMatch(/parseYearParam\(q\.yearTo\)/);
+    // …and the leg must not be re-declaring the column list locally.
+    expect(applyQueryCode).not.toMatch(/'name'\s*,\s*'year'/);
+  });
+
+  it('parseYearParam guards with Number.isFinite and treats a blank value as unset', () => {
+    const parseYearCode = source
+      .slice(source.indexOf('function parseYearParam('), source.indexOf('function applyQuery('))
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    expect(parseYearCode).toContain('Number.isFinite');
+    expect(parseYearCode).toMatch(/trim\(\) === ''/);
+  });
+});
+
 describe('useMediaStore — topLevel scope', () => {
   it('adds topLevel=1 to the request URL when set', async () => {
     const s = useMediaStore();
