@@ -157,7 +157,17 @@ function closeMenu(refocusTrigger = true) {
   // `div[role=button]` or other custom trigger never regained focus on close
   // and it parked on <body>. The focus trap's OWN selector is the single
   // source now — exported from useFocusTrap.ts for this internal reuse.
-  triggerEl.value?.querySelector<HTMLElement>(FOCUSABLE)?.focus?.();
+  // r1 minor cure: FOCUSABLE carries no [contenteditable] clause, so a bare
+  // contenteditable trigger (which the old twin matched) regressed to a body
+  // park. Extending FOCUSABLE is NOT safe: it is the trap's Tab ring, the
+  // spatial engine's trap-scope map and resolveOverlayLanding's tabindex
+  // fix-up all at once — widening it would change traversal in every overlay.
+  // The editable case is therefore restored LOCALLY, as a fallback that runs
+  // only when the shared-selector lookup finds nothing.
+  const restoreTarget =
+    triggerEl.value?.querySelector<HTMLElement>(FOCUSABLE) ??
+    triggerEl.value?.querySelector<HTMLElement>('[contenteditable]:not([contenteditable="false"])');
+  restoreTarget?.focus?.();
 }
 
 function toggleMenu() {

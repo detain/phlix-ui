@@ -247,4 +247,30 @@ describe('BulkActionBar — disclosure close keeps focus on a real node (phlix-u
     expect(document.activeElement, 'an unmounted-focus rescue must not move focus from a surviving node').toBe(clearBtn);
     w.unmount();
   });
+
+  it('the selection-drop watch hands focus back too: count→0 with focus inside the open row lands on the trigger', async () => {
+    // phlix-ui__design::S-design-017 r1 MAJOR cure. rescueFocusBeforeClose()
+    // has THREE call sites: closePicker, confirmAdd, and the hasSelection
+    // watch (BulkActionBar.vue:120 — the arm that fires when the PAGE clears
+    // the selection while the picker is open, e.g. LibraryPage's
+    // bulkAddToPlaylist fan-out). The first two are convicted by the pins
+    // above; this one drives the row's death through the WATCH ONLY — no
+    // Close click, no confirm — so neither of the other legs runs. The pin
+    // therefore reddens if and only if the watch-leg call is dropped: a
+    // mutation removing closePicker's or confirmAdd's call leaves this test
+    // green (their paths never execute here), which is exactly the
+    // specificity the verdict demands.
+    const w = mountAttached();
+    const openBtn = btn(w, 'Add to playlist')!.element;
+    await btn(w, 'Add to playlist')?.trigger('click'); // open the disclosure
+    const closeBtn = btn(w, 'Close')!.element;
+    closeBtn.focus(); // focus sits on a node the watch-close will destroy
+    expect(document.activeElement).toBe(closeBtn);
+    await w.setProps({ count: 0 }); // the page empties the selection
+    await nextTick();
+    expect(w.find('.bulk-action-bar__pick').exists(), 'the row still unmounts via the watch (contract unchanged)').toBe(false);
+    expect(document.activeElement, 'the watch leg must hand focus back to the trigger before the row unmounts').toBe(openBtn);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
 });

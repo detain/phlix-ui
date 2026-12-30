@@ -1341,6 +1341,22 @@ describe('Menu — close-restore covers non-button triggers (phlix-ui__design::S
     w.unmount();
   });
 
+  it('a bare `div[contenteditable]` trigger regains focus on Escape-close — never a body park (r1 minor)', async () => {
+    // S-design-017 r1 minor: the switch to the trap's FOCUSABLE silently
+    // dropped the old twin's `[contenteditable]` term — FOCUSABLE has no such
+    // clause (it walks the Tab ring, where browsers reach editable regions
+    // through their own rules), so a contenteditable trigger WITHOUT a
+    // tabindex regressed to a body park. Cure: the refocus lookup searches
+    // FOCUSABLE plus [contenteditable]; the shared trap selector stays
+    // untouched so every Modal/Sheet/palette ring is byte-identical.
+    const w = openMenuWithSlot('<div contenteditable="true">Trigger</div>');
+    await escapeClose(w);
+    const editable = w.find('[contenteditable]').element;
+    expect(document.activeElement, 'Escape-close must refocus the contenteditable trigger').toBe(editable);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
+
   it('close-restore is driven by the shared FOCUSABLE selector, not a hardcoded twin (source-form, shell-017 law)', () => {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'), 'utf8');
     // Strip HTML, block and line comments FIRST — a commented-out copy of the
