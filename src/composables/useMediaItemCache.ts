@@ -27,9 +27,13 @@ import { useServerStore } from '../stores/useServerStore';
  *  - Miss / stale entry: fetch, then re-cache (a stale entry may still be shown first).
  *  - Refresh fetch fails: serve the stale entry as a fallback (don't error out).
  *
- * Lifetime = the SPA session. The map is small (one entry per distinct title opened) and
- * naturally bounded by how many titles a user visits; UI-2.2 covers unbounded-growth
- * concerns for the separate list-store cache.
+ * Lifetime = the SPA session, but growth is bounded BY CONSTRUCTION (finding
+ * ui-shell-020, step S-shell-019): every write first sweeps TTL-expired entries and,
+ * if the map is still at the cap, evicts the oldest-`ts` entries — the same write-time
+ * prune law as `src/api/index-buckets.ts`. A sweep-only design is NOT a bound (a long
+ * session opening new titles regenerates fresh keys faster than the 60s TTL reclaims
+ * them), so the hard ceiling MEDIA_CACHE_MAX_ENTRIES makes growth bounded. UI-2.2
+ * covers unbounded-growth concerns for the separate list-store cache.
  *
  * Profile scope (finding phlix-ui-pages-002, step S-ui-pages-11): `user_data` inside each
  * cached item is PER-PROFILE state (favorite / rating / like_level / watched), so the
@@ -51,7 +55,47 @@ export interface CachedMediaItem {
 /** How long a cached item is considered fresh (no background refresh needed). */
 export const MEDIA_CACHE_TTL_MS = 60_000; // 60 seconds
 
+/**
+ * Hard ceiling on live cache entries (finding ui-shell-020). The key space is
+ * server-scope × media-id, so a long session browsing across paired servers
+ * accumulates entries faster than the 60s TTL can reclaim them; a sweep-only
+ * design is NOT a bound. The cap makes growth bounded by construction: a
+ * realistic working set (titles open in one session) is well under 128, and
+ * every superseded entry beyond that is evicted oldest-`ts`-first. Mirrors the
+ * `MAX_CACHE_ENTRIES` write-time prune law of `src/api/index-buckets.ts`.
+ */
+export const MEDIA_CACHE_MAX_ENTRIES = 128;
+
 const mediaItemCache = new Map<string, CachedMediaItem>();
+export { mediaItemCache };
+
+/**
+ * Write-time prune: drop TTL-expired entries (relative to the `now` the next
+ * write is stamped with), then evict the OLDEST `ts` (ties fall to insertion
+ * order via Map iteration) until room remains for one more set. Runs before
+ * every `mediaItemCache.set`, so the map never exceeds MEDIA_CACHE_MAX_ENTRIES.
+ */
+function pruneCache(now: number): void {
+  for (const [key, entry] of mediaItemCache) {
+    if (now - entry.ts >= MEDIA_CACHE_TTL_MS) {
+      mediaItemCache.delete(key);
+    }
+  }
+  while (mediaItemCache.size >= MEDIA_CACHE_MAX_ENTRIES) {
+    let oldestKey: string | null = null;
+    let oldestTs = Number.POSITIVE_INFINITY;
+    for (const [key, entry] of mediaItemCache) {
+      if (entry.ts < oldestTs) {
+        oldestTs = entry.ts;
+        oldestKey = key;
+      }
+    }
+    if (oldestKey === null) {
+      break;
+    }
+    mediaItemCache.delete(oldestKey);
+  }
+}
 
 /**
  * The profile store instance the epoch watcher is currently attached to, or null while
@@ -113,9 +157,16 @@ export function isMediaItemCacheFresh(
   return entry !== undefined && now - entry.ts < MEDIA_CACHE_TTL_MS;
 }
 
-/** Store/refresh `item` under `id`, stamping the cache time (`ts`). */
+/**
+ * Store/refresh `item` under `id`, stamping the cache time (`ts`). Every write
+ * first runs the TTL sweep + cap eviction (`pruneCache`) relative to `ts` — the
+ * write's own cache-time, so the sweep agrees with the freshness law the entry
+ * will be read under — so expired entries are physically removed at write time
+ * and the map never exceeds MEDIA_CACHE_MAX_ENTRIES.
+ */
 export function cacheMediaItem(id: string, item: MediaItem, ts: number = Date.now()): void {
   bindProfileScope();
+  pruneCache(ts);
   mediaItemCache.set(scopedKey(id), { item, ts });
 }
 

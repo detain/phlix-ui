@@ -13,7 +13,9 @@ import {
     isMediaItemCacheFresh,
     cacheMediaItem,
     clearMediaItemCache,
+    mediaItemCache,
     MEDIA_CACHE_TTL_MS,
+    MEDIA_CACHE_MAX_ENTRIES,
 } from './useMediaItemCache';
 import type { MediaItem } from '../types/media-item';
 
@@ -232,5 +234,68 @@ describe('useMediaItemCache — server-scope keys (finding phlix-ui-shell-005, s
         expect(getMediaItemCacheEntry('m1')).toBeUndefined();
         server.setCurrent('srv-b', 'B');
         expect(getMediaItemCacheEntry('m2')).toBeUndefined();
+    });
+});
+
+describe('useMediaItemCache — write-time TTL sweep + size cap (finding ui-shell-020, step S-shell-019)', () => {
+    beforeEach(() => {
+        clearMediaItemCache();
+    });
+    afterEach(() => {
+        clearMediaItemCache();
+    });
+
+    it('the cap is 128', () => {
+        expect(MEDIA_CACHE_MAX_ENTRIES).toBe(128);
+    });
+
+    it('an expired entry is PHYSICALLY removed by the next write, not merely stale', () => {
+        // Seed one entry, then a write whose own ts puts the seed past the TTL.
+        cacheMediaItem('old', makeItem({ id: 'old', name: 'Old' }), 1_000);
+        cacheMediaItem('fresh', makeItem({ id: 'fresh', name: 'Fresh' }), 1_000 + MEDIA_CACHE_TTL_MS);
+
+        // Removed from the map itself — a sweep-only reader could still leave
+        // the corpse in memory; the finding is about the memory bound.
+        expect(mediaItemCache.size).toBe(1);
+        expect(getMediaItemCacheEntry('old')).toBeUndefined();
+        expect(getMediaItemCacheEntry('fresh')?.item.name).toBe('Fresh');
+    });
+
+    it('the sweep is relative to the write ts, so a fresh entry is never swept', () => {
+        cacheMediaItem('a', makeItem({ id: 'a', name: 'A' }), 1_000);
+        cacheMediaItem('b', makeItem({ id: 'b', name: 'B' }), 1_000 + MEDIA_CACHE_TTL_MS - 1);
+
+        expect(mediaItemCache.size).toBe(2);
+        expect(getMediaItemCacheEntry('a')?.item.name).toBe('A');
+    });
+
+    it('over-limit burst: cap+1 writes keep size <= cap with ONLY the cap in play', () => {
+        // 1ms apart — nothing expires during the loop, so growth is bounded by
+        // the cap alone (the finding's point: a session opening new titles
+        // regenerates fresh keys faster than the 60s TTL reclaims them).
+        for (let i = 0; i <= MEDIA_CACHE_MAX_ENTRIES; i++) {
+            cacheMediaItem(`m-${i}`, makeItem({ id: `m-${i}`, name: `Title ${i}` }), i);
+        }
+
+        expect(mediaItemCache.size).toBeLessThanOrEqual(MEDIA_CACHE_MAX_ENTRIES);
+
+        // Eviction order is named: the OLDEST ts (m-0) is gone, the NEWEST
+        // survives — the working set keeps what the session last touched.
+        expect(getMediaItemCacheEntry('m-0')).toBeUndefined();
+        expect(getMediaItemCacheEntry(`m-${MEDIA_CACHE_MAX_ENTRIES}`)?.item.name).toBe(
+            `Title ${MEDIA_CACHE_MAX_ENTRIES}`,
+        );
+    });
+
+    it('a burst far beyond the cap stays at the cap and keeps the newest window', () => {
+        const burst = MEDIA_CACHE_MAX_ENTRIES * 2;
+        for (let i = 0; i < burst; i++) {
+            cacheMediaItem(`x-${i}`, makeItem({ id: `x-${i}` }), i);
+        }
+
+        expect(mediaItemCache.size).toBe(MEDIA_CACHE_MAX_ENTRIES);
+        // Everything older than the newest cap window is evicted.
+        expect(getMediaItemCacheEntry(`x-${burst - MEDIA_CACHE_MAX_ENTRIES - 1}`)).toBeUndefined();
+        expect(getMediaItemCacheEntry(`x-${burst - 1}`)?.item).toBeDefined();
     });
 });
