@@ -1843,7 +1843,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-Dbpuvs_A.js")
+	component: () => import("./UsersPage-xvynWv5D.js")
 }, oy = {
 	name: "admin-logs",
 	path: "logs",
@@ -1909,7 +1909,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "collections",
 	label: "nav.collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-BkNYC8EJ.js")
+	component: () => import("./CollectionsPage-BOfIHhtW.js")
 }, _y = {
 	name: "admin-history",
 	path: "history",

@@ -1993,3 +1993,171 @@ describe('Admin UsersPage — sequenced window loads (S-admin-014)', () => {
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-007 (S-admin-007): the relay modal's bandwidth load was
+ * written into the form and `relaySeed` after the await unconditionally. Open
+ * A, switch to B, let A land late: B's header sat over A's seed, and the next
+ * Save diffed B's inputs against A's baseline and PUT A's values onto B. The
+ * fix routes the GET through a `useSequencedFetch` lane keyed on the entity id
+ * (S-shell-006 invalidation law: an async result must belong to the target
+ * that started it), so closing the modal invalidates in-flight work.
+ */
+describe('Admin UsersPage — relay modal fetch sequencing (ui-admin-007)', () => {
+  const relayBtn = (w: VueWrapper, user: string) =>
+    w.findAllComponents(Button).find((b) => b.attributes('aria-label') === `Relay limits for ${user}`);
+
+  /** The relay modal's number inputs: [0] download GiB, [1] upload GiB, [2] streams. */
+  function quotaInputs(): HTMLInputElement[] {
+    return Array.from(modalPanel().querySelectorAll<HTMLInputElement>('.admin-users__input'));
+  }
+
+  /** The current values of those inputs, as strings. */
+  const quotaValues = () => quotaInputs().map((i) => i.value);
+
+  type Bandwidth = typeof bandwidthA;
+
+  /** GET mock whose bandwidth deliveries stay pending until the test resolves/rejects them. */
+  function pendingBandwidth() {
+    const deliveries: Array<{
+      path: string;
+      resolve: (v: Bandwidth) => void;
+      reject: (e: Error) => void;
+    }> = [];
+    const get = vi.fn((endpoint: string) => {
+      const path = endpoint.split('?')[0];
+      if (path === '/api/v1/admin/users') return Promise.resolve({ users: [userA, userB] });
+      return new Promise<Bandwidth>((resolve, reject) => {
+        deliveries.push({ path, resolve, reject });
+      });
+    });
+    const pendingFor = (path: string, occurrence = 1) =>
+      deliveries.filter((d) => d.path === path)[occurrence - 1];
+    return { get, pendingFor };
+  }
+
+  function mountWith(get: ReturnType<typeof pendingBandwidth>['get']) {
+    const put = vi.fn(async () => ({ message: 'ok' }));
+    const client = {
+      get,
+      post: vi.fn(),
+      put,
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    return { w: mountHubPage(client), put };
+  }
+
+  /** script-setup internals ride instance.setupState (S-admin-018 pin precedent). */
+  const relayState = (w: VueWrapper) =>
+    (
+      w.vm.$ as unknown as {
+        setupState: {
+          relayBandwidth: Bandwidth | null;
+          relaySeed: { quotaInGiB: string; quotaOutGiB: string; maxStreams: string };
+        };
+      }
+    ).setupState;
+
+  it('A-then-B: a late A load cannot reseed B — the Save PUTs B’s diff, never A’s seed', async () => {
+    const bwB: Bandwidth = {
+      ...bandwidthA,
+      user_id: 'u-2',
+      quota_bytes_in: 0,
+      quota_bytes_out: 549755813888, // 512 GiB
+      max_concurrent_streams: 8,
+      throttle_bps: 0,
+    };
+    const { get, pendingFor } = pendingBandwidth();
+    const { w, put } = mountWith(get);
+    await flushPromises();
+    await relayBtn(w, 'alice')!.trigger('click'); // open A (id 1) — GET pending
+    await flushPromises();
+    await relayBtn(w, 'bob')!.trigger('click'); // switch to B (id 2) while A is in flight
+    await flushPromises();
+    // B lands first: the form shows B's limits.
+    pendingFor('/api/v1/admin/users/2/bandwidth')!.resolve(bwB);
+    await flushPromises();
+    expect(quotaValues()).toEqual(['0', '512', '8']);
+    // A lands LATE: the superseded run must discard itself — no reseed of the
+    // inputs, the change baseline, or the throttle under B's header.
+    pendingFor('/api/v1/admin/users/1/bandwidth')!.resolve(bandwidthA);
+    await flushPromises();
+    expect(quotaValues()).toEqual(['0', '512', '8']);
+    // The named harm: edit streams, Save — the PUT must diff against B's seed.
+    const streams = quotaInputs()[2];
+    streams.value = '9';
+    streams.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Save')!.trigger('click');
+    await flushPromises();
+    expect(put).toHaveBeenCalledWith('/api/v1/admin/users/2/quota', {
+      quota_bytes_in: 0,
+      quota_bytes_out: 549755813888,
+      max_concurrent_streams: 9,
+    });
+    w.unmount();
+  });
+
+  it('reopening the same user: the superseded first load cannot clobber the fresh reload', async () => {
+    // Same entity id on both runs, so the keying alone cannot separate them —
+    // this pin convicts the lane's generation ticket specifically.
+    const fresh: Bandwidth = {
+      ...bandwidthA,
+      quota_bytes_in: 0,
+      quota_bytes_out: 0,
+      max_concurrent_streams: 8,
+      throttle_bps: 0,
+    };
+    const { get, pendingFor } = pendingBandwidth();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await relayBtn(w, 'alice')!.trigger('click'); // GET #1 pending
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    await relayBtn(w, 'alice')!.trigger('click'); // reopen the SAME id — GET #2 pending
+    await flushPromises();
+    pendingFor('/api/v1/admin/users/1/bandwidth', 2)!.resolve(fresh);
+    await flushPromises();
+    expect(quotaValues()[2]).toBe('8');
+    // The FIRST load lands late, after the reload it was superseded by.
+    pendingFor('/api/v1/admin/users/1/bandwidth', 1)!.resolve(bandwidthA);
+    await flushPromises();
+    expect(quotaValues()[2]).toBe('8');
+    w.unmount();
+  });
+
+  it('closing the modal discards a late load failure — no toast for invalidated work', async () => {
+    const { get, pendingFor } = pendingBandwidth();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await relayBtn(w, 'alice')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    // No newer run has started, so only the entity-id key (relayUser is null
+    // again) can discard this rejection — it must not toast, and it must not
+    // touch a modal the admin already closed.
+    pendingFor('/api/v1/admin/users/1/bandwidth')!.reject(new Error('bw boom'));
+    await flushPromises();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'bw boom')).toBe(false);
+    w.unmount();
+  });
+
+  it('closing the modal discards a late load success — no seed behind a closed modal', async () => {
+    const { get, pendingFor } = pendingBandwidth();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await relayBtn(w, 'alice')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    pendingFor('/api/v1/admin/users/1/bandwidth')!.resolve(bandwidthA);
+    await flushPromises();
+    expect(relayState(w).relayBandwidth).toBeNull();
+    expect(relayState(w).relaySeed.quotaInGiB).toBe('0');
+    w.unmount();
+  });
+});

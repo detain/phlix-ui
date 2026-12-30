@@ -564,3 +564,177 @@ describe('Admin CollectionsPage — delete double-click guard (S-ui-admin-20)', 
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-007 (S-admin-007): the items modal wrote `items` after the
+ * await unconditionally, and `handleRemoveItem` refetched its own collection
+ * even once the admin had moved on. Open A, switch to B, let A land late: B's
+ * header sat over A's membership list, and a Remove on A that resolved after
+ * the switch re-fetched A's rows into B's table (S-shell-006 invalidation law:
+ * an async result must belong to the target that started it). The fix routes
+ * every items load through a `useSequencedFetch` lane keyed on the collection
+ * id, and closing the modal invalidates in-flight work.
+ */
+describe('Admin CollectionsPage — items modal fetch sequencing (ui-admin-007)', () => {
+  const itemC = { id: 'item-9', title: 'Funny Movie' };
+
+  type Envelope = { collection: typeof colA; items: unknown[] };
+
+  /** GET mock whose collection-detail deliveries stay pending until resolved. */
+  function pendingItems() {
+    const deliveries: Array<{ path: string; resolve: (v: Envelope) => void; reject: (e: Error) => void }> = [];
+    const get = vi.fn((endpoint: string) => {
+      if (endpoint === '/api/v1/collections') return Promise.resolve({ collections: [colA, colB] });
+      return new Promise<Envelope>((resolve, reject) => {
+        deliveries.push({ path: endpoint, resolve, reject });
+      });
+    });
+    const pendingFor = (path: string, occurrence = 1) =>
+      deliveries.filter((d) => d.path === path)[occurrence - 1];
+    return { get, pendingFor };
+  }
+
+  function mountWith(
+    get: ReturnType<typeof pendingItems>['get'],
+    del = vi.fn(async () => ({ message: 'ok' })),
+  ) {
+    const client = {
+      get,
+      post: vi.fn(async () => ({ message: 'ok', collection: colA })),
+      put: vi.fn(async () => ({ message: 'ok', collection: colA })),
+      patch: vi.fn(),
+      delete: del,
+    } as unknown as ApiClient;
+    return { w: mountPage(client), del };
+  }
+
+  const itemsBtn = (w: VueWrapper, name: string) =>
+    w.findAllComponents(Button).find((b) => b.attributes('aria-label') === `View items in ${name}`)!;
+
+  /** The rows currently rendered in the open items table (title cells). */
+  const renderedTitles = () =>
+    Array.from(modalPanel().querySelectorAll('.admin-collections__table tbody td')).map(
+      (td) => td.textContent ?? '',
+    );
+
+  const itemsState = (w: VueWrapper) =>
+    (w.vm.$ as unknown as { setupState: { items: Array<{ id: string }> } }).setupState;
+
+  it('A-then-B: a late A load cannot replace B’s items', async () => {
+    const { get, pendingFor } = pendingItems();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click'); // open A (col-1)
+    await flushPromises();
+    await itemsBtn(w, 'Comedies').trigger('click'); // switch to B (col-2) mid-flight
+    await flushPromises();
+    // B lands first.
+    pendingFor('/api/v1/collections/col-2')!.resolve({ collection: colB, items: [itemC] });
+    await flushPromises();
+    expect(renderedTitles().join(' ')).toContain('Funny Movie');
+    // A lands LATE: the superseded run discards itself — B's table is untouched.
+    pendingFor('/api/v1/collections/col-1')!.resolve({ collection: colA, items: [itemA, itemB] });
+    await flushPromises();
+    expect(itemsState(w).items.map((i) => i.id)).toEqual(['item-9']);
+    expect(renderedTitles().join(' ')).toContain('Funny Movie');
+    expect(renderedTitles().join(' ')).not.toContain('First Film');
+    w.unmount();
+  });
+
+  it('A-then-B: a Remove on A that lands after the switch never refetches onto B', async () => {
+    const { get, pendingFor } = pendingItems();
+    // The DELETE stays pending until the test resolves it — the whole point is
+    // what happens when it lands AFTER the admin has moved to another row.
+    let settleDelete: () => void = () => {};
+    const del = vi.fn(
+      () =>
+        new Promise<{ message: string }>((resolve) => {
+          settleDelete = () => resolve({ message: 'ok' });
+        }),
+    );
+    const { w } = mountWith(get, del);
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click');
+    await flushPromises();
+    pendingFor('/api/v1/collections/col-1')!.resolve({ collection: colA, items: [itemA, itemB] });
+    await flushPromises();
+    expect(renderedTitles().join(' ')).toContain('First Film');
+    // Remove an item from A — the DELETE stays pending.
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Remove First Film')!
+      .trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/v1/collections/col-1/items/item-1');
+    const col1Loads = get.mock.calls.filter((c) => c[0] === '/api/v1/collections/col-1').length;
+    // Switch to B while A's DELETE is in flight; B's own load resolves first.
+    await itemsBtn(w, 'Comedies').trigger('click');
+    await flushPromises();
+    pendingFor('/api/v1/collections/col-2')!.resolve({ collection: colB, items: [itemC] });
+    await flushPromises();
+    expect(itemsState(w).items.map((i) => i.id)).toEqual(['item-9']);
+    // A's DELETE lands LATE: its continuation belongs to A, which is no longer
+    // on screen — no refetch of A's rows, none of them written onto B, and no
+    // success toast for a removal the admin cannot see.
+    settleDelete();
+    await flushPromises();
+    expect(get.mock.calls.filter((c) => c[0] === '/api/v1/collections/col-1').length).toBe(col1Loads);
+    expect(itemsState(w).items.map((i) => i.id)).toEqual(['item-9']);
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'Item removed.')).toBe(false);
+    w.unmount();
+  });
+
+  it('reopening the same collection: the superseded first load cannot clobber the fresh reload', async () => {
+    // Same entity id on both runs, so the apply/fail id check alone cannot
+    // separate them — this pin convicts the lane's generation ticket.
+    const { get, pendingFor } = pendingItems();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click'); // GET #1 pending
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Close')!.trigger('click');
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click'); // reopen the SAME id — GET #2 pending
+    await flushPromises();
+    pendingFor('/api/v1/collections/col-1', 2)!.resolve({ collection: colA, items: [itemC] });
+    await flushPromises();
+    expect(itemsState(w).items.map((i) => i.id)).toEqual(['item-9']);
+    // The FIRST load lands late, after the reload it was superseded by.
+    pendingFor('/api/v1/collections/col-1', 1)!.resolve({ collection: colA, items: [itemA, itemB] });
+    await flushPromises();
+    expect(itemsState(w).items.map((i) => i.id)).toEqual(['item-9']);
+    w.unmount();
+  });
+
+  it('closing the modal discards a late load — no rows behind a closed modal', async () => {
+    const { get, pendingFor } = pendingItems();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Close')!.trigger('click');
+    await flushPromises();
+    // No newer run has started, so only the entity-id key can discard this.
+    pendingFor('/api/v1/collections/col-1')!.resolve({ collection: colA, items: [itemA, itemB] });
+    await flushPromises();
+    expect(itemsState(w).items).toEqual([]);
+    w.unmount();
+  });
+
+  it('closing the modal discards a late load failure — no toast for invalidated work', async () => {
+    const { get, pendingFor } = pendingItems();
+    const { w } = mountWith(get);
+    await flushPromises();
+    await itemsBtn(w, 'Action Movies').trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Close')!.trigger('click');
+    await flushPromises();
+    pendingFor('/api/v1/collections/col-1')!.reject(new Error('items boom'));
+    await flushPromises();
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => t.message === 'items boom')).toBe(false);
+    w.unmount();
+  });
+});

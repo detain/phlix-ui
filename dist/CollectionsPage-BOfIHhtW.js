@@ -12,37 +12,38 @@ import { t as se } from "./Select-DEguZoJI.js";
 import { t as S } from "./Skeleton-C0xAhLqP.js";
 import { t as C } from "./EmptyState-CWbF6ybR.js";
 import { t as ce } from "./useLibrariesStore-C2YukDWr.js";
+import { t as le } from "./useSequencedFetch-CL2OpUsD.js";
 import { n as w } from "./Icon-CkPyiVbe.js";
 // src/pages/admin/CollectionsPage.vue?vue&type=script&setup=true&lang.ts
-var le = {
+var ue = {
 	class: "admin-collections",
 	"aria-labelledby": "collections-heading"
-}, ue = { class: "admin-collections__head" }, de = {
+}, de = { class: "admin-collections__head" }, et = {
 	key: 0,
 	class: "admin-collections__skel"
-}, et = {
+}, tt = {
 	key: 3,
 	class: "admin__table-wrap"
-}, tt = {
+}, nt = {
 	class: "admin-collections__table",
 	"aria-label": "Collections"
-}, nt = { class: "admin-collections__actions" }, rt = { class: "admin-collections__field" }, it = {
+}, rt = { class: "admin-collections__actions" }, it = { class: "admin-collections__field" }, at = {
 	key: 0,
 	class: "admin-collections__field"
-}, at = {
+}, ot = {
 	key: 0,
 	class: "admin-collections__skel"
-}, ot = { class: "admin-collections__field admin-collections__field--grow" }, st = {
+}, st = { class: "admin-collections__field admin-collections__field--grow" }, ct = {
 	key: 1,
 	class: "admin__table-wrap"
-}, ct = {
+}, lt = {
 	class: "admin-collections__table",
 	"aria-label": "Collection items"
 }, T = "Couldn’t load collections", E = /*#__PURE__*/ w(/* @__PURE__ */ s({
 	__name: "CollectionsPage",
 	props: { client: {} },
 	setup(s) {
-		let w = s, E = c("apiBase", ""), D = c("phlixConfig", null), O = t(() => typeof E == "string" ? E : E?.value ?? ""), k = new re(w.client ?? new ne({ baseUrl: O.value })), A = ie(), j = ce(), lt = t(() => j.items.map((e) => ({
+		let w = s, E = c("apiBase", ""), D = c("phlixConfig", null), O = t(() => typeof E == "string" ? E : E?.value ?? ""), k = new re(w.client ?? new ne({ baseUrl: O.value })), A = ie(), j = ce(), ut = t(() => j.items.map((e) => ({
 			value: e.id,
 			label: e.name
 		}))), M = u([]), N = u(!0), P = u(null);
@@ -56,7 +57,7 @@ var le = {
 				N.value = !1;
 			}
 		}
-		let I = u(!1), L = u(null), R = u(""), z = u(""), B = u(!1), ut = t(() => L.value ? `Edit collection — ${L.value.name}` : "New collection");
+		let I = u(!1), L = u(null), R = u(""), z = u(""), B = u(!1), dt = t(() => L.value ? `Edit collection — ${L.value.name}` : "New collection");
 		function V() {
 			L.value = null, R.value = "", z.value = "", j.load(O.value), I.value = !0;
 		}
@@ -92,7 +93,7 @@ var le = {
 			}
 		}
 		let W = u(null), G = u(!1);
-		async function dt() {
+		async function en() {
 			let e = W.value;
 			if (e && !G.value) {
 				G.value = !0;
@@ -105,65 +106,73 @@ var le = {
 				}
 			}
 		}
-		let K = u(null), q = u([]), J = u(!1), Y = u(""), X = u(!1), en = t(() => K.value ? `Items — ${K.value.name}` : "Collection items"), Z = t({
+		let K = u(null), q = u([]), J = u(!1), Y = u(""), X = u(!1), tn = t(() => K.value ? `Items — ${K.value.name}` : "Collection items"), nn = le(), Z = t({
 			get: () => K.value !== null,
 			set: (e) => {
 				e || $();
 			}
 		});
 		async function Q(e) {
-			J.value = !0;
-			try {
-				let t = await k.get(e);
-				q.value = t.items;
-			} catch (e) {
-				A.error(v(e, "Couldn’t load items.", D?.locale));
-			} finally {
-				J.value = !1;
-			}
+			J.value = !0, await nn.run(() => k.get(e), {
+				apply: (t) => {
+					K.value?.id === e && (q.value = t.items);
+				},
+				fail: (t) => {
+					K.value?.id === e && A.error(v(t, "Couldn’t load items.", D?.locale));
+				},
+				settle: () => {
+					J.value = !1;
+				}
+			});
 		}
-		async function tn(e) {
+		async function rn(e) {
 			K.value = e, q.value = [], Y.value = "", await Q(e.id);
 		}
 		function $() {
 			K.value = null, q.value = [], Y.value = "";
 		}
-		async function nn(e) {
+		async function an(e) {
 			let t = K.value;
-			if (t) try {
-				await k.removeItem(t.id, e.id), A.success("Item removed."), await Q(t.id);
-			} catch (e) {
-				A.error(v(e, "Couldn’t remove item.", D?.locale));
+			if (t) {
+				try {
+					await k.removeItem(t.id, e.id);
+				} catch (e) {
+					A.error(v(e, "Couldn’t remove item.", D?.locale));
+					return;
+				}
+				K.value?.id === t.id && (A.success("Item removed."), await Q(t.id));
 			}
 		}
-		async function rn() {
+		async function on() {
 			let e = K.value;
 			if (e) {
 				if (!Y.value.trim()) A.error("A query is required to bulk-add items.");
 				else {
 					X.value = !0;
 					try {
-						await k.bulkAdd(e.id, Y.value), A.success("Items added."), Y.value = "", await Q(e.id);
+						await k.bulkAdd(e.id, Y.value);
 					} catch (e) {
 						A.error(v(e, "Couldn’t bulk-add items.", D?.locale));
+						return;
 					} finally {
 						X.value = !1;
 					}
+					K.value?.id === e.id && (A.success("Items added."), Y.value = "", await Q(e.id));
 				}
 			}
 		}
-		async function an(e) {
+		async function sn(e) {
 			try {
 				await k.refresh(e.id), A.success("Collection refreshed."), await F();
 			} catch (e) {
 				A.error(v(e, "Couldn’t refresh collection.", D?.locale));
 			}
 		}
-		function on(e) {
+		function cn(e) {
 			return typeof e.title == "string" && e.title ? e.title : e.id;
 		}
-		return te(F), (t, s) => (l(), r("section", le, [
-			i("header", ue, [s[8] ||= i("h1", {
+		return te(F), (t, s) => (l(), r("section", ue, [
+			i("header", de, [s[8] ||= i("h1", {
 				id: "collections-heading",
 				class: "admin-collections__title"
 			}, "Collections", -1), o(b, {
@@ -198,7 +207,7 @@ var le = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			N.value ? (l(), r("div", de, [o(S, {
+			N.value ? (l(), r("div", et, [o(S, {
 				variant: "text",
 				lines: 6
 			})])) : P.value ? (l(), n(C, {
@@ -233,7 +242,7 @@ var le = {
 					_: 1
 				})]),
 				_: 1
-			})) : (l(), r("div", et, [i("table", tt, [s[16] ||= i("thead", null, [i("tr", null, [
+			})) : (l(), r("div", tt, [i("table", nt, [s[16] ||= i("thead", null, [i("tr", null, [
 				i("th", { scope: "col" }, "Name"),
 				i("th", { scope: "col" }, "Items"),
 				i("th", {
@@ -249,13 +258,13 @@ var le = {
 					default: h(() => [a(f(e.item_count ?? 0), 1)]),
 					_: 2
 				}, 1024)]),
-				i("td", null, [i("div", nt, [
+				i("td", null, [i("div", rt, [
 					o(b, {
 						variant: "ghost",
 						size: "sm",
 						"left-icon": "film",
 						"aria-label": `View items in ${e.name}`,
-						onClick: (t) => tn(e)
+						onClick: (t) => rn(e)
 					}, {
 						default: h(() => [...s[12] ||= [a(" Items ", -1)]]),
 						_: 1
@@ -265,7 +274,7 @@ var le = {
 						size: "sm",
 						"left-icon": "rewind",
 						"aria-label": `Refresh ${e.name}`,
-						onClick: (t) => an(e)
+						onClick: (t) => sn(e)
 					}, {
 						default: h(() => [...s[13] ||= [a(" Refresh ", -1)]]),
 						_: 1
@@ -296,7 +305,7 @@ var le = {
 			o(x, {
 				modelValue: I.value,
 				"onUpdate:modelValue": s[2] ||= (e) => I.value = e,
-				title: ut.value,
+				title: dt.value,
 				onClose: H
 			}, {
 				footer: h(() => [o(b, {
@@ -318,15 +327,15 @@ var le = {
 				default: h(() => [i("form", {
 					class: "admin-collections__form",
 					onSubmit: _(U, ["prevent"])
-				}, [i("label", rt, [s[17] ||= i("span", { class: "admin-collections__label" }, "Name", -1), g(i("input", {
+				}, [i("label", it, [s[17] ||= i("span", { class: "admin-collections__label" }, "Name", -1), g(i("input", {
 					"onUpdate:modelValue": s[0] ||= (e) => R.value = e,
 					type: "text",
 					class: "admin-collections__input",
 					autocomplete: "off",
 					required: ""
-				}, null, 512), [[m, R.value]])]), L.value ? ee("", !0) : (l(), r("label", it, [s[18] ||= i("span", { class: "admin-collections__label" }, "Library", -1), o(se, {
+				}, null, 512), [[m, R.value]])]), L.value ? ee("", !0) : (l(), r("label", at, [s[18] ||= i("span", { class: "admin-collections__label" }, "Library", -1), o(se, {
 					"model-value": z.value,
-					options: lt.value,
+					options: ut.value,
 					label: "Library",
 					placeholder: "Choose a library",
 					"onUpdate:modelValue": s[1] ||= (e) => z.value = String(e)
@@ -350,7 +359,7 @@ var le = {
 					variant: "danger",
 					size: "sm",
 					loading: G.value,
-					onClick: dt
+					onClick: en
 				}, {
 					default: h(() => [...s[23] ||= [a("Delete", -1)]]),
 					_: 1
@@ -365,7 +374,7 @@ var le = {
 			o(x, {
 				modelValue: Z.value,
 				"onUpdate:modelValue": s[6] ||= (e) => Z.value = e,
-				title: en.value,
+				title: tn.value,
 				size: "lg"
 			}, {
 				footer: h(() => [o(b, {
@@ -376,13 +385,13 @@ var le = {
 					default: h(() => [...s[28] ||= [a("Close", -1)]]),
 					_: 1
 				})]),
-				default: h(() => [J.value ? (l(), r("div", at, [o(S, {
+				default: h(() => [J.value ? (l(), r("div", ot, [o(S, {
 					variant: "text",
 					lines: 4
 				})])) : (l(), r(e, { key: 1 }, [i("form", {
 					class: "admin-collections__bulk",
-					onSubmit: _(rn, ["prevent"])
-				}, [i("label", ot, [s[24] ||= i("span", { class: "admin-collections__label" }, "Bulk add by query", -1), g(i("input", {
+					onSubmit: _(on, ["prevent"])
+				}, [i("label", st, [s[24] ||= i("span", { class: "admin-collections__label" }, "Bulk add by query", -1), g(i("input", {
 					"onUpdate:modelValue": s[5] ||= (e) => Y.value = e,
 					type: "text",
 					class: "admin-collections__input",
@@ -393,7 +402,7 @@ var le = {
 					size: "sm",
 					"left-icon": "plus",
 					loading: X.value,
-					onClick: rn
+					onClick: on
 				}, {
 					default: h(() => [...s[25] ||= [a(" Add ", -1)]]),
 					_: 1
@@ -401,15 +410,15 @@ var le = {
 					key: 0,
 					icon: "image",
 					title: "No items in this collection"
-				})) : (l(), r("div", st, [i("table", ct, [s[27] ||= i("thead", null, [i("tr", null, [i("th", { scope: "col" }, "Title"), i("th", {
+				})) : (l(), r("div", ct, [i("table", lt, [s[27] ||= i("thead", null, [i("tr", null, [i("th", { scope: "col" }, "Title"), i("th", {
 					scope: "col",
 					class: "admin-collections__actions-col"
-				}, "Actions")])], -1), i("tbody", null, [(l(!0), r(e, null, d(q.value, (e) => (l(), r("tr", { key: e.id }, [i("td", null, f(on(e)), 1), i("td", null, [o(b, {
+				}, "Actions")])], -1), i("tbody", null, [(l(!0), r(e, null, d(q.value, (e) => (l(), r("tr", { key: e.id }, [i("td", null, f(cn(e)), 1), i("td", null, [o(b, {
 					variant: "ghost",
 					size: "sm",
 					"left-icon": "x",
-					"aria-label": `Remove ${on(e)}`,
-					onClick: (t) => nn(e)
+					"aria-label": `Remove ${cn(e)}`,
+					onClick: (t) => an(e)
 				}, {
 					default: h(() => [...s[26] ||= [a(" Remove ", -1)]]),
 					_: 1
@@ -418,7 +427,7 @@ var le = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-04bd4fb8"]]);
+}), [["__scopeId", "data-v-2994760a"]]);
 export { E as default };
 
-//# sourceMappingURL=CollectionsPage-BkNYC8EJ.js.map
+//# sourceMappingURL=CollectionsPage-BOfIHhtW.js.map

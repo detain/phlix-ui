@@ -140,262 +140,262 @@ var tn = {
 		function tl(e) {
 			e < 1 || e > C.value || e === S.value || el(e);
 		}
-		function nl(e) {
+		function T(e) {
 			return e.status ?? "active";
 		}
-		let rl = {
+		let nl = {
 			pending: "Pending",
 			active: "Active",
 			disabled: "Disabled"
-		}, il = {
+		}, rl = {
 			pending: "warning",
 			active: "success",
 			disabled: "neutral"
 		};
-		async function al(e) {
+		async function il(e) {
 			try {
 				await v.approve(e.id), y.success(`${e.username} approved.`), await w();
 			} catch (e) {
 				y.error(h(e, "Couldn’t approve user.", b?.locale));
 			}
 		}
-		let T = u(null);
-		async function ol() {
-			let e = T.value;
-			if (e) try {
-				await v.disable(e.id), y.success(`${e.username} disabled.`), T.value = null, await w();
-			} catch (e) {
-				y.error(h(e, "Couldn’t disable user.", b?.locale)), T.value = null;
-			}
-		}
 		let E = u(null);
-		async function sl() {
+		async function al() {
 			let e = E.value;
 			if (e) try {
-				await v.reject(e.id), y.success(rc("admin.signupRejected", { name: e.username })), E.value = null, await w();
+				await v.disable(e.id), y.success(`${e.username} disabled.`), E.value = null, await w();
 			} catch (e) {
-				y.error(h(e, "Couldn’t reject user.", b?.locale)), E.value = null;
+				y.error(h(e, "Couldn’t disable user.", b?.locale)), E.value = null;
 			}
 		}
-		let D = u(!1), O = u(null), k = u(""), A = u(""), j = u(""), M = u(!1), cl = u(!1), N = u(null), P = u(null), F = u(null), ll = /^[^\s@]+@[^\s@]+$/;
-		function ul() {
-			N.value = null, P.value = null, F.value = null;
+		let D = u(null);
+		async function ol() {
+			let e = D.value;
+			if (e) try {
+				await v.reject(e.id), y.success(rc("admin.signupRejected", { name: e.username })), D.value = null, await w();
+			} catch (e) {
+				y.error(h(e, "Couldn’t reject user.", b?.locale)), D.value = null;
+			}
 		}
-		ie(k, () => {
-			N.value = null;
-		}), ie(A, () => {
+		let O = u(!1), k = u(null), A = u(""), j = u(""), M = u(""), N = u(!1), sl = u(!1), P = u(null), F = u(null), I = u(null), cl = /^[^\s@]+@[^\s@]+$/;
+		function ll() {
+			P.value = null, F.value = null, I.value = null;
+		}
+		ie(A, () => {
 			P.value = null;
 		}), ie(j, () => {
 			F.value = null;
+		}), ie(M, () => {
+			I.value = null;
 		});
-		function dl() {
-			ul();
-			let e = O.value, t = !0;
-			return k.value.trim() || (N.value = "Username is required.", t = !1), A.value.trim() ? ll.test(A.value.trim()) || (P.value = "Enter a valid email address.", t = !1) : (P.value = "Email is required.", t = !1), e || (j.value ? j.value.length < 8 && (F.value = "Password must be at least 8 characters.", t = !1) : (F.value = "Password is required for new users.", t = !1)), t;
+		function ul() {
+			ll();
+			let e = k.value, t = !0;
+			return A.value.trim() || (P.value = "Username is required.", t = !1), j.value.trim() ? cl.test(j.value.trim()) || (F.value = "Enter a valid email address.", t = !1) : (F.value = "Email is required.", t = !1), e || (M.value ? M.value.length < 8 && (I.value = "Password must be at least 8 characters.", t = !1) : (I.value = "Password is required for new users.", t = !1)), t;
 		}
-		let eu = t(() => O.value ? `Edit user — ${O.value.username}` : "Add user");
+		let dl = t(() => k.value ? `Edit user — ${k.value.username}` : "Add user");
+		function eu() {
+			k.value = null, A.value = "", j.value = "", M.value = "", N.value = !1, ll(), O.value = !0;
+		}
 		function tu() {
-			O.value = null, k.value = "", A.value = "", j.value = "", M.value = !1, ul(), D.value = !0;
+			O.value = !1, k.value = null, ll();
 		}
-		function nu() {
-			D.value = !1, O.value = null, ul();
-		}
-		async function ru() {
-			if (!dl()) {
+		async function nu() {
+			if (!ul()) {
 				y.error("Fix the highlighted values before saving.");
 				return;
 			}
-			let e = O.value;
-			cl.value = !0;
+			let e = k.value;
+			sl.value = !0;
 			try {
 				if (e) {
 					let t = {
-						username: k.value,
-						email: A.value
+						username: A.value,
+						email: j.value
 					};
-					if (j.value && (t.password = j.value), await v.update(e.id, t), e.is_admin !== M.value) try {
-						await v.setAdmin(e.id, M.value);
+					if (M.value && (t.password = M.value), await v.update(e.id, t), e.is_admin !== N.value) try {
+						await v.setAdmin(e.id, N.value);
 					} catch (e) {
-						y.error(h(e, "Profile saved, but the admin flag change failed.", b?.locale)), nu(), await w();
+						y.error(h(e, "Profile saved, but the admin flag change failed.", b?.locale)), tu(), await w();
 						return;
 					}
 					y.success("User updated.");
 				} else {
 					let e = {
-						username: k.value,
-						email: A.value,
-						password: j.value,
-						is_admin: M.value
+						username: A.value,
+						email: j.value,
+						password: M.value,
+						is_admin: N.value
 					};
 					await v.create(e), y.success("User created.");
 				}
-				nu(), await w();
+				tu(), await w();
 			} catch (e) {
 				y.error(h(e, "Couldn’t save user.", b?.locale));
 			} finally {
-				cl.value = !1;
+				sl.value = !1;
 			}
 		}
-		let I = u(null), iu = u(!1);
-		async function au() {
-			let e = I.value;
-			if (e && !iu.value) {
-				iu.value = !0;
+		let L = u(null), ru = u(!1);
+		async function iu() {
+			let e = L.value;
+			if (e && !ru.value) {
+				ru.value = !0;
 				try {
-					await v.remove(e.id), y.success("User deleted."), I.value = null, await w();
+					await v.remove(e.id), y.success("User deleted."), L.value = null, await w();
 				} catch (e) {
-					y.error(h(e, "Couldn’t delete user.", b?.locale)), I.value = null;
+					y.error(h(e, "Couldn’t delete user.", b?.locale)), L.value = null;
 				} finally {
-					iu.value = !1;
+					ru.value = !1;
 				}
 			}
 		}
-		async function ou(e, t) {
+		async function au(e, t) {
 			try {
 				await v.setAdmin(e.id, t), y.success(t ? "User promoted to admin." : "Admin status removed."), await w();
 			} catch (e) {
 				y.error(h(e, "Couldn’t update admin status.", b?.locale));
 			}
 		}
-		let L = u(null), R = u(null);
-		async function su(e) {
-			L.value = e, R.value = null;
+		let R = u(null), z = u(null);
+		async function ou(e) {
+			R.value = e, z.value = null;
 			try {
-				R.value = await v.resetPassword(e.id);
+				z.value = await v.resetPassword(e.id);
 			} catch (e) {
-				y.error(h(e, "Couldn’t reset password.", b?.locale)), L.value = null;
+				y.error(h(e, "Couldn’t reset password.", b?.locale)), R.value = null;
 			}
 		}
-		function cu() {
-			L.value = null, R.value = null;
+		function su() {
+			R.value = null, z.value = null;
 		}
-		async function lu() {
-			let e = R.value;
+		async function cu() {
+			let e = z.value;
 			if (e) try {
 				await navigator.clipboard.writeText(e.new_password), y.success("Password copied to clipboard.");
 			} catch {
 				y.error("Couldn’t copy to clipboard.");
 			}
 		}
-		let z = u(null), B = u([]), uu = u(!1), du = t(() => z.value ? `Profiles — ${z.value.username}` : "Profiles"), ed = t({
-			get: () => z.value !== null,
+		let B = u(null), lu = u([]), uu = u(!1), du = t(() => B.value ? `Profiles — ${B.value.username}` : "Profiles"), ed = t({
+			get: () => B.value !== null,
 			set: (e) => {
-				e || (z.value = null, B.value = [], od(), K.value = null, dd());
+				e || (B.value = null, lu.value = [], sd(), G.value = null, ef());
 			}
-		}), td = t(() => B.value.length >= ss);
-		async function V(e) {
+		}), td = t(() => lu.value.length >= ss);
+		async function nd(e) {
 			uu.value = !0;
 			try {
-				B.value = await v.listProfiles(e);
+				lu.value = await v.listProfiles(e);
 			} catch (e) {
 				y.error(h(e, "Couldn’t load profiles.", b?.locale));
 			} finally {
 				uu.value = !1;
 			}
 		}
-		async function nd(e) {
-			z.value = e, await V(e.id);
+		async function rd(e) {
+			B.value = e, await nd(e.id);
 		}
-		let rd = u(!1), H = u(null), U = u(""), W = u("G"), id = u(!1), G = u(null);
-		function ad() {
-			H.value = null, U.value = "", W.value = "G", G.value = null, rd.value = !0;
-		}
+		let id = u(!1), V = u(null), H = u(""), U = u("G"), ad = u(!1), W = u(null);
 		function od() {
-			rd.value = !1, H.value = null, U.value = "", W.value = "G", G.value = null;
+			V.value = null, H.value = "", U.value = "G", W.value = null, id.value = !0;
 		}
-		async function sd() {
-			let e = z.value;
+		function sd() {
+			id.value = !1, V.value = null, H.value = "", U.value = "G", W.value = null;
+		}
+		async function cd() {
+			let e = B.value;
 			if (e) {
-				if (G.value = null, !U.value.trim()) G.value = "Profile name is required.", y.error("Fix the highlighted values before saving.");
+				if (W.value = null, !H.value.trim()) W.value = "Profile name is required.", y.error("Fix the highlighted values before saving.");
 				else {
-					id.value = !0;
+					ad.value = !0;
 					try {
-						if (H.value) {
+						if (V.value) {
 							let e = {
-								name: U.value,
-								rating: W.value
+								name: H.value,
+								rating: U.value
 							};
-							await v.updateProfile(H.value.id, e), y.success("Profile updated.");
+							await v.updateProfile(V.value.id, e), y.success("Profile updated.");
 						} else {
 							if (td.value) {
 								y.error("A maximum of 5 profiles is allowed.");
 								return;
 							}
 							let t = {
-								name: U.value,
-								rating: W.value
+								name: H.value,
+								rating: U.value
 							};
 							await v.createProfile(e.id, t), y.success("Profile created.");
 						}
-						od(), await V(e.id);
+						sd(), await nd(e.id);
 					} catch (e) {
 						y.error(h(e, "Couldn’t save profile.", b?.locale));
 					} finally {
-						id.value = !1;
+						ad.value = !1;
 					}
 				}
 			}
 		}
-		let K = u(null);
-		async function cd() {
-			let e = z.value, t = K.value;
+		let G = u(null);
+		async function ld() {
+			let e = B.value, t = G.value;
 			if (e && t) try {
-				await v.removeProfile(t.id), y.success("Profile deleted."), K.value = null, await V(e.id);
+				await v.removeProfile(t.id), y.success("Profile deleted."), G.value = null, await nd(e.id);
 			} catch (e) {
-				y.error(h(e, "Couldn’t delete profile.", b?.locale)), K.value = null;
+				y.error(h(e, "Couldn’t delete profile.", b?.locale)), G.value = null;
 			}
 		}
-		let ld = u(null), q = u(""), ud = u(!1), J = u(null);
-		function dd() {
-			ld.value = null, q.value = "", J.value = null;
+		let ud = u(null), K = u(""), dd = u(!1), q = u(null);
+		function ef() {
+			ud.value = null, K.value = "", q.value = null;
 		}
-		async function ef() {
-			let e = z.value, t = ld.value;
+		async function tf() {
+			let e = B.value, t = ud.value;
 			if (e && t) {
-				if (J.value = null, !/^\d{4}$/.test(q.value) && !/^\d{6}$/.test(q.value)) J.value = "PIN must be 4 or 6 digits.", y.error("Fix the highlighted values before saving.");
+				if (q.value = null, !/^\d{4}$/.test(K.value) && !/^\d{6}$/.test(K.value)) q.value = "PIN must be 4 or 6 digits.", y.error("Fix the highlighted values before saving.");
 				else {
-					ud.value = !0;
+					dd.value = !0;
 					try {
-						await v.setPin(t.id, q.value), y.success("PIN set."), dd(), await V(e.id);
+						await v.setPin(t.id, K.value), y.success("PIN set."), ef(), await nd(e.id);
 					} catch (e) {
 						y.error(h(e, "Couldn’t set PIN.", b?.locale));
 					} finally {
-						ud.value = !1;
+						dd.value = !1;
 					}
 				}
 			}
 		}
-		async function tf(e) {
-			let t = z.value;
+		async function nf(e) {
+			let t = B.value;
 			if (t) try {
-				await v.clearPin(e.id), y.success("PIN cleared."), await V(t.id);
+				await v.clearPin(e.id), y.success("PIN cleared."), await nd(t.id);
 			} catch (e) {
 				y.error(h(e, "Couldn’t clear PIN.", b?.locale));
 			}
 		}
-		let nf = t(() => ce.map((e) => ({
+		let rf = t(() => ce.map((e) => ({
 			value: e.value,
 			label: e.label
-		}))), Y = u(null), rf = u(!1), af = u(!1), X = u(null), of = u(ue), Z = u("0"), Q = u("0"), $ = u("0"), sf = u(null), cf = u(null), lf = u(null), uf = u({
+		}))), J = u(null), af = u(!1), of = u(!1), Y = u(null), sf = u(ue), X = u("0"), Z = u("0"), Q = u("0"), cf = u(null), lf = u(null), $ = u(null), uf = u({
 			quotaInGiB: "0",
 			quotaOutGiB: "0",
 			maxStreams: "0"
-		}), df = t(() => Y.value ? `Relay limits — ${Y.value.username}` : "Relay limits"), ep = t({
-			get: () => Y.value !== null,
+		}), df = it(), ep = t(() => J.value ? `Relay limits — ${J.value.username}` : "Relay limits"), tp = t({
+			get: () => J.value !== null,
 			set: (e) => {
-				e || ap();
+				e || op();
 			}
 		});
-		function tp(e) {
+		function np(e) {
 			return e ? String(Number((e / us).toFixed(6))) : "0";
 		}
-		function np(e) {
+		function rp(e) {
 			let t = typeof e == "number" ? e : Number(e);
 			if (!Number.isFinite(t) || t < 0) return null;
 			let n = Math.round(t * us);
 			return n > ds ? null : n;
 		}
-		function rp(e) {
+		function ip(e) {
 			if (e <= 0) return "0 B";
 			let t = [
 				"B",
@@ -407,41 +407,43 @@ var tn = {
 			], n = Math.min(t.length - 1, Math.floor(Math.log(e) / Math.log(1024))), r = e / 1024 ** n;
 			return `${n === 0 ? r : Number(r.toFixed(2))} ${t[n]}`;
 		}
-		async function ip(e) {
-			Y.value = e, X.value = null, sf.value = null, cf.value = null, lf.value = null, rf.value = !0;
-			try {
-				let t = await v.getBandwidth(e.id);
-				X.value = t, of.value = t.throttle_bps, Z.value = tp(t.quota_bytes_in), Q.value = tp(t.quota_bytes_out), $.value = String(t.max_concurrent_streams), uf.value = {
-					quotaInGiB: String(Z.value),
-					quotaOutGiB: String(Q.value),
-					maxStreams: String($.value)
-				};
-			} catch (e) {
-				y.error(h(e, "Couldn’t load relay limits.", b?.locale)), Y.value = null;
-			} finally {
-				rf.value = !1;
-			}
+		async function ap(e) {
+			J.value = e, Y.value = null, cf.value = null, lf.value = null, $.value = null, af.value = !0, await df.run(() => v.getBandwidth(e.id), {
+				apply: (t) => {
+					J.value?.id === e.id && (Y.value = t, sf.value = t.throttle_bps, X.value = np(t.quota_bytes_in), Z.value = np(t.quota_bytes_out), Q.value = String(t.max_concurrent_streams), uf.value = {
+						quotaInGiB: String(X.value),
+						quotaOutGiB: String(Z.value),
+						maxStreams: String(Q.value)
+					});
+				},
+				fail: (t) => {
+					J.value?.id === e.id && (y.error(h(t, "Couldn’t load relay limits.", b?.locale)), J.value = null);
+				},
+				settle: () => {
+					af.value = !1;
+				}
+			});
 		}
-		function ap() {
-			Y.value = null, X.value = null;
+		function op() {
+			J.value = null, Y.value = null;
 		}
-		async function op() {
-			let e = Y.value, t = X.value;
+		async function sp() {
+			let e = J.value, t = Y.value;
 			if (!e || !t) return;
-			let n = np(Z.value), r = np(Q.value), i = function(e) {
+			let n = rp(X.value), r = rp(Z.value), i = function(e) {
 				let t = typeof e == "number" ? e : Number(e);
 				return !Number.isInteger(t) || t < 0 || t > ec ? null : t;
-			}($.value);
-			if (sf.value = n === null ? "Non-negative GiB, ≤ 1 PiB (0 = unlimited)." : null, cf.value = r === null ? "Non-negative GiB, ≤ 1 PiB (0 = unlimited)." : null, lf.value = i === null ? "A whole number 0–1000 (0 = unlimited)." : null, n === null || r === null || i === null) {
+			}(Q.value);
+			if (cf.value = n === null ? "Non-negative GiB, ≤ 1 PiB (0 = unlimited)." : null, lf.value = r === null ? "Non-negative GiB, ≤ 1 PiB (0 = unlimited)." : null, $.value = i === null ? "A whole number 0–1000 (0 = unlimited)." : null, n === null || r === null || i === null) {
 				y.error("Fix the highlighted values before saving.");
 				return;
 			}
-			let a = uf.value, o = of.value !== t.throttle_bps, s = String(Z.value) !== a.quotaInGiB || String(Q.value) !== a.quotaOutGiB || String($.value) !== a.maxStreams;
+			let a = uf.value, o = sf.value !== t.throttle_bps, s = String(X.value) !== a.quotaInGiB || String(Z.value) !== a.quotaOutGiB || String(Q.value) !== a.maxStreams;
 			if (!o && !s) y.error("No changes to save.");
 			else {
-				af.value = !0;
+				of.value = !0;
 				try {
-					if (o && await v.setThrottle(e.id, of.value), s) {
+					if (o && await v.setThrottle(e.id, sf.value), s) {
 						let t = {
 							quota_bytes_in: n,
 							quota_bytes_out: r,
@@ -449,11 +451,11 @@ var tn = {
 						};
 						await v.setQuota(e.id, t);
 					}
-					y.success("Relay limits saved."), ap();
+					y.success("Relay limits saved."), op();
 				} catch (e) {
 					y.error(h(e, "Couldn’t save relay limits.", b?.locale));
 				} finally {
-					af.value = !1;
+					of.value = !1;
 				}
 			}
 		}
@@ -465,7 +467,7 @@ var tn = {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "plus",
-				onClick: tu
+				onClick: eu
 			}, {
 				default: p(() => [...c[23] ||= [o("Add user", -1)]]),
 				_: 1
@@ -528,7 +530,7 @@ var tn = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: tu
+					onClick: eu
 				}, {
 					default: p(() => [...c[27] ||= [o("Add user", -1)]]),
 					_: 1
@@ -554,7 +556,7 @@ var tn = {
 						variant: "solid",
 						size: "sm",
 						"aria-label": `Approve ${e.username}`,
-						onClick: (t) => al(e)
+						onClick: (t) => il(e)
 					}, {
 						default: p(() => [...c[29] ||= [o(" Approve ", -1)]]),
 						_: 1
@@ -562,7 +564,7 @@ var tn = {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Reject ${e.username}`,
-						onClick: (t) => E.value = e
+						onClick: (t) => D.value = e
 					}, {
 						default: p(() => [...c[30] ||= [o(" Reject ", -1)]]),
 						_: 1
@@ -586,30 +588,30 @@ var tn = {
 						_: 2
 					}, 1032, ["tone"])]),
 					a("td", null, [s(at, { tone: function(e) {
-						return il[nl(e)];
+						return rl[T(e)];
 					}(e) }, {
 						default: p(() => [o(d(function(e) {
-							return rl[nl(e)];
+							return nl[T(e)];
 						}(e)), 1)]),
 						_: 2
 					}, 1032, ["tone"])]),
 					a("td", tr, d(e.created_at.slice(0, 10)), 1),
 					a("td", null, [a("div", nr, [
-						nl(e) === "pending" ? (l(), n(g, {
+						T(e) === "pending" ? (l(), n(g, {
 							key: 0,
 							variant: "solid",
 							size: "sm",
 							"aria-label": `Approve ${e.username}`,
-							onClick: (t) => al(e)
+							onClick: (t) => il(e)
 						}, {
 							default: p(() => [...c[32] ||= [o(" Approve ", -1)]]),
 							_: 1
-						}, 8, ["aria-label", "onClick"])) : nl(e) === "disabled" ? (l(), n(g, {
+						}, 8, ["aria-label", "onClick"])) : T(e) === "disabled" ? (l(), n(g, {
 							key: 1,
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Enable ${e.username}`,
-							onClick: (t) => al(e)
+							onClick: (t) => il(e)
 						}, {
 							default: p(() => [...c[33] ||= [o(" Enable ", -1)]]),
 							_: 1
@@ -618,17 +620,17 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Disable ${e.username}`,
-							onClick: (t) => T.value = e
+							onClick: (t) => E.value = e
 						}, {
 							default: p(() => [...c[34] ||= [o(" Disable ", -1)]]),
 							_: 1
 						}, 8, ["aria-label", "onClick"])),
-						nl(e) === "pending" ? (l(), n(g, {
+						T(e) === "pending" ? (l(), n(g, {
 							key: 3,
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Reject ${e.username}`,
-							onClick: (t) => E.value = e
+							onClick: (t) => D.value = e
 						}, {
 							default: p(() => [...c[35] ||= [o(" Reject ", -1)]]),
 							_: 1
@@ -638,7 +640,7 @@ var tn = {
 							size: "sm",
 							"aria-label": `Edit ${e.username}`,
 							onClick: (t) => function(e) {
-								O.value = e, k.value = e.username, A.value = e.email, j.value = "", M.value = e.is_admin, ul(), D.value = !0;
+								k.value = e, A.value = e.username, j.value = e.email, M.value = "", N.value = e.is_admin, ll(), O.value = !0;
 							}(e)
 						}, {
 							default: p(() => [...c[36] ||= [o(" Edit ", -1)]]),
@@ -648,7 +650,7 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `${e.is_admin ? "Demote" : "Promote"} ${e.username}`,
-							onClick: (t) => ou(e, !e.is_admin)
+							onClick: (t) => au(e, !e.is_admin)
 						}, {
 							default: p(() => [o(d(e.is_admin ? "Demote" : "Set admin"), 1)]),
 							_: 2
@@ -657,7 +659,7 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Reset password for ${e.username}`,
-							onClick: (t) => su(e)
+							onClick: (t) => ou(e)
 						}, {
 							default: p(() => [...c[37] ||= [o(" Reset password ", -1)]]),
 							_: 1
@@ -666,7 +668,7 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Manage profiles for ${e.username}`,
-							onClick: (t) => nd(e)
+							onClick: (t) => rd(e)
 						}, {
 							default: p(() => [...c[38] ||= [o(" Profiles ", -1)]]),
 							_: 1
@@ -676,7 +678,7 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Relay limits for ${e.username}`,
-							onClick: (t) => ip(e)
+							onClick: (t) => ap(e)
 						}, {
 							default: p(() => [...c[39] ||= [o(" Relay ", -1)]]),
 							_: 1
@@ -685,7 +687,7 @@ var tn = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Delete ${e.username}`,
-							onClick: (t) => I.value = e
+							onClick: (t) => L.value = e
 						}, {
 							default: p(() => [...c[40] ||= [o(" Delete ", -1)]]),
 							_: 1
@@ -717,15 +719,15 @@ var tn = {
 				])) : r("", !0)
 			], 64)),
 			s(_, {
-				modelValue: D.value,
-				"onUpdate:modelValue": c[6] ||= (e) => D.value = e,
-				title: eu.value,
-				onClose: nu
+				modelValue: O.value,
+				"onUpdate:modelValue": c[6] ||= (e) => O.value = e,
+				title: dl.value,
+				onClose: tu
 			}, {
 				footer: p(() => [s(g, {
 					variant: "ghost",
 					size: "sm",
-					onClick: nu
+					onClick: tu
 				}, {
 					default: p(() => [...c[46] ||= [o("Cancel", -1)]]),
 					_: 1
@@ -734,43 +736,43 @@ var tn = {
 					form: "admin-user-form",
 					variant: "solid",
 					size: "sm",
-					loading: cl.value
+					loading: sl.value
 				}, {
-					default: p(() => [o(d(O.value ? "Save" : "Create"), 1)]),
+					default: p(() => [o(d(k.value ? "Save" : "Create"), 1)]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: p(() => [a("form", {
 					id: "admin-user-form",
 					class: "admin-users__form",
-					onSubmit: ae(ru, ["prevent"])
+					onSubmit: ae(nu, ["prevent"])
 				}, [
 					a("label", ar, [
 						c[44] ||= a("span", { class: "admin-users__label" }, "Username", -1),
 						m(a("input", {
-							"onUpdate:modelValue": c[2] ||= (e) => k.value = e,
+							"onUpdate:modelValue": c[2] ||= (e) => A.value = e,
 							type: "text",
 							class: "admin-users__input",
 							autocomplete: "off",
-							"aria-invalid": N.value ? "true" : void 0
-						}, null, 8, or), [[f, k.value]]),
-						N.value ? (l(), i("span", sr, d(N.value), 1)) : r("", !0)
+							"aria-invalid": P.value ? "true" : void 0
+						}, null, 8, or), [[f, A.value]]),
+						P.value ? (l(), i("span", sr, d(P.value), 1)) : r("", !0)
 					]),
 					a("label", cr, [
 						c[45] ||= a("span", { class: "admin-users__label" }, "Email", -1),
 						m(a("input", {
-							"onUpdate:modelValue": c[3] ||= (e) => A.value = e,
+							"onUpdate:modelValue": c[3] ||= (e) => j.value = e,
 							type: "text",
 							inputmode: "email",
 							class: "admin-users__input",
 							autocomplete: "off",
-							"aria-invalid": P.value ? "true" : void 0
-						}, null, 8, lr), [[f, A.value]]),
-						P.value ? (l(), i("span", ur, d(P.value), 1)) : r("", !0)
+							"aria-invalid": F.value ? "true" : void 0
+						}, null, 8, lr), [[f, j.value]]),
+						F.value ? (l(), i("span", ur, d(F.value), 1)) : r("", !0)
 					]),
 					a("label", dr, [
-						a("span", ei, d(O.value ? "Password (leave blank to keep current)" : "Password"), 1),
+						a("span", ei, d(k.value ? "Password (leave blank to keep current)" : "Password"), 1),
 						m(a("input", {
-							"onUpdate:modelValue": c[4] ||= (e) => j.value = e,
+							"onUpdate:modelValue": c[4] ||= (e) => M.value = e,
 							type: "password",
 							class: "admin-users__input",
 							autocomplete: "new-password",
@@ -778,115 +780,115 @@ var tn = {
 							"data-1p-ignore": "",
 							"data-bwignore": "",
 							"data-form-type": "other",
-							placeholder: O.value ? "(unchanged)" : void 0,
-							"aria-invalid": F.value ? "true" : void 0
-						}, null, 8, ti), [[f, j.value]]),
-						F.value ? (l(), i("span", ni, d(F.value), 1)) : r("", !0)
+							placeholder: k.value ? "(unchanged)" : void 0,
+							"aria-invalid": I.value ? "true" : void 0
+						}, null, 8, ti), [[f, M.value]]),
+						I.value ? (l(), i("span", ni, d(I.value), 1)) : r("", !0)
 					]),
 					s(lt, {
-						modelValue: M.value,
-						"onUpdate:modelValue": c[5] ||= (e) => M.value = e,
+						modelValue: N.value,
+						"onUpdate:modelValue": c[5] ||= (e) => N.value = e,
 						label: "Admin"
 					}, null, 8, ["modelValue"])
 				], 32)]),
 				_: 1
 			}, 8, ["modelValue", "title"]),
 			s(_, {
-				"model-value": I.value !== null,
+				"model-value": L.value !== null,
 				title: "Delete user",
 				size: "sm",
-				"onUpdate:modelValue": c[8] ||= (e) => I.value = null
+				"onUpdate:modelValue": c[8] ||= (e) => L.value = null
 			}, {
 				footer: p(() => [s(g, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[7] ||= (e) => I.value = null
+					onClick: c[7] ||= (e) => L.value = null
 				}, {
 					default: p(() => [...c[49] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(g, {
 					variant: "danger",
 					size: "sm",
-					loading: iu.value,
-					onClick: au
+					loading: ru.value,
+					onClick: iu
 				}, {
 					default: p(() => [...c[50] ||= [o("Delete", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: p(() => [a("p", null, [
 					c[47] ||= o(" Delete user ", -1),
-					a("strong", null, d(I.value?.username), 1),
+					a("strong", null, d(L.value?.username), 1),
 					c[48] ||= o("? This cannot be undone. ", -1)
 				])]),
 				_: 1
 			}, 8, ["model-value"]),
 			s(_, {
-				"model-value": T.value !== null,
+				"model-value": E.value !== null,
 				title: "Disable user",
 				size: "sm",
-				"onUpdate:modelValue": c[10] ||= (e) => T.value = null
+				"onUpdate:modelValue": c[10] ||= (e) => E.value = null
 			}, {
 				footer: p(() => [s(g, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[9] ||= (e) => T.value = null
+					onClick: c[9] ||= (e) => E.value = null
 				}, {
 					default: p(() => [...c[53] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(g, {
 					variant: "solid",
 					size: "sm",
-					onClick: ol
+					onClick: al
 				}, {
 					default: p(() => [...c[54] ||= [o("Disable", -1)]]),
 					_: 1
 				})]),
 				default: p(() => [a("p", null, [
 					c[51] ||= o(" Disable ", -1),
-					a("strong", null, d(T.value?.username), 1),
+					a("strong", null, d(E.value?.username), 1),
 					c[52] ||= o("? They will be signed out and blocked from signing in until re-enabled. ", -1)
 				])]),
 				_: 1
 			}, 8, ["model-value"]),
 			s(_, {
-				"model-value": E.value !== null,
+				"model-value": D.value !== null,
 				title: "Reject signup",
 				size: "sm",
-				"onUpdate:modelValue": c[12] ||= (e) => E.value = null
+				"onUpdate:modelValue": c[12] ||= (e) => D.value = null
 			}, {
 				footer: p(() => [s(g, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[11] ||= (e) => E.value = null
+					onClick: c[11] ||= (e) => D.value = null
 				}, {
 					default: p(() => [...c[55] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(g, {
 					variant: "solid",
 					size: "sm",
-					onClick: sl
+					onClick: ol
 				}, {
 					default: p(() => [...c[56] ||= [o("Reject", -1)]]),
 					_: 1
 				})]),
-				default: p(() => [a("p", null, d(re(rc)("admin.rejectSignupConfirm", { name: E.value?.username ?? "" })) + " This removes the pending account. ", 1)]),
+				default: p(() => [a("p", null, d(re(rc)("admin.rejectSignupConfirm", { name: D.value?.username ?? "" })) + " This removes the pending account. ", 1)]),
 				_: 1
 			}, 8, ["model-value"]),
 			s(_, {
-				"model-value": L.value !== null,
-				title: L.value ? `Reset password — ${L.value.username}` : "Reset password",
-				"onUpdate:modelValue": cu
+				"model-value": R.value !== null,
+				title: R.value ? `Reset password — ${R.value.username}` : "Reset password",
+				"onUpdate:modelValue": su
 			}, {
 				footer: p(() => [s(g, {
 					variant: "solid",
 					size: "sm",
-					onClick: cu
+					onClick: su
 				}, {
 					default: p(() => [...c[61] ||= [o("Close", -1)]]),
 					_: 1
 				})]),
-				default: p(() => [R.value ? (l(), i("div", ri, [a("p", null, d(R.value.message), 1), a("label", ii, [c[58] ||= a("span", { class: "admin-users__label" }, "New password", -1), a("div", ai, [a("input", {
-					value: R.value.new_password,
+				default: p(() => [z.value ? (l(), i("div", ri, [a("p", null, d(z.value.message), 1), a("label", ii, [c[58] ||= a("span", { class: "admin-users__label" }, "New password", -1), a("div", ai, [a("input", {
+					value: z.value.new_password,
 					type: "text",
 					class: "admin-users__input",
 					readonly: "",
@@ -894,13 +896,13 @@ var tn = {
 				}, null, 8, oi), s(g, {
 					variant: "outline",
 					size: "sm",
-					onClick: lu
+					onClick: cu
 				}, {
 					default: p(() => [...c[57] ||= [o("Copy", -1)]]),
 					_: 1
 				})])])])) : (l(), i("p", si, [
 					c[59] ||= o(" Resetting password for ", -1),
-					a("strong", null, d(L.value?.username), 1),
+					a("strong", null, d(R.value?.username), 1),
 					c[60] ||= o("… ", -1)
 				]))]),
 				_: 1
@@ -921,12 +923,12 @@ var tn = {
 						"left-icon": "plus",
 						disabled: td.value,
 						"aria-label": "Add profile",
-						onClick: ad
+						onClick: od
 					}, {
 						default: p(() => [o(" Add profile" + d(td.value ? " (max 5)" : ""), 1)]),
 						_: 1
 					}, 8, ["disabled"])]),
-					B.value.length === 0 ? (l(), n(dt, {
+					lu.value.length === 0 ? (l(), n(dt, {
 						key: 0,
 						icon: "user",
 						title: "No profiles yet"
@@ -938,7 +940,7 @@ var tn = {
 							scope: "col",
 							class: "admin-users__actions-col"
 						}, "Actions")
-					])], -1), a("tbody", null, [(l(!0), i(e, null, ne(B.value, (e) => (l(), i("tr", { key: e.id }, [
+					])], -1), a("tbody", null, [(l(!0), i(e, null, ne(lu.value, (e) => (l(), i("tr", { key: e.id }, [
 						a("td", null, d(e.name), 1),
 						a("td", null, [s(at, { tone: "info" }, {
 							default: p(() => [o(d(re(de)(e)), 1)]),
@@ -954,7 +956,7 @@ var tn = {
 								size: "sm",
 								"aria-label": `Edit profile ${e.name}`,
 								onClick: (t) => function(e) {
-									H.value = e, U.value = e.name, W.value = le(e) ?? "G", G.value = null, rd.value = !0;
+									V.value = e, H.value = e.name, U.value = le(e) ?? "G", W.value = null, id.value = !0;
 								}(e)
 							}, {
 								default: p(() => [...c[62] ||= [o(" Edit ", -1)]]),
@@ -965,7 +967,7 @@ var tn = {
 								size: "sm",
 								"aria-label": `Set PIN for ${e.name}`,
 								onClick: (t) => function(e) {
-									ld.value = e, q.value = "", J.value = null;
+									ud.value = e, K.value = "", q.value = null;
 								}(e)
 							}, {
 								default: p(() => [...c[63] ||= [o(" Set PIN ", -1)]]),
@@ -976,7 +978,7 @@ var tn = {
 								variant: "ghost",
 								size: "sm",
 								"aria-label": `Clear PIN for ${e.name}`,
-								onClick: (t) => tf(e)
+								onClick: (t) => nf(e)
 							}, {
 								default: p(() => [...c[64] ||= [o(" Clear PIN ", -1)]]),
 								_: 1
@@ -997,38 +999,38 @@ var tn = {
 								variant: "ghost",
 								size: "sm",
 								"aria-label": `Delete profile ${e.name}`,
-								onClick: (t) => K.value = e
+								onClick: (t) => G.value = e
 							}, {
 								default: p(() => [...c[66] ||= [o(" Delete ", -1)]]),
 								_: 1
 							}, 8, ["aria-label", "onClick"])
 						])])
 					]))), 128))])])])),
-					rd.value ? (l(), i("div", ta, [a("h3", na, d(H.value ? "Edit profile" : "Add profile"), 1), a("form", {
+					id.value ? (l(), i("div", ta, [a("h3", na, d(V.value ? "Edit profile" : "Add profile"), 1), a("form", {
 						class: "admin-users__form",
-						onSubmit: ae(sd, ["prevent"])
+						onSubmit: ae(cd, ["prevent"])
 					}, [
 						a("label", ra, [
 							c[68] ||= a("span", { class: "admin-users__label" }, "Name", -1),
 							m(a("input", {
-								"onUpdate:modelValue": c[13] ||= (e) => U.value = e,
+								"onUpdate:modelValue": c[13] ||= (e) => H.value = e,
 								type: "text",
 								class: "admin-users__input",
 								autocomplete: "off",
-								"aria-invalid": G.value ? "true" : void 0
-							}, null, 8, ia), [[f, U.value]]),
-							G.value ? (l(), i("span", aa, d(G.value), 1)) : r("", !0)
+								"aria-invalid": W.value ? "true" : void 0
+							}, null, 8, ia), [[f, H.value]]),
+							W.value ? (l(), i("span", aa, d(W.value), 1)) : r("", !0)
 						]),
 						a("label", oa, [c[69] ||= a("span", { class: "admin-users__label" }, "Rating", -1), s(ct, {
-							"model-value": W.value,
+							"model-value": U.value,
 							options: sc.value,
 							label: "Rating",
-							"onUpdate:modelValue": c[14] ||= (e) => W.value = String(e)
+							"onUpdate:modelValue": c[14] ||= (e) => U.value = String(e)
 						}, null, 8, ["model-value", "options"])]),
 						a("div", sa, [s(g, {
 							variant: "ghost",
 							size: "sm",
-							onClick: od
+							onClick: sd
 						}, {
 							default: p(() => [...c[70] ||= [o("Cancel", -1)]]),
 							_: 1
@@ -1036,38 +1038,38 @@ var tn = {
 							type: "submit",
 							variant: "solid",
 							size: "sm",
-							loading: id.value
+							loading: ad.value
 						}, {
-							default: p(() => [o(d(H.value ? "Save" : "Create"), 1)]),
+							default: p(() => [o(d(V.value ? "Save" : "Create"), 1)]),
 							_: 1
 						}, 8, ["loading"])])
 					], 32)])) : r("", !0),
-					K.value ? (l(), i("div", ca, [a("p", null, [
+					G.value ? (l(), i("div", ca, [a("p", null, [
 						c[71] ||= o(" Delete profile ", -1),
-						a("strong", null, d(K.value.name), 1),
+						a("strong", null, d(G.value.name), 1),
 						c[72] ||= o("? This cannot be undone. ", -1)
 					]), a("div", la, [s(g, {
 						variant: "ghost",
 						size: "sm",
-						onClick: c[15] ||= (e) => K.value = null
+						onClick: c[15] ||= (e) => G.value = null
 					}, {
 						default: p(() => [...c[73] ||= [o("Cancel", -1)]]),
 						_: 1
 					}), s(g, {
 						variant: "danger",
 						size: "sm",
-						onClick: cd
+						onClick: ld
 					}, {
 						default: p(() => [...c[74] ||= [o("Delete", -1)]]),
 						_: 1
 					})])])) : r("", !0),
-					ld.value ? (l(), i("div", ua, [a("h3", da, "Set PIN — " + d(ld.value.name), 1), a("form", {
+					ud.value ? (l(), i("div", ua, [a("h3", da, "Set PIN — " + d(ud.value.name), 1), a("form", {
 						class: "admin-users__form",
-						onSubmit: ae(ef, ["prevent"])
+						onSubmit: ae(tf, ["prevent"])
 					}, [a("label", eo, [
 						c[75] ||= a("span", { class: "admin-users__label" }, "PIN (4 or 6 digits)", -1),
 						m(a("input", {
-							"onUpdate:modelValue": c[16] ||= (e) => q.value = e,
+							"onUpdate:modelValue": c[16] ||= (e) => K.value = e,
 							type: "password",
 							class: "admin-users__input",
 							inputmode: "numeric",
@@ -1077,13 +1079,13 @@ var tn = {
 							"data-bwignore": "",
 							"data-form-type": "other",
 							placeholder: "1234 or 123456",
-							"aria-invalid": J.value ? "true" : void 0
-						}, null, 8, to), [[f, q.value]]),
-						J.value ? (l(), i("span", no, d(J.value), 1)) : r("", !0)
+							"aria-invalid": q.value ? "true" : void 0
+						}, null, 8, to), [[f, K.value]]),
+						q.value ? (l(), i("span", no, d(q.value), 1)) : r("", !0)
 					]), a("div", ro, [s(g, {
 						variant: "ghost",
 						size: "sm",
-						onClick: dd
+						onClick: ef
 					}, {
 						default: p(() => [...c[76] ||= [o("Cancel", -1)]]),
 						_: 1
@@ -1091,7 +1093,7 @@ var tn = {
 						type: "submit",
 						variant: "solid",
 						size: "sm",
-						loading: ud.value
+						loading: dd.value
 					}, {
 						default: p(() => [...c[77] ||= [o("Set PIN", -1)]]),
 						_: 1
@@ -1100,14 +1102,14 @@ var tn = {
 				_: 1
 			}, 8, ["modelValue", "title"]),
 			s(_, {
-				modelValue: ep.value,
-				"onUpdate:modelValue": c[22] ||= (e) => ep.value = e,
-				title: df.value
+				modelValue: tp.value,
+				"onUpdate:modelValue": c[22] ||= (e) => tp.value = e,
+				title: ep.value
 			}, {
 				footer: p(() => [s(g, {
 					variant: "ghost",
 					size: "sm",
-					onClick: ap
+					onClick: op
 				}, {
 					default: p(() => [...c[90] ||= [o("Cancel", -1)]]),
 					_: 1
@@ -1116,20 +1118,20 @@ var tn = {
 					form: "admin-relay-form",
 					variant: "solid",
 					size: "sm",
-					loading: af.value,
-					disabled: !X.value
+					loading: of.value,
+					disabled: !Y.value
 				}, {
 					default: p(() => [...c[91] ||= [o(" Save ", -1)]]),
 					_: 1
 				}, 8, ["loading", "disabled"])]),
-				default: p(() => [rf.value ? (l(), i("div", io, [s(ut, {
+				default: p(() => [af.value ? (l(), i("div", io, [s(ut, {
 					variant: "text",
 					lines: 4
-				})])) : X.value ? (l(), i("form", {
+				})])) : Y.value ? (l(), i("form", {
 					key: 1,
 					id: "admin-relay-form",
 					class: "admin-users__relay",
-					onSubmit: ae(op, ["prevent"])
+					onSubmit: ae(sp, ["prevent"])
 				}, [a("div", ao, [
 					c[79] ||= a("h3", { class: "admin-users__subform-title" }, "Bandwidth throttle", -1),
 					c[80] ||= a("p", { class: "admin-users__relay-note" }, [
@@ -1138,10 +1140,10 @@ var tn = {
 						o(" turns the throttle off for this user. ")
 					], -1),
 					a("label", oo, [c[78] ||= a("span", { class: "admin-users__label" }, "Throttle", -1), s(ct, {
-						"model-value": of.value,
-						options: nf.value,
+						"model-value": sf.value,
+						options: rf.value,
 						label: "Throttle",
-						"onUpdate:modelValue": c[18] ||= (e) => of.value = Number(e)
+						"onUpdate:modelValue": c[18] ||= (e) => sf.value = Number(e)
 					}, null, 8, ["model-value", "options"])])
 				]), a("div", so, [
 					c[89] ||= a("h3", { class: "admin-users__subform-title" }, "Monthly quota", -1),
@@ -1149,57 +1151,57 @@ var tn = {
 						c[81] ||= o(" Per-calendar-month byte caps and a concurrent-stream cap. Enter ", -1),
 						c[82] ||= a("strong", null, "0", -1),
 						c[83] ||= o(" for unlimited. Used this period: ", -1),
-						a("strong", null, d(rp(X.value.bytes_in)), 1),
+						a("strong", null, d(ip(Y.value.bytes_in)), 1),
 						c[84] ||= o(" down / ", -1),
-						a("strong", null, d(rp(X.value.bytes_out)), 1),
+						a("strong", null, d(ip(Y.value.bytes_out)), 1),
 						c[85] ||= o(" up. ", -1)
 					]),
 					a("label", lo, [
 						c[86] ||= a("span", { class: "admin-users__label" }, "Download cap (GiB, 0 = unlimited)", -1),
 						m(a("input", {
-							"onUpdate:modelValue": c[19] ||= (e) => Z.value = e,
-							type: "number",
-							min: "0",
-							step: "0.1",
-							class: "admin-users__input",
-							inputmode: "decimal",
-							"aria-invalid": sf.value ? "true" : void 0
-						}, null, 8, uo), [[f, Z.value]]),
-						sf.value ? (l(), i("span", es, d(sf.value), 1)) : r("", !0)
-					]),
-					a("label", ts, [
-						c[87] ||= a("span", { class: "admin-users__label" }, "Upload cap (GiB, 0 = unlimited)", -1),
-						m(a("input", {
-							"onUpdate:modelValue": c[20] ||= (e) => Q.value = e,
+							"onUpdate:modelValue": c[19] ||= (e) => X.value = e,
 							type: "number",
 							min: "0",
 							step: "0.1",
 							class: "admin-users__input",
 							inputmode: "decimal",
 							"aria-invalid": cf.value ? "true" : void 0
-						}, null, 8, ns), [[f, Q.value]]),
-						cf.value ? (l(), i("span", rs, d(cf.value), 1)) : r("", !0)
+						}, null, 8, uo), [[f, X.value]]),
+						cf.value ? (l(), i("span", es, d(cf.value), 1)) : r("", !0)
+					]),
+					a("label", ts, [
+						c[87] ||= a("span", { class: "admin-users__label" }, "Upload cap (GiB, 0 = unlimited)", -1),
+						m(a("input", {
+							"onUpdate:modelValue": c[20] ||= (e) => Z.value = e,
+							type: "number",
+							min: "0",
+							step: "0.1",
+							class: "admin-users__input",
+							inputmode: "decimal",
+							"aria-invalid": lf.value ? "true" : void 0
+						}, null, 8, ns), [[f, Z.value]]),
+						lf.value ? (l(), i("span", rs, d(lf.value), 1)) : r("", !0)
 					]),
 					a("label", is, [
 						c[88] ||= a("span", { class: "admin-users__label" }, "Max concurrent streams (0 = unlimited)", -1),
 						m(a("input", {
-							"onUpdate:modelValue": c[21] ||= (e) => $.value = e,
+							"onUpdate:modelValue": c[21] ||= (e) => Q.value = e,
 							type: "number",
 							min: "0",
 							max: "1000",
 							step: "1",
 							class: "admin-users__input",
 							inputmode: "numeric",
-							"aria-invalid": lf.value ? "true" : void 0
-						}, null, 8, as), [[f, $.value]]),
-						lf.value ? (l(), i("span", os, d(lf.value), 1)) : r("", !0)
+							"aria-invalid": $.value ? "true" : void 0
+						}, null, 8, as), [[f, Q.value]]),
+						$.value ? (l(), i("span", os, d($.value), 1)) : r("", !0)
 					])
 				])], 32)) : r("", !0)]),
 				_: 1
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-5cab7522"]]);
+}), [["__scopeId", "data-v-80a32da8"]]);
 export { tc as default };
 
-//# sourceMappingURL=UsersPage-Dbpuvs_A.js.map
+//# sourceMappingURL=UsersPage-xvynWv5D.js.map

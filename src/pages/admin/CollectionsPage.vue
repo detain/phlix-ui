@@ -40,6 +40,7 @@ import Select from '../../components/ui/Select.vue';
 import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import { useLibrariesStore } from '../../stores/useLibrariesStore';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 
 const props = defineProps<{
   /** Inject a pre-built API client for tests; otherwise one is built from `apiBase`. */
@@ -185,6 +186,17 @@ const bulkSubmitting = ref(false);
 const itemsTitle = computed(() =>
   itemsCollection.value ? `Items — ${itemsCollection.value.name}` : 'Collection items',
 );
+/**
+ * ui-admin-007 — sequencing lane for every items-modal load. `itemsCollection`
+ * is set BEFORE the GET resolves, so `items` used to belong to whichever
+ * response landed last: open A, switch to B, and A's late payload wrote A's
+ * membership under B's header — and a Remove on A whose DELETE resolved after
+ * the switch refetched A's rows into B's table. The run goes through
+ * `useSequencedFetch` (a superseded run discards its whole continuation) and
+ * each handler additionally checks the modal still shows the collection that
+ * started the run, so closing the modal invalidates in-flight work too.
+ */
+const itemsFetch = useSequencedFetch();
 const itemsModalOpen = computed({
   get: () => itemsCollection.value !== null,
   set: (v: boolean) => {
@@ -194,14 +206,21 @@ const itemsModalOpen = computed({
 
 async function loadItems(collectionId: string): Promise<void> {
   itemsLoading.value = true;
-  try {
-    const result = await api.get(collectionId);
-    items.value = result.items;
-  } catch (e) {
-    toasts.error(wireErrorLine(e, 'Couldn’t load items.', config?.locale));
-  } finally {
-    itemsLoading.value = false;
-  }
+  await itemsFetch.run(() => api.get(collectionId), {
+    apply: (result) => {
+      // Entity-id key: discard a payload whose collection is no longer the one
+      // on screen (switched rows, or the modal closed while the GET flew).
+      if (itemsCollection.value?.id !== collectionId) return;
+      items.value = result.items;
+    },
+    fail: (e) => {
+      if (itemsCollection.value?.id !== collectionId) return;
+      toasts.error(wireErrorLine(e, 'Couldn’t load items.', config?.locale));
+    },
+    settle: () => {
+      itemsLoading.value = false;
+    },
+  });
 }
 
 async function openItemsModal(col: Collection): Promise<void> {
@@ -222,11 +241,16 @@ async function handleRemoveItem(item: MediaItem): Promise<void> {
   if (!owner) return;
   try {
     await api.removeItem(owner.id, item.id);
-    toasts.success('Item removed.');
-    await loadItems(owner.id);
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t remove item.', config?.locale));
+    return;
   }
+  // ui-admin-007: the DELETE resolved — but the admin may have switched rows or
+  // closed the modal while it flew. Act on behalf of the collection that
+  // started this removal, never the one currently on screen.
+  if (itemsCollection.value?.id !== owner.id) return;
+  toasts.success('Item removed.');
+  await loadItems(owner.id);
 }
 
 async function submitBulkAdd(): Promise<void> {
@@ -239,14 +263,18 @@ async function submitBulkAdd(): Promise<void> {
   bulkSubmitting.value = true;
   try {
     await api.bulkAdd(owner.id, bulkQuery.value);
-    toasts.success('Items added.');
-    bulkQuery.value = '';
-    await loadItems(owner.id);
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t bulk-add items.', config?.locale));
+    return;
   } finally {
     bulkSubmitting.value = false;
   }
+  // ui-admin-007: same attribution as handleRemoveItem — only announce and
+  // refetch while the collection that started the POST is still on screen.
+  if (itemsCollection.value?.id !== owner.id) return;
+  toasts.success('Items added.');
+  bulkQuery.value = '';
+  await loadItems(owner.id);
 }
 
 // ── Refresh (smart collection) ───────────────────────────────────────────────

@@ -704,6 +704,18 @@ const relaySeed = ref<{ quotaInGiB: string; quotaOutGiB: string; maxStreams: str
   quotaOutGiB: '0',
   maxStreams: '0',
 });
+/**
+ * ui-admin-007 — sequencing lane for the relay modal's bandwidth load.
+ * `relayUser` is set BEFORE the GET resolves, so the seeded form used to belong
+ * to whichever response landed last: open A, switch to B (or close A and reopen
+ * the SAME user), and A's late payload reseeded the inputs, the change baseline
+ * and the throttle under B's header — the next Save then diffed B's inputs
+ * against A's seed and PUT A's quota values onto B. The run goes through
+ * `useSequencedFetch` (a superseded run discards its whole continuation) and
+ * every handler additionally checks the modal still shows the entity that
+ * started the run, so closing the modal invalidates in-flight work too.
+ */
+const relayFetch = useSequencedFetch();
 
 const relayTitle = computed(() =>
   relayUser.value ? `Relay limits — ${relayUser.value.username}` : 'Relay limits',
@@ -753,26 +765,38 @@ async function openRelayModal(user: User): Promise<void> {
   quotaOutError.value = null;
   streamsError.value = null;
   relayLoading.value = true;
-  try {
-    const bw = await api.getBandwidth(user.id);
-    relayBandwidth.value = bw;
-    throttleBps.value = bw.throttle_bps;
-    quotaInGiB.value = bytesToGiBInput(bw.quota_bytes_in);
-    quotaOutGiB.value = bytesToGiBInput(bw.quota_bytes_out);
-    maxStreams.value = String(bw.max_concurrent_streams);
-    // Snapshot the seeded input strings exactly as first rendered — the change
-    // baseline (compared as strings in submitRelay, not re-parsed bytes).
-    relaySeed.value = {
-      quotaInGiB: String(quotaInGiB.value),
-      quotaOutGiB: String(quotaOutGiB.value),
-      maxStreams: String(maxStreams.value),
-    };
-  } catch (e) {
-    toasts.error(wireErrorLine(e, 'Couldn’t load relay limits.', phlixConfig?.locale));
-    relayUser.value = null;
-  } finally {
-    relayLoading.value = false;
-  }
+  // ui-admin-007: the load runs through the sequencing lane keyed on the entity
+  // id. `relayFetch.run` discards a superseded run's continuation outright (open
+  // A, then B — or close and reopen the SAME user); the per-handler
+  // `relayUser.value?.id === user.id` check covers the other half, where no
+  // newer run exists to supersede this one: the modal was CLOSED while the GET
+  // was in flight. A late payload must neither reseed a different user's form
+  // nor toast a load error at a modal the admin already dismissed.
+  await relayFetch.run(() => api.getBandwidth(user.id), {
+    apply: (bw) => {
+      if (relayUser.value?.id !== user.id) return;
+      relayBandwidth.value = bw;
+      throttleBps.value = bw.throttle_bps;
+      quotaInGiB.value = bytesToGiBInput(bw.quota_bytes_in);
+      quotaOutGiB.value = bytesToGiBInput(bw.quota_bytes_out);
+      maxStreams.value = String(bw.max_concurrent_streams);
+      // Snapshot the seeded input strings exactly as first rendered — the change
+      // baseline (compared as strings in submitRelay, not re-parsed bytes).
+      relaySeed.value = {
+        quotaInGiB: String(quotaInGiB.value),
+        quotaOutGiB: String(quotaOutGiB.value),
+        maxStreams: String(maxStreams.value),
+      };
+    },
+    fail: (e) => {
+      if (relayUser.value?.id !== user.id) return;
+      toasts.error(wireErrorLine(e, 'Couldn’t load relay limits.', phlixConfig?.locale));
+      relayUser.value = null;
+    },
+    settle: () => {
+      relayLoading.value = false;
+    },
+  });
 }
 
 function closeRelayModal(): void {
