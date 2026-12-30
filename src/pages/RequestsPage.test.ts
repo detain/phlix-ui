@@ -454,15 +454,17 @@ describe('RequestsPage — cleared number fields stay empty (ui__webux UI-m23)',
 });
 
 // phlix-ui-pages-044 (S-ui-pages-28): page-attribute law — dir="auto" is set on
-// the <Input> USAGES, so Vue renders it on the shared component's root div,
-// which the inner text control inherits (attribute fallthrough). Moving it onto
-// the native <input> itself is the shared Input component's own step.
+// the <Input> USAGES. Rotated by ui-design-028 (S-design-022): the shared Input
+// component now binds inheritAttrs:false and re-lands non-prop attrs (dir, …) on
+// the native <input>, not the wrapper div — which is exactly the move this block
+// predicted ("Moving it onto the native <input> itself is the shared Input
+// component's own step"). So dir is asserted on the control, not `.phlix-input`.
 describe('RequestsPage — free-text dir seam (phlix-ui-pages-044)', () => {
-  it('search filter carries dir="auto" on its rendered field wrapper', async () => {
+  it('search filter carries dir="auto" on its rendered field control', async () => {
     const { client } = makeClient({ requests: [movieReq] });
     const w = mountPage(client);
     await flushPromises();
-    expect(w.find('.requests__search').attributes('dir')).toBe('auto');
+    expect(w.find('.requests__search input').attributes('dir')).toBe('auto');
     w.unmount();
   });
 
@@ -474,12 +476,12 @@ describe('RequestsPage — free-text dir seam (phlix-ui-pages-044)', () => {
     await flushPromises();
     const form = document.querySelector('.request-form') as HTMLElement;
     const title = form.querySelector('input[placeholder="e.g. The Matrix"]') as HTMLInputElement;
-    expect(title.closest('.phlix-input')!.getAttribute('dir')).toBe('auto');
+    expect(title.getAttribute('dir')).toBe('auto');
     // Scope control: TMDB ID (number) and Poster URL (structured) stay LTR-forced.
     const tmdb = form.querySelector('input[type="number"]') as HTMLInputElement;
-    expect(tmdb.closest('.phlix-input')!.hasAttribute('dir')).toBe(false);
+    expect(tmdb.hasAttribute('dir')).toBe(false);
     const poster = form.querySelector('input[placeholder^="https://"]') as HTMLInputElement;
-    expect(poster.closest('.phlix-input')!.hasAttribute('dir')).toBe(false);
+    expect(poster.hasAttribute('dir')).toBe(false);
     w.unmount();
   });
 });

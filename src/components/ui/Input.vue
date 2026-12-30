@@ -10,7 +10,25 @@
  *   <Input v-model="name" label="Name" placeholder="e.g. Weekday Evenings" />
  *   <Input v-model="count" type="number" min="1" max="10" />
  */
-import { computed, useId } from 'vue';
+import { computed, useAttrs, useId } from 'vue';
+
+/**
+ * ui-design-028 (S-design-022) — the native control is the contract surface.
+ *
+ * OSK intent (`inputmode`, `enterkeyhint`), autofill (`autocomplete`) and form
+ * identity (`name`) mean nothing on a DIV, and until now every NON-prop attr a
+ * consumer passed (data-*, maxlength, dir, …) fell through onto the wrapper
+ * div as well, where it did nothing. `inheritAttrs: false` stops the
+ * fallthrough and `fieldAttrs` below re-lands the remainder on the <input>.
+ *
+ * class/style are NOT exempt from inheritAttrs in Vue 3 (unlike Vue 2), so the
+ * split is done explicitly: consumers' layout classes (RequestsPage
+ * `.requests__search { flex: 1 1 14rem }`, LogsPage
+ * `.admin-logs__filter-field { flex: 1 1 16rem … }`) keep styling the root
+ * div — a parent's scoped CSS only reaches a child's ROOT element, so the same
+ * class on the inner control would be inert.
+ */
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +47,28 @@ const props = withDefaults(
      * the failure to the toast stack.
      */
     error?: string | null;
+    /**
+     * ui-design-028 — on-screen-keyboard hint, bound on the native control.
+     * Finite enumerated set per the HTML Living Standard (union idiom per
+     * Button.vue's `variant`/`type`).
+     */
+    inputmode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
+    /**
+     * ui-design-028 — autofill hint, bound on the native control. Deliberately
+     * `string`, not a union: per HTML this is a space-separated token LIST
+     * (`autocomplete="name tel"`), so a finite union would reject valid values.
+     */
+    autocomplete?: string;
+    /**
+     * ui-design-028 — label for the OSK action key, bound on the native
+     * control. Finite enumerated set per the HTML Living Standard.
+     */
+    enterkeyhint?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
+    /**
+     * ui-design-028 — form field name. Only the control participates in form
+     * submission, so it must never land on the wrapper.
+     */
+    name?: string;
   }>(),
   { type: 'text', disabled: false, error: null },
 );
@@ -37,6 +77,18 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string | number): void }>
 
 const id = useId();
 const msgId = computed(() => `${id}-msg`);
+
+// ui-design-028 — manual fallthrough split (see defineOptions above). Vue 3
+// does NOT exempt class/style from inheritAttrs:false, so the split is done by
+// hand: class + style stay on the root wrapper (a parent's scoped CSS only
+// reaches a child's ROOT element), every OTHER non-prop attr (data-*, dir,
+// maxlength, pattern, readonly, required, …) re-lands on the native control
+// where it actually functions.
+const attrs = useAttrs();
+const fieldAttrs = computed(() => {
+  const { class: _class, style: _style, ...rest } = attrs as Record<string, unknown>;
+  return rest;
+});
 
 function onInput(e: Event) {
   const target = e.target as HTMLInputElement;
@@ -53,9 +105,14 @@ function onInput(e: Event) {
 </script>
 
 <template>
-  <div class="phlix-input" :class="{ 'is-disabled': disabled, 'is-invalid': !!error }">
+  <div
+    class="phlix-input"
+    :class="[{ 'is-disabled': disabled, 'is-invalid': !!error }, attrs.class]"
+    :style="attrs.style"
+  >
     <label v-if="label" :for="id" class="phlix-input__label">{{ label }}</label>
     <input
+      v-bind="fieldAttrs"
       :id="id"
       class="phlix-input__field"
       :type="type"
@@ -64,6 +121,10 @@ function onInput(e: Event) {
       :min="min"
       :max="max"
       :disabled="disabled"
+      :inputmode="inputmode"
+      :autocomplete="autocomplete"
+      :enterkeyhint="enterkeyhint"
+      :name="name"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error ? msgId : undefined"
       @input="onInput"

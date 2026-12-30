@@ -85,3 +85,85 @@ describe('Input — number clearing keeps "no value" (ui__webux UI-m23)', () => 
     w.unmount();
   });
 });
+
+// ui-design-028 (S-design-022) — the native control is the contract surface.
+// Before this step Input had no inheritAttrs:false, so anything a consumer
+// passed that was not a declared prop (inputmode, autocomplete, enterkeyhint,
+// name, data-*, maxlength, dir, …) landed on the wrapper DIV, where OSK
+// intent does nothing and `name` never joins a form. These pins lock the
+// placement: typed props + $attrs passthrough on the <input>, class/style
+// still on the wrapper (Vue 3.5 does NOT special-case them under
+// inheritAttrs:false — the split is manual, so it needs its own pin).
+describe('Input — OSK intent + form props bind on the native control (ui-design-028)', () => {
+  it('renders inputmode/autocomplete/enterkeyhint/name on the <input>, NOT the wrapper', () => {
+    const w = mount(Input, {
+      props: {
+        modelValue: '',
+        inputmode: 'email',
+        autocomplete: 'off',
+        enterkeyhint: 'search',
+        name: 'q',
+      },
+    });
+    const input = w.get('input');
+    expect(input.attributes('inputmode')).toBe('email');
+    expect(input.attributes('autocomplete')).toBe('off');
+    expect(input.attributes('enterkeyhint')).toBe('search');
+    expect(input.attributes('name')).toBe('q');
+    // Tripwire: none of the intent attrs may land on the wrapper div.
+    const wrapper = w.get('.phlix-input');
+    expect(wrapper.attributes('inputmode')).toBeUndefined();
+    expect(wrapper.attributes('autocomplete')).toBeUndefined();
+    expect(wrapper.attributes('enterkeyhint')).toBeUndefined();
+    expect(wrapper.attributes('name')).toBeUndefined();
+    // The props are DECLARED (typed contract), not just attribute-shaped:
+    // dropping a declaration in defineProps reddens these, even though the
+    // $attrs passthrough would keep the DOM placement green.
+    expect(w.props('inputmode')).toBe('email');
+    expect(w.props('autocomplete')).toBe('off');
+    expect(w.props('enterkeyhint')).toBe('search');
+    expect(w.props('name')).toBe('q');
+    w.unmount();
+  });
+
+  it('omits the OSK/form attributes when the props are not passed (no empty attrs)', () => {
+    const w = mount(Input, { props: { modelValue: '' } });
+    const input = w.get('input');
+    for (const attr of ['inputmode', 'autocomplete', 'enterkeyhint', 'name']) {
+      expect(input.attributes(attr)).toBeUndefined();
+    }
+    w.unmount();
+  });
+
+  it('passes remaining non-prop attrs through to the <input> (data-*, maxlength, dir)', () => {
+    const w = mount(Input, {
+      props: { modelValue: '' },
+      attrs: { 'data-testid': 'field-x', maxlength: '10', dir: 'auto' },
+    });
+    const input = w.get('input');
+    expect(input.attributes('data-testid')).toBe('field-x');
+    expect(input.attributes('maxlength')).toBe('10');
+    expect(input.attributes('dir')).toBe('auto');
+    const wrapper = w.get('.phlix-input');
+    expect(wrapper.attributes('data-testid')).toBeUndefined();
+    expect(wrapper.attributes('maxlength')).toBeUndefined();
+    expect(wrapper.attributes('dir')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('keeps class and style on the root wrapper — the split is manual, not inherited', () => {
+    const w = mount(Input, {
+      props: { modelValue: '' },
+      attrs: { class: 'consumer-class', style: 'width: 12rem;' },
+    });
+    const wrapper = w.get('.phlix-input');
+    expect(wrapper.classes()).toContain('phlix-input');
+    expect(wrapper.classes()).toContain('consumer-class');
+    expect(wrapper.attributes('style')).toContain('width: 12rem');
+    const input = w.get('input');
+    expect(input.classes()).toContain('phlix-input__field');
+    expect(input.classes()).not.toContain('consumer-class');
+    expect(input.attributes('style') ?? '').not.toContain('12rem');
+    w.unmount();
+  });
+});

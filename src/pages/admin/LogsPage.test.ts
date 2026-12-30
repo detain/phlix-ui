@@ -933,7 +933,11 @@ describe('Admin LogsPage — client-side text and level filter (ui-admin-069)', 
   }
 
   function filterInput(w: ReturnType<typeof mountPage>) {
-    return w.find('[data-testid="logs-filter-text"] input');
+    // ui-design-028 (S-design-022) rotation: Input.vue binds inheritAttrs:false
+    // and re-lands non-prop attrs (data-*, …) on the native <input>, not the
+    // wrapper div — so the testid is now ON the control, not an ancestor. The
+    // wrapper-tripwire pin in "the text input narrows…" locks the placement.
+    return w.find('input[data-testid="logs-filter-text"]');
   }
   /** The field's live value — what a tick must never overwrite. */
   function filterInputValue(w: ReturnType<typeof mountPage>): string {
@@ -971,6 +975,16 @@ describe('Admin LogsPage — client-side text and level filter (ui-admin-069)', 
     const { w, client } = await mountFilter([TAIL]);
     expect(rowCount(w)).toBe(4);
     expect(w.findAllComponents(Input), 'exactly one filter field').toHaveLength(1);
+    // ui-design-028 tripwire: the consumer's data-testid lands on the native
+    // control, NOT the wrapper div; the wrapper keeps the class (the layout
+    // rule `.admin-logs__filter-field { flex: … }` still styles the root).
+    const wrapper = w.find('.admin-logs__filter-field');
+    expect(wrapper.exists(), 'class still lands on the root wrapper (Vue 3 does not exempt it under inheritAttrs:false)').toBe(true);
+    expect(wrapper.element.tagName).toBe('DIV');
+    expect(wrapper.classes()).toContain('phlix-input');
+    expect(wrapper.attributes('data-testid'), 'testid must not land on the wrapper div').toBeUndefined();
+    expect(filterInput(w).attributes('data-testid')).toBe('logs-filter-text');
+    expect(filterInput(w).classes(), 'the layout class must stay on the wrapper, not the control').not.toContain('admin-logs__filter-field');
     const readsBefore = client.tailCount();
 
     await setFilterText(w, 'dispatch');
@@ -1254,7 +1268,7 @@ describe('Admin LogsPage — filter structure and i18n (ui-admin-069)', () => {
     await flushPromises();
     expect(w.text(), 'the field label is catalog-bound').toContain('OVERRIDE-LABEL');
     expect(w.text(), 'the chip group label is catalog-bound').toContain('OVERRIDE-LEVELS');
-    await w.find('[data-testid="logs-filter-text"] input').setValue('zzz');
+    await w.find('input[data-testid="logs-filter-text"]').setValue('zzz');
     await flushPromises();
     expect(w.text(), 'the clear action is catalog-bound').toContain('OVERRIDE-CLEAR');
     w.unmount();

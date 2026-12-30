@@ -5,7 +5,7 @@ import { n as ae } from "./useMessages-Czz1alkl.js";
 import { r as _ } from "./wireErrors-rXOJl_vj.js";
 import { t as v } from "./Badge-D8IkWnLr.js";
 import { t as y } from "./Button-CuF_qgrT.js";
-import { t as oe } from "./Input-C9Zdtqbw.js";
+import { t as oe } from "./Input-BHyVgND6.js";
 import { t as b } from "./Modal-uhb8HzCs.js";
 import { t as x } from "./Skeleton-C0xAhLqP.js";
 import { t as S } from "./EmptyState-CWbF6ybR.js";
@@ -415,4 +415,4 @@ var de = "phlix-mcp-", et = class {
 }), [["__scopeId", "data-v-395573ae"]]);
 export { N as default };
 
-//# sourceMappingURL=McpTokensPage-CliCb29g.js.map
+//# sourceMappingURL=McpTokensPage-C5vxvbEJ.js.map
