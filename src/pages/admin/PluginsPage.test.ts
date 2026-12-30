@@ -2349,3 +2349,165 @@ describe('Admin PluginsPage — auto-update toggle in-flight guard (ui-admin-049
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-016 (S-admin-015): the credential-test verdict was stamped
+ * unconditionally on arrival, while `clearTestResult`'s watch fires on the EDIT —
+ * i.e. during the window when there is nothing on screen to clear yet. A PASS for
+ * the values submitted at send time therefore survived a setting changed while
+ * the request was airborne and re-stamped itself after the admin's edit,
+ * re-creating by ordering the exact stale verdict §6.2 #18 exists to prevent.
+ * The cure is a TOCTOU fingerprint: capture [plugin, buildChangedSettings()]
+ * before the POST and drop the verdict on arrival if it moved.
+ *
+ * Every pin below drives the race for real — a deferred POST that is settled
+ * only AFTER a mid-request edit — so each convicts the fingerprint check by
+ * behaviour, not by source form (S-shell-017 law): delete the
+ * `credentialTestFingerprint() === fingerprint` comparison and the drop-pins
+ * land their stamps and redden; harden the guard to a constant `false` and the
+ * keep-pins lose their verdict and redden.
+ */
+describe('Admin PluginsPage — credential-test verdict fingerprinted mid-flight (S-admin-015)', () => {
+  const testResultEl = () => modalPanel().querySelector('.admin-plugins__test-result');
+
+  async function openConfigureAnidb(w: VueWrapper): Promise<void> {
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Configure anidb')!
+      .trigger('click');
+    await flushPromises();
+  }
+
+  /** Fire the Test-credentials click and leave the POST airborne. */
+  async function startTest(w: VueWrapper): Promise<void> {
+    await findBtnIn(w, modalPanel(), 'Test credentials')!.trigger('click');
+    await flushPromises();
+  }
+
+  /** Type into the secret box — the mid-request config edit the race is about. */
+  async function editSecret(value: string): Promise<void> {
+    const secret = modalPanel().querySelector<HTMLInputElement>('#plugin-setting-api_key')!;
+    secret.value = value;
+    secret.dispatchEvent(new Event('input'));
+    await flushPromises();
+  }
+
+  function deferredTestCall(): {
+    impl: () => Promise<Record<string, unknown>>;
+    resolve: (v: Record<string, unknown>) => void;
+    reject: (e: unknown) => void;
+  } {
+    const box = {} as ReturnType<typeof deferredTestCall>;
+    box.impl = () =>
+      new Promise<Record<string, unknown>>((res, rej) => {
+        box.resolve = res;
+        box.reject = rej;
+      });
+    return box;
+  }
+
+  it('drops a PASS whose credentials were edited while the request was in flight', async () => {
+    const { client, post } = makeClient();
+    const call = deferredTestCall();
+    post.mockImplementationOnce(call.impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await openConfigureAnidb(w);
+    await startTest(w);
+    expect(post).toHaveBeenCalledTimes(1);
+    // The edit lands while the POST is still airborne: the watch has nothing to
+    // clear yet (no result was ever stamped), so pre-cure this was the hole.
+    await editSecret('typed-while-the-request-was-airborne');
+    expect(testResultEl()).toBeFalsy();
+    // …now the late answer arrives, describing values no longer in the form.
+    call.resolve({ success: true, message: 'Credentials are valid.' });
+    await flushPromises();
+    // Convicts the fingerprint check: remove it and 'Passed' stamps here.
+    expect(testResultEl()).toBeFalsy();
+    w.unmount();
+  });
+
+  it('drops a FAILURE verdict on the same terms — a Failed stamp lies about corrected values too', async () => {
+    const { client, post } = makeClient();
+    const call = deferredTestCall();
+    post.mockImplementationOnce(call.impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await openConfigureAnidb(w);
+    await startTest(w);
+    await editSecret('corrected-while-the-request-was-airborne');
+    call.reject(new ApiError('upstream timed out', 502, {}));
+    await flushPromises();
+    // The catch arm builds its verdict in the same gated place, so a 502 for the
+    // OLD key cannot brand the NEW key broken.
+    expect(testResultEl()).toBeFalsy();
+    w.unmount();
+  });
+
+  it('drops a verdict that would land after the modal moved to a different plugin', async () => {
+    // The plugin NAME is part of the fingerprint for exactly this ordering: an
+    // untouched form fingerprints to `{}` on every plugin, so a payload-only
+    // guard would stamp anidb's answer under mal's header.
+    const { client, post } = makeClient();
+    const call = deferredTestCall();
+    post.mockImplementationOnce(call.impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await openConfigureAnidb(w);
+    await startTest(w);
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Configure mal')!
+      .trigger('click');
+    await flushPromises();
+    call.resolve({ success: true, message: 'Credentials are valid.' });
+    await flushPromises();
+    expect(modalPanel().textContent).toContain('API Key'); // mal's modal is open
+    expect(testResultEl()).toBeFalsy();
+    w.unmount();
+  });
+
+  it('stamps the PASS when nothing changed while the request was in flight', async () => {
+    // The other half of the teeth: a guard that simply never stamps is green on
+    // the three drop-pins above and useless. Same deferred plumbing, no edit.
+    const { client, post } = makeClient();
+    const call = deferredTestCall();
+    post.mockImplementationOnce(call.impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await openConfigureAnidb(w);
+    await startTest(w);
+    call.resolve({ success: true, message: 'Credentials are valid.' });
+    await flushPromises();
+    expect(testResultEl()!.textContent).toContain('Passed');
+    expect(testResultEl()!.textContent).toContain('Credentials are valid.');
+    w.unmount();
+  });
+
+  it('keeps the verdict when a mid-flight edit nets back to the submitted payload', async () => {
+    // The fingerprint is the PAYLOAD, not the raw form: the verdict is a claim
+    // about what was tested, and typing a value then deleting it leaves that
+    // claim exactly as true as it was. Dirty page_size and undo it while the
+    // request is airborne.
+    const { client, post } = makeClient();
+    const call = deferredTestCall();
+    post.mockImplementationOnce(call.impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await openConfigureAnidb(w);
+    await startTest(w);
+    const numberInput = modalPanel().querySelector<HTMLInputElement>('#plugin-setting-page_size')!;
+    numberInput.value = '50';
+    numberInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    numberInput.value = '25'; // back to the pristine seed → payload is {} again
+    numberInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    call.resolve({ success: true, message: 'Credentials are valid.' });
+    await flushPromises();
+    expect(testResultEl()!.textContent).toContain('Passed');
+    w.unmount();
+  });
+});

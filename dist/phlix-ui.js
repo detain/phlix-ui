@@ -1966,7 +1966,7 @@ var dv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-CK3AwiTf.js")
+	component: () => import("./PluginsPage-HY-ix7R9.js")
 }, s2 = {
 	name: "admin-tasks",
 	path: "tasks",

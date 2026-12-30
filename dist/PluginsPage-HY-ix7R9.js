@@ -113,72 +113,72 @@ var rn = {
 	key: 4,
 	class: "admin-plugins__error",
 	role: "alert"
-}, y = /*#__PURE__*/ tt(/* @__PURE__ */ c({
+}, no = /*#__PURE__*/ tt(/* @__PURE__ */ c({
 	__name: "PluginsPage",
 	props: { client: {} },
 	setup(c) {
-		let tt = c, y = l("apiBase", ""), b = l("phlixConfig", null), no = t(() => typeof y == "string" ? y : y?.value ?? ""), x = new de(tt.client ?? new ce({ baseUrl: no.value })), S = et(), { t: ro } = nn(), io = f([]), ao = f(!0), C = f(null);
-		async function oo() {
-			ao.value = !0, C.value = null;
+		let tt = c, no = l("apiBase", ""), y = l("phlixConfig", null), ro = t(() => typeof no == "string" ? no : no?.value ?? ""), b = new de(tt.client ?? new ce({ baseUrl: ro.value })), x = et(), { t: io } = nn(), ao = f([]), oo = f(!0), S = f(null);
+		async function so() {
+			oo.value = !0, S.value = null;
 			try {
-				io.value = await x.list();
+				ao.value = await b.list();
 			} catch (e) {
-				C.value = g(e, "Couldn’t load plugins.", b?.locale), S.error(C.value);
+				S.value = g(e, "Couldn’t load plugins.", y?.locale), x.error(S.value);
 			} finally {
-				ao.value = !1;
+				oo.value = !1;
 			}
 		}
-		let w = f({
+		let C = f({
 			default_source: "",
 			sources: [],
 			catalogs: [],
 			errors: []
-		}), so = f(!0);
-		async function T() {
-			so.value = !0;
+		}), co = f(!0);
+		async function w() {
+			co.value = !0;
 			try {
-				w.value = await x.catalog();
+				C.value = await b.catalog();
 			} catch (e) {
-				S.error(g(e, "Couldn’t load the plugin catalog.", b?.locale));
+				x.error(g(e, "Couldn’t load the plugin catalog.", y?.locale));
 			} finally {
-				so.value = !1;
+				co.value = !1;
 			}
 		}
-		async function E() {
-			await Promise.all([oo(), T()]);
+		async function T() {
+			await Promise.all([so(), w()]);
 		}
-		let D = f("stable"), O = f([]), k = f(!1), co = t(() => O.value.map((e) => ({
+		let E = f("stable"), D = f([]), O = f(!1), lo = t(() => D.value.map((e) => ({
 			value: e.value,
 			label: e.label
-		}))), A = t(() => O.value.find((e) => e.value === D.value) ?? null);
-		async function lo() {
+		}))), k = t(() => D.value.find((e) => e.value === E.value) ?? null);
+		async function uo() {
 			try {
-				let e = await x.getChannel();
-				D.value = e.channel, O.value = e.options;
+				let e = await b.getChannel();
+				E.value = e.channel, D.value = e.options;
 			} catch {}
 		}
-		async function uo(e) {
+		async function es(e) {
 			let t = String(e);
-			if (t === D.value || k.value) return;
-			let n = D.value;
-			D.value = t, k.value = !0;
+			if (t === E.value || O.value) return;
+			let n = E.value;
+			E.value = t, O.value = !0;
 			try {
-				let e = await x.setChannel(t);
-				D.value = e.channel, e.options.length > 0 && (O.value = e.options);
-				let n = A.value?.label;
-				S.success(n ? `Catalog channel set to ${n}.` : "Catalog channel updated."), await T();
+				let e = await b.setChannel(t);
+				E.value = e.channel, e.options.length > 0 && (D.value = e.options);
+				let n = k.value?.label;
+				x.success(n ? `Catalog channel set to ${n}.` : "Catalog channel updated."), await w();
 			} catch (e) {
-				D.value = n, S.error(g(e, "Couldn’t change the catalog channel.", b?.locale));
+				E.value = n, x.error(g(e, "Couldn’t change the catalog channel.", y?.locale));
 			} finally {
-				k.value = !1;
+				O.value = !1;
 			}
 		}
-		let es = t(() => {
+		let ts = t(() => {
 			let e = /* @__PURE__ */ new Set(), t = [];
-			for (let n of w.value.catalogs) for (let r of n.plugins) e.has(r.name) || (e.add(r.name), t.push(r));
+			for (let n of C.value.catalogs) for (let r of n.plugins) e.has(r.name) || (e.add(r.name), t.push(r));
 			return t;
-		}), ts = t(() => new Set(es.value.map((e) => e.name))), ns = t(() => io.value.filter((e) => !ts.value.has(e.name)));
-		function rs(e) {
+		}), ns = t(() => new Set(ts.value.map((e) => e.name))), rs = t(() => ao.value.filter((e) => !ns.value.has(e.name)));
+		function is(e) {
 			let t = e.match(/github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/i);
 			if (t) return t[1];
 			try {
@@ -187,7 +187,7 @@ var rn = {
 				return e;
 			}
 		}
-		function j(e) {
+		function A(e) {
 			return {
 				name: e.name,
 				version: "",
@@ -195,70 +195,70 @@ var rn = {
 				enabled: e.enabled
 			};
 		}
-		let M = f(!1), N = f(""), is = f(!1);
-		function as(e) {
+		let j = f(!1), M = f(""), as = f(!1);
+		function os(e) {
 			switch (ue(e)) {
 				case "plugin.url.required": return "A plugin URL is required.";
 				case "plugin.url.invalid_scheme": return "That does not look like a valid plugin URL (use https://…).";
-				case "plugin.install.failed": return g(e, "Install failed — the plugin could not be downloaded or read.", b?.locale);
-				default: return g(e, "Couldn’t install plugin.", b?.locale);
+				case "plugin.install.failed": return g(e, "Install failed — the plugin could not be downloaded or read.", y?.locale);
+				default: return g(e, "Couldn’t install plugin.", y?.locale);
 			}
-		}
-		function os() {
-			N.value = "", M.value = !0;
 		}
 		function ss() {
-			M.value = !1, N.value = "";
+			M.value = "", j.value = !0;
+		}
+		function cs() {
+			j.value = !1, M.value = "";
+		}
+		let N = f(null);
+		function ls(e) {
+			let t = os(e);
+			N.value = t, x.error(t);
+		}
+		async function us() {
+			let e = M.value.trim();
+			if (!e) x.error("A plugin URL is required.");
+			else {
+				as.value = !0, N.value = null;
+				try {
+					await b.install(e), x.success("Plugin install queued — it appears in the list once the server finishes installing."), cs(), await T();
+				} catch (e) {
+					ls(e);
+				} finally {
+					as.value = !1;
+				}
+			}
 		}
 		let P = f(null);
-		function cs(e) {
-			let t = as(e);
-			P.value = t, S.error(t);
-		}
-		async function ls() {
-			let e = N.value.trim();
-			if (!e) S.error("A plugin URL is required.");
-			else {
-				is.value = !0, P.value = null;
+		async function ds(e) {
+			if (P.value === null) {
+				P.value = e.repo, N.value = null;
 				try {
-					await x.install(e), S.success("Plugin install queued — it appears in the list once the server finishes installing."), ss(), await E();
+					await b.install(e.repo), x.success(`${e.title} install queued — it appears in the list once the server finishes installing.`), await T();
 				} catch (e) {
-					cs(e);
+					ls(e);
 				} finally {
-					is.value = !1;
+					P.value = null;
 				}
 			}
 		}
-		let F = f(null);
-		async function us(e) {
-			if (F.value === null) {
-				F.value = e.repo, P.value = null;
-				try {
-					await x.install(e.repo), S.success(`${e.title} install queued — it appears in the list once the server finishes installing.`), await E();
-				} catch (e) {
-					cs(e);
-				} finally {
-					F.value = null;
-				}
-			}
-		}
-		let ds = f(!1), I = f(""), ec = f(!1), tc = f(null);
+		let F = f(!1), I = f(""), ec = f(!1), tc = f(null);
 		function nc() {
-			I.value = "", ds.value = !0;
+			I.value = "", F.value = !0;
 		}
 		function rc() {
-			ds.value = !1, I.value = "";
+			F.value = !1, I.value = "";
 		}
 		async function ic() {
 			let e = I.value.trim();
-			if (!e) S.error("A catalog URL is required.");
+			if (!e) x.error("A catalog URL is required.");
 			else {
 				ec.value = !0;
 				try {
-					await x.addCatalogSource(e), S.success("Catalog added."), rc(), await T();
+					await b.addCatalogSource(e), x.success("Catalog added."), rc(), await w();
 				} catch (e) {
 					let t = ue(e);
-					S.error(t === "plugin.catalog.url.invalid" ? "That catalog URL is not valid (use an http(s):// URL)." : g(e, "Couldn’t add catalog.", b?.locale));
+					x.error(t === "plugin.catalog.url.invalid" ? "That catalog URL is not valid (use an http(s):// URL)." : g(e, "Couldn’t add catalog.", y?.locale));
 				} finally {
 					ec.value = !1;
 				}
@@ -268,9 +268,9 @@ var rn = {
 			if (tc.value === null) {
 				tc.value = e;
 				try {
-					await x.removeCatalogSource(e), S.success("Catalog removed."), await T();
+					await b.removeCatalogSource(e), x.success("Catalog removed."), await w();
 				} catch (e) {
-					S.error(g(e, "Couldn’t remove catalog.", b?.locale));
+					x.error(g(e, "Couldn’t remove catalog.", y?.locale));
 				} finally {
 					tc.value = null;
 				}
@@ -290,12 +290,12 @@ var rn = {
 			if (!sc.value) {
 				sc.value = !0;
 				try {
-					let e = await x.checkUpdates();
+					let e = await b.checkUpdates();
 					dc(e.updates), R.value = e.auto_update;
 					let t = uc.value;
-					S.success(t > 0 ? `${dt(t, "update", "updates")} available.` : "All plugins are up to date.");
+					x.success(t > 0 ? `${dt(t, "update", "updates")} available.` : "All plugins are up to date.");
 				} catch (e) {
-					S.error(g(e, "Couldn’t check for updates.", b?.locale));
+					x.error(g(e, "Couldn’t check for updates.", y?.locale));
 				} finally {
 					sc.value = !1;
 				}
@@ -305,7 +305,7 @@ var rn = {
 			if (L.value === null) {
 				L.value = e.name, B.value = null;
 				try {
-					await x.updatePlugin(e.name), S.success(`${e.name} update queued — re-check for updates once the server finishes.`), await E();
+					await b.updatePlugin(e.name), x.success(`${e.name} update queued — re-check for updates once the server finishes.`), await T();
 				} catch (t) {
 					il(`Couldn’t update ${e.name}`, t, "Couldn’t update plugin.");
 				} finally {
@@ -317,9 +317,9 @@ var rn = {
 			if (!cc.value) {
 				cc.value = !0;
 				try {
-					await x.updateAll(), S.success("All available updates queued — re-check for updates once the server finishes."), await E();
+					await b.updateAll(), x.success("All available updates queued — re-check for updates once the server finishes."), await T();
 				} catch (e) {
-					S.error(g(e, "Couldn’t apply updates.", b?.locale));
+					x.error(g(e, "Couldn’t apply updates.", y?.locale));
 				} finally {
 					cc.value = !1;
 				}
@@ -331,27 +331,27 @@ var rn = {
 			let t = R.value;
 			R.value = e;
 			try {
-				R.value = await x.setAutoUpdate(e), S.success(e ? "Auto-update enabled." : "Auto-update disabled.");
+				R.value = await b.setAutoUpdate(e), x.success(e ? "Auto-update enabled." : "Auto-update disabled.");
 			} catch (e) {
-				R.value = t, S.error(g(e, "Couldn’t change auto-update.", b?.locale));
+				R.value = t, x.error(g(e, "Couldn’t change auto-update.", y?.locale));
 			} finally {
 				lc.value = !1;
 			}
 		}
 		let B = f(null);
 		function il(e, t, n) {
-			let r = g(t, n, b?.locale);
+			let r = g(t, n, y?.locale);
 			B.value = {
 				title: e,
 				message: r
-			}, S.error(r);
+			}, x.error(r);
 		}
 		let V = f(null);
 		async function al(e, t) {
 			if (V.value === null) {
 				V.value = e.name, B.value = null;
 				try {
-					t ? (await x.enable(e.name), S.success(`${e.name} enabled.`)) : (await x.disable(e.name), S.success(`${e.name} disabled.`)), await E();
+					t ? (await b.enable(e.name), x.success(`${e.name} enabled.`)) : (await b.disable(e.name), x.success(`${e.name} disabled.`)), await T();
 				} catch (n) {
 					il(t ? `Couldn’t enable ${e.name}` : `Couldn’t disable ${e.name}`, n, "Couldn’t update plugin.");
 				} finally {
@@ -365,7 +365,7 @@ var rn = {
 			if (e && !ol.value) {
 				ol.value = !0;
 				try {
-					await x.uninstall(e.name), S.success(`${e.name} uninstalled.`), H.value = null, await E();
+					await b.uninstall(e.name), x.success(`${e.name} uninstalled.`), H.value = null, await T();
 				} catch (t) {
 					il(`Couldn’t uninstall ${e.name}`, t, "Couldn’t uninstall plugin."), H.value = null;
 				} finally {
@@ -382,9 +382,9 @@ var rn = {
 		async function au() {
 			let e = iu.value;
 			if (e) try {
-				await navigator.clipboard.writeText(e), J.value = "Redirect URL copied to clipboard.", S.success("Redirect URL copied to clipboard.");
+				await navigator.clipboard.writeText(e), J.value = "Redirect URL copied to clipboard.", x.success("Redirect URL copied to clipboard.");
 			} catch {
-				J.value = "Couldn’t copy the redirect URL. Copy it manually instead.", S.error("Couldn’t copy the redirect URL.");
+				J.value = "Couldn’t copy the redirect URL. Copy it manually instead.", x.error("Couldn’t copy the redirect URL.");
 			}
 		}
 		function ou(e) {
@@ -420,7 +420,7 @@ var rn = {
 			return t == null || t === "" ? null : typeof t == "boolean" ? t ? "on" : "off" : String(t);
 		}
 		async function ed(e) {
-			U.value = e, W.value = null, G.value = {}, dl.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, eu(), cl.value = !0, await ll.run(async () => x.get(e.name), {
+			U.value = e, W.value = null, G.value = {}, dl.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, eu(), cl.value = !0, await ll.run(async () => b.get(e.name), {
 				apply: (e) => {
 					W.value = e;
 					let t = {};
@@ -428,7 +428,7 @@ var rn = {
 					G.value = t, dl.value = { ...t };
 				},
 				fail: (e) => {
-					S.error(g(e, "Couldn’t load plugin settings.", b?.locale)), U.value = null;
+					x.error(g(e, "Couldn’t load plugin settings.", y?.locale)), U.value = null;
 				},
 				settle: () => {
 					cl.value = !1;
@@ -470,53 +470,58 @@ var rn = {
 			if (!e) return;
 			K.value = {}, q.value = null;
 			let t = nd();
-			if (Object.keys(t).length === 0) S.success("No changes to save."), td();
+			if (Object.keys(t).length === 0) x.success("No changes to save."), td();
 			else {
 				ul.value = !0;
 				try {
-					await x.updateSettings(e.name, t), S.success("Settings saved."), td(), await E();
+					await b.updateSettings(e.name, t), x.success("Settings saved."), td(), await T();
 				} catch (e) {
 					let t = le(e);
 					if (Object.keys(t).length > 0) {
 						K.value = t;
 						let e = Object.keys(t).map((e) => W.value?.settings_schema[e]?.label || e).join(", ");
-						q.value = ro("admin.fixBeforeSaving", { keys: e }), S.error("Some settings could not be saved — check the highlighted fields.");
-					} else q.value = g(e, "Couldn’t save settings.", b?.locale), S.error(q.value);
+						q.value = io("admin.fixBeforeSaving", { keys: e }), x.error("Some settings could not be saved — check the highlighted fields.");
+					} else q.value = g(e, "Couldn’t save settings.", y?.locale), x.error(q.value);
 				} finally {
 					ul.value = !1;
 				}
 			}
 		}
-		async function ad() {
-			let e = U.value;
-			if (e && !Z.value) {
-				eu(), Z.value = !0;
-				try {
-					let t = await x.testCredentials(e.name, nd());
-					X.value = {
-						tone: t.success ? "success" : "failure",
-						message: t.message || (t.success ? "Credentials are valid." : "Credentials were rejected.")
-					};
-				} catch (e) {
-					ue(e) === "plugin.test_not_supported" || e instanceof se && e.status === 501 ? X.value = {
-						tone: "unsupported",
-						message: "This plugin does not support testing credentials."
-					} : X.value = {
-						tone: "failure",
-						message: g(e, "Couldn’t run the credential test.", b?.locale)
-					};
-				} finally {
-					Z.value = !1;
-				}
-			}
+		function ad() {
+			return JSON.stringify([U.value?.name ?? null, nd()]);
 		}
 		async function od() {
+			let e = U.value;
+			if (!e || Z.value) return;
+			eu(), Z.value = !0;
+			let t = ad(), n = (e) => {
+				ad() === t && (X.value = e);
+			};
 			try {
-				R.value = await x.getAutoUpdate();
+				let t = await b.testCredentials(e.name, nd());
+				n({
+					tone: t.success ? "success" : "failure",
+					message: t.message || (t.success ? "Credentials are valid." : "Credentials were rejected.")
+				});
+			} catch (e) {
+				ue(e) === "plugin.test_not_supported" || e instanceof se && e.status === 501 ? n({
+					tone: "unsupported",
+					message: "This plugin does not support testing credentials."
+				}) : n({
+					tone: "failure",
+					message: g(e, "Couldn’t run the credential test.", y?.locale)
+				});
+			} finally {
+				Z.value = !1;
+			}
+		}
+		async function sd() {
+			try {
+				R.value = await b.getAutoUpdate();
 			} catch {}
 		}
 		return ee(() => {
-			oo(), T(), od(), lo();
+			so(), w(), sd(), uo();
 		}), (t, c) => (d(), i("section", rn, [
 			a("header", an, [c[12] ||= a("h1", {
 				id: "plugins-heading",
@@ -564,7 +569,7 @@ var rn = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: os
+					onClick: ss
 				}, {
 					default: h(() => [...c[10] ||= [o("Install from URL", -1)]]),
 					_: 1
@@ -599,7 +604,7 @@ var rn = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			a("div", sn, [c[14] ||= a("span", { class: "admin-plugins__sources-label" }, "Catalogs", -1), (d(!0), i(e, null, p(w.value.sources, (e) => (d(), n(_, {
+			a("div", sn, [c[14] ||= a("span", { class: "admin-plugins__sources-label" }, "Catalogs", -1), (d(!0), i(e, null, p(C.value.sources, (e) => (d(), n(_, {
 				key: e,
 				tone: "neutral"
 			}, {
@@ -608,56 +613,56 @@ var rn = {
 					href: te(en)(e),
 					target: "_blank",
 					rel: "noopener noreferrer"
-				}, m(rs(e)), 9, cn), e === w.value.default_source ? r("", !0) : (d(), i("button", {
+				}, m(is(e)), 9, cn), e === C.value.default_source ? r("", !0) : (d(), i("button", {
 					key: 0,
 					type: "button",
 					class: "admin-plugins__source-remove",
 					disabled: tc.value === e,
-					"aria-label": `Remove catalog ${rs(e)}`,
+					"aria-label": `Remove catalog ${is(e)}`,
 					onClick: (t) => ac(e)
 				}, " × ", 8, ln))]),
 				_: 2
 			}, 1024))), 128))]),
-			O.value.length > 0 ? (d(), i("div", un, [a("div", dn, [
+			D.value.length > 0 ? (d(), i("div", un, [a("div", dn, [
 				c[16] ||= a("span", { class: "admin-plugins__channel-label" }, "Catalog channel", -1),
 				s(st, {
-					"model-value": D.value,
-					options: co.value,
-					disabled: k.value,
+					"model-value": E.value,
+					options: lo.value,
+					disabled: O.value,
 					label: "Catalog channel",
 					class: "admin-plugins__channel-select",
-					"onUpdate:modelValue": uo
+					"onUpdate:modelValue": es
 				}, null, 8, [
 					"model-value",
 					"options",
 					"disabled"
 				]),
-				A.value?.advanced ? (d(), n(_, {
+				k.value?.advanced ? (d(), n(_, {
 					key: 0,
 					tone: "warning"
 				}, {
 					default: h(() => [...c[15] ||= [o("Opt-in · advanced", -1)]]),
 					_: 1
 				})) : r("", !0)
-			]), A.value?.description ? (d(), i("p", {
+			]), k.value?.description ? (d(), i("p", {
 				key: 0,
-				class: u(["admin-plugins__channel-desc", { "is-advanced": A.value.advanced }])
-			}, [A.value.advanced ? (d(), n(nt, {
+				class: u(["admin-plugins__channel-desc", { "is-advanced": k.value.advanced }])
+			}, [k.value.advanced ? (d(), n(nt, {
 				key: 0,
 				name: "alert",
 				class: "admin-plugins__channel-desc-icon"
-			})) : r("", !0), a("span", null, m(A.value.description), 1)], 2)) : r("", !0)])) : r("", !0),
-			P.value ? (d(), i("div", er, [
+			})) : r("", !0), a("span", null, m(k.value.description), 1)], 2)) : r("", !0)])) : r("", !0),
+			N.value ? (d(), i("div", er, [
 				s(nt, {
 					name: "alert",
 					class: "admin-plugins__install-error-icon"
 				}),
-				a("div", tr, [c[17] ||= a("strong", null, "Couldn’t install the plugin.", -1), a("span", null, m(P.value), 1)]),
+				a("div", tr, [c[17] ||= a("strong", null, "Couldn’t install the plugin.", -1), a("span", null, m(N.value), 1)]),
 				a("button", {
 					type: "button",
 					class: "admin-plugins__install-error-dismiss",
 					"aria-label": "Dismiss",
-					onClick: c[0] ||= (e) => P.value = null
+					onClick: c[0] ||= (e) => N.value = null
 				}, " × ")
 			])) : r("", !0),
 			B.value ? (d(), i("div", nr, [
@@ -673,18 +678,18 @@ var rn = {
 					onClick: c[1] ||= (e) => B.value = null
 				}, " × ")
 			])) : r("", !0),
-			so.value ? (d(), i("div", ir, [s(ct, {
+			co.value ? (d(), i("div", ir, [s(ct, {
 				variant: "text",
 				lines: 5
-			})])) : (d(), i(e, { key: 4 }, [(d(!0), i(e, null, p(w.value.errors, (e) => (d(), i("p", {
+			})])) : (d(), i(e, { key: 4 }, [(d(!0), i(e, null, p(C.value.errors, (e) => (d(), i("p", {
 				key: e.source,
 				class: "admin-plugins__catalog-error",
 				role: "alert"
 			}, [
 				c[18] ||= o(" Couldn’t load catalog ", -1),
-				a("strong", null, m(rs(e.source)), 1),
+				a("strong", null, m(is(e.source)), 1),
 				o(" — " + m(e.error), 1)
-			]))), 128)), es.value.length === 0 && w.value.errors.length === 0 ? (d(), n(lt, {
+			]))), 128)), ts.value.length === 0 && C.value.errors.length === 0 ? (d(), n(lt, {
 				key: 0,
 				icon: "settings",
 				title: "No plugins in the catalog",
@@ -694,13 +699,13 @@ var rn = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: os
+					onClick: ss
 				}, {
 					default: h(() => [...c[19] ||= [o("Install from URL", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			})) : (d(), i("ul", ar, [(d(!0), i(e, null, p(es.value, (t) => (d(), i("li", {
+			})) : (d(), i("ul", ar, [(d(!0), i(e, null, p(ts.value, (t) => (d(), i("li", {
 				key: t.name,
 				class: "admin-plugins__card"
 			}, [
@@ -740,7 +745,7 @@ var rn = {
 						label: t.enabled ? "Enabled" : "Disabled",
 						"aria-label": `Toggle ${t.title}`,
 						disabled: V.value === t.name,
-						"onUpdate:modelValue": (e) => al(j(t), e)
+						"onUpdate:modelValue": (e) => al(A(t), e)
 					}, null, 8, [
 						"model-value",
 						"label",
@@ -756,7 +761,7 @@ var rn = {
 						"left-icon": "forward",
 						loading: L.value === t.name,
 						"aria-label": `Update ${t.title}`,
-						onClick: (e) => tl(j(t))
+						onClick: (e) => tl(A(t))
 					}, {
 						default: h(() => [...c[21] ||= [o(" Update ", -1)]]),
 						_: 1
@@ -769,7 +774,7 @@ var rn = {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Configure ${t.title}`,
-						onClick: (e) => ed(j(t))
+						onClick: (e) => ed(A(t))
 					}, {
 						default: h(() => [...c[22] ||= [o(" Configure ", -1)]]),
 						_: 1
@@ -778,7 +783,7 @@ var rn = {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Uninstall ${t.title}`,
-						onClick: (e) => H.value = j(t)
+						onClick: (e) => H.value = A(t)
 					}, {
 						default: h(() => [...c[23] ||= [o(" Uninstall ", -1)]]),
 						_: 1
@@ -788,9 +793,9 @@ var rn = {
 						variant: "solid",
 						size: "sm",
 						"left-icon": "plus",
-						loading: F.value === t.repo,
+						loading: P.value === t.repo,
 						"aria-label": `Install ${t.title}`,
-						onClick: (e) => us(t)
+						onClick: (e) => ds(t)
 					}, {
 						default: h(() => [...c[25] ||= [o(" Install ", -1)]]),
 						_: 1
@@ -808,7 +813,7 @@ var rn = {
 					}, "Repo ↗", 8, ti)
 				], 64))])
 			]))), 128))]))], 64)),
-			ns.value.length ? (d(), i("section", ni, [
+			rs.value.length ? (d(), i("section", ni, [
 				c[31] ||= a("h2", {
 					id: "orphans-heading",
 					class: "admin-plugins__subtitle"
@@ -823,7 +828,7 @@ var rn = {
 						scope: "col",
 						class: "admin-plugins__actions-col"
 					}, "Actions")
-				])], -1), a("tbody", null, [(d(!0), i(e, null, p(ns.value, (e) => (d(), i("tr", { key: e.name }, [
+				])], -1), a("tbody", null, [(d(!0), i(e, null, p(rs.value, (e) => (d(), i("tr", { key: e.name }, [
 					a("td", null, m(e.name), 1),
 					a("td", ai, [o(m(e.version) + " ", 1), z(e.name) ? (d(), n(_, {
 						key: 0,
@@ -888,18 +893,18 @@ var rn = {
 					])])
 				]))), 128))])])])
 			])) : r("", !0),
-			C.value && !ao.value ? (d(), n(lt, {
+			S.value && !oo.value ? (d(), n(lt, {
 				key: 6,
 				icon: "alert",
 				title: "Couldn’t load installed plugins",
-				description: C.value,
+				description: S.value,
 				role: "alert"
 			}, {
 				actions: h(() => [s(v, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: oo
+					onClick: so
 				}, {
 					default: h(() => [...c[33] ||= [o("Retry", -1)]]),
 					_: 1
@@ -907,47 +912,47 @@ var rn = {
 				_: 1
 			}, 8, ["description"])) : r("", !0),
 			s(at, {
-				modelValue: M.value,
-				"onUpdate:modelValue": c[3] ||= (e) => M.value = e,
+				modelValue: j.value,
+				"onUpdate:modelValue": c[3] ||= (e) => j.value = e,
 				title: "Install from URL",
-				onClose: ss
+				onClose: cs
 			}, {
 				footer: h(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: ss
+					onClick: cs
 				}, {
 					default: h(() => [...c[36] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(v, {
 					variant: "solid",
 					size: "sm",
-					loading: is.value,
-					onClick: ls
+					loading: as.value,
+					onClick: us
 				}, {
 					default: h(() => [...c[37] ||= [o("Install", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: h(() => [a("form", {
 					class: "admin-plugins__form",
-					onSubmit: oe(ls, ["prevent"])
+					onSubmit: oe(us, ["prevent"])
 				}, [a("label", si, [
 					c[34] ||= a("span", { class: "admin-plugins__label" }, "Plugin URL", -1),
 					ae(a("input", {
-						"onUpdate:modelValue": c[2] ||= (e) => N.value = e,
+						"onUpdate:modelValue": c[2] ||= (e) => M.value = e,
 						type: "url",
 						class: "admin-plugins__input",
 						autocomplete: "off",
 						placeholder: "https://github.com/owner/phlix-plugin-name",
 						required: ""
-					}, null, 512), [[re, N.value]]),
+					}, null, 512), [[re, M.value]]),
 					c[35] ||= a("span", { class: "admin-plugins__hint" }, " A plugin archive or git repository URL to download and install. ", -1)
 				])], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
 			s(at, {
-				modelValue: ds.value,
-				"onUpdate:modelValue": c[5] ||= (e) => ds.value = e,
+				modelValue: F.value,
+				"onUpdate:modelValue": c[5] ||= (e) => F.value = e,
 				title: "Add catalog",
 				onClose: rc
 			}, {
@@ -1039,7 +1044,7 @@ var rn = {
 						loading: Z.value,
 						disabled: Z.value || ul.value,
 						"aria-label": `Test the credentials for ${U.value?.name}`,
-						onClick: ad
+						onClick: od
 					}, {
 						default: h(() => [...c[59] ||= [o(" Test credentials ", -1)]]),
 						_: 1
@@ -1210,7 +1215,7 @@ var rn = {
 			}, 8, ["model-value", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-a4b1d75e"]]);
-export { y as default };
+}), [["__scopeId", "data-v-42c96afd"]]);
+export { no as default };
 
-//# sourceMappingURL=PluginsPage-CK3AwiTf.js.map
+//# sourceMappingURL=PluginsPage-HY-ix7R9.js.map

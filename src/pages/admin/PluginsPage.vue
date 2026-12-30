@@ -957,6 +957,26 @@ async function submitConfigure(): Promise<void> {
 }
 
 /**
+ * What a credential test would submit *right now*, reduced to a string: the
+ * plugin it is aimed at plus the exact payload {@link buildChangedSettings}
+ * builds for it. Two equal fingerprints mean the identical request would go over
+ * the wire, which makes this the narrowest thing that still answers "is the
+ * answer I am about to show still an answer about the values on screen?".
+ *
+ * The plugin NAME is part of the pair, not just the settings: an untouched form
+ * fingerprints to `{}` on every plugin, so a payload-only fingerprint would let
+ * anidb's verdict land under mal's header.
+ *
+ * The payload rather than the raw `formValues`, because the payload is what was
+ * tested. An edit that nets out to the same submitted values (typing a key, then
+ * deleting it) genuinely leaves the verdict true, and invalidating that would
+ * teach admins to distrust a working guard.
+ */
+function credentialTestFingerprint(): string {
+  return JSON.stringify([configuring.value?.name ?? null, buildChangedSettings()]);
+}
+
+/**
  * Test the credentials currently in the form against the provider, without
  * saving them.
  *
@@ -968,6 +988,14 @@ async function submitConfigure(): Promise<void> {
  * the plugin with its persisted settings, so an omitted secret is still the one
  * under test; testing without editing anything therefore tests what is stored.
  *
+ * The verdict is fingerprinted against the form (ui-admin-016). The payload is
+ * built at send time and the answer arrives later, and {@link clearTestResult}'s
+ * watch fires on the EDIT — i.e. while there is nothing on screen to clear yet —
+ * so a setting changed while the request is in flight would otherwise get its
+ * stamp anyway, re-creating by ordering the exact stale verdict §6.2 #18 exists
+ * to prevent. Capture {@link credentialTestFingerprint} before the POST and drop
+ * the verdict on arrival if it moved while the request was airborne.
+ *
  * Nothing here logs the response. A plugin's message can quote a request URI
  * containing the key it was handed — the server scrubs the submitted values back
  * out before replying, and that guarantee is worth nothing if the client turns
@@ -978,25 +1006,37 @@ async function testCredentials(): Promise<void> {
   if (!plugin || testing.value) return;
   clearTestResult();
   testing.value = true;
+  const fingerprint = credentialTestFingerprint();
+  // The ONE stamp site: a verdict reaches the screen only if the form still
+  // fingerprints the way it did when the request went out. Every branch builds
+  // its verdict through here, so the in-flight guard cannot drift apart from a
+  // branch — or be deleted for just one of them.
+  const stamp = (verdict: { tone: 'success' | 'failure' | 'unsupported'; message: string }): void => {
+    if (credentialTestFingerprint() === fingerprint) testResult.value = verdict;
+  };
   try {
     const result = await api.testCredentials(plugin.name, buildChangedSettings());
-    testResult.value = {
+    stamp({
       tone: result.success ? 'success' : 'failure',
       message: result.message || (result.success ? 'Credentials are valid.' : 'Credentials were rejected.'),
-    };
+    });
   } catch (e) {
     // 501: the plugin implements no testCredentials() method. Not a failed test
     // — there was no test — so it gets its own neutral tone and no error toast.
     if (pluginErrorCode(e) === 'plugin.test_not_supported' || (e instanceof ApiError && e.status === 501)) {
-      testResult.value = {
+      stamp({
         tone: 'unsupported',
         message: 'This plugin does not support testing credentials.',
-      };
+      });
     } else {
-      testResult.value = {
+      // A FAILURE describes the submitted values just as precisely as a PASS
+      // does, so it is dropped on the same terms: "Failed" stamped against a key
+      // the admin has since corrected sends them off to regenerate a credential
+      // that is fine.
+      stamp({
         tone: 'failure',
         message: wireErrorLine(e, 'Couldn’t run the credential test.', config?.locale),
-      };
+      });
     }
   } finally {
     testing.value = false;
