@@ -1005,6 +1005,14 @@ export declare const ES_MESSAGES: {
         'metrics.outMbps': string;
         'metrics.requests': string;
         'metrics.errors': string;
+        'logs.filterLabel': string;
+        'logs.filterPlaceholder': string;
+        'logs.levelsLabel': string;
+        'logs.levelChip': string;
+        'logs.clearFilters': string;
+        'logs.noMatchesTitle': string;
+        'logs.noMatchesHint': string;
+        'logs.filteredCount': string;
     };
     filter: {
         searchHint: string;

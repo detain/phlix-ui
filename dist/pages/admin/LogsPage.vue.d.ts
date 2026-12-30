@@ -4,6 +4,13 @@ export interface ProcessedLine {
     level: LogLevel | null;
     content: string;
     /**
+     * The row's visible text with no markup (see {@link plainLine}) — what the
+     * client-side text filter searches. Carried per row rather than re-derived:
+     * a 5s tick re-runs the narrowing over the whole window and must not pay for
+     * a second strip of every row.
+     */
+    text: string;
+    /**
      * Stable v-for render key (ui-admin-028): a content fingerprint, with an
      * ordinal suffix only when two identical rows collide in the same pass.
      * Content-derived, so a row keeps its key across polls even after the

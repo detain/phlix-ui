@@ -18,7 +18,10 @@ import { plural } from '../../utils/plural';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
+import { useMessages } from '../../composables/useMessages';
 import Select from '../../components/ui/Select.vue';
+import Input from '../../components/ui/Input.vue';
+import Chip from '../../components/ui/Chip.vue';
 import PageHint from '../../components/ui/PageHint.vue';
 import { adminPageHelp } from './helpLinks';
 import Switch from '../../components/ui/Switch.vue';
@@ -147,6 +150,13 @@ function highlightJson(text: string): string {
 export interface ProcessedLine {
   level: LogLevel | null;
   content: string;
+  /**
+   * The row's visible text with no markup (see {@link plainLine}) — what the
+   * client-side text filter searches. Carried per row rather than re-derived:
+   * a 5s tick re-runs the narrowing over the whole window and must not pay for
+   * a second strip of every row.
+   */
+  text: string;
   /**
    * Stable v-for render key (ui-admin-028): a content fingerprint, with an
    * ordinal suffix only when two identical rows collide in the same pass.
@@ -431,6 +441,22 @@ function formatLine(info: RawLine, combinedSources?: string): string {
 }
 
 /**
+ * The row's PLAIN text — the same columns {@link formatLine} lays out, minus
+ * every span and entity. ui-admin-069 (S-admin-042) needs it because the
+ * client-side filter searches what the reader SEES: matching against
+ * `formatLine`'s HTML would let a query like 'debug' or 'span' hit the badge
+ * markup of a row that carries no DEBUG badge at all. Layout parity is what
+ * makes the text pin honest — source, local time, channel, level and message
+ * are the five things rendered.
+ */
+function plainLine(info: RawLine, combinedSources?: string): string {
+  const sourceStr = combinedSources ?? info.source;
+  return [sourceStr, info.localTime, info.channel, info.level ?? '', info.message]
+    .filter((part) => part !== '')
+    .join(' ');
+}
+
+/**
  * 32-bit FNV-1a content fingerprint in base36, salted with the length so
  * distinct rows practically never collide. Cheap enough to run over every
  * rendered row; the per-line pass caches the result on the rendered entry.
@@ -460,6 +486,8 @@ interface RenderedLine {
   info: RawLine;
   /** `formatLine(info)` — this line's row HTML when it stands alone. */
   single: string;
+  /** `plainLine(info)` — the same row with no markup, for the text filter. */
+  plain: string;
   /** {@link contentFingerprint} of {@link single}. */
   fingerprint: string;
 }
@@ -481,6 +509,10 @@ const api = new AdminLogsApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
 const toasts = useToastStore();
+// ui-admin-069: the filter chrome is the page's first catalog-bound surface
+// (src/i18n/ADMIN_ADOPTION.md — the admin body-copy carve-out is retired; this
+// step adopts the copy IT introduces, it is not the page's full sweep).
+const { t } = useMessages();
 
 const files = ref<LogFile[]>([]);
 const selected = ref<string>('');
@@ -549,51 +581,88 @@ const fileOptions = computed<SelectOptionInput[]>(() => {
   ];
 });
 
-/** Computed processed log lines with deduplication and level badges */
-const processedLines = computed<ProcessedLine[]>(() => {
+/**
+ * The render context (ui-admin-028): everything a line's parse + decorate
+ * result depends on besides the line itself — the selected file / combined
+ * mode, the configured locale, plus the viewer's LOCAL calendar day.
+ *
+ * `formatLocalTimestamp` bakes a "today or not" date prefix into every row, so
+ * the context rolls over once per day and cached rows re-render after local
+ * midnight. Local components, NOT toISOString (UTC), so the rebuild lands on
+ * the same boundary the formatter uses. The configured locale (ui-admin-066)
+ * joins it: it is config-time, so this only makes the cache-context law
+ * explicit — the baked hour cycle changes with the tag, never mid-mount.
+ *
+ * ui-admin-069 lifted this out of the computed so the 5s tick's apply path can
+ * judge an arriving line through the SAME parse the render path uses — one
+ * pipeline, not a second hand-rolled sniff of the raw text.
+ */
+function viewContext(): {
+  isCombined: boolean;
+  fallbackSource: string;
+  localeKey: string;
+  context: string;
+} {
+  const isCombined = selected.value === ALL_LOGS;
   // In the single-file view the lines carry no filename column, so seed the
   // source from the selected file; the combined view leaves it to the column.
-  const isCombined = selected.value === ALL_LOGS;
   const fallbackSource =
     selected.value && selected.value !== ALL_LOGS ? stripDateFromFilename(selected.value) : '';
-  // Fold the viewer's LOCAL calendar day into the context: formatLocalTimestamp
-  // prepends the compact date only to non-today rows, so a cached line's HTML
-  // goes stale at local midnight (a tab left open across midnight would keep
-  // rendering yesterday's lines date-less). Local components, NOT toISOString
-  // (UTC), so the rebuild lands on the same boundary the formatter uses.
-  // The configured locale (ui-admin-066) joins it: it is config-time, so this
-  // only makes the cache-context law explicit — the baked hour cycle changes
-  // with the tag, never mid-mount.
   const now = new Date();
   const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
   const localeKey = config?.locale ?? 'en';
-  const context = `${isCombined ? 'all' : 'file'}|${fallbackSource}|${dayKey}|${localeKey}`;
+  return {
+    isCombined,
+    fallbackSource,
+    localeKey,
+    context: `${isCombined ? 'all' : 'file'}|${fallbackSource}|${dayKey}|${localeKey}`,
+  };
+}
+
+/**
+ * Parse + decorate one raw line, through the size-evicted per-context cache
+ * (ui-admin-028 render-cost law: a background poll mostly re-delivers the same
+ * window, so a cache hit skips the regex/Date/escapeHtml/highlightJson walk
+ * entirely; rebuilt whenever the context changes, evicted wholesale so a
+ * long-lived tail cannot grow it unbounded).
+ */
+function renderLine(l: string): RenderedLine {
+  const { isCombined, fallbackSource, localeKey, context } = viewContext();
   if (context !== renderCacheContext) {
     renderCache = new Map();
     renderCacheContext = context;
   }
-  const render = (l: string): RenderedLine => {
-    const hit = renderCache.get(l);
-    if (hit) return hit;
-    const info = processLine(l, fallbackSource, isCombined, localeKey);
-    const single = formatLine(info);
-    const entry: RenderedLine = { info, single, fingerprint: contentFingerprint(single) };
-    if (renderCache.size >= RENDER_CACHE_MAX) renderCache.clear();
-    renderCache.set(l, entry);
-    return entry;
+  const hit = renderCache.get(l);
+  if (hit) return hit;
+  const info = processLine(l, fallbackSource, isCombined, localeKey);
+  const single = formatLine(info);
+  const entry: RenderedLine = {
+    info,
+    single,
+    plain: plainLine(info),
+    fingerprint: contentFingerprint(single),
   };
-  const rawLines = lines.value.map(render);
+  if (renderCache.size >= RENDER_CACHE_MAX) renderCache.clear();
+  renderCache.set(l, entry);
+  return entry;
+}
+
+/** Computed processed log lines with deduplication and level badges */
+const processedLines = computed<ProcessedLine[]>(() => {
+  const rawLines = lines.value.map(renderLine);
   const result: ProcessedLine[] = [];
   const ordinals = new Map<string, number>();
   const pushRow = (line: RenderedLine, combinedSources?: string): void => {
     const standalone = combinedSources === undefined;
     const content = standalone ? line.single : formatLine(line.info, combinedSources);
+    const text = standalone ? line.plain : plainLine(line.info, combinedSources);
     const base = standalone ? line.fingerprint : contentFingerprint(content);
     const seen = ordinals.get(base) ?? 0;
     ordinals.set(base, seen + 1);
     result.push({
       level: line.info.level,
       content,
+      text,
       key: seen === 0 ? base : `${base}#${seen}`,
     });
   };
@@ -635,6 +704,77 @@ const processedLines = computed<ProcessedLine[]>(() => {
   return result;
 });
 const lineOptions = computed<SelectOptionInput[]>(() => LINE_OPTIONS.map((n) => ({ value: n, label: String(n) })));
+
+// ---------------------------------------------------------------------------
+// ui-admin-069 (S-admin-042) — client-side narrowing over the fetched tail.
+// The wire has no filter parameter: the server hands back the last N lines of
+// one file (or of every file merged) and that window is what the pane holds.
+// So the filter is a VIEW on the render path, never a second read and never a
+// second parse: `filteredLines` narrows `processedLines` and is the ONLY set
+// the <pre> iterates. That placement is also what makes the filter survive a
+// 5s tick — a poll replaces `lines`, the computed re-narrows the new window,
+// and the filter state is untouched by anything the fetch does. The tick's own
+// arrival accounting routes through the SAME predicate, so the delta note and
+// the missed-arrival debt count only lines the reader can actually see.
+// ---------------------------------------------------------------------------
+
+/** Free-text query, lower-cased and trimmed: the filter's text arm. */
+const filterText = ref('');
+/** Badge tones the reader switched on. Empty set = no level narrowing. */
+const activeTones = ref<Set<LevelTone>>(new Set());
+
+/**
+ * The chip vocabulary, DERIVED from {@link LEVEL_TONE} rather than listed
+ * beside it: the chips must offer exactly the five badge palettes the rows can
+ * render, so a sixth tone added to the badge map appears as a chip with no
+ * extra edit — and the CRITICAL chip honestly covers the alert/emergency rows
+ * that already collapse onto that tone. (A hand-copied list here would be a
+ * second source of truth for one fact — the shell-017 law.)
+ */
+const CHIP_TONES: readonly LevelTone[] = [...new Set(Object.values(LEVEL_TONE))];
+
+const filterQuery = computed(() => filterText.value.trim().toLowerCase());
+
+/** True when either arm of the filter can exclude a row. */
+const filterActive = computed(() => filterQuery.value !== '' || activeTones.value.size > 0);
+
+/**
+ * Does one row survive the active filter? ONE predicate, called from the
+ * render computed AND from the poll's apply path — the two consumers of this
+ * page must never disagree about what is visible.
+ *
+ * A row the parser gave no level (a bare stack frame, a wrapped continuation)
+ * is hidden while any chip is active: it is not an INFO line and not an ERROR
+ * line, and quietly promoting it into whichever chip the reader picked would
+ * put a row on screen that no badge supports.
+ */
+function linePassesFilter(level: LogLevel | null, text: string): boolean {
+  if (activeTones.value.size > 0) {
+    if (level === null || !activeTones.value.has(LEVEL_TONE[level])) return false;
+  }
+  const q = filterQuery.value;
+  return q === '' || text.toLowerCase().includes(q);
+}
+
+/** The rows the pane renders: the processed window, narrowed by the filter. */
+const filteredLines = computed<ProcessedLine[]>(() =>
+  filterActive.value
+    ? processedLines.value.filter((row) => linePassesFilter(row.level, row.text))
+    : processedLines.value,
+);
+
+function toggleTone(tone: LevelTone): void {
+  const next = new Set(activeTones.value);
+  if (next.has(tone)) next.delete(tone);
+  else next.add(tone);
+  activeTones.value = next;
+}
+
+/** Back to the whole fetched tail — the empty state's one action. */
+function clearFilters(): void {
+  filterText.value = '';
+  activeTones.value = new Set();
+}
 
 async function loadList(): Promise<void> {
   listLoading.value = true;
@@ -714,7 +854,20 @@ async function refresh(manual = false): Promise<void> {
         appliedView = view;
         const prev = new Set(lines.value);
         let arrived = 0;
-        for (const l of res.lines) if (!prev.has(l)) arrived++;
+        let arrivedVisible = 0;
+        for (const l of res.lines) {
+          if (prev.has(l)) continue;
+          arrived++;
+          // ui-admin-069: the tick judges every arriving line through the SAME
+          // predicate the render path uses, so the delta note and the
+          // missed-arrival debt never announce rows the filter hides. The
+          // standalone projection is a safe stand-in for a row that later
+          // merges across files: a combined row's comma-joined source list can
+          // only ADD text, never drop it, so a line counted visible here stays
+          // visible in the merged rendering.
+          const row = renderLine(l);
+          if (linePassesFilter(row.info.level, row.plain)) arrivedVisible++;
+        }
         // ui-admin-055: a no-op poll over the same view keeps the OLD array
         // identity. Nothing arrived, so the whole row list (up to 2000
         // v-html-highlighted rows) must not re-diff just because the wire
@@ -726,8 +879,8 @@ async function refresh(manual = false): Promise<void> {
         failureStreak = 0;
         // The FIRST fill of an empty pane is not an arrival — there is nothing to
         // have missed. Only re-reads over existing content announce a delta.
-        updateNote.value = arrived > 0 && prev.size > 0
-          ? `${arrived} new ${plural(arrived, { one: 'line', other: 'lines' })}`
+        updateNote.value = arrivedVisible > 0 && prev.size > 0
+          ? `${arrivedVisible} new ${plural(arrivedVisible, { one: 'line', other: 'lines' })}`
           : '';
         // ui-admin-031: autoscroll is earned. Follow the tail only when the
         // reader was already within AT_TAIL_PX of the bottom (measured on the
@@ -742,7 +895,7 @@ async function refresh(manual = false): Promise<void> {
             if (preEl.value) preEl.value.scrollTop = preEl.value.scrollHeight;
           });
         } else {
-          missedLines.value += arrived;
+          missedLines.value += arrivedVisible;
         }
       },
       fail: (e) => {
@@ -845,6 +998,38 @@ onBeforeUnmount(() => {
       <Switch v-model="autoRefresh" label="Auto-refresh (5s)" class="admin-logs__toggle" />
     </div>
 
+    <!-- ui-admin-069 (S-admin-042): client-side narrowing over the window that
+         is already on screen. It is a VIEW filter, not a query: the wire has no
+         filter parameter, so the label says what it narrows and the count line
+         below says how much survives. Neither arm re-reads the tail, and a 5s
+         tick re-narrows the NEW window through the same predicate — the filter
+         is never reset by arriving. -->
+    <div class="admin-logs__filterbar">
+      <Input
+        v-model="filterText"
+        class="admin-logs__filter-field"
+        data-testid="logs-filter-text"
+        :label="t('admin.logs.filterLabel')"
+        :placeholder="t('admin.logs.filterPlaceholder')"
+      />
+      <div class="admin-logs__levels" role="group" :aria-label="t('admin.logs.levelsLabel')">
+        <span class="admin-logs__label">{{ t('admin.logs.levelsLabel') }}</span>
+        <div class="admin-logs__chips">
+          <Chip
+            v-for="tone in CHIP_TONES"
+            :key="tone"
+            :selected="activeTones.has(tone)"
+            :aria-label="t('admin.logs.levelChip', { level: tone.toUpperCase() })"
+            @update:selected="() => toggleTone(tone)"
+          >{{ tone.toUpperCase() }}</Chip>
+        </div>
+      </div>
+    </div>
+
+    <p v-if="filterActive" class="admin-logs__filtered" data-testid="logs-filtered-count">
+      {{ t('admin.logs.filteredCount', { shown: filteredLines.length, total: processedLines.length }) }}
+    </p>
+
     <!-- CU-116 (webux #11): failed background ticks leave the visible tail alone
          and mark themselves here instead of blanking the pane and toasting. -->
     <p v-if="pollFailedAt" class="admin-logs__poll-error" role="status">
@@ -900,10 +1085,26 @@ onBeforeUnmount(() => {
         <Button variant="solid" size="sm" left-icon="rewind" @click="() => void refresh(true)">Retry</Button>
       </template>
     </EmptyState>
+    <!-- ui-admin-069: an over-narrow filter is an EMPTY RESULT, not a blank
+         pane — and it is a different claim from the honest "(no output)" of a
+         tail that holds nothing. Only a filtered-away non-empty window gets
+         this state; the pane it replaced is the v-else below. -->
+    <EmptyState
+      v-else-if="filterActive && filteredLines.length === 0 && processedLines.length > 0"
+      icon="search"
+      data-testid="logs-filter-empty"
+      :title="t('admin.logs.noMatchesTitle')"
+      :description="t('admin.logs.noMatchesHint')">
+      <template #actions>
+        <Button variant="solid" size="sm" data-testid="logs-clear-filter-empty" @click="clearFilters">
+          {{ t('admin.logs.clearFilters') }}
+        </Button>
+      </template>
+    </EmptyState>
     <!-- CU-116 (webux #12): the WHOLE tail used to carry aria-live="polite",
        so every 5s tick re-announced every visible byte. The delta note below is
        the announcement channel now. -->
-    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output" @scroll="onPreScroll"><template v-if="processedLines.length === 0">(no output)</template><template v-else v-for="line in processedLines" :key="line.key"><span v-html="line.content"></span>&#10;</template></pre>
+    <pre v-else ref="preEl" class="admin-logs__output" data-testid="logs-output" @scroll="onPreScroll"><template v-if="filteredLines.length === 0">(no output)</template><template v-else v-for="line in filteredLines" :key="line.key"><span v-html="line.content"></span>&#10;</template></pre>
   </section>
 </template>
 
@@ -948,6 +1149,36 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+/* ui-admin-069: the filter sits on its own row under the view controls — it
+   narrows what is on screen, so it reads as a property of the pane, not as a
+   fourth wire control. */
+.admin-logs__filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.admin-logs__filter-field {
+  flex: 1 1 16rem;
+  min-width: 12rem;
+  max-width: 34rem;
+}
+.admin-logs__levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.admin-logs__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.admin-logs__filtered {
+  margin: 0 0 var(--space-2);
+  color: var(--text-subtle);
+  font-size: var(--text-2xs);
 }
 .admin-logs__poll-error {
   margin: 0 0 var(--space-2);

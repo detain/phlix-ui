@@ -1398,6 +1398,22 @@ export const DEFAULT_MESSAGES = {
     'metrics.outMbps': 'Out (Mbps)',
     'metrics.requests': 'Requests',
     'metrics.errors': 'Errors',
+    // S-admin-042 (ui-admin-069): LogsPage's client-side text + level filter
+    // over the fetched tail. Partial adoption of the page — the copy this step
+    // introduces is catalog-bound; the page's residual prose is not swept yet,
+    // so LogsPage stays out of ADMIN_SWEPT_PAGES (same shape as the metrics
+    // legend names above). `logs.filterLabel` names the arm that is a VIEW
+    // filter: the log wire has no filter parameter, so the screen must not
+    // imply the server was asked.
+    'logs.filterLabel': 'Filter (client-side)',
+    'logs.filterPlaceholder': 'Search the lines on screen',
+    'logs.levelsLabel': 'Levels',
+    'logs.levelChip': 'Show only {level} lines',
+    'logs.clearFilters': 'Clear filters',
+    'logs.noMatchesTitle': 'No log lines match this filter',
+    'logs.noMatchesHint':
+      'Nothing in the fetched tail matches the active text or level filter. Clear it to see every line again.',
+    'logs.filteredCount': 'Showing {shown} of {total} lines',
   },
   /**
    * S-ui-design-22 (design-026): FilterBar surface vocabulary — the whole

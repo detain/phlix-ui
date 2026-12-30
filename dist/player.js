@@ -2734,7 +2734,15 @@ var di = {
 		"metrics.inMbps": "In (Mbps)",
 		"metrics.outMbps": "Out (Mbps)",
 		"metrics.requests": "Requests",
-		"metrics.errors": "Errors"
+		"metrics.errors": "Errors",
+		"logs.filterLabel": "Filter (client-side)",
+		"logs.filterPlaceholder": "Search the lines on screen",
+		"logs.levelsLabel": "Levels",
+		"logs.levelChip": "Show only {level} lines",
+		"logs.clearFilters": "Clear filters",
+		"logs.noMatchesTitle": "No log lines match this filter",
+		"logs.noMatchesHint": "Nothing in the fetched tail matches the active text or level filter. Clear it to see every line again.",
+		"logs.filteredCount": "Showing {shown} of {total} lines"
 	},
 	filter: {
 		searchHint: "Search titles, people, genres…",

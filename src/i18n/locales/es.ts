@@ -1031,6 +1031,16 @@ export const ES_MESSAGES = {
     'metrics.outMbps': 'Salida (Mbps)',
     'metrics.requests': 'Solicitudes',
     'metrics.errors': 'Errores',
+    // S-admin-042 (ui-admin-069): LogsPage's client-side text + level filter.
+    'logs.filterLabel': 'Filtro (en el cliente)',
+    'logs.filterPlaceholder': 'Buscar en las líneas de la pantalla',
+    'logs.levelsLabel': 'Niveles',
+    'logs.levelChip': 'Mostrar solo líneas de {level}',
+    'logs.clearFilters': 'Quitar filtros',
+    'logs.noMatchesTitle': 'Ninguna línea del registro coincide con este filtro',
+    'logs.noMatchesHint':
+      'Nada del fragmento cargado coincide con el filtro de texto o nivel activo. Quítalo para volver a ver todas las líneas.',
+    'logs.filteredCount': 'Mostrando {shown} de {total} líneas',
   },
   filter: {
     searchHint: 'Busca títulos, personas, géneros…',

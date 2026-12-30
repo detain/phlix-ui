@@ -1030,6 +1030,16 @@ export const DE_MESSAGES = {
     'metrics.outMbps': 'Ausgang (Mbps)',
     'metrics.requests': 'Anfragen',
     'metrics.errors': 'Fehler',
+    // S-admin-042 (ui-admin-069): LogsPage's client-side text + level filter.
+    'logs.filterLabel': 'Filter (clientseitig)',
+    'logs.filterPlaceholder': 'Auf dem Bildschirm sichtbare Zeilen durchsuchen',
+    'logs.levelsLabel': 'Stufen',
+    'logs.levelChip': 'Nur {level}-Zeilen anzeigen',
+    'logs.clearFilters': 'Filter entfernen',
+    'logs.noMatchesTitle': 'Keine Protokollzeile passt zu diesem Filter',
+    'logs.noMatchesHint':
+      'Im geladenen Protokollausschnitt passt nichts zum aktiven Text- oder Stufenfilter. Entferne den Filter, um wieder alle Zeilen zu sehen.',
+    'logs.filteredCount': '{shown} von {total} Zeilen angezeigt',
   },
   filter: {
     searchHint: 'Titel, Personen, Genres suchen…',

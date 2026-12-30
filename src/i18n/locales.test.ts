@@ -741,10 +741,18 @@ describe('copy law tripwires (W-min187)', () => {
     for (const key of keys) {
       for (const [name, catalog] of catalogs) {
         // Same group-first split law as the key-set walk above: the group is
-        // the first segment, the rest is the leaf path verbatim.
-        const [group, ...leafPath] = key.split('.') as [string, ...string[]];
-        let node: unknown = (catalog as Record<string, unknown>)[group];
-        for (const seg of leafPath) node = (node as Record<string, unknown>)?.[seg];
+        // the first segment, the rest is the leaf path verbatim. The remainder
+        // must be looked up AS ONE KEY — the `admin` group's leaves carry dots
+        // themselves (`'logs.noMatchesTitle'`, ADMIN_ADOPTION.md key-naming
+        // law), so destructuring on every dot walks a path that does not exist
+        // and reports a shipped key as missing. (Surfaced by
+        // phlix-ui__admin::S-admin-042, the first dotted-leaf admin key bound
+        // through a `:title="t('…')"` site; the placeholder-set walk above
+        // already used the indexOf form and passed.)
+        const dot = key.indexOf('.');
+        const group = dot === -1 ? '' : key.slice(0, dot);
+        const leaf = dot === -1 ? '' : key.slice(dot + 1);
+        const node = (catalog as Record<string, Record<string, string>>)[group]?.[leaf];
         expect(typeof node, `${name}: ${key} does not resolve to a string`).toBe('string');
         expect(
           node as string,
@@ -752,5 +760,27 @@ describe('copy law tripwires (W-min187)', () => {
         ).not.toMatch(/[.!。！？…]$/);
       }
     }
+  });
+
+  it('the :title walk resolves a dotted admin leaf (hostile fixture)', () => {
+    // Anti-vacuity for the split above: a key whose LEAF carries a dot must
+    // resolve through a single remainder lookup. Before the cure this fixture
+    // resolved to undefined — the pin that catches the bug was the new
+    // adoption site itself, so the shape is pinned directly as well.
+    const fixture: Record<string, Record<string, string>> = {
+      admin: { 'logs.noMatchesTitle': 'Nothing here' },
+    };
+    const key = 'admin.logs.noMatchesTitle';
+    const dot = key.indexOf('.');
+    const group = key.slice(0, dot);
+    const leaf = key.slice(dot + 1);
+    // The cure's shape: one remainder lookup.
+    expect(fixture[group]?.[leaf]).toBe('Nothing here');
+    // The bug's shape: walking every dot-segment. Convicts the cure's split by
+    // proving the two are not interchangeable for a dotted leaf.
+    const [g2, ...segs] = key.split('.') as [string, ...string[]];
+    let walked: unknown = fixture[g2];
+    for (const seg of segs) walked = (walked as Record<string, unknown>)?.[seg];
+    expect(walked, 'the segment walk cannot resolve a dotted leaf').toBeUndefined();
   });
 });

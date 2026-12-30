@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import LogsPage from './LogsPage.vue';
@@ -13,8 +16,17 @@ import Select from '../../components/ui/Select.vue';
 import Switch from '../../components/ui/Switch.vue';
 import Button from '../../components/ui/Button.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import Input from '../../components/ui/Input.vue';
+import Chip from '../../components/ui/Chip.vue';
 import { ALL_LOGS } from '../../api/admin/logs';
 import { useToastStore } from '../../stores/useToastStore';
+import { DEFAULT_MESSAGES } from '../../i18n/messages';
+import { DE_MESSAGES } from '../../i18n/locales/de';
+import { ES_MESSAGES } from '../../i18n/locales/es';
+import { FR_MESSAGES } from '../../i18n/locales/fr';
+import { IT_MESSAGES } from '../../i18n/locales/it';
+import { JA_MESSAGES } from '../../i18n/locales/ja';
+import { PT_BR_MESSAGES } from '../../i18n/locales/pt_BR';
 import type { ApiClient } from '../../api/client';
 
 function makeClient(over: Partial<Record<string, unknown>> = {}) {
@@ -857,6 +869,394 @@ describe('Admin LogsPage — tail-follow discipline (ui-admin-031/055)', () => {
     expect(stub.top, 're-view lands at the bottom').toBe(1000);
     expect(w.find('[data-testid="logs-jump-latest"]').exists(), 'no missed-arrival debt').toBe(false);
     expect(outText(w)).toContain('x1');
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ui-admin-069 (phlix-ui__admin::S-admin-042) — client-side TEXT + LEVEL
+// narrowing over the fetched tail. The filter is a view on the ONE render path
+// S-admin-024 left behind: every 5s tick lands in `lines`, is processed into
+// `processedLines`, and reaches the DOM only through `filteredLines` — so a
+// tick can neither bypass nor reset an active filter. The tick pins below
+// therefore drive a real interval under fake timers (the estate pattern)
+// instead of filtering once and calling that survival.
+// ---------------------------------------------------------------------------
+describe('Admin LogsPage — client-side text and level filter (ui-admin-069)', () => {
+  /** Combined-view fixture tail: four parseable rows across two files. */
+  const TAIL = [
+    'app-2026-07-18.log     [2026-07-18T07:09:44.079957+00:00] http.INFO: Library scan finished',
+    'app-2026-07-18.log     [2026-07-18T07:09:45.000000+00:00] http.ERROR: Uncaught RuntimeException in dispatch',
+    'plugins-2026-07-18.log [2026-07-18T07:09:46.000000+00:00] anilist.WARNING: rate limit nearing',
+    'app-2026-07-18.log     [2026-07-18T07:09:47.000000+00:00] http.DEBUG: heartbeat tick',
+  ];
+  /** Round two: the same window plus one DEBUG and one ERROR arrival. */
+  const TAIL_PLUS = [
+    ...TAIL,
+    'app-2026-07-18.log     [2026-07-18T07:09:52.000000+00:00] http.DEBUG: heartbeat tick later',
+    'app-2026-07-18.log     [2026-07-18T07:09:53.000000+00:00] http.ERROR: dispatch boom on the socket',
+  ];
+
+  /** List + combined-tail client whose Nth tail read answers rounds[N]. */
+  function makeFilterClient(rounds: string[][]) {
+    let tails = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/admin/logs') {
+        return { files: [{ name: 'app-2026-07-18.log', size: 1, modified_at: 't' }] };
+      }
+      if (endpoint === '/api/v1/admin/logs/tail-all') {
+        const round = rounds[Math.min(tails, rounds.length - 1)];
+        tails++;
+        return { files: ['app-2026-07-18.log'], lines: [...round], truncated: false };
+      }
+      throw new Error(`unexpected ${endpoint}`);
+    });
+    return { get, tailCount: () => tails };
+  }
+
+  /**
+   * Flush under whatever clock the test runs on. VTU's `flushPromises` resolves
+   * through `setImmediate`, which fake timers also own — so a fake-timer test
+   * that awaits it waits on a clock nothing advances. The tick pins therefore
+   * flush by advancing the fake clock to zero (which drains microtasks too);
+   * real-timer pins keep the plain `flushPromises`.
+   */
+  type Flush = () => Promise<unknown>;
+  const realFlush: Flush = () => flushPromises();
+  const fakeFlush: Flush = () => vi.advanceTimersByTimeAsync(0);
+
+  async function mountFilter(rounds: string[][], flush: Flush = realFlush) {
+    const client = makeFilterClient(rounds);
+    const w = mountPage({ get: client.get } as unknown as ApiClient);
+    await flush();
+    return { w, client };
+  }
+
+  function filterInput(w: ReturnType<typeof mountPage>) {
+    return w.find('[data-testid="logs-filter-text"] input');
+  }
+  /** The field's live value — what a tick must never overwrite. */
+  function filterInputValue(w: ReturnType<typeof mountPage>): string {
+    return (filterInput(w).element as unknown as HTMLInputElement).value;
+  }
+  async function setFilterText(w: ReturnType<typeof mountPage>, value: string, flush: Flush = realFlush) {
+    await filterInput(w).setValue(value);
+    await flush();
+  }
+  function toneChip(w: ReturnType<typeof mountPage>, tone: string) {
+    const chip = w.findAllComponents(Chip).find((c) => c.text().trim() === tone);
+    expect(chip, `a ${tone} level chip is rendered`).toBeTruthy();
+    return chip!;
+  }
+  async function clickTone(w: ReturnType<typeof mountPage>, tone: string, flush: Flush = realFlush) {
+    await toneChip(w, tone).find('button').trigger('click');
+    await flush();
+  }
+  /** Deterministic off-tail geometry for the <pre> (jsdom reports 0/0). */
+  function stubOffTail(w: ReturnType<typeof mountPage>): void {
+    const el = w.find('[data-testid="logs-output"]').element as HTMLElement;
+    let top = 0;
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => 1000 });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 200 });
+    Object.defineProperty(el, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = v;
+      },
+    });
+  }
+
+  it('the text input narrows the rendered set with no second wire read', async () => {
+    const { w, client } = await mountFilter([TAIL]);
+    expect(rowCount(w)).toBe(4);
+    expect(w.findAllComponents(Input), 'exactly one filter field').toHaveLength(1);
+    const readsBefore = client.tailCount();
+
+    await setFilterText(w, 'dispatch');
+    expect(rowCount(w), 'only the matching row survives').toBe(1);
+    expect(outText(w)).toContain('Uncaught RuntimeException');
+    expect(outText(w)).not.toContain('Library scan');
+    expect(client.tailCount(), 'narrowing is client-side over the fetched tail').toBe(readsBefore);
+
+    await setFilterText(w, 'DISPATCH');
+    expect(rowCount(w), 'matching is case-insensitive').toBe(1);
+
+    // The query runs against the row's VISIBLE text, not its markup: every
+    // badged row's HTML carries the class token, so a markup word matching
+    // anything would prove the filter is searching formatLine's spans.
+    await setFilterText(w, 'log-badge');
+    expect(
+      w.find('[data-testid="logs-filter-empty"]').exists(),
+      'markup tokens are not searchable text',
+    ).toBe(true);
+    await setFilterText(w, '');
+
+    await setFilterText(w, 'anilist');
+    expect(rowCount(w), 'the channel column is searchable').toBe(1);
+    expect(outText(w)).toContain('rate limit nearing');
+
+    await setFilterText(w, '   ');
+    expect(rowCount(w), 'whitespace is not a filter').toBe(4);
+    w.unmount();
+  });
+
+  it('level chips narrow to the selected tone, union across chips, and toggle off', async () => {
+    const { w } = await mountFilter([TAIL]);
+    await clickTone(w, 'ERROR');
+    expect(rowCount(w)).toBe(1);
+    expect(outText(w)).toContain('Uncaught RuntimeException');
+
+    await clickTone(w, 'WARNING');
+    expect(rowCount(w), 'two active chips are a union').toBe(2);
+    expect(outText(w)).toContain('rate limit nearing');
+
+    await clickTone(w, 'ERROR');
+    expect(rowCount(w)).toBe(1);
+    expect(outText(w)).not.toContain('Uncaught');
+
+    await clickTone(w, 'WARNING');
+    expect(rowCount(w), 'no active chip narrows nothing').toBe(4);
+    w.unmount();
+  });
+
+  it('the CRITICAL chip narrows on the badge TONE, so ALERT and EMERGENCY ride with it', async () => {
+    const { w } = await mountFilter([
+      [
+        'app-2026-07-18.log     [2026-07-18T07:09:44.000000+00:00] http.CRITICAL: critical one',
+        'app-2026-07-18.log     [2026-07-18T07:09:45.000000+00:00] http.ALERT: alert two',
+        'app-2026-07-18.log     [2026-07-18T07:09:46.000000+00:00] http.EMERGENCY: emergency three',
+        'app-2026-07-18.log     [2026-07-18T07:09:47.000000+00:00] http.INFO: info four',
+      ],
+    ]);
+    await clickTone(w, 'CRITICAL');
+    expect(rowCount(w), 'the chip covers the tone the badges already collapse to').toBe(3);
+    expect(outText(w)).not.toContain('info four');
+    w.unmount();
+  });
+
+  it('a line the parser gives no level is hidden while any chip is active', async () => {
+    const { w } = await mountFilter([
+      [
+        ...TAIL,
+        'app-2026-07-18.log     #0 /var/www/app/Http.php(42): dispatch()',
+      ],
+    ]);
+    expect(rowCount(w)).toBe(5);
+    await clickTone(w, 'ERROR');
+    expect(rowCount(w), 'a level-less stack frame is not silently promoted to ERROR').toBe(1);
+    expect(outText(w)).toContain('Uncaught RuntimeException');
+    w.unmount();
+  });
+
+  it('text and level filters compose with AND, and the count line names the narrowing', async () => {
+    const { w } = await mountFilter([TAIL]);
+    await setFilterText(w, 'dispatch');
+    expect(rowCount(w), 'the text alone keeps the matching ERROR row').toBe(1);
+    expect(w.find('[data-testid="logs-filtered-count"]').text()).toBe('Showing 1 of 4 lines');
+    await clickTone(w, 'WARNING');
+    // The arms COMPOSE (AND): the WARNING row does not carry the text, so
+    // nothing survives — an empty state, not a union.
+    expect(w.find('[data-testid="logs-filter-empty"]').exists(), 'AND of the two arms').toBe(true);
+    expect(w.find('[data-testid="logs-filtered-count"]').text()).toBe('Showing 0 of 4 lines');
+    await clickTone(w, 'ERROR');
+    expect(rowCount(w), 'the ERROR row matches BOTH arms').toBe(1);
+    expect(outText(w)).toContain('Uncaught RuntimeException');
+    expect(w.find('[data-testid="logs-filtered-count"]').text()).toBe('Showing 1 of 4 lines');
+    w.unmount();
+  });
+
+  it('an over-narrow filter shows the empty-result state, and clearing restores every row', async () => {
+    const { w } = await mountFilter([TAIL]);
+    await setFilterText(w, 'no-such-token-anywhere');
+    const empty = w.find('[data-testid="logs-filter-empty"]');
+    expect(empty.exists(), 'the empty-result state renders').toBe(true);
+    expect(empty.text()).toContain('No log lines match this filter');
+    expect(w.find('[data-testid="logs-output"]').exists(), 'the pane is replaced, not left stale').toBe(false);
+    expect(w.find('[data-testid="logs-filtered-count"]').text()).toBe('Showing 0 of 4 lines');
+
+    await empty.find('[data-testid="logs-clear-filter-empty"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-testid="logs-filter-empty"]').exists()).toBe(false);
+    expect(filterInputValue(w)).toBe('');
+    expect(rowCount(w)).toBe(4);
+    w.unmount();
+  });
+
+  it('an active level filter SURVIVES a 5s tick: the new window renders through it', async () => {
+    vi.useFakeTimers();
+    const { w } = await mountFilter([TAIL, TAIL_PLUS], fakeFlush);
+    await clickTone(w, 'ERROR', fakeFlush);
+    expect(rowCount(w)).toBe(1);
+
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    const text = outText(w);
+    expect(rowCount(w), 'the tick delivered a second ERROR row through the filter').toBe(2);
+    expect(text).toContain('dispatch boom');
+    expect(text, 'the tick did NOT bypass the filter').not.toContain('heartbeat tick');
+    expect(text).not.toContain('Library scan');
+    expect(
+      toneChip(w, 'ERROR').find('button').attributes('aria-pressed'),
+      'the tick did NOT reset the chip',
+    ).toBe('true');
+    w.unmount();
+  });
+
+  it('a text filter survives a tick AND the tick announces visible arrivals only', async () => {
+    vi.useFakeTimers();
+    const { w } = await mountFilter([TAIL, TAIL_PLUS], fakeFlush);
+    await setFilterText(w, 'heartbeat', fakeFlush);
+    expect(rowCount(w)).toBe(1);
+
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(rowCount(w), 'the new matching line arrived').toBe(2);
+    expect(outText(w)).toContain('heartbeat tick later');
+    expect(outText(w), 'the non-matching arrival stays hidden').not.toContain('dispatch boom');
+    // Two lines arrived on the wire, ONE is on screen: the delta note is the
+    // tick's user-visible voice, so it counts through the filter too.
+    expect(w.find('[data-testid="logs-update-note"]').text()).toBe('1 new line');
+    expect(filterInputValue(w), 'the tick did NOT reset the text filter').toBe('heartbeat');
+    w.unmount();
+  });
+
+  it('an off-tail reader under an active filter is debt-free for hidden arrivals', async () => {
+    vi.useFakeTimers();
+    const { w } = await mountFilter([TAIL, TAIL_PLUS], fakeFlush);
+    await clickTone(w, 'WARNING', fakeFlush);
+    stubOffTail(w);
+
+    w.findComponent(Switch).vm.$emit('update:modelValue', true);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(
+      w.find('[data-testid="logs-jump-latest"]').exists(),
+      'nothing the reader can actually see arrived',
+    ).toBe(false);
+    expect(rowCount(w)).toBe(1);
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ui-admin-069 (S-admin-042) — the structural half of the pins. A behavioral
+// suite cannot see a filter that was quietly bypassed on one of the two paths
+// that reach this pane (render + tick), so the shape itself is pinned here on
+// comment-stripped source, and the new copy is pinned to the catalog across all
+// seven bundles (ADMIN_ADOPTION.md every-or-none law).
+// ---------------------------------------------------------------------------
+describe('Admin LogsPage — filter structure and i18n (ui-admin-069)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pageSrc = readFileSync(join(here, 'LogsPage.vue'), 'utf8');
+
+  /** Strip HTML + JS block + whole-line // comments (the handCodedRails
+   *  idiom): prose ABOUT a table must not satisfy a pin that checks a table is
+   *  USED — the shell-017 lesson, where a comment naming the table let a
+   *  hardcoded duplicate of it pass the lane's own source assertion. */
+  function stripComments(src: string): string {
+    return src
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+  }
+  const code = stripComments(pageSrc);
+  const count = (needle: string): number => code.split(needle).length - 1;
+
+  const FILTER_KEYS = [
+    'filterLabel',
+    'filterPlaceholder',
+    'levelsLabel',
+    'levelChip',
+    'clearFilters',
+    'noMatchesTitle',
+    'noMatchesHint',
+    'filteredCount',
+  ] as const;
+
+  const CATALOGS: Array<[string, Record<string, Record<string, string>>]> = [
+    ['en', DEFAULT_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['de', DE_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['es', ES_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['fr', FR_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['it', IT_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['ja', JA_MESSAGES as unknown as Record<string, Record<string, string>>],
+    ['pt_BR', PT_BR_MESSAGES as unknown as Record<string, Record<string, string>>],
+  ];
+
+  it('the pane renders the FILTERED set, not the processed set', () => {
+    expect(code).toContain('v-for="line in filteredLines"');
+    expect(
+      code,
+      'the render path must not be rewired back onto the unfiltered set',
+    ).not.toContain('v-for="line in processedLines"');
+  });
+
+  it('the filter narrows the processed set through ONE parse path', () => {
+    // The narrowing is a view over the existing pipeline, not a second one.
+    expect(code).toContain('processedLines.value.filter(');
+    // One definition + one call site: a third `processLine(` would be a forked
+    // parser, which is exactly the second render path this seat forbids.
+    expect(count('processLine('), 'processLine definition + its single call site').toBe(2);
+  });
+
+  it('the chip tones are DERIVED from the badge tone table, never re-listed', () => {
+    expect(code).toContain('Object.values(LEVEL_TONE)');
+    expect(
+      code,
+      'a hardcoded duplicate of the tone vocabulary is banned (shell-017)',
+    ).not.toMatch(/\[\s*'(?:debug|info|notice|warning|error|critical|alert|emergency)'\s*,\s*'(?:debug|info|notice|warning|error|critical|alert|emergency)'/);
+    // And the tone map is declared exactly once — no byte-identical twin.
+    expect(count("debug: 'debug'"), 'LEVEL_TONE is declared once').toBe(1);
+  });
+
+  it('the tick path re-applies the SAME predicate the render path uses', () => {
+    // definition + the filteredLines computed + refresh()'s arrival accounting.
+    // Drop the apply-path call and this reddens by name, alongside the
+    // behavioral "tick announces visible arrivals only" pin.
+    expect(count('linePassesFilter('), 'the tick must route through the filter').toBe(3);
+  });
+
+  it('every filter string routes through t() and resolves in all seven bundles', () => {
+    for (const key of FILTER_KEYS) {
+      expect(code, `admin.logs.${key} must render through t()`).toContain(`t('admin.logs.${key}'`);
+      for (const [name, catalog] of CATALOGS) {
+        const value = catalog.admin?.[`logs.${key}`];
+        expect(typeof value, `${name}: admin.logs.${key} is missing`).toBe('string');
+        expect((value as string).trim().length, `${name}: admin.logs.${key} is empty`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('the English catalog copy is the anchor the screen renders', () => {
+    expect(DEFAULT_MESSAGES.admin['logs.filterLabel']).toBe('Filter (client-side)');
+    expect(DEFAULT_MESSAGES.admin['logs.filterPlaceholder']).toBe('Search the lines on screen');
+    expect(DEFAULT_MESSAGES.admin['logs.levelsLabel']).toBe('Levels');
+    expect(DEFAULT_MESSAGES.admin['logs.levelChip']).toBe('Show only {level} lines');
+    expect(DEFAULT_MESSAGES.admin['logs.clearFilters']).toBe('Clear filters');
+    expect(DEFAULT_MESSAGES.admin['logs.noMatchesTitle']).toBe('No log lines match this filter');
+    expect(DEFAULT_MESSAGES.admin['logs.filteredCount']).toBe('Showing {shown} of {total} lines');
+  });
+
+  it('a consumer messages override reaches the rendered filter chrome', async () => {
+    const { client } = makeRenderClient({ tailAll: ['[2026-07-18T07:09:44.000000+00:00] http.INFO: one'] });
+    const w = mountPage(client, {
+      messages: {
+        admin: {
+          'logs.filterLabel': 'OVERRIDE-LABEL',
+          'logs.levelsLabel': 'OVERRIDE-LEVELS',
+          'logs.clearFilters': 'OVERRIDE-CLEAR',
+        },
+      },
+    });
+    await flushPromises();
+    expect(w.text(), 'the field label is catalog-bound').toContain('OVERRIDE-LABEL');
+    expect(w.text(), 'the chip group label is catalog-bound').toContain('OVERRIDE-LEVELS');
+    await w.find('[data-testid="logs-filter-text"] input').setValue('zzz');
+    await flushPromises();
+    expect(w.text(), 'the clear action is catalog-bound').toContain('OVERRIDE-CLEAR');
     w.unmount();
   });
 });

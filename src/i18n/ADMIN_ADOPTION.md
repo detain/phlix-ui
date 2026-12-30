@@ -106,7 +106,7 @@ alphabetically. Update this table as each page's step lands (flip Status to
 | 19 | WebhookLogsPage.vue | none | 15 | — |
 | 20 | DlnaServerPage.vue | none | 13 | — |
 | 21 | DuplicatesPage.vue | none | 13 | — |
-| 22 | LogsPage.vue | none | 10 | — |
+| 22 | LogsPage.vue | partial (8 filter-chrome keys, S-admin-042) | 10 | — |
 | 23 | HubDashboardPage.vue | none | 9 | — |
 | 24 | AuditLogsPage.vue | none | 5 | — |
 | 25 | HistoryPage.vue | none | 5 | — |
@@ -118,15 +118,18 @@ rather than double-edit.
 
 ## Inventory for consumers (as of this commit)
 
-- Catalog: **1016 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
+- Catalog: **1024 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
   after the pilot sweep added 16 `admin.transcoding.*` keys; S-admin-013 adds
-  5 more `admin.*` save/validation keys); the `admin` group carries **36
-  keys** (20 `transcoding.*` — the full pilot screen — 5
+  5 more `admin.*` save/validation keys; S-admin-042 adds 8 `admin.logs.*`
+  filter-chrome keys); the `admin` group carries **44 keys** (20
+  `transcoding.*` — the full pilot screen — 5
   settings-reject/forbidden/conflict toasts, 2 signup-reject strings, 4
   `metrics.*` legend names, 5 save/validation strings: the canonical
   `fixBeforeSaving` {keys} template, `settingsSaved`, `settingsRejectedDetail`
   ({detail}) and the position-only `settingsInvalidJsonAt` /
-  `settingsInvalidJson` pair).
+  `settingsInvalidJson` pair, and 8 `logs.*` client-side filter strings:
+  field/level labels, the chip aria template, the clear action, the
+  empty-result pair and the shown-of-total count).
 - Admin console surface: **25 registered pages** (`src/app/admin.ts`) —
   24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **5 of 25
   import `useMessages`** (UsersPage, MetricsPage, SettingsPage,

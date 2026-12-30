@@ -1032,6 +1032,16 @@ export const JA_MESSAGES = {
     'metrics.outMbps': '送信 (Mbps)',
     'metrics.requests': 'リクエスト',
     'metrics.errors': 'エラー',
+    // S-admin-042 (ui-admin-069): LogsPage's client-side text + level filter.
+    'logs.filterLabel': 'フィルター（クライアント側）',
+    'logs.filterPlaceholder': '画面に表示中の行を検索',
+    'logs.levelsLabel': 'レベル',
+    'logs.levelChip': '{level} の行のみ表示',
+    'logs.clearFilters': 'フィルターを解除',
+    'logs.noMatchesTitle': 'このフィルターに一致するログ行はありません',
+    'logs.noMatchesHint':
+      '読み込み済みの末尾に、有効なテキストまたはレベルのフィルターに一致する行はありません。解除するとすべての行が戻ります。',
+    'logs.filteredCount': '{total} 行中 {shown} 行を表示',
   },
   filter: {
     searchHint: 'タイトル、人物、ジャンルを検索…',
