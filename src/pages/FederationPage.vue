@@ -185,40 +185,44 @@ function formatDate(dateStr: string | undefined): string {
 }
 
 /**
- * Human-readable label for a peer status.
- *
- * Statuses are the hub's `federation_peers.status` ENUM
+ * The peer vocabulary: the hub's `federation_peers.status` ENUM
  * (`pending | connected | suspended | disconnected`; migrations/028_federation.sql).
+ *
+ * Declared as VALUES and keyed through `satisfies Record<PeerStatusValue, …>`
+ * (phlix-ui-pages-037, ui-pages-050): the two tables must cover every arm and
+ * nothing else, so a typo'd key or a new ENUM member with no row of its own
+ * fails `npm run typecheck` instead of sliding into the old `default:` arm.
  */
+const PEER_STATUS_VALUES = ['connected', 'disconnected', 'suspended', 'pending'] as const;
+type PeerStatusValue = (typeof PEER_STATUS_VALUES)[number];
+type PeerStatusTone = 'neutral' | 'success' | 'warning' | 'error';
+
+function isPeerStatus(status: string): status is PeerStatusValue {
+  return PEER_STATUS_VALUES.some((known) => known === status);
+}
+
+const PEER_STATUS_LABELS = {
+  connected: 'Connected',
+  disconnected: 'Disconnected',
+  suspended: 'Suspended',
+  pending: 'Pending',
+} satisfies Record<PeerStatusValue, string>;
+
+const PEER_STATUS_TONES = {
+  connected: 'success',
+  disconnected: 'error',
+  suspended: 'warning',
+  pending: 'warning',
+} satisfies Record<PeerStatusValue, PeerStatusTone>;
+
+/** Human-readable label for a peer status. */
 function statusLabel(status: string): string {
-  switch (status) {
-    case 'connected':
-      return 'Connected';
-    case 'disconnected':
-      return 'Disconnected';
-    case 'suspended':
-      return 'Suspended';
-    case 'pending':
-      return 'Pending';
-    default:
-      return status;
-  }
+  return isPeerStatus(status) ? PEER_STATUS_LABELS[status] : status;
 }
 
 /** Badge tone for a peer status. */
-function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'error' {
-  switch (status) {
-    case 'connected':
-      return 'success';
-    case 'disconnected':
-      return 'error';
-    case 'suspended':
-      return 'warning';
-    case 'pending':
-      return 'warning';
-    default:
-      return 'neutral';
-  }
+function statusTone(status: string): PeerStatusTone {
+  return isPeerStatus(status) ? PEER_STATUS_TONES[status] : 'neutral';
 }
 
 onMounted(() => loadPeers(true));

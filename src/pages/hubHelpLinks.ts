@@ -67,8 +67,15 @@ const doc = (path: string, text: string): HubHelpLink => ({ text, url: `${DOCS_B
  * user-facing federation documentation exists. The exclusion is pinned by a
  * test so a future pass does not fill the slot with the operator-facing policy
  * page.
+ *
+ * `satisfies` (not an annotation) is what makes a typo'd lookup a COMPILE error:
+ * an annotation of `Record<string, HubPageHelp>` widens the keys away, so
+ * `hubPageHelp['my-serverz']` type-checked and yielded `undefined` at runtime —
+ * a silently missing hint. Under `satisfies` the literal keeps its own key set,
+ * which is exactly what {@link HubHelpKey} exports below. Same idiom as the admin
+ * corpus (`admin/helpLinks.ts:327-331` with `AdminHelpKey`).
  */
-export const hubPageHelp: Record<string, HubPageHelp> = {
+export const hubPageHelp = {
   'my-servers': {
     links: [
       doc('hub/what-is-the-hub', 'What is the hub?'),
@@ -183,4 +190,7 @@ export const hubPageHelp: Record<string, HubPageHelp> = {
       'longer want. Requesting something does not download it — it flags it for ' +
       'the owner to decide.',
   },
-};
+} satisfies Record<string, HubPageHelp>;
+
+/** The page keys {@link hubPageHelp} actually carries — the closed lookup domain. */
+export type HubHelpKey = keyof typeof hubPageHelp;

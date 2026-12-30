@@ -241,7 +241,20 @@ onBeforeUnmount(() => {
 });
 
 // ── Tab state ─────────────────────────────────────────────────────────────────
-type TabValue = 'schedules' | 'tags' | 'streamLimits';
+/** The tab vocabulary as a VALUE, so the type and the runtime guard cannot drift. */
+const TAB_VALUES = ['schedules', 'tags', 'streamLimits'] as const;
+type TabValue = (typeof TAB_VALUES)[number];
+
+/**
+ * phlix-ui-pages-037 (ui-pages-050) — the boundary check as a type predicate,
+ * the SettingsPage:55-59 discipline (match the value against the real list
+ * rather than asserting over it). `isTab` narrows in place, so the handler
+ * below needs no `as TabValue`: what reaches `activeTab` and `loadSectionData`
+ * is proven by the guard, not asserted past it.
+ */
+function isTab(value: string): value is TabValue {
+  return TAB_VALUES.some((known) => known === value);
+}
 
 const TABS: TabItem[] = [
   { value: 'schedules', label: t('parental.schedules'), icon: 'calendar' },
@@ -730,9 +743,11 @@ function handleTabChange(tab: string): void {
   // phlix-ui-pages-034 — Tabs' emit contract types this payload
   // `string` (Tabs.vue:50), so the boundary parses it: a value outside
   // TabValue is refused before anything is touched, not widened.
-  if (!(['schedules', 'tags', 'streamLimits'] as const).includes(tab as TabValue)) return;
-  activeTab.value = tab as TabValue;
-  void loadSectionData(tab as TabValue);
+  // phlix-ui-pages-037 (ui-pages-050) — the parse is `isTab` above, so the
+  // narrowed value needs no assertion on its way into the ref or the loader.
+  if (!isTab(tab)) return;
+  activeTab.value = tab;
+  void loadSectionData(tab);
 }
 
 // ── Delete confirmations ───────────────────────────────────────────────────────

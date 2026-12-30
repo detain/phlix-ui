@@ -230,22 +230,28 @@ function typeBadge(type: string): { tone: 'info' | 'accent'; label: string } {
     : { tone: 'accent', label: 'Movie' };
 }
 
-/** Bold committed color for each status — follows the 5-pillar philosophy. */
-function statusBadge(
-  status: string,
-): { tone: 'warning' | 'info' | 'success' | 'error' | 'neutral'; label: string } {
-  switch (status) {
-    case 'pending':
-      return { tone: 'warning', label: 'Pending' };
-    case 'approved':
-      return { tone: 'info', label: 'Approved' };
-    case 'available':
-      return { tone: 'success', label: 'Available' };
-    case 'rejected':
-      return { tone: 'error', label: 'Rejected' };
-    default:
-      return { tone: 'neutral', label: status };
-  }
+/**
+ * Bold committed color for each status — follows the 5-pillar philosophy.
+ *
+ * phlix-ui-pages-037 (ui-pages-050): the switch becomes a table keyed by the
+ * closed union `HubRequest['status']` and pinned with `satisfies`, so a new
+ * request status in the type must gain a row here at COMPILE time — the old
+ * `default:` arm silently swallowed it as a neutral badge echoing the raw wire
+ * string. `req.status` is already that union at the call site (the fetch is
+ * typed `HubRequest[]`), so the parameter is narrowed to it and no runtime
+ * guard is needed: the table, not a cast, is the check.
+ */
+type RequestBadgeTone = 'warning' | 'info' | 'success' | 'error' | 'neutral';
+
+const REQUEST_STATUS_BADGES = {
+  pending: { tone: 'warning', label: 'Pending' },
+  approved: { tone: 'info', label: 'Approved' },
+  available: { tone: 'success', label: 'Available' },
+  rejected: { tone: 'error', label: 'Rejected' },
+} satisfies Record<HubRequest['status'], { tone: RequestBadgeTone; label: string }>;
+
+function statusBadge(status: HubRequest['status']): { tone: RequestBadgeTone; label: string } {
+  return REQUEST_STATUS_BADGES[status];
 }
 
 function formatDate(dateStr: string): string {

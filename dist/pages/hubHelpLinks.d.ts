@@ -56,5 +56,51 @@ export declare const DOCS_BASE = "https://detain.github.io/phlix-docs";
  * user-facing federation documentation exists. The exclusion is pinned by a
  * test so a future pass does not fill the slot with the operator-facing policy
  * page.
+ *
+ * `satisfies` (not an annotation) is what makes a typo'd lookup a COMPILE error:
+ * an annotation of `Record<string, HubPageHelp>` widens the keys away, so
+ * `hubPageHelp['my-serverz']` type-checked and yielded `undefined` at runtime —
+ * a silently missing hint. Under `satisfies` the literal keeps its own key set,
+ * which is exactly what {@link HubHelpKey} exports below. Same idiom as the admin
+ * corpus (`admin/helpLinks.ts:327-331` with `AdminHelpKey`).
  */
-export declare const hubPageHelp: Record<string, HubPageHelp>;
+export declare const hubPageHelp: {
+    'my-servers': {
+        links: HubHelpLink[];
+        details: string;
+    };
+    'server-detail': {
+        links: HubHelpLink[];
+        details: string;
+    };
+    federation: {
+        links: never[];
+        details: string;
+    };
+    'federation-shares': {
+        links: never[];
+        details: string;
+    };
+    'manage-shares': {
+        links: HubHelpLink[];
+        details: string;
+    };
+    'shared-with-me': {
+        links: HubHelpLink[];
+        details: string;
+    };
+    'invite-links': {
+        links: HubHelpLink[];
+        details: string;
+    };
+    'mcp-tokens': {
+        links: never[];
+        details: string;
+    };
+    requests: {
+        links: HubHelpLink[];
+        details: string;
+    };
+};
+/** The page keys {@link hubPageHelp} actually carries — the closed lookup domain. */
+export type HubHelpKey = keyof typeof hubPageHelp;

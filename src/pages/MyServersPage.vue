@@ -206,32 +206,46 @@ function formatDate(dateStr: string | undefined): string {
   return new Date(dateStr).toLocaleString();
 }
 
+/**
+ * The statuses this page gives real badge copy (phlix-ui-pages-037,
+ * ui-pages-050). Declared as VALUES so the guard and the two tables cannot drift
+ * apart, and keyed through `satisfies Record<ServerStatusValue, …>` — a typo'd
+ * key or a new arm of the union with no row of its own fails `npm run typecheck`
+ * instead of landing on the old `default:` arm silently.
+ *
+ * `connecting` is the hub's relay-tunnel state, described in this page's own help
+ * copy; `@phlix/contracts` `ServerStatus` carries `claiming` and `disabled`
+ * besides, which this page has never labelled — those keep the raw echo below
+ * (giving them copy is a copy decision, not a type one).
+ */
+const SERVER_STATUS_VALUES = ['online', 'offline', 'connecting'] as const;
+type ServerStatusValue = (typeof SERVER_STATUS_VALUES)[number];
+type ServerStatusTone = 'neutral' | 'success' | 'warning' | 'error';
+
+function isServerStatus(status: string): status is ServerStatusValue {
+  return SERVER_STATUS_VALUES.some((known) => known === status);
+}
+
+const SERVER_STATUS_LABELS = {
+  online: 'Online',
+  offline: 'Offline',
+  connecting: 'Connecting',
+} satisfies Record<ServerStatusValue, string>;
+
+const SERVER_STATUS_TONES = {
+  online: 'success',
+  offline: 'error',
+  connecting: 'warning',
+} satisfies Record<ServerStatusValue, ServerStatusTone>;
+
 /** Human-readable label for a server connection status. */
 function statusLabel(status: string): string {
-  switch (status) {
-    case 'online':
-      return 'Online';
-    case 'offline':
-      return 'Offline';
-    case 'connecting':
-      return 'Connecting';
-    default:
-      return status;
-  }
+  return isServerStatus(status) ? SERVER_STATUS_LABELS[status] : status;
 }
 
 /** Badge tone for a server connection status. */
-function statusTone(status: string): 'neutral' | 'success' | 'warning' | 'error' {
-  switch (status) {
-    case 'online':
-      return 'success';
-    case 'offline':
-      return 'error';
-    case 'connecting':
-      return 'warning';
-    default:
-      return 'neutral';
-  }
+function statusTone(status: string): ServerStatusTone {
+  return isServerStatus(status) ? SERVER_STATUS_TONES[status] : 'neutral';
 }
 
 /**

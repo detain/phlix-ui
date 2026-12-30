@@ -72,55 +72,55 @@ async function at(e, t, n) {
 var ot = {
 	class: "my-servers",
 	"aria-labelledby": "my-servers-heading"
-}, st = { class: "my-servers__head" }, j = {
+}, st = { class: "my-servers__head" }, ct = {
 	key: 0,
 	class: "my-servers__skel"
-}, M = {
+}, j = {
 	key: 3,
 	class: "my-servers__table-wrap"
-}, N = {
+}, M = {
 	key: 0,
 	class: "my-servers__stale",
 	role: "status",
 	"data-testid": "servers-stale-note"
-}, P = {
+}, N = {
 	class: "my-servers__table",
 	"aria-label": "Connected servers"
-}, ct = { class: "my-servers__name" }, lt = { class: "my-servers__url" }, ut = { class: "my-servers__num" }, dt = { class: "my-servers__date" }, en = ["data-testid"], tn = { class: "my-servers__actions" }, nn = ["disabled"], F = {
+}, lt = { class: "my-servers__name" }, ut = { class: "my-servers__url" }, dt = { class: "my-servers__num" }, en = { class: "my-servers__date" }, tn = ["data-testid"], nn = { class: "my-servers__actions" }, rn = ["disabled"], an = {
 	key: 0,
 	class: "my-servers__add-error",
 	role: "alert"
-}, I = "Couldn’t load servers", L = /*#__PURE__*/ E(/* @__PURE__ */ c({
+}, P = "Couldn’t load servers", F = /*#__PURE__*/ E(/* @__PURE__ */ c({
 	__name: "MyServersPage",
 	props: { client: {} },
 	setup(c) {
-		let g = c.client ?? v, _ = se(), y = ce(), b = le(), E = ae(), O = l("phlixConfig", void 0), k = O?.routerBase || "/app", A = f([]), L = f(!0), R = f(null), z = f(null), B = ue(), V = f(null), H = f(!1), U = t(() => !B.value || H.value);
-		function W(e) {
+		let g = c.client ?? v, _ = se(), y = ce(), b = le(), E = ae(), O = l("phlixConfig", void 0), k = O?.routerBase || "/app", A = f([]), F = f(!0), I = f(null), L = f(null), R = ue(), z = f(null), B = f(!1), V = t(() => !R.value || B.value);
+		function H(e) {
 			return new Date(e).toLocaleTimeString([], {
 				hour: "2-digit",
 				minute: "2-digit"
 			});
 		}
-		let rn = t(() => B.value && V.value !== null ? `since ${W(V.value)}` : "unavailable"), an = t(() => {
-			let e = V.value === null ? "" : ` since ${W(V.value)}`;
-			return B.value ? `Couldn’t refresh — showing last known status${e}.` : `You appear to be offline — showing last known status${e}.`;
-		}), G = f(!1), K = f(""), q = f(!1), J = f(null);
-		function Y() {
-			K.value = "", J.value = null, G.value = !0;
+		let on = t(() => R.value && z.value !== null ? `since ${H(z.value)}` : "unavailable"), sn = t(() => {
+			let e = z.value === null ? "" : ` since ${H(z.value)}`;
+			return R.value ? `Couldn’t refresh — showing last known status${e}.` : `You appear to be offline — showing last known status${e}.`;
+		}), U = f(!1), W = f(""), G = f(!1), K = f(null);
+		function q() {
+			W.value = "", K.value = null, U.value = !0;
 		}
-		async function X() {
-			q.value = !0, J.value = null;
+		async function J() {
+			G.value = !0, K.value = null;
 			try {
-				await at("", K.value), G.value = !1, _.success("Server added."), await Z();
+				await at("", W.value), U.value = !1, _.success("Server added."), await Y();
 			} catch (e) {
-				J.value = e instanceof D ? e.message : x(e, "Couldn’t add the server.", O?.locale);
+				K.value = e instanceof D ? e.message : x(e, "Couldn’t add the server.", O?.locale);
 			} finally {
-				q.value = !1;
+				G.value = !1;
 			}
 		}
-		async function Z() {
-			if (B.value) {
-				L.value = !0, R.value = null;
+		async function Y() {
+			if (R.value) {
+				F.value = !0, I.value = null;
 				try {
 					let e = await g.get("/api/v1/me/servers"), t = y.user?.username || y.user?.name || y.user?.email || "—";
 					A.value = (e.servers || []).map((e) => ({
@@ -132,60 +132,61 @@ var ot = {
 						owner: t,
 						last_seen: de(e.lastSeenAt),
 						library_count: typeof e.libraryCount == "number" ? e.libraryCount : void 0
-					})), V.value = Date.now(), H.value = !1;
+					})), z.value = Date.now(), B.value = !1;
 				} catch (e) {
-					let t = x(e, I, O?.locale);
-					_.error(t), A.value.length > 0 ? H.value = !0 : R.value = t;
+					let t = x(e, P, O?.locale);
+					_.error(t), A.value.length > 0 ? B.value = !0 : I.value = t;
 				} finally {
-					L.value = !1;
+					F.value = !1;
 				}
 			} else {
 				let e = new oe().message;
-				_.error(e), A.value.length === 0 && (R.value = e, L.value = !1);
+				_.error(e), A.value.length === 0 && (I.value = e, F.value = !1);
 			}
 		}
-		ne(B, (e) => {
-			e && Z();
+		ne(R, (e) => {
+			e && Y();
 		});
-		function on(e) {
-			switch (e) {
-				case "online": return "Online";
-				case "offline": return "Offline";
-				case "connecting": return "Connecting";
-				default: return e;
-			}
+		let cn = [
+			"online",
+			"offline",
+			"connecting"
+		];
+		function X(e) {
+			return cn.some((t) => t === e);
 		}
-		function sn(e) {
-			switch (e) {
-				case "online": return "success";
-				case "offline": return "error";
-				case "connecting": return "warning";
-				default: return "neutral";
-			}
-		}
+		let ln = {
+			online: "Online",
+			offline: "Offline",
+			connecting: "Connecting"
+		}, Z = {
+			online: "success",
+			offline: "error",
+			connecting: "warning"
+		};
 		function Q(e) {
 			return e.status === "online" && !e.relayActive;
 		}
-		function cn(e) {
+		function un(e) {
 			if (!e.url) return;
 			let t = et(e.url);
 			t && window.open(t, "_blank", "noopener,noreferrer");
 		}
 		let $ = f(null);
-		async function ln() {
+		async function dn() {
 			let e = $.value;
 			if ($.value = null, e) {
-				z.value = e.id;
+				L.value = e.id;
 				try {
 					await v.delete(`/api/v1/me/servers/${e.id}`), A.value = A.value.filter((t) => t.id !== e.id), _.success(`“${e.name}” removed.`);
 				} catch (t) {
 					_.error(x(t, `Couldn’t remove “${e.name}”.`, O?.locale));
 				} finally {
-					z.value = null;
+					L.value = null;
 				}
 			}
 		}
-		return u(Z), (t, c) => (d(), i("section", ot, [
+		return u(Y), (t, c) => (d(), i("section", ot, [
 			a("header", st, [c[5] ||= a("div", null, [a("h1", {
 				id: "my-servers-heading",
 				class: "my-servers__title"
@@ -193,7 +194,7 @@ var ot = {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "plus",
-				onClick: Y
+				onClick: q
 			}, {
 				default: h(() => [...c[4] ||= [o("Add server", -1)]]),
 				_: 1
@@ -215,21 +216,21 @@ var ot = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			L.value ? (d(), i("div", j, [s(nt, {
+			F.value ? (d(), i("div", ct, [s(nt, {
 				variant: "text",
 				lines: 6
-			})])) : R.value ? (d(), n(w, {
+			})])) : I.value ? (d(), n(w, {
 				key: 1,
 				icon: "alert",
-				title: I,
-				description: R.value && R.value !== I ? R.value : void 0,
+				title: P,
+				description: I.value && I.value !== P ? I.value : void 0,
 				role: "alert"
 			}, {
 				actions: h(() => [s(C, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: Z
+					onClick: Y
 				}, {
 					default: h(() => [...c[7] ||= [o("Retry", -1)]]),
 					_: 1
@@ -245,21 +246,21 @@ var ot = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: Y
+					onClick: q
 				}, {
 					default: h(() => [...c[8] ||= [o("Add server", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			})) : (d(), i("div", M, [U.value ? (d(), i("p", N, [o(p(an.value) + " ", 1), s(C, {
+			})) : (d(), i("div", j, [V.value ? (d(), i("p", M, [o(p(sn.value) + " ", 1), s(C, {
 				variant: "ghost",
 				size: "sm",
 				"left-icon": "rewind",
-				onClick: Z
+				onClick: Y
 			}, {
 				default: h(() => [...c[9] ||= [o("Retry", -1)]]),
 				_: 1
-			})])) : r("", !0), a("table", P, [c[14] ||= a("thead", null, [a("tr", null, [
+			})])) : r("", !0), a("table", N, [c[14] ||= a("thead", null, [a("tr", null, [
 				a("th", { scope: "col" }, "Server"),
 				a("th", { scope: "col" }, "Owner"),
 				a("th", { scope: "col" }, "Libraries"),
@@ -270,23 +271,26 @@ var ot = {
 					class: "my-servers__actions-col"
 				}, "Actions")
 			])], -1), a("tbody", null, [(d(!0), i(e, null, ee(A.value, (t) => {
-				var l;
+				var l, u;
 				return d(), i("tr", { key: t.id }, [
-					a("td", null, [a("div", ct, p(t.name), 1), a("div", lt, p(t.url), 1)]),
+					a("td", null, [a("div", lt, p(t.name), 1), a("div", ut, p(t.url), 1)]),
 					a("td", null, p(t.owner), 1),
-					a("td", ut, p(t.library_count === void 0 ? "—" : t.library_count), 1),
-					a("td", dt, p((l = t.last_seen) ? new Date(l).toLocaleString() : "Never"), 1),
+					a("td", dt, p(t.library_count === void 0 ? "—" : t.library_count), 1),
+					a("td", en, p((l = t.last_seen) ? new Date(l).toLocaleString() : "Never"), 1),
 					a("td", null, [a("span", {
 						class: "my-servers__status",
 						"data-testid": `status-${t.id}`
-					}, [U.value ? (d(), n(S, {
+					}, [V.value ? (d(), n(S, {
 						key: 0,
 						tone: "neutral"
 					}, {
-						default: h(() => [o(p(rn.value), 1)]),
+						default: h(() => [o(p(on.value), 1)]),
 						_: 1
-					})) : (d(), i(e, { key: 1 }, [s(S, { tone: sn(t.status) }, {
-						default: h(() => [o(p(on(t.status)), 1)]),
+					})) : (d(), i(e, { key: 1 }, [s(S, { tone: (u = t.status, X(u) ? Z[u] : "neutral") }, {
+						default: h(() => {
+							var e;
+							return [o(p((e = t.status, X(e) ? ln[e] : e)), 1)];
+						}),
 						_: 2
 					}, 1032, ["tone"]), Q(t) ? (d(), n(S, {
 						key: 0,
@@ -294,8 +298,8 @@ var ot = {
 					}, {
 						default: h(() => [...c[10] ||= [o("Relay connecting", -1)]]),
 						_: 1
-					})) : r("", !0)], 64))], 8, en)]),
-					a("td", null, [a("div", tn, [
+					})) : r("", !0)], 64))], 8, tn)]),
+					a("td", null, [a("div", nn, [
 						s(C, {
 							variant: "solid",
 							size: "sm",
@@ -321,7 +325,7 @@ var ot = {
 							disabled: !t.url,
 							title: t.url ? `Open ${t.url}` : "This server has not reported a reachable URL yet",
 							"aria-label": `Manage ${t.name}`,
-							onClick: (e) => cn(t)
+							onClick: (e) => un(t)
 						}, {
 							default: h(() => [...c[12] ||= [o("Manage", -1)]]),
 							_: 1
@@ -334,8 +338,8 @@ var ot = {
 						s(C, {
 							variant: "danger",
 							size: "sm",
-							loading: z.value === t.id,
-							disabled: z.value === t.id,
+							loading: L.value === t.id,
+							disabled: L.value === t.id,
 							"aria-label": `Remove ${t.name}`,
 							onClick: (e) => function(e) {
 								$.value = e;
@@ -353,15 +357,15 @@ var ot = {
 				]);
 			}), 128))])])])),
 			s(tt, {
-				modelValue: G.value,
-				"onUpdate:modelValue": c[2] ||= (e) => G.value = e,
+				modelValue: U.value,
+				"onUpdate:modelValue": c[2] ||= (e) => U.value = e,
 				title: "Add a server"
 			}, {
 				footer: h(() => [s(C, {
 					variant: "ghost",
 					size: "sm",
-					disabled: q.value,
-					onClick: c[1] ||= (e) => G.value = !1
+					disabled: G.value,
+					onClick: c[1] ||= (e) => U.value = !1
 				}, {
 					default: h(() => [...c[17] ||= [o("Cancel", -1)]]),
 					_: 1
@@ -369,16 +373,16 @@ var ot = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					loading: q.value,
-					disabled: q.value,
-					onClick: X
+					loading: G.value,
+					disabled: G.value,
+					onClick: J
 				}, {
 					default: h(() => [...c[18] ||= [o(" Add server ", -1)]]),
 					_: 1
 				}, 8, ["loading", "disabled"])]),
 				default: h(() => [a("form", {
 					class: "my-servers__add-form",
-					onSubmit: ie(X, ["prevent"])
+					onSubmit: ie(J, ["prevent"])
 				}, [
 					c[15] ||= a("p", { class: "my-servers__add-help" }, [
 						o(" On your media server, open "),
@@ -391,15 +395,15 @@ var ot = {
 					}, "Claim code", -1),
 					re(a("input", {
 						id: "claim-code",
-						"onUpdate:modelValue": c[0] ||= (e) => K.value = e,
+						"onUpdate:modelValue": c[0] ||= (e) => W.value = e,
 						class: "my-servers__add-input",
 						type: "text",
 						autocomplete: "off",
 						spellcheck: "false",
 						placeholder: "e.g. ABCD-1234",
-						disabled: q.value
-					}, null, 8, nn), [[te, K.value]]),
-					J.value ? (d(), i("p", F, p(J.value), 1)) : r("", !0)
+						disabled: G.value
+					}, null, 8, rn), [[te, W.value]]),
+					K.value ? (d(), i("p", an, p(K.value), 1)) : r("", !0)
 				], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
@@ -411,11 +415,11 @@ var ot = {
 				"onUpdate:open": c[3] ||= (e) => {
 					e || ($.value = null);
 				},
-				onConfirm: ln
+				onConfirm: dn
 			}, null, 8, ["open", "message"])
 		]));
 	}
-}), [["__scopeId", "data-v-27ea0314"]]);
-export { L as default };
+}), [["__scopeId", "data-v-cd514edc"]]);
+export { F as default };
 
-//# sourceMappingURL=MyServersPage-CCtU8_rE.js.map
+//# sourceMappingURL=MyServersPage-gj0qyfsE.js.map

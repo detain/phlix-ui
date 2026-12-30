@@ -174,32 +174,24 @@ var ae = {
 		function Z(e) {
 			return e ? new Date(e).toLocaleString() : "—";
 		}
-		function rn(e) {
-			switch (e) {
-				case "pending": return "warning";
-				case "accepted": return "success";
-				case "rejected": return "error";
-				default: return "warning";
-			}
-		}
-		function an(e) {
-			switch (e) {
-				case "pending": return "warning";
-				case "active": return "success";
-				case "revoked": return "neutral";
-				default: return "warning";
-			}
-		}
-		function on(e) {
-			switch (e) {
-				case "pending": return "Pending";
-				case "active": return "Active";
-				case "revoked": return "Revoked";
-				default: return e;
-			}
-		}
+		let rn = {
+			pending: "warning",
+			accepted: "success",
+			rejected: "error"
+		}, an = {
+			pending: "warning",
+			active: "success",
+			revoked: "neutral"
+		}, on = {
+			pending: "Pending",
+			active: "Active",
+			revoked: "Revoked"
+		}, sn = {
+			readwrite: "success",
+			read: "info"
+		};
 		function Q(e) {
-			return e === "readwrite" ? "success" : "info";
+			return sn[e];
 		}
 		let $ = t(() => z.value && L.value.length === 0 && R.value.length === 0);
 		return te(() => Y()), (t, c) => (u(), i("section", ae, [
@@ -286,7 +278,9 @@ var ae = {
 					default: g(() => [o(p(e.permission), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				a("td", null, [s(x, { tone: rn(e.status) }, {
+				a("td", null, [s(x, { tone: function(e) {
+					return rn[e];
+				}(e.status) }, {
 					default: g(() => [o(p(e.status), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
@@ -361,8 +355,12 @@ var ae = {
 					default: g(() => [o(p(e.permission), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
-				a("td", null, [s(x, { tone: an(e.status) }, {
-					default: g(() => [o(p(on(e.status)), 1)]),
+				a("td", null, [s(x, { tone: function(e) {
+					return an[e];
+				}(e.status) }, {
+					default: g(() => [o(p(function(e) {
+						return on[e];
+					}(e.status)), 1)]),
 					_: 2
 				}, 1032, ["tone"])]),
 				a("td", A, p(Z(e.shared_at)), 1),
@@ -383,7 +381,7 @@ var ae = {
 			]))), 128))])])]))], 512), [[h, I.value === "outgoing"]])
 		]));
 	}
-}), [["__scopeId", "data-v-ae68e2a9"]]);
+}), [["__scopeId", "data-v-2b02eadc"]]);
 export { N as default };
 
-//# sourceMappingURL=FederationSharesPage-GgIxF2w-.js.map
+//# sourceMappingURL=FederationSharesPage-Di_gHMhh.js.map

@@ -117,29 +117,26 @@ var tt = {
 				label: "Movie"
 			};
 		}
-		function $(e) {
-			switch (e) {
-				case "pending": return {
-					tone: "warning",
-					label: "Pending"
-				};
-				case "approved": return {
-					tone: "info",
-					label: "Approved"
-				};
-				case "available": return {
-					tone: "success",
-					label: "Available"
-				};
-				case "rejected": return {
-					tone: "error",
-					label: "Rejected"
-				};
-				default: return {
-					tone: "neutral",
-					label: e
-				};
+		let cr = {
+			pending: {
+				tone: "warning",
+				label: "Pending"
+			},
+			approved: {
+				tone: "info",
+				label: "Approved"
+			},
+			available: {
+				tone: "success",
+				label: "Available"
+			},
+			rejected: {
+				tone: "error",
+				label: "Rejected"
 			}
+		};
+		function $(e) {
+			return cr[e];
 		}
 		return ne(() => Y(!0)), re(() => K.cancel()), (t, c) => (l(), i("section", tt, [
 			a("header", nt, [c[13] ||= a("div", { class: "requests__head-text" }, [a("h1", {
@@ -206,7 +203,7 @@ var tt = {
 					id: "requests-status",
 					"onUpdate:modelValue": c[3] ||= (e) => G.value = e,
 					class: "requests__filter"
-				}, [...c[16] ||= [ee("<option value=\"all\" data-v-f2fc7050>All</option><option value=\"pending\" data-v-f2fc7050>Pending</option><option value=\"approved\" data-v-f2fc7050>Approved</option><option value=\"available\" data-v-f2fc7050>Available</option><option value=\"rejected\" data-v-f2fc7050>Rejected</option>", 5)]], 512), [[p, G.value]])]),
+				}, [...c[16] ||= [ee("<option value=\"all\" data-v-9c2cf84e>All</option><option value=\"pending\" data-v-9c2cf84e>Pending</option><option value=\"approved\" data-v-9c2cf84e>Approved</option><option value=\"available\" data-v-9c2cf84e>Available</option><option value=\"rejected\" data-v-9c2cf84e>Rejected</option>", 5)]], 512), [[p, G.value]])]),
 				ir.value ? (l(), i("p", ot, d(q.value.length.toLocaleString()) + " of " + d(A.value.length.toLocaleString()) + " shown ", 1)) : r("", !0)
 			]), q.value.length === 0 ? (l(), n(b, {
 				key: 0,
@@ -362,7 +359,7 @@ var tt = {
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-f2fc7050"]]);
+}), [["__scopeId", "data-v-9c2cf84e"]]);
 export { D as default };
 
-//# sourceMappingURL=RequestsPage-BEjzwS0Q.js.map
+//# sourceMappingURL=RequestsPage-D6amePzF.js.map

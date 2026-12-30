@@ -221,62 +221,71 @@ function formatDate(dateStr: string | undefined): string {
   return new Date(dateStr).toLocaleString();
 }
 
-/** Badge tone for incoming offer status. */
-function incomingStatusTone(status: string): 'warning' | 'success' | 'error' {
-  switch (status) {
-    case 'pending':
-      return 'warning';
-    case 'accepted':
-      return 'success';
-    case 'rejected':
-      return 'error';
-    default:
-      return 'warning';
-  }
+/**
+ * Badge tone for incoming offer status.
+ *
+ * phlix-ui-pages-037 (ui-pages-050): the switch becomes a table over the closed
+ * union `IncomingOffer['status']`, pinned with `satisfies` so the table must
+ * cover every arm and nothing else — a new offer status fails `npm run
+ * typecheck` here instead of sliding into the old `default:` arm. The arm was
+ * unreachable anyway: `incomingStatus()` folds every off-vocabulary wire string
+ * to 'pending' at the loader, which is where the real boundary check lives.
+ */
+type IncomingStatusTone = 'warning' | 'success' | 'error';
+
+const INCOMING_STATUS_TONES = {
+  pending: 'warning',
+  accepted: 'success',
+  rejected: 'error',
+} satisfies Record<IncomingOffer['status'], IncomingStatusTone>;
+
+function incomingStatusTone(status: IncomingOffer['status']): IncomingStatusTone {
+  return INCOMING_STATUS_TONES[status];
 }
 
 /**
  * Badge tone for outgoing share status.
  *
  * Statuses are the hub's `federation_library_shares.status` ENUM
- * (`pending | active | revoked`), not the incoming-offer vocabulary.
+ * (`pending | active | revoked`), not the incoming-offer vocabulary. Same
+ * closed-union table discipline as `INCOMING_STATUS_TONES`.
  */
-function outgoingStatusTone(status: string): 'warning' | 'success' | 'neutral' {
-  switch (status) {
-    case 'pending':
-      return 'warning';
-    case 'active':
-      return 'success';
-    case 'revoked':
-      return 'neutral';
-    default:
-      return 'warning';
-  }
+type OutgoingStatusTone = 'warning' | 'success' | 'neutral';
+
+const OUTGOING_STATUS_TONES = {
+  pending: 'warning',
+  active: 'success',
+  revoked: 'neutral',
+} satisfies Record<OutgoingShare['status'], OutgoingStatusTone>;
+
+function outgoingStatusTone(status: OutgoingShare['status']): OutgoingStatusTone {
+  return OUTGOING_STATUS_TONES[status];
 }
 
 /** Human-readable label for an outgoing share status. */
-function outgoingStatusLabel(status: string): string {
-  switch (status) {
-    case 'pending':
-      return 'Pending';
-    case 'active':
-      return 'Active';
-    case 'revoked':
-      return 'Revoked';
-    default:
-      return status;
-  }
+const OUTGOING_STATUS_LABELS = {
+  pending: 'Pending',
+  active: 'Active',
+  revoked: 'Revoked',
+} satisfies Record<OutgoingShare['status'], string>;
+
+function outgoingStatusLabel(status: OutgoingShare['status']): string {
+  return OUTGOING_STATUS_LABELS[status];
 }
 
-/** Badge tone for permission level. */
-function permissionTone(permission: string): 'info' | 'success' {
-  switch (permission) {
-    case 'readwrite':
-      return 'success';
-    case 'read':
-    default:
-      return 'info';
-  }
+/**
+ * Badge tone for permission level — same closed-union table idiom; the
+ * loaders fold anything but 'readwrite' to 'read'.
+ */
+type PermissionTone = 'info' | 'success';
+
+const PERMISSION_TONES = {
+  readwrite: 'success',
+  read: 'info',
+} satisfies Record<IncomingOffer['permission'], PermissionTone>;
+
+function permissionTone(permission: IncomingOffer['permission']): PermissionTone {
+  return PERMISSION_TONES[permission];
 }
 
 const isInitialLoad = computed(() => loadingIncoming.value && incoming.value.length === 0 && outgoing.value.length === 0);
