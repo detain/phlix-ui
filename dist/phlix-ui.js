@@ -1954,7 +1954,7 @@ var dv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-BddxgLrY.js")
+	component: () => import("./LibrariesPage-r6plvq-i.js")
 }, a2 = {
 	name: "admin-duplicates",
 	path: "duplicates",

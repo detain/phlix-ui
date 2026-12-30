@@ -64,7 +64,7 @@ var on = {
 	key: 2,
 	class: "admin-libraries__table",
 	"aria-label": "Scan history"
-}, di = ["data-testid"], ea = ["data-testid"], ta = { class: "admin-libraries__date" }, na = { class: "admin-libraries__date" }, ra = 2e3, ia = "Couldn’t load libraries", aa = 3, oa = 1e4, sa = /*#__PURE__*/ an(/* @__PURE__ */ c({
+}, di = ["data-testid"], ea = ["data-testid"], ta = { class: "admin-libraries__date" }, na = { class: "admin-libraries__date" }, ra = 2e3, ia = "Couldn’t load libraries", aa = 3, oa = 1e4, sa = 5e3, ca = /*#__PURE__*/ an(/* @__PURE__ */ c({
 	__name: "LibrariesPage",
 	props: {
 		client: {},
@@ -78,14 +78,20 @@ var on = {
 			"photo",
 			"book",
 			"audiobook"
-		]), sa = c, ca = te("apiBase", ""), g = te("phlixConfig", null), la = t(() => typeof ca == "string" ? ca : ca?.value ?? ""), ua = sa.client ?? new et({ baseUrl: la.value }), _ = new tt(ua), da = new it(ua), v = at(), eo = t(() => sa.pollIntervalMs ?? ra), to = t(() => p.map((e) => ({
+		]), ca = c, la = te("apiBase", ""), g = te("phlixConfig", null), ua = t(() => typeof la == "string" ? la : la?.value ?? ""), da = ca.client ?? new et({ baseUrl: ua.value }), _ = new tt(da), eo = new it(da), v = at(), to = t(() => ca.pollIntervalMs ?? ra), no = t(() => p.map((e) => ({
 			value: e,
 			label: e
 		})));
-		function no(e) {
+		function ro(e) {
 			return e === "completed" || e === "failed";
 		}
-		function ro(e) {
+		function io(e, t) {
+			if (e === t) return !0;
+			if (e == null || t == null) return !1;
+			let n = e, r = t, i = Object.keys(n), a = Object.keys(r);
+			return i.length === a.length && i.every((e) => Object.hasOwn(r, e) && n[e] === r[e]);
+		}
+		function ao(e) {
 			if (!e) return "Idle";
 			switch (e.status) {
 				case "queued": return "Queued";
@@ -95,7 +101,7 @@ var on = {
 				default: return e.status;
 			}
 		}
-		function io(e) {
+		function oo(e) {
 			if (!e) return "neutral";
 			switch (e.status) {
 				case "queued":
@@ -105,7 +111,7 @@ var on = {
 				default: return "neutral";
 			}
 		}
-		let ao = {
+		let so = {
 			scan: "Scan",
 			rescan: "Rescan",
 			metadata: "Metadata match",
@@ -116,157 +122,178 @@ var on = {
 			delete_all: "Delete all items",
 			media_assets: "Media assets"
 		};
-		function oo(e) {
+		function co(e) {
 			let t = String(e), n = p.find((e) => e === t);
-			n && (F.value = n);
+			n && (I.value = n);
 		}
 		function y(e) {
 			let t = e?.items_failed ?? 0;
 			return !Number.isFinite(t) || t <= 0 ? "" : `${nt(t, "file", "files")} could not be indexed`;
 		}
-		function so(e) {
+		function lo(e) {
 			return !!e && e.status === "running" && (e.items_found ?? 0) > 0;
 		}
-		function co(e) {
-			if (!so(e) || !e) return 0;
+		function uo(e) {
+			if (!lo(e) || !e) return 0;
 			let t = e.items_updated / e.items_found * 100;
 			return Math.max(0, Math.min(100, Math.round(t)));
 		}
-		function lo(e) {
+		function es(e) {
 			let t = e?.current_path;
 			if (!t) return "";
 			let n = t.split("/");
 			return n[n.length - 1] || t;
 		}
-		let uo = u([]), es = u(!0), b = u(null), x = u({}), S = {}, C = /* @__PURE__ */ new Set(), w = {}, T = {}, E = /* @__PURE__ */ new Set(), D = u({}), O = !1;
-		function ts(e, t) {
-			!!D.value[e] !== t && (D.value = {
-				...D.value,
+		let ts = u([]), ns = u(!0), b = u(null), x = u({}), S = {}, C = null, rs = 0, w = /* @__PURE__ */ new Set(), T = {}, E = {}, D = /* @__PURE__ */ new Set(), O = u({}), k = !1;
+		function is(e, t) {
+			!!O.value[e] !== t && (O.value = {
+				...O.value,
 				[e]: t
 			});
 		}
-		function k(e) {
-			let t = T[e];
-			t !== void 0 && (clearTimeout(t), delete T[e]);
-		}
-		function ns(e) {
-			let t = S[e];
-			t !== void 0 && (clearInterval(t), delete S[e]);
-		}
-		function rs(e) {
-			ns(e), k(e), C.delete(e), E.delete(e);
-		}
-		function is(e) {
-			O || T[e] === void 0 && (T[e] = setTimeout(() => {
-				delete T[e], os(e);
-			}, oa));
+		function A(e) {
+			let t = E[e];
+			t !== void 0 && (clearTimeout(t), delete E[e]);
 		}
 		function as(e) {
-			let t = (w[e] ?? 0) + 1;
-			w[e] = t, ts(e, !0), ns(e), t >= aa ? rs(e) : is(e);
+			delete S[e], Object.keys(S).length === 0 && j();
 		}
-		async function os(e) {
-			if (!O) try {
+		function os() {
+			k || C === null && Object.keys(S).length !== 0 && (C = setInterval(() => {
+				let e = Object.keys(S);
+				if (e.length === 0) {
+					j();
+					return;
+				}
+				let t = e[rs % e.length];
+				rs = (rs + 1) % e.length, us(t);
+			}, to.value));
+		}
+		function j() {
+			C !== null && (clearInterval(C), C = null);
+		}
+		function ss(e) {
+			as(e), A(e), w.delete(e), D.delete(e);
+		}
+		function cs(e) {
+			k || E[e] === void 0 && (E[e] = setTimeout(() => {
+				delete E[e], us(e);
+			}, oa));
+		}
+		function ls(e) {
+			let t = (T[e] ?? 0) + 1;
+			T[e] = t, is(e, !0), as(e), t >= aa ? ss(e) : cs(e);
+		}
+		async function us(e) {
+			if (!k) try {
 				let t = await _.scanStatus(e);
-				if (O) return;
-				x.value = {
+				if (k) return;
+				io(x.value[e], t) || (x.value = {
 					...x.value,
 					[e]: t
-				}, w[e] = 0, ts(e, !1), k(e), t === null || no(t.status) ? rs(e) : A(e);
+				}), T[e] = 0, is(e, !1), A(e), t === null || ro(t.status) ? ss(e) : M(e);
 			} catch {
-				if (O) return;
-				as(e);
+				if (k) return;
+				ls(e);
 			}
 		}
-		function A(e) {
-			O || S[e] === void 0 && (S[e] = setInterval(() => {
-				os(e);
-			}, eo.value));
+		function M(e) {
+			k || S[e] === void 0 && (S[e] = !0, os());
 		}
-		function ss() {
-			for (let e of Object.keys(S)) ns(e), C.add(e);
-			for (let e of Object.keys(T)) k(e), E.add(e);
+		le(to, () => {
+			C !== null && (j(), os());
+		});
+		function ds() {
+			for (let e of Object.keys(S)) as(e), w.add(e);
+			for (let e of Object.keys(E)) A(e), D.add(e);
 		}
-		function cs() {
-			if (!O) {
-				for (let e of C) A(e);
-				C.clear();
-				for (let e of E) is(e);
-				E.clear();
+		function ec() {
+			if (!k) {
+				for (let e of w) M(e);
+				w.clear();
+				for (let e of D) cs(e);
+				D.clear();
 			}
 		}
-		function ls() {
-			O || (document.hidden ? ss() : cs());
+		function tc() {
+			k || (document.hidden ? ds() : ec());
 		}
-		async function j() {
-			if (!O) {
-				es.value = !0, b.value = null;
+		async function nc() {
+			if (!k) {
+				ns.value = !0, b.value = null;
 				try {
 					let e = await _.list();
-					if (O) return;
-					uo.value = e, oc(e), await Promise.all(e.map(async (e) => {
+					if (k) return;
+					ts.value = e, tl(e), await Promise.all(e.map(async (e) => {
 						try {
 							let t = await _.scanStatus(e.id);
-							if (O) return;
-							x.value = {
+							if (k) return;
+							io(x.value[e.id], t) || (x.value = {
 								...x.value,
 								[e.id]: t
-							}, t !== null && !no(t.status) && A(e.id);
+							}), t !== null && !ro(t.status) && M(e.id);
 						} catch {}
 					}));
 				} catch (e) {
-					if (O) return;
+					if (k) return;
 					b.value = m(e, ia, g?.locale), v.error(b.value);
 				} finally {
-					O || (es.value = !1);
+					k || (ns.value = !1);
 				}
 			}
 		}
-		let M = u(!1), N = u(null), P = u(""), F = u(p[0]), I = u(""), L = u(!1), R = u(!0), z = u(!1), us = u(!1), ds = t(() => N.value ? "Edit library" : "Add library"), ec = t(() => N.value ? String(N.value.type) : F.value), B = u([]), V = u([]), H = u(!1), tc = u({}), nc = t(() => N.value ? String(N.value.type) : F.value);
-		function rc(e, t, n) {
+		let N = u(!1), P = u(null), F = u(""), I = u(p[0]), L = u(""), R = u(!1), z = u(!0), rc = u(!1), ic = u(!1), ac = t(() => P.value ? "Edit library" : "Add library"), oc = t(() => P.value ? String(P.value.type) : I.value), B = u([]), V = u([]), H = u(!1), sc = u({}), cc = t(() => P.value ? String(P.value.type) : I.value);
+		function lc(e, t, n) {
 			let r = { ...e };
 			return n.length ? r[t] = n : delete r[t], Object.keys(r).length ? r : null;
 		}
-		let ic = u(!1), U = u([]), W = u({}), ac = u(!1);
-		function oc(e) {
+		let uc = u(!1), dc = !1, U = null, W = u([]), G = u({}), el = u(!1);
+		function tl(e) {
 			let t = e.find((e) => Array.isArray(e.image_types?.available) && e.image_types.available.length > 0);
-			t?.image_types?.available && (U.value = t.image_types.available);
+			t?.image_types?.available && (W.value = t.image_types.available);
 		}
-		function sc(e) {
-			let t = e?.image_types?.available ?? U.value;
-			t.length && (U.value = t);
-			let n = e?.image_types?.enabled ?? U.value.filter((e) => e.default).map((e) => e.type), r = {};
-			for (let e of U.value) r[e.type] = n.includes(e.type);
-			W.value = r, ac.value = !1;
+		function nl(e) {
+			let t = e?.image_types?.available ?? W.value;
+			t.length && (W.value = t);
+			let n = e?.image_types?.enabled ?? W.value.filter((e) => e.default).map((e) => e.type), r = {};
+			for (let e of W.value) r[e.type] = n.includes(e.type);
+			G.value = r, el.value = !1;
 		}
-		let cc = [
+		let rl = [
 			"imdb",
 			"tmdb",
 			"tvdb"
-		], lc = t(() => F.value === "music" ? B.value.filter((e) => !cc.includes(e)) : B.value), uc = t(() => V.value.filter((e) => lc.value.includes(e)));
-		async function dc() {
-			if (!ic.value) {
-				ic.value = !0;
+		], il = t(() => I.value === "music" ? B.value.filter((e) => !rl.includes(e)) : B.value), al = t(() => V.value.filter((e) => il.value.includes(e)));
+		async function ol() {
+			if (!(uc.value || dc)) {
+				dc = !0;
 				try {
-					B.value = await da.listSources();
+					let e = await eo.listSources();
+					if (k) return;
+					B.value = e, uc.value = !0;
 				} catch {
-					B.value = [];
+					if (k) return;
+					B.value = [], U === null && (U = setTimeout(() => {
+						U = null, ol();
+					}, sa));
+				} finally {
+					dc = !1;
 				}
 			}
 		}
-		function el(e) {
+		function sl(e) {
 			let t = e?.options?.metadata_priority, n = t && typeof t == "object" && !Array.isArray(t) ? t : {};
-			tc.value = { ...n };
-			let r = e ? String(e.type) : F.value, i = Array.isArray(n[r]) ? n[r].filter((e) => typeof e == "string") : [];
+			sc.value = { ...n };
+			let r = e ? String(e.type) : I.value, i = Array.isArray(n[r]) ? n[r].filter((e) => typeof e == "string") : [];
 			V.value = i.length ? i : B.value.slice(), H.value = !1;
 		}
-		function tl(e) {
+		function cl(e) {
 			V.value = e, H.value = !0;
 		}
 		le(B, () => {
-			M.value && !H.value && V.value.length === 0 && (V.value = B.value.slice());
+			N.value && !H.value && V.value.length === 0 && (V.value = B.value.slice());
 		});
-		function nl(e) {
+		function ll(e) {
 			return typeof e == "boolean" ? e : typeof e == "number" ? e === 1 : typeof e == "string" && [
 				"1",
 				"true",
@@ -274,76 +301,84 @@ var on = {
 				"on"
 			].includes(e.trim().toLowerCase());
 		}
-		function rl(e) {
-			R.value = !e?.auto_collections || nl(e.auto_collections.enabled), z.value = !1;
+		function ul(e) {
+			z.value = !e?.auto_collections || ll(e.auto_collections.enabled), rc.value = !1;
 		}
-		function il(e) {
-			R.value = e, z.value = !0;
+		function dl(e) {
+			z.value = e, rc.value = !0;
 		}
-		function al() {
-			N.value = null, P.value = "", F.value = p[0], I.value = "", L.value = !1, el(null), sc(null), rl(null), M.value = !0;
+		function eu() {
+			P.value = null, F.value = "", I.value = p[0], L.value = "", R.value = !1, sl(null), nl(null), ul(null), N.value = !0;
 		}
-		function ol(e) {
-			N.value = e, P.value = e.name;
+		function tu(e) {
+			P.value = e, F.value = e.name;
 			let t = p.find((t) => t === e.type);
-			F.value = t ?? p[0], I.value = e.paths?.join("\n") ?? "", L.value = nl(e.options?.series_per_directory), el(e), sc(e), rl(e), M.value = !0;
+			I.value = t ?? p[0], L.value = e.paths?.join("\n") ?? "", R.value = ll(e.options?.series_per_directory), sl(e), nl(e), ul(e), N.value = !0;
 		}
-		function sl() {
-			M.value = !1, N.value = null;
+		function nu() {
+			N.value = !1, P.value = null;
 		}
-		async function cl() {
-			if (!P.value.trim()) {
+		async function ru() {
+			if (!F.value.trim()) {
 				v.error("Name is required.");
 				return;
 			}
-			let e = I.value.split("\n").map((e) => e.trim()).filter((e) => e.length > 0);
+			let e = L.value.split("\n").map((e) => e.trim()).filter((e) => e.length > 0);
 			if (e.length === 0) v.error("Select at least one path.");
 			else {
-				us.value = !0;
+				ic.value = !0;
 				try {
-					let t = N.value, n = F.value === "series", r = an.has(F.value);
+					let t = P.value, n = I.value === "series", r = an.has(I.value);
 					if (t) {
 						let i = {
-							name: P.value,
+							name: F.value,
 							paths: e
 						};
-						n && (i.series_per_directory = L.value), H.value && (i.metadata_priority = rc(tc.value, nc.value, V.value)), ac.value && (i.image_types = { ...W.value }), r && z.value && (i.autoCollections = R.value), await _.update(t.id, i), v.success("Library updated.");
+						n && (i.series_per_directory = R.value), H.value && (i.metadata_priority = lc(sc.value, cc.value, V.value)), el.value && (i.image_types = { ...G.value }), r && rc.value && (i.autoCollections = z.value), await _.update(t.id, i), v.success("Library updated.");
 					} else {
 						let t = {
-							name: P.value,
-							type: F.value,
+							name: F.value,
+							type: I.value,
 							paths: e
 						};
-						n && (t.series_per_directory = L.value), H.value && (t.metadata_priority = V.value.length ? { [F.value]: V.value } : null), ac.value && (t.image_types = { ...W.value }), r && z.value && (t.autoCollections = R.value);
+						n && (t.series_per_directory = R.value), H.value && (t.metadata_priority = V.value.length ? { [I.value]: V.value } : null), el.value && (t.image_types = { ...G.value }), r && rc.value && (t.autoCollections = z.value);
 						let i = await _.create(t);
 						v.success(i.message || "Library created.");
 					}
-					sl(), await j();
+					nu(), await nc();
 				} catch (e) {
 					v.error(m(e, "Couldn’t save library.", g?.locale));
 				} finally {
-					us.value = !1;
+					ic.value = !1;
 				}
 			}
 		}
-		let G = u(null), K = u(!1), ll = t(() => {
-			let e = G.value?.item_count;
+		let K = u(null), iu = u(!1), au = t(() => {
+			let e = K.value?.item_count;
 			return typeof e == "number" && Number.isInteger(e) && e >= 0 ? e : null;
 		});
-		async function ul() {
-			let e = G.value;
-			if (e && !K.value) {
-				K.value = !0;
+		async function ou() {
+			let e = K.value;
+			if (e && !iu.value) {
+				iu.value = !0;
 				try {
-					await _.remove(e.id), v.success("Library deleted."), G.value = null, await j();
+					if (await _.remove(e.id), v.success("Library deleted."), K.value = null, ss(e.id), delete T[e.id], e.id in x.value) {
+						let t = { ...x.value };
+						delete t[e.id], x.value = t;
+					}
+					if (e.id in O.value) {
+						let t = { ...O.value };
+						delete t[e.id], O.value = t;
+					}
+					await nc();
 				} catch (e) {
-					v.error(m(e, "Couldn’t delete library.", g?.locale)), G.value = null;
+					v.error(m(e, "Couldn’t delete library.", g?.locale)), K.value = null;
 				} finally {
-					K.value = !1;
+					iu.value = !1;
 				}
 			}
 		}
-		function dl(e, t) {
+		function su(e, t) {
 			switch (t) {
 				case "scan": return _.scan(e.id);
 				case "rescan": return _.rescan(e.id);
@@ -356,7 +391,7 @@ var on = {
 				case "regenerate-assets": return _.regenerateAssets(e.id);
 			}
 		}
-		function eu(e, t) {
+		function cu(e, t) {
 			switch (e) {
 				case "metadata":
 				case "refresh-metadata":
@@ -369,20 +404,20 @@ var on = {
 			}
 		}
 		let q = u(/* @__PURE__ */ new Set());
-		function tu(e, t) {
+		function lu(e, t) {
 			return `${e.id}:${t}`;
 		}
 		function J(e, t) {
-			return q.value.has(tu(e, t));
+			return q.value.has(lu(e, t));
 		}
 		async function Y(e, t) {
-			let n = tu(e, t);
+			let n = lu(e, t);
 			if (!q.value.has(n)) {
 				q.value = new Set(q.value).add(n);
 				try {
-					let n = await dl(e, t);
-					if (O) return;
-					v.success(n.message || eu(t, n.job_id)), k(e.id), w[e.id] = 0, ts(e.id, !1);
+					let n = await su(e, t);
+					if (k) return;
+					v.success(n.message || cu(t, n.job_id)), A(e.id), T[e.id] = 0, is(e.id, !1);
 					let r = x.value[e.id];
 					x.value = {
 						...x.value,
@@ -390,9 +425,9 @@ var on = {
 							...r,
 							status: "queued"
 						} : null
-					}, A(e.id), os(e.id);
+					}, M(e.id), us(e.id);
 				} catch (e) {
-					if (O) return;
+					if (k) return;
 					v.error(m(e, "Couldn’t queue operation.", g?.locale));
 				} finally {
 					let e = new Set(q.value);
@@ -400,7 +435,7 @@ var on = {
 				}
 			}
 		}
-		let nu = {
+		let uu = {
 			prune: {
 				title: "Prune removed files",
 				confirmLabel: "Prune removed",
@@ -425,18 +460,18 @@ var on = {
 				danger: !0,
 				message: "Permanently remove EVERY item in “{name}”, including all watch progress, list entries and ratings? This cannot be undone."
 			}
-		}, X = u(null), Z = t(() => X.value ? nu[X.value.op] : null), ru = t(() => X.value && Z.value ? Z.value.message.replace("{name}", X.value.lib.name) : "");
-		function iu(e, t) {
+		}, X = u(null), Z = t(() => X.value ? uu[X.value.op] : null), du = t(() => X.value && Z.value ? Z.value.message.replace("{name}", X.value.lib.name) : "");
+		function ed(e, t) {
 			X.value = {
 				lib: e,
 				op: t
 			};
 		}
-		async function au() {
+		async function td() {
 			let e = X.value;
 			e && (X.value = null, await Y(e.lib, e.op));
 		}
-		function ou(e) {
+		function nd(e) {
 			return [
 				{
 					label: "Rescan",
@@ -450,7 +485,7 @@ var on = {
 				},
 				{
 					label: "Prune removed",
-					onClick: () => iu(e, "prune")
+					onClick: () => ed(e, "prune")
 				},
 				{
 					label: "Regenerate media assets",
@@ -459,34 +494,34 @@ var on = {
 				},
 				{
 					label: "Clear metadata",
-					onClick: () => iu(e, "clear-metadata")
+					onClick: () => ed(e, "clear-metadata")
 				},
 				{
 					label: "Clear cached artwork",
-					onClick: () => iu(e, "clear-artwork")
+					onClick: () => ed(e, "clear-artwork")
 				},
 				{
 					label: "Delete all items",
 					danger: !0,
-					onClick: () => iu(e, "delete-all")
+					onClick: () => ed(e, "delete-all")
 				},
 				{
 					label: "Delete",
 					danger: !0,
 					onClick: () => {
-						G.value = e;
+						K.value = e;
 					}
 				}
 			];
 		}
-		let Q = u(null), $ = u([]), su = u(!1), cu = t(() => Q.value ? `Scan history — ${Q.value.name}` : "Scan history"), lu = t({
+		let Q = u(null), $ = u([]), rd = u(!1), id = t(() => Q.value ? `Scan history — ${Q.value.name}` : "Scan history"), ad = t({
 			get: () => Q.value !== null,
 			set: (e) => {
-				e || ed();
+				e || cd();
 			}
-		}), uu = ot();
-		async function du(e) {
-			Q.value = e, $.value = [], su.value = !0, await uu.run(() => _.scanHistory(e.id), {
+		}), od = ot();
+		async function sd(e) {
+			Q.value = e, $.value = [], rd.value = !0, await od.run(() => _.scanHistory(e.id), {
 				apply: (e) => {
 					$.value = e;
 				},
@@ -494,20 +529,20 @@ var on = {
 					v.error(m(e, "Couldn’t load history.", g?.locale));
 				},
 				settle: () => {
-					su.value = !1;
+					rd.value = !1;
 				}
 			});
 		}
-		function ed() {
+		function cd() {
 			Q.value = null, $.value = [];
 		}
 		return ae(() => {
-			dc(), j(), document.addEventListener("visibilitychange", ls);
+			ol(), nc(), document.addEventListener("visibilitychange", tc);
 		}), ie(() => {
-			O = !0;
-			for (let e of Object.keys(S)) clearInterval(S[e]), delete S[e];
-			for (let e of Object.keys(T)) clearTimeout(T[e]), delete T[e];
-			C.clear(), E.clear(), document.removeEventListener("visibilitychange", ls);
+			k = !0, j();
+			for (let e of Object.keys(S)) delete S[e];
+			for (let e of Object.keys(E)) clearTimeout(E[e]), delete E[e];
+			U !== null && (clearTimeout(U), U = null), w.clear(), D.clear(), document.removeEventListener("visibilitychange", tc);
 		}), (t, c) => (l(), i("section", on, [
 			a("header", sn, [c[10] ||= a("h1", {
 				id: "libraries-heading",
@@ -516,7 +551,7 @@ var on = {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "plus",
-				onClick: al
+				onClick: eu
 			}, {
 				default: f(() => [...c[9] ||= [o("Add library", -1)]]),
 				_: 1
@@ -532,8 +567,8 @@ var on = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			c[38] ||= ee("<details class=\"admin-libraries__help\" open data-v-fe2df072><summary class=\"admin-libraries__help-summary\" data-v-fe2df072>What do these operations do?</summary><dl class=\"admin-libraries__help-list\" data-v-fe2df072><dt data-v-fe2df072>Scan</dt><dd data-v-fe2df072> Imports new and changed files from disk, keeping every existing item along with its posters, watch progress and list entries. Does <em data-v-fe2df072>not</em> contact TMDB/IMDB. Run it after you add, rename or remove media. </dd><dt data-v-fe2df072>Match metadata</dt><dd data-v-fe2df072> Fetches TMDB/IMDB details and artwork <em data-v-fe2df072>only</em> for items that don’t have metadata yet — already-matched items are skipped. Run it after a Scan to fill in the new items. </dd><dt data-v-fe2df072>Recheck all metadata</dt><dd data-v-fe2df072> Forces a fresh metadata fetch for <em data-v-fe2df072>every</em> item: updates existing entries and backfills newly-tracked fields (episode stills, trailers, logos, certifications). Use it after a metadata feature update or to refresh stale data. </dd><dt data-v-fe2df072>Rescan</dt><dd data-v-fe2df072> Rescans from disk and prunes only the items whose files are truly gone. <strong data-v-fe2df072>Non-destructive</strong> — surviving items keep their watch progress, list entries and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library that has drifted out of sync. </dd><dt data-v-fe2df072>Prune removed</dt><dd data-v-fe2df072> Removes only the items whose files no longer exist, without a full rescan. </dd><dt data-v-fe2df072>Regenerate media assets</dt><dd data-v-fe2df072> Re-creates the file-based media assets (chapter thumbnails, trickplay sprite, Roku BIF) for the library’s existing items. <strong data-v-fe2df072>Idempotent</strong> — firing it while a regeneration is already queued is a no-op success, not an error. </dd><dt data-v-fe2df072>Clear metadata</dt><dd data-v-fe2df072> Resets items to filesystem basics (the items and your watch data are kept) so a later Match metadata can re-fetch cleanly. </dd><dt data-v-fe2df072>Clear cached artwork</dt><dd data-v-fe2df072> Deletes locally cached images to free disk space; they are re-downloaded on the next metadata match. </dd><dt class=\"admin-libraries__help-danger\" data-v-fe2df072>Delete all items</dt><dd data-v-fe2df072><strong data-v-fe2df072>Destructive.</strong> Removes every item in the library <em data-v-fe2df072>and</em> its watch progress, list entries and ratings. Only use this for a full reset. </dd></dl></details>", 1),
-			es.value ? (l(), i("div", cn, [s(en, {
+			c[38] ||= ee("<details class=\"admin-libraries__help\" open data-v-55d43588><summary class=\"admin-libraries__help-summary\" data-v-55d43588>What do these operations do?</summary><dl class=\"admin-libraries__help-list\" data-v-55d43588><dt data-v-55d43588>Scan</dt><dd data-v-55d43588> Imports new and changed files from disk, keeping every existing item along with its posters, watch progress and list entries. Does <em data-v-55d43588>not</em> contact TMDB/IMDB. Run it after you add, rename or remove media. </dd><dt data-v-55d43588>Match metadata</dt><dd data-v-55d43588> Fetches TMDB/IMDB details and artwork <em data-v-55d43588>only</em> for items that don’t have metadata yet — already-matched items are skipped. Run it after a Scan to fill in the new items. </dd><dt data-v-55d43588>Recheck all metadata</dt><dd data-v-55d43588> Forces a fresh metadata fetch for <em data-v-55d43588>every</em> item: updates existing entries and backfills newly-tracked fields (episode stills, trailers, logos, certifications). Use it after a metadata feature update or to refresh stale data. </dd><dt data-v-55d43588>Rescan</dt><dd data-v-55d43588> Rescans from disk and prunes only the items whose files are truly gone. <strong data-v-55d43588>Non-destructive</strong> — surviving items keep their watch progress, list entries and metadata, and an unmounted drive won’t wipe the library. Use it to repair a library that has drifted out of sync. </dd><dt data-v-55d43588>Prune removed</dt><dd data-v-55d43588> Removes only the items whose files no longer exist, without a full rescan. </dd><dt data-v-55d43588>Regenerate media assets</dt><dd data-v-55d43588> Re-creates the file-based media assets (chapter thumbnails, trickplay sprite, Roku BIF) for the library’s existing items. <strong data-v-55d43588>Idempotent</strong> — firing it while a regeneration is already queued is a no-op success, not an error. </dd><dt data-v-55d43588>Clear metadata</dt><dd data-v-55d43588> Resets items to filesystem basics (the items and your watch data are kept) so a later Match metadata can re-fetch cleanly. </dd><dt data-v-55d43588>Clear cached artwork</dt><dd data-v-55d43588> Deletes locally cached images to free disk space; they are re-downloaded on the next metadata match. </dd><dt class=\"admin-libraries__help-danger\" data-v-55d43588>Delete all items</dt><dd data-v-55d43588><strong data-v-55d43588>Destructive.</strong> Removes every item in the library <em data-v-55d43588>and</em> its watch progress, list entries and ratings. Only use this for a full reset. </dd></dl></details>", 1),
+			ns.value ? (l(), i("div", cn, [s(en, {
 				variant: "text",
 				lines: 6
 			})])) : b.value ? (l(), n(tn, {
@@ -547,13 +582,13 @@ var on = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: j
+					onClick: nc
 				}, {
 					default: f(() => [...c[12] ||= [o("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : uo.value.length === 0 ? (l(), n(tn, {
+			}, 8, ["description"])) : ts.value.length === 0 ? (l(), n(tn, {
 				key: 2,
 				icon: "film",
 				title: "No libraries yet",
@@ -563,7 +598,7 @@ var on = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: al
+					onClick: eu
 				}, {
 					default: f(() => [...c[13] ||= [o("Add library", -1)]]),
 					_: 1
@@ -578,22 +613,22 @@ var on = {
 					scope: "col",
 					class: "admin-libraries__actions-col"
 				}, "Actions")
-			])], -1), a("tbody", null, [(l(!0), i(e, null, oe(uo.value, (e) => {
+			])], -1), a("tbody", null, [(l(!0), i(e, null, oe(ts.value, (e) => {
 				var t;
 				return l(), i("tr", { key: e.id }, [
 					a("td", null, d(e.name), 1),
 					a("td", null, d(e.type), 1),
 					a("td", null, d(e.paths?.length ?? 0) + " paths", 1),
 					a("td", null, [a("span", {
-						class: ne(["admin-libraries__status", { "admin-libraries__status--stale": D.value[e.id] === !0 }]),
-						"data-stale": D.value[e.id] === !0 ? "true" : "false",
+						class: ne(["admin-libraries__status", { "admin-libraries__status--stale": O.value[e.id] === !0 }]),
+						"data-stale": O.value[e.id] === !0 ? "true" : "false",
 						"data-testid": `status-${e.id}`
 					}, [
-						s(st, { tone: io(x.value[e.id]) }, {
-							default: f(() => [o(d(ro(x.value[e.id])), 1)]),
+						s(st, { tone: oo(x.value[e.id]) }, {
+							default: f(() => [o(d(ao(x.value[e.id])), 1)]),
 							_: 2
 						}, 1032, ["tone"]),
-						x.value[e.id]?.status === "failed" && x.value[e.id]?.error ? (l(), i("span", dn, d(x.value[e.id]?.error), 1)) : so(x.value[e.id]) ? (l(), i("span", {
+						x.value[e.id]?.status === "failed" && x.value[e.id]?.error ? (l(), i("span", dn, d(x.value[e.id]?.error), 1)) : lo(x.value[e.id]) ? (l(), i("span", {
 							key: 1,
 							class: "admin-libraries__progress",
 							"data-testid": `progress-${e.id}`
@@ -601,16 +636,16 @@ var on = {
 							a("span", {
 								class: "admin-libraries__progress-bar",
 								role: "progressbar",
-								"aria-valuenow": co(x.value[e.id]),
+								"aria-valuenow": uo(x.value[e.id]),
 								"aria-valuemin": "0",
 								"aria-valuemax": "100",
 								"aria-label": `Scan progress for ${e.name}`
 							}, [a("span", {
 								class: "admin-libraries__progress-fill",
-								style: re({ width: co(x.value[e.id]) + "%" })
+								style: re({ width: uo(x.value[e.id]) + "%" })
 							}, null, 4)], 8, tr),
-							a("span", nr, d(co(x.value[e.id])) + "% · " + d((t = x.value[e.id]) ? `${t.items_updated} / ${t.items_found}` : ""), 1),
-							lo(x.value[e.id]) ? (l(), i("span", rr, d(lo(x.value[e.id])), 1)) : r("", !0)
+							a("span", nr, d(uo(x.value[e.id])) + "% · " + d((t = x.value[e.id]) ? `${t.items_updated} / ${t.items_found}` : ""), 1),
+							es(x.value[e.id]) ? (l(), i("span", rr, d(es(x.value[e.id])), 1)) : r("", !0)
 						], 8, er)) : r("", !0),
 						y(x.value[e.id]) ? (l(), i("span", {
 							key: 2,
@@ -627,7 +662,7 @@ var on = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Edit ${e.name}`,
-							onClick: (t) => ol(e)
+							onClick: (t) => tu(e)
 						}, {
 							default: f(() => [...c[14] ||= [o(" Edit ", -1)]]),
 							_: 1
@@ -660,7 +695,7 @@ var on = {
 							"disabled",
 							"onClick"
 						]),
-						s(ct, { items: ou(e) }, {
+						s(ct, { items: nd(e) }, {
 							default: f(() => [s(h, {
 								variant: "ghost",
 								size: "sm",
@@ -676,7 +711,7 @@ var on = {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `History for ${e.name}`,
-							onClick: (t) => du(e)
+							onClick: (t) => sd(e)
 						}, {
 							default: f(() => [...c[18] ||= [o(" History ", -1)]]),
 							_: 1
@@ -685,103 +720,103 @@ var on = {
 				]);
 			}), 128))])])),
 			s(lt, {
-				modelValue: M.value,
-				"onUpdate:modelValue": c[3] ||= (e) => M.value = e,
-				title: ds.value,
-				onClose: sl
+				modelValue: N.value,
+				"onUpdate:modelValue": c[3] ||= (e) => N.value = e,
+				title: ac.value,
+				onClose: nu
 			}, {
 				footer: f(() => [s(h, {
 					variant: "ghost",
 					size: "sm",
-					onClick: sl
+					onClick: nu
 				}, {
 					default: f(() => [...c[29] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(h, {
 					variant: "solid",
 					size: "sm",
-					loading: us.value,
-					onClick: cl
+					loading: ic.value,
+					onClick: ru
 				}, {
-					default: f(() => [o(d(N.value ? "Save" : "Create"), 1)]),
+					default: f(() => [o(d(P.value ? "Save" : "Create"), 1)]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: f(() => [a("form", {
 					class: "admin-libraries__form",
-					onSubmit: de(cl, ["prevent"])
+					onSubmit: de(ru, ["prevent"])
 				}, [
 					a("label", or, [c[20] ||= a("span", { class: "admin-libraries__label" }, "Name", -1), ue(a("input", {
-						"onUpdate:modelValue": c[0] ||= (e) => P.value = e,
+						"onUpdate:modelValue": c[0] ||= (e) => F.value = e,
 						type: "text",
 						class: "admin-libraries__input",
 						autocomplete: "off",
 						required: ""
-					}, null, 512), [[ce, P.value]])]),
+					}, null, 512), [[ce, F.value]])]),
 					a("div", sr, [
 						c[21] ||= a("span", { class: "admin-libraries__label" }, "Type", -1),
-						N.value ? (l(), i("input", {
+						P.value ? (l(), i("input", {
 							key: 0,
 							class: "admin-libraries__input",
-							value: ec.value,
+							value: oc.value,
 							readonly: "",
 							"aria-readonly": "true",
 							"aria-label": "Type"
 						}, null, 8, cr)) : (l(), n(ut, {
 							key: 1,
-							"model-value": F.value,
-							options: to.value,
+							"model-value": I.value,
+							options: no.value,
 							label: "Type",
-							"onUpdate:modelValue": oo
+							"onUpdate:modelValue": co
 						}, null, 8, ["model-value", "options"])),
-						N.value ? (l(), i("span", lr, "Type cannot be changed.")) : r("", !0)
+						P.value ? (l(), i("span", lr, "Type cannot be changed.")) : r("", !0)
 					]),
 					a("label", ur, [c[22] ||= a("span", { class: "admin-libraries__label" }, "Paths (one per line)", -1), ue(a("textarea", {
-						"onUpdate:modelValue": c[1] ||= (e) => I.value = e,
+						"onUpdate:modelValue": c[1] ||= (e) => L.value = e,
 						class: "admin-libraries__textarea",
 						rows: "4",
 						autocomplete: "off",
 						placeholder: "/media/movies"
-					}, null, 512), [[ce, I.value]])]),
-					F.value === "series" ? (l(), i("div", dr, [s(dt, {
-						modelValue: L.value,
-						"onUpdate:modelValue": c[2] ||= (e) => L.value = e,
+					}, null, 512), [[ce, L.value]])]),
+					I.value === "series" ? (l(), i("div", dr, [s(dt, {
+						modelValue: R.value,
+						"onUpdate:modelValue": c[2] ||= (e) => R.value = e,
 						label: "Each series is in its own folder"
 					}, null, 8, ["modelValue"]), c[23] ||= a("span", { class: "admin-libraries__hint-text" }, " Use each top-level folder name as the series title to improve metadata matching. ", -1)])) : r("", !0),
-					se(an).has(F.value) ? (l(), i("div", ei, [s(dt, {
-						"model-value": R.value,
+					se(an).has(I.value) ? (l(), i("div", ei, [s(dt, {
+						"model-value": z.value,
 						label: "Automatically generate collections from TMDB box sets",
-						"onUpdate:modelValue": il
+						"onUpdate:modelValue": dl
 					}, null, 8, ["model-value"]), c[24] ||= a("span", { class: "admin-libraries__hint-text" }, " When on, items that match a TMDB box set (e.g. a trilogy) are grouped into a collection during scanning. Turn it off to skip collection generation for this library. ", -1)])) : r("", !0),
 					a("div", ti, [
 						c[25] ||= a("span", { class: "admin-libraries__label" }, "Metadata source priority", -1),
 						c[26] ||= a("p", { class: "admin-libraries__hint-text" }, " The order metadata sources are tried for this library. The first source with a value for a field wins. Leave as the default to use the server-wide order, or reorder / remove sources to override it just for this library. ", -1),
 						s(rt, {
-							"model-value": uc.value,
-							available: lc.value,
-							label: `${F.value} sources`,
-							"onUpdate:modelValue": tl
+							"model-value": al.value,
+							available: il.value,
+							label: `${I.value} sources`,
+							"onUpdate:modelValue": cl
 						}, null, 8, [
 							"model-value",
 							"available",
 							"label"
 						])
 					]),
-					U.value.length ? (l(), i("div", ni, [
+					W.value.length ? (l(), i("div", ni, [
 						c[27] ||= a("span", { class: "admin-libraries__label" }, "Artwork types", -1),
 						c[28] ||= a("p", { class: "admin-libraries__hint-text" }, " Which artwork types this library downloads and stores during scan and metadata matching. Unchecked types are skipped. Leave as-is to use the defaults. ", -1),
-						a("ul", ri, [(l(!0), i(e, null, oe(U.value, (e) => (l(), i("li", {
+						a("ul", ri, [(l(!0), i(e, null, oe(W.value, (e) => (l(), i("li", {
 							key: e.type,
 							class: "admin-libraries__imagetype"
 						}, [a("label", ii, [a("input", {
 							type: "checkbox",
 							class: "admin-libraries__checkbox-input",
-							checked: W.value[e.type] ?? !1,
+							checked: G.value[e.type] ?? !1,
 							"aria-label": e.label,
 							onChange: (t) => function(e, t) {
-								W.value = {
-									...W.value,
+								G.value = {
+									...G.value,
 									[e]: t
-								}, ac.value = !0;
+								}, el.value = !0;
 							}(e.type, t.target.checked)
 						}, null, 40, ai), a("span", oi, [a("span", si, d(e.label), 1), e.providers.length ? (l(), i("span", ci, d(e.providers.join(", ")), 1)) : r("", !0)])])]))), 128))])
 					])) : r("", !0)
@@ -789,32 +824,32 @@ var on = {
 				_: 1
 			}, 8, ["modelValue", "title"]),
 			s(lt, {
-				"model-value": G.value !== null,
+				"model-value": K.value !== null,
 				title: "Delete library",
 				size: "sm",
-				"onUpdate:modelValue": c[5] ||= (e) => G.value = null
+				"onUpdate:modelValue": c[5] ||= (e) => K.value = null
 			}, {
 				footer: f(() => [s(h, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[4] ||= (e) => G.value = null
+					onClick: c[4] ||= (e) => K.value = null
 				}, {
 					default: f(() => [...c[33] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(h, {
 					variant: "danger",
 					size: "sm",
-					loading: K.value,
-					onClick: ul
+					loading: iu.value,
+					onClick: ou
 				}, {
 					default: f(() => [...c[34] ||= [o("Delete", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: f(() => [a("p", null, [
 					c[30] ||= o(" Delete library ", -1),
-					a("strong", null, d(G.value?.name), 1),
+					a("strong", null, d(K.value?.name), 1),
 					c[31] ||= o(),
-					ll.value === null ? (l(), i(e, { key: 1 }, [o("and every item it contains")], 64)) : (l(), i(e, { key: 0 }, [o("and all " + d(ll.value?.toLocaleString()) + " of its items", 1)], 64)),
+					au.value === null ? (l(), i(e, { key: 1 }, [o("and every item it contains")], 64)) : (l(), i(e, { key: 0 }, [o("and all " + d(au.value?.toLocaleString()) + " of its items", 1)], 64)),
 					c[32] ||= o(" — including all watch progress, list entries and ratings? This cannot be undone. ", -1)
 				])]),
 				_: 1
@@ -835,29 +870,29 @@ var on = {
 				}), s(h, {
 					variant: Z.value?.danger ? "danger" : "solid",
 					size: "sm",
-					onClick: au
+					onClick: td
 				}, {
 					default: f(() => [o(d(Z.value?.confirmLabel ?? "Confirm"), 1)]),
 					_: 1
 				}, 8, ["variant"])]),
-				default: f(() => [a("p", null, d(ru.value), 1)]),
+				default: f(() => [a("p", null, d(du.value), 1)]),
 				_: 1
 			}, 8, ["model-value", "title"]),
 			s(lt, {
-				modelValue: lu.value,
-				"onUpdate:modelValue": c[8] ||= (e) => lu.value = e,
-				title: cu.value,
+				modelValue: ad.value,
+				"onUpdate:modelValue": c[8] ||= (e) => ad.value = e,
+				title: id.value,
 				size: "lg"
 			}, {
 				footer: f(() => [s(h, {
 					variant: "solid",
 					size: "sm",
-					onClick: ed
+					onClick: cd
 				}, {
 					default: f(() => [...c[37] ||= [o("Close", -1)]]),
 					_: 1
 				})]),
-				default: f(() => [su.value ? (l(), i("div", li, [s(en, {
+				default: f(() => [rd.value ? (l(), i("div", li, [s(en, {
 					variant: "text",
 					lines: 4
 				})])) : $.value.length === 0 ? (l(), n(tn, {
@@ -875,10 +910,10 @@ var on = {
 					var r;
 					return l(), i("tr", { key: t.id }, [
 						a("td", { "data-testid": `history-type-${t.id}` }, d((r = t.type, function(e) {
-							return Object.hasOwn(ao, e);
-						}(r) ? ao[r] : r)), 9, di),
-						a("td", null, [s(st, { tone: io(t) }, {
-							default: f(() => [o(d(ro(t)), 1)]),
+							return Object.hasOwn(so, e);
+						}(r) ? so[r] : r)), 9, di),
+						a("td", null, [s(st, { tone: oo(t) }, {
+							default: f(() => [o(d(ao(t)), 1)]),
 							_: 2
 						}, 1032, ["tone"])]),
 						a("td", { "data-testid": `history-failed-${t.id}` }, [y(t) ? (l(), n(st, {
@@ -897,7 +932,7 @@ var on = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-fe2df072"]]);
-export { sa as default };
+}), [["__scopeId", "data-v-55d43588"]]);
+export { ca as default };
 
-//# sourceMappingURL=LibrariesPage-BddxgLrY.js.map
+//# sourceMappingURL=LibrariesPage-r6plvq-i.js.map

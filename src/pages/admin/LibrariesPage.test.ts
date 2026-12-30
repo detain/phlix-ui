@@ -592,6 +592,10 @@ describe('Admin LibrariesPage — scan / rescan / metadata + polling', () => {
     let statusCall = 0;
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      // S-admin-020: the page now RETRIES a failed sources load (ui-admin-051),
+      // so this hand-rolled mock must answer the endpoint — a throw would
+      // schedule the 5s sources ladder and pollute the total-call assertions.
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
       if (endpoint.endsWith('/scan-status')) {
         statusCall += 1;
         if (statusCall === 1) return { scan_status: null }; // initial load
@@ -696,6 +700,7 @@ describe('Admin LibrariesPage — scan / rescan / metadata + polling', () => {
     let statusCall = 0;
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
       if (endpoint.endsWith('/scan-status')) {
         statusCall += 1;
         if (statusCall === 1) return { scan_status: job({ status: 'running' }) }; // load → start polling
@@ -2109,6 +2114,7 @@ describe('Admin LibrariesPage — poll failure ladder + dispose guard (S-ui-admi
     let statusCall = 0;
     const get = vi.fn(async (endpoint: string) => {
       if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
       if (endpoint.endsWith('/scan-status')) {
         statusCall += 1;
         if (statusCall === 1) return { scan_status: job({ status: 'running' }) };
@@ -2433,6 +2439,342 @@ describe('Admin LibrariesPage — sequenced history modal (admin-017)', () => {
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message === 'late history boom')).toBe(false);
     expect(modalPanel().querySelector('[data-testid="history-type-h-fresh"]')).toBeTruthy();
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// phlix-ui__admin::S-admin-020 (ui-admin-021 / ui-admin-047 / ui-admin-051) —
+// polling LIFECYCLE. Five teeth, one pin each: (1) ONE shared ticker rotates
+// over all scanning ids, so N concurrent scans emit 1 request per tick, not N;
+// (2) watch(pollMs) re-arms the ticker in BOTH directions; (3) confirmDelete
+// evicts the deleted id from the rotation, its ladder, and every per-id map;
+// (4) a failed listSources retries — sourcesLoaded flips only after SUCCESS;
+// (5) an unchanged scan report keeps its statuses entry by IDENTITY (no
+// per-tick re-render churn), while a genuinely changed report still lands.
+// ---------------------------------------------------------------------------
+describe('Admin LibrariesPage — polling lifecycle (S-admin-020)', () => {
+  const tvLib = {
+    id: 'lib-2',
+    name: 'TV Shows',
+    type: 'series',
+    paths: ['/media/tv'],
+    options: {},
+  };
+  const photoLib = {
+    id: 'lib-3',
+    name: 'Photos',
+    type: 'photo',
+    paths: ['/media/photos'],
+    options: {},
+  };
+
+  /** Mirrors the page's SOURCES_RETRY_MS by contract (same idiom as RETRY_MS in the S-ui-admin-09 block). */
+  const SOURCES_RETRY_MS = 5_000;
+
+  /**
+   * Script-setup internals reached through the dev-build vm proxy (the estate
+   * idiom, cf. Player.test.ts `(w.vm as unknown as {...}).fadeOutAndPause`).
+   * `timers` / `pollFailureStreak` are plain objects mutated in place (the
+   * snapshot the setup return holds IS the live map); `statuses` /
+   * `staleStatuses` / `sourcesLoaded` are refs the proxy unwraps.
+   */
+  interface Internals {
+    timers: Record<string, unknown>;
+    pollFailureStreak: Record<string, number>;
+    statuses: Record<string, Record<string, unknown>>;
+    staleStatuses: Record<string, boolean>;
+    sourcesLoaded: boolean;
+  }
+  function internals(w: VueWrapper): Internals {
+    return w.vm as unknown as Internals;
+  }
+
+  function scanStatusEndpoints(get: { mock: { calls: unknown[][] } }): string[] {
+    return get.mock.calls.map((c) => String(c[0])).filter((e) => e.endsWith('/scan-status'));
+  }
+
+  function endpointsFor(get: { mock: { calls: unknown[][] } }, id: string): number {
+    return scanStatusEndpoints(get).filter((e) => e.includes(`/libraries/${id}/`)).length;
+  }
+
+  /** Open the "More actions" menu for a named row and click its Delete item. */
+  async function askDelete(w: VueWrapper, name: string): Promise<void> {
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === `More actions for ${name}`)!
+      .trigger('click');
+    await vi.advanceTimersByTimeAsync(0);
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const del = items.find((el) => el.textContent?.trim() === 'Delete');
+    expect(del, `Delete menu item for ${name}`).toBeTruthy();
+    del!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await findBtnIn(w, modalPanel(), 'Delete')!.trigger('click');
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('one shared ticker: 3 scanning libraries emit exactly 1 request per tick, not 3 (ui-admin-021)', async () => {
+    vi.useFakeTimers();
+    const libs = [lib, tvLib, photoLib];
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: libs };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
+      if (endpoint.endsWith('/scan-status')) return { scan_status: job({ status: 'running' }) };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    // The initial load primes one status per library: 3 requests, all running.
+    expect(scanStatusEndpoints(get).length).toBe(3);
+    // COUNT assertion (S-design-018 law): one tick of the shared ticker is ONE
+    // request — with the old per-library intervals this would be 6.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scanStatusEndpoints(get).length).toBe(4);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scanStatusEndpoints(get).length).toBe(5);
+    // And the rotation reaches EVERY scanning id: across 4 ticks each id is
+    // polled, none starved (the counts above pin one-per-tick; this pins the
+    // rotation covers the whole set instead of hammering one id).
+    await vi.advanceTimersByTimeAsync(1000);
+    const rotated = scanStatusEndpoints(get)
+      .slice(3)
+      .map((e) => e.split('/')[4]);
+    expect(new Set(rotated)).toEqual(new Set(['lib-1', 'lib-2', 'lib-3']));
+    w.unmount();
+  });
+
+  it('watch(pollMs) re-arms upward: nothing fires past the OLD boundary, the NEW window does (ui-admin-047)', async () => {
+    vi.useFakeTimers();
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
+      if (endpoint.endsWith('/scan-status')) return { scan_status: job({ status: 'running' }) };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scanStatusEndpoints(get).length).toBe(1); // prim
+    await w.setProps({ pollIntervalMs: 4000 });
+    // The old 1000ms boundary must NOT fire — proof the re-arm happened.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scanStatusEndpoints(get).length).toBe(1);
+    // Still short of the new period…
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(scanStatusEndpoints(get).length).toBe(1);
+    // …and inside it the ticker fires — proof the re-arm armed a live ticker,
+    // not just killed the old one.
+    await vi.advanceTimersByTimeAsync(1);
+    expect(scanStatusEndpoints(get).length).toBe(2);
+    w.unmount();
+  });
+
+  it('watch(pollMs) re-arms downward: the shortened period fires before the old one would (ui-admin-047)', async () => {
+    vi.useFakeTimers();
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
+      if (endpoint.endsWith('/scan-status')) return { scan_status: job({ status: 'running' }) };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 4000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scanStatusEndpoints(get).length).toBe(1);
+    await w.setProps({ pollIntervalMs: 1000 });
+    // Without the re-arm the 4000ms ticker would sit silent through this whole
+    // window; the re-armed 1000ms ticker lands exactly one poll here.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scanStatusEndpoints(get).length).toBe(2);
+    w.unmount();
+  });
+
+  it('confirmDelete stops the poller and prunes statuses/staleStatuses/pollFailureStreak/timers for the deleted id (ui-admin-051)', async () => {
+    vi.useFakeTimers();
+    const deleted = new Set<string>();
+    let lib2StatusCalls = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') {
+        return { libraries: [lib, tvLib].filter((l) => !deleted.has(l.id)) };
+      }
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
+      if (endpoint === '/api/v1/libraries/lib-1/scan-status') {
+        return { scan_status: job({ status: 'running' }) };
+      }
+      if (endpoint === '/api/v1/libraries/lib-2/scan-status') {
+        lib2StatusCalls += 1;
+        // Prim reports running; the rotation's first lib-2 poll fails → strike 1
+        // → stale stamp + streak + slow ladder for lib-2.
+        if (lib2StatusCalls === 1) return { scan_status: job({ library_id: 'lib-2', status: 'running' }) };
+        throw new Error('lib-2 poll boom');
+      }
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const del = vi.fn(async (endpoint: string) => {
+      deleted.add(endpoint.split('/')[4]);
+      return { message: 'deleted' };
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: del } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0); // prim: both running, rotation = [lib-1, lib-2]
+    await vi.advanceTimersByTimeAsync(1000); // tick 1 → lib-1 succeeds (streak 0 key written)
+    await vi.advanceTimersByTimeAsync(1000); // tick 2 → lib-2 fails → stale + ladder, out of rotation
+
+    const vm = internals(w);
+    // Non-vacuity: before the deletes every target map really holds the keys.
+    expect(vm.timers).toHaveProperty('lib-1');
+    expect(vm.statuses).toHaveProperty('lib-1');
+    expect(vm.statuses).toHaveProperty('lib-2');
+    expect(vm.pollFailureStreak).toHaveProperty('lib-2');
+    expect(vm.staleStatuses).toHaveProperty('lib-2');
+
+    // 1) Delete TV Shows — the DEGRADED id (stale stamp + streak + live ladder).
+    await askDelete(w, 'TV Shows');
+    expect(del).toHaveBeenCalledWith('/api/v1/libraries/lib-2');
+    expect(vm.timers).not.toHaveProperty('lib-2');
+    expect(vm.statuses).not.toHaveProperty('lib-2');
+    expect(vm.pollFailureStreak).not.toHaveProperty('lib-2');
+    expect(vm.staleStatuses).not.toHaveProperty('lib-2');
+    // The healthy id is untouched — the prune is per-id, not a global wipe.
+    expect(vm.timers).toHaveProperty('lib-1');
+    // The dead id is never polled again, across its old tick AND its 10s ladder
+    // window, while the surviving id keeps being polled (poller not globally
+    // stopped by the prune).
+    const lib2AtDelete = endpointsFor(get, 'lib-2');
+    const lib1AtDelete = endpointsFor(get, 'lib-1');
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(endpointsFor(get, 'lib-2')).toBe(lib2AtDelete);
+    expect(endpointsFor(get, 'lib-1')).toBeGreaterThan(lib1AtDelete);
+
+    // 2) Delete Movies — the ACTIVELY POLLING id: pruned out of `timers` while
+    // a rotation slot, and with nothing left scanning the shared ticker stops.
+    await askDelete(w, 'Movies');
+    expect(del).toHaveBeenCalledWith('/api/v1/libraries/lib-1');
+    expect(vm.timers).not.toHaveProperty('lib-1');
+    expect(vm.statuses).not.toHaveProperty('lib-1');
+    expect(vm.pollFailureStreak).not.toHaveProperty('lib-1');
+    const callsAfterDeletes = scanStatusEndpoints(get).length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(scanStatusEndpoints(get).length).toBe(callsAfterDeletes);
+    w.unmount();
+  });
+
+  it('a failed listSources retries on the slow ladder; sourcesLoaded flips only after success (ui-admin-051)', async () => {
+    vi.useFakeTimers();
+    let sourcesCalls = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') {
+        sourcesCalls += 1;
+        if (sourcesCalls === 1) throw new Error('sources boom');
+        return { sources: DEFAULT_SOURCES };
+      }
+      if (endpoint.endsWith('/scan-status')) return { scan_status: null };
+      if (endpoint.endsWith('/scan-history')) return { history: [] };
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const vm = internals(w);
+    expect(sourcesCalls).toBe(1);
+    // The defect this pins: sourcesLoaded used to flip BEFORE the await, so one
+    // failure latched "loaded" for the mount's lifetime. After a FAILURE it
+    // must still be false.
+    expect(vm.sourcesLoaded).toBe(false);
+    // The retry is the ladder, not a hammer: nothing before SOURCES_RETRY_MS…
+    await vi.advanceTimersByTimeAsync(SOURCES_RETRY_MS - 1);
+    expect(sourcesCalls).toBe(1);
+    // …and exactly one re-probe when it lands, which flips the flag.
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sourcesCalls).toBe(2);
+    expect(vm.sourcesLoaded).toBe(true);
+    // No further re-probes once loaded.
+    await vi.advanceTimersByTimeAsync(SOURCES_RETRY_MS * 3);
+    expect(sourcesCalls).toBe(2);
+    w.unmount();
+  });
+
+  it('an unchanged scan report keeps the statuses entry identity; a changed report still lands (ui-admin-021)', async () => {
+    vi.useFakeTimers();
+    let statusCall = 0;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/libraries') return { libraries: [lib] };
+      if (endpoint === '/api/v1/admin/metadata/sources') return { sources: DEFAULT_SOURCES };
+      if (endpoint.endsWith('/scan-status')) {
+        statusCall += 1;
+        // A FRESH object every call (like a real JSON parse). Identical fields
+        // for prim + tick 1; a real change (items_updated 3→4) on tick 2.
+        return { scan_status: job({ status: 'running', items_updated: statusCall <= 2 ? 3 : 4 }) };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = {
+      get,
+      post: vi.fn(),
+      put: vi.fn(),
+      patch: vi.fn(),
+      delete: vi.fn(),
+    } as unknown as ApiClient;
+    const w = mount(LibrariesPage, {
+      props: { client, pollIntervalMs: 1000 },
+      attachTo: document.body,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    const vm = internals(w);
+    const entry = vm.statuses['lib-1'];
+    expect(entry).toBeTruthy();
+    // Tick 1: a field-for-field identical report must NOT replace the entry —
+    // the old unconditional spread churned the row's bindings every tick.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vm.statuses['lib-1']).toBe(entry);
+    // Tick 2: a genuinely changed report DOES land — the identity guard is a
+    // dedupe, not a freeze (anti-vacuity for an always-equal mutation).
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vm.statuses['lib-1']).not.toBe(entry);
+    expect(vm.statuses['lib-1'].items_updated).toBe(4);
     w.unmount();
   });
 });

@@ -14,10 +14,17 @@
  * scan / rescan / match-metadata; shows coarse live status by polling the 1.1b
  * `scan-status` endpoint; and lists per-library scan history in a `Modal`.
  *
- * Polling design (resident-safe): a single `setInterval` per library polls
- * `scanStatus`, stopping as soon as the job reaches a terminal state
- * (`completed`/`failed`) or `scan_status` is `null`. The interval period is the
- * `pollIntervalMs` prop (default 2000ms) so tests can drive it with fake timers.
+ * Polling design (resident-safe): ONE shared `setInterval` drives every
+ * scanning library (S-admin-020 / ui-admin-021). Each tick re-checks exactly
+ * one id, rotating through the scanning set, so N concurrent scans no longer
+ * emit N `scanStatus` requests per tick against a server already under scan
+ * load. A library leaves the rotation as soon as its job reaches a terminal
+ * state (`completed`/`failed`) or `scan_status` is `null`, and `confirmDelete`
+ * evicts a deleted id from the rotation and from every per-id map
+ * (ui-admin-051). The tick period is the `pollIntervalMs` prop (default
+ * 2000ms) — a change to it RE-ARMS the ticker (ui-admin-047: the period used
+ * to be captured at arm time, so a new selection never took effect until
+ * remount) — so tests can drive it with fake timers.
  * A transient `scanStatus` failure no longer stops on the FIRST error
  * (phlix-ui-admin-016): the on-disk admin-14 `failureStreak` idiom from
  * MetricsPage/LogsPage is borrowed — a per-library streak, reset by any
@@ -125,6 +132,27 @@ const typeOptions = computed<SelectOptionInput[]>(() =>
 /** Whether a scan-job status is terminal (polling should stop). */
 function isTerminal(status: ScanJob['status']): boolean {
   return status === 'completed' || status === 'failed';
+}
+
+/**
+ * Equality for a flat `ScanJob` record (ui-admin-021 / S-admin-020). The wire
+ * shape is all scalars/nulls, so a shallow own-key compare IS full equality;
+ * the key-count and own-key checks mean a report that differs anywhere — even
+ * in a field this UI does not model yet — counts as changed and still replaces
+ * the map entry.
+ */
+function sameScanJob(
+  a: ScanJob | null | undefined,
+  b: ScanJob | null | undefined,
+): boolean {
+  if (a === b) return true; // same reference, or both null
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  const ra = a as unknown as Record<string, unknown>;
+  const rb = b as unknown as Record<string, unknown>;
+  const ka = Object.keys(ra);
+  const kb = Object.keys(rb);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.hasOwn(rb, k) && ra[k] === rb[k]);
 }
 
 /** Human-readable summary of a library's current scan status. */
@@ -277,8 +305,14 @@ const LIBRARIES_LOAD_ERROR = "Couldn’t load libraries";
 const error = ref<string | null>(null);
 const statuses = ref<Record<string, ScanJob | null>>({});
 
-// Live-polling timers, keyed by library id.
-const timers: Record<string, ReturnType<typeof setInterval>> = {};
+// Live-polling state, keyed by library id. S-admin-020 (ui-admin-021): the
+// per-library `setInterval`s this map used to hold are replaced by ONE shared
+// ticker — `timers` now records MEMBERSHIP (an id is present while the ticker
+// should keep re-checking it), `ticker` is the single interval handle, and
+// `tickerCursor` walks the rotation so each tick polls exactly one id.
+const timers: Record<string, true> = {};
+let ticker: ReturnType<typeof setInterval> | null = null;
+let tickerCursor = 0;
 
 // Track libraries that were actively polling when tab was hidden so we can
 // resume them when the tab becomes visible again.
@@ -321,12 +355,37 @@ function clearRetry(libraryId: string): void {
   }
 }
 
-/** Tear down a library's fast interval without touching the ladder. */
+/**
+ * Drop a library from the rotation without touching the ladder; the shared
+ * ticker is only worth its interval while at least one id is in it.
+ */
 function clearIntervalOnly(libraryId: string): void {
-  const timer = timers[libraryId];
-  if (timer !== undefined) {
-    clearInterval(timer);
-    delete timers[libraryId];
+  delete timers[libraryId];
+  if (Object.keys(timers).length === 0) stopTicker();
+}
+
+/** Arm the single shared ticker if one is not already running. */
+function startTicker(): void {
+  if (disposed) return;
+  if (ticker !== null) return;
+  if (Object.keys(timers).length === 0) return;
+  ticker = setInterval(() => {
+    const ids = Object.keys(timers);
+    if (ids.length === 0) {
+      stopTicker();
+      return;
+    }
+    // One request per tick: the next id in the rotation.
+    const libraryId = ids[tickerCursor % ids.length];
+    tickerCursor = (tickerCursor + 1) % ids.length;
+    void pollOnce(libraryId);
+  }, pollMs.value);
+}
+
+function stopTicker(): void {
+  if (ticker !== null) {
+    clearInterval(ticker);
+    ticker = null;
   }
 }
 
@@ -367,7 +426,12 @@ async function pollOnce(libraryId: string): Promise<void> {
   try {
     const job = await api.scanStatus(libraryId);
     if (disposed) return; // response landed across an unmount — stay inert
-    statuses.value = { ...statuses.value, [libraryId]: job };
+    // ui-admin-021 (S-admin-020): an unchanged report must NOT replace the map
+    // entry — the old unconditional spread churned every row's bindings on
+    // every tick even when the server repeated itself verbatim.
+    if (!sameScanJob(statuses.value[libraryId], job)) {
+      statuses.value = { ...statuses.value, [libraryId]: job };
+    }
     // Success on any path resets the streak (donor semantics) and un-stamps.
     pollFailureStreak[libraryId] = 0;
     setStale(libraryId, false);
@@ -389,12 +453,21 @@ function startPolling(libraryId: string): void {
   // phlix-ui-admin-004: never arm a timer on an unmounted component — the
   // callbacks were resuming polling across the unmount boundary.
   if (disposed) return;
-  // Avoid stacking intervals for the same library.
+  // Avoid stacking rotation slots for the same library.
   if (timers[libraryId] !== undefined) return;
-  timers[libraryId] = setInterval(() => {
-    void pollOnce(libraryId);
-  }, pollMs.value);
+  timers[libraryId] = true;
+  startTicker();
 }
+
+// ui-admin-047 (S-admin-020): the period used to be captured at arm time, so
+// changing the `pollIntervalMs` selection never reached the live ticker.
+// Re-arm the single ticker at the new period; rotation membership is
+// untouched, and a page with nothing scanning has nothing to re-arm.
+watch(pollMs, () => {
+  if (ticker === null) return;
+  stopTicker();
+  startTicker();
+});
 
 // ---------------------------------------------------------------------------
 // Visibility-aware polling: pause all timers when the tab is hidden and
@@ -449,7 +522,11 @@ async function loadLibraries(): Promise<void> {
         try {
           const job = await api.scanStatus(lib.id);
           if (disposed) return; // status landed across an unmount — do not arm
-          statuses.value = { ...statuses.value, [lib.id]: job };
+          // Same identity rule as pollOnce (ui-admin-021): a reload that reads
+          // the very same report must not churn the row's bindings.
+          if (!sameScanJob(statuses.value[lib.id], job)) {
+            statuses.value = { ...statuses.value, [lib.id]: job };
+          }
           if (job !== null && !isTerminal(job.status)) {
             startPolling(lib.id);
           }
@@ -542,8 +619,19 @@ function mergePriorityMap(
   }
   return Object.keys(merged).length ? (merged as Record<string, string[]>) : null;
 }
-/** Guards a single sources fetch (they do not change per-library). */
+/**
+ * Flips ONLY after a successful sources fetch (ui-admin-051). Sources do not
+ * change per-library, so one good fetch is enough for the mount — but until it
+ * succeeds {@link loadSources} keeps a slow one-shot re-probe scheduled (the
+ * same ladder idiom as the poll failures). The flag used to be set BEFORE the
+ * await, so a single failed list starved the priority editor for the mount's
+ * whole lifetime.
+ */
 const sourcesLoaded = ref(false);
+/** Re-probe period for a failed sources load (mirrors the poll-failure ladder). */
+const SOURCES_RETRY_MS = 5_000;
+let sourcesInFlight = false;
+let sourcesRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ── Per-library image-type selection (U5 / M5) ─────────────────────────────────
 /**
@@ -619,15 +707,30 @@ const visiblePriorityOrder = computed(() =>
  * Fetch the selectable source names once. The default order returned by the
  * endpoint (`tmdb, imdb, tvdb, fanart, local` + enabled plugin sources) IS the
  * "global default" seed used when a library has no override. Non-fatal: a
- * failure degrades to an empty list (the editor still renders any saved order).
+ * failure degrades to an empty list (the editor still renders any saved order)
+ * and is retried on a slow ladder until one succeeds (ui-admin-051) — the
+ * in-flight guard is separate from the flag, so a failure never latches the
+ * "loaded" state the old pre-await flip did.
  */
 async function loadSources(): Promise<void> {
-  if (sourcesLoaded.value) return;
-  sourcesLoaded.value = true;
+  if (sourcesLoaded.value || sourcesInFlight) return;
+  sourcesInFlight = true;
   try {
-    availableSources.value = await sourcesApi.listSources();
+    const sources = await sourcesApi.listSources();
+    if (disposed) return; // list landed across an unmount — stay inert
+    availableSources.value = sources;
+    sourcesLoaded.value = true;
   } catch {
+    if (disposed) return;
     availableSources.value = [];
+    if (sourcesRetryTimer === null) {
+      sourcesRetryTimer = setTimeout(() => {
+        sourcesRetryTimer = null;
+        void loadSources();
+      }, SOURCES_RETRY_MS);
+    }
+  } finally {
+    sourcesInFlight = false;
   }
 }
 
@@ -855,6 +958,22 @@ async function confirmDelete(): Promise<void> {
     await api.remove(target.id);
     toasts.success('Library deleted.');
     deleting.value = null;
+    // ui-admin-051 (S-admin-020): a deleted library must leave NO trace in the
+    // polling machinery. confirmDelete used to jump straight to the reload:
+    // the dead id stayed in the ticker rotation (re-polling a gone endpoint)
+    // and kept its key in statuses / staleStatuses / pollFailureStreak.
+    stopPolling(target.id);
+    delete pollFailureStreak[target.id];
+    if (target.id in statuses.value) {
+      const rest = { ...statuses.value };
+      delete rest[target.id];
+      statuses.value = rest;
+    }
+    if (target.id in staleStatuses.value) {
+      const rest = { ...staleStatuses.value };
+      delete rest[target.id];
+      staleStatuses.value = rest;
+    }
     await loadLibraries();
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t delete library.', config?.locale));
@@ -1120,13 +1239,15 @@ onMounted(() => {
 // then-current timers let in-flight awaits re-arm polling across the unmount).
 onBeforeUnmount(() => {
   disposed = true;
-  for (const id of Object.keys(timers)) {
-    clearInterval(timers[id]);
-    delete timers[id];
-  }
+  stopTicker();
+  for (const id of Object.keys(timers)) delete timers[id];
   for (const id of Object.keys(retryTimers)) {
     clearTimeout(retryTimers[id]);
     delete retryTimers[id];
+  }
+  if (sourcesRetryTimer !== null) {
+    clearTimeout(sourcesRetryTimer);
+    sourcesRetryTimer = null;
   }
   pausedLibraryIds.clear();
   pausedRetryIds.clear();
