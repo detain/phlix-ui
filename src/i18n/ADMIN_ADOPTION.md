@@ -131,10 +131,11 @@ rather than double-edit.
   field/level labels, the chip aria template, the clear action, the
   empty-result pair and the shown-of-total count).
 - Admin console surface: **25 registered pages** (`src/app/admin.ts`) —
-  24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **5 of 25
+  24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **6 of 25
   import `useMessages`** (UsersPage, MetricsPage, SettingsPage,
-  TranscodingSettingsPage, PluginsPage); the other 20 are zero-catalog. **1 of
-  25 is fully swept** (TranscodingSettingsPage, S-admin-046). S-admin-013 took
+  TranscodingSettingsPage, PluginsPage, LogsPage); the other 19 are
+  zero-catalog. **1 of 25 is fully swept** (TranscodingSettingsPage,
+  S-admin-046). S-admin-013 took
   the save/validation sentences out of SettingsPage and the PluginsPage
   configure banner, which is a partial adoption of both pages, not a sweep —
   neither page joins `ADMIN_SWEPT_PAGES` yet.

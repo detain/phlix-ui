@@ -858,13 +858,20 @@ async function refresh(manual = false): Promise<void> {
         for (const l of res.lines) {
           if (prev.has(l)) continue;
           arrived++;
-          // ui-admin-069: the tick judges every arriving line through the SAME
-          // predicate the render path uses, so the delta note and the
-          // missed-arrival debt never announce rows the filter hides. The
-          // standalone projection is a safe stand-in for a row that later
-          // merges across files: a combined row's comma-joined source list can
-          // only ADD text, never drop it, so a line counted visible here stays
-          // visible in the merged rendering.
+          // ui-admin-069: the tick judges every arriving line through the
+          // SAME predicate the render path uses, so the delta note and the
+          // missed-arrival debt track visible arrivals. That tracking is an
+          // APPROXIMATION, though: it runs on the line's STANDALONE
+          // projection, while the pane renders the MERGED one. In the
+          // combined view a cross-file merge inserts ", <source>" between the
+          // source and time columns, so a query that straddles that boundary
+          // can match standalone yet miss merged — and the reverse (a merged
+          // row matches while its standalone line does not). The
+          // announcement channel can therefore disagree with the pane by the
+          // straddling rows; the rendered set itself stays correct, because
+          // filteredLines narrows the merged text. Deriving arrivedVisible
+          // from the post-write filtered rows would close the gap — a
+          // behavior change, left as a follow-on.
           const row = renderLine(l);
           if (linePassesFilter(row.info.level, row.plain)) arrivedVisible++;
         }

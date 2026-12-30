@@ -1849,7 +1849,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-DZzUzh0_.js")
+	component: () => import("./LogsPage-cnhF9DaF.js")
 }, sy = {
 	name: "admin-webhooks",
 	path: "webhooks",
