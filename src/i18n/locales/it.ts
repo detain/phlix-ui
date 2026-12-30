@@ -1015,6 +1015,14 @@ export const IT_MESSAGES = {
       'Non hai più l’autorizzazione per modificare le impostazioni del server. Accedi di nuovo come amministratore e riprova.',
     settingsConflict:
       'Il server non ha potuto applicare queste impostazioni nello stato attuale. Ricarica le impostazioni e riprova.',
+    // S-admin-013: una sola formula di correzione, la riga di rifiuto con
+    // {detail} e la riga JSON con la sola posizione.
+    fixBeforeSaving: 'Correggi {keys} prima di salvare.',
+    settingsSaved: 'Impostazioni salvate.',
+    settingsRejectedDetail:
+      'Il server ha rifiutato queste impostazioni: nulla è stato salvato. ({detail})',
+    settingsInvalidJsonAt: 'JSON non valido alla posizione {position}.',
+    settingsInvalidJson: 'JSON non valido: impossibile interpretarlo.',
     signupRejected: 'Richiesta di registrazione di {name} rifiutata.',
     rejectSignupConfirm: 'Rifiutare la richiesta di registrazione di {name}?',
     'metrics.inMbps': 'Ingresso (Mbps)',

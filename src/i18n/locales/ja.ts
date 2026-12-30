@@ -1018,6 +1018,14 @@ export const JA_MESSAGES = {
       'サーバー設定を変更する権限がありません。管理者として再度サインインしてから、もう一度お試しください。',
     settingsConflict:
       '現在の状態ではサーバーが設定を適用できませんでした。設定を再読み込みしてもう一度お試しください。',
+    // S-admin-013: 「修正」の定型を 1 つ、サニタイズ済みの {detail} を添える
+    // 拒否行、エンジン文言を出さない位置のみの JSON 行。
+    fixBeforeSaving: '{keys} を修正してから保存してください。',
+    settingsSaved: '設定を保存しました。',
+    settingsRejectedDetail:
+      'サーバーがこの設定を拒否しました。何も保存されていません。（{detail}）',
+    settingsInvalidJsonAt: 'JSON が不正です（位置 {position}）。',
+    settingsInvalidJson: 'JSON が不正です。解釈できませんでした。',
     signupRejected: '{name} の新規登録申請を却下しました。',
     rejectSignupConfirm: '{name} の新規登録申請を却下しますか？',
     'metrics.inMbps': '受信 (Mbps)',

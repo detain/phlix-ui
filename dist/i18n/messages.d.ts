@@ -1152,6 +1152,11 @@ export declare const DEFAULT_MESSAGES: {
         settingsRejectAdminLockout: string;
         settingsForbidden: string;
         settingsConflict: string;
+        fixBeforeSaving: string;
+        settingsSaved: string;
+        settingsRejectedDetail: string;
+        settingsInvalidJsonAt: string;
+        settingsInvalidJson: string;
         signupRejected: string;
         rejectSignupConfirm: string;
         'metrics.inMbps': string;

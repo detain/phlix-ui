@@ -600,6 +600,14 @@ function jsonBaseline(key: string): string {
 }
 
 /**
+ * Where a `JSON.parse` failure sits in the text, as V8 words it
+ * ("… in JSON at position 412 (line 1 column 8)"). The offset is the only part
+ * of the engine's complaint worth showing; the sentence around it is neither
+ * localized nor stable across engine versions (ui-admin-058).
+ */
+const JSON_POSITION_PATTERN = /at position (\d+)/;
+
+/**
  * `json` field input: keeps the raw text (so the user's formatting survives),
  * records a parse error when it is not valid JSON, and only marks the key dirty
  * against the canonical form of the stored value.
@@ -611,7 +619,14 @@ function setJsonValue(key: string, raw: string): void {
     delete jsonErrors[key];
     dirty[key] = JSON.stringify(parsed) !== jsonBaseline(key);
   } catch (e) {
-    jsonErrors[key] = `Invalid JSON: ${e instanceof Error ? e.message : 'could not be parsed'}`;
+    // Localized template + the position, never the engine's prose. A message the
+    // pattern cannot read an offset from (e.g. "Unexpected end of JSON input")
+    // gets the position-less line rather than the raw sentence.
+    const position = e instanceof Error ? JSON_POSITION_PATTERN.exec(e.message)?.[1] : undefined;
+    jsonErrors[key] =
+      position !== undefined
+        ? t('admin.settingsInvalidJsonAt', { position })
+        : t('admin.settingsInvalidJson');
     dirty[key] = true;
   }
 }
@@ -864,21 +879,61 @@ function wireDetailForDisplay(raw: string): string | null {
 }
 
 /**
+ * The per-field map a rejected PUT carries, with every value run through
+ * `String()` — the `plugins.ts` `pluginValidationErrors` idiom (ui-admin-014).
+ * A server that sends a number, a boolean or a nested object as a field
+ * message used to have that raw value typed straight into
+ * `Record<string, string>` and interpolated, which is how `[object Object]`
+ * reached an admin tile. Empty map when the body is not that shape, so the
+ * caller can always iterate.
+ */
+function coerceValidationErrors(body: unknown): Record<string, string> {
+  const errors = (body as { errors?: unknown } | null)?.errors;
+  if (!errors || typeof errors !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(errors as Record<string, unknown>)) {
+    out[key] = typeof value === 'string' ? value : String(value);
+  }
+  return out;
+}
+
+/**
+ * Registered `reason` → catalog key, read through an own-property test: the map
+ * is a plain object, so a hostile envelope naming `'constructor'` or
+ * `'toString'` would otherwise inherit a `Function` and hand it to `t()` as a
+ * key (which throws INSIDE the catch block, escaping `handleSubmit`).
+ */
+function rejectCopyKey(reason: unknown): MessageKey | undefined {
+  return typeof reason === 'string' && Object.hasOwn(REJECT_REASON_MESSAGES, reason)
+    ? REJECT_REASON_MESSAGES[reason]
+    : undefined;
+}
+
+/** True when the rejected PUT carries a machine code this page has copy for. */
+function hasKnownRejectCode(body: unknown): boolean {
+  return rejectCopyKey((body as { reason?: unknown } | null)?.reason) !== undefined;
+}
+
+/**
  * Build the user-facing account of a rejected PUT: a localized toast message
  * (known machine `reason` → actionable catalog copy; anything else → a generic
- * rejection line with the server's detail appended, sanitized) plus optional
- * inline per-field errors for lock-out rejections. The raw envelope `message`
- * is never primary — it only rides along behind our copy, sanitized, for
- * operators who need the wire's exact complaint.
+ * rejection line carrying the server's sanitized detail in the catalog's
+ * `{detail}` slot — the `common.detailsUnavailable` {name} pattern is the
+ * precedent, so no prose is spliced onto localized copy) plus optional inline
+ * per-field errors for lock-out rejections. The raw envelope `message` is never
+ * primary — it only rides along behind our copy, sanitized, for operators who
+ * need the wire's exact complaint.
  */
 function describeSaveRejection(
   status: number,
   body: unknown,
 ): { message: string; inlineErrors: Record<string, string> | null } {
   const envelope = (body ?? {}) as { errors?: unknown; message?: unknown; reason?: unknown };
-  const reason = typeof envelope.reason === 'string' ? envelope.reason : '';
-  const copyKey: MessageKey | undefined = REJECT_REASON_MESSAGES[reason];
-  if (status === 422 && copyKey) {
+  const copyKey = rejectCopyKey(envelope.reason);
+  // A registered code localizes on 422 AND on 400 (ui-admin-014): the server
+  // sends the same lock-out guards on either status, and the 400 arm used to
+  // bury them under a field-map toast built from the wire's own sentences.
+  if (copyKey && (status === 422 || status === 400)) {
     const message = t(copyKey);
     const inlineErrors: Record<string, string> = {};
     if (envelope.errors && typeof envelope.errors === 'object') {
@@ -901,7 +956,7 @@ function describeSaveRejection(
     typeof envelope.message === 'string' ? wireDetailForDisplay(envelope.message) : null;
   return {
     message: detail
-      ? `${t('admin.settingsRejected')} (${detail})`
+      ? t('admin.settingsRejectedDetail', { detail })
       : t('admin.settingsRejected'),
     inlineErrors: null,
   };
@@ -910,10 +965,13 @@ function describeSaveRejection(
 async function handleSubmit(): Promise<void> {
   if (submitting.value) return;
 
-  // Save-gate: never PUT a `json` field whose text does not parse.
+  // Save-gate: never PUT a `json` field whose text does not parse. WHAT is wrong
+  // with each field rides on the field itself (the inline parse line, with the
+  // position); the toast names them through the ONE canonical fix template
+  // (ui-admin-027/060 — this used to be two near-duplicate English sentences).
   if (blockingJsonKeys.value.length > 0) {
     const names = blockingJsonKeys.value.map(getLabel).join(', ');
-    toasts.error(`Fix the invalid JSON in ${names} before saving.`);
+    toasts.error(t('admin.fixBeforeSaving', { keys: names }));
     return;
   }
 
@@ -921,7 +979,9 @@ async function handleSubmit(): Promise<void> {
   const numericErrors = validateNumericFields();
   if (Object.keys(numericErrors).length > 0) {
     fieldErrors.value = numericErrors;
-    toasts.error('Fix the highlighted values before saving.');
+    toasts.error(
+      t('admin.fixBeforeSaving', { keys: Object.keys(numericErrors).map(getLabel).join(', ') }),
+    );
     return;
   }
 
@@ -957,7 +1017,7 @@ async function handleSubmit(): Promise<void> {
     }
 
     const result = await api.save(toSave);
-    toasts.success('Settings saved.');
+    toasts.success(t('admin.settingsSaved'));
     applySettings(result);
 
     // The PUT response carries no `secretStatus`, so reconcile it from what we
@@ -979,14 +1039,24 @@ async function handleSubmit(): Promise<void> {
     if (savedRestartKeys.length > 0) markRestartPending(savedRestartKeys);
   } catch (e) {
     if (e instanceof ApiError && e.status === 400) {
-      const body = e.body as { errors?: Record<string, string> } | undefined;
-      if (body?.errors && Object.keys(body.errors).length > 0) {
-        fieldErrors.value = body.errors;
-        toasts.error('Fix the validation errors.');
+      const inlineErrors = coerceValidationErrors(e.body);
+      if (Object.keys(inlineErrors).length > 0 && !hasKnownRejectCode(e.body)) {
+        // No registered machine code behind it, so the per-field map is the most
+        // specific account there is: its VALUES are `String()`-coerced (a nested
+        // object used to render `[object Object]` on the tile) and the toast is
+        // the catalog's canonical fix line naming the fields.
+        fieldErrors.value = inlineErrors;
+        toasts.error(
+          t('admin.fixBeforeSaving', { keys: Object.keys(inlineErrors).map(getLabel).join(', ') }),
+        );
       } else {
-        // A 400 without a per-field map is still a rejection the operator
-        // deserves a localized account of, not the raw wire sentence (M-UI-13).
-        toasts.error(describeSaveRejection(e.status, e.body).message);
+        // A known code localizes the whole rejection (and echoes its own copy
+        // onto every named field); a 400 with no map at all is still a rejection
+        // the operator deserves a localized account of, not the raw wire
+        // sentence (M-UI-13 / ui-admin-014).
+        const rejection = describeSaveRejection(e.status, e.body);
+        if (rejection.inlineErrors) fieldErrors.value = rejection.inlineErrors;
+        toasts.error(rejection.message);
       }
     } else if (e instanceof ApiError && REJECTION_STATUSES.has(e.status)) {
       const rejection = describeSaveRejection(e.status, e.body);

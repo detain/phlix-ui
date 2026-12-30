@@ -15,6 +15,11 @@ import Select from '../../components/ui/Select.vue';
 import { useToastStore } from '../../stores/useToastStore';
 import { ApiError } from '../../api/client';
 import type { ApiClient } from '../../api/client';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { DEFAULT_MESSAGES } from '../../i18n/messages';
+import { DE_MESSAGES } from '../../i18n/locales/de';
 
 const PLUGIN_A = {
   id: 'anidb',
@@ -971,7 +976,9 @@ describe('Admin PluginsPage — configure', () => {
     const banner = modalPanel().querySelector('.admin-plugins__config-error')!;
     expect(banner).toBeTruthy();
     expect(banner.getAttribute('role')).toBe('alert');
-    expect(banner.textContent).toContain('Fix the errors below');
+    // S-admin-013 (ui-admin-060): the banner is the catalog's ONE canonical fix
+    // template naming the offending field by its schema label ('Page size').
+    expect(banner.textContent).toBe('Fix Page size before saving.');
     w.unmount();
   });
 
@@ -2149,6 +2156,76 @@ describe('Admin PluginsPage — uninstall double-click guard (S-ui-admin-20)', (
     await findBtnIn(w, modalPanel(), 'Uninstall')!.trigger('click');
     await flushPromises();
     expect(del).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S-admin-013 (ui-admin-060): the configure modal's save-error banner was the
+// fourth near-duplicate "fix these" phrasing in the admin group. It now renders
+// the catalog's ONE canonical fix template with the offending field names in the
+// {keys} slot, so it follows the consumer's bundle like every other sentence.
+describe('Admin PluginsPage — the config banner rides the canonical fix template (S-admin-013)', () => {
+  // The `admin` group's leaf keys themselves contain dots — index the group with
+  // an index signature so the dotted literals type-check (TranscodingSettingsPage
+  // idiom).
+  type AdminLeaf = Record<string, string>;
+  const en = DEFAULT_MESSAGES.admin as AdminLeaf;
+  const de = DE_MESSAGES.admin as AdminLeaf;
+
+  /** The page source with every comment class removed (prose must not carry the
+   *  phrase the gate forbids — convention 0b729a94). */
+  function stripComments(src: string): string {
+    return src
+      .replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+  }
+
+  const pageSrc = stripComments(
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'PluginsPage.vue'), 'utf8'),
+  );
+
+  it('the page source holds neither the forbidden phrase nor a re-inlined copy of the template (grep-extinction)', () => {
+    // Case-insensitive: the gate is the PHRASE, not its casing — and it runs on
+    // the comment-stripped file, so a docblock ABOUT the sentence cannot hold it.
+    expect(pageSrc.toLowerCase()).not.toContain('fix the');
+    expect(pageSrc, 'hardcoded catalog copy').not.toContain(en.fixBeforeSaving);
+  });
+
+  it('names the rejected field through the {keys} slot, in the bundle’s own sentence (German)', async () => {
+    const { client, put } = makeClient();
+    put.mockRejectedValueOnce(
+      new ApiError('invalid', 400, {
+        code: 'plugin.settings.validation_failed',
+        errors: { page_size: 'must be an integer' },
+      }),
+    );
+    const w = mount(PluginsPage, {
+      props: { client },
+      global: { provide: { phlixConfig: { locale: 'de', messages: DE_MESSAGES } } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Configure anidb')!
+      .trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    const numberInput = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+    numberInput.value = '7';
+    numberInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.text().trim() === 'Save' && panel.contains(b.element))!
+      .trigger('click');
+    await flushPromises();
+    const banner = modalPanel().querySelector('.admin-plugins__config-error')!;
+    // The FIELD NAME is the server's schema label (wire data, not chrome), so it
+    // stays 'Page size'; the SENTENCE around it is the German bundle's.
+    expect(banner.textContent).toBe(de.fixBeforeSaving.replace('{keys}', 'Page size'));
+    expect(banner.textContent).not.toContain(en.fixBeforeSaving.replace('{keys}', 'Page size'));
     w.unmount();
   });
 });

@@ -1368,6 +1368,21 @@ export const DEFAULT_MESSAGES = {
       'You no longer have permission to change server settings. Sign in again as an administrator and try again.',
     settingsConflict:
       'The server could not apply those settings in its current state. Reload the settings and try again.',
+    // S-admin-013 (ui-admin-014/027/058/060): the save/validation copy that used
+    // to sit in the pages. ONE canonical "fix these fields" template serves the
+    // JSON gate, the numeric gate, the 400 field-map arm and the plugin-config
+    // banner — the offending field names ride in the {keys} slot, so the four
+    // near-duplicate English phrasings collapse to one key. `{detail}` carries the
+    // sanitized server sentence behind the rejection line (the
+    // `common.detailsUnavailable` {name} pattern is the precedent) so no prose is
+    // spliced onto localized copy, and the JSON template keeps ONLY the byte
+    // offset out of the engine's parse complaint — never its sentence.
+    fixBeforeSaving: 'Fix {keys} before saving.',
+    settingsSaved: 'Settings saved.',
+    settingsRejectedDetail:
+      'The server rejected these settings — nothing was saved. ({detail})',
+    settingsInvalidJsonAt: 'Invalid JSON at position {position}.',
+    settingsInvalidJson: 'Invalid JSON — it could not be parsed.',
     // S-admin-022 (ui-admin-029): the signup-reject toast + confirm sentence.
     // The possessive clitic (`{username}’s signup …`) is restructured into the
     // catalog `{name}` shape so no locale has to bolt an apostrophe onto a

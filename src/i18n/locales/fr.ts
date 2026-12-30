@@ -1019,6 +1019,14 @@ export const FR_MESSAGES = {
       'Vous n’avez plus l’autorisation de modifier les paramètres du serveur. Reconnectez-vous en tant qu’administrateur et réessayez.',
     settingsConflict:
       'Le serveur n’a pas pu appliquer ces paramètres dans l’état actuel. Rechargez les paramètres et réessayez.',
+    // S-admin-013 : une seule formule de correction, la ligne de rejet avec
+    // {detail} et la ligne JSON réduite à la position.
+    fixBeforeSaving: 'Corrigez {keys} avant d’enregistrer.',
+    settingsSaved: 'Paramètres enregistrés.',
+    settingsRejectedDetail:
+      'Le serveur a rejeté ces paramètres — rien n’a été enregistré. ({detail})',
+    settingsInvalidJsonAt: 'JSON invalide à la position {position}.',
+    settingsInvalidJson: 'JSON invalide — impossible de le lire.',
     signupRejected: 'La demande d’inscription de {name} a été rejetée.',
     rejectSignupConfirm: 'Rejeter la demande d’inscription de {name} ?',
     'metrics.inMbps': 'Entrée (Mbps)',

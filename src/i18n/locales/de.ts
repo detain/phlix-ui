@@ -1015,6 +1015,15 @@ export const DE_MESSAGES = {
       'Du hast keine Berechtigung mehr, Server-Einstellungen zu ändern. Melde dich erneut als Administrator an und versuche es erneut.',
     settingsConflict:
       'Der Server konnte diese Einstellungen im aktuellen Zustand nicht anwenden. Lade die Einstellungen neu und versuche es erneut.',
+    // S-admin-013 (ui-admin-014/027/058/060): one canonical fix-template for all
+    // four save-gate phrasings, the sanitized server sentence behind a {detail}
+    // slot, and the position-only JSON line instead of the engine’s prose.
+    fixBeforeSaving: 'Behebe {keys} und speichere dann erneut.',
+    settingsSaved: 'Einstellungen gespeichert.',
+    settingsRejectedDetail:
+      'Der Server hat diese Einstellungen abgelehnt — nichts wurde gespeichert. ({detail})',
+    settingsInvalidJsonAt: 'Ungültiges JSON an Position {position}.',
+    settingsInvalidJson: 'Ungültiges JSON — es konnte nicht gelesen werden.',
     signupRejected: 'Die Registrierungsanfrage von {name} wurde abgelehnt.',
     rejectSignupConfirm: 'Registrierungsanfrage von {name} ablehnen?',
     'metrics.inMbps': 'Eingang (Mbps)',

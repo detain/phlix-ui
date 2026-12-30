@@ -1015,6 +1015,14 @@ export const PT_BR_MESSAGES = {
       'Você não tem mais permissão para alterar as configurações do servidor. Entre novamente como administrador e tente de novo.',
     settingsConflict:
       'O servidor não pôde aplicar essas configurações no estado atual. Recarregue as configurações e tente novamente.',
+    // S-admin-013: uma só fórmula de correção, a linha de rejeição com
+    // {detail} e a linha JSON só com a posição.
+    fixBeforeSaving: 'Corrija {keys} antes de salvar.',
+    settingsSaved: 'Configurações salvas.',
+    settingsRejectedDetail:
+      'O servidor rejeitou estas configurações — nada foi salvo. ({detail})',
+    settingsInvalidJsonAt: 'JSON inválido na posição {position}.',
+    settingsInvalidJson: 'JSON inválido: não foi possível interpretá-lo.',
     signupRejected: 'Solicitação de cadastro de {name} rejeitada.',
     rejectSignupConfirm: 'Rejeitar a solicitação de cadastro de {name}?',
     'metrics.inMbps': 'Entrada (Mbps)',

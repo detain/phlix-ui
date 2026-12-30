@@ -118,16 +118,23 @@ rather than double-edit.
 
 ## Inventory for consumers (as of this commit)
 
-- Catalog: **1011 leaves / 44 groups** (was 995/44 at S-admin-029; the pilot
-  sweep added 16 `admin.transcoding.*` keys); the `admin` group carries **31
+- Catalog: **1016 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
+  after the pilot sweep added 16 `admin.transcoding.*` keys; S-admin-013 adds
+  5 more `admin.*` save/validation keys); the `admin` group carries **36
   keys** (20 `transcoding.*` — the full pilot screen — 5
   settings-reject/forbidden/conflict toasts, 2 signup-reject strings, 4
-  `metrics.*` legend names).
+  `metrics.*` legend names, 5 save/validation strings: the canonical
+  `fixBeforeSaving` {keys} template, `settingsSaved`, `settingsRejectedDetail`
+  ({detail}) and the position-only `settingsInvalidJsonAt` /
+  `settingsInvalidJson` pair).
 - Admin console surface: **25 registered pages** (`src/app/admin.ts`) —
-  24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **4 of 25
+  24 under `src/pages/admin/` plus `src/pages/AuditLogsPage.vue`. **5 of 25
   import `useMessages`** (UsersPage, MetricsPage, SettingsPage,
-  TranscodingSettingsPage); the other 21 are zero-catalog. **1 of 25 is
-  fully swept** (TranscodingSettingsPage, S-admin-046).
+  TranscodingSettingsPage, PluginsPage); the other 20 are zero-catalog. **1 of
+  25 is fully swept** (TranscodingSettingsPage, S-admin-046). S-admin-013 took
+  the save/validation sentences out of SettingsPage and the PluginsPage
+  configure banner, which is a partial adoption of both pages, not a sweep —
+  neither page joins `ADMIN_SWEPT_PAGES` yet.
 - Residual-count method (and its roughness): per page, single/double-quoted
   string literals beginning with a capitalized word, script + template
   counted together. A proxy for census, not a contract — it misses template
@@ -139,7 +146,8 @@ rather than double-edit.
   published message catalog; consumer locale pins rotate at the next tag.
   The mechanical count pins to rotate whenever the catalog grows:
   `src/i18n/errors.ts` (header), `src/i18n/errors.test.ts` (header),
-  `README.md` (groups/keys lines). S-admin-046 rotated them 995 → 1011.
+  `README.md` (groups/keys lines). S-admin-046 rotated them 995 → 1011;
+  S-admin-013 rotated them 1011 → 1016.
 - Tripwire: `handCodedRails.test.ts` pins member-facing pages (SearchPage,
   McpTokensPage) plus an `ADMIN_SWEPT_PAGES` roster the pilot started:
   each swept admin page appends its path there (quoted-English offender

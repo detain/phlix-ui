@@ -1017,6 +1017,14 @@ export const ES_MESSAGES = {
       'Ya no tienes permiso para cambiar los ajustes del servidor. Inicia sesión de nuevo como administrador e inténtalo otra vez.',
     settingsConflict:
       'El servidor no pudo aplicar estos ajustes en su estado actual. Recarga los ajustes e inténtalo de nuevo.',
+    // S-admin-013: one canonical fix-template, the {detail} rejection line and
+    // the position-only JSON line (no engine prose).
+    fixBeforeSaving: 'Corrige {keys} y vuelve a guardar.',
+    settingsSaved: 'Ajustes guardados.',
+    settingsRejectedDetail:
+      'El servidor rechazó estos ajustes; no se guardó nada. ({detail})',
+    settingsInvalidJsonAt: 'JSON no válido en la posición {position}.',
+    settingsInvalidJson: 'JSON no válido: no se pudo interpretar.',
     signupRejected: 'Solicitud de registro de {name} rechazada.',
     rejectSignupConfirm: '¿Rechazar la solicitud de registro de {name}?',
     'metrics.inMbps': 'Entrada (Mbps)',

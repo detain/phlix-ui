@@ -71,6 +71,7 @@ import HelpText from '../../components/ui/HelpText.vue';
 import { pluralCount } from '../../utils/plural';
 import { safeHref } from '../../utils/safeHref';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
+import { useMessages } from '../../composables/useMessages';
 
 const props = defineProps<{
   /** Inject a pre-built API client for tests; otherwise one is built from `apiBase`. */
@@ -86,6 +87,9 @@ const api = new AdminPluginsApi(
   props.client ?? new ApiClient({ baseUrl: apiBase.value }),
 );
 const toasts = useToastStore();
+// S-admin-013: the modal's save-error banner is copy, so it resolves through the
+// catalog — the same canonical fix template SettingsPage uses (ui-admin-060).
+const { t } = useMessages();
 
 // ── Installed-plugin list state ──────────────────────────────────────────────
 const plugins = ref<Plugin[]>([]);
@@ -938,7 +942,12 @@ async function submitConfigure(): Promise<void> {
       fieldErrors.value = errors;
       // A banner as well as the toast: the offending field may be scrolled well
       // out of view in a long schema, and a toast is gone before it is found.
-      configError.value = 'Fix the errors below and try again.';
+      // The banner names the fields through the catalog's ONE canonical fix
+      // template (ui-admin-060: this was a fourth near-duplicate phrasing).
+      const names = Object.keys(errors)
+        .map(key => detail.value?.settings_schema[key].label || key)
+        .join(', ');
+      configError.value = t('admin.fixBeforeSaving', { keys: names });
       toasts.error('Some settings could not be saved — check the highlighted fields.');
     } else {
       configError.value = wireErrorLine(e, 'Couldn’t save settings.', config?.locale);

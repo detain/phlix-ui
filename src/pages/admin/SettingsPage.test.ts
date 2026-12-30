@@ -24,6 +24,8 @@ import { ApiError } from '../../api/client';
 import type { ApiClient } from '../../api/client';
 import type { SettingMeta } from '../../api/admin/settings';
 import { ERROR_MESSAGES } from '../../i18n/errors';
+import { DEFAULT_MESSAGES } from '../../i18n/messages';
+import { DE_MESSAGES } from '../../i18n/locales/de';
 
 /**
  * Fixtures mirror the REAL `GET /api/v1/admin/settings` contract — see
@@ -1056,7 +1058,11 @@ describe('Admin SettingsPage — json fields (schema array / object)', () => {
     await flushPromises();
     expect(put).not.toHaveBeenCalled();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('invalid JSON'))).toBe(true);
+    // S-admin-013 (ui-admin-060): the gate names the field through the ONE
+    // canonical catalog template instead of a page-local sentence.
+    expect(
+      toasts.toasts.some((t) => t.message === 'Fix Metadata provider priority before saving.'),
+    ).toBe(true);
     w.unmount();
   });
 
@@ -1367,7 +1373,11 @@ describe('Admin SettingsPage — save error paths', () => {
     await flushPromises();
     expect(w.find('[role="alert"]').text()).toContain('Must be between 0 and 23');
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('validation errors'))).toBe(true);
+    // S-admin-013 (ui-admin-027): the string value rides through unchanged and
+    // the toast is the catalog's canonical fix line naming the field.
+    expect(
+      toasts.toasts.some((t) => t.message === 'Fix Newsletter send hour before saving.'),
+    ).toBe(true);
     w.unmount();
   });
 
@@ -2647,6 +2657,242 @@ describe('Admin SettingsPage — drift-shaped wire (S-ui-admin-04)', () => {
     // Selector idiom copied from the existing help-disclosure pins (:1265).
     expect(w.find('.phlix-help-text').exists()).toBe(false);
     expect(w.text()).toContain('Enabled');
+    w.unmount();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S-admin-013 (ui-admin-014 / 027 / 058 / 060): the save/validation copy that
+// used to sit in this page is catalog-bound — ONE canonical fix template with a
+// {keys} slot, the sanitized server sentence inside a {detail} slot, the engine's
+// parse complaint replaced by a position-only localized line, and a 400 body whose
+// per-field values pass String() coercion before they reach a tile.
+describe('Admin SettingsPage — save/validation copy rides the catalog (S-admin-013)', () => {
+  // The `admin` group's leaf keys themselves contain dots — index the group with
+  // an index signature so the dotted literals type-check (same idiom as the
+  // TranscodingSettingsPage localization block).
+  type AdminLeaf = Record<string, string>;
+  const en = DEFAULT_MESSAGES.admin as AdminLeaf;
+  const de = DE_MESSAGES.admin as AdminLeaf;
+
+  /** The page source with every comment class removed (prose must not carry the
+   *  phrase the gate forbids — convention 0b729a94). */
+  function stripComments(src: string): string {
+    return src
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+  }
+
+  const pageSrc = stripComments(
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'SettingsPage.vue'), 'utf8'),
+  );
+
+  /** Mount with the complete German bundle as the consumer override. */
+  function mountPageDe(client: ApiClient): VueWrapper {
+    return mount(SettingsPage, {
+      props: { client, restartPollIntervalMs: 1, restartPollTimeoutMs: 60 },
+      global: { provide: { phlixConfig: { locale: 'de', messages: DE_MESSAGES } } },
+      attachTo: document.body,
+    });
+  }
+
+  /** Dirty the Newsletter hour and press Save; the PUT rejects with `rejection`. */
+  async function rejectNewsletterSave(rejection: ApiError): Promise<VueWrapper> {
+    const { client } = makeClient({ putImpl: vi.fn().mockRejectedValue(rejection) });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Newsletter');
+    await w.find<HTMLInputElement>('#field-newsletter\\.send_hour').setValue('5');
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    return w;
+  }
+
+  it('the page source holds neither the forbidden phrase nor a re-inlined catalog value (grep-extinction)', () => {
+    // Case-insensitive: the gate is the PHRASE, not its casing, and it runs on
+    // the comment-stripped file so a docblock ABOUT the sentence cannot hold it.
+    expect(pageSrc.toLowerCase()).not.toContain('fix the');
+    // No byte-identical hardcoded equivalent of the copy that replaced it — the
+    // sentences must render through their keys.
+    for (const value of [
+      en.fixBeforeSaving,
+      en.settingsSaved,
+      en.settingsRejectedDetail,
+      en.settingsInvalidJsonAt,
+      en.settingsInvalidJson,
+    ]) {
+      expect(pageSrc, `hardcoded catalog copy: ${JSON.stringify(value)}`).not.toContain(value);
+    }
+  });
+
+  it('a V8 parse complaint renders as the localized position line — never the engine sentence (ui-admin-058)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Metadata');
+    await w.find<HTMLTextAreaElement>('#field-metadata\\.provider_priority').setValue('{ broken');
+    await flushPromises();
+    const alerts = w.findAll('[role="alert"]').map((e) => e.text());
+    expect(alerts).toContain(en.settingsInvalidJsonAt.replace('{position}', '2'));
+    // The engine's prose — the exact complaint this finding is about — is gone.
+    expect(alerts.some((a) => /Unexpected|Expected property name|is not valid JSON/.test(a))).toBe(
+      false,
+    );
+    w.unmount();
+  });
+
+  it('a parse failure the engine gives no offset for gets the position-less line, not the raw sentence', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Metadata');
+    await w.find<HTMLTextAreaElement>('#field-metadata\\.provider_priority').setValue('not json');
+    await flushPromises();
+    const alerts = w.findAll('[role="alert"]').map((e) => e.text());
+    expect(alerts).toContain(en.settingsInvalidJson);
+    expect(alerts.some((a) => a.includes('is not valid JSON'))).toBe(false);
+    w.unmount();
+  });
+
+  it('the JSON parse line follows the bundle (German, position slot filled)', async () => {
+    const { client } = makeClient();
+    const w = mountPageDe(client);
+    await flushPromises();
+    await selectTab(w, 'Metadata');
+    await w.find<HTMLTextAreaElement>('#field-metadata\\.provider_priority').setValue('{ broken');
+    await flushPromises();
+    const alerts = w.findAll('[role="alert"]').map((e) => e.text());
+    expect(alerts).toContain(de.settingsInvalidJsonAt.replace('{position}', '2'));
+    expect(alerts).not.toContain(en.settingsInvalidJsonAt.replace('{position}', '2'));
+    w.unmount();
+  });
+
+  it('the numeric save-gate toast is the ONE canonical fix template with the field named (ui-admin-027/060)', async () => {
+    const { client, put } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Newsletter');
+    await w.find<HTMLInputElement>('#field-newsletter\\.send_hour').setValue('');
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    expect(put).not.toHaveBeenCalled();
+    expect(useToastStore().toasts.find((t) => t.tone === 'error')?.message).toBe(
+      en.fixBeforeSaving.replace('{keys}', 'Newsletter send hour'),
+    );
+    w.unmount();
+  });
+
+  it('the fix template follows the bundle (German toast on the same gate)', async () => {
+    const { client } = makeClient();
+    const w = mountPageDe(client);
+    await flushPromises();
+    await selectTab(w, 'Newsletter');
+    await w.find<HTMLInputElement>('#field-newsletter\\.send_hour').setValue('');
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    // The FIELD NAME is server meta (wire data, not chrome) so it stays as the
+    // server sent it; the SENTENCE around it is the bundle's.
+    expect(useToastStore().toasts.find((t) => t.tone === 'error')?.message).toBe(
+      de.fixBeforeSaving.replace('{keys}', 'Newsletter send hour'),
+    );
+    w.unmount();
+  });
+
+  it('a non-string 400-body error value is String()-coerced before it reaches the tile (ui-admin-014)', async () => {
+    const w = await rejectNewsletterSave(
+      new ApiError('Validation failed', 400, {
+        errors: { 'newsletter.send_hour': ['must be an integer', 'must be at least 0'] },
+      }),
+    );
+    const inline = w.findAll('.admin-settings__error').map((el) => el.text());
+    // The plugins.ts `pluginValidationErrors` idiom: `String(value)` — an array
+    // joins to one readable line.
+    expect(inline).toContain('must be an integer,must be at least 0');
+    // Uncast, the raw array reached Vue interpolation, which JSON-dumps it.
+    expect(inline.join('\n')).not.toContain('"must be an integer"');
+    expect(useToastStore().toasts.find((t) => t.tone === 'error')?.message).toBe(
+      en.fixBeforeSaving.replace('{keys}', 'Newsletter send hour'),
+    );
+    w.unmount();
+  });
+
+  it('an object-valued 400 error coerces like the plugins.ts idiom — a flat line, never a JSON dump', async () => {
+    const w = await rejectNewsletterSave(
+      new ApiError('Validation failed', 400, {
+        errors: { 'newsletter.send_hour': { minimum: 0, maximum: 23 } },
+      }),
+    );
+    const inline = w.findAll('.admin-settings__error').map((el) => el.text());
+    expect(inline).toContain(String({}));
+    expect(inline.join('\n')).not.toContain('"minimum"');
+    w.unmount();
+  });
+
+  it('a 400 carrying a REGISTERED reason localizes through describeSaveRejection, not the field map (ui-admin-014)', async () => {
+    const machine = 'auth.method_lockout: 1 active administrator would lose all sign-in methods';
+    const { client } = makeClient({
+      putImpl: vi.fn().mockRejectedValue(
+        new ApiError(machine, 400, {
+          success: false,
+          reason: 'admin_lockout',
+          message: machine,
+          errors: { 'auth.password.enabled': machine },
+        }),
+      ),
+    });
+    const w = mountPage(client);
+    await flushPromises();
+    await selectTab(w, 'Auth');
+    await fieldSwitch(w, 'Enable password sign-in').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    const toast = useToastStore().toasts.find((t) => t.tone === 'error')!.message;
+    expect(toast).toBe(en.settingsRejectAdminLockout);
+    expect(toast).not.toContain('auth.method_lockout');
+    // The touched field carries OUR copy — the wire sentence never becomes a tile.
+    expect(w.findAll('.admin-settings__error').map((el) => el.text())).toContain(
+      en.settingsRejectAdminLockout,
+    );
+    w.unmount();
+  });
+
+  it('a 400 with an UNREGISTERED reason falls through to the coerced field map + fix template', async () => {
+    const w = await rejectNewsletterSave(
+      new ApiError('A brand-new guard fired', 400, {
+        reason: 'quantum_policy',
+        message: 'A brand-new guard fired',
+        errors: { 'newsletter.send_hour': 'the hour is cursed' },
+      }),
+    );
+    const toast = useToastStore().toasts.find((t) => t.tone === 'error')!.message;
+    expect(toast).toBe(en.fixBeforeSaving.replace('{keys}', 'Newsletter send hour'));
+    expect(toast).not.toContain('A brand-new guard fired');
+    expect(w.findAll('.admin-settings__error').map((el) => el.text())).toContain(
+      'the hour is cursed',
+    );
+    w.unmount();
+  });
+
+  it('the sanitized server sentence rides the catalog {detail} slot in the bundle (ui-admin-027)', async () => {
+    const { client } = makeClient({
+      putImpl: vi.fn().mockRejectedValue(new ApiError('Bad request', 400, { message: 'Bad request' })),
+    });
+    const w = mountPageDe(client);
+    await flushPromises();
+    await selectTab(w, 'Port Forward');
+    await fieldSwitch(w, 'Enable UPnP port forwarding').vm.$emit('update:modelValue', false);
+    await flushPromises();
+    await saveBtn(w).trigger('click');
+    await flushPromises();
+    const toast = useToastStore().toasts.find((t) => t.tone === 'error')!.message;
+    // One localized template with the detail interpolated — not the English
+    // generic line with a parenthesized tail bolted on outside the catalog.
+    expect(toast).toBe(de.settingsRejectedDetail.replace('{detail}', 'Bad request'));
+    expect(toast).not.toContain(en.settingsRejected);
     w.unmount();
   });
 });
