@@ -522,7 +522,7 @@ onMounted(() => void loadRequests(activeTab.value));
   font-size: var(--text-sm);
 }
 .requests__table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
@@ -574,7 +574,7 @@ onMounted(() => void loadRequests(activeTab.value));
   font-size: var(--text-sm);
 }
 .requests__deny-btn {
-  margin-left: var(--space-2);
+  margin-inline-start: var(--space-2);
   color: var(--error);
 }
 .requests__deny-btn:hover {

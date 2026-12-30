@@ -51,7 +51,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  border-left: 2px solid transparent;
+  border-inline-start: 2px solid transparent;
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: var(--fw-medium, 500);
@@ -67,7 +67,7 @@
 .admin__link.router-link-active {
   color: var(--text);
   background: var(--surface-2);
-  border-left-color: var(--accent);
+  border-inline-start-color: var(--accent);
 }
 .admin__link:focus-visible {
   outline: none;
@@ -118,12 +118,12 @@
     overflow-x: auto;
   }
   .admin__link {
-    border-left: none;
+    border-inline-start: none;
     border-bottom: 2px solid transparent;
     white-space: nowrap;
   }
   .admin__link.router-link-active {
-    border-left: none;
+    border-inline-start: none;
     border-bottom-color: var(--accent);
   }
 }

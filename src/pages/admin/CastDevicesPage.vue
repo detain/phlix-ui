@@ -632,7 +632,7 @@ onMounted(() => {
   border-radius: var(--radius-lg);
   background: var(--surface-1, var(--surface));
   border: 1px solid var(--border-subtle);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   color: var(--text);
 }

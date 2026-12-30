@@ -1307,7 +1307,7 @@ onMounted(() => {
   padding: var(--space-4) var(--space-5);
   background: transparent;
   border: none;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   color: var(--text);
   transition: background var(--dur-fast) var(--ease-out);
@@ -1377,7 +1377,7 @@ onMounted(() => {
 }
 .admin-remote__candidates-list {
   margin: 0;
-  padding-left: var(--space-5);
+  padding-inline-start: var(--space-5);
   color: var(--text-muted);
   font-size: var(--text-sm);
   display: flex;

@@ -960,7 +960,7 @@ onBeforeUnmount(() => {
   font-weight: var(--font-semibold);
   font-size: var(--text-md, var(--text-sm));
   color: var(--text);
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
 }
 .admin-tasks__desc {
   color: var(--text-muted);
@@ -1035,7 +1035,7 @@ onBeforeUnmount(() => {
   font-size: var(--text-sm);
 }
 .admin-tasks__table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);

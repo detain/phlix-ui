@@ -349,7 +349,7 @@ onMounted(loadGroups);
   font-size: var(--text-sm);
 }
 .admin-syncplay__table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
@@ -367,7 +367,7 @@ onMounted(loadGroups);
 .admin-syncplay__name {
   color: var(--text);
   font-weight: var(--font-medium);
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
 }
 .admin-syncplay__media {
   color: var(--text-subtle);

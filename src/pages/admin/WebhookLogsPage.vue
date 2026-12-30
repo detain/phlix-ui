@@ -501,7 +501,7 @@ void loadDeliveries('');
 }
 
 .admin-webhook-logs__filter--right {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .admin-webhook-logs__filter-label {
@@ -550,7 +550,7 @@ void loadDeliveries('');
 
 .admin-webhook-logs__col {
   padding: 0.75rem 1rem;
-  text-align: left;
+  text-align: start;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-muted, #6b7280);

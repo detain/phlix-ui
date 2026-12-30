@@ -506,7 +506,7 @@ onMounted(loadWebhooks);
   font-size: var(--text-sm);
 }
 .admin-webhooks__table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);

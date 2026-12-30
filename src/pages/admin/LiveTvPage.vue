@@ -1180,7 +1180,7 @@ onMounted(() => {
   gap: var(--space-1);
   width: 100%;
   padding: var(--space-4);
-  text-align: left;
+  text-align: start;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -1210,7 +1210,7 @@ onMounted(() => {
   color: var(--text);
 }
 .admin-livetv__chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--text-subtle);
 }
 .admin-livetv__section-summary {

@@ -1678,7 +1678,7 @@ onMounted(() => {
   text-decoration: underline;
 }
 .admin-plugins__source-remove {
-  margin-left: var(--space-1);
+  margin-inline-start: var(--space-1);
   padding: 0 0.25rem;
   border: none;
   background: transparent;
@@ -1841,8 +1841,8 @@ onMounted(() => {
   font-size: var(--text-xs);
   color: var(--text-muted);
   line-height: var(--leading-normal, 1.5);
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--accent-soft, var(--border-strong));
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--accent-soft, var(--border-strong));
 }
 .admin-plugins__card-tags {
   display: flex;
@@ -1898,7 +1898,7 @@ onMounted(() => {
   font-size: var(--text-sm);
 }
 .admin-plugins__table th {
-  text-align: left;
+  text-align: start;
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
@@ -1919,7 +1919,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 .admin-plugins__mono .admin-plugins__update-badge {
-  margin-left: var(--space-2);
+  margin-inline-start: var(--space-2);
 }
 .admin-plugins__actions-col {
   width: 1%;
@@ -1958,7 +1958,7 @@ onMounted(() => {
   border-color: var(--danger, #e5484d);
 }
 .admin-plugins__test-state {
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
   vertical-align: middle;
 }
 .admin-plugins__redirect {
@@ -2018,10 +2018,10 @@ onMounted(() => {
 }
 .admin-plugins__req {
   color: var(--accent);
-  margin-left: 2px;
+  margin-inline-start: 2px;
 }
 .admin-plugins__optional {
-  margin-left: var(--space-2);
+  margin-inline-start: var(--space-2);
   font-size: var(--text-2xs, 0.6875rem);
   font-weight: var(--font-normal, 400);
   letter-spacing: normal;
@@ -2042,14 +2042,14 @@ onMounted(() => {
   color: var(--text-subtle);
 }
 .admin-plugins__secret-state {
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
   vertical-align: middle;
 }
 .admin-plugins__secret-status.is-set {
   color: var(--text-muted);
 }
 .admin-plugins__secret-dots {
-  margin-right: var(--space-2);
+  margin-inline-end: var(--space-2);
   letter-spacing: 0.15em;
   color: var(--success, #46a758);
   font-variant-numeric: tabular-nums;

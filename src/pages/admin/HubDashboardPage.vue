@@ -315,6 +315,6 @@ onMounted(() => {
   font-size: var(--text-xs);
   color: var(--text-subtle);
   white-space: nowrap;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 </style>

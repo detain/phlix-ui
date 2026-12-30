@@ -1837,13 +1837,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-3jgl5OAM.js")
+	component: () => import("./DashboardPage-BDp6eMAx.js")
 }, ay = {
 	name: "admin-users",
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-xvynWv5D.js")
+	component: () => import("./UsersPage-DmkzFUcj.js")
 }, oy = {
 	name: "admin-logs",
 	path: "logs",
@@ -1855,13 +1855,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "webhooks",
 	label: "nav.webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-CanJQotW.js")
+	component: () => import("./WebhooksPage-C8xpo5w1.js")
 }, cy = {
 	name: "admin-webhook-logs",
 	path: "webhook-logs",
 	label: "nav.webhookLogs",
 	icon: "list",
-	component: () => import("./WebhookLogsPage-29FZNx66.js")
+	component: () => import("./WebhookLogsPage-Blb0d6Dy.js")
 }, ly = {
 	name: "admin-services",
 	path: "services",
@@ -1879,13 +1879,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "backup",
 	label: "nav.backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-CO8zwmLO.js")
+	component: () => import("./BackupPage-C1z7FPUd.js")
 }, fy = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-Nid9PIBG.js")
+	component: () => import("./CastDevicesPage-D_E4_mGO.js")
 }, py = {
 	name: "admin-dlna",
 	path: "dlna",
@@ -1897,19 +1897,19 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-olWifOjO.js")
+	component: () => import("./RemoteAccessPage-BgZbemug.js")
 }, hy = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-CaRkJvgq.js")
+	component: () => import("./LiveTvPage-I0wmDA2b.js")
 }, gy = {
 	name: "admin-collections",
 	path: "collections",
 	label: "nav.collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-BOfIHhtW.js")
+	component: () => import("./CollectionsPage-BP2rJtun.js")
 }, _y = {
 	name: "admin-history",
 	path: "history",
@@ -1921,13 +1921,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "syncplay",
 	label: "nav.syncPlay",
 	icon: "play",
-	component: () => import("./SyncPlayPage-CEQmysGE.js")
+	component: () => import("./SyncPlayPage-CGnNBP1Y.js")
 }, t2 = {
 	name: "admin-libraries",
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-D-DsJCy4.js")
+	component: () => import("./LibrariesPage-CSDVcP1J.js")
 }, n2 = {
 	name: "admin-duplicates",
 	path: "duplicates",
@@ -1939,13 +1939,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-rqvDJqIm.js")
+	component: () => import("./PluginsPage-Z2N_JSFz.js")
 }, i2 = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-DVDfWKRi.js")
+	component: () => import("./TasksPage-DKYXVlgC.js")
 }, a2 = {
 	name: "admin-transcoding",
 	path: "transcoding",
@@ -1963,13 +1963,13 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-BWsXJP8O.js")
+	component: () => import("./HubDashboardPage-Bs6GAnYU.js")
 }, c2 = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-DaQczVJ-.js").then((e) => e.t)
+	component: () => import("./MetricsPage-CrjSphx-.js").then((e) => e.t)
 }, l2 = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
@@ -1981,7 +1981,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "requests",
 	label: "nav.requestQueue",
 	icon: "list",
-	component: () => import("./RequestsPage-BEL37ygM.js")
+	component: () => import("./RequestsPage-DTsvwxJg.js")
 }, d2 = [
 	iy,
 	c2,
