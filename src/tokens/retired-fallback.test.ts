@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
  * encoded the OLD palette: `#f5a524` (solid — and the pre-retune accent ghost),
  * `#f5c518` (the older amber), `#a1a1aa` (zinc ink — the real inks are
  * `--text-muted: #b8ab98` / `--text-subtle: #9a8c79`), `#1a1205` (the old
- * on-accent ink, now `#2a1804`), the zinc glass `rgba(20, 20, 28, .85)` /
+ * on-accent ink) with its player-chrome near-copy `#1a1206` (the live ink is
+ * `--accent-contrast: #2a1804`), the zinc glass `rgba(20, 20, 28, .85)` /
  * `rgba(20, 20, 20, .85)` (the real `--surface-glass-strong` is
  * `rgba(20, 16, 11, 0.82)`), the pre-retune focus ring alpha `.4` (the real
  * `--accent-ring` is `.55`), `--leading-normal` falling back to `1.5` (the
@@ -52,7 +53,7 @@ function shippedSources(dir: string, out: string[] = []): string[] {
 
 /** Retired palette ghosts in var() fallback position (whitespace-tolerant). */
 const RETIRED_GHOST =
-  /var\(\s*--[A-Za-z0-9-]+\s*,\s*(?:#f5a524|#f5c518|#a1a1aa|#1a1205|rgba\(\s*20\s*,\s*20\s*,\s*(?:28|20)\s*,\s*0?\.85\s*\)|rgba\(\s*245\s*,\s*165\s*,\s*36\s*,\s*0?\.4\s*\))\s*\)/gi;
+  /var\(\s*--[A-Za-z0-9-]+\s*,\s*(?:#f5a524|#f5c518|#a1a1aa|#1a1205|#1a1206|rgba\(\s*20\s*,\s*20\s*,\s*(?:28|20)\s*,\s*0?\.85\s*\)|rgba\(\s*245\s*,\s*165\s*,\s*36\s*,\s*0?\.4\s*\))\s*\)/gi;
 
 /** `--leading-normal` must never fall back to the retired 1.5 (token: 1.55). */
 const RETIRED_LEADING = /var\(\s*--leading-normal\s*,\s*1\.5\s*\)/gi;
@@ -90,6 +91,7 @@ describe('S-design-023 — retired-palette var() fallbacks are extinct in src (u
       'border-color: var(--accent-ring, #f5a524);',
       'border-bottom-color: var(--accent,#f5c518);',
       'color: var(--accent-contrast, #1a1205);',
+      'color: var(--accent-contrast, #1a1206);',
       'background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));',
       'background: var(--surface-glass-strong, rgba(20,20,20,.85));',
       'box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));',

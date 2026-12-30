@@ -1512,7 +1512,7 @@ var su = ["width", "height"], cu = /*#__PURE__*/ J(/* @__PURE__ */ l({
 			onClick: n[1] ||= (e) => r("restart")
 		}, [c(Y, { name: "rewind" }), o("span", null, S(w(i)("player.startOver")), 1)])])], 8, lu));
 	}
-}), [["__scopeId", "data-v-e3c7f803"]]), mu = [
+}), [["__scopeId", "data-v-0b3eaa35"]]), mu = [
 	"mp4",
 	"m4v",
 	"webm",
@@ -1786,7 +1786,7 @@ var gd = ["aria-label"], _d = ["src"], ef = { class: "upnext__body" }, tf = { cl
 			}, null, 8, cf)])) : i("", !0)
 		], 8, gd));
 	}
-}), [["__scopeId", "data-v-2defeb5f"]]), uf = {
+}), [["__scopeId", "data-v-356d9735"]]), uf = {
 	class: "transcode",
 	role: "alert"
 }, df = { class: "transcode__card" }, ff = { class: "transcode__heading" }, pf = { class: "transcode__body" }, mf = { class: "transcode__actions" }, hf = /*#__PURE__*/ J(/* @__PURE__ */ l({
@@ -1884,7 +1884,7 @@ var gd = ["aria-label"], _d = ["src"], ef = { class: "upnext__body" }, tf = { cl
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-d3fc1b53"]]), ap = ["aria-label"], op = ["onClick"], sp = { class: "skip-controls__label" }, cp = 5, lp = 30, up = /*#__PURE__*/ J(/* @__PURE__ */ l({
+}), [["__scopeId", "data-v-6363ccc6"]]), ap = ["aria-label"], op = ["onClick"], sp = { class: "skip-controls__label" }, cp = 5, lp = 30, up = /*#__PURE__*/ J(/* @__PURE__ */ l({
 	__name: "SkipControls",
 	props: {
 		position: {},
@@ -1934,7 +1934,7 @@ var gd = ["aria-label"], _d = ["src"], ef = { class: "upnext__body" }, tf = { cl
 			}(e), ["stop"])
 		}, [o("span", sp, S(h(e.type)), 1), c(Y, { name: "skip-forward" })], 8, op))), 128))], 8, ap)) : i("", !0);
 	}
-}), [["__scopeId", "data-v-1a82344a"]]), dp = ["aria-label", "aria-expanded"], fp = ["aria-label"], pp = { class: "chapterlist__head" }, mp = { class: "chapterlist__title" }, hp = ["aria-label"], gp = ["onClick"], _p = { class: "chapterlist__index" }, em = { class: "chapterlist__name" }, tm = { class: "chapterlist__meta" }, nm = { class: "chapterlist__time" }, rm = {
+}), [["__scopeId", "data-v-af53b8f3"]]), dp = ["aria-label", "aria-expanded"], fp = ["aria-label"], pp = { class: "chapterlist__head" }, mp = { class: "chapterlist__title" }, hp = ["aria-label"], gp = ["onClick"], _p = { class: "chapterlist__index" }, em = { class: "chapterlist__name" }, tm = { class: "chapterlist__meta" }, nm = { class: "chapterlist__time" }, rm = {
 	key: 0,
 	class: "chapterlist__duration"
 }, im = {
@@ -3926,4 +3926,4 @@ var ev = { class: "player-page__stage" }, tv = ["aria-label"], nv = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { rv as default };
 
-//# sourceMappingURL=PlayerPage-BmcZMFON.js.map
+//# sourceMappingURL=PlayerPage-CszX83_2.js.map

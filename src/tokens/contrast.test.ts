@@ -450,28 +450,16 @@ const NONCONTRAST_SITES = CENSUS_SITES.filter((s) => !isContrastInk(s.inkDecl));
  * audited-fill rules whose ink is NOT in the contrast vocabulary (a different
  * finding's cohort — tone-on-tone, listed so it cannot grow unnoticed).
  * HEX_FALLBACK_SITES is the S-design-029 cohort: sites still carrying a hex
- * fallback on the now-defined contrast token. DANGER_INK_SITES is the
+ * fallback on the now-defined contrast token. S-design-023 swept the cohort
+ * empty (10 `#1a1205` ghosts + 4 player `#1a1206` near-copies; the live ink is
+ * `--accent-contrast: #2a1804`); the ledger stays as the growth guard — any new
+ * hex fallback on a contrast ink reddens the census. DANGER_INK_SITES is the
  * ui-design-002 pairing the acceptance names.
  */
 const NONCONTRAST_INK_SITES = [
   'components/syncplay/SyncPlayControls.vue .syncplay-controls__btn--primary',
 ];
-const HEX_FALLBACK_SITES = [
-  'components/MediaGrid.vue .media-grid-top:hover',
-  'components/player/ResumePrompt.vue .resume__btn--amber',
-  'components/player/SkipButton.vue .skip',
-  'components/player/SkipControls.vue .skip-controls__btn',
-  'components/player/UpNext.vue .upnext__btn--amber',
-  'pages/AudiobookPlayerPage.vue .control-btn--play',
-  'pages/AudiobookPlayerPage.vue .control-btn--play:hover',
-  'pages/MusicAlbumPage.vue .album-header__play-btn',
-  'pages/MusicAlbumPage.vue .album-header__play-btn:hover',
-  'pages/MusicLibraryPage.vue .music-bar__btn--primary',
-  'pages/MusicPlayerPage.vue .control-btn--play',
-  'pages/MusicTracksPage.vue .btn--primary',
-  'pages/MusicTracksPage.vue .track-row__play',
-  'pages/MusicTracksPage.vue .music-bar__btn--primary',
-];
+const HEX_FALLBACK_SITES: string[] = [];
 const DANGER_INK_SITES = [
   'components/ui/Button.vue .phlix-btn--danger',
   'components/ui/IconButton.vue .phlix-iconbtn--danger',

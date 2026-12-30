@@ -9269,7 +9269,7 @@ var c2 = ["width", "height"], l2 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			onClick: r[1] ||= (e) => n("restart")
 		}, [u(Y, { name: "rewind" }), s("span", null, k(j(i)("player.startOver")), 1)])])], 8, u2));
 	}
-}), [["__scopeId", "data-v-e3c7f803"]]), h2 = [
+}), [["__scopeId", "data-v-0b3eaa35"]]), h2 = [
 	"mp4",
 	"m4v",
 	"webm",
@@ -9553,7 +9553,7 @@ var m4 = ["aria-label"], h4 = ["src"], g4 = { class: "upnext__body" }, _4 = { cl
 			}, null, 8, C4)])) : a("", !0)
 		], 8, m4));
 	}
-}), [["__scopeId", "data-v-2defeb5f"]]), T4 = {
+}), [["__scopeId", "data-v-356d9735"]]), T4 = {
 	class: "transcode",
 	role: "alert"
 }, E4 = { class: "transcode__card" }, e3 = { class: "transcode__heading" }, t3 = { class: "transcode__body" }, n3 = { class: "transcode__actions" }, r3 = /*#__PURE__*/ X(/* @__PURE__ */ d({
@@ -9651,7 +9651,7 @@ var m4 = ["aria-label"], h4 = ["src"], g4 = { class: "upnext__body" }, _4 = { cl
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-d3fc1b53"]]), d3 = ["aria-label"], f3 = ["onClick"], p3 = { class: "skip-controls__label" }, m3 = 5, h3 = 30, g3 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-6363ccc6"]]), d3 = ["aria-label"], f3 = ["onClick"], p3 = { class: "skip-controls__label" }, m3 = 5, h3 = 30, g3 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SkipControls",
 	props: {
 		position: {},
@@ -9701,7 +9701,7 @@ var m4 = ["aria-label"], h4 = ["src"], g4 = { class: "upnext__body" }, _4 = { cl
 			}(e), ["stop"])
 		}, [s("span", p3, k(h(e.type)), 1), u(Y, { name: "skip-forward" })], 8, f3))), 128))], 8, d3)) : a("", !0);
 	}
-}), [["__scopeId", "data-v-1a82344a"]]), _3 = ["aria-label", "aria-expanded"], v3 = ["aria-label"], y3 = { class: "chapterlist__head" }, b3 = { class: "chapterlist__title" }, x3 = ["aria-label"], S3 = ["onClick"], C3 = { class: "chapterlist__index" }, w3 = { class: "chapterlist__name" }, T3 = { class: "chapterlist__meta" }, E3 = { class: "chapterlist__time" }, e6 = {
+}), [["__scopeId", "data-v-af53b8f3"]]), _3 = ["aria-label", "aria-expanded"], v3 = ["aria-label"], y3 = { class: "chapterlist__head" }, b3 = { class: "chapterlist__title" }, x3 = ["aria-label"], S3 = ["onClick"], C3 = { class: "chapterlist__index" }, w3 = { class: "chapterlist__name" }, T3 = { class: "chapterlist__meta" }, E3 = { class: "chapterlist__time" }, e6 = {
 	key: 0,
 	class: "chapterlist__duration"
 }, t6 = {

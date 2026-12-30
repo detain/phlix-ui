@@ -171,7 +171,7 @@ const dashOffset = computed(() => ringDashoffset(props.remaining, props.total));
 }
 .upnext__btn--amber {
   background: var(--accent);
-  color: var(--accent-contrast, #1a1206);
+  color: var(--accent-contrast);
   box-shadow: var(--glow-amber, none);
 }
 /* keep the amber glow AND show the focus ring (compose both; the bare

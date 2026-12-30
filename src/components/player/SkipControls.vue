@@ -160,7 +160,7 @@ function onSkip(marker: SkipMarker): void {
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
   font-weight: var(--font-bold);
-  color: var(--accent-contrast, #1a1206);
+  color: var(--accent-contrast);
   background: var(--accent);
   border: 1px solid var(--accent);
   border-radius: var(--radius-full);
