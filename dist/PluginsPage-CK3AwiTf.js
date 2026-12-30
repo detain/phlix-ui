@@ -1,96 +1,96 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeClass as u, onMounted as ee, openBlock as d, ref as f, renderList as p, toDisplayString as m, unref as te, vModelDynamic as ne, vModelText as re, watch as ie, withCtx as h, withDirectives as ae, withModifiers as oe } from "vue";
 import { N as se, t as ce } from "./client-DlPEoRga.js";
-import { i as le, r as g, t as ue } from "./plugins-b1hq7B9r.js";
-import { t as de } from "./useToastStore-C-q9iRWV.js";
-import { r as _ } from "./wireErrors-BPJrp8Hi.js";
-import { n as et, t as tt } from "./Icon-CkPyiVbe.js";
-import { t as v } from "./Badge-D8IkWnLr.js";
-import { t as nt } from "./PageHint-MObEntOT.js";
-import { t as rt } from "./helpLinks-CN9XVFOD.js";
-import { t as y } from "./Button-CuF_qgrT.js";
-import { t as it } from "./Modal-27didfsW.js";
-import { t as at } from "./Switch-BeGr2qQG.js";
-import { t as ot } from "./Select-BYDp3BI8.js";
-import { t as st } from "./Skeleton-C0xAhLqP.js";
-import { t as ct } from "./EmptyState-CWbF6ybR.js";
-import { t as lt } from "./HelpText-8bUh1rWb.js";
-import { c as ut } from "./messages-C8X72_Vt.js";
-import { t as dt } from "./safeHref-DBJvnC9v.js";
-import { t as en } from "./useSequencedFetch-CL2OpUsD.js";
-import { n as tn } from "./useMessages-DlSv0oiA.js";
+import { i as le, r as ue, t as de } from "./plugins-BSNbF6Tw.js";
+import { t as et } from "./useToastStore-C-q9iRWV.js";
+import { r as g } from "./wireErrors-BPJrp8Hi.js";
+import { n as tt, t as nt } from "./Icon-CkPyiVbe.js";
+import { t as _ } from "./Badge-D8IkWnLr.js";
+import { t as rt } from "./PageHint-MObEntOT.js";
+import { t as it } from "./helpLinks-CN9XVFOD.js";
+import { t as v } from "./Button-CuF_qgrT.js";
+import { t as at } from "./Modal-27didfsW.js";
+import { t as ot } from "./Switch-BeGr2qQG.js";
+import { t as st } from "./Select-BYDp3BI8.js";
+import { t as ct } from "./Skeleton-C0xAhLqP.js";
+import { t as lt } from "./EmptyState-CWbF6ybR.js";
+import { t as ut } from "./HelpText-8bUh1rWb.js";
+import { c as dt } from "./messages-C8X72_Vt.js";
+import { t as en } from "./safeHref-DBJvnC9v.js";
+import { t as tn } from "./useSequencedFetch-CL2OpUsD.js";
+import { n as nn } from "./useMessages-DlSv0oiA.js";
 // src/pages/admin/PluginsPage.vue?vue&type=script&setup=true&lang.ts
-var nn = {
+var rn = {
 	class: "admin-plugins",
 	"aria-labelledby": "plugins-heading"
-}, rn = { class: "admin-plugins__head" }, an = { class: "admin-plugins__head-actions" }, on = {
+}, an = { class: "admin-plugins__head" }, on = { class: "admin-plugins__head-actions" }, sn = {
 	class: "admin-plugins__sources",
 	"aria-label": "Catalog sources"
-}, sn = ["href"], cn = [
+}, cn = ["href"], ln = [
 	"disabled",
 	"aria-label",
 	"onClick"
-], ln = {
+], un = {
 	key: 0,
 	class: "admin-plugins__channel",
 	role: "group",
 	"aria-label": "Catalog release channel"
-}, un = { class: "admin-plugins__channel-row" }, dn = {
+}, dn = { class: "admin-plugins__channel-row" }, er = {
 	key: 1,
 	class: "admin-plugins__install-error",
 	role: "alert"
-}, er = { class: "admin-plugins__install-error-body" }, tr = {
+}, tr = { class: "admin-plugins__install-error-body" }, nr = {
 	key: 2,
 	class: "admin-plugins__install-error",
 	role: "alert"
-}, nr = { class: "admin-plugins__install-error-body" }, rr = {
+}, rr = { class: "admin-plugins__install-error-body" }, ir = {
 	key: 3,
 	class: "admin-plugins__skel"
-}, ir = {
+}, ar = {
 	key: 1,
 	class: "admin-plugins__grid",
 	"aria-label": "Catalog plugins"
-}, ar = { class: "admin-plugins__card-head" }, or = { class: "admin-plugins__card-title" }, sr = { class: "admin-plugins__card-badges" }, cr = {
+}, or = { class: "admin-plugins__card-head" }, sr = { class: "admin-plugins__card-title" }, cr = { class: "admin-plugins__card-badges" }, lr = {
 	key: 0,
 	class: "admin-plugins__card-summary"
-}, lr = {
+}, ur = {
 	key: 1,
 	class: "admin-plugins__card-theme-note"
-}, ur = {
+}, dr = {
 	key: 2,
 	class: "admin-plugins__card-tags"
-}, dr = { class: "admin-plugins__card-actions" }, ei = ["href"], ti = {
+}, ei = { class: "admin-plugins__card-actions" }, ti = ["href"], ni = {
 	key: 5,
 	class: "admin-plugins__orphans",
 	"aria-labelledby": "orphans-heading"
-}, ni = { class: "admin__table-wrap" }, ri = {
+}, ri = { class: "admin__table-wrap" }, ii = {
 	class: "admin-plugins__table",
 	"aria-label": "Other installed plugins"
-}, ii = { class: "admin-plugins__mono" }, ai = { class: "admin-plugins__actions" }, oi = { class: "admin-plugins__field" }, si = { class: "admin-plugins__field" }, ci = {
+}, ai = { class: "admin-plugins__mono" }, oi = { class: "admin-plugins__actions" }, si = { class: "admin-plugins__field" }, ci = { class: "admin-plugins__field" }, li = {
 	key: 0,
 	class: "admin-plugins__skel"
-}, li = {
+}, ui = {
 	key: 1,
 	class: "admin-plugins__config-body",
 	"aria-live": "polite"
-}, ui = {
+}, di = {
 	key: 0,
 	class: "admin-plugins__redirect"
-}, di = ["id"], ea = { class: "admin-plugins__redirect-row" }, ta = { class: "admin-plugins__redirect-value" }, na = {
+}, ea = ["id"], ta = { class: "admin-plugins__redirect-row" }, na = { class: "admin-plugins__redirect-value" }, ra = {
 	class: "admin-plugins__visually-hidden",
 	role: "status"
-}, ra = {
+}, ia = {
 	key: 0,
 	class: "admin-plugins__config-error",
 	role: "alert"
-}, ia = ["for"], aa = {
+}, aa = ["for"], oa = {
 	key: 0,
 	class: "admin-plugins__req",
 	"aria-hidden": "true",
 	title: "Required"
-}, oa = {
+}, sa = {
 	key: 1,
 	class: "admin-plugins__optional"
-}, sa = { class: "admin-plugins__secret-row" }, ca = [
+}, ca = { class: "admin-plugins__secret-row" }, la = [
 	"id",
 	"onUpdate:modelValue",
 	"type",
@@ -103,27 +103,27 @@ var nn = {
 	"disabled",
 	"aria-describedby",
 	"aria-invalid"
-], la = ["id"], ua = {
+], ua = ["id"], da = {
 	class: "admin-plugins__secret-dots",
 	"aria-hidden": "true"
-}, da = {
+}, eo = {
 	key: 3,
 	class: "admin-plugins__hint admin-plugins__default-hint"
-}, eo = {
+}, to = {
 	key: 4,
 	class: "admin-plugins__error",
 	role: "alert"
-}, to = /*#__PURE__*/ et(/* @__PURE__ */ c({
+}, y = /*#__PURE__*/ tt(/* @__PURE__ */ c({
 	__name: "PluginsPage",
 	props: { client: {} },
 	setup(c) {
-		let et = c, to = l("apiBase", ""), b = l("phlixConfig", null), no = t(() => typeof to == "string" ? to : to?.value ?? ""), x = new ue(et.client ?? new ce({ baseUrl: no.value })), S = de(), { t: ro } = tn(), io = f([]), ao = f(!0), C = f(null);
+		let tt = c, y = l("apiBase", ""), b = l("phlixConfig", null), no = t(() => typeof y == "string" ? y : y?.value ?? ""), x = new de(tt.client ?? new ce({ baseUrl: no.value })), S = et(), { t: ro } = nn(), io = f([]), ao = f(!0), C = f(null);
 		async function oo() {
 			ao.value = !0, C.value = null;
 			try {
 				io.value = await x.list();
 			} catch (e) {
-				C.value = _(e, "Couldn’t load plugins.", b?.locale), S.error(C.value);
+				C.value = g(e, "Couldn’t load plugins.", b?.locale), S.error(C.value);
 			} finally {
 				ao.value = !1;
 			}
@@ -139,7 +139,7 @@ var nn = {
 			try {
 				w.value = await x.catalog();
 			} catch (e) {
-				S.error(_(e, "Couldn’t load the plugin catalog.", b?.locale));
+				S.error(g(e, "Couldn’t load the plugin catalog.", b?.locale));
 			} finally {
 				so.value = !1;
 			}
@@ -168,7 +168,7 @@ var nn = {
 				let n = A.value?.label;
 				S.success(n ? `Catalog channel set to ${n}.` : "Catalog channel updated."), await T();
 			} catch (e) {
-				D.value = n, S.error(_(e, "Couldn’t change the catalog channel.", b?.locale));
+				D.value = n, S.error(g(e, "Couldn’t change the catalog channel.", b?.locale));
 			} finally {
 				k.value = !1;
 			}
@@ -197,11 +197,11 @@ var nn = {
 		}
 		let M = f(!1), N = f(""), is = f(!1);
 		function as(e) {
-			switch (g(e)) {
+			switch (ue(e)) {
 				case "plugin.url.required": return "A plugin URL is required.";
 				case "plugin.url.invalid_scheme": return "That does not look like a valid plugin URL (use https://…).";
-				case "plugin.install.failed": return _(e, "Install failed — the plugin could not be downloaded or read.", b?.locale);
-				default: return _(e, "Couldn’t install plugin.", b?.locale);
+				case "plugin.install.failed": return g(e, "Install failed — the plugin could not be downloaded or read.", b?.locale);
+				default: return g(e, "Couldn’t install plugin.", b?.locale);
 			}
 		}
 		function os() {
@@ -221,7 +221,7 @@ var nn = {
 			else {
 				is.value = !0, P.value = null;
 				try {
-					await x.install(e), S.success("Plugin installed."), ss(), await E();
+					await x.install(e), S.success("Plugin install queued — it appears in the list once the server finishes installing."), ss(), await E();
 				} catch (e) {
 					cs(e);
 				} finally {
@@ -229,122 +229,103 @@ var nn = {
 				}
 			}
 		}
-		let us = f(null);
-		async function ds(e) {
-			if (us.value === null) {
-				us.value = e.repo, P.value = null;
+		let F = f(null);
+		async function us(e) {
+			if (F.value === null) {
+				F.value = e.repo, P.value = null;
 				try {
-					await x.install(e.repo), S.success(`${e.title} installed.`), await E();
+					await x.install(e.repo), S.success(`${e.title} install queued — it appears in the list once the server finishes installing.`), await E();
 				} catch (e) {
 					cs(e);
 				} finally {
-					us.value = null;
+					F.value = null;
 				}
 			}
 		}
-		let ec = f(!1), F = f(""), tc = f(!1), nc = f(null);
+		let ds = f(!1), I = f(""), ec = f(!1), tc = f(null);
+		function nc() {
+			I.value = "", ds.value = !0;
+		}
 		function rc() {
-			F.value = "", ec.value = !0;
+			ds.value = !1, I.value = "";
 		}
-		function ic() {
-			ec.value = !1, F.value = "";
-		}
-		async function ac() {
-			let e = F.value.trim();
+		async function ic() {
+			let e = I.value.trim();
 			if (!e) S.error("A catalog URL is required.");
 			else {
-				tc.value = !0;
+				ec.value = !0;
 				try {
-					await x.addCatalogSource(e), S.success("Catalog added."), ic(), await T();
+					await x.addCatalogSource(e), S.success("Catalog added."), rc(), await T();
 				} catch (e) {
-					let t = g(e);
-					S.error(t === "plugin.catalog.url.invalid" ? "That catalog URL is not valid (use an http(s):// URL)." : _(e, "Couldn’t add catalog.", b?.locale));
+					let t = ue(e);
+					S.error(t === "plugin.catalog.url.invalid" ? "That catalog URL is not valid (use an http(s):// URL)." : g(e, "Couldn’t add catalog.", b?.locale));
 				} finally {
-					tc.value = !1;
+					ec.value = !1;
 				}
 			}
 		}
-		async function oc(e) {
-			if (nc.value === null) {
-				nc.value = e;
+		async function ac(e) {
+			if (tc.value === null) {
+				tc.value = e;
 				try {
 					await x.removeCatalogSource(e), S.success("Catalog removed."), await T();
 				} catch (e) {
-					S.error(_(e, "Couldn’t remove catalog.", b?.locale));
+					S.error(g(e, "Couldn’t remove catalog.", b?.locale));
 				} finally {
-					nc.value = null;
+					tc.value = null;
 				}
 			}
 		}
-		let I = f({}), sc = f(!1), cc = f(!1), L = f(null), R = f(!1), lc = f(!1), uc = t(() => Object.values(I.value).filter((e) => e.update_available).length);
+		let oc = f({}), sc = f(!1), cc = f(!1), L = f(null), R = f(!1), lc = f(!1), uc = t(() => Object.values(oc.value).filter((e) => e.update_available).length);
 		function z(e) {
-			let t = I.value[e];
+			let t = oc.value[e];
 			return t && t.update_available ? t : null;
 		}
 		function dc(e) {
 			let t = {};
 			for (let n of e) n && typeof n.name == "string" && n.update_available && (t[n.name] = n);
-			I.value = t;
+			oc.value = t;
 		}
-		function el(e) {
-			if (e in I.value) {
-				let t = { ...I.value };
-				delete t[e], I.value = t;
-			}
-		}
-		async function tl() {
+		async function el() {
 			if (!sc.value) {
 				sc.value = !0;
 				try {
 					let e = await x.checkUpdates();
 					dc(e.updates), R.value = e.auto_update;
 					let t = uc.value;
-					S.success(t > 0 ? `${ut(t, "update", "updates")} available.` : "All plugins are up to date.");
+					S.success(t > 0 ? `${dt(t, "update", "updates")} available.` : "All plugins are up to date.");
 				} catch (e) {
-					S.error(_(e, "Couldn’t check for updates.", b?.locale));
+					S.error(g(e, "Couldn’t check for updates.", b?.locale));
 				} finally {
 					sc.value = !1;
 				}
 			}
 		}
-		function nl(e) {
-			switch (g(e)) {
-				case "plugin.update.no_source": return "This plugin has no update source — reinstall it from a URL to update.";
-				case "plugin.update.failed": return _(e, "Update failed — the new version could not be downloaded or read.", b?.locale);
-				default: return _(e, "Couldn’t update plugin.", b?.locale);
-			}
-		}
-		async function rl(e) {
+		async function tl(e) {
 			if (L.value === null) {
 				L.value = e.name, B.value = null;
 				try {
-					await x.updatePlugin(e.name), S.success(`${e.name} updated.`), el(e.name), await E();
+					await x.updatePlugin(e.name), S.success(`${e.name} update queued — re-check for updates once the server finishes.`), await E();
 				} catch (t) {
-					B.value = {
-						title: `Couldn’t update ${e.name}`,
-						message: nl(t)
-					}, S.error(nl(t));
+					il(`Couldn’t update ${e.name}`, t, "Couldn’t update plugin.");
 				} finally {
 					L.value = null;
 				}
 			}
 		}
-		async function il() {
+		async function nl() {
 			if (!cc.value) {
 				cc.value = !0;
 				try {
-					let e = await x.updateAll();
-					e.failed.length > 0 ? S.error(`${e.updated.length} updated, ${e.failed.length} failed.`) : S.success(`${ut(e.updated.length, "plugin", "plugins")} updated.`), await E();
-					let t = await x.checkUpdates();
-					dc(t.updates), R.value = t.auto_update;
+					await x.updateAll(), S.success("All available updates queued — re-check for updates once the server finishes."), await E();
 				} catch (e) {
-					S.error(_(e, "Couldn’t apply updates.", b?.locale));
+					S.error(g(e, "Couldn’t apply updates.", b?.locale));
 				} finally {
 					cc.value = !1;
 				}
 			}
 		}
-		async function al(e) {
+		async function rl(e) {
 			if (lc.value) return;
 			lc.value = !0;
 			let t = R.value;
@@ -352,80 +333,80 @@ var nn = {
 			try {
 				R.value = await x.setAutoUpdate(e), S.success(e ? "Auto-update enabled." : "Auto-update disabled.");
 			} catch (e) {
-				R.value = t, S.error(_(e, "Couldn’t change auto-update.", b?.locale));
+				R.value = t, S.error(g(e, "Couldn’t change auto-update.", b?.locale));
 			} finally {
 				lc.value = !1;
 			}
 		}
 		let B = f(null);
-		function ol(e, t, n) {
-			let r = _(t, n, b?.locale);
+		function il(e, t, n) {
+			let r = g(t, n, b?.locale);
 			B.value = {
 				title: e,
 				message: r
 			}, S.error(r);
 		}
 		let V = f(null);
-		async function sl(e, t) {
+		async function al(e, t) {
 			if (V.value === null) {
 				V.value = e.name, B.value = null;
 				try {
 					t ? (await x.enable(e.name), S.success(`${e.name} enabled.`)) : (await x.disable(e.name), S.success(`${e.name} disabled.`)), await E();
 				} catch (n) {
-					ol(t ? `Couldn’t enable ${e.name}` : `Couldn’t disable ${e.name}`, n, "Couldn’t update plugin.");
+					il(t ? `Couldn’t enable ${e.name}` : `Couldn’t disable ${e.name}`, n, "Couldn’t update plugin.");
 				} finally {
 					V.value = null;
 				}
 			}
 		}
-		let H = f(null), cl = f(!1);
-		async function ll() {
+		let H = f(null), ol = f(!1);
+		async function sl() {
 			let e = H.value;
-			if (e && !cl.value) {
-				cl.value = !0;
+			if (e && !ol.value) {
+				ol.value = !0;
 				try {
 					await x.uninstall(e.name), S.success(`${e.name} uninstalled.`), H.value = null, await E();
 				} catch (t) {
-					ol(`Couldn’t uninstall ${e.name}`, t, "Couldn’t uninstall plugin."), H.value = null;
+					il(`Couldn’t uninstall ${e.name}`, t, "Couldn’t uninstall plugin."), H.value = null;
 				} finally {
-					cl.value = !1;
+					ol.value = !1;
 				}
 			}
 		}
-		let U = f(null), W = f(null), ul = f(!1), dl = en(), eu = f(!1), G = f({}), tu = f({}), K = f({}), q = f(null), J = f(""), Y = f({}), X = f(null), Z = f(!1);
-		function nu() {
+		let U = f(null), W = f(null), cl = f(!1), ll = tn(), ul = f(!1), G = f({}), dl = f({}), K = f({}), q = f(null), J = f(""), Y = f({}), X = f(null), Z = f(!1);
+		function eu() {
 			X.value = null;
 		}
-		ie([G, Y], nu, { deep: !0 });
-		let ru = t(() => U.value ? `Configure — ${U.value.name}` : "Configure plugin"), iu = t(() => W.value ? Object.entries(W.value.settings_schema) : []), au = t(() => iu.value.length > 0), ou = t(() => W.value?.redirect_url ?? "");
-		async function su() {
-			let e = ou.value;
+		ie([G, Y], eu, { deep: !0 });
+		let tu = t(() => U.value ? `Configure — ${U.value.name}` : "Configure plugin"), nu = t(() => W.value ? Object.entries(W.value.settings_schema) : []), ru = t(() => nu.value.length > 0), iu = t(() => W.value?.redirect_url ?? "");
+		async function au() {
+			let e = iu.value;
 			if (e) try {
 				await navigator.clipboard.writeText(e), J.value = "Redirect URL copied to clipboard.", S.success("Redirect URL copied to clipboard.");
 			} catch {
 				J.value = "Couldn’t copy the redirect URL. Copy it manually instead.", S.error("Couldn’t copy the redirect URL.");
 			}
 		}
-		function cu(e) {
+		function ou(e) {
 			return `plugin-secret-status-${e}`;
 		}
-		function lu(e) {
+		function su(e) {
 			return e.type === "array" || e.type === "object";
 		}
-		function uu(e) {
+		function cu(e) {
 			return e.type === "int" || e.type === "integer" || e.type === "number" || e.type === "float" ? "number" : "text";
 		}
-		function du(e) {
+		function lu(e) {
 			return e.type === "bool" || e.type === "boolean";
 		}
-		function ed(e, t) {
-			if (du(e)) return t === !0 || t === 1 || t === "1" || t === "true";
+		function uu(e, t) {
+			if (lu(e)) return t === !0 || t === 1 || t === "1" || t === "true";
 			if (e.secret) return "";
 			if (t == null) {
 				let t = e.default === void 0 ? "" : e.default;
-				return lu(e) && t !== "" ? JSON.stringify(t) : t;
+				return su(e) && t !== "" ? JSON.stringify(t) : t;
 			}
-			return lu(e) && typeof t != "string" ? JSON.stringify(t) : t;
+			return su(e) && typeof t != "string" ? JSON.stringify(t) : t;
 		}
 		function Q(e) {
 			return W.value?.secret_status?.[e] ?? null;
@@ -433,31 +414,31 @@ var nn = {
 		function $(e) {
 			return Y.value[e] === !0;
 		}
-		function td(e) {
+		function du(e) {
 			if (e.secret || !("default" in e)) return null;
 			let t = e.default;
 			return t == null || t === "" ? null : typeof t == "boolean" ? t ? "on" : "off" : String(t);
 		}
-		async function nd(e) {
-			U.value = e, W.value = null, G.value = {}, tu.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, nu(), ul.value = !0, await dl.run(async () => x.get(e.name), {
+		async function ed(e) {
+			U.value = e, W.value = null, G.value = {}, dl.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, eu(), cl.value = !0, await ll.run(async () => x.get(e.name), {
 				apply: (e) => {
 					W.value = e;
 					let t = {};
-					for (let [n, r] of Object.entries(e.settings_schema)) t[n] = ed(r, e.settings[n]);
-					G.value = t, tu.value = { ...t };
+					for (let [n, r] of Object.entries(e.settings_schema)) t[n] = uu(r, e.settings[n]);
+					G.value = t, dl.value = { ...t };
 				},
 				fail: (e) => {
-					S.error(_(e, "Couldn’t load plugin settings.", b?.locale)), U.value = null;
+					S.error(g(e, "Couldn’t load plugin settings.", b?.locale)), U.value = null;
 				},
 				settle: () => {
-					ul.value = !1;
+					cl.value = !1;
 				}
 			});
 		}
-		function rd() {
-			U.value = null, W.value = null, G.value = {}, tu.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, nu();
+		function td() {
+			U.value = null, W.value = null, G.value = {}, dl.value = {}, K.value = {}, q.value = null, J.value = "", Y.value = {}, eu();
 		}
-		function id() {
+		function nd() {
 			let e = {};
 			if (!W.value) return e;
 			for (let [t, n] of Object.entries(W.value.settings_schema)) {
@@ -469,117 +450,117 @@ var nn = {
 					}
 					if (r === "" || r == null) continue;
 					e[t] = r;
-				} else r !== tu.value[t] && (e[t] = ad(n, r));
+				} else r !== dl.value[t] && (e[t] = rd(n, r));
 			}
 			return e;
 		}
-		function ad(e, t) {
-			if (du(e)) return t === !0;
+		function rd(e, t) {
+			if (lu(e)) return t === !0;
 			if (t === "" || t == null) return null;
-			if (uu(e) === "number") return Number(t);
-			if (lu(e)) try {
+			if (cu(e) === "number") return Number(t);
+			if (su(e)) try {
 				return JSON.parse(String(t));
 			} catch {
 				return t;
 			}
 			return t;
 		}
-		async function od() {
+		async function id() {
 			let e = U.value;
 			if (!e) return;
 			K.value = {}, q.value = null;
-			let t = id();
-			if (Object.keys(t).length === 0) S.success("No changes to save."), rd();
+			let t = nd();
+			if (Object.keys(t).length === 0) S.success("No changes to save."), td();
 			else {
-				eu.value = !0;
+				ul.value = !0;
 				try {
-					await x.updateSettings(e.name, t), S.success("Settings saved."), rd(), await E();
+					await x.updateSettings(e.name, t), S.success("Settings saved."), td(), await E();
 				} catch (e) {
 					let t = le(e);
 					if (Object.keys(t).length > 0) {
 						K.value = t;
 						let e = Object.keys(t).map((e) => W.value?.settings_schema[e]?.label || e).join(", ");
 						q.value = ro("admin.fixBeforeSaving", { keys: e }), S.error("Some settings could not be saved — check the highlighted fields.");
-					} else q.value = _(e, "Couldn’t save settings.", b?.locale), S.error(q.value);
+					} else q.value = g(e, "Couldn’t save settings.", b?.locale), S.error(q.value);
 				} finally {
-					eu.value = !1;
+					ul.value = !1;
 				}
 			}
 		}
-		async function sd() {
+		async function ad() {
 			let e = U.value;
 			if (e && !Z.value) {
-				nu(), Z.value = !0;
+				eu(), Z.value = !0;
 				try {
-					let t = await x.testCredentials(e.name, id());
+					let t = await x.testCredentials(e.name, nd());
 					X.value = {
 						tone: t.success ? "success" : "failure",
 						message: t.message || (t.success ? "Credentials are valid." : "Credentials were rejected.")
 					};
 				} catch (e) {
-					g(e) === "plugin.test_not_supported" || e instanceof se && e.status === 501 ? X.value = {
+					ue(e) === "plugin.test_not_supported" || e instanceof se && e.status === 501 ? X.value = {
 						tone: "unsupported",
 						message: "This plugin does not support testing credentials."
 					} : X.value = {
 						tone: "failure",
-						message: _(e, "Couldn’t run the credential test.", b?.locale)
+						message: g(e, "Couldn’t run the credential test.", b?.locale)
 					};
 				} finally {
 					Z.value = !1;
 				}
 			}
 		}
-		async function cd() {
+		async function od() {
 			try {
 				R.value = await x.getAutoUpdate();
 			} catch {}
 		}
 		return ee(() => {
-			oo(), T(), cd(), lo();
-		}), (t, c) => (d(), i("section", nn, [
-			a("header", rn, [c[12] ||= a("h1", {
+			oo(), T(), od(), lo();
+		}), (t, c) => (d(), i("section", rn, [
+			a("header", an, [c[12] ||= a("h1", {
 				id: "plugins-heading",
 				class: "admin-plugins__title"
-			}, "Plugins", -1), a("div", an, [
-				s(at, {
+			}, "Plugins", -1), a("div", on, [
+				s(ot, {
 					"model-value": R.value,
 					disabled: lc.value,
 					label: "Auto-update",
 					"aria-label": "Toggle automatic plugin updates",
-					"onUpdate:modelValue": al
+					"onUpdate:modelValue": rl
 				}, null, 8, ["model-value", "disabled"]),
 				c[11] ||= a("span", { class: "admin-plugins__head-spacer" }, null, -1),
-				s(y, {
+				s(v, {
 					variant: "ghost",
 					size: "sm",
 					"left-icon": "rewind",
 					loading: sc.value,
-					onClick: tl
+					onClick: el
 				}, {
 					default: h(() => [...c[8] ||= [o(" Check for updates ", -1)]]),
 					_: 1
 				}, 8, ["loading"]),
-				uc.value > 0 ? (d(), n(y, {
+				uc.value > 0 ? (d(), n(v, {
 					key: 0,
 					variant: "solid",
 					size: "sm",
 					"left-icon": "forward",
 					loading: cc.value,
-					onClick: il
+					onClick: nl
 				}, {
 					default: h(() => [o(" Update all (" + m(uc.value) + ") ", 1)]),
 					_: 1
 				}, 8, ["loading"])) : r("", !0),
-				s(y, {
+				s(v, {
 					variant: "ghost",
 					size: "sm",
 					"left-icon": "plus",
-					onClick: rc
+					onClick: nc
 				}, {
 					default: h(() => [...c[9] ||= [o("Add catalog", -1)]]),
 					_: 1
 				}),
-				s(y, {
+				s(v, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
@@ -589,9 +570,9 @@ var nn = {
 					_: 1
 				})
 			])]),
-			s(nt, {
-				links: te(rt).plugins.links,
-				details: te(rt).plugins.details
+			s(rt, {
+				links: te(it).plugins.links,
+				details: te(it).plugins.details
 			}, {
 				default: h(() => [...c[13] ||= [
 					o(" Extend Phlix with add-ons from the plugin catalog. On each catalog plugin, toggle its switch to ", -1),
@@ -618,28 +599,28 @@ var nn = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			a("div", on, [c[14] ||= a("span", { class: "admin-plugins__sources-label" }, "Catalogs", -1), (d(!0), i(e, null, p(w.value.sources, (e) => (d(), n(v, {
+			a("div", sn, [c[14] ||= a("span", { class: "admin-plugins__sources-label" }, "Catalogs", -1), (d(!0), i(e, null, p(w.value.sources, (e) => (d(), n(_, {
 				key: e,
 				tone: "neutral"
 			}, {
 				default: h(() => [a("a", {
 					class: "admin-plugins__source-link",
-					href: te(dt)(e),
+					href: te(en)(e),
 					target: "_blank",
 					rel: "noopener noreferrer"
-				}, m(rs(e)), 9, sn), e === w.value.default_source ? r("", !0) : (d(), i("button", {
+				}, m(rs(e)), 9, cn), e === w.value.default_source ? r("", !0) : (d(), i("button", {
 					key: 0,
 					type: "button",
 					class: "admin-plugins__source-remove",
-					disabled: nc.value === e,
+					disabled: tc.value === e,
 					"aria-label": `Remove catalog ${rs(e)}`,
-					onClick: (t) => oc(e)
-				}, " × ", 8, cn))]),
+					onClick: (t) => ac(e)
+				}, " × ", 8, ln))]),
 				_: 2
 			}, 1024))), 128))]),
-			O.value.length > 0 ? (d(), i("div", ln, [a("div", un, [
+			O.value.length > 0 ? (d(), i("div", un, [a("div", dn, [
 				c[16] ||= a("span", { class: "admin-plugins__channel-label" }, "Catalog channel", -1),
-				s(ot, {
+				s(st, {
 					"model-value": D.value,
 					options: co.value,
 					disabled: k.value,
@@ -651,7 +632,7 @@ var nn = {
 					"options",
 					"disabled"
 				]),
-				A.value?.advanced ? (d(), n(v, {
+				A.value?.advanced ? (d(), n(_, {
 					key: 0,
 					tone: "warning"
 				}, {
@@ -661,17 +642,17 @@ var nn = {
 			]), A.value?.description ? (d(), i("p", {
 				key: 0,
 				class: u(["admin-plugins__channel-desc", { "is-advanced": A.value.advanced }])
-			}, [A.value.advanced ? (d(), n(tt, {
+			}, [A.value.advanced ? (d(), n(nt, {
 				key: 0,
 				name: "alert",
 				class: "admin-plugins__channel-desc-icon"
 			})) : r("", !0), a("span", null, m(A.value.description), 1)], 2)) : r("", !0)])) : r("", !0),
-			P.value ? (d(), i("div", dn, [
-				s(tt, {
+			P.value ? (d(), i("div", er, [
+				s(nt, {
 					name: "alert",
 					class: "admin-plugins__install-error-icon"
 				}),
-				a("div", er, [c[17] ||= a("strong", null, "Couldn’t install the plugin.", -1), a("span", null, m(P.value), 1)]),
+				a("div", tr, [c[17] ||= a("strong", null, "Couldn’t install the plugin.", -1), a("span", null, m(P.value), 1)]),
 				a("button", {
 					type: "button",
 					class: "admin-plugins__install-error-dismiss",
@@ -679,12 +660,12 @@ var nn = {
 					onClick: c[0] ||= (e) => P.value = null
 				}, " × ")
 			])) : r("", !0),
-			B.value ? (d(), i("div", tr, [
-				s(tt, {
+			B.value ? (d(), i("div", nr, [
+				s(nt, {
 					name: "alert",
 					class: "admin-plugins__install-error-icon"
 				}),
-				a("div", nr, [a("strong", null, m(B.value.title) + ".", 1), a("span", null, m(B.value.message), 1)]),
+				a("div", rr, [a("strong", null, m(B.value.title) + ".", 1), a("span", null, m(B.value.message), 1)]),
 				a("button", {
 					type: "button",
 					class: "admin-plugins__install-error-dismiss",
@@ -692,7 +673,7 @@ var nn = {
 					onClick: c[1] ||= (e) => B.value = null
 				}, " × ")
 			])) : r("", !0),
-			so.value ? (d(), i("div", rr, [s(st, {
+			so.value ? (d(), i("div", ir, [s(ct, {
 				variant: "text",
 				lines: 5
 			})])) : (d(), i(e, { key: 4 }, [(d(!0), i(e, null, p(w.value.errors, (e) => (d(), i("p", {
@@ -703,13 +684,13 @@ var nn = {
 				c[18] ||= o(" Couldn’t load catalog ", -1),
 				a("strong", null, m(rs(e.source)), 1),
 				o(" — " + m(e.error), 1)
-			]))), 128)), es.value.length === 0 && w.value.errors.length === 0 ? (d(), n(ct, {
+			]))), 128)), es.value.length === 0 && w.value.errors.length === 0 ? (d(), n(lt, {
 				key: 0,
 				icon: "settings",
 				title: "No plugins in the catalog",
 				description: "Add a catalog source or install a plugin directly from its URL."
 			}, {
-				actions: h(() => [s(y, {
+				actions: h(() => [s(v, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "plus",
@@ -719,26 +700,26 @@ var nn = {
 					_: 1
 				})]),
 				_: 1
-			})) : (d(), i("ul", ir, [(d(!0), i(e, null, p(es.value, (t) => (d(), i("li", {
+			})) : (d(), i("ul", ar, [(d(!0), i(e, null, p(es.value, (t) => (d(), i("li", {
 				key: t.name,
 				class: "admin-plugins__card"
 			}, [
-				a("div", ar, [a("h3", or, m(t.title), 1), a("div", sr, [
-					t.type ? (d(), n(v, {
+				a("div", or, [a("h3", sr, m(t.title), 1), a("div", cr, [
+					t.type ? (d(), n(_, {
 						key: 0,
 						tone: "info"
 					}, {
 						default: h(() => [o(m(t.type), 1)]),
 						_: 2
 					}, 1024)) : r("", !0),
-					t.installed ? (d(), n(v, {
+					t.installed ? (d(), n(_, {
 						key: 1,
 						tone: "success"
 					}, {
 						default: h(() => [...c[20] ||= [o("Installed", -1)]]),
 						_: 1
 					})) : r("", !0),
-					z(t.name) ? (d(), n(v, {
+					z(t.name) ? (d(), n(_, {
 						key: 2,
 						tone: "warning",
 						class: "admin-plugins__update-badge"
@@ -747,19 +728,19 @@ var nn = {
 						_: 2
 					}, 1024)) : r("", !0)
 				])]),
-				t.summary || t.description ? (d(), i("p", cr, m(t.summary || t.description), 1)) : r("", !0),
-				t.type === "ui-theme" && t.installed && t.enabled ? (d(), i("p", lr, " Theme plugins appear under Settings → Appearance for each signed-in user — enabling one here does not change anyone's theme. ")) : r("", !0),
-				t.tags.length ? (d(), i("div", ur, [(d(!0), i(e, null, p(t.tags, (e) => (d(), i("span", {
+				t.summary || t.description ? (d(), i("p", lr, m(t.summary || t.description), 1)) : r("", !0),
+				t.type === "ui-theme" && t.installed && t.enabled ? (d(), i("p", ur, " Theme plugins appear under Settings → Appearance for each signed-in user — enabling one here does not change anyone's theme. ")) : r("", !0),
+				t.tags.length ? (d(), i("div", dr, [(d(!0), i(e, null, p(t.tags, (e) => (d(), i("span", {
 					key: e,
 					class: "admin-plugins__tag"
 				}, m(e), 1))), 128))])) : r("", !0),
-				a("div", dr, [t.installed ? (d(), i(e, { key: 0 }, [
-					s(at, {
+				a("div", ei, [t.installed ? (d(), i(e, { key: 0 }, [
+					s(ot, {
 						"model-value": t.enabled,
 						label: t.enabled ? "Enabled" : "Disabled",
 						"aria-label": `Toggle ${t.title}`,
 						disabled: V.value === t.name,
-						"onUpdate:modelValue": (e) => sl(j(t), e)
+						"onUpdate:modelValue": (e) => al(j(t), e)
 					}, null, 8, [
 						"model-value",
 						"label",
@@ -768,14 +749,14 @@ var nn = {
 						"onUpdate:modelValue"
 					]),
 					c[24] ||= a("span", { class: "admin-plugins__card-spacer" }, null, -1),
-					z(t.name) ? (d(), n(y, {
+					z(t.name) ? (d(), n(v, {
 						key: 0,
 						variant: "solid",
 						size: "sm",
 						"left-icon": "forward",
 						loading: L.value === t.name,
 						"aria-label": `Update ${t.title}`,
-						onClick: (e) => rl(j(t))
+						onClick: (e) => tl(j(t))
 					}, {
 						default: h(() => [...c[21] ||= [o(" Update ", -1)]]),
 						_: 1
@@ -784,16 +765,16 @@ var nn = {
 						"aria-label",
 						"onClick"
 					])) : r("", !0),
-					s(y, {
+					s(v, {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Configure ${t.title}`,
-						onClick: (e) => nd(j(t))
+						onClick: (e) => ed(j(t))
 					}, {
 						default: h(() => [...c[22] ||= [o(" Configure ", -1)]]),
 						_: 1
 					}, 8, ["aria-label", "onClick"]),
-					s(y, {
+					s(v, {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Uninstall ${t.title}`,
@@ -803,13 +784,13 @@ var nn = {
 						_: 1
 					}, 8, ["aria-label", "onClick"])
 				], 64)) : (d(), i(e, { key: 1 }, [
-					s(y, {
+					s(v, {
 						variant: "solid",
 						size: "sm",
 						"left-icon": "plus",
-						loading: us.value === t.repo,
+						loading: F.value === t.repo,
 						"aria-label": `Install ${t.title}`,
-						onClick: (e) => ds(t)
+						onClick: (e) => us(t)
 					}, {
 						default: h(() => [...c[25] ||= [o(" Install ", -1)]]),
 						_: 1
@@ -821,19 +802,19 @@ var nn = {
 					c[26] ||= a("span", { class: "admin-plugins__card-spacer" }, null, -1),
 					a("a", {
 						class: "admin-plugins__repo-link",
-						href: te(dt)(t.repo),
+						href: te(en)(t.repo),
 						target: "_blank",
 						rel: "noopener noreferrer"
-					}, "Repo ↗", 8, ei)
+					}, "Repo ↗", 8, ti)
 				], 64))])
 			]))), 128))]))], 64)),
-			ns.value.length ? (d(), i("section", ti, [
+			ns.value.length ? (d(), i("section", ni, [
 				c[31] ||= a("h2", {
 					id: "orphans-heading",
 					class: "admin-plugins__subtitle"
 				}, "Other installed plugins", -1),
 				c[32] ||= a("p", { class: "admin-plugins__subnote" }, "Installed directly from a URL and not listed in any catalog.", -1),
-				a("div", ni, [a("table", ri, [c[30] ||= a("thead", null, [a("tr", null, [
+				a("div", ri, [a("table", ii, [c[30] ||= a("thead", null, [a("tr", null, [
 					a("th", { scope: "col" }, "Name"),
 					a("th", { scope: "col" }, "Version"),
 					a("th", { scope: "col" }, "Type"),
@@ -844,7 +825,7 @@ var nn = {
 					}, "Actions")
 				])], -1), a("tbody", null, [(d(!0), i(e, null, p(ns.value, (e) => (d(), i("tr", { key: e.name }, [
 					a("td", null, m(e.name), 1),
-					a("td", ii, [o(m(e.version) + " ", 1), z(e.name) ? (d(), n(v, {
+					a("td", ai, [o(m(e.version) + " ", 1), z(e.name) ? (d(), n(_, {
 						key: 0,
 						tone: "warning",
 						class: "admin-plugins__update-badge"
@@ -852,16 +833,16 @@ var nn = {
 						default: h(() => [o(" → v" + m(z(e.name)?.latest_version), 1)]),
 						_: 2
 					}, 1024)) : r("", !0)]),
-					a("td", null, [s(v, { tone: "info" }, {
+					a("td", null, [s(_, { tone: "info" }, {
 						default: h(() => [o(m(e.type), 1)]),
 						_: 2
 					}, 1024)]),
-					a("td", null, [s(at, {
+					a("td", null, [s(ot, {
 						"model-value": e.enabled,
 						label: e.enabled ? "Enabled" : "Disabled",
 						"aria-label": `Toggle ${e.name}`,
 						disabled: V.value === e.name,
-						"onUpdate:modelValue": (t) => sl(e, t)
+						"onUpdate:modelValue": (t) => al(e, t)
 					}, null, 8, [
 						"model-value",
 						"label",
@@ -869,15 +850,15 @@ var nn = {
 						"disabled",
 						"onUpdate:modelValue"
 					])]),
-					a("td", null, [a("div", ai, [
-						z(e.name) ? (d(), n(y, {
+					a("td", null, [a("div", oi, [
+						z(e.name) ? (d(), n(v, {
 							key: 0,
 							variant: "solid",
 							size: "sm",
 							"left-icon": "forward",
 							loading: L.value === e.name,
 							"aria-label": `Update ${e.name}`,
-							onClick: (t) => rl(e)
+							onClick: (t) => tl(e)
 						}, {
 							default: h(() => [...c[27] ||= [o(" Update ", -1)]]),
 							_: 1
@@ -886,16 +867,16 @@ var nn = {
 							"aria-label",
 							"onClick"
 						])) : r("", !0),
-						s(y, {
+						s(v, {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Configure ${e.name}`,
-							onClick: (t) => nd(e)
+							onClick: (t) => ed(e)
 						}, {
 							default: h(() => [...c[28] ||= [o(" Configure ", -1)]]),
 							_: 1
 						}, 8, ["aria-label", "onClick"]),
-						s(y, {
+						s(v, {
 							variant: "ghost",
 							size: "sm",
 							"aria-label": `Uninstall ${e.name}`,
@@ -907,14 +888,14 @@ var nn = {
 					])])
 				]))), 128))])])])
 			])) : r("", !0),
-			C.value && !ao.value ? (d(), n(ct, {
+			C.value && !ao.value ? (d(), n(lt, {
 				key: 6,
 				icon: "alert",
 				title: "Couldn’t load installed plugins",
 				description: C.value,
 				role: "alert"
 			}, {
-				actions: h(() => [s(y, {
+				actions: h(() => [s(v, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
@@ -925,20 +906,20 @@ var nn = {
 				})]),
 				_: 1
 			}, 8, ["description"])) : r("", !0),
-			s(it, {
+			s(at, {
 				modelValue: M.value,
 				"onUpdate:modelValue": c[3] ||= (e) => M.value = e,
 				title: "Install from URL",
 				onClose: ss
 			}, {
-				footer: h(() => [s(y, {
+				footer: h(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
 					onClick: ss
 				}, {
 					default: h(() => [...c[36] ||= [o("Cancel", -1)]]),
 					_: 1
-				}), s(y, {
+				}), s(v, {
 					variant: "solid",
 					size: "sm",
 					loading: is.value,
@@ -950,7 +931,7 @@ var nn = {
 				default: h(() => [a("form", {
 					class: "admin-plugins__form",
 					onSubmit: oe(ls, ["prevent"])
-				}, [a("label", oi, [
+				}, [a("label", si, [
 					c[34] ||= a("span", { class: "admin-plugins__label" }, "Plugin URL", -1),
 					ae(a("input", {
 						"onUpdate:modelValue": c[2] ||= (e) => N.value = e,
@@ -964,41 +945,41 @@ var nn = {
 				])], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
-			s(it, {
-				modelValue: ec.value,
-				"onUpdate:modelValue": c[5] ||= (e) => ec.value = e,
+			s(at, {
+				modelValue: ds.value,
+				"onUpdate:modelValue": c[5] ||= (e) => ds.value = e,
 				title: "Add catalog",
-				onClose: ic
+				onClose: rc
 			}, {
-				footer: h(() => [s(y, {
+				footer: h(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: ic
+					onClick: rc
 				}, {
 					default: h(() => [...c[40] ||= [o("Cancel", -1)]]),
 					_: 1
-				}), s(y, {
+				}), s(v, {
 					variant: "solid",
 					size: "sm",
-					loading: tc.value,
-					onClick: ac
+					loading: ec.value,
+					onClick: ic
 				}, {
 					default: h(() => [...c[41] ||= [o("Add", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: h(() => [a("form", {
 					class: "admin-plugins__form",
-					onSubmit: oe(ac, ["prevent"])
-				}, [a("label", si, [
+					onSubmit: oe(ic, ["prevent"])
+				}, [a("label", ci, [
 					c[38] ||= a("span", { class: "admin-plugins__label" }, "Catalog URL", -1),
 					ae(a("input", {
-						"onUpdate:modelValue": c[4] ||= (e) => F.value = e,
+						"onUpdate:modelValue": c[4] ||= (e) => I.value = e,
 						type: "url",
 						class: "admin-plugins__input",
 						autocomplete: "off",
 						placeholder: "https://github.com/owner/phlix-plugins",
 						required: ""
-					}, null, 512), [[re, F.value]]),
+					}, null, 512), [[re, I.value]]),
 					c[39] ||= a("span", { class: "admin-plugins__hint" }, [
 						o(" A repository (or direct "),
 						a("code", null, "plugins.json"),
@@ -1007,24 +988,24 @@ var nn = {
 				])], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
-			s(it, {
+			s(at, {
 				"model-value": H.value !== null,
 				title: "Uninstall plugin",
 				size: "sm",
 				"onUpdate:modelValue": c[7] ||= (e) => H.value = null
 			}, {
-				footer: h(() => [s(y, {
+				footer: h(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
 					onClick: c[6] ||= (e) => H.value = null
 				}, {
 					default: h(() => [...c[44] ||= [o("Cancel", -1)]]),
 					_: 1
-				}), s(y, {
+				}), s(v, {
 					variant: "danger",
 					size: "sm",
-					loading: cl.value,
-					onClick: ll
+					loading: ol.value,
+					onClick: sl
 				}, {
 					default: h(() => [...c[45] ||= [o("Uninstall", -1)]]),
 					_: 1
@@ -1036,29 +1017,29 @@ var nn = {
 				])]),
 				_: 1
 			}, 8, ["model-value"]),
-			s(it, {
+			s(at, {
 				"model-value": U.value !== null,
-				title: ru.value,
+				title: tu.value,
 				size: "xl",
-				"onUpdate:modelValue": rd
+				"onUpdate:modelValue": td
 			}, {
 				footer: h(() => [
-					s(y, {
+					s(v, {
 						variant: "ghost",
 						size: "sm",
-						onClick: rd
+						onClick: td
 					}, {
 						default: h(() => [...c[58] ||= [o("Cancel", -1)]]),
 						_: 1
 					}),
-					au.value ? (d(), n(y, {
+					ru.value ? (d(), n(v, {
 						key: 0,
 						variant: "outline",
 						size: "sm",
 						loading: Z.value,
-						disabled: Z.value || eu.value,
+						disabled: Z.value || ul.value,
 						"aria-label": `Test the credentials for ${U.value?.name}`,
-						onClick: sd
+						onClick: ad
 					}, {
 						default: h(() => [...c[59] ||= [o(" Test credentials ", -1)]]),
 						_: 1
@@ -1067,47 +1048,47 @@ var nn = {
 						"disabled",
 						"aria-label"
 					])) : r("", !0),
-					au.value ? (d(), n(y, {
+					ru.value ? (d(), n(v, {
 						key: 1,
 						variant: "solid",
 						size: "sm",
-						loading: eu.value,
-						onClick: od
+						loading: ul.value,
+						onClick: id
 					}, {
 						default: h(() => [...c[60] ||= [o(" Save ", -1)]]),
 						_: 1
 					}, 8, ["loading"])) : r("", !0)
 				]),
-				default: h(() => [ul.value ? (d(), i("div", ci, [s(st, {
+				default: h(() => [cl.value ? (d(), i("div", li, [s(ct, {
 					variant: "text",
 					lines: 4
-				})])) : (d(), i("div", li, [ou.value ? (d(), i("div", ui, [
+				})])) : (d(), i("div", ui, [iu.value ? (d(), i("div", di, [
 					a("span", {
 						id: `plugin-redirect-url-${U.value?.name}`,
 						class: "admin-plugins__label"
-					}, " Redirect URL ", 8, di),
-					a("div", ea, [a("code", ta, m(ou.value), 1), s(y, {
+					}, " Redirect URL ", 8, ea),
+					a("div", ta, [a("code", na, m(iu.value), 1), s(v, {
 						variant: "outline",
 						size: "sm",
 						"aria-label": `Copy the redirect URL for ${U.value?.name}`,
-						onClick: su
+						onClick: au
 					}, {
 						default: h(() => [...c[46] ||= [o(" Copy ", -1)]]),
 						_: 1
 					}, 8, ["aria-label"])]),
 					c[47] ||= a("span", { class: "admin-plugins__hint" }, " Paste this into the provider's application settings to complete the connection. ", -1),
-					a("span", na, m(J.value), 1)
-				])) : r("", !0), au.value ? (d(), i("form", {
+					a("span", ra, m(J.value), 1)
+				])) : r("", !0), ru.value ? (d(), i("form", {
 					key: 2,
 					class: "admin-plugins__form",
-					onSubmit: oe(od, ["prevent"])
+					onSubmit: oe(id, ["prevent"])
 				}, [
-					q.value ? (d(), i("div", ra, m(q.value), 1)) : r("", !0),
-					(d(!0), i(e, null, p(iu.value, ([t, l]) => (d(), i("div", {
+					q.value ? (d(), i("div", ia, m(q.value), 1)) : r("", !0),
+					(d(!0), i(e, null, p(nu.value, ([t, l]) => (d(), i("div", {
 						key: t,
 						class: "admin-plugins__field"
 					}, [
-						l.type === "bool" || l.type === "boolean" ? (d(), n(at, {
+						l.type === "bool" || l.type === "boolean" ? (d(), n(ot, {
 							key: 0,
 							"model-value": G.value[t] === !0,
 							label: l.label || t,
@@ -1120,11 +1101,11 @@ var nn = {
 							a("label", {
 								for: `plugin-setting-${t}`,
 								class: "admin-plugins__label"
-							}, [o(m(l.label || t) + " ", 1), l.required ? (d(), i("span", aa, "*")) : (d(), i("span", oa, "optional"))], 8, ia),
-							a("div", sa, [ae(a("input", {
+							}, [o(m(l.label || t) + " ", 1), l.required ? (d(), i("span", oa, "*")) : (d(), i("span", sa, "optional"))], 8, aa),
+							a("div", ca, [ae(a("input", {
 								id: `plugin-setting-${t}`,
 								"onUpdate:modelValue": (e) => G.value[t] = e,
-								type: l.secret ? "password" : uu(l),
+								type: l.secret ? "password" : cu(l),
 								class: u(["admin-plugins__input", { "is-invalid": K.value[t] }]),
 								autocomplete: l.secret ? "new-password" : "off",
 								"data-lpignore": l.secret ? "true" : void 0,
@@ -1133,9 +1114,9 @@ var nn = {
 								"data-form-type": l.secret ? "other" : void 0,
 								placeholder: l.secret ? $(t) ? "Will be removed on save" : Q(t) === null ? "Leave blank to keep whatever is stored" : Q(t)?.set ? "Leave blank to keep the current value" : "Not set — enter a value" : void 0,
 								disabled: l.secret && $(t),
-								"aria-describedby": l.secret ? cu(t) : void 0,
+								"aria-describedby": l.secret ? ou(t) : void 0,
 								"aria-invalid": K.value[t] ? "true" : void 0
-							}, null, 10, ca), [[ne, G.value[t]]]), l.secret && $(t) ? (d(), n(y, {
+							}, null, 10, la), [[ne, G.value[t]]]), l.secret && $(t) ? (d(), n(v, {
 								key: 0,
 								variant: "ghost",
 								size: "sm",
@@ -1148,7 +1129,7 @@ var nn = {
 								_: 1
 							}, 8, ["aria-label", "onClick"])) : function(e, t) {
 								return t.secret && Q(e)?.set !== !1;
-							}(t, l) ? (d(), n(y, {
+							}(t, l) ? (d(), n(v, {
 								key: 1,
 								variant: "ghost",
 								size: "sm",
@@ -1162,41 +1143,41 @@ var nn = {
 							}, 8, ["aria-label", "onClick"])) : r("", !0)]),
 							l.secret ? (d(), i("span", {
 								key: 0,
-								id: cu(t),
+								id: ou(t),
 								class: u(["admin-plugins__secret-status", { "is-set": Q(t)?.set }])
-							}, [$(t) ? (d(), i(e, { key: 0 }, [s(v, {
+							}, [$(t) ? (d(), i(e, { key: 0 }, [s(_, {
 								tone: "warning",
 								class: "admin-plugins__secret-state"
 							}, {
 								default: h(() => [...c[50] ||= [o("Will be removed", -1)]]),
 								_: 1
-							}), c[51] ||= o(" The stored value will be deleted when you save. Undo to keep it. ", -1)], 64)) : Q(t) === null ? (d(), i(e, { key: 1 }, [s(v, {
+							}), c[51] ||= o(" The stored value will be deleted when you save. Undo to keep it. ", -1)], 64)) : Q(t) === null ? (d(), i(e, { key: 1 }, [s(_, {
 								tone: "neutral",
 								class: "admin-plugins__secret-state"
 							}, {
 								default: h(() => [...c[52] ||= [o("Unknown", -1)]]),
 								_: 1
 							}), c[53] ||= o(" This server did not report whether a value is stored. Type a new one to replace whatever is there; leave it blank to keep it. ", -1)], 64)) : Q(t)?.set ? (d(), i(e, { key: 2 }, [
-								s(v, {
+								s(_, {
 									tone: "success",
 									class: "admin-plugins__secret-state"
 								}, {
 									default: h(() => [...c[54] ||= [o("Configured", -1)]]),
 									_: 1
 								}),
-								a("span", ua, m(function(e) {
+								a("span", da, m(function(e) {
 									return "•".repeat(Math.max(1, Math.min(e, 32)));
 								}(Q(t)?.length ?? 0)), 1),
 								o(" Currently set (" + m(Q(t)?.length) + " characters) — leave blank to keep it. ", 1)
-							], 64)) : (d(), i(e, { key: 3 }, [s(v, {
+							], 64)) : (d(), i(e, { key: 3 }, [s(_, {
 								tone: "neutral",
 								class: "admin-plugins__secret-state"
 							}, {
 								default: h(() => [...c[55] ||= [o("Not set", -1)]]),
 								_: 1
-							}), c[56] ||= o(" No value is stored yet. ", -1)], 64))], 10, la)) : r("", !0)
+							}), c[56] ||= o(" No value is stored yet. ", -1)], 64))], 10, ua)) : r("", !0)
 						], 64)),
-						l.description || l.link ? (d(), n(lt, {
+						l.description || l.link ? (d(), n(ut, {
 							key: 2,
 							text: l.description,
 							links: function(e) {
@@ -1206,20 +1187,20 @@ var nn = {
 								}];
 							}(l)
 						}, null, 8, ["text", "links"])) : r("", !0),
-						td(l) ? (d(), i("span", da, [c[57] ||= o(" Default: ", -1), a("code", null, m(td(l)), 1)])) : r("", !0),
-						K.value[t] ? (d(), i("span", eo, m(K.value[t]), 1)) : r("", !0)
+						du(l) ? (d(), i("span", eo, [c[57] ||= o(" Default: ", -1), a("code", null, m(du(l)), 1)])) : r("", !0),
+						K.value[t] ? (d(), i("span", to, m(K.value[t]), 1)) : r("", !0)
 					]))), 128)),
 					X.value ? (d(), i("div", {
 						key: 1,
 						class: u(["admin-plugins__test-result", `admin-plugins__test-result--${X.value.tone}`])
-					}, [s(v, {
+					}, [s(_, {
 						tone: X.value.tone === "success" ? "success" : X.value.tone === "failure" ? "error" : "neutral",
 						class: "admin-plugins__test-state"
 					}, {
 						default: h(() => [o(m(X.value.tone === "success" ? "Passed" : X.value.tone === "failure" ? "Failed" : "Not supported"), 1)]),
 						_: 1
 					}, 8, ["tone"]), o(" " + m(X.value.message), 1)], 2)) : r("", !0)
-				], 32)) : (d(), n(ct, {
+				], 32)) : (d(), n(lt, {
 					key: 1,
 					icon: "settings",
 					title: "No configurable settings",
@@ -1229,7 +1210,7 @@ var nn = {
 			}, 8, ["model-value", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-2b7b9b0e"]]);
-export { to as default };
+}), [["__scopeId", "data-v-a4b1d75e"]]);
+export { y as default };
 
-//# sourceMappingURL=PluginsPage-DSJ46PhD.js.map
+//# sourceMappingURL=PluginsPage-CK3AwiTf.js.map

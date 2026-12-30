@@ -109,12 +109,12 @@ var u = class {
 	updatePlugin(e) {
 		return this.client.post(`/api/v1/admin/plugins/${encodeURIComponent(e)}/update`);
 	}
-	async updateAll() {
-		let e = await this.client.post("/api/v1/admin/plugins/updates/apply");
-		return {
-			updated: Array.isArray(e.updated) ? e.updated : [],
-			failed: Array.isArray(e.failed) ? e.failed : []
-		};
+	updateAll() {
+		return this.client.post("/api/v1/admin/plugins/updates/apply");
+	}
+	async jobStatus(e) {
+		let { job: t } = await this.client.get(`/api/v1/admin/plugins/jobs/${encodeURIComponent(e)}`);
+		return t ?? null;
 	}
 	async getAutoUpdate() {
 		let { auto_update: e } = await this.client.get("/api/v1/admin/plugins/auto-update");
@@ -145,4 +145,4 @@ var u = class {
 };
 export { l as i, r as n, c as r, u as t };
 
-//# sourceMappingURL=plugins-b1hq7B9r.js.map
+//# sourceMappingURL=plugins-BSNbF6Tw.js.map

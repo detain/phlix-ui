@@ -66,7 +66,7 @@ import { t as pd } from "./history-TeVzuLZD.js";
 import { t as md } from "./syncPlay-C2iUDoj1.js";
 import { n as hd, r as gd, t as _d } from "./libraries-DE0wJeeg.js";
 import { n as ef, r as tf, t as nf } from "./useSettingsPrefs-H2iOoK8w.js";
-import { i as rf, n as af, r as of, t as sf } from "./plugins-b1hq7B9r.js";
+import { i as rf, n as af, r as of, t as sf } from "./plugins-BSNbF6Tw.js";
 import { n as cf, r as lf, t as uf } from "./maintenance-CPQb6lib.js";
 import { t as df } from "./hubDashboard-BPJlV0Mm.js";
 import { n as ff, t as pf } from "./media-query-BSZV7EI8.js";
@@ -1966,7 +1966,7 @@ var dv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-DSJ46PhD.js")
+	component: () => import("./PluginsPage-CK3AwiTf.js")
 }, s2 = {
 	name: "admin-tasks",
 	path: "tasks",

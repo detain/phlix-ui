@@ -8,10 +8,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type {
-  PluginInstallResult,
+  PluginJob,
+  PluginJobQueuedResult,
   PluginToggleResult,
   PluginUninstallResult,
-  PluginUpdateResult,
 } from './plugins';
 import {
   AdminPluginsApi,
@@ -145,7 +145,9 @@ describe('AdminPluginsApi — list / get', () => {
 
 describe('AdminPluginsApi — install / enable / disable / uninstall', () => {
   it('POST /plugins/install sends { url }', async () => {
-    const { api, post } = makeApi({ post: () => ({ manifest: {} }) });
+    const { api, post } = makeApi({
+      post: () => ({ job: { id: 'pj-1', kind: 'install', state: 'queued' } }),
+    });
     await api.install('https://example.com/p.zip');
     expect(post).toHaveBeenCalledWith('/api/v1/admin/plugins/install', {
       url: 'https://example.com/p.zip',
@@ -331,25 +333,36 @@ describe('AdminPluginsApi — S-ui-admin-03 pins', () => {
     // mutators; a reintroduced one (M2 mutant) reddens this exact pin.
     expect(src.match(/Promise<unknown>/g) ?? []).toHaveLength(0);
     for (const sig of [
-      'install(url: string): Promise<PluginInstallResult>',
+      'install(url: string): Promise<PluginJobQueuedResult>',
       'enable(name: string): Promise<PluginToggleResult>',
       'disable(name: string): Promise<PluginToggleResult>',
       'uninstall(name: string): Promise<PluginUninstallResult>',
-      'updatePlugin(name: string): Promise<PluginUpdateResult>',
+      'updatePlugin(name: string): Promise<PluginJobQueuedResult>',
+      'updateAll(): Promise<PluginJobQueuedResult>',
     ]) {
       expect(src).toContain(sig);
     }
   });
 
-  it('the four new result interfaces are exported so consumers name them without casting [admin-032]', () => {
+  it('the lifecycle result interfaces are exported so consumers name them without casting [admin-032]', () => {
     const src = readFileSync('src/api/admin/plugins.ts', 'utf8');
     for (const iface of [
-      'export interface PluginInstallResult',
+      'export interface PluginJobQueuedResult',
+      'export interface PluginJob',
       'export interface PluginToggleResult',
       'export interface PluginUninstallResult',
-      'export interface PluginUpdateResult',
     ]) {
       expect(src).toContain(iface);
+    }
+    // S-admin-003 cured the manifest→job drift: the pre-async result types are
+    // gone and must not come back (they describe envelopes the server no longer
+    // sends — a reintroduced one is a type lying about the wire again).
+    for (const dead of [
+      'export interface PluginInstallResult',
+      'export interface PluginUpdateResult',
+      'export interface UpdateAllResult',
+    ]) {
+      expect(src).not.toContain(dead);
     }
   });
 
@@ -368,24 +381,51 @@ describe('AdminPluginsApi — S-ui-admin-03 pins', () => {
     }).api.uninstall('anidb');
     expect(r3).toEqual({ uninstalled: true, name: 'anidb' });
 
-    const r4: PluginUpdateResult = await makeApi({
-      post: () => ({ plugin: { name: 'anidb', version: '1.3.0' } }),
+    const updJob = { job: { id: 'pj-4', kind: 'update', state: 'queued' } };
+    const r4: PluginJobQueuedResult = await makeApi({
+      post: () => updJob,
     }).api.updatePlugin('anidb');
-    expect(r4.plugin.version).toBe('1.3.0');
+    expect(r4).toEqual(updJob);
 
-    const r5: PluginInstallResult = await makeApi({
-      post: () => ({
-        plugin: {
-          name: 'p',
-          version: '1.0.0',
-          type: 'metadata',
-          entry: 'e.php',
-          phlix_min_server_version: '0.1.0',
-          signed: false,
-          events: [],
-        },
-      }),
+    const insJob = { job: { id: 'pj-5', kind: 'install', state: 'queued' } };
+    const r5: PluginJobQueuedResult = await makeApi({
+      post: () => insJob,
     }).api.install('https://example.com/p.zip');
-    expect(r5.plugin.entry).toBe('e.php');
+    expect(r5).toEqual(insJob);
+
+    const allJob = { job: { id: 'pj-6', kind: 'update_all', state: 'queued' } };
+    const r6: PluginJobQueuedResult = await makeApi({
+      post: () => allJob,
+    }).api.updateAll();
+    expect(r6).toEqual(allJob);
+  });
+});
+
+describe('AdminPluginsApi — job poll (S-admin-003)', () => {
+  const DONE_JOB = {
+    id: 'pj-1',
+    kind: 'install',
+    state: 'done',
+    result: { plugin: { name: 'trakt', version: '1.5.0' } },
+    error: null,
+    requested_by: 'admin-1',
+    queued_at: '2026-12-30 12:00:00',
+    started_at: '2026-12-30 12:00:01',
+    completed_at: '2026-12-30 12:02:03',
+  };
+
+  it('GET /plugins/jobs/{id} unwraps { job } and keeps the done-job result', async () => {
+    const { api, get } = makeApi({ get: () => ({ job: DONE_JOB }) });
+    const job: PluginJob | null = await api.jobStatus('pj-1');
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/plugins/jobs/pj-1');
+    expect(job?.state).toBe('done');
+    expect(job?.result?.plugin?.version).toBe('1.5.0');
+    expect(job?.error).toBeNull();
+  });
+
+  it('jobStatus encodes the id and maps a body without a job to null', async () => {
+    const { api, get } = makeApi({ get: () => ({}) });
+    expect(await api.jobStatus('pj/1')).toBeNull();
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/plugins/jobs/pj%2F1');
   });
 });

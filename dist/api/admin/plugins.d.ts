@@ -21,8 +21,12 @@ import type { ApiClient } from '../client';
  *    value }` with every `secret:true` value replaced by the mask sentinel `***`,
  *    so it CANNOT distinguish a configured secret from an empty one —
  *    `secret_status` is the only thing that can.
- *  - `POST /plugins/install` `{ url }` → `201` manifest, or `400`/`422` with a
- *    `{ code }` the UI surfaces (see {@link pluginErrorCode}).
+ *  - `POST /plugins/install` `{ url }` → `202 { job: { id, kind, state } }`
+ *    (async since S-server-plugins-06 — the download/extract/Composer legs run
+ *    on the plugin-auto-update worker seat). Only the cheap enqueue-time
+ *    validation is synchronous: a `400` with a `{ code }` the UI surfaces (see
+ *    {@link pluginErrorCode}); the outcome arrives via {@link
+ *    AdminPluginsApi.jobStatus}.
  *  - `POST /plugins/{name}/enable` / `/disable` → `200`.
  *  - `DELETE /plugins/{name}` → `200 {uninstalled, name}` (uninstall; the
  *    current server confirms with a body — the client's 204 short-circuit
@@ -193,36 +197,70 @@ export interface UpdateCheckResponse {
     available: number;
     updates: PluginUpdate[];
 }
-/** The result of applying all available updates: per-plugin successes + failures. */
-export interface UpdateAllResult {
-    updated: Array<{
+/**
+ * The kind of a queued plugin job — the server's
+ * `PluginInstallJobRepository::KIND_*` vocabulary. `install` is enqueued by
+ * {@link AdminPluginsApi.install}, `update` by {@link AdminPluginsApi.updatePlugin},
+ * `update_all` by {@link AdminPluginsApi.updateAll}.
+ */
+export type PluginJobKind = 'install' | 'update' | 'update_all';
+/**
+ * A plugin job's state. It walks `queued → running → done|failed`
+ * (`PluginInstallJobRepository::markRunning/markDone/markFailed`); every
+ * enqueue response carries `queued`, and only `done`/`failed` are terminal.
+ */
+export type PluginJobState = 'queued' | 'running' | 'done' | 'failed';
+/**
+ * The `202` body of {@link AdminPluginsApi.install}, {@link
+ * AdminPluginsApi.updatePlugin} and {@link AdminPluginsApi.updateAll} — the
+ * job receipt (S-server-plugins-06: the blocking legs run on the
+ * plugin-auto-update worker seat, so the request only acknowledges the queue).
+ * Poll {@link AdminPluginsApi.jobStatus} with `job.id` for the outcome.
+ */
+export interface PluginJobQueuedResult {
+    job: {
+        id: string;
+        kind: PluginJobKind;
+        state: PluginJobState;
+    };
+}
+/**
+ * What a DONE job did — the information the pre-async endpoints returned
+ * inline. An `install`/`update` carries `plugin` (the manifest that landed);
+ * an `update_all` carries the per-plugin `updated`/`failed` lists. `null`
+ * while the job has not finished; `{}` when a done row's result was stored
+ * empty or malformed (the server degrades rather than propagating a string).
+ */
+export interface PluginJobResult {
+    plugin?: {
+        name: string;
+        version: string;
+    };
+    updated?: Array<{
         name: string;
         from: string;
         to: string;
     }>;
-    failed: Array<{
+    failed?: Array<{
         name: string;
         error: string;
     }>;
 }
 /**
- * The `201` body of {@link AdminPluginsApi.install} — the freshly installed
- * manifest as projected by the server's `PluginAdminController::serializeManifest()`.
- * NOTE: this is the MANIFEST, not a `Plugin` row — it carries no
- * `enabled` / `installed_at` fields.
+ * One plugin-job row from {@link AdminPluginsApi.jobStatus}. On a terminal
+ * state read `result` (done) or `error` (failed — the message that used to
+ * ride the inline `404`/`422` envelopes).
  */
-export interface PluginInstallResult {
-    plugin: {
-        name: string;
-        version: string;
-        type: string;
-        entry: string;
-        phlix_min_server_version: string;
-        /** True when the manifest carries a `sha256:<hex>` signature. */
-        signed: boolean;
-        /** Manifest event aliases (the server's `list<string>`). */
-        events: string[];
-    };
+export interface PluginJob {
+    id: string;
+    kind: PluginJobKind;
+    state: PluginJobState;
+    result: PluginJobResult | null;
+    error: string | null;
+    requested_by: string | null;
+    queued_at: string | null;
+    started_at: string | null;
+    completed_at: string | null;
 }
 /**
  * The `200` body of {@link AdminPluginsApi.enable} / {@link AdminPluginsApi.disable} —
@@ -242,16 +280,6 @@ export interface PluginToggleResult {
 export interface PluginUninstallResult {
     uninstalled: boolean;
     name: string;
-}
-/**
- * The `200` body of {@link AdminPluginsApi.updatePlugin} — the updated plugin's
- * name plus the newly installed version.
- */
-export interface PluginUpdateResult {
-    plugin: {
-        name: string;
-        version: string;
-    };
 }
 /**
  * Coerce the raw `channel` payload into a well-typed {@link CatalogChannelInfo},
@@ -281,10 +309,16 @@ export declare class AdminPluginsApi {
     /** `GET /api/v1/admin/plugins/{name}` → unwraps `{ plugin }` (schema + masked settings + secret status). */
     get(name: string): Promise<PluginDetail>;
     /**
-     * `POST /api/v1/admin/plugins/install` `{ url }` → `201` manifest. A `400`/`422`
-     * surfaces as an {@link ApiError}; read its `{ code }` with {@link pluginErrorCode}.
+     * `POST /api/v1/admin/plugins/install` `{ url }` → `202 { job: { id, kind,
+     * state } }` (S-server-plugins-06: the download/extract/Composer legs run on
+     * the plugin-auto-update worker seat, never on this request). Only the cheap
+     * enqueue-time validation is synchronous: a `400`
+     * (`plugin.url.required` / `plugin.url.invalid_scheme` / `plugin.url.blocked`)
+     * surfaces as an {@link ApiError}; read its `{ code }` with {@link
+     * pluginErrorCode}. The terminal outcome arrives on the job — poll {@link
+     * jobStatus} with the returned id.
      */
-    install(url: string): Promise<PluginInstallResult>;
+    install(url: string): Promise<PluginJobQueuedResult>;
     /** `POST /api/v1/admin/plugins/{name}/enable` → `200`. */
     enable(name: string): Promise<PluginToggleResult>;
     /** `POST /api/v1/admin/plugins/{name}/disable` → `200`. */
@@ -318,17 +352,32 @@ export declare class AdminPluginsApi {
      */
     checkUpdates(): Promise<UpdateCheckResponse>;
     /**
-     * `POST /api/v1/admin/plugins/{name}/update` → `200 { plugin: { name, version } }`.
-     * A `404 plugin.update.no_source` / `422 plugin.update.failed` surfaces as an
-     * {@link ApiError}; read its `{ code }` with {@link pluginErrorCode}.
+     * `POST /api/v1/admin/plugins/{name}/update` → `202 { job: { id, kind, state } }`
+     * (S-server-plugins-06: the update runs on the plugin-auto-update worker
+     * seat). The old inline 404/422 failure envelopes are GONE — a plugin that
+     * is in no configured catalog, or whose install fails, now surfaces as the
+     * job's terminal `failed` state with the message on its row. Poll {@link
+     * jobStatus} with the returned id for the outcome.
      */
-    updatePlugin(name: string): Promise<PluginUpdateResult>;
+    updatePlugin(name: string): Promise<PluginJobQueuedResult>;
     /**
-     * `POST /api/v1/admin/plugins/updates/apply` → applies every available update,
-     * returning the per-plugin successes (`updated`) and failures (`failed`). Both
-     * arrays are defended so the caller can always iterate.
+     * `POST /api/v1/admin/plugins/updates/apply` → `202 { job: { id, kind, state } }`
+     * — ONE job for every available update (S-server-plugins-06; the whole-fleet
+     * pass used to run inline on the HTTP worker). The `{ updated, failed }`
+     * summary the pre-async endpoint returned inline now lands on the job's
+     * `result` once it reaches `done`; poll {@link jobStatus}.
      */
-    updateAll(): Promise<UpdateAllResult>;
+    updateAll(): Promise<PluginJobQueuedResult>;
+    /**
+     * `GET /api/v1/admin/plugins/jobs/{id}` → unwraps `{ job }` (or `null` for a
+     * malformed body). The async companion to {@link install} / {@link
+     * updatePlugin} / {@link updateAll}: `state` walks `queued → running →
+     * done|failed`; on `done` the `result` carries what the job did, on `failed`
+     * the `error` carries the message that used to ride the inline 4xx envelope.
+     * An unknown id rejects as a `404 not_found` {@link ApiError} — the same
+     * unwrap law as `scanStatus` in `libraries.ts`.
+     */
+    jobStatus(id: string): Promise<PluginJob | null>;
     /** `GET /api/v1/admin/plugins/auto-update` → unwraps the `auto_update` flag. */
     getAutoUpdate(): Promise<boolean>;
     /**
@@ -399,10 +448,12 @@ export declare class AdminPluginsApi {
 /**
  * Admin-057 unissued-route triage (planned vs dead) — [S-ui-admin-31].
  * Verified against phlix-server `8bd6a271…` (route manifest regen #40,
- * contracts `50b0a88`). This module's namespace carries these REGISTERED
- * routes it does not yet issue — each maps to a live handler, so ALL are
- * PLANNED; none are dead:
- *   GET /api/v1/admin/plugins/jobs/{id} → src/Server/Http/Routes/AdminRoutes.php:153 (`jobStatus`) — queued install/update job poll, the async companion to POST install/update/delete (new in regen #40).
+ * contracts `50b0a88`). The one route this module used to leave unissued,
+ *   GET /api/v1/admin/plugins/jobs/{id} → src/Server/Http/Routes/AdminRoutes.php:153 (`jobStatus`) — queued install/update job poll, the async companion to POST install/update/apply (new in regen #40),
+ * is NOW ISSUED by {@link AdminPluginsApi.jobStatus} (S-admin-003,
+ * S-server-plugins-06 pre-async cure: install/update/apply answer `202 {job}`
+ * and this poll carries their outcome). The module issues every registered
+ * plugin route; none remain planned-but-unissued, none are dead.
  * The gate-404 unserved partition (WebhookLogsApi targets, transcoding PUT
  * accelerators — routeGate.admin.test.ts W18) is the MIRROR case: client
  * methods with no server route; it stays documented there, not here.

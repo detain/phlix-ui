@@ -296,8 +296,11 @@ async function submitInstall(): Promise<void> {
   installSubmitting.value = true;
   installError.value = null;
   try {
+    // S-admin-003: the server queues the install (202 {job}) and the blocking
+    // legs run on its worker seat, so the honest copy is "queued", not
+    // "installed" — the plugin appears in the list only once the job lands.
     await api.install(url);
-    toasts.success('Plugin installed.');
+    toasts.success('Plugin install queued — it appears in the list once the server finishes installing.');
     closeInstall();
     await refreshAll();
   } catch (e) {
@@ -316,8 +319,11 @@ async function installFromCatalog(p: CatalogPlugin): Promise<void> {
   installingRepo.value = p.repo;
   installError.value = null;
   try {
+    // S-admin-003: `install` answers `202 {job}` — the download/Composer legs
+    // run on the server's worker seat — so the copy says QUEUED, not
+    // "installed" (which used to lie even before the async cure).
     await api.install(p.repo);
-    toasts.success(`${p.title} installed.`);
+    toasts.success(`${p.title} install queued — it appears in the list once the server finishes installing.`);
     await refreshAll();
   } catch (e) {
     reportInstallError(e);
@@ -415,15 +421,6 @@ function indexUpdates(updates: PluginUpdate[]): void {
   updatesByName.value = map;
 }
 
-/** Drop a single plugin from the available-updates map (after it updated). */
-function clearUpdate(name: string): void {
-  if (name in updatesByName.value) {
-    const next = { ...updatesByName.value };
-    delete next[name];
-    updatesByName.value = next;
-  }
-}
-
 /** Manually run the update check and summarise the result as a toast. */
 async function checkForUpdates(): Promise<void> {
   if (checkingUpdates.value) return;
@@ -446,57 +443,43 @@ async function checkForUpdates(): Promise<void> {
 }
 
 /**
- * Map a server update error `code` to a clearer message; fall back to the raw
- * error text. Codes are the ones emitted by the update endpoint:
- * `plugin.update.no_source`, `plugin.update.failed`.
+ * Queue a single-plugin update, then refetch. The server answers `202 {job}`
+ * (S-server-plugins-06): the download/Composer legs run on its worker seat, so
+ * the copy says QUEUED and the update-available badge STAYS — clearing it here
+ * would claim a freshness the job has not delivered yet. The next
+ * {@link checkForUpdates} settles the badge against the installed truth.
+ * The old inline 404/422 failure envelopes are gone with the queue — those
+ * outcomes now surface as the job's terminal `failed` state (poll it with
+ * {@link AdminPluginsApi.jobStatus}), not a code on this request.
  */
-function updateErrorMessage(e: unknown): string {
-  const code = pluginErrorCode(e);
-  switch (code) {
-    case 'plugin.update.no_source':
-      return 'This plugin has no update source — reinstall it from a URL to update.';
-    case 'plugin.update.failed':
-      return wireErrorLine(e, 'Update failed — the new version could not be downloaded or read.', config?.locale);
-    default:
-      return wireErrorLine(e, 'Couldn’t update plugin.', config?.locale);
-  }
-}
-
-/** Update a single plugin, then refetch and drop it from the available list. */
 async function updatePlugin(plugin: Plugin): Promise<void> {
   if (updatingName.value !== null) return;
   updatingName.value = plugin.name;
   opError.value = null;
   try {
     await api.updatePlugin(plugin.name);
-    toasts.success(`${plugin.name} updated.`);
-    clearUpdate(plugin.name);
+    toasts.success(`${plugin.name} update queued — re-check for updates once the server finishes.`);
     await refreshAll();
   } catch (e) {
-    opError.value = { title: `Couldn’t update ${plugin.name}`, message: updateErrorMessage(e) };
-    toasts.error(updateErrorMessage(e));
+    reportOpError(`Couldn’t update ${plugin.name}`, e, 'Couldn’t update plugin.');
   } finally {
     updatingName.value = null;
   }
 }
 
-/** Apply every available update, summarise the outcome, then refetch + re-check. */
+/**
+ * Queue the whole-fleet update as ONE job and refetch. Same law as
+ * {@link updatePlugin}: the `{updated, failed}` summary the pre-async endpoint
+ * returned inline now lands on the job's `result` once it reaches `done`; the
+ * immediate re-check only mirrors what the server already has.
+ */
 async function updateAll(): Promise<void> {
   if (updatingAll.value) return;
   updatingAll.value = true;
   try {
-    const res = await api.updateAll();
-    if (res.failed.length > 0) {
-      toasts.error(
-        `${res.updated.length} updated, ${res.failed.length} failed.`,
-      );
-    } else {
-      toasts.success(`${pluralCount(res.updated.length, 'plugin', 'plugins')} updated.`);
-    }
+    await api.updateAll();
+    toasts.success('All available updates queued — re-check for updates once the server finishes.');
     await refreshAll();
-    const check = await api.checkUpdates();
-    indexUpdates(check.updates);
-    autoUpdate.value = check.auto_update;
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t apply updates.', config?.locale));
   } finally {

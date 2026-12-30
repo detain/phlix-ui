@@ -467,6 +467,7 @@ describe('route gate — admin/plugins.ts (AdminPluginsApi)', () => {
         'GET /api/v1/admin/plugins/auto-update',
         'GET /api/v1/admin/plugins/catalog',
         'GET /api/v1/admin/plugins/catalog/channel',
+        'GET /api/v1/admin/plugins/jobs/{id}',
         'GET /api/v1/admin/plugins/updates',
         'GET /api/v1/admin/plugins/{name}',
         'POST /api/v1/admin/plugins/catalog/sources',
@@ -481,7 +482,7 @@ describe('route gate — admin/plugins.ts (AdminPluginsApi)', () => {
         'PUT /api/v1/admin/plugins/{name}/settings',
     ];
 
-    it('issues 18 distinct urls, every one a registered server route', async () => {
+    it('issues 19 distinct urls, every one a registered server route', async () => {
         const server = makeRouteGateServer(BASE);
         const api = new AdminPluginsApi(makeClient(server));
         await driveGated(server, 'list', () => api.list());
@@ -496,13 +497,14 @@ describe('route gate — admin/plugins.ts (AdminPluginsApi)', () => {
         await driveGated(server, 'checkUpdates', () => api.checkUpdates());
         await driveGated(server, 'updatePlugin', () => api.updatePlugin('anidb'));
         await driveGated(server, 'updateAll', () => api.updateAll());
+        await driveGated(server, 'jobStatus', () => api.jobStatus('pj-1'));
         await driveGated(server, 'getAutoUpdate', () => api.getAutoUpdate());
         await driveGated(server, 'setAutoUpdate', () => api.setAutoUpdate(true));
         await driveGated(server, 'getChannel', () => api.getChannel());
         await driveGated(server, 'setChannel', () => api.setChannel('stable'));
         await driveGated(server, 'updateSettings', () => api.updateSettings('anidb', {}));
         await driveGated(server, 'testCredentials', () => api.testCredentials('anidb', {}));
-        expectGateClean(server, EXPECTED, 18);
+        expectGateClean(server, EXPECTED, 19);
     });
 });
 

@@ -139,9 +139,16 @@ function makeClient(over: Overrides = {}) {
   });
   // Routed by endpoint so the update endpoints get their own shapes while the
   // install / enable / disable / sources paths keep the legacy `{ manifest, sources }`.
+  // S-admin-003: install / {name}/update / updates/apply answer the ASYNC
+  // 202 `{ job: { id, kind, state } }` receipt (PluginAdminController :372 /
+  // PluginCatalogController :171/:203) — the mocks carry the real job shape.
   const post = vi.fn(async (endpoint: string): Promise<Record<string, unknown>> => {
-    if (endpoint === '/api/v1/admin/plugins/updates/apply') return { updated: [], failed: [] };
-    if (/\/api\/v1\/admin\/plugins\/[^/]+\/update$/.test(endpoint)) return { plugin: { name: 'x', version: '2.0.0' } };
+    if (endpoint === '/api/v1/admin/plugins/updates/apply') {
+      return { job: { id: 'job-apply', kind: 'update_all', state: 'queued' } };
+    }
+    if (/\/api\/v1\/admin\/plugins\/[^/]+\/update$/.test(endpoint)) {
+      return { job: { id: 'job-update', kind: 'update', state: 'queued' } };
+    }
     // Credential test: `{ success, message }`. A plugin whose own test throws is
     // mapped server-side to `success:false`, so only a transport/501 failure rejects.
     if (/\/api\/v1\/admin\/plugins\/[^/]+\/test$/.test(endpoint)) {
@@ -1703,9 +1710,8 @@ describe('Admin PluginsPage — updates', () => {
     w.unmount();
   });
 
-  it('toasts the update error code as a helpful message', async () => {
+  it('toasts the queued receipt for a single-plugin update (202 job, S-admin-003)', async () => {
     const { client, post } = makeClient({ plugins: [PLUGIN_A], updates: UPDATES });
-    post.mockRejectedValueOnce(new ApiError('no source', 404, { code: 'plugin.update.no_source' }));
     const w = mountPage(client);
     await flushPromises();
     await findBtn(w, 'Check for updates')!.trigger('click');
@@ -1713,7 +1719,28 @@ describe('Admin PluginsPage — updates', () => {
     await w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Update anidb')!.trigger('click');
     await flushPromises();
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('no update source'))).toBe(true);
+    // The server ENQUEUES the update (S-server-plugins-06): the copy must say
+    // queued, never "updated" — the job has not landed yet, and the old
+    // inline 404/422 codes the page used to map are gone with the queue.
+    expect(
+      toasts.toasts.some((t) => t.message === 'anidb update queued — re-check for updates once the server finishes.'),
+    ).toBe(true);
+    expect(post).toHaveBeenCalledWith('/api/v1/admin/plugins/anidb/update');
+    w.unmount();
+  });
+
+  it('surfaces an enqueue failure through the wire-error line (S-admin-003)', async () => {
+    const { client, post } = makeClient({ plugins: [PLUGIN_A], updates: UPDATES });
+    post.mockRejectedValueOnce(new ApiError('boom', 500, {}));
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Check for updates')!.trigger('click');
+    await flushPromises();
+    await w.findAllComponents(Button).find((b) => b.attributes('aria-label') === 'Update anidb')!.trigger('click');
+    await flushPromises();
+    const toasts = useToastStore();
+    // An unregistered code yields the generic action line, not raw server text.
+    expect(toasts.toasts.some((t) => t.message === 'Couldn’t update plugin.')).toBe(true);
     w.unmount();
   });
 
@@ -1721,7 +1748,7 @@ describe('Admin PluginsPage — updates', () => {
     const { client, post } = makeClient({ plugins: [PLUGIN_A], updates: UPDATES });
     post.mockImplementation(async (endpoint: string) => {
       if (endpoint === '/api/v1/admin/plugins/updates/apply') {
-        return { updated: [{ name: 'anidb', from: '1.2.0', to: '1.3.0' }], failed: [] };
+        return { job: { id: 'job-apply', kind: 'update_all', state: 'queued' } };
       }
       return { manifest: {}, sources: [DEFAULT_SOURCE] };
     });
@@ -1736,7 +1763,11 @@ describe('Admin PluginsPage — updates', () => {
     await flushPromises();
     expect(post).toHaveBeenCalledWith('/api/v1/admin/plugins/updates/apply');
     const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message === '1 plugin updated.')).toBe(true);
+    // S-admin-003: the whole-fleet pass is ONE queued job — the {updated,
+    // failed} summary rides the job's `result`, so the toast says queued.
+    expect(
+      toasts.toasts.some((t) => t.message === 'All available updates queued — re-check for updates once the server finishes.'),
+    ).toBe(true);
     w.unmount();
   });
 
