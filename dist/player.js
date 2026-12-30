@@ -4350,17 +4350,20 @@ var us = V("user-item-data", () => {
 			};
 			f(e.id, n), u.set(e.id, { ...n });
 		},
-		toggleFavorite: async function(e, t) {
-			let n = s(e), a = !n;
-			p(e, { favorite: a });
+		toggleFavorite: async function(e, a) {
+			let c = s(e), l = !c;
+			p(e, { favorite: l });
+			let f = n.accountEpoch, m = t.epoch;
 			try {
-				let n = o(t);
-				a ? await n.addFavorite(e) : await n.removeFavorite(e), d(e, { favorite: a });
-			} catch (t) {
-				let o = u.get(e);
-				p(e, { favorite: o ? o.favorite : n });
-				let s = r(a ? "itemActions.favoriteAddError" : "itemActions.favoriteRemoveError");
-				eo().error(`${s}: ${i(t)}`);
+				let t = o(a);
+				l ? await t.addFavorite(e) : await t.removeFavorite(e), d(e, { favorite: l });
+			} catch (a) {
+				if (n.accountEpoch === f && t.epoch === m) {
+					let t = u.get(e);
+					p(e, { favorite: t ? t.favorite : c });
+				}
+				let o = r(l ? "itemActions.favoriteAddError" : "itemActions.favoriteRemoveError");
+				eo().error(`${o}: ${i(a)}`);
 			}
 		},
 		toggleWatched: async function(e, t) {

@@ -267,6 +267,20 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
     const next = !previous;
     setEntry(id, { favorite: next });
 
+    // phlix-ui__shell::S-shell-015 — the scope this write was ISSUED under,
+    // captured before the await (the useMediaStore.networkFetch idiom the
+    // S-shell-006 cure established). A profile switch or account death while
+    // the request is in flight has already dropped `entries` and `serverTruth`
+    // through the epoch watchers above; the late failure's rollback then falls
+    // back to THIS flip's pre-op snapshot — the old scope's value — and writing
+    // it now would re-seed the new profile's fresh map under the item's key
+    // (or flip a card the new scope just touched). The rollback belongs to a
+    // dead scope: it is refused when either epoch moved. The toast is NOT
+    // suppressed — the write genuinely failed and the user is owed that fact;
+    // only the state mutation is scope-bound.
+    const epochAtStart = auth.accountEpoch;
+    const profileEpochAtStart = profiles.epoch;
+
     try {
       const api = client(apiBase);
       if (next) {
@@ -276,13 +290,15 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       }
       recordServerTruth(id, { favorite: next }); // UI-m48: the server just confirmed it
     } catch (e) {
-      // Roll back to the last value the SERVER confirmed — never this flip's
-      // own pre-op snapshot, which overlapping writes can make stale (UI-m48);
-      // with no server record yet the snapshot is the best-known fallback.
+      if (auth.accountEpoch === epochAtStart && profiles.epoch === profileEpochAtStart) {
+        // Roll back to the last value the SERVER confirmed — never this flip's
+        // own pre-op snapshot, which overlapping writes can make stale (UI-m48);
+        // with no server record yet the snapshot is the best-known fallback.
+        const truth = serverTruth.get(id);
+        setEntry(id, { favorite: truth ? truth.favorite : previous });
+      }
       // UI-m49 + S-04: both halves of the toast ride the catalog for client-
       // authored transport failures; server text still arrives raw.
-      const truth = serverTruth.get(id);
-      setEntry(id, { favorite: truth ? truth.favorite : previous });
       const copy = next ? t('itemActions.favoriteAddError') : t('itemActions.favoriteRemoveError');
       useToastStore().error(`${copy}: ${failureDetail(e)}`);
     }

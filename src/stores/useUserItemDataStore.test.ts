@@ -838,6 +838,213 @@ describe('useUserItemDataStore', () => {
   });
 });
 
+// phlix-ui__shell::S-shell-015 — the WRITE-ROLLBACK arm of the scope-epoch
+// class S-shell-006 closed for the media grid cache. toggleFavorite's catch
+// used to roll back unconditionally: a failure that lands after a profile
+// switch (or an account death) writes the OLD scope's pre-click value into
+// the NEW scope's freshly-wiped map — the epoch watcher's clear is undone by
+// the late rollback itself, and the new profile's card renders the previous
+// profile's state with no server ever having said so. The cure captures
+// profiles.epoch + authStore.accountEpoch at issue time and refuses the
+// mutation when either moved (the useMediaStore.networkFetch:345-346 idiom).
+// The toast is NOT suppressed — the write genuinely failed and that fact is
+// scope-independent; only the state mutation is scope-bound. Assertions are
+// the OBSERVABLE consequence (the kid's map holds no re-seeded entry; a kid
+// hydrate stands untouched), never merely "epoch changed value".
+describe('useUserItemDataStore — late rollback refuses across a moved scope epoch (phlix-ui__shell::S-shell-015)', () => {
+  const ADULT_TOKEN = 'AT-ADULT';
+  const KID_TOKEN = 'AT-KID';
+
+  function profileRow(id: string, isActive: boolean): Record<string, unknown> {
+    return {
+      id,
+      user_id: 'u1',
+      name: id,
+      avatar_url: null,
+      is_active: isActive,
+      is_admin: false,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+  }
+
+  /**
+   * Fake the server's per-profile scoping the way shell-006's harness does:
+   * the switch re-mints the bearer, and the ADULT's DELETE /favorite is held
+   * open so its FAILURE can be timed to land after the scope moved. Records
+   * each favorite-route request's Authorization header so a test can prove
+   * the held write really was issued under the adult token (a real scope
+   * change, not a same-token replay).
+   */
+  function stubProfileScopedBackend(): { favAuth: string[]; rejectFavorite: (e: unknown) => void } {
+    const favAuth: string[] = [];
+    let rejectFavorite: (e: unknown) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((rawUrl: unknown, init?: RequestInit) => {
+      const u = String(rawUrl);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      const auth = headers['Authorization'] ?? '';
+      if (method === 'GET' && isRoute(u, '/api/v1/profiles')) {
+        return Promise.resolve(
+          jsonResponse({ profiles: [profileRow('p1', true), profileRow('p2', false)] }),
+        );
+      }
+      if (method === 'POST' && isRoute(u, '/api/v1/profiles/p2/switch')) {
+        return Promise.resolve(jsonResponse({
+          access_token: KID_TOKEN,
+          refresh_token: 'RT-KID',
+          profile_id: 'p2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          user: { id: 'u1', is_admin: false },
+        }));
+      }
+      if (isRoute(u, favoritePath('m1'))) {
+        favAuth.push(auth);
+        if (auth.includes(KID_TOKEN)) {
+          return Promise.resolve(jsonResponse({ message: 'Removed from favorites' }));
+        }
+        // The adult's write: held so its rejection arrives after the switch.
+        return new Promise<Response>((_res, rej) => {
+          rejectFavorite = rej;
+        });
+      }
+      throw new Error(`unstubbed: ${method} ${u}`);
+    }));
+    return { favAuth, rejectFavorite: (e: unknown) => rejectFavorite(e) };
+  }
+
+  function loginAsAdult(): void {
+    localStorage.setItem('access_token', ADULT_TOKEN);
+    localStorage.setItem('refresh_token', 'RT-ADULT');
+  }
+
+  it('a profile switch mid-flight: the late favorite-failure re-seeds nothing in the new scope', async () => {
+    loginAsAdult();
+    const { favAuth, rejectFavorite } = stubProfileScopedBackend();
+    const profiles = useProfileStore();
+    const store = useUserItemDataStore();
+    await profiles.load(); // boot adoption p1: null → id, no epoch bump
+    expect(profiles.epoch).toBe(0);
+
+    // The adult has m1 favorited — server-confirmed by the hydrate.
+    store.hydrate(detail('m1', { favorite: true, rating: 8, like_level: 2, watched: false }));
+    expect(store.isFavorite('m1')).toBe(true);
+
+    const toasts = useToastStore();
+    const toastSpy = vi.spyOn(toasts, 'error');
+
+    // Adult clicks to UN-favorite: optimistic false, the DELETE goes out and
+    // hangs. Its pre-click value (TRUE) is what a rollback would restore.
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0)); // flush: the request is verifiably in flight
+    expect(favAuth[0]).toBe(`Bearer ${ADULT_TOKEN}`);
+
+    // The scope moves underneath the open write.
+    expect(await profiles.switchTo('p2')).toBe(true);
+    await nextTick(); // settle the epoch watcher: entries + serverTruth are dropped
+    expect(store.entries.size).toBe(0);
+
+    // The adult's write fails LATE — after the kid's scope exists.
+    rejectFavorite(new Error('network down'));
+    await pending;
+
+    // THE LOAD-BEARING ASSERT: the kid's fresh map holds NO entry for m1.
+    // Without the epoch guard the rollback falls back to the flip's own
+    // pre-op snapshot (serverTruth was wiped by the watcher) and seeds
+    // favorite=TRUE — the adult's pre-click state — under the kid's scope.
+    expect(store.entries.has('m1')).toBe(false);
+    expect(store.isFavorite('m1')).toBe(false);
+    // The failure still toasts: the skip is the mutation, not the feedback.
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+    expect(toastSpy.mock.calls[0]![0]).toBe(
+      `${DEFAULT_MESSAGES.itemActions.favoriteRemoveError}: network down`,
+    );
+  });
+
+  it('a late failure after the kid has hydrated leaves the kid entry byte-untouched', async () => {
+    // The sharper ordering: the new scope HAS spoken about the item by the
+    // time the old scope's failure lands. Without the guard the rollback
+    // merges favorite=TRUE into the kid's own entry — the kid's card lights
+    // up favorited on the adult's pre-click ghost, and the kid never rated
+    // it that. With the guard the kid's entry is not even replaced.
+    loginAsAdult();
+    const { rejectFavorite } = stubProfileScopedBackend();
+    const profiles = useProfileStore();
+    const store = useUserItemDataStore();
+    await profiles.load();
+
+    store.hydrate(detail('m1', { favorite: true, rating: 8, like_level: 2, watched: false }));
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(await profiles.switchTo('p2')).toBe(true);
+    await nextTick();
+
+    // The kid's scope now speaks about m1: not favorited, its own values.
+    store.hydrate(detail('m1', { favorite: false, rating: 3, like_level: 1, watched: true }));
+    const kidEntry = store.get('m1');
+    expect(store.isFavorite('m1')).toBe(false);
+
+    rejectFavorite(new Error('network down'));
+    await pending;
+
+    expect(store.isFavorite('m1')).toBe(false);
+    expect(store.get('m1')).toBe(kidEntry); // not replaced — the kid's object stands
+    expect(store.get('m1')).toEqual({ favorite: false, rating: 3, like_level: 1, watched: true });
+  });
+
+  it('an account death mid-flight: the late failure re-seeds nothing in the new account', async () => {
+    // The account arm of the same guard: resetAllForAccount bumps
+    // accountEpoch only (profiles.epoch does NOT move — the watcher above
+    // exempts it), so this case reddens when ONLY the account term of the
+    // guard is deleted, exactly as the case above reddens for the profile
+    // term. The account watcher also nulls the cached client and clears the
+    // module detail cache; the in-flight promise still resolves through the
+    // client instance it already captured.
+    loginAsAdult();
+    const auth = useAuthStore();
+    const { rejectFavorite } = stubProfileScopedBackend();
+    const store = useUserItemDataStore();
+    store.hydrate(detail('m1', { favorite: true, rating: 8, like_level: 2, watched: false }));
+
+    const toasts = useToastStore();
+    const toastSpy = vi.spyOn(toasts, 'error');
+
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0));
+
+    auth.resetAllForAccount();
+    await nextTick(); // settle the account watcher: entries + serverTruth dropped
+    expect(store.entries.size).toBe(0);
+
+    rejectFavorite(new Error('network down'));
+    await pending;
+
+    expect(store.entries.has('m1')).toBe(false);
+    expect(store.isFavorite('m1')).toBe(false);
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: with no epoch move the rollback still restores server truth (the guard is conditional)', async () => {
+    // The guard must not swallow the normal path: same scope, failed write,
+    // rollback to the last server-confirmed value still happens (UI-m48 law
+    // stands; this seat only adds the refuse-across-a-move arm).
+    loginAsAdult();
+    const { rejectFavorite } = stubProfileScopedBackend();
+    const store = useUserItemDataStore();
+    store.hydrate(detail('m1', { favorite: true, rating: null, like_level: 0, watched: false }));
+
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0));
+
+    rejectFavorite(new Error('network down'));
+    await pending;
+
+    expect(store.isFavorite('m1')).toBe(true); // server truth restored
+  });
+});
+
 // phlix-ui-shell-015 (S-ui-shell-08) — account transitions must clear the
 // per-item data AND the module-level detail cache: that cache's profiles.epoch
 // binding deliberately misses logout / same-account re-login (boot adoption
