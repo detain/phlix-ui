@@ -59,6 +59,10 @@ function findBtnByText(w: VueWrapper, text: string) {
 function findBtnByLabel(w: VueWrapper, label: string) {
   return w.findAllComponents(Button).find((b) => b.attributes('aria-label') === label);
 }
+/** The rendered Badge whose visible text is exactly `label`, if any. */
+function badgeForStatus(w: VueWrapper, label: string) {
+  return w.findAllComponents(Badge).find((b) => b.text().trim() === label);
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -128,6 +132,70 @@ describe('RequestsPage — badges', () => {
     await flushPromises();
     const labels = w.findAllComponents(Badge).map((b) => b.text().trim());
     expect(labels).toEqual(expect.arrayContaining(['Movie', 'Pending', 'Series', 'Available']));
+    w.unmount();
+  });
+
+  /**
+   * Coverage pin for the closed table: every arm the client union claims must
+   * render its OWN committed label + tone. Compile-time exactness is the
+   * `satisfies Record<HubRequest['status'], RequestBadge>` mirror in
+   * RequestsPage.vue — a union member with no row (or a row with no member)
+   * fails `npm run typecheck` — and this pins what that mirror means on screen.
+   */
+  it.each([
+    ['pending', 'Pending', 'warning'],
+    ['approved', 'Approved', 'info'],
+    ['available', 'Available', 'success'],
+    ['rejected', 'Rejected', 'error'],
+  ])('renders the %s status as a %s "%s" badge', async (status, label, tone) => {
+    const { client } = makeClient({ requests: [{ ...movieReq, status }] });
+    const w = mountPage(client);
+    await flushPromises();
+    const badge = badgeForStatus(w, label);
+    expect(badge).toBeDefined();
+    expect(badge!.classes()).toContain(`phlix-badge--${tone}`);
+    w.unmount();
+  });
+
+  /**
+   * r1 CRITICAL pin (phlix-ui__pages::S-pages-037). The hub's real request
+   * status domain is FIVE members: migrations/067_requests_arr_dedup.sql:58
+   * declares `ENUM('pending','approved','available','rejected','unknown')`,
+   * RequestManager.php:619 WRITES 'unknown' on the ordinary ADD_UNCERTAIN path,
+   * listUserRequests() (:922) never filters it and hydrateRequest() (:1534)
+   * echoes it verbatim — while the loader here is an ANNOTATION
+   * (`http.get<{ requests?: HubRequest[] }>`, RequestsPage.vue:157), not a
+   * parse. So a wire value outside the pinned union is a live server state, not
+   * a type error, and the first cut of the closed-table refactor read it out of
+   * the table unguarded: `REQUEST_STATUS_BADGES['unknown']` is undefined and
+   * the template's `.tone` deref threw, blanking the whole list for that member
+   * (reproduced at 51f544797: `Cannot read properties of undefined (reading
+   * 'tone')`, title not rendered).
+   *
+   * The cure is the guard + raw echo the sibling pages disclose (MyServersPage
+   * 'degraded', FederationPage 'blocked'). These three cases ARE the red-on-
+   * deletion pin for it: drop `isRequestStatus` back to a bare table read and
+   * all three fail with a render error and an empty list.
+   */
+  it.each([
+    // The real 5th member of the hub ENUM.
+    'unknown',
+    // Any future off-union string the server could ever write.
+    'banked-uncertain',
+    // An inherited prototype name must NOT index through the chain.
+    'toString',
+  ])('renders an off-union status "%s" as a neutral raw echo without throwing', async (status) => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { client } = makeClient({ requests: [{ ...movieReq, status }] });
+    const w = mountPage(client);
+    await flushPromises();
+
+    // The list still renders — the crash symptom was the whole card vanishing.
+    expect(w.text()).toContain('Fight Club');
+    const badge = badgeForStatus(w, status);
+    expect(badge).toBeDefined();
+    expect(badge!.classes()).toContain('phlix-badge--neutral');
+    expect(errSpy).not.toHaveBeenCalled();
     w.unmount();
   });
 });

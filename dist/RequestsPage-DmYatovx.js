@@ -36,79 +36,79 @@ var tt = {
 }, dt = { class: "request-card__body" }, en = { class: "request-card__title-row" }, tn = { class: "request-card__title" }, nn = { class: "request-card__badges" }, rn = { class: "request-card__meta" }, an = { class: "request-card__tmdb" }, on = {
 	key: 0,
 	class: "request-card__episode"
-}, w = { class: "request-card__date" }, sn = {
+}, sn = { class: "request-card__date" }, cn = {
 	key: 0,
 	class: "request-card__rejection"
-}, cn = { class: "request-card__actions" }, ln = { class: "request-form__row" }, un = { class: "request-form__field" }, dn = { class: "request-form__field" }, er = { class: "request-form__field" }, tr = { class: "request-form__field" }, nr = {
+}, ln = { class: "request-card__actions" }, un = { class: "request-form__row" }, dn = { class: "request-form__field" }, er = { class: "request-form__field" }, tr = { class: "request-form__field" }, nr = { class: "request-form__field" }, rr = {
 	key: 0,
 	class: "request-form__row"
-}, rr = { class: "request-form__field" }, T = { class: "request-form__field" }, E = "Couldn’t load requests", D = /*#__PURE__*/ C(/* @__PURE__ */ c({
+}, ir = { class: "request-form__field" }, w = { class: "request-form__field" }, T = "Couldn’t load requests", E = /*#__PURE__*/ C(/* @__PURE__ */ c({
 	__name: "RequestsPage",
 	props: { client: {} },
 	setup(c) {
-		let { imgSrc: C } = et(), D = te("phlixConfig", null), O = c.client ?? oe, k = se(), A = u([]), j = u(!0), M = u(null), N = u(!1), P = u("movie"), F = u(""), I = u(""), L = u(""), R = u(""), z = u(""), B = u(!1), V = u(null), H = u(null);
-		m(F, (e) => {
-			e !== "" && e !== null && (V.value = null);
-		}), m(I, (e) => {
-			e.trim() && (H.value = null);
+		let { imgSrc: C } = et(), E = te("phlixConfig", null), D = c.client ?? oe, O = se(), k = u([]), A = u(!0), j = u(null), M = u(!1), N = u("movie"), P = u(""), F = u(""), I = u(""), L = u(""), R = u(""), z = u(!1), B = u(null), V = u(null);
+		m(P, (e) => {
+			e !== "" && e !== null && (B.value = null);
+		}), m(F, (e) => {
+			e.trim() && (V.value = null);
 		});
-		let U = u(""), W = u(""), G = u("all"), K = ce((e) => {
-			W.value = e.trim().toLowerCase();
+		let H = u(""), U = u(""), W = u("all"), G = ce((e) => {
+			U.value = e.trim().toLowerCase();
 		}, 500);
-		m(U, (e) => K(e));
-		let ir = t(() => W.value !== "" || G.value !== "all");
-		function ar() {
-			K.cancel(), U.value = "", W.value = "", G.value = "all";
+		m(H, (e) => G(e));
+		let ar = t(() => U.value !== "" || W.value !== "all");
+		function or() {
+			G.cancel(), H.value = "", U.value = "", W.value = "all";
 		}
-		let or = t(() => [...A.value].sort((e, t) => new Date(t.created_at).getTime() - new Date(e.created_at).getTime())), q = t(() => {
-			let e = W.value, t = G.value;
-			return or.value.filter((n) => {
+		let sr = t(() => [...k.value].sort((e, t) => new Date(t.created_at).getTime() - new Date(e.created_at).getTime())), K = t(() => {
+			let e = U.value, t = W.value;
+			return sr.value.filter((n) => {
 				let r = t === "all" || n.status === t, i = e === "" || n.title.toLowerCase().includes(e);
 				return r && i;
 			});
-		}), J = 0;
-		async function Y(e = !1) {
-			let t = ++J;
-			e && (j.value = !0), M.value = null;
+		}), q = 0;
+		async function J(e = !1) {
+			let t = ++q;
+			e && (A.value = !0), j.value = null;
 			try {
-				let e = await O.get("/api/v1/me/requests");
-				if (t !== J) return;
-				A.value = e.requests ?? [];
+				let e = await D.get("/api/v1/me/requests");
+				if (t !== q) return;
+				k.value = e.requests ?? [];
 			} catch (e) {
-				if (t !== J) return;
-				M.value = _(e, E, D?.locale), k.error(M.value);
+				if (t !== q) return;
+				j.value = _(e, T, E?.locale), O.error(j.value);
 			} finally {
-				e && t === J && (j.value = !1);
+				e && t === q && (A.value = !1);
 			}
 		}
-		async function X() {
-			if (V.value = F.value === "" || F.value === null ? "TMDB ID is required." : null, H.value = I.value.trim() ? null : "Title is required.", !(V.value || H.value)) {
-				B.value = !0;
+		async function Y() {
+			if (B.value = P.value === "" || P.value === null ? "TMDB ID is required." : null, V.value = F.value.trim() ? null : "Title is required.", !(B.value || V.value)) {
+				z.value = !0;
 				try {
 					let e = {
-						type: P.value,
-						tmdb_id: Number(F.value),
-						title: I.value.trim()
+						type: N.value,
+						tmdb_id: Number(P.value),
+						title: F.value.trim()
 					};
-					L.value.trim() && (e.poster_url = L.value.trim()), P.value === "series" && (R.value !== "" && (e.season = Number(R.value)), z.value !== "" && (e.episode = Number(z.value))), await O.post("/api/v1/me/requests", e), k.success("Request submitted."), Z(), N.value = !1, await Y();
+					I.value.trim() && (e.poster_url = I.value.trim()), N.value === "series" && (L.value !== "" && (e.season = Number(L.value)), R.value !== "" && (e.episode = Number(R.value))), await D.post("/api/v1/me/requests", e), O.success("Request submitted."), X(), M.value = !1, await J();
 				} catch (e) {
-					k.error(_(e, "Couldn’t submit request.", D?.locale));
+					O.error(_(e, "Couldn’t submit request.", E?.locale));
 				} finally {
-					B.value = !1;
+					z.value = !1;
 				}
 			}
 		}
-		async function sr(e) {
+		async function cr(e) {
 			try {
-				await O.delete(`/api/v1/me/requests/${e}`), k.success("Request deleted."), await Y();
+				await D.delete(`/api/v1/me/requests/${e}`), O.success("Request deleted."), await J();
 			} catch (e) {
-				k.error(_(e, "Couldn’t delete request.", D?.locale));
+				O.error(_(e, "Couldn’t delete request.", E?.locale));
 			}
 		}
-		function Z() {
-			P.value = "movie", F.value = "", I.value = "", L.value = "", R.value = "", z.value = "", V.value = null, H.value = null;
+		function X() {
+			N.value = "movie", P.value = "", F.value = "", I.value = "", L.value = "", R.value = "", B.value = null, V.value = null;
 		}
-		function Q(e) {
+		function Z(e) {
 			return e === "series" ? {
 				tone: "info",
 				label: "Series"
@@ -117,7 +117,7 @@ var tt = {
 				label: "Movie"
 			};
 		}
-		let cr = {
+		let Q = {
 			pending: {
 				tone: "warning",
 				label: "Pending"
@@ -136,16 +136,21 @@ var tt = {
 			}
 		};
 		function $(e) {
-			return cr[e];
+			return function(e) {
+				return Object.prototype.hasOwnProperty.call(Q, e);
+			}(e) ? Q[e] : {
+				tone: "neutral",
+				label: e
+			};
 		}
-		return ne(() => Y(!0)), re(() => K.cancel()), (t, c) => (l(), i("section", tt, [
+		return ne(() => J(!0)), re(() => G.cancel()), (t, c) => (l(), i("section", tt, [
 			a("header", nt, [c[13] ||= a("div", { class: "requests__head-text" }, [a("h1", {
 				id: "requests-heading",
 				class: "requests__title"
 			}, "Media requests"), a("p", { class: "requests__subtitle" }, "Request movies or TV series to be added to your library.")], -1), s(y, {
 				variant: "solid",
 				size: "sm",
-				onClick: c[0] ||= (e) => N.value = !0
+				onClick: c[0] ||= (e) => M.value = !0
 			}, {
 				default: h(() => [...c[12] ||= [o("New request", -1)]]),
 				_: 1
@@ -161,35 +166,35 @@ var tt = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			j.value ? (l(), i("div", rt, [s(le, {
+			A.value ? (l(), i("div", rt, [s(le, {
 				variant: "text",
 				lines: 6
-			})])) : M.value ? (l(), n(b, {
+			})])) : j.value ? (l(), n(b, {
 				key: 1,
 				icon: "alert",
-				title: E,
-				description: M.value && M.value !== E ? M.value : void 0,
+				title: T,
+				description: j.value && j.value !== T ? j.value : void 0,
 				role: "alert"
 			}, {
 				actions: h(() => [s(y, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: c[1] ||= (e) => Y(!0)
+					onClick: c[1] ||= (e) => J(!0)
 				}, {
 					default: h(() => [...c[15] ||= [o("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : A.value.length === 0 ? (l(), n(b, {
+			}, 8, ["description"])) : k.value.length === 0 ? (l(), n(b, {
 				key: 2,
 				icon: "film",
 				title: "No requests yet",
 				description: "Movies or series you request will appear here."
 			})) : (l(), i(e, { key: 3 }, [a("div", it, [
 				s(S, {
-					modelValue: U.value,
-					"onUpdate:modelValue": c[2] ||= (e) => U.value = e,
+					modelValue: H.value,
+					"onUpdate:modelValue": c[2] ||= (e) => H.value = e,
 					class: "requests__search",
 					label: "Search requests",
 					type: "search",
@@ -201,11 +206,11 @@ var tt = {
 					for: "requests-status"
 				}, "Status", -1), g(a("select", {
 					id: "requests-status",
-					"onUpdate:modelValue": c[3] ||= (e) => G.value = e,
+					"onUpdate:modelValue": c[3] ||= (e) => W.value = e,
 					class: "requests__filter"
-				}, [...c[16] ||= [ee("<option value=\"all\" data-v-9c2cf84e>All</option><option value=\"pending\" data-v-9c2cf84e>Pending</option><option value=\"approved\" data-v-9c2cf84e>Approved</option><option value=\"available\" data-v-9c2cf84e>Available</option><option value=\"rejected\" data-v-9c2cf84e>Rejected</option>", 5)]], 512), [[p, G.value]])]),
-				ir.value ? (l(), i("p", ot, d(q.value.length.toLocaleString()) + " of " + d(A.value.length.toLocaleString()) + " shown ", 1)) : r("", !0)
-			]), q.value.length === 0 ? (l(), n(b, {
+				}, [...c[16] ||= [ee("<option value=\"all\" data-v-c18bcf17>All</option><option value=\"pending\" data-v-c18bcf17>Pending</option><option value=\"approved\" data-v-c18bcf17>Approved</option><option value=\"available\" data-v-c18bcf17>Available</option><option value=\"rejected\" data-v-c18bcf17>Rejected</option>", 5)]], 512), [[p, W.value]])]),
+				ar.value ? (l(), i("p", ot, d(K.value.length.toLocaleString()) + " of " + d(k.value.length.toLocaleString()) + " shown ", 1)) : r("", !0)
+			]), K.value.length === 0 ? (l(), n(b, {
 				key: 0,
 				icon: "search",
 				title: "No matching requests",
@@ -214,13 +219,13 @@ var tt = {
 				actions: h(() => [s(y, {
 					variant: "ghost",
 					size: "sm",
-					onClick: ar
+					onClick: or
 				}, {
 					default: h(() => [...c[18] ||= [o("Clear filters", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			})) : (l(), i("div", st, [(l(!0), i(e, null, ie(q.value, (e) => (l(), i("article", {
+			})) : (l(), i("div", st, [(l(!0), i(e, null, ie(K.value, (e) => (l(), i("article", {
 				key: e.id,
 				class: "request-card"
 			}, [
@@ -252,8 +257,8 @@ var tt = {
 					a("path", { d: "M21 15l-5-5L5 21" })
 				], -1)]]))]),
 				a("div", dt, [
-					a("div", en, [a("h2", tn, d(e.title), 1), a("div", nn, [s(v, { tone: Q(e.type).tone }, {
-						default: h(() => [o(d(Q(e.type).label), 1)]),
+					a("div", en, [a("h2", tn, d(e.title), 1), a("div", nn, [s(v, { tone: Z(e.type).tone }, {
+						default: h(() => [o(d(Z(e.type).label), 1)]),
 						_: 2
 					}, 1032, ["tone"]), s(v, { tone: $(e.status).tone }, {
 						default: h(() => [o(d($(e.status).label), 1)]),
@@ -262,34 +267,34 @@ var tt = {
 					a("div", rn, [
 						a("span", an, "TMDB " + d(e.tmdb_id), 1),
 						e.type === "series" ? (l(), i("span", on, " S" + d(String(e.season).padStart(2, "0")) + "E" + d(String(e.episode).padStart(2, "0")), 1)) : r("", !0),
-						a("span", w, "Submitted " + d(function(e) {
+						a("span", sn, "Submitted " + d(function(e) {
 							return new Date(e).toLocaleString();
 						}(e.created_at)), 1)
 					]),
-					e.status === "rejected" && e.rejection_reason ? (l(), i("p", sn, d(e.rejection_reason), 1)) : r("", !0)
+					e.status === "rejected" && e.rejection_reason ? (l(), i("p", cn, d(e.rejection_reason), 1)) : r("", !0)
 				]),
-				a("div", cn, [s(y, {
+				a("div", ln, [s(y, {
 					variant: "ghost",
 					size: "sm",
 					"aria-label": `Delete request for ${e.title}`,
-					onClick: (t) => sr(e.id)
+					onClick: (t) => cr(e.id)
 				}, {
 					default: h(() => [...c[20] ||= [o(" Delete ", -1)]]),
 					_: 1
 				}, 8, ["aria-label", "onClick"])])
 			]))), 128))]))], 64)),
 			s(de, {
-				modelValue: N.value,
-				"onUpdate:modelValue": c[11] ||= (e) => N.value = e,
+				modelValue: M.value,
+				"onUpdate:modelValue": c[11] ||= (e) => M.value = e,
 				title: "New media request",
 				size: "md",
-				onClose: Z
+				onClose: X
 			}, {
 				footer: h(() => [s(y, {
 					variant: "ghost",
 					size: "sm",
 					onClick: c[10] ||= (e) => {
-						N.value = !1, Z();
+						M.value = !1, X();
 					}
 				}, {
 					default: h(() => [...c[23] ||= [o(" Cancel ", -1)]]),
@@ -297,58 +302,58 @@ var tt = {
 				}), s(y, {
 					variant: "solid",
 					size: "sm",
-					loading: B.value,
-					onClick: X
+					loading: z.value,
+					onClick: Y
 				}, {
 					default: h(() => [...c[24] ||= [o(" Submit request ", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: h(() => [a("form", {
 					class: "request-form",
-					onSubmit: ae(X, ["prevent"])
+					onSubmit: ae(Y, ["prevent"])
 				}, [
-					a("div", ln, [a("div", un, [c[22] ||= a("label", {
+					a("div", un, [a("div", dn, [c[22] ||= a("label", {
 						class: "request-form__label",
 						for: "req-type"
 					}, "Type", -1), g(a("select", {
 						id: "req-type",
-						"onUpdate:modelValue": c[4] ||= (e) => P.value = e,
+						"onUpdate:modelValue": c[4] ||= (e) => N.value = e,
 						class: "request-form__select"
-					}, [...c[21] ||= [a("option", { value: "movie" }, "Movie", -1), a("option", { value: "series" }, "TV series", -1)]], 512), [[p, P.value]])]), a("div", dn, [s(S, {
-						modelValue: F.value,
-						"onUpdate:modelValue": c[5] ||= (e) => F.value = e,
+					}, [...c[21] ||= [a("option", { value: "movie" }, "Movie", -1), a("option", { value: "series" }, "TV series", -1)]], 512), [[p, N.value]])]), a("div", er, [s(S, {
+						modelValue: P.value,
+						"onUpdate:modelValue": c[5] ||= (e) => P.value = e,
 						label: "TMDB ID",
 						type: "number",
 						placeholder: "e.g. 550",
 						min: 1,
-						error: V.value
+						error: B.value
 					}, null, 8, ["modelValue", "error"])])]),
-					a("div", er, [s(S, {
-						modelValue: I.value,
-						"onUpdate:modelValue": c[6] ||= (e) => I.value = e,
+					a("div", tr, [s(S, {
+						modelValue: F.value,
+						"onUpdate:modelValue": c[6] ||= (e) => F.value = e,
 						label: "Title",
 						type: "text",
 						dir: "auto",
 						placeholder: "e.g. The Matrix",
-						error: H.value
+						error: V.value
 					}, null, 8, ["modelValue", "error"])]),
-					a("div", tr, [s(S, {
-						modelValue: L.value,
-						"onUpdate:modelValue": c[7] ||= (e) => L.value = e,
+					a("div", nr, [s(S, {
+						modelValue: I.value,
+						"onUpdate:modelValue": c[7] ||= (e) => I.value = e,
 						label: "Poster URL (optional)",
 						type: "text",
 						placeholder: "https://image.tmdb.org/t/p/w500/..."
 					}, null, 8, ["modelValue"])]),
-					P.value === "series" ? (l(), i("div", nr, [a("div", rr, [s(S, {
-						modelValue: R.value,
-						"onUpdate:modelValue": c[8] ||= (e) => R.value = e,
+					N.value === "series" ? (l(), i("div", rr, [a("div", ir, [s(S, {
+						modelValue: L.value,
+						"onUpdate:modelValue": c[8] ||= (e) => L.value = e,
 						label: "Season",
 						type: "number",
 						placeholder: "e.g. 1",
 						min: 1
-					}, null, 8, ["modelValue"])]), a("div", T, [s(S, {
-						modelValue: z.value,
-						"onUpdate:modelValue": c[9] ||= (e) => z.value = e,
+					}, null, 8, ["modelValue"])]), a("div", w, [s(S, {
+						modelValue: R.value,
+						"onUpdate:modelValue": c[9] ||= (e) => R.value = e,
 						label: "Episode",
 						type: "number",
 						placeholder: "e.g. 1",
@@ -359,7 +364,7 @@ var tt = {
 			}, 8, ["modelValue"])
 		]));
 	}
-}), [["__scopeId", "data-v-9c2cf84e"]]);
-export { D as default };
+}), [["__scopeId", "data-v-c18bcf17"]]);
+export { E as default };
 
-//# sourceMappingURL=RequestsPage-D6amePzF.js.map
+//# sourceMappingURL=RequestsPage-DmYatovx.js.map

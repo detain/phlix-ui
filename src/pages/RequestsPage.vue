@@ -233,25 +233,63 @@ function typeBadge(type: string): { tone: 'info' | 'accent'; label: string } {
 /**
  * Bold committed color for each status — follows the 5-pillar philosophy.
  *
- * phlix-ui-pages-037 (ui-pages-050): the switch becomes a table keyed by the
+ * phlix-ui-pages-037 (ui-pages-050): the switch became a table keyed by the
  * closed union `HubRequest['status']` and pinned with `satisfies`, so a new
- * request status in the type must gain a row here at COMPILE time — the old
- * `default:` arm silently swallowed it as a neutral badge echoing the raw wire
- * string. `req.status` is already that union at the call site (the fetch is
- * typed `HubRequest[]`), so the parameter is narrowed to it and no runtime
- * guard is needed: the table, not a cast, is the check.
+ * request status in the type must gain a row here at COMPILE time.
+ *
+ * r1 cure (phlix-ui__pages::S-pages-037): the first cut of that table read the
+ * wire value straight out of the table and deleted the tolerant `default:` arm.
+ * That arm was load-bearing, because the union is what the client BELIEVES and
+ * not what the hub WRITES — `phlix-hub/migrations/067_requests_arr_dedup.sql:58`
+ * restates the domain as a FIVE-member ENUM whose extra arm `unknown` is written
+ * on the ordinary `ADD_UNCERTAIN` path (`RequestManager.php:619`), is never
+ * filtered out of `listUserRequests()` (:922) and is echoed verbatim by
+ * `hydrateRequest()` (:1534). The loader does not parse either — `http.get<{
+ * requests?: HubRequest[] }>` (:157) is an annotation — so one banked-uncertain
+ * row made `REQUEST_STATUS_BADGES[status]` undefined and the template's
+ * `.tone` deref threw, blanking the list for that member.
+ *
+ * So the lookup is guarded by a runtime OWN-key check (the `Spinner.vue`
+ * `isSpinnerSize` idiom) and an off-union value keeps the neutral raw echo the
+ * pre-037 arm gave — the posture MyServersPage.vue:225-249 and
+ * FederationPage.vue:196-226 disclose for `degraded`/`blocked`. Widening the
+ * parameter to `string` is the price of that tolerance: an off-union LITERAL at
+ * a call site no longer type-errors. What the closed union still buys is exact
+ * coverage of every arm the type claims — `satisfies` rejects a missing row and
+ * an extra one — and the table is the single mirror: the guard asks the table
+ * itself, so guard and coverage cannot drift apart (no hand-written VALUES list
+ * to rot, unlike PlaylistDetailPage's, which needs its own conditional-type
+ * assertion for that reason). RequestsPage.test.ts pins both halves by
+ * rendering them.
  */
 type RequestBadgeTone = 'warning' | 'info' | 'success' | 'error' | 'neutral';
+
+interface RequestBadge {
+  tone: RequestBadgeTone;
+  label: string;
+}
 
 const REQUEST_STATUS_BADGES = {
   pending: { tone: 'warning', label: 'Pending' },
   approved: { tone: 'info', label: 'Approved' },
   available: { tone: 'success', label: 'Available' },
   rejected: { tone: 'error', label: 'Rejected' },
-} satisfies Record<HubRequest['status'], { tone: RequestBadgeTone; label: string }>;
+} satisfies Record<HubRequest['status'], RequestBadge>;
 
-function statusBadge(status: HubRequest['status']): { tone: RequestBadgeTone; label: string } {
-  return REQUEST_STATUS_BADGES[status];
+/**
+ * True for a wire status the badge table actually has a row for. `hasOwnProperty`
+ * (not `in`) so inherited names — `toString`, `constructor`, `__proto__` — take
+ * the raw echo instead of indexing through the prototype chain.
+ */
+function isRequestStatus(status: string): status is HubRequest['status'] {
+  return Object.prototype.hasOwnProperty.call(REQUEST_STATUS_BADGES, status);
+}
+
+/** Badge tone + label for a request status AS IT ARRIVES ON THE WIRE. */
+function statusBadge(status: string): RequestBadge {
+  return isRequestStatus(status)
+    ? REQUEST_STATUS_BADGES[status]
+    : { tone: 'neutral', label: status };
 }
 
 function formatDate(dateStr: string): string {
