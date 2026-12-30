@@ -459,6 +459,19 @@ export declare const FR_MESSAGES: {
         revokeLabel: string;
         revoked: string;
         revokeFailed: string;
+        permRead: string;
+        permReadwrite: string;
+        statusPending: string;
+        statusAccepted: string;
+        statusRejected: string;
+        statusActive: string;
+        statusRevoked: string;
+    };
+    servers: {
+        statusOnline: string;
+        statusOffline: string;
+        statusClaiming: string;
+        statusDisabled: string;
     };
     federation: {
         removeConfirm: string;
@@ -649,6 +662,19 @@ export declare const FR_MESSAGES: {
         noMediaTitle: string;
         noMediaHint: string;
         metadataUpdated: string;
+        scanIdle: string;
+        scanQueued: string;
+        scanRunning: string;
+        scanCompleted: string;
+        scanFailed: string;
+        scanStatusUnavailable: string;
+        typeMovie: string;
+        typeSeries: string;
+        typeMusic: string;
+        typePhoto: string;
+        typeVideo: string;
+        typeBook: string;
+        typeAudiobook: string;
     };
     browse: {
         continueWatching: string;

@@ -81,7 +81,11 @@ describe('LibraryScanPage — list + states', () => {
     const text = w.text();
     expect(text).toContain('Movies');
     expect(text).toContain('/media/movies');
-    expect(text).toContain('movie');
+    // S-pages-027: the Type column renders the label map, not the wire value.
+    // Scoped to the cell: the path '/media/movies' legitimately carries the
+    // lowercase substring.
+    expect(text).toContain('Movie');
+    expect(w.find('[data-testid="type-lib-1"]').text()).toBe('Movie');
     expect(text).toContain('42');
     expect(w.find('[data-testid="status-lib-1"]').text()).toContain('Idle');
     w.unmount();
@@ -457,6 +461,76 @@ describe('LibraryScanPage — status freshness', () => {
     expect(cell().text()).toContain('Completed');
     expect(cell().text()).not.toContain('Status unavailable');
     expect(post).toHaveBeenCalledTimes(4);
+    w.unmount();
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-027 (ui-pages-034) — wire enums never reach
+ * the member DOM as raw values. Executed-prove: every arm of the
+ * scan-status enum and of the library-type enum renders its catalog
+ * label (resolved through t()), and no badge/cell echoes the raw wire
+ * value. The type cell is addressed by the data-testid the page now
+ * carries; the unknown-status raw echo stays pinned above (the honest
+ * fallback the reference idiom keeps).
+ * ------------------------------------------------------------------ */
+describe('LibraryScanPage — enum label maps render localized copy, raw wire values never reach the DOM [S-pages-027]', () => {
+  const TYPES = ['movie', 'series', 'music', 'photo', 'video', 'book', 'audiobook'] as const;
+  const TYPE_LABELS: Record<(typeof TYPES)[number], string> = {
+    movie: 'Movie',
+    series: 'Series',
+    music: 'Music',
+    photo: 'Photo',
+    video: 'Video',
+    book: 'Book',
+    audiobook: 'Audiobook',
+  };
+  const STATUSES = ['queued', 'running', 'completed', 'failed'] as const;
+  const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
+    queued: 'Queued',
+    running: 'Running',
+    completed: 'Completed',
+    failed: 'Failed',
+  };
+
+  it('library.type: every enum arm renders its label cell, never the raw wire value', async () => {
+    for (const type of TYPES) {
+      const typed = { ...lib, type };
+      const { client } = makeClient({ libraries: [typed] });
+      const w = mountPage(client);
+      await flushPromises();
+      const cell = w.find('[data-testid="type-lib-1"]');
+      expect(cell.exists(), 'the Type cell is addressable').toBe(true);
+      expect(cell.text().trim(), `type "${type}" renders its label`).toBe(TYPE_LABELS[type]);
+      expect(cell.text().trim().length).toBeGreaterThan(0);
+      // Case-sensitive negative: 'Movie' is the label; 'movie' is the value.
+      expect(cell.text()).not.toContain(type);
+      w.unmount();
+    }
+  });
+
+  it('scan status: every job arm renders its label badge, never the raw wire value', async () => {
+    for (const status of STATUSES) {
+      const { client } = makeClient({ scanStatus: job({ status }) });
+      const w = mountPage(client);
+      await flushPromises();
+      const badge = w.find('[data-testid="status-lib-1"]');
+      expect(badge.text(), `status "${status}" renders its label`).toContain(STATUS_LABELS[status]);
+      // The badge's own text is exactly the label (no raw echo arm).
+      expect(badge.find('.phlix-badge').text().trim()).toBe(STATUS_LABELS[status]);
+      w.unmount();
+    }
+  });
+
+  it('the maps ride t(): a consumer messages override reaches the rendered labels', async () => {
+    const { get, post } = makeClient();
+    const w = mount(LibraryScanPage, {
+      props: { client: { get, post } as unknown as ApiClient },
+      attachTo: document.body,
+      global: { provide: { phlixConfig: { messages: { library: { typeMovie: 'Filme' } } } } },
+    });
+    await flushPromises();
+    expect(w.find('[data-testid="type-lib-1"]').text()).toBe('Filme');
     w.unmount();
   });
 });

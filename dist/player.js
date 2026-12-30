@@ -2194,7 +2194,20 @@ var di = {
 		revokeConfirm: "This person loses access immediately. A new share is needed to give it back.",
 		revokeLabel: "Revoke share",
 		revoked: "Share revoked.",
-		revokeFailed: "Couldn’t revoke the share."
+		revokeFailed: "Couldn’t revoke the share.",
+		permRead: "Read",
+		permReadwrite: "Read and write",
+		statusPending: "Pending",
+		statusAccepted: "Accepted",
+		statusRejected: "Rejected",
+		statusActive: "Active",
+		statusRevoked: "Revoked"
+	},
+	servers: {
+		statusOnline: "Online",
+		statusOffline: "Offline",
+		statusClaiming: "Claiming",
+		statusDisabled: "Disabled"
 	},
 	federation: { removeConfirm: "Remove “{name}” from your peers? The connection and every library shared with it end immediately — re-adding later requires pairing again from scratch (their URL and public key). This cannot be undone." },
 	itemActions: {
@@ -2380,7 +2393,20 @@ var di = {
 		loadTitlesErrorTitle: "Couldn’t load titles",
 		noMediaTitle: "No media found",
 		noMediaHint: "Try adjusting your filters.",
-		metadataUpdated: "Updated metadata for “{name}”."
+		metadataUpdated: "Updated metadata for “{name}”.",
+		scanIdle: "Idle",
+		scanQueued: "Queued",
+		scanRunning: "Running",
+		scanCompleted: "Completed",
+		scanFailed: "Failed",
+		scanStatusUnavailable: "Status unavailable",
+		typeMovie: "Movie",
+		typeSeries: "Series",
+		typeMusic: "Music",
+		typePhoto: "Photo",
+		typeVideo: "Video",
+		typeBook: "Book",
+		typeAudiobook: "Audiobook"
 	},
 	browse: {
 		continueWatching: "Continue watching",

@@ -34,6 +34,8 @@ import type { PhlixAppConfig } from '../app/types';
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
 import { wireErrorLine } from '../utils/wireErrors';
+import { useMessages } from '../composables/useMessages';
+import type { MessageKey } from '../i18n/messages';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -72,6 +74,7 @@ const props = defineProps<{
 
 const http: Pick<ApiClient, 'get' | 'post'> = props.client ?? api;
 const toasts = useToastStore();
+const { t } = useMessages();
 
 const libraries = ref<Library[]>([]);
 const scanStatuses = ref<Record<string, ScanStatus>>({});
@@ -193,23 +196,61 @@ function busyFromStatus(status: ScanStatus | undefined): boolean {
   return status?.status === 'running' || status?.status === 'queued';
 }
 
+/**
+ * phlix-ui__pages::S-pages-027 (ui-pages-034): wire enums never reach the
+ * member DOM as raw values. One label map per enum, every arm wired through
+ * t() — the MyServersPage `statusLabel` idiom (VALUES census + guard +
+ * `satisfies`-keyed table), with the catalog as the label source so the
+ * copy localizes. An off-vocabulary wire string keeps the raw echo (the
+ * reference idiom's posture): inventing a label for a value the server
+ * never documents would LIE about state; the echo is the honest unknown.
+ */
+
+/** The `library_scan_jobs.type` job-status vocabulary the badge labels. */
+const SCAN_STATUS_LABEL_KEYS = {
+  queued: 'library.scanQueued',
+  running: 'library.scanRunning',
+  completed: 'library.scanCompleted',
+  failed: 'library.scanFailed',
+} satisfies Record<ScanStatus['status'], MessageKey>;
+
+/**
+ * The nine-member `libraries.type` ENUM minus the server-only arms: the
+ * seven kinds `@phlix/ui` itself offers (api/admin/libraries LIBRARY_TYPES —
+ * same vocabulary, restated as VALUES here so this page's table cannot drift
+ * from the wire without a typecheck). Declared as VALUES so the guard and
+ * the label table cannot drift apart.
+ */
+const LIBRARY_TYPE_VALUES = ['movie', 'series', 'music', 'photo', 'video', 'book', 'audiobook'] as const;
+type LibraryTypeValue = (typeof LIBRARY_TYPE_VALUES)[number];
+
+function isLibraryType(type: string): type is LibraryTypeValue {
+  return LIBRARY_TYPE_VALUES.some((known) => known === type);
+}
+
+const LIBRARY_TYPE_LABEL_KEYS = {
+  movie: 'library.typeMovie',
+  series: 'library.typeSeries',
+  music: 'library.typeMusic',
+  photo: 'library.typePhoto',
+  video: 'library.typeVideo',
+  book: 'library.typeBook',
+  audiobook: 'library.typeAudiobook',
+} satisfies Record<LibraryTypeValue, MessageKey>;
+
+/** Human-readable label for a library kind. Unknown wire values echo raw. */
+function typeLabel(type: string): string {
+  return isLibraryType(type) ? t(LIBRARY_TYPE_LABEL_KEYS[type]) : type;
+}
+
 /** Human-readable label for a scan-job status. */
 function statusLabel(libraryId: string): string {
-  if (statusUnavailable(libraryId)) return 'Status unavailable';
+  if (statusUnavailable(libraryId)) return t('library.scanStatusUnavailable');
   const status = scanStatuses.value[libraryId];
-  if (!status) return 'Idle';
-  switch (status.status) {
-    case 'queued':
-      return 'Queued';
-    case 'running':
-      return 'Running';
-    case 'completed':
-      return 'Completed';
-    case 'failed':
-      return 'Failed';
-    default:
-      return status.status;
-  }
+  if (!status) return t('library.scanIdle');
+  return Object.hasOwn(SCAN_STATUS_LABEL_KEYS, status.status)
+    ? t(SCAN_STATUS_LABEL_KEYS[status.status])
+    : status.status;
 }
 
 /** Timestamp of the last successfully-read job, for the stale-label sub-line. */
@@ -287,7 +328,7 @@ onMounted(loadLibraries);
                 {{ library.paths?.join(', ') }}
               </div>
             </td>
-            <td>{{ library.type }}</td>
+            <td :data-testid="`type-${library.id}`">{{ typeLabel(library.type) }}</td>
             <td class="library-scan__num">
               {{ library.item_count !== undefined ? library.item_count : '—' }}
             </td>

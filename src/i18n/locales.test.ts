@@ -201,6 +201,9 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.castFamilyAirplay',
     'player.castFamilyRoku',
     'player.castFamilyDlna',
+    // S-pages-027: French keeps the identical-spelling 'Photo' for the
+    // library-kind label (the same cognate class as search.kindPhoto above).
+    'library.typePhoto',
   ],
   de: [
     // design-026 sweep: German uses the English loanwords verbatim in media UI.
@@ -251,6 +254,13 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.castFamilyAirplay',
     'player.castFamilyRoku',
     'player.castFamilyDlna',
+    // S-pages-027: 'Online'/'Offline' are the established German tech
+    // loanwords (cf. network.statusOffline 'Netzwerk offline' — a sentence
+    // with a noun; bare status badges keep the loanword), and 'Video' is the
+    // identical-spelling singular for the library-kind label.
+    'servers.statusOnline',
+    'servers.statusOffline',
+    'library.typeVideo',
   ],
   it: [
     // design-026 sweep: Italian media UI loanwords ('Crew', 'Cast', 'Trailer —').
@@ -304,6 +314,12 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.castFamilyAirplay',
     'player.castFamilyRoku',
     'player.castFamilyDlna',
+    // S-pages-027: 'Online'/'Offline' are the established Italian tech
+    // loanwords and 'Video' the identical-spelling singular for the
+    // library-kind label.
+    'servers.statusOnline',
+    'servers.statusOffline',
+    'library.typeVideo',
   ],
   pt_BR: [
     // design-026 sweep: Portuguese uses the 'Links' loanword verbatim.
@@ -345,6 +361,10 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.castFamilyAirplay',
     'player.castFamilyRoku',
     'player.castFamilyDlna',
+    // S-pages-027: 'Online'/'Offline' are the established pt_BR tech loanwords
+    // for the bare server-status badge.
+    'servers.statusOnline',
+    'servers.statusOffline',
   ],
   ja: [
     'auth.emailPlaceholder',

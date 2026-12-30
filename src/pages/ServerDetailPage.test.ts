@@ -371,3 +371,76 @@ describe('ServerDetailPage — same-route id change (S-ui-pages-04)', () => {
     w.unmount();
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-027 (ui-pages-034) — `server.status` is a
+ * wire ENUM (hub migrations/002_servers.sql: online|offline|claiming|
+ * disabled, mirrored by @phlix/contracts SERVER_STATUS) and this badge
+ * used to print the raw literal. Executed-prove: every arm renders its
+ * catalog label through t(); the raw wire value appears nowhere in the
+ * member DOM. Off-vocabulary strings keep the reference idiom's honest
+ * raw echo (pinned below) — inventing copy for undocumented values
+ * would lie about state. The WIRE VALUE is untouched: rendering only.
+ * ------------------------------------------------------------------ */
+describe('ServerDetailPage — status label map renders localized copy, raw wire value never reaches the DOM [S-pages-027]', () => {
+  const STATUSES = ['online', 'offline', 'claiming', 'disabled'] as const;
+  const LABELS: Record<(typeof STATUSES)[number], string> = {
+    online: 'Online',
+    offline: 'Offline',
+    claiming: 'Claiming',
+    disabled: 'Disabled',
+  };
+
+  /** The status badge is the second Badge in the header badge row (version is
+   * the first; the relay indicator is a span, not a .phlix-badge). */
+  function statusBadge(w: VueWrapper) {
+    return w.findAll('.server-detail__badges .phlix-badge')[1];
+  }
+
+  it('every status arm renders its label badge, never the raw wire value', async () => {
+    for (const status of STATUSES) {
+      const detail = makeDetail({ server: { ...makeDetail().server, status } });
+      const { client } = makeClient(detail);
+      const { w } = await mountPage(client);
+      await flushPromises();
+      const badge = statusBadge(w);
+      expect(badge, 'the status badge renders').toBeTruthy();
+      expect(badge.text().trim(), `status "${status}" renders its label`).toBe(LABELS[status]);
+      expect(badge.text().trim().length).toBeGreaterThan(0);
+      // Negative on the BADGE ROW (where the wire literal used to render):
+      // no badge echoes the raw value. Case-sensitive — 'Online' is the
+      // label, 'online' is the value it replaced. (The page's help prose
+      // legitimately uses the English word 'online' in a sentence; that is
+      // copy, not the enum — the sweep is scoped to the badge surface.)
+      for (const b of w.findAll('.server-detail__badges .phlix-badge')) {
+        expect(b.text().trim(), 'no badge prints a raw wire value').not.toBe(status);
+      }
+      w.unmount();
+    }
+  });
+
+  it('an off-vocabulary status keeps the honest raw echo (the reference idiom\'s posture)', async () => {
+    const detail = makeDetail({ server: { ...makeDetail().server, status: 'provisioning' } });
+    const { client } = makeClient(detail);
+    const { w } = await mountPage(client);
+    await flushPromises();
+    expect(statusBadge(w).text().trim()).toBe('provisioning');
+    w.unmount();
+  });
+
+  it('the map rides t(): a consumer messages override reaches the rendered badge', async () => {
+    const { client } = makeClient(); // fixture ships status: 'online'
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push('/app/servers/srv-1');
+    await router.isReady();
+    const w = mount(ServerDetailPage, {
+      props: { client, id: 'srv-1' },
+      attachTo: document.body,
+      global: { plugins: [router], provide: { phlixConfig: { messages: { servers: { statusOnline: 'En ligne' } } } } },
+    });
+    await flushPromises();
+    expect(statusBadge(w).text().trim()).toBe('En ligne');
+    w.unmount();
+  });
+});

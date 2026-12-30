@@ -517,6 +517,27 @@ export declare const DEFAULT_MESSAGES: {
         revokeLabel: string;
         revoked: string;
         revokeFailed: string;
+        permRead: string;
+        permReadwrite: string;
+        statusPending: string;
+        statusAccepted: string;
+        statusRejected: string;
+        statusActive: string;
+        statusRevoked: string;
+    };
+    /**
+     * Server surfaces (ServerDetailPage) — phlix-ui__pages::S-pages-027
+     * (ui-pages-034). `status` is the hub's server ENUM
+     * (`online | offline | claiming | disabled`, `@phlix/contracts`
+     * SERVER_STATUS); the VALUES stay the API contract and only the badge copy
+     * rides the catalog. MyServersPage keeps its own label table (reference
+     * idiom) — this group serves the detail surface.
+     */
+    servers: {
+        statusOnline: string;
+        statusOffline: string;
+        statusClaiming: string;
+        statusDisabled: string;
     };
     /**
      * FederationPage (`/app/federation`) peer-management surfaces
@@ -769,6 +790,19 @@ export declare const DEFAULT_MESSAGES: {
         noMediaTitle: string;
         noMediaHint: string;
         metadataUpdated: string;
+        scanIdle: string;
+        scanQueued: string;
+        scanRunning: string;
+        scanCompleted: string;
+        scanFailed: string;
+        scanStatusUnavailable: string;
+        typeMovie: string;
+        typeSeries: string;
+        typeMusic: string;
+        typePhoto: string;
+        typeVideo: string;
+        typeBook: string;
+        typeAudiobook: string;
     };
     browse: {
         continueWatching: string;

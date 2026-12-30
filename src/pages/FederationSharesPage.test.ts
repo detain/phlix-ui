@@ -442,8 +442,8 @@ describe('FederationSharesPage — wire status fold is a decision (pages-037)', 
     const { client } = makeClient({ incoming: [{ ...incomingOffer, status: 'withdrawn' }] });
     const w = mountPage(client);
     await flushPromises();
-    const badge = findBadgeByText(w, 'pending');
-    expect(badge, 'unknown offer status folds to "pending", never the raw wire string').toBeTruthy();
+    const badge = findBadgeByText(w, 'Pending');
+    expect(badge, 'unknown offer status folds to the labeled "Pending", never the raw wire string').toBeTruthy();
     expect(findBadgeByText(w, 'withdrawn')).toBeUndefined();
     expect(badge!.classes()).toContain('phlix-badge--warning');
     // 'pending' is the actionable state: Accept/Reject are offered (on the
@@ -460,8 +460,11 @@ describe('FederationSharesPage — wire status fold is a decision (pages-037)', 
     });
     const w = mountPage(client);
     await flushPromises();
-    expect(findBadgeByText(w, 'accepted')).toBeTruthy();
-    expect(findBadgeByText(w, 'pending')).toBeUndefined();
+    // S-pages-027: the accepted arm now renders through the label map too —
+    // the fold decision (accepted badge, no actions) is unchanged.
+    expect(findBadgeByText(w, 'Accepted')).toBeTruthy();
+    expect(findBadgeByText(w, 'Pending')).toBeUndefined();
+    expect(findBadgeByText(w, 'accepted')).toBeUndefined();
     expect(findBtnByLabel(w, 'Accept share of Movies')).toBeUndefined();
     expect(w.text()).toContain('Accepted');
     expect(w.find('.fed-shares__tab-badge').exists()).toBe(false);
@@ -478,6 +481,106 @@ describe('FederationSharesPage — wire status fold is a decision (pages-037)', 
     expect(findBadgeByText(w, 'expired')).toBeUndefined();
     expect(badge!.classes()).toContain('phlix-badge--warning');
     expect(findBtnByLabel(w, 'Revoke share of Shows')).toBeTruthy();
+    w.unmount();
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-027 (ui-pages-034) — wire enums never reach
+ * the member DOM as raw values. Executed-prove for the label maps: every
+ * arm of every enum renders its catalog label (non-empty, resolved
+ * through t()) and the raw wire literal appears nowhere in the rendered
+ * member UI. The negative assertions are exact-badge-text checks, not
+ * substring sweeps: the LOADERS still fold wire strings to the enum
+ * VALUES (that is the API contract, untouched) — only the DOM is under
+ * test here.
+ * ------------------------------------------------------------------ */
+describe('FederationSharesPage — enum label maps render localized copy, raw wire values never reach the DOM [S-pages-027]', () => {
+  const PERMISSIONS = ['read', 'readwrite'] as const;
+  const PERMISSION_LABELS: Record<(typeof PERMISSIONS)[number], string> = {
+    read: 'Read',
+    readwrite: 'Read and write',
+  };
+  const INCOMING_STATUSES = ['pending', 'accepted', 'rejected'] as const;
+  const INCOMING_LABELS: Record<(typeof INCOMING_STATUSES)[number], string> = {
+    pending: 'Pending',
+    accepted: 'Accepted',
+    rejected: 'Rejected',
+  };
+  const OUTGOING_STATUSES = ['pending', 'active', 'revoked'] as const;
+  const OUTGOING_LABELS: Record<(typeof OUTGOING_STATUSES)[number], string> = {
+    pending: 'Pending',
+    active: 'Active',
+    revoked: 'Revoked',
+  };
+
+  it('incoming: every permission arm renders a non-empty label badge, never the raw wire value', async () => {
+    for (const permission of PERMISSIONS) {
+      const { client } = makeClient({ incoming: [{ ...incomingOffer, permission }] });
+      const w = mountPage(client);
+      await flushPromises();
+      const badge = findBadgeByText(w, PERMISSION_LABELS[permission]);
+      expect(badge, `permission "${permission}" renders its label`).toBeTruthy();
+      expect(badge!.text().trim().length, 'the label is non-empty').toBeGreaterThan(0);
+      expect(findBadgeByText(w, permission), `no badge echoes the raw wire value`).toBeUndefined();
+      w.unmount();
+    }
+  });
+
+  it('incoming: every status arm renders its label badge and the responded sub-line, never the raw value', async () => {
+    for (const status of INCOMING_STATUSES) {
+      const { client } = makeClient({ incoming: [{ ...incomingOffer, status, responded_at: 1746061200 }] });
+      const w = mountPage(client);
+      await flushPromises();
+      const badge = findBadgeByText(w, INCOMING_LABELS[status]);
+      expect(badge, `status "${status}" renders its label`).toBeTruthy();
+      expect(findBadgeByText(w, status)).toBeUndefined();
+      if (status !== 'pending') {
+        const responded = w.find('.fed-shares__responded');
+        expect(responded.exists(), 'the terminal row shows the responded sub-line').toBe(true);
+        expect(responded.text()).toContain(INCOMING_LABELS[status]);
+        // Case-sensitive: the wire literal itself must not sit in the DOM —
+        // 'Accepted' is the label, 'accepted' is the value it replaced.
+        expect(responded.text()).not.toContain(status);
+      }
+      // Whole-DOM echo sweep: no badge on the page prints a raw enum value
+      // (both tables are in the DOM — v-show hides, it does not unmount).
+      for (const b of w.findAllComponents(Badge)) {
+        const txt = b.text().trim();
+        const raw = [...PERMISSIONS, ...INCOMING_STATUSES, ...OUTGOING_STATUSES];
+        expect(raw, `badge text "${txt}" is not a raw wire value`).not.toContain(txt);
+      }
+      w.unmount();
+    }
+  });
+
+  it('outgoing: every status and permission arm renders its label, never the raw value', async () => {
+    for (const permission of PERMISSIONS) {
+      for (const status of OUTGOING_STATUSES) {
+        const { client } = makeClient({ outgoing: [{ ...outgoingShare, permission, status }] });
+        const w = mountPage(client);
+        await flushPromises();
+        await openOutgoingTab(w);
+        expect(findBadgeByText(w, PERMISSION_LABELS[permission]), `permission ${permission}`).toBeTruthy();
+        expect(findBadgeByText(w, permission)).toBeUndefined();
+        const badge = findBadgeByText(w, OUTGOING_LABELS[status]);
+        expect(badge, `status ${status}`).toBeTruthy();
+        expect(findBadgeByText(w, status)).toBeUndefined();
+        w.unmount();
+      }
+    }
+  });
+
+  it('the maps ride t(): a consumer messages override reaches the rendered badges', async () => {
+    const { client } = makeClient();
+    const w = mount(FederationSharesPage, {
+      props: { client },
+      attachTo: document.body,
+      global: { provide: { phlixConfig: { messages: { shares: { permRead: 'Lesezugriff' } } } } },
+    });
+    await flushPromises();
+    expect(findBadgeByText(w, 'Lesezugriff'), 'the override replaces the EN label').toBeTruthy();
+    expect(findBadgeByText(w, 'Read')).toBeUndefined();
     w.unmount();
   });
 });

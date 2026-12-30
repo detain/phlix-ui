@@ -645,6 +645,32 @@ export const DEFAULT_MESSAGES = {
     revokeLabel: 'Revoke share',
     revoked: 'Share revoked.',
     revokeFailed: 'Couldn’t revoke the share.',
+    // phlix-ui__pages::S-pages-027 (ui-pages-034): label maps for the wire
+    // enums FederationSharesPage renders as badges. The VALUES ('read',
+    // 'readwrite', 'pending', 'accepted', 'rejected', 'active', 'revoked')
+    // stay the API contract — only the rendered copy moved onto the catalog,
+    // one key per enum member, so no raw wire literal reaches the DOM.
+    permRead: 'Read',
+    permReadwrite: 'Read and write',
+    statusPending: 'Pending',
+    statusAccepted: 'Accepted',
+    statusRejected: 'Rejected',
+    statusActive: 'Active',
+    statusRevoked: 'Revoked',
+  },
+  /**
+   * Server surfaces (ServerDetailPage) — phlix-ui__pages::S-pages-027
+   * (ui-pages-034). `status` is the hub's server ENUM
+   * (`online | offline | claiming | disabled`, `@phlix/contracts`
+   * SERVER_STATUS); the VALUES stay the API contract and only the badge copy
+   * rides the catalog. MyServersPage keeps its own label table (reference
+   * idiom) — this group serves the detail surface.
+   */
+  servers: {
+    statusOnline: 'Online',
+    statusOffline: 'Offline',
+    statusClaiming: 'Claiming',
+    statusDisabled: 'Disabled',
   },
   /**
    * FederationPage (`/app/federation`) peer-management surfaces
@@ -914,6 +940,24 @@ export const DEFAULT_MESSAGES = {
     noMediaTitle: 'No media found',
     noMediaHint: 'Try adjusting your filters.',
     metadataUpdated: 'Updated metadata for “{name}”.',
+    // phlix-ui__pages::S-pages-027 (ui-pages-034): LibraryScanPage label maps.
+    // The scan-job statuses and the library-kind values are WIRE enums — the
+    // values stay the API contract; only the rendered badge/column copy moved
+    // onto the catalog, one key per enum member, so no raw wire literal
+    // reaches the member DOM.
+    scanIdle: 'Idle',
+    scanQueued: 'Queued',
+    scanRunning: 'Running',
+    scanCompleted: 'Completed',
+    scanFailed: 'Failed',
+    scanStatusUnavailable: 'Status unavailable',
+    typeMovie: 'Movie',
+    typeSeries: 'Series',
+    typeMusic: 'Music',
+    typePhoto: 'Photo',
+    typeVideo: 'Video',
+    typeBook: 'Book',
+    typeAudiobook: 'Audiobook',
   },
   // CU-093 (review ui__enduser): BrowsePage's rail headings and its
   // first-run empty state were hand-coded English literals on an app

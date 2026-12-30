@@ -22,6 +22,8 @@ import type { PhlixAppConfig } from '../app/types';
 
 import { api, ApiClient } from '../api/client';
 import { wireErrorLine } from '../utils/wireErrors';
+import { useMessages } from '../composables/useMessages';
+import type { MessageKey } from '../i18n/messages';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -97,6 +99,7 @@ const props = defineProps<{
 }>();
 
 const http: Pick<ApiClient, 'get'> = props.client ?? api;
+const { t } = useMessages();
 
 // ---------------------------------------------------------------------------
 // State
@@ -149,6 +152,36 @@ function formatUptime(seconds: number): string {
   if (hours > 0) parts.push(`${hours}h`);
   if (mins > 0 || parts.length === 0) parts.push(`${mins}m`);
   return parts.join(' ');
+}
+
+/**
+ * phlix-ui__pages::S-pages-027 (ui-pages-034): `server.status` is the hub's
+ * `servers.status` ENUM (`online | offline | claiming | disabled` —
+ * migrations/002_servers.sql, mirrored by `@phlix/contracts` SERVER_STATUS)
+ * and this badge printed the raw wire literal. The label map follows the
+ * MyServersPage `statusLabel` idiom: VALUES census + guard +
+ * `satisfies`-keyed table, with the copy wired through t() (servers group).
+ * An off-vocabulary value keeps the raw echo — the reference idiom's honest
+ * posture; inventing a label for a value the hub never documents would lie
+ * about state. The WIRE VALUE is untouched: this is rendering only.
+ */
+const SERVER_STATUS_VALUES = ['online', 'offline', 'claiming', 'disabled'] as const;
+type ServerStatusValue = (typeof SERVER_STATUS_VALUES)[number];
+
+function isServerStatus(status: string): status is ServerStatusValue {
+  return SERVER_STATUS_VALUES.some((known) => known === status);
+}
+
+const SERVER_STATUS_LABEL_KEYS = {
+  online: 'servers.statusOnline',
+  offline: 'servers.statusOffline',
+  claiming: 'servers.statusClaiming',
+  disabled: 'servers.statusDisabled',
+} satisfies Record<ServerStatusValue, MessageKey>;
+
+/** Human-readable label for a server status. Unknown wire values echo raw. */
+function statusLabel(status: string): string {
+  return isServerStatus(status) ? t(SERVER_STATUS_LABEL_KEYS[status]) : status;
 }
 
 /** Status tone mapping. */
@@ -282,7 +315,7 @@ onMounted(() => loadServer(true));
             <h1 id="server-info-heading" class="server-detail__card-title">{{ server.server_name }}</h1>
             <div class="server-detail__badges">
               <Badge tone="neutral">{{ server.version }}</Badge>
-              <Badge :tone="statusTone(server.status)">{{ server.status }}</Badge>
+              <Badge :tone="statusTone(server.status)">{{ statusLabel(server.status) }}</Badge>
               <span
                 class="server-detail__relay-indicator"
                 :class="{ 'server-detail__relay-indicator--active': server.relay_active }"

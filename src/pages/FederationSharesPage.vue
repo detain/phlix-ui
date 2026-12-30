@@ -28,6 +28,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { wireErrorLine } from '../utils/wireErrors';
 import type { PhlixAppConfig } from '../app/types';
 import { useMessages } from '../composables/useMessages';
+import type { MessageKey } from '../i18n/messages';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
@@ -232,6 +233,7 @@ function formatDate(dateStr: string | undefined): string {
  * typecheck` here instead of sliding into the old `default:` arm. The arm was
  * unreachable anyway: `incomingStatus()` folds every off-vocabulary wire string
  * to 'pending' at the loader, which is where the real boundary check lives.
+ * The matching label map (S-pages-027) sits with the other label tables below.
  */
 type IncomingStatusTone = 'warning' | 'success' | 'error';
 
@@ -250,7 +252,9 @@ function incomingStatusTone(status: IncomingOffer['status']): IncomingStatusTone
  *
  * Statuses are the hub's `federation_library_shares.status` ENUM
  * (`pending | active | revoked`), not the incoming-offer vocabulary. Same
- * closed-union table discipline as `INCOMING_STATUS_TONES`.
+ * closed-union table discipline as `INCOMING_STATUS_TONES`. Its label map
+ * moved to the S-pages-027 label tables below (it used to be a hardcoded
+ * English table here).
  */
 type OutgoingStatusTone = 'warning' | 'success' | 'neutral';
 
@@ -262,17 +266,6 @@ const OUTGOING_STATUS_TONES = {
 
 function outgoingStatusTone(status: OutgoingShare['status']): OutgoingStatusTone {
   return OUTGOING_STATUS_TONES[status];
-}
-
-/** Human-readable label for an outgoing share status. */
-const OUTGOING_STATUS_LABELS = {
-  pending: 'Pending',
-  active: 'Active',
-  revoked: 'Revoked',
-} satisfies Record<OutgoingShare['status'], string>;
-
-function outgoingStatusLabel(status: OutgoingShare['status']): string {
-  return OUTGOING_STATUS_LABELS[status];
 }
 
 /**
@@ -288,6 +281,52 @@ const PERMISSION_TONES = {
 
 function permissionTone(permission: IncomingOffer['permission']): PermissionTone {
   return PERMISSION_TONES[permission];
+}
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-027 (ui-pages-034) — wire enums never reach
+ * the member DOM as raw values. Before this step the page shipped TWO
+ * conventions: outgoing statuses went through a hardcoded label table
+ * while incoming statuses and both permission badges printed the wire
+ * literal ('read', 'readwrite', 'pending'…). One label map per enum,
+ * each wired through t(), replaces both: the WIRE VALUES stay exactly
+ * what the hub sends (the loaders' folds are untouched — this is a
+ * rendering-layer change only), and the catalog keys are the only
+ * strings the DOM can show. Maps are keyed through
+ * `satisfies Record<…, MessageKey>` so a new enum arm without a label
+ * fails `npm run typecheck` instead of sliding back to a raw echo.
+ * ------------------------------------------------------------------ */
+
+/** Permission badge — one map for both tables (incoming + outgoing). */
+const PERMISSION_LABEL_KEYS = {
+  read: 'shares.permRead',
+  readwrite: 'shares.permReadwrite',
+} satisfies Record<IncomingOffer['permission'], MessageKey>;
+
+function permissionLabel(permission: IncomingOffer['permission']): string {
+  return t(PERMISSION_LABEL_KEYS[permission]);
+}
+
+/** Incoming offer status ('pending' | 'accepted' | 'rejected'). */
+const INCOMING_STATUS_LABEL_KEYS = {
+  pending: 'shares.statusPending',
+  accepted: 'shares.statusAccepted',
+  rejected: 'shares.statusRejected',
+} satisfies Record<IncomingOffer['status'], MessageKey>;
+
+function incomingStatusLabel(status: IncomingOffer['status']): string {
+  return t(INCOMING_STATUS_LABEL_KEYS[status]);
+}
+
+/** Outgoing share status ('pending' | 'active' | 'revoked'). */
+const OUTGOING_STATUS_LABEL_KEYS = {
+  pending: 'shares.statusPending',
+  active: 'shares.statusActive',
+  revoked: 'shares.statusRevoked',
+} satisfies Record<OutgoingShare['status'], MessageKey>;
+
+function outgoingStatusLabel(status: OutgoingShare['status']): string {
+  return t(OUTGOING_STATUS_LABEL_KEYS[status]);
 }
 
 const isInitialLoad = computed(() => loadingIncoming.value && incoming.value.length === 0 && outgoing.value.length === 0);
@@ -377,10 +416,10 @@ onMounted(() => loadAll());
             <tr v-for="offer in incoming" :key="offer.id">
               <td><span class="fed-shares__library">{{ offer.library_name }}</span></td>
               <td>
-                <Badge :tone="permissionTone(offer.permission)">{{ offer.permission }}</Badge>
+                <Badge :tone="permissionTone(offer.permission)">{{ permissionLabel(offer.permission) }}</Badge>
               </td>
               <td>
-                <Badge :tone="incomingStatusTone(offer.status)">{{ offer.status }}</Badge>
+                <Badge :tone="incomingStatusTone(offer.status)">{{ incomingStatusLabel(offer.status) }}</Badge>
               </td>
               <td class="fed-shares__date">{{ formatDate(offer.offered_at) }}</td>
               <td>
@@ -405,7 +444,7 @@ onMounted(() => loadAll());
                   </Button>
                 </div>
                 <span v-else class="fed-shares__responded">
-                  {{ offer.status === 'accepted' ? 'Accepted' : 'Rejected' }}
+                  {{ incomingStatusLabel(offer.status) }}
                   <span v-if="offer.responded_at"> · {{ formatDate(offer.responded_at) }}</span>
                 </span>
               </td>
@@ -454,7 +493,7 @@ onMounted(() => loadAll());
               <td><span class="fed-shares__library">{{ share.library_name }}</span></td>
               <td class="fed-shares__peer">{{ share.peer_id }}</td>
               <td>
-                <Badge :tone="permissionTone(share.permission)">{{ share.permission }}</Badge>
+                <Badge :tone="permissionTone(share.permission)">{{ permissionLabel(share.permission) }}</Badge>
               </td>
               <td>
                 <Badge :tone="outgoingStatusTone(share.status)">
