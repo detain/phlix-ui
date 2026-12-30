@@ -111,6 +111,42 @@ describe('SeriesSeasons', () => {
     details.forEach((d) => expect(d.attributes('open')).toBeDefined());
   });
 
+  // ── phlix-ui__design::S-design-037 (finding ui-design-052): lazy-mount the
+  // episode lists. A 30-season library used to pay the DOM cost of EVERY
+  // season's rows at page render — `<details>` hides closed content but hidden
+  // nodes are still nodes. Acceptance: an unopened season contributes ZERO
+  // episode rows; opening one mounts its full list; the openFirstOnly:false
+  // consumer (SeasonPage) keeps every group mounted up-front.
+  it('mounts zero episode rows for unopened seasons', () => {
+    const w = mount(SeriesSeasons, { props: { seasons } });
+    // Season 1 is open by default → its 2 rows exist. Season 2 + Specials are
+    // unopened → not even hidden nodes: no <ul>, no <li>, no titles.
+    expect(w.findAll('.series-seasons__episodes')).toHaveLength(1);
+    expect(w.findAll('.series-seasons__episode')).toHaveLength(2);
+    const titles = w.findAll('.series-seasons__episode-title').map((n) => n.text());
+    expect(titles).not.toContain('1. Seven Thirty-Seven');
+    expect(titles).not.toContain('1. Behind the Scenes');
+  });
+
+  it('lists all episodes of a season when it is opened, and unmounts them when re-closed', async () => {
+    const w = mount(SeriesSeasons, { props: { seasons } });
+    await w.findAll('.series-seasons__summary')[1].trigger('click');
+    expect(w.findAll('details')[1].attributes('open')).toBeDefined();
+    const titles = w.findAll('.series-seasons__episode-title').map((n) => n.text());
+    expect(titles).toContain('1. Seven Thirty-Seven');
+    expect(w.findAll('.series-seasons__episode')).toHaveLength(3);
+    await w.findAll('.series-seasons__summary')[1].trigger('click');
+    expect(w.findAll('details')[1].attributes('open')).toBeUndefined();
+    expect(w.findAll('.series-seasons__episode')).toHaveLength(2);
+  });
+
+  it('mounts every season up-front when openFirstOnly is false', () => {
+    const w = mount(SeriesSeasons, { props: { seasons, openFirstOnly: false } });
+    // The gate is the open state, not "all but the first": an all-open tree
+    // renders all 4 rows immediately (SeasonPage's contract).
+    expect(w.findAll('.series-seasons__episode')).toHaveLength(4);
+  });
+
   it('emits play with the episode when an episode play button is clicked', async () => {
     const w = mount(SeriesSeasons, { props: { seasons } });
     await w.find('.series-seasons__play').trigger('click');

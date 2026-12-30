@@ -1388,7 +1388,7 @@ function lv(e) {
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-DAwZss3R.js")
+			component: () => import("./SeasonPage-CVbBg8HQ.js")
 		},
 		{
 			path: `${t}/library/:id`,

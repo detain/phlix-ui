@@ -133,6 +133,29 @@ function shouldOpen(index: number): boolean {
     return props.openFirstOnly ? index === 0 : true;
 }
 
+/**
+ * design-037 (finding ui-design-052): lazy-mount the episode lists. A closed
+ * `<details>` HIDES a season's rows but hidden nodes are still nodes — a
+ * 30-season library paid the full DOM cost of every episode at page render.
+ * The open state moves from the uncontrolled native attribute to a Vue-owned
+ * `Map` keyed by season (defaulting to {@link shouldOpen}) so the episode `<ul>`
+ * can be `v-if`'d out entirely until a season is opened, and dropped again when
+ * it closes. The `openFirstOnly:false` consumer (SeasonPage) still renders every
+ * group up-front: its default is open, so the gate never unmounts what it needs.
+ * The per-episode file cache and expanded set live outside the list, so a
+ * collapse/re-open cycle costs no refetch and keeps design-023's retry contract.
+ */
+const seasonOpenOverrides = ref<Map<string, boolean>>(new Map());
+
+function isSeasonOpen(season: SeasonGroup, index: number): boolean {
+    const override = seasonOpenOverrides.value.get(season.key);
+    return override !== undefined ? override : shouldOpen(index);
+}
+
+function toggleSeason(season: SeasonGroup, index: number): void {
+    seasonOpenOverrides.value.set(season.key, !isSeasonOpen(season, index));
+}
+
 /** Format bytes as a human-readable size string (e.g. "2.4 GB"). */
 function formatBytes(bytes: number): string {
     if (bytes <= 0) return '0 B';
@@ -160,9 +183,12 @@ const showAdminFileInfo = computed(() => auth.isAdmin && !!props.apiBase);
             v-for="(season, i) in seasons"
             :key="season.key"
             class="series-seasons__season"
-            :open="shouldOpen(i)"
+            :open="isSeasonOpen(season, i)"
         >
-            <summary class="series-seasons__summary">
+            <summary
+                class="series-seasons__summary"
+                @click.prevent="toggleSeason(season, i)"
+            >
                 <Icon name="chevron-right" class="series-seasons__chevron" aria-hidden="true" />
                 <span class="series-seasons__season-label">{{ season.label }}</span>
                 <span class="series-seasons__season-count numeric">{{
@@ -170,7 +196,10 @@ const showAdminFileInfo = computed(() => auth.isAdmin && !!props.apiBase);
                 }}</span>
             </summary>
 
-            <ul class="series-seasons__episodes">
+            <!-- design-037: v-if, not v-show — an unopened season's rows are
+                 never created, so a 30-season tree renders one season's worth
+                 of nodes at mount instead of every episode in the library. -->
+            <ul v-if="isSeasonOpen(season, i)" class="series-seasons__episodes">
                 <li v-for="ep in season.episodes" :key="ep.id" class="series-seasons__episode">
                     <button
                         type="button"
