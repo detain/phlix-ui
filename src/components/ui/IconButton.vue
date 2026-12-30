@@ -133,12 +133,19 @@ onBeforeUnmount(() => {
 .phlix-iconbtn--subtle:hover:not(:disabled):not(.is-loading) { background: var(--surface-3); }
 
 /* phlix-ui-design-039 (S-ui-design-31): danger parity with Button.vue — same
-   canonical --error surface and the same color-mix shade steps; token-clean
-   (no --danger* fallbacks, phlix-tokens-016 law) with the CU-076 static
-   fallback in the @supports-not block below. */
-.phlix-iconbtn--danger { background: var(--error); color: #fff; box-shadow: var(--shadow-1); }
-.phlix-iconbtn--danger:hover:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 85%, #000); }
-.phlix-iconbtn--danger:active:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 70%, #000); }
+   canonical --error surface and the same shade steps; token-clean (no
+   --danger* fallbacks, phlix-tokens-016 law) with the CU-076 static fallback
+   in the @supports-not block below.
+   ui-design-002 / S-design-002: the ink follows Button.vue's AA cure exactly —
+   a flat #fff sat at 3.28:1 on the nocturne/midnight coral (--error #ef5e57);
+   the dark themes now wear the estate contrast ink (--text-on-accent, 5.21:1)
+   and Daylight keeps white on its deep red. The ladder steps away from the
+   ink via --shade-toward so every state of every theme holds AA (measured
+   5.21/6.15/7.38 dark, 6.31/7.93/10.00 daylight; contrast.test.ts pins it). */
+.phlix-iconbtn--danger { background: var(--error); color: var(--text-on-accent); --shade-toward: #fff; box-shadow: var(--shadow-1); }
+[data-theme='daylight'] .phlix-iconbtn--danger { color: #fff; --shade-toward: #000; }
+.phlix-iconbtn--danger:hover:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 85%, var(--shade-toward)); }
+.phlix-iconbtn--danger:active:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 70%, var(--shade-toward)); }
 @supports not (color: color-mix(in srgb, red, blue)) {
   .phlix-iconbtn--danger:hover:not(:disabled):not(.is-loading) { background: var(--error); }
   .phlix-iconbtn--danger:active:not(:disabled):not(.is-loading) { background: var(--error); }

@@ -158,18 +158,30 @@ onBeforeUnmount(() => {
 /* phlix-tokens-016 / S-tokens-17: the old var(--danger*) fallbacks baked
    Tailwind red-600/700/800 forks that no theme ever defined (--danger* is
    undefined estate-wide), silently forking the danger surface off the
-   package ramp. Canonical: --error (theme-aware). The packages carry no
-   red hover/active ramp, so the shade steps derive from --error itself
-   via color-mix(in srgb, ..., #000) — the house derivation idiom (cf.
-   AuthCard.vue shadow mixes). Per the CU-076 doctrine (review ui__crossfe;
-   the dvh block in Player.vue is the origin) the modern color-mix() rule
-   stands alone and its static fallback lives in the @supports-not block
-   below — a duplicate declaration pair is what CU-076 explicitly rejects,
-   since minification may collapse it and leave floor engines with no
-   background at all. */
-.phlix-btn--danger { background: var(--error); color: #fff; box-shadow: var(--shadow-1); }
-.phlix-btn--danger:hover:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 85%, #000); }
-.phlix-btn--danger:active:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 70%, #000); }
+   package ramp. Canonical: --error (theme-aware).
+   ui-design-002 / S-design-002: the INK was a flat #fff. That is legible on
+   Daylight's deep red (--error #ad3530 → 6.31:1) but not on the light coral
+   Nocturne and Midnight ship in the same seat (#ef5e57 → 3.28:1, under AA).
+   --error is a package token this repo must not fork, so the ink follows the
+   fill's polarity exactly as the solid variant already does: the dark themes
+   wear the estate's certified contrast ink (--text-on-accent = --accent-contrast,
+   5.21:1 on the coral) and Daylight keeps white. The shade ladder steps AWAY
+   from the ink it has to clear, toward --shade-toward, because a toward-black
+   ladder is arithmetically impossible for the coral: its 70% step (L 0.124) is
+   too dark for any dark ink and too light for white. Measured rest/hover/active
+   — nocturne and midnight 5.21 / 6.15 / 7.38, daylight 6.31 / 7.93 / 10.00,
+   every state of every theme over 4.5:1, pinned by src/tokens/contrast.test.ts.
+   Per the CU-076 doctrine (review ui__crossfe; the dvh block in Player.vue is
+   the origin) the modern color-mix() rule stands alone and its static fallback
+   lives in the @supports-not block below — a duplicate declaration pair is what
+   CU-076 explicitly rejects, since minification may collapse it and leave floor
+   engines with no background at all. The floor paint is the flat theme-aware
+   --error, which clears AA in all three themes against the per-theme ink, so
+   no engine is left below the threshold. */
+.phlix-btn--danger { background: var(--error); color: var(--text-on-accent); --shade-toward: #fff; box-shadow: var(--shadow-1); }
+[data-theme='daylight'] .phlix-btn--danger { color: #fff; --shade-toward: #000; }
+.phlix-btn--danger:hover:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 85%, var(--shade-toward)); }
+.phlix-btn--danger:active:not(:disabled):not(.is-loading) { background: color-mix(in srgb, var(--error) 70%, var(--shade-toward)); }
 /* CU-076 fallback: engines below the declared floor that cannot parse
    color-mix() (Tizen 6.5's Chromium) keep the flat theme-aware --error on
    hover/active. Unlike the rgba-literal approximations sibling sites use,

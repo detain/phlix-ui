@@ -38,11 +38,13 @@ import { fileURLToPath } from 'node:url';
  * If any token hex regresses below AA this test fails — every other unit test
  * would still pass, so this is the only guard against a silent contrast regression.
  *
- * S-ui-design-11 (phlix-ui-design-013) appends the IN-GROUP accent-ink consumer
- * lock at the bottom of this file: the shipped components that paint
- * `--accent-contrast` ink on accent fills are enumerated, their hex fallbacks are
- * banned (the token is defined in the pinned @phlix/tokens v0.2.1 release), and
- * the resolved ink is AA-checked against each site's per-theme accent fill.
+ * S-ui-design-11 (phlix-ui-design-013) appended the accent-ink consumer lock at
+ * the bottom of this file. S-design-002 (phlix-ui-design-030) replaced its
+ * hand-written six-file table with a census DERIVED from a grep of every
+ * shipped `.vue` under `src/`, because
+ * a table only ever checked the files written into it — every consumer outside
+ * it, including the danger pairing of phlix-ui-design-002 that the same section
+ * now locks, was unchecked while the lock stayed green.
  */
 
 // Tokens now live in the standalone @phlix/tokens package (single source of truth);
@@ -116,6 +118,26 @@ const bodies: Record<string, string> = {
   daylight: themeBody("[data-theme='daylight']"),
   midnight: themeBody("[data-theme='midnight']"),
 };
+/**
+ * the standalone `:root` block — the theme-INVARIANT declarations the cascade
+ * still resolves (`--accent-contrast`, the amber ramp). Anchored at line start
+ * because `:root` also appears in the file's header prose.
+ */
+function rootBlock(): string {
+  const at = css.search(/^:root\s*\{$/m);
+  if (at < 0) throw new Error('standalone :root block not found');
+  const open = css.indexOf('{', at);
+  let depth = 1;
+  let i = open + 1;
+  while (i < css.length && depth > 0) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}') depth--;
+    i++;
+  }
+  if (depth !== 0) throw new Error('unclosed :root block');
+  return css.slice(open + 1, i - 1);
+}
+const rootBody = rootBlock();
 
 /**
  * raw token value within a theme body. The `(?![-\w])` boundary stops a prefix
@@ -123,13 +145,25 @@ const bodies: Record<string, string> = {
  * CSS declaration order ever changes; legacy `--color-*` aliases never collide
  * (they're preceded by a single dash, not `--`).
  */
-function rawToken(body: string, name: string): string {
+function rawTokenOpt(body: string, name: string): string | null {
   const m = body.match(new RegExp(name.replace(/[-]/g, '\\-') + '(?![-\\w]):\\s*([^;]+);'));
-  if (!m) throw new Error(`token ${name} not found in theme body`);
-  return m[1].trim();
+  return m ? m[1].trim() : null;
 }
-/** resolve a token to a hex string, following a single var(--amber-N) indirection */
-function tokenHex(body: string, name: string): string {
+function rawToken(body: string, name: string): string {
+  const v = rawTokenOpt(body, name);
+  if (v === null) throw new Error(`token ${name} not found in theme body`);
+  return v;
+}
+/**
+ * resolve a token to a hex string, following var() indirection: the amber ramp,
+ * and (S-design-002) any single-name chain — `--text-on-accent:
+ * var(--accent-contrast)` — whose target the theme body may not re-declare, in
+ * which case the invariant `:root` block answers. A name the parse cannot
+ * resolve THROWS: a silently-dropped token is the vacuous-green this lock
+ * exists to close (pinned by the census section at the bottom of the file).
+ */
+function tokenHex(body: string, name: string, depth = 0): string {
+  if (depth > 8) throw new Error(`token var() chain too deep at ${name}`);
   const v = rawToken(body, name);
   const vm = v.match(/var\(--amber-(\d+)\)/);
   if (vm) {
@@ -137,8 +171,18 @@ function tokenHex(body: string, name: string): string {
     if (!hex) throw new Error(`unknown amber ramp step in ${name}: ${v}`);
     return hex;
   }
+  const chain = v.match(/^var\((--[a-z0-9-]+)\)$/);
+  if (chain) {
+    const next = rawTokenOpt(body, chain[1]) !== null ? body : rootBody;
+    return tokenHex(next, chain[1], depth + 1);
+  }
   if (!/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`token ${name} is not a hex: ${v}`);
   return v;
+}
+/** final hex of a token for a theme: the theme block first, the invariant :root after it */
+function resolveTokenHex(theme: string, name: string): string {
+  const body = rawTokenOpt(bodies[theme], name) !== null ? bodies[theme] : rootBody;
+  return tokenHex(body, name);
 }
 /** parse an rgba()/rgb() token to { rgb, a } */
 function tokenRgba(body: string, name: string): { rgb: Rgb; a: number } {
@@ -213,34 +257,150 @@ describe('WCAG AA color-contrast lock (@phlix/tokens colors.css)', () => {
   }
 });
 
-/* ---------------- S-ui-design-11 — in-group --accent-contrast consumer lock ---------------- */
+/* ---------------- S-design-002 — derived repo-wide ink-on-fill census ---------------- */
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * The shipped in-group consumers (S-ui-design-11 / phlix-ui-design-013): every
- * rule that puts `--accent-contrast` ink (or its package alias
- * `--text-on-accent`) on an accent fill. This table IS the census — the
- * use-count arm below reddens if a consumer appears or disappears without an
- * entry here. Button's solid variant rides `--text-on-accent`, which the pinned
- * token package itself declares as `var(--accent-contrast)` (alias identity
- * pinned below), so it is the same resolved ink, not a fallback.
+ * phlix-ui-design-030 — the accent-ink consumer lock S-ui-design-11 appended
+ * here enumerated its sites in a hand-written six-file table, so every consumer
+ * OUTSIDE the table was unchecked while the lock stayed green — the named
+ * example is the phlix-ui-design-002 danger pairing (white ink on the
+ * nocturne/midnight coral --error #ef5e57 computes 3.28:1, under AA; the cure
+ * paints the estate contrast ink on the dark themes and keeps white on
+ * Daylight's deep red). This section replaces that table: the site list is
+ * DERIVED from a grep of every shipped `.vue` under `src/` — every file on
+ * disk is read,
+ * every rule that pairs an audited fill token with a contrast ink is a site,
+ * and every site is AA-checked against each theme's resolved fill. A new
+ * consumer is locked the day it ships; a consumer whose usage is deleted
+ * shrinks the frozen cohorts below, which reddens them; a revert to a literal
+ * list convicts against the source-form pin at the bottom of this section.
+ *
+ * Mechanism honesty (the acceptance's other tooth): fills and inks resolve
+ * through the SAME colors.css parse as the token lock — theme block first, the
+ * invariant `:root` for theme-invariant names like --accent-contrast — and a
+ * renamed or removed token THROWS out of the parse (pinned), never resolves
+ * away. Per-theme ink overrides are honoured only in the narrow shipped shape
+ * `[data-theme='<theme>'] <base-selector>` (the danger cure's daylight rule);
+ * any contrast-ink rule that matches no derived site lands in the orphan
+ * ledger, so it cannot hide either.
  */
-interface AccentInkSite {
+
+/** fill tokens whose ink this census locks (opaque, theme-resolvable fills) */
+const AUDITED_FILLS = ['--accent', '--accent-hover', '--accent-active', '--error'] as const;
+/** the estate's contrast-ink vocabulary: the token and its package alias */
+const CONTRAST_INK_TOKENS = ['--accent-contrast', '--text-on-accent'] as const;
+
+interface InkOnFillSite {
+  /** src-relative file path */
   file: string;
+  /** the rule header that paints the fill */
   selector: string;
-  /** the accent-vocabulary background token this site's ink is designed for */
-  bgToken: string;
+  fillToken: string;
+  /** the color: value the site paints — own declaration, or its base rule's */
+  inkDecl: string;
+  /** per-theme override declarations, `[data-theme='T'] <base>` shape */
+  themeInk: Record<string, string>;
 }
-const IN_GROUP_SITES: AccentInkSite[] = [
-  { file: 'components/ui/Button.vue', selector: '.phlix-btn--solid', bgToken: '--accent' },
-  { file: 'components/ui/Tabs.vue', selector: '.phlix-tabs__badge', bgToken: '--accent' },
-  { file: 'components/MediaCard.vue', selector: '.media-card__badge--new', bgToken: '--accent' },
-  { file: 'components/SeriesSeasons.vue', selector: '.series-seasons__play', bgToken: '--accent' },
-  { file: 'components/MusicTrackList.vue', selector: '.track-row__play', bgToken: '--accent' },
-  { file: 'components/FilterBar.vue', selector: '.filterbar__preset-confirm', bgToken: '--accent' },
-];
-const IN_GROUP_FILES = [...new Set(IN_GROUP_SITES.map((s) => s.file))];
+
+/** every shipped .vue under src/ — the census corpus ui-design-030 demands */
+function vueSources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) vueSources(full, out);
+    else if (entry.endsWith('.vue')) out.push(full);
+  }
+  return out;
+}
+
+/** the file's <style> blocks concatenated, comments stripped (the parser must not read prose) */
+function styleText(src: string): string {
+  let text = '';
+  for (const m of src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
+    text += m[1].replace(/\/\*[\s\S]*?\*\//g, '') + '\n';
+  }
+  return text;
+}
+
+/** flat (non-nested) rules of a style body; the header's last line is the selector */
+function flatRules(text: string): { selector: string; body: string }[] {
+  const out: { selector: string; body: string }[] = [];
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push({ selector: m[1].trim().split('\n').pop()!.trim(), body: m[2] });
+  return out;
+}
+
+/** strip interaction/state tails: `.x:hover` → `.x` (ink inheritance matches the base rule exactly) */
+function baseSelector(sel: string): string {
+  return sel.replace(/:hover|:active|:focus-visible|:focus(?![a-z-])|\.is-[a-z-]+/g, '').trim();
+}
+
+/** value of `prop:` at line start or after `;` — null when absent. `background`
+ *  never matches `background-color:` (the regex needs the colon right after). */
+function declValue(body: string, prop: string): string | null {
+  const m = body.match(new RegExp('(?:^|[;\\n])\\s*' + prop + ':\\s*([^;\\n]+)'));
+  return m ? m[1].trim() : null;
+}
+
+/** the `--x` of a WHOLE-VALUE `var(--x)` / `var(--x, fallback)` — else null */
+function wholeVarName(value: string): string | null {
+  return value.match(/^var\((--[a-z0-9-]+)(?:\s*,[^)]*)?\)$/)?.[1] ?? null;
+}
+
+/** whether a color: value is in the contrast-ink vocabulary (token, alias, or bare hex) */
+function isContrastInk(decl: string): boolean {
+  const v = decl.match(/^var\((--[a-z0-9-]+)(?:\s*,\s*#[0-9a-fA-F]{3,6})?\)$/);
+  if (v && (CONTRAST_INK_TOKENS as readonly string[]).includes(v[1])) return true;
+  return /^#[0-9a-fA-F]{3,6}$/.test(decl);
+}
+
+/** theme-ink rules that matched no derived site — must stay empty (orphan ledger) */
+const ORPHAN_THEME_INK: string[] = [];
+
+/** the grep ui-design-030 asks for: every audited-fill rule in the corpus that carries (or inherits) an ink */
+function deriveInkOnFillSites(files: string[]): InkOnFillSite[] {
+  const sites: InkOnFillSite[] = [];
+  for (const file of files) {
+    const rel = file.slice(SRC.length + 1);
+    const rules = flatRules(styleText(readFileSync(file, 'utf8')));
+    for (const rule of rules) {
+      const bg = declValue(rule.body, 'background') ?? declValue(rule.body, 'background-color');
+      const fill = bg === null ? null : wholeVarName(bg);
+      if (fill === null || !(AUDITED_FILLS as readonly string[]).includes(fill)) continue;
+      let ink = declValue(rule.body, 'color');
+      if (ink === null) {
+        const src = rules.find((o) => o.selector === baseSelector(rule.selector) && declValue(o.body, 'color') !== null);
+        if (src === undefined) continue; // fill-only rule (bars, dots, scrims): no ink to lock
+        ink = declValue(src.body, 'color')!;
+      }
+      sites.push({ file: rel, selector: rule.selector, fillToken: fill, inkDecl: ink, themeInk: {} });
+    }
+    for (const rule of rules) {
+      const ov = rule.selector.match(/^\[data-theme='([a-z]+)'\]\s+(.+)$/);
+      const ink = ov === null ? null : declValue(rule.body, 'color');
+      if (ov === null || ink === null) continue;
+      let attached = false;
+      for (const site of sites) {
+        if (site.file === rel && baseSelector(ov[2]) === baseSelector(site.selector)) {
+          site.themeInk[ov[1]] = ink;
+          attached = true;
+        }
+      }
+      if (!attached) ORPHAN_THEME_INK.push(`${rel} ${rule.selector} -> ${ink}`);
+    }
+  }
+  return sites;
+}
+
+/** final hex of a census ink declaration for a theme (token/alias resolve; a bare hex is itself) */
+function resolveCensusInk(decl: string, theme: string): string {
+  const v = decl.match(/^var\((--[a-z0-9-]+)(?:\s*,\s*#[0-9a-fA-F]{3,6})?\)$/);
+  if (v && (CONTRAST_INK_TOKENS as readonly string[]).includes(v[1])) return resolveTokenHex(theme, v[1]);
+  if (/^#[0-9a-fA-F]{3,6}$/.test(decl)) return decl;
+  throw new Error(`not a census contrast ink: ${decl}`);
+}
 
 /** all brace-bodies whose rule header ends with `selector` (matches grouped selectors too) */
 function ruleBodiesFor(src: string, selector: string): string[] {
@@ -278,58 +438,107 @@ function declaration(block: string, prop: string): string {
   return m[1].trim();
 }
 
-type AccentInk =
-  | { kind: 'token' }
-  | { kind: 'fallback'; hex: string }
-  | { kind: 'hardcoded'; hex: string };
+const CENSUS_FILES = vueSources(SRC);
+const CENSUS_SITES = deriveInkOnFillSites(CENSUS_FILES);
+const CONTRAST_SITES = CENSUS_SITES.filter((s) => isContrastInk(s.inkDecl));
+const NONCONTRAST_SITES = CENSUS_SITES.filter((s) => !isContrastInk(s.inkDecl));
 
-function classifyAccentInk(value: string): AccentInk {
-  if (value === 'var(--accent-contrast)' || value === 'var(--text-on-accent)') return { kind: 'token' };
-  const fb = value.match(/^var\(--accent-contrast\s*,\s*(#[0-9a-fA-F]{3,6})\)$/);
-  if (fb) return { kind: 'fallback', hex: fb[1] };
-  if (/^#[0-9a-fA-F]{3,6}$/.test(value)) return { kind: 'hardcoded', hex: value };
-  throw new Error(`unrecognized accent-ink declaration: ${value}`);
-}
+/**
+ * Frozen ship-state ledgers — the census's anti-vacuity pair. The derived sets
+ * must equal these lists, so a site appearing, disappearing or changing class
+ * is a loud review, never a silent scope shift. NONCONTRAST_INK_SITES names the
+ * audited-fill rules whose ink is NOT in the contrast vocabulary (a different
+ * finding's cohort — tone-on-tone, listed so it cannot grow unnoticed).
+ * HEX_FALLBACK_SITES is the S-design-029 cohort: sites still carrying a hex
+ * fallback on the now-defined contrast token. DANGER_INK_SITES is the
+ * ui-design-002 pairing the acceptance names.
+ */
+const NONCONTRAST_INK_SITES = [
+  'components/syncplay/SyncPlayControls.vue .syncplay-controls__btn--primary',
+];
+const HEX_FALLBACK_SITES = [
+  'components/MediaGrid.vue .media-grid-top:hover',
+  'components/player/ResumePrompt.vue .resume__btn--amber',
+  'components/player/SkipButton.vue .skip',
+  'components/player/SkipControls.vue .skip-controls__btn',
+  'components/player/UpNext.vue .upnext__btn--amber',
+  'pages/AudiobookPlayerPage.vue .control-btn--play',
+  'pages/AudiobookPlayerPage.vue .control-btn--play:hover',
+  'pages/MusicAlbumPage.vue .album-header__play-btn',
+  'pages/MusicAlbumPage.vue .album-header__play-btn:hover',
+  'pages/MusicLibraryPage.vue .music-bar__btn--primary',
+  'pages/MusicPlayerPage.vue .control-btn--play',
+  'pages/MusicTracksPage.vue .btn--primary',
+  'pages/MusicTracksPage.vue .track-row__play',
+  'pages/MusicTracksPage.vue .music-bar__btn--primary',
+];
+const DANGER_INK_SITES = [
+  'components/ui/Button.vue .phlix-btn--danger',
+  'components/ui/IconButton.vue .phlix-iconbtn--danger',
+];
 
-describe('S-ui-design-11 — in-group --accent-contrast consumers (ship-state lock)', () => {
-  it('--text-on-accent is the token package alias of --accent-contrast (Button solid law)', () => {
+describe('S-design-002 — derived repo-wide ink-on-fill census (src/**/*.vue grep)', () => {
+  it('--text-on-accent is the token package alias of --accent-contrast (census resolution law)', () => {
     expect(css).toContain('--text-on-accent: var(--accent-contrast)');
+    expect(resolveTokenHex('nocturne', '--text-on-accent')).toBe(accentContrastHex);
   });
 
-  it('no in-group consumer carries a hex fallback on --accent-contrast', () => {
-    const offenders: string[] = [];
-    for (const rel of IN_GROUP_FILES) {
-      const src = readFileSync(join(SRC, rel), 'utf8');
-      for (const m of src.matchAll(/var\(--accent-contrast\s*,[^)]*\)/g)) offenders.push(`${rel}: ${m[0]}`);
-    }
-    expect(offenders, `fallbacks on a now-defined token: ${offenders.join(' | ')}`).toEqual([]);
+  it('the corpus is the whole shipped .vue tree, read from disk', () => {
+    expect(CENSUS_FILES.length).toBeGreaterThanOrEqual(150);
   });
 
-  it('the in-group --accent-contrast use-census equals the shipped table (five raw uses)', () => {
-    let uses = 0;
-    for (const rel of IN_GROUP_FILES) {
-      const src = readFileSync(join(SRC, rel), 'utf8');
-      uses += (src.match(/var\(--accent-contrast\s*[,)]/g) ?? []).length;
-    }
-    expect(uses).toBe(5); // Button solid rides the alias, not the raw token
+  it('the derived ledgers match ship state exactly (no silent growth or shrink)', () => {
+    expect(NONCONTRAST_SITES.map((s) => `${s.file} ${s.selector}`).sort()).toEqual([...NONCONTRAST_INK_SITES].sort());
+    expect(
+      CONTRAST_SITES.filter((s) => /,\s*#/.test(s.inkDecl)).map((s) => `${s.file} ${s.selector}`).sort(),
+    ).toEqual([...HEX_FALLBACK_SITES].sort());
+    expect(
+      CONTRAST_SITES.filter((s) => s.fillToken === '--error').map((s) => `${s.file} ${s.selector}`).sort(),
+    ).toEqual([...DANGER_INK_SITES].sort());
+    expect(ORPHAN_THEME_INK, `unmatched theme-ink rules: ${ORPHAN_THEME_INK.join(' | ')}`).toEqual([]);
   });
 
-  for (const site of IN_GROUP_SITES) {
-    describe(`${site.file} ${site.selector}`, () => {
-      const src = readFileSync(join(SRC, site.file), 'utf8');
-      const block = accentRuleBlock(src, site.selector);
-      const ink = classifyAccentInk(declaration(block, 'color'));
-      const label = ink.kind === 'token' ? 'shipped token ink' : `${ink.kind} ${ink.hex}`;
+  it('phlix-ui-design-002 by name: the cured danger pairs hold AA; the old white ink could not', () => {
+    const dark = resolveTokenHex('nocturne', '--error');
+    const cure = resolveTokenHex('nocturne', '--text-on-accent');
+    expect(contrast(hexToRgb(cure), hexToRgb(dark)), 'dark ink on the coral').toBeGreaterThanOrEqual(AA_TEXT);
+    // the disease, pinned extinct: #fff on the nocturne/midnight coral is the 3.28:1 this step cured
+    expect(contrast(hexToRgb('#ffffff'), hexToRgb(dark))).toBeLessThan(AA_TEXT);
+    // Daylight's deep red keeps white — the override rule, not a special case
+    expect(contrast(hexToRgb('#ffffff'), hexToRgb(resolveTokenHex('daylight', '--error')))).toBeGreaterThanOrEqual(AA_TEXT);
+  });
 
-      it(`background is the accent fill the contrast ink is designed for (${site.bgToken})`, () => {
-        expect(declaration(block, 'background')).toMatch(new RegExp('^var\\(' + site.bgToken + '\\s*[,)]'));
-      });
+  it('the WCAG math matches hand-verified known values (sRGB linearization, not channel sums)', () => {
+    expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 4); // black/white
+    // the published AA boundary pair: #767676 on white is 4.54:1 (pass), #777777 is 4.48:1 (fail)
+    expect(contrast(hexToRgb('#767676'), [255, 255, 255])).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrast(hexToRgb('#777777'), [255, 255, 255])).toBeLessThan(AA_TEXT);
+  });
 
+  it('a renamed or removed token THROWS out of the parse (silent token-drop is the vacuous-green class)', () => {
+    expect(() => resolveTokenHex('nocturne', '--error-renamed')).toThrow(/not found/);
+    expect(() => resolveTokenHex('midnight', '--text-on-accent-renamed')).toThrow(/not found/);
+    expect(() => resolveCensusInk('var(--nope)', 'nocturne')).toThrow(/not a census contrast ink/);
+  });
+
+  it('the census is derived from the repo, not a hand-written table (source-form pin)', () => {
+    const self = readFileSync(join(SRC, 'tokens/contrast.test.ts'), 'utf8');
+    expect(self).toContain('deriveInkOnFillSites(CENSUS_FILES)');
+    expect(self).toContain('vueSources(SRC)');
+    // the retired literal table's identifier, split so this pin's own text
+    // cannot self-convict; a revert to the table re-introduces it and reddens
+    const BANNED_TABLE = ['IN_GROUP_', 'SITES'].join('');
+    expect(self).not.toContain(BANNED_TABLE);
+  });
+
+  for (const site of CONTRAST_SITES) {
+    describe(`${site.file} ${site.selector} (${site.fillToken})`, () => {
       for (const theme of THEMES) {
-        it(`[${theme}] ${label} ≥ 4.5:1 on ${site.bgToken}`, () => {
-          const fillHex = tokenHex(bodies[theme], site.bgToken);
-          const inkHex = ink.kind === 'token' ? accentContrastHex! : ink.hex;
-          expect(contrast(hexToRgb(inkHex), hexToRgb(fillHex))).toBeGreaterThanOrEqual(AA_TEXT);
+        it(`[${theme}] ink ≥ 4.5:1 on ${site.fillToken}`, () => {
+          const decl = site.themeInk[theme] ?? site.inkDecl;
+          const inkHex = resolveCensusInk(decl, theme);
+          const fillHex = resolveTokenHex(theme, site.fillToken);
+          expect(contrast(hexToRgb(inkHex), hexToRgb(fillHex)), `${decl} on ${fillHex}`).toBeGreaterThanOrEqual(AA_TEXT);
         });
       }
     });

@@ -33,11 +33,15 @@ describe('IconButton — variant contract', () => {
     expect(btn.attributes('aria-label')).toBe('Delete');
   });
 
-  it('styles danger as the Button.vue twin: --error, color-mix steps, @supports fallback', () => {
+  it('styles danger as the Button.vue twin: --error, theme-aware AA ink, color-mix steps, @supports fallback', () => {
     const sfc = readFileSync(join(here, 'IconButton.vue'), 'utf8');
-    expect(sfc).toMatch(/\.phlix-iconbtn--danger \{ background: var\(--error\); color: #fff; box-shadow: var\(--shadow-1\); \}/);
-    expect(sfc).toMatch(/color-mix\(in srgb, var\(--error\) 85%, #000\)/);
-    expect(sfc).toMatch(/color-mix\(in srgb, var\(--error\) 70%, #000\)/);
+    // phlix-ui-design-002 (S-design-002): the ink is theme-aware — the dark
+    // themes wear the estate contrast ink on the coral, Daylight keeps white
+    // on its deep red; the ladder steps away from the ink via --shade-toward.
+    expect(sfc).toMatch(/\.phlix-iconbtn--danger \{ background: var\(--error\); color: var\(--text-on-accent\); --shade-toward: #fff; box-shadow: var\(--shadow-1\); \}/);
+    expect(sfc).toMatch(/\[data-theme='daylight'\] \.phlix-iconbtn--danger \{ color: #fff; --shade-toward: #000; \}/);
+    expect(sfc).toMatch(/color-mix\(in srgb, var\(--error\) 85%, var\(--shade-toward\)\)/);
+    expect(sfc).toMatch(/color-mix\(in srgb, var\(--error\) 70%, var\(--shade-toward\)\)/);
     expect(sfc).toContain('@supports not (color: color-mix(in srgb, red, blue))');
     // The docblock names the retired forks; the CSS itself must not carry any.
     expect(sfc).not.toMatch(/var\(--danger/);

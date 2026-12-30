@@ -6980,7 +6980,7 @@ var sh = [
 			class: _({ "phlix-iconbtn__spin": e.loading })
 		}, null, 8, ["name", "class"])], 10, sh));
 	}
-}), [["__scopeId", "data-v-df9a3f3a"]]), lh = function() {
+}), [["__scopeId", "data-v-ff7a9a38"]]), lh = function() {
 	let e = [];
 	return {
 		push: (t) => {
@@ -8636,7 +8636,7 @@ var g1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			}, null, 8, ["name"])) : a("", !0)
 		], 10, fv));
 	}
-}), [["__scopeId", "data-v-9d7342d5"]]), gv = [
+}), [["__scopeId", "data-v-9ec53fd1"]]), gv = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"
