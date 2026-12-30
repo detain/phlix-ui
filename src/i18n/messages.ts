@@ -78,6 +78,18 @@ export const DEFAULT_MESSAGES = {
     toggle: 'Toggle',
     // S-ui-design-22 (design-026): shelf "see all" affordance.
     seeAll: 'See all',
+    // phlix-ui__pages::S-pages-025 (ui-pages-032/041): the generic action chrome
+    // the parental copy-sweep needed. These are page-independent verbs and
+    // badges, so they join `common` rather than being re-minted per group;
+    // period-less per copy law 3 (labels and buttons never carry one).
+    edit: 'Edit',
+    delete: 'Delete',
+    remove: 'Remove',
+    cancel: 'Cancel',
+    create: 'Create',
+    update: 'Update',
+    notSet: 'Not set',
+    notFound: 'Not found',
   },
   /**
    * phlix-ui-design-042 (S-design-030): HelpPopover chrome. The header fell
@@ -1333,6 +1345,26 @@ export const DEFAULT_MESSAGES = {
     streamLimitsSaveError: "Couldn’t update stream limits.",
     profileLoadError: "Couldn’t load this profile.",
     retry: 'Retry',
+    // phlix-ui__pages::S-pages-025 (ui-pages-032/041): the copy-sweep finish —
+    // the header eyebrow, the unidentified-profile badge (the id rides as an
+    // {id} param), the tablist accessible name, the two confirm-modal titles
+    // and the validation sentences that were still raw literals in the page.
+    // Sentence case throughout; the status badge is a label, so it carries no
+    // period; the validation messages are complete sentences, so they do.
+    eyebrow: 'Profile controls',
+    unidentifiedProfile: 'Unidentified profile #{id}',
+    sectionsAriaLabel: 'Parental control sections',
+    deleteSchedule: 'Delete schedule',
+    removeTag: 'Remove tag',
+    updateStreamLimits: 'Update stream limits',
+    nameRequired: 'Name is required.',
+    nameTooLong: 'Name must be 100 characters or less.',
+    startTimeInvalid: 'Invalid start time. Use HH:MM (24-hour).',
+    endTimeInvalid: 'Invalid end time. Use HH:MM (24-hour).',
+    daysRequired: 'At least one day is required.',
+    tagNameRequired: 'Tag name is required.',
+    tagTooLong: 'Tag must be 100 characters or less.',
+    maxStreamsMin: 'Max concurrent streams must be at least 1.',
   },
   admin: {
     // S-admin-046 (ui-admin-026, the ADMIN_ADOPTION.md pilot sweep): the whole

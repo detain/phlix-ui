@@ -68,6 +68,14 @@ export declare const DEFAULT_MESSAGES: {
         scrollRight: string;
         toggle: string;
         seeAll: string;
+        edit: string;
+        delete: string;
+        remove: string;
+        cancel: string;
+        create: string;
+        update: string;
+        notSet: string;
+        notFound: string;
     };
     /**
      * phlix-ui-design-042 (S-design-030): HelpPopover chrome. The header fell
@@ -1127,6 +1135,20 @@ export declare const DEFAULT_MESSAGES: {
         streamLimitsSaveError: string;
         profileLoadError: string;
         retry: string;
+        eyebrow: string;
+        unidentifiedProfile: string;
+        sectionsAriaLabel: string;
+        deleteSchedule: string;
+        removeTag: string;
+        updateStreamLimits: string;
+        nameRequired: string;
+        nameTooLong: string;
+        startTimeInvalid: string;
+        endTimeInvalid: string;
+        daysRequired: string;
+        tagNameRequired: string;
+        tagTooLong: string;
+        maxStreamsMin: string;
     };
     admin: {
         'transcoding.title': string;

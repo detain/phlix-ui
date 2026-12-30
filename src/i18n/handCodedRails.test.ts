@@ -81,7 +81,7 @@ describe('CU-093 — rails and grid empty state ride the catalog', () => {
  * {header}/{endpoint}/{prefix} params, so the sentence is now copy the catalog
  * owns; only the untranslated protocol constants sit in the page source.
  */
-const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue'];
+const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue', 'ParentalControlsPage.vue'];
 
 /**
  * S-admin-046 (the ADMIN_ADOPTION.md pilot sweep): swept admin pages join the
@@ -99,6 +99,30 @@ const PAGES_ALLOW_LIST: Array<{ file: string; value: string; reason: string }> =
     value: 'Authorization: Bearer',
     reason:
       'not copy but a PROTOCOL CONSTANT: the exact HTTP header name+scheme the hub parses on POST /mcp, interpolated into mcpTokens.revealUse as the {header} chip. Translating it would break the client, not the label — same class as the MCP_TOKEN_PREFIX and the POST /mcp endpoint string (the latter slips past this heuristic on its own, by carrying a /)',
+  },
+  // S-pages-025: ParentalControlsPage joins the roster. Its three entries are
+  // each one artefact of the quoted-literal SCAN, not one piece of un-swept
+  // copy: the scan pairs a closing quote with the next opening quote, so any
+  // two adjacent string literals yield a phantom "literal" holding the source
+  // BETWEEN them. Each is pinned POSITIVELY below (the structural pin), so an
+  // entry here can never quietly accrete real prose.
+  {
+    file: 'ParentalControlsPage.vue',
+    value: ', tagType: ',
+    reason:
+      'scan artefact, not a string that exists: the object literal `{ tag: \'\', tagType: \'blocked\' }` has an EMPTY literal followed by a real one, and the regex pairs the closing quote of the first with the opening quote of the second — what it "captured" is the property-name gap between them. Nothing renders it',
+  },
+  {
+    file: 'ParentalControlsPage.vue',
+    value: ' as ',
+    reason:
+      'scan artefact, not a string that exists: the TypeScript type assertion `\'blocked\' as \'blocked\' | \'allowed\'` puts the keyword between two literals and the same quote-pairing captures it. Compile-time syntax with no runtime value, let alone no copy',
+  },
+  {
+    file: 'ParentalControlsPage.vue',
+    value: 'parental-page__profile-badge parental-page__profile-badge--unknown',
+    reason:
+      'a static class ATTRIBUTE carrying two BEM tokens (block + the unknown-profile modifier), not a sentence. It survives the CODEISH filter only because class lists have no code punctuation; the sibling `:class="{…}"` bindings are stripped as expressions, and this one is static. Translating it would break the stylesheet, not the label',
   },
 ];
 
@@ -196,6 +220,41 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
     ]) {
       expect(transcoding, `TranscodingSettingsPage lost t('${key}')`).toContain(`t('${key}'`);
     }
+    // S-pages-025 (ui-pages-032/041): the parental copy sweep. The keys below
+    // are the sites that shipped as raw English and are now catalog-bound; a
+    // re-inline drops the call-site and reddens this pin.
+    const parental = readFileSync(join(here, '../pages/ParentalControlsPage.vue'), 'utf8');
+    for (const key of [
+      'parental.eyebrow', 'parental.unidentifiedProfile', 'parental.sectionsAriaLabel',
+      'parental.deleteSchedule', 'parental.removeTag', 'parental.updateStreamLimits',
+      'parental.nameRequired', 'parental.nameTooLong', 'parental.startTimeInvalid',
+      'parental.endTimeInvalid', 'parental.daysRequired', 'parental.tagNameRequired',
+      'parental.tagTooLong', 'parental.maxStreamsMin', 'parental.tagBlocked',
+      'parental.tagAllowed',
+      'common.edit', 'common.delete', 'common.remove', 'common.cancel', 'common.create',
+      'common.update', 'common.notSet', 'common.notFound',
+    ]) {
+      expect(parental, `ParentalControlsPage lost t('${key}')`).toContain(`t('${key}'`);
+    }
+    // ui-pages-041's defect itself: the toolbars advertised c/E/x/r/u shortcuts
+    // the page never handled. Re-adding the fictional keymap — or the CSS that
+    // styled it — reddens here rather than shipping another promise no handler
+    // keeps.
+    expect(parental, 'ParentalControlsPage re-added a fictional kbd hint').not.toMatch(/<kbd>/);
+    expect(parental, 'ParentalControlsPage re-added the orphaned hint CSS').not.toContain(
+      'parental-section__hint',
+    );
+    // ui-pages-041's second half: the day names must stay locale-derived. The
+    // English map this page hardcoded is the exact regression to forbid.
+    expect(parental, 'ParentalControlsPage re-inlined the English day map').not.toMatch(
+      /mon:\s*'Mon'/,
+    );
+    // The badge used to print the RAW WIRE ENUM (ui-pages-032); a revert puts
+    // untranslated `tag.tag_type` back on screen behind a localized row.
+    expect(parental, 'ParentalControlsPage re-rendered the raw tag_type').not.toMatch(
+      />\s*\{\{\s*tag\.tag_type\s*\}\}/,
+    );
+    expect(parental.split("t('common.cancel')").length - 1).toBe(5);
     // ui-admin-026's defect itself: the literal span duplicated the localized
     // Switch label. A re-added duplicate re-introduces the two-language row.
     expect(transcoding, 'TranscodingSettingsPage re-added the duplicate toggle span').not.toContain(

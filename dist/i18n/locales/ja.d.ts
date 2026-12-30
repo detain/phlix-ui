@@ -47,6 +47,14 @@ export declare const JA_MESSAGES: {
         scrollRight: string;
         toggle: string;
         seeAll: string;
+        edit: string;
+        delete: string;
+        remove: string;
+        cancel: string;
+        create: string;
+        update: string;
+        notSet: string;
+        notFound: string;
     };
     help: {
         defaultTitle: string;
@@ -968,6 +976,20 @@ export declare const JA_MESSAGES: {
         streamLimitsSaveError: string;
         profileLoadError: string;
         retry: string;
+        eyebrow: string;
+        unidentifiedProfile: string;
+        sectionsAriaLabel: string;
+        deleteSchedule: string;
+        removeTag: string;
+        updateStreamLimits: string;
+        nameRequired: string;
+        nameTooLong: string;
+        startTimeInvalid: string;
+        endTimeInvalid: string;
+        daysRequired: string;
+        tagNameRequired: string;
+        tagTooLong: string;
+        maxStreamsMin: string;
     };
     admin: {
         'transcoding.title': string;

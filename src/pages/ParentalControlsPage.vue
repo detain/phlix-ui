@@ -375,15 +375,18 @@ function toWireTime(time: string): string {
 }
 
 function validateScheduleForm(): string | null {
-  if (!scheduleForm.value.name.trim()) return 'Name is required.';
-  if (scheduleForm.value.name.length > 100) return 'Name must be 100 characters or less.';
+  // S-pages-025 (ui-pages-032): the validation sentences were the last raw
+  // English on this page — the same M13 option-A posture as the toasts: every
+  // member-facing sentence resolves through the `parental` catalog group.
+  if (!scheduleForm.value.name.trim()) return t('parental.nameRequired');
+  if (scheduleForm.value.name.length > 100) return t('parental.nameTooLong');
   if (!HHMM_RE.test(scheduleForm.value.startTime)) {
-    return 'Invalid start time. Use HH:MM (24-hour).';
+    return t('parental.startTimeInvalid');
   }
   if (!HHMM_RE.test(scheduleForm.value.endTime)) {
-    return 'Invalid end time. Use HH:MM (24-hour).';
+    return t('parental.endTimeInvalid');
   }
-  if (scheduleForm.value.daysOfWeek.length === 0) return 'At least one day is required.';
+  if (scheduleForm.value.daysOfWeek.length === 0) return t('parental.daysRequired');
   return null;
 }
 
@@ -476,17 +479,43 @@ function toggleScheduleDay(day: string): void {
   }
 }
 
+/**
+ * Localized short weekday names (S-pages-025, ui-pages-041).
+ *
+ * The old map hardcoded `'Mon' … 'Sun'` — English weekday names on a
+ * seven-locale product. The cure is the Intl weekday formatter itself.
+ * ⚠ The seat names `Intl.DisplayNames`, and that API CANNOT do this job: its
+ * spec types are locale/region/script/currency/calendar/dateTimeField — none
+ * of which renders a weekday name. `Intl.DateTimeFormat(locale, { weekday:
+ * 'short' })` is the API that actually localizes day names, so it carries the
+ * seat's INTENT (locale-derived labels, no English map). The fixed UTC anchor
+ * (2026-01-04 is a Sunday) feeds the formatter one real Date per code, and
+ * `timeZone: 'UTC'` is what pins the anchor — without it a host east of
+ * Greenwich shifts the day. `pt_BR` → `pt-BR`: the config tag carries an
+ * underscore, which Intl.RangeError rejects (the captions.ts:136 /
+ * PhotoAlbumsPage.vue:49 normalization idiom).
+ *
+ * The English short forms are byte-identical to the map they replace, so the
+ * translation anchors in the sweep test hold, and an unknown code still
+ * passes through (`?? d`) rather than vanishing — the S203 posture of this
+ * page: never silently drop what is on screen.
+ */
+const WEEKDAY_CODES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+/** 2026-01-04 — a Sunday, the anchor for the code order above. */
+const WEEKDAY_ANCHOR_MS = Date.UTC(2026, 0, 4);
+
+const dayLabels = computed<Record<string, string>>(() => {
+  const locale = (config?.locale ?? 'en').replace(/_/g, '-');
+  const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const labels: Record<string, string> = {};
+  WEEKDAY_CODES.forEach((code, i) => {
+    labels[code] = fmt.format(new Date(WEEKDAY_ANCHOR_MS + i * 86_400_000));
+  });
+  return labels;
+});
+
 function formatDays(days: string[]): string {
-  const dayLabels: Record<string, string> = {
-    mon: 'Mon',
-    tue: 'Tue',
-    wed: 'Wed',
-    thu: 'Thu',
-    fri: 'Fri',
-    sat: 'Sat',
-    sun: 'Sun',
-  };
-  return days.map((d) => dayLabels[d] ?? d).join(', ');
+  return days.map((d) => dayLabels.value[d] ?? d).join(', ');
 }
 
 // ── Tags ───────────────────────────────────────────────────────────────────────
@@ -542,11 +571,11 @@ async function submitTagForm(): Promise<void> {
   if (savingTag.value) return;
   const tag = tagForm.value.tag.trim();
   if (!tag) {
-    tagFormError.value = 'Tag name is required.';
+    tagFormError.value = t('parental.tagNameRequired');
     return;
   }
   if (tag.length > 100) {
-    tagFormError.value = 'Tag must be 100 characters or less.';
+    tagFormError.value = t('parental.tagTooLong');
     return;
   }
   savingTag.value = true;
@@ -666,7 +695,7 @@ async function submitStreamLimitsForm(): Promise<void> {
   try {
     const maxStreams = parseNumericInput(streamLimitsForm.value.maxConcurrentStreams, 1);
     if (maxStreams === null) {
-      streamLimitsFormError.value = 'Max concurrent streams must be at least 1.';
+      streamLimitsFormError.value = t('parental.maxStreamsMin');
       return;
     }
     // A blank / sub-1 bandwidth is "no cap", not an error — the field is optional.
@@ -720,7 +749,7 @@ function askDeleteTag(tag: ProfileTag): void {
   <div class="parental-page">
     <header class="parental-page__head">
       <div>
-        <p class="parental-page__eyebrow">Profile controls</p>
+        <p class="parental-page__eyebrow">{{ t('parental.eyebrow') }}</p>
         <h1 class="parental-page__title">{{ t('parental.title') }}</h1>
       </div>
       <div v-if="selectedProfile" class="parental-page__profile-badge">
@@ -739,8 +768,8 @@ function askDeleteTag(tag: ProfileTag): void {
         role="status"
       >
         <Icon name="alert" size="sm" />
-        Unidentified profile #{{ selectedProfileId }}
-        <Badge tone="error">{{ profilesError ?? 'Not found' }}</Badge>
+        {{ t('parental.unidentifiedProfile', { id: selectedProfileId }) }}
+        <Badge tone="error">{{ profilesError ?? t('common.notFound') }}</Badge>
       </div>
     </header>
 
@@ -753,14 +782,16 @@ function askDeleteTag(tag: ProfileTag): void {
     </div>
 
     <template v-else>
-      <Tabs v-model="activeTab" :tabs="TABS" :label="'Parental control sections'" @update:model-value="handleTabChange">
+      <Tabs v-model="activeTab" :tabs="TABS" :label="t('parental.sectionsAriaLabel')" @update:model-value="handleTabChange">
         <!-- SCHEDULES TAB -->
         <template #schedules>
           <div class="parental-section">
             <div class="parental-section__toolbar">
-              <p class="parental-section__hint">
-                <kbd>c</kbd> create &nbsp; <kbd>E</kbd> edit &nbsp; <kbd>x</kbd> delete &nbsp; <kbd>r</kbd> refresh
-              </p>
+              <!-- S-pages-025 (ui-pages-041): the c/E/x/r/u kbd hints advertised
+                   shortcuts this page has never handled — the hint promised a
+                   keymap that does not exist, so the whole <p> came out. The
+                   removal is the smallest honest fix; implementing four global
+                   handlers is a separate feature decision, not a copy sweep. -->
               <Button variant="solid" size="sm" left-icon="plus" @click="openScheduleCreate">
                 {{ t('parental.createSchedule') }}
               </Button>
@@ -827,8 +858,8 @@ function askDeleteTag(tag: ProfileTag): void {
                   <Badge :tone="schedule.is_active ? 'success' : 'neutral'">
                     {{ schedule.is_active ? t('parental.active') : t('parental.inactive') }}
                   </Badge>
-                  <Button variant="ghost" size="sm" @click="openScheduleEdit(schedule)">Edit</Button>
-                  <Button variant="ghost" size="sm" @click="askDeleteSchedule(schedule)">Delete</Button>
+                  <Button variant="ghost" size="sm" @click="openScheduleEdit(schedule)">{{ t('common.edit') }}</Button>
+                  <Button variant="ghost" size="sm" @click="askDeleteSchedule(schedule)">{{ t('common.delete') }}</Button>
                 </div>
               </div>
             </div>
@@ -839,7 +870,8 @@ function askDeleteTag(tag: ProfileTag): void {
         <template #tags>
           <div class="parental-section">
             <div class="parental-section__toolbar">
-              <p class="parental-section__hint"><kbd>c</kbd> create &nbsp; <kbd>x</kbd> delete &nbsp; <kbd>r</kbd> refresh</p>
+              <!-- S-pages-025 (ui-pages-041): fictional c/x/r hints removed — see
+                   the schedules toolbar above. -->
               <Button variant="solid" size="sm" left-icon="plus" @click="openTagCreate">
                 {{ t('parental.addTag') }}
               </Button>
@@ -891,9 +923,9 @@ function askDeleteTag(tag: ProfileTag): void {
                 </button>
                 <div class="parental-section__item-actions">
                   <Badge :tone="tag.tag_type === 'blocked' ? 'error' : 'success'">
-                    {{ tag.tag_type }}
+                    {{ tag.tag_type === 'blocked' ? t('parental.tagBlocked') : t('parental.tagAllowed') }}
                   </Badge>
-                  <Button variant="ghost" size="sm" @click="askDeleteTag(tag)">Remove</Button>
+                  <Button variant="ghost" size="sm" @click="askDeleteTag(tag)">{{ t('common.remove') }}</Button>
                 </div>
               </div>
             </div>
@@ -904,7 +936,8 @@ function askDeleteTag(tag: ProfileTag): void {
         <template #streamLimits>
           <div class="parental-section">
             <div class="parental-section__toolbar">
-              <p class="parental-section__hint"><kbd>u</kbd> update limits &nbsp; <kbd>r</kbd> refresh</p>
+              <!-- S-pages-025 (ui-pages-041): fictional u/r hints removed — see
+                   the schedules toolbar above. -->
               <Button variant="solid" size="sm" left-icon="settings" @click="openStreamLimitsEdit">
                 {{ t('parental.updateLimits') }}
               </Button>
@@ -929,13 +962,13 @@ function askDeleteTag(tag: ProfileTag): void {
               <div class="parental-section__limits-row">
                 <span class="parental-section__limits-label">{{ t('parental.maxConcurrentStreams') }}</span>
                 <span class="parental-section__limits-value">
-                  {{ streamLimits?.max_concurrent_streams ?? 'Not set' }}
+                  {{ streamLimits?.max_concurrent_streams ?? t('common.notSet') }}
                 </span>
               </div>
               <div class="parental-section__limits-row">
                 <span class="parental-section__limits-label">{{ t('parental.maxBandwidth') }}</span>
                 <span class="parental-section__limits-value">
-                  {{ streamLimits?.max_total_bandwidth_kbps ?? 'Not set' }}
+                  {{ streamLimits?.max_total_bandwidth_kbps ?? t('common.notSet') }}
                 </span>
               </div>
             </Card>
@@ -978,7 +1011,7 @@ function askDeleteTag(tag: ProfileTag): void {
               :variant="scheduleForm.daysOfWeek.includes(day) ? 'solid' : 'ghost'"
               @click="toggleScheduleDay(day)"
             >
-              {{ day.charAt(0).toUpperCase() + day.slice(1, 3) }}
+              {{ dayLabels[day] ?? day }}
             </Button>
           </div>
         </div>
@@ -986,8 +1019,8 @@ function askDeleteTag(tag: ProfileTag): void {
         <Switch v-model="scheduleForm.isActive" :label="t('parental.active')" />
 
         <div class="parental-form__actions">
-          <Button variant="ghost" type="button" @click="showScheduleForm = false">Cancel</Button>
-          <Button variant="solid" type="submit" :loading="savingSchedule">{{ editingSchedule ? 'Update' : 'Create' }}</Button>
+          <Button variant="ghost" type="button" @click="showScheduleForm = false">{{ t('common.cancel') }}</Button>
+          <Button variant="solid" type="submit" :loading="savingSchedule">{{ editingSchedule ? t('common.update') : t('common.create') }}</Button>
         </div>
       </form>
     </Modal>
@@ -1010,14 +1043,14 @@ function askDeleteTag(tag: ProfileTag): void {
         />
 
         <div class="parental-form__actions">
-          <Button variant="ghost" type="button" @click="showTagForm = false">Cancel</Button>
+          <Button variant="ghost" type="button" @click="showTagForm = false">{{ t('common.cancel') }}</Button>
           <Button variant="solid" type="submit" :loading="savingTag">{{ t('parental.addTag') }}</Button>
         </div>
       </form>
     </Modal>
 
     <!-- Stream limits form modal -->
-    <Modal v-model="showStreamLimitsForm" title="Update stream limits" size="sm">
+    <Modal v-model="showStreamLimitsForm" :title="t('parental.updateStreamLimits')" size="sm">
       <form class="parental-form" @submit.prevent="submitStreamLimitsForm">
         <p v-if="streamLimitsFormError" class="parental-form__error" role="alert">{{ streamLimitsFormError }}</p>
 
@@ -1037,34 +1070,34 @@ function askDeleteTag(tag: ProfileTag): void {
         />
 
         <div class="parental-form__actions">
-          <Button variant="ghost" type="button" @click="showStreamLimitsForm = false">Cancel</Button>
-          <Button variant="solid" type="submit" :loading="savingStreamLimits">Update</Button>
+          <Button variant="ghost" type="button" @click="showStreamLimitsForm = false">{{ t('common.cancel') }}</Button>
+          <Button variant="solid" type="submit" :loading="savingStreamLimits">{{ t('common.update') }}</Button>
         </div>
       </form>
     </Modal>
 
     <!-- Delete schedule confirmation -->
-    <Modal v-model="showDeleteScheduleModal" title="Delete schedule" size="sm">
+    <Modal v-model="showDeleteScheduleModal" :title="t('parental.deleteSchedule')" size="sm">
       <p v-if="pendingDeleteSchedule">
         {{ t('parental.deleteScheduleConfirm', { name: pendingDeleteSchedule.name }) }}
       </p>
       <div class="parental-form__actions">
-        <Button variant="ghost" @click="pendingDeleteSchedule = null">Cancel</Button>
+        <Button variant="ghost" @click="pendingDeleteSchedule = null">{{ t('common.cancel') }}</Button>
         <Button variant="danger" :loading="deletingSchedule" @click="pendingDeleteSchedule && confirmDeleteSchedule(pendingDeleteSchedule)">
-          Delete
+          {{ t('common.delete') }}
         </Button>
       </div>
     </Modal>
 
     <!-- Delete tag confirmation -->
-    <Modal v-model="showDeleteTagModal" title="Remove tag" size="sm">
+    <Modal v-model="showDeleteTagModal" :title="t('parental.removeTag')" size="sm">
       <p v-if="pendingDeleteTag">
         {{ t('parental.removeTagConfirm', { tag: pendingDeleteTag.tag }) }}
       </p>
       <div class="parental-form__actions">
-        <Button variant="ghost" @click="pendingDeleteTag = null">Cancel</Button>
+        <Button variant="ghost" @click="pendingDeleteTag = null">{{ t('common.cancel') }}</Button>
         <Button variant="danger" :loading="deletingTag" @click="pendingDeleteTag && confirmDeleteTag(pendingDeleteTag)">
-          Remove
+          {{ t('common.remove') }}
         </Button>
       </div>
     </Modal>
@@ -1132,22 +1165,6 @@ function askDeleteTag(tag: ProfileTag): void {
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
-}
-
-.parental-section__hint {
-  font-size: var(--text-xs);
-  color: var(--text-subtle);
-  margin: 0;
-}
-
-.parental-section__hint kbd {
-  display: inline-block;
-  padding: 1px 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: 3px;
-  font-family: var(--font-mono, monospace);
-  font-size: 10px;
 }
 
 .parental-section__loading {

@@ -59,6 +59,9 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { computed } from 'vue';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
@@ -66,6 +69,9 @@ import ParentalControlsPage from './ParentalControlsPage.vue';
 import Button from '../components/ui/Button.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import { useToastStore } from '../stores/useToastStore';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { DE_MESSAGES } from '../i18n/locales/de';
+import { JA_MESSAGES } from '../i18n/locales/ja';
 import type { ApiClient } from '../api/client';
 import type { AccessSchedule, Profile, ProfileTag, ProfileStreamLimit } from '../api/admin/users';
 
@@ -1057,8 +1063,19 @@ describe('ParentalControlsPage — tags', () => {
     const rows = w.findAll('.parental-section__item');
     expect(rows.length).toBe(2);
     expect(rows[0]!.find('.parental-section__item-name').text()).toBe('horror');
-    expect(rows[0]!.text()).toContain('blocked');
-    expect(rows[1]!.text()).toContain('allowed');
+    // S-pages-025 (ui-pages-032): the badge used to print the RAW WIRE ENUM
+    // (`blocked`/`allowed`) — untranslated English shipped straight off
+    // `profile_tags.tag_type`. It now resolves through parental.tagBlocked /
+    // tagAllowed, the same pair the tag-type <Select> already offers, so the
+    // option the admin picked and the badge that came back are one vocabulary.
+    // The tone — the actual point of this test — is asserted on the class the
+    // tone prop renders, which the raw-enum version left unproven.
+    const blockedBadge = rows[0]!.find('.phlix-badge');
+    const allowedBadge = rows[1]!.find('.phlix-badge');
+    expect(blockedBadge.text()).toBe('Blocked');
+    expect(allowedBadge.text()).toBe('Allowed');
+    expect(blockedBadge.classes()).toContain('phlix-badge--error');
+    expect(allowedBadge.classes()).toContain('phlix-badge--success');
   });
 
   it('shows an empty state when there are no tags', async () => {
@@ -1666,7 +1683,11 @@ describe('ParentalControlsPage — tab switching loads the matching section', ()
   it('renders only the active tab panel', async () => {
     const { client } = makeClient();
     const w = await mountPage(client);
-    expect(w.text()).toContain('create');
+    // S-pages-025 (ui-pages-041): this line used to read `toContain('create')`,
+    // which asserted the lowercase text of the `<kbd>c</kbd> create` hint — the
+    // fictional keymap the step removed. The pane's presence is owned by the
+    // button below it; the hint's absence is what is pinned now.
+    expect(w.find('.parental-section__hint').exists()).toBe(false);
     expect(findBtn(w, 'Create schedule')).toBeTruthy();
     expect(findBtn(w, 'Add tag')).toBeUndefined();
     await clickTab(w, 'Tags');
@@ -2786,5 +2807,494 @@ describe('ParentalControlsPage — ?profile= change re-selects and re-loads (S-p
     expect(idOf(w)).toBeNull();
     expect(w.find('.parental-page__no-profile').exists()).toBe(true);
     w.unmount();
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════════════════ */
+/* 13. The copy sweep — S-pages-025 (ui-pages-032 / ui-pages-041)              */
+/* ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ACCEPTANCE: "sweep test finds zero raw English sentences on the page".
+ *
+ * Two independent mechanisms, because they catch different regressions:
+ *
+ *   A. A SOURCE scan (`handCodedRails.test.ts`, whose `NAMED_PAGES` roster this
+ *      page joined at this step) — any quoted multi-word English literal in the
+ *      page reddens it, whether or not it is reachable on screen.
+ *   B. This RENDERED scan — the page is mounted under `locale: 'de'` and driven
+ *      through every state it can reach, and NOTHING in the resulting DOM may
+ *      be one of the English catalog's own sentences. B is the stronger claim
+ *      for the acceptance, because it observes what actually ships to a German
+ *      session rather than what the source merely contains: a re-inlined
+ *      sentence here shows up as English text inside a German pane, which is
+ *      precisely the defect ui-pages-032 reported.
+ *
+ * The banned set is DERIVED from `DEFAULT_MESSAGES`, not typed out by hand: every
+ * multi-word English value in the `parental` group plus the `common` verbs this
+ * page renders. A key added to the group is swept automatically, so the pin
+ * cannot quietly under-cover as the catalog grows — the failure mode that made
+ * the old hand-maintained rosters leak. Values whose German translation is
+ * byte-identical are excluded (there is no English to find), and placeholder
+ * templates are matched on their stem so `Delete schedule {name}?` still bites
+ * once `{name}` is filled with a real schedule.
+ */
+describe('ParentalControlsPage — zero raw English on the German surface (S-pages-025)', () => {
+  /** The `common` keys this page renders; the ban list walks exactly these. */
+  const COMMON_KEYS = [
+    'edit', 'delete', 'remove', 'cancel', 'create', 'update', 'notSet', 'notFound',
+  ] as const;
+
+  /**
+   * English copy this page owns, reduced to the stem a rendered node carries.
+   * Multi-word only: single-word values (`Tags`, `Active`) collide with wire
+   * enums, CSS and prop tokens — the same noise class the source gate skips.
+   */
+  function englishSurface(): string[] {
+    const out: string[] = [];
+    const groups: Array<[string, Record<string, string>, Record<string, string>]> = [
+      ['parental', DEFAULT_MESSAGES.parental as unknown as Record<string, string>, DE_MESSAGES.parental],
+      [
+        'common',
+        Object.fromEntries(COMMON_KEYS.map((k) => [k, DEFAULT_MESSAGES.common[k]])) as Record<string, string>,
+        Object.fromEntries(COMMON_KEYS.map((k) => [k, DE_MESSAGES.common[k]])) as Record<string, string>,
+      ],
+    ];
+    for (const [, en, de] of groups) {
+      for (const [key, value] of Object.entries(en)) {
+        if (!/\s/.test(value)) continue;
+        if (de?.[key] === value) continue; // identical in German: nothing to find
+        // `{param}` slots are filled at render; match the stem before the first one.
+        const stem = value.split('{')[0].trim();
+        if (stem && /\s/.test(stem)) out.push(stem);
+      }
+    }
+    return [...new Set(out)];
+  }
+
+  const BANNED = englishSurface();
+
+  /**
+   * The English weekday short forms. They are NOT in the catalog — they were the
+   * hardcoded `dayLabels` map ui-pages-041 names — so the derived list above
+   * cannot see them, and they are pinned here by hand for exactly that reason.
+   */
+  const BANNED_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  /** The raw wire enums ui-pages-032 found printed as badges; also off-catalog. */
+  const BANNED_ENUMS = ['blocked', 'allowed'];
+
+  async function mountDe(
+    client: ApiClient,
+    query = `?profile=${PROFILE}`,
+  ): Promise<VueWrapper> {
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls${query}`);
+    await router.isReady();
+    const w = mount(ParentalControlsPage, {
+      props: { client },
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: {
+          apiBase: 'https://media.test',
+          // locale + bundle together: `locale` alone would leave the English
+          // values in place and the sweep would prove nothing about the chrome.
+          phlixConfig: { locale: 'de', messages: DE_MESSAGES },
+        },
+        config: { errorHandler: (err: unknown) => { componentErrors.push(err); } },
+      },
+    });
+    await flushPromises();
+    return w;
+  }
+
+  /** Everything the German session can see: the page plus its teleported modals. */
+  function germanSurface(): string {
+    return document.body.textContent ?? '';
+  }
+
+  /** The one assertion the acceptance is stated in, reused by every arm below. */
+  function expectNoEnglish(where: string): void {
+    const text = germanSurface();
+    for (const sentence of BANNED) {
+      expect(text, `${where}: English “${sentence}” rendered into the German pane`).not.toContain(sentence);
+    }
+    for (const day of BANNED_DAYS) {
+      expect(text, `${where}: English weekday “${day}” rendered into the German pane`).not.toContain(day);
+    }
+    for (const value of BANNED_ENUMS) {
+      expect(text, `${where}: raw wire enum “${value}” rendered as copy`).not.toContain(value);
+    }
+  }
+
+  // Modals teleport to <body> and prior suites mount without unmounting, so the
+  // surface this sweep reads is cleared before every arm — otherwise English
+  // chrome left behind by an earlier file would be charged to this page.
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('the derived ban list actually has teeth (hostile fixture, never shipped)', () => {
+    // A sweep that bans nothing passes forever, which is the same as no sweep.
+    // This pins the list against the exact strings the page used to hardcode, so
+    // the list cannot silently empty out (a renamed group, a moved catalog).
+    for (const sentence of [
+      'Profile controls', 'Parental control sections', 'Delete schedule', 'Remove tag',
+      'Update stream limits', 'Name is required.', 'At least one day is required.',
+      'Max concurrent streams must be at least 1.', 'Not set', 'Not found',
+      'Invalid start time. Use HH:MM (24-hour).', 'Name must be 100 characters or less.',
+    ]) {
+      expect(BANNED, `sweep lost “${sentence}” from its banned surface`).toContain(sentence);
+    }
+    // …and the gate bites: English on the surface it inspects must be rejected.
+    document.body.innerHTML = '<p>Name is required.</p>';
+    expect(() => expectNoEnglish('hostile fixture')).toThrow();
+    document.body.innerHTML = '<p>Mon, Tue</p>';
+    expect(() => expectNoEnglish('hostile fixture: weekday')).toThrow();
+    document.body.innerHTML = '<p>blocked</p>';
+    expect(() => expectNoEnglish('hostile fixture: wire enum')).toThrow();
+    document.body.innerHTML = '';
+  });
+
+  it('the header, tabs and schedule list render in German', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    expect(germanSurface()).toContain('Profilsteuerung');      // parental.eyebrow
+    expect(germanSurface()).toContain('Kindersicherung');      // parental.title
+    expect(germanSurface()).toContain('Bearbeiten');          // common.edit
+    expect(germanSurface()).toContain('Löschen');              // common.delete
+    // ui-pages-041: the labels are the LOCALE's short weekdays, not 'Mon'…'Sun'.
+    expect(germanSurface()).toContain('Mo, Di, Mi, Do, Fr');
+    expect(germanSurface()).toContain('Sa, So');
+    expectNoEnglish('schedules tab');
+    w.unmount();
+  });
+
+  it('names the tablist in German', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    expect(w.find('[role="tablist"]').attributes('aria-label')).toBe(
+      'Abschnitte der Kindersicherung',
+    );
+    expectNoEnglish('tablist label');
+    w.unmount();
+  });
+
+  it('every schedule validation arm speaks German', async () => {
+    const { client, post } = makeClient();
+    const w = await mountDe(client);
+    const create = w.findAllComponents(Button).find((b) => b.text().trim() === 'Zeitplan erstellen');
+    expect(create, 'German create-schedule button missing').toBeTruthy();
+    await create!.trigger('click');
+
+    await submitForm();
+    expect(formError()).toBe('Ein Name ist erforderlich.');
+    await setInput(0, 'Abends');
+
+    await setInput(1, '25:70');
+    await submitForm();
+    expect(formError()).toBe('Ungültige Startzeit. Format: HH:MM (24-Stunden).');
+
+    await setInput(1, '18:00');
+    await setInput(2, '99:99');
+    await submitForm();
+    expect(formError()).toBe('Ungültige Endzeit. Format: HH:MM (24-Stunden).');
+
+    await setInput(2, '22:00');
+    await submitForm();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
+      SCHEDULES_URL,
+      expect.objectContaining({ name: 'Abends' }),
+    );
+    expectNoEnglish('schedule form');
+    w.unmount();
+  });
+
+  it('the zero-days and over-length arms speak German too', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    const create = w.findAllComponents(Button).find((b) => b.text().trim() === 'Zeitplan erstellen');
+    await create!.trigger('click');
+    await setInput(0, 'x'.repeat(101));
+    await submitForm();
+    expect(formError()).toBe('Der Name darf höchstens 100 Zeichen lang sein.');
+
+    await setInput(0, 'Nacht');
+    const dayButtons = [...modalPanel().querySelectorAll<HTMLButtonElement>(
+      '.parental-form__day-buttons button',
+    )];
+    for (const b of dayButtons) if (b.className.includes('phlix-btn--solid')) b.click();
+    await flushPromises();
+    await submitForm();
+    expect(formError()).toBe('Mindestens ein Tag ist erforderlich.');
+    expectNoEnglish('zero-days / over-length arms');
+    w.unmount();
+  });
+
+  it('the delete and remove confirmations speak German', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    const del = w.findAllComponents(Button).find((b) => b.text().trim() === 'Löschen');
+    await del!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().textContent).toContain('Zeitplan löschen');
+    expect(modalPanel().textContent).toContain('Abbrechen');
+    expectNoEnglish('delete-schedule modal');
+    w.unmount();
+  });
+
+  it('the tag surface badges localized types and validates in German', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    const tagsTab = w.findAll('[role="tab"]').find((t) => t.text().trim() === 'Tags');
+    await tagsTab!.trigger('click');
+    await flushPromises();
+    const rows = w.findAll('.parental-section__item');
+    // ui-pages-032: the badge resolves through the catalog, not the wire enum.
+    expect(rows[0]!.find('.phlix-badge').text()).toBe('Blockiert');
+    expect(rows[1]!.find('.phlix-badge').text()).toBe('Erlaubt');
+    const remove = w.findAllComponents(Button).find((b) => b.text().trim() === 'Entfernen');
+    await remove!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().textContent).toContain('Tag entfernen');
+    expectNoEnglish('tag remove modal');
+    w.unmount();
+  });
+
+  it('the tag form validates in German', async () => {
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    const tagsTab = w.findAll('[role="tab"]').find((t) => t.text().trim() === 'Tags');
+    await tagsTab!.trigger('click');
+    await flushPromises();
+    const add = w.findAllComponents(Button).find((b) => b.text().trim() === 'Tag hinzufügen');
+    await add!.trigger('click');
+    await submitForm();
+    expect(formError()).toBe('Ein Tag-Name ist erforderlich.');
+    await setInput(0, 'x'.repeat(101));
+    await submitForm();
+    expect(formError()).toBe('Der Tag darf höchstens 100 Zeichen lang sein.');
+    expectNoEnglish('tag form');
+    w.unmount();
+  });
+
+  it('the stream-limits card and modal speak German', async () => {
+    // An absent bandwidth cap is the `?? t('common.notSet')` arm ui-pages-032
+    // found hardcoded as 'Not set'.
+    const { client } = makeClient({
+      limits: { max_concurrent_streams: 2, max_total_bandwidth_kbps: null },
+    });
+    const w = await mountDe(client);
+    const limitsTab = w.findAll('[role="tab"]').find((t) => t.text().trim() === 'Stream-Limits');
+    await limitsTab!.trigger('click');
+    await flushPromises();
+    expect(germanSurface()).toContain('Nicht festgelegt');
+    const update = w.findAllComponents(Button).find((b) => b.text().trim() === 'Limits aktualisieren');
+    await update!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().textContent).toContain('Stream-Limits aktualisieren');
+    const field = modalPanel().querySelectorAll<HTMLInputElement>('.phlix-input__field')[0]!;
+    field.value = '0';
+    field.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await submitForm();
+    expect(formError()).toBe('Die maximale Anzahl gleichzeitiger Streams muss mindestens 1 sein.');
+    expectNoEnglish('stream-limits modal');
+    w.unmount();
+  });
+
+  it('the unidentified-profile badge speaks German', async () => {
+    // The `?? t('common.notFound')` arm renders when the fetch SUCCEEDS but
+    // answers a profile that is not the one asked for: profilesError stays
+    // null (nothing threw) while selectedProfile is null, and the badge falls
+    // back to the plain 'Not found' chrome ui-pages-032 found hardcoded.
+    const { client } = makeClient({
+      profile: { ...profileRow, id: 'ffffffff-5e6b-4a7c-8d9e-0f1a2b3c4d5e' },
+    });
+    const w = await mountDe(client);
+    expect(germanSurface()).toContain(`Nicht identifiziertes Profil #${PROFILE}`);
+    expect(germanSurface()).toContain('Nicht gefunden');
+    expectNoEnglish('unidentified badge');
+    w.unmount();
+  });
+
+  it('the unidentified badge carries a localized load error when one threw', async () => {
+    // The sibling arm: a REJECTED fetch replaces the fallback with the
+    // localized wire line — both halves of the badge resolve through the
+    // catalog, and neither can print raw English.
+    const { client } = makeClient({ profile: null });
+    const w = await mountDe(client);
+    expect(germanSurface()).toContain(`Nicht identifiziertes Profil #${PROFILE}`);
+    expectNoEnglish('unidentified badge with load error');
+    w.unmount();
+  });
+
+  it('the empty states speak German', async () => {
+    const { client } = makeClient({ schedules: [] });
+    const w = await mountDe(client);
+    expect(germanSurface()).toContain('Keine Zugangszeitpläne');
+    expectNoEnglish('schedules empty state');
+    w.unmount();
+  });
+
+  it('renders no fictional keyboard shortcut hint (ui-pages-041)', async () => {
+    // The toolbars advertised c/E/x/r/u bindings the page never handled. The
+    // smallest honest cure is removal, so the surface must carry no <kbd> at
+    // all — a hint that names an unhandled key is a promise the UI breaks.
+    const { client } = makeClient();
+    const w = await mountDe(client);
+    expect(document.body.querySelectorAll('kbd').length).toBe(0);
+    expect(w.find('.parental-section__hint').exists()).toBe(false);
+    w.unmount();
+  });
+});
+
+/**
+ * ui-pages-041's second half: the day labels are LOCALE-DERIVED, and the API
+ * that does it is pinned rather than assumed.
+ *
+ * The seat names `Intl.DisplayNames`. That API cannot serve this surface — its
+ * spec `type` options are `locale | region | script | currency | calendar |
+ * dateTimeField`, and `day` is none of them, so `new Intl.DisplayNames(loc,
+ * { type: 'day' })` throws a `RangeError` in every engine, jsdom included. The
+ * API that actually localizes a weekday name is `Intl.DateTimeFormat(locale,
+ * { weekday: 'short' })`, and that is what the page uses. These pins record the
+ * deviation mechanically: the first two prove the cure is the formatter and
+ * locale-driven across three locales, the third pins WHY DisplayNames is absent
+ * so no later reader "upgrades" the working call to a throwing one.
+ */
+describe('ParentalControlsPage — dayLabels are locale-derived (ui-pages-041)', () => {
+  const pageSrc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), './ParentalControlsPage.vue'),
+    'utf8',
+  );
+
+  /** Mount under `locale` with that bundle, read the first schedule's meta row. */
+  async function metaFor(locale: 'en' | 'de' | 'ja', bundle?: Record<string, unknown>): Promise<string> {
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls?profile=${PROFILE}`);
+    await router.isReady();
+    const w = mount(ParentalControlsPage, {
+      props: { client: makeClient().client },
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: {
+          apiBase: 'https://media.test',
+          phlixConfig: bundle ? { locale, messages: bundle } : { locale },
+        },
+      },
+    });
+    await flushPromises();
+    const meta = w.find('.parental-section__item-meta').text();
+    w.unmount();
+    document.body.innerHTML = '';
+    return meta;
+  }
+
+  it('the labels come from Intl.DateTimeFormat, not a hand-written map', () => {
+    expect(pageSrc).toContain("new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })");
+    // The defect itself: the English map ui-pages-041 names.
+    expect(pageSrc).not.toMatch(/mon:\s*'Mon'/);
+    expect(pageSrc).not.toMatch(/sun:\s*'Sun'/);
+  });
+
+  it('the same codes render in each locale’s own short weekday names', async () => {
+    // en is the English DEFAULT (no bundle): the cure must not re-word what the
+    // old map shipped, byte-for-byte (translation-anchor law).
+    expect(await metaFor('en')).toContain('Mon, Tue, Wed, Thu, Fri');
+    expect(await metaFor('de', DE_MESSAGES as unknown as Record<string, unknown>)).toContain(
+      'Mo, Di, Mi, Do, Fr',
+    );
+    expect(await metaFor('ja', JA_MESSAGES as unknown as Record<string, unknown>)).toContain(
+      '月, 火, 水, 木, 金',
+    );
+  });
+
+  it('Intl.DisplayNames cannot render weekday names at all (why the seat’s API is absent)', () => {
+    // Pinned as a fact about the platform, not a preference: `type: 'day'` is
+    // outside DisplayNames' spec enum, so it throws before formatting anything.
+    // The options are held in a loose variable because TS is RIGHT that 'day'
+    // is not a `DisplayNamesType` — the throw is the runtime proof of that.
+    const notASpecType = { type: 'day' } as unknown as Intl.DisplayNamesOptions;
+    expect(() => new Intl.DisplayNames(['en'], notASpecType)).toThrow(RangeError);
+    // …while the formatter the page does use answers every shipped locale tag,
+    // including the underscore form the config carries (pt_BR → pt-BR).
+    const fmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
+    expect(fmt.format(new Date(Date.UTC(2026, 0, 5)))).toBe('seg.');
+    expect(() => new Intl.DateTimeFormat('pt_BR', { weekday: 'short' })).toThrow(RangeError);
+  });
+
+  it('an unknown day code passes through rather than vanishing', async () => {
+    // The S203 posture of this page: never silently drop what is on screen.
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls?profile=${PROFILE}`);
+    await router.isReady();
+    const w = mount(ParentalControlsPage, {
+      props: {
+        client: makeClient({
+          schedules: [{
+            id: 13,
+            profile_id: PROFILE,
+            name: 'Odd',
+            start_time: '01:00:00',
+            end_time: '02:00:00',
+            days_of_week: ['mon', 'funday'],
+            is_active: true,
+          }],
+        }).client,
+      },
+      attachTo: document.body,
+      global: { plugins: [router], provide: { apiBase: 'https://media.test' } },
+    });
+    await flushPromises();
+    expect(w.find('.parental-section__item-meta').text()).toContain('Mon, funday');
+    w.unmount();
+    document.body.innerHTML = '';
+  });
+
+  it('the German form day toggles carry German labels and keep the wire codes', async () => {
+    // The visible chip is localized; the VALUE persisted is still the wire code.
+    // A label swap that moved the code would corrupt the schedule server-side.
+    setActivePinia(createPinia());
+    const router = makeRouter();
+    await router.push(`/app/parental-controls?profile=${PROFILE}`);
+    await router.isReady();
+    const { client, post } = makeClient();
+    const w = mount(ParentalControlsPage, {
+      props: { client },
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: { apiBase: 'https://media.test', phlixConfig: { locale: 'de', messages: DE_MESSAGES } },
+        config: { errorHandler: (err: unknown) => { componentErrors.push(err); } },
+      },
+    });
+    await flushPromises();
+    const create = w.findAllComponents(Button).find((b) => b.text().trim() === 'Zeitplan erstellen');
+    await create!.trigger('click');
+    await setInput(0, 'Wochenende');
+    const chips = [...modalPanel().querySelectorAll<HTMLButtonElement>(
+      '.parental-form__day-buttons button',
+    )];
+    // VALID_DAYS is mon…sun, so chip 5 is 'sat' and chip 6 is 'sun'.
+    expect(chips.map((c) => c.textContent?.trim())).toEqual(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
+    chips[5]!.click(); // 'sat'
+    await flushPromises();
+    await submitForm();
+    expect(post).toHaveBeenCalledWith(
+      SCHEDULES_URL,
+      expect.objectContaining({ days_of_week: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'] }),
+    );
+    w.unmount();
+    document.body.innerHTML = '';
   });
 });
