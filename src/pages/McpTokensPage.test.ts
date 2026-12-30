@@ -129,6 +129,26 @@ describe('McpTokensPage — list and states', () => {
         w.unmount();
     });
 
+    it('the PageHint paragraph renders the catalog sentence with its emphasis chips (S-pages-042)', async () => {
+        // The hint used to be raw template text; it now rides
+        // mcpTokens.hintUse split into legs. This is the executed proof that
+        // the {you}/{once}/{revoke} params actually interpolate into the
+        // rendered line — a source pin alone could not tell a dropped chip
+        // from a rendered one.
+        const { client } = makeClient();
+        const w = mountPage(client);
+        await flushPromises();
+        const hint = w.find('.phlix-page-hint__text');
+        expect(hint.exists()).toBe(true);
+        expect(hint.text()).toBe(
+            'An MCP token lets an assistant reach the servers you own, and nothing else. ' +
+            'The token is shown once when you create it and is never recoverable afterwards. ' +
+            'Revoke removes it immediately.',
+        );
+        expect(hint.findAll('strong').map((s) => s.text())).toEqual(['you', 'once', 'Revoke']);
+        w.unmount();
+    });
+
     it('shows a skeleton while the first load is in flight', async () => {
         let resolve: (v: unknown) => void = () => {};
         const get = vi.fn(() => new Promise((r) => (resolve = r)));
