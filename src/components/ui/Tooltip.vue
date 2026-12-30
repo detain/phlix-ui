@@ -58,6 +58,16 @@
  *
  * Non-clipping hosts are untouched: with no clipping ancestor there is nothing to
  * clamp to, so the tip renders exactly as it did before.
+ *
+ * PANEL VARIANT (S-design-024)
+ * ---------------------------------------------------------------------------
+ * A consumer such as NetworkHealthIndicator composes a MULTI-LINE body by
+ * joining lines with '\n'. Under the base `white-space: nowrap` every newline
+ * collapses to a single space and the whole block renders as one long line —
+ * the structure never reaches the reader. `variant="panel"` switches the tip to
+ * `white-space: pre-line` with a width cap, so the text's own line breaks hold
+ * and over-long lines wrap. The default `inline` is byte-for-byte the existing
+ * behaviour: every current consumer is untouched.
  */
 import { ref, useId, nextTick, onBeforeUnmount } from 'vue';
 
@@ -67,8 +77,16 @@ const props = withDefaults(
     placement?: 'top' | 'bottom' | 'left' | 'right';
     delay?: number;
     disabled?: boolean;
+    /**
+     * `'inline'` (default) is the historic tip: one nowrap line, clamped by
+     * S190 only when a clipping ancestor forces it. `'panel'` is for
+     * multi-line bodies: the text's own `\n` breaks render and long lines
+     * wrap inside a capped width. Default value keeps every existing
+     * consumer byte-identical.
+     */
+    variant?: 'inline' | 'panel';
   }>(),
-  { placement: 'top', delay: 300, disabled: false },
+  { placement: 'top', delay: 300, disabled: false, variant: 'inline' },
 );
 
 const id = useId();
@@ -223,7 +241,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         ref="tipEl"
         role="tooltip"
         class="phlix-tooltip"
-        :class="`phlix-tooltip--${placement}`"
+        :class="[`phlix-tooltip--${placement}`, `phlix-tooltip--${variant}`]"
       >
         <slot name="content">{{ text }}</slot>
       </span>
@@ -247,6 +265,17 @@ onBeforeUnmount(() => clearTimeout(timer));
   font-weight: var(--font-medium);
   white-space: nowrap;
   pointer-events: none;
+}
+/* S-design-024 — panel variant: a multi-line body (NetworkHealthIndicator
+   composes its telemetry with '\n') renders its line breaks instead of
+   collapsing to one nowrap line. `pre-line` keeps author newlines, collapses
+   runs of spaces, and still wraps long lines; the width cap gives it a panel
+   to wrap inside. Opt-in only — `.phlix-tooltip` above (the default `inline`)
+   is unchanged, and the S190 clip clamp below still composes with it. */
+.phlix-tooltip--panel {
+  white-space: pre-line;
+  max-width: min(18rem, 80vw);
+  text-align: left;
 }
 /* S190 — `--phlix-tooltip-shift` is composed INTO the centring translate rather
    than replacing it, so an unclamped tip (shift unset ⇒ 0px) is byte-identical to

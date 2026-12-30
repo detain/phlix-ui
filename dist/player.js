@@ -5949,7 +5949,8 @@ var Y = /* @__PURE__ */ d({
 		disabled: {
 			type: Boolean,
 			default: !1
-		}
+		},
+		variant: { default: "inline" }
 	},
 	setup(e) {
 		let t = e, r = M(), i = C(!1), s = C(null), c = C(null), d;
@@ -6003,7 +6004,7 @@ var Y = /* @__PURE__ */ d({
 				ref_key: "tipEl",
 				ref: c,
 				role: "tooltip",
-				class: _(["phlix-tooltip", `phlix-tooltip--${e.placement}`])
+				class: _(["phlix-tooltip", [`phlix-tooltip--${e.placement}`, `phlix-tooltip--${e.variant}`]])
 			}, [T(t.$slots, "content", {}, () => [l(k(e.text), 1)], !0)], 10, sp)) : a("", !0)]),
 			_: 3
 		})], 544));
@@ -6012,7 +6013,7 @@ var Y = /* @__PURE__ */ d({
 	let n = e.__vccOpts || e;
 	for (let [e, r] of t) n[e] = r;
 	return n;
-}, up = /*#__PURE__*/ X(lp, [["__scopeId", "data-v-5ed1e548"]]), dp = ["data-level"], fp = [
+}, up = /*#__PURE__*/ X(lp, [["__scopeId", "data-v-3be664c7"]]), dp = ["data-level"], fp = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"

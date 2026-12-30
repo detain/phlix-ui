@@ -22,6 +22,22 @@
  * (the stale snapshot is discarded — never a frozen green), and a change to the
  * provided `apiBase` rebinds the client via `setBaseUrl` (MediaDetail doctrine)
  * and refreshes on the new base.
+ *
+ * S-design-024 (ui-design-031/032/055): the widget's own state is now honest.
+ * A non-admin mount renders NOTHING (it can never fetch the admin endpoint, so
+ * it used to sit on a permanent spinner over a false-red badge); `loading`
+ * starts false and tracks in-flight polls instead of claiming one before mount;
+ * the trigger is a real `<button>` (Tab-reachable, and the Tooltip's existing
+ * focusin wiring opens the panel from the keyboard; it was a
+ * `span role="img"`, which no keyboard user could ever reach); the multi-line
+ * telemetry body renders through Tooltip's `panel` variant instead of
+ * collapsing to one nowrap line; and the `error` ref finally has a render site
+ * — the failed poll's reason rides under the unavailable headline.
+ *
+ * (The template carries no HTML comments on purpose: a comment node inside the
+ * root would land in the render output, and the honest-zero assertion below
+ * pins that a non-admin mount renders exactly one `<!--v-if-->` and nothing
+ * else.)
  */
 import { ref, computed, onMounted, onUnmounted, inject, watch, type ComputedRef } from 'vue';
 import { ApiClient } from '../api/client';
@@ -53,7 +69,12 @@ const api = new AdminNetworkHealthApi(client);
 const auth = useAuthStore();
 const { t } = useMessages();
 const health = ref<HealthSnapshot | null>(null);
-const loading = ref(true);
+// S-design-024 (ui-design-031): `true` here meant a non-admin mount — one that
+// can never fetch this admin endpoint, because startPolling() returns before
+// any request — sat on a permanent spinner. The flag now says what it means:
+// a poll is IN FLIGHT. It starts false and is armed by startPolling()/the
+// apiBase watcher, the only paths that actually issue a request.
+const loading = ref(false);
 const error = ref<string | null>(null);
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 let currentIntervalMs = POLL_INTERVAL_MS;
@@ -114,7 +135,15 @@ const statusLabel = computed(() => {
 
 const tooltipContent = computed(() => {
   if (health.value === null) {
-    return loading.value ? t('network.statusLoading') : t('network.statusUnavailable');
+    if (loading.value) return t('network.statusLoading');
+    // S-design-024 (ui-design-055): `error` had NO render site anywhere — the
+    // failed-poll reason was set and discarded. It now rides under the
+    // unavailable headline, and the panel variant is what lets the pair
+    // render as two lines instead of one collapsed sentence.
+    if (error.value !== null) {
+      return `${t('network.statusUnavailable')}\n${error.value}`;
+    }
+    return t('network.statusUnavailable');
   }
   const { relay, hub, network } = health.value;
   const lines = [
@@ -215,6 +244,10 @@ function armPollTimer(): void {
 
 function startPolling(): void {
   if (!auth.isAdmin) return;
+  // S-design-024: the spinner is armed HERE, at the point a request is
+  // actually issued — not at setup, where a non-admin mount would hold it
+  // forever.
+  loading.value = true;
   void fetchHealth();
   armPollTimer();
 }
@@ -278,16 +311,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Tooltip :text="tooltipContent" placement="bottom">
-    <span
+  <Tooltip v-if="auth.isAdmin" :text="tooltipContent" variant="panel" placement="bottom">
+    <button
+      type="button"
       class="health-indicator"
       :class="`health-indicator--${status}`"
-      role="img"
       :aria-label="statusLabel"
     >
       <Spinner v-if="loading" class="health-indicator__spinner" />
       <Icon v-else :name="iconName" class="health-indicator__icon" />
-    </span>
+    </button>
   </Tooltip>
 </template>
 
@@ -298,9 +331,20 @@ onUnmounted(() => {
   justify-content: center;
   width: 1.75rem;
   height: 1.75rem;
+  /* S-design-024: this element became a <button>, so it sheds the UA
+     chrome (border/padding/font inheritance) and takes the house
+     :focus-visible ring idiom (Button.vue/Chip.vue: box-shadow +
+     --accent-ring). State classes below still own the background. */
+  padding: 0;
+  border: none;
+  font: inherit;
   border-radius: var(--radius-full);
   transition: background var(--dur-fast) var(--ease-out);
-  cursor: default;
+  cursor: pointer;
+}
+.health-indicator:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .health-indicator--healthy {
   background: var(--success-bg);

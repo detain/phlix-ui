@@ -214,6 +214,30 @@ describe('Tooltip — show / hide / a11y wiring', () => {
   });
 });
 
+// ── S-design-024: the panel variant ────────────────────────────────────────────────────
+
+describe('Tooltip — multi-line bodies via the panel variant (S-design-024)', () => {
+  it('defaults to the inline variant so every existing consumer is untouched', async () => {
+    vi.useFakeTimers();
+    const w = mountTip({ text: 'Play' });
+    await open(w);
+    expect(tipEl().classList.contains('phlix-tooltip--inline')).toBe(true);
+    expect(tipEl().classList.contains('phlix-tooltip--panel')).toBe(false);
+  });
+
+  it('variant="panel" marks the tip and renders a multi-line body on separate lines', async () => {
+    vi.useFakeTimers();
+    const body = 'Relay: Connected\nHub enrolled: Yes\nLatency: 87ms (healthy)';
+    const w = mountTip({ text: body, variant: 'panel' });
+    await open(w);
+    expect(tipEl().classList.contains('phlix-tooltip--panel')).toBe(true);
+    // The DOM text keeps the newlines the consumer composed — the collapse the
+    // variant fixes is a RENDERING one (`white-space`), pinned in the built
+    // CSS below; textContent is the honest source-side half of that pair.
+    expect(tipEl().textContent).toBe(body);
+  });
+});
+
 // ── S190: the horizontal fit ─────────────────────────────────────────────────
 
 describe('Tooltip — stays inside a clipping ancestor (S190)', () => {
@@ -370,6 +394,19 @@ describe('Tooltip — the built stylesheet still composes the S190 shift (S232 l
     const base = /\.phlix-tooltip\[data-v-[a-f0-9]+\]\{([^}]*)\}/.exec(css);
     expect(base).not.toBeNull();
     expect(base![1]).toContain('white-space:nowrap');
+  });
+
+  it('ships the panel variant rule: pre-line + a width cap, and the base stays nowrap (S232 artifact check)', () => {
+    // The other half of the S-design-024 pair: jsdom never applies this CSS,
+    // so the RENDERING behaviour (newlines honoured, long lines wrapped,
+    // inline consumers untouched) is pinned against the shipped stylesheet.
+    const panel = /\.phlix-tooltip--panel\[data-v-[a-f0-9]+\]\{([^}]*)\}/.exec(css);
+    expect(panel, 'no built rule for .phlix-tooltip--panel').not.toBeNull();
+    expect(panel![1]).toContain('white-space:pre-line');
+    expect(panel![1]).toContain('max-width:min(18rem,80vw)');
+    // Declaration ORDER is load-bearing: the panel rule must not be hoisted
+    // above the base, or lightningcss output could invert the override.
+    expect(css.indexOf('white-space:pre-line')).toBeGreaterThan(css.indexOf('white-space:nowrap'));
   });
 
   it('leaves the 4-across action-row width math alone (S190 out-of-scope)', () => {

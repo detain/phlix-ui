@@ -10,6 +10,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { ref, computed } from 'vue';
 import NetworkHealthIndicator from './NetworkHealthIndicator.vue';
+import Spinner from './ui/Spinner.vue';
 import { AdminNetworkHealthApi, type HealthSnapshot } from '../api/admin/networkHealth';
 import { ApiClient } from '../api/client';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -252,11 +253,11 @@ describe('NetworkHealthIndicator — catalog-backed status copy (S-ui-design-22)
     const wPending = mountLocalized(messages, () => new Promise<HealthSnapshot>((r) => { resolveSnap = r; }));
     await vi.advanceTimersByTimeAsync(0);
     await wPending.vm.$nextTick();
-    expect(wPending.find('[role="img"]').attributes('aria-label')).toBe('__NH_OFFLINE__');
+    expect(wPending.find('button.health-indicator').attributes('aria-label')).toBe('__NH_OFFLINE__');
     resolveSnap(snapshot());
     await vi.advanceTimersByTimeAsync(0);
     await wPending.vm.$nextTick();
-    expect(wPending.find('[role="img"]').attributes('aria-label')).toBe('__NH_HEALTHY__');
+    expect(wPending.find('button.health-indicator').attributes('aria-label')).toBe('__NH_HEALTHY__');
     wPending.unmount();
     wrapper = null;
 
@@ -266,7 +267,7 @@ describe('NetworkHealthIndicator — catalog-backed status copy (S-ui-design-22)
     const wDegraded = mountLocalized(messages, () => Promise.resolve(degraded));
     await vi.advanceTimersByTimeAsync(0);
     await wDegraded.vm.$nextTick();
-    expect(wDegraded.find('[role="img"]').attributes('aria-label')).toBe('__NH_DEGRADED__');
+    expect(wDegraded.find('button.health-indicator').attributes('aria-label')).toBe('__NH_DEGRADED__');
     wDegraded.unmount();
     wrapper = null;
 
@@ -276,7 +277,7 @@ describe('NetworkHealthIndicator — catalog-backed status copy (S-ui-design-22)
     const wOffline = mountLocalized(messages, () => Promise.resolve(offline));
     await vi.advanceTimersByTimeAsync(0);
     await wOffline.vm.$nextTick();
-    expect(wOffline.find('[role="img"]').attributes('aria-label')).toBe('__NH_OFFLINE__');
+    expect(wOffline.find('button.health-indicator').attributes('aria-label')).toBe('__NH_OFFLINE__');
     wOffline.unmount();
     wrapper = null;
   });
@@ -348,7 +349,7 @@ describe('NetworkHealthIndicator — failed poll renders honest state, never sta
     await vi.advanceTimersByTimeAsync(0);
     await w.vm.$nextTick();
 
-    const badge = w.find('[role="img"]');
+    const badge = w.find('button.health-indicator');
     // Anchor the stale-green precondition: poll 1 renders healthy.
     expect(badge.attributes('aria-label')).toBe('__NH_HEALTHY__');
     expect(badge.classes()).toContain('health-indicator--healthy');
@@ -424,7 +425,7 @@ describe('NetworkHealthIndicator — provided apiBase change rebinds the client 
     await vi.advanceTimersByTimeAsync(0);
     await w.vm.$nextTick();
 
-    const badge = w.find('[role="img"]');
+    const badge = w.find('button.health-indicator');
     expect(badge.attributes('aria-label')).toBe('__NH_HEALTHY__');
     // The initial base goes in through the constructor, never through setBaseUrl.
     expect(setBaseUrl).not.toHaveBeenCalled();
@@ -449,5 +450,143 @@ describe('NetworkHealthIndicator — provided apiBase change rebinds the client 
     spy.mockResolvedValueOnce(snapB);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(spy).toHaveBeenCalledTimes(3);
+  });
+});
+
+/**
+ * S-design-024 (ui-design-031 / 032 / 055) — honest self-state, real button
+ * trigger, rendered error reason.
+ *
+ * Three defects, one component:
+ *  - 031: `loading` was initialised `true`, and a non-admin mount — which can
+ *    never fetch the admin endpoint — rendered the widget anyway: a false-red
+ *    badge under a spinner that could never stop. Now a non-admin mount
+ *    renders nothing and `loading` means "a poll is in flight".
+ *  - 032: the trigger was `span role="img"`, not Tab-reachable, so Tooltip's
+ *    focusin wiring could never fire from the keyboard. It is a real
+ *    `<button>` now.
+ *  - 055: the `error` ref had no render site. The failed-poll reason now rides
+ *    under the unavailable headline, and the `panel` variant is what keeps
+ *    multi-line tooltip bodies on separate lines.
+ */
+describe('NetworkHealthIndicator — honest self-state, button trigger, rendered error (S-design-024)', () => {
+  const messages = {
+    network: {
+      statusHealthy: '__NH_HEALTHY__',
+      statusDegraded: '__NH_DEGRADED__',
+      statusOffline: '__NH_OFFLINE__',
+      statusLoading: '__NH_LOADING__',
+      statusUnavailable: '__NH_UNAVAILABLE__',
+    },
+  };
+
+  function mountWithAuth(
+    isAdmin: boolean,
+    list: (() => Promise<HealthSnapshot>) | undefined,
+  ) {
+    vi.useFakeTimers();
+    if (isAdmin) useAuthStore().user = { id: 'u1', is_admin: true };
+    const spy = vi.spyOn(AdminNetworkHealthApi.prototype, 'getHealthSnapshot');
+    if (list) spy.mockImplementation(list);
+    else spy.mockResolvedValue(snapshot());
+    const w = mount(NetworkHealthIndicator, {
+      global: { provide: { apiBase: '', phlixConfig: { messages } } },
+    });
+    wrapper = w;
+    return w;
+  }
+
+  it('renders NOTHING for a non-admin — no badge, no permanent spinner, no fetch', async () => {
+    const spy = vi.spyOn(AdminNetworkHealthApi.prototype, 'getHealthSnapshot').mockResolvedValue(snapshot());
+    vi.useFakeTimers();
+    // user is null → isAdmin false: the widget's data source is unreachable.
+    const w = mountIndicator();
+    await vi.advanceTimersByTimeAsync(120_000);
+    // The whole point: nothing is in the DOM. Before the fix this mount kept
+    // painting the wrapper, a red badge and an eternal spinner.
+    expect(w.html()).toBe('<!--v-if-->');
+    expect(w.find('.phlix-tooltip-wrap').exists()).toBe(false);
+    expect(w.find('button.health-indicator').exists()).toBe(false);
+    expect(w.findComponent(Spinner).exists()).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('an admin mount shows no spinner once the first poll has landed', async () => {
+    // The non-permanent-spinner control: loading tracks the in-flight poll,
+    // not a mount-time assumption.
+    const w = mountWithAuth(true, undefined);
+    // onMounted fires AFTER the initial render, so the spinner that
+    // startPolling() arms needs one tick to reach the DOM.
+    await w.vm.$nextTick();
+    expect(w.findComponent(Spinner).exists()).toBe(true); // in flight
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+    expect(w.findComponent(Spinner).exists()).toBe(false); // landed
+  });
+
+  it('the trigger is a real button: focus opens the tooltip, blur closes it', async () => {
+    const w = mountWithAuth(true, undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+
+    const btn = w.find('button.health-indicator');
+    expect(btn.exists()).toBe(true);
+    // A focusable element by default — Tab reaches it, so Tooltip's focusin
+    // wiring can fire for keyboard users. `type="button"` keeps it from
+    // submitting any form the header might someday sit in.
+    expect(btn.attributes('type')).toBe('button');
+
+    // Keyboard path: focusin on the wrapper (a real <button> receives it).
+    await btn.trigger('focusin');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await w.vm.$nextTick();
+    expect(w.find('[role="tooltip"]').exists()).toBe(true);
+
+    // And it unwires the description on blur, so the state is symmetric.
+    await btn.trigger('focusout');
+    await w.vm.$nextTick();
+    expect(w.find('[role="tooltip"]').exists()).toBe(false);
+    expect(btn.element.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('renders the failed poll\'s reason under the unavailable headline (error ref has a render site)', async () => {
+    const w = mountWithAuth(true, () => Promise.reject(new Error('relay refused: ETIMEDOUT')));
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+
+    await w.find('.phlix-tooltip-wrap').trigger('mouseenter');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await w.vm.$nextTick();
+    const tip = w.find('[role="tooltip"]');
+    expect(tip.exists()).toBe(true);
+    // The headline is still the localized copy…
+    expect(tip.text()).toContain('__NH_UNAVAILABLE__');
+    // …and the raw reason — previously set then discarded — is on screen.
+    expect(tip.text()).toContain('relay refused: ETIMEDOUT');
+  });
+
+  it('the error line disappears again once a poll recovers (the reason is poll-outcome driven)', async () => {
+    const spy = vi.spyOn(AdminNetworkHealthApi.prototype, 'getHealthSnapshot');
+    vi.useFakeTimers();
+    useAuthStore().user = { id: 'u1', is_admin: true };
+    spy.mockRejectedValueOnce(new Error('poll boom'));
+    const w = mount(NetworkHealthIndicator, {
+      global: { provide: { apiBase: '', phlixConfig: { messages } } },
+    });
+    wrapper = w;
+    await vi.advanceTimersByTimeAsync(0);
+    await w.vm.$nextTick();
+
+    await w.find('.phlix-tooltip-wrap').trigger('mouseenter');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await w.vm.$nextTick();
+    expect(w.find('[role="tooltip"]').text()).toContain('poll boom');
+
+    spy.mockResolvedValueOnce(snapshot());
+    await vi.advanceTimersByTimeAsync(60_000); // past the 30s→60s backoff
+    await w.vm.$nextTick();
+    const tip = w.find('[role="tooltip"]').text();
+    expect(tip).not.toContain('poll boom');
+    expect(tip).toContain('Relay: Connected');
   });
 });

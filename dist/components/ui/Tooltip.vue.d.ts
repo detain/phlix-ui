@@ -3,6 +3,14 @@ type __VLS_Props = {
     placement?: 'top' | 'bottom' | 'left' | 'right';
     delay?: number;
     disabled?: boolean;
+    /**
+     * `'inline'` (default) is the historic tip: one nowrap line, clamped by
+     * S190 only when a clipping ancestor forces it. `'panel'` is for
+     * multi-line bodies: the text's own `\n` breaks render and long lines
+     * wrap inside a capped width. Default value keeps every existing
+     * consumer byte-identical.
+     */
+    variant?: 'inline' | 'panel';
 };
 declare const __VLS_template: () => {
     __VLS_Slots: {
@@ -13,6 +21,7 @@ declare const __VLS_template: () => {
 };
 type __VLS_Slots = ReturnType<typeof __VLS_template>['__VLS_Slots'];
 declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<__VLS_Props> & Readonly<{}>, {
+    variant: "inline" | "panel";
     disabled: boolean;
     placement: "bottom" | "left" | "right" | "top";
     delay: number;
