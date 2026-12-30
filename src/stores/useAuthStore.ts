@@ -35,6 +35,20 @@ function parseErrorCode(e: unknown): string | null {
 }
 
 /**
+ * S-shell-010 (finding ui-shell-010): the STATUS half of the fetchUser death
+ * law. The estate already rules that a 429/5xx answer is NOT a determinative
+ * session death — `isTransientRefreshFailure` in api/client.ts spares the
+ * pair on exactly these statuses through the refresh ladder
+ * (phlix-ui-shell-035: "the hub sneezing says nothing about the pair"). That
+ * predicate is module-private there; this mirrors it verbatim for the boot-
+ * validation arm, so a throttled or outage-shaped /auth/me answer cannot
+ * clear the tokens the ladder just kept.
+ */
+function isTransientApiStatus(status: number): boolean {
+    return status === 429 || status >= 500;
+}
+
+/**
  * UI-m41 (review ui__fedev): the store's ONE live `phlix:auth-expired`
  * listener. The `window` binding is host-scoped while stores are pinia-scoped,
  * so a plain per-instantiation `addEventListener` accumulates one closure per
@@ -264,18 +278,54 @@ export const useAuthStore = defineStore('auth', () => {
         } catch (e) {
             errorCode.value = parseErrorCode(e);
             user.value = null;
-            if (e instanceof ApiError) {
+            if (e instanceof ApiError && !isTransientApiStatus(e.status)) {
                 // The server ANSWERED and the session cannot load its own user —
                 // determinative (401/403/404): clear. The pinned login-404 law
                 // ("accepted password but /auth/me fails ⇒ logged out") keeps
                 // every definitive answer's verdict semantics intact.
                 tokenStore.clear();
-                accessToken.value = null;
-                // phlix-ui-shell-015: the token is CONCLUSIVELY dead (ApiError,
-                // not unreachable) — the account behind it is gone; wipe the
-                // account-scoped caches before the caller bounces to login.
-                resetAllForAccount();
+                // S-shell-010 (finding ui-shell-010): broadcast the SAME
+                // 'phlix:auth-expired' the client's expireSession fires on a
+                // dead mid-session refresh — until now a boot-time death was
+                // silent to the host UX (PhlixApp CU-107 toast + redirect, the
+                // relay lifecycle's socket close), which only listens for the
+                // event. The store's live M-UI-26 listener mirrors the
+                // reactive half synchronously (accessToken null, epoch bump),
+                // so the arm dispatches instead of duplicating that
+                // bookkeeping. The witness check is the de-dupe: a 401 that
+                // ran the refresh ladder has ALREADY broadcast — expireSession's
+                // dispatch nulled the mirror through that same listener before
+                // this catch ran — and re-dispatching would toast the user
+                // twice for one death. A death the ladder never announced
+                // (403/404, or a ladder-gated cookie 401) lands here with the
+                // witness still set and gets exactly one broadcast.
+                if (accessToken.value !== null) {
+                    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('phlix:auth-expired'));
+                    } else {
+                        // SSR / no event bus: perform the mirror the listener would.
+                        accessToken.value = null;
+                        // phlix-ui-shell-015: the token is CONCLUSIVELY dead —
+                        // the account behind it is gone; wipe the
+                        // account-scoped caches before the caller bounces to login.
+                        resetAllForAccount();
+                    }
+                }
                 return 'invalid';
+            }
+            if (e instanceof ApiError) {
+                // S-shell-010: the server ANSWERED, but transiently (429
+                // throttle, 5xx outage) — the phlix-ui-shell-035 law the
+                // client's refresh ladder already rules with: a hub sneeze
+                // says nothing about the pair. The old blanket `instanceof
+                // ApiError ⇒ clear` defeated the ladder one level up: a 502
+                // that kept the tokens through the refresh dance cost them at
+                // boot. Not a verdict — keep the tokens, surface the answer,
+                // and let init() re-validate on the next protected navigation
+                // (the 'unreachable' verdict drops the memo exactly as a
+                // network error does).
+                error.value = e.message || t('auth.serverUnreachable');
+                return 'unreachable';
             }
             // M4 (fedev review): NetworkError/TimeoutError (offline reload,
             // server restart) is *unknown*, not *rejected* — the same M-UI-26

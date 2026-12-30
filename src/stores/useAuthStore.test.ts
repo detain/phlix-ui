@@ -263,6 +263,114 @@ describe('useAuthStore', () => {
     expect(s.error).toBeTruthy(); // a connection error is surfaced
   });
 
+  // phlix-ui__shell::S-shell-010 (finding ui-shell-010) — the invalid arm must
+  // BROADCAST what the refresh ladder broadcasts. Until now a boot-time death
+  // was the store's silent half: fetchUser nulled its own refs, but the host
+  // UX (PhlixApp CU-107 toast + redirect, the relay lifecycle's socket close)
+  // only listens for 'phlix:auth-expired', and only expireSession ever
+  // dispatched it. A 403 never enters the ladder, so the single event counted
+  // here is the arm's own broadcast — red at base, where the arm dispatched
+  // nothing. The clear itself stays (login-404 law).
+  it('fetchUser\'s invalid verdict broadcasts phlix:auth-expired exactly once', async () => {
+    let expiredEvents = 0;
+    const onExpired = (): void => {
+      expiredEvents += 1;
+    };
+    window.addEventListener('phlix:auth-expired', onExpired);
+    try {
+      localStorage.setItem('access_token', 'STALE');
+      localStorage.setItem('refresh_token', 'RT');
+      routes['/api/v1/auth/me'] = () => jsonResponse({ message: 'no' }, 403);
+      const s = useAuthStore();
+      expect(await s.fetchUser()).toBe('invalid');
+      expect(expiredEvents).toBe(1); // red at base: zero broadcasts
+      expect(s.isLoggedIn).toBe(false); // the live listener mirrored the death
+      expect(s.user).toBeNull();
+      expect(localStorage.getItem('access_token')).toBeNull(); // persisted pair cleared
+    } finally {
+      window.removeEventListener('phlix:auth-expired', onExpired);
+    }
+  });
+
+  // S-shell-010, the de-dupe half: a 401 that RAN the refresh ladder has
+  // already broadcast through expireSession — the ladder's dispatch nulls the
+  // witness via the store's live listener before this catch runs, so the
+  // arm's `accessToken !== null` guard skips its own. One death, one
+  // announcement, whether the ladder announced it or the arm did.
+  it('a 401 whose ladder already broadcast is not re-broadcast by the arm', async () => {
+    let expiredEvents = 0;
+    const onExpired = (): void => {
+      expiredEvents += 1;
+    };
+    window.addEventListener('phlix:auth-expired', onExpired);
+    try {
+      localStorage.setItem('access_token', 'STALE');
+      localStorage.setItem('refresh_token', 'RT');
+      routes['/api/v1/auth/me'] = () => jsonResponse({ message: 'unauthorized' }, 401);
+      routes['/api/v1/auth/refresh'] = () => jsonResponse({ message: 'nope' }, 401);
+      const s = useAuthStore();
+      expect(await s.fetchUser()).toBe('invalid');
+      expect(expiredEvents).toBe(1); // the ladder's expireSession — the arm adds none
+      expect(s.isLoggedIn).toBe(false);
+      expect(localStorage.getItem('access_token')).toBeNull();
+    } finally {
+      window.removeEventListener('phlix:auth-expired', onExpired);
+    }
+  });
+
+  // S-shell-010, the status-aware half: phlix-ui-shell-035 law applied to the
+  // boot arm. The client's refresh ladder already spares the pair from a
+  // 429/5xx answer ("the hub sneezing says nothing about the pair") — but
+  // fetchUser's blanket `instanceof ApiError ⇒ clear` undid that one level up:
+  // a 502 from a restarting server cost a valid session its tokens at boot,
+  // exactly the loss the ladder had just prevented. The transient answer is
+  // 'unreachable', not 'invalid': tokens kept, no broadcast, the server's own
+  // text surfaced, and the next protected navigation re-validates (pinned below).
+  it.each([429, 502, 503])('fetchUser KEEPS the tokens on a %i ApiError and reports unreachable', async (status) => {
+    let expiredEvents = 0;
+    const onExpired = (): void => {
+      expiredEvents += 1;
+    };
+    window.addEventListener('phlix:auth-expired', onExpired);
+    try {
+      localStorage.setItem('access_token', 'GOOD');
+      localStorage.setItem('refresh_token', 'RT');
+      routes['/api/v1/auth/me'] = () => jsonResponse({ error: 'upstream trouble' }, status);
+      const s = useAuthStore();
+      expect(await s.fetchUser()).toBe('unreachable'); // red at base: 'invalid'
+      expect(s.isLoggedIn).toBe(true); // the pair the ladder kept, keeps
+      expect(localStorage.getItem('access_token')).toBe('GOOD');
+      expect(localStorage.getItem('refresh_token')).toBe('RT');
+      expect(s.error).toBe('upstream trouble'); // the answer is surfaced
+      expect(expiredEvents).toBe(0); // a sneeze is not a death to announce
+    } finally {
+      window.removeEventListener('phlix:auth-expired', onExpired);
+    }
+  });
+
+  it('init() retries validation after a transient ApiError boot (memo dropped)', async () => {
+    // The 'unreachable' verdict the transient arm now returns is what keeps
+    // the boot retryable: `initialized` stays false and the next protected
+    // navigation re-validates — the same shape as the network-failure pin
+    // below. Red at base: the 503 settled 'invalid', cleared the pair and
+    // LATCHED the memo, so the retry never happened and the user was logged
+    // out of a live session by a server hiccup.
+    localStorage.setItem('access_token', 'GOOD');
+    let outage = true;
+    routes['/api/v1/auth/me'] = () =>
+      outage
+        ? jsonResponse({ error: 'upstream down' }, 503)
+        : jsonResponse({ user: { id: 1, email: 'a@b.c', is_admin: false } });
+    const s = useAuthStore();
+    await s.init();
+    expect(s.isLoggedIn).toBe(true); // tokens survive the outage
+    expect(s.user).toBeNull(); // but nothing was validated yet
+
+    outage = false;
+    await s.init();
+    expect(s.user?.email).toBe('a@b.c');
+  });
+
   it('init() retries validation after an unreachable boot (memo dropped)', async () => {
     localStorage.setItem('access_token', 'GOOD');
     let online = false;
@@ -669,9 +777,10 @@ describe('useAuthStore account epoch (phlix-ui-shell-015, S-ui-shell-08)', () =>
     // 403 (not 401): the client's refresh-dance never fires, so no
     // 'phlix:auth-expired' listener bump rides along — this pins the fetchUser
     // invalid arm's single bump with login's success arm skipping (isLoggedIn
-    // false after the clear). The 401 form bumps twice (listener + arm) — both
-    // are account-death signals, and the wipe is idempotent, but the exact
-    // count here belongs to the arms alone.
+    // false after the clear). The 401 form also bumps ONCE: the ladder's
+    // expireSession dispatch nulls the witness through the listener, and
+    // S-shell-010's de-dupe guard then skips the arm's own broadcast — one
+    // death, one announcement, either route.
     routes['/api/v1/auth/login'] = () => jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
     routes['/api/v1/auth/me'] = () => jsonResponse({ message: 'no' }, 403);
     const s = useAuthStore();
