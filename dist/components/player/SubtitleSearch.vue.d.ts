@@ -19,9 +19,9 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     "onUpdate:open"?: ((v: boolean) => any) | undefined;
     onAdded?: ((track: SubtitleTrack) => any) | undefined;
 }>, {
-    open: boolean;
     apiBase: string;
     client: ApiClient;
+    open: boolean;
     preferredLangs: string[];
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;

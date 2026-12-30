@@ -19,7 +19,7 @@ import { t as na } from "./Menu-Bd43MeTu.js";
 import { t as ra } from "./NetworkHealthIndicator-Dcm5rGQB.js";
 import { t as Z } from "./useToastStore-C-q9iRWV.js";
 import { C as ia, S as aa, _ as oa, a as sa, b as ca, c as la, d as ua, f as da, g as fa, h as pa, i as ma, l as ha, m as ga, n as _a, o as eo, p as to, r as no, s as ro, t as io, u as ao, v as oo, w as so, x as co, y as lo } from "./cast-BIPra6S2.js";
-import { a as uo, i as fo, n as po, r as mo, t as ho } from "./Kbd-DKco0ULq.js";
+import { a as uo, i as fo, n as po, r as mo, t as ho } from "./Kbd-Cmlmf3vi.js";
 import { t as go } from "./useLibrariesStore-BUKkGpgR.js";
 import { a as _o, i as es, n as Q, r as ts, t as $ } from "./focusable-ZipMrs2x.js";
 import { t as ns } from "./Tooltip-uv16aRZb.js";
@@ -1102,7 +1102,7 @@ var i0 = ["src", "alt"], a0 = { class: "brand-wordmark" }, o0 = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-Dl-0nje5.js")), S = p(() => import("./MiniPlayer-DCx6eQ--.js"));
+		let x = p(() => import("./CommandPalette-CRqj_jGy.js")), S = p(() => import("./MiniPlayer-DCx6eQ--.js"));
 		function C(e) {
 			r.push({
 				name: "player",

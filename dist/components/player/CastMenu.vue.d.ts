@@ -18,8 +18,8 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     "onUpdate:open"?: ((v: boolean) => any) | undefined;
 }>, {
     title: string;
-    open: boolean;
     apiBase: string;
+    open: boolean;
     durationSeconds: number;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;

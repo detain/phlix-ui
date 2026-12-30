@@ -7,8 +7,13 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
+import { nextTick } from 'vue';
 import type { InjectionKey } from 'vue';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { useCommandStore, fuzzyScore, matchCommand, type Command } from './useCommandStore';
+import { useAuthStore } from './useAuthStore';
 
 function cmd(id: string, over: Partial<Command> = {}): Command {
   return { id, title: id, run: vi.fn(), ...over };
@@ -309,5 +314,131 @@ describe('phlix-ui-design-003 — command failures are caught, recorded, and nev
     expect(before).not.toBeNull();
     await s.runId('missing');
     expect(s.lastError).toBe(before);
+  });
+});
+
+/**
+ * phlix-ui-design-008 — the lazy-palette recents leak.
+ *
+ * phlix-ui-design-038 moved the logout prune INTO `CommandPalette.vue` setup,
+ * which is exactly the shape that leaks: the palette lazy-mounts on first ⌘K
+ * (PhlixApp.vue keeps it behind `defineAsyncComponent`), so user A who logs out
+ * WITHOUT ever opening the palette never ran the prune, and A's persisted
+ * `phlix.cmd.recents` surfaced in user B's palette after B logged in. The cure
+ * is the store-level epoch watcher (the useUserItemDataStore S-ui-shell-08
+ * idiom): `useCommandStore` subscribes to `useAuthStore.accountEpoch` itself,
+ * so the prune fires on every account death/adoption regardless of mounts —
+ * the hotkey composable instantiates the store at shell boot, so the watcher
+ * is structurally always alive while the app runs.
+ *
+ * ARCHITECTURAL LAW, pinned by construction: THIS FILE NEVER IMPORTS
+ * CommandPalette.vue. Every replay below runs the leak sequence with the
+ * palette's setup never called — an outcome-only pin placed behind a mounted
+ * palette could pass by the palette happening to mount first; these cannot.
+ * The genuine store actions only (`setTokens`/`logout`/`phlix:auth-expired`),
+ * mirroring the design-038 pins' no-internal-helper rule. The window.location
+ * neutralizer mirrors CommandPalette.test.ts (logout owns the hard navigation).
+ *
+ * Disclosed reading: 'logout prune' is WIPE-ON-LOGOUT — a logout loses the
+ * recents of the user who logged out too (their own, not just the next
+ * user's). That is design-038's current behavior (it clears on every logout
+ * and never restores on re-login), and the epoch cure preserves it.
+ */
+describe('phlix-ui-design-008 — store-level epoch prune, palette never mounted', () => {
+  function neutralizeNavigation(): ReturnType<typeof vi.spyOn> {
+    const locationObj = { href: '' };
+    return vi.spyOn(window, 'location', 'get').mockReturnValue(locationObj as Location);
+  }
+
+  it('RED-AT-BASE replay: A-logout-no-palette / B-login / B-open → B sees empty recents', async () => {
+    const locationSpy = neutralizeNavigation();
+    try {
+      const auth = useAuthStore();
+      const s = useCommandStore();
+      // A's session: log in, run a command — recents land in memory AND persist.
+      auth.setTokens('AT-user-A', 'RT-user-A');
+      s.register(cmd('a.private'));
+      await s.runId('a.private');
+      await nextTick();
+      expect(JSON.parse(localStorage.getItem('phlix.cmd.recents')!)).toContain('a.private');
+      // A logs out. The palette has NEVER mounted in this sequence — under the
+      // design-038 shape this is precisely the session whose prune never ran.
+      await auth.logout();
+      expect(s.recentIds, 'logout must prune the store even with no palette mounted').toEqual([]);
+      const after = localStorage.getItem('phlix.cmd.recents');
+      expect(after === null || JSON.parse(after).length === 0).toBe(true);
+      // B logs in and opens the palette: nothing of A's survives into B's view.
+      // (The command REGISTRY is not per-user — only the recents profile is.)
+      auth.setTokens('AT-user-B', 'RT-user-B');
+      s.openPalette();
+      expect(s.recentIds).toEqual([]);
+      expect(s.isRecent('a.private')).toBe(false);
+    } finally {
+      locationSpy.mockRestore();
+    }
+  });
+
+  it('RED-AT-BASE: the auth-expired teardown prunes at store level with no palette mounted', () => {
+    const auth = useAuthStore();
+    const s = useCommandStore();
+    auth.setTokens('AT-user-A', 'RT-user-A');
+    s.pushRecent('a.private');
+    window.dispatchEvent(new Event('phlix:auth-expired'));
+    expect(s.recentIds).toEqual([]);
+  });
+
+  it('RED-AT-BASE: a same-account logout-in-then-back-in wipes own recents (disclosed wipe-on-logout, no restore)', async () => {
+    const locationSpy = neutralizeNavigation();
+    try {
+      const auth = useAuthStore();
+      const s = useCommandStore();
+      auth.setTokens('AT-user-A', 'RT-user-A');
+      s.pushRecent('a.mine');
+      await nextTick();
+      expect(JSON.parse(localStorage.getItem('phlix.cmd.recents')!)).toContain('a.mine');
+      await auth.logout();
+      expect(s.recentIds).toEqual([]);
+      // Re-adopting the SAME account does not resurrect the wiped profile:
+      // the re-login epoch bump lands on an already-empty list, and nothing
+      // re-reads the emptied persistence.
+      auth.setTokens('AT-user-A', 'RT-user-A');
+      expect(s.recentIds).toEqual([]);
+    } finally {
+      locationSpy.mockRestore();
+    }
+  });
+
+  it('recents still persist and restore normally while the account stays alive (no over-prune)', async () => {
+    const auth = useAuthStore();
+    auth.setTokens('AT-live', 'RT-live');
+    // Store re-creation (the palette's lazy first instantiation rides this
+    // same read path) must SEE the live account's recents: no epoch moved.
+    const s = useCommandStore();
+    s.pushRecent('keep.me');
+    await nextTick();
+    setActivePinia(createPinia());
+    const s2 = useCommandStore();
+    expect(s2.recentIds).toContain('keep.me');
+  });
+
+  // Structural companion: the behavioral replays above prove the prune fires
+  // without a palette; these greps pin WHERE it lives, so a future refactor
+  // cannot move it back into the component and keep a green suite by the
+  // palette happening to mount in the suite's other files.
+  describe('architecture: the prune lives in the store, not palette setup', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const storeSrc = readFileSync(join(here, 'useCommandStore.ts'), 'utf8');
+    const paletteSrc = readFileSync(join(here, '..', 'components', 'CommandPalette.vue'), 'utf8');
+
+    it('useCommandStore.ts subscribes to auth.accountEpoch (RED-AT-BASE)', () => {
+      expect(storeSrc, 'the store must import the auth epoch it watches').toMatch(/accountEpoch/);
+      expect(storeSrc).toMatch(/watch\(\s*\(\)\s*=>\s*auth\.accountEpoch/);
+    });
+
+    it('CommandPalette.vue setup carries NO recents-prune leg (RED-AT-BASE)', () => {
+      expect(paletteSrc).not.toMatch(/clearRecents/);
+      expect(paletteSrc).not.toMatch(/pruneRecentsWhenLoggedOut/);
+      expect(paletteSrc, 'no auth.isLoggedIn prune watch in the component').not.toMatch(/isLoggedIn\s*,/);
+    });
   });
 });

@@ -10,6 +10,7 @@ import { ref, computed, watch } from 'vue';
 import type { InjectionKey } from 'vue';
 import type { IconName } from '../components/Icon.vue';
 import { errMessage } from '../api/errors';
+import { useAuthStore } from './useAuthStore';
 
 /**
  * A single command surfaced in the ⌘K palette. `run` is invoked when the command
@@ -258,6 +259,33 @@ export const useCommandStore = defineStore('phlix-commands', () => {
       }
     },
     { deep: true },
+  );
+
+  // phlix-ui-design-008 — the lazy-palette recents leak phlix-ui-design-038's
+  // component-side prune structurally could not close: CommandPalette.vue
+  // lazy-mounts on first ⌘K (PhlixApp keeps it behind defineAsyncComponent),
+  // so a user who logs out WITHOUT ever opening the palette never ran the
+  // prune, and their persisted recents surfaced in the next user's palette.
+  // The prune therefore lives HERE, on the same accountEpoch seam
+  // useUserItemDataStore watches (S-ui-shell-08 idiom): every account death
+  // or adoption — logout, auth-expired, login, signup, conclusively-invalid
+  // token — bumps it, and the shell's useCommandPaletteHotkey instantiates
+  // this store at boot, so the watcher is alive for the whole session no
+  // matter whether the palette ever mounts. Sync flush mirrors design-038's
+  // original choice: logout() bumps accountEpoch synchronously BEFORE its
+  // awaited client leg and hard navigation, and the prune must land in that
+  // same block. The length guard keeps the cure silent when there is nothing
+  // to prune; the deep watch above persists the emptied state to the same
+  // key. Disclosed reading of 'logout prune': WIPE-ON-LOGOUT — the
+  // logging-out user loses their own recents too (design-038 already did,
+  // and re-login never restores them).
+  const auth = useAuthStore();
+  watch(
+    () => auth.accountEpoch,
+    () => {
+      if (recentIds.value.length > 0) recentIds.value = [];
+    },
+    { flush: 'sync' },
   );
 
   return {
