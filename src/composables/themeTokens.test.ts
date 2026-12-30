@@ -10,10 +10,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   BUILT_IN_THEME_IDS,
   THEME_TOKEN_ALLOWLIST,
   THEME_CACHE_KEY,
+  themeCacheKey,
+  themeCacheScopeFor,
+  setThemeCacheOrigin,
   MAX_EXTENDS_DEPTH,
   isBuiltInThemeId,
   isAllowedThemeToken,
@@ -32,8 +36,14 @@ import {
   parseThemeColor,
   compositedContrastOver,
   focusRingLawViolation,
+  type ActiveThemeStyle,
   type ServerTheme,
 } from './themeTokens';
+import { applyStoredThemeEarly } from './useTheme';
+import { nextTick } from 'vue';
+import { createPhlixApp } from '../app/createPhlixApp';
+import { useConnectionStore, CONNECTION_API_BASE_KEY } from '../stores/useConnectionStore';
+import type { Pinia } from 'pinia';
 import type { ThemeName } from '../stores/usePreferencesStore';
 
 /**
@@ -536,7 +546,12 @@ describe('clearThemeTokens', () => {
 });
 
 describe('the localStorage boot cache is treated as hostile input', () => {
-  beforeEach(() => localStorage.clear());
+  // The per-server scope (S-shell-041) is module state; this block's pins write
+  // and read the UNSCOPED key directly, so each starts from an unbound scope.
+  beforeEach(() => {
+    setThemeCacheOrigin('');
+    localStorage.clear();
+  });
 
   it('round-trips a valid style', () => {
     writeCachedTheme({ id: 'sample-dusk', base: 'midnight', tokens: { '--bg': '#05060a' } });
@@ -592,6 +607,344 @@ describe('the localStorage boot cache is treated as hostile input', () => {
     });
     expect(() => writeCachedTheme({ id: 'x-theme', base: 'midnight', tokens: {} })).not.toThrow();
     setItem.mockRestore();
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * S-shell-041 (finding ui-shell-051) — the boot cache is scoped per
+ * SERVER ORIGIN, not per page.
+ *
+ * `localStorage` is partitioned by the PAGE's origin, which is exactly the
+ * wrong partition for this entry: it is derived data about a SERVER, and one
+ * page can talk to several of them. A native client re-pointed from the Connect
+ * screen needs no reload, so the same storage holds server A's resolved plugin
+ * theme while the next boot resolves server B's catalogue — and the old single
+ * key let A's token map paint B's first frame. The discriminating term is the
+ * server origin; these pins are the family of S-shell-006's cross-profile leak
+ * cure (a cache key missing the term that distinguishes the scopes).
+ *
+ * The fixtures discriminate on purpose: `alpha`/`beta` differ ONLY in host and
+ * both resolve to a `midnight` base, so a scope that collapsed either half
+ * (same host, different port; scheme-only difference; a cosmetic trailing
+ * slash) cannot pass by accident.
+ * ------------------------------------------------------------------ */
+
+const SERVER_A = 'https://alpha.example:8096';
+const SERVER_B = 'https://beta.example:8096';
+
+/** Server A's resolved plugin theme — what a session against A leaves on disk. */
+const A_THEME: ActiveThemeStyle = {
+  id: 'sample-dusk',
+  base: 'midnight',
+  tokens: { '--bg': '#05060a', '--text': '#e6ecf5' },
+};
+
+/** Seed storage exactly as a boot against `origin` would leave it. */
+function seedThemeAsWrittenOn(origin: string, style: ActiveThemeStyle = A_THEME): string {
+  setThemeCacheOrigin(origin);
+  writeCachedTheme(style);
+  // The user's stored choice names the theme, so the early-apply gate
+  // (`cached.id === p.theme`) is satisfied — the leak needs BOTH halves.
+  localStorage.setItem('phlix.prefs', JSON.stringify({ theme: style.id }));
+  return themeCacheKey();
+}
+
+const html = () => document.documentElement;
+
+describe('the boot cache is scoped per server origin (S-shell-041)', () => {
+  beforeEach(() => {
+    setThemeCacheOrigin('');
+    localStorage.clear();
+    delete (window as { __PHLIX__?: unknown }).__PHLIX__;
+    html().removeAttribute('data-theme');
+    html().removeAttribute('data-density');
+    html().removeAttribute('data-tv');
+    clearThemeTokens(html());
+  });
+  afterEach(() => {
+    setThemeCacheOrigin('');
+    localStorage.clear();
+    delete (window as { __PHLIX__?: unknown }).__PHLIX__;
+  });
+
+  it('the key a boot against A writes is NOT the key a boot against B reads', () => {
+    const keyA = seedThemeAsWrittenOn(SERVER_A);
+    setThemeCacheOrigin(SERVER_B);
+    const keyB = themeCacheKey();
+
+    expect(keyA).not.toBe(THEME_CACHE_KEY);
+    expect(keyB).not.toBe(THEME_CACHE_KEY);
+    expect(keyB).not.toBe(keyA);
+    // The whole cure in one line: B's read finds nothing.
+    expect(readCachedTheme()).toBeNull();
+  });
+
+  it('boots server A\'s cached plugin theme under server B and does NOT apply it', () => {
+    const keyA = seedThemeAsWrittenOn(SERVER_A);
+
+    // The real boot entry point, aimed at B. Its own bind must resolve the same
+    // scope the write path used — checked below, so the two code paths cannot
+    // drift apart unnoticed.
+    const app = createPhlixApp({ app: 'server', apiBase: SERVER_B, routerBase: '/app' });
+
+    // B has no cache entry, so the plugin map never reaches <html>: no `--bg`
+    // override, and `data-theme` is the selected id written through verbatim
+    // (applyToRoot step 2) rather than A's resolved base.
+    expect(html().style.getPropertyValue('--bg')).toBe('');
+    expect(html().style.getPropertyValue('--text')).toBe('');
+    expect(html().getAttribute('data-theme')).toBe('sample-dusk');
+    // And the boot bind landed on a key that is neither A's nor the shared base.
+    expect(themeCacheKey()).not.toBe(keyA);
+    expect(localStorage.getItem(keyA)).not.toBeNull(); // A's entry untouched
+    app.unmount?.();
+  });
+
+  it('the early-apply SEAM itself refuses another server\'s entry', () => {
+    // The finding's evidence line names `applyStoredThemeEarly` as the booting
+    // path, so pin it directly — with no app factory in the way. The seam does
+    // not bind the scope (the boot does); it reads whatever scope is live, so
+    // this is the smallest possible statement of the cure: same storage, same
+    // well-formed entry, a different bound origin, and no paint.
+    seedThemeAsWrittenOn(SERVER_A);
+
+    setThemeCacheOrigin(SERVER_B);
+    applyStoredThemeEarly();
+    expect(html().getAttribute('data-theme')).toBe('sample-dusk'); // selected id, not A's base
+    expect(html().style.getPropertyValue('--bg')).toBe('');
+
+    // Same storage, same call, aimed back at A: the no-FOUC path still works.
+    setThemeCacheOrigin(SERVER_A);
+    applyStoredThemeEarly();
+    expect(html().getAttribute('data-theme')).toBe('midnight');
+    expect(html().style.getPropertyValue('--bg')).toBe('#05060a');
+  });
+
+  it('POSITIVE CONTROL: the same boot aimed at A DOES apply A\'s cached theme', () => {
+    // Without this the two pins above pass for a cache that simply never reads
+    // — which is not the cure, that is a broken no-FOUC path.
+    const keyA = seedThemeAsWrittenOn(SERVER_A);
+    const app = createPhlixApp({ app: 'server', apiBase: SERVER_A, routerBase: '/app' });
+
+    expect(themeCacheKey()).toBe(keyA); // boot bind agrees with the write path
+    expect(readCachedTheme()).toEqual(A_THEME);
+    expect(html().getAttribute('data-theme')).toBe('midnight'); // A's resolved base
+    expect(html().style.getPropertyValue('--bg')).toBe('#05060a');
+    app.unmount?.();
+  });
+
+  it('a hosted mount (empty, relative or own-origin base) keeps the UNSCOPED key', () => {
+    // The server and hub inject `apiBase: ''` to mean same-origin, and the
+    // browser already partitions storage by that origin — scoping it further
+    // would move every hosted mount's existing entry for no benefit. This is
+    // the byte-identical-first-frame law for hosted consumers.
+    for (const base of ['', '   ', '/api/v1', './phlix-api', window.location.origin]) {
+      setThemeCacheOrigin(base);
+      expect(themeCacheKey()).toBe(THEME_CACHE_KEY);
+    }
+    setThemeCacheOrigin('');
+    writeCachedTheme(A_THEME);
+    expect(localStorage.getItem(THEME_CACHE_KEY)).not.toBeNull(); // legacy entry, legacy key
+  });
+
+  it('a cosmetic difference in the SAME base cannot split the scope', () => {
+    const key = seedThemeAsWrittenOn(SERVER_A);
+    for (const variant of [
+      `${SERVER_A}/`,
+      `${SERVER_A}///`,
+      `  ${SERVER_A}  `,
+      `${SERVER_A}/api/v1`,
+      `${SERVER_A}/#frag`,
+    ]) {
+      expect(themeCacheScopeFor(variant)).toBe(SERVER_A);
+      setThemeCacheOrigin(variant);
+      expect(themeCacheKey()).toBe(key);
+      expect(readCachedTheme()).toEqual(A_THEME); // still ITS cache, not a miss
+    }
+  });
+
+  it('the trim is load-bearing, not decoration the URL parser happens to do', () => {
+    // `new URL()` strips leading/trailing C0-control-and-SPACE characters for
+    // free, so the leg above passes with or without `.trim()` — which is exactly
+    // why it needs its own case. A non-ASCII space makes the parser THROW, so
+    // without the trim a real server degrades to the unscoped key and shares
+    // storage with every other unscoped boot: the leak, backdoor. Measured: this
+    // case is the one that reddens when `.trim()` is deleted.
+    const NBSP = String.fromCharCode(0xa0);
+    expect(themeCacheScopeFor(`${NBSP}${SERVER_A}${NBSP}`)).toBe(SERVER_A);
+    // …while a value that is ONLY whitespace stays "nothing to discriminate".
+    expect(themeCacheScopeFor(`${NBSP}   \t`)).toBe('');
+  });
+
+  it('host, port and scheme are ALL discriminating terms', () => {
+    seedThemeAsWrittenOn(SERVER_A);
+    for (const other of [
+      'https://beta.example:8096', // different host
+      'https://alpha.example:8097', // different port
+      'http://alpha.example:8096', // different scheme
+      'https://alpha.example', // default port ≠ :8096
+    ]) {
+      setThemeCacheOrigin(other);
+      expect(readCachedTheme(), other).toBeNull();
+    }
+  });
+
+  it('a non-http(s) base degrades to the unscoped key, never a shared bogus origin', () => {
+    // `new URL('javascript:…').origin` is 'null' for every such value: routing
+    // a rejected scheme into the scope would hand every malformed base ONE
+    // shared bucket — a leak dressed as a fix. It must land on the unscoped
+    // key instead (same-origin semantics: the value is not a server at all).
+    for (const hostile of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'app://phlix']) {
+      expect(themeCacheScopeFor(hostile)).toBe('');
+      setThemeCacheOrigin(hostile);
+      expect(themeCacheKey()).toBe(THEME_CACHE_KEY);
+    }
+  });
+
+  it('a mid-session Connect commit re-scopes the live key (the runtime leg)', async () => {
+    // The other half of the cure: `ConnectPage.commit` re-points the client with
+    // NO reload, so a scope bound only at boot would file every new server's
+    // theme under the OLD server's key — the same leak, relocated to the write
+    // path. Boot aimed at A, then commit B, then write: B's entry lands under
+    // B's key and A's is untouched.
+    const keyA = seedThemeAsWrittenOn(SERVER_A);
+    const rawA = localStorage.getItem(keyA);
+    // The Connect screen's own persisted choice: this client last committed A.
+    localStorage.setItem(CONNECTION_API_BASE_KEY, SERVER_A);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    expect(themeCacheKey()).toBe(keyA); // boot bind read the stored connection
+
+    const pinia = (app.config.globalProperties as { $pinia?: Pinia }).$pinia;
+    if (!pinia) throw new Error('pinia did not install $pinia on the app');
+    useConnectionStore(pinia).setApiBase(SERVER_B);
+    // The re-bind rides a `watch`, whose default flush is 'pre' — one tick.
+    await nextTick();
+
+    expect(themeCacheKey()).not.toBe(keyA);
+    writeCachedTheme({ id: 'other-one', base: 'nocturne', tokens: { '--bg': '#111111' } });
+    expect(localStorage.getItem(keyA)).toBe(rawA);
+    expect(readCachedTheme()?.id).toBe('other-one');
+    app.unmount?.();
+  });
+
+  it('writing under B leaves A\'s entry intact and clears only its own', () => {
+    const keyA = seedThemeAsWrittenOn(SERVER_A);
+    const rawA = localStorage.getItem(keyA);
+
+    setThemeCacheOrigin(SERVER_B);
+    writeCachedTheme({ id: 'other-one', base: 'nocturne', tokens: { '--bg': '#111111' } });
+    expect(localStorage.getItem(keyA)).toBe(rawA);
+    // prefs + A's entry + B's entry: one cache entry PER server, never one
+    // shared slot that the other server overwrites.
+    expect(localStorage.length).toBe(3);
+
+    writeCachedTheme(null); // built-in chosen on B
+    expect(localStorage.getItem(keyA)).toBe(rawA); // B's clear cannot reach A
+    expect(localStorage.length).toBe(2);
+  });
+
+  it('pins the scoped key itself, so a changed derivation is a deliberate act', () => {
+    // Every hosted/native entry on the fleet silently invalidates if the hash
+    // or the join changes — one wrong theme on the next boot per user. That
+    // must be a decision taken in the open, not a refactor that slips past.
+    setThemeCacheOrigin(SERVER_A);
+    expect(themeCacheScopeFor(SERVER_A)).toBe(SERVER_A);
+    expect(themeCacheKey()).toBe('phlix.theme.active.bb2be45b');
+    setThemeCacheOrigin(SERVER_B);
+    expect(themeCacheKey()).toBe('phlix.theme.active.ca619609');
+  });
+
+  it('an entry cached for ANOTHER server is refused even if it is well-formed', () => {
+    // Belt over the key: the scoped read is what separates the servers, and the
+    // shape re-validation still runs on whatever it finds (a hostile entry
+    // planted under B's own key must still be stripped, not trusted).
+    seedThemeAsWrittenOn(SERVER_A);
+    setThemeCacheOrigin(SERVER_B);
+    localStorage.setItem(themeCacheKey(), JSON.stringify({
+      id: 'sample-dusk',
+      base: 'midnight',
+      tokens: { '--bg': 'url(//evil)', '--text': '#eee' },
+    }));
+    expect(readCachedTheme()?.tokens).toEqual({ '--text': '#eee' });
+  });
+});
+
+describe('the per-server scope — source-form pins (review law, S-shell-017/033/038)', () => {
+  // A key-only change is exactly the class a behavioral suite can hide: the
+  // scope could be dropped on the floor (a no-op setter, a constant suffix, a
+  // read that goes back to the bare THEME_CACHE_KEY) and every fixture above
+  // that does not discriminate would still pass. These read the comment-
+  // stripped source so such a swap convicts itself.
+  const strip = (raw: string): string =>
+    raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const here = dirname(fileURLToPath(import.meta.url));
+  const tokens = strip(readFileSync(join(here, 'themeTokens.ts'), 'utf8'));
+  const boot = strip(readFileSync(join(here, '..', 'app', 'createPhlixApp.ts'), 'utf8'));
+
+  it('every cache access resolves the LIVE scoped key — the pre-fix form is gone', () => {
+    expect(tokens).toMatch(/localStorage\.getItem\(themeCacheKey\(\)\)/);
+    expect(tokens).toMatch(/localStorage\.setItem\(themeCacheKey\(\), JSON\.stringify\(style\)\)/);
+    expect(tokens).toMatch(/localStorage\.removeItem\(themeCacheKey\(\)\)/);
+    // The bare constant at a storage call site IS the finding: it compiled,
+    // every built-in-only test passed, and one server painted another.
+    expect(tokens).not.toMatch(/localStorage\.(getItem|setItem|removeItem)\(THEME_CACHE_KEY\)/);
+  });
+
+  it('the suffix is DERIVED from the bound origin, never a hardcoded equivalent', () => {
+    // The `themeCacheKey()` calls above pass the teeth check even if the
+    // derivation collapses to a constant — so pin the derivation itself. This
+    // pin is the one that matters here, and it was tightened after MEASURING
+    // the class it exists for: a ternary table mapping the fixture origins to
+    // their real digests, with the true hash left as the fallback branch,
+    // passed all 183 tests under the looser "contains fnv1a32(themeCacheScope)"
+    // form (that substring survives in the fallback). The law is therefore the
+    // SHAPE: one expression, the hash, over the live scope.
+    expect(tokens).toMatch(
+      /return `\$\{THEME_CACHE_KEY\}\$\{THEME_CACHE_SCOPE_SEPARATOR\}\$\{fnv1a32\(themeCacheScope\)\}`;/,
+    );
+    expect(tokens).toMatch(/themeCacheScope = themeCacheScopeFor\(apiBase\)/);
+    // No baked digest anywhere in the module's CODE: a literal equal to today's
+    // hash of some origin is byte-identical under the fixtures and silently
+    // wrong for every server not in the table (comment-stripped, so a comment
+    // cannot launder the literal — the shell-017 lesson).
+    expect(tokens).not.toMatch(/['"`][0-9a-f]{8}['"`]/);
+    // Nor a baked ORIGIN: the scope comes from the caller's base, never from a
+    // server this module knows about. Both halves together leave no way to
+    // hardcode a fixture through.
+    expect(tokens).not.toMatch(/['"`][a-z]+:\/\//i);
+    // And the key must be resolved per ACCESS — a scope captured once at module
+    // load is the same bug on a later boot, and a stale mid-session scope is the
+    // write-path half of it.
+    expect(tokens).toMatch(/function themeCacheKey\(\): string \{[\s\S]{0,200}?themeCacheScope/);
+  });
+
+  it('the scope law rejects a non-http(s) origin instead of bucketing it as null', () => {
+    // `url.origin` is the string 'null' for those, so without the allowlist
+    // every malformed base shares ONE scope — a leak shaped like a fix.
+    expect(tokens).toMatch(/url\.protocol !== 'http:' && url\.protocol !== 'https:'/);
+    expect(tokens).toMatch(/url\.origin === pageOrigin\(\) \? '' : url\.origin/);
+  });
+
+  it('createPhlixApp binds the scope BEFORE the first read, off the real base', () => {
+    const bind = boot.indexOf('setThemeCacheOrigin(themeCacheBootBase)');
+    const firstRead = boot.indexOf('applyStoredThemeEarly(fullConfig.defaultTheme');
+    expect(bind).toBeGreaterThan(-1);
+    expect(firstRead).toBeGreaterThan(-1);
+    expect(bind).toBeLessThan(firstRead); // bind-after-read is the leak, again
+    // The boot read is the connection store's own precedence, read off disk
+    // because the store does not exist yet on this synchronous path.
+    expect(boot).toMatch(/window\.localStorage\.getItem\(CONNECTION_API_BASE_KEY\)/);
+    // A byte-identical duplicate of the persisted key would rot silently the
+    // day the store renames it.
+    expect(boot).not.toMatch(/['"`]phlix\.connection\.apiBase['"`]/);
+  });
+
+  it('a mid-session server change RE-BINDS through effectiveBase(), not a copy', () => {
+    // `ConnectPage.commit` changes the base with no reload; a scope bound only
+    // at boot would write every new server's theme under the OLD key — the same
+    // leak moved to the write path. And an inline `connection.apiBase ||
+    // fullConfig.apiBase` copy drifts the moment effectiveBase() grows a leg.
+    expect(boot).toMatch(/\(\) => setThemeCacheOrigin\(effectiveBase\(\)\)/);
+    expect(boot).not.toMatch(/setThemeCacheOrigin\(connection\.apiBase \|\| fullConfig\.apiBase\)/);
   });
 });
 

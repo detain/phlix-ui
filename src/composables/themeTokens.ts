@@ -656,8 +656,134 @@ export function clearThemeTokens(el: HTMLElement): void {
  * Separate from `phlix.prefs` on purpose: it is a derived cache of server data,
  * not a user preference, and it must be readable (and clearable) without
  * parsing or rewriting the whole preferences blob.
+ *
+ * ⚠ This is the UNSUFFIXED BASE, not the key the cache uses. `localStorage` is
+ * partitioned by the PAGE's origin, but one page can talk to several Phlix
+ * servers — a native client re-pointed from the Connect screen without a
+ * reload, a hub with a different server selected — so the single shared key let
+ * server A's cached plugin theme paint the first frame of a boot against server
+ * B (S-shell-041 / finding ui-shell-051). {@link themeCacheKey} is the key
+ * every read and write goes through: this constant, plus the origin scope
+ * {@link setThemeCacheOrigin} binds.
  */
 export const THEME_CACHE_KEY = 'phlix.theme.active';
+
+/** Joins {@link THEME_CACHE_KEY} to the server-origin scope. */
+const THEME_CACHE_SCOPE_SEPARATOR = '.';
+
+/**
+ * The server origin the boot cache is bound to right now, `''` when it needs no
+ * scope at all. Written only by {@link setThemeCacheOrigin}; resolved into the
+ * key on EVERY cache access (not captured once), so a server change made
+ * mid-session takes effect on the next write.
+ */
+let themeCacheScope = '';
+
+/**
+ * FNV-1a, 32-bit (offset basis `0x811c9dc5`, prime `0x01000193`), over the
+ * string's UTF-16 code units, as 8 lowercase hex digits.
+ *
+ * The suffix has to be computable SYNCHRONOUSLY on the boot path — before the
+ * first paint is the entire reason this cache exists — so `crypto.subtle` is
+ * out. The population it discriminates is "the servers one device has connected
+ * to", single digits, where a 32-bit digest collides at roughly 1 in 2^32 per
+ * pair; and the blast radius of that collision is one wrong theme on one boot,
+ * because the entry is re-validated on read regardless of its key.
+ */
+function fnv1a32(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** The page's own origin, or `''` where there is no window (SSR / bare node). */
+function pageOrigin(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.location.origin ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The discriminating term the boot cache key carries for an API base of
+ * `apiBase` — i.e. WHICH server's derived data an entry is.
+ *
+ * `''` means "nothing to discriminate", which is exactly three cases:
+ *  - `apiBase` is empty or RELATIVE. The server and hub inject `apiBase: ''`
+ *    deliberately to mean "same-origin, use relative URLs" (see
+ *    `useThemesStore.load`), so the page's origin IS the server's origin and
+ *    the browser already partitions the storage by it;
+ *  - `apiBase` resolves to the page's own origin, for the same reason;
+ *  - `apiBase` is not an http(s) URL at all. There is no server to
+ *    discriminate from — and an entry in this page's storage could only have
+ *    been written by this page, which is the whole of what the scope claims.
+ *    Degrading to the unscoped key keeps a hosted mount's first frame exactly
+ *    as it was; it never widens another server's data into this boot.
+ *
+ * Every http(s) origin that is not the page's own gets a term — that is the
+ * native-client case the finding names, where the PAGE is `app://`/`file://`
+ * and the server is remote, so the browser's own partitioning discriminates
+ * nothing.
+ *
+ * Deliberately NOT routed through `originOf()` (`useConnectionStore`): that
+ * helper infers a scheme for a bare host because the Connect screen is asking
+ * "where will my token go?", while this asks "whose data is this cache?" — a
+ * relative base must stay same-origin here rather than being dressed up as
+ * `https:` and given a scope of its own.
+ */
+export function themeCacheScopeFor(apiBase: string | null | undefined): string {
+  // `trim()` is load-bearing and NOT what `new URL` does for free: the URL
+  // parser strips leading/trailing C0-control-and-SPACE characters, so plain
+  // spaces would survive without it only for the wrong reason — and a non-ASCII
+  // space (NBSP) makes the parse THROW, degrading a real server to the
+  // unscoped key. A trailing-slash strip, by contrast, would be decoration:
+  // `URL.origin` discards the path, so `https://h:1/` and `https://h:1` reach
+  // the same origin with no help. Measured, so only the branch with teeth is
+  // carried (the same discipline the pins below apply to this module).
+  const base = (apiBase ?? '').trim();
+  if (base === '') return '';
+  let url: URL;
+  try {
+    url = new URL(base); // a RELATIVE base throws — and it IS the page
+  } catch {
+    return '';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+  return url.origin === pageOrigin() ? '' : url.origin;
+}
+
+/**
+ * Bind the boot cache to the server this client talks to. Call with the
+ * EFFECTIVE API base — the same value `apiBase` is provided as.
+ * {@link createPhlixApp} does it once before the first read at boot and again
+ * whenever the committed connection changes.
+ *
+ * An entry written under one origin is never read under another: that is the
+ * whole cure. It is NOT a security boundary — `localStorage` on an XSS'd page
+ * is attacker-writable whatever the key is named, which is why
+ * {@link readCachedTheme} re-validates every field on every read. This
+ * separates one server's data from another's, nothing more.
+ */
+export function setThemeCacheOrigin(apiBase: string | null | undefined): void {
+  themeCacheScope = themeCacheScopeFor(apiBase);
+}
+
+/**
+ * The key the boot cache is read and written under RIGHT NOW.
+ *
+ * Exported for observation (the `mediaItemCache` precedent in
+ * `useMediaItemCache.ts`): a test that means to prove the scope is live has to
+ * see the name without rebuilding the derivation itself.
+ */
+export function themeCacheKey(): string {
+  if (themeCacheScope === '') return THEME_CACHE_KEY;
+  return `${THEME_CACHE_KEY}${THEME_CACHE_SCOPE_SEPARATOR}${fnv1a32(themeCacheScope)}`;
+}
 
 /**
  * Read the cached active-theme style, re-validating it from scratch.
@@ -669,12 +795,14 @@ export const THEME_CACHE_KEY = 'phlix.theme.active';
  * as hostile input, never as something the server already vetted.
  *
  * Returns null (and the caller falls back to a built-in) on absent, unparseable,
- * malformed or non-built-in-base data.
+ * malformed or non-built-in-base data — and on an entry cached for ANOTHER
+ * server, which is absent here by construction: the read goes through
+ * {@link themeCacheKey}, scoped by {@link setThemeCacheOrigin}.
  */
 export function readCachedTheme(): ActiveThemeStyle | null {
   if (typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(THEME_CACHE_KEY);
+    const raw = localStorage.getItem(themeCacheKey());
     if (raw === null) return null;
 
     const parsed: unknown = JSON.parse(raw);
@@ -704,8 +832,8 @@ export function readCachedTheme(): ActiveThemeStyle | null {
 export function writeCachedTheme(style: ActiveThemeStyle | null): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    if (style === null) localStorage.removeItem(THEME_CACHE_KEY);
-    else localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(style));
+    if (style === null) localStorage.removeItem(themeCacheKey());
+    else localStorage.setItem(themeCacheKey(), JSON.stringify(style));
   } catch {
     /* quota / private mode — a cache miss next boot is the only consequence */
   }

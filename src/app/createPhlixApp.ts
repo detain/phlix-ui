@@ -27,13 +27,14 @@ import { computed, ref, watch } from 'vue';
 import { setDefaultApiHeaders, setDefaultTokenStore } from '../api/client';
 import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
+import { setThemeCacheOrigin } from '../composables/themeTokens';
 import { focusableRegistry, installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
 import { captureFocusToken, restoreFocusToken } from '../composables/useSpatialNav';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
-import { useConnectionStore } from '../stores/useConnectionStore';
+import { useConnectionStore, CONNECTION_API_BASE_KEY } from '../stores/useConnectionStore';
 import { useToastStore } from '../stores/useToastStore';
 import { PHLIX_COMMANDS_INJECTION_KEY } from '../stores/useCommandStore';
 import { openHubRelayConnection, closeHubRelayConnection, getHubRelaySocket } from '../api/hubRelay';
@@ -663,6 +664,32 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     // keeps (or restores, on re-create) the localStorage default.
     setDefaultTokenStore(fullConfig.tokenStore ?? null);
 
+    // S-shell-041 (finding ui-shell-051) — scope the theme boot cache to the
+    // server this boot will talk to, BEFORE the first read. `localStorage` is
+    // partitioned by the PAGE's origin, but one page can talk to several Phlix
+    // servers: a native client re-pointed from the Connect screen needs no
+    // reload, and a hub switches paired servers in place. Without a per-server
+    // key, server A's cached plugin theme painted the first frame of a boot
+    // against server B.
+    //
+    // The precedence below is `effectiveBase()`'s own, read off disk because the
+    // connection store does not exist yet on this synchronous pre-mount path:
+    // `useConnectionStore` initializes `apiBase` from this exact key, so a
+    // non-empty stored value IS the runtime base the app will resolve — and an
+    // empty/absent one falls back to the seeded config base, like the store's
+    // `||` does. A host that builds its own app (no `createPhlixApp`) binds the
+    // scope itself via the exported `setThemeCacheOrigin`.
+    let themeCacheBootBase: string;
+    try {
+        const storedConnection =
+            typeof window === 'undefined' ? null : window.localStorage.getItem(CONNECTION_API_BASE_KEY);
+        themeCacheBootBase = storedConnection || fullConfig.apiBase || '';
+    } catch {
+        // Storage unavailable (private mode) — same-origin semantics, unscoped key.
+        themeCacheBootBase = fullConfig.apiBase || '';
+    }
+    setThemeCacheOrigin(themeCacheBootBase);
+
     // Set <html> theme/density/accent + TV mode from persisted prefs before mount
     // → no flash. First-time visitors get the app's defaultTheme/defaultTv; a
     // stored choice always wins.
@@ -1219,6 +1246,26 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         originalUnmount();
       };
     }
+
+    // S-shell-041 (finding ui-shell-051) — the runtime half of the boot bind
+    // above. The Connect screen commits a new base WITHOUT a reload
+    // (`ConnectPage.commit` → `setApiBase` → `router.push`), so the scope bound
+    // pre-mount would otherwise go stale mid-session: every theme write from the
+    // new server would land under the OLD server's key, and a later boot bound
+    // back to that old base would paint the other server's theme — the same leak,
+    // relocated. Re-bind through `effectiveBase()` itself rather than a copied
+    // precedence, so the two can never drift. Registered here at factory time,
+    // ahead of any component's `useTheme` effect, so the scope is current before
+    // the next cache write in the same tick. `app.unmount()` stops it.
+    const stopThemeScopeWatch = watch(
+      () => connection.apiBase,
+      () => setThemeCacheOrigin(effectiveBase()),
+    );
+    const originalUnmount = app.unmount;
+    app.unmount = () => {
+      stopThemeScopeWatch();
+      originalUnmount();
+    };
 
     return app;
 }

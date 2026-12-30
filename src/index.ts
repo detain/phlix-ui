@@ -656,6 +656,12 @@ export {
   BUILT_IN_THEME_IDS,
   THEME_TOKEN_ALLOWLIST,
   THEME_CACHE_KEY,
+  // S-shell-041: THEME_CACHE_KEY is the UNSUFFIXED base — the boot cache is
+  // scoped per server origin, so a host that reads or clears it directly must
+  // resolve the live key and bind the origin, exactly like the SPA does.
+  themeCacheKey,
+  setThemeCacheOrigin,
+  themeCacheScopeFor,
   MAX_EXTENDS_DEPTH,
   isBuiltInThemeId,
   isAllowedThemeToken,

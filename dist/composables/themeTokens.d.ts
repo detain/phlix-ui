@@ -286,8 +286,66 @@ export declare function clearThemeTokens(el: HTMLElement): void;
  * Separate from `phlix.prefs` on purpose: it is a derived cache of server data,
  * not a user preference, and it must be readable (and clearable) without
  * parsing or rewriting the whole preferences blob.
+ *
+ * ⚠ This is the UNSUFFIXED BASE, not the key the cache uses. `localStorage` is
+ * partitioned by the PAGE's origin, but one page can talk to several Phlix
+ * servers — a native client re-pointed from the Connect screen without a
+ * reload, a hub with a different server selected — so the single shared key let
+ * server A's cached plugin theme paint the first frame of a boot against server
+ * B (S-shell-041 / finding ui-shell-051). {@link themeCacheKey} is the key
+ * every read and write goes through: this constant, plus the origin scope
+ * {@link setThemeCacheOrigin} binds.
  */
 export declare const THEME_CACHE_KEY = "phlix.theme.active";
+/**
+ * The discriminating term the boot cache key carries for an API base of
+ * `apiBase` — i.e. WHICH server's derived data an entry is.
+ *
+ * `''` means "nothing to discriminate", which is exactly three cases:
+ *  - `apiBase` is empty or RELATIVE. The server and hub inject `apiBase: ''`
+ *    deliberately to mean "same-origin, use relative URLs" (see
+ *    `useThemesStore.load`), so the page's origin IS the server's origin and
+ *    the browser already partitions the storage by it;
+ *  - `apiBase` resolves to the page's own origin, for the same reason;
+ *  - `apiBase` is not an http(s) URL at all. There is no server to
+ *    discriminate from — and an entry in this page's storage could only have
+ *    been written by this page, which is the whole of what the scope claims.
+ *    Degrading to the unscoped key keeps a hosted mount's first frame exactly
+ *    as it was; it never widens another server's data into this boot.
+ *
+ * Every http(s) origin that is not the page's own gets a term — that is the
+ * native-client case the finding names, where the PAGE is `app://`/`file://`
+ * and the server is remote, so the browser's own partitioning discriminates
+ * nothing.
+ *
+ * Deliberately NOT routed through `originOf()` (`useConnectionStore`): that
+ * helper infers a scheme for a bare host because the Connect screen is asking
+ * "where will my token go?", while this asks "whose data is this cache?" — a
+ * relative base must stay same-origin here rather than being dressed up as
+ * `https:` and given a scope of its own.
+ */
+export declare function themeCacheScopeFor(apiBase: string | null | undefined): string;
+/**
+ * Bind the boot cache to the server this client talks to. Call with the
+ * EFFECTIVE API base — the same value `apiBase` is provided as.
+ * {@link createPhlixApp} does it once before the first read at boot and again
+ * whenever the committed connection changes.
+ *
+ * An entry written under one origin is never read under another: that is the
+ * whole cure. It is NOT a security boundary — `localStorage` on an XSS'd page
+ * is attacker-writable whatever the key is named, which is why
+ * {@link readCachedTheme} re-validates every field on every read. This
+ * separates one server's data from another's, nothing more.
+ */
+export declare function setThemeCacheOrigin(apiBase: string | null | undefined): void;
+/**
+ * The key the boot cache is read and written under RIGHT NOW.
+ *
+ * Exported for observation (the `mediaItemCache` precedent in
+ * `useMediaItemCache.ts`): a test that means to prove the scope is live has to
+ * see the name without rebuilding the derivation itself.
+ */
+export declare function themeCacheKey(): string;
 /**
  * Read the cached active-theme style, re-validating it from scratch.
  *
@@ -298,7 +356,9 @@ export declare const THEME_CACHE_KEY = "phlix.theme.active";
  * as hostile input, never as something the server already vetted.
  *
  * Returns null (and the caller falls back to a built-in) on absent, unparseable,
- * malformed or non-built-in-base data.
+ * malformed or non-built-in-base data — and on an entry cached for ANOTHER
+ * server, which is absent here by construction: the read goes through
+ * {@link themeCacheKey}, scoped by {@link setThemeCacheOrigin}.
  */
 export declare function readCachedTheme(): ActiveThemeStyle | null;
 /**
