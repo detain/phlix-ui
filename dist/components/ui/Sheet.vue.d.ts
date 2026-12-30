@@ -1,9 +1,16 @@
+import { type InitialFocusTarget } from './useFocusTrap';
 type __VLS_Props = {
     modelValue: boolean;
     title?: string;
     side?: 'right' | 'left' | 'bottom';
     dismissible?: boolean;
     hideClose?: boolean;
+    /**
+     * S-design-009: where focus lands when the drawer opens — a CSS selector
+     * matched INSIDE the panel, an element, or a function returning either
+     * (re-read on every open). Optional; the default skips the close ✕.
+     */
+    initialFocus?: InitialFocusTarget;
 };
 declare const __VLS_template: () => {
     __VLS_Slots: {
@@ -23,6 +30,7 @@ declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {},
     side: "bottom" | "left" | "right";
     dismissible: boolean;
     hideClose: boolean;
+    initialFocus: InitialFocusTarget;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const __VLS_export: __VLS_WithSlots<typeof __VLS_base, __VLS_Slots>;
 declare const _default: typeof __VLS_export;

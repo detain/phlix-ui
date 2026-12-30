@@ -14,6 +14,7 @@ import {
   clearLayerFocus,
   useTeleportTrapZone,
   FOCUS_TRAP_ATTR,
+  type InitialFocusTarget,
 } from './useFocusTrap';
 import { focusableRegistry } from '../../directives/focusable';
 import Modal from './Modal.vue';
@@ -1050,5 +1051,276 @@ describe('exported DOM contract (S-ui-once-13 / phlix-ui-once-017)', () => {
     expect(RootThemeTvAttr).toBe('data-tv');
     expect(RootFocusTrapAttr).toBe(FOCUS_TRAP_ATTR);
     expect(RootThemeTvAttr).toBe(THEME_TV_ATTR);
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-design-009 / phlix-ui-design-009 — `initialFocus` and the DEFAULT landing.
+ *
+ * Two arms on one seam:
+ *  (1) a layer can be TOLD where to start — the trap resolves a caller-named
+ *      target at activate time (selector inside the surface, element, or a
+ *      function returning either), and
+ *  (2) when nothing is told, the landing is no longer `items[0]`. The built-in
+ *      dismiss affordance carries `data-phlix-overlay-close` and the default
+ *      steps over it to the first real control — a form field when the body has
+ *      one, else the first footer action.
+ *
+ * What did NOT move: the Tab ring. The ✕ is still `items[0]` for wrap-around
+ * (pin k) and still clickable; only the element that owns focus WHEN THE LAYER
+ * OPENS changed. That distinction is the whole safety argument for a confirm
+ * surface, so it is pinned from both sides.
+ *
+ * The DOM literals below are deliberate, exactly as in the FOCUS_TRAP_ATTR
+ * block above: these assertions are the wire truth the exported constants are
+ * pinned AGAINST, so they must not import the constant they convict. The
+ * constant + barrel legs therefore read the names through a DYNAMIC import —
+ * which is a red assertion before the export exists, not a module-link error
+ * that would darken this file's 40-odd unrelated pins.
+ * ------------------------------------------------------------------------- */
+describe('useFocusTrap — initialFocus and the default landing (S-design-009)', () => {
+  beforeEach(() => clearLayerFocus());
+  afterEach(() => {
+    focusableRegistry.clear();
+    document.body.innerHTML = '';
+    clearLayerFocus();
+  });
+
+  /** A trap over a hand-built surface; `getTarget` stands in for the component prop. */
+  function sTrap(
+    cls: string,
+    getTarget: () => InitialFocusTarget | null | undefined = () => undefined,
+  ) {
+    const active = ref(false);
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null);
+        useFocusTrap(container, active, { lockScroll: false, initialFocus: getTarget });
+        return () => h('div', { ref: container, class: cls, tabindex: '-1' }, []);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return { w, active, box: () => w.find(`.${cls}`).element as HTMLElement };
+  }
+
+  const ctl = (label: string, className = ''): HTMLElement => {
+    const el = document.createElement('button');
+    el.textContent = label;
+    if (className) el.className = className;
+    return el;
+  };
+
+  /** The overlay's own dismiss button, marked the way Modal/Sheet mark theirs. */
+  const closeX = (): HTMLElement => {
+    const el = ctl('x');
+    el.setAttribute('data-phlix-overlay-close', '');
+    return el;
+  };
+
+  it('S-design-009(a): an explicit selector target is honored on open', async () => {
+    const t = sTrap('s09-a', () => '.named');
+    // `first` is the DEFAULT landing, so naming a LATER control is what makes
+    // this a honoring test rather than a duplicate of (e): under a build that
+    // ignores the prop, focus lands on `first` and this reddens.
+    const first = ctl('first', 'first');
+    const named = ctl('named', 'named');
+    t.box().append(closeX(), first, named);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(named);
+    expect(document.activeElement).not.toBe(first);
+    t.w.unmount();
+  });
+
+  it('S-design-009(b): an explicit element target is honored on open', async () => {
+    const decoy = ctl('decoy', 'decoy');
+    const field = ctl('field', 'field');
+    const t = sTrap('s09-b', () => field);
+    t.box().append(closeX(), decoy, field);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    expect(document.activeElement).not.toBe(decoy);
+    t.w.unmount();
+  });
+
+  it('S-design-009(c): a function target is honored on open', async () => {
+    const decoy = ctl('decoy', 'decoy');
+    const late = ctl('late', 'late');
+    const t = sTrap('s09-c', () => () => late);
+    t.box().append(closeX(), decoy, late);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(late);
+    expect(document.activeElement).not.toBe(decoy);
+    t.w.unmount();
+  });
+
+  it('S-design-009(d): a function target that yields nothing falls back to the default landing', async () => {
+    const t = sTrap('s09-d', () => () => null);
+    const field = ctl('field', 'field');
+    t.box().append(closeX(), field);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    t.w.unmount();
+  });
+
+  it('S-design-009(e): with no target the landing skips the close ✕ to the first real control', async () => {
+    const t = sTrap('s09-e');
+    const x = closeX();
+    const field = ctl('field', 'field');
+    const action = ctl('action', 'action');
+    t.box().append(x, field, action);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    expect(document.activeElement).not.toBe(x);
+    t.w.unmount();
+  });
+
+  it('S-design-009(f): the target is read at OPEN time, not captured when setup ran', async () => {
+    let target: InitialFocusTarget | undefined = undefined;
+    const t = sTrap('s09-f', () => target);
+    const later = ctl('later', 'later');
+    t.box().append(closeX(), later);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(later); // default landing: nothing named yet
+    t.active.value = false;
+    await nextTick();
+
+    const named = ctl('named', 'named-later');
+    t.box().append(named);
+    target = '.named-later'; // armed BETWEEN the two opens
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(named);
+    t.w.unmount();
+  });
+
+  it('S-design-009(g): a target OUTSIDE the trap surface is ignored — the landing stays contained', async () => {
+    const outside = ctl('outside', 'outside');
+    document.body.append(outside);
+    const t = sTrap('s09-g', () => outside);
+    const field = ctl('field', 'field');
+    t.box().append(closeX(), field);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(outside.hasAttribute('data-phlix-overlay-close')).toBe(false); // control: not the skip arm
+    expect(document.activeElement).toBe(field);
+    expect(t.box().contains(document.activeElement)).toBe(true);
+    t.w.unmount();
+  });
+
+  it('S-design-009(g2): a NON-focusable target outside the surface is ignored too — containment covers the tabindex arm', async () => {
+    // The two arms of resolveOverlayLanding interlock: containment is checked
+    // BEFORE the tabindex fix-up, so an outside node must not be marked up and
+    // focused. Order the arms the other way and this reddens.
+    const outside = document.createElement('p');
+    outside.className = 'outside-copy';
+    outside.textContent = 'page chrome';
+    document.body.append(outside);
+    const t = sTrap('s09-g2', () => outside);
+    const field = ctl('field', 'field');
+    t.box().append(closeX(), field);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    expect(outside.hasAttribute('tabindex')).toBe(false); // never marked up
+    t.w.unmount();
+  });
+
+  it('S-design-009(h): a named target that is not natively focusable is made programmatically focusable', async () => {
+    const copy = document.createElement('p');
+    copy.className = 'copy';
+    copy.textContent = 'read me first';
+    const t = sTrap('s09-h', () => '.copy');
+    t.box().append(closeX(), copy);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(copy);
+    expect(copy.getAttribute('tabindex')).toBe('-1');
+    t.w.unmount();
+  });
+
+  it('S-design-009(i): an unresolvable or blank selector falls back to the default landing', async () => {
+    const blank = sTrap('s09-i1', () => '   ');
+    const field = ctl('field', 'field');
+    blank.box().append(closeX(), field);
+    blank.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    blank.w.unmount();
+
+    const miss = sTrap('s09-i2', () => '.nothing-here');
+    const field2 = ctl('field2', 'field2');
+    miss.box().append(closeX(), field2);
+    miss.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field2);
+    miss.w.unmount();
+  });
+
+  it('S-design-009(j): a malformed selector is a caller mistake, not a crash — default landing stands', async () => {
+    const t = sTrap('s09-j', () => 'button[');
+    const field = ctl('field', 'field');
+    t.box().append(closeX(), field);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(field);
+    t.w.unmount();
+  });
+
+  // GREEN-at-anchor regression guards: these two pin what S-design-009 must
+  // NOT have changed. They hold at the pre-fix base by design — the cure moves
+  // the LANDING, never the ring, and never strands a surface whose only
+  // control is the ✕.
+  it('S-design-009(k) [green-at-anchor, regression]: the close ✕ stays in the Tab ring — only the landing moved', async () => {
+    const t = sTrap('s09-k');
+    const x = closeX();
+    const a = ctl('a', 'a');
+    const b = ctl('b', 'b');
+    t.box().append(x, a, b);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    b.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(x); // wrap last → first still lands on the ✕
+    t.w.unmount();
+  });
+
+  it('S-design-009(l) [green-at-anchor, regression]: a surface whose ONLY control is the ✕ still lands somewhere', async () => {
+    const t = sTrap('s09-l');
+    const x = closeX();
+    t.box().append(x);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    // There is nothing else to land on: falling through to the ✕ beats leaving
+    // focus on the opener (or on <body>) inside an open dialog.
+    expect(document.activeElement).toBe(x);
+    t.w.unmount();
+  });
+
+  it('S-design-009(m): OVERLAY_CLOSE_ATTR is exported from the module and the package-root barrel', async () => {
+    const mod = (await import('./useFocusTrap')) as unknown as Record<string, unknown>;
+    const root = (await import('../../index')) as unknown as Record<string, unknown>;
+    expect(mod.OVERLAY_CLOSE_ATTR).toBe('data-phlix-overlay-close');
+    expect(root.OVERLAY_CLOSE_ATTR).toBe('data-phlix-overlay-close');
   });
 });

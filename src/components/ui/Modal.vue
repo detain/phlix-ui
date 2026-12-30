@@ -12,10 +12,15 @@
  * role="dialog" aria-modal; focus-trap + scroll-lock + Esc + backdrop-click to
  * close (Teleported to <body>). Focus returns to the opener on close. Title wires
  * aria-labelledby; an optional close button is built in. Reduced-motion aware.
+ *
+ * S-design-009: the built-in close button carries `OVERLAY_CLOSE_ATTR`, so the
+ * trap's OPEN LANDING steps over it onto the first real control instead of
+ * starting on the dismiss affordance; `initialFocus` overrides the landing
+ * outright. The ✕ stays in the Tab ring and stays clickable either way.
  */
 import { computed, ref, useId } from 'vue';
 import IconButton from './IconButton.vue';
-import { useFocusTrap } from './useFocusTrap';
+import { OVERLAY_CLOSE_ATTR, useFocusTrap, type InitialFocusTarget } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
 
 const { t } = useMessages();
@@ -33,8 +38,16 @@ const props = withDefaults(
      * `xl` is used by the admin plugin Configure modal for its wide schema-driven form.
      */
     size?: 'sm' | 'md' | 'lg' | 'xl';
+    /**
+     * S-design-009: where focus lands when the dialog opens — a CSS selector
+     * matched INSIDE the panel, an element, or a function returning either
+     * (re-read on every open). Optional: with nothing passed the default
+     * landing skips the header close ✕ and takes the first real control, a
+     * form field when the body has one, else the first footer action.
+     */
+    initialFocus?: InitialFocusTarget;
   }>(),
-  { dismissible: true, hideClose: false, size: 'md' },
+  { dismissible: true, hideClose: false, size: 'md', initialFocus: undefined },
 );
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'close'): void }>();
@@ -68,6 +81,9 @@ useFocusTrap(panelEl, isOpen, {
     close();
     return true;
   },
+  /* S-design-009: a getter, not the value — the prop can change between opens
+   * and a function target must be re-read at open time. */
+  initialFocus: () => props.initialFocus,
 });
 </script>
 
@@ -92,6 +108,7 @@ useFocusTrap(panelEl, isOpen, {
               :label="t('common.close')"
               size="sm"
               class="phlix-modal__close"
+              v-bind="{ [OVERLAY_CLOSE_ATTR]: '' }"
               @click="close"
             />
           </header>

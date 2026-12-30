@@ -5,9 +5,12 @@
  * @license MIT
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
-import { defineComponent, h, ref } from 'vue';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ConfirmDialog from './ConfirmDialog.vue';
 
 afterEach(() => {
@@ -261,5 +264,120 @@ describe('ConfirmDialog — async arm: pending blocks every close path', () => {
     await w.vm.$nextTick();
     expect(affirmative().getAttribute('aria-busy')).toBeNull();
     w.unmount();
+  });
+});
+
+/**
+ * S-design-009 / phlix-ui-design-009 — the whole point of the seat.
+ *
+ * Pre-fix, `useFocusTrap.activate()` landed on `items[0]`, and `items[0]` in a
+ * ConfirmDialog is the Modal header's close ✕. So the dialog that gates the one
+ * irreversible action in the app opened with keyboard focus on a button, and the
+ * affirmative was the next Tab away — a remote OK or an unexamined Enter fired
+ * the thing the dialog exists to make the user think about.
+ *
+ * The cure is the default landing: the ✕ carries `OVERLAY_CLOSE_ATTR`, the trap
+ * steps over it, and focus opens on the CANCEL button — a non-destructive
+ * control, and the first footer action. `initialFocus` is the caller's override.
+ *
+ * SAFETY PIN SHAPE (focus-test law): identity alone is not enough on either
+ * side. Asserting "not the ✕" passes pre-fix-adjacent regressions that land on
+ * the affirmative, and asserting "not the affirmative" passes the pre-fix ✕
+ * landing. So the pin is three-legged: activeElement IS the cancel button, it is
+ * NOT the ✕, it is NOT the destructive affirmative — and a dispatched Enter
+ * keydown leaves the confirm un-fired.
+ *
+ * The Enter leg is honest about jsdom: jsdom implements no activation behavior,
+ * so a bare keydown never clicks a button — that half of the pin is a
+ * no-accidental-submit control, not the mechanism. The CONVICTING half is the
+ * identity assertion: under the pre-fix landing (or any revert of the default)
+ * activeElement is the ✕, and the pin reddens.
+ */
+describe('ConfirmDialog — the open landing is never one Enter from the destructive confirm (S-design-009)', () => {
+  /** SFC source with comments removed, so a commented-out binding cannot pass. */
+  function codeOf(sfc: string): string {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), sfc), 'utf8');
+    return src.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  }
+
+  async function openDialog(props: Record<string, unknown> = {}) {
+    const w = mount(ConfirmDialog, {
+      props: { open: true, message: 'Remove it? This cannot be undone.', danger: true, ...props },
+      attachTo: document.body,
+    });
+    await nextTick();
+    await nextTick(); // the trap's activate-tick landing
+    return w;
+  }
+
+  function closeX(): HTMLButtonElement {
+    return document.body.querySelector('.phlix-modal__close') as HTMLButtonElement;
+  }
+
+  it('RED-at-anchor: focus opens on CANCEL — not the close ✕, not the destructive affirmative', async () => {
+    const w = await openDialog();
+    expect(document.activeElement).toBe(cancel());
+    expect(document.activeElement).not.toBe(closeX());
+    expect(document.activeElement).not.toBe(affirmative());
+    w.unmount();
+  });
+
+  it('RED-at-anchor: an Enter keydown on the open surface leaves the confirm un-fired', async () => {
+    const onConfirm = vi.fn();
+    const w = await openDialog({ onConfirm });
+    const surface = document.querySelector('[data-focus-trap]') as HTMLElement;
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await nextTick();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(w.emitted('update:open')).toBeFalsy();
+    w.unmount();
+  });
+
+  it('RED-at-anchor: the UA activation Enter performs, applied to whatever holds focus, is not the destructive arm', async () => {
+    // jsdom stands in the browser's Enter→click half by clicking the focused
+    // element itself. The law this convicts: the element that holds focus when
+    // the dialog opens must not be the affirmative.
+    const onConfirm = vi.fn();
+    const w = await openDialog({ onConfirm });
+    (document.activeElement as HTMLElement).click();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(w.emitted('confirm')).toBeFalsy();
+    // And the landing is a real affordance: cancel closes with a cancel event.
+    expect(w.emitted('update:open')!.at(-1)).toEqual([false]);
+    expect(w.emitted('cancel')).toBeTruthy();
+    w.unmount();
+  });
+
+  it('explicit initialFocus is honored through the Modal leg', async () => {
+    const w = await openDialog({ initialFocus: '.phlix-modal__body' });
+    expect(document.activeElement).toBe(document.body.querySelector('.phlix-modal__body'));
+    w.unmount();
+  });
+
+  it('the ✕ remains in the ring and stays clickable — the ring did not move, only the landing (regression)', async () => {
+    const w = await openDialog();
+    expect(document.activeElement).toBe(cancel()); // the new landing
+    // jsdom implements no sequential focus navigation, so only the trap's own
+    // wrap arm can be driven: from the LAST focusable, Tab → the FIRST, which
+    // is still the ✕. The marker moved the landing, not the ring.
+    affirmative().focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(closeX());
+    closeX().click();
+    expect(w.emitted('update:open')!.at(-1)).toEqual([false]);
+    expect(w.emitted('confirm')).toBeFalsy();
+    w.unmount();
+  });
+
+  it('ConfirmDialog forwards initialFocus to Modal, and Modal marks its ✕ through the constant (law: source-form)', () => {
+    const cd = codeOf('./ConfirmDialog.vue');
+    expect(cd).toMatch(/:initial-focus="props\.initialFocus"/);
+    expect(cd).toMatch(/initialFocus\?:\s*InitialFocusTarget/);
+    const modal = codeOf('./Modal.vue');
+    expect(modal).toMatch(/v-bind="\{\s*\[OVERLAY_CLOSE_ATTR\]:\s*''\s*\}"/);
+    // No hardcoded byte-identical copy beside the constant, in either file.
+    for (const [name, code] of [['ConfirmDialog.vue', cd], ['Modal.vue', modal]] as const) {
+      expect(code, `${name} hardcodes the marker attribute`).not.toMatch(/['"`]data-phlix-overlay-close['"`]/);
+    }
   });
 });

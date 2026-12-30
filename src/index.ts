@@ -637,7 +637,8 @@ export type { Dir, Rect, Candidate } from './composables/spatial-nav';
 // module's TV-mode attribute are cross-repo wire truth: consumers IMPORT them
 // instead of re-declaring private details. Named explicitly at the root — the
 // PageHint law: transitive star reachability is not a public contract.
-export { FOCUS_TRAP_ATTR } from './components/ui/useFocusTrap';
+export { FOCUS_TRAP_ATTR, OVERLAY_CLOSE_ATTR } from './components/ui/useFocusTrap';
+export type { InitialFocusTarget } from './components/ui/useFocusTrap';
 export { THEME_TV_ATTR } from './composables/useTheme';
 export { focusable, installFocusable, focusableRegistry, setSpatialStampsEnabled, spatialStampsEnabled } from './directives/focusable';
 export type { FocusableOptions } from './directives/focusable';

@@ -296,7 +296,7 @@ describe('S-ui-design-02 — focus trap ⇄ spatial engine key routing (phlix-ui
     });
     const w = mount(Host, { attachTo: document.body });
     await nextTick();
-    await nextTick(); // trap activation autofocuses items[0] on its own nextTick
+    await nextTick(); // trap activation moves focus to its open landing on its own nextTick
 
     const panel = document.querySelector<HTMLElement>('[data-focus-trap]')!;
     expect(panel).not.toBeNull();
@@ -304,13 +304,21 @@ describe('S-ui-design-02 — focus trap ⇄ spatial engine key routing (phlix-ui
     const footer = Array.from(panel.querySelectorAll<HTMLElement>('.phlix-modal__footer button'));
     const cancel = footer[0]!;
     const confirm = footer[1]!;
-    expect(document.activeElement).toBe(closeX); // the finding's dead-zone start
+    // S-design-009 re-pin: this leg used to open on the close ✕ ("the finding's
+    // dead-zone start") because that WAS the trap's landing; the contract change
+    // moved the landing off the ✕ onto the first real control — Cancel here. The
+    // leg's SUBJECT is untouched (the affirmative stays arrow-reachable), so the
+    // ✕ is still the start of the arrow walk, just entered explicitly rather than
+    // by accident of the old landing.
+    expect(document.activeElement).toBe(cancel);
+    expect(document.activeElement).not.toBe(closeX);
     // jsdom lays nothing out: stub a dialog-shaped geometry — X in the header
     // row, cancel + confirm in the footer row (layout stand-in, disclosed).
     stubRect(closeX, 0, 0);
     stubRect(cancel, 0, 100);
     stubRect(confirm, 120, 100);
 
+    closeX.focus(); // start the walk from the header ✕, as this leg always meant to
     fireKeyAt('ArrowDown', closeX); // header → footer-left
     expect(document.activeElement).toBe(cancel);
     fireKeyAt('ArrowRight', cancel); // → the affirmative — the cured unreachability

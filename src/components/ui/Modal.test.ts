@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { defineComponent, h, ref } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -525,5 +525,157 @@ describe('overlay scrims consume the token pair (phlix-ui-design-058 / S-ui-desi
       expect(block, `${theme} declares no --scrim`).toMatch(/--scrim\s*:\s*[^;]+;/);
       expect(block, `${theme} declares no --scrim-blur`).toMatch(/--scrim-blur\s*:\s*[^;]+;/);
     }
+  });
+});
+
+/**
+ * S-design-009 / phlix-ui-design-009 — the OPEN LANDING, and the `initialFocus`
+ * escape hatch, on the two trap-backed overlay surfaces in this file.
+ *
+ * The finding: the built-in header close ✕ is the first focusable in DOM order
+ * and the trap's activate landed on `items[0]`, so every Modal/Sheet opened with
+ * the keyboard (and a TV remote's OK) parked ON the dismiss affordance. The cure
+ * is two-part — the ✕ is marked `OVERLAY_CLOSE_ATTR` so the DEFAULT landing
+ * steps over it to the first real control, and `initialFocus` lets a caller name
+ * the landing outright.
+ *
+ * RED-at-anchor drivers are (a)/(b) and their Sheet twins: they assert the NEW
+ * default, which the pre-fix `(items[0] ?? container).focus()` cannot satisfy.
+ * (c)/(d) are the additive prop. (e) is the source-form leg of the same law
+ * (comments stripped, so a commented-out marker cannot fake it; no hardcoded
+ * attribute literal is allowed to stand beside the constant, because a literal
+ * copy is exactly the orphan-on-rename the exported constant exists to prevent).
+ */
+describe('Modal/Sheet — initialFocus and the open landing (S-design-009)', () => {
+  /** SFC source with comments removed: a marker inside a comment is not a marker. */
+  function codeOf(sfc: string): string {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), sfc), 'utf8');
+    return src.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  }
+
+  /** Mount an overlay whose body carries a named field and a footer action. */
+  function mountOverlay(component: typeof Modal | typeof Sheet, props: Record<string, unknown>) {
+    const w = mount(component, {
+      props: { modelValue: true, title: 'Edit', ...props },
+      slots: {
+        default: '<input class="first-field" />',
+        footer: '<button class="foot-a">Save</button><button class="foot-b">Later</button>',
+      },
+      attachTo: document.body,
+    });
+    return w;
+  }
+
+  const settle = async () => {
+    await nextTick();
+    await nextTick(); // activate()'s own nextTick is where the landing happens
+  };
+
+  it('Modal default landing: the first FIELD, not the close ✕ (RED-at-anchor)', async () => {
+    const w = mountOverlay(Modal, {});
+    await settle();
+    const close = document.body.querySelector('.phlix-modal__close') as HTMLButtonElement;
+    expect(document.activeElement).toBe(document.body.querySelector('.first-field'));
+    expect(document.activeElement).not.toBe(close);
+    w.unmount();
+  });
+
+  it('Sheet default landing: the first FIELD, not the close ✕ (RED-at-anchor)', async () => {
+    const w = mountOverlay(Sheet, {});
+    await settle();
+    const close = document.body.querySelector('.phlix-sheet__header button') as HTMLButtonElement;
+    expect(document.activeElement).toBe(document.body.querySelector('.first-field'));
+    expect(document.activeElement).not.toBe(close);
+    w.unmount();
+  });
+
+  it('Modal with no field lands on the first FOOTER action, still not the ✕ (RED-at-anchor)', async () => {
+    const w = mount(Modal, {
+      props: { modelValue: true, title: 'Choose' },
+      slots: { default: '<p>Nothing to type here.</p>', footer: '<button class="foot-a">Save</button>' },
+      attachTo: document.body,
+    });
+    await settle();
+    expect(document.activeElement).toBe(document.body.querySelector('.foot-a'));
+    expect(document.activeElement).not.toBe(document.body.querySelector('.phlix-modal__close'));
+    w.unmount();
+  });
+
+  it('Modal initialFocus selector is honored inside the panel (additive prop)', async () => {
+    const w = mountOverlay(Modal, { initialFocus: '.foot-b' });
+    await settle();
+    expect(document.activeElement).toBe(document.body.querySelector('.foot-b'));
+    w.unmount();
+  });
+
+  it('Sheet initialFocus function target is honored (the element shape, read live)', async () => {
+    // A bare `HTMLElement` cannot be handed to a Teleported overlay from the
+    // test side: closing the panel destroys its DOM nodes, so any element
+    // captured from a previous open is detached at the next one — and
+    // resolveInitialFocus rejects a detached target BY DESIGN (containment,
+    // pin g). The element shape itself is pinned at the seam where the surface
+    // is stable (useFocusTrap.test.ts pin b); what a component caller can pass
+    // across an open is the function, which is read fresh each time.
+    const w = mountOverlay(Sheet, {
+      initialFocus: () => document.body.querySelector('.foot-b') as HTMLElement,
+    });
+    await settle();
+    expect(document.activeElement).toBe(document.body.querySelector('.foot-b'));
+    w.unmount();
+  });
+
+  it('Modal initialFocus function target is re-read on every open', async () => {
+    let calls = 0;
+    const w = mountOverlay(Modal, { initialFocus: () => (calls === 0 ? '.foot-a' : '.foot-b') });
+    await settle();
+    expect(document.activeElement).toBe(document.body.querySelector('.foot-a'));
+    calls = 1;
+    await w.setProps({ modelValue: false });
+    await w.setProps({ modelValue: true });
+    await settle();
+    expect(document.activeElement).toBe(document.body.querySelector('.foot-b'));
+    w.unmount();
+  });
+
+  it('an initialFocus outside the panel is ignored — focus stays contained (RED-at-anchor on a leak)', async () => {
+    const outside = document.createElement('button');
+    outside.className = 'page-behind';
+    document.body.appendChild(outside);
+    const w = mountOverlay(Modal, { initialFocus: outside });
+    await settle();
+    expect(document.activeElement).not.toBe(outside);
+    expect(document.activeElement).toBe(document.body.querySelector('.first-field'));
+    w.unmount();
+  });
+
+  it('both overlays mark the close ✕ through the exported constant, never a literal copy (law: source-form)', () => {
+    for (const sfc of ['./Modal.vue', './Sheet.vue']) {
+      const code = codeOf(sfc);
+      expect(code, `${sfc} no longer binds the dismiss marker`).toMatch(
+        /v-bind="\{\s*\[OVERLAY_CLOSE_ATTR\]:\s*''\s*\}"/,
+      );
+      // A byte-identical hardcoded duplicate is forbidden: the constant is the
+      // single source, so a rename cannot orphan a hand-rolled string.
+      expect(code, `${sfc} hardcodes the marker attribute beside the constant`).not.toMatch(
+        /['"`]data-phlix-overlay-close['"`]/,
+      );
+    }
+  });
+
+  it('the ✕ stays in the Tab ring — only the landing moved (regression)', async () => {
+    const w = mount(Modal, {
+      props: { modelValue: true, title: 'X' },
+      slots: { default: '<input class="first-field" />', footer: '<button class="foot-a">Save</button>' },
+      attachTo: document.body,
+    });
+    await settle();
+    const close = document.body.querySelector('.phlix-modal__close') as HTMLButtonElement;
+    expect(document.activeElement).toBe(document.body.querySelector('.first-field'));
+    // jsdom has no sequential focus navigation, so drive the trap's own wrap
+    // arm: from the LAST focusable, Tab → the FIRST, which is still the ✕.
+    (document.body.querySelector('.foot-a') as HTMLButtonElement).focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(close);
+    w.unmount();
   });
 });

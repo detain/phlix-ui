@@ -919,3 +919,82 @@ describe('HelpPopover — anchored panel tracks scroll/resize while open (phlix-
     expect(src).not.toMatch(/spaceBelow = viewportH - rect\.bottom/);
   });
 });
+
+/**
+ * S-design-009 / phlix-ui-design-009 — the popover's open landing.
+ *
+ * This surface moved focus TWICE per open pre-fix and both times onto the
+ * header close ✕: `openPopover()` ran its own
+ * `querySelector('button,[contenteditable]')` — the ✕ is the first button in
+ * the panel — and then the trap's activate tick landed on `items[0]`, the same
+ * ✕. The cure routes both through the one shared resolver
+ * (`resolveOverlayLanding`), so the two paths cannot disagree, and the default
+ * now steps over the ✕ to the first real control: the first reference link.
+ *
+ * A help popover whose only control IS the ✕ (no links) still lands on it —
+ * falling through beats stranding focus on the trigger while a panel is open.
+ * That posture is the regression guard (c) below, and it is why the marker is
+ * a SKIP-FIRST rule, not a ban.
+ */
+describe('HelpPopover — initialFocus and the open landing (S-design-009)', () => {
+  const closeBtn = () =>
+    document.body.querySelector('.phlix-help-popover__close') as HTMLButtonElement;
+
+  it('RED-at-anchor: with links, focus opens on the FIRST LINK, not the close ✕', async () => {
+    const w = mountPopover({
+      helpLinks: [
+        { text: 'Docs', url: 'https://example.test/docs' },
+        { text: 'Forum', url: 'https://example.test/forum' },
+      ],
+    });
+    await open(w);
+    await nextTick();
+    await nextTick();
+    const firstLink = document.body.querySelector('.phlix-help-text__link') as HTMLAnchorElement;
+    expect(document.activeElement).toBe(firstLink);
+    expect(document.activeElement).not.toBe(closeBtn());
+  });
+
+  it('RED-at-anchor: an explicit selector target is honored over the default', async () => {
+    const w = mountPopover({
+      helpLinks: [{ text: 'Docs', url: 'https://example.test/docs' }],
+      initialFocus: '.phlix-help-popover__body',
+    });
+    await open(w);
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(
+      document.body.querySelector('.phlix-help-popover__body'),
+    );
+    // The named target was not natively focusable, so the resolver made it so.
+    expect(document.body.querySelector('.phlix-help-popover__body')?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('regression: a link-less popover still lands on its only control, the ✕', async () => {
+    // The skip is a step-over, not a prohibition: with nothing else to land on
+    // the popover must still put focus INSIDE the panel.
+    const w = mountPopover();
+    await open(w);
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(closeBtn());
+    expect(panel()!.contains(document.activeElement)).toBe(true);
+  });
+
+  it('the popover routes its own open-focus through the shared resolver (law: source-form)', () => {
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'HelpPopover.vue'),
+      'utf8',
+    );
+    const code = src
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    expect(code).toMatch(/resolveOverlayLanding\(\s*root,\s*props\.initialFocus\s*\)/);
+    // The forked rule must be GONE: a hand-rolled 'first button' query is the
+    // pre-fix landing and would disagree with the trap on screen.
+    expect(code).not.toMatch(/querySelector<HTMLElement>\(\s*['"`]button,\[contenteditable\]['"`]\s*\)/);
+    expect(code).toMatch(/v-bind="\{\s*\[OVERLAY_CLOSE_ATTR\]:\s*''\s*\}"/);
+    expect(code).not.toMatch(/['"`]data-phlix-overlay-close['"`]/);
+  });
+});

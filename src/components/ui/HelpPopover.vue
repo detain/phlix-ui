@@ -23,7 +23,12 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
 import IconButton from './IconButton.vue';
 import HelpText, { type HelpLink } from './HelpText.vue';
-import { useFocusTrap } from './useFocusTrap';
+import {
+  OVERLAY_CLOSE_ATTR,
+  resolveOverlayLanding,
+  useFocusTrap,
+  type InitialFocusTarget,
+} from './useFocusTrap';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useMessages } from '../../composables/useMessages';
 
@@ -43,8 +48,18 @@ const props = withDefaults(
      * reader user on a tab with a dozen fields can tell the (?) buttons apart.
      */
     fieldLabel?: string;
+    /**
+     * S-design-009: where focus lands when the popover opens — a CSS selector
+     * matched inside the panel, an element, or a function returning either
+     * (re-read on every open). Optional. The default no longer lands on the
+     * header close ✕: it steps over it to the first real control, which for a
+     * help popover is its first reference link. A link-less popover has no
+     * other control, so the step-over falls back to the ✕ rather than leaving
+     * focus outside the open panel.
+     */
+    initialFocus?: InitialFocusTarget;
   }>(),
-  { helpLinks: undefined, title: undefined, fieldLabel: undefined },
+  { helpLinks: undefined, title: undefined, fieldLabel: undefined, initialFocus: undefined },
 );
 
 const id = `phlix-help-popover-${useId()}`;
@@ -77,7 +92,13 @@ function openPopover() {
   open.value = true;
   nextTick(() => {
     updatePosition();
-    panelEl.value?.querySelector<HTMLElement>('button,[contenteditable]')?.focus?.();
+    // S-design-009: the shared landing resolver, NOT a `querySelector('button')`
+    // that grabs the header close ✕. The trap's own activate tick runs after
+    // this and re-applies the same resolver, so both paths must agree or the
+    // component yanks to one control and the trap to another. The resolver is
+    // the single source of that rule.
+    const root = panelEl.value;
+    if (root) resolveOverlayLanding(root, props.initialFocus)?.focus?.();
   });
 }
 
@@ -129,6 +150,8 @@ useFocusTrap(panelEl, open, {
     closePopover();
     return true;
   },
+  /* S-design-009: a getter over the prop — see the identical note in Modal.vue. */
+  initialFocus: () => props.initialFocus,
 });
 </script>
 
@@ -165,6 +188,7 @@ useFocusTrap(panelEl, open, {
               :label="t('common.close')"
               size="sm"
               class="phlix-help-popover__close"
+              v-bind="{ [OVERLAY_CLOSE_ATTR]: '' }"
               @click="closePopover"
             />
           </header>

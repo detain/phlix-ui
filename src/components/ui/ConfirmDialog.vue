@@ -55,6 +55,7 @@
 import { computed, ref, watch } from 'vue';
 import Modal from './Modal.vue';
 import Button from './Button.vue';
+import type { InitialFocusTarget } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
 
 const props = withDefaults(
@@ -77,8 +78,18 @@ const props = withDefaults(
      * published to the scoped `error` slot.
      */
     action?: () => unknown;
+    /**
+     * S-design-009: forwarded to the underlying Modal — a CSS selector matched
+     * inside the panel, an element, or a function returning either (re-read on
+     * every open). Optional. The DEFAULT here is the safety change: focus lands
+     * on the first real control — the CANCEL button — not the header close ✕,
+     * so the open dialog is never one Enter from the destructive affirmative.
+     * Name a target only if you mean it; naming the affirmative re-arms the
+     * hazard this component exists to remove.
+     */
+    initialFocus?: InitialFocusTarget;
   }>(),
-  { title: undefined, confirmLabel: undefined, danger: false, action: undefined },
+  { title: undefined, confirmLabel: undefined, danger: false, action: undefined, initialFocus: undefined },
 );
 
 const emit = defineEmits<{
@@ -171,6 +182,7 @@ function onConfirm(): void {
   <Modal
     :model-value="open"
     :title="resolvedTitle"
+    :initial-focus="props.initialFocus"
     @update:model-value="(v: boolean) => { if (!v) onDismiss(); }"
   >
     <p class="phlix-confirm__message">{{ message }}</p>

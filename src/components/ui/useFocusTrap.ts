@@ -45,6 +45,46 @@ import { focusableRegistry } from '../../directives/focusable';
  */
 export const FOCUS_TRAP_ATTR = 'data-focus-trap';
 
+/**
+ * S-design-009 / phlix-ui-design-009 — the overlay's OWN dismiss affordance.
+ *
+ * A Modal/Sheet/HelpPopover header carries a close ✕, and it is the FIRST
+ * focusable in DOM order, so the trap's landing (`items[0]`) was that ✕ on
+ * every open: one Enter — or one TV OK — dismissed the dialog instead of
+ * acting on it, and on a ConfirmDialog the accidental target sitting one Tab
+ * away is the destructive affirmative. The marker tells the trap which control
+ * is the dismiss affordance so the DEFAULT landing can step over it.
+ *
+ * It is opt-in per surface, which is what keeps the behavior change scoped:
+ * the other `useFocusTrap` users in this package (CommandPalette, UserMenu,
+ * the player menus) declare no marker, so their landing stays exactly
+ * `items[0]`. The Tab RING is untouched either way — the ✕ remains a
+ * focusable in the wrap-around and remains clickable; only the element that
+ * owns focus WHEN THE LAYER OPENS changes.
+ *
+ * Like `FOCUS_TRAP_ATTR` this is CROSS-REPO WIRE TRUTH: it ships as a constant
+ * re-exported at the package root so a host that marks its own dismiss control
+ * imports the name instead of hand-rolling a string a rename would orphan.
+ */
+export const OVERLAY_CLOSE_ATTR = 'data-phlix-overlay-close';
+
+/**
+ * What a caller may pass as `initialFocus` on an overlay component:
+ *  - a CSS selector, resolved INSIDE the overlay surface (never outside it),
+ *  - an element, used as given (and likewise required to live in the surface),
+ *  - a function returning either — the shape for a target that does not exist
+ *    until the open transition runs (a lazily rendered first field, a control
+ *    chosen per scenario).
+ *
+ * `null`/`undefined`/an empty-or-unmatched selector all mean "no opinion":
+ * the trap falls back to the default landing. Resolution happens AT OPEN, so a
+ * function target is re-read every time the layer opens.
+ */
+export type InitialFocusTarget =
+  | string
+  | HTMLElement
+  | (() => HTMLElement | string | null | undefined);
+
 const FOCUSABLE = [
   'a[href]',
   'button:not([disabled])',
@@ -170,6 +210,92 @@ export function focusablesWithin(root: HTMLElement): HTMLElement[] {
 }
 
 /**
+ * S-design-009: resolve one caller-named `initialFocus` target to an element
+ * INSIDE the overlay surface, or `null` for "no opinion" (the caller named
+ * nothing, named a selector that matches nothing, or named an element that is
+ * not part of this surface).
+ *
+ * Containment is the security half of this seam, not tidiness: an overlay that
+ * teleports to `<body>` must not be talked into parking focus on a page control
+ * BEHIND itself, which would leave the trap's own container and hand the next
+ * Tab/Enter to the content underneath. An element outside the surface is
+ * therefore treated exactly like an unmatched selector.
+ *
+ * A malformed selector is a caller mistake the DOM throws on; catching it and
+ * falling back is the honest posture for a focus hint — the alternative is an
+ * open that renders a dialog with focus nowhere.
+ */
+function resolveInitialFocus(
+  root: HTMLElement,
+  target: InitialFocusTarget | null | undefined,
+): HTMLElement | null {
+  const value = typeof target === 'function' ? target() : target;
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const selector = value.trim();
+    if (selector === '') return null;
+    let found: HTMLElement | null;
+    try {
+      found = root.querySelector<HTMLElement>(selector);
+    } catch {
+      return null;
+    }
+    return found && root.contains(found) ? found : null;
+  }
+  return root.contains(value) ? value : null;
+}
+
+/**
+ * S-design-009: where focus lands when a surface opens with NO explicit target.
+ *
+ * The pre-fix landing was `items[0]`, and in every one of these overlays
+ * `items[0]` is the header close ✕ — so opening a dialog put the keyboard (and
+ * a TV remote's OK) on the dismiss affordance. This steps over the control
+ * marked {@link OVERLAY_CLOSE_ATTR} to the first real one — a form field when
+ * the body has one, else the first footer action — which in ConfirmDialog is
+ * the CANCEL button: the affirmative stops being one Enter from the open
+ * transition.
+ *
+ * Two things deliberately did NOT change: the Tab ring still begins at the ✕
+ * (it is still `items[0]` for wrap-around), and a surface whose ONLY control is
+ * the ✕ still lands on it — falling through beats leaving focus stranded on the
+ * opener inside an open dialog.
+ */
+function defaultOverlayLanding(items: HTMLElement[]): HTMLElement | null {
+  return items.find((el) => !el.hasAttribute(OVERLAY_CLOSE_ATTR)) ?? items[0] ?? null;
+}
+
+/**
+ * S-design-009: the ONE open-landing resolver, shared by the trap's `activate()`
+ * and by any overlay that moves focus itself before the trap's tick lands
+ * (HelpPopover's `openPopover()`), so the two paths cannot state the rule
+ * differently and disagree on screen — that disagreement is visible: whichever
+ * tick runs LAST owns the focus ring.
+ *
+ * Order: the caller's `initialFocus` (resolved inside `root`, containment
+ * enforced) wins; otherwise the default landing steps over the
+ * {@link OVERLAY_CLOSE_ATTR}-marked control. Returns `null` only when the
+ * surface has nothing focusable at all, which the callers read as "park on the
+ * container" — the pre-existing posture.
+ *
+ * The tabindex fix-up for a caller-named non-focusable target (a heading, a
+ * summary paragraph) happens HERE, not at either call site, so both paths give
+ * the same input the same treatment. It is idempotent — running the resolver
+ * twice resolves the same element — which is what makes it safe to share: a
+ * resolver whose answer depended on which overlay tick ran first would be the
+ * exact disagreement this seam exists to remove.
+ */
+export function resolveOverlayLanding(
+  root: HTMLElement,
+  target: InitialFocusTarget | null | undefined,
+): HTMLElement | null {
+  const named = resolveInitialFocus(root, target);
+  const landing = named ?? defaultOverlayLanding(focusablesWithin(root));
+  if (named && !named.matches(FOCUSABLE)) named.setAttribute('tabindex', '-1');
+  return landing;
+}
+
+/**
  * Per-trap stack token. `opener` is what held focus at activation (restore
  * candidate); `container` is the trap's live ref, so a SURVIVING layer can be
  * found as a hand-off target when an outer one closes (phlix-ui-design-012).
@@ -221,6 +347,13 @@ function popHandleAndRestoreAbove(handle: TrapHandle | null): void {
  * when it handled the key — only then is the default prevented, so a non-handling
  * (e.g. non-dismissible) overlay doesn't swallow Esc from outer handlers.
  *
+ * OPEN LANDING (S-design-009): `opts.initialFocus` (a getter over the caller's
+ * prop) names where focus goes when the layer opens — selector inside the
+ * surface, element, or a function returning either. With no target the default
+ * skips the control marked {@link OVERLAY_CLOSE_ATTR} (the header close ✕) and
+ * lands on the first real control. Surfaces that declare no marker keep the
+ * pre-fix `items[0]` landing byte-for-byte.
+ *
  * CLOSE CONTRACT (S-ui-design-10, phlix-ui-design-012; the restore step of
  * deactivate(), in precedence order):
  *  1. HAND-OFF — if the closing layer was NOT the top of the focus stack (an
@@ -242,7 +375,18 @@ function popHandleAndRestoreAbove(handle: TrapHandle | null): void {
 export function useFocusTrap(
   container: Ref<HTMLElement | null>,
   active: Ref<boolean>,
-  opts: { onEscape?: () => boolean | void; lockScroll?: boolean } = {},
+  opts: {
+    onEscape?: () => boolean | void;
+    lockScroll?: boolean;
+    /**
+     * S-design-009: a GETTER for the caller's `initialFocus` prop, read at open
+     * time (never captured when setup ran) so a layer that opens twice — or a
+     * target that only exists after the open transition — resolves fresh. A
+     * getter rather than a value because every caller is a component whose prop
+     * can change between opens.
+     */
+    initialFocus?: () => InitialFocusTarget | null | undefined;
+  } = {},
 ) {
   const lockScroll = opts.lockScroll ?? true;
   let prevFocus: HTMLElement | null = null;
@@ -324,8 +468,14 @@ export function useFocusTrap(
       // where it was still null synchronously above) so the spatial-nav engine
       // can detect the active trap.
       container.value?.setAttribute(FOCUS_TRAP_ATTR, '');
-      const items = focusables();
-      (items[0] ?? container.value)?.focus();
+      const root = container.value;
+      if (!root) return;
+      // S-design-009 landing order: the caller's named target wins, else the
+      // default steps over the surface's own dismiss ✕. `items[0]` (the ✕ in
+      // every header-close overlay) is now only the LAST resort — a surface
+      // that offers nothing else. An empty surface still parks on the
+      // container, the pre-existing posture.
+      (resolveOverlayLanding(root, opts.initialFocus?.()) ?? root).focus();
     });
   }
 

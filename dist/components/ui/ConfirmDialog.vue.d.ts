@@ -1,3 +1,4 @@
+import type { InitialFocusTarget } from './useFocusTrap';
 type __VLS_Props = {
     /** Dialog visibility (v-model:open). */
     open: boolean;
@@ -17,6 +18,16 @@ type __VLS_Props = {
      * published to the scoped `error` slot.
      */
     action?: () => unknown;
+    /**
+     * S-design-009: forwarded to the underlying Modal — a CSS selector matched
+     * inside the panel, an element, or a function returning either (re-read on
+     * every open). Optional. The DEFAULT here is the safety change: focus lands
+     * on the first real control — the CANCEL button — not the header close ✕,
+     * so the open dialog is never one Enter from the destructive affirmative.
+     * Name a target only if you mean it; naming the affirmative re-arms the
+     * hazard this component exists to remove.
+     */
+    initialFocus?: InitialFocusTarget;
 };
 type __VLS_Slots = {
     /** Failure chrome for the async arm; rendered only while a rejection stands. */
@@ -36,6 +47,7 @@ declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {},
 }>, {
     title: string;
     danger: boolean;
+    initialFocus: InitialFocusTarget;
     action: () => unknown;
     confirmLabel: string;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;

@@ -11,10 +11,14 @@
  *
  * Same a11y machinery as Modal (focus-trap + scroll-lock + Esc + backdrop-click,
  * Teleport, focus return) but slides in from an edge. side: right|left|bottom.
+ *
+ * S-design-009: like Modal, the built-in close ✕ carries `OVERLAY_CLOSE_ATTR`
+ * so the trap's open landing steps over it onto the first real control, and
+ * `initialFocus` names the landing outright.
  */
 import { computed, ref, useId } from 'vue';
 import IconButton from './IconButton.vue';
-import { useFocusTrap } from './useFocusTrap';
+import { OVERLAY_CLOSE_ATTR, useFocusTrap, type InitialFocusTarget } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
 
 const { t } = useMessages();
@@ -26,8 +30,14 @@ const props = withDefaults(
     side?: 'right' | 'left' | 'bottom';
     dismissible?: boolean;
     hideClose?: boolean;
+    /**
+     * S-design-009: where focus lands when the drawer opens — a CSS selector
+     * matched INSIDE the panel, an element, or a function returning either
+     * (re-read on every open). Optional; the default skips the close ✕.
+     */
+    initialFocus?: InitialFocusTarget;
   }>(),
-  { side: 'right', dismissible: true, hideClose: false },
+  { side: 'right', dismissible: true, hideClose: false, initialFocus: undefined },
 );
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void; (e: 'close'): void }>();
@@ -55,6 +65,8 @@ useFocusTrap(panelEl, isOpen, {
     close();
     return true;
   },
+  /* S-design-009: a getter, not the value — see the identical note in Modal.vue. */
+  initialFocus: () => props.initialFocus,
 });
 </script>
 
@@ -72,7 +84,7 @@ useFocusTrap(panelEl, isOpen, {
         >
           <header v-if="title || !hideClose" class="phlix-sheet__header">
             <h2 v-if="title" :id="titleId" class="phlix-sheet__title">{{ title }}</h2>
-            <IconButton v-if="!hideClose" name="x" :label="t('common.close')" size="sm" @click="close" />
+            <IconButton v-if="!hideClose" name="x" :label="t('common.close')" size="sm" v-bind="{ [OVERLAY_CLOSE_ATTR]: '' }" @click="close" />
           </header>
           <div class="phlix-sheet__body"><slot /></div>
           <footer v-if="$slots.footer" class="phlix-sheet__footer"><slot name="footer" /></footer>
