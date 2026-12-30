@@ -425,7 +425,97 @@ describe('hub relay — a capped ladder resumes on network recovery (S-shell-012
     expect(FakeWebSocket.instances).toHaveLength(13);
   });
 
-  it('a re-armed session that opens cleanly clears the hook (a later online cannot double-dial)', () => {
+  it('the hook is SPENT by its own fire — a second online during the re-armed ladder cannot double-dial (S-shell-012 r1/M1)', () => {
+    vi.useFakeTimers();
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+    });
+    capTheLadder();
+    fireOnline(); // the recovery dial: 7th socket
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    // That dial dies at once, so the ladder re-arms with a pending 1000ms
+    // timer and hubWs is null. A SECOND `online` inside that gap must not
+    // dial beside the pending timer: the listener detached itself as its
+    // first act, so there is no hook left to fire. Without the detach-on-fire
+    // the stale hook passes the `hubWs !== null` guard and dials an orphan
+    // 8th socket — its identity-guarded onclose makes it inert, so nothing
+    // ever closes it and it sits deaf beside the ladder.
+    socket().onclose?.();
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    // The ladder's own timer still owns the next dial — one socket per rung.
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(8);
+  });
+
+  it('a caller-initiated re-open supersedes the waiting hook — no stale dial behind the new session (S-shell-012 r1/M2)', () => {
+    vi.useFakeTimers();
+    let token = 'tok-1';
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => token,
+      onPendingCommand: () => {},
+    });
+    capTheLadder(); // deaf, hook waiting
+    // The hourly token-rotation shape `createPhlixApp` drives: hubWs is null
+    // after the cap, so this re-open falls through to a fresh dial — and must
+    // detach the waiting hook on its way, because this dial IS the fresh
+    // session the hook was waiting to start.
+    token = 'tok-rot';
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => token,
+      onPendingCommand: () => {},
+    });
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    expect(socket().protocols).toEqual(['bearer', 'tok-rot']);
+    // The re-open's dial fails; the new session's ladder arms its 1000ms
+    // timer with hubWs null. A later `online` must NOT fire a STALE hook
+    // beside that ladder — without the re-open detach it dials an orphan 8th
+    // socket (same shape as the M1 duplicate).
+    socket().onclose?.();
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(7);
+  });
+
+  it('a throwing dial on the online rung warns loudly, demotes, and RE-ARMS the hook (S-shell-012 r1/M3)', () => {
+    vi.useFakeTimers();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const statuses: string[] = [];
+    let fail = false;
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => {
+        if (fail) throw new Error('storage died');
+        return 'tok-1';
+      },
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    capTheLadder();
+    fail = true; // the provider dies at the instant of network recovery
+    // The `online` listener is a bare async context (same class as the
+    // shell-001 timer callback): the throw must not escape unhandled, must
+    // warn, and must NOT spend the hook — the online rung is the ladder's
+    // only wake signal, so deaf-forever here is exactly what the seat
+    // forbids. Unlike the timer rung (which stops), this rung re-arms.
+    expect(() => fireOnline()).not.toThrow();
+    expect(FakeWebSocket.instances).toHaveLength(6); // no retry inside the same event
+    expect(statuses.at(-1)).toBe('closed');
+    const loud = warnSpy.mock.calls.filter(
+      ([first]) => typeof first === 'string' && first.includes('online-rearm'),
+    );
+    expect(loud.length).toBeGreaterThanOrEqual(1);
+    // The provider recovers: the re-armed hook gives the NEXT `online` a
+    // genuine chance — the route is not permanently deaf.
+    fail = false;
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(7);
+  });
+
+  it('a stray online while a socket is live cannot double-dial (spent hook + hubWs guard)', () => {
     vi.useFakeTimers();
     openHubRelayConnection({
       serverId: SERVER_ID,

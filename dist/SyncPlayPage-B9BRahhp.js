@@ -1,10 +1,10 @@
 import { Fragment as e, computed as t, createElementBlock as n, createElementVNode as r, createTextVNode as i, createVNode as a, defineComponent as o, normalizeClass as s, onMounted as c, openBlock as l, ref as u, renderList as d, toDisplayString as f, unref as p, withCtx as m } from "vue";
 import { useRoute as h, useRouter as ee } from "vue-router";
 import { n as te } from "./useMessages-DlSv0oiA.js";
-import { t as ne } from "./useSyncPlayStore-CdYi70Dv.js";
+import { t as ne } from "./useSyncPlayStore-JsGd3F0V.js";
 import { t as re } from "./useToastStore-C-q9iRWV.js";
 import { n as ie } from "./useApiBase-BXD5Hbq6.js";
-import { t as ae } from "./SyncPlayModal-MdsMwXtM.js";
+import { t as ae } from "./SyncPlayModal-By04-onX.js";
 import { t as g } from "./Button-CuF_qgrT.js";
 import { t as _ } from "./ConfirmDialog-BBA1B-If.js";
 import { n as v, t as y } from "./Icon-CkPyiVbe.js";
@@ -161,4 +161,4 @@ var S = { class: "syncplay-page" }, C = { class: "syncplay-page__header" }, w = 
 }), [["__scopeId", "data-v-d14e7072"]]);
 export { G as default };
 
-//# sourceMappingURL=SyncPlayPage-Bz4AEu-q.js.map
+//# sourceMappingURL=SyncPlayPage-B9BRahhp.js.map

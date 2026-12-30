@@ -1306,7 +1306,11 @@ function ra() {
 function ia() {
 	if (Y !== null || typeof window > "u" || typeof window.addEventListener != "function") return;
 	let e = () => {
-		Q(), K && G === null && ra();
+		if (Q(), K && G === null) try {
+			ra();
+		} catch (e) {
+			console.warn("[phlix-ui] hub relay online-rearm dial threw — status demoted to closed; the hook re-arms for the next online event.", e), q = 0, X("closed"), K && G === null && ia();
+		}
 	};
 	Y = e, window.addEventListener("online", e);
 }
@@ -1725,4 +1729,4 @@ var oo = class extends Error {
 });
 export { sa as a, ii as c, tt as d, at as f, oa as i, ea as l, dr as n, ta as o, ai as r, na as s, so as t, et as u };
 
-//# sourceMappingURL=useSyncPlayStore-CdYi70Dv.js.map
+//# sourceMappingURL=useSyncPlayStore-JsGd3F0V.js.map

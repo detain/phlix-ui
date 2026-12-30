@@ -571,7 +571,29 @@ function armOnlineRearm(): void {
     // Only re-dial if the caller hasn't since torn the session down or brought
     // a socket back by another route (token rotation, explicit re-open).
     if (!hubConfig || hubWs !== null) return;
-    connectHubRelaySocket();
+    // S-shell-012 r1 (M3): same shell-001 posture as the timer rung's catch —
+    // the `online` event is a bare async context, so a throwing dial (the
+    // tokenProvider reading storage that just died, or a mid-session plaintext
+    // flip tripping `assertSecureSocketUrl`) must not escape unhandled. Warn
+    // loudly and demote to closed. Unlike the timer rung, the hook then
+    // RE-ARMS: this rung is the ladder's only wake signal, and stopping here
+    // would re-create the permanently-deaf 'closed' the seat exists to remove.
+    // Re-arm only — no retry inside THIS event, so a persistently-throwing
+    // provider cannot spin the listener on a single `online` dispatch.
+    try {
+      connectHubRelaySocket();
+    } catch (err) {
+      console.warn(
+        '[phlix-ui] hub relay online-rearm dial threw — status demoted to closed; the hook re-arms for the next online event.',
+        err,
+      );
+      hubReconnectAttempts = 0;
+      setStatus('closed');
+      // Re-arm only from the genuinely deaf state: the status write above can
+      // re-enter the host, and an explicit close (or re-open) from inside it
+      // owns the hook's life — do not resurrect a listener it just retired.
+      if (hubConfig && hubWs === null) armOnlineRearm();
+    }
   };
   hubOnlineListener = listener;
   window.addEventListener('online', listener);
