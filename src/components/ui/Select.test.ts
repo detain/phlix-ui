@@ -690,6 +690,50 @@ describe('listbox — edgeEnabledIndex on a closed list (phlix-ui-design-039)', 
   });
 });
 
+// phlix-ui__design::S-design-016 (finding ui-design-020) — an empty options
+// list must not open onto nothing. Before this step, `options: []` rendered a
+// blank floating panel: the listbox existed, carried zero rows, and said
+// nothing. The fallback row follows the sibling Combobox vocabulary
+// (`common.noMatches` on a filter miss); an option list that never had any
+// entries is a different fact and gets its own key, `common.noOptions`.
+describe('Select — empty options list shows a fallback label (design-016)', () => {
+  // The list teleports to <body> and the panel itself is v-show'd (always
+  // mounted once rendered), so query the fallback row directly — the `screen`
+  // helper above falls back to document.body on a miss, which would make a
+  // negative `.exists()` vacuous.
+  const emptyRow = () => document.querySelector('.phlix-select__empty');
+
+  it('an empty options list renders the fallback row, not a blank dropdown', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: [] } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    expect(bodyOptions().length).toBe(0);
+    expect(emptyRow(), 'an empty list must carry a fallback label').not.toBeNull();
+    expect(emptyRow()!.textContent?.trim()).toBe('No options');
+    w.unmount();
+  });
+
+  it('routes the fallback label through the catalog (common.noOptions)', async () => {
+    const w = mount(Select, {
+      props: { modelValue: null, options: [] },
+      global: {
+        provide: { phlixConfig: { messages: { common: { noOptions: 'SENTINEL-NO-OPTIONS' } } } },
+      },
+    });
+    await w.find('.phlix-select__trigger').trigger('click');
+    expect(emptyRow(), 'the fallback row must exist for its copy to route').not.toBeNull();
+    expect(emptyRow()!.textContent?.trim()).toBe('SENTINEL-NO-OPTIONS');
+    w.unmount();
+  });
+
+  it('CONTROL: a non-empty list renders options and no fallback row', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts } });
+    await w.find('.phlix-select__trigger').trigger('click');
+    expect(bodyOptions().length).toBe(4);
+    expect(emptyRow()).toBeNull();
+    w.unmount();
+  });
+});
+
 // phlix-ui-design-039 (S-ui-design-31): the public seam — toggleMenu was already
 // exposed; `flipped` ports the retired local dropUp signal (anchored placement)
 // so callers can adapt to an upward-open panel.

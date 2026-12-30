@@ -36,6 +36,7 @@ export const JA_MESSAGES = {
     loading: '読み込み中',
     notifications: '通知',
     noMatches: '該当する項目はありません',
+    noOptions: '選択肢がありません',
     detailsUnavailable: '「{name}」の詳細はこのアプリでは利用できません。',
     missingMediaId: '項目が選択されていません。ライブラリから選択してください。',
     missingSeasonId: 'シーズンが選択されていません。シリーズページから選択してください。',
@@ -510,6 +511,7 @@ export const JA_MESSAGES = {
     loadingMore: 'さらに読み込み中…',
     backToTop: 'トップへ戻る',
     loadFailed: 'メディアを読み込めませんでした。',
+    loadMoreFailed: 'それ以上読み込めませんでした。',
     titlesLoadFailed: '一部のタイトルを読み込めませんでした。スクロールして再試行してください。',
     choosePoster: 'ポスターを選択',
     posterSubject: '{name} のポスターを選択してください',
@@ -1146,6 +1148,7 @@ export const JA_MESSAGES = {
     expandFiles: 'ファイルを広げる',
     filesLoading: '読み込み中…',
     noFiles: 'ファイルなし',
+    filesLoadFailed: 'ファイルを読み込めませんでした。',
   },
   rating: {
     none: '評価なし',

@@ -930,4 +930,54 @@ describe('createLoadMoreLimiter — the re-arm law (phlix-ui-design-020)', () =>
     l.noteAppend({ loadingMore: false, loadedCount: 0, hasMore: true });
     expect(l.allowsEmission(false)).toBe(true);
   });
+
+  /* phlix-ui__design::S-design-016 — the SAME transition judge now also
+   * carries the user-facing verdict: `appendFailed()` is what MediaGrid's
+   * retry row reads. Its lifetime is deliberately NOT the latch's — the latch
+   * opens on user intent (noteScroll) while the failure is still unresolved —
+   * so the verdict resets only on real evidence: a new attempt, a delivered
+   * page, or a moved `hasMore` claim. */
+  it('appendFailed: false until an append concludes with zero delivered, then true', () => {
+    const l = createLoadMoreLimiter();
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true }); // prime
+    expect(l.appendFailed(), 'a mount is never a failure').toBe(false);
+    l.noteAppend({ loadingMore: true, loadedCount: 24, hasMore: true }); // in flight
+    expect(l.appendFailed(), 'an in-flight append has not failed yet').toBe(false);
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true }); // concluded, ZERO delivered
+    expect(l.appendFailed(), 'the disarm transition IS the failure — one judge').toBe(true);
+  });
+
+  it('appendFailed: a healthy append never reports failure', () => {
+    const l = createLoadMoreLimiter();
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: true, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: false, loadedCount: 36, hasMore: true }); // delivered
+    expect(l.appendFailed()).toBe(false);
+  });
+
+  it('appendFailed: a new attempt clears a stale verdict; a re-fail sets it again', () => {
+    const l = createLoadMoreLimiter();
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: true, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true }); // failed
+    l.noteScroll(); // the retry door — verdict survives until evidence
+    expect(l.appendFailed(), 'a scroll re-arms the seam but the last append still failed').toBe(true);
+    l.noteAppend({ loadingMore: true, loadedCount: 24, hasMore: true }); // retry IN FLIGHT
+    expect(l.appendFailed(), 'a request being made is not a failed request').toBe(false);
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true }); // fails again
+    expect(l.appendFailed()).toBe(true);
+  });
+
+  it('appendFailed: delivery and a moved hasMore claim clear the verdict', () => {
+    const l = createLoadMoreLimiter();
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: true, loadedCount: 24, hasMore: true });
+    l.noteAppend({ loadingMore: false, loadedCount: 24, hasMore: true }); // failed
+    l.noteAppend({ loadingMore: false, loadedCount: 30, hasMore: true }); // a fill from anywhere
+    expect(l.appendFailed(), 'delivered items are proof the endpoint lives again').toBe(false);
+    l.noteAppend({ loadingMore: true, loadedCount: 30, hasMore: true });
+    l.noteAppend({ loadingMore: false, loadedCount: 30, hasMore: true }); // failed
+    l.noteAppend({ loadingMore: false, loadedCount: 30, hasMore: false }); // stream ends
+    expect(l.appendFailed(), 'a closed claim ends the old failure too').toBe(false);
+  });
 });

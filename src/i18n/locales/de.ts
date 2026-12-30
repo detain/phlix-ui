@@ -35,6 +35,7 @@ export const DE_MESSAGES = {
     loading: 'Wird geladen',
     notifications: 'Mitteilungen',
     noMatches: 'Keine Treffer',
+    noOptions: 'Keine Optionen',
     detailsUnavailable: 'Details für „{name}“ sind in dieser App nicht verfügbar.',
     missingMediaId: 'Kein Titel ausgewählt. Wähle einen aus deiner Bibliothek.',
     missingSeasonId: 'Keine Staffel ausgewählt. Wähle eine auf der Serien-Seite.',
@@ -509,6 +510,7 @@ export const DE_MESSAGES = {
     loadingMore: 'Weitere werden geladen…',
     backToTop: 'Zurück nach oben',
     loadFailed: 'Medien konnten nicht geladen werden.',
+    loadMoreFailed: 'Weitere Medien konnten nicht geladen werden.',
     titlesLoadFailed: 'Einige Titel konnten nicht geladen werden. Scrolle, um es erneut zu versuchen.',
     choosePoster: 'Poster auswählen',
     posterSubject: 'Wähle ein Poster für {name}',
@@ -1144,6 +1146,7 @@ export const DE_MESSAGES = {
     expandFiles: 'Dateien ausklappen',
     filesLoading: 'Wird geladen…',
     noFiles: 'Keine Dateien',
+    filesLoadFailed: 'Dateien konnten nicht geladen werden.',
   },
   rating: {
     none: 'Keine Bewertung',

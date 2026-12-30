@@ -285,6 +285,14 @@ onBeforeUnmount(() => {
         role="listbox"
         :aria-label="label"
       >
+        <!-- design-016 (finding ui-design-020): an empty options list used to
+             open onto a blank floating panel — the listbox existed and said
+             nothing. The fallback row follows the sibling Combobox vocabulary
+             (`common.noMatches` on a filter miss); an option list that never
+             had any entries is a different fact and gets its own key. -->
+        <li v-if="opts.length === 0" class="phlix-select__empty" role="presentation">
+          {{ t('common.noOptions') }}
+        </li>
         <li
           v-for="(o, i) in opts"
           :id="`${baseId}-opt-${i}`"
@@ -365,6 +373,14 @@ onBeforeUnmount(() => {
 .phlix-select__option.is-active { background: var(--surface-3); color: var(--text); }
 .phlix-select__option[aria-selected='true'] { color: var(--accent-text); font-weight: var(--font-semibold); }
 .phlix-select__option.is-disabled { opacity: 0.45; cursor: not-allowed; }
+/* design-016: the empty-list fallback row — muted, non-interactive (role=
+   presentation, same shape as Combobox's `.phlix-combobox__empty`). */
+.phlix-select__empty {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  font-style: italic;
+}
 .phlix-select__check { display: inline-grid; place-items: center; width: 1em; font-size: 1.05em; }
 
 /* ---- glass tone (opt-in) — translucent dark + white text for the player chrome.

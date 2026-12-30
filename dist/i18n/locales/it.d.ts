@@ -32,6 +32,7 @@ export declare const IT_MESSAGES: {
         loading: string;
         notifications: string;
         noMatches: string;
+        noOptions: string;
         detailsUnavailable: string;
         missingMediaId: string;
         missingSeasonId: string;
@@ -496,6 +497,7 @@ export declare const IT_MESSAGES: {
         loadingMore: string;
         backToTop: string;
         loadFailed: string;
+        loadMoreFailed: string;
         titlesLoadFailed: string;
         choosePoster: string;
         posterSubject: string;
@@ -1115,6 +1117,7 @@ export declare const IT_MESSAGES: {
         expandFiles: string;
         filesLoading: string;
         noFiles: string;
+        filesLoadFailed: string;
     };
     rating: {
         none: string;

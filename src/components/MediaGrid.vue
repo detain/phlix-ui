@@ -29,6 +29,11 @@
  * still claims more) DISARMS the seam until the user scrolls, the loaded set
  * changes, or the hasMore claim moves — the bare flag flip never re-fires it
  * (`createLoadMoreLimiter` in `./virtual-grid.ts`, phlix-ui-design-020). The
+ * same verdict now ALSO surfaces to the user (phlix-ui__design::S-design-016):
+ * silence made a failed page indistinguishable from "nothing more to load",
+ * so a latched failure renders a RETRY row whose click re-arms the seam
+ * (explicit user intent — the same door `noteScroll` opens) and re-emits
+ * `load-more` for the page that failed.
  * `paused` prop is the host's throttle over this seam: it blocks BOTH emitters
  * AND lands the `.paused` class on the skeleton grid where the scoped CSS
  * freezes the shimmer — a prop because scoped hashing makes an externally
@@ -437,12 +442,34 @@ const visibleItems = computed<{ item: MediaItem | null; index: number }[]>(() =>
  * disarms.
  */
 const loadMoreLimiter = createLoadMoreLimiter();
+/**
+ * Reactive mirror of the limiter's "last append failed" verdict
+ * (phlix-ui__design::S-design-016). The limiter is a pure closure — the
+ * verdict becomes observable by the template only through this ref, written in
+ * the SAME watcher that feeds every paging transition to the limiter, so the
+ * retry row and the emission latch can never disagree.
+ */
+const loadMoreFailed = ref(false);
 watch(
   () => [props.loadingMore, props.items.length, props.hasMore] as const,
-  ([loadingMore, loadedCount, hasMore]) =>
-    loadMoreLimiter.noteAppend({ loadingMore, loadedCount, hasMore }),
+  ([loadingMore, loadedCount, hasMore]) => {
+    loadMoreLimiter.noteAppend({ loadingMore, loadedCount, hasMore });
+    loadMoreFailed.value = loadMoreLimiter.appendFailed();
+  },
   { immediate: true },
 );
+
+/**
+ * The retry row's click: re-arm the seam (a click on a button that says
+ * "Retry" is explicit user intent — the same class of evidence `noteScroll`
+ * documents) and re-emit `load-more` for the page that failed. The row itself
+ * disappears when the host flips `loadingMore` true (the verdict resets on the
+ * in-flight snapshot) and stays gone when the retry delivers.
+ */
+function retryLoadMore(): void {
+  loadMoreLimiter.noteScroll();
+  emit('load-more');
+}
 
 // On-demand paging for the pre-sized grid: when the rendered window reaches the
 // loaded edge, ask the host for the next page. The bottom sentinel can't drive
@@ -809,6 +836,21 @@ watch(
         {{ t('media.loadingMore') }}
       </div>
 
+      <!-- design-016: the ERROR arm of the append seam — distinct from the
+           spinner above (loading) and from the empty state below the grid
+           (nothing more). `role="alert"`, not `status`: a failure is assertive. -->
+      <div
+        v-else-if="loadMoreFailed"
+        class="media-grid-more media-grid-more--failed"
+        role="alert"
+      >
+        <Icon name="alert-circle" class="media-grid-more__failed-icon" aria-hidden="true" />
+        <span>{{ t('media.loadMoreFailed') }}</span>
+        <button type="button" class="media-grid-retry" @click="retryLoadMore">
+          {{ t('common.retry') }}
+        </button>
+      </div>
+
       <div v-if="hasMore && !loadingMore" ref="sentinelEl" class="media-grid-sentinel" aria-hidden="true" />
     </template>
 
@@ -991,6 +1033,35 @@ watch(
   border: 2px solid var(--border, #27272a);
   border-top-color: var(--accent, #f5a524);
   animation: media-grid-spin 0.7s linear infinite;
+}
+/* design-016 — the failed-append arm reads as a failure, not a spinner: the
+   theme-aware --error token (no literal fallback — phlix-tokens-016 retired
+   the baked-red forks) for the copy, a real button for the action. Deliberately
+   free of the CU-076 gated function (cssFloorFallback law scans for it as a
+   substring, so this note avoids naming it with its parenthesis). */
+.media-grid-more--failed {
+  color: var(--error);
+}
+.media-grid-more__failed-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.media-grid-retry {
+  font: inherit;
+  color: var(--error);
+  background: none;
+  border: 1px solid var(--error);
+  border-radius: var(--radius-md, 10px);
+  padding: var(--space-1, 4px) var(--space-3, 12px);
+  cursor: pointer;
+}
+.media-grid-retry:hover {
+  text-decoration: underline;
+}
+.media-grid-retry:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 @keyframes media-grid-spin {
   to { transform: rotate(360deg); }

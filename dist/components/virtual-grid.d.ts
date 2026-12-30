@@ -485,6 +485,18 @@ export interface LoadMoreLimiter {
      * pausing is not user intent either way.
      */
     allowsEmission(paused: boolean): boolean;
+    /**
+     * Whether the append that concluded LAST failed — the same verdict that
+     * disarmed the seam, surfaced so a host can SHOW it instead of going silent
+     * (phlix-ui__design::S-design-016: a failed load-more page must look
+     * different from "there is nothing more").
+     *
+     * Its lifetime is deliberately NOT the latch's: `noteScroll()` re-arms the
+     * seam (new user intent) while the failure is still unresolved, so the
+     * verdict survives a scroll until real evidence arrives — a new attempt
+     * (`loadingMore` true), a delivered page, or a moved `hasMore` claim.
+     */
+    appendFailed(): boolean;
 }
 export declare function createLoadMoreLimiter(): LoadMoreLimiter;
 /**

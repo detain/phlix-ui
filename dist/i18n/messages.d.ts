@@ -54,6 +54,7 @@ export declare const DEFAULT_MESSAGES: {
         loading: string;
         notifications: string;
         noMatches: string;
+        noOptions: string;
         detailsUnavailable: string;
         missingMediaId: string;
         missingSeasonId: string;
@@ -551,6 +552,7 @@ export declare const DEFAULT_MESSAGES: {
         loadingMore: string;
         backToTop: string;
         loadFailed: string;
+        loadMoreFailed: string;
         titlesLoadFailed: string;
         choosePoster: string;
         posterSubject: string;
@@ -1283,6 +1285,7 @@ export declare const DEFAULT_MESSAGES: {
         expandFiles: string;
         filesLoading: string;
         noFiles: string;
+        filesLoadFailed: string;
     };
     /** Community rating chrome (RatingBadge/UserRatingPicker) — score affordances. */
     rating: {

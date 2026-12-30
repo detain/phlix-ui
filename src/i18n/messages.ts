@@ -57,6 +57,9 @@ export const DEFAULT_MESSAGES = {
     loading: 'Loading',
     notifications: 'Notifications',
     noMatches: 'No matches',
+    // phlix-ui__design::S-design-016 — Select's empty-options fallback: an
+    // option list that never had any entries (not a filter miss — noMatches).
+    noOptions: 'No options',
     detailsUnavailable: 'Details for “{name}” aren’t available in this app.',
     // M12 (copywriter review): route-param guards render through the page-error
     // surface — user-facing sentences, not the old 'No media id provided' jargon.
@@ -673,6 +676,9 @@ export const DEFAULT_MESSAGES = {
     loadingMore: 'Loading more…',
     backToTop: 'Back to top',
     loadFailed: 'Couldn’t load media.',
+    // phlix-ui__design::S-design-016 — the failed load-more APPEND gets its
+    // own sentence: silence made a broken page look like the end of the list.
+    loadMoreFailed: 'Couldn’t load more.',
     titlesLoadFailed: 'Some titles failed to load. Scroll to try again.',
     choosePoster: 'Choose poster',
     posterSubject: 'Select a poster for {name}',
@@ -1526,6 +1532,9 @@ export const DEFAULT_MESSAGES = {
     expandFiles: 'Expand files',
     filesLoading: 'Loading…',
     noFiles: 'No files',
+    // phlix-ui__design::S-design-016 — design-023 kept a failed fetch out of
+    // the cache but still RENDERED it as noFiles; the error arm gets its copy.
+    filesLoadFailed: 'Couldn’t load files.',
   },
   /** Community rating chrome (RatingBadge/UserRatingPicker) — score affordances. */
   rating: {

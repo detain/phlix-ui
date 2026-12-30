@@ -192,7 +192,17 @@ describe('SeriesSeasons', () => {
       vi.useRealTimers();
     });
 
-    it('shows "No files" when fetch fails', async () => {
+    // phlix-ui__design::S-design-016 (finding ui-design-020) — an error must look
+    // different from an empty state. This pin USED TO read
+    // `expect(w.find('.series-seasons__files-empty').text()).toBe('No files')`,
+    // i.e. it pinned the very collapse this step cures: a failed fetch and a
+    // genuinely file-less episode rendered the same sentence. design-023
+    // (S-ui-design-19) had already stopped memoizing the failure as an empty
+    // truth internally (`null` in the map, retried on next touch) but the
+    // PRESENTATION still folded it into `noFiles`, so the user could not tell
+    // "nothing to show" from "the request broke". The map's three-state
+    // distinction now reaches the screen.
+    it('shows error copy when fetch fails — not the "No files" empty message', async () => {
       vi.useFakeTimers();
       mediaGet.mockRejectedValue(new Error('Network error'));
       const w = mountAdmin();
@@ -200,7 +210,51 @@ describe('SeriesSeasons', () => {
       await vi.advanceTimersByTime(0);
       await flushPromises();
       await nextTick();
+      const err = w.find('.series-seasons__files-error');
+      expect(err.exists(), 'a failed fetch must render the error arm').toBe(true);
+      expect(err.text()).toBe('Couldn’t load files.');
+      expect(
+        w.find('.series-seasons__files-empty').exists(),
+        'the empty arm must not stand in for a failure',
+      ).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('CONTROL: a resolved-empty episode still shows the "No files" empty arm', async () => {
+      // The other half of the distinction: this must stay `noFiles`. If error
+      // and empty were merged back together, these two pins could not both pass.
+      vi.useFakeTimers();
+      mediaGet.mockResolvedValue({ id: 's1e1', name: 'Pilot', type: 'episode', files: [] } as unknown as MediaItem);
+      const w = mountAdmin();
+      await w.find('.series-seasons__files-btn').trigger('click');
+      await vi.advanceTimersByTime(0);
+      await flushPromises();
+      await nextTick();
       expect(w.find('.series-seasons__files-empty').text()).toBe('No files');
+      expect(w.find('.series-seasons__files-error').exists()).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('routes the files-panel error copy through the catalog (series.filesLoadFailed)', async () => {
+      vi.useFakeTimers();
+      mediaGet.mockRejectedValue(new Error('Network error'));
+      const w = mount(
+        SeriesSeasons,
+        {
+          props: { seasons, apiBase: 'https://server.test' },
+          global: {
+            provide: {
+              auth: { isAdmin: true },
+              phlixConfig: { messages: { series: { filesLoadFailed: 'SENTINEL-FILES-FAILED' } } },
+            },
+          },
+        },
+      );
+      await w.find('.series-seasons__files-btn').trigger('click');
+      await vi.advanceTimersByTime(0);
+      await flushPromises();
+      await nextTick();
+      expect(w.find('.series-seasons__files-error').text()).toBe('SENTINEL-FILES-FAILED');
       vi.useRealTimers();
     });
 
@@ -258,18 +312,21 @@ describe('SeriesSeasons', () => {
           ],
         } as unknown as MediaItem);
         const w = mountAdmin();
-        await filesBtn(w).trigger('click'); // attempt #1 fails → "No files" (presentation kept)
+        await filesBtn(w).trigger('click'); // attempt #1 fails → error arm (S-design-016:
+        // the old "No files" presentation of a failure was the collapse this step cures;
+        // the retry CONTRACT below is what this pin exists for and is unchanged)
         await vi.advanceTimersByTime(0);
         await flushPromises();
         await nextTick();
-        expect(w.find('.series-seasons__files-empty').text()).toBe('No files');
+        expect(w.find('.series-seasons__files-error').text()).toBe('Couldn’t load files.');
         await filesBtn(w).trigger('click'); // collapse
         await filesBtn(w).trigger('click'); // expand → retry succeeds
         await vi.advanceTimersByTime(0);
         await flushPromises();
         await nextTick();
-        // At the anchor attempt #2 never fires (memoized []) → still "No files" → red.
+        // At the anchor attempt #2 never fires (memoized []) → still the error arm → red.
         expect(w.find('.series-seasons__files-empty').exists()).toBe(false);
+        expect(w.find('.series-seasons__files-error').exists()).toBe(false);
         expect(w.find('.series-seasons__file-path').text()).toBe('/data/recovered.mkv');
         vi.useRealTimers();
       });

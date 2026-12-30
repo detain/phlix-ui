@@ -63,6 +63,18 @@ function episodeFilesById(episodeId: string): MediaFile[] | undefined {
     return cached ?? []; // failed → present as empty while the next touch retries
 }
 
+/**
+ * design-016 (finding ui-design-020): design-023 kept the failure OUT of the
+ * cache (the `null` negative) but the presentation still folded it into
+ * `noFiles` — an error and a genuinely file-less episode rendered the same
+ * sentence. This exposes the map's third state so the template can show error
+ * copy while the panel still falls through to the empty arm only on a
+ * RESOLVED empty.
+ */
+function episodeFilesFailed(episodeId: string): boolean {
+    return episodeFiles.value[episodeId] === null;
+}
+
 function isExpanded(episodeId: string): boolean {
     return expandedEpisodes.value.has(episodeId);
 }
@@ -221,6 +233,9 @@ const showAdminFileInfo = computed(() => auth.isAdmin && !!props.apiBase);
                                 </span>
                             </span>
                         </template>
+                        <span v-else-if="episodeFilesFailed(ep.id)" class="series-seasons__files-error">
+                            {{ t('series.filesLoadFailed') }}
+                        </span>
                         <span v-else class="series-seasons__files-empty">{{ t('series.noFiles') }}</span>
                     </div>
                 </li>
@@ -400,6 +415,13 @@ const showAdminFileInfo = computed(() => auth.isAdmin && !!props.apiBase);
     font-size: var(--text-sm);
     color: var(--text-muted);
     font-style: italic;
+}
+/* design-016: the error arm reads as a failure (theme-aware --error, no
+   literal fallback per phlix-tokens-016), not as the muted italic empty
+   sentence it used to hide behind. */
+.series-seasons__files-error {
+    font-size: var(--text-sm);
+    color: var(--error);
 }
 .series-seasons__file-row {
     display: flex;

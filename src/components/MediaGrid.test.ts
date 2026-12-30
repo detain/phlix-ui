@@ -1144,3 +1144,116 @@ describe('S-ui-design-22 catalog routing (MediaGrid)', () => {
     expect(src).not.toMatch(/aria-label="Back to top"/);
   });
 });
+
+// phlix-ui__design::S-design-016 (finding ui-design-020) — an error must look
+// different from an empty state. Before this step a FAILED load-more page was
+// indistinguishable from "no more items": the re-arm law (phlix-ui-design-020)
+// latched the seam shut and the grid went silent. The cure rides the SAME
+// verdict the limiter already computes — an append that concluded with zero
+// delivered while `hasMore` still claims more now renders a RETRY row, and
+// clicking it re-issues the request that failed.
+describe('MediaGrid — failed load-more renders a retry row (design-016)', () => {
+  /** Mount at the loaded edge and drive one append to a FAILED conclusion
+   *  (loadingMore true→false, zero delivered, hasMore still true). */
+  async function mountFailedAppend(provide: Record<string, unknown> = {}) {
+    mockLayout(1000, 0); // 4 cols; window endIndex 20 ≥ 16 = at the edge
+    window.innerHeight = 768;
+    const w = mount(MediaGrid, {
+      props: { items: makeItems(16), total: 5000, hasMore: true, cardSize: 200 },
+      global: { provide },
+    });
+    await nextTick();
+    await nextTick();
+    expect(w.emitted('load-more'), 'mount at the edge emits the first request').toHaveLength(1);
+    await w.setProps({ loadingMore: true }); // the host starts the append…
+    await w.setProps({ loadingMore: false }); // …the endpoint fails: no items arrive
+    return w;
+  }
+
+  it('a failed append shows a RETRY row, not silence', async () => {
+    const w = await mountFailedAppend();
+    const row = w.find('.media-grid-more--failed');
+    expect(row.exists(), 'a failed page must render a retry row').toBe(true);
+    expect(row.text()).toContain('Couldn’t load more.');
+    expect(row.find('button.media-grid-retry').text()).toBe('Retry');
+    expect(w.find('.media-grid-empty').exists(), 'the retry row is not the empty state').toBe(false);
+  });
+
+  it('a healthy grid renders neither the retry row nor a false failure', async () => {
+    mockLayout(1000, 0);
+    window.innerHeight = 768;
+    const w = mount(MediaGrid, {
+      props: { items: makeItems(16), total: 5000, hasMore: true, cardSize: 200 },
+    });
+    await nextTick();
+    await nextTick();
+    expect(w.emitted('load-more'), 'mount at the edge emits the first request').toHaveLength(1);
+    expect(w.find('.media-grid-more--failed').exists(), 'an in-flight request is not a failure').toBe(false);
+    await w.setProps({ loadingMore: true });
+    await w.setProps({ items: makeItems(20), loadingMore: false }); // a DELIVERED append
+    expect(w.find('.media-grid-more--failed').exists(), 'a delivered page never shows the retry row').toBe(false);
+  });
+
+  it('the retry row re-triggers the failed page; a successful retry clears it', async () => {
+    const w = await mountFailedAppend();
+    const retry = w.find('.media-grid-retry');
+    expect(retry.exists(), 'the retry button must exist before it can retry').toBe(true);
+    await retry.trigger('click');
+    expect(w.emitted('load-more'), 'the retry click re-issues the failed request').toHaveLength(2);
+    await w.setProps({ loadingMore: true }); // the host honours the retry
+    expect(w.find('.media-grid-retry').exists(), 'the spinner takes over while retrying').toBe(false);
+    await w.setProps({ items: makeItems(20), loadingMore: false }); // the retry DELIVERS
+    expect(w.find('.media-grid-more--failed').exists(), 'a successful retry clears the row').toBe(false);
+  });
+
+  it('routes the retry row copy through the catalog (media.loadMoreFailed + common.retry)', async () => {
+    const w = await mountFailedAppend({
+      phlixConfig: {
+        messages: {
+          media: { loadMoreFailed: 'SENTINEL-LOAD-MORE-FAILED' },
+          common: { retry: 'SENTINEL-RETRY' },
+        },
+      },
+    });
+    const row = w.find('.media-grid-more--failed');
+    expect(row.exists(), 'the retry row must exist for its copy to route').toBe(true);
+    expect(row.text()).toContain('SENTINEL-LOAD-MORE-FAILED');
+    expect(row.find('button.media-grid-retry').text()).toBe('SENTINEL-RETRY');
+  });
+
+  /**
+   * Law 6 (phlix-ui__shell::S-shell-017): a behavior-identical refactor is
+   * invisible to behavioral tests, so the STRUCTURAL half of the cure — that
+   * the retry row and the emission latch share ONE judge — gets a source-form
+   * pin. Comments are stripped first (prose ABOUT the seam must never stand in
+   * for the seam) and the byte-identical hardcoded equivalents of the verdict
+   * are forbidden, so a second judge inside the component reddens this even
+   * while every behavioral pin above stays green.
+   */
+  describe('the failed-append verdict has one judge (shell-017 source-form)', () => {
+    const stripComments = (src: string): string =>
+      src
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
+
+    const code = stripComments(
+      readFileSync(join(dirname(fileURLToPath(import.meta.url)), './MediaGrid.vue'), 'utf8'),
+    );
+
+    it('the template arm reads the reactive mirror, which the limiter feeds', () => {
+      expect(code).toMatch(/v-else-if="loadMoreFailed"/);
+      expect(code).toMatch(/loadMoreFailed\.value = loadMoreLimiter\.appendFailed\(\)/);
+    });
+
+    it('the component never re-computes the verdict itself (no second judge)', () => {
+      // The dot form: a positive loadingMore term conjoined with its own
+      // negation across a snapshot — the transition test, re-implemented.
+      expect(code).not.toMatch(/\.loadingMore\s*&&\s*![\w.]*loadingMore/);
+      // The limiter's own text verbatim (virtual-grid.ts): if it shows up in
+      // the component, the verdict has been copied rather than shared.
+      expect(code).not.toMatch(/before\.loadingMore/);
+      expect(code).not.toMatch(/next\.loadingMore/);
+    });
+  });
+});

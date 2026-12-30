@@ -569,22 +569,42 @@ export interface LoadMoreLimiter {
    * pausing is not user intent either way.
    */
   allowsEmission(paused: boolean): boolean;
+  /**
+   * Whether the append that concluded LAST failed — the same verdict that
+   * disarmed the seam, surfaced so a host can SHOW it instead of going silent
+   * (phlix-ui__design::S-design-016: a failed load-more page must look
+   * different from "there is nothing more").
+   *
+   * Its lifetime is deliberately NOT the latch's: `noteScroll()` re-arms the
+   * seam (new user intent) while the failure is still unresolved, so the
+   * verdict survives a scroll until real evidence arrives — a new attempt
+   * (`loadingMore` true), a delivered page, or a moved `hasMore` claim.
+   */
+  appendFailed(): boolean;
 }
 
 export function createLoadMoreLimiter(): LoadMoreLimiter {
   let armed = true;
+  let failed = false;
   let prev: LoadMoreState | null = null;
   return {
     noteAppend(next) {
       const before = prev;
       prev = next;
       if (!before) return; // first observation only primes the comparison state
+      // design-016: the ERROR verdict rides this SAME transition judge — one
+      // place decides "this append failed", the latch and the retry row both
+      // read it. Ordering matters: the in-flight reset comes first so a
+      // retry's own snapshot can never re-arm itself as fresh evidence.
+      if (next.loadingMore) failed = false; // a new attempt is in flight: stale verdict
       if (next.hasMore !== before.hasMore || next.loadedCount !== before.loadedCount) {
         armed = true; // claim change / delivered or reset page-set: fresh evidence
+        failed = false; // and the last failure stopped being the last word
         return;
       }
       if (before.loadingMore && !next.loadingMore && next.hasMore) {
         armed = false; // concluded with ZERO delivered while more claimed: the loop
+        failed = true; // ... which is exactly the error the user must be told about
       }
     },
     noteScroll() {
@@ -592,6 +612,9 @@ export function createLoadMoreLimiter(): LoadMoreLimiter {
     },
     allowsEmission(paused) {
       return armed && !paused;
+    },
+    appendFailed() {
+      return failed;
     },
   };
 }

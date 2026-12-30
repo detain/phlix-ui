@@ -118,10 +118,12 @@ rather than double-edit.
 
 ## Inventory for consumers (as of this commit)
 
-- Catalog: **1024 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
+- Catalog: **1027 leaves / 44 groups** (was 995/44 at S-admin-029, 1011/44
   after the pilot sweep added 16 `admin.transcoding.*` keys; S-admin-013 adds
   5 more `admin.*` save/validation keys; S-admin-042 adds 8 `admin.logs.*`
-  filter-chrome keys); the `admin` group carries **44 keys** (20
+  filter-chrome keys; S-design-016 adds 3 component-surface keys —
+  `common.noOptions`, `media.loadMoreFailed`, `series.filesLoadFailed`); the
+  `admin` group carries **44 keys** (20
   `transcoding.*` — the full pilot screen — 5
   settings-reject/forbidden/conflict toasts, 2 signup-reject strings, 4
   `metrics.*` legend names, 5 save/validation strings: the canonical

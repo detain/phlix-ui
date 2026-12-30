@@ -39,6 +39,7 @@ export const FR_MESSAGES = {
     loading: 'Chargement',
     notifications: 'Notifications',
     noMatches: 'Aucun résultat',
+    noOptions: 'Aucune option',
     detailsUnavailable: 'Les détails de « {name} » ne sont pas disponibles dans cette application.',
     missingMediaId: 'Aucun élément sélectionné. Choisissez-en un dans votre bibliothèque.',
     missingSeasonId: 'Aucune saison sélectionnée. Choisissez-en une sur la page de la série.',
@@ -513,6 +514,7 @@ export const FR_MESSAGES = {
     loadingMore: 'Chargement de la suite…',
     backToTop: 'Retour en haut',
     loadFailed: 'Impossible de charger les médias.',
+    loadMoreFailed: 'Impossible de charger la suite.',
     titlesLoadFailed: 'Certains titres n’ont pas pu être chargés. Faites défiler pour réessayer.',
     choosePoster: 'Choisir une affiche',
     posterSubject: 'Choisissez une affiche pour {name}',
@@ -1147,6 +1149,7 @@ export const FR_MESSAGES = {
     expandFiles: 'Développer les fichiers',
     filesLoading: 'Chargement…',
     noFiles: 'Aucun fichier',
+    filesLoadFailed: 'Impossible de charger les fichiers.',
   },
   rating: {
     none: 'Aucune note',

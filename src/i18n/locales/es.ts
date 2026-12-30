@@ -37,6 +37,7 @@ export const ES_MESSAGES = {
     loading: 'Cargando',
     notifications: 'Notificaciones',
     noMatches: 'Sin coincidencias',
+    noOptions: 'Sin opciones',
     detailsUnavailable: 'Los detalles de “{name}” no están disponibles en esta aplicación.',
     missingMediaId: 'Ningún elemento seleccionado. Elige uno de tu biblioteca.',
     missingSeasonId: 'Ninguna temporada seleccionada. Elige una en la página de la serie.',
@@ -511,6 +512,7 @@ export const ES_MESSAGES = {
     loadingMore: 'Cargando más…',
     backToTop: 'Volver arriba',
     loadFailed: 'No se pudieron cargar los medios.',
+    loadMoreFailed: 'No se pudieron cargar más elementos.',
     titlesLoadFailed: 'Algunos títulos no se pudieron cargar. Desplázate para intentarlo de nuevo.',
     choosePoster: 'Elegir póster',
     posterSubject: 'Selecciona un póster para {name}',
@@ -1145,6 +1147,7 @@ export const ES_MESSAGES = {
     expandFiles: 'Expandir archivos',
     filesLoading: 'Cargando…',
     noFiles: 'Sin archivos',
+    filesLoadFailed: 'No se pudieron cargar los archivos.',
   },
   rating: {
     none: 'Sin valoración',
