@@ -196,14 +196,50 @@ function orderedRegistryFirst(): HTMLElement | null {
  * (and the v-show shape) is caught by walking the element plus its ancestor
  * chain. Browsers already skip CSS-hidden focusables natively; this makes the
  * trap's list agree in every environment.
+ *
+ * phlix-ui__design::S-design-018 (finding ui-design-023) PERFORMANCE: the
+ * chain walk is now memoized per node for the lifetime of ONE
+ * `focusablesWithin` pass (the `chain` map: "this node or an ancestor of it
+ * is display:none"), so the pass costs one `getComputedStyle` per candidate
+ * plus one per SHARED ancestor — not one per candidate per chain hop. The
+ * verdict logic above is byte-for-byte unchanged; only the call count moved.
+ * The map is deliberately pass-scoped, never module- or activation-scoped:
+ * visibility is always read fresh from the candidate's own style (it is the
+ * one arm that cannot be inherited from a cached ancestor's verdict under
+ * jsdom), and a display-chain verdict that outlived its pass could re-admit
+ * a hidden control into the Tab ring or drop a shown one — the exact
+ * behavior change this refactor is forbidden to make.
  */
-function isCssHidden(el: HTMLElement): boolean {
+function isCssHidden(el: HTMLElement, chain: Map<HTMLElement, boolean>): boolean {
   const own = getComputedStyle(el);
   if (own.visibility === 'hidden' || own.visibility === 'collapse') return true;
-  for (let node: HTMLElement | null = el; node !== null; node = node.parentElement) {
-    if (getComputedStyle(node).display === 'none') return true;
+  const known = chain.get(el);
+  if (known !== undefined) return known;
+  if (own.display === 'none') {
+    chain.set(el, true);
+    return true;
   }
-  return false;
+  // Walk up until a node is already judged this pass; every node visited on
+  // the way shares the verdict we settle on (none of them is display:none —
+  // each was checked before being pushed — so the break-point answer IS each
+  // of their answers). Reaching the document root with nothing found: false.
+  let hidden = false;
+  const seen: HTMLElement[] = [];
+  for (let node: HTMLElement | null = el.parentElement; node !== null; node = node.parentElement) {
+    const cached = chain.get(node);
+    if (cached !== undefined) {
+      hidden = cached;
+      break;
+    }
+    seen.push(node);
+    if (getComputedStyle(node).display === 'none') {
+      hidden = true;
+      break;
+    }
+  }
+  for (const node of seen) chain.set(node, hidden);
+  chain.set(el, hidden);
+  return hidden;
 }
 
 /**
@@ -215,8 +251,15 @@ function isCssHidden(el: HTMLElement): boolean {
  * never an arrow landing target either. Mechanics untouched; additive only.
  */
 export function focusablesWithin(root: HTMLElement): HTMLElement[] {
+  // S-design-018: the cache is born and dies inside this call. One
+  // getComputedStyle per node per adjudication pass, and NO verdict ever
+  // crosses a pass boundary — the next Tab keystroke, re-adjudication or
+  // re-activation walks fresh, so a control hidden or shown since the last
+  // pass is judged by its CURRENT style (invalidation pinned by the
+  // S-018(c/d/e) tests).
+  const chain = new Map<HTMLElement, boolean>();
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true' && !isCssHidden(el),
+    (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true' && !isCssHidden(el, chain),
   );
 }
 

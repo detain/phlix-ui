@@ -6994,14 +6994,30 @@ function bh() {
 	})).sort((e, t) => e.order - t.order || e.i - t.i);
 	return t.length > 0 ? t[0].el : null;
 }
-function xh(e) {
-	let t = getComputedStyle(e);
-	if (t.visibility === "hidden" || t.visibility === "collapse") return !0;
-	for (let t = e; t !== null; t = t.parentElement) if (getComputedStyle(t).display === "none") return !0;
-	return !1;
+function xh(e, t) {
+	let n = getComputedStyle(e);
+	if (n.visibility === "hidden" || n.visibility === "collapse") return !0;
+	let r = t.get(e);
+	if (r !== void 0) return r;
+	if (n.display === "none") return t.set(e, !0), !0;
+	let i = !1, a = [];
+	for (let n = e.parentElement; n !== null; n = n.parentElement) {
+		let e = t.get(n);
+		if (e !== void 0) {
+			i = e;
+			break;
+		}
+		if (a.push(n), getComputedStyle(n).display === "none") {
+			i = !0;
+			break;
+		}
+	}
+	for (let e of a) t.set(e, i);
+	return t.set(e, i), i;
 }
 function Sh(e) {
-	return Array.from(e.querySelectorAll(mh)).filter((e) => !e.hasAttribute("hidden") && e.getAttribute("aria-hidden") !== "true" && !xh(e));
+	let t = /* @__PURE__ */ new Map();
+	return Array.from(e.querySelectorAll(mh)).filter((e) => !e.hasAttribute("hidden") && e.getAttribute("aria-hidden") !== "true" && !xh(e, t));
 }
 function Ch(e, t) {
 	let n = typeof t == "function" ? t() : t;

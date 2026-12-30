@@ -5,11 +5,12 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import {
   useFocusTrap,
+  focusablesWithin,
   layerFocusDepth,
   clearLayerFocus,
   useTeleportTrapZone,
@@ -1322,5 +1323,165 @@ describe('useFocusTrap — initialFocus and the default landing (S-design-009)',
     const root = (await import('../../index')) as unknown as Record<string, unknown>;
     expect(mod.OVERLAY_CLOSE_ATTR).toBe('data-phlix-overlay-close');
     expect(root.OVERLAY_CLOSE_ATTR).toBe('data-phlix-overlay-close');
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * phlix-ui__design::S-design-018 (finding ui-design-023): the visibility walk
+ * (`isCssHidden`) paid one `getComputedStyle` per candidate per chain hop —
+ * O(candidates x depth) per adjudication, re-run on every Tab keystroke, which
+ * low-power TV/box browsers feel as Tab jank. The cure caches the
+ * display-chain verdict per node for the lifetime of ONE `focusablesWithin`
+ * pass. These pins hold BOTH halves of the contract: the call-count bound (the
+ * perf) and the pass boundary (the invalidation — a cache that outlives its
+ * pass would serve a stale "visible" and re-admit a hidden control into the
+ * Tab ring, or a stale "hidden" and drop a live one).
+ * ------------------------------------------------------------------------- */
+describe('S-design-018 — visibility cache per adjudication pass (ui-design-023)', () => {
+  function cacheTrap(cls: string) {
+    const active = ref(false);
+    const Host = defineComponent({
+      setup() {
+        const container = ref<HTMLElement | null>(null);
+        useFocusTrap(container, active, { lockScroll: false });
+        return () => h('div', { ref: container, class: cls }, []);
+      },
+    });
+    const w = mount(Host, { attachTo: document.body });
+    return { w, active, box: () => w.find(`.${cls}`).element as HTMLElement };
+  }
+
+  const btn = (label: string): HTMLElement => {
+    const el = document.createElement('button');
+    el.textContent = label;
+    return el;
+  };
+
+  const pressTab = (shiftKey = false): boolean =>
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }),
+    );
+
+  beforeEach(() => clearLayerFocus());
+  afterEach(() => {
+    focusableRegistry.clear();
+    document.body.innerHTML = '';
+    clearLayerFocus();
+  });
+
+  // (a) THE CALL-COUNT SPY. 12 flat candidates: pre-fix this is 12 * (own +
+  // self/container/body/html walk) = 60 getComputedStyle calls; cached it is
+  // candidates + the shared chain, each node computed ONCE for the pass. The
+  // lower bound proves the spy measured real work (it cannot pass vacuously).
+  it('S-018(a): getComputedStyle runs once per candidate per pass, not once per chain hop', () => {
+    const t = cacheTrap('d1818-a');
+    const CANDIDATES = 12;
+    for (let i = 0; i < CANDIDATES; i++) t.box().append(btn(`b${i}`));
+    // Non-candidate ancestors every button shares: container, the VTU
+    // attachTo wrapper, body, html.
+    const CHAIN = 4;
+
+    const spy = vi.spyOn(window, 'getComputedStyle');
+    const ring = focusablesWithin(t.box());
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+
+    expect(ring).toHaveLength(CANDIDATES);
+    expect(calls).toBeGreaterThanOrEqual(CANDIDATES);
+    expect(calls).toBeLessThanOrEqual(CANDIDATES + CHAIN);
+    t.w.unmount();
+  });
+
+  // (b) The deep shape the spy must also convict: nesting is where the
+  // x-depth cost lives — 6 candidates behind 4 wrappers.
+  it('S-018(b): deep nesting costs the chain once per pass, not once per candidate', () => {
+    const t = cacheTrap('d1818-b');
+    const DEPTH = 4;
+    let node: HTMLElement = t.box();
+    for (let d = 0; d < DEPTH; d++) {
+      const wrap = document.createElement('div');
+      node.append(wrap);
+      node = wrap;
+    }
+    const CANDIDATES = 6;
+    for (let i = 0; i < CANDIDATES; i++) node.append(btn(`b${i}`));
+    const CHAIN = DEPTH + 4; // wrappers + container + VTU wrapper + body + html
+
+    const spy = vi.spyOn(window, 'getComputedStyle');
+    const ring = focusablesWithin(t.box());
+    const calls = spy.mock.calls.length;
+    spy.mockRestore();
+
+    expect(ring).toHaveLength(CANDIDATES);
+    expect(calls).toBeLessThanOrEqual(CANDIDATES + CHAIN);
+    t.w.unmount();
+  });
+
+  // (c) INVALIDATION — stale "visible" must not re-admit a hidden control.
+  it('S-018(c): a control hidden mid-activation is OUT of the next Tab pass', async () => {
+    const t = cacheTrap('d1818-c');
+    const a = btn('a');
+    const b = btn('b');
+    const c = btn('c');
+    t.box().append(a, b, c);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    a.focus();
+    pressTab(); // pass 1 — a cache that survived this would fill here
+    c.style.display = 'none'; // hidden AFTER the pass that judged it visible
+    b.focus();
+    const prevented = !pressTab();
+    // Ring is now [a, b]: Tab from the LAST visible control wraps to the first.
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+    t.w.unmount();
+  });
+
+  // (d) INVALIDATION — stale "hidden" must not drop a shown control.
+  it('S-018(d): a control shown mid-activation is IN of the next Tab pass', async () => {
+    const t = cacheTrap('d1818-d');
+    const a = btn('a');
+    const b = btn('b');
+    const c = btn('c');
+    c.style.display = 'none';
+    t.box().append(a, b, c);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    c.style.display = ''; // shown AFTER the pass that judged it hidden
+    // Observable through the WRAP arm: Tab from the LAST control is prevented
+    // and lands on the first only if c is IN the ring — a stale "hidden"
+    // leaves the ring [a, b], where Tab from c (outside it) does nothing.
+    c.focus();
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+    t.w.unmount();
+  });
+
+  // (e) The activation boundary itself: deactivate + RE-ACTIVATE after hiding
+  // a control — the new activation must re-judge every candidate.
+  it('S-018(e): re-activation re-judges — a control hidden across activations cannot be re-admitted', async () => {
+    const t = cacheTrap('d1818-e');
+    const a = btn('a');
+    const b = btn('b');
+    t.box().append(a, b);
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    pressTab(); // fill any cache that would leak
+    t.active.value = false;
+    await nextTick();
+    b.style.display = 'none';
+    a.focus();
+    t.active.value = true;
+    await nextTick();
+    await nextTick();
+    // Ring is [a] only: Tab from the last (a) wraps to the first (a).
+    const prevented = !pressTab();
+    expect(prevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+    t.w.unmount();
   });
 });
