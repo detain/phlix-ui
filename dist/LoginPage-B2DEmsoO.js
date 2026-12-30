@@ -1,7 +1,7 @@
 import { createCommentVNode as e, createElementBlock as t, createElementVNode as n, createSlots as r, createVNode as i, defineComponent as a, openBlock as o, renderSlot as s, unref as c, withCtx as l } from "vue";
-import { t as u } from "./LoginForm-BienM5sR.js";
+import { t as u } from "./LoginForm-DyDz7hFW.js";
 import { t as d } from "./AuthRedirectNotice-COh87rw4.js";
-import { i as f } from "./safeRedirect-kVTQjj94.js";
+import { i as f } from "./safeRedirect-BdCr5XLX.js";
 import { a as p } from "./usePreferencesStore-BFGGFj-4.js";
 import { n as m } from "./Icon-CkPyiVbe.js";
 // src/pages/LoginPage.vue?vue&type=script&setup=true&lang.ts
@@ -30,4 +30,4 @@ var h = { class: "auth-page" }, g = {
 }), [["__scopeId", "data-v-9af66505"]]);
 export { y as default };
 
-//# sourceMappingURL=LoginPage-d66tmBtY.js.map
+//# sourceMappingURL=LoginPage-B2DEmsoO.js.map

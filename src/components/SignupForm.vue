@@ -12,6 +12,14 @@
  * auth flow is unchanged: `useAuthStore.signup` -> on success emit `success` +
  * route to the app home; failures surface a SINGLE top banner (R13-15 —
  * the duplicate error toast is gone).
+ *
+ * S-design-012 (findings ui-design-016 + ui-design-022) puts the SUBMIT STATE
+ * where the UX lives — in this component, mirroring LoginForm: a form-owned
+ * `pending` drives the button (the store's shared `loading` let a sibling
+ * LoginForm in flight spin THIS Create-account button), the banner text is a
+ * snapshot this form's own submit takes of the store's answer (never a live
+ * read of the session-status `auth.error`/`auth.errorCode`), and a rejected
+ * submit moves the caret to the first invalid control.
  */
 import { computed, inject, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -41,11 +49,14 @@ const loginPath = computed(() => `${config?.routerBase ?? '/app'}/login`);
 // reachable codes like `auth.signups_disabled` render localized copy, while an
 // unregistered or absent code degrades to the server's English text (last
 // resort) and finally to the localized `auth.signupFailed` string.
+// S-design-012: both inputs are this form's OWN snapshot (below), not the
+// store's live refs — the store's `error`/`errorCode` are shared with the
+// session-status paths, and those must never speak through the signup box.
 const errorMessage = computed(() =>
   errorCodeMessage(
-    auth.errorCode,
+    localErrorCode.value,
     config?.locale,
-    auth.error ?? t('auth.signupFailed'),
+    localError.value ?? t('auth.signupFailed'),
   ),
 );
 
@@ -65,6 +76,20 @@ const confirmError = ref<string | null>(null);
 // local flag (not `auth.error`) so a code-less failure that leaves the store
 // silent still renders the generic localized message from `errorMessage`.
 const submitFailed = ref(false);
+
+// S-design-012 (ui-design-016): the per-action state this form owns. `pending`
+// drives ONLY this form's button; the two error refs are the snapshot this
+// form's own submit takes of the store's answer, written in the failure arm
+// below and cleared at the start of every attempt.
+const pending = ref(false);
+const localError = ref<string | null>(null);
+const localErrorCode = ref<string | null>(null);
+
+// S-design-012 (ui-design-022): the fields, for the focus rescue.
+const emailField = ref<InstanceType<typeof AuthField> | null>(null);
+const usernameField = ref<InstanceType<typeof AuthField> | null>(null);
+const passwordField = ref<InstanceType<typeof AuthField> | null>(null);
+const confirmField = ref<InstanceType<typeof AuthField> | null>(null);
 
 function validate(): boolean {
   emailError.value = !email.value.trim()
@@ -92,6 +117,19 @@ function validate(): boolean {
   return !emailError.value && !usernameError.value && !passwordError.value && !confirmError.value;
 }
 
+/**
+ * S-design-012 (ui-design-022): a rejected submit that only prints messages
+ * leaves a keyboard user parked on the submit button, below the fields they
+ * have to fix. The caret goes to the FIRST invalid control (declaration order
+ * = tab order), which is where the correction has to start.
+ */
+function focusFirstInvalid(): void {
+  if (emailError.value) emailField.value?.focus();
+  else if (usernameError.value) usernameField.value?.focus();
+  else if (passwordError.value) passwordField.value?.focus();
+  else if (confirmError.value) confirmField.value?.focus();
+}
+
 // CU-111 — an inline error that lingers after the fix reads as a lie: editing a
 // field clears its own message. validate() re-derives all four on the next submit.
 watch(email, () => { emailError.value = null; });
@@ -100,23 +138,52 @@ watch(password, () => { passwordError.value = null; });
 watch(confirmPassword, () => { confirmError.value = null; });
 
 async function handleSubmit(): Promise<void> {
-  if (!validate()) return;
+  // Local re-entry guard: this form blocks its OWN second submit. Cross-action
+  // blocking stays the store's job (phlix-ui-shell-038); it is not this button's.
+  if (pending.value) return;
+  if (!validate()) {
+    focusFirstInvalid();
+    return;
+  }
+  pending.value = true;
   submitFailed.value = false;
-  const ok = await auth.signup(email.value.trim(), username.value.trim(), password.value);
-  if (ok) {
-    emit('success');
-    // Honor an internal `?redirect=` hop (e.g. the public invite-accept flow) but
-    // ONLY when it is a safe path under the CONFIGURED SPA root — never an
-    // absolute or protocol-relative URL (open-redirect guard). CU-112: the base
-    // comes from config, it is not a hardcoded '/app'. Otherwise land on home.
-    const redirect = safeRedirect(route.query.redirect, config?.routerBase ?? '/app');
-    if (redirect) {
-      void router.replace(redirect);
+  localError.value = null;
+  localErrorCode.value = null;
+  try {
+    const ok = await auth.signup(email.value.trim(), username.value.trim(), password.value);
+    if (ok) {
+      emit('success');
+      // Honor an internal `?redirect=` hop (e.g. the public invite-accept flow) but
+      // ONLY when it is a safe path under the CONFIGURED SPA root — never an
+      // absolute or protocol-relative URL (open-redirect guard). CU-112: the base
+      // comes from config, it is not a hardcoded '/app'. Otherwise land on home.
+      const redirect = safeRedirect(route.query.redirect, config?.routerBase ?? '/app');
+      if (redirect) {
+        void router.replace(redirect);
+      } else {
+        void router.push(homePath.value);
+      }
     } else {
-      void router.push(homePath.value);
+      // Snapshot in the SAME synchronous block the await resolved in: whatever
+      // the store's `error`/`errorCode` hold now is this signup's answer, and
+      // anything written afterwards (a session-status arm) cannot reach the
+      // banner — the live read used to let it.
+      submitFailed.value = true;
+      localError.value = auth.error;
+      localErrorCode.value = auth.errorCode;
     }
-  } else {
+  } catch {
+    // A throw escaping the store's own catch arms (a client bug, an unexpected
+    // rejection below the verdict handling): the banner is still the ONLY
+    // failure surface, and it speaks the generic localized copy — nothing was
+    // snapshotted, so errorMessage degrades to `auth.signupFailed`.
     submitFailed.value = true;
+    localError.value = null;
+    localErrorCode.value = null;
+  } finally {
+    // Stuck-state law (estate-wide): the spinner clears on EVERY exit, the
+    // rejected arm included — a throw below the store must not park this form.
+    pending.value = false;
   }
 }
 </script>
@@ -130,6 +197,7 @@ async function handleSubmit(): Promise<void> {
 
     <form class="signup__form" novalidate @submit.prevent="handleSubmit">
       <AuthField
+        ref="emailField"
         v-model="email"
         :label="t('auth.email')"
         type="email"
@@ -140,6 +208,7 @@ async function handleSubmit(): Promise<void> {
         required
       />
       <AuthField
+        ref="usernameField"
         v-model="username"
         :label="t('auth.username')"
         type="text"
@@ -150,6 +219,7 @@ async function handleSubmit(): Promise<void> {
         required
       />
       <AuthField
+        ref="passwordField"
         v-model="password"
         :label="t('auth.password')"
         type="password"
@@ -160,6 +230,7 @@ async function handleSubmit(): Promise<void> {
         required
       />
       <AuthField
+        ref="confirmField"
         v-model="confirmPassword"
         :label="t('auth.confirmPassword')"
         type="password"
@@ -169,8 +240,8 @@ async function handleSubmit(): Promise<void> {
         required
       />
 
-      <Button type="submit" variant="solid" size="lg" block :loading="auth.loading">
-        {{ auth.loading ? t('auth.creatingAccount') : t('auth.createAccount') }}
+      <Button type="submit" variant="solid" size="lg" block :loading="pending">
+        {{ pending ? t('auth.creatingAccount') : t('auth.createAccount') }}
       </Button>
 
       <template v-if="$slots.oauth">

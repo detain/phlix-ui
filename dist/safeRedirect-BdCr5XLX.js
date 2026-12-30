@@ -135,27 +135,29 @@ var C = {
 		}
 	},
 	emits: ["update:modelValue"],
-	setup(e, { emit: t }) {
-		let { t: i } = r(), l = e, d = t, f = S(), m = a(() => l.id ?? `authfield-${f}`), h = a(() => `${m.value}-msg`), g = v(!1), y = a(() => l.type === "password"), C = a(() => y.value ? g.value ? "text" : "password" : l.type);
-		function w(e) {
-			d("update:modelValue", e.target.value);
+	setup(e, { expose: t, emit: i }) {
+		let { t: l } = r(), d = e, f = i, m = S(), h = a(() => d.id ?? `authfield-${m}`), g = a(() => `${h.value}-msg`), y = v(null), C = v(!1), w = a(() => d.type === "password"), T = a(() => w.value ? C.value ? "text" : "password" : d.type);
+		function E(e) {
+			f("update:modelValue", e.target.value);
 		}
-		function T() {
-			g.value = !g.value;
+		function D() {
+			C.value = !C.value;
 		}
-		return (t, r) => (_(), s("div", { class: p(["authfield", {
+		return t({ focus: () => y.value?.focus() }), (t, r) => (_(), s("div", { class: p(["authfield", {
 			"is-invalid": !!e.error,
-			"has-toggle": y.value
+			"has-toggle": w.value
 		}]) }, [
 			c("label", {
 				class: "authfield__label",
-				for: m.value
+				for: h.value
 			}, b(e.label), 9, I),
 			c("div", L, [c("input", {
-				id: m.value,
+				ref_key: "inputEl",
+				ref: y,
+				id: h.value,
 				class: "authfield__input",
 				name: e.name,
-				type: C.value,
+				type: T.value,
 				value: e.modelValue,
 				placeholder: e.placeholder,
 				autocomplete: e.autocomplete,
@@ -164,29 +166,29 @@ var C = {
 				minlength: e.minlength,
 				disabled: e.disabled,
 				"aria-invalid": e.error ? "true" : void 0,
-				"aria-describedby": e.error ? h.value : void 0,
-				onInput: w
-			}, null, 40, R), y.value ? (_(), s("button", {
+				"aria-describedby": e.error ? g.value : void 0,
+				onInput: E
+			}, null, 40, R), w.value ? (_(), s("button", {
 				key: 0,
 				type: "button",
 				class: "authfield__toggle",
-				"aria-label": g.value ? x(i)("auth.hidePassword") : x(i)("auth.showPassword"),
-				"aria-pressed": g.value,
+				"aria-label": C.value ? x(l)("auth.hidePassword") : x(l)("auth.showPassword"),
+				"aria-pressed": C.value,
 				disabled: e.disabled,
-				onClick: T
-			}, [u(n, { name: g.value ? "eye-off" : "eye" }, null, 8, ["name"])], 8, z)) : o("", !0)]),
+				onClick: D
+			}, [u(n, { name: C.value ? "eye-off" : "eye" }, null, 8, ["name"])], 8, z)) : o("", !0)]),
 			c("p", {
-				id: h.value,
+				id: g.value,
 				class: "authfield__msg",
 				"aria-live": "polite"
 			}, b(e.error || ""), 9, B)
 		], 2));
 	}
-}), [["__scopeId", "data-v-680c2e5c"]]);
+}), [["__scopeId", "data-v-411965d4"]]);
 // src/utils/safeRedirect.ts
 function H(e, t = "/app") {
 	return typeof e != "string" || e === "" || e.startsWith("//") || e.startsWith("/\\") || !(t === "" ? e.startsWith("/") : e.startsWith(`${t}/`)) ? null : e;
 }
 export { w as i, V as n, F as r, H as t };
 
-//# sourceMappingURL=safeRedirect-kVTQjj94.js.map
+//# sourceMappingURL=safeRedirect-BdCr5XLX.js.map

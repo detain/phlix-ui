@@ -11,6 +11,10 @@
  * wiring to an `aria-live` message line, and (for `type="password"`) an in-field
  * `eye`/`eye-off` reveal toggle exposed as a real button with `aria-pressed` +
  * a dynamic `aria-label`. Two-way bound via v-model. Icon-only (no emoji).
+ *
+ * S-design-012 (findings ui-design-016/022) adds the ONE public seam the auth
+ * forms need: `focus()`, so a rejected submit can move the caret to the first
+ * invalid control instead of leaving the message unfocused below the footer.
  */
 import { computed, ref, useId } from 'vue';
 import Icon from '../Icon.vue';
@@ -43,6 +47,7 @@ const uid = useId();
 const fieldId = computed(() => props.id ?? `authfield-${uid}`);
 const msgId = computed(() => `${fieldId.value}-msg`);
 
+const inputEl = ref<HTMLInputElement | null>(null);
 const revealed = ref(false);
 const isPassword = computed(() => props.type === 'password');
 const inputType = computed(() =>
@@ -55,6 +60,15 @@ function onInput(e: Event): void {
 function toggleReveal(): void {
   revealed.value = !revealed.value;
 }
+
+/**
+ * S-design-012 — the public seam. `focus()` moves the caret into THIS field's
+ * input, which is what lets an auth form send the user to the first invalid
+ * control after a rejected submit. The wrapper <div> is the component root, so
+ * without this the parent could only focus a non-focusable container (the
+ * browser falls back to the body) and the invalid field stayed unfocused.
+ */
+defineExpose({ focus: () => inputEl.value?.focus() });
 </script>
 
 <template>
@@ -62,6 +76,7 @@ function toggleReveal(): void {
     <label class="authfield__label" :for="fieldId">{{ label }}</label>
     <div class="authfield__wrap">
       <input
+        ref="inputEl"
         :id="fieldId"
         class="authfield__input"
         :name="name"

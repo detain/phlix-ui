@@ -2,7 +2,7 @@ import { t as e } from "./rolldown-runtime-BMBA7GOT.js";
 import { Fragment as t, Teleport as n, Transition as r, TransitionGroup as i, computed as a, createApp as o, createBlock as s, createCommentVNode as c, createElementBlock as l, createElementVNode as u, createTextVNode as d, createVNode as f, defineAsyncComponent as p, defineComponent as m, getCurrentScope as h, inject as g, mergeModels as _, mergeProps as v, nextTick as y, normalizeClass as b, normalizeStyle as x, onBeforeUnmount as S, onMounted as C, onScopeDispose as w, openBlock as T, provide as E, readonly as D, ref as O, renderList as k, renderSlot as A, resolveDynamicComponent as j, shallowRef as ee, toDisplayString as M, toValue as N, unref as P, useId as F, useModel as I, watch as L, withCtx as R, withDirectives as z, withModifiers as te } from "vue";
 import { createPinia as ne } from "pinia";
 import { RouterLink as B, RouterView as re, createRouter as ie, createWebHistory as ae, routerKey as oe, useRoute as se, useRouter as ce } from "vue-router";
-import { i as V } from "./safeRedirect-kVTQjj94.js";
+import { i as V } from "./safeRedirect-BdCr5XLX.js";
 import { t as H } from "./IconButton-MY9-2Fnv.js";
 import { i as le, l as ue, n as de, o as fe, r as pe, s as U } from "./useFocusTrap-Ckdbygze.js";
 import { n as W, t as me } from "./useMessages-DlSv0oiA.js";
@@ -70,8 +70,8 @@ import { i as rf, n as af, r as of, t as sf } from "./plugins-BSNbF6Tw.js";
 import { n as cf, r as lf, t as uf } from "./maintenance-CPQb6lib.js";
 import { t as df } from "./hubDashboard-BPJlV0Mm.js";
 import { n as ff, t as pf } from "./media-query-BSZV7EI8.js";
-import { t as mf } from "./LoginForm-BienM5sR.js";
-import { t as hf } from "./SignupForm-DE1OPHhN.js";
+import { t as mf } from "./LoginForm-DyDz7hFW.js";
+import { t as hf } from "./SignupForm-CM2TGctl.js";
 import { r as gf } from "./wireErrors-BPJrp8Hi.js";
 import { t as _f } from "./useMediaStore-D7tIwiiG.js";
 import { a as ep, i as tp, n as np, o as rp, r as ip, t as ap } from "./useUserItemDataStore-b4Zl2iD1.js";
@@ -1417,19 +1417,19 @@ function lv(e) {
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-d66tmBtY.js")
+			component: () => import("./LoginPage-B2DEmsoO.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-BTs-uHL7.js")
+			component: () => import("./SignupPage-WVnbkoIn.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-BNIZU8tz.js")
+			component: () => import("./ConnectPage-CmQjh2Y_.js")
 		},
 		{
 			path: `${t}/settings`,

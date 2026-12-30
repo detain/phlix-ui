@@ -9,7 +9,11 @@ import { beforeAll, describe, it, expect, beforeEach, afterEach, vi } from 'vite
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import SignupForm from './SignupForm.vue';
+import LoginForm from './LoginForm.vue';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
 import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
@@ -33,7 +37,7 @@ function makeRouter(): Router {
 }
 
 const wrappers: VueWrapper[] = [];
-function mountForm(opts: { config?: Partial<PhlixAppConfig> | null; slots?: Record<string, string> } = {}) {
+function mountForm(opts: { config?: Partial<PhlixAppConfig> | null; slots?: Record<string, string>; attach?: boolean } = {}) {
   const router = makeRouter();
   const auth = useAuthStore();
   const toasts = useToastStore();
@@ -41,6 +45,9 @@ function mountForm(opts: { config?: Partial<PhlixAppConfig> | null; slots?: Reco
   const w = mount(SignupForm, {
     slots: opts.slots,
     global: { plugins: [router], provide: { phlixConfig: opts.config ?? null } },
+    // S-design-012 focus pins: jsdom only moves document.activeElement for
+    // elements in the attached document (the UserMenu.test.ts idiom).
+    ...(opts.attach ? { attachTo: document.body } : {}),
   });
   wrappers.push(w);
   return { w, auth, toasts, router, push };
@@ -287,16 +294,158 @@ describe('SignupForm', () => {
     expect(toastErr).not.toHaveBeenCalled();
   });
 
-  it('keeps the submit button focusable-but-blocked + shows the busy label while auth.loading (CU-117)', async () => {
+  it('keeps the submit button focusable-but-blocked + shows the busy label while THIS form is in flight (CU-117 + S-design-012)', async () => {
+    // S-design-012 recast: the busy state is the FORM's own `pending`, driven
+    // through the real submit path — not a hand-set `auth.loading`. The CU-117
+    // law itself (aria-disabled, never native disabled) is unchanged.
     const { w, auth } = mountForm();
-    auth.loading = true;
+    let settle: (ok: boolean) => void = () => {};
+    vi.spyOn(auth, 'signup').mockImplementation(
+      () => new Promise<boolean>((res) => { settle = res; }),
+    );
+    await fillValid(w);
+    await submit(w);
     await flushPromises();
     const btn = w.get('button[type="submit"]');
-    // New Button law (CU-117): aria-disabled, not native disabled — focus on a
+    // Button law (CU-117): aria-disabled, not native disabled — focus on a
     // mid-submit button must survive the loading flip.
     expect(btn.attributes('disabled')).toBeUndefined();
     expect(btn.attributes('aria-disabled')).toBe('true');
     expect(btn.text()).toContain('Creating account');
+    settle(true);
+    await flushPromises();
+  });
+
+  /**
+   * S-design-012 (ui-design-016) — the per-action ownership pins (mirrors
+   * LoginForm.test.ts; see the doctrine notes there).
+   */
+  it('an unrelated store auth.error never paints the signup box (S-design-012)', async () => {
+    const { w, auth } = mountForm();
+    auth.error = 'Server unreachable';
+    auth.errorCode = 'unauthorized';
+    await flushPromises();
+    expect(w.find('[role="alert"]').exists(), 'the signup box stays empty').toBe(false);
+    expect(auth.error, 'stays on the store for the global chrome').toBe('Server unreachable');
+  });
+
+  it('the banner keeps the message THIS form snapshotted when an unrelated error lands later (S-design-012)', async () => {
+    const { w, auth } = mountForm();
+    vi.spyOn(auth, 'signup').mockImplementation(async () => {
+      auth.error = 'Email already taken.';
+      return false;
+    });
+    await fillValid(w);
+    await submit(w);
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toContain('Email already taken.');
+    auth.error = 'Server unreachable';
+    auth.errorCode = null;
+    await flushPromises();
+    const banner = w.get('[role="alert"]');
+    expect(banner.text()).toContain('Email already taken.');
+    expect(banner.text(), 'no live re-read of the global error').not.toContain('Server unreachable');
+  });
+
+  it('a sibling LoginForm in flight does not spin or block this Create-account button (S-design-012)', async () => {
+    // REAL store path: the login POST hangs through a deferred fetch, so the
+    // shared `auth.loading` genuinely flips — exactly the coupling the old
+    // `:loading="auth.loading"` binding leaked across forms.
+    let resolveFetch: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((res) => { resolveFetch = res; })),
+    );
+    const { w, auth } = mountForm();
+    const siblingRouter = makeRouter();
+    const sibling = mount(LoginForm, {
+      global: { plugins: [siblingRouter], provide: { phlixConfig: null } },
+    });
+    wrappers.push(sibling);
+    await sibling.get('input[name="identifier"]').setValue('jane');
+    await sibling.get('input[type="password"]').setValue('pw');
+    await sibling.get('form').trigger('submit');
+    await flushPromises();
+    expect(auth.loading, 'the store action is genuinely in flight').toBe(true);
+    // The submitting form spins; this one does not (the old binding would have
+    // said 'Creating account' + aria-busy here).
+    const btn = w.get('button[type="submit"]');
+    expect(btn.text()).toContain('Create account');
+    expect(btn.attributes('aria-busy')).toBeUndefined();
+    expect(sibling.get('button[type="submit"]').text()).toContain('Signing in');
+    // The rejection lands ONLY in the submitting form's box.
+    resolveFetch(
+      new Response(JSON.stringify({ error: 'Invalid credentials', code: 'unauthorized' }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await flushPromises();
+    expect(sibling.get('[role="alert"]').text()).toContain(ERROR_MESSAGES.en.unauthorized);
+    expect(w.find('[role="alert"]').exists(), 'this box stays clean').toBe(false);
+  });
+
+  it('a signup that THROWS still clears pending AND shows the banner (finally-arm stuck-state law, S-design-012)', async () => {
+    const { w, auth } = mountForm();
+    vi.spyOn(auth, 'signup').mockRejectedValue(new Error('client exploded'));
+    await fillValid(w);
+    await submit(w);
+    await flushPromises();
+    const btn = w.get('button[type="submit"]');
+    expect(btn.text(), 'pending cleared in the finally arm').toContain('Create account');
+    expect(btn.attributes('aria-busy')).toBeUndefined();
+    expect(w.get('[role="alert"]').text()).toContain('Couldn’t create your account. Please try again.');
+  });
+
+  /**
+   * S-design-012 (ui-design-022) — the focus rescue, driven through the REAL
+   * submit handler (S-shell-033 behavioral law). The invalid field is NOT the
+   * first one here (email/username/password are valid); the caret must land on
+   * the confirm box, not the submit button and not an earlier field.
+   */
+  it('a rejected submit focuses the CONFIRM field when it is the invalid one (S-design-012)', async () => {
+    const { w, auth } = mountForm({ attach: true });
+    const signup = vi.spyOn(auth, 'signup');
+    await setEmail(w, 'n@b.c');
+    await setUsername(w, 'nick');
+    await setPassword(w, 'longenough');
+    await submit(w); // confirm empty → invalid
+    expect(signup).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(w.get('input[placeholder="Repeat your password"]').element);
+  });
+
+  it('a rejected submit focuses the EMAIL field when the first field is the invalid one (focus target differs, S-design-012)', async () => {
+    const { w, auth } = mountForm({ attach: true });
+    const signup = vi.spyOn(auth, 'signup');
+    await setUsername(w, 'nick');
+    await setPassword(w, 'longenough');
+    await setConfirm(w, 'longenough');
+    await submit(w); // email empty → first invalid wins
+    expect(signup).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(w.get('input[type="email"]').element);
+  });
+
+  /**
+   * S-design-012 structural companion (paired with the behavioral pins above):
+   * the global error refs stay session-status-owned — the forms READ them only
+   * inside their own submit snapshot, never write them, and the banner never
+   * live-reads them.
+   */
+  describe('architecture: the form owns its submit state', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const formSrc = readFileSync(join(here, 'SignupForm.vue'), 'utf8');
+
+    it('SignupForm.vue never writes the store error refs', () => {
+      expect(formSrc).not.toMatch(/auth\.error\s*=[^=]/);
+      expect(formSrc).not.toMatch(/auth\.errorCode\s*=[^=]/);
+    });
+
+    it('the banner reads the local snapshot, not a live read of the store refs', () => {
+      expect(formSrc, 'the submit takes the snapshot').toMatch(/localError\.value = auth\.error;/);
+      expect(formSrc).toMatch(/localErrorCode\.value = auth\.errorCode;/);
+      expect(formSrc, 'no live fallback read (the old `auth.error ?? …` shape)').not.toMatch(/auth\.error \?\?/);
+      expect(formSrc, 'errorMessage must not read the store code live').not.toMatch(/errorCodeMessage\(\s*auth\.errorCode/);
+    });
   });
 
   it('does not render the oauth divider/region unless a #oauth slot is provided', () => {

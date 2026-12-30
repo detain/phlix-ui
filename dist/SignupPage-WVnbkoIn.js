@@ -1,7 +1,7 @@
 import { createCommentVNode as e, createElementBlock as t, createElementVNode as n, createSlots as r, createVNode as i, defineComponent as a, openBlock as o, renderSlot as s, unref as c, withCtx as l } from "vue";
-import { t as u } from "./SignupForm-DE1OPHhN.js";
+import { t as u } from "./SignupForm-CM2TGctl.js";
 import { t as d } from "./AuthRedirectNotice-COh87rw4.js";
-import { i as f } from "./safeRedirect-kVTQjj94.js";
+import { i as f } from "./safeRedirect-BdCr5XLX.js";
 import { a as p } from "./usePreferencesStore-BFGGFj-4.js";
 import { n as m } from "./Icon-CkPyiVbe.js";
 // src/pages/SignupPage.vue?vue&type=script&setup=true&lang.ts
@@ -30,4 +30,4 @@ var h = { class: "auth-page" }, g = {
 }), [["__scopeId", "data-v-1871a678"]]);
 export { y as default };
 
-//# sourceMappingURL=SignupPage-BTs-uHL7.js.map
+//# sourceMappingURL=SignupPage-WVnbkoIn.js.map

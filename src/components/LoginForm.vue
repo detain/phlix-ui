@@ -13,6 +13,19 @@
  * toast — so the toast is gone), and a config-driven `#oauth` slot. The auth
  * flow is unchanged: `useAuthStore.login` -> on success emit `success` + route
  * to the app home.
+ *
+ * S-design-012 (findings ui-design-016 + ui-design-022) puts the SUBMIT STATE
+ * where the UX lives — in this component:
+ *   • `pending` is this form's own in-flight flag. The store's `loading` is
+ *     shared by every action of every component on the pinia instance, so
+ *     binding the button to it let a sibling SignupForm (or an avatar upload)
+ *     put this Sign-in button into its spinner.
+ *   • the banner's TEXT is a snapshot taken by this form's own submit, never a
+ *     live read of `auth.error`/`auth.errorCode`. Those refs are session-status
+ *     state — `fetchUser`'s unreachable arms and the avatar actions write them
+ *     too — so a live read let an unrelated failure re-paint the sign-in box.
+ *   • a rejected submit moves the caret to the first invalid control instead of
+ *     leaving the message below the fold of a keyboard user's attention.
  */
 import { computed, inject, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -41,11 +54,14 @@ const signupPath = computed(() => `${config?.routerBase ?? '/app'}/signup`);
 // contracts catalog for the configured locale; the server's English text is the
 // LAST-resort fallback (kept for unknown codes / code-less failures), and the
 // localized `auth.signInFailed` string covers the "nothing at all" case.
+// S-design-012: both inputs are this form's OWN snapshot (below), not the
+// store's live refs — the store's `error`/`errorCode` are shared with the
+// session-status paths, and those must never speak through the sign-in box.
 const errorMessage = computed(() =>
   errorCodeMessage(
-    auth.errorCode,
+    localErrorCode.value,
     config?.locale,
-    auth.error ?? t('auth.signInFailed'),
+    localError.value ?? t('auth.signInFailed'),
   ),
 );
 
@@ -61,10 +77,33 @@ const passwordError = ref<string | null>(null);
 // silent still renders the generic localized message from `errorMessage`.
 const submitFailed = ref(false);
 
+// S-design-012 (ui-design-016): the per-action state this form owns. `pending`
+// drives ONLY this form's button; the two error refs are the snapshot this
+// form's own submit takes of the store's answer, written in the failure arm
+// below and cleared at the start of every attempt.
+const pending = ref(false);
+const localError = ref<string | null>(null);
+const localErrorCode = ref<string | null>(null);
+
+// S-design-012 (ui-design-022): the fields, for the focus rescue.
+const identifierField = ref<InstanceType<typeof AuthField> | null>(null);
+const passwordField = ref<InstanceType<typeof AuthField> | null>(null);
+
 function validate(): boolean {
   identifierError.value = !identifier.value.trim() ? t('auth.identifierRequired') : null;
   passwordError.value = !password.value ? t('auth.passwordRequired') : null;
   return !identifierError.value && !passwordError.value;
+}
+
+/**
+ * S-design-012 (ui-design-022): a rejected submit that only prints a message
+ * leaves a keyboard user parked on the submit button, below the field they have
+ * to fix. The caret goes to the FIRST invalid control (declaration order = tab
+ * order), which is where the correction has to start.
+ */
+function focusFirstInvalid(): void {
+  if (identifierError.value) identifierField.value?.focus();
+  else if (passwordError.value) passwordField.value?.focus();
 }
 
 // CU-111 — an inline error that lingers after the fix reads as a lie: editing a
@@ -73,23 +112,52 @@ watch(identifier, () => { identifierError.value = null; });
 watch(password, () => { passwordError.value = null; });
 
 async function handleSubmit(): Promise<void> {
-  if (!validate()) return;
+  // Local re-entry guard: this form blocks its OWN second submit. Cross-action
+  // blocking stays the store's job (phlix-ui-shell-038); it is not this button's.
+  if (pending.value) return;
+  if (!validate()) {
+    focusFirstInvalid();
+    return;
+  }
+  pending.value = true;
   submitFailed.value = false;
-  const ok = await auth.login(identifier.value.trim(), password.value);
-  if (ok) {
-    emit('success');
-    // Honor an internal `?redirect=` hop (e.g. the public invite-accept flow) but
-    // ONLY when it is a safe path under the CONFIGURED SPA root — never an
-    // absolute or protocol-relative URL (open-redirect guard). CU-112: the base
-    // comes from config, it is not a hardcoded '/app'. Otherwise land on home.
-    const redirect = safeRedirect(route.query.redirect, config?.routerBase ?? '/app');
-    if (redirect) {
-      void router.replace(redirect);
+  localError.value = null;
+  localErrorCode.value = null;
+  try {
+    const ok = await auth.login(identifier.value.trim(), password.value);
+    if (!ok) {
+      // Snapshot in the SAME synchronous block the await resolved in: whatever
+      // the store's `error`/`errorCode` hold now is this login's answer, and
+      // anything written afterwards (a session-status arm) cannot reach the
+      // banner — the live read used to let it.
+      submitFailed.value = true;
+      localError.value = auth.error;
+      localErrorCode.value = auth.errorCode;
     } else {
-      void router.push(homePath.value);
+      emit('success');
+      // Honor an internal `?redirect=` hop (e.g. the public invite-accept flow) but
+      // ONLY when it is a safe path under the CONFIGURED SPA root — never an
+      // absolute or protocol-relative URL (open-redirect guard). CU-112: the base
+      // comes from config, it is not a hardcoded '/app'. Otherwise land on home.
+      const redirect = safeRedirect(route.query.redirect, config?.routerBase ?? '/app');
+      if (redirect) {
+        void router.replace(redirect);
+      } else {
+        void router.push(homePath.value);
+      }
     }
-  } else {
+  } catch {
+    // A throw escaping the store's own catch arms (a client bug, an unexpected
+    // rejection below the verdict handling): the banner is still the ONLY
+    // failure surface, and it speaks the generic localized copy — nothing was
+    // snapshotted, so errorMessage degrades to `auth.signInFailed`.
     submitFailed.value = true;
+    localError.value = null;
+    localErrorCode.value = null;
+  } finally {
+    // Stuck-state law (estate-wide): the spinner clears on EVERY exit, the
+    // rejected arm included — a throw below the store must not park this form.
+    pending.value = false;
   }
 }
 </script>
@@ -103,6 +171,7 @@ async function handleSubmit(): Promise<void> {
 
     <form class="login__form" novalidate @submit.prevent="handleSubmit">
       <AuthField
+        ref="identifierField"
         v-model="identifier"
         name="identifier"
         :label="t('auth.usernameOrEmail')"
@@ -113,6 +182,7 @@ async function handleSubmit(): Promise<void> {
         required
       />
       <AuthField
+        ref="passwordField"
         v-model="password"
         :label="t('auth.password')"
         type="password"
@@ -122,8 +192,8 @@ async function handleSubmit(): Promise<void> {
         required
       />
 
-      <Button type="submit" variant="solid" size="lg" block :loading="auth.loading">
-        {{ auth.loading ? t('auth.signingIn') : t('auth.signIn') }}
+      <Button type="submit" variant="solid" size="lg" block :loading="pending">
+        {{ pending ? t('auth.signingIn') : t('auth.signIn') }}
       </Button>
 
       <template v-if="$slots.oauth">
