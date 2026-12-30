@@ -37,7 +37,12 @@
  * changes, so a stale PASS can never sit beside edited credentials, and a
  * `501` ("this plugin has no `testCredentials()`") reads as *not supported*
  * rather than as a failure. Every mutation refetches both the catalog and the
- * installed list. Errors surface as toasts.
+ * installed list. Errors surface as toasts; modal-form failures (install from
+ * URL, add catalog) ALSO render in an in-dialog `role=alert` slot — the open
+ * dialog's scrim hides a page banner and a toast fades before it is read — and
+ * those forms validate empty + URL-shape client-side so the line appears before
+ * any POST fires (S-admin-026). Modal-less lifecycle failures keep the
+ * persistent page banner, which nothing is covering them.
  */
 import { ref, computed, watch, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient, ApiError } from '../../api/client';
@@ -238,9 +243,33 @@ function asPlugin(p: CatalogPlugin): Plugin {
 }
 
 // ── Install (single repo URL) modal ──────────────────────────────────────────
+/**
+ * True for a well-formed http(s) URL — the same shape rule WebhooksPage runs
+ * before its POST (the admin-043 formError idiom). The server keeps its own
+ * `plugin.url.required` / `plugin.url.invalid_scheme` checks as
+ * defense-in-depth; this rule exists so the dialog can answer BEFORE the
+ * round-trip (ui-admin-067).
+ */
+function isValidUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 const installOpen = ref(false);
 const installUrl = ref('');
 const installSubmitting = ref(false);
+/**
+ * The install dialog's own error line (S-admin-026, ui-admin-033). Validation
+ * and failed installs render INSIDE the open Modal — the page-level
+ * {@link installError} banner this used to write sat behind the dialog's scrim,
+ * invisible and unannounced. Cleared on open, on close and at the top of every
+ * submit, so it can never stick across dialogs or stack within one.
+ */
+const installFormError = ref('');
 
 /**
  * Map a server install error `code` to a clearer message; fall back to the raw
@@ -267,17 +296,22 @@ function installErrorMessage(e: unknown): string {
 
 function openInstall(): void {
   installUrl.value = '';
+  installFormError.value = '';
   installOpen.value = true;
 }
 
 function closeInstall(): void {
   installOpen.value = false;
   installUrl.value = '';
+  installFormError.value = '';
 }
 
-/** The last install failure, shown as a persistent banner (toasts are fleeting;
- *  a filesystem/permissions error needs to stay on screen so the operator can
- *  read and act on it). Cleared when an install starts or succeeds. */
+/** The last CATALOG-INSTALL failure, shown as a persistent banner (toasts are
+ *  fleeting; a filesystem/permissions error needs to stay on screen so the
+ *  operator can read and act on it). The install-from-URL modal has its own
+ *  in-dialog slot ({@link installFormError}) — this banner is for the
+ *  modal-less card path, where nothing covers it. Cleared when an install
+ *  starts or succeeds. */
 const installError = ref<string | null>(null);
 
 /** Record an install failure on both the persistent banner and a toast. */
@@ -288,9 +322,18 @@ function reportInstallError(e: unknown): void {
 }
 
 async function submitInstall(): Promise<void> {
+  // S-admin-026: the dialog owns its error. Reset at the top of every submit so
+  // a re-attempt replaces the old line instead of stacking on it.
+  installFormError.value = '';
   const url = installUrl.value.trim();
+  // ui-admin-067: empty + URL-shape checks run HERE, before any POST — the
+  // operator no longer pays a round-trip to learn the box was blank.
   if (!url) {
-    toasts.error('A plugin URL is required.');
+    installFormError.value = 'A plugin URL is required.';
+    return;
+  }
+  if (!isValidUrl(url)) {
+    installFormError.value = 'That does not look like a valid plugin URL (use https://…).';
     return;
   }
   installSubmitting.value = true;
@@ -304,7 +347,12 @@ async function submitInstall(): Promise<void> {
     closeInstall();
     await refreshAll();
   } catch (e) {
-    reportInstallError(e);
+    // In-dialog slot + toast: the modal stays open on failure, so the line
+    // persists exactly as long as the operator is looking at the form. The page
+    // banner this used to write was invisible behind the open dialog's scrim.
+    const msg = installErrorMessage(e);
+    installFormError.value = msg;
+    toasts.error(msg);
   } finally {
     installSubmitting.value = false;
   }
@@ -336,23 +384,40 @@ async function installFromCatalog(p: CatalogPlugin): Promise<void> {
 const addSourceOpen = ref(false);
 const newSourceUrl = ref('');
 const addingSource = ref(false);
+/**
+ * The add-catalog dialog's own error line (S-admin-026, ui-admin-033): this
+ * form used to be toast-only — the opposite mechanism of the hidden page
+ * banner, same invisibility. Same clear-on-open/close/submit posture as
+ * {@link installFormError}.
+ */
+const sourceFormError = ref('');
 /** Source URL whose removal is in flight. */
 const removingSource = ref<string | null>(null);
 
 function openAddSource(): void {
   newSourceUrl.value = '';
+  sourceFormError.value = '';
   addSourceOpen.value = true;
 }
 
 function closeAddSource(): void {
   addSourceOpen.value = false;
   newSourceUrl.value = '';
+  sourceFormError.value = '';
 }
 
 async function submitAddSource(): Promise<void> {
+  sourceFormError.value = '';
   const url = newSourceUrl.value.trim();
+  // ui-admin-067: shape validation is shared with the install form and surfaces
+  // in the dialog BEFORE the POST; the server's `plugin.catalog.url.invalid`
+  // code stays as defense-in-depth for URLs that pass the client rule.
   if (!url) {
-    toasts.error('A catalog URL is required.');
+    sourceFormError.value = 'A catalog URL is required.';
+    return;
+  }
+  if (!isValidUrl(url)) {
+    sourceFormError.value = 'That catalog URL is not valid (use an http(s):// URL).';
     return;
   }
   addingSource.value = true;
@@ -363,11 +428,12 @@ async function submitAddSource(): Promise<void> {
     await loadCatalog();
   } catch (e) {
     const code = pluginErrorCode(e);
-    toasts.error(
+    const msg =
       code === 'plugin.catalog.url.invalid'
         ? 'That catalog URL is not valid (use an http(s):// URL).'
-        : wireErrorLine(e, 'Couldn’t add catalog.', config?.locale),
-    );
+        : wireErrorLine(e, 'Couldn’t add catalog.', config?.locale);
+    sourceFormError.value = msg;
+    toasts.error(msg);
   } finally {
     addingSource.value = false;
   }
@@ -1386,6 +1452,9 @@ onMounted(() => {
             A plugin archive or git repository URL to download and install.
           </span>
         </label>
+        <!-- S-admin-026: the form's error slot — inside the dialog, so the
+             scrim cannot hide it (WebhooksPage formError idiom). -->
+        <p v-if="installFormError" class="admin-plugins__error" role="alert">{{ installFormError }}</p>
       </form>
       <template #footer>
         <Button variant="ghost" size="sm" @click="closeInstall">Cancel</Button>
@@ -1410,6 +1479,8 @@ onMounted(() => {
             A repository (or direct <code>plugins.json</code> URL) listing installable plugins.
           </span>
         </label>
+        <!-- S-admin-026: in-dialog error slot, same idiom as the install form. -->
+        <p v-if="sourceFormError" class="admin-plugins__error" role="alert">{{ sourceFormError }}</p>
       </form>
       <template #footer>
         <Button variant="ghost" size="sm" @click="closeAddSource">Cancel</Button>

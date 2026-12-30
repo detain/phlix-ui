@@ -449,32 +449,72 @@ describe('Admin PluginsPage — install from URL', () => {
     w.unmount();
   });
 
-  it('requires a URL', async () => {
-    const { client, post } = makeClient();
-    const w = mountPage(client);
-    await flushPromises();
+  /** Open the modal, type `url` (pass null to leave the box blank), click Install. */
+  async function submitInstall(w: VueWrapper, url: string | null) {
     await findBtn(w, 'Install from URL')!.trigger('click');
     await flushPromises();
-    await findBtnIn(w, modalPanel(), 'Install')!.trigger('click');
-    await flushPromises();
-    const toasts = useToastStore();
-    expect(toasts.toasts.some((t) => t.message.includes('URL is required'))).toBe(true);
-    expect(post).not.toHaveBeenCalled();
-    w.unmount();
-  });
-
-  async function submitInstall(w: VueWrapper, url: string) {
-    await findBtn(w, 'Install from URL')!.trigger('click');
-    await flushPromises();
-    const input = modalPanel().querySelector<HTMLInputElement>('.admin-plugins__input')!;
-    input.value = url;
-    input.dispatchEvent(new Event('input'));
-    await flushPromises();
+    if (url !== null) {
+      const input = modalPanel().querySelector<HTMLInputElement>('.admin-plugins__input')!;
+      input.value = url;
+      input.dispatchEvent(new Event('input'));
+      await flushPromises();
+    }
     await findBtnIn(w, modalPanel(), 'Install')!.trigger('click');
     await flushPromises();
   }
 
-  it('classifies a failed install (toast + banner), dropping the raw server reason (S-ui-pages-14)', async () => {
+  it('requires a URL — the alert lives IN the dialog and no POST fires (S-admin-026)', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await submitInstall(w, null);
+    // Pin #2, behaviorally: a message-only pin could pass with the POST still
+    // firing (S-shell-033 complementary-blind-spot law) — assert the api spy
+    // was called ZERO times.
+    expect(post).not.toHaveBeenCalled();
+    // Pin #3: query WITHIN the dialog element, not document-wide — the old
+    // page banner (ui-admin-033: hidden behind the open dialog's scrim) would
+    // satisfy a global query but is exactly what this seat cures.
+    const alerts = modalPanel().querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(1);
+    expect(alerts[0].textContent).toContain('A plugin URL is required.');
+    // The dialog stays open so the operator can fix the field.
+    expect(modalPanel().querySelector('.admin-plugins__input')).toBeTruthy();
+    // Re-submitting REPLACES the line (no-stuck-error: never stacks).
+    await findBtnIn(w, modalPanel(), 'Install')!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().querySelectorAll('[role="alert"]').length).toBe(1);
+    expect(post).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('blocks a malformed URL shape in the dialog before any POST (ui-admin-067)', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await submitInstall(w, 'ftp://bad.example/x');
+    expect(post).not.toHaveBeenCalled();
+    const alert = modalPanel().querySelector('[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(alert!.textContent).toContain('use https://');
+    w.unmount();
+  });
+
+  it('drops a stale install error when the dialog closes and reopens (no-stuck-error)', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await submitInstall(w, null);
+    expect(modalPanel().querySelector('[role="alert"]')).toBeTruthy();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    await findBtn(w, 'Install from URL')!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().querySelector('[role="alert"]')).toBeNull();
+    w.unmount();
+  });
+
+  it('classifies a failed install into the dialog, dropping the raw server reason (S-ui-pages-14, S-admin-026)', async () => {
     const { client, post } = makeClient();
     const serverMsg = 'Cannot create plugins base directory /var/www/phlix/var/plugins (Read-only file system).';
     post.mockRejectedValueOnce(new ApiError(serverMsg, 422, { code: 'plugin.install.failed' }));
@@ -486,10 +526,14 @@ describe('Admin PluginsPage — install from URL', () => {
     // the raw filesystem prose must never be user-facing copy.
     expect(toasts.toasts.some((t) => t.message === 'Installing the plugin failed.')).toBe(true);
     expect(toasts.toasts.some((t) => t.message.includes('Cannot create plugins base directory'))).toBe(false);
-    const banner = w.find('.admin-plugins__install-error');
-    expect(banner.exists()).toBe(true);
-    expect(banner.text()).toContain('Installing the plugin failed.');
-    expect(banner.text()).not.toContain('Cannot create plugins base directory');
+    // S-admin-026: the classified line renders INSIDE the open dialog (pin #3:
+    // queried within the panel), and the page banner the old code wrote is GONE
+    // for this path — nothing was covering it only once the dialog closed.
+    const alert = modalPanel().querySelector('[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(alert!.textContent).toContain('Installing the plugin failed.');
+    expect(alert!.textContent).not.toContain('Cannot create plugins base directory');
+    expect(w.find('.admin-plugins__install-error').exists()).toBe(false);
     w.unmount();
   });
 
@@ -509,9 +553,80 @@ describe('Admin PluginsPage — install from URL', () => {
     post.mockRejectedValueOnce(new ApiError('bad scheme', 400, { code: 'plugin.url.invalid_scheme' }));
     const w = mountPage(client);
     await flushPromises();
-    await submitInstall(w, 'ftp://bad.example/x');
+    // An https URL passes the new client-side shape rule, so this still
+    // reaches the server-code arm — the defense-in-depth path
+    // installErrorMessage keeps for URLs the client rule cannot judge.
+    await submitInstall(w, 'https://ok.example/x');
     const toasts = useToastStore();
     expect(toasts.toasts.some((t) => t.message.includes('use https://'))).toBe(true);
+    expect(modalPanel().querySelector('[role="alert"]')!.textContent).toContain('use https://');
+    w.unmount();
+  });
+});
+
+describe('Admin PluginsPage — add catalog modal (S-admin-026)', () => {
+  /** Open the Add-catalog modal, type `url` (null leaves the box blank), click Add. */
+  async function submitAddSource(w: VueWrapper, url: string | null) {
+    await findBtn(w, 'Add catalog')!.trigger('click');
+    await flushPromises();
+    if (url !== null) {
+      const input = modalPanel().querySelector<HTMLInputElement>('.admin-plugins__input')!;
+      input.value = url;
+      input.dispatchEvent(new Event('input'));
+      await flushPromises();
+    }
+    await findBtnIn(w, modalPanel(), 'Add')!.trigger('click');
+    await flushPromises();
+  }
+
+  it('requires a URL — in-dialog alert, zero POSTs (was toast-only)', async () => {
+    const { client, post } = makeClient({ plugins: [], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    await submitAddSource(w, null);
+    expect(post).not.toHaveBeenCalled();
+    const alert = modalPanel().querySelector('[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(alert!.textContent).toContain('A catalog URL is required.');
+    w.unmount();
+  });
+
+  it('blocks a malformed catalog URL shape before any POST', async () => {
+    const { client, post } = makeClient({ plugins: [], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    await submitAddSource(w, 'ftp://nope/x');
+    expect(post).not.toHaveBeenCalled();
+    const alert = modalPanel().querySelector('[role="alert"]');
+    expect(alert!.textContent).toContain('http(s)://');
+    w.unmount();
+  });
+
+  it('surfaces a server catalog.url.invalid rejection inside the dialog', async () => {
+    const { client, post } = makeClient({ plugins: [], catalog: CATALOG });
+    post.mockRejectedValueOnce(
+      new ApiError('bad catalog url', 400, { code: 'plugin.catalog.url.invalid' }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    await submitAddSource(w, 'https://github.com/me/definitely-not-a-catalog');
+    const alert = modalPanel().querySelector('[role="alert"]');
+    expect(alert).toBeTruthy();
+    expect(alert!.textContent).toContain('That catalog URL is not valid');
+    w.unmount();
+  });
+
+  it('drops a stale catalog error when the dialog closes and reopens (no-stuck-error)', async () => {
+    const { client } = makeClient({ plugins: [], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    await submitAddSource(w, null);
+    expect(modalPanel().querySelector('[role="alert"]')).toBeTruthy();
+    await findBtnIn(w, modalPanel(), 'Cancel')!.trigger('click');
+    await flushPromises();
+    await findBtn(w, 'Add catalog')!.trigger('click');
+    await flushPromises();
+    expect(modalPanel().querySelector('[role="alert"]')).toBeNull();
     w.unmount();
   });
 });
