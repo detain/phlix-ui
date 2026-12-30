@@ -359,6 +359,137 @@ describe('openHubRelayConnection — reconnect ladder', () => {
   });
 });
 
+// ── S-shell-012 (finding ui-shell-012) — a capped ladder is not deaf forever ──
+//
+// The give-up branch used to drop the socket into 'closed' and stop every
+// timer, so a network drop that later RECOVERED never re-armed the ladder: the
+// app stayed deaf to `pending_command` until a token rotation happened to drive
+// the `createPhlixApp` token watcher. The fix listens for the browser's
+// connection-recovery `online` signal and, on it, starts a GENUINE fresh
+// session (budget reset to attempt 1 — the cap still exists). These pins prove
+// the resume, that recovery RESETS rather than DISABLES the cap, and that the
+// `online` hook is torn down so it can never leak across app instances.
+
+describe('hub relay — a capped ladder resumes on network recovery (S-shell-012)', () => {
+  /** Drive the freshly-opened socket to the 5-attempt give-up. */
+  function capTheLadder(): void {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      socket().onclose?.();
+      vi.advanceTimersByTime(1000 * 2 ** (attempt - 1));
+    }
+    socket().onclose?.(); // the 6th close trips the cap → 'closed' + re-arm hook
+    vi.advanceTimersByTime(64_000);
+  }
+
+  function fireOnline(): void {
+    window.dispatchEvent(new Event('online'));
+  }
+
+  it('after the cap, an online event re-dials — closed is no longer permanently deaf', () => {
+    vi.useFakeTimers();
+    const statuses: string[] = [];
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+      onStatusChange: (s) => statuses.push(s),
+    });
+    capTheLadder();
+    expect(FakeWebSocket.instances).toHaveLength(6); // 1 initial + 5 reconnects, then give-up
+    expect(statuses.at(-1)).toBe('closed');
+    // Network recovers: the ladder RESUMES with a fresh dial on the current token.
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    expect(socket().protocols).toEqual(['bearer', 'tok-1']); // token RE-READ on the re-arm
+    expect(statuses.at(-1)).toBe('connecting');
+  });
+
+  it('recovery RESETS the ladder but does not disable the cap — a second full run caps again', () => {
+    vi.useFakeTimers();
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+    });
+    capTheLadder();
+    expect(FakeWebSocket.instances).toHaveLength(6);
+    // First recovery: a genuine new session, budget back to attempt 1.
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    // The re-armed session is still capped: another full 5-attempt sequence
+    // burns exactly 5 reconnect dials and gives up again — no retry storm.
+    capTheLadder();
+    expect(FakeWebSocket.instances).toHaveLength(12); // 7 (re-arm dial) + 5 reconnects
+    // And it can be recovered once more — the hook re-armed on the 2nd give-up.
+    fireOnline();
+    expect(FakeWebSocket.instances).toHaveLength(13);
+  });
+
+  it('a re-armed session that opens cleanly clears the hook (a later online cannot double-dial)', () => {
+    vi.useFakeTimers();
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+    });
+    capTheLadder();
+    fireOnline(); // 7th socket dialing
+    socket().connect(); // it opens — the deaf episode is over
+    expect(FakeWebSocket.instances).toHaveLength(7);
+    // A stray online after a healthy open must NOT dial a duplicate socket.
+    fireOnline();
+    vi.advanceTimersByTime(64_000);
+    expect(FakeWebSocket.instances).toHaveLength(7);
+  });
+
+  it('closeHubRelayConnection detaches the online hook (no listener leak across instances)', () => {
+    vi.useFakeTimers();
+    const added: EventListenerOrEventListenerObject[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, cb) => {
+      if (type === 'online' && cb) added.push(cb);
+    });
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, cb) => {
+      if (type === 'online' && cb) removed.push(cb);
+    });
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+    });
+    // The give-up arms exactly one recovery hook.
+    capTheLadder();
+    expect(added).toHaveLength(1);
+    expect(removed).toHaveLength(0);
+    // Teardown removes THAT handler — the hook never outlives the app instance.
+    closeHubRelayConnection();
+    expect(removed).toHaveLength(1);
+    expect(removed[0]).toBe(added[0]);
+  });
+
+  it('__resetForTesting drains a waiting hook so the next scope never inherits it', () => {
+    vi.useFakeTimers();
+    const added: EventListenerOrEventListenerObject[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, cb) => {
+      if (type === 'online' && cb) added.push(cb);
+    });
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type, cb) => {
+      if (type === 'online' && cb) removed.push(cb);
+    });
+    openHubRelayConnection({
+      serverId: SERVER_ID,
+      tokenProvider: () => 'tok-1',
+      onPendingCommand: () => {},
+    });
+    capTheLadder();
+    expect(added).toHaveLength(1);
+    __resetForTesting(); // the between-scopes seam must drop the hook too
+    expect(removed).toHaveLength(1);
+    expect(removed[0]).toBe(added[0]);
+  });
+});
+
 // ── the parse boundary ────────────────────────────────────────────────────────
 
 describe('parsePendingCommandFrame — the parse boundary', () => {

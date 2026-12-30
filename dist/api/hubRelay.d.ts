@@ -172,6 +172,12 @@ export declare function isHubRelayCustodyStarved(): boolean;
 export declare function openHubRelayConnection(config: HubRelayConfig): void;
 /**
  * Close the hub relay socket and stop the reconnect ladder.
+ *
+ * S-shell-012: this is the app-teardown path (`createPhlixApp`'s unmount and
+ * its token→null watcher both call it), so it also detaches any armed network-
+ * recovery `online` listener — an explicit close means the caller owns the
+ * socket's life and no background event may re-dial it (and the listener must
+ * never leak past this app instance into the next).
  */
 export declare function closeHubRelayConnection(): void;
 /**

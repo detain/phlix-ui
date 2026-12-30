@@ -1019,24 +1019,24 @@ function ln() {
 	if (!z || !I) return !1;
 	V(!1), L = 0;
 	try {
-		sr(I);
+		cr(I);
 	} catch (e) {
 		return P.error("[SyncPlay] Wake retry refused by enforceSecureSockets — staying parked", e), V(!0), !1;
 	}
 	return !0;
 }
-var H = null, un = null, dn = null, U = null, er = null;
-function W() {
-	er?.stop(), er = null;
+var H = null, un = null, dn = null, er = null, tr = null;
+function U() {
+	tr?.stop(), tr = null;
 }
-var G = null;
-function tr(e) {
+var W = null;
+function nr(e) {
 	let t = g();
 	if (t.wsUrl !== null) return `${t.wsUrl}${t.wsPath ?? ""}?room=${encodeURIComponent(e)}`;
 	let n = typeof window < "u" ? window.location : null, r = n?.hostname ?? "localhost";
 	return `${n?.protocol === "https:" ? "wss:" : "ws:"}//${r}:8097?room=${encodeURIComponent(e)}`;
 }
-function nr() {
+function rr() {
 	let e = function() {
 		try {
 			return s().getAccessToken();
@@ -1046,15 +1046,15 @@ function nr() {
 	}();
 	return e ? ["bearer", e] : void 0;
 }
-var rr = class extends Error {
+var ir = class extends Error {
 	constructor(e, t) {
 		super(e, t), this.name = "InsecureSocketError";
 	}
 };
-function ir(e, t) {
-	if (/^ws:/i.test(e) && typeof window < "u" && window.__PHLIX__?.enforceSecureSockets === !0) throw new rr(`[phlix-ui] ${t}: refusing the plaintext ws:// dial to ${e} — enforceSecureSockets is ON. To keep the guard AND the socket: serve the page over https: (the same-origin derivation then dials wss://), or pin a TLS endpoint with __PHLIX__.wsUrl='wss://host[:port]' (the R12-02 operator seam). To allow plaintext LAN dials again, set enforceSecureSockets: false (the default).`);
+function ar(e, t) {
+	if (/^ws:/i.test(e) && typeof window < "u" && window.__PHLIX__?.enforceSecureSockets === !0) throw new ir(`[phlix-ui] ${t}: refusing the plaintext ws:// dial to ${e} — enforceSecureSockets is ON. To keep the guard AND the socket: serve the page over https: (the same-origin derivation then dials wss://), or pin a TLS endpoint with __PHLIX__.wsUrl='wss://host[:port]' (the R12-02 operator seam). To allow plaintext LAN dials again, set enforceSecureSockets: false (the default).`);
 }
-function ar(e) {
+function or(e) {
 	if (H) try {
 		let t = JSON.parse(e.data);
 		H.handleIncoming(t);
@@ -1062,15 +1062,15 @@ function ar(e) {
 		dt++, en || (en = !0, P.warn("[SyncPlay] Dropping malformed WebSocket frame (JSON parse failed); further parse failures this session are counted silently"));
 	}
 }
-function or(e) {
+function sr(e) {
 	if (!(e && e.target !== F) && !z) {
-		if (F = null, W(), H && H.onDisconnect(), I && R === null && L < ct) {
+		if (F = null, U(), H && H.onDisconnect(), I && R === null && L < ct) {
 			let e = lt * 2 ** L;
 			L++;
 			let t = I;
 			P.log(`[SyncPlay] WebSocket closed, reconnecting in ${e}ms (attempt ${L})`), R = setTimeout(() => {
 				if (R = null, !z && I === t) try {
-					sr(t);
+					cr(t);
 				} catch (e) {
 					P.error("[SyncPlay] Reconnect dial refused by enforceSecureSockets — parking the ladder", e), L = 0, H = null, V(!0);
 				}
@@ -1078,11 +1078,11 @@ function or(e) {
 		} else L >= ct && (P.warn("[SyncPlay] Max reconnect attempts reached, giving up"), L = 0, H = null, ut(), V(!0));
 	}
 }
-function sr(e, t, n, r) {
-	let i = tr(e);
-	if (ir(i, "SyncPlay :8097 dial"), t && (G = t), F && I !== e) {
+function cr(e, t, n, r) {
+	let i = nr(e);
+	if (ar(i, "SyncPlay :8097 dial"), t && (W = t), F && I !== e) {
 		let e = F;
-		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), H = I = F = null, W();
+		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), H = I = F = null, U();
 	}
 	if (F && I === e) return;
 	I = e;
@@ -1097,14 +1097,14 @@ function sr(e, t, n, r) {
 		memberId: a,
 		memberName: c,
 		onPlaybackCommand: (e) => {
-			G && G({
+			W && W({
 				type: e.type,
 				position: se(e.position),
 				roomId: I ?? void 0
 			});
 		},
 		onPlaybackSync: (e, t, n, r, i) => {
-			G && G({
+			W && W({
 				type: n ? "play" : "pause",
 				position: se(t),
 				roomId: I ?? void 0,
@@ -1123,17 +1123,17 @@ function sr(e, t, n, r) {
 			P.log(`[SyncPlay] Info: ${e}`);
 		}
 	}), P.log(`[SyncPlay] Opening WebSocket to ${i}`);
-	let l = nr(), u;
+	let l = rr(), u;
 	!l && o(s()) === "cookie" ? rn(!0) : B && rn(!1);
 	try {
 		u = new WebSocket(i, l);
 	} catch (e) {
-		P.error("[SyncPlay] WebSocket constructor refused the handshake", e), or();
+		P.error("[SyncPlay] WebSocket constructor refused the handshake", e), sr();
 		return;
 	}
 	F = u, u.onopen = () => {
-		P.log("[SyncPlay] WebSocket connected"), L = 0, H && I && (H.joinGroup(I, U ?? void 0), function(e) {
-			W(), er = re({
+		P.log("[SyncPlay] WebSocket connected"), L = 0, H && I && (H.joinGroup(I, er ?? void 0), function(e) {
+			U(), tr = re({
 				ping: () => e.pingTime(),
 				now: () => Date.now(),
 				schedule: (e, t) => setTimeout(e, t),
@@ -1141,24 +1141,24 @@ function sr(e, t, n, r) {
 				intervalMs: O
 			});
 		}(H));
-	}, u.onmessage = ar, u.onclose = or, u.onerror = (e) => {
+	}, u.onmessage = or, u.onclose = sr, u.onerror = (e) => {
 		P.error("[SyncPlay] WebSocket error", e);
 	};
 }
-function cr() {
+function lr() {
 	if (H) {
 		try {
 			H.leaveGroup();
 		} catch {}
 		H.onDisconnect(), H = null;
 	}
-	if (W(), F) {
+	if (U(), F) {
 		let e = F;
 		e.onopen = null, e.onmessage = null, e.onclose = null, e.onerror = null, e.close(), F = null;
 	}
-	I = null, L = 0, ut(), V(!1), rn(!1), U = null;
+	I = null, L = 0, ut(), V(!1), rn(!1), er = null;
 }
-function lr(e) {
+function ur(e) {
 	if (!H || !F || F.readyState !== WebSocket.OPEN) return !1;
 	switch (e.type) {
 		case "play": return H.sendPlay(e.position ?? 0), !0;
@@ -1178,20 +1178,20 @@ function lr(e) {
 	}
 }
 // src/api/hubRelay.ts
-var ur = 8804, dr = class extends Error {
+var dr = 8804, ei = class extends Error {
 	constructor(e, t) {
 		super(e, t), this.name = "HubRelayConfigError";
 	}
 };
-function ei(e) {
+function ti(e) {
 	try {
 		return new URL(e);
 	} catch (t) {
-		throw new dr(`buildHubRelayUrl: hubBaseUrl ${JSON.stringify(e)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com')`, { cause: t });
+		throw new ei(`buildHubRelayUrl: hubBaseUrl ${JSON.stringify(e)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com')`, { cause: t });
 	}
 }
-var ti = 5, ni = 1e3;
-function ri(e) {
+var ni = 5, ri = 1e3;
+function ii(e) {
 	if (typeof e != "object" || !e) return null;
 	let t = e;
 	if (t.type !== "pending_command" || t.command !== "play_media" || typeof t.server_id != "string" || t.server_id === "" || typeof t.media_id != "string" || t.media_id === "" || typeof t.title != "string" || t.title === "") return null;
@@ -1206,28 +1206,28 @@ function ri(e) {
 		source: typeof t.source == "string" ? t.source : "unknown"
 	};
 }
-function ii(e, t) {
+function ai(e, t) {
 	let n = g();
 	if (n.wsUrl !== null) {
 		let e = n.wsPath ?? "/syncplay";
 		return `${n.wsUrl}${e}/${encodeURIComponent(t)}`;
 	}
-	let r = e ? ei(e) : null, i = r ? r.hostname : typeof window < "u" && typeof window.location?.hostname == "string" ? window.location.hostname : "localhost", a = typeof window < "u" ? window.location : null;
-	return `${r?.protocol === "https:" || a?.protocol === "https:" ? "wss:" : "ws:"}//${i}:${ur}/syncplay/${encodeURIComponent(t)}`;
+	let r = e ? ti(e) : null, i = r ? r.hostname : typeof window < "u" && typeof window.location?.hostname == "string" ? window.location.hostname : "localhost", a = typeof window < "u" ? window.location : null;
+	return `${r?.protocol === "https:" || a?.protocol === "https:" ? "wss:" : "ws:"}//${i}:${dr}/syncplay/${encodeURIComponent(t)}`;
 }
-var K = null, q = null, J = 0, Y = null;
+var G = null, K = null, q = 0, J = null, Y = null;
 function X(e) {
-	q?.onStatusChange?.(e);
+	K?.onStatusChange?.(e);
 }
-var ai = 5e3, oi = {
+var oi = 5e3, si = {
 	malformedFrame: 0,
 	consumerThrow: 0
 };
-function si(e, t, n) {
+function ci(e, t, n) {
 	let r = Date.now();
-	r - oi[e] < ai || (oi[e] = r, console.warn(`[phlix-ui] hubRelay: ${t} (this class warns at most once per ${ai}ms).`, n));
+	r - si[e] < oi || (si[e] = r, console.warn(`[phlix-ui] hubRelay: ${t} (this class warns at most once per ${oi}ms).`, n));
 }
-function ci(e) {
+function li(e) {
 	return typeof e == "string" ? {
 		typeof: "string",
 		length: e.length
@@ -1236,99 +1236,109 @@ function ci(e) {
 		keys: Object.keys(e).length
 	} : { typeof: typeof e };
 }
-var li = null, Z = !1;
-function ui(e) {
-	li = e;
-}
-function di() {
-	return Z;
-}
-function Q(e) {
-	e !== Z && (Z = e, e && console.error("[phlix-ui] hubRelay: the hub relay is unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the token seam supplies nothing permanently and the :8804 socket stays closed. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), li?.(e));
-}
+var ui = null, di = !1;
 function ea(e) {
+	ui = e;
+}
+function ta() {
+	return di;
+}
+function Z(e) {
+	e !== di && (di = e, e && console.error("[phlix-ui] hubRelay: the hub relay is unavailable under cookie custody — the bearer subprotocol carrier can never exist while the session lives only in an HttpOnly cookie, so the token seam supplies nothing permanently and the :8804 socket stays closed. Follow-on (needs server + contracts work): a short-lived WS ticket mint."), ui?.(e));
+}
+function na(e) {
 	if (e.hubBaseUrl !== void 0) try {
-		ei(e.hubBaseUrl);
+		ti(e.hubBaseUrl);
 	} catch (t) {
 		console.warn(`[phlix-ui] hubRelay: hubBaseUrl ${JSON.stringify(e.hubBaseUrl)} is not a valid absolute URL (a scheme is required, e.g. 'https://hub.example.com') — relay disabled, app boot continues.`, t);
 		return;
 	}
-	if (K && q?.serverId === e.serverId && q?.hubBaseUrl === e.hubBaseUrl) q = e;
+	if (G && K?.serverId === e.serverId && K?.hubBaseUrl === e.hubBaseUrl) K = e;
 	else {
-		if (K) {
-			let e = K;
-			e.onclose = null, e.onmessage = null, e.onerror = null, e.close(), K = null;
+		if (G) {
+			let e = G;
+			e.onclose = null, e.onmessage = null, e.onerror = null, e.close(), G = null;
 		}
-		q = e, Y !== null && (clearTimeout(Y), Y = null), J = 0, ta();
+		K = e, J !== null && (clearTimeout(J), J = null), q = 0, Q(), ra();
 	}
 }
-function ta() {
-	if (!q) return;
-	let e = q.tokenProvider();
+function ra() {
+	if (!K) return;
+	let e = K.tokenProvider();
 	if (!e) {
-		o(s()) === "cookie" ? Q(!0) : Q(!1), X("closed");
+		o(s()) === "cookie" ? Z(!0) : Z(!1), X("closed");
 		return;
 	}
-	Q(!1);
-	let t = ii(q.hubBaseUrl, q.serverId);
-	ir(t, "hub relay :8804 dial"), X(J > 0 ? "reconnecting" : "connecting");
+	Z(!1);
+	let t = ai(K.hubBaseUrl, K.serverId);
+	ar(t, "hub relay :8804 dial"), X(q > 0 ? "reconnecting" : "connecting");
 	let n;
 	try {
 		n = new WebSocket(t, ["bearer", e]);
 	} catch {
-		na();
+		aa();
 		return;
 	}
-	K = n, n.onopen = () => {
-		J = 0, X("open");
+	G = n, n.onopen = () => {
+		Q(), q = 0, X("open");
 	}, n.onmessage = (e) => {
-		if (!q) return;
+		if (!K) return;
 		let t;
 		try {
 			t = JSON.parse(e.data);
 		} catch {
-			si("malformedFrame", "dropped a relay frame that failed JSON.parse", { data: ci(e.data) });
+			ci("malformedFrame", "dropped a relay frame that failed JSON.parse", { data: li(e.data) });
 			return;
 		}
-		let n = ri(t);
+		let n = ii(t);
 		if (n) try {
-			q.onPendingCommand(n);
+			K.onPendingCommand(n);
 		} catch (e) {
-			si("consumerThrow", "onPendingCommand consumer threw on a delivered command", {
+			ci("consumerThrow", "onPendingCommand consumer threw on a delivered command", {
 				error: e instanceof Error ? { name: e.name } : { typeof: typeof e },
-				command: ci(n)
+				command: li(n)
 			});
 		}
 	}, n.onclose = () => {
-		K === n && (K = null, na());
+		G === n && (G = null, aa());
 	}, n.onerror = () => {};
 }
-function na() {
-	if (!q || K !== null) return;
-	if (J >= ti) {
-		X("closed"), J = 0;
+function ia() {
+	if (Y !== null || typeof window > "u" || typeof window.addEventListener != "function") return;
+	let e = () => {
+		Q(), K && G === null && ra();
+	};
+	Y = e, window.addEventListener("online", e);
+}
+function Q() {
+	Y !== null && (typeof window < "u" && typeof window.removeEventListener == "function" && window.removeEventListener("online", Y), Y = null);
+}
+function aa() {
+	if (!K || G !== null) return;
+	if (q >= ni) {
+		X("closed"), q = 0, ia();
 		return;
 	}
-	let e = ni * 2 ** J;
-	J++, X("reconnecting"), Y = setTimeout(() => {
-		Y = null;
+	let e = ri * 2 ** q;
+	q++, X("reconnecting"), J = setTimeout(() => {
+		J = null;
 		try {
-			ta();
+			ra();
 		} catch (e) {
-			console.warn("[phlix-ui] hub relay reconnect attempt threw — status demoted to closed.", e), J = 0, X("closed");
+			console.warn("[phlix-ui] hub relay reconnect attempt threw — status demoted to closed.", e), q = 0, X("closed");
 		}
 	}, e);
 }
-function ra() {
-	Y !== null && (clearTimeout(Y), Y = null), K &&= (K.onclose = null, K.close(), null), J = 0, Q(!1);
-	let e = q;
-	q = null, e?.onStatusChange?.("closed");
+function oa() {
+	Q(), J !== null && (clearTimeout(J), J = null), G &&= (G.onclose = null, G.close(), null), q = 0, Z(!1);
+	let e = K;
+	K = null, e?.onStatusChange?.("closed");
 }
-function ia() {
-	return K;
+function sa() {
+	return G;
 }
 // src/utils/syncplaySha256.ts
-var aa = [
+var ca = [
 	0x428a2f98,
 	0x71374491,
 	0xb5c0fbcf,
@@ -1397,7 +1407,7 @@ var aa = [
 function $(e, t) {
 	return (e >>> t | e << 32 - t) >>> 0;
 }
-function oa(e) {
+function la(e) {
 	let t = [];
 	for (let n = 0; n < e.length; n += 1) {
 		let r = e.codePointAt(n);
@@ -1405,8 +1415,8 @@ function oa(e) {
 	}
 	return t;
 }
-function sa(e) {
-	let t = oa(e), n = t.length * 8;
+function ua(e) {
+	let t = la(e), n = t.length * 8;
 	for (t.push(128); t.length % 64 != 56;) t.push(0);
 	let r = Math.floor(n / 4294967296), i = n % 4294967296;
 	t.push(r >>> 24 & 255, r >>> 16 & 255, r >>> 8 & 255, r & 255, i >>> 24 & 255, i >>> 16 & 255, i >>> 8 & 255, i & 255);
@@ -1422,7 +1432,7 @@ function sa(e) {
 		}
 		let n = a, r = o, i = s, m = c, h = l, g = u, _ = d, v = f;
 		for (let e = 0; e < 64; e += 1) {
-			let t = ($(h, 6) ^ $(h, 11) ^ $(h, 25)) >>> 0, a = (h & g ^ ~h & _) >>> 0, o = v + t + a + aa[e] + p[e] >>> 0, s = (($(n, 2) ^ $(n, 13) ^ $(n, 22)) >>> 0) + ((n & r ^ n & i ^ r & i) >>> 0) >>> 0;
+			let t = ($(h, 6) ^ $(h, 11) ^ $(h, 25)) >>> 0, a = (h & g ^ ~h & _) >>> 0, o = v + t + a + ca[e] + p[e] >>> 0, s = (($(n, 2) ^ $(n, 13) ^ $(n, 22)) >>> 0) + ((n & r ^ n & i ^ r & i) >>> 0) >>> 0;
 			v = _, _ = g, g = h, h = m + o >>> 0, m = i, i = r, r = n, n = o + s >>> 0;
 		}
 		a = a + n >>> 0, o = o + r >>> 0, s = s + i >>> 0, c = c + m >>> 0, l = l + h >>> 0, u = u + g >>> 0, d = d + _ >>> 0, f = f + v >>> 0;
@@ -1438,12 +1448,12 @@ function sa(e) {
 		f
 	].map((e) => (e >>> 0).toString(16).padStart(8, "0")).join("");
 }
-function ca(e) {
+function da(e) {
 	if (e === "") throw Error("hashGroupPassword: refusing to hash an empty password — omit the password_hash field instead");
-	return sa(e);
+	return ua(e);
 }
-var la = .25;
-function ua(e, t) {
+var eo = .25;
+function to(e, t) {
 	let n = t.position === void 0 ? {} : { playbackPosition: t.position };
 	switch (t.type) {
 		case "play": return {
@@ -1484,18 +1494,18 @@ function ua(e, t) {
 		};
 	}
 }
-var da = .5;
-function eo(e, t, n) {
+var no = .5;
+function ro(e, t, n) {
 	if (!e) return !0;
 	switch (t) {
 		case "play": return e.state !== "playing";
 		case "pause": return e.state !== "paused";
-		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > da;
+		case "seek": return n === void 0 || Math.abs(e.playbackPosition - n) > no;
 		default: return !1;
 	}
 }
-var to = 5e3;
-function no() {
+var io = 5e3;
+function ao() {
 	let e = d().user;
 	if (e) {
 		for (let t of [
@@ -1505,11 +1515,11 @@ function no() {
 		]) if (typeof t == "string" && t.trim() !== "") return t.trim();
 	}
 }
-var ro = class extends Error {
+var oo = class extends Error {
 	constructor(e) {
 		super(`SyncPlay '${e}' command was not delivered to the group`), a(this, "commandType", void 0), this.commandType = e, this.name = "SyncPlayCommandNotDeliveredError";
 	}
-}, io = e("phlix-syncplay", () => {
+}, so = e("phlix-syncplay", () => {
 	let { t: e } = l(), i = n("phlixConfig", null), a = r(null), o = r(null), s = r(null), c = r([]), d = r(null), f = r(!1), p = r(!1);
 	(function(e) {
 		tn = e;
@@ -1522,8 +1532,8 @@ var ro = class extends Error {
 	})((e) => {
 		m.value = e;
 	});
-	let h = r(di());
-	ui((e) => {
+	let h = r(ta());
+	ea((e) => {
 		h.value = e;
 	});
 	let g = r(0), _ = 0, v = r(null), y = null, b = null;
@@ -1541,7 +1551,7 @@ var ro = class extends Error {
 			return;
 		}
 		let r = t - n;
-		Math.abs(r) <= 500 ? v.value = n + r * la : v.value = t;
+		Math.abs(r) <= 500 ? v.value = n + r * eo : v.value = t;
 	}
 	let w = t(() => o.value !== null), T = t(() => o.value ? o.value.state === "playing" || o.value.state === "paused" : !1), E = t(() => c.value.filter((e) => e.isOnline)), ee = t(() => {
 		let e = o.value;
@@ -1571,31 +1581,31 @@ var ro = class extends Error {
 			...s,
 			currentSession: l
 		}, c.value = l.activeUsers, function(e, t, n, r, i) {
-			L = 0, V(!1), U = i ?? null, ut(), dt = 0, en = !1, sr(e, t, n, r);
+			L = 0, V(!1), er = i ?? null, ut(), dt = 0, en = !1, cr(e, t, n, r);
 		}(t, (e) => {
 			O(e);
 		}, void 0, r, i), b = e, st(() => function() {
 			let e = b;
 			o.value && e && re(e).catch(() => {});
-		}()), D(), y = setInterval(te, to);
+		}()), D(), y = setInterval(te, io);
 	}
 	function O(e) {
 		if (!o.value) return;
 		C("serverTimeMs" in e ? e.serverTimeMs : void 0);
-		let t = ua(o.value, e);
+		let t = to(o.value, e);
 		t.reanchor && S(), o.value = t.session;
 	}
 	function k(t, n, r) {
 		if (o.value) {
-			if (!lr({
+			if (!ur({
 				type: n,
 				position: r?.position === void 0 ? void 0 : r.position * 1e3,
 				rate: r?.rate,
 				issuedBy: o.value.createdBy,
 				issuedAt: (/* @__PURE__ */ new Date()).toISOString()
-			})) throw d.value = e("syncplay.commandNotDelivered"), new ro(n);
+			})) throw d.value = e("syncplay.commandNotDelivered"), new oo(n);
 			if (o.value) {
-				let e = ua(o.value, {
+				let e = to(o.value, {
 					type: n,
 					position: r?.position,
 					rate: r?.rate
@@ -1633,7 +1643,7 @@ var ro = class extends Error {
 			f.value = !0, d.value = null;
 			let r = null;
 			try {
-				let e = N(t), i = no(), o = n.password !== void 0 && n.password.trim() !== "" ? n.password : void 0, s = o === void 0 ? void 0 : ca(o), c = await e.createRoom({
+				let e = N(t), i = ao(), o = n.password !== void 0 && n.password.trim() !== "" ? n.password : void 0, s = o === void 0 ? void 0 : da(o), c = await e.createRoom({
 					name: n.name,
 					...o === void 0 ? {} : { password: o },
 					memberName: i
@@ -1653,7 +1663,7 @@ var ro = class extends Error {
 		joinRoom: async function(t, n, r) {
 			f.value = !0, d.value = null;
 			try {
-				let e = N(t), i = no(), a = r !== void 0 && r !== "" ? r : void 0, o = a === void 0 ? void 0 : ca(a);
+				let e = N(t), i = ao(), a = r !== void 0 && r !== "" ? r : void 0, o = a === void 0 ? void 0 : da(a);
 				ne(t, n, await e.joinRoom(n, i, a), i, o);
 			} catch (t) {
 				throw d.value = u(t, i?.locale, e("syncplay.errorJoin")), t;
@@ -1672,7 +1682,7 @@ var ro = class extends Error {
 						d.value = u(t, i?.locale, e("syncplay.errorLeave"));
 					}
 				} finally {
-					D(), cr(), a.value = null, o.value = null, c.value = [], g.value = 0, v.value = null, st(null), b = null, s.value = null, f.value = !1;
+					D(), lr(), a.value = null, o.value = null, c.value = [], g.value = 0, v.value = null, st(null), b = null, s.value = null, f.value = !1;
 				}
 			}
 		},
@@ -1680,7 +1690,7 @@ var ro = class extends Error {
 		sendCommand: k,
 		notifyTransportCommand: function(e, t, n) {
 			let r = o.value;
-			if (r && eo(r, t, n?.position)) try {
+			if (r && ro(r, t, n?.position)) try {
 				k(e, t, n);
 			} catch {}
 		},
@@ -1713,6 +1723,6 @@ var ro = class extends Error {
 		}
 	};
 });
-export { ia as a, ri as c, tt as d, at as f, ra as i, ui as l, ur as n, di as o, ii as r, ea as s, io as t, et as u };
+export { sa as a, ii as c, tt as d, at as f, oa as i, ea as l, dr as n, ta as o, ai as r, na as s, so as t, et as u };
 
-//# sourceMappingURL=useSyncPlayStore-CaZmyDGP.js.map
+//# sourceMappingURL=useSyncPlayStore-CdYi70Dv.js.map

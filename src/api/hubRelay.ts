@@ -220,6 +220,15 @@ let hubWs: WebSocket | null = null;
 let hubConfig: HubRelayConfig | null = null;
 let hubReconnectAttempts = 0;
 let hubReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * S-shell-012 (finding ui-shell-012) — the network-recovery re-arm listener,
+ * or null when no capped ladder is waiting for a connection to come back.
+ * Held in module state (not a closure) so BOTH {@link closeHubRelayConnection}
+ * and {@link __resetForTesting} can detach it: an `online` listener left on the
+ * window would outlive the app instance that armed it and fire a dead module's
+ * reconnect into the NEXT scope.
+ */
+let hubOnlineListener: (() => void) | null = null;
 
 function setStatus(status: HubRelayStatus): void {
   hubConfig?.onStatusChange?.(status);
@@ -426,6 +435,10 @@ export function openHubRelayConnection(config: HubRelayConfig): void {
   // The reconnect timer must NOT do this (see `connectHubRelaySocket`'s note);
   // only the entry point a human/token event drives.
   hubReconnectAttempts = 0;
+  // S-shell-012: an explicit caller-initiated open supersedes any waiting
+  // network-recovery hook — this dial IS the fresh session, so the listener
+  // must not also fire a duplicate re-dial behind it.
+  detachOnlineRearm();
   connectHubRelaySocket();
 }
 
@@ -477,6 +490,9 @@ function connectHubRelaySocket(): void {
   hubWs = socket;
 
   socket.onopen = () => {
+    // A live socket ends any deaf episode: drop the recovery hook so a later
+    // `online` can't dial a duplicate beside this one.
+    detachOnlineRearm();
     hubReconnectAttempts = 0;
     setStatus('open');
   };
@@ -527,11 +543,60 @@ function connectHubRelaySocket(): void {
   };
 }
 
+/**
+ * S-shell-012 (finding ui-shell-012) — resume a capped (deaf) ladder on network
+ * recovery.
+ *
+ * When {@link scheduleHubReconnect} exhausts the 5-attempt cap it used to drop
+ * the socket into `closed` and stop every timer — so a network drop that later
+ * recovered never re-armed the ladder; only a token rotation (the
+ * `createPhlixApp` token watcher) could wake it. This seam listens for the
+ * browser's `online` signal (the connection-recovery event) and, on it, starts a
+ * GENUINE fresh session: `hubReconnectAttempts` is already 0 from the give-up
+ * branch, so the dial runs the full backoff ladder again from attempt 1.
+ *
+ * The cap is NOT disabled — recovery RESETS the budget, it does not remove it.
+ * A second full 5-attempt failure caps again and re-arms the listener.
+ *
+ * The listener detaches itself on the first fire AND on every teardown path
+ * ({@link closeHubRelayConnection}, {@link __resetForTesting}) so it can never
+ * leak across app instances. A windowless (SSR) host gets a no-op arm — the
+ * token-rotation re-open law still applies there.
+ */
+function armOnlineRearm(): void {
+  if (hubOnlineListener !== null) return; // already waiting
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  const listener = () => {
+    detachOnlineRearm();
+    // Only re-dial if the caller hasn't since torn the session down or brought
+    // a socket back by another route (token rotation, explicit re-open).
+    if (!hubConfig || hubWs !== null) return;
+    connectHubRelaySocket();
+  };
+  hubOnlineListener = listener;
+  window.addEventListener('online', listener);
+}
+
+/** Remove the network-recovery listener if one is armed (idempotent). */
+function detachOnlineRearm(): void {
+  if (hubOnlineListener === null) return;
+  if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    window.removeEventListener('online', hubOnlineListener);
+  }
+  hubOnlineListener = null;
+}
+
 function scheduleHubReconnect(): void {
   if (!hubConfig || hubWs !== null) return;
   if (hubReconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
     setStatus('closed');
     hubReconnectAttempts = 0;
+    // S-shell-012 (finding ui-shell-012): the cap is a PAUSE, not a full stop.
+    // A browser network-recovery `online` event resumes the ladder from a fresh
+    // session, so 'closed' no longer means permanently deaf until a token
+    // rotation. The budget is RESET on re-arm (attempt 1 with its backoff), the
+    // cap still exists — see `armOnlineRearm`.
+    armOnlineRearm();
     return;
   }
   const delay = RECONNECT_BASE_DELAY_MS * 2 ** hubReconnectAttempts;
@@ -556,8 +621,15 @@ function scheduleHubReconnect(): void {
 
 /**
  * Close the hub relay socket and stop the reconnect ladder.
+ *
+ * S-shell-012: this is the app-teardown path (`createPhlixApp`'s unmount and
+ * its token→null watcher both call it), so it also detaches any armed network-
+ * recovery `online` listener — an explicit close means the caller owns the
+ * socket's life and no background event may re-dial it (and the listener must
+ * never leak past this app instance into the next).
  */
 export function closeHubRelayConnection(): void {
+  detachOnlineRearm();
   if (hubReconnectTimer !== null) {
     clearTimeout(hubReconnectTimer);
     hubReconnectTimer = null;
@@ -604,6 +676,10 @@ export function closeHubRelayConnection(): void {
  * {@link closeHubRelayConnection}, which keeps its notify-the-host contract.
  */
 export function __resetForTesting(): void {
+  // S-shell-012: drain any armed network-recovery listener too — a window
+  // `online` hook is library-global state and would otherwise fire a dead
+  // scope's reconnect into the next test's module.
+  detachOnlineRearm();
   if (hubReconnectTimer !== null) {
     clearTimeout(hubReconnectTimer);
     hubReconnectTimer = null;
