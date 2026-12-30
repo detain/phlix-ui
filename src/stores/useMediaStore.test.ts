@@ -1218,4 +1218,114 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     await s.fetchMedia('');
     expect(mediaCount).toBe(2); // cache hit — no third network call, and it is the kid's entry
   });
+
+  it('a post-switch adult payload is refused its cache write by the write-time arm ALONE', async () => {
+    // The test above cannot pin networkFetch's write-time check: it asks a
+    // question the DEDUPE arm answers first (the kid's query is issued while the
+    // adult's promise is still in flight, so :353 refuses the merge and the kid
+    // re-issues), and its last assertion only counts calls — which stay at 2
+    // whether the refused write was refused or not, because the kid's own entry
+    // is already there. Deleting ONLY the profile term at :371 left every test in
+    // this file green while the kid's grid served the adult's watched=true row out
+    // of cache. This case is built so no other arm can answer for it:
+    //   · the adult leg is `prefetch`, which is UNTRACKED — it never sets
+    //     activeKey, so fetchMedia's supersede guard (:550-554) is not on the path;
+    //   · the kid issues its request only AFTER the adult response has landed, so
+    //     the in-flight entry is gone and the dedupe guard is never consulted;
+    //   · the store watcher has already fired, on a cache the adult had not yet
+    //     reached — a clear of nothing.
+    // What remains between the late adult payload and a cache entry keyed by a
+    // string byte-identical to the kid's own is :371 and nothing else.
+    //
+    // Production shape — and why the arm is NOT redundant belt-and-braces: the
+    // untracked leg is the one LibraryPage's virtual scroll actually drives
+    // (`store.ensureRange`, LibraryPage.vue:495 → fetchPageWithRetry →
+    // networkFetch with track=false). Scroll a page in, switch profile while that
+    // fetch is in flight: the watcher's generation bump does stop
+    // fetchPageWithRetry splicing the rows into the visible grid, but the CACHE
+    // WRITE has already happened — inside networkFetch's .then, before any
+    // generation check runs. The kid's later read of that page offset then hits
+    // the adult's entry, and watched-state is per-profile, so the kid gets the
+    // adult's eye toggle with no network call at all. Nothing else on that path
+    // can refuse the write: :353 answers only a request issued DURING the flight,
+    // and :550-554 is fetchMedia's own guard, which this leg never enters. (The
+    // store's public `prefetch` is the same leg and is what this case drives —
+    // cheaply, since it needs no grid geometry.)
+    loginAsAdult();
+    let resolveAdult: (r: Response) => void = () => {};
+    let mediaCount = 0;
+    const mediaAuth: string[] = [];
+    fetchMock.mockImplementation((url: unknown, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      const u = String(url);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (method === 'GET' && /\/api\/v1\/profiles$/.test(u)) {
+        return Promise.resolve(jsonResponse({ profiles: [profileRow('p1', true), profileRow('p2', false)] }));
+      }
+      if (method === 'POST' && /\/api\/v1\/profiles\/p2\/switch$/.test(u)) {
+        return Promise.resolve(jsonResponse({
+          access_token: KID_TOKEN,
+          refresh_token: 'RT-KID',
+          profile_id: 'p2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          user: { id: 'u1', email: 'a@b.c', is_admin: false },
+        }));
+      }
+      if (method === 'GET' && /\/api\/v1\/media/.test(u)) {
+        const auth = headers['Authorization'] ?? '';
+        mediaAuth.push(auth);
+        mediaCount += 1;
+        if (auth.includes(KID_TOKEN)) {
+          return Promise.resolve(jsonResponse({ items: [watchedItem('kid-1', false)], total: 1, limit: 24, offset: 0 }));
+        }
+        // adult's prefetch: held open so it lands after the switch AND after the
+        // kid's cache read has been refused a hit — no other request dedupes it.
+        return new Promise<Response>((res) => (resolveAdult = res));
+      }
+      throw new Error(`unstubbed route: ${method} ${u}`);
+    });
+
+    const profiles = useProfileStore();
+    const s = useMediaStore();
+    await profiles.load();
+
+    // The key carries server scope + query and NO profile fragment (that is the
+    // defect this seat cures), so the adult's write and the kid's read address one
+    // and the same string — asserted, not assumed.
+    const sharedKey = s.cacheKey({ ...s.queryParams });
+
+    const pf = s.prefetch('');
+    // Flush past the microtask chain that dispatches the request, so the adult
+    // call is verifiably in flight before the switch is asked to matter.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mediaCount).toBe(1);
+    expect(mediaAuth[0]).toBe(`Bearer ${ADULT_TOKEN}`);
+
+    expect(await profiles.switchTo('p2')).toBe(true);
+    await nextTick(); // settle the profile watcher: it clears a cache that is still empty
+    expect(s.cache.size).toBe(0);
+
+    resolveAdult(jsonResponse({ items: [watchedItem('adult-1', true)], total: 1, limit: 24, offset: 0 }));
+    await pf; // the adult payload lands AFTER the switch
+
+    // THE LOAD-BEARING ASSERT: the write is refused. Remove ONLY :371's profile
+    // term and this flips to `true` — the adult's watched=true row is now the
+    // entry sitting under the kid's own key.
+    expect(s.cache.has(sharedKey)).toBe(false);
+    expect(s.cache.size).toBe(0);
+
+    // And the observable consequence for the kid: its first read of that page
+    // goes to the NETWORK (no hit on a poisoned entry) and comes back
+    // kid-scoped, carrying the re-minted kid bearer.
+    await s.fetchMedia('');
+    expect(mediaCount).toBe(2);
+    expect(mediaAuth[mediaAuth.length - 1]).toBe(`Bearer ${KID_TOKEN}`);
+    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items[0]!.user_data?.watched).toBe(false);
+    // What stands under the key afterwards is the kid's row, not a repopulated
+    // adult one.
+    expect(s.cache.get(sharedKey)?.items.map((i) => i.id)).toEqual(['kid-1']);
+  });
 });
