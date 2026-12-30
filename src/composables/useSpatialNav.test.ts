@@ -584,3 +584,178 @@ describe('S-shell-027 — origin measures the real activeElement (ui-shell-029)'
     w.unmount();
   });
 });
+
+/* ---------------------------------------------------------------------------
+ * phlix-ui__shell::S-shell-028 (finding ui-shell-030) — GEOMETRY CACHE
+ * ACROSS KEY REPEATS.
+ *
+ * At the anchor, every arrow-key event — including each REPEAT of a held D-pad
+ * key — re-ran a full `getBoundingClientRect` sweep of the candidate pool plus
+ * an origin measurement: a per-keystroke forced layout on the TV remote path.
+ * The cure measures each element once per burst (a per-frame cache) and
+ * invalidates on the geometry movers, `scroll` and `resize` (passive listeners,
+ * the useHeaderHideOnScroll posture).
+ *
+ * Teeth law (S-design-018): a COUNT assertion proves the cache is consulted,
+ * and a LIFECYCLE assertion proves it invalidates — a never-invalidating cache
+ * passes every count pin while shipping a focus ring on stale geometry, the
+ * defect inverted. Both halves are pinned here: counts (registry pool AND trap
+ * pool), scroll/resize re-measure, a behavioral staleness-then-freshness pin,
+ * and the unmount detach duty.
+ * ------------------------------------------------------------------------- */
+
+describe('S-shell-028 — rect cache across arrow-repeat bursts (ui-shell-030)', () => {
+  // Cross-test hygiene as in the blocks above: red pins throw before their own
+  // cleanup; DEAD registry nodes keep stubbed rects and turn convictions into
+  // order-dependent false greens.
+  beforeEach(() => focusableRegistry.clear());
+  afterEach(() => {
+    document.body.innerHTML = '';
+    focusableRegistry.clear();
+  });
+
+  /** Wrap `getBoundingClientRect` on each element, returning a live call counter. */
+  function countRects(els: HTMLElement[]): () => number {
+    let calls = 0;
+    for (const el of els) {
+      const read = el.getBoundingClientRect.bind(el);
+      el.getBoundingClientRect = () => {
+        calls += 1;
+        return read();
+      };
+    }
+    return () => calls;
+  }
+
+  /** Hold the key: `n` arrow-keydowns dispatched on the document (the house burst path). */
+  function burst(key: string, n: number): void {
+    for (let i = 0; i < n; i += 1) fireKey(key);
+  }
+
+  // makeHost's pool: A(0,0) B(100,0) C(0,100) D(100,100) IN(0,200) — 5 members.
+  // Held ArrowDown from A walks A→C→IN then edges: the burst's ONE pass is
+  // exactly 5 measurements (every repeat after the first rides the cache).
+  // At the anchor each of the 6 repeats paid pool(5)+origin(1)=6 → 36.
+  it('one burst of 6 arrow-repeats pays ONE getBoundingClientRect pass, not six', () => {
+    const onEdge = vi.fn();
+    const { get, w } = makeHost({ enabled: true, onEdge });
+    const els = ['A', 'B', 'C', 'D', 'IN'].map(get);
+    const calls = countRects(els);
+    get('A').focus();
+
+    burst('ArrowDown', 6);
+
+    expect(calls()).toBe(5); // one pass-worth for the 5-element pool — NOT 6 × 5
+    // Behavior untouched: the walk still lands A→C→IN, then honest edges.
+    expect(document.activeElement).toBe(get('IN'));
+    expect(onEdge).toHaveBeenCalledTimes(4); // presses 3–6 found nothing below IN
+    w.unmount();
+  });
+
+  it('a scroll between bursts re-measures: the second burst pays a fresh pass', () => {
+    const { get, w } = makeHost({ enabled: true });
+    const els = ['A', 'B', 'C', 'D', 'IN'].map(get);
+    const calls = countRects(els);
+    get('A').focus();
+
+    burst('ArrowDown', 2); // A→C→IN: one pass
+    expect(calls()).toBe(5);
+
+    window.dispatchEvent(new Event('scroll')); // the geometry moved
+    burst('ArrowDown', 1); // edge at IN — but the pool must be RE-measured
+
+    // Without invalidation this stays at 5 (permanent staleness — the defect
+    // inverted); the anchor pays 6 per repeat regardless.
+    expect(calls()).toBe(10);
+    w.unmount();
+  });
+
+  it('a resize between bursts re-measures too', () => {
+    const { get, w } = makeHost({ enabled: true });
+    const els = ['A', 'B', 'C', 'D', 'IN'].map(get);
+    const calls = countRects(els);
+    get('A').focus();
+
+    burst('ArrowDown', 2); // one pass: 5
+    window.dispatchEvent(new Event('resize')); // viewport reflowed
+    burst('ArrowDown', 1); // fresh pass: 5 more
+
+    expect(calls()).toBe(10);
+    w.unmount();
+  });
+
+  it('within a burst the cache IS the geometry (stale until scroll), fresh after it', () => {
+    // The behavioral pair the count pins cannot see: a rect that moves WITHOUT
+    // a geometry-mover event stays cached for the rest of the burst (proof the
+    // cache is actually consulted — the anchor navigates from the NEW rect
+    // immediately), and a scroll makes the NEXT burst navigate from the fresh
+    // rect (proof invalidation restores truth — a never-invalidating cache
+    // navigates from the stale rect forever).
+    const onEdge = vi.fn();
+    const { get, w } = makeHost({ enabled: true, onEdge });
+    get('A').focus();
+
+    fireKey('ArrowRight'); // pool pass; A→B
+    expect(document.activeElement).toBe(get('B'));
+
+    stubRect(get('C'), 200, 0); // C teleports RIGHT of B — no scroll/resize fires
+    fireKey('ArrowRight'); // cached geometry still says C is at (0,100) → edge
+    expect(document.activeElement).toBe(get('B')); // rode the cache (anchor: C wins here)
+    expect(onEdge).toHaveBeenCalledWith('right');
+
+    window.dispatchEvent(new Event('scroll')); // invalidate
+    fireKey('ArrowRight'); // fresh pass: C(200,0) is the right-of-B winner
+    expect(document.activeElement).toBe(get('C'));
+    w.unmount();
+  });
+
+  it('the trap-scoped pool shares the cache: one pass per trap burst', () => {
+    // phlix-ui-design-002's scoped path (plain dialog chrome, NOT in the
+    // registry) measures through the same rectOf — two buttons, one burst of
+    // two repeats pays 2 measurements; the anchor pays (2 pool + 1 origin) × 2 = 6.
+    const onEdge = vi.fn();
+    const { w } = makeHost({ enabled: true, onEdge });
+    const trap = document.createElement('div');
+    trap.setAttribute('data-focus-trap', '');
+    const t1 = document.createElement('button');
+    const t2 = document.createElement('button');
+    trap.append(t1, t2);
+    document.body.appendChild(trap);
+    stubRect(t1, 0, 500);
+    stubRect(t2, 100, 500);
+    const calls = countRects([t1, t2]);
+    t1.focus();
+
+    fireKeyAt('ArrowRight', t1); // t1→t2: the pool pass
+    fireKeyAt('ArrowRight', t1); // repeat: edge at t2 — every rect cached
+
+    expect(calls()).toBe(2); // one pass — NOT 6
+    expect(document.activeElement).toBe(t2);
+    expect(onEdge).toHaveBeenCalledTimes(1);
+    trap.remove();
+    w.unmount();
+  });
+
+  it('unmount detaches the geometry-mover listeners (no window leak per engine)', () => {
+    const seen = { add: [] as string[], remove: [] as string[] };
+    const origAdd = window.addEventListener.bind(window);
+    const origRemove = window.removeEventListener.bind(window);
+    window.addEventListener = ((type: string, ...rest: unknown[]) => {
+      seen.add.push(type);
+      return origAdd(type, rest[0] as EventListenerOrEventListenerObject, rest[1] as AddEventListenerOptions);
+    }) as typeof window.addEventListener;
+    window.removeEventListener = ((type: string, ...rest: unknown[]) => {
+      seen.remove.push(type);
+      return origRemove(type, rest[0] as EventListenerOrEventListenerObject);
+    }) as typeof window.removeEventListener;
+    try {
+      const { w } = makeHost({ enabled: true });
+      w.unmount();
+    } finally {
+      window.addEventListener = origAdd;
+      window.removeEventListener = origRemove;
+    }
+    expect(seen.add.filter((t) => t === 'scroll' || t === 'resize')).toHaveLength(2);
+    expect(seen.remove.filter((t) => t === 'scroll' || t === 'resize')).toHaveLength(2);
+  });
+});

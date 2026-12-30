@@ -96,12 +96,48 @@ function orderedRegistry(): HTMLElement[] {
 export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
   const keymap = { ...DEFAULT_KEYMAP, ...opts.keymap };
 
+  /* ------------------------------------------------------------------ *
+   * ui-shell-030 — per-frame geometry cache                             *
+   *                                                                     *
+   * A held D-pad key REPEATS at ~30 Hz, and every repeat re-ran a full  *
+   * getBoundingClientRect sweep of the candidate pool — a per-keystroke *
+   * forced layout on the TV remote path. Rects are now measured once    *
+   * per burst and reused while no geometry-mover fires: within a frame  *
+   * of key events the pool is adjudicated from one pass. `scroll` and   *
+   * `resize` are the geometry movers on this path (focusing an          *
+   * off-screen control makes the browser scroll it into view, so even   *
+   * the focus moves land on the scroll arm); each invalidates the cache *
+   * with a generation bump — passive listeners, the useHeaderHideOnScroll *
+   * posture, detached on unmount.                                       *
+   *                                                                     *
+   * The cache is PER INSTANCE and WeakMap-backed: a fresh engine always *
+   * measures fresh (no verdict crosses an activation boundary — the     *
+   * S-design-018 lifecycle lesson), and elements that leave the         *
+   * registry never pin memory through it.                               *
+   * ------------------------------------------------------------------ */
+  const rectCache = new WeakMap<HTMLElement, { gen: number; rect: DOMRect }>();
+  let rectGen = 0;
+
+  /** Cached `getBoundingClientRect`: one measurement per element per generation. */
+  function rectOf(el: HTMLElement): DOMRect {
+    const hit = rectCache.get(el);
+    if (hit !== undefined && hit.gen === rectGen) return hit.rect;
+    const rect = el.getBoundingClientRect();
+    rectCache.set(el, { gen: rectGen, rect });
+    return rect;
+  }
+
+  /** Scroll/resize: every cached verdict is stale — the next burst re-measures. */
+  function invalidateRects(): void {
+    rectGen += 1;
+  }
+
   function liveCandidates(): { candidates: Candidate[]; byId: Map<string, HTMLElement> } {
     const candidates: Candidate[] = [];
     const byId = new Map<string, HTMLElement>();
     let i = 0;
     for (const el of focusableRegistry) {
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       if (isZeroSize(r)) continue;
       const id = String(i++);
       candidates.push({ id, rect: toRect(r) });
@@ -130,7 +166,7 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
     const byId = new Map<string, HTMLElement>();
     let i = 0;
     for (const el of inTrap) {
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       if (isZeroSize(r)) continue;
       const id = String(i++);
       candidates.push({ id, rect: toRect(r) });
@@ -158,15 +194,15 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
   function originRect(scope: HTMLElement | null = null): Rect | null {
     const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     if (scope && active && scope.contains(active)) {
-      const r = active.getBoundingClientRect();
+      const r = rectOf(active);
       if (!isZeroSize(r)) return toRect(r);
     }
     if (active && focusableRegistry.has(active)) {
-      const r = active.getBoundingClientRect();
+      const r = rectOf(active);
       if (!isZeroSize(r)) return toRect(r);
     }
     if (active && active !== document.body && active !== document.documentElement) {
-      const r = active.getBoundingClientRect();
+      const r = rectOf(active);
       if (!isZeroSize(r) && intersectsViewport(toRect(r))) return toRect(r);
     }
     return null;
@@ -257,9 +293,20 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
 
   onMounted(() => {
     if (typeof document !== 'undefined') document.addEventListener('keydown', onKeydown);
+    // ui-shell-030: the geometry movers invalidate the rect cache. Passive
+    // listeners (useHeaderHideOnScroll precedent) — this path never prevents
+    // a scroll, it only drops stale measurements.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', invalidateRects, { passive: true });
+      window.addEventListener('resize', invalidateRects, { passive: true });
+    }
   });
   onBeforeUnmount(() => {
     if (typeof document !== 'undefined') document.removeEventListener('keydown', onKeydown);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('scroll', invalidateRects);
+      window.removeEventListener('resize', invalidateRects);
+    }
   });
 
   return { focus, move, focusFirst, layerDepth, clearLayerFocus, registry: focusableRegistry };

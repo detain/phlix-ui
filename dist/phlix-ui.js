@@ -922,69 +922,81 @@ function h1(e = {}) {
 	let t = {
 		...d1,
 		...e.keymap
-	};
-	function n() {
+	}, n = /* @__PURE__ */ new WeakMap(), r = 0;
+	function i(e) {
+		let t = n.get(e);
+		if (t !== void 0 && t.gen === r) return t.rect;
+		let i = e.getBoundingClientRect();
+		return n.set(e, {
+			gen: r,
+			rect: i
+		}), i;
+	}
+	function a() {
+		r += 1;
+	}
+	function o() {
 		let e = [], t = /* @__PURE__ */ new Map(), n = 0;
 		for (let r of Q) {
-			let i = r.getBoundingClientRect();
-			if (p1(i)) continue;
-			let a = String(n++);
+			let a = i(r);
+			if (p1(a)) continue;
+			let o = String(n++);
 			e.push({
-				id: a,
-				rect: f1(i)
-			}), t.set(a, r);
+				id: o,
+				rect: f1(a)
+			}), t.set(o, r);
 		}
 		return {
 			candidates: e,
 			byId: t
 		};
 	}
-	function r(e) {
+	function s(e) {
 		let t = /* @__PURE__ */ new Set();
 		for (let n of Q) e.contains(n) && t.add(n);
 		for (let n of le(e)) t.add(n);
-		let n = [], r = /* @__PURE__ */ new Map(), i = 0;
+		let n = [], r = /* @__PURE__ */ new Map(), a = 0;
 		for (let e of t) {
-			let t = e.getBoundingClientRect();
+			let t = i(e);
 			if (p1(t)) continue;
-			let a = String(i++);
+			let o = String(a++);
 			n.push({
-				id: a,
+				id: o,
 				rect: f1(t)
-			}), r.set(a, e);
+			}), r.set(o, e);
 		}
 		return {
 			candidates: n,
 			byId: r
 		};
 	}
-	function i(e = null) {
+	function c(e = null) {
 		let t = typeof document < "u" ? document.activeElement : null;
 		if (e && t && e.contains(t)) {
-			let e = t.getBoundingClientRect();
+			let e = i(t);
 			if (!p1(e)) return f1(e);
 		}
 		if (t && Q.has(t)) {
-			let e = t.getBoundingClientRect();
+			let e = i(t);
 			if (!p1(e)) return f1(e);
 		}
 		if (t && t !== document.body && t !== document.documentElement) {
-			let e = t.getBoundingClientRect();
+			let e = i(t);
 			if (!p1(e) && function(e) {
 				return typeof window > "u" ? !1 : e.left < window.innerWidth && e.right > 0 && e.top < window.innerHeight && e.bottom > 0;
 			}(f1(e))) return f1(e);
 		}
 		return null;
 	}
-	function a(t, a = null) {
-		let { candidates: o, byId: s } = a ? r(a) : n();
-		if (o.length === 0) return e.onEdge?.(t), !1;
-		let c = i(a);
-		if (!c) return e.onEdge?.(t), !1;
-		let l = typeof document < "u" ? document.activeElement : null, u = u1(c, t, l ? o.filter((e) => s.get(e.id) !== l) : o);
-		return u ? (s.get(u.id)?.focus(), !0) : (e.onEdge?.(t), !1);
+	function l(t, n = null) {
+		let { candidates: r, byId: i } = n ? s(n) : o();
+		if (r.length === 0) return e.onEdge?.(t), !1;
+		let a = c(n);
+		if (!a) return e.onEdge?.(t), !1;
+		let l = typeof document < "u" ? document.activeElement : null, u = u1(a, t, l ? r.filter((e) => i.get(e.id) !== l) : r);
+		return u ? (i.get(u.id)?.focus(), !0) : (e.onEdge?.(t), !1);
 	}
-	function o(e) {
+	function u(e) {
 		for (let n of [
 			"up",
 			"down",
@@ -993,15 +1005,15 @@ function h1(e = {}) {
 		]) if (t[n]?.includes(e)) return n;
 		return null;
 	}
-	function s(t) {
+	function d(t) {
 		if (!N(e.enabled ?? !1) || t.defaultPrevented || t.ctrlKey || t.metaKey || t.altKey || is(t.target)) return;
-		let n = document.activeElement?.closest("[data-focus-trap]") ?? t.target?.closest?.("[data-focus-trap]"), r = o(t.key);
-		r && a(r, n) && t.preventDefault();
+		let n = document.activeElement?.closest("[data-focus-trap]") ?? t.target?.closest?.("[data-focus-trap]"), r = u(t.key);
+		r && l(r, n) && t.preventDefault();
 	}
 	return C(() => {
-		typeof document < "u" && document.addEventListener("keydown", s);
+		typeof document < "u" && document.addEventListener("keydown", d), typeof window < "u" && (window.addEventListener("scroll", a, { passive: !0 }), window.addEventListener("resize", a, { passive: !0 }));
 	}), S(() => {
-		typeof document < "u" && document.removeEventListener("keydown", s);
+		typeof document < "u" && document.removeEventListener("keydown", d), typeof window < "u" && (window.removeEventListener("scroll", a), window.removeEventListener("resize", a));
 	}), {
 		focus: function(e) {
 			if (e) {
@@ -1011,7 +1023,7 @@ function h1(e = {}) {
 				} else e.focus();
 			}
 		},
-		move: a,
+		move: l,
 		focusFirst: function() {
 			m1()[0]?.focus();
 		},
