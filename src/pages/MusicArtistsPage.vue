@@ -245,7 +245,7 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
 .artists-page__count {
     margin-top: var(--space-2, 8px);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     font-variant-numeric: tabular-nums;
 }
 
@@ -263,7 +263,7 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
 }
 .artists-page__description {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 
@@ -295,12 +295,12 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
 }
 .artist-card:hover {
     transform: scale(1.03);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
     background: var(--surface-3, #3f3f46);
 }
 .artist-card:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+    box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .artist-card__art {
     aspect-ratio: 1;
@@ -333,7 +333,7 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
 }
 .artist-card__meta {
     font-size: var(--text-xs, 0.75rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 
 /* Loading skeleton */
@@ -401,7 +401,7 @@ function artistLocation(artist: MusicArtist): RouteLocationRaw {
     justify-content: center;
     gap: var(--space-2, 8px);
     padding: var(--space-16, 64px) var(--space-4, 16px);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .artists-page__empty-icon {

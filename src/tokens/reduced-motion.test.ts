@@ -180,8 +180,10 @@ describe('tv.css — [data-tv] focus ring covers the Menu active row (S-ui-desig
 
   it('carries the exact ring tokens with outline:none consistency', () => {
     expect(ring.body).toContain('outline: none');
+    // S-design-023 (ui-design-029): the #f5a524 ghost fallback left with the
+    // retired-palette sweep — the ring law itself is unchanged.
     expect(ring.body).toContain(
-      'box-shadow: 0 0 0 3px var(--accent, #f5a524), 0 0 0 5px rgba(0, 0, 0, 0.6);'
+      'box-shadow: 0 0 0 3px var(--accent), 0 0 0 5px rgba(0, 0, 0, 0.6);'
     );
   });
 

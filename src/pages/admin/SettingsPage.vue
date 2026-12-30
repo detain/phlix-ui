@@ -1608,12 +1608,12 @@ onMounted(() => {
 .admin-settings__secret-hint {
   font-size: var(--text-xs);
   color: var(--text-subtle);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 .admin-settings__help {
   font-size: var(--text-xs);
   color: var(--text-subtle);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
   max-width: 40rem;
 }
 .admin-settings__actions {
@@ -1629,7 +1629,7 @@ onMounted(() => {
   margin: 0;
   font-size: var(--text-xs);
   color: var(--text-subtle);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
   max-width: 40rem;
 }
 

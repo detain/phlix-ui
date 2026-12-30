@@ -412,7 +412,7 @@ function onSeek(event: Event): void {
 
 .tracks-page__count {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   margin: 0 0 var(--space-4, 16px);
 }
 
@@ -427,7 +427,7 @@ function onSeek(event: Event): void {
   left: var(--space-3, 12px);
   width: 16px;
   height: 16px;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   pointer-events: none;
 }
 .search-box__input {
@@ -441,7 +441,7 @@ function onSeek(event: Event): void {
   transition: border-color var(--dur-fast, 0.18s) var(--ease-out, ease-out), box-shadow var(--dur-base, 0.2s) var(--ease-out, ease-out);
 }
 .search-box__input::placeholder {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 /* pages-043 — the focused search box now rides the estate input ring recipe
    (shared `ui/Input.vue`: outline off, accent ring on the border, 3px soft halo)
@@ -449,7 +449,7 @@ function onSeek(event: Event): void {
    surface and broke focus-consistency with every other field in the estate. */
 .search-box__input:focus-visible {
   outline: none;
-  border-color: var(--accent-ring, rgba(245, 165, 36, 0.4));
+  border-color: var(--accent-ring);
   box-shadow: 0 0 0 3px var(--accent-soft, rgba(245, 165, 36, 0.14));
 }
 
@@ -471,8 +471,8 @@ function onSeek(event: Event): void {
   cursor: default;
 }
 .btn--primary {
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--accent-hover, #e09000);
@@ -500,7 +500,7 @@ function onSeek(event: Event): void {
   padding: var(--space-3, 12px) var(--space-3, 12px);
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--fw-semibold, 600);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   background: var(--surface-3, #3f3f46);
@@ -532,18 +532,18 @@ function onSeek(event: Event): void {
   background: var(--surface-3, #3f3f46);
 }
 .track-row.is-playing .track-row__title {
-  color: var(--accent, #f5a524);
+  color: var(--accent);
 }
 
 .track-row__num {
   justify-content: center;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-xs, 0.75rem);
 }
 .track-row__playing-icon {
   width: 14px;
   height: 14px;
-  color: var(--accent, #f5a524);
+  color: var(--accent);
   animation: pulse 1s ease-in-out infinite;
 }
 .track-row__title {
@@ -554,7 +554,7 @@ function onSeek(event: Event): void {
 }
 .track-row__artist,
 .track-row__album {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -562,7 +562,7 @@ function onSeek(event: Event): void {
 .track-row__duration {
   font-family: var(--font-mono, monospace);
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   justify-content: flex-end;
 }
 .track-row__play {
@@ -571,8 +571,8 @@ function onSeek(event: Event): void {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full, 999px);
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
   cursor: pointer;
   transition: transform var(--dur-fast, 0.18s) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
   border: none;
@@ -584,7 +584,7 @@ function onSeek(event: Event): void {
 }
 .track-row__play:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .track-row__play-icon {
   width: 12px;
@@ -649,7 +649,7 @@ function onSeek(event: Event): void {
   align-items: center;
   justify-content: center;
   padding: var(--space-16, 64px) var(--space-4, 16px);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
   background: var(--surface-2, #27272a);
   border: 1px solid var(--border, #3f3f46);
@@ -700,7 +700,7 @@ function onSeek(event: Event): void {
 .music-bar__status {
   display: block;
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .music-bar__controls {
   display: flex;
@@ -723,13 +723,13 @@ function onSeek(event: Event): void {
   cursor: default;
 }
 .music-bar__btn--primary {
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
   border-color: transparent;
 }
 .music-bar__btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .music-bar__icon {
   width: 16px;
@@ -744,11 +744,11 @@ function onSeek(event: Event): void {
 .music-bar__seek {
   flex: 1 1 0;
   min-width: 0;
-  accent-color: var(--accent, #f5a524);
+  accent-color: var(--accent);
 }
 .music-bar__time {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-family: var(--font-mono, monospace);
   min-width: 3ch;
   text-align: center;

@@ -328,7 +328,7 @@ function goToBook(book: BookListItem): void {
 }
 .books-page__description {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 
@@ -343,7 +343,7 @@ function goToBook(book: BookListItem): void {
     align-items: center;
     gap: var(--space-2, 8px);
     font-size: var(--text-xs, 0.75rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 .books-page__library-select {
     padding: var(--space-1, 4px) var(--space-2, 8px);
@@ -356,7 +356,7 @@ function goToBook(book: BookListItem): void {
 }
 .books-page__library-select:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+    box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 /* Grid */
@@ -383,12 +383,12 @@ function goToBook(book: BookListItem): void {
 }
 .book-card:hover {
     transform: scale(1.03);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
     background: var(--surface-3, #3f3f46);
 }
 .book-card:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+    box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .book-card__cover {
     aspect-ratio: 2 / 3;
@@ -430,14 +430,14 @@ function goToBook(book: BookListItem): void {
 }
 .book-card__author {
     font-size: var(--text-xs, 0.75rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .book-card__pages {
     font-size: var(--text-xs, 0.75rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 
 /* Loading skeleton */
@@ -505,7 +505,7 @@ function goToBook(book: BookListItem): void {
     justify-content: center;
     gap: var(--space-2, 8px);
     padding: var(--space-16, 64px) var(--space-4, 16px);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .books-page__empty-icon {

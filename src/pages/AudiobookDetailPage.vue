@@ -291,7 +291,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
     border-radius: var(--radius-md, 8px);
     background: transparent;
     border: 1px solid var(--border, #3f3f46);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     font-size: var(--text-sm, 0.875rem);
     cursor: pointer;
     transition: background var(--dur-fast, 0.18s) var(--ease-out, ease),
@@ -300,7 +300,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 }
 .audiobook-detail-page__back:hover {
     background: var(--surface-2, #27272a);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
     color: var(--text, #e4e4e7);
 }
 
@@ -413,18 +413,18 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 }
 .audiobook-author {
     font-size: var(--text-lg, 1.125rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 .audiobook-narrator {
     font-size: var(--text-base, 1rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
     font-style: italic;
 }
 .audiobook-series {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 
@@ -437,7 +437,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 }
 .audiobook-metadata dt {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 .audiobook-metadata dd {
     font-size: var(--text-sm, 0.875rem);
@@ -457,7 +457,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 }
 .audiobook-description p {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     line-height: 1.6;
     margin: 0;
 }
@@ -481,12 +481,12 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 .audiobook-progress__fill {
     height: 100%;
     border-radius: 4px;
-    background: var(--accent, #f5a524);
+    background: var(--accent);
     transition: width var(--dur-normal, 0.3s) var(--ease-out, ease);
 }
 .audiobook-progress__text {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: var(--space-2, 8px) 0 0;
 }
 
@@ -534,7 +534,7 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 }
 .chapter-index {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .chapter-title {
@@ -547,6 +547,6 @@ function getChapterDuration(chapter: AudiobookChapter): string {
 .chapter-duration {
     font-size: var(--text-xs, 0.75rem);
     font-family: var(--font-mono, monospace);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 </style>

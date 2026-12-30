@@ -136,7 +136,7 @@ function formatYear(year: number | null): string {
 }
 .album-card__link:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .album-card__cover-wrap {
   aspect-ratio: 1;
@@ -159,7 +159,7 @@ function formatYear(year: number | null): string {
 .album-card__placeholder-icon {
   width: 40%;
   height: 40%;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   opacity: 0.5;
 }
 .album-card__info {
@@ -181,7 +181,7 @@ function formatYear(year: number | null): string {
   align-items: center;
   gap: var(--space-1, 4px);
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .album-card__dot {
   opacity: 0.5;

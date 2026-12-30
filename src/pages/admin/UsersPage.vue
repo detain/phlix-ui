@@ -1670,7 +1670,7 @@ onMounted(loadUsers);
 .admin-users__relay-note {
   font-size: var(--text-sm);
   color: var(--text-muted);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 @media (prefers-reduced-motion: reduce) {
   .admin-users__input {

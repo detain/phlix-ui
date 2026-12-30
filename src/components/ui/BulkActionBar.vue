@@ -195,7 +195,7 @@ watch(hasSelection, (on) => {
   gap: var(--space-2, 8px);
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-radius: var(--radius-lg, 12px);
-  background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+  background: var(--surface-glass-strong);
   border: 1px solid var(--border-strong, #3f3f46);
   box-shadow: var(--shadow-3, 0 8px 24px rgba(0, 0, 0, 0.4));
 }

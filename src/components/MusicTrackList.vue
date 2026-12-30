@@ -99,7 +99,7 @@ function formatDuration(secs: number): string {
 .track-list__empty {
   align-items: center;
   justify-content: center;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
 }
 .track-list__empty-icon {
@@ -144,7 +144,7 @@ function formatDuration(secs: number): string {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-full, 999px);
-  background: var(--accent, #f5a524);
+  background: var(--accent);
   color: var(--accent-contrast);
   cursor: pointer;
   transition: transform var(--dur-fast, 0.18s) var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
@@ -154,7 +154,7 @@ function formatDuration(secs: number): string {
 }
 .track-row__play:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .track-row__play-icon {
   width: 14px;
@@ -162,7 +162,7 @@ function formatDuration(secs: number): string {
 }
 .track-row__num {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
 }
 .track-row__title {
@@ -173,11 +173,11 @@ function formatDuration(secs: number): string {
   text-overflow: ellipsis;
 }
 .track-row.is-playing .track-row__title {
-  color: var(--accent, #f5a524);
+  color: var(--accent);
 }
 .track-row__duration {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-family: var(--font-mono, monospace);
   text-align: right;
 }

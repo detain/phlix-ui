@@ -996,7 +996,7 @@ watch(
   justify-content: center;
   gap: var(--space-2, 8px);
   padding: var(--space-16, 64px) var(--space-6, 24px);
-  color: var(--text-subtle, #a1a1aa);
+  color: var(--text-subtle);
   text-align: center;
 }
 .media-grid-empty__icon {
@@ -1023,7 +1023,7 @@ watch(
   justify-content: center;
   gap: var(--space-2, 8px);
   padding: var(--space-6, 24px);
-  color: var(--text-subtle, #a1a1aa);
+  color: var(--text-subtle);
   font-size: var(--text-sm, 0.875rem);
 }
 .media-grid-more__spinner {
@@ -1031,7 +1031,7 @@ watch(
   height: 16px;
   border-radius: var(--radius-full, 999px);
   border: 2px solid var(--border, #27272a);
-  border-top-color: var(--accent, #f5a524);
+  border-top-color: var(--accent);
   animation: media-grid-spin 0.7s linear infinite;
 }
 /* design-016 — the failed-append arm reads as a failure, not a spinner: the
@@ -1083,7 +1083,7 @@ watch(
   display: grid;
   place-items: center;
   border-radius: var(--radius-full, 999px);
-  background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+  background: var(--surface-glass-strong);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border-strong, #3f3f46);
   color: var(--text, #e4e4e7);
@@ -1092,8 +1092,8 @@ watch(
   transition: transform var(--dur-base, 0.18s) var(--ease-out, ease), background var(--dur-base, 0.18s);
 }
 .media-grid-top:hover {
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
   transform: translateY(-2px);
 }
 .media-grid-top:focus-visible {

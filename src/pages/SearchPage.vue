@@ -694,7 +694,7 @@ async function confirmRemove(): Promise<void> {
     font-size: var(--text-xl);
     font-weight: var(--font-semibold);
     color: var(--text);
-    background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+    background: var(--surface-glass-strong);
     border-radius: var(--radius-md);
     padding: var(--space-2) var(--space-3);
 }

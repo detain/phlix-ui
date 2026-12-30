@@ -60,7 +60,7 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
      solid semi-transparent glass-strong token keeps labels readable instead
      (same idiom as the FilterBar sticky cure); the hover/focus label pill
      already rests on --surface-3 — no transient blur variant ships here. */
-  background: var(--surface-glass-strong, rgba(20, 20, 20, 0.85));
+  background: var(--surface-glass-strong);
   font-size: var(--text-2xs, 0.7rem);
   font-weight: var(--font-semibold);
   font-variant-numeric: tabular-nums;

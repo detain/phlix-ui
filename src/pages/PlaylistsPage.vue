@@ -164,7 +164,7 @@ watch(() => profiles.epoch, () => void load());
   margin: 0 0 var(--space-1, 0.25rem);
 }
 .playlists-page__hint {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-sm, 0.875rem);
   margin: 0;
 }
@@ -192,10 +192,10 @@ watch(() => profiles.epoch, () => void load());
   width: 100%;
 }
 .playlist-tile:hover {
-  border-color: var(--accent, #f5c518);
+  border-color: var(--accent);
 }
 .playlist-tile__art {
-  color: var(--accent, #f5c518);
+  color: var(--accent);
   font-size: var(--text-xl, 1.25rem);
 }
 .playlist-tile__name {
@@ -205,7 +205,7 @@ watch(() => profiles.epoch, () => void load());
   white-space: nowrap;
 }
 .playlist-tile__meta {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-xs, 0.75rem);
 }
 </style>

@@ -1393,7 +1393,7 @@ onMounted(() => {
   margin: 0;
   font-size: var(--text-xs);
   color: var(--text-subtle);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 .admin-remote__hint {
   color: var(--text-subtle);

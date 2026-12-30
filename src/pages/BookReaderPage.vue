@@ -610,8 +610,8 @@ const currentChapter = computed(() => {
 }
 .reader-btn--active {
     background: var(--reader-border);
-    border-color: var(--accent, #f5a524);
-    color: var(--accent, #f5a524);
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 /* Loading */

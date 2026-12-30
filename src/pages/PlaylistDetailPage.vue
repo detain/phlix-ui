@@ -777,12 +777,12 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 .playlist-detail__count {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-sm, 0.875rem);
   margin: var(--space-1, 0.25rem) 0 0;
 }
 .playlist-detail__readonly {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-xs, 0.75rem);
   margin: 0;
   text-align: right;
@@ -820,7 +820,7 @@ onBeforeUnmount(() => {
   appearance: none;
   background: none;
   border: 0;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
   font: inherit;

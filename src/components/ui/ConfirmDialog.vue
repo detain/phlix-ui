@@ -207,7 +207,7 @@ function onConfirm(): void {
 <style scoped>
 .phlix-confirm__message {
   margin: 0;
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
   max-width: 42rem;
 }
 /* Async-arm rejection chrome (ui-design-054): the caller's slot copy sits
@@ -218,6 +218,6 @@ function onConfirm(): void {
   margin-top: var(--space-3);
   color: var(--error);
   font-size: var(--text-sm);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 </style>

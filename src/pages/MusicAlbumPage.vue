@@ -298,12 +298,12 @@ function playAll(): void {
     align-items: center;
     gap: var(--space-2, 8px);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-decoration: none;
     transition: color var(--dur-fast, 0.18s) var(--ease-out, ease);
 }
 .album-page__back-link:hover {
-    color: var(--accent, #f5a524);
+    color: var(--accent);
 }
 .album-page__back-icon {
     width: 16px;
@@ -349,12 +349,12 @@ function playAll(): void {
 }
 .album-header__artist {
     font-size: var(--text-lg, 1.125rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 .album-header__meta {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 .album-header__play-btn {
@@ -364,8 +364,8 @@ function playAll(): void {
     margin-top: var(--space-3, 12px);
     padding: var(--space-2, 8px) var(--space-4, 16px);
     border-radius: var(--radius-full, 999px);
-    background: var(--accent, #f5a524);
-    color: var(--accent-contrast, #1a1205);
+    background: var(--accent);
+    color: var(--accent-contrast);
     font-size: var(--text-sm, 0.875rem);
     font-weight: var(--fw-medium, 500);
     border: none;
@@ -380,7 +380,7 @@ function playAll(): void {
 }
 .album-header__play-btn:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+    box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .album-header__play-icon {
     width: 16px;
@@ -483,7 +483,7 @@ function playAll(): void {
     justify-content: center;
     gap: var(--space-2, 8px);
     padding: var(--space-16, 64px) var(--space-4, 16px);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .album-page__empty-icon {

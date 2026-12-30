@@ -353,12 +353,12 @@ const trackCountLabel = computed(() =>
     align-items: center;
     gap: var(--space-2, 8px);
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-decoration: none;
     transition: color var(--dur-fast, 0.18s) var(--ease-out, ease);
 }
 .artist-page__back-link:hover {
-    color: var(--accent, #f5a524);
+    color: var(--accent);
 }
 .artist-page__back-icon {
     width: 16px;
@@ -405,7 +405,7 @@ const trackCountLabel = computed(() =>
 }
 .artist-header__meta {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 
@@ -447,7 +447,7 @@ const trackCountLabel = computed(() =>
     justify-content: center;
     gap: var(--space-2, 8px);
     padding: var(--space-12, 48px) var(--space-4, 16px);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .artist-albums__empty-icon {
@@ -563,7 +563,7 @@ const trackCountLabel = computed(() =>
     justify-content: center;
     gap: var(--space-2, 8px);
     padding: var(--space-16, 64px) var(--space-4, 16px);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .artist-page__empty-icon {

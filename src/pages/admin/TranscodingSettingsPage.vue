@@ -339,7 +339,7 @@ onMounted(loadData);
 .transcoding-settings__help {
   font-size: var(--text-xs);
   color: var(--text-subtle);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
   max-width: 40rem;
   margin: 0;
 }

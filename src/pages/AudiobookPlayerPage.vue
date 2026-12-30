@@ -610,7 +610,7 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
     border-radius: var(--radius-md, 8px);
     background: transparent;
     border: 1px solid var(--border, #3f3f46);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     font-size: var(--text-sm, 0.875rem);
     cursor: pointer;
     transition: background var(--dur-fast, 0.18s) var(--ease-out, ease),
@@ -619,7 +619,7 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 }
 .player-header__back:hover {
     background: var(--surface-3, #3f3f46);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
     color: var(--text, #e4e4e7);
 }
 .player-header__title {
@@ -760,12 +760,12 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 }
 .player-author {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0 0 var(--space-1, 4px);
 }
 .player-chapter {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--accent, #f5a524);
+    color: var(--accent);
     margin: 0;
 }
 
@@ -785,7 +785,7 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
     margin-top: var(--space-2, 8px);
     font-size: var(--text-xs, 0.75rem);
     font-family: var(--font-mono, monospace);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 
 /* Controls */
@@ -828,8 +828,8 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 .control-btn--play {
     width: 64px;
     height: 64px;
-    background: var(--accent, #f5a524);
-    color: var(--accent-contrast, #1a1205);
+    background: var(--accent);
+    color: var(--accent-contrast);
     border-color: transparent;
 }
 .control-btn--play:hover {
@@ -856,7 +856,7 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 }
 .extra-btn:hover {
     background: var(--surface-4, #52525b);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
 }
 
 /* Chapter sidebar */
@@ -909,11 +909,11 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
     background: var(--surface-3, #3f3f46);
 }
 .chapter-item.is-active .chapter-title {
-    color: var(--accent, #f5a524);
+    color: var(--accent);
 }
 .chapter-index {
     font-size: var(--text-xs, 0.75rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     text-align: center;
 }
 .chapter-title {
@@ -926,6 +926,6 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
 .chapter-duration {
     font-size: var(--text-xs, 0.75rem);
     font-family: var(--font-mono, monospace);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 </style>

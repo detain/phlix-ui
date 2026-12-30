@@ -2002,7 +2002,7 @@ onMounted(() => {
 .admin-plugins__card-summary {
   font-size: var(--text-sm);
   color: var(--text-muted);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 /* Per-user note on enabled theme-plugin cards: this grid's only "what does
    enabling actually do" line. Quiet by design — muted xs copy on a thin
@@ -2011,7 +2011,7 @@ onMounted(() => {
   margin: 0;
   font-size: var(--text-xs);
   color: var(--text-muted);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
   padding-inline-start: var(--space-2);
   border-inline-start: 2px solid var(--accent-soft, var(--border-strong));
 }

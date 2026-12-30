@@ -80,7 +80,7 @@ const albumCountLabel = computed(() => {
 }
 .artist-card:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .artist-card__image-wrap {
   aspect-ratio: 1;
@@ -103,7 +103,7 @@ const albumCountLabel = computed(() => {
 .artist-card__placeholder-icon {
   width: 40%;
   height: 40%;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   opacity: 0.5;
 }
 .artist-card__info {
@@ -122,6 +122,6 @@ const albumCountLabel = computed(() => {
 }
 .artist-card__albums {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 </style>

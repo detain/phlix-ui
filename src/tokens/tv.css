@@ -96,7 +96,7 @@
 [data-tv] .phlix-menu__item.is-active {
   outline: none;
   box-shadow:
-    0 0 0 3px var(--accent, #f5a524),
+    0 0 0 3px var(--accent),
     0 0 0 5px rgba(0, 0, 0, 0.6);
 }
 

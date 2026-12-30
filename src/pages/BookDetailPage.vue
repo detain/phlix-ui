@@ -264,7 +264,7 @@ function goBack(): void {
     border-radius: var(--radius-md, 8px);
     background: transparent;
     border: 1px solid var(--border, #3f3f46);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     font-size: var(--text-sm, 0.875rem);
     cursor: pointer;
     transition: background var(--dur-fast, 0.18s) var(--ease-out, ease),
@@ -273,7 +273,7 @@ function goBack(): void {
 }
 .book-detail-page__back:hover {
     background: var(--surface-2, #27272a);
-    border-color: var(--accent, #f5a524);
+    border-color: var(--accent);
     color: var(--text, #e4e4e7);
 }
 
@@ -386,7 +386,7 @@ function goBack(): void {
 }
 .book-author {
     font-size: var(--text-lg, 1.125rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: 0;
 }
 
@@ -399,7 +399,7 @@ function goBack(): void {
 }
 .book-metadata dt {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
 }
 .book-metadata dd {
     font-size: var(--text-sm, 0.875rem);
@@ -419,7 +419,7 @@ function goBack(): void {
 }
 .book-description p {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     line-height: 1.6;
     margin: 0;
 }
@@ -443,12 +443,12 @@ function goBack(): void {
 .book-progress__fill {
     height: 100%;
     border-radius: 4px;
-    background: var(--accent, #f5a524);
+    background: var(--accent);
     transition: width var(--dur-normal, 0.3s) var(--ease-out, ease);
 }
 .book-progress__text {
     font-size: var(--text-sm, 0.875rem);
-    color: var(--text-muted, #a1a1aa);
+    color: var(--text-muted);
     margin: var(--space-2, 8px) 0 0;
 }
 

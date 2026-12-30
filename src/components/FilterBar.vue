@@ -633,7 +633,7 @@ onBeforeUnmount(() => {
      Blur stays legal only on hover/overlay transient variants — none ship on
      this component, so the rule is backdrop-filter-free by contract, pinned
      in FilterBar.test.ts. */
-  background: var(--surface-glass-strong, rgba(20, 20, 28, 0.85));
+  background: var(--surface-glass-strong);
   border: 1px solid var(--border-subtle, #1f1f23);
   box-shadow: var(--shadow-2, 0 4px 16px rgba(0, 0, 0, 0.3));
 }
@@ -717,7 +717,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--border, #27272a);
   background: var(--surface, #141420);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   cursor: pointer;
   transition: color var(--dur-base, 0.18s), border-color var(--dur-base, 0.18s);
 }
@@ -735,7 +735,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--border, #27272a);
   background: var(--surface, #141420);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-size: var(--text-sm, 0.875rem);
   font-weight: 600;
   cursor: pointer;
@@ -827,7 +827,7 @@ onBeforeUnmount(() => {
 }
 
 .filterbar__rating-number:focus {
-  border-color: var(--accent-ring, #f5a524);
+  border-color: var(--accent-ring);
   box-shadow: 0 0 0 3px var(--accent-soft, rgba(245, 165, 36, 0.18));
 }
 
@@ -856,7 +856,7 @@ onBeforeUnmount(() => {
   outline: none;
 }
 .filterbar__preset-input:focus {
-  border-color: var(--accent-ring, #f5a524);
+  border-color: var(--accent-ring);
 }
 .filterbar__preset-add,
 .filterbar__preset-confirm {
@@ -871,13 +871,13 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .filterbar__preset-add {
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   border: 1px dashed var(--border-strong, #3f3f46);
   background: transparent;
 }
 .filterbar__preset-add:hover:not(:disabled) {
-  color: var(--accent, #f5a524);
-  border-color: var(--accent-ring, #f5a524);
+  color: var(--accent);
+  border-color: var(--accent-ring);
 }
 .filterbar__preset-add:disabled {
   opacity: 0.45;
@@ -885,7 +885,7 @@ onBeforeUnmount(() => {
 }
 .filterbar__preset-confirm {
   color: var(--accent-contrast);
-  background: var(--accent, #f5a524);
+  background: var(--accent);
   border: none;
 }
 
@@ -900,7 +900,7 @@ onBeforeUnmount(() => {
 }
 .filterbar__count {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .filterbar__pills {
   display: flex;

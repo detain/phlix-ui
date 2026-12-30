@@ -334,7 +334,7 @@ const volumeIcon = computed<IconName>(() => {
 .player-artist-name,
 .player-album-name {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -367,7 +367,7 @@ const volumeIcon = computed<IconName>(() => {
 .progress-time {
   font-size: var(--text-xs, 0.75rem);
   font-family: var(--font-mono, monospace);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   min-width: 3ch;
   text-align: center;
 }
@@ -383,7 +383,7 @@ const volumeIcon = computed<IconName>(() => {
   left: 0;
   top: 0;
   height: 100%;
-  background: var(--accent, #f5a524);
+  background: var(--accent);
   border-radius: 2px;
   pointer-events: none;
 }
@@ -410,7 +410,7 @@ const volumeIcon = computed<IconName>(() => {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent, #f5a524);
+  background: var(--accent);
 }
 
 /* Controls */
@@ -442,13 +442,13 @@ const volumeIcon = computed<IconName>(() => {
   cursor: default;
 }
 .control-btn.is-active {
-  color: var(--accent, #f5a524);
+  color: var(--accent);
 }
 .control-btn--play {
   width: 56px;
   height: 56px;
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
   border-color: transparent;
 }
 .control-btn--play:hover:not(:disabled) {
@@ -464,7 +464,7 @@ const volumeIcon = computed<IconName>(() => {
 }
 .control-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 /* Volume */
@@ -483,7 +483,7 @@ const volumeIcon = computed<IconName>(() => {
   border-radius: var(--radius-md, 8px);
   background: transparent;
   border: none;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .volume-btn__icon {
@@ -493,7 +493,7 @@ const volumeIcon = computed<IconName>(() => {
 .volume-slider {
   flex: 1;
   height: 4px;
-  accent-color: var(--accent, #f5a524);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -522,7 +522,7 @@ const volumeIcon = computed<IconName>(() => {
   align-items: center;
   justify-content: center;
   padding: var(--space-8, 32px) var(--space-4, 16px);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
   gap: var(--space-2, 8px);
 }
@@ -563,18 +563,18 @@ const volumeIcon = computed<IconName>(() => {
   background: var(--surface-3, #3f3f46);
 }
 .queue-item.is-playing .queue-item__title {
-  color: var(--accent, #f5a524);
+  color: var(--accent);
 }
 
 .queue-item__num {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
 }
 .queue-item__playing-icon {
   width: 12px;
   height: 12px;
-  color: var(--accent, #f5a524);
+  color: var(--accent);
 }
 .queue-item__title {
   font-size: var(--text-sm, 0.875rem);
@@ -586,7 +586,7 @@ const volumeIcon = computed<IconName>(() => {
 .queue-item__duration {
   font-size: var(--text-xs, 0.75rem);
   font-family: var(--font-mono, monospace);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .queue-item__remove {
   display: grid;
@@ -596,7 +596,7 @@ const volumeIcon = computed<IconName>(() => {
   border-radius: var(--radius-sm, 6px);
   background: transparent;
   border: none;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--dur-fast, 0.18s), background var(--dur-fast, 0.18s);
@@ -627,7 +627,7 @@ const volumeIcon = computed<IconName>(() => {
   width: 40px;
   height: 40px;
   border: 3px solid var(--surface-3, #3f3f46);
-  border-top-color: var(--accent, #f5a524);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

@@ -358,7 +358,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
 .playlist-picker__target {
   margin: 0;
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .playlist-picker__tabs {
@@ -371,7 +371,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   cursor: pointer;
   font: inherit;
   font-size: var(--text-sm, 0.875rem);
@@ -379,7 +379,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
 }
 .playlist-picker__tab--active {
   color: var(--text, #fafafa);
-  border-bottom-color: var(--accent, #f5c518);
+  border-bottom-color: var(--accent);
 }
 .playlist-picker__panel {
   min-height: 4.5rem;
@@ -391,7 +391,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
 }
 .playlist-picker__label {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .playlist-picker__input {
   background: var(--surface-2, #18181b);
@@ -402,7 +402,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
   padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
 }
 .playlist-picker__input:focus-visible {
-  outline: 2px solid var(--accent, #f5c518);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .playlist-picker__error {
@@ -414,7 +414,7 @@ async function createAndAdd(item: PlaylistPickTarget, name: string): Promise<voi
 }
 .playlist-picker__manage {
   align-self: center;
-  color: var(--accent, #f5c518);
+  color: var(--accent);
   font-size: var(--text-sm, 0.875rem);
   margin-right: auto;
   text-decoration: none;

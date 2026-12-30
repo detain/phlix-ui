@@ -386,7 +386,7 @@ function selectLibrary(id: string): void {
 
 .album-card:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+    box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .album-cover {

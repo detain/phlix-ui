@@ -669,7 +669,7 @@ function goBack(): void {
 }
 .music-page__back:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .music-page__back-icon {
   width: 16px;
@@ -682,7 +682,7 @@ function goBack(): void {
 }
 .music-page__crumb {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--accent, #f5a524);
+  color: var(--accent);
   background: none;
   border: none;
   cursor: pointer;
@@ -694,12 +694,12 @@ function goBack(): void {
 .music-page__crumb-sep {
   width: 12px;
   height: 12px;
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   opacity: 0.5;
 }
 .music-page__crumb-current {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .music-page__title {
   font-family: var(--font-display, inherit);
@@ -711,7 +711,7 @@ function goBack(): void {
 .music-page__count {
   margin-top: var(--space-1, 4px);
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -811,7 +811,7 @@ function goBack(): void {
   justify-content: center;
   gap: var(--space-2, 8px);
   padding: var(--space-16, 64px) var(--space-4, 16px);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   text-align: center;
 }
 .music-page__empty-icon {
@@ -865,7 +865,7 @@ function goBack(): void {
 .music-bar__status {
   display: block;
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .music-bar__controls {
   display: flex;
@@ -888,8 +888,8 @@ function goBack(): void {
   cursor: default;
 }
 .music-bar__btn--primary {
-  background: var(--accent, #f5a524);
-  color: var(--accent-contrast, #1a1205);
+  background: var(--accent);
+  color: var(--accent-contrast);
   border-color: transparent;
 }
 /* S-pages-019: the transport cluster's edge buttons (prev / next) gain the
@@ -904,7 +904,7 @@ function goBack(): void {
 }
 .music-bar__btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .music-bar__icon {
   width: 16px;
@@ -919,11 +919,11 @@ function goBack(): void {
 .music-bar__seek {
   flex: 1 1 0;
   min-width: 0;
-  accent-color: var(--accent, #f5a524);
+  accent-color: var(--accent);
 }
 .music-bar__time {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   font-family: var(--font-mono, monospace);
   min-width: 3ch;
   text-align: center;

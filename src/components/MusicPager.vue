@@ -269,7 +269,7 @@ function onJump(event: Event): void {
 }
 .music-pager__btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .music-pager__icon {
   width: 16px;
@@ -277,7 +277,7 @@ function onJump(event: Event): void {
 }
 .music-pager__info {
   font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
   padding: 0 var(--space-2, 8px);
 }
 .music-pager__range {
@@ -290,7 +290,7 @@ function onJump(event: Event): void {
 }
 .music-pager__jump-label {
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted, #a1a1aa);
+  color: var(--text-muted);
 }
 .music-pager__select {
   padding: var(--space-1, 4px) var(--space-2, 8px);
@@ -303,6 +303,6 @@ function onJump(event: Event): void {
 }
 .music-pager__select:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-ring, rgba(245, 165, 36, 0.4));
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 </style>

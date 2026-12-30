@@ -1719,7 +1719,7 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-muted);
-  line-height: var(--leading-normal, 1.5);
+  line-height: var(--leading-normal);
 }
 .admin-libraries__help-danger {
   color: var(--red-400, #f87171) !important;
