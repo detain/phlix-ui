@@ -588,6 +588,14 @@ export function buildRoutes(config: PhlixAppConfig): RouteRecordRaw[] {
         name: 'catchall',
         // R13-08: honest 404 terminal (was the "Shared UI loading…" placeholder,
         // which implied a still-booting app when the route simply does not exist).
+        // S-shell-051 (ui-shell-063): the terminal is reachable LOGGED OUT. The
+        // carve-out is STRUCTURAL — `meta: { public: true }`, the documented
+        // opt-out the authGuard docblock already honours — deliberately NOT a
+        // new name in PUBLIC_ROUTE_NAMES (the auth-surface list): the route is
+        // public because it is a terminal, not because it is an auth surface.
+        // Matched-but-protected records carry no such meta, so they keep
+        // redirecting; a mistyped URL shows 404 instead of the login form.
+        meta: { public: true },
         component: NotFoundPage,
     });
 

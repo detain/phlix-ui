@@ -1480,6 +1480,7 @@ function ov(e) {
 	}), e.extraRoutes && n.push(...e.extraRoutes), n.push({
 		path: `${t}/:pathMatch(.*)*`,
 		name: "catchall",
+		meta: { public: !0 },
 		component: s0
 	}), n;
 }

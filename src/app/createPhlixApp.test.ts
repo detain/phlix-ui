@@ -1210,6 +1210,128 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
   });
 });
 
+/**
+ * S-shell-051 (ui-shell-063) — the 404 surface is reachable LOGGED OUT. The
+ * catch-all used to sit behind authGuard's no-token redirect: a mistyped URL
+ * landed a signed-out visitor on the login form and the app never showed its
+ * own 404 page. The carve-out is STRUCTURAL — `meta: { public: true }` on the
+ * catch-all route record (the documented opt-out in the PUBLIC_ROUTE_NAMES
+ * docblock) — not a new name in the auth-surface list.
+ *
+ * BOTH arms are pinned (the shell-017 law): a guard that returned `true` for
+ * everything would satisfy the 404 arm alone, so the protected-route redirect
+ * is asserted in the same breath — through the pure helper AND the real
+ * installed guard.
+ */
+describe('S-shell-051 — unmatched routes render NotFoundPage when logged out (ui-shell-063)', () => {
+  /** A minimal fetch `Response` stand-in the ApiClient can parse (per-describe
+   *  helper — the convention this file already keeps). */
+  function jsonResponse(status: number, body: unknown): Response {
+    return {
+      status,
+      ok: status >= 200 && status < 300,
+      headers: { get: (k: string) => (k.toLowerCase() === 'content-type' ? 'application/json' : null) },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    } as unknown as Response;
+  }
+
+  function routerOf(app: ReturnType<typeof createPhlixApp>): Router {
+    const r = (app.config.globalProperties as { $router?: Router }).$router;
+    if (!r) throw new Error('vue-router did not install $router on the app');
+    return r;
+  }
+
+  beforeEach(() => {
+    // Normalise the history so the router's initial navigation lands on a known
+    // location regardless of where a prior test left window.location.
+    window.history.replaceState({}, '', '/app');
+    // Conclusive logged-out boot: NO bearer token (the outer beforeEach cleared
+    // storage — this line states the load-bearing precondition at the site that
+    // depends on it). init() then settles through fetchUser's 'skipped' arm
+    // (ui-shell-052): a zero-network no-op, so the guard's verdict is fully
+    // local. The 401 stub only catches a stray fetch, which would itself be a
+    // behavior change worth failing over.
+    localStorage.removeItem('access_token');
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(401, { error: 'unauthorized' }))));
+  });
+
+  it('the catch-all record carries the structural public carve-out', () => {
+    // Pinned on the ROUTE RECORD buildRoutes emits, not on the guard's reading
+    // of it: a future edit that deletes the carve-out — or moves it into
+    // PUBLIC_ROUTE_NAMES, widening the exported auth-surface list — reddens here.
+    const routes = buildRoutes({ app: 'server', apiBase: '', routerBase: '/app' });
+    const catchall = routes[routes.length - 1];
+    expect(catchall.name).toBe('catchall');
+    expect(catchall.meta?.public).toBe(true);
+  });
+
+  it('authGuard passes the catch-all logged out AND still redirects a matched protected route', () => {
+    const routes = buildRoutes({ app: 'server', apiBase: '', routerBase: '/app' });
+    const catchall = routes[routes.length - 1];
+    const to404 = {
+      name: 'catchall',
+      meta: catchall.meta ?? {},
+      fullPath: '/app/typoed-url',
+    } as unknown as RouteLocationNormalized;
+    // Arm 1: unmatched + logged out → NO redirect; the 404 terminal renders.
+    expect(authGuard(to404, false)).toBe(true);
+    // Arm 2 (control): matched + protected + logged out → still bounced to
+    // login with the destination preserved.
+    const toSettings = {
+      name: 'settings',
+      meta: {},
+      fullPath: '/app/settings',
+    } as unknown as RouteLocationNormalized;
+    expect(authGuard(toSettings, false)).toEqual({ name: 'login', query: { redirect: '/app/settings' } });
+  });
+
+  it('logged-out navigation to an unknown URL renders the real NotFoundPage through the installed guard', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const router = routerOf(app);
+
+    await router.push('/app/definitely-not-a-page');
+    app.mount(host);
+    await flushPromises();
+
+    // Navigation settled on the 404 terminal, not the login redirect.
+    expect(router.currentRoute.value.name).toBe('catchall');
+    // Discriminating render proof: NotFoundPage is NOT among the module-mocked
+    // page components, so `.phlix-not-found` carrying the catalog copy can only
+    // come from a REAL NotFoundPage render — a login redirect (LoginPage is a
+    // template-less mock) or an empty mount cannot produce either signal.
+    const notFound = host.querySelector('.phlix-not-found');
+    expect(notFound, 'unknown route must render NotFoundPage when logged out').not.toBeNull();
+    expect(notFound!.textContent).toContain(DEFAULT_MESSAGES.notFound.title);
+
+    app.unmount();
+    host.remove();
+  });
+
+  it('logged-out navigation to a matched protected route STILL redirects to login (control)', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
+    const router = routerOf(app);
+
+    await router.push('/app/settings');
+    app.mount(host);
+    await flushPromises();
+
+    // The carve-out is scoped to the catch-all: a matched-but-protected route
+    // keeps the redirect AND the preserved destination — a fix that made
+    // everything 404 would flip these two lines red.
+    expect(router.currentRoute.value.name).toBe('login');
+    expect(router.currentRoute.value.query).toMatchObject({ redirect: '/app/settings' });
+    expect(host.querySelector('.phlix-not-found')).toBeNull();
+
+    app.unmount();
+    host.remove();
+  });
+});
+
 describe('connectGuard', () => {
   function route(
     name: string,
