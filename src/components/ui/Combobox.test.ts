@@ -225,7 +225,9 @@ describe('Combobox — external model change heals the query while open (S-ui-de
  * swallowing its key event (no preventDefault) so the spatial engine / Tab /
  * the page's own arrow defaults survive; the list itself stays open for
  * pointer use. Arrows while closed keep their entry behavior (APG combobox),
- * and Escape while closed blurs the control instead of doing nothing.
+ * and Escape while closed keeps focus ON the control — phlix-ui__design::S-design-017
+ * rotated pin d: the key still exits the widget (cancelled, the list stays
+ * shut) but the arm must never park focus on <body>.
  */
 describe('Combobox — arrows release at the list edges (S-ui-design-06 / design-008)', () => {
   it('ArrowDown at the last enabled option releases, list stays open, active unchanged', async () => {
@@ -274,7 +276,7 @@ describe('Combobox — arrows release at the list edges (S-ui-design-06 / design
     expect(input.attributes('aria-activedescendant')).not.toBe(before);
   });
 
-  it('Escape while closed blurs the input (pin d — the key exits the widget)', async () => {
+  it('Escape while closed keeps focus on the input (pin d rotated by S-design-017 — the key exits without a body park)', async () => {
     const w = mount(Combobox, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
     const input = w.find<HTMLInputElement>('input[role="combobox"]');
     input.element.focus(); // real DOM focus so activeElement is meaningful; opens the list
@@ -283,9 +285,18 @@ describe('Combobox — arrows release at the list edges (S-ui-design-06 / design
     await rawKeydown(input.element, 'Escape'); // first Escape closes, focus stays
     expect(input.attributes('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(input.element);
-    const esc = await rawKeydown(input.element, 'Escape'); // closed — Escape now releases focus
+    const esc = await rawKeydown(input.element, 'Escape'); // closed — Escape now re-anchors focus
+    // Preserved halves of the old pin d: the key is swallowed (it exits the
+    // widget's interaction model rather than leaking to the page) and the
+    // list does not reopen.
     expect(esc.defaultPrevented).toBe(true);
-    expect(document.activeElement).not.toBe(input.element);
+    expect(input.attributes('aria-expanded')).toBe('false');
+    // Rotated half (phlix-ui__design::S-design-017): the arm RE-FOCUSES the
+    // input instead of blurring it away — focus must never park on <body>.
+    // The explicit body assertion is the bug-class tripwire: a reintroduced
+    // blur() reddens here even if the toBe above is weakened.
+    expect(document.activeElement).toBe(input.element);
+    expect(document.activeElement).not.toBe(document.body);
     w.unmount();
   });
 });

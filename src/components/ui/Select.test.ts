@@ -486,7 +486,9 @@ describe('Combobox', () => {
  * The trigger is a focusable BUTTON, so a released edge arrow lets the
  * spatial engine carry focus onward; the list collapses through closeList()
  * (the design-010 write-back choke point) to avoid a ghost-open dropdown.
- * Escape while the list is closed blurs the trigger instead of dead-ending.
+ * Escape while the list is closed keeps focus ON the trigger — phlix-ui__design::S-design-017
+ * rotated pin d: the key still exits the widget (cancelled, the list stays
+ * shut) but the arm must never park focus on <body>.
  */
 describe('Select — arrows release at the list edges (S-ui-design-06 / design-008)', () => {
   it('ArrowDown at the last enabled option collapses the list and releases the key', async () => {
@@ -520,15 +522,24 @@ describe('Select — arrows release at the list edges (S-ui-design-06 / design-0
     expect(trigger.attributes('aria-expanded')).toBe('true');
   });
 
-  it('Escape while closed blurs the trigger (pin d — the key exits the widget)', async () => {
+  it('Escape while closed keeps focus on the trigger (pin d rotated by S-design-017 — the key exits without a body park)', async () => {
     const w = mount(Select, { props: { modelValue: 'name', options: opts }, attachTo: document.body });
     const trigger = w.find<HTMLButtonElement>('.phlix-select__trigger');
     trigger.element.focus(); // real DOM focus; the list stays CLOSED (button focus does not open it)
     await nextTick();
     expect(trigger.attributes('aria-expanded')).toBe('false');
     const ev = await rawKeydown(trigger.element, 'Escape');
+    // Preserved halves of the old pin d: the key is swallowed (it exits the
+    // widget's interaction model rather than leaking to the page) and the
+    // list does not open.
     expect(ev.defaultPrevented).toBe(true);
-    expect(document.activeElement).not.toBe(trigger.element);
+    expect(trigger.attributes('aria-expanded')).toBe('false');
+    // Rotated half (phlix-ui__design::S-design-017): the arm RE-ANCHORS focus
+    // on the trigger instead of blurring it away — focus must never park on
+    // <body>. The explicit body assertion is the bug-class tripwire: a
+    // reintroduced blur() reddens here even if the toBe above is weakened.
+    expect(document.activeElement).toBe(trigger.element);
+    expect(document.activeElement).not.toBe(document.body);
     w.unmount();
   });
 });

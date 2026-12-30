@@ -85,7 +85,18 @@ export type InitialFocusTarget =
   | HTMLElement
   | (() => HTMLElement | string | null | undefined);
 
-const FOCUSABLE = [
+/**
+ * The trap's focusable selector — what its Tab ring walks.
+ *
+ * EXPORTED FOR INTERNAL REUSE ONLY (phlix-ui__design::S-design-017):
+ * Menu.vue's close-restore searches the trigger subtree with THIS selector so
+ * the restore and the trap can never disagree on what counts as focusable
+ * (its old hardcoded `button,[contenteditable]` twin missed `a[href]` and
+ * `div[role=button]` triggers, stranding focus on <body>). Deliberately NOT
+ * re-exported at `src/index.ts` or `src/components/ui/index.ts`: growing the
+ * published package surface is pair-review territory, and this is plumbing.
+ */
+export const FOCUSABLE = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled])',

@@ -58,6 +58,27 @@ const { t } = useMessages();
 
 const pickOpen = ref(false);
 const pickedId = ref<string | null>(null);
+/**
+ * phlix-ui__design::S-design-017 (ui-design-021/027) — focus hand-back.
+ * The disclosure row lives under `v-if="pickOpen"`, so Close/confirm DESTROYS
+ * the button that held focus and (with no focus trap in this bar whose
+ * MutationObserver could rescue it) focus parks on <body>. `triggerRef` is the
+ * disclosure button (a component ref, so the element is `$el`, the same
+ * idiom as ConnectPage's continue-button focus hand-off); `pickRowEl` is the
+ * row about to unmount. {@link rescueFocusBeforeClose} hands focus back to the
+ * trigger synchronously — before the state flip, so it runs while the doomed
+ * nodes are still mounted — and ONLY when focus actually sits inside the row:
+ * a close from elsewhere must not yank a surviving control's focus.
+ * v-show was the rejected alternative: it keeps the node in the DOM but HIDES
+ * the focused control, which a real browser blurs to <body> anyway.
+ */
+const triggerRef = ref<InstanceType<typeof Button> | null>(null);
+const pickRowEl = ref<HTMLElement | null>(null);
+function rescueFocusBeforeClose(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !pickRowEl.value?.contains(active)) return;
+  (triggerRef.value?.$el as HTMLElement | undefined)?.focus?.();
+}
 
 const selectedLabel = computed(() =>
   t('bulk.selected', { total: String(props.count), count: props.count }),
@@ -72,11 +93,13 @@ function openPicker(): void {
   if (!props.playlistsLoading && !playlistsLoaded.value) emit('request-playlists');
 }
 function closePicker(): void {
+  rescueFocusBeforeClose(); // S-design-017: hand focus back BEFORE the row unmounts
   pickOpen.value = false;
 }
 function confirmAdd(): void {
   if (pickedId.value === null) return;
   emit('add-to-playlist', pickedId.value);
+  rescueFocusBeforeClose(); // S-design-017 — see closePicker
   pickOpen.value = false;
   pickedId.value = null;
 }
@@ -94,6 +117,7 @@ watch(
 // mid-session on a remount; reset whenever the selection drops to nothing.
 watch(hasSelection, (on) => {
   if (!on) {
+    rescueFocusBeforeClose(); // S-design-017 — the row unmounts here too
     pickOpen.value = false;
     pickedId.value = null;
   }
@@ -115,12 +139,13 @@ watch(hasSelection, (on) => {
 
     <template v-if="actions.includes('add-to-playlist')">
       <Button
+        ref="triggerRef"
         size="sm"
         :disabled="!hasSelection || busy"
         :aria-expanded="pickOpen"
         @click="openPicker"
       >{{ t('itemActions.addToPlaylist') }}</Button>
-      <span v-if="pickOpen" class="bulk-action-bar__pick">
+      <span v-if="pickOpen" ref="pickRowEl" class="bulk-action-bar__pick">
         <Spinner v-if="playlistsLoading" :label="t('playlist.loading')" size="sm" />
         <template v-else-if="playlistOptions.length > 0">
           <Select

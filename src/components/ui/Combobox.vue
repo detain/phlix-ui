@@ -227,9 +227,13 @@ function onKeydown(e: KeyboardEvent) {
       if (open.value) { e.preventDefault(); revertAndClose(); }
       else {
         // phlix-ui-design-008 pin (d): with nothing open to close, Escape
-        // exits the widget (blur) instead of dead-stopping on the input.
+        // exits the widget. ROTATED by phlix-ui__design::S-design-017
+        // (ui-design-021/027): it still exits (cancelled, the list stays
+        // closed) but it must not BLUR — a blur parks focus on <body>. The
+        // keydown only reaches here while the input has focus, so focus() is
+        // the idempotent no-op (it cannot re-trigger @focus → openList).
         e.preventDefault();
-        inputEl.value?.blur();
+        inputEl.value?.focus();
       }
       break;
     case 'Tab': if (open.value) revertAndClose(); break;

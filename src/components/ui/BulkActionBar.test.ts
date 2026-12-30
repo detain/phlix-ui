@@ -179,3 +179,72 @@ describe('BulkActionBar', () => {
     expect(confirms[1]?.attributes('disabled')).toBeDefined();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui__design::S-design-017 (findings ui-design-021 / ui-design-027) —
+// the disclosure's own buttons must not strand focus on <body> when they
+// close it. At the anchor the whole picker row sat under `v-if="pickOpen"`,
+// so clicking Close (or confirming an add) destroyed the button that held
+// focus and focus parked on <body> — there is no trap here whose
+// MutationObserver could rescue it. Cure: hand focus back to the disclosure
+// trigger BEFORE the row unmounts (the focus() runs synchronously in the
+// handler; Vue's DOM update is a later microtask). v-show was rejected: it
+// keeps the node in the DOM but HIDES the focused control, which a real
+// browser blurs to <body> anyway — jsdom-green over browser-still-broken is
+// the dishonest half of this bug class.
+// ─────────────────────────────────────────────────────────────────────────
+describe('BulkActionBar — disclosure close keeps focus on a real node (phlix-ui__design::S-design-017)', () => {
+  function mountAttached(props: Record<string, unknown> = {}) {
+    return mount(BulkActionBar, {
+      props: { count: 2, total: 10, actions: ['add-to-playlist'], playlists: ROWS, ...props },
+      global: { provide: { apiBase: '', mediaApiBase: '' } },
+      attachTo: document.body,
+    });
+  }
+
+  it('Close hands focus back to the disclosure trigger instead of parking it on <body>', async () => {
+    const w = mountAttached();
+    const openBtn = btn(w, 'Add to playlist')!.element;
+    await btn(w, 'Add to playlist')?.trigger('click'); // open the disclosure
+    const closeBtn = btn(w, 'Close')!.element;
+    closeBtn.focus(); // the user's focus sits on a node the close will destroy
+    expect(document.activeElement).toBe(closeBtn);
+    await btn(w, 'Close')?.trigger('click');
+    await nextTick();
+    expect(w.find('.bulk-action-bar__pick').exists(), 'the row still unmounts (contract unchanged)').toBe(false);
+    expect(document.activeElement, 'focus must land on the trigger, not body').toBe(openBtn);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
+
+  it('confirming an add hands focus back to the trigger too (the confirm button unmounts)', async () => {
+    const w = mountAttached();
+    await btn(w, 'Add to playlist')?.trigger('click');
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    await screen.findAll('.phlix-select__option').find((o) => o.text() === 'Faves')?.trigger('click');
+    await nextTick();
+    const adds = () => w.findAll('button').filter((b) => b.text() === 'Add to playlist');
+    const openBtn = adds()[0]!.element;
+    const confirmBtn = adds()[1]!.element;
+    confirmBtn.focus();
+    await new DOMWrapper(confirmBtn).trigger('click');
+    await nextTick();
+    expect(w.emitted('add-to-playlist')).toEqual([['pl1']]);
+    expect(document.activeElement, 'focus must land on the trigger, not body').toBe(openBtn);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
+
+  it('a close while focus is OUTSIDE the row does not steal it (hand-back is a rescue, not a yank)', async () => {
+    const w = mountAttached();
+    await btn(w, 'Add to playlist')?.trigger('click');
+    const clearBtn = btn(w, 'Clear selection')!.element;
+    clearBtn.focus(); // focus elsewhere on the bar
+    await btn(w, 'Close')?.trigger('click');
+    await nextTick();
+    expect(w.find('.bulk-action-bar__pick').exists()).toBe(false);
+    expect(document.activeElement, 'an unmounted-focus rescue must not move focus from a surviving node').toBe(clearBtn);
+    w.unmount();
+  });
+});

@@ -206,8 +206,14 @@ function onTriggerKeydown(e: KeyboardEvent) {
       if (isOpen.value) { e.preventDefault(); closeList(); }
       else {
         // phlix-ui-design-008 pin (d): nothing open → Escape exits the widget.
+        // ROTATED by phlix-ui__design::S-design-017 (ui-design-021/027): the
+        // key still exits (cancelled, the list stays closed) but the arm must
+        // not BLUR — a blur parks focus on <body>. Re-anchor on the trigger:
+        // the keydown only reaches here while the trigger has focus, so
+        // focus() is the idempotent no-op for the keyboard path and the
+        // re-anchor for any other.
         e.preventDefault();
-        triggerEl.value?.blur();
+        triggerEl.value?.focus();
       }
       break;
     case 'Tab': closeList(); break;

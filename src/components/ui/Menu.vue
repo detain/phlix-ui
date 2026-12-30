@@ -45,7 +45,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useMessages } from '../../composables/useMessages';
-import { layerFocusDepth, useTeleportTrapZone } from './useFocusTrap';
+import { FOCUSABLE, layerFocusDepth, useTeleportTrapZone } from './useFocusTrap';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 /**
  * Row-index math comes from the shared listbox helpers, not a Menu-local twin
@@ -152,7 +152,12 @@ function closeMenu(refocusTrigger = true) {
   activeIndex.value = -1;
   typeahead.dispose();
   if (!refocusTrigger) return;
-  triggerEl.value?.querySelector<HTMLElement>('button,[contenteditable]')?.focus?.();
+  // phlix-ui__design::S-design-017 (ui-design-021/027): this used to search
+  // with a hardcoded 'button,[contenteditable]' twin, so an `a[href]`,
+  // `div[role=button]` or other custom trigger never regained focus on close
+  // and it parked on <body>. The focus trap's OWN selector is the single
+  // source now — exported from useFocusTrap.ts for this internal reuse.
+  triggerEl.value?.querySelector<HTMLElement>(FOCUSABLE)?.focus?.();
 }
 
 function toggleMenu() {

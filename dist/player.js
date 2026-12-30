@@ -7671,7 +7671,7 @@ var s_ = [
 					e.preventDefault(), x.value && T.value >= 0 ? ae(T.value) : re();
 					break;
 				case "Escape":
-					x.value ? (e.preventDefault(), ie()) : (e.preventDefault(), D.value?.blur());
+					x.value ? (e.preventDefault(), ie()) : (e.preventDefault(), D.value?.focus());
 					break;
 				case "Tab":
 					ie();
@@ -7746,7 +7746,7 @@ var s_ = [
 			name: "check"
 		})) : a("", !0)]), l(" " + k(e.label), 1)], 42, u_))), 128))], 14, c_), [[I, x.value]])]))], 2));
 	}
-}), [["__scopeId", "data-v-fa19b736"]]), p_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-e72ea9f3"]]), p_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

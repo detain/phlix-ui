@@ -1287,3 +1287,71 @@ describe('Menu — defineModel seam (phlix-ui-design-039)', () => {
     closed.unmount();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────
+// phlix-ui__design::S-design-017 (findings ui-design-021 / ui-design-027) —
+// close-restore must work for NON-BUTTON triggers. At the anchor closeMenu()
+// searched the trigger subtree with the hardcoded 'button,[contenteditable]'
+// selector, so an `a[href]` or `div[role=button]` trigger never regained
+// focus: the Escape-close destroyed the focused menu item and focus parked on
+// <body>. Cure: search with the focus trap's own FOCUSABLE selector, exported
+// from useFocusTrap.ts for internal reuse (module-local-public — deliberately
+// NOT re-exported at any barrel, so the published surface is unchanged).
+// ─────────────────────────────────────────────────────────────────────────
+describe('Menu — close-restore covers non-button triggers (phlix-ui__design::S-design-017)', () => {
+  function openMenuWithSlot(html: string) {
+    return mount(Menu, {
+      props: { items, open: false },
+      slots: { default: html },
+      attachTo: document.body,
+    });
+  }
+
+  /** Open via the real trigger-click path, then Escape-close through the
+   *  panel's own keydown handler — the arm the cure lives on. */
+  async function escapeClose(w: ReturnType<typeof openMenuWithSlot>) {
+    await w.find('.phlix-menu').trigger('click');
+    await flushPromises();
+    await nextTick();
+    const menu = getMenuEl() as HTMLElement;
+    expect(menu, 'panel must be open before the Escape drive').not.toBeNull();
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    menu.dispatchEvent(ev);
+    await flushPromises();
+    await nextTick();
+    expect(getMenuEl()).toBeNull();
+    expect(ev.defaultPrevented, 'Escape keeps preventDefault (dialog-escape semantics)').toBe(true);
+  }
+
+  it('an `a[href]` trigger regains focus on Escape-close — never a body park', async () => {
+    const w = openMenuWithSlot('<a href="#menu-target">Trigger</a>');
+    await escapeClose(w);
+    const link = w.find('a[href]').element;
+    expect(document.activeElement, 'Escape-close must refocus the anchor trigger').toBe(link);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
+
+  it('a `div[role=button]` trigger regains focus on Escape-close — never a body park', async () => {
+    const w = openMenuWithSlot('<div role="button" tabindex="0">Trigger</div>');
+    await escapeClose(w);
+    const div = w.find('[role="button"]').element;
+    expect(document.activeElement, 'Escape-close must refocus the div trigger').toBe(div);
+    expect(document.activeElement).not.toBe(document.body);
+    w.unmount();
+  });
+
+  it('close-restore is driven by the shared FOCUSABLE selector, not a hardcoded twin (source-form, shell-017 law)', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'), 'utf8');
+    // Strip HTML, block and line comments FIRST — a commented-out copy of the
+    // old literal must not satisfy the not.toMatch below (shell-017: no
+    // byte-identical hardcoded equivalents, live or revived).
+    const code = src
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/['"`]button,\[contenteditable\]['"`]/);
+    expect(code).toMatch(/querySelector<HTMLElement>\(\s*FOCUSABLE\s*\)/);
+    expect(code).toMatch(/import[^;]*\bFOCUSABLE\b[^;]*from '\.\/useFocusTrap'/);
+  });
+});
