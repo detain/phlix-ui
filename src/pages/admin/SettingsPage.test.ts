@@ -2895,4 +2895,42 @@ describe('Admin SettingsPage — save/validation copy rides the catalog (S-admin
     expect(toast).not.toContain(en.settingsRejected);
     w.unmount();
   });
+
+  // MAJOR-2 pin (the estate's guard-plus-pin law for an own-property read of a
+  // plain object literal): `rejectCopyKey` (SettingsPage.vue:906-910) tests
+  // `Object.hasOwn` before indexing `REJECT_REASON_MESSAGES`. Without it a
+  // hostile envelope naming a prototype member resolves through the chain to a
+  // FUNCTION, which reaches `t()` as a key — `createTranslator` does
+  // `key.indexOf('.')` (src/i18n/messages.ts:1636) and throws INSIDE
+  // handleSubmit's own catch block, so the rejection escapes and the operator
+  // gets no toast at all. Same shape as the pins at
+  // `src/api/claimServer.test.ts:134`, `src/i18n/errors.test.ts:517` and
+  // `src/utils/mediaTypeIcon.test.ts:79`.
+  it('a prototype-key rejection reason degrades to the coerced field map, never a Function', async () => {
+    // Every one of these is truthy through the prototype chain, so an
+    // unguarded index would take the `copyKey &&` arm in
+    // `describeSaveRejection` and hand a non-string to `t()`.
+    for (const reason of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__']) {
+      const w = await rejectNewsletterSave(
+        new ApiError('A brand-new guard fired', 400, {
+          reason,
+          message: 'A brand-new guard fired',
+          errors: { 'newsletter.send_hour': 'the hour is cursed' },
+        }),
+      );
+      // The rejection surfaced instead of escaping the catch: an error toast
+      // exists, and it is a STRING (never the inherited Function).
+      const toast = useToastStore().toasts.find((t) => t.tone === 'error')?.message;
+      expect(typeof toast, reason).toBe('string');
+      // It falls through exactly like any other UNREGISTERED reason — the
+      // catalog fix template naming the field, and the wire's own value on the
+      // tile (the `quantum_policy` pin above is the registered-name mirror).
+      expect(toast, reason).toBe(en.fixBeforeSaving.replace('{keys}', 'Newsletter send hour'));
+      expect(toast, reason).not.toContain('A brand-new guard fired');
+      expect(w.findAll('.admin-settings__error').map((el) => el.text()), reason).toContain(
+        'the hour is cursed',
+      );
+      w.unmount();
+    }
+  });
 });

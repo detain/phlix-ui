@@ -494,7 +494,7 @@ var nn = {
 					let t = le(e);
 					if (Object.keys(t).length > 0) {
 						K.value = t;
-						let e = Object.keys(t).map((e) => W.value?.settings_schema[e].label || e).join(", ");
+						let e = Object.keys(t).map((e) => W.value?.settings_schema[e]?.label || e).join(", ");
 						q.value = ro("admin.fixBeforeSaving", { keys: e }), S.error("Some settings could not be saved — check the highlighted fields.");
 					} else q.value = _(e, "Couldn’t save settings.", b?.locale), S.error(q.value);
 				} finally {
@@ -1224,7 +1224,7 @@ var nn = {
 			}, 8, ["model-value", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-6ac7fddd"]]);
+}), [["__scopeId", "data-v-54abb68c"]]);
 export { to as default };
 
-//# sourceMappingURL=PluginsPage-CA7hYnMz.js.map
+//# sourceMappingURL=PluginsPage-C1AIJdqz.js.map

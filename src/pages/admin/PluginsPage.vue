@@ -944,8 +944,14 @@ async function submitConfigure(): Promise<void> {
       // out of view in a long schema, and a toast is gone before it is found.
       // The banner names the fields through the catalog's ONE canonical fix
       // template (ui-admin-060: this was a fourth near-duplicate phrasing).
+      // `errors` is raw wire data (`pluginValidationErrors` forwards
+      // `body.errors` unfiltered), so a plugin can name a key its own declared
+      // schema does not carry. Read the label optionally: a bare index answers
+      // `undefined`, and `.label` on it throws INSIDE this catch block — which
+      // would leave the operator with no banner at all and make the `|| key`
+      // fallback unreachable.
       const names = Object.keys(errors)
-        .map(key => detail.value?.settings_schema[key].label || key)
+        .map(key => detail.value?.settings_schema[key]?.label || key)
         .join(', ');
       configError.value = t('admin.fixBeforeSaving', { keys: names });
       toasts.error('Some settings could not be saved — check the highlighted fields.');

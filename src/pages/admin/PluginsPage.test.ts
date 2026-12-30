@@ -2228,4 +2228,44 @@ describe('Admin PluginsPage — the config banner rides the canonical fix templa
     expect(banner.textContent).not.toContain(en.fixBeforeSaving.replace('{keys}', 'Page size'));
     w.unmount();
   });
+
+  it('banners a 400 whose field key the schema does not declare — the raw key, no throw (S-admin-013)', async () => {
+    // MAJOR-1 pin. `errors` is raw wire data (`pluginValidationErrors` forwards
+    // `body.errors` unfiltered), so a plugin can name a key its own
+    // settings_schema never declared. The label lookup must fall through to the
+    // raw key: a bare index answers `undefined` and `.label` on it throws INSIDE
+    // submitConfigure's own catch block, which would leave the operator with no
+    // banner at all and make the `|| key` fallback unreachable.
+    const { client, put } = makeClient();
+    put.mockRejectedValueOnce(
+      new ApiError('invalid', 400, {
+        code: 'plugin.settings.validation_failed',
+        errors: { ghost_field: 'not in the schema' },
+      }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.attributes('aria-label') === 'Configure anidb')!
+      .trigger('click');
+    await flushPromises();
+    const panel = modalPanel();
+    const numberInput = panel.querySelector<HTMLInputElement>('input[type="number"]')!;
+    numberInput.value = '7';
+    numberInput.dispatchEvent(new Event('input'));
+    await flushPromises();
+    await w
+      .findAllComponents(Button)
+      .find((b) => b.text().trim() === 'Save' && panel.contains(b.element))!
+      .trigger('click');
+    await flushPromises();
+    // The rejection surfaced rather than escaping the catch: a banner exists, is
+    // the alert role, and names the undeclared key by its raw wire name.
+    const banner = modalPanel().querySelector('.admin-plugins__config-error')!;
+    expect(banner).toBeTruthy();
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.textContent).toBe('Fix ghost_field before saving.');
+    w.unmount();
+  });
 });

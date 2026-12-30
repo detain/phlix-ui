@@ -1939,7 +1939,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-CA7hYnMz.js")
+	component: () => import("./PluginsPage-C1AIJdqz.js")
 }, i2 = {
 	name: "admin-tasks",
 	path: "tasks",

@@ -1375,8 +1375,9 @@ export const DEFAULT_MESSAGES = {
     // near-duplicate English phrasings collapse to one key. `{detail}` carries the
     // sanitized server sentence behind the rejection line (the
     // `common.detailsUnavailable` {name} pattern is the precedent) so no prose is
-    // spliced onto localized copy, and the JSON template keeps ONLY the byte
-    // offset out of the engine's parse complaint — never its sentence.
+    // spliced onto localized copy, and the JSON template keeps ONLY the position
+    // out of the engine's parse complaint — never its sentence. (V8's
+    // `at position N` counts UTF-16 code units, not bytes.)
     fixBeforeSaving: 'Fix {keys} before saving.',
     settingsSaved: 'Settings saved.',
     settingsRejectedDetail:
