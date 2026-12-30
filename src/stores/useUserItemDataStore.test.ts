@@ -1182,6 +1182,119 @@ describe('useUserItemDataStore — a late success records nothing into the moved
   });
 });
 
+// phlix-ui__shell::S-shell-015 (round 2) — the ACCOUNT term of that success-arm
+// guard. The pin above moves profiles.epoch, so it discriminates the guard's
+// profile term and nothing else: r2's own mutation matrix measured N3 (delete
+// ONLY `auth.accountEpoch === epochAtStart` from the success arm at
+// useUserItemDataStore.ts:296) at 59 passed / zero red, and the bidirectional
+// isolation it proved (M1–M3, the catch-arm mutations, never redden the success
+// pin) is exactly the reason the catch arm's account-death case cannot cover
+// this term either. Byte-identity to already-pinned logic is not coverage. Same
+// class as S-shell-006's M1 gap, same one-test remedy (4ffcbccaf). The ordering
+// mirrors the profile pin with the account lever: `resetAllForAccount` bumps
+// auth.accountEpoch ONLY (useAuthStore.ts:107-108) — profiles.epoch structurally
+// cannot move here, which is what makes this case go red when and only when the
+// success guard's account term is deleted.
+describe('useUserItemDataStore — a late success records nothing across a moved ACCOUNT epoch (phlix-ui__shell::S-shell-015)', () => {
+  const DEAD_TOKEN = 'AT-DEAD-ACCT';
+  const NEW_TOKEN = 'AT-NEW-ACCT';
+
+  /**
+   * Hold the DEAD account's favorite-ADD open so its SUCCESS can be timed to
+   * land after the account moved, and make the NEW account's own ADD reject so
+   * its rollback reads serverTruth. The new account is identified by its bearer
+   * (adopted after the death; the account watcher nulled the reused client, so
+   * its first write builds a fresh one that reads the new token), proving a real
+   * scope change rather than a same-token replay. Records each favorite-route
+   * request's Authorization header.
+   */
+  function stubAccountSuccessArmBackend(): {
+    favAuth: string[];
+    resolveFavorite: () => void;
+  } {
+    const favAuth: string[] = [];
+    let resolveFavorite: () => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((rawUrl: unknown, init?: RequestInit) => {
+      const u = String(rawUrl);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      const auth = headers['Authorization'] ?? '';
+      if (isRoute(u, favoritePath('m1'))) {
+        favAuth.push(auth);
+        if (auth.includes(NEW_TOKEN)) {
+          // The new account's own write FAILS — its rollback reads serverTruth.
+          return Promise.reject(new Error('network down'));
+        }
+        // The dead account's write: held so its SUCCESS arrives after the death.
+        return new Promise<Response>((res) => {
+          resolveFavorite = () => res(jsonResponse({ message: 'Added to favorites' }));
+        });
+      }
+      throw new Error(`unstubbed: ${method} ${u}`);
+    }));
+    return { favAuth, resolveFavorite: () => resolveFavorite() };
+  }
+
+  it('a late dead-account-ADD success leaves the new account serverTruth clean, so its failed toggle restores its own value', async () => {
+    localStorage.setItem('access_token', DEAD_TOKEN);
+    localStorage.setItem('refresh_token', 'RT-DEAD');
+    const auth = useAuthStore();
+    const profiles = useProfileStore();
+    const { favAuth, resolveFavorite } = stubAccountSuccessArmBackend();
+    const store = useUserItemDataStore();
+
+    // The dead account's m1 is NOT favorited (server-confirmed by the hydrate),
+    // so a favorite-ADD is a real flip whose success its server would echo.
+    store.hydrate(detail('m1', { favorite: false, rating: 5, like_level: 0, watched: false }));
+    expect(store.isFavorite('m1')).toBe(false);
+
+    // Dead account clicks to FAVORITE: optimistic true, the POST goes out and
+    // hangs. Its server-confirmed flip is what a late record would carry.
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0)); // flush: the request is verifiably in flight
+    expect(favAuth[0]).toBe(`Bearer ${DEAD_TOKEN}`);
+
+    // The ACCOUNT moves underneath the open write; the watcher clears both maps.
+    // The profile epoch does NOT move — this is the lever the switch pin above
+    // cannot reach, and the reason it stays green under N3.
+    auth.resetAllForAccount();
+    await nextTick();
+    expect(store.entries.size).toBe(0);
+    expect(profiles.epoch).toBe(0);
+
+    // A new account is adopted in the slot: its own bearer, its own truth about
+    // m1 (still not favorited, different rating/watched so a merge is visible).
+    localStorage.setItem('access_token', NEW_TOKEN);
+    localStorage.setItem('refresh_token', 'RT-NEW');
+    store.hydrate(detail('m1', { favorite: false, rating: 2, like_level: 0, watched: true }));
+    expect(store.isFavorite('m1')).toBe(false);
+
+    // The dead account's ADD succeeds LATE — after the new scope exists. With
+    // the guard's account term the record is refused; without it
+    // serverTruth['m1'] becomes favorite=true (the dead account's value) under
+    // the new account's key.
+    resolveFavorite();
+    await pending;
+
+    // The new account's rendered state is untouched by the foreign success.
+    expect(store.isFavorite('m1')).toBe(false);
+    expect(store.get('m1')).toEqual({ favorite: false, rating: 2, like_level: 0, watched: true });
+
+    // THE LOAD-BEARING OBSERVABLE: the new account's OWN toggle now FAILS, and
+    // its rollback reads serverTruth. If the late success had recorded the dead
+    // account's favorite=true, this restores TRUE — the new account's card lit
+    // by a bearer that no longer exists. With the guard, serverTruth still holds
+    // the new account's own hydrate (favorite=false), so the rollback is false.
+    const toasts = useToastStore();
+    const toastSpy = vi.spyOn(toasts, 'error');
+    await store.toggleFavorite('m1', '');
+
+    expect(favAuth[1]).toBe(`Bearer ${NEW_TOKEN}`); // the new account's write really was issued under its own bearer
+    expect(store.isFavorite('m1')).toBe(false); // NOT the dead account's true
+    expect(toastSpy).toHaveBeenCalledTimes(1); // the new account's own failure still toasts
+  });
+});
+
 // phlix-ui-shell-015 (S-ui-shell-08) — account transitions must clear the
 // per-item data AND the module-level detail cache: that cache's profiles.epoch
 // binding deliberately misses logout / same-account re-login (boot adoption
