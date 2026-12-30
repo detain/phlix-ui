@@ -423,9 +423,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- advanced panel -->
+    <!-- advanced panel. phlix-ui__design::S-design-019 (ui-design-024):
+         `v-if`, not `v-show` — collapsed, the panel (and the option lists its
+         Comboboxes mount) must not exist in the DOM; a bare FilterBar mount
+         now ships 0 option rows instead of ~250 hidden ones. The surrounding
+         `<Transition name="filterbar-panel">` drives the same enter/leave
+         opacity animation under v-if as it did under v-show. -->
     <Transition name="filterbar-panel">
-      <div v-show="expanded" class="filterbar__advanced">
+      <div v-if="expanded" class="filterbar__advanced">
         <div class="filterbar__field">
           <span class="filterbar__field-label">{{ t('filter.genres') }}</span>
           <Combobox

@@ -281,8 +281,15 @@ onBeforeUnmount(() => {
     </button>
 
     <Teleport to="body">
+      <!-- phlix-ui__design::S-design-019 (ui-design-024): the list is `v-if`,
+           NOT `v-show` — a never-opened Select must not ship its option rows
+           into <body>. The trap-zone/anchor seams were built for this timing
+           (useTeleportTrapZone re-asserts on the post-mount tick;
+           useAnchoredPlacement/updatePosition run from openList's nextTick,
+           after the panel exists). Combobox deliberately keeps `v-show`: its
+           closed list is a pinned consumer contract (PlaylistPickerModal). -->
       <ul
-        v-show="isOpen"
+        v-if="isOpen"
         :id="`${baseId}-list`"
         ref="listEl"
         class="phlix-select__list"

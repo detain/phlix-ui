@@ -106,18 +106,25 @@ function mountBar() {
 }
 
 describe('FilterBar — artist sort (music libraries)', () => {
+  // ROTATED by phlix-ui__design::S-design-019 (ui-design-024): the sort list is
+  // lazy-mounted now, so the option rows only exist once the Select is opened.
+  // The assertion this test owns — Artist in / out of the sort list depending on
+  // showArtistSort — is unchanged; only the query now opens the widget first.
   it('omits the Artist sort option by default and includes it when showArtistSort', async () => {
-    const off = mount(FilterBar);
-    await nextTick(); // design-016: Select lists teleport to <body> while closed
-    // The sort listbox (Name / Artist) is no longer inside the wrapper, so the
+    const off = mount(FilterBar, { attachTo: document.body });
+    await off.find('.phlix-select__trigger').trigger('click'); // open the lazy list
+    await nextTick();
+    // The sort listbox (Name / Artist) is teleported to <body>, so the
     // omitted-vs-included contract is measured at document scope.
     expect(off.text()).not.toContain('Artist');
     expect(document.body.textContent).not.toContain('Artist');
     off.unmount();
 
-    mount(FilterBar, { props: { showArtistSort: true } });
+    const on = mount(FilterBar, { props: { showArtistSort: true }, attachTo: document.body });
+    await on.find('.phlix-select__trigger').trigger('click');
     await nextTick();
     expect(document.body.textContent).toContain('Artist');
+    on.unmount();
   });
 });
 
@@ -696,5 +703,47 @@ describe('FilterBar — no resting backdrop-filter (S-ui-design-21)', () => {
     // Colon form: the mechanism is named in prose comments, but only a
     // `backdrop-filter:` property declaration (or its -webkit- twin) offends.
     expect(src).not.toMatch(/[-\w]*backdrop-filter\s*:/);
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-019 (finding ui-design-024) — a closed FilterBar
+ * must not ship its option lists. At base the advanced panel is `v-show`
+ * (always mounted while collapsed) and its year Comboboxes each render the full
+ * 1900..currentYear list into the teleported DOM, so a bare mount paid ~250
+ * hidden option rows (the finding's "252"). The cure is two-sided: the advanced
+ * panel lazy-mounts (`v-if`, inside its existing `<Transition>` so the expand
+ * animation survives) and the sort `<Select>` list lazy-mounts with its own
+ * S-design-019 change. The Comboboxes themselves stay `v-show` — that is the
+ * pinned PlaylistPickerModal contract (Combobox.test.ts) — but while the panel
+ * is collapsed they are not mounted at all, so the census reads zero.
+ */
+describe('FilterBar — closed state mounts zero option rows (S-design-019)', () => {
+  const closedOptionRows = () =>
+    document.querySelectorAll('.phlix-select__option, .phlix-combobox__option').length;
+
+  it('a bare mount renders 0 option rows; expanding mounts the panel rows; the sort list stays lazy', async () => {
+    const w = mount(FilterBar, { attachTo: document.body });
+    await nextTick();
+    // The acceptance census: closed FilterBar = zero option nodes in the document.
+    expect(closedOptionRows()).toBe(0);
+
+    // Expand: the advanced panel (and its Comboboxes) now exist.
+    await w.find('.filterbar__toggle').trigger('click');
+    await nextTick();
+    expect(document.querySelectorAll('.phlix-combobox__option').length).toBeGreaterThan(0);
+    // …while the sort Select stays lazy until IT is opened.
+    expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(0);
+
+    await w.find('.phlix-select__trigger').trigger('click');
+    await nextTick();
+    expect(document.querySelectorAll('.phlix-select__option').length).toBeGreaterThan(0);
+
+    // Collapse: the panel unmounts and its rows leave the document with it —
+    // v-if is symmetric, no hidden-node bequest.
+    await w.find('.filterbar__toggle').trigger('click');
+    await nextTick();
+    expect(document.querySelectorAll('.phlix-combobox__option')).toHaveLength(0);
+    w.unmount();
   });
 });

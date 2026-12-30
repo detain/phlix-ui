@@ -596,6 +596,11 @@ describe('Select — teleported listbox (phlix-ui-design-016)', () => {
     expect(bodyListbox().attributes('data-focus-trap')).toBeDefined();
     const trigger = w.find('.phlix-select__trigger');
     await rawKeydown(trigger.element, 'Escape');
+    // ROTATED by phlix-ui__design::S-design-019: the list is `v-if` now, so
+    // "released" means the panel node is GONE — assert that first, because the
+    // screen() helper falls back to <body> on a miss and a bare attribute read
+    // would pass vacuously. The stack-depth half of the law stays pinned below.
+    expect(document.querySelector('.phlix-select__list')).toBeNull();
     expect(bodyListbox().attributes('data-focus-trap')).toBeUndefined();
     w.unmount();
   });
@@ -762,9 +767,49 @@ describe('Select — public seam', () => {
     vm.toggleMenu();
     await nextTick();
     await nextTick();
-    // The Select list is v-show'd (Teleport host keeps the node); closed-ness
-    // is read through the combobox contract, like the close pins above.
+    // The Select list is lazy-mounted (S-design-019): after a close the panel is
+    // unmounted, so closed-ness is read through the trigger's combobox contract,
+    // like the close pins above.
     expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-019 (finding ui-design-024) — the Select listbox is
+ * a lazy-mounted panel: before the FIRST open, the teleported list does not
+ * exist on <body> at all, so a widget that is never opened pays zero option-node
+ * cost. This is the Select half of the "closed panel shouldn't mount its whole
+ * list" cure; Combobox is deliberately EXCLUDED (its closed list is a pinned
+ * consumer contract — see Combobox.test.ts). The companion FilterBar census lives
+ * in FilterBar.test.ts.
+ */
+describe('Select — teleported list lazy-mounts (S-design-019)', () => {
+  it('before first open, <body> carries ZERO option nodes and no list for the widget', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts }, attachTo: document.body });
+    await nextTick();
+    // The contract: a never-opened Select renders none of its option rows.
+    expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(0);
+    expect(document.querySelector('.phlix-select__list')).toBeNull();
+    // …while the trigger is fully present (this is a mount-strategy change, not
+    // a render failure — the control still exists and is closed).
+    expect(w.find('.phlix-select__trigger').exists()).toBe(true);
+    expect(w.find('.phlix-select__trigger').attributes('aria-expanded')).toBe('false');
+    w.unmount();
+  });
+
+  it('open mounts the option rows, close unmounts them again (no leave-behind)', async () => {
+    const w = mount(Select, { props: { modelValue: null, options: opts }, attachTo: document.body });
+    expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(0);
+    await w.find('.phlix-select__trigger').trigger('click'); // first open
+    await nextTick();
+    expect(document.querySelector('.phlix-select__list')).not.toBeNull();
+    expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(opts.length);
+    await w.find('.phlix-select__trigger').trigger('click'); // close
+    await nextTick();
+    // Lazy-mount is symmetric: a closed panel leaves no option nodes behind.
+    expect(document.querySelector('.phlix-select__list')).toBeNull();
+    expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(0);
     w.unmount();
   });
 });

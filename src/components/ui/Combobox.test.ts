@@ -328,6 +328,11 @@ describe('Combobox — teleported listbox (phlix-ui-design-016)', () => {
   it('the CLOSED combobox keeps its options in the document (PlaylistPickerModal contract, post-teleport shape)', async () => {
     mount(Combobox, { props: { modelValue: null, options: opts } });
     // Never opened — v-show keeps the teleported list mounted on body, hidden.
+    // RE-AFFIRMED by phlix-ui__design::S-design-019: Select's list was rotated
+    // to `v-if` there and Combobox was deliberately EXCLUDED — this is the pin
+    // that reddens if anyone v-ifs it. The consumer read it protects is
+    // PlaylistPickerModal.test.ts `renderedOptions()`, which queries
+    // `.phlix-combobox__option` without opening the widget.
     expect(document.querySelectorAll('.phlix-combobox__option')).toHaveLength(4);
   });
 

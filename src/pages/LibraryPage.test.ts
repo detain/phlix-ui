@@ -2047,7 +2047,13 @@ describe('LibraryPage bulk selection (S-ui-once-18)', () => {
         await flushPromises();
         const urls = fn.mock.calls.map((c) => String(c[0]));
         expect(urls.some((x) => isRoute(x, '/api/v1/collections'))).toBe(true);
-        await w.find('.phlix-select__trigger').trigger('click');
+        // Scoped to the bar (the file's own rule, see the empty-picker test):
+        // at base an unscoped find happened to work because the picker's list
+        // was mounted-but-hidden (v-show) — the click below actually opened the
+        // FilterBar's sort Select. ROTATED by phlix-ui__design::S-design-019:
+        // lazy-mounted lists only exist once THEIR widget opens, so the click
+        // must land on the picker's trigger.
+        await w.find('.bulk-action-bar .phlix-select__trigger').trigger('click');
         await nextTick();
         const option = screen.findAll('.phlix-select__option').find((o) => o.text() === 'Faves');
         expect(option).toBeDefined();

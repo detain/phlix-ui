@@ -23,6 +23,13 @@
  * (NOT v-if): it remains in the DOM while closed — consumers (PlaylistPickerModal)
  * query its options with the combobox shut, and that contract survives the
  * teleport because a teleported element still lives on <body> when hidden.
+ * RE-AFFIRMED by phlix-ui__design::S-design-019: Select's list WAS rotated to
+ * `v-if` there (a never-opened Select now ships zero option rows) and Combobox
+ * was deliberately EXCLUDED — the closed-list read is real (PlaylistPickerModal
+ * .test.ts `renderedOptions()` queries `.phlix-combobox__option` without ever
+ * opening) and pinned in Combobox.test.ts ("the CLOSED combobox keeps its
+ * options in the document"). Do not v-if this list without re-checking that
+ * consumer.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
