@@ -1045,6 +1045,143 @@ describe('useUserItemDataStore — late rollback refuses across a moved scope ep
   });
 });
 
+// phlix-ui__shell::S-shell-015 (round 1) — the SUCCESS arm of the same idiom.
+// The cited useMediaStore.networkFetch cure guards TWO arms: the write-time
+// cache record (useMediaStore.ts:371 gates the SUCCESS-path write) and the
+// dedupe re-check. Round 0 carried only toggleFavorite's catch rollback; the
+// late-SUCCESS `recordServerTruth` stayed unguarded. The shape: an adult's
+// favorite-ADD is held open, the scope switches to the kid (the epoch watchers
+// clear entries + serverTruth), the kid hydrates its OWN truth for the item,
+// then the adult's ADD lands SUCCESS. Without the guard that success writes
+// the adult's server-confirmed favorite=true into the kid's just-wiped
+// serverTruth — a ghost the kid's server never spoke — and the kid's next
+// FAILED toggle's rollback (the now-guarded catch arm, correctly reading
+// serverTruth.get) restores TRUE from that ghost. The kid's card lights up
+// favorited on the adult's server state. The cure captures the same two epochs
+// before the await and skips the record when either moved.
+describe('useUserItemDataStore — a late success records nothing into the moved scope (phlix-ui__shell::S-shell-015)', () => {
+  const ADULT_TOKEN = 'AT-ADULT-SUCCESS';
+  const KID_TOKEN = 'AT-KID-SUCCESS';
+
+  function profileRow(id: string, isActive: boolean): Record<string, unknown> {
+    return {
+      id,
+      user_id: 'u1',
+      name: id,
+      avatar_url: null,
+      is_active: isActive,
+      is_admin: false,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+  }
+
+  /**
+   * Hold the ADULT's favorite-ADD open so its SUCCESS can be timed to land
+   * after the scope moved, and make the KID's own favorite-ADD reject so its
+   * rollback reads serverTruth. The kid is identified by its bearer (the
+   * switch re-mints it), proving a real scope change rather than a same-token
+   * replay. Records each favorite-route request's Authorization header.
+   */
+  function stubSuccessArmBackend(): {
+    favAuth: string[];
+    resolveFavorite: () => void;
+  } {
+    const favAuth: string[] = [];
+    let resolveFavorite: () => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((rawUrl: unknown, init?: RequestInit) => {
+      const u = String(rawUrl);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      const auth = headers['Authorization'] ?? '';
+      if (method === 'GET' && isRoute(u, '/api/v1/profiles')) {
+        return Promise.resolve(
+          jsonResponse({ profiles: [profileRow('p1', true), profileRow('p2', false)] }),
+        );
+      }
+      if (method === 'POST' && isRoute(u, '/api/v1/profiles/p2/switch')) {
+        return Promise.resolve(jsonResponse({
+          access_token: KID_TOKEN,
+          refresh_token: 'RT-KID',
+          profile_id: 'p2',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          user: { id: 'u1', is_admin: false },
+        }));
+      }
+      if (isRoute(u, favoritePath('m1'))) {
+        favAuth.push(auth);
+        if (auth.includes(KID_TOKEN)) {
+          // The kid's own write FAILS — its rollback reads serverTruth.
+          return Promise.reject(new Error('network down'));
+        }
+        // The adult's write: held so its SUCCESS arrives after the switch.
+        return new Promise<Response>((res) => {
+          resolveFavorite = () => res(jsonResponse({ message: 'Added to favorites' }));
+        });
+      }
+      throw new Error(`unstubbed: ${method} ${u}`);
+    }));
+    return { favAuth, resolveFavorite: () => resolveFavorite() };
+  }
+
+  function loginAsAdult(): void {
+    localStorage.setItem('access_token', ADULT_TOKEN);
+    localStorage.setItem('refresh_token', 'RT-ADULT');
+  }
+
+  it('a late adult-ADD success after a switch leaves the kid serverTruth clean, so the kid failed toggle restores the kid value', async () => {
+    loginAsAdult();
+    const { favAuth, resolveFavorite } = stubSuccessArmBackend();
+    const profiles = useProfileStore();
+    const store = useUserItemDataStore();
+    await profiles.load(); // boot adoption p1: null → id, no epoch bump
+    expect(profiles.epoch).toBe(0);
+
+    // The adult's m1 is NOT favorited (server-confirmed by the hydrate), so a
+    // favorite-ADD is a real flip whose success the adult's server would echo.
+    store.hydrate(detail('m1', { favorite: false, rating: 5, like_level: 0, watched: false }));
+    expect(store.isFavorite('m1')).toBe(false);
+
+    // Adult clicks to FAVORITE: optimistic true, the POST goes out and hangs.
+    const pending = store.toggleFavorite('m1', '');
+    await new Promise((r) => setTimeout(r, 0)); // flush: the request is verifiably in flight
+    expect(favAuth[0]).toBe(`Bearer ${ADULT_TOKEN}`);
+
+    // The scope moves underneath the open write; the watchers clear both maps.
+    expect(await profiles.switchTo('p2')).toBe(true);
+    await nextTick();
+    expect(store.entries.size).toBe(0);
+
+    // The kid's scope speaks about m1: NOT favorited, its own truth.
+    store.hydrate(detail('m1', { favorite: false, rating: 2, like_level: 0, watched: true }));
+    expect(store.isFavorite('m1')).toBe(false);
+
+    // The adult's ADD succeeds LATE — after the kid's scope exists. With the
+    // guard the record is refused; without it serverTruth['m1'] becomes
+    // favorite=true (the adult's value) under the kid's key.
+    resolveFavorite();
+    await pending;
+
+    // The kid's rendered state is untouched by the foreign success.
+    expect(store.isFavorite('m1')).toBe(false);
+    expect(store.get('m1')).toEqual({ favorite: false, rating: 2, like_level: 0, watched: true });
+
+    // THE LOAD-BEARING OBSERVABLE: the kid's OWN toggle now FAILS, and its
+    // rollback reads serverTruth. If the late success had recorded the adult's
+    // favorite=true, this restores TRUE — the kid's card lit by the adult's
+    // ghost. With the guard, serverTruth still holds the kid's own hydrate
+    // (favorite=false), so the rollback restores false.
+    const toasts = useToastStore();
+    const toastSpy = vi.spyOn(toasts, 'error');
+    await store.toggleFavorite('m1', '');
+
+    expect(favAuth[1]).toBe(`Bearer ${KID_TOKEN}`); // the kid's write really was issued under the kid bearer
+    expect(store.isFavorite('m1')).toBe(false); // NOT the adult's true
+    expect(toastSpy).toHaveBeenCalledTimes(1); // the kid's own failure still toasts
+  });
+});
+
 // phlix-ui-shell-015 (S-ui-shell-08) — account transitions must clear the
 // per-item data AND the module-level detail cache: that cache's profiles.epoch
 // binding deliberately misses logout / same-account re-login (boot adoption

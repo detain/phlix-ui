@@ -4355,8 +4355,8 @@ var us = V("user-item-data", () => {
 			p(e, { favorite: l });
 			let f = n.accountEpoch, m = t.epoch;
 			try {
-				let t = o(a);
-				l ? await t.addFavorite(e) : await t.removeFavorite(e), d(e, { favorite: l });
+				let r = o(a);
+				l ? await r.addFavorite(e) : await r.removeFavorite(e), n.accountEpoch === f && t.epoch === m && d(e, { favorite: l });
 			} catch (a) {
 				if (n.accountEpoch === f && t.epoch === m) {
 					let t = u.get(e);

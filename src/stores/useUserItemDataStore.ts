@@ -271,11 +271,16 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
     // captured before the await (the useMediaStore.networkFetch idiom the
     // S-shell-006 cure established). A profile switch or account death while
     // the request is in flight has already dropped `entries` and `serverTruth`
-    // through the epoch watchers above; the late failure's rollback then falls
-    // back to THIS flip's pre-op snapshot — the old scope's value — and writing
-    // it now would re-seed the new profile's fresh map under the item's key
-    // (or flip a card the new scope just touched). The rollback belongs to a
-    // dead scope: it is refused when either epoch moved. The toast is NOT
+    // through the epoch watchers above, and BOTH late arms of the response
+    // belong to the dead scope: the failure's rollback falls back to THIS
+    // flip's pre-op snapshot — the old scope's value — and writing it now
+    // would re-seed the new profile's fresh map under the item's key (or flip
+    // a card the new scope just touched); the success's recordServerTruth
+    // would re-seed the just-wiped serverTruth itself, so the new scope's next
+    // failed toggle "restores" the OLD scope's server-confirmed value from
+    // that ghost (r1's minor — the useMediaStore.ts:371 check gates exactly
+    // this arm, the write-time cache record, and round 0 carried only the
+    // catch). Both arms are refused when either epoch moved. The toast is NOT
     // suppressed — the write genuinely failed and the user is owed that fact;
     // only the state mutation is scope-bound.
     const epochAtStart = auth.accountEpoch;
@@ -288,7 +293,9 @@ export const useUserItemDataStore = defineStore('user-item-data', () => {
       } else {
         await api.removeFavorite(id);
       }
-      recordServerTruth(id, { favorite: next }); // UI-m48: the server just confirmed it
+      if (auth.accountEpoch === epochAtStart && profiles.epoch === profileEpochAtStart) {
+        recordServerTruth(id, { favorite: next }); // UI-m48: the server just confirmed it
+      }
     } catch (e) {
       if (auth.accountEpoch === epochAtStart && profiles.epoch === profileEpochAtStart) {
         // Roll back to the last value the SERVER confirmed — never this flip's
