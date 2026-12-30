@@ -210,6 +210,7 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
     prefetch: (apiBase: string, overrides?: Partial<LibraryQueryParams>) => Promise<void>;
     clearCache: () => void;
     cancelScheduled: () => void;
+    abortInflight: () => void;
     toQuery: () => Record<string, string | string[]>;
     applyQuery: (q: Record<string, string | string[] | null | undefined>) => void;
     reset: () => void;

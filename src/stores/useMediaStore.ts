@@ -619,6 +619,34 @@ export const useMediaStore = defineStore('media', () => {
         clearTimeout(debounceTimer);
     }
 
+    /**
+     * Abort the ACTIVE in-flight page fetch (teardown companion to
+     * {@link cancelScheduled}, phlix-ui__shell::S-shell-038). cancelScheduled
+     * only clears the debounce timer, so a request already on the wire
+     * survived the page that issued it (finding ui-shell-048) — its payload
+     * landed on a store nobody was showing any more.
+     *
+     * The scope is the ACTIVE (tracked) query on purpose. Untracked in-flight
+     * fetches — a prefetch, a random-access page from ensureRange — are left
+     * alone: this store is a shared singleton and LibraryPage/other consumers
+     * can own those, so a departing browse page must not cancel a request it
+     * never issued.
+     *
+     * `activeKey` is deliberately NOT cleared. {@link fetchMedia}'s supersede
+     * check for a non-append load is `key !== activeKey`; nulling the key here
+     * would make the aborted request's own `finally` read it as superseded and
+     * SKIP `loading.value = false`, stranding the grid in a permanent loading
+     * state. The catch arm already swallows the AbortError, so the abort is
+     * silent — clearing the controller (not the key) is what makes teardown
+     * both effective and honest.
+     */
+    function abortInflight(): void {
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+    }
+
     // ---- URL sync -----------------------------------------------------------
     /** Current filters as a flat query object (paging omitted — it's transient). */
     function toQuery(): Record<string, string | string[]> {
@@ -827,6 +855,7 @@ export const useMediaStore = defineStore('media', () => {
         prefetch,
         clearCache,
         cancelScheduled,
+        abortInflight,
         toQuery,
         applyQuery,
         reset,
