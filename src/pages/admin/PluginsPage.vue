@@ -392,6 +392,8 @@ const updatingAll = ref(false);
 const updatingName = ref<string | null>(null);
 /** The auto-update toggle (loaded on mount, persisted on change). */
 const autoUpdate = ref(false);
+/** True while an auto-update PUT is in flight (ui-admin-049). */
+const autoUpdateBusy = ref(false);
 
 /** Count of installed plugins with an update available. */
 const updateCount = computed(
@@ -504,6 +506,11 @@ async function updateAll(): Promise<void> {
 
 /** Persist the auto-update toggle; revert the optimistic flip on failure. */
 async function onToggleAutoUpdate(value: boolean): Promise<void> {
+  // ui-admin-049: in-flight guard so a double-toggle cannot interleave two
+  // PUTs (A/B can otherwise settle the boolean opposite to the server).
+  // Precedent on/off guard: toggleEnabled.
+  if (autoUpdateBusy.value) return;
+  autoUpdateBusy.value = true;
   const previous = autoUpdate.value;
   autoUpdate.value = value;
   try {
@@ -512,6 +519,8 @@ async function onToggleAutoUpdate(value: boolean): Promise<void> {
   } catch (e) {
     autoUpdate.value = previous;
     toasts.error(wireErrorLine(e, 'Couldn’t change auto-update.', config?.locale));
+  } finally {
+    autoUpdateBusy.value = false;
   }
 }
 
@@ -1035,6 +1044,7 @@ onMounted(() => {
       <div class="admin-plugins__head-actions">
         <Switch
           :model-value="autoUpdate"
+          :disabled="autoUpdateBusy"
           label="Auto-update"
           aria-label="Toggle automatic plugin updates"
           @update:model-value="onToggleAutoUpdate"

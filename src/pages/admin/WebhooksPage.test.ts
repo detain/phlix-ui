@@ -628,3 +628,107 @@ describe('Admin WebhooksPage — delete double-click guard (S-ui-admin-20)', () 
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-054 (S-admin-018): the row Test button had no in-flight guard
+ * and the result card was written after the await unconditionally — a second
+ * click fired a duplicate POST, and testing A then B showed B's headline with
+ * A's verdict landing late on top of it. The fix: a per-id ref-guarded early
+ * return, :loading on the row button, and the POST sequenced through
+ * useSequencedFetch so only the newest run owns the card (S-shell-006
+ * invalidation law: an async result must belong to the target that started it).
+ */
+describe('Admin WebhooksPage — test delivery in-flight guard + stale-result attribution (ui-admin-054)', () => {
+  type TestVerdict = { success: boolean; success_count: number; failure_count: number; failures: string[] };
+
+  /** POST mock whose deliveries stay pending until the test resolves them. */
+  function pendingTests() {
+    const settle = new Map<string, (v: TestVerdict) => void>();
+    const impl = (endpoint: string) =>
+      new Promise<TestVerdict>((resolve) => {
+        settle.set(endpoint, resolve);
+      });
+    return { settle, impl };
+  }
+
+  const testBtn = (w: VueWrapper, name: string) =>
+    w.findAllComponents(Button).find((b) => b.attributes('aria-label') === `Test ${name}`)!;
+
+  it('blocks a second Test POST while the first is pending and re-arms after', async () => {
+    const { client, post } = makeClient();
+    const { settle, impl } = pendingTests();
+    post.mockImplementation(impl);
+    const w = mountPage(client);
+    await flushPromises();
+    await testBtn(w, 'My Webhook').trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/api/v1/admin/webhooks/wh-1/test');
+    // The button itself is in the loading state while the POST is pending
+    // (convicts the :loading binding).
+    expect(testBtn(w, 'My Webhook').attributes('aria-busy')).toBe('true');
+    // Second click — the loading click-guard swallows it, and the handler's
+    // ref guard is convicted by the direct call below (bypasses the Button
+    // guard; script-setup internals ride instance.setupState).
+    await testBtn(w, 'My Webhook').trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    const setup = () =>
+      (w.vm.$ as unknown as { setupState: { triggerTest: (wh: typeof wh1) => Promise<void> } }).setupState;
+    void setup().triggerTest(wh1);
+    expect(post).toHaveBeenCalledTimes(1);
+    settle.get('/api/v1/admin/webhooks/wh-1/test')!({
+      success: true,
+      success_count: 1,
+      failure_count: 0,
+      failures: [],
+    });
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(1);
+    // Re-armed: a later Test on the same row fires again.
+    await testBtn(w, 'My Webhook').trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+
+  it('the result card belongs to the target that started the newest request (A/B interleave)', async () => {
+    const { client, post } = makeClient();
+    const { settle, impl } = pendingTests();
+    post.mockImplementation(impl);
+    const w = mountPage(client);
+    await flushPromises();
+    // Start A (My Webhook), then B (Alert Hook) while A is still in flight.
+    await testBtn(w, 'My Webhook').trigger('click');
+    await flushPromises();
+    await testBtn(w, 'Alert Hook').trigger('click');
+    await flushPromises();
+    expect(post).toHaveBeenCalledTimes(2);
+    // B lands first: the card shows B's verdict.
+    settle.get('/api/v1/admin/webhooks/wh-2/test')!({
+      success: false,
+      success_count: 0,
+      failure_count: 1,
+      failures: ['Connection refused'],
+    });
+    await flushPromises();
+    expect(modalPanel().textContent).toContain('Delivery failed');
+    // A lands LATE: its verdict must not overwrite B's card and must not
+    // re-toast/re-release anything (the stale run discards itself).
+    settle.get('/api/v1/admin/webhooks/wh-1/test')!({
+      success: true,
+      success_count: 1,
+      failure_count: 0,
+      failures: [],
+    });
+    await flushPromises();
+    const text = modalPanel().textContent ?? '';
+    expect(text).toContain('Delivery failed');
+    expect(text).not.toContain('Delivery succeeded');
+    expect(text).toContain('1 of 1 webhook failed');
+    // The headline names B — the target that started the newest request.
+    expect(modalPanel().querySelector('.phlix-modal__title')!.textContent).toBe('Test — Alert Hook');
+    expect(post).toHaveBeenCalledTimes(2);
+    w.unmount();
+  });
+});

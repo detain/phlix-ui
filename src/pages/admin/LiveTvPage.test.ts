@@ -1625,3 +1625,117 @@ describe('LiveTvPage — zone-explicit schedule times (ui-admin-053)', () => {
     }
   });
 });
+
+/**
+ * phlix-ui-admin-019 (S-admin-018): the three destructive confirms
+ * (tuner / recording / series rule) had no in-flight guard — a second click on
+ * the modal's danger button fired a duplicate DELETE (and its 404 raised a
+ * false failure toast after the row was already gone). The WebhooksPage
+ * deleteConfirming idiom is mirrored: a per-action ref-guarded early return
+ * plus :loading on the confirm button. Each pin captures the DELETE promise,
+ * asserts it is still pending, fires the confirm a SECOND time, and asserts the
+ * delete mock was called EXACTLY ONCE (S-shell-009 double-click law).
+ */
+describe('LiveTvPage — delete double-click guards (ui-admin-019)', () => {
+  it('blocks a second tuner DELETE while the first is pending and re-arms after', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { success: boolean }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ success: boolean }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtn(w, 'Remove')!.trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Remove')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/v1/admin/livetv/tuners/tuner-1');
+    // The button itself is in the loading state while the DELETE is pending.
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    // Second click — the loading click-guard swallows it at the Button layer,
+    // and the ref guard is the handler-layer backstop (removing BOTH is what
+    // the toHaveBeenCalledTimes(1) below convicts).
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    // Drive the handler directly to convict the ref guard alone (bypasses the
+    // Button loading guard; script-setup internals ride instance.setupState).
+    // Not awaited: with the guard removed this call would hang on the pending
+    // DELETE — the synchronous call-count assertion below is the conviction.
+    const setup = () =>
+      (w.vm.$ as unknown as { setupState: { confirmDeleteTuner: () => Promise<void> } }).setupState;
+    void setup().confirmDeleteTuner();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ success: true });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    // Re-armed: the remaining tuner can still be removed (second DELETE fires).
+    await findBtn(w, 'Remove')!.trigger('click');
+    await flushPromises();
+    await findBtnIn(w, modalPanel(), 'Remove')!.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(2);
+    expect(del).toHaveBeenLastCalledWith('/api/v1/admin/livetv/tuners/tuner-2');
+    w.unmount();
+  });
+
+  it('blocks a second recording DELETE while the first is pending', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { success: boolean }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ success: boolean }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Recordings');
+    await findBtn(w, 'Delete')!.trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/v1/admin/livetv/recordings/rec-1');
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    const setup = () =>
+      (w.vm.$ as unknown as { setupState: { confirmDeleteRecording: () => Promise<void> } }).setupState;
+    void setup().confirmDeleteRecording();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ success: true });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  it('blocks a second series-rule DELETE while the first is pending', async () => {
+    const { client, del } = makeClient();
+    let settleDelete: ((value: { success: boolean }) => void) | undefined;
+    del.mockImplementationOnce(
+      () => new Promise<{ success: boolean }>((resolve) => { settleDelete = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    await expandSection(w, 'Series rules');
+    await findBtn(w, 'Delete')!.trigger('click');
+    await flushPromises();
+    const confirm = findBtnIn(w, modalPanel(), 'Delete')!;
+    await confirm.trigger('click');
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/v1/admin/livetv/series-rules/rule-1');
+    expect(confirm.attributes('aria-busy')).toBe('true');
+    await confirm.trigger('click');
+    await flushPromises();
+    const setup = () =>
+      (w.vm.$ as unknown as { setupState: { confirmDeleteRule: () => Promise<void> } }).setupState;
+    void setup().confirmDeleteRule();
+    expect(del).toHaveBeenCalledTimes(1);
+    settleDelete!({ success: true });
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+});

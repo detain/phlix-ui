@@ -181,10 +181,15 @@ async function handleToggleTuner(tuner: Tuner): Promise<void> {
 }
 
 const deletingTuner = ref<Tuner | null>(null);
+// ui-admin-019: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the tuner was already
+// removed). Mirrors the WebhooksPage.vue deleteConfirming idiom.
+const deleteTunerConfirming = ref(false);
 
 async function confirmDeleteTuner(): Promise<void> {
   const target = deletingTuner.value;
-  if (!target) return;
+  if (!target || deleteTunerConfirming.value) return;
+  deleteTunerConfirming.value = true;
   try {
     await api.deleteTuner(target.tuner_id);
     tuners.value = tuners.value.filter((t) => t.tuner_id !== target.tuner_id);
@@ -193,6 +198,8 @@ async function confirmDeleteTuner(): Promise<void> {
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t delete tuner.', config?.locale));
     deletingTuner.value = null;
+  } finally {
+    deleteTunerConfirming.value = false;
   }
 }
 
@@ -344,10 +351,15 @@ async function loadRecordings(): Promise<void> {
 }
 
 const deletingRecording = ref<Recording | null>(null);
+// ui-admin-019: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the recording was already
+// removed). Mirrors the WebhooksPage.vue deleteConfirming idiom.
+const deleteRecordingConfirming = ref(false);
 
 async function confirmDeleteRecording(): Promise<void> {
   const target = deletingRecording.value;
-  if (!target) return;
+  if (!target || deleteRecordingConfirming.value) return;
+  deleteRecordingConfirming.value = true;
   try {
     await api.deleteRecording(target.id);
     recordings.value = recordings.value.filter((r) => r.id !== target.id);
@@ -356,6 +368,8 @@ async function confirmDeleteRecording(): Promise<void> {
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t delete recording.', config?.locale));
     deletingRecording.value = null;
+  } finally {
+    deleteRecordingConfirming.value = false;
   }
 }
 
@@ -506,10 +520,15 @@ async function loadRules(): Promise<void> {
 }
 
 const deletingRule = ref<SeriesRule | null>(null);
+// ui-admin-019: in-flight guard so a double-click cannot fire a second DELETE
+// (whose 404 would raise a false failure toast after the rule was already
+// removed). Mirrors the WebhooksPage.vue deleteConfirming idiom.
+const deleteRuleConfirming = ref(false);
 
 async function confirmDeleteRule(): Promise<void> {
   const target = deletingRule.value;
-  if (!target) return;
+  if (!target || deleteRuleConfirming.value) return;
+  deleteRuleConfirming.value = true;
   try {
     await api.deleteSeriesRule(target.id);
     rules.value = rules.value.filter((r) => r.id !== target.id);
@@ -518,6 +537,8 @@ async function confirmDeleteRule(): Promise<void> {
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t delete rule.', config?.locale));
     deletingRule.value = null;
+  } finally {
+    deleteRuleConfirming.value = false;
   }
 }
 
@@ -1094,7 +1115,7 @@ onMounted(() => {
       <p>Remove tuner <strong>{{ deletingTuner?.name }}</strong>? This cannot be undone.</p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingTuner = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDeleteTuner">Remove</Button>
+        <Button variant="danger" size="sm" :loading="deleteTunerConfirming" @click="confirmDeleteTuner">Remove</Button>
       </template>
     </Modal>
 
@@ -1109,7 +1130,7 @@ onMounted(() => {
       </p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingRecording = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDeleteRecording">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteRecordingConfirming" @click="confirmDeleteRecording">Delete</Button>
       </template>
     </Modal>
 
@@ -1122,7 +1143,7 @@ onMounted(() => {
       <p>Delete the series rule with title pattern <strong>“{{ deletingRule?.title_pattern }}”</strong>?</p>
       <template #footer>
         <Button variant="ghost" size="sm" @click="deletingRule = null">Cancel</Button>
-        <Button variant="danger" size="sm" @click="confirmDeleteRule">Delete</Button>
+        <Button variant="danger" size="sm" :loading="deleteRuleConfirming" @click="confirmDeleteRule">Delete</Button>
       </template>
     </Modal>
   </section>

@@ -34,6 +34,7 @@ import Skeleton from '../../components/ui/Skeleton.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import Icon from '../../components/Icon.vue';
 import { pluralCount, pluralize } from '../../utils/plural';
+import { useSequencedFetch } from '../../composables/useSequencedFetch';
 
 const props = defineProps<{
   /** Inject a pre-built API client for tests; otherwise one is built from `apiBase`. */
@@ -216,6 +217,16 @@ async function confirmDelete(): Promise<void> {
 const testTarget = ref<Webhook | null>(null);
 const testResult = ref<{ success: boolean; message: string } | null>(null);
 const testing = ref(false);
+/** Id of the webhook whose test POST is in flight (ui-admin-054). */
+const testingId = ref<string | null>(null);
+/**
+ * ui-admin-054 — sequencing lane for the test-result card. `testTarget` is set
+ * BEFORE the POST is awaited, so the card used to belong to whichever response
+ * landed last: testing A then B showed B's headline with A's verdict arriving
+ * late on top of it. The run now goes through `useSequencedFetch`, so only the
+ * newest run's continuation may write the card or release the spinner.
+ */
+const testFetch = useSequencedFetch();
 
 const testTitle = computed(() =>
   testTarget.value ? `Test — ${testTarget.value.name}` : 'Test webhook',
@@ -228,22 +239,28 @@ const testModalOpen = computed({
 });
 
 async function triggerTest(wh: Webhook): Promise<void> {
+  if (testingId.value === wh.id) return;
+  testingId.value = wh.id;
   testTarget.value = wh;
   testResult.value = null;
   testing.value = true;
-  try {
-    const result = await api.test(wh.id);
-    const total = result.success_count + result.failure_count;
-    const message =
-      result.failure_count === 0
-        ? `Delivered successfully (${result.success_count}/${result.success_count} ${pluralize(result.success_count, 'webhook', 'webhooks')})`
-        : `Delivery failed — ${result.failure_count} of ${pluralCount(total, 'webhook', 'webhooks')} failed`;
-    testResult.value = { success: result.success, message };
-  } catch (e) {
-    testResult.value = { success: false, message: wireErrorLine(e, 'Couldn’t test webhook.', config?.locale) };
-  } finally {
-    testing.value = false;
-  }
+  await testFetch.run(() => api.test(wh.id), {
+    apply: (result) => {
+      const total = result.success_count + result.failure_count;
+      const message =
+        result.failure_count === 0
+          ? `Delivered successfully (${result.success_count}/${result.success_count} ${pluralize(result.success_count, 'webhook', 'webhooks')})`
+          : `Delivery failed — ${result.failure_count} of ${pluralCount(total, 'webhook', 'webhooks')} failed`;
+      testResult.value = { success: result.success, message };
+    },
+    fail: (e) => {
+      testResult.value = { success: false, message: wireErrorLine(e, 'Couldn’t test webhook.', config?.locale) };
+    },
+    settle: () => {
+      testing.value = false;
+      testingId.value = null;
+    },
+  });
 }
 
 function closeTestModal(): void {
@@ -318,6 +335,7 @@ onMounted(loadWebhooks);
                 variant="ghost"
                 size="sm"
                 :aria-label="`Test ${wh.name}`"
+                :loading="testingId === wh.id"
                 @click="triggerTest(wh)"
               >
                 Test

@@ -1855,7 +1855,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "webhooks",
 	label: "nav.webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-BDuTPDK1.js")
+	component: () => import("./WebhooksPage-CanJQotW.js")
 }, cy = {
 	name: "admin-webhook-logs",
 	path: "webhook-logs",
@@ -1903,7 +1903,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-DiN7KMBT.js")
+	component: () => import("./LiveTvPage-CaRkJvgq.js")
 }, gy = {
 	name: "admin-collections",
 	path: "collections",
@@ -1939,7 +1939,7 @@ var cv = /*#__PURE__*/ W(/* @__PURE__ */ m({
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-C1AIJdqz.js")
+	component: () => import("./PluginsPage-rqvDJqIm.js")
 }, i2 = {
 	name: "admin-tasks",
 	path: "tasks",

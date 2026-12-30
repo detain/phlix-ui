@@ -182,55 +182,60 @@ var st = {
 				}
 			}
 		}
-		let N = u(null);
-		async function tl() {
+		let N = u(null), tl = u(!1);
+		async function nl() {
 			let e = N.value;
-			if (e) try {
-				await w.deleteTuner(e.tuner_id), j.value = j.value.filter((t) => t.tuner_id !== e.tuner_id), T.success("Tuner removed."), N.value = null;
-			} catch (e) {
-				T.error(g(e, "Couldn’t delete tuner.", C?.locale)), N.value = null;
+			if (e && !tl.value) {
+				tl.value = !0;
+				try {
+					await w.deleteTuner(e.tuner_id), j.value = j.value.filter((t) => t.tuner_id !== e.tuner_id), T.success("Tuner removed."), N.value = null;
+				} catch (e) {
+					T.error(g(e, "Couldn’t delete tuner.", C?.locale)), N.value = null;
+				} finally {
+					tl.value = !1;
+				}
 			}
 		}
-		let nl = t(() => oc.value ? "Loading…" : j.value.length === 0 ? "No tuners found" : `${S(j.value.length, "tuner", "tuners")} configured`), P = u([]), rl = u(!1), il = u(!1), F = u(0), I = u(null), al = u(!1), ol = [
+		let rl = t(() => oc.value ? "Loading…" : j.value.length === 0 ? "No tuners found" : `${S(j.value.length, "tuner", "tuners")} configured`), P = u([]), il = u(!1), al = u(!1), F = u(0), I = u(null), ol = u(!1), sl = [
 			"Today",
 			"+1 Day",
 			"+2 Days"
-		], L = u(null), sl = de();
-		async function cl(e) {
-			rl.value = !0, L.value = null;
+		], L = u(null), cl = de();
+		async function ll(e) {
+			il.value = !0, L.value = null;
 			let t = Math.floor(Date.now() / 1e3) + e * 86400, n = t + 86400;
-			await sl.run(() => w.listGuide({
+			await cl.run(() => w.listGuide({
 				from: t,
 				to: n
 			}), {
 				apply: (e) => {
-					P.value = e, il.value = !0;
+					P.value = e, al.value = !0;
 				},
 				fail: (e) => {
 					L.value = g(e, us, C?.locale), T.error(L.value);
 				},
 				settle: () => {
-					rl.value = !1;
+					il.value = !1;
 				}
 			});
 		}
-		function ll(e) {
+		function ul(e) {
 			I.value = I.value === e.id ? null : e.id;
 		}
-		async function ul() {
-			if (!al.value) {
-				al.value = !0;
+		async function dl() {
+			if (!ol.value) {
+				ol.value = !0;
 				try {
 					let e = await w.refreshGuide();
-					T.success(`Guide refreshed. ${S(e, "program", "programs")} imported.`), await cl(F.value);
+					T.success(`Guide refreshed. ${S(e, "program", "programs")} imported.`), await ll(F.value);
 				} catch (e) {
 					T.error(g(e, "Guide refresh failed.", C?.locale));
 				} finally {
-					al.value = !1;
+					ol.value = !1;
 				}
 			}
 		}
-		let dl = t(() => rl.value ? "Loading…" : P.value.length === 0 ? "No programs" : S(P.value.length, "program", "programs")), R = u([]), eu = u(!1), tu = u(!1), z = u("all"), nu = [
+		let eu = t(() => il.value ? "Loading…" : P.value.length === 0 ? "No programs" : S(P.value.length, "program", "programs")), R = u([]), tu = u(!1), nu = u(!1), z = u("all"), B = [
 			{
 				value: "all",
 				label: "All Recordings"
@@ -245,10 +250,10 @@ var st = {
 			}
 		], ru = u(null);
 		function iu(e) {
-			let t = nu.map((e) => ({
+			let t = B.map((e) => ({
 				value: e.value,
 				label: e.label
-			})), n = nu.findIndex((e) => e.value === z.value), r;
+			})), n = B.findIndex((e) => e.value === z.value), r;
 			switch (e.key) {
 				case "ArrowRight":
 				case "ArrowDown":
@@ -266,141 +271,151 @@ var st = {
 					break;
 				default: return;
 			}
-			r >= 0 && (e.preventDefault(), z.value = nu[r].value, function(e) {
+			r >= 0 && (e.preventDefault(), z.value = B[r].value, function(e) {
 				ru.value?.querySelectorAll("[role=\"tab\"]")[e]?.focus();
 			}(r));
 		}
-		let B = u(null);
-		async function au() {
-			eu.value = !0, B.value = null;
-			try {
-				R.value = await w.listRecordings(), tu.value = !0;
-			} catch (e) {
-				B.value = g(e, ds, C?.locale), T.error(B.value);
-			} finally {
-				eu.value = !1;
-			}
-		}
 		let V = u(null);
-		async function ou() {
-			let e = V.value;
-			if (e) try {
-				await w.deleteRecording(e.id), R.value = R.value.filter((t) => t.id !== e.id), T.success("Recording deleted."), V.value = null;
+		async function au() {
+			tu.value = !0, V.value = null;
+			try {
+				R.value = await w.listRecordings(), nu.value = !0;
 			} catch (e) {
-				T.error(g(e, "Couldn’t delete recording.", C?.locale)), V.value = null;
+				V.value = g(e, ds, C?.locale), T.error(V.value);
+			} finally {
+				tu.value = !1;
 			}
 		}
-		let su = t(() => eu.value ? "Loading…" : S(R.value.length, "recording", "recordings")), cu = t(() => z.value === "upcoming" ? "No upcoming recordings." : z.value === "by-series" ? "No series recordings." : "No recordings yet."), lu = u(!1), H = u(""), U = u(""), W = u(""), G = u(""), K = u(""), q = u(""), uu = u(!1);
-		async function du() {
-			await A(), H.value = O.value[0]?.id ?? "", U.value = "", W.value = "", G.value = "", K.value = "", q.value = "", lu.value = !0;
-		}
-		function ed() {
-			lu.value = !1;
-		}
-		function td(e, t) {
-			let [n, r, i] = e.split("-").map(Number), [a, o, s = 0] = t.split(":").map(Number);
-			return new Date(n, r - 1, i, a, o, s);
-		}
-		function nd(e) {
-			let t = (e) => String(Math.abs(e)).padStart(2, "0"), n = -e.getTimezoneOffset(), r = new Date(e.getTime() + n * 6e4), i = n < 0 ? "-" : "+";
-			return `${r.getUTCFullYear()}-${t(r.getUTCMonth() + 1)}-${t(r.getUTCDate())}T${t(r.getUTCHours())}:${t(r.getUTCMinutes())}:${t(r.getUTCSeconds())}${i}${t(Math.floor(Math.abs(n) / 60))}:${t(Math.abs(n) % 60)}`;
-		}
-		async function rd() {
-			if (!H.value) {
-				T.error("Channel is required.");
-				return;
-			}
-			if (!U.value.trim()) {
-				T.error("Title is required.");
-				return;
-			}
-			if (!W.value || !G.value || !K.value || !q.value) {
-				T.error("Start and end date/time are required.");
-				return;
-			}
-			let e = td(W.value, G.value), t = td(K.value, q.value), n = Math.floor(e.getTime() / 1e3), r = Math.floor(t.getTime() / 1e3);
-			if (r <= n) T.error("End must be after start.");
-			else {
-				uu.value = !0;
+		let H = u(null), ou = u(!1);
+		async function su() {
+			let e = H.value;
+			if (e && !ou.value) {
+				ou.value = !0;
 				try {
-					let i = await w.createRecording({
-						channel_id: H.value,
-						start_time: n,
-						end_time: r,
-						start_time_iso: nd(e),
-						end_time_iso: nd(t),
-						title: U.value.trim()
-					});
-					R.value = [...R.value, i], T.success("Recording scheduled."), ed();
+					await w.deleteRecording(e.id), R.value = R.value.filter((t) => t.id !== e.id), T.success("Recording deleted."), H.value = null;
 				} catch (e) {
-					T.error(g(e, "Couldn’t schedule recording.", C?.locale));
+					T.error(g(e, "Couldn’t delete recording.", C?.locale)), H.value = null;
 				} finally {
-					uu.value = !1;
+					ou.value = !1;
 				}
 			}
 		}
-		let J = u([]), id = u(!1), ad = u(!1), Y = u(null);
-		async function od() {
-			id.value = !0, Y.value = null;
-			try {
-				J.value = await w.listSeriesRules(), ad.value = !0;
-			} catch (e) {
-				Y.value = g(e, ec, C?.locale), T.error(Y.value);
-			} finally {
-				id.value = !1;
+		let cu = t(() => tu.value ? "Loading…" : S(R.value.length, "recording", "recordings")), lu = t(() => z.value === "upcoming" ? "No upcoming recordings." : z.value === "by-series" ? "No series recordings." : "No recordings yet."), uu = u(!1), U = u(""), W = u(""), G = u(""), K = u(""), q = u(""), J = u(""), du = u(!1);
+		async function ed() {
+			await A(), U.value = O.value[0]?.id ?? "", W.value = "", G.value = "", K.value = "", q.value = "", J.value = "", uu.value = !0;
+		}
+		function td() {
+			uu.value = !1;
+		}
+		function nd(e, t) {
+			let [n, r, i] = e.split("-").map(Number), [a, o, s = 0] = t.split(":").map(Number);
+			return new Date(n, r - 1, i, a, o, s);
+		}
+		function rd(e) {
+			let t = (e) => String(Math.abs(e)).padStart(2, "0"), n = -e.getTimezoneOffset(), r = new Date(e.getTime() + n * 6e4), i = n < 0 ? "-" : "+";
+			return `${r.getUTCFullYear()}-${t(r.getUTCMonth() + 1)}-${t(r.getUTCDate())}T${t(r.getUTCHours())}:${t(r.getUTCMinutes())}:${t(r.getUTCSeconds())}${i}${t(Math.floor(Math.abs(n) / 60))}:${t(Math.abs(n) % 60)}`;
+		}
+		async function id() {
+			if (!U.value) {
+				T.error("Channel is required.");
+				return;
+			}
+			if (!W.value.trim()) {
+				T.error("Title is required.");
+				return;
+			}
+			if (!G.value || !K.value || !q.value || !J.value) {
+				T.error("Start and end date/time are required.");
+				return;
+			}
+			let e = nd(G.value, K.value), t = nd(q.value, J.value), n = Math.floor(e.getTime() / 1e3), r = Math.floor(t.getTime() / 1e3);
+			if (r <= n) T.error("End must be after start.");
+			else {
+				du.value = !0;
+				try {
+					let i = await w.createRecording({
+						channel_id: U.value,
+						start_time: n,
+						end_time: r,
+						start_time_iso: rd(e),
+						end_time_iso: rd(t),
+						title: W.value.trim()
+					});
+					R.value = [...R.value, i], T.success("Recording scheduled."), td();
+				} catch (e) {
+					T.error(g(e, "Couldn’t schedule recording.", C?.locale));
+				} finally {
+					du.value = !1;
+				}
 			}
 		}
-		let X = u(null);
+		let Y = u([]), ad = u(!1), od = u(!1), X = u(null);
 		async function sd() {
-			let e = X.value;
-			if (e) try {
-				await w.deleteSeriesRule(e.id), J.value = J.value.filter((t) => t.id !== e.id), T.success("Series rule deleted."), X.value = null;
+			ad.value = !0, X.value = null;
+			try {
+				Y.value = await w.listSeriesRules(), od.value = !0;
 			} catch (e) {
-				T.error(g(e, "Couldn’t delete rule.", C?.locale)), X.value = null;
+				X.value = g(e, ec, C?.locale), T.error(X.value);
+			} finally {
+				ad.value = !1;
 			}
 		}
-		let cd = t(() => id.value ? "Loading…" : S(J.value.length, "rule", "rules")), ld = u(!1), Z = u(""), Q = u(""), ud = u("space"), $ = u(3), dd = u(!1), ef = [{
+		let Z = u(null), cd = u(!1);
+		async function ld() {
+			let e = Z.value;
+			if (e && !cd.value) {
+				cd.value = !0;
+				try {
+					await w.deleteSeriesRule(e.id), Y.value = Y.value.filter((t) => t.id !== e.id), T.success("Series rule deleted."), Z.value = null;
+				} catch (e) {
+					T.error(g(e, "Couldn’t delete rule.", C?.locale)), Z.value = null;
+				} finally {
+					cd.value = !1;
+				}
+			}
+		}
+		let ud = t(() => ad.value ? "Loading…" : S(Y.value.length, "rule", "rules")), dd = u(!1), Q = u(""), $ = u(""), ef = u("space"), tf = u(3), nf = u(!1), rf = [{
 			value: "space",
 			label: "Until space needed"
 		}, {
 			value: "forever",
 			label: "Forever"
 		}];
-		async function tf() {
-			await A(), Z.value = "", Q.value = O.value[0]?.id ?? "", ud.value = "space", $.value = 3, ld.value = !0;
+		async function af() {
+			await A(), Q.value = "", $.value = O.value[0]?.id ?? "", ef.value = "space", tf.value = 3, dd.value = !0;
 		}
-		function nf() {
-			ld.value = !1;
+		function of() {
+			dd.value = !1;
 		}
-		async function rf() {
-			if (!Z.value.trim()) T.error("Title pattern is required.");
-			else if (!Q.value) T.error("Channel is required.");
+		async function sf() {
+			if (!Q.value.trim()) T.error("Title pattern is required.");
+			else if (!$.value) T.error("Channel is required.");
 			else {
-				dd.value = !0;
+				nf.value = !0;
 				try {
 					let e = await w.createSeriesRule({
 						series_id: crypto.randomUUID(),
-						channel_id: Q.value,
-						title: Z.value.trim(),
-						priority: $.value,
-						keep_until: ud.value
+						channel_id: $.value,
+						title: Q.value.trim(),
+						priority: tf.value,
+						keep_until: ef.value
 					});
-					J.value = [...J.value, e], T.success("Series rule created."), nf();
+					Y.value = [...Y.value, e], T.success("Series rule created."), of();
 				} catch (e) {
 					T.error(g(e, "Couldn’t create rule.", C?.locale));
 				} finally {
-					dd.value = !1;
+					nf.value = !1;
 				}
 			}
 		}
 		return ae(() => D.tuners, (e) => {
 			e && !sc.value && uc();
 		}, { immediate: !0 }), ae(() => D.guide, (e) => {
-			e && !il.value && cl(F.value);
+			e && !al.value && ll(F.value);
 		}), ae(() => D.recordings, (e) => {
-			e && !tu.value && au();
+			e && !nu.value && au();
 		}), ae(() => D.seriesRules, (e) => {
-			e && !ad.value && (od(), A());
+			e && !od.value && (sd(), A());
 		}), ne(() => {}), (t, c) => (l(), i("section", st, [
 			c[73] ||= a("header", { class: "admin-livetv__head" }, [a("h1", {
 				id: "livetv-heading",
@@ -448,7 +463,7 @@ var st = {
 					name: D.tuners ? "chevron-up" : "chevron-down",
 					class: "admin-livetv__chevron"
 				}, null, 8, ["name"])
-			]), a("span", dt, f(nl.value), 1)], 8, lt), D.tuners ? (l(), i("div", en, [a("div", tn, [s(v, {
+			]), a("span", dt, f(rl.value), 1)], 8, lt), D.tuners ? (l(), i("div", en, [a("div", tn, [s(v, {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "monitor",
@@ -539,24 +554,24 @@ var st = {
 					name: D.guide ? "chevron-up" : "chevron-down",
 					class: "admin-livetv__chevron"
 				}, null, 8, ["name"])
-			]), a("span", tr, f(dl.value), 1)], 8, dn), D.guide ? (l(), i("div", nr, [a("div", rr, [a("div", ir, [(l(), i(e, null, d(ol, (e, t) => a("button", {
+			]), a("span", tr, f(eu.value), 1)], 8, dn), D.guide ? (l(), i("div", nr, [a("div", rr, [a("div", ir, [(l(), i(e, null, d(sl, (e, t) => a("button", {
 				key: e,
 				type: "button",
 				class: te(["admin-livetv__seg-btn", { "is-active": F.value === t }]),
 				"aria-pressed": F.value === t,
 				onClick: (e) => function(e) {
-					F.value = e, cl(e);
+					F.value = e, ll(e);
 				}(t)
 			}, f(e), 11, ar)), 64))]), s(v, {
 				variant: "outline",
 				size: "sm",
 				"left-icon": "rewind",
-				loading: al.value,
-				onClick: ul
+				loading: ol.value,
+				onClick: dl
 			}, {
 				default: m(() => [...c[33] ||= [o(" Refresh guide ", -1)]]),
 				_: 1
-			}, 8, ["loading"])]), rl.value ? (l(), i("div", or, [s(it, {
+			}, 8, ["loading"])]), il.value ? (l(), i("div", or, [s(it, {
 				variant: "text",
 				lines: 4
 			})])) : L.value ? (l(), n(b, {
@@ -570,7 +585,7 @@ var st = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: c[2] ||= (e) => cl(F.value)
+					onClick: c[2] ||= (e) => ll(F.value)
 				}, {
 					default: m(() => [...c[34] ||= [o("Retry", -1)]]),
 					_: 1
@@ -588,8 +603,8 @@ var st = {
 				tabindex: "0",
 				"aria-pressed": I.value === e.id,
 				"aria-label": `${e.title}, ${E(e.start_time)} to ${E(e.end_time)}`,
-				onClick: (t) => ll(e),
-				onKeydown: [oe(se((t) => ll(e), ["prevent"]), ["enter"]), oe(se((t) => ll(e), ["prevent"]), ["space"])]
+				onClick: (t) => ul(e),
+				onKeydown: [oe(se((t) => ul(e), ["prevent"]), ["enter"]), oe(se((t) => ul(e), ["prevent"]), ["space"])]
 			}, [
 				a("div", lr, f(E(e.start_time)) + " – " + f(E(e.end_time)), 1),
 				a("div", ur, f(e.title), 1),
@@ -639,14 +654,14 @@ var st = {
 					name: D.recordings ? "chevron-up" : "chevron-down",
 					class: "admin-livetv__chevron"
 				}, null, 8, ["name"])
-			]), a("span", oi, f(su.value), 1)], 8, ii), D.recordings ? (l(), i("div", si, [a("div", ci, [a("div", {
+			]), a("span", oi, f(cu.value), 1)], 8, ii), D.recordings ? (l(), i("div", si, [a("div", ci, [a("div", {
 				ref_key: "recTablistEl",
 				ref: ru,
 				class: "admin-livetv__segmented",
 				role: "tablist",
 				"aria-label": "Recording filter",
 				onKeydown: iu
-			}, [(l(), i(e, null, d(nu, (e) => a("button", {
+			}, [(l(), i(e, null, d(B, (e) => a("button", {
 				id: `rec-tab-${e.value}`,
 				key: e.value,
 				type: "button",
@@ -660,7 +675,7 @@ var st = {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "plus",
-				onClick: du
+				onClick: ed
 			}, {
 				default: m(() => [...c[36] ||= [o(" Schedule recording ", -1)]]),
 				_: 1
@@ -668,14 +683,14 @@ var st = {
 				id: `rec-panel-${z.value}`,
 				role: "tabpanel",
 				"aria-labelledby": `rec-tab-${z.value}`
-			}, [eu.value ? (l(), i("div", di, [s(it, {
+			}, [tu.value ? (l(), i("div", di, [s(it, {
 				variant: "text",
 				lines: 3
-			})])) : B.value ? (l(), n(b, {
+			})])) : V.value ? (l(), n(b, {
 				key: 1,
 				icon: "alert",
 				title: ds,
-				description: B.value && B.value !== ds ? B.value : void 0,
+				description: V.value && V.value !== ds ? V.value : void 0,
 				role: "alert"
 			}, {
 				actions: m(() => [s(v, {
@@ -692,7 +707,7 @@ var st = {
 				key: 2,
 				icon: "film",
 				title: "No recordings",
-				description: cu.value
+				description: lu.value
 			}, null, 8, ["description"])) : (l(), i("div", ea, [(l(!0), i(e, null, d(R.value, (e) => {
 				var t;
 				return l(), i("article", {
@@ -720,7 +735,7 @@ var st = {
 						variant: "ghost",
 						size: "sm",
 						"aria-label": `Delete recording ${e.program_title ?? e.id}`,
-						onClick: (t) => V.value = e
+						onClick: (t) => H.value = e
 					}, {
 						default: m(() => [...c[38] ||= [o(" Delete ", -1)]]),
 						_: 1
@@ -746,40 +761,40 @@ var st = {
 					name: D.seriesRules ? "chevron-up" : "chevron-down",
 					class: "admin-livetv__chevron"
 				}, null, 8, ["name"])
-			]), a("span", la, f(cd.value), 1)], 8, sa), D.seriesRules ? (l(), i("div", ua, [a("div", da, [s(v, {
+			]), a("span", la, f(ud.value), 1)], 8, sa), D.seriesRules ? (l(), i("div", ua, [a("div", da, [s(v, {
 				variant: "solid",
 				size: "sm",
 				"left-icon": "plus",
-				onClick: tf
+				onClick: af
 			}, {
 				default: m(() => [...c[40] ||= [o("Add rule", -1)]]),
 				_: 1
-			})]), id.value ? (l(), i("div", eo, [s(it, {
+			})]), ad.value ? (l(), i("div", eo, [s(it, {
 				variant: "text",
 				lines: 3
-			})])) : Y.value ? (l(), n(b, {
+			})])) : X.value ? (l(), n(b, {
 				key: 1,
 				icon: "alert",
 				title: ec,
-				description: Y.value && Y.value !== ec ? Y.value : void 0,
+				description: X.value && X.value !== ec ? X.value : void 0,
 				role: "alert"
 			}, {
 				actions: m(() => [s(v, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: od
+					onClick: sd
 				}, {
 					default: m(() => [...c[41] ||= [o("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : J.value.length === 0 ? (l(), n(b, {
+			}, 8, ["description"])) : Y.value.length === 0 ? (l(), n(b, {
 				key: 2,
 				icon: "list",
 				title: "No series rules",
 				description: "Add a rule to automatically record programs by title pattern."
-			})) : (l(), i("div", to, [(l(!0), i(e, null, d(J.value, (e) => (l(), i("article", {
+			})) : (l(), i("div", to, [(l(!0), i(e, null, d(Y.value, (e) => (l(), i("article", {
 				key: e.id,
 				class: "admin-livetv__rule"
 			}, [a("div", no, [a("span", ro, f(e.title_pattern), 1), a("div", io, [
@@ -805,48 +820,48 @@ var st = {
 				variant: "ghost",
 				size: "sm",
 				"aria-label": `Delete series rule ${e.title_pattern}`,
-				onClick: (t) => X.value = e
+				onClick: (t) => Z.value = e
 			}, {
 				default: m(() => [...c[42] ||= [o(" Delete ", -1)]]),
 				_: 1
 			}, 8, ["aria-label", "onClick"])]))), 128))]))])) : r("", !0)]),
 			s(y, {
-				modelValue: lu.value,
-				"onUpdate:modelValue": c[11] ||= (e) => lu.value = e,
+				modelValue: uu.value,
+				"onUpdate:modelValue": c[11] ||= (e) => uu.value = e,
 				title: "Schedule recording",
-				onClose: ed
+				onClose: td
 			}, {
 				footer: m(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: ed
+					onClick: td
 				}, {
 					default: m(() => [...c[50] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(v, {
 					variant: "solid",
 					size: "sm",
-					loading: uu.value,
-					onClick: rd
+					loading: du.value,
+					onClick: id
 				}, {
 					default: m(() => [...c[51] ||= [o(" Schedule recording ", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: m(() => [a("form", {
 					class: "admin-livetv__form",
-					onSubmit: se(rd, ["prevent"])
+					onSubmit: se(id, ["prevent"])
 				}, [
 					a("label", ao, [c[43] ||= a("span", { class: "admin-livetv__label" }, "Title", -1), h(a("input", {
-						"onUpdate:modelValue": c[5] ||= (e) => U.value = e,
+						"onUpdate:modelValue": c[5] ||= (e) => W.value = e,
 						type: "text",
 						class: "admin-livetv__input",
 						placeholder: "e.g. News at Six"
-					}, null, 512), [[p, U.value]])]),
+					}, null, 512), [[p, W.value]])]),
 					a("label", oo, [
 						c[45] ||= a("span", { class: "admin-livetv__label" }, "Channel", -1),
 						s(nt, {
-							modelValue: H.value,
-							"onUpdate:modelValue": c[6] ||= (e) => H.value = e,
+							modelValue: U.value,
+							"onUpdate:modelValue": c[6] ||= (e) => U.value = e,
 							options: ac.value,
 							label: "Channel",
 							placeholder: "Select a channel"
@@ -862,67 +877,67 @@ var st = {
 						})])) : r("", !0)
 					]),
 					a("div", co, [a("label", lo, [c[46] ||= a("span", { class: "admin-livetv__label" }, "Start date", -1), h(a("input", {
-						"onUpdate:modelValue": c[7] ||= (e) => W.value = e,
+						"onUpdate:modelValue": c[7] ||= (e) => G.value = e,
 						type: "date",
 						class: "admin-livetv__input"
-					}, null, 512), [[p, W.value]])]), a("label", uo, [c[47] ||= a("span", { class: "admin-livetv__label" }, "Start time", -1), h(a("input", {
-						"onUpdate:modelValue": c[8] ||= (e) => G.value = e,
+					}, null, 512), [[p, G.value]])]), a("label", uo, [c[47] ||= a("span", { class: "admin-livetv__label" }, "Start time", -1), h(a("input", {
+						"onUpdate:modelValue": c[8] ||= (e) => K.value = e,
 						type: "time",
 						class: "admin-livetv__input"
-					}, null, 512), [[p, G.value]])])]),
+					}, null, 512), [[p, K.value]])])]),
 					a("div", es, [a("label", ts, [c[48] ||= a("span", { class: "admin-livetv__label" }, "End date", -1), h(a("input", {
-						"onUpdate:modelValue": c[9] ||= (e) => K.value = e,
+						"onUpdate:modelValue": c[9] ||= (e) => q.value = e,
 						type: "date",
 						class: "admin-livetv__input"
-					}, null, 512), [[p, K.value]])]), a("label", ns, [c[49] ||= a("span", { class: "admin-livetv__label" }, "End time", -1), h(a("input", {
-						"onUpdate:modelValue": c[10] ||= (e) => q.value = e,
+					}, null, 512), [[p, q.value]])]), a("label", ns, [c[49] ||= a("span", { class: "admin-livetv__label" }, "End time", -1), h(a("input", {
+						"onUpdate:modelValue": c[10] ||= (e) => J.value = e,
 						type: "time",
 						class: "admin-livetv__input"
-					}, null, 512), [[p, q.value]])])])
+					}, null, 512), [[p, J.value]])])])
 				], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
 			s(y, {
-				modelValue: ld.value,
-				"onUpdate:modelValue": c[16] ||= (e) => ld.value = e,
+				modelValue: dd.value,
+				"onUpdate:modelValue": c[16] ||= (e) => dd.value = e,
 				title: "Add series rule",
-				onClose: nf
+				onClose: of
 			}, {
 				footer: m(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: nf
+					onClick: of
 				}, {
 					default: m(() => [...c[59] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(v, {
 					variant: "solid",
 					size: "sm",
-					loading: dd.value,
-					onClick: rf
+					loading: nf.value,
+					onClick: sf
 				}, {
 					default: m(() => [...c[60] ||= [o("Add rule", -1)]]),
 					_: 1
 				}, 8, ["loading"])]),
 				default: m(() => [a("form", {
 					class: "admin-livetv__form",
-					onSubmit: se(rf, ["prevent"])
+					onSubmit: se(sf, ["prevent"])
 				}, [
 					a("label", rs, [
 						c[52] ||= a("span", { class: "admin-livetv__label" }, "Title pattern", -1),
 						h(a("input", {
-							"onUpdate:modelValue": c[12] ||= (e) => Z.value = e,
+							"onUpdate:modelValue": c[12] ||= (e) => Q.value = e,
 							type: "text",
 							class: "admin-livetv__input",
 							placeholder: "e.g. News% or The Simpsons"
-						}, null, 512), [[p, Z.value]]),
+						}, null, 512), [[p, Q.value]]),
 						c[53] ||= a("span", { class: "admin-livetv__hint" }, " Use % as a wildcard, e.g. “News%” matches all programs starting with News. ", -1)
 					]),
 					a("label", is, [
 						c[55] ||= a("span", { class: "admin-livetv__label" }, "Channel", -1),
 						s(nt, {
-							modelValue: Q.value,
-							"onUpdate:modelValue": c[13] ||= (e) => Q.value = e,
+							modelValue: $.value,
+							"onUpdate:modelValue": c[13] ||= (e) => $.value = e,
 							options: ac.value,
 							label: "Channel",
 							placeholder: "Select a channel"
@@ -940,19 +955,19 @@ var st = {
 					a("label", os, [
 						c[56] ||= a("span", { class: "admin-livetv__label" }, "Priority (1–5)", -1),
 						a("input", {
-							value: $.value,
+							value: tf.value,
 							type: "number",
 							class: "admin-livetv__input",
 							min: "1",
 							max: "5",
-							onInput: c[14] ||= (e) => $.value = Number(e.target.value)
+							onInput: c[14] ||= (e) => tf.value = Number(e.target.value)
 						}, null, 40, ss),
 						c[57] ||= a("span", { class: "admin-livetv__hint" }, "Higher priority recordings are scheduled first.", -1)
 					]),
 					a("label", cs, [c[58] ||= a("span", { class: "admin-livetv__label" }, "Keep until", -1), s(nt, {
-						modelValue: ud.value,
-						"onUpdate:modelValue": c[15] ||= (e) => ud.value = e,
-						options: ef,
+						modelValue: ef.value,
+						"onUpdate:modelValue": c[15] ||= (e) => ef.value = e,
+						options: rf,
 						label: "Keep until"
 					}, null, 8, ["modelValue"])])
 				], 32)]),
@@ -974,11 +989,12 @@ var st = {
 				}), s(v, {
 					variant: "danger",
 					size: "sm",
-					onClick: tl
+					loading: tl.value,
+					onClick: nl
 				}, {
 					default: m(() => [...c[64] ||= [o("Remove", -1)]]),
 					_: 1
-				})]),
+				}, 8, ["loading"])]),
 				default: m(() => [a("p", null, [
 					c[61] ||= o("Remove tuner ", -1),
 					a("strong", null, f(N.value?.name), 1),
@@ -987,64 +1003,66 @@ var st = {
 				_: 1
 			}, 8, ["model-value"]),
 			s(y, {
-				"model-value": V.value !== null,
+				"model-value": H.value !== null,
 				title: "Delete recording",
 				size: "sm",
-				"onUpdate:modelValue": c[20] ||= (e) => V.value = null
+				"onUpdate:modelValue": c[20] ||= (e) => H.value = null
 			}, {
 				footer: m(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[19] ||= (e) => V.value = null
+					onClick: c[19] ||= (e) => H.value = null
 				}, {
 					default: m(() => [...c[67] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(v, {
 					variant: "danger",
 					size: "sm",
-					onClick: ou
+					loading: ou.value,
+					onClick: su
 				}, {
 					default: m(() => [...c[68] ||= [o("Delete", -1)]]),
 					_: 1
-				})]),
+				}, 8, ["loading"])]),
 				default: m(() => [a("p", null, [
 					c[65] ||= o(" Delete recording ", -1),
-					a("strong", null, f(V.value?.program_title ?? V.value?.id), 1),
+					a("strong", null, f(H.value?.program_title ?? H.value?.id), 1),
 					c[66] ||= o("? ", -1)
 				])]),
 				_: 1
 			}, 8, ["model-value"]),
 			s(y, {
-				"model-value": X.value !== null,
+				"model-value": Z.value !== null,
 				title: "Delete series rule",
 				size: "sm",
-				"onUpdate:modelValue": c[22] ||= (e) => X.value = null
+				"onUpdate:modelValue": c[22] ||= (e) => Z.value = null
 			}, {
 				footer: m(() => [s(v, {
 					variant: "ghost",
 					size: "sm",
-					onClick: c[21] ||= (e) => X.value = null
+					onClick: c[21] ||= (e) => Z.value = null
 				}, {
 					default: m(() => [...c[71] ||= [o("Cancel", -1)]]),
 					_: 1
 				}), s(v, {
 					variant: "danger",
 					size: "sm",
-					onClick: sd
+					loading: cd.value,
+					onClick: ld
 				}, {
 					default: m(() => [...c[72] ||= [o("Delete", -1)]]),
 					_: 1
-				})]),
+				}, 8, ["loading"])]),
 				default: m(() => [a("p", null, [
 					c[69] ||= o("Delete the series rule with title pattern ", -1),
-					a("strong", null, "“" + f(X.value?.title_pattern) + "”", 1),
+					a("strong", null, "“" + f(Z.value?.title_pattern) + "”", 1),
 					c[70] ||= o("?", -1)
 				])]),
 				_: 1
 			}, 8, ["model-value"])
 		]));
 	}
-}), [["__scopeId", "data-v-4dfafe36"]]);
+}), [["__scopeId", "data-v-b14c34f2"]]);
 export { tc as default };
 
-//# sourceMappingURL=LiveTvPage-DiN7KMBT.js.map
+//# sourceMappingURL=LiveTvPage-CaRkJvgq.js.map

@@ -2269,3 +2269,52 @@ describe('Admin PluginsPage — the config banner rides the canonical fix templa
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui-admin-049 (S-admin-018): onToggleAutoUpdate flipped the switch
+ * optimistically with no in-flight guard and no :disabled — two rapid toggles
+ * fired two PUTs whose interleaved arrivals could settle the boolean opposite
+ * to the server (the error arm even restored from a stale capture). The fix
+ * mirrors the toggleEnabled precedent: a ref-guarded early return plus
+ * :disabled on the Switch. The pin drives the Switch's emit directly (bypassing
+ * the native-disabled click block) and asserts the PUT mock was called EXACTLY
+ * ONCE per in-flight window (S-shell-009 double-click law).
+ */
+describe('Admin PluginsPage — auto-update toggle in-flight guard (ui-admin-049)', () => {
+  it('blocks a second auto-update PUT while the first is pending and re-arms after', async () => {
+    const { client, put } = makeClient();
+    let settlePut: ((value: { auto_update: boolean }) => void) | undefined;
+    put.mockImplementationOnce(
+      () => new Promise<{ auto_update: boolean }>((resolve) => { settlePut = resolve; }),
+    );
+    const w = mountPage(client);
+    await flushPromises();
+    const autoSwitch = () =>
+      w
+        .findAllComponents(Switch)
+        .find((s) => s.attributes('aria-label') === 'Toggle automatic plugin updates')!;
+    autoSwitch().vm.$emit('update:modelValue', true);
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledWith('/api/v1/admin/plugins/auto-update', { enabled: true });
+    // The Switch itself is disabled while the PUT is in flight (convicts the
+    // :disabled binding — remove it and this attribute flips to undefined).
+    expect(autoSwitch().find('button').attributes('disabled')).toBeDefined();
+    // Second toggle while the first is still pending: the ref-guarded early
+    // return must swallow it (convicts the guard — remove it and this second
+    // emit fires a second PUT synchronously).
+    autoSwitch().vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(1);
+    settlePut!({ auto_update: true });
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(1);
+    // Re-armed: the switch released and a later toggle PUTs again.
+    expect(autoSwitch().find('button').attributes('disabled')).toBeUndefined();
+    autoSwitch().vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put).toHaveBeenLastCalledWith('/api/v1/admin/plugins/auto-update', { enabled: false });
+    w.unmount();
+  });
+});
