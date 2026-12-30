@@ -106,6 +106,31 @@ const CATALOG = {
   errors: [],
 };
 
+/**
+ * S-admin-044: five entries, each carrying the token `zzq` in exactly ONE
+ * searched field — name, summary, description, or as a TAG SUBSTRING
+ * (`zzq-tag-sub`, which whole-word matching would miss) — and one (Epsilon)
+ * carrying it nowhere. Pins which fields the filter reads and which it skips.
+ */
+const FIELD_CATALOG = {
+  default_source: DEFAULT_SOURCE,
+  sources: [DEFAULT_SOURCE],
+  catalogs: [
+    {
+      source: DEFAULT_SOURCE,
+      name: 'Field Catalog',
+      plugins: [
+        { name: 'zzq-alpha', title: 'Alpha', type: 'metadata', summary: 'plain', description: '', repo: 'https://example.com/alpha', author: 'detain', tags: ['x'], installed: false, enabled: false },
+        { name: 'beta', title: 'Beta', type: 'metadata', summary: 'has zzq in summary', description: '', repo: 'https://example.com/beta', author: 'detain', tags: ['x'], installed: false, enabled: false },
+        { name: 'gamma', title: 'Gamma', type: 'metadata', summary: 'plain', description: 'has zzq in description', repo: 'https://example.com/gamma', author: 'detain', tags: ['x'], installed: false, enabled: false },
+        { name: 'delta', title: 'Delta', type: 'metadata', summary: 'plain', description: '', repo: 'https://example.com/delta', author: 'detain', tags: ['zzq-tag-sub'], installed: false, enabled: false },
+        { name: 'epsilon', title: 'Epsilon', type: 'metadata', summary: 'plain', description: '', repo: 'https://example.com/epsilon', author: 'detain', tags: ['x'], installed: false, enabled: false },
+      ],
+    },
+  ],
+  errors: [],
+};
+
 interface Overrides {
   plugins?: unknown[];
   detail?: unknown;
@@ -338,6 +363,163 @@ describe('Admin PluginsPage — catalog', () => {
     await flushPromises();
     expect(w.text()).toContain("Couldn’t load catalog");
     expect(w.text()).toContain('HTTP 404');
+    w.unmount();
+  });
+});
+
+// ── S-admin-044 (ui-admin-023): catalog search filter ────────────────────────
+// The pins below assert RENDERED DOM ROW COUNTS (`.admin-plugins__card`), never
+// the fixture length — a pin on the input array would pass with zero filtering.
+
+/** One catalog search box, driven like a reader drives it. */
+async function setSearch(w: VueWrapper, value: string): Promise<void> {
+  const input = w.find<HTMLInputElement>('input[data-testid="plugins-catalog-search"]');
+  expect(input.exists()).toBe(true);
+  await input.setValue(value);
+  await flushPromises();
+}
+function catalogCards(w: VueWrapper): number {
+  return w.findAll('.admin-plugins__card').length;
+}
+
+/**
+ * A 400-entry catalog where exactly TWO entries (indices 0 and 1) carry the
+ * token `needle` — in their summary and in a tag substring — and no other
+ * entry contains it in ANY searched field (titles are `Plugin N`, names
+ * `plugin-N`, tags `metadata`, description empty; repo/author are not
+ * searched fields). A 2-of-400 query, so the rendered-row count is the pin.
+ */
+function bigCatalog(needleCount = 2): unknown {
+  const plugins = [];
+  for (let i = 0; i < 400; i++) {
+    const isNeedle = i < needleCount;
+    plugins.push({
+      name: `plugin-${i}`,
+      title: `Plugin ${i}`,
+      type: 'metadata',
+      summary: isNeedle ? 'Needle in the catalog.' : 'Ordinary summary.',
+      description: '',
+      repo: `https://github.com/detain/phlix-plugin-${i}`,
+      author: 'detain',
+      tags: isNeedle ? ['needle-tag'] : ['metadata'],
+      installed: false,
+      enabled: false,
+    });
+  }
+  return {
+    default_source: DEFAULT_SOURCE,
+    sources: [DEFAULT_SOURCE],
+    catalogs: [{ source: DEFAULT_SOURCE, name: 'Big Catalog', plugins }],
+    errors: [],
+  };
+}
+
+describe('Admin PluginsPage — catalog search filter (S-admin-044)', () => {
+  it('filters case-insensitively: query "ani" leaves only the AniDB card', async () => {
+    const { client } = makeClient({ plugins: [PLUGIN_A], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(catalogCards(w)).toBe(2);
+    await setSearch(w, 'ani');
+    expect(catalogCards(w)).toBe(1);
+    expect(w.text()).toContain('AniDB');
+    expect(w.text()).not.toContain('Trakt');
+    w.unmount();
+  });
+
+  it('matches title, name, summary, description and tags; excludes non-matches', async () => {
+    // FIELD_CATALOG: five entries, each carrying the token zzq in exactly ONE
+    // field (name / summary / description / tag-substring), one carrying none.
+    // The uppercase query pins case-insensitivity on every arm.
+    const { client } = makeClient({ plugins: [], catalog: FIELD_CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(catalogCards(w)).toBe(5);
+    await setSearch(w, 'ZZQ');
+    // name-hit (Alpha), summary-hit (Beta), description-hit (Gamma),
+    // tag-substring-hit (Delta, tag 'zzq-tag-sub' — substring, not whole-word).
+    expect(catalogCards(w)).toBe(4);
+    const text = w.text();
+    expect(text).toContain('Alpha');
+    expect(text).toContain('Beta');
+    expect(text).toContain('Gamma');
+    expect(text).toContain('Delta');
+    expect(text).not.toContain('Epsilon');
+    w.unmount();
+  });
+
+  it('a 400-entry fixture renders 400 cards; a 2-of-400 query renders exactly 2; clear restores exactly 400', async () => {
+    const { client } = makeClient({ plugins: [], catalog: bigCatalog() });
+    const w = mountPage(client);
+    await flushPromises();
+    const before = catalogCards(w);
+    expect(before).toBe(400);
+    await setSearch(w, 'needle');
+    // The COUNT assertion is on the RENDERED DOM, not the fixture length.
+    expect(catalogCards(w)).toBe(2);
+    expect(document.querySelectorAll('.admin-plugins__card')).toHaveLength(2);
+    expect(w.text()).toContain('Plugin 0');
+    expect(w.text()).toContain('Plugin 1');
+    expect(w.text()).not.toContain('Plugin 2');
+    await setSearch(w, '');
+    expect(catalogCards(w)).toBe(before);
+    w.unmount();
+  });
+
+  it('a query matching nothing renders the no-matches empty state, not 400 rows', async () => {
+    const { client } = makeClient({ plugins: [], catalog: bigCatalog() });
+    const w = mountPage(client);
+    await flushPromises();
+    await setSearch(w, 'zzz-nothing-here');
+    expect(catalogCards(w)).toBe(0);
+    expect(w.text()).toContain('No plugins match your search');
+    // Distinct from the genuinely-empty catalog — that copy would send the
+    // admin to add a source they already have.
+    expect(w.text()).not.toContain('No plugins in the catalog');
+    w.unmount();
+  });
+
+  it('the empty-result state\'s Clear search button restores the full grid', async () => {
+    const { client } = makeClient({ plugins: [], catalog: bigCatalog() });
+    const w = mountPage(client);
+    await flushPromises();
+    await setSearch(w, 'zzz-nothing-here');
+    expect(catalogCards(w)).toBe(0);
+    await findBtn(w, 'Clear search')!.trigger('click');
+    await flushPromises();
+    expect(catalogCards(w)).toBe(400);
+    w.unmount();
+  });
+
+  it('a whitespace-only query is no query: the full set renders', async () => {
+    const { client } = makeClient({ plugins: [PLUGIN_A], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    await setSearch(w, '   ');
+    expect(catalogCards(w)).toBe(2);
+    w.unmount();
+  });
+
+  it('the search box is absent when there is no catalog to narrow', async () => {
+    const { client } = makeClient({ plugins: [] });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('input[data-testid="plugins-catalog-search"]').exists()).toBe(false);
+    expect(w.text()).toContain('No plugins in the catalog');
+    w.unmount();
+  });
+
+  it('the orphan table is not filtered by the catalog search', async () => {
+    // PLUGIN_B (mal) is installed but not in CATALOG → orphan row. Narrowing
+    // the catalog grid must not hide what is actually installed.
+    const { client } = makeClient({ plugins: [PLUGIN_A, PLUGIN_B], catalog: CATALOG });
+    const w = mountPage(client);
+    await flushPromises();
+    await setSearch(w, 'anidb');
+    expect(catalogCards(w)).toBe(1);
+    const orphans = w.find('.admin-plugins__orphans');
+    expect(orphans.exists()).toBe(true);
+    expect(orphans.text()).toContain('mal');
     w.unmount();
   });
 });

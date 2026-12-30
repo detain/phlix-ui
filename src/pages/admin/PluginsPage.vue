@@ -18,6 +18,8 @@
  * be removed). A single-repo-URL **Install from URL** path is still available
  * for plugins not in any catalog, and any such manually-installed plugins are
  * listed in an "Other installed plugins" section so they remain manageable.
+ * A search box narrows the catalog grid client-side (S-admin-044): it is a
+ * view filter over the entries already on screen, never a wire parameter.
  *
  * Configure opens a Modal that GETs the plugin detail and renders a form from
  * the manifest `settings_schema` (one control per key by type). Secret fields
@@ -218,6 +220,44 @@ const catalogPlugins = computed<CatalogPlugin[]>(() => {
     }
   }
   return out;
+});
+
+/**
+ * The catalog search box (S-admin-044, ui-admin-023): a VIEW filter over
+ * {@link catalogPlugins}. No wire parameter and no debounce — the narrowing is
+ * a pure computed over data already fetched, so a timer would only add
+ * machinery to fake-test; and like the LogsPage filter it survives a refetch,
+ * re-narrowing the new catalog through the same predicate.
+ */
+const catalogSearch = ref('');
+/** The query in matched form: trimmed + lower-cased. '' means "no filter". */
+const catalogSearchQuery = computed(() => catalogSearch.value.trim().toLowerCase());
+
+/**
+ * The catalog cards actually rendered: {@link catalogPlugins} narrowed by the
+ * search box. MATCH SEMANTICS (pinned by PluginsPage.test.ts):
+ * - case-insensitive SUBSTRING match (`includes` on lower-cased sides), so the
+ *   query `ani` finds the `AniDB` card;
+ * - searched fields: title, name, summary, description, and every tag — the
+ *   card shows title + summary-or-description, so both text fields match;
+ * - tags match by SUBSTRING too, not whole-word: `wiki` hits the tag
+ *   `wiki-tag`. One rule for every field — no tag special case;
+ * - a whitespace-only query is no query: the full catalog renders.
+ * The orphan table is deliberately NOT filtered — it lists what is installed,
+ * not what the catalog offers.
+ */
+const filteredCatalogPlugins = computed<CatalogPlugin[]>(() => {
+  const q = catalogSearchQuery.value;
+  const all = catalogPlugins.value;
+  if (q === '') return all;
+  return all.filter(
+    (p) =>
+      p.title.toLowerCase().includes(q) ||
+      p.name.toLowerCase().includes(q) ||
+      p.summary.toLowerCase().includes(q) ||
+      p.description.toLowerCase().includes(q) ||
+      p.tags.some((tag) => tag.toLowerCase().includes(q)),
+  );
 });
 
 /** Names present in the catalog (to separate catalog plugins from orphans). */
@@ -1279,6 +1319,21 @@ onMounted(() => {
         Couldn’t load catalog <strong>{{ sourceLabel(err.source) }}</strong> — {{ err.error }}
       </p>
 
+      <!-- S-admin-044: search box above the grid it narrows — it only makes
+           sense once there is a catalog to narrow, so it sits inside the
+           loaded branch and hides with the grid's own empty states. -->
+      <label v-if="catalogPlugins.length > 0" class="admin-plugins__field admin-plugins__search">
+        <span class="admin-plugins__label">Search catalog</span>
+        <input
+          v-model="catalogSearch"
+          type="search"
+          class="admin-plugins__input"
+          data-testid="plugins-catalog-search"
+          autocomplete="off"
+          placeholder="Filter by title, name, description or tag…"
+        />
+      </label>
+
       <EmptyState
         v-if="catalogPlugins.length === 0 && catalog.errors.length === 0"
         icon="settings"
@@ -1290,8 +1345,24 @@ onMounted(() => {
         </template>
       </EmptyState>
 
+      <!-- S-admin-044: a search that filters away the WHOLE catalog is an
+           empty RESULT, not an empty catalog — the state above would tell the
+           admin to add a source they already have. Only a filtered-away
+           non-empty catalog gets this state (same law as the LogsPage
+           filter-empty pane). -->
+      <EmptyState
+        v-else-if="catalogPlugins.length > 0 && filteredCatalogPlugins.length === 0"
+        icon="search"
+        title="No plugins match your search"
+        description="Nothing in the loaded catalogs matches that filter."
+      >
+        <template #actions>
+          <Button variant="solid" size="sm" @click="catalogSearch = ''">Clear search</Button>
+        </template>
+      </EmptyState>
+
       <ul v-else class="admin-plugins__grid" aria-label="Catalog plugins">
-        <li v-for="p in catalogPlugins" :key="p.name" class="admin-plugins__card">
+        <li v-for="p in filteredCatalogPlugins" :key="p.name" class="admin-plugins__card">
           <div class="admin-plugins__card-head">
             <h3 class="admin-plugins__card-title">{{ p.title }}</h3>
             <div class="admin-plugins__card-badges">
@@ -1878,6 +1949,12 @@ onMounted(() => {
 }
 
 /* Catalog grid */
+/* S-admin-044: the search field reuses the modal form's field/label/input
+   classes; it only adds its own bottom margin and a sane reading width. */
+.admin-plugins__search {
+  margin-bottom: var(--space-4);
+  max-width: 26rem;
+}
 .admin-plugins__catalog-error {
   font-size: var(--text-sm);
   color: var(--danger, #e5484d);
