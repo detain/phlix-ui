@@ -91,6 +91,17 @@ const error = ref<string | null>(null);
 const { t } = useMessages();
 
 /**
+ * ui-pages-060: a failed REFETCH used to write `error` *and* toast, and the
+ * template's v-if chain then swapped the whole list for an error EmptyState —
+ * two voices for one event, and the rows the user could still act on (Revoke,
+ * Copy) vanished with them. The MyServersPage pattern is the cure: last good
+ * rows stay on screen under an inline note, and the note is the only voice.
+ * Only a failure with nothing left to show falls back to the EmptyState.
+ */
+const refreshFailed = ref(false);
+const refreshError = ref<string | null>(null);
+
+/**
  * M8 (webux review): revoking an invite is consequential and one-way (the
  * token is stored hashed — there is no un-revoke). The row button now ARMS this
  * target; the shared ConfirmDialog executes it, matching every other
@@ -114,7 +125,17 @@ const copyingResult = ref<'url' | 'token' | null>(null);
 const formServerId = ref<string | null>(null);
 const formLibraryId = ref<string | null>(null);
 const formPermission = ref<'read' | 'readwrite'>('read');
-const formMaxUses = ref<number>(1);
+/**
+ * ui-pages-049: `v-model.number` does not hand back a number once the field is
+ * cleared. Vue's `.number` modifier parses and, when the parse is NaN, writes
+ * the RAW STRING back — clearing a `<input type="number">` puts `''` in the ref,
+ * a half-typed `1e` puts `'1e'` there. The ref was typed `number`, so the lie
+ * stayed invisible until the POST shipped `max_uses: ''` and the hub answered a
+ * 400 behind a generic failure toast. `string | number` is the honest shape (the
+ * same widening ParentalControlsPage carries for its number inputs); createLink()
+ * folds it through parseMaxUses() behind a non-finite guard.
+ */
+const formMaxUses = ref<string | number>(1);
 const formExpiresIn = ref<number>(604800); // 7 days default
 
 const libraries = ref<Library[]>([]);
@@ -172,9 +193,23 @@ async function loadLinks(initial = false): Promise<void> {
   try {
     const data = await inviteLinksApi.list();
     links.value = data.invite_links ?? [];
+    // ui-pages-060: rows are current again, so the stale-data note retires.
+    refreshFailed.value = false;
+    refreshError.value = null;
   } catch (e) {
-    error.value = wireErrorLine(e, INVITE_LINKS_LOAD_ERROR, config?.locale);
-    toasts.error(error.value);
+    const line = wireErrorLine(e, INVITE_LINKS_LOAD_ERROR, config?.locale);
+    if (links.value.length > 0) {
+      // A refetch failure over known rows keeps those rows on screen (they are
+      // still actionable) behind the inline note — no toast, so the note is the
+      // single voice. Blankening the list here threw away what the user could
+      // still act on. (ui-pages-060)
+      refreshFailed.value = true;
+      refreshError.value = line;
+    } else {
+      // Nothing to keep: the EmptyState is the only voice that can carry this.
+      error.value = line;
+      toasts.error(line);
+    }
   } finally {
     if (initial) loading.value = false;
   }
@@ -204,9 +239,31 @@ async function loadLibraries(serverId: string): Promise<void> {
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
 
+/**
+ * Fold the max-uses field to the wire value. A cleared field is the empty
+ * string — the documented "take the default" gesture, not an error — so it
+ * coerces to 1, the ref's own default. Anything that fails to land on a finite
+ * number (`'abc'`, a half-typed `'1e'`) is refused with null rather than POSTed
+ * as the raw string the hub answers with a 400 behind a generic toast. A typed
+ * value is truncated to a whole number floored at 0, the input's `min="0"`,
+ * where 0 is the hub's unlimited. (ui-pages-049)
+ */
+function parseMaxUses(value: string | number): number | null {
+  const raw = String(value).trim();
+  if (raw === '') return 1;
+  const n = typeof value === 'number' ? value : parseInt(raw, 10);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.trunc(n));
+}
+
 async function createLink(): Promise<void> {
   if (!formServerId.value) {
     toasts.error('Select a server.');
+    return;
+  }
+  const maxUses = parseMaxUses(formMaxUses.value);
+  if (maxUses === null) {
+    toasts.error('Max uses must be a whole number — 0 for unlimited.');
     return;
   }
   creating.value = true;
@@ -215,7 +272,7 @@ async function createLink(): Promise<void> {
       server_id: formServerId.value,
       library_id: formLibraryId.value || null,
       permission: formPermission.value,
-      max_uses: formMaxUses.value,
+      max_uses: maxUses,
       expires_in: formExpiresIn.value,
     });
     // The create payload is shown once and never again — keep the modal open in
@@ -431,49 +488,60 @@ onMounted(() => loadLinks(true));
     />
 
     <!-- Link cards list -->
-    <div v-else class="invite-links__list">
-      <article
-        v-for="link in links"
-        :key="link.id"
-        class="invite-link-card"
-      >
-        <div class="invite-link-card__main">
-          <div class="invite-link-card__names">
-            <span class="invite-link-card__server">{{ getServerName(link.server_id) }}</span>
-            <span class="invite-link-card__separator">›</span>
-            <span class="invite-link-card__library">{{ getLibraryName(link.library_id) }}</span>
+    <div v-else class="invite-links__list-wrap">
+      <!-- ui-pages-060: these rows mirror the last good load. After a failed
+           refetch, say so here and keep them — the Revoke and Copy affordances
+           below still work against ids we already hold. (MyServers house
+           pattern: stale rows + inline note, never a toast on top of it.) -->
+      <p v-if="refreshFailed" class="invite-links__stale" role="status" data-testid="invite-links-stale-note">
+        <span class="invite-links__stale-text">Couldn’t refresh — showing the links from your last successful load.</span>
+        <span v-if="refreshError && refreshError !== INVITE_LINKS_LOAD_ERROR" class="invite-links__stale-detail">{{ refreshError }}</span>
+        <Button variant="ghost" size="sm" left-icon="rewind" @click="loadLinks()">Retry</Button>
+      </p>
+      <div class="invite-links__list">
+        <article
+          v-for="link in links"
+          :key="link.id"
+          class="invite-link-card"
+        >
+          <div class="invite-link-card__main">
+            <div class="invite-link-card__names">
+              <span class="invite-link-card__server">{{ getServerName(link.server_id) }}</span>
+              <span class="invite-link-card__separator">›</span>
+              <span class="invite-link-card__library">{{ getLibraryName(link.library_id) }}</span>
+            </div>
+            <div class="invite-link-card__meta">
+              <Badge :tone="permissionTone(link.permission)">{{ link.permission }}</Badge>
+              <span class="invite-link-card__uses">{{ formatUses(link.use_count, link.max_uses) }} uses</span>
+              <span class="invite-link-card__divider">·</span>
+              <span class="invite-link-card__expires">
+                Expires {{ formatDate(link.expires_at) }}
+              </span>
+            </div>
           </div>
-          <div class="invite-link-card__meta">
-            <Badge :tone="permissionTone(link.permission)">{{ link.permission }}</Badge>
-            <span class="invite-link-card__uses">{{ formatUses(link.use_count, link.max_uses) }} uses</span>
-            <span class="invite-link-card__divider">·</span>
-            <span class="invite-link-card__expires">
-              Expires {{ formatDate(link.expires_at) }}
-            </span>
+          <div class="invite-link-card__actions">
+            <!-- url is null on listed links (phlix-hub 779fc7f): the token hash is
+                 one-way, so there is nothing to copy after creation. -->
+            <Button
+              v-if="link.url"
+              variant="ghost"
+              size="sm"
+              :loading="copyingId === link.id"
+              @click="copyLinkUrl(link)"
+            >
+              Copy URL
+            </Button>
+            <span v-else class="invite-link-card__secret-note">URL shown only at creation</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              @click="revokeTarget = link.id"
+            >
+              Revoke
+            </Button>
           </div>
-        </div>
-        <div class="invite-link-card__actions">
-          <!-- url is null on listed links (phlix-hub 779fc7f): the token hash is
-               one-way, so there is nothing to copy after creation. -->
-          <Button
-            v-if="link.url"
-            variant="ghost"
-            size="sm"
-            :loading="copyingId === link.id"
-            @click="copyLinkUrl(link)"
-          >
-            Copy URL
-          </Button>
-          <span v-else class="invite-link-card__secret-note">URL shown only at creation</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            @click="revokeTarget = link.id"
-          >
-            Revoke
-          </Button>
-        </div>
-      </article>
+        </article>
+      </div>
     </div>
 
     <!-- Create Modal -->
@@ -657,6 +725,32 @@ onMounted(() => loadLinks(true));
 }
 
 /* Link cards list */
+.invite-links__list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ui-pages-060: the stale-data note, carried in the same shape as
+   MyServersPage's so "these rows are last-known" reads alike everywhere. */
+.invite-links__stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.invite-links__stale-detail {
+  color: var(--text-subtle);
+}
+
 .invite-links__list {
   display: flex;
   flex-direction: column;

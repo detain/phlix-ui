@@ -49,26 +49,34 @@ var tt = class {
 	class: "invite-links__skel"
 }, st = {
 	key: 3,
-	class: "invite-links__list"
-}, ct = { class: "invite-link-card__main" }, lt = { class: "invite-link-card__names" }, ut = { class: "invite-link-card__server" }, dt = { class: "invite-link-card__library" }, en = { class: "invite-link-card__meta" }, tn = { class: "invite-link-card__uses" }, nn = { class: "invite-link-card__expires" }, rn = { class: "invite-link-card__actions" }, an = {
+	class: "invite-links__list-wrap"
+}, ct = {
+	key: 0,
+	class: "invite-links__stale",
+	role: "status",
+	"data-testid": "invite-links-stale-note"
+}, lt = {
+	key: 0,
+	class: "invite-links__stale-detail"
+}, ut = { class: "invite-links__list" }, dt = { class: "invite-link-card__main" }, en = { class: "invite-link-card__names" }, tn = { class: "invite-link-card__server" }, nn = { class: "invite-link-card__library" }, rn = { class: "invite-link-card__meta" }, an = { class: "invite-link-card__uses" }, on = { class: "invite-link-card__expires" }, sn = { class: "invite-link-card__actions" }, C = {
 	key: 1,
 	class: "invite-link-card__secret-note"
-}, C = { class: "modal__body" }, w = {
+}, cn = { class: "modal__body" }, ln = {
 	key: 0,
 	class: "invite-result"
-}, T = { class: "form-field form-field--full" }, on = { class: "invite-result__row" }, sn = {
+}, un = { class: "form-field form-field--full" }, dn = { class: "invite-result__row" }, er = {
 	class: "invite-result__value",
 	"data-testid": "created-url"
-}, cn = {
+}, tr = {
 	key: 0,
 	class: "form-field form-field--full"
-}, ln = { class: "invite-result__row" }, un = {
+}, nr = { class: "invite-result__row" }, rr = {
 	class: "invite-result__value invite-result__value--token",
 	"data-testid": "created-token"
-}, dn = {
+}, ir = {
 	key: 1,
 	class: "form-grid"
-}, er = { class: "form-field" }, tr = { class: "form-field" }, nr = { class: "form-field" }, rr = { class: "form-field" }, ir = { class: "form-field form-field--full" }, ar = { class: "modal__footer" }, E = "Couldn’t load invite links", D = /*#__PURE__*/ S(/* @__PURE__ */ l({
+}, ar = { class: "form-field" }, or = { class: "form-field" }, sr = { class: "form-field" }, cr = { class: "form-field" }, lr = { class: "form-field form-field--full" }, ur = { class: "modal__footer" }, w = "Couldn’t load invite links", T = /*#__PURE__*/ S(/* @__PURE__ */ l({
 	__name: "InviteLinksPage",
 	props: { client: {} },
 	setup(l) {
@@ -93,24 +101,24 @@ var tt = class {
 				value: 0,
 				label: "Never"
 			}
-		], D = [{
+		], T = [{
 			value: "read",
 			label: "Read"
 		}, {
 			value: "readwrite",
 			label: "Read/Write"
-		}], O = l.client ?? oe, k = new tt(O), or = new nt(O), sr = new rt(O), A = se(), j = d([]), M = d([]), N = d(!0), P = d(null), { t: F } = ce(), I = d(null), L = d(!1), R = d(!1), z = d(null), B = d(null), V = d(null), H = d(null), U = d("read"), W = d(1), G = d(604800), K = d([]), q = d(!1), J = d(null), cr = n(() => {
+		}], E = l.client ?? oe, D = new tt(E), dr = new nt(E), ei = new rt(E), O = se(), k = d([]), A = d([]), j = d(!0), M = d(null), { t: N } = ce(), P = d(!1), F = d(null), I = d(null), L = d(!1), R = d(!1), z = d(null), B = d(null), V = d(null), H = d(null), U = d("read"), W = d(1), G = d(604800), K = d([]), q = d(!1), J = d(null), ti = n(() => {
 			let e = /* @__PURE__ */ new Map();
-			for (let t of M.value) t.serverId && e.set(t.serverId, t.serverName ?? t.serverId);
+			for (let t of A.value) t.serverId && e.set(t.serverId, t.serverName ?? t.serverId);
 			return e;
-		}), lr = n(() => {
+		}), ni = n(() => {
 			let e = /* @__PURE__ */ new Map();
 			for (let t of K.value) e.set(t.id, t.name);
 			return e;
-		}), ur = n(() => M.value.filter((e) => !!e.serverId).map((e) => ({
+		}), ri = n(() => A.value.filter((e) => !!e.serverId).map((e) => ({
 			value: e.serverId,
 			label: e.serverName ?? e.serverId
-		}))), dr = n(() => [{
+		}))), ii = n(() => [{
 			value: "",
 			label: "All libraries"
 		}, ...K.value.map((e) => ({
@@ -118,113 +126,125 @@ var tt = class {
 			label: e.name
 		}))]);
 		async function Y(e = !1) {
-			e && (N.value = !0), P.value = null;
+			e && (j.value = !0), M.value = null;
 			try {
-				let e = await k.list();
-				j.value = e.invite_links ?? [];
+				let e = await D.list();
+				k.value = e.invite_links ?? [], P.value = !1, F.value = null;
 			} catch (e) {
-				P.value = g(e, E, h?.locale), A.error(P.value);
+				let t = g(e, w, h?.locale);
+				k.value.length > 0 ? (P.value = !0, F.value = t) : (M.value = t, O.error(t));
 			} finally {
-				e && (N.value = !1);
+				e && (j.value = !1);
 			}
 		}
-		async function ei() {
+		async function X() {
 			try {
-				let e = await or.list();
-				M.value = e.servers ?? [];
+				let e = await dr.list();
+				A.value = e.servers ?? [];
 			} catch (e) {
-				A.error(g(e, "Couldn’t load servers.", h?.locale));
+				O.error(g(e, "Couldn’t load servers.", h?.locale));
 			}
 		}
-		async function X(e) {
+		async function ai(e) {
 			q.value = !0, H.value = null;
 			try {
-				let t = await sr.listByServer(e);
+				let t = await ei.listByServer(e);
 				K.value = t.libraries ?? [];
 			} catch (e) {
-				A.error(g(e, "Couldn’t load libraries.", h?.locale));
+				O.error(g(e, "Couldn’t load libraries.", h?.locale));
 			} finally {
 				q.value = !1;
 			}
 		}
-		async function ti() {
-			if (!V.value) A.error("Select a server.");
+		function oi(e) {
+			let t = String(e).trim();
+			if (t === "") return 1;
+			let n = typeof e == "number" ? e : parseInt(t, 10);
+			return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : null;
+		}
+		async function si() {
+			if (!V.value) {
+				O.error("Select a server.");
+				return;
+			}
+			let e = oi(W.value);
+			if (e === null) O.error("Max uses must be a whole number — 0 for unlimited.");
 			else {
 				R.value = !0;
 				try {
-					let e = await k.create({
+					let t = await D.create({
 						server_id: V.value,
 						library_id: H.value || null,
 						permission: U.value,
-						max_uses: W.value,
+						max_uses: e,
 						expires_in: G.value
 					});
-					z.value = e;
+					z.value = t;
 					try {
-						await navigator.clipboard.writeText(e.url), A.success("Invite link created and copied to clipboard.");
+						await navigator.clipboard.writeText(t.url), O.success("Invite link created and copied to clipboard.");
 					} catch {
-						A.success("Invite link created.");
+						O.success("Invite link created.");
 					}
 					await Y();
 				} catch (e) {
-					A.error(g(e, "Couldn’t create invite link.", h?.locale));
+					O.error(g(e, "Couldn’t create invite link.", h?.locale));
 				} finally {
 					R.value = !1;
 				}
 			}
 		}
-		async function ni(e) {
+		async function ci(e) {
 			try {
-				await k.revoke(e), A.success(F("invite.revoked")), await Y();
+				await D.revoke(e), O.success(N("invite.revoked")), await Y();
 			} catch (e) {
-				A.error(g(e, F("invite.revokeFailed"), h?.locale));
+				O.error(g(e, N("invite.revokeFailed"), h?.locale));
 			} finally {
 				I.value = null;
 			}
 		}
-		async function ri() {
+		async function li() {
 			let e = I.value;
-			e !== null && await ni(e);
+			e !== null && await ci(e);
 		}
-		async function ii(e) {
+		async function ui(e) {
 			if (e.url !== null) {
 				J.value = e.id;
 				try {
-					await navigator.clipboard.writeText(e.url), A.success(F("invite.linkCopied"));
+					await navigator.clipboard.writeText(e.url), O.success(N("invite.linkCopied"));
 				} catch {
-					A.error(F("invite.linkCopyFailed"));
+					O.error(N("invite.linkCopyFailed"));
 				} finally {
 					J.value = null;
 				}
 			}
 		}
-		async function ai() {
+		async function di() {
 			if (z.value) {
 				B.value = "url";
 				try {
-					await navigator.clipboard.writeText(z.value.url), A.success(F("invite.urlCopied"));
+					await navigator.clipboard.writeText(z.value.url), O.success(N("invite.urlCopied"));
 				} catch {
-					A.error(F("invite.urlCopyFailed"));
+					O.error(N("invite.urlCopyFailed"));
 				} finally {
 					B.value = null;
 				}
 			}
 		}
-		async function oi() {
+		async function ea() {
 			let e = z.value?.token;
 			if (e) {
 				B.value = "token";
 				try {
-					await navigator.clipboard.writeText(e), A.success(F("invite.tokenCopied"));
+					await navigator.clipboard.writeText(e), O.success(N("invite.tokenCopied"));
 				} catch {
-					A.error(F("invite.tokenCopyFailed"));
+					O.error(N("invite.tokenCopyFailed"));
 				} finally {
 					B.value = null;
 				}
 			}
 		}
-		async function si() {
-			$(), L.value = !0, await ei();
+		async function ta() {
+			$(), L.value = !0, await X();
 		}
 		function Z() {
 			L.value = !1, $();
@@ -234,10 +254,10 @@ var tt = class {
 		function $() {
 			z.value = null, B.value = null, V.value = null, H.value = null, U.value = "read", W.value = 1, G.value = 604800, K.value = [];
 		}
-		function ci(e) {
-			e ? X(String(e)) : (K.value = [], H.value = null);
+		function na(e) {
+			e ? ai(String(e)) : (K.value = [], H.value = null);
 		}
-		function li(e) {
+		function ra(e) {
 			switch (e) {
 				case "read": return "info";
 				case "readwrite": return "success";
@@ -245,23 +265,23 @@ var tt = class {
 			}
 		}
 		return te(() => Y(!0)), (n, l) => (u(), a("section", it, [
-			o("header", at, [l[8] ||= o("div", { class: "invite-links__head-text" }, [o("h1", {
+			o("header", at, [l[9] ||= o("div", { class: "invite-links__head-text" }, [o("h1", {
 				id: "invite-links-heading",
 				class: "invite-links__title"
 			}, "Invite links"), o("p", { class: "invite-links__subtitle" }, "Create and manage invite links for sharing access to your servers.")], -1), c(_, {
 				variant: "solid",
 				size: "md",
 				"left-icon": "plus",
-				onClick: si
+				onClick: ta
 			}, {
-				default: m(() => [...l[7] ||= [s(" New invite ", -1)]]),
+				default: m(() => [...l[8] ||= [s(" New invite ", -1)]]),
 				_: 1
 			})]),
 			c(et, {
 				links: p(b)["invite-links"].links,
 				details: p(b)["invite-links"].details
 			}, {
-				default: m(() => [...l[9] ||= [
+				default: m(() => [...l[10] ||= [
 					s(" Give someone access to a library on one of your servers by sending them a URL. ", -1),
 					o("strong", null, "New invite", -1),
 					s(" creates a link scoped to a server and permission, with an optional use limit and expiry. ", -1),
@@ -270,7 +290,7 @@ var tt = class {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			N.value ? (u(), a("div", ot, [
+			j.value ? (u(), a("div", ot, [
 				c(v, {
 					variant: "rect",
 					height: "120px"
@@ -283,11 +303,11 @@ var tt = class {
 					variant: "rect",
 					height: "120px"
 				})
-			])) : P.value ? (u(), r(y, {
+			])) : M.value ? (u(), r(y, {
 				key: 1,
 				icon: "alert",
-				title: E,
-				description: P.value && P.value !== E ? P.value : void 0,
+				title: w,
+				description: M.value && M.value !== w ? M.value : void 0,
 				role: "alert"
 			}, {
 				actions: m(() => [c(_, {
@@ -296,52 +316,64 @@ var tt = class {
 					"left-icon": "rewind",
 					onClick: l[0] ||= (e) => Y(!0)
 				}, {
-					default: m(() => [...l[10] ||= [s("Retry", -1)]]),
+					default: m(() => [...l[11] ||= [s("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : j.value.length === 0 ? (u(), r(y, {
+			}, 8, ["description"])) : k.value.length === 0 ? (u(), r(y, {
 				key: 2,
 				icon: "bookmark-plus",
 				title: "No invite links",
 				description: "Create an invite link to share access to your servers and libraries."
-			})) : (u(), a("div", st, [(u(!0), a(e, null, ne(j.value, (e) => {
+			})) : (u(), a("div", st, [P.value ? (u(), a("p", ct, [
+				l[13] ||= o("span", { class: "invite-links__stale-text" }, "Couldn’t refresh — showing the links from your last successful load.", -1),
+				F.value && F.value !== w ? (u(), a("span", lt, f(F.value), 1)) : i("", !0),
+				c(_, {
+					variant: "ghost",
+					size: "sm",
+					"left-icon": "rewind",
+					onClick: l[1] ||= (e) => Y()
+				}, {
+					default: m(() => [...l[12] ||= [s("Retry", -1)]]),
+					_: 1
+				})
+			])) : i("", !0), o("div", ut, [(u(!0), a(e, null, ne(k.value, (e) => {
 				var t, n, i;
 				return u(), a("article", {
 					key: e.id,
 					class: "invite-link-card"
-				}, [o("div", ct, [o("div", lt, [
-					o("span", ut, f((t = e.server_id, cr.value.get(t) ?? t)), 1),
-					l[11] ||= o("span", { class: "invite-link-card__separator" }, "›", -1),
-					o("span", dt, f((n = e.library_id) === null ? "All libraries" : lr.value.get(n) ?? n), 1)
-				]), o("div", en, [
-					c(de, { tone: li(e.permission) }, {
+				}, [o("div", dt, [o("div", en, [
+					o("span", tn, f((t = e.server_id, ti.value.get(t) ?? t)), 1),
+					l[14] ||= o("span", { class: "invite-link-card__separator" }, "›", -1),
+					o("span", nn, f((n = e.library_id) === null ? "All libraries" : ni.value.get(n) ?? n), 1)
+				]), o("div", rn, [
+					c(de, { tone: ra(e.permission) }, {
 						default: m(() => [s(f(e.permission), 1)]),
 						_: 2
 					}, 1032, ["tone"]),
-					o("span", tn, f(function(e, t) {
+					o("span", an, f(function(e, t) {
 						return t === 0 ? `${e} / Unlimited` : `${e} / ${t}`;
 					}(e.use_count, e.max_uses)) + " uses", 1),
-					l[12] ||= o("span", { class: "invite-link-card__divider" }, "·", -1),
-					o("span", nn, " Expires " + f((i = e.expires_at) === null ? "Never" : (/* @__PURE__ */ new Date(i * 1e3)).toLocaleDateString()), 1)
-				])]), o("div", rn, [e.url ? (u(), r(_, {
+					l[15] ||= o("span", { class: "invite-link-card__divider" }, "·", -1),
+					o("span", on, " Expires " + f((i = e.expires_at) === null ? "Never" : (/* @__PURE__ */ new Date(i * 1e3)).toLocaleDateString()), 1)
+				])]), o("div", sn, [e.url ? (u(), r(_, {
 					key: 0,
 					variant: "ghost",
 					size: "sm",
 					loading: J.value === e.id,
-					onClick: (t) => ii(e)
+					onClick: (t) => ui(e)
 				}, {
-					default: m(() => [...l[13] ||= [s(" Copy URL ", -1)]]),
+					default: m(() => [...l[16] ||= [s(" Copy URL ", -1)]]),
 					_: 1
-				}, 8, ["loading", "onClick"])) : (u(), a("span", an, "URL shown only at creation")), c(_, {
+				}, 8, ["loading", "onClick"])) : (u(), a("span", C, "URL shown only at creation")), c(_, {
 					variant: "ghost",
 					size: "sm",
 					onClick: (t) => I.value = e.id
 				}, {
-					default: m(() => [...l[14] ||= [s(" Revoke ", -1)]]),
+					default: m(() => [...l[17] ||= [s(" Revoke ", -1)]]),
 					_: 1
 				}, 8, ["onClick"])])]);
-			}), 128))])),
+			}), 128))])])),
 			(u(), r(t, { to: "body" }, [L.value ? (u(), a("div", {
 				key: 0,
 				class: "modal-backdrop",
@@ -354,7 +386,7 @@ var tt = class {
 				"aria-modal": "true",
 				"aria-labelledby": "create-modal-title"
 			}, [
-				o("header", { class: "modal__header" }, [l[16] ||= o("h2", {
+				o("header", { class: "modal__header" }, [l[19] ||= o("h2", {
 					id: "create-modal-title",
 					class: "modal__title"
 				}, "New invite link", -1), o("button", {
@@ -362,7 +394,7 @@ var tt = class {
 					class: "modal__close",
 					"aria-label": "Close",
 					onClick: Z
-				}, [...l[15] ||= [o("svg", {
+				}, [...l[18] ||= [o("svg", {
 					width: "20",
 					height: "20",
 					viewBox: "0 0 24 24",
@@ -370,55 +402,55 @@ var tt = class {
 					stroke: "currentColor",
 					"stroke-width": "2"
 				}, [o("path", { d: "M18 6L6 18M6 6l12 12" })], -1)]])]),
-				o("div", C, [z.value ? (u(), a("div", w, [
-					l[21] ||= o("p", {
+				o("div", cn, [z.value ? (u(), a("div", ln, [
+					l[24] ||= o("p", {
 						class: "invite-result__warning",
 						role: "alert"
 					}, [o("strong", null, "This is shown only once."), s(" The hub keeps just a one-way hash of the secret — once you close this dialog the URL can never be recovered. Copy it now and store it somewhere safe. ")], -1),
-					o("div", T, [l[18] ||= o("span", {
+					o("div", un, [l[21] ||= o("span", {
 						class: "form-label",
 						id: "created-url-label"
-					}, "Invite URL", -1), o("div", on, [o("code", sn, f(z.value.url), 1), c(_, {
+					}, "Invite URL", -1), o("div", dn, [o("code", er, f(z.value.url), 1), c(_, {
 						variant: "ghost",
 						size: "sm",
 						loading: B.value === "url",
-						onClick: ai
+						onClick: di
 					}, {
-						default: m(() => [...l[17] ||= [s(" Copy ", -1)]]),
+						default: m(() => [...l[20] ||= [s(" Copy ", -1)]]),
 						_: 1
 					}, 8, ["loading"])])]),
-					z.value.token ? (u(), a("div", cn, [l[20] ||= o("span", {
+					z.value.token ? (u(), a("div", tr, [l[23] ||= o("span", {
 						class: "form-label",
 						id: "created-token-label"
-					}, "Secret token", -1), o("div", ln, [o("code", un, f(z.value.token), 1), c(_, {
+					}, "Secret token", -1), o("div", nr, [o("code", rr, f(z.value.token), 1), c(_, {
 						variant: "ghost",
 						size: "sm",
 						loading: B.value === "token",
-						onClick: oi
+						onClick: ea
 					}, {
-						default: m(() => [...l[19] ||= [s(" Copy ", -1)]]),
+						default: m(() => [...l[22] ||= [s(" Copy ", -1)]]),
 						_: 1
 					}, 8, ["loading"])])])) : i("", !0)
-				])) : (u(), a("div", dn, [
-					o("div", er, [l[22] ||= o("label", {
+				])) : (u(), a("div", ir, [
+					o("div", ar, [l[25] ||= o("label", {
 						class: "form-label",
 						for: "server-select"
 					}, [s("Server "), o("span", { class: "form-required" }, "*")], -1), c(x, {
 						id: "server-select",
 						modelValue: V.value,
-						"onUpdate:modelValue": l[1] ||= (e) => V.value = e,
-						options: ur.value,
+						"onUpdate:modelValue": l[2] ||= (e) => V.value = e,
+						options: ri.value,
 						placeholder: "Select a server",
-						onChange: ci
+						onChange: na
 					}, null, 8, ["modelValue", "options"])]),
-					o("div", tr, [l[23] ||= o("label", {
+					o("div", or, [l[26] ||= o("label", {
 						class: "form-label",
 						for: "library-select"
 					}, "Library", -1), c(x, {
 						id: "library-select",
 						modelValue: H.value,
-						"onUpdate:modelValue": l[2] ||= (e) => H.value = e,
-						options: dr.value,
+						"onUpdate:modelValue": l[3] ||= (e) => H.value = e,
+						options: ii.value,
 						disabled: !V.value || q.value,
 						placeholder: q.value ? "Loading…" : "All libraries"
 					}, null, 8, [
@@ -427,21 +459,21 @@ var tt = class {
 						"disabled",
 						"placeholder"
 					])]),
-					o("div", nr, [l[24] ||= o("label", {
+					o("div", sr, [l[27] ||= o("label", {
 						class: "form-label",
 						for: "permission-select"
 					}, "Permission", -1), c(x, {
 						id: "permission-select",
 						modelValue: U.value,
-						"onUpdate:modelValue": l[3] ||= (e) => U.value = e,
-						options: D
+						"onUpdate:modelValue": l[4] ||= (e) => U.value = e,
+						options: T
 					}, null, 8, ["modelValue"])]),
-					o("div", rr, [l[25] ||= o("label", {
+					o("div", cr, [l[28] ||= o("label", {
 						class: "form-label",
 						for: "max-uses"
 					}, "Max uses", -1), ie(o("input", {
 						id: "max-uses",
-						"onUpdate:modelValue": l[4] ||= (e) => W.value = e,
+						"onUpdate:modelValue": l[5] ||= (e) => W.value = e,
 						type: "number",
 						min: "0",
 						class: "form-input"
@@ -451,51 +483,51 @@ var tt = class {
 						void 0,
 						{ number: !0 }
 					]])]),
-					o("div", ir, [l[26] ||= o("label", {
+					o("div", lr, [l[29] ||= o("label", {
 						class: "form-label",
 						for: "expires-select"
 					}, "Expires in", -1), c(x, {
 						id: "expires-select",
 						modelValue: G.value,
-						"onUpdate:modelValue": l[5] ||= (e) => G.value = e,
+						"onUpdate:modelValue": l[6] ||= (e) => G.value = e,
 						options: S
 					}, null, 8, ["modelValue"])])
 				]))]),
-				o("footer", ar, [z.value ? (u(), r(_, {
+				o("footer", ur, [z.value ? (u(), r(_, {
 					key: 0,
 					variant: "solid",
 					size: "md",
 					onClick: Z
 				}, {
-					default: m(() => [...l[27] ||= [s("Done", -1)]]),
+					default: m(() => [...l[30] ||= [s("Done", -1)]]),
 					_: 1
 				})) : (u(), a(e, { key: 1 }, [c(_, {
 					variant: "ghost",
 					size: "md",
 					onClick: Z
 				}, {
-					default: m(() => [...l[28] ||= [s("Cancel", -1)]]),
+					default: m(() => [...l[31] ||= [s("Cancel", -1)]]),
 					_: 1
 				}), c(_, {
 					variant: "solid",
 					size: "md",
 					loading: R.value,
 					disabled: !V.value,
-					onClick: ti
+					onClick: si
 				}, {
-					default: m(() => [...l[29] ||= [s(" Create invite ", -1)]]),
+					default: m(() => [...l[32] ||= [s(" Create invite ", -1)]]),
 					_: 1
 				}, 8, ["loading", "disabled"])], 64))])
 			], 512)])) : i("", !0)])),
 			c(le, {
 				open: I.value !== null,
-				message: p(F)("invite.revokeConfirm"),
-				"confirm-label": p(F)("invite.revokeLabel"),
+				message: p(N)("invite.revokeConfirm"),
+				"confirm-label": p(N)("invite.revokeLabel"),
 				danger: "",
-				"onUpdate:open": l[6] ||= (e) => {
+				"onUpdate:open": l[7] ||= (e) => {
 					e || (I.value = null);
 				},
-				onConfirm: ri
+				onConfirm: li
 			}, null, 8, [
 				"open",
 				"message",
@@ -503,7 +535,7 @@ var tt = class {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-a0aa5d71"]]);
-export { D as default };
+}), [["__scopeId", "data-v-b2e84ca2"]]);
+export { T as default };
 
-//# sourceMappingURL=InviteLinksPage-COfG3iBz.js.map
+//# sourceMappingURL=InviteLinksPage-CaDs99ab.js.map

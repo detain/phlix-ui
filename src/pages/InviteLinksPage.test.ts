@@ -388,3 +388,203 @@ describe('InviteLinksPage — copy + revoke', () => {
     w.unmount();
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-036 — ui-pages-049 (a cleared max_uses field
+ * shipped `max_uses: ''`) + ui-pages-060 (a failed refetch blanked the
+ * list and double-voiced it with error + toast).
+ * ------------------------------------------------------------------ */
+
+/**
+ * Drive the real `#max-uses` input the way a browser does: write the DOM value
+ * and dispatch a genuine `input` event, so Vue's own `.number` write-back runs.
+ * That write-back IS the defect's path — `looseToNumber('')` is NaN, and Vue
+ * hands the raw string to the model rather than a number.
+ */
+async function setMaxUses(value: string): Promise<void> {
+  const el = document.querySelector<HTMLInputElement>('#max-uses')!;
+  el.value = value;
+  el.dispatchEvent(new Event('input'));
+  await flushPromises();
+}
+
+/** Open the create modal with a server selected, so Create invite is enabled. */
+async function openCreate(w: VueWrapper): Promise<void> {
+  await findBtnByText(w, 'New invite')!.trigger('click');
+  await flushPromises();
+  w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'srv-1');
+  await flushPromises();
+}
+
+describe('InviteLinksPage — max_uses coercion [S-pages-036 / ui-pages-049]', () => {
+  it('a cleared max_uses field POSTs the default 1, never the empty string', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openCreate(w);
+    await setMaxUses('');
+    await findBtnByText(w, 'Create invite')!.trigger('click');
+    await flushPromises();
+
+    expect(post).toHaveBeenCalledWith('/api/v1/me/invite-links', {
+      server_id: 'srv-1',
+      library_id: null,
+      permission: 'read',
+      max_uses: 1,
+      expires_in: 604800,
+    });
+    w.unmount();
+  });
+
+  it('confirms the model really holds the raw string a cleared field writes', async () => {
+    // The shape the defect needed: the ref is typed `number` but the field hands
+    // it `''`. Reading the live model (not the DOM) is what a downstream
+    // `max_uses: formMaxUses.value` would have shipped.
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openCreate(w);
+    await setMaxUses('');
+    const vm = w.vm as unknown as { formMaxUses: string | number };
+    expect(vm.formMaxUses).toBe('');
+    await setMaxUses('4');
+    expect(vm.formMaxUses).toBe(4);
+    w.unmount();
+  });
+
+  it.each([
+    ['a typed value', '7', 7],
+    ['zero — 0 is the hub’s unlimited, not the default', '0', 0],
+  ])('POSTs the max_uses typed into the real number input: %s', async (_label, typed, sent) => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openCreate(w);
+    await setMaxUses(typed);
+    await findBtnByText(w, 'Create invite')!.trigger('click');
+    await flushPromises();
+
+    // `makeClient`'s post implementation takes no declared parameters, so its
+    // mock tuple is typed empty; read the payload through the real shape.
+    const [, payload] = post.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(payload).toHaveProperty('max_uses', sent);
+    w.unmount();
+  });
+
+  it('a non-finite model value blocks the POST and says so once', async () => {
+    const { client, post } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openCreate(w);
+    // Whatever reaches the model as a non-numeric string is refused rather than
+    // handed to the hub for a 400 behind a generic failure toast.
+    (w.vm as unknown as { formMaxUses: string | number }).formMaxUses = 'abc';
+    await flushPromises();
+    await findBtnByText(w, 'Create invite')!.trigger('click');
+    await flushPromises();
+
+    expect(post).not.toHaveBeenCalled();
+    const errs = useToastStore().toasts.filter((t) => t.tone === 'error');
+    expect(errs.map((t) => t.message)).toEqual(['Max uses must be a whole number — 0 for unlimited.']);
+    w.unmount();
+  });
+});
+
+describe('InviteLinksPage — a failed refresh keeps the rows [S-pages-036 / ui-pages-060]', () => {
+  /** Client whose invite-links GET can be flipped to failing between loads. */
+  function makeRefetchClient() {
+    let failLinks = false;
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint === '/api/v1/me/invite-links') {
+        if (failLinks) throw new Error('links down');
+        return { invite_links: [link] };
+      }
+      if (endpoint === '/api/v1/me/servers') {
+        return { servers: [{ serverId: 'srv-1', serverName: 'Home Theater', status: 'online' }] };
+      }
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const del = vi.fn(async () => ({}));
+    const post = vi.fn(async () => ({ url: 'https://hub/invite/new', token: NEW_TOKEN, expires_at: 4070908800, id: 'l2' }));
+    return {
+      client: { get, post, delete: del } as unknown as ApiClient,
+      get,
+      del,
+      setFail: (v: boolean) => {
+        failLinks = v;
+      },
+    };
+  }
+
+  /** Load the page, then fail the next refetch by revoking (revoke reloads). */
+  async function failARefetch(w: VueWrapper, c: ReturnType<typeof makeRefetchClient>): Promise<void> {
+    c.setFail(true);
+    await findBtnByText(w, 'Revoke')!.trigger('click');
+    await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
+  }
+
+  it('a refetch failure leaves the loaded rows on screen under an inline note', async () => {
+    const c = makeRefetchClient();
+    const w = mountPage(c.client);
+    await flushPromises();
+    await failARefetch(w, c);
+
+    const note = w.find('[data-testid="invite-links-stale-note"]');
+    expect(note.exists()).toBe(true);
+    expect(note.text()).toContain('Couldn’t refresh');
+    // The rows the user can still act on survived the failed refetch…
+    expect(w.text()).toContain('2 / 5 uses');
+    expect(findBtnByText(w, 'Revoke')).toBeDefined();
+    // …and the list did NOT get swapped for the error EmptyState.
+    expect(w.text()).not.toContain('Couldn’t load invite links');
+    w.unmount();
+  });
+
+  it('the failed refetch speaks once: no error toast on top of the note', async () => {
+    const c = makeRefetchClient();
+    const w = mountPage(c.client);
+    await flushPromises();
+    await failARefetch(w, c);
+
+    // The revoke itself succeeded, so the only failure voice allowed is the
+    // inline note — the double-voice the finding named is error + toast.
+    const errs = useToastStore().toasts.filter((t) => t.tone === 'error');
+    expect(errs.map((t) => t.message)).toEqual([]);
+    w.unmount();
+  });
+
+  it('the note’s Retry retires it when the next load lands', async () => {
+    const c = makeRefetchClient();
+    const w = mountPage(c.client);
+    await flushPromises();
+    await failARefetch(w, c);
+    expect(w.find('[data-testid="invite-links-stale-note"]').exists()).toBe(true);
+
+    c.setFail(false);
+    const before = c.get.mock.calls.length;
+    await findBtnByText(w, 'Retry')!.trigger('click');
+    await flushPromises();
+
+    expect(c.get.mock.calls.length).toBeGreaterThan(before);
+    expect(w.find('[data-testid="invite-links-stale-note"]').exists()).toBe(false);
+    expect(w.text()).toContain('2 / 5 uses');
+    w.unmount();
+  });
+
+  it('a first-load failure with nothing to keep still gets the EmptyState and a toast', async () => {
+    // The other arm of the split: with no rows on screen the inline note has
+    // nothing to annotate, so the EmptyState is the only voice that can carry
+    // the failure. (This is the pre-existing behaviour the fix must not lose.)
+    const c = makeRefetchClient();
+    c.setFail(true);
+    const w = mountPage(c.client);
+    await flushPromises();
+
+    expect(w.text()).toContain('Couldn’t load invite links');
+    expect(w.find('[data-testid="invite-links-stale-note"]').exists()).toBe(false);
+    expect(useToastStore().toasts.some((t) => t.tone === 'error' && t.message === 'links down')).toBe(true);
+    w.unmount();
+  });
+});
