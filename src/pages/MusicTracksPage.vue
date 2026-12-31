@@ -523,8 +523,14 @@ function onSeek(event: Event): void {
 .track-row:last-child > button {
   border-bottom: none;
 }
+/* S-pages-040 (ui-pages-062): the row highlight was hover-only, so on
+   touch/remote hosts focusing a track's play button gave no row-level
+   position cue. :focus-within arms join the SAME declaration block —
+   one background token, divergence impossible. */
 .track-row:hover > span,
-.track-row:hover > button {
+.track-row:hover > button,
+.track-row:focus-within > span,
+.track-row:focus-within > button {
   background: var(--surface-3, #3f3f46);
 }
 .track-row.is-playing > span,
@@ -545,6 +551,23 @@ function onSeek(event: Event): void {
   height: 14px;
   color: var(--accent);
   animation: pulse 1s ease-in-out infinite;
+}
+/* S-pages-040 (ui-pages-054): 10-foot marker legibility. The base 14px icon
+   is a couch-distance nit and its infinite pulse never rests on webviews that
+   ignore prefers-reduced-motion (the media-query kill at the end of this file
+   cannot be trusted there). Both cures are [data-tv]-scoped — the repo's
+   posture seam (the attribute on <html> set by usePreferencesStore, the
+   PhotoSlideshowPage/IndexRail component-local precedent; the Menu.test.ts
+   prohibition is ring-only) — so pointer hosts stay byte-identical. The size
+   DERIVES from the touch tier rather than forking a literal: half of
+   --control-h (3.25rem under [data-tv] in tv.css) lands on 26px, the same
+   spatially-acquirable knob tier tv.css files as --thumb-size, with the
+   tier literal mirrored as the token-less fallback (Slider design-061
+   var-read idiom). The pulse stops after a finite N cycles. */
+[data-tv] .track-row__playing-icon {
+  width: calc(var(--control-h, 3.25rem) / 2);
+  height: calc(var(--control-h, 3.25rem) / 2);
+  animation-iteration-count: 8;
 }
 .track-row__title {
   font-weight: var(--fw-medium, 500);

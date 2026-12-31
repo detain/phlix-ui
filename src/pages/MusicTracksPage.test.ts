@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ref } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import MusicTracksPage from './MusicTracksPage.vue';
@@ -576,5 +579,67 @@ describe('S-ui-pages-18: wire-error classification', () => {
     expect(w.find('[data-testid="tracks-retry"]').exists()).toBe(true);
     expect(w.find('.tracks-page__empty').exists()).toBe(false);
     w.unmount();
+  });
+});
+
+/**
+ * S-pages-040 (phlix-ui__pages) — TV legibility + focus-visible row cues.
+ *
+ * jsdom computes no `[data-tv]` cascade (the posture flag lives on <html> and
+ * the token layer is a separate stylesheet), so — the p21 SearchPage /
+ * IndexRail-design-046 law — these pins assert the CSS TEXT of the SFC and
+ * the derivation against tv.css, not computed layout.
+ */
+describe('S-pages-040: focus-within row cue + TV marker legibility (ui-pages-062, ui-pages-054)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfc = readFileSync(join(here, './MusicTracksPage.vue'), 'utf8');
+  const style = sfc.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+  const tvRaw = readFileSync(join(here, '../tokens/tv.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  /** The highlight rule: hover arms plus the focus-within arms, ONE block. */
+  const highlightRule = /\.track-row:hover\s*>\s*span\s*,\s*\.track-row:hover\s*>\s*button\s*,\s*\.track-row:focus-within\s*>\s*span\s*,\s*\.track-row:focus-within\s*>\s*button\s*\{([^}]*)\}/.exec(style);
+
+  /** The [data-tv] marker rule. */
+  const tvMarkerRule = /\[data-tv\]\s*\.track-row__playing-icon\s*\{([^}]*)\}/.exec(style);
+
+  it('arms the row highlight with :focus-within on both child selectors (ui-pages-062)', () => {
+    expect(highlightRule, 'hover+focus-within highlight rule').toBeTruthy();
+    // One shared declaration block: the cue cannot fork from the hover cue.
+    expect(highlightRule![1].trim()).toBe('background: var(--surface-3, #3f3f46);');
+  });
+
+  it('ships the TV marker rule scoped to [data-tv] with a finite pulse', () => {
+    expect(tvMarkerRule, '[data-tv] marker rule').toBeTruthy();
+    const iter = /animation-iteration-count:\s*(\d+)\s*;/.exec(tvMarkerRule![1]);
+    expect(iter, 'finite iteration count').toBeTruthy();
+    expect(Number(iter![1])).toBeGreaterThan(0);
+    expect(tvMarkerRule![1]).not.toMatch(/infinite/);
+  });
+
+  it('derives the marker size from the touch tier, mirroring tv.css (no fork)', () => {
+    const decl = /width:\s*calc\(var\(--control-h,\s*([\d.]+rem)\)\s*\/\s*2\);/.exec(tvMarkerRule![1]);
+    expect(decl, 'width derives from half of --control-h').toBeTruthy();
+    const height = /height:\s*calc\(var\(--control-h,\s*[\d.]+rem\)\s*\/\s*2\);/.exec(tvMarkerRule![1]);
+    expect(height, 'height carries the same chain').toBeTruthy();
+    // The fallback literal must mirror the tier tv.css actually ships — if the
+    // tier moves, this reddens and the mirror rotates (Slider design-061 law).
+    const tier = /--control-h:\s*([^;]+);/.exec(tvRaw)![1].trim();
+    expect(decl![1]).toBe(tier);
+    // Half of the 52px TV tier = 26px: the same acquirable knob size tv.css
+    // files as --thumb-size, and ≥ the WCAG 2.5.5 44px floor's icon-pixel
+    // intent (the icon sits inside a --control-h row).
+    expect(parseFloat(tier) * 16 / 2).toBeGreaterThanOrEqual(24);
+  });
+
+  it('leaves pointer hosts byte-identical: the base marker rule keeps 14px + infinite', () => {
+    const base = /\.track-row__playing-icon\s*\{([^}]*)\}/.exec(style);
+    expect(base, 'base marker rule').toBeTruthy();
+    expect(base![1]).toMatch(/width:\s*14px/);
+    expect(base![1]).toMatch(/height:\s*14px/);
+    expect(base![1]).toMatch(/animation:\s*pulse 1s ease-in-out infinite/);
+    expect(base![1]).not.toMatch(/--control-h/);
+    // And the prefers-reduced-motion kill still stands for every posture.
+    const rm = /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.track-row__playing-icon\s*\{\s*animation:\s*none;/.exec(style);
+    expect(rm, 'reduced-motion kill').toBeTruthy();
   });
 });

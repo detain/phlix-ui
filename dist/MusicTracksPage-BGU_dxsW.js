@@ -155,7 +155,7 @@ var _ = { class: "tracks-page" }, v = { class: "tracks-page__head" }, y = { clas
 			a("div", O, [B.value && h.value.length === 0 ? (u(), i("div", k, [(u(), i(e, null, f(8, (e) => a("div", {
 				key: e,
 				class: "track-skel"
-			}, [...l[5] ||= [o("<div class=\"track-skel__num\" data-v-3eaa583d></div><div class=\"track-skel__title\" data-v-3eaa583d></div><div class=\"track-skel__artist\" data-v-3eaa583d></div><div class=\"track-skel__album\" data-v-3eaa583d></div><div class=\"track-skel__duration\" data-v-3eaa583d></div>", 5)]])), 64))])) : Q.value.length === 0 && !V.value ? (u(), i("div", A, [c(g, {
+			}, [...l[5] ||= [o("<div class=\"track-skel__num\" data-v-8f69046c></div><div class=\"track-skel__title\" data-v-8f69046c></div><div class=\"track-skel__artist\" data-v-8f69046c></div><div class=\"track-skel__album\" data-v-8f69046c></div><div class=\"track-skel__duration\" data-v-8f69046c></div>", 5)]])), 64))])) : Q.value.length === 0 && !V.value ? (u(), i("div", A, [c(g, {
 				name: "music",
 				class: "tracks-page__empty-icon"
 			}), a("p", j, p(H.value ? m(K)("music.noTracksMatch") : m(K)("music.noTracks")), 1)])) : (u(), i("div", {
@@ -272,7 +272,7 @@ var _ = { class: "tracks-page" }, v = { class: "tracks-page__head" }, y = { clas
 			], 8, st)) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-3eaa583d"]]);
+}), [["__scopeId", "data-v-8f69046c"]]);
 export { B as default };
 
-//# sourceMappingURL=MusicTracksPage--MDO3mSF.js.map
+//# sourceMappingURL=MusicTracksPage-BGU_dxsW.js.map
