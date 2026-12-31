@@ -33,6 +33,12 @@ import { DEFAULT_MESSAGES } from '../i18n/messages';
 // for the avatar-verbs refresh-parity pin below.
 import { CookieTokenStore } from './tokenStore';
 import { isRoute } from '../test/route-match';
+// ui-shell-009 (S-shell-009): the third pin drives the stalled body through
+// the real login path, so the store + its pinia bootstrap join this file.
+// The pin stays HERE (the seat's file list) rather than moving to
+// useAuthStore.test.ts — the store's login path is S-shell-010's turf.
+import { setActivePinia, createPinia } from 'pinia';
+import { useAuthStore } from '../stores/useAuthStore';
 
 describe('ApiClient', () => {
     it('attaches the bearer header when an access token is present', async () => {
@@ -884,6 +890,95 @@ describe('ApiClient', () => {
             } finally {
                 vi.useRealTimers();
             }
+        });
+
+        // ui-shell-009 (S-shell-009) — the deadline used to END at headers-
+        // arrival: `fetchLeg` cleared its timer and detached its controller the
+        // moment the status line answered, and only THEN did `handleResponse`
+        // read the body. A server that answers and then stalls the stream
+        // therefore hung the caller forever — no timeout, and the caller's own
+        // abort could not reach the read either.
+        describe('stalled body behind answered headers', () => {
+            /**
+             * The stalled-body transport: headers arrive (a 200 JSON answer),
+             * the BODY never does — the `makeFetch` shape with its body readers
+             * swapped for promises that never settle, which is exactly the
+             * client's view of a server that writes the status line and hangs.
+             * The deadline must hold WITHOUT the transport cooperating: a real
+             * fetch wires the request signal into the response stream, a stub
+             * does not, and the law is the same either way.
+             */
+            function stalledBodyFetch(status = 200): typeof fetch {
+                return ((_url: string, _init?: RequestInit): Promise<Response> =>
+                    Promise.resolve({
+                        ok: status >= 200 && status < 300,
+                        status,
+                        headers: new Headers({ 'content-type': 'application/json' }),
+                        json: () => new Promise<never>(() => {}),
+                        text: () => new Promise<string>(() => {}),
+                    } as unknown as Response)) as unknown as typeof fetch;
+            }
+
+            it('rejects with TimeoutError when the body stalls behind the headers', async () => {
+                vi.useFakeTimers();
+                try {
+                    const client = new ApiClient({
+                        baseUrl: '',
+                        fetchImpl: stalledBodyFetch(),
+                        timeoutMs: 50,
+                    });
+                    const p = client.get('/stalled-body');
+                    const expectation = expect(p).rejects.toBeInstanceOf(TimeoutError);
+                    await vi.advanceTimersByTimeAsync(50);
+                    await expectation;
+                } finally {
+                    vi.useRealTimers();
+                }
+            });
+
+            it('honors a caller abort that lands mid-body', async () => {
+                const client = new ApiClient({ baseUrl: '', fetchImpl: stalledBodyFetch() });
+                const ac = new AbortController();
+                const p = client.get('/stalled-body', undefined, ac.signal);
+                // Let the headers leg settle so the abort lands DURING the read.
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                ac.abort();
+                await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+                await expect(p).rejects.not.toBeInstanceOf(NetworkError);
+                await expect(p).rejects.not.toBeInstanceOf(TimeoutError);
+            });
+
+            it('releases useAuthStore.login loading when the body stalls behind a 200', async () => {
+                // The acceptance's third arm: the stalled body must not park the
+                // sign-in button forever. The store builds its OWN client with
+                // the DEFAULT deadline and binds `globalThis.fetch` at
+                // construction, so the stub is installed BEFORE the store is
+                // created and the fake clock is wound past that deadline.
+                __resetForTesting();
+                localStorage.clear();
+                setActivePinia(createPinia());
+                vi.stubGlobal('fetch', stalledBodyFetch());
+                vi.useFakeTimers();
+                try {
+                    const store = useAuthStore();
+                    const p = store.login('user@example.com', 'hunter2');
+                    const expectation = expect(p).resolves.toBe(false);
+                    // Advance WELL past the client's default deadline (15 000 ms
+                    // today): the pin measures the LAW — a stalled body releases
+                    // loading — not the exact constant, so a future retune of the
+                    // default cannot silently un-pin it in the safe direction.
+                    await vi.advanceTimersByTimeAsync(60_000);
+                    await expectation;
+                    expect(store.loading).toBe(false);
+                    expect(store.error).toMatch(/timed out/i);
+                    expect(store.isLoggedIn).toBe(false);
+                } finally {
+                    vi.useRealTimers();
+                    vi.unstubAllGlobals();
+                    __resetForTesting();
+                    localStorage.clear();
+                }
+            });
         });
     });
 

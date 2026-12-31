@@ -454,6 +454,13 @@ export declare class ApiClient {
      * can serve an error page under a 200) exactly as on the failure leg.
      * - Any other body is read as text; non-ok answers go through
      * {@link extractError} into the shared {@link ApiError}.
+     * - The read happens UNDER THE LEG'S DEADLINE (ui-shell-009): a server that
+     * answers headers and then stalls the stream surfaces as the same {@link
+     * TimeoutError} a stalled header earns, and a caller cancellation mid-body
+     * still surfaces as the raw `AbortError` the store's supersede logic reads.
+     * Settling the leg (clearing its timer, retiring it as the abort relay) is
+     * this guard's finally — every caller hands the leg here and nowhere else
+     * consumes a body.
      */
     private handleResponse;
     private extractError;

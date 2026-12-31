@@ -865,6 +865,150 @@ function isNetworkFailure(e: unknown): boolean {
     );
 }
 
+/**
+ * Runs a body read under a fetch leg's deadline (ui-shell-009). The type the
+ * leg exposes so {@link ApiClient.handleResponse} never touches the raw
+ * response stream outside a window that can still abort it.
+ */
+type BodyReader = <R>(read: () => Promise<R>) => Promise<R>;
+
+/**
+ * A fetch leg whose deadline STILL OWNS the body read (ui-shell-009, S-shell-009).
+ * The leg used to END at headers-arrival — `fetchLeg` cleared its timer and
+ * detached its controller the moment the status line answered, and only THEN did
+ * {@link ApiClient.handleResponse} touch the stream — so a server that answered
+ * and then stalled the body kept the caller's promise alive forever, out of reach
+ * of both the timeout and the caller's own abort. A leg now carries the abort
+ * controller through the body read; the body read arms its OWN deadline window,
+ * so the 401 refresh ceremony (which is AROUND the fetch, not part of it —
+ * S-ui-shell-13 / phlix-ui-shell-034) never charges against it either.
+ */
+interface FetchLeg {
+    response: Response;
+    /** Run a body read under a FRESH deadline window on THIS leg's signal. */
+    readBody: BodyReader;
+    /** End the leg. Idempotent, and safe after {@link readBody}. */
+    settle(): void;
+}
+
+/**
+ * True for the platform cancellation error — fetch's own (its body stream
+ * rejects when the request signal fires) and the one {@link raceBody}
+ * synthesizes for transports that do not wire the signal into the stream.
+ * Name-checked rather than `instanceof DOMException`: the jsdom and Node realms
+ * disagree on the constructor while agreeing on the `name` the store's
+ * supersede logic reads.
+ */
+function isAbortError(e: unknown): boolean {
+    return typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'AbortError';
+}
+
+/**
+ * Race a body read against the leg's abort signal (ui-shell-009).
+ *
+ * A real fetch already rejects `json()`/`text()` when the request signal
+ * fires, but the deadline must not DEPEND on the transport doing that: a
+ * host-injected `fetchImpl` may hand back a stream that ignores the signal.
+ * Racing makes the law transport-independent — a deadline that fired mid-body
+ * surfaces as the SAME {@link TimeoutError} a stalled header earns, and a
+ * caller-initiated cancellation stays the raw `AbortError`.
+ */
+function raceBody<R>(read: Promise<R>, signal: AbortSignal, timedOut: () => boolean): Promise<R> {
+    return new Promise<R>((resolve, reject) => {
+        const onAbort = (): void => {
+            reject(timedOut() ? new TimeoutError() : new DOMException('Aborted', 'AbortError'));
+        };
+        if (signal.aborted) {
+            onAbort();
+            return;
+        }
+        signal.addEventListener('abort', onAbort, { once: true });
+        read.then(
+            (value) => {
+                signal.removeEventListener('abort', onAbort);
+                resolve(value);
+            },
+            (error) => {
+                signal.removeEventListener('abort', onAbort);
+                reject(error);
+            },
+        );
+    });
+}
+
+/**
+ * Bind an answered response to the abort controller that must keep owning it
+ * through the body read (ui-shell-009).
+ *
+ * Two deadline models share this shape:
+ *  - {@link ApiClient.request}'s leg passes NO `liveTimer`: its header window
+ *    already closed at headers-arrival (so the 401 ladder is never charged —
+ *    034), and {@link readBody} arms a FRESH `timeoutMs` window per body read.
+ *  - {@link ApiClient.fetchWithRefreshRetry}'s upload leg passes its SPANNING
+ *    `liveTimer` (phlix-ui-shell-012: one deadline covers the whole arm,
+ *    first issue + refresh + retry), so a stalled upload body is killed by that
+ *    same timer rather than a second window.
+ *
+ * Either way {@link readBody} races the still-live controller, so a deadline
+ * that fires mid-body surfaces as the SAME {@link TimeoutError} a stalled header
+ * earns and a caller cancellation stays a raw `AbortError`. `settle` releases
+ * the controller as the caller's abort relay and clears any live timer; it is
+ * idempotent and every path that abandons a leg without reading it calls it.
+ */
+function makeFetchLeg(
+    response: Response,
+    controller: AbortController,
+    timeoutMs: number,
+    releaseRelay: () => void,
+    liveTimer: { timer: ReturnType<typeof setTimeout>; timedOut: () => boolean } | null = null,
+): FetchLeg {
+    let bodyTimer: ReturnType<typeof setTimeout> | null = liveTimer ? liveTimer.timer : null;
+    let timedOut: () => boolean = liveTimer ? liveTimer.timedOut : () => false;
+    let ownsTimer = liveTimer !== null;
+    let settled = false;
+    return {
+        response,
+        readBody: <R>(read: () => Promise<R>): Promise<R> => {
+            let armedFresh = false;
+            if (bodyTimer === null) {
+                const flag = { fired: false };
+                timedOut = () => flag.fired;
+                ownsTimer = true;
+                armedFresh = true;
+                bodyTimer = setTimeout(() => {
+                    flag.fired = true;
+                    controller.abort();
+                }, timeoutMs);
+            }
+            const release = (): void => {
+                if (armedFresh && bodyTimer !== null) {
+                    clearTimeout(bodyTimer);
+                    bodyTimer = null;
+                }
+            };
+            return raceBody(read(), controller.signal, timedOut).then(
+                (value) => {
+                    release();
+                    return value;
+                },
+                (error) => {
+                    release();
+                    throw error;
+                },
+            );
+        },
+        settle(): void {
+            if (settled) return;
+            settled = true;
+            if (ownsTimer && bodyTimer !== null) {
+                clearTimeout(bodyTimer);
+                bodyTimer = null;
+            }
+            releaseRelay();
+        },
+    };
+}
+
 export class ApiClient {
     private baseUrl: string;
     /**
@@ -997,11 +1141,20 @@ export class ApiClient {
             }
         }
 
-        /** One fetch under its own controller + its own deadline. */
-        const fetchLeg = async (): Promise<Response> => {
+        /**
+         * One fetch under its own controller + its own deadline. The HEADER
+         * window closes the instant the status line answers (so a 401 refresh
+         * ceremony run around this fetch is never charged against it — the 034
+         * law); the controller STAYS ALIVE as the caller's abort relay and as
+         * the signal the body read races, and {@link makeFetchLeg} arms a fresh
+         * deadline for that read (ui-shell-009). A server that answers and then
+         * stalls the stream is therefore still inside a window that can abort
+         * it, and a caller cancellation mid-body still reaches the read.
+         */
+        const fetchLeg = async (): Promise<FetchLeg> => {
             const controller = new AbortController();
             let legTimedOut = false;
-            const timer = setTimeout(() => {
+            const headerTimer = setTimeout(() => {
                 legTimedOut = true;
                 controller.abort();
             }, this.timeoutMs);
@@ -1009,28 +1162,44 @@ export class ApiClient {
             if (callerAborted) {
                 controller.abort();
             }
+            let response: Response;
             try {
-                return await this.doFetch(url, build(controller.signal));
+                response = await this.doFetch(url, build(controller.signal));
             } catch (e) {
-                // The timeout sets its flag before aborting so it is told
-                // apart from a caller-initiated cancellation.
+                // Headers never answered: there is no body to read, so the leg
+                // ends here. The timeout sets its flag before aborting so it is
+                // told apart from a caller-initiated cancellation.
+                clearTimeout(headerTimer);
+                if (activeController === controller) {
+                    activeController = null;
+                }
                 if (legTimedOut) {
                     throw new TimeoutError();
                 }
                 throw e;
-            } finally {
-                clearTimeout(timer);
+            }
+            // Headers arrived: the header window is done — clear it so the
+            // body's fresh window (and the 401 ladder around this fetch) never
+            // inherit its elapsed time. The controller lives for the body read.
+            clearTimeout(headerTimer);
+            return makeFetchLeg(response, controller, this.timeoutMs, () => {
                 if (activeController === controller) {
                     activeController = null;
                 }
-            }
+            });
         };
 
+        // The leg still owed a settle() if anything throws between headers and
+        // the shared guard — the 401 retry replaces its first leg outright, and
+        // a caller abort during the ladder would otherwise strand a live body
+        // timer + abort relay.
+        let activeLeg: FetchLeg | null = null;
+
         try {
-            let response = await fetchLeg();
+            activeLeg = await fetchLeg();
 
             if (
-                response.ok &&
+                activeLeg.response.ok &&
                 resolveTokenStoreMode(this.tokens) === 'cookie' &&
                 url === this.probeTarget()
             ) {
@@ -1041,7 +1210,7 @@ export class ApiClient {
                 cookieProbeNoneTargets.delete(url);
             }
 
-            if (response.status === 401) {
+            if (activeLeg.response.status === 401) {
                 // phlix-ui-shell-040: the ladder only runs for a client that
                 // holds a session ARTIFACT to spend (see hasSessionArtifact).
                 // An anonymous 401 skips the ceremony entirely — no refresh
@@ -1049,16 +1218,26 @@ export class ApiClient {
                 // visitor who never had a session — and `handleResponse`
                 // below throws the original ApiError unchanged.
                 if (this.hasSessionArtifact()) {
+                    // The refresh ceremony is AROUND this fetch, not part of it
+                    // (S-ui-shell-13 / phlix-ui-shell-034). The header window
+                    // already closed at headers-arrival, so a slow/hung refresh
+                    // cannot charge this leg — the refresh carries its OWN M7
+                    // deadline. A FAILED refresh leaves the original 401 leg
+                    // intact and handleResponse reads its body below; a
+                    // SUCCESSFUL one replaces the leg, and the retired 401 leg
+                    // is settled (relay released) first so the two windows never
+                    // overlap.
                     const refreshed = await this.refreshToken();
                     if (refreshed) {
+                        activeLeg.settle();
                         // Retry leg gets its OWN fresh deadline (034): the
                         // refresh spent none of this window.
-                        response = await fetchLeg();
+                        activeLeg = await fetchLeg();
                     }
                 }
             }
 
-            return await this.handleResponse<T>(response);
+            return await this.handleResponse<T>(activeLeg);
         } catch (e) {
             // Order preserved from the single-timer era: our own TimeoutError
             // outranks every other arm; then the caller's AbortError surfaces
@@ -1084,6 +1263,10 @@ export class ApiClient {
             }
             throw e;
         } finally {
+            // Idempotent (makeFetchLeg's `settled` gate): a normal read settles
+            // inside handleResponse; this arm exists for the paths that never
+            // reach it.
+            activeLeg?.settle();
             if (signal) {
                 signal.removeEventListener('abort', onCallerAbort);
             }
@@ -1133,39 +1316,56 @@ export class ApiClient {
      * can serve an error page under a 200) exactly as on the failure leg.
      * - Any other body is read as text; non-ok answers go through
      * {@link extractError} into the shared {@link ApiError}.
+     * - The read happens UNDER THE LEG'S DEADLINE (ui-shell-009): a server that
+     * answers headers and then stalls the stream surfaces as the same {@link
+     * TimeoutError} a stalled header earns, and a caller cancellation mid-body
+     * still surfaces as the raw `AbortError` the store's supersede logic reads.
+     * Settling the leg (clearing its timer, retiring it as the abort relay) is
+     * this guard's finally — every caller hands the leg here and nowhere else
+     * consumes a body.
      */
-    private async handleResponse<T>(response: Response): Promise<T> {
-        // Empty-body success responses (204 No Content / 205 Reset Content) have
-        // no JSON to parse — calling `response.json()` on them throws. Some
-        // endpoints (e.g. certain DELETEs) return 204, so short-circuit here so
-        // the caller's success path runs instead of surfacing a bogus parse error.
-        if (response.status === 204 || response.status === 205) {
-            return undefined as T;
-        }
-        const contentType = response.headers.get('content-type') ?? '';
-        const isJson = contentType.includes('application/json');
-        let payload: unknown;
-        if (isJson) {
-            try {
-                payload = await response.json();
-            } catch {
-                // JSON advertised, garbage delivered: the transport verdict and
-                // the body disagree — fail loud with the typed error carrying
-                // the status so stores' parseErrorCode/telemetry stay intact
-                // (phlix-ui-shell-011). A raw SyntaxError escaping here used to
-                // look like a client bug to every caller.
-                throw new ApiError('Invalid JSON in response body', response.status, null);
+    private async handleResponse<T>(leg: FetchLeg): Promise<T> {
+        const response = leg.response;
+        try {
+            // Empty-body success responses (204 No Content / 205 Reset Content) have
+            // no JSON to parse — calling `response.json()` on them throws. Some
+            // endpoints (e.g. certain DELETEs) return 204, so short-circuit here so
+            // the caller's success path runs instead of surfacing a bogus parse error.
+            if (response.status === 204 || response.status === 205) {
+                return undefined as T;
             }
-        } else {
-            payload = await response.text();
-        }
+            const contentType = response.headers.get('content-type') ?? '';
+            const isJson = contentType.includes('application/json');
+            let payload: unknown;
+            if (isJson) {
+                try {
+                    payload = await leg.readBody(() => response.json());
+                } catch (e) {
+                    if (e instanceof TimeoutError || isAbortError(e)) {
+                        // The deadline or the caller ended the read — a
+                        // transport verdict, not a parse verdict.
+                        throw e;
+                    }
+                    // JSON advertised, garbage delivered: the transport verdict and
+                    // the body disagree — fail loud with the typed error carrying
+                    // the status so stores' parseErrorCode/telemetry stay intact
+                    // (phlix-ui-shell-011). A raw SyntaxError escaping here used to
+                    // look like a client bug to every caller.
+                    throw new ApiError('Invalid JSON in response body', response.status, null);
+                }
+            } else {
+                payload = await leg.readBody(() => response.text());
+            }
 
-        if (!response.ok) {
-            const message = this.extractError(payload);
-            throw new ApiError(message, response.status, payload);
-        }
+            if (!response.ok) {
+                const message = this.extractError(payload);
+                throw new ApiError(message, response.status, payload);
+            }
 
-        return payload as T;
+            return payload as T;
+        } finally {
+            leg.settle();
+        }
     }
 
     private extractError(payload: unknown): string {
@@ -1656,7 +1856,7 @@ export class ApiClient {
     private async fetchWithRefreshRetry(
         url: string,
         buildInit: (signal: AbortSignal) => RequestInit,
-    ): Promise<Response> {
+    ): Promise<FetchLeg> {
         const controller = new AbortController();
         let timedOut = false;
         const timer = setTimeout(() => {
@@ -1673,8 +1873,19 @@ export class ApiClient {
                 }
             }
 
-            return response;
+            // The SPANNING deadline travels with the leg into the body read
+            // (ui-shell-009 + phlix-ui-shell-012): the upload's answer is
+            // consumed by handleResponse, and a server that answers then stalls
+            // the stream is killed by this same timer rather than a second
+            // window — so the caller's `uploading` flag is always released.
+            return makeFetchLeg(response, controller, this.timeoutMs, () => {}, {
+                timer,
+                timedOut: () => timedOut,
+            });
         } catch (e) {
+            // Headers never answered — no body will be read, so the window
+            // closes here.
+            clearTimeout(timer);
             if (timedOut) {
                 throw new TimeoutError();
             }
@@ -1685,8 +1896,6 @@ export class ApiClient {
                 throw new NetworkError();
             }
             throw e;
-        } finally {
-            clearTimeout(timer);
         }
     }
 
@@ -1731,8 +1940,8 @@ export class ApiClient {
                 signal,
             };
         };
-        const response = await this.fetchWithRefreshRetry(uploadUrl, build);
-        return this.handleResponse<unknown>(response);
+        const leg = await this.fetchWithRefreshRetry(uploadUrl, build);
+        return this.handleResponse<unknown>(leg);
     }
 
     /**
@@ -1783,8 +1992,8 @@ export class ApiClient {
                 signal,
             };
         };
-        const response = await this.fetchWithRefreshRetry(avatarUrl, build);
-        await this.handleResponse<void>(response);
+        const leg = await this.fetchWithRefreshRetry(avatarUrl, build);
+        await this.handleResponse<void>(leg);
     }
 
     /**
