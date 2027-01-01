@@ -20,7 +20,6 @@ export interface RecentlyWatchedItem {
   last_watched_at?: string;
   thumbnail_url?: string;
   poster_url?: string;
-  [k: string]: unknown;
 }
 
 /** Response envelope for the recently-watched list. */

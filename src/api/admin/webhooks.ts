@@ -20,14 +20,13 @@ export interface Webhook {
   secret?: string;
   events: string[];
   created_at?: string;
-  [k: string]: unknown;
 }
 
 /**
- * Narrow one subscription row (ui-admin-010). `Webhook` carries an index
- * signature, so this is a guard-and-coerce of the keys the UI reads, not a
- * projection: every wire key travels, and a key the server did not send stays
- * absent. `events` is the one dereferenced container — the edit form maps it
+ * Narrow one subscription row (ui-admin-010). This is a guard-and-coerce of the
+ * keys the UI reads, not a projection: every wire key travels on the object, and
+ * a key the server did not send stays absent (the type names only the declared
+ * keys since S-admin-035 dropped the index signature). `events` is the one dereferenced container — the edit form maps it
  * into checkboxes and `SUBSCRIBABLE_EVENTS.includes()` runs per element — so a
  * `null` or a string there used to throw inside the page, and an array
  * carrying a non-string produced a checkbox with `undefined` as its id. A row
@@ -42,7 +41,10 @@ function normaliseWebhook(raw: unknown): Webhook | null {
   row['name'] = typeof raw['name'] === 'string' ? raw['name'] : '';
   row['url'] = typeof raw['url'] === 'string' ? raw['url'] : '';
   row['events'] = asStringArray(raw['events']);
-  return row as Webhook;
+  // Guard-and-coerce, not a projection: every wire key travels on `row`, so the
+  // cast goes through `unknown` — S-admin-035 dropped the index signature that
+  // used to let `Record<string, unknown>` convert to `Webhook` directly.
+  return row as unknown as Webhook;
 }
 
 /** Body accepted by {@link AdminWebhooksApi.create}. */
