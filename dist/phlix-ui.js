@@ -1429,7 +1429,7 @@ function lv(e) {
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-Cte2UdIn.js")
+			component: () => import("./ConnectPage-NoG5jwMa.js")
 		},
 		{
 			path: `${t}/settings`,

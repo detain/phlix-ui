@@ -30,7 +30,7 @@
  * `probeServer` for it). Without an injected scanner the affordance is hidden
  * outright — no dead button, no ui-side subnet guessing, no second engine.
  */
-import { computed, inject, nextTick, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppBackdrop from '../components/AppBackdrop.vue';
 import AuthCard from '../components/auth/AuthCard.vue';
@@ -105,6 +105,15 @@ watch(pendingOrigin, async (origin) => {
   (continueBtnRef.value?.$el as HTMLElement | undefined)?.focus?.();
 });
 
+// S-pages-007 (ui-pages-007): flipped the moment this instance unmounts. A
+// probe started while the page was alive can resolve AFTER the shell has moved
+// on (route guard redirect, host teardown); committing the GLOBAL API base from
+// a dead page would re-point every live client with no user in the loop.
+let disposed = false;
+onBeforeUnmount(() => {
+  disposed = true;
+});
+
 /** Resolve where to go once connected: the route that bounced us here, else home.
  *  secaudit m3: the same `safeRedirect` law LoginForm and SignupForm honor —
  *  vue-router keeps a rejected value inside the SPA, but the asymmetry invited
@@ -136,11 +145,16 @@ function commit(url: string): void {
 
 /**
  * Run the gauntlet for a resolved base before committing:
+ *  0. the url must still be what the field resolves to AND the page must still
+ *     be mounted (S-pages-007 — the single enforcement point every caller
+ *     passes through, including the post-`await` probe and scan paths),
  *  1. plaintext-public → one-time warning + explicit confirm,
  *  2. new origin (token recipient) → one-time send confirm.
- * Returns true if `url` was committed; false if a confirm step is now pending.
+ * Returns true if `url` was committed; false if a confirm step is now pending
+ * or the stale/dead guard rejected the url outright.
  */
 function commitWithGuards(url: string): boolean {
+  if (disposed || withScheme(address.value) !== url) return false;
   if (isPlaintextPublic(url) && !plaintextWarned.value) {
     plaintextWarnedOrigin.value = originOf(url);
     fieldError.value = null;
@@ -178,6 +192,11 @@ async function handleConnect(): Promise<void> {
   probing.value = true;
   try {
     const ok = await probeServer(url);
+    // S-pages-007: the field may have been edited, or the page disposed, while
+    // the probe was in flight. A stale result must not commit (commitWithGuards
+    // carries the same guard as its enforcement point) and must not even
+    // surface the "couldn't reach" affordance for a URL nobody asked about.
+    if (disposed || withScheme(address.value) !== url) return;
     if (ok) {
       commitWithGuards(url);
     } else {
@@ -282,6 +301,7 @@ async function chooseCandidate(candidate: ConnectCandidate): Promise<void> {
             autocomplete="url"
             :placeholder="t('connect.addressPlaceholder')"
             :error="fieldError"
+            :disabled="probing"
             required
           />
 

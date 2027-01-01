@@ -423,6 +423,168 @@ describe('S532 — host-injected connect scan', () => {
   });
 });
 
+// S-pages-007 (finding ui-pages-007): the probe is asynchronous, so the world
+// can move underneath it — the field is edited or the page unmounted while
+// /health is in flight. Neither may land a global API-base commit or a
+// navigation off a STALE probe, and the field is locked out while probing so
+// the race cannot be typed into at all.
+describe('S-pages-007 — stale-probe guards', () => {
+  interface Pending {
+    resolve: (res: Response) => void;
+    reject: (err: unknown) => void;
+  }
+  /** Fetch double whose every call stays pending until the test settles it,
+   *  in call order. */
+  function stubPendingFetch(): Pending[] {
+    const pend: Pending[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            pend.push({ resolve, reject });
+          }),
+      ),
+    );
+    return pend;
+  }
+
+  it('disables the address field while probing', async () => {
+    stubPendingFetch();
+    const { w } = await mountPage();
+    await w.find('input[name="server-address"]').setValue('192.168.1.50:8096');
+    await w.find('form').trigger('submit.prevent');
+    await flushPromises();
+    expect(w.find('input[name="server-address"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('drops an ok probe that resolves after the address changed mid-flight (scan pick)', async () => {
+    // The in-flight URL is an ALREADY-CONFIRMED origin, so a stale result that
+    // slipped past the guard would commit STRAIGHT THROUGH — no confirm step
+    // left to catch it. (Confirmed-origin pre-seed is the repo's own pattern,
+    // cf. "does NOT re-prompt the origin confirm" above.)
+    localStorage.setItem(CONNECTION_API_BASE_KEY, 'http://192.168.1.50:8096');
+    localStorage.setItem('phlix.connection.confirmedOrigin', 'http://192.168.1.50:8096');
+    setActivePinia(createPinia());
+    const pend = stubPendingFetch();
+    const connectScan = async () => [{ url: 'https://srv:8096', label: 'Studio NAS' }];
+    const { w, router } = await mountPage('/app/connect', { connectScan });
+    const push = vi.spyOn(router, 'push');
+    const connection = useConnectionStore();
+    const setApiBase = vi.spyOn(connection, 'setApiBase');
+    await w.find('input[name="server-address"]').setValue('192.168.1.50:8096');
+    await w.find('form').trigger('submit.prevent');
+    await flushPromises();
+    expect(pend).toHaveLength(1); // the /health probe is in flight
+    // The candidate rows are NOT disabled while probing, so this is the real
+    // user-reachable edit-during-probe: pick a scan row mid-flight.
+    await w.find('.connect__scan .phlix-btn').trigger('click');
+    await flushPromises();
+    await w.find('.connect__scan-row').trigger('click');
+    await flushPromises();
+    // The pick armed its OWN new-origin confirm for the candidate.
+    expect(w.find('.connect__confirm').text()).toContain('https://srv:8096');
+    // Now the stale probe of the PREVIOUS url resolves ok.
+    pend[0]?.resolve(okHealth());
+    await flushPromises();
+    expect(setApiBase).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    // The stale probe's `finally` still released the field lock.
+    expect(w.find('input[name="server-address"]').attributes('disabled')).toBeUndefined();
+    // The confirm still describes the CANDIDATE — the stale probe neither
+    // overwrote it nor hijacked it.
+    const confirm = w.find('.connect__confirm');
+    expect(confirm.exists()).toBe(true);
+    expect(confirm.text()).toContain('https://srv:8096');
+    expect(confirm.text()).not.toContain('192.168.1.50');
+    // …and answering it commits exactly what it named.
+    await confirm.findAll('button')[0]?.trigger('click');
+    await flushPromises();
+    expect(connection.apiBase).toBe('https://srv:8096');
+    expect(push).toHaveBeenCalledWith('/app');
+  });
+
+  it('drops a FAILED probe that resolves after the address changed mid-flight: no anyway affordance', async () => {
+    const pend = stubPendingFetch();
+    const connectScan = async () => [{ url: 'https://srv:8096' }];
+    const { w, router } = await mountPage('/app/connect', { connectScan });
+    const push = vi.spyOn(router, 'push');
+    const setApiBase = vi.spyOn(useConnectionStore(), 'setApiBase');
+    await w.find('input[name="server-address"]').setValue('192.168.1.50:8096');
+    await w.find('form').trigger('submit.prevent');
+    await flushPromises();
+    await w.find('.connect__scan .phlix-btn').trigger('click');
+    await flushPromises();
+    await w.find('.connect__scan-row').trigger('click');
+    await flushPromises();
+    // The stale probe now FAILS. Its result describes a URL the field no
+    // longer holds, so it must not surface the "couldn't reach" note, the
+    // Connect-anyway button, or a commit.
+    pend[0]?.reject(new TypeError('Failed to fetch'));
+    await flushPromises();
+    expect(w.find('.connect__anyway').exists()).toBe(false);
+    expect(w.text()).not.toContain('Couldn’t reach a Phlix server');
+    expect(setApiBase).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('drops a stale scan pick that resumes after a second pick moved the field', async () => {
+    // Candidate 1 is an ALREADY-CONFIRMED origin, so if the first pick's
+    // continuation ran its gauntlet against a URL the field no longer holds it
+    // would commit and navigate STRAIGHT THROUGH — the guard inside
+    // commitWithGuards is the only thing between a double-click and that lie.
+    localStorage.setItem(CONNECTION_API_BASE_KEY, 'http://192.168.1.50:8096');
+    localStorage.setItem('phlix.connection.confirmedOrigin', 'http://192.168.1.50:8096');
+    setActivePinia(createPinia());
+    const connectScan = async () => [
+      { url: 'http://192.168.1.50:8096', label: 'Studio NAS' },
+      { url: 'https://srv:8096', label: 'Office box' },
+    ];
+    const { w, router } = await mountPage('/app/connect', { connectScan });
+    const push = vi.spyOn(router, 'push');
+    const connection = useConnectionStore();
+    const setApiBase = vi.spyOn(connection, 'setApiBase');
+    await w.find('.connect__scan .phlix-btn').trigger('click');
+    await flushPromises();
+    const rows = w.findAll('.connect__scan-row');
+    expect(rows).toHaveLength(2);
+    // Both clicks dispatch synchronously, so each chooseCandidate suspends at
+    // its `await nextTick()` before the other's click lands; the first one then
+    // resumes against a field the SECOND pick owns.
+    await Promise.all([rows[0]?.trigger('click'), rows[1]?.trigger('click')]);
+    await flushPromises();
+    expect(setApiBase).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(connection.apiBase).toBe('http://192.168.1.50:8096'); // untouched fixture
+    // Only the CURRENT pick armed a confirm, and it names the current URL.
+    const confirm = w.find('.connect__confirm');
+    expect(confirm.exists()).toBe(true);
+    expect(confirm.text()).toContain('https://srv:8096');
+    expect(confirm.text()).not.toContain('192.168.1.50');
+  });
+
+  it('drops a probe that resolves after the page was unmounted: no commit, no navigate', async () => {
+    const pend = stubPendingFetch();
+    const { w, router } = await mountPage();
+    const push = vi.spyOn(router, 'push');
+    const connection = useConnectionStore();
+    const setApiBase = vi.spyOn(connection, 'setApiBase');
+    await w.find('input[name="server-address"]').setValue('192.168.1.50:8096');
+    await w.find('form').trigger('submit.prevent');
+    await flushPromises();
+    // The shell tears the page down while the probe is still in flight; drop
+    // the wrapper from the afterEach cleanup list first (unmount is manual).
+    const idx = wrappers.indexOf(w);
+    if (idx >= 0) wrappers.splice(idx, 1);
+    w.unmount();
+    pend[0]?.resolve(okHealth());
+    await flushPromises();
+    expect(setApiBase).not.toHaveBeenCalled();
+    expect(connection.apiBase).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 // phlix-ui-pages-042: the auth-page glow and the connect warning badge must
 // derive from the theme accent token (color-mix over var(--accent)), never a
 // hardcoded warm-amber rgba(245, 165, 36, A) literal — the accent override and
