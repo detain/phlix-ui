@@ -1159,3 +1159,58 @@ describe('usePlayerStore — S-ui-player-24 hot-path resume persistence (player-
     expect(p.resumePositionFor('d4')).toBeNull();
   });
 });
+
+// S-player-028 (ui-player-072 / ui-player-076 / ui-player-032) — micro-hardening.
+describe('usePlayerStore — S-player-028 micro-hardening', () => {
+  it('playLocalFile survives a malformed percent-escape: raw-path fallback, no URIError', () => {
+    const p = usePlayerStore();
+    // ui-player-072: '50%.mp4' is not a valid percent-escape and the old bare
+    // decodeURIComponent threw URIError right out of the play action.
+    expect(() => p.playLocalFile('file:///x/50%.mp4')).not.toThrow();
+    expect(p.current?.name).toBe('50%.mp4'); // raw segment kept as the title
+    expect(p.streamUrl).toBe('file:///x/50%.mp4');
+    expect(p.current?.id.startsWith('local-')).toBe(true);
+    // the well-formed decode path is untouched
+    p.playLocalFile('file:///x/My%20Film.mkv');
+    expect(p.current?.name).toBe('My Film.mkv');
+  });
+
+  it('closePlayer nulls lastCommand (the command bus clears with the rest of the session)', () => {
+    const p = usePlayerStore();
+    p.setCurrent(media('cmd'));
+    p.seekTo(42);
+    expect(p.lastCommand).not.toBeNull();
+    // ui-player-076: closePlayer already cleared media/url/hls but left the
+    // last queued remote command on the bus — an asymmetric teardown any
+    // future immediate watcher would replay. closePlayer IS the store's
+    // teardown (it has never had a separate reset()); this pins the contract.
+    p.closePlayer();
+    expect(p.lastCommand).toBeNull();
+    // and the bus still works after the teardown
+    p.seekBy(5);
+    expect(p.lastCommand?.type).toBe('seekBy');
+  });
+
+  it('the metadata leg corrects a wrong-too-long seed; pre-metadata legs stay grow-only', () => {
+    const p = usePlayerStore();
+    p.setCurrent(media('seed2', { duration: 7200 }));
+    expect(p.duration).toBe(7200);
+    // ui-player-032: BEFORE metadata a smaller element estimate must not
+    // shrink the seed (transcode/HLS partial loads — the old grow-only law).
+    p.updateProgress(10, 3600);
+    expect(p.duration).toBe(7200);
+    // The loadedmetadata leg (fromMetadata=true): the element's own finite
+    // duration IS the length and corrects a wrong-too-long probe downward.
+    p.updateProgress(10, 5400, undefined, true);
+    expect(p.duration).toBe(5400);
+    // a non-finite metadata duration never overwrites anything
+    p.updateProgress(11, Infinity, undefined, true);
+    expect(p.duration).toBe(5400);
+    // after the correction, ordinary ticks still cannot shrink the known length
+    p.updateProgress(12, 100);
+    expect(p.duration).toBe(5400);
+    // …but a later larger estimate is still adopted (grow-only upward intact)
+    p.updateProgress(13, 5500);
+    expect(p.duration).toBe(5500);
+  });
+});

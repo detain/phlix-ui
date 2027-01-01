@@ -408,10 +408,26 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     setMediaSessionMetadata(media);
   }
 
-  function updateProgress(pos: number, dur?: number, buf?: number): void {
+  /**
+   * Mirror the element's transport onto the store. `fromMetadata` marks the call
+   * as the `loadedmetadata` leg — the one duration read the element is trusted
+   * to SHRINK the store with (ui-player-032); every other caller is a
+   * load-time estimate and stays grow-only against a seeded total.
+   */
+  function updateProgress(pos: number, dur?: number, buf?: number, fromMetadata = false): void {
     position.value = pos;
     if (dur !== undefined) {
-      if (duration.value > 0) {
+      if (fromMetadata && isFinite(dur) && dur > 0) {
+        // ui-player-032: the server's probed total is a GUESS, and the old
+        // grow-only law let a wrong-too-long guess (a container total the
+        // delivered transcode/HLS stream never reaches) pin the scrubber
+        // scale, the resume percentage and up-next math for the life of the
+        // source. Once metadata is in, the element's own finite duration IS the
+        // length, so it is adopted in both directions. Pre-metadata legs keep
+        // the original grow-only protection below — a partial load must never
+        // shrink a known total.
+        duration.value = dur;
+      } else if (duration.value > 0) {
         // A server-probed total is already seeded — only ADOPT the element's
         // duration if it is finite and LARGER, so the scrubber never shrinks below
         // the known total while a transcode/HLS stream is still loading.
@@ -463,10 +479,20 @@ export const usePlayerStore = defineStore('phlix-player', () => {
    * becomes the stream URL with a fresh position.
    */
   function playLocalFile(url: string, meta: Partial<MediaItem> = {}): void {
-    const basename = decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() ?? '') || url;
+    // ui-player-072: a caller-supplied name like 'file:///x/50%.mp4' carries a
+    // malformed percent-escape, and decodeURIComponent THROWS URIError on it —
+    // the old bare call crashed the whole play action. Same posture as
+    // `localMediaId` above: try the decode, fall back to the raw path.
+    const rawBase = url.split(/[?#]/)[0].split('/').pop() ?? '';
+    let basename = rawBase;
+    try {
+      basename = decodeURIComponent(rawBase);
+    } catch {
+      /* malformed percent-escape — keep the raw path segment */
+    }
     const item: MediaItem = {
       id: localMediaId(url),
-      name: basename,
+      name: basename || url,
       type: 'movie',
       poster_url: null,
       genres: [],
@@ -594,6 +620,13 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     current.value = null;
     streamUrl.value = '';
     hlsMasterUrl.value = '';
+    // ui-player-076: a closed session must not leave its last queued remote
+    // command on the bus. Benign today (both consumers watch WITHOUT immediate)
+    // but the clear-everything contract is asymmetric without it, and any
+    // future immediate watcher would replay a stale seek on every close.
+    // (The seat's "and reset()" leg names a method this store has never had —
+    //  closePlayer IS the store's teardown; pinned here instead.)
+    lastCommand.value = null;
     // player-047: a closed session must not leave its title on the OS lock
     // screen — same availability guard as setMediaSessionMetadata, mirrored
     // down to the clear.

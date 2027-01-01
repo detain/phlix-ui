@@ -456,12 +456,12 @@ var bt = H("phlix-player", () => {
 			t && (D(200), A(!0));
 		},
 		setCurrent: N,
-		updateProgress: function(e, n, r) {
-			o.value = e, n !== void 0 && (s.value > 0 ? isFinite(n) && n > s.value && (s.value = n) : s.value = n), r !== void 0 && (c.value = r);
-			let i = t.value;
-			if (!i) return;
-			let a = Math.floor(e), l = i.id in y.value;
-			(j(e, s.value) ? l && y.value[i.id] === a : !l) || M(i.id, e, s.value);
+		updateProgress: function(e, n, r, i = !1) {
+			o.value = e, n !== void 0 && (i && isFinite(n) && n > 0 ? s.value = n : s.value > 0 ? isFinite(n) && n > s.value && (s.value = n) : s.value = n), r !== void 0 && (c.value = r);
+			let a = t.value;
+			if (!a) return;
+			let l = Math.floor(e), u = a.id in y.value;
+			(j(e, s.value) ? u && y.value[a.id] === l : !u) || M(a.id, e, s.value);
 		},
 		seekTo: function(e) {
 			x.value = {
@@ -478,10 +478,13 @@ var bt = H("phlix-player", () => {
 			};
 		},
 		playLocalFile: function(e, t = {}) {
-			let n = decodeURIComponent(e.split(/[?#]/)[0].split("/").pop() ?? "") || e;
+			let n = e.split(/[?#]/)[0].split("/").pop() ?? "", r = n;
+			try {
+				r = decodeURIComponent(n);
+			} catch {}
 			N({
 				id: gt(e),
-				name: n,
+				name: r || e,
 				type: "movie",
 				poster_url: null,
 				genres: [],
@@ -550,7 +553,7 @@ var bt = H("phlix-player", () => {
 			v.value = !1;
 		},
 		closePlayer: function() {
-			t.value && M(t.value.id, o.value, s.value), A(!0), a.value = !1, v.value = !1, t.value = null, n.value = "", _.value = "", typeof navigator < "u" && "mediaSession" in navigator && (navigator.mediaSession.metadata = null);
+			t.value && M(t.value.id, o.value, s.value), A(!0), a.value = !1, v.value = !1, t.value = null, n.value = "", _.value = "", x.value = null, typeof navigator < "u" && "mediaSession" in navigator && (navigator.mediaSession.metadata = null);
 		},
 		setMediaSessionMetadata: P,
 		setMediaPositionState: function() {
@@ -12864,7 +12867,7 @@ var uC = { class: "player__stage" }, dC = ["src", "poster"], fC = [
 		}
 		function yi() {
 			let e = N.value;
-			e && (e.volume = m.volume, e.muted = m.muted, e.playbackRate = m.rate, yt !== null && (e.currentTime = e.duration ? Math.min(e.duration, yt) : yt, yt = null), m.updateProgress(e.currentTime, e.duration, pi(e)), m.setMediaPositionState(), ti());
+			e && (e.volume = m.volume, e.muted = m.muted, e.playbackRate = m.rate, yt !== null && (e.currentTime = e.duration ? Math.min(e.duration, yt) : yt, yt = null), m.updateProgress(e.currentTime, e.duration, pi(e), !0), m.setMediaPositionState(), ti());
 		}
 		function bi() {
 			let e = N.value;
@@ -13523,7 +13526,7 @@ var uC = { class: "player__stage" }, dC = ["src", "poster"], fC = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-b82be3aa"]]), tT = "1.1.2", nT = ["aria-label"], rT = ["src", "poster"], iT = { class: "mini__body" }, aT = { class: "mini__title" }, oT = { class: "mini__controls" }, sT = ["aria-label"], cT = ["aria-label", "aria-pressed"], lT = ["aria-label"], uT = ["aria-label"], dT = {
+}), [["__scopeId", "data-v-f3284597"]]), tT = "1.1.2", nT = ["aria-label"], rT = ["src", "poster"], iT = { class: "mini__body" }, aT = { class: "mini__title" }, oT = { class: "mini__controls" }, sT = ["aria-label"], cT = ["aria-label", "aria-pressed"], lT = ["aria-label"], uT = ["aria-label"], dT = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, fT = /*#__PURE__*/ X(/* @__PURE__ */ d({

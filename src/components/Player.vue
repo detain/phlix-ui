@@ -1491,7 +1491,10 @@ function onLoadedMetadata(): void {
     v.currentTime = v.duration ? Math.min(v.duration, pendingSeek) : pendingSeek;
     pendingSeek = null;
   }
-  player.updateProgress(v.currentTime, v.duration, bufferedEnd(v));
+  // ui-player-032: the `true` marks this as the metadata leg — the element's
+  // finite duration is now trusted to CORRECT a wrong-too-long server seed
+  // (store-side; every other caller stays grow-only).
+  player.updateProgress(v.currentTime, v.duration, bufferedEnd(v), true);
   player.setMediaPositionState();
   refreshTracks(); // text/audio tracks are known once metadata is in
 }

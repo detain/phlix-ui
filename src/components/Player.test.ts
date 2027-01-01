@@ -528,6 +528,31 @@ describe('Player — external command bus (seek seam)', () => {
     expect(state.currentTime).toBe(60);
   });
 
+  /**
+   * S-player-028 (ui-player-032): the server's probed total is a guess, and
+   * the store's grow-only law let a wrong-too-long guess pin the scrubber
+   * scale for the whole source. The `loadedmetadata` leg is flagged
+   * metadata-sourced store-side, so the element's finite duration corrects
+   * the seed downward — while every other leg (this one included) stays
+   * grow-only before metadata.
+   */
+  it('corrects a wrong-too-long server seed at loadedmetadata, but stays grow-only before it', async () => {
+    const store = usePlayerStore();
+    const { video, state } = mountPlayer();
+    // mount setCurrent runs with resetPosition:false, so seed the probed total
+    // the way the server-driven path does (a store write, not a mount prop).
+    store.duration = 7200;
+    // pre-metadata: a smaller timeupdate estimate must not shrink the seed
+    state.duration = 3600;
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    expect(store.duration).toBe(7200);
+    // the metadata leg corrects it downward to the element's finite duration
+    state.duration = 5400;
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(store.duration).toBe(5400);
+  });
+
   it('defers an external seek issued before metadata (duration unknown) until loadedmetadata', async () => {
     const store = usePlayerStore();
     const { video, state } = mountPlayer();

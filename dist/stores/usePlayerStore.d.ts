@@ -401,7 +401,7 @@ export declare const usePlayerStore: import("pinia").SetupStoreDefinition<"phlix
         resetPosition?: boolean;
         streamUrl?: string;
     }) => void;
-    updateProgress: (pos: number, dur?: number, buf?: number) => void;
+    updateProgress: (pos: number, dur?: number, buf?: number, fromMetadata?: boolean) => void;
     seekTo: (seconds: number) => void;
     seekBy: (delta: number) => void;
     playLocalFile: (url: string, meta?: Partial<MediaItem>) => void;
