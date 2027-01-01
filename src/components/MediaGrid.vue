@@ -18,6 +18,14 @@
  * selected slice, offsetting it with a `translateY` spacer inside a full-height
  * sizer so the native scrollbar stays accurate.
  *
+ * D-pad focus: because the window UNMOUNTS rows, a scroll jump (or a D-pad
+ * edge step the browser answered by scrolling) used to destroy the focused
+ * card and drop `document.activeElement` to `<body>` — every later remote
+ * press then went nowhere (phlix-ui__design::S-design-005). The grid now
+ * tracks `focusIndex`, exposes it, and on every window move restores focus to
+ * the surviving row nearest the lost one (`restoreIndexForWindow` in
+ * `./virtual-grid.ts`), so activeElement stays inside the grid.
+ *
  * When measurement is unavailable (SSR / jsdom / zero-width container) it
  * degrades gracefully to rendering every item — virtualization is a pure
  * progressive enhancement.
@@ -56,6 +64,7 @@ import {
   effectiveItemCount,
   fixedRowContentHeight,
   labelHeightForRootFontSize,
+  restoreIndexForWindow,
   shouldLoadMore,
 } from './virtual-grid';
 
@@ -483,6 +492,116 @@ function bandUnchanged(
   return true;
 }
 
+// --- D-pad focus across window moves (phlix-ui__design::S-design-005) ---
+/**
+ * ui-design-005: rows outside the {@link computeWindow} band are unmounted,
+ * and this component used to contain ZERO focus handling — an edge D-pad step
+ * or any programmatic jump (the A-Z rail's `scrollToIndex`) destroyed the
+ * focused element and `document.activeElement` fell to `<body>`, so the remote
+ * pressed arrows into nothing until the viewer re-entered by luck. The seam is
+ * three parts, all local to this component:
+ *
+ *  1. `focusIndex` — the absolute index of the card inside THIS grid that
+ *     holds focus, fed by `focusin` and cleared when focus truly leaves the
+ *     grid. Exposed so a host (and the viewer's session) can read where the
+ *     D-pad stands.
+ *  2. When the rendered band slides such that `focusIndex` is no longer in it,
+ *     the pure verdict {@link restoreIndexForWindow} names the surviving row
+ *     nearest the lost one — the band's first row when focus went out above,
+ *     the LAST VISIBLE row when it went out below — and focus moves there
+ *     after the patch. This is what makes `scrollToIndex` safe: a far jump
+ *     still unmounts the row the viewer stood on (that is virtualization
+ *     working), but it can no longer do so SILENTLY — the jump lands the
+ *     viewer on the destination window's edge row instead of on `<body>`.
+ *  3. A destination whose edge row is still a skeleton (random-access paging
+ *     has not delivered it yet) keeps the restore PENDING; the fill watcher
+ *     completes it the moment a real card exists at that index, so a jump into
+ *     unfetched territory still ends with focus inside the grid.
+ */
+const rootEl = ref<HTMLElement | null>(null);
+const focusIndex = ref<number | null>(null);
+/** Index awaiting a focus landing because its card is not rendered/focusable yet. */
+let pendingFocusRestore: number | null = null;
+
+/** The grid index a focus event's target belongs to (its `data-grid-index` holder), or null. */
+function gridIndexOf(node: EventTarget | null): number | null {
+  const el = node instanceof Element ? node : null;
+  const holder = el?.closest('[data-grid-index]');
+  if (!holder) return null;
+  const n = Number.parseInt(holder.getAttribute('data-grid-index') ?? '', 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+function onGridFocusIn(e: FocusEvent): void {
+  const idx = gridIndexOf(e.target);
+  if (idx === null) return;
+  focusIndex.value = idx;
+  // The viewer moved focus themselves — a queued skeleton restore is stale
+  // the moment a real focus lands anywhere in the grid.
+  pendingFocusRestore = null;
+}
+
+function onGridFocusOut(e: FocusEvent): void {
+  // Clear ONLY when focus truly LEFT the grid: link → action button inside one
+  // card (or card → card) keeps the viewer's position. The unmount case
+  // arrives here with a null relatedTarget; the band watcher's restore
+  // re-focuses afterwards and `focusin` re-arms `focusIndex`.
+  const next = e.relatedTarget as Element | null;
+  if (next && rootEl.value?.contains(next)) return;
+  focusIndex.value = null;
+}
+
+const FOCUSABLE_SELECTOR = 'a[href], button, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Focus the card at `index` — its first focusable control. False when the slot
+ * is not rendered at all or is still a skeleton placeholder (nothing focusable
+ * mounts there YET — part 3 of the seam keeps the request pending).
+ */
+function focusCardAt(index: number): boolean {
+  const holder = rootEl.value?.querySelector<HTMLElement>(`[data-grid-index="${index}"]`);
+  if (!holder) return false;
+  const target =
+    holder.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+    (holder.matches(FOCUSABLE_SELECTOR) ? holder : null);
+  if (!target) return false;
+  target.focus();
+  return true;
+}
+
+/**
+ * Attempt the queued landing AFTER the patch. Both watchers below are pre-flush
+ * — they run before the DOM the restore needs exists — so neither may call
+ * `focusCardAt` inline; the landing is always tested against the post-render
+ * tree, and stays pending (harmlessly re-queued) while the slot is a skeleton.
+ */
+function queueRestore(): void {
+  nextTick(() => {
+    if (pendingFocusRestore !== null && focusCardAt(pendingFocusRestore)) {
+      pendingFocusRestore = null;
+    }
+  });
+}
+
+watch(
+  () => [windowResult.value.startIndex, windowResult.value.endIndex] as const,
+  ([startIndex, endIndex]) => {
+    const restore = restoreIndexForWindow({ focusIndex: focusIndex.value, startIndex, endIndex });
+    if (restore === null || restore === focusIndex.value) return;
+    pendingFocusRestore = restore;
+    queueRestore();
+  },
+);
+
+// A page delivered into the window completes a restore that was queued
+// against a skeleton slot (part 3 of the seam above).
+watch(
+  () => visibleItems.value,
+  () => {
+    if (pendingFocusRestore !== null) queueRestore();
+  },
+);
+
 /**
  * The load-more re-arm law (phlix-ui-design-020), in place.
  *
@@ -647,6 +766,11 @@ function backToTop(): void {
  * Scroll the window so the row containing `index` sits at the top — the A-Z
  * jump rail drives this with a letter's offset. Works for any index in the
  * pre-sized grid (on-demand paging fills the destination once it's in view).
+ *
+ * Focus-safe by construction (phlix-ui__design::S-design-005): the jump moves
+ * the rendered window, and the band watcher above restores the viewer's focus
+ * to the destination window's edge row when this jump unmounts the row they
+ * stood on — the rail can no longer drop the D-pad onto `<body>`.
  */
 function scrollToIndex(index: number): void {
   if (typeof window === 'undefined') return;
@@ -657,7 +781,7 @@ function scrollToIndex(index: number): void {
   // to the target so a single settled-window `need-range` loads that letter.
   window.scrollTo?.({ top: Math.max(0, sizerTop + rowY), behavior: 'auto' });
 }
-defineExpose({ scrollToIndex });
+defineExpose({ scrollToIndex, focusIndex });
 
 // --- infinite scroll ---
 let io: IntersectionObserver | null = null;
@@ -799,7 +923,13 @@ watch(
        so the host's `role="table"` directly owns the rowgroup below. Neither this
        element nor the sizer is focusable or carries an aria-* attribute, so the
        presentational role is honoured rather than resolved back. -->
-  <div class="media-grid-root" :role="wrapperRole">
+  <div
+    ref="rootEl"
+    class="media-grid-root"
+    :role="wrapperRole"
+    @focusin="onGridFocusIn"
+    @focusout="onGridFocusOut"
+  >
     <!-- initial load -->
     <div
       v-if="loading && items.length === 0"
@@ -853,6 +983,7 @@ watch(
                    for the numbers. The native default is what ships. -->
               <MediaCard
                 :item="entry.item"
+                :data-grid-index="entry.index"
                 :can-match="canMatch"
                 @play="emit('play', entry.item)"
                 @watchlist="emit('watchlist', entry.item)"
@@ -867,7 +998,13 @@ watch(
               />
             </slot>
             <!-- not-yet-loaded index in the pre-sized grid -->
-            <div v-else class="skel-card" :style="skeletonCellStyle" aria-hidden="true">
+            <div
+              v-else
+              class="skel-card"
+              :data-grid-index="entry.index"
+              :style="skeletonCellStyle"
+              aria-hidden="true"
+            >
               <div v-if="fixedRows" class="skel-block" />
               <template v-else>
                 <div class="skel-poster" />

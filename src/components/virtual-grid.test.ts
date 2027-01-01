@@ -31,6 +31,7 @@ import {
   LIST_ROW_POSTER_WIDTH,
   POSTER_RATIO,
   REM_BASIS_PX,
+  restoreIndexForWindow,
   ROW_GAP,
   shouldLoadMore,
   TABLE_COLUMNS,
@@ -764,6 +765,60 @@ describe('virtual-grid — computeWindow', () => {
   it('treats columns < 1 as a single column', () => {
     const r = computeWindow({ ...base, columns: 0, scrollTop: 0, itemCount: 10 });
     expect(r.rowCount).toBe(10); // 10 items, 1 col
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-005 (ui-design-005) — the restore-to-last-visible
+ * seam. `computeWindow` unmounts every row outside the band, so the component
+ * needs a DOM-free verdict on where focus must go when the row holding it is
+ * destroyed. This is that verdict; the wiring lives in `MediaGrid.vue`.
+ */
+describe('virtual-grid — restoreIndexForWindow (phlix-ui__design::S-design-005)', () => {
+  it('returns null for a grid that does not hold focus', () => {
+    expect(restoreIndexForWindow({ focusIndex: null, startIndex: 15, endIndex: 50 })).toBeNull();
+  });
+
+  it('returns null for a non-finite index instead of inventing a landing', () => {
+    expect(restoreIndexForWindow({ focusIndex: Number.NaN, startIndex: 0, endIndex: 30 })).toBeNull();
+  });
+
+  it('returns null for an empty band — nothing is rendered to restore into', () => {
+    expect(restoreIndexForWindow({ focusIndex: 4, startIndex: 10, endIndex: 10 })).toBeNull();
+    expect(restoreIndexForWindow({ focusIndex: 4, startIndex: 10, endIndex: 7 })).toBeNull();
+  });
+
+  it('leaves the index alone when the band still contains it (the row survived)', () => {
+    expect(restoreIndexForWindow({ focusIndex: 15, startIndex: 15, endIndex: 50 })).toBe(15);
+    expect(restoreIndexForWindow({ focusIndex: 49, startIndex: 15, endIndex: 50 })).toBe(49);
+    expect(restoreIndexForWindow({ focusIndex: 32, startIndex: 15, endIndex: 50 })).toBe(32);
+  });
+
+  it('lands on the band start when focus scrolled out ABOVE the window', () => {
+    // The A-Z rail jumped far above the focused card.
+    expect(restoreIndexForWindow({ focusIndex: 3, startIndex: 90, endIndex: 130 })).toBe(90);
+  });
+
+  it('lands on the LAST VISIBLE row when focus scrolled out BELOW the window', () => {
+    // restore-to-last-visible: the neighbour nearest the destroyed row, so an
+    // upward jump does not teleport the viewer across the viewport.
+    expect(restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50 })).toBe(49);
+  });
+
+  it('pairs with computeWindow: an index just past the exclusive end lands inside it', () => {
+    const w = computeWindow({
+      scrollTop: 100 * 356,
+      viewportHeight: 768,
+      rowHeight: 356,
+      columns: 5,
+      itemCount: 5000,
+      overscan: 2,
+    });
+    // A D-pad step one row down past the band's last row (row 105 → index 530).
+    const stepped = w.endIndex;
+    expect(restoreIndexForWindow({ focusIndex: stepped, ...w })).toBe(w.endIndex - 1);
+    // And one row up past its first row lands on the band start.
+    expect(restoreIndexForWindow({ focusIndex: w.startIndex - 1, ...w })).toBe(w.startIndex);
   });
 });
 
