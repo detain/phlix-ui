@@ -612,6 +612,7 @@ export const DE_MESSAGES = {
     leaveRoom: 'Raum verlassen',
     leaveConfirm: '„{name}“ verlassen? Wenn du der Host bist, verlieren die anderen den Sync.',
     joinedRoom: '{name} beigetreten.',
+    joiningRoom: '„{name}“ wird beigetreten.',
     members: '{count} Mitglied | {count} Mitglieder',
     moreMembers: '+{count} weitere',
     synced: 'Synchronisiert',

@@ -134,6 +134,18 @@ const canJoin = computed(
 );
 const canSubmit = computed(() => (mode.value === 'create' ? canCreate.value : canJoin.value) && !isLoading.value);
 
+/**
+ * ui-player-080 (S-player-044): the listing row the user has chosen, derived
+ * from the id actually being joined rather than latched by the click. Typing a
+ * different id, or clearing the field, therefore UNSELECTS the row — the
+ * selected state and the "Joining …" echo can never claim a room the form is
+ * not about to submit. A hand-typed id that matches no served row echoes
+ * nothing: the name is listing state, and inventing one would be a lie.
+ */
+const selectedRoom = computed(
+  () => rooms.value.find((room) => room.id === roomId.value.trim()) ?? null,
+);
+
 // ---- watchers -----------------------------------------------------------
 watch(
   () => props.modelValue,
@@ -340,7 +352,24 @@ function close(): void {
             class="syncplay-modal__input"
             :placeholder="t('syncplay.roomIdPlaceholder')"
             autocomplete="off"
+            :aria-describedby="selectedRoom ? 'room-joining' : undefined"
           />
+          <!-- ui-player-080 (S-player-044): the chosen room's NAME echoed in
+               join mode. Picking "Movie Night" from the listing used to fill
+               only the opaque `sp_…` id, so the one human-readable fact the
+               member acted on vanished the instant they clicked — and the
+               create-mode name input selectRoom() also writes is not rendered
+               here at all. Derived from `selectedRoom` (the id actually being
+               joined), so the echo always names the room about to be submitted
+               and clears itself when the id stops matching a served row. -->
+          <p
+            v-if="selectedRoom"
+            id="room-joining"
+            class="syncplay-modal__hint"
+            data-testid="syncplay-joining-room"
+          >
+            {{ t('syncplay.joiningRoom', { name: selectedRoom.name }) }}
+          </p>
         </div>
         <!-- M-UI-14: always offered (a room's lock state is unknown until the
              server or the listing says so); required once it IS known. -->
@@ -393,6 +422,8 @@ function close(): void {
             <button
               type="button"
               class="syncplay-modal__room-btn"
+              :class="{ 'is-selected': selectedRoom?.id === room.id }"
+              :aria-pressed="selectedRoom?.id === room.id ? 'true' : 'false'"
               @click="selectRoom(room)"
             >
               <Icon name="user" class="syncplay-modal__room-icon" />
@@ -413,6 +444,24 @@ function close(): void {
           </li>
         </ul>
       </div>
+
+      <!-- ui-player-080 (S-player-044): zero rooms is an HONEST ZERO, not a
+           missing panel. The block above is gated on `rooms.length > 0`, so a
+           member who switched to Join against an empty server saw the id field
+           float above the footer with nothing saying whether rooms exist, are
+           still loading, or there simply are none. `syncplay.noRooms` already
+           existed in the catalog, unused. Gated off `isLoadingRooms` (the
+           status row below owns that state) and off `roomsLoadError`
+           (player-036's error + retry row owns that one, and must never be
+           doubled by a line that would call a failure an empty list). -->
+      <p
+        v-if="mode === 'join' && !isLoadingRooms && !roomsLoadError && rooms.length === 0"
+        class="syncplay-modal__rooms-empty"
+        data-testid="syncplay-rooms-empty"
+        role="status"
+      >
+        {{ t('syncplay.noRooms') }}
+      </p>
 
       <!-- Loading indicator for rooms -->
       <div v-if="isLoadingRooms" class="syncplay-modal__loading" role="status">
@@ -636,6 +685,24 @@ function close(): void {
 .syncplay-modal__room-btn:hover {
   background: var(--surface-2);
   border-color: var(--border);
+}
+
+/* ui-player-080 (S-player-044): the row the form is about to join — same
+   selected-row idiom as ParentalControlsPage.vue's `.is-selected` (accent
+   border + surface-2). The visible treatment is paired with `aria-pressed`
+   below so the state never depends on colour alone. */
+.syncplay-modal__room-btn.is-selected {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.syncplay-modal__rooms-empty {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-subtle);
+  font-size: var(--text-sm);
 }
 
 .syncplay-modal__room-icon {

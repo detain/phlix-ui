@@ -860,6 +860,11 @@ export const DEFAULT_MESSAGES = {
     leaveConfirm: 'Leave “{name}”? Others lose sync if you host.',
     /** Confirmation shown when the modal's `joined` event is consumed (S285). */
     joinedRoom: 'Joined {name}.',
+    /** ui-player-080 (S-player-044): the join-mode echo of the room picked from
+     *  the listing. The listing row fills only the opaque group id, so without
+     *  this the one human-readable fact the member acted on vanished the moment
+     *  they clicked. Status prose, so it carries the period (copy law 3). */
+    joiningRoom: 'Joining “{name}”.',
     members: '{count} member | {count} members',
     /** phlix-ui-player-050: '+n more' chip on the member list — localized and
      *  interpolated (was hardcoded English in the template). The phrase is

@@ -597,6 +597,7 @@ export declare const PT_BR_MESSAGES: {
         leaveRoom: string;
         leaveConfirm: string;
         joinedRoom: string;
+        joiningRoom: string;
         members: string;
         moreMembers: string;
         synced: string;

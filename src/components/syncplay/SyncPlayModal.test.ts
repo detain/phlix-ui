@@ -813,6 +813,177 @@ describe('SyncPlayModal — rooms list', () => {
     });
 });
 
+// ── ui-player-080 (S-player-044): the three room-list affordances ─────────────
+//
+// The rooms panel shipped with no selected state, no echo of what was picked
+// and no honest zero: `v-if="… && rooms.length > 0"` skipped the whole block, so
+// an empty server looked identical to a broken one, and clicking a row left the
+// member holding nothing but an opaque `sp_…` id. Each test below names the
+// affordance it pins; all three are DOM-visible, so a regression in either the
+// template or the derived `selectedRoom` reddens here rather than on a member's
+// screen.
+
+/** Serve an EMPTY listing (the fake server always seeds one group). */
+function serveNoGroups(): void {
+    const base = makeSyncPlayServer(API_BASE);
+    const emptyFetch = base.fetch;
+    server = {
+        requests: base.requests,
+        fetch: ((url: string, init?: RequestInit) =>
+            emptyFetch(url, init).then(
+                (res) =>
+                    ({
+                        ok: res.ok,
+                        status: res.status,
+                        headers: res.headers,
+                        json: () => Promise.resolve({ groups: [] }),
+                        text: () => Promise.resolve('{"groups":[]}'),
+                    }) as unknown as Response,
+            )) as unknown as typeof fetch,
+    };
+}
+
+describe('SyncPlayModal — empty room list is an honest zero [ui-player-080]', () => {
+    it('zero rooms renders the empty-state line in join mode', async () => {
+        serveNoGroups();
+        await openModal();
+        // Create mode says nothing about rooms — the rail is join-mode copy.
+        expect(exists('[data-testid="syncplay-rooms-empty"]')).toBe(false);
+
+        await tab('Join room').trigger('click');
+        const line = q('[data-testid="syncplay-rooms-empty"]');
+        expect(line.text()).toBe('No rooms available');
+        // …and it is the honest zero, not the broken-looking panel: the list
+        // itself is still absent because there is nothing to list.
+        expect(exists('.syncplay-modal__rooms')).toBe(false);
+    });
+
+    it('a FAILED listing keeps its error + retry row and never claims "no rooms" [ui-player-080 + phlix-ui-player-036]', async () => {
+        server = makeSyncPlayServer(API_BASE);
+        // No params: this stub never looks at the request, it only refuses it.
+        server.fetch = ((() =>
+            Promise.resolve({ ok: false, status: 404, headers: new Headers(), json: () => Promise.resolve({}), text: () => Promise.resolve('not found') } as unknown as Response)) as unknown as typeof fetch);
+
+        await openModal();
+        await tab('Join room').trigger('click');
+        await flushPromises();
+
+        // player-036 owns this state; doubling it with "No rooms available"
+        // would re-disguise a failure as an empty server.
+        expect(exists('[data-testid="syncplay-rooms-empty"]')).toBe(false);
+        expect(exists('.syncplay-modal__rooms-error')).toBe(true);
+    });
+});
+
+describe('SyncPlayModal — selected room state [ui-player-080]', () => {
+    /** Both served rows, so "exactly the picked one is pressed" is provable. */
+    function mixedListing(): void {
+        server = makeSyncPlayServer(API_BASE, {
+            extraListingRows: [
+                {
+                    id: 'sp_other44',
+                    name: 'Cards Night',
+                    member_count: 3,
+                    has_password: false,
+                    current_media: 'media-44',
+                    is_playing: false,
+                },
+            ],
+        });
+    }
+
+    const rowBtn = (name: string) =>
+        qa('.syncplay-modal__room')
+            .find((row) => row.text().includes(name))!
+            .find('.syncplay-modal__room-btn');
+
+    it('nothing is pressed before a pick, and exactly the picked row after', async () => {
+        mixedListing();
+        await openModal();
+        await tab('Join room').trigger('click');
+
+        expect(rowBtn('Movie Night').attributes('aria-pressed')).toBe('false');
+        expect(rowBtn('Cards Night').attributes('aria-pressed')).toBe('false');
+        expect(exists('.syncplay-modal__room-btn.is-selected')).toBe(false);
+
+        await rowBtn('Cards Night').trigger('click');
+        await flushPromises();
+
+        expect(rowBtn('Cards Night').attributes('aria-pressed')).toBe('true');
+        expect(rowBtn('Movie Night').attributes('aria-pressed')).toBe('false');
+        // The visible treatment rides the same derivation as the ARIA state.
+        expect(rowBtn('Cards Night').classes()).toContain('is-selected');
+    });
+
+    it('re-typing the id UNSELECTS a row it no longer matches', async () => {
+        mixedListing();
+        await openModal();
+        await tab('Join room').trigger('click');
+        await rowBtn('Cards Night').trigger('click');
+        await flushPromises();
+        expect(rowBtn('Cards Night').attributes('aria-pressed')).toBe('true');
+
+        await idInput().setValue('sp_nobody');
+        await flushPromises();
+
+        expect(rowBtn('Cards Night').attributes('aria-pressed')).toBe('false');
+        expect(exists('.syncplay-modal__room-btn.is-selected')).toBe(false);
+    });
+});
+
+describe('SyncPlayModal — join mode echoes the chosen name [ui-player-080]', () => {
+    it('picking a room names it in join mode', async () => {
+        await openModal();
+        await tab('Join room').trigger('click');
+        // Before a pick there is nothing to echo.
+        expect(exists('[data-testid="syncplay-joining-room"]')).toBe(false);
+
+        await q('.syncplay-modal__room-btn').trigger('click');
+        await flushPromises();
+
+        // The finding's core: the member clicked "Movie Night" and the form
+        // kept only `sp_abc123`. The echo is the name back, and it is wired to
+        // the id field as its description so the pairing survives AT.
+        expect(q('[data-testid="syncplay-joining-room"]').text()).toBe('Joining “Movie Night”.');
+        expect(q('#room-id').attributes('aria-describedby')).toBe('room-joining');
+    });
+
+    it('the echo follows the id the form will actually submit', async () => {
+        server = makeSyncPlayServer(API_BASE, {
+            extraListingRows: [
+                {
+                    id: 'sp_other44',
+                    name: 'Cards Night',
+                    member_count: 3,
+                    has_password: false,
+                    current_media: 'media-44',
+                    is_playing: false,
+                },
+            ],
+        });
+        await openModal();
+        await tab('Join room').trigger('click');
+        const cards = qa('.syncplay-modal__room')
+            .find((row) => row.text().includes('Cards Night'))!
+            .find('.syncplay-modal__room-btn');
+        await cards.trigger('click');
+        await flushPromises();
+        expect(q('[data-testid="syncplay-joining-room"]').text()).toBe('Joining “Cards Night”.');
+
+        // Switch the pick by typing the OTHER served id: the echo re-derives
+        // from what is about to be joined, it is not latched by the last click.
+        await idInput().setValue(GROUP_ID);
+        await flushPromises();
+        expect(q('[data-testid="syncplay-joining-room"]').text()).toBe('Joining “Movie Night”.');
+
+        // An id no row serves echoes nothing — the name is listing state.
+        await idInput().setValue('sp_unheard_of');
+        await flushPromises();
+        expect(exists('[data-testid="syncplay-joining-room"]')).toBe(false);
+        expect(q('#room-id').attributes('aria-describedby')).toBeUndefined();
+    });
+});
+
 // ── closing ───────────────────────────────────────────────────────────────────
 
 describe('SyncPlayModal — closing', () => {

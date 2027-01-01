@@ -616,6 +616,7 @@ export const FR_MESSAGES = {
     leaveRoom: 'Quitter le salon',
     leaveConfirm: 'Quitter « {name} » ? Les autres perdent la synchro si vous êtes l’hôte.',
     joinedRoom: 'Vous avez rejoint {name}.',
+    joiningRoom: 'Connexion à « {name} ».',
     members: '{count} membre | {count} membres',
     moreMembers: '+{count} de plus',
     synced: 'Synchronisé',

@@ -612,6 +612,7 @@ export const PT_BR_MESSAGES = {
     leaveRoom: 'Sair da sala',
     leaveConfirm: 'Sair de “{name}”? Os outros perdem a sincronização se você for o anfitrião.',
     joinedRoom: 'Você entrou em {name}.',
+    joiningRoom: 'Entrando em “{name}”.',
     members: '{count} membro | {count} membros',
     moreMembers: '+{count} a mais',
     synced: 'Sincronizado',

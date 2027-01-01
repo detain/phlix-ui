@@ -2347,6 +2347,7 @@ var ui = {
 		leaveRoom: "Leave room",
 		leaveConfirm: "Leave “{name}”? Others lose sync if you host.",
 		joinedRoom: "Joined {name}.",
+		joiningRoom: "Joining “{name}”.",
 		members: "{count} member | {count} members",
 		moreMembers: "+{count} more",
 		synced: "Synced",
@@ -12087,33 +12088,43 @@ var C7 = class extends Error {
 }, w9 = { class: "syncplay-modal__field" }, T9 = {
 	class: "syncplay-modal__label",
 	for: "room-id"
-}, E9 = ["placeholder"], eS = { class: "syncplay-modal__field" }, tS = {
+}, E9 = ["placeholder", "aria-describedby"], eS = {
+	key: 0,
+	id: "room-joining",
+	class: "syncplay-modal__hint",
+	"data-testid": "syncplay-joining-room"
+}, tS = { class: "syncplay-modal__field" }, nS = {
 	class: "syncplay-modal__label",
 	for: "room-password"
-}, nS = { class: "syncplay-modal__pw-wrap" }, rS = [
+}, rS = { class: "syncplay-modal__pw-wrap" }, iS = [
 	"type",
 	"required",
 	"aria-describedby"
-], iS = ["aria-label", "aria-pressed"], aS = {
+], aS = ["aria-label", "aria-pressed"], oS = {
 	key: 0,
 	id: "room-password-hint",
 	class: "syncplay-modal__hint"
-}, oS = {
+}, sS = {
 	key: 2,
 	class: "syncplay-modal__error",
 	role: "alert"
-}, sS = {
+}, cS = {
 	key: 3,
 	class: "syncplay-modal__rooms-error",
 	role: "alert"
-}, cS = {
+}, lS = {
 	key: 4,
 	class: "syncplay-modal__rooms"
-}, lS = { class: "syncplay-modal__rooms-title" }, uS = { class: "syncplay-modal__rooms-list" }, dS = ["onClick"], fS = { class: "syncplay-modal__room-name" }, pS = { class: "syncplay-modal__room-count" }, mS = {
+}, uS = { class: "syncplay-modal__rooms-title" }, dS = { class: "syncplay-modal__rooms-list" }, fS = ["aria-pressed", "onClick"], pS = { class: "syncplay-modal__room-name" }, mS = { class: "syncplay-modal__room-count" }, hS = {
 	key: 5,
+	class: "syncplay-modal__rooms-empty",
+	"data-testid": "syncplay-rooms-empty",
+	role: "status"
+}, gS = {
+	key: 6,
 	class: "syncplay-modal__loading",
 	role: "status"
-}, hS = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}, _S = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SyncPlayModal",
 	props: {
 		modelValue: { type: Boolean },
@@ -12133,11 +12144,11 @@ var C7 = class extends Error {
 				case "ArrowDown": e.preventDefault(), y.value = "join", x.value?.focus();
 			}
 		}
-		let E = C(""), D = C(""), O = C(""), A = C(!1), M = C(!1), N = C(null), z = f("phlixConfig", null), V = C(!1), H = C(null), ee = C(!1), U = C([]), te = C(!1), ne = r(() => E.value.trim().length > 0), re = r(() => D.value.trim().length > 0 && (!M.value || O.value !== "")), ie = r(() => (y.value === "create" ? ne.value : re.value) && !V.value);
+		let E = C(""), D = C(""), O = C(""), A = C(!1), M = C(!1), N = C(null), z = f("phlixConfig", null), V = C(!1), H = C(null), ee = C(!1), U = C([]), te = C(!1), ne = r(() => E.value.trim().length > 0), re = r(() => D.value.trim().length > 0 && (!M.value || O.value !== "")), ie = r(() => (y.value === "create" ? ne.value : re.value) && !V.value), ae = r(() => U.value.find((e) => e.id === D.value.trim()) ?? null);
 		I(() => c.modelValue, async (e) => {
-			e && (H.value = null, ee.value = !1, E.value = "", O.value = "", A.value = !1, M.value = !1, c.prefilledRoomId ? (D.value = c.prefilledRoomId, y.value = "join") : (D.value = "", y.value = "create"), await ae());
+			e && (H.value = null, ee.value = !1, E.value = "", O.value = "", A.value = !1, M.value = !1, c.prefilledRoomId ? (D.value = c.prefilledRoomId, y.value = "join") : (D.value = "", y.value = "create"), await oe());
 		});
-		async function ae() {
+		async function oe() {
 			te.value = !0, ee.value = !1;
 			try {
 				let e = new yx(v.value);
@@ -12148,7 +12159,7 @@ var C7 = class extends Error {
 				te.value = !1;
 			}
 		}
-		async function oe() {
+		async function se() {
 			if (ie.value) {
 				V.value = !0, H.value = null;
 				try {
@@ -12163,7 +12174,7 @@ var C7 = class extends Error {
 				}
 			}
 		}
-		function se() {
+		function ce() {
 			d("update:modelValue", !1);
 		}
 		return (n, r) => (S(), i(mv, {
@@ -12171,12 +12182,12 @@ var C7 = class extends Error {
 			title: j(p)("syncplay.title"),
 			size: "md",
 			"onUpdate:modelValue": r[8] ||= (e) => d("update:modelValue", e),
-			onClose: se
+			onClose: ce
 		}, {
 			footer: L(() => [u(vv, {
 				variant: "ghost",
 				type: "button",
-				onClick: se
+				onClick: ce
 			}, {
 				default: L(() => [l(k(j(p)("common.close")), 1)]),
 				_: 1
@@ -12185,14 +12196,14 @@ var C7 = class extends Error {
 				type: "button",
 				loading: V.value,
 				disabled: !ie.value,
-				onClick: oe
+				onClick: se
 			}, {
 				default: L(() => [l(k(y.value === "create" ? j(p)("syncplay.createRoom") : j(p)("syncplay.joinRoom")), 1)]),
 				_: 1
 			}, 8, ["loading", "disabled"])]),
 			default: L(() => [s("form", {
 				class: "syncplay-modal",
-				onSubmit: B(oe, ["prevent"])
+				onSubmit: B(se, ["prevent"])
 			}, [
 				s("div", {
 					class: "syncplay-modal__tabs",
@@ -12243,16 +12254,21 @@ var C7 = class extends Error {
 						onClick: r[4] ||= (e) => A.value = !A.value
 					}, [u(Y, { name: A.value ? "eye-off" : "eye" }, null, 8, ["name"])], 8, x9)]),
 					s("p", S9, k(j(p)("syncplay.passwordOptional")), 1)
-				])])) : (S(), o("div", C9, [s("div", w9, [s("label", T9, k(j(p)("syncplay.roomId")), 1), R(s("input", {
-					id: "room-id",
-					"onUpdate:modelValue": r[5] ||= (e) => D.value = e,
-					type: "text",
-					class: "syncplay-modal__input",
-					placeholder: j(p)("syncplay.roomIdPlaceholder"),
-					autocomplete: "off"
-				}, null, 8, E9), [[F, D.value]])]), s("div", eS, [
-					s("label", tS, k(j(p)("syncplay.roomPassword")), 1),
-					s("div", nS, [R(s("input", {
+				])])) : (S(), o("div", C9, [s("div", w9, [
+					s("label", T9, k(j(p)("syncplay.roomId")), 1),
+					R(s("input", {
+						id: "room-id",
+						"onUpdate:modelValue": r[5] ||= (e) => D.value = e,
+						type: "text",
+						class: "syncplay-modal__input",
+						placeholder: j(p)("syncplay.roomIdPlaceholder"),
+						autocomplete: "off",
+						"aria-describedby": ae.value ? "room-joining" : void 0
+					}, null, 8, E9), [[F, D.value]]),
+					ae.value ? (S(), o("p", eS, k(j(p)("syncplay.joiningRoom", { name: ae.value.name })), 1)) : a("", !0)
+				]), s("div", tS, [
+					s("label", nS, k(j(p)("syncplay.roomPassword")), 1),
+					s("div", rS, [R(s("input", {
 						id: "room-password",
 						ref_key: "passwordInputEl",
 						ref: N,
@@ -12263,27 +12279,28 @@ var C7 = class extends Error {
 						autocomplete: "off",
 						spellcheck: "false",
 						"aria-describedby": M.value ? "room-password-hint" : void 0
-					}, null, 8, rS), [[P, O.value]]), s("button", {
+					}, null, 8, iS), [[P, O.value]]), s("button", {
 						type: "button",
 						class: "syncplay-modal__pw-toggle",
 						"aria-label": A.value ? j(p)("auth.hidePassword") : j(p)("auth.showPassword"),
 						"aria-pressed": A.value,
 						onClick: r[7] ||= (e) => A.value = !A.value
-					}, [u(Y, { name: A.value ? "eye-off" : "eye" }, null, 8, ["name"])], 8, iS)]),
-					M.value ? (S(), o("p", aS, k(j(p)("syncplay.lockedRoomHint")), 1)) : a("", !0)
+					}, [u(Y, { name: A.value ? "eye-off" : "eye" }, null, 8, ["name"])], 8, aS)]),
+					M.value ? (S(), o("p", oS, k(j(p)("syncplay.lockedRoomHint")), 1)) : a("", !0)
 				])])),
-				H.value ? (S(), o("p", oS, k(H.value), 1)) : a("", !0),
-				y.value === "join" && ee.value ? (S(), o("div", sS, [s("span", null, k(j(p)("syncplay.errorLoadRooms")), 1), s("button", {
+				H.value ? (S(), o("p", sS, k(H.value), 1)) : a("", !0),
+				y.value === "join" && ee.value ? (S(), o("div", cS, [s("span", null, k(j(p)("syncplay.errorLoadRooms")), 1), s("button", {
 					class: "syncplay-modal__rooms-retry",
 					type: "button",
-					onClick: ae
+					onClick: oe
 				}, k(j(p)("common.retry")), 1)])) : a("", !0),
-				y.value === "join" && U.value.length > 0 ? (S(), o("div", cS, [s("h3", lS, k(j(p)("syncplay.availableRooms")), 1), s("ul", uS, [(S(!0), o(e, null, w(U.value, (e) => (S(), o("li", {
+				y.value === "join" && U.value.length > 0 ? (S(), o("div", lS, [s("h3", uS, k(j(p)("syncplay.availableRooms")), 1), s("ul", dS, [(S(!0), o(e, null, w(U.value, (e) => (S(), o("li", {
 					key: e.id,
 					class: "syncplay-modal__room"
 				}, [s("button", {
 					type: "button",
-					class: "syncplay-modal__room-btn",
+					class: _(["syncplay-modal__room-btn", { "is-selected": ae.value?.id === e.id }]),
+					"aria-pressed": ae.value?.id === e.id ? "true" : "false",
 					onClick: (t) => function(e) {
 						y.value = "join", D.value = e.id, E.value = e.name, M.value = !e.isPublic;
 					}(e)
@@ -12292,32 +12309,33 @@ var C7 = class extends Error {
 						name: "user",
 						class: "syncplay-modal__room-icon"
 					}),
-					s("span", fS, k(e.name), 1),
+					s("span", pS, k(e.name), 1),
 					e.isPublic ? a("", !0) : (S(), i(Y, {
 						key: 0,
 						name: "lock",
 						label: j(p)("syncplay.lockedRoom"),
 						class: "syncplay-modal__room-lock"
 					}, null, 8, ["label"])),
-					s("span", pS, k(j(p)("syncplay.members", { count: e.memberCount })), 1)
-				], 8, dS)]))), 128))])])) : a("", !0),
-				te.value ? (S(), o("div", mS, [u(Y, { name: "spinner" }), s("span", null, k(j(p)("common.loading")), 1)])) : a("", !0)
+					s("span", mS, k(j(p)("syncplay.members", { count: e.memberCount })), 1)
+				], 10, fS)]))), 128))])])) : a("", !0),
+				y.value === "join" && !te.value && !ee.value && U.value.length === 0 ? (S(), o("p", hS, k(j(p)("syncplay.noRooms")), 1)) : a("", !0),
+				te.value ? (S(), o("div", gS, [u(Y, { name: "spinner" }), s("span", null, k(j(p)("common.loading")), 1)])) : a("", !0)
 			], 32)]),
 			_: 1
 		}, 8, ["model-value", "title"]));
 	}
-}), [["__scopeId", "data-v-4564f3ca"]]), gS = {
+}), [["__scopeId", "data-v-c7a67a5b"]]), vS = {
 	key: 0,
 	class: "syncplay-controls"
-}, _S = ["aria-label"], vS = { class: "syncplay-controls__wait-label" }, yS = {
+}, yS = ["aria-label"], bS = { class: "syncplay-controls__wait-label" }, xS = {
 	key: 1,
 	class: "syncplay-controls__reconnect",
 	role: "alert"
-}, bS = { class: "syncplay-controls__reconnect-label" }, xS = {
+}, SS = { class: "syncplay-controls__reconnect-label" }, CS = {
 	key: 2,
 	class: "syncplay-controls__reconnect syncplay-controls__custody",
 	role: "alert"
-}, SS = { class: "syncplay-controls__reconnect-label" }, CS = { class: "syncplay-controls__transport" }, wS = ["aria-label"], TS = ["aria-label"], ES = ["aria-label"], eC = { class: "syncplay-controls__status-label" }, tC = 10, nC = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}, wS = { class: "syncplay-controls__reconnect-label" }, TS = { class: "syncplay-controls__transport" }, ES = ["aria-label"], eC = ["aria-label"], tC = ["aria-label"], nC = { class: "syncplay-controls__status-label" }, rC = 10, iC = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SyncPlayControls",
 	props: {
 		position: {},
@@ -12365,14 +12383,14 @@ var C7 = class extends Error {
 			}
 		}
 		async function D() {
-			await E(Math.max(0, n.position - tC));
+			await E(Math.max(0, n.position - rC));
 		}
 		async function O() {
-			await E(Math.min(n.duration, n.position + tC));
+			await E(Math.min(n.duration, n.position + rC));
 		}
 		return I(() => l.syncStatus, (e) => {
 			e === "re-syncing" ? g.value = !0 : g.value = !1;
-		}), (t, n) => j(l).isInRoom ? (S(), o("div", gS, [
+		}), (t, n) => j(l).isInRoom ? (S(), o("div", vS, [
 			v.value ? (S(), o("div", {
 				key: 0,
 				class: "syncplay-controls__wait",
@@ -12381,51 +12399,51 @@ var C7 = class extends Error {
 			}, [u(Y, {
 				name: "spinner",
 				class: "syncplay-controls__wait-icon"
-			}), s("span", vS, k(j(c)("syncplay.waitingForMembers")), 1)], 8, _S)) : a("", !0),
-			j(l).reconnectExhausted ? (S(), o("div", yS, [
+			}), s("span", bS, k(j(c)("syncplay.waitingForMembers")), 1)], 8, yS)) : a("", !0),
+			j(l).reconnectExhausted ? (S(), o("div", xS, [
 				u(Y, {
 					name: "alert",
 					class: "syncplay-controls__reconnect-icon"
 				}),
-				s("span", bS, k(j(c)("syncplay.reconnectExhausted")), 1),
+				s("span", SS, k(j(c)("syncplay.reconnectExhausted")), 1),
 				s("button", {
 					type: "button",
 					class: "syncplay-controls__reconnect-retry",
 					onClick: y
 				}, k(j(c)("common.retry")), 1)
 			])) : a("", !0),
-			j(l).syncPlayCustodyStarved || j(l).hubRelayCustodyStarved ? (S(), o("div", xS, [u(Y, {
+			j(l).syncPlayCustodyStarved || j(l).hubRelayCustodyStarved ? (S(), o("div", CS, [u(Y, {
 				name: "alert",
 				class: "syncplay-controls__reconnect-icon"
-			}), s("span", SS, k(j(c)("syncplay.cookieCustodyUnavailable")), 1)])) : a("", !0),
-			s("div", CS, [
+			}), s("span", wS, k(j(c)("syncplay.cookieCustodyUnavailable")), 1)])) : a("", !0),
+			s("div", TS, [
 				s("button", {
 					type: "button",
 					class: "syncplay-controls__btn",
 					"aria-label": j(c)("syncplay.rewind"),
 					onClick: D
-				}, [u(Y, { name: "rewind" })], 8, wS),
+				}, [u(Y, { name: "rewind" })], 8, ES),
 				s("button", {
 					type: "button",
 					class: "syncplay-controls__btn syncplay-controls__btn--primary",
 					"aria-label": e.isPlaying ? j(c)("syncplay.pauseAll") : j(c)("syncplay.playAll"),
 					onClick: T
-				}, [u(Y, { name: e.isPlaying ? "pause" : "play" }, null, 8, ["name"])], 8, TS),
+				}, [u(Y, { name: e.isPlaying ? "pause" : "play" }, null, 8, ["name"])], 8, eC),
 				s("button", {
 					type: "button",
 					class: "syncplay-controls__btn",
 					"aria-label": j(c)("syncplay.fastForward"),
 					onClick: O
-				}, [u(Y, { name: "forward" })], 8, ES)
+				}, [u(Y, { name: "forward" })], 8, tC)
 			]),
 			s("div", { class: _(["syncplay-controls__status", `syncplay-controls__status--${j(l).syncStatus}`]) }, [u(Y, {
 				name: j(l).syncStatus === "synced" ? "check" : j(l).syncStatus === "outOfSync" ? "alert" : "spinner",
 				class: "syncplay-controls__status-icon"
-			}, null, 8, ["name"]), s("span", eC, k(j(l).syncStatus === "synced" ? j(c)("syncplay.synced") : j(l).syncStatus === "outOfSync" ? j(c)("syncplay.outOfSync") : j(c)("syncplay.reSyncing")), 1)], 2)
+			}, null, 8, ["name"]), s("span", nC, k(j(l).syncStatus === "synced" ? j(c)("syncplay.synced") : j(l).syncStatus === "outOfSync" ? j(c)("syncplay.outOfSync") : j(c)("syncplay.reSyncing")), 1)], 2)
 		])) : a("", !0);
 	}
 }), [["__scopeId", "data-v-d499a9c7"]]);
-function rC(e, t) {
+function aC(e, t) {
 	let n = !1, r = t.map((t) => {
 		let r = function(e, t) {
 			return String(m4(e, t));
@@ -12438,47 +12456,47 @@ function rC(e, t) {
 	return n ? r : t;
 }
 // src/components/Player.vue?vue&type=script&setup=true&lang.ts
-var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
+var oC = { class: "player__stage" }, sC = ["src", "poster"], cC = [
 	"src",
 	"srclang",
 	"label"
-], sC = {
+], lC = {
 	key: 0,
 	class: "player__buffering"
-}, cC = {
+}, uC = {
 	class: "player__buffering-text",
 	"aria-hidden": "true"
-}, lC = { class: "player__meta" }, uC = ["aria-label"], dC = { class: "player__meta-text" }, fC = { class: "player__eyebrow" }, pC = { class: "player__title" }, mC = { class: "player__sub numeric" }, hC = {
+}, dC = { class: "player__meta" }, fC = ["aria-label"], pC = { class: "player__meta-text" }, mC = { class: "player__eyebrow" }, hC = { class: "player__title" }, gC = { class: "player__sub numeric" }, _C = {
 	key: 0,
 	class: "player__dot",
 	"aria-hidden": "true"
-}, gC = {
+}, vC = {
 	key: 1,
 	class: "player__center"
-}, _C = ["aria-label"], vC = ["aria-label"], yC = ["aria-label"], bC = { class: "player__btnrow" }, xC = ["aria-label"], SC = ["aria-label"], CC = ["aria-label"], wC = { class: "player__time numeric" }, TC = ["aria-label", "aria-pressed"], EC = ["title"], ew = ["aria-label"], tw = ["aria-label"], nw = ["aria-label", "aria-pressed"], rw = ["aria-label", "aria-pressed"], iw = ["aria-label"], aw = { class: "similar-modal" }, ow = {
+}, yC = ["aria-label"], bC = ["aria-label"], xC = ["aria-label"], SC = { class: "player__btnrow" }, CC = ["aria-label"], wC = ["aria-label"], TC = ["aria-label"], EC = { class: "player__time numeric" }, ew = ["aria-label", "aria-pressed"], tw = ["title"], nw = ["aria-label"], rw = ["aria-label"], iw = ["aria-label", "aria-pressed"], aw = ["aria-label", "aria-pressed"], ow = ["aria-label"], sw = { class: "similar-modal" }, cw = {
 	key: 0,
 	class: "similar-modal__loading",
 	role: "status",
 	"aria-busy": "true"
-}, sw = {
+}, lw = {
 	key: 1,
 	class: "similar-modal__state",
 	role: "alert"
-}, cw = { class: "similar-modal__state-title" }, lw = {
+}, uw = { class: "similar-modal__state-title" }, dw = {
 	key: 2,
 	class: "similar-modal__state",
 	role: "status"
-}, uw = { class: "similar-modal__state-title" }, dw = { class: "similar-modal__state-hint" }, fw = {
+}, fw = { class: "similar-modal__state-title" }, pw = { class: "similar-modal__state-hint" }, mw = {
 	key: 3,
 	class: "similar-modal__results"
-}, pw = ["onClick"], mw = { class: "similar-modal__poster" }, hw = ["src", "alt"], gw = {
+}, hw = ["onClick"], gw = { class: "similar-modal__poster" }, _w = ["src", "alt"], vw = {
 	key: 1,
 	class: "similar-modal__poster-fallback",
 	"aria-hidden": "true"
-}, _w = { class: "similar-modal__result-body" }, vw = { class: "similar-modal__result-title" }, yw = {
+}, yw = { class: "similar-modal__result-body" }, bw = { class: "similar-modal__result-title" }, xw = {
 	key: 0,
 	class: "similar-modal__result-meta numeric"
-}, bw = { key: 0 }, xw = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}, Sw = { key: 0 }, Cw = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "Player",
 	props: {
 		media: {},
@@ -12716,9 +12734,9 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 			}
 			return ar.value.length === 0 && pr.value ? 0 : or.value;
 		}), gr = C(!1), _r = m.subtitleLang, vr = r(() => {
-			let e = d.apiBase ?? "", t = W.value ? G.subtitleTracks.value : rC(e, d.playbackSubtitleTracks ?? []);
+			let e = d.apiBase ?? "", t = W.value ? G.subtitleTracks.value : aC(e, d.playbackSubtitleTracks ?? []);
 			if (br.value.length === 0) return t;
-			let n = (e) => e.url.split("?")[0], r = rC(e, br.value), i = new Set(t.map(n)), a = r.filter((e) => !i.has(n(e)));
+			let n = (e) => e.url.split("?")[0], r = aC(e, br.value), i = new Set(t.map(n)), a = r.filter((e) => !i.has(n(e)));
 			return a.length === 0 ? t : [...t, ...a];
 		}), yr = C(!1), br = C([]), xr = r(() => {
 			let e = [], t = (t) => {
@@ -13097,7 +13115,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 			"playing",
 			"reduced-motion",
 			"intensity"
-		]), s("div", iC, [
+		]), s("div", oC, [
 			s("video", {
 				ref_key: "videoRef",
 				ref: N,
@@ -13130,7 +13148,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 				src: e.url,
 				srclang: e.language || void 0,
 				label: e.label || void 0
-			}, null, 8, oC))), 128))], 40, aC),
+			}, null, 8, cC))), 128))], 40, sC),
 			r[21] ||= s("div", {
 				class: "player__scrim player__scrim--top",
 				"aria-hidden": "true"
@@ -13139,41 +13157,41 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 				class: "player__scrim player__scrim--bottom",
 				"aria-hidden": "true"
 			}, null, -1),
-			H.value ? (S(), o("div", sC, [u(wv, {
+			H.value ? (S(), o("div", lC, [u(wv, {
 				size: 38,
 				label: j(v)("player.buffering")
-			}, null, 8, ["label"]), s("span", cC, k(j(v)("player.buffering")), 1)])) : a("", !0),
-			s("div", lC, [s("button", {
+			}, null, 8, ["label"]), s("span", uC, k(j(v)("player.buffering")), 1)])) : a("", !0),
+			s("div", dC, [s("button", {
 				type: "button",
 				class: "player__iconbtn player__back",
 				"aria-label": j(v)("player.back"),
 				onClick: r[0] ||= B((e) => p("back"), ["stop"])
-			}, [u(Y, { name: "arrow-left" })], 8, uC), s("div", dC, [
-				s("p", fC, k(j(v)("player.nowPlaying")), 1),
-				s("h2", pC, k(t.media.name), 1),
-				s("div", mC, [(S(!0), o(e, null, w(oi.value, (t, n) => (S(), o(e, { key: n }, [n > 0 && !t.cert ? (S(), o("span", hC, "·")) : a("", !0), s("span", { class: _({ player__cert: t.cert }) }, k(t.text), 3)], 64))), 128))])
+			}, [u(Y, { name: "arrow-left" })], 8, fC), s("div", pC, [
+				s("p", mC, k(j(v)("player.nowPlaying")), 1),
+				s("h2", hC, k(t.media.name), 1),
+				s("div", gC, [(S(!0), o(e, null, w(oi.value, (t, n) => (S(), o(e, { key: n }, [n > 0 && !t.cert ? (S(), o("span", _C, "·")) : a("", !0), s("span", { class: _({ player__cert: t.cert }) }, k(t.text), 3)], 64))), 128))])
 			])]),
-			ct.value ? a("", !0) : (S(), o("div", gC, [
+			ct.value ? a("", !0) : (S(), o("div", vC, [
 				R.value ? (S(), o("button", {
 					key: 0,
 					type: "button",
 					class: "player__center-skip",
 					"aria-label": j(v)("player.seekBackward"),
 					onClick: r[1] ||= B((e) => Ei(-10), ["stop"])
-				}, [u(Y, { name: "rewind" }), s("span", { class: "player__center-skip-count" }, k(10))], 8, _C)) : a("", !0),
+				}, [u(Y, { name: "rewind" }), s("span", { class: "player__center-skip-count" }, k(10))], 8, yC)) : a("", !0),
 				s("button", {
 					type: "button",
 					class: _(["player__bigplay", { "is-playing": j(m).playing }]),
 					"aria-label": j(m).playing ? j(v)("player.pause") : j(v)("player.play"),
 					onClick: B(fi, ["stop"])
-				}, [u(Y, { name: j(m).playing ? "pause" : "play" }, null, 8, ["name"])], 10, vC),
+				}, [u(Y, { name: j(m).playing ? "pause" : "play" }, null, 8, ["name"])], 10, bC),
 				R.value ? (S(), o("button", {
 					key: 1,
 					type: "button",
 					class: "player__center-skip",
 					"aria-label": j(v)("player.seekForward"),
 					onClick: r[2] ||= B((e) => Ei(10), ["stop"])
-				}, [u(Y, { name: "forward" }), s("span", { class: "player__center-skip-count" }, k(10))], 8, yC)) : a("", !0)
+				}, [u(Y, { name: "forward" }), s("span", { class: "player__center-skip-count" }, k(10))], 8, xC)) : a("", !0)
 			])),
 			u(y1, {
 				video: N.value,
@@ -13223,28 +13241,28 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 					"duration",
 					"markers"
 				])) : a("", !0),
-				s("div", bC, [
+				s("div", SC, [
 					t.prevEpisode ? (S(), o("button", {
 						key: 0,
 						type: "button",
 						class: "player__iconbtn",
 						"aria-label": j(v)("player.previousEpisode"),
 						onClick: ui
-					}, [u(Y, { name: "skip-back" })], 8, xC)) : a("", !0),
+					}, [u(Y, { name: "skip-back" })], 8, CC)) : a("", !0),
 					s("button", {
 						type: "button",
 						class: "player__iconbtn player__iconbtn--lg",
 						"aria-label": j(m).playing ? j(v)("player.pause") : j(v)("player.play"),
 						onClick: fi
-					}, [u(Y, { name: j(m).playing ? "pause" : "play" }, null, 8, ["name"])], 8, SC),
+					}, [u(Y, { name: j(m).playing ? "pause" : "play" }, null, 8, ["name"])], 8, wC),
 					t.nextEpisode ? (S(), o("button", {
 						key: 1,
 						type: "button",
 						class: "player__iconbtn",
 						"aria-label": j(v)("player.nextEpisode"),
 						onClick: di
-					}, [u(Y, { name: "skip-forward" })], 8, CC)) : a("", !0),
-					s("span", wC, [
+					}, [u(Y, { name: "skip-forward" })], 8, TC)) : a("", !0),
+					s("span", EC, [
 						l(k(j(vp)(z.value)), 1),
 						r[19] ||= s("span", { class: "player__sep" }, " / ", -1),
 						l(k(j(vp)(j(m).duration)), 1)
@@ -13256,7 +13274,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 						"aria-label": E.value ? j(v)("itemActions.removeFavorite") : j(v)("itemActions.addFavorite"),
 						"aria-pressed": E.value ? "true" : "false",
 						onClick: O
-					}, [u(Y, { name: E.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, TC),
+					}, [u(Y, { name: E.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, ew),
 					u(_p, {
 						level: D.value,
 						onCycle: A
@@ -13286,7 +13304,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 						key: 2,
 						class: "player__direct-badge",
 						title: j(v)("player.qualityDirectStream")
-					}, k(j(v)("player.directStream")), 9, EC)),
+					}, k(j(v)("player.directStream")), 9, tw)),
 					u(cv, {
 						open: sr.value,
 						"onUpdate:open": r[4] ||= (e) => sr.value = e,
@@ -13334,14 +13352,14 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 						"aria-label": j(x).isInRoom ? j(v)("syncplay.inRoom") : j(v)("syncplay.syncPlay"),
 						"aria-haspopup": "dialog",
 						onClick: r[8] ||= (e) => ve.value = !0
-					}, [u(Y, { name: "user" })], 10, ew),
+					}, [u(Y, { name: "user" })], 10, nw),
 					s("button", {
 						type: "button",
 						class: "player__iconbtn",
 						"aria-label": j(v)("player.keyboardShortcuts"),
 						"aria-haspopup": "dialog",
 						onClick: r[9] ||= (e) => te.value = !0
-					}, [u(Y, { name: "info" })], 8, tw),
+					}, [u(Y, { name: "info" })], 8, rw),
 					ae.value ? (S(), o("button", {
 						key: 3,
 						type: "button",
@@ -13349,21 +13367,21 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 						"aria-label": ie.value ? j(v)("player.exitPip") : j(v)("player.pip"),
 						"aria-pressed": ie.value,
 						onClick: ca
-					}, [u(Y, { name: "pip" })], 10, nw)) : a("", !0),
+					}, [u(Y, { name: "pip" })], 10, iw)) : a("", !0),
 					s("button", {
 						type: "button",
 						class: _(["player__iconbtn", { "is-on": re.value }]),
 						"aria-label": re.value ? j(v)("player.exitTheater") : j(v)("player.theater"),
 						"aria-pressed": re.value,
 						onClick: aa
-					}, [u(Y, { name: "theater" })], 10, rw),
+					}, [u(Y, { name: "theater" })], 10, aw),
 					oe.value ? (S(), o("button", {
 						key: 4,
 						type: "button",
 						class: "player__iconbtn",
 						"aria-label": ee.value ? j(v)("player.exitFullscreen") : j(v)("player.fullscreen"),
 						onClick: oa
-					}, [u(Y, { name: ee.value ? "fullscreen-exit" : "fullscreen" }, null, 8, ["name"])], 8, iw)) : a("", !0)
+					}, [u(Y, { name: ee.value ? "fullscreen-exit" : "fullscreen" }, null, 8, ["name"])], 8, ow)) : a("", !0)
 				])
 			], 512)),
 			ct.value ? a("", !0) : (S(), i(p3, {
@@ -13410,25 +13428,25 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 				size: "lg",
 				onClose: ln
 			}, {
-				default: L(() => [s("div", aw, [K.value ? (S(), o("div", ow, [u(wv, { label: j(v)("player.similarSearching") }, null, 8, ["label"])])) : nn.value ? (S(), o("div", sw, [
+				default: L(() => [s("div", sw, [K.value ? (S(), o("div", cw, [u(wv, { label: j(v)("player.similarSearching") }, null, 8, ["label"])])) : nn.value ? (S(), o("div", lw, [
 					u(Y, {
 						name: "error",
 						class: "similar-modal__state-icon"
 					}),
-					s("p", cw, k(nn.value), 1),
+					s("p", uw, k(nn.value), 1),
 					s("button", {
 						type: "button",
 						class: "similar-modal__retry",
 						onClick: un
 					}, k(j(v)("common.retry")), 1)
-				])) : !K.value && tn.value.length === 0 ? (S(), o("div", lw, [
+				])) : !K.value && tn.value.length === 0 ? (S(), o("div", dw, [
 					u(Y, {
 						name: "search",
 						class: "similar-modal__state-icon"
 					}),
-					s("p", uw, k(j(v)("player.similarEmpty")), 1),
-					s("p", dw, k(j(v)("player.similarEmptyHint")), 1)
-				])) : (S(), o("ul", fw, [(S(!0), o(e, null, w(tn.value, (e) => (S(), o("li", {
+					s("p", fw, k(j(v)("player.similarEmpty")), 1),
+					s("p", pw, k(j(v)("player.similarEmptyHint")), 1)
+				])) : (S(), o("ul", mw, [(S(!0), o(e, null, w(tn.value, (e) => (S(), o("li", {
 					key: e.id,
 					class: "similar-modal__result"
 				}, [s("button", {
@@ -13440,13 +13458,13 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 							params: { id: e.id }
 						}).catch(() => {});
 					}(e)
-				}, [s("span", mw, [e.poster_url ? (S(), o("img", {
+				}, [s("span", gw, [e.poster_url ? (S(), o("img", {
 					key: 0,
 					src: j(c)(e.poster_url),
 					alt: e.name,
 					loading: "lazy",
 					decoding: "async"
-				}, null, 8, hw)) : (S(), o("span", gw, [u(Y, { name: "film" })]))]), s("span", _w, [s("span", vw, k(e.name), 1), e.year ? (S(), o("span", yw, [l(k(e.year) + " ", 1), e.runtime ? (S(), o("span", bw, " · " + k(e.runtime) + "m", 1)) : a("", !0)])) : a("", !0)])], 8, pw)]))), 128))]))])]),
+				}, null, 8, _w)) : (S(), o("span", vw, [u(Y, { name: "film" })]))]), s("span", yw, [s("span", bw, k(e.name), 1), e.year ? (S(), o("span", xw, [l(k(e.year) + " ", 1), e.runtime ? (S(), o("span", Sw, " · " + k(e.runtime) + "m", 1)) : a("", !0)])) : a("", !0)])], 8, hw)]))), 128))]))])]),
 				_: 1
 			}, 8, ["modelValue", "title"]),
 			lt.value ? (S(), i(f3, {
@@ -13461,7 +13479,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 				onBack: r[13] ||= (e) => p("back"),
 				onRetry: ft
 			}, null, 8, ["title"])) : a("", !0),
-			j(x).isInRoom ? (S(), i(nC, {
+			j(x).isInRoom ? (S(), i(iC, {
 				key: 9,
 				position: z.value,
 				duration: j(m).duration,
@@ -13475,7 +13493,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 				"is-playing"
 			])) : a("", !0),
 			j(x).isInRoom ? (S(), i(l9, { key: 10 })) : a("", !0),
-			u(hS, {
+			u(_S, {
 				modelValue: ve.value,
 				"onUpdate:modelValue": r[16] ||= (e) => ve.value = e,
 				onJoined: ye
@@ -13500,10 +13518,10 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-f8be78ac"]]), Sw = "1.1.2", Cw = ["aria-label"], ww = ["src", "poster"], Tw = { class: "mini__body" }, Ew = { class: "mini__title" }, eT = { class: "mini__controls" }, tT = ["aria-label"], nT = ["aria-label", "aria-pressed"], rT = ["aria-label"], iT = ["aria-label"], aT = {
+}), [["__scopeId", "data-v-f8be78ac"]]), ww = "1.1.2", Tw = ["aria-label"], Ew = ["src", "poster"], eT = { class: "mini__body" }, tT = { class: "mini__title" }, nT = { class: "mini__controls" }, rT = ["aria-label"], iT = ["aria-label", "aria-pressed"], aT = ["aria-label"], oT = ["aria-label"], sT = {
 	class: "mini__progress",
 	"aria-hidden": "true"
-}, oT = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}, cT = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "MiniPlayer",
 	emits: ["expand"],
 	setup(e, { emit: t }) {
@@ -13607,14 +13625,14 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 					onTimeupdate: z,
 					onEnded: B,
 					onClick: H
-				}, null, 40, ww),
-				s("div", Tw, [s("p", Ew, k(M.value), 1), s("div", eT, [
+				}, null, 40, Ew),
+				s("div", eT, [s("p", tT, k(M.value), 1), s("div", nT, [
 					s("button", {
 						type: "button",
 						class: "mini__btn",
 						"aria-label": j(d).playing ? j(m)("player.pause") : j(m)("player.play"),
 						onClick: V
-					}, [u(Y, { name: j(d).playing ? "pause" : "play" }, null, 8, ["name"])], 8, tT),
+					}, [u(Y, { name: j(d).playing ? "pause" : "play" }, null, 8, ["name"])], 8, rT),
 					j(d).current ? (S(), o("button", {
 						key: 0,
 						type: "button",
@@ -13622,29 +13640,29 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 						"aria-label": D.value ? j(m)("itemActions.removeFavorite") : j(m)("itemActions.addFavorite"),
 						"aria-pressed": D.value ? "true" : "false",
 						onClick: O
-					}, [u(Y, { name: D.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, nT)) : a("", !0),
+					}, [u(Y, { name: D.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, iT)) : a("", !0),
 					s("button", {
 						type: "button",
 						class: "mini__btn",
 						"aria-label": j(m)("player.expand"),
 						onClick: H
-					}, [u(Y, { name: "expand" })], 8, rT),
+					}, [u(Y, { name: "expand" })], 8, aT),
 					s("button", {
 						type: "button",
 						class: "mini__btn mini__btn--close",
 						"aria-label": j(m)("player.closePlayer"),
 						onClick: ee
-					}, [u(Y, { name: "x" })], 8, iT)
+					}, [u(Y, { name: "x" })], 8, oT)
 				])]),
-				s("div", aT, [s("div", {
+				s("div", sT, [s("div", {
 					class: "mini__progress-fill",
 					style: v({ transform: `scaleX(${N.value})` })
 				}, null, 4)])
-			], 8, Cw)) : a("", !0)]),
+			], 8, Tw)) : a("", !0)]),
 			_: 1
 		}));
 	}
 }), [["__scopeId", "data-v-eccd11b2"]]);
-export { Ty as AMBIENT_SAMPLE_H, Ey as AMBIENT_SAMPLE_INTERVAL_MS, wy as AMBIENT_SAMPLE_W, cg as ARROW_ICONS, fg as ARROW_LABELS, f2 as AmbientCanvas, f1 as CAPTION_BACKGROUND_OPTIONS, d1 as CAPTION_COLOR_OPTIONS, p1 as CAPTION_EDGE_OPTIONS, u1 as CAPTION_SIZE_OPTIONS, c1 as CAPTION_SIZE_SCALE, y1 as CaptionOverlay, cv as CaptionsMenu, v2 as DIRECT_PLAY_EXTENSIONS, oT as MiniPlayer, ig as PLAYER_SHORTCUTS, xw as Player, g_ as QualityMenu, ct as RESUME_MAX_RATIO, st as RESUME_MIN_SECONDS, _2 as ResumePrompt, nm as Scrubber, Eg as ShortcutsHelp, p3 as SkipButton, h_ as SpeedMenu, Cy as SubtitleSearch, y2 as TRANSCODE_EXTENSIONS, o3 as TranscodeNotice, f3 as TranscodePreparing, E2 as UPNEXT_COUNTDOWN_SECONDS, t4 as UPNEXT_RING_CIRCUMFERENCE, e4 as UPNEXT_RING_RADIUS, e3 as UpNext, r_ as VolumeControl, n1 as activeAudioIndex, o2 as ambientGradient, t1 as applyAudioTrack, e1 as applyTrackModes, um as attachHls, t2 as averageRegion, v1 as captionStyleVars, a1 as cleanCueText, _1 as edgeShadow, x2 as extensionOf, vp as formatTime, gg as handleShortcut, E_ as hasActiveCaptions, u2 as isBatterySaving, nh as isFailedStatus, C2 as isFatalMediaError, sm as isNativeHlsSupported, th as isPlayable, mg as isTypingTarget, w_ as listAudioTracks, C_ as listSubtitleTracks, S2 as needsTranscode, _m as parseSubtitleTracks, Em as parseTranscodeStart, eh as parseTranscodeStatus, Sw as phlixUiVersion, o1 as readActiveCueLines, rh as resolveStreamUrl, T_ as resolveTextTrack, r2 as rgbString, i2 as rgbaString, n4 as ringDashoffset, n2 as sampleAmbient, ym as transcodeStartPath, Tm as transcodeStatusPath, oh as useHlsTranscode, _g as useKeyboardShortcuts, bt as usePlayerStore };
+export { Ty as AMBIENT_SAMPLE_H, Ey as AMBIENT_SAMPLE_INTERVAL_MS, wy as AMBIENT_SAMPLE_W, cg as ARROW_ICONS, fg as ARROW_LABELS, f2 as AmbientCanvas, f1 as CAPTION_BACKGROUND_OPTIONS, d1 as CAPTION_COLOR_OPTIONS, p1 as CAPTION_EDGE_OPTIONS, u1 as CAPTION_SIZE_OPTIONS, c1 as CAPTION_SIZE_SCALE, y1 as CaptionOverlay, cv as CaptionsMenu, v2 as DIRECT_PLAY_EXTENSIONS, cT as MiniPlayer, ig as PLAYER_SHORTCUTS, Cw as Player, g_ as QualityMenu, ct as RESUME_MAX_RATIO, st as RESUME_MIN_SECONDS, _2 as ResumePrompt, nm as Scrubber, Eg as ShortcutsHelp, p3 as SkipButton, h_ as SpeedMenu, Cy as SubtitleSearch, y2 as TRANSCODE_EXTENSIONS, o3 as TranscodeNotice, f3 as TranscodePreparing, E2 as UPNEXT_COUNTDOWN_SECONDS, t4 as UPNEXT_RING_CIRCUMFERENCE, e4 as UPNEXT_RING_RADIUS, e3 as UpNext, r_ as VolumeControl, n1 as activeAudioIndex, o2 as ambientGradient, t1 as applyAudioTrack, e1 as applyTrackModes, um as attachHls, t2 as averageRegion, v1 as captionStyleVars, a1 as cleanCueText, _1 as edgeShadow, x2 as extensionOf, vp as formatTime, gg as handleShortcut, E_ as hasActiveCaptions, u2 as isBatterySaving, nh as isFailedStatus, C2 as isFatalMediaError, sm as isNativeHlsSupported, th as isPlayable, mg as isTypingTarget, w_ as listAudioTracks, C_ as listSubtitleTracks, S2 as needsTranscode, _m as parseSubtitleTracks, Em as parseTranscodeStart, eh as parseTranscodeStatus, ww as phlixUiVersion, o1 as readActiveCueLines, rh as resolveStreamUrl, T_ as resolveTextTrack, r2 as rgbString, i2 as rgbaString, n4 as ringDashoffset, n2 as sampleAmbient, ym as transcodeStartPath, Tm as transcodeStatusPath, oh as useHlsTranscode, _g as useKeyboardShortcuts, bt as usePlayerStore };
 
 //# sourceMappingURL=player.js.map
