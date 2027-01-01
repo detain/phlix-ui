@@ -57,6 +57,20 @@ function mountPage(client: ApiClient): VueWrapper {
   return mount(LibraryScanPage, { props: { client }, attachTo: document.body });
 }
 
+/**
+ * phlix-ui__pages::S-pages-028 (ui-pages-035): the raw job-error disclosure is
+ * admin-gated, so the suite needs both postures. Provided under the legacy
+ * `'auth'` string key — the harness side of the S-design-026 dual-read law the
+ * page implements (SeriesSeasons.test.ts:468 pins the same shape).
+ */
+function mountPageAs(client: ApiClient, isAdmin: boolean): VueWrapper {
+  return mount(LibraryScanPage, {
+    props: { client },
+    attachTo: document.body,
+    global: { provide: { auth: { isAdmin } } },
+  });
+}
+
 function findBtn(w: VueWrapper, label: string) {
   return w.findAllComponents(Button).find((b) => b.attributes('aria-label') === label);
 }
@@ -251,13 +265,46 @@ describe('LibraryScanPage — status badges', () => {
     w.unmount();
   });
 
-  it('shows a Failed badge with the server error string', async () => {
+  it('shows a Failed badge with a localized hint and NEVER the server error string (ui-pages-035)', async () => {
     const { client } = makeClient({ scanStatus: job({ status: 'failed', error: 'ffprobe missing' }) });
     const w = mountPage(client);
     await flushPromises();
     const badge = w.find('[data-testid="status-lib-1"]');
     expect(badge.text()).toContain('Failed');
-    expect(badge.text()).toContain('ffprobe missing');
+    expect(badge.text()).toContain('Scan failed — check the server logs for details.');
+    // The whole point of the step: server-produced job text is untrusted wire
+    // copy and must not reach the member DOM at all — not in the badge, not
+    // anywhere on the page (a guest mount has no admin disclosure).
+    expect(badge.text()).not.toContain('ffprobe missing');
+    expect(w.text()).not.toContain('ffprobe missing');
+    expect(w.find('[data-testid="scan-error-details-lib-1"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('keeps the raw job error behind an admin-only disclosure (ui-pages-035)', async () => {
+    const { client } = makeClient({
+      scanStatus: job({ status: 'failed', error: 'SQLSTATE[HY000]: base table not found — /var/www/app/../db.php:212' }),
+    });
+    const w = mountPageAs(client, true);
+    await flushPromises();
+    // The member-facing line still leads; the raw text appears ONLY inside the
+    // collapsed disclosure, and its absence from the status span proves the
+    // two are separate nodes.
+    expect(w.find('[data-testid="status-lib-1"]').text()).not.toContain('SQLSTATE');
+    expect(w.find('[data-testid="scan-error-lib-1"]').text()).toContain('Scan failed');
+    const details = w.find('[data-testid="scan-error-details-lib-1"]');
+    expect(details.exists()).toBe(true);
+    expect(details.text()).toContain('Technical details');
+    expect(details.find('code').text()).toContain('SQLSTATE[HY000]');
+    w.unmount();
+  });
+
+  it('renders no raw-error disclosure for a signed-in non-admin (ui-pages-035)', async () => {
+    const { client } = makeClient({ scanStatus: job({ status: 'failed', error: 'ffprobe missing' }) });
+    const w = mountPageAs(client, false);
+    await flushPromises();
+    expect(w.find('[data-testid="scan-error-details-lib-1"]').exists()).toBe(false);
+    expect(w.text()).not.toContain('ffprobe missing');
     w.unmount();
   });
 

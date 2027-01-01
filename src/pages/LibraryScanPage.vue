@@ -27,12 +27,21 @@
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton
  * so production behavior is identical.
+ *
+ * phlix-ui__pages::S-pages-028 (ui-pages-035): the failed-scan cell no longer
+ * prints `library_scan_jobs.error`. That string is SERVER text — the same
+ * untrusted class `utils/wireErrors.ts` exists to drop — and it can carry stack
+ * paths or SQL-ish prose from the hub relay. A member now reads the localized
+ * 'Scan failed' hint; the raw text survives only inside an admin-only
+ * disclosure, so the operator keeps the diagnostic without the member getting
+ * the wire.
  */
 import { inject, ref, onMounted } from 'vue';
 import type { PhlixAppConfig } from '../app/types';
 
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
+import { PHLIX_AUTH_INJECTION_KEY, GUEST_AUTH, type AuthInjectView } from '../stores/useAuthStore';
 import { wireErrorLine } from '../utils/wireErrors';
 import { useMessages } from '../composables/useMessages';
 import type { MessageKey } from '../i18n/messages';
@@ -75,6 +84,17 @@ const props = defineProps<{
 const http: Pick<ApiClient, 'get' | 'post'> = props.client ?? api;
 const toasts = useToastStore();
 const { t } = useMessages();
+
+/**
+ * The admin-only raw-error disclosure below reads the session's admin flag
+ * through the ui-design-034 (S-design-026) dual-read seam — typed key first,
+ * legacy `'auth'` string as the harness/host fallback, `GUEST_AUTH` as the
+ * shared no-session default. Zero casts, and a page mounted with no auth at
+ * all takes the member posture (no disclosure), which is the safe direction
+ * for a wire-text gate.
+ */
+const injectedAuth = inject(PHLIX_AUTH_INJECTION_KEY);
+const auth: AuthInjectView = injectedAuth ?? inject('auth', GUEST_AUTH);
 
 const libraries = ref<Library[]>([]);
 const scanStatuses = ref<Record<string, ScanStatus>>({});
@@ -347,10 +367,24 @@ onMounted(loadLibraries);
                 <span
                   v-if="scanStatuses[library.id]?.status === 'failed' && scanStatuses[library.id]?.error"
                   class="library-scan__error"
+                  :data-testid="`scan-error-${library.id}`"
                 >
-                  {{ scanStatuses[library.id]?.error }}
+                  {{ t('library.scanFailedHint') }}
                 </span>
               </span>
+              <!-- ui-pages-035: the server's job-error string, behind an
+                   admin-only disclosure. `<details>` is the repo's collapse
+                   idiom (MetadataMatchModal :268, PageHint :59); it is a BLOCK
+                   element, so it sits under the status line rather than inside
+                   the inline-flex span. -->
+              <details
+                v-if="scanStatuses[library.id]?.status === 'failed' && scanStatuses[library.id]?.error && auth.isAdmin"
+                class="library-scan__error-details"
+                :data-testid="`scan-error-details-${library.id}`"
+              >
+                <summary>{{ t('library.scanFailedDetails') }}</summary>
+                <code class="library-scan__error-raw">{{ scanStatuses[library.id]?.error }}</code>
+              </details>
             </td>
             <td>
               <div class="library-scan__actions">
@@ -456,6 +490,18 @@ onMounted(loadLibraries);
 .library-scan__error {
   font-size: var(--text-xs);
   color: var(--text-subtle);
+}
+.library-scan__error-details {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-subtle);
+}
+.library-scan__error-raw {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono, monospace);
+  color: var(--text-subtle);
+  word-break: break-all;
 }
 .library-scan__last-known {
   font-size: var(--text-xs);

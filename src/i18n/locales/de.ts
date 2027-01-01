@@ -684,6 +684,8 @@ export const DE_MESSAGES = {
     scanCompleted: 'Abgeschlossen',
     scanFailed: 'Fehlgeschlagen',
     scanStatusUnavailable: 'Status nicht verfügbar',
+    scanFailedHint: 'Scan fehlgeschlagen — Details in den Serverprotokollen.',
+    scanFailedDetails: 'Technische Details',
     typeMovie: 'Film',
     typeSeries: 'Serie',
     typeMusic: 'Musik',

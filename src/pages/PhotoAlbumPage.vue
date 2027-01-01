@@ -58,6 +58,16 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const imageErrors = ref<Set<string>>(new Set());
 
+/**
+ * phlix-ui__pages::S-pages-028 (ui-pages-035): the EmptyState headline was
+ * `:title="error"` — the classified-but-still-variable wire line promoted to a
+ * heading, which is what made this the one page that skipped the group's
+ * const-title pattern. The title is now the stable classified const and
+ * `wireErrorLine`'s output rides in the description slot, hidden when it would
+ * only echo the title (the LibraryScanPage `LIBRARY_SCAN_LOAD_ERROR` idiom).
+ */
+const PHOTO_ALBUM_LOAD_ERROR = 'Couldn’t load album';
+
 /** Generation stamp for loadAlbum (S-ui-pages-01 / phlix-ui-pages-005). */
 let loadGen = 0;
 
@@ -79,7 +89,7 @@ async function loadAlbum(): Promise<void> {
         album.value = fetched;
     } catch (e) {
         if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
-        error.value = wireErrorLine(e, 'Couldn’t load album', config?.locale);
+        error.value = wireErrorLine(e, PHOTO_ALBUM_LOAD_ERROR, config?.locale);
         album.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;
@@ -172,9 +182,20 @@ onBeforeUnmount(() => {
             <p>Loading album…</p>
         </div>
 
-        <!-- Error state -->
-        <EmptyState v-else-if="error" icon="alert-circle" :title="error" role="alert">
-            <Button variant="solid" @click="loadAlbum">Retry</Button>
+        <!-- Error state — ui-pages-035: a const headline, the classified wire
+             line as its description; no raw fetch error is ever a title. The
+             Retry rides #actions (the sibling PhotoAlbumsPage:209 idiom) so it
+             does not shadow the description slot. -->
+        <EmptyState
+            v-else-if="error"
+            icon="alert-circle"
+            :title="PHOTO_ALBUM_LOAD_ERROR"
+            :description="error && error !== PHOTO_ALBUM_LOAD_ERROR ? error : undefined"
+            role="alert"
+        >
+            <template #actions>
+                <Button variant="solid" @click="loadAlbum">Retry</Button>
+            </template>
         </EmptyState>
 
         <!-- No library selected -->

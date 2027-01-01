@@ -685,6 +685,8 @@ export const JA_MESSAGES = {
     scanCompleted: '完了',
     scanFailed: '失敗',
     scanStatusUnavailable: 'ステータス取得不可',
+    scanFailedHint: 'スキャンに失敗しました — 詳細はサーバーログを確認してください。',
+    scanFailedDetails: '技術詳細',
     typeMovie: '映画',
     typeSeries: 'シリーズ',
     typeMusic: '音楽',

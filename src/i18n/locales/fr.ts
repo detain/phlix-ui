@@ -688,6 +688,8 @@ export const FR_MESSAGES = {
     scanCompleted: 'Terminé',
     scanFailed: 'Échoué',
     scanStatusUnavailable: 'Statut indisponible',
+    scanFailedHint: 'Échec de l’analyse — consultez les journaux du serveur.',
+    scanFailedDetails: 'Détails techniques',
     typeMovie: 'Film',
     typeSeries: 'Série',
     typeMusic: 'Musique',

@@ -10,6 +10,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import PhotoAlbumPage from './PhotoAlbumPage.vue';
 import { isRoute } from '../test/route-match';
+import { ApiError } from '../api/errors';
 
 /**
  * The album every test here deep-links to, and the exact detail route
@@ -136,11 +137,39 @@ describe('PhotoAlbumPage', () => {
     w.unmount();
   });
 
-  it('shows the error state when the load fails', async () => {
+  it('shows the error state when the load fails: the const headline, the classified line as its description (ui-pages-035)', async () => {
+    // phlix-ui__pages::S-pages-028: this was `:title="error"` — the one page in
+    // the group that promoted the wire line to a heading. The PhotoAlbumsPage
+    // twin's shape now holds here: a stable const title, the classified text in
+    // the description slot (and hidden there when it would echo the title).
+    // A plain Error keeps its own client-written message (wireErrorLine arm 3),
+    // so 'album down' still surfaces — as the description, never the headline.
     stubFetch({ error: true });
     const w = await mountPage(makeRouter());
     await flushPromises();
-    expect(w.text()).toContain('album down');
+    expect(w.find('.phlix-empty__title').text()).toBe('Couldn’t load album');
+    expect(w.find('.phlix-empty__desc').text()).toContain('album down');
+    w.unmount();
+  });
+
+  it('a registered wire code localizes the description and its server text never reaches the headline (ui-pages-035)', async () => {
+    // The SQLSTATE-shaped prose the finding names: an ApiError whose body
+    // carries a REGISTERED code routes through the catalog, and the server's
+    // `error` text is dropped — neither the title nor the description may echo
+    // it.
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, ALBUM_PATH)) {
+        return Promise.reject(new ApiError('SQLSTATE[HY000]: base table missing', 401, { code: 'auth.required' }));
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    expect(w.find('.phlix-empty__title').text()).toBe('Couldn’t load album');
+    expect(w.find('.phlix-empty__desc').text()).toBe('Please sign in to continue.');
+    expect(w.text()).not.toContain('SQLSTATE');
     w.unmount();
   });
 

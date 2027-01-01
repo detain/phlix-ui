@@ -684,6 +684,8 @@ export const PT_BR_MESSAGES = {
     scanCompleted: 'Concluído',
     scanFailed: 'Falhou',
     scanStatusUnavailable: 'Status indisponível',
+    scanFailedHint: 'Falha na verificação — consulte os registros do servidor.',
+    scanFailedDetails: 'Detalhes técnicos',
     typeMovie: 'Filme',
     typeSeries: 'Série',
     typeMusic: 'Música',

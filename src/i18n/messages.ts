@@ -974,6 +974,13 @@ export const DEFAULT_MESSAGES = {
     scanCompleted: 'Completed',
     scanFailed: 'Failed',
     scanStatusUnavailable: 'Status unavailable',
+    // phlix-ui__pages::S-pages-028 (ui-pages-035): the failed-scan STATE line.
+    // The status cell used to print `library_scan_jobs.error` verbatim, so a
+    // failed job could surface stack paths / SQL-ish prose from the hub relay
+    // to a member. The member sees this line; the server text survives only
+    // behind the admin-only disclosure the page renders under it.
+    scanFailedHint: 'Scan failed — check the server logs for details.',
+    scanFailedDetails: 'Technical details',
     typeMovie: 'Movie',
     typeSeries: 'Series',
     typeMusic: 'Music',
