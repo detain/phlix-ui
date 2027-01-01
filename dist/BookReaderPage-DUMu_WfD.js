@@ -153,10 +153,10 @@ var se = { class: "reader-toolbar" }, ce = { class: "reader-toolbar__title" }, l
 			B.value > 12 && (B.value -= 2);
 		}
 		function nn() {
-			M.value ? O.push({
+			O.options.history.state?.back ? O.back() : M.value ? O.replace({
 				name: "book-detail",
 				params: { id: M.value.id }
-			}) : O.push({ name: "books" });
+			}) : O.replace({ name: "books" });
 		}
 		let $ = t(() => {
 			if (N.value.length === 0) return null;
@@ -265,7 +265,7 @@ var se = { class: "reader-toolbar" }, ce = { class: "reader-toolbar__title" }, l
 			])
 		], 2));
 	}
-}), [["__scopeId", "data-v-b7eeaefe"]]);
+}), [["__scopeId", "data-v-b184d70e"]]);
 export { D as default };
 
-//# sourceMappingURL=BookReaderPage-CnO9cPNs.js.map
+//# sourceMappingURL=BookReaderPage-DUMu_WfD.js.map

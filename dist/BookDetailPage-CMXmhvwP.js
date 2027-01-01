@@ -79,7 +79,7 @@ var w = { class: "book-detail-page" }, T = {
 			e && window.open(e, "_blank", "noopener,noreferrer");
 		}
 		function de() {
-			G.push({ name: "books" });
+			G.options.history.state?.back ? G.back() : G.replace({ name: "books" });
 		}
 		return (t, s) => (f(), r("div", w, [i("button", {
 			type: "button",
@@ -146,7 +146,7 @@ var w = { class: "book-detail-page" }, T = {
 			})])
 		])])])) : n("", !0)]));
 	}
-}), [["__scopeId", "data-v-564d27d4"]]);
+}), [["__scopeId", "data-v-af3a59e5"]]);
 export { U as default };
 
-//# sourceMappingURL=BookDetailPage-C9ly1uKS.js.map
+//# sourceMappingURL=BookDetailPage-CMXmhvwP.js.map

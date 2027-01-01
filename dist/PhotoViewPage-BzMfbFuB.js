@@ -75,10 +75,10 @@ var at = { class: "photo-view-page" }, ot = { class: "page-header" }, st = { cla
 			B.value ? (z.value = 1, B.value = !1) : (z.value = 2, B.value = !0);
 		}
 		function Q() {
-			N.value ? j.push({
+			j.options.history.state?.back ? j.back() : N.value ? j.replace({
 				path: `/app/photo/album/${N.value}`,
 				query: M.value ? { library_id: M.value } : {}
-			}) : j.push({
+			}) : j.replace({
 				path: "/app/photo/albums",
 				query: M.value ? { library_id: M.value } : {}
 			});
@@ -204,7 +204,7 @@ var at = { class: "photo-view-page" }, ot = { class: "page-header" }, st = { cla
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-444993ab"]]);
+}), [["__scopeId", "data-v-4a50f51a"]]);
 export { D as default };
 
-//# sourceMappingURL=PhotoViewPage-Dtc2m354.js.map
+//# sourceMappingURL=PhotoViewPage-BzMfbFuB.js.map

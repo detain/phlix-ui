@@ -83,7 +83,7 @@ var S = { class: "audiobook-detail-page" }, C = {
 			});
 		}
 		function ct() {
-			K.push({ name: "audiobooks" });
+			K.options.history.state?.back ? K.back() : K.replace({ name: "audiobooks" });
 		}
 		function $(e) {
 			if (!e || e <= 0) return "—";
@@ -156,7 +156,7 @@ var S = { class: "audiobook-detail-page" }, C = {
 			i("span", nt, p(!e.start_ms || !e.end_ms ? "" : $(e.end_ms - e.start_ms)), 1)
 		]))), 128))])])) : n("", !0)])) : n("", !0)]));
 	}
-}), [["__scopeId", "data-v-683b97a0"]]);
+}), [["__scopeId", "data-v-a0c8c14e"]]);
 export { G as default };
 
-//# sourceMappingURL=AudiobookDetailPage-rX_JdKNW.js.map
+//# sourceMappingURL=AudiobookDetailPage-D9jNcVea.js.map
