@@ -38,6 +38,7 @@ import {
   TABLE_ROW_HEIGHT,
   TABLE_ROW_POSTER_WIDTH,
   TABLE_ROW_TEMPLATE_COLUMNS,
+  visibleEndIndexForWindow,
 } from './virtual-grid';
 
 const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -801,8 +802,35 @@ describe('virtual-grid — restoreIndexForWindow (phlix-ui__design::S-design-005
 
   it('lands on the LAST VISIBLE row when focus scrolled out BELOW the window', () => {
     // restore-to-last-visible: the neighbour nearest the destroyed row, so an
-    // upward jump does not teleport the viewer across the viewport.
+    // upward jump does not teleport the viewer across the viewport. With no
+    // fold supplied the band IS the visible band, so endIndex-1 stays right.
     expect(restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50 })).toBe(49);
+  });
+
+  it('clamps the below-band landing to the visible fold — not the overscan tail (r2 minor)', () => {
+    // Band [15,50) is RENDERED, but only up to item 30 is on-screen: 30..49 is
+    // overscan. "Last visible" must mean last visible, not last in the DOM.
+    expect(
+      restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50, visibleEndIndex: 30 }),
+    ).toBe(29);
+  });
+
+  it('ignores a fold at or past the band end (bottom of the list clamps there)', () => {
+    expect(
+      restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50, visibleEndIndex: 60 }),
+    ).toBe(49);
+  });
+
+  it('never clamps the landing out of a band smaller than the fold says', () => {
+    expect(
+      restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50, visibleEndIndex: 3 }),
+    ).toBe(15);
+  });
+
+  it('a non-finite fold is no fold — the landing falls back to the band end', () => {
+    expect(
+      restoreIndexForWindow({ focusIndex: 140, startIndex: 15, endIndex: 50, visibleEndIndex: NaN }),
+    ).toBe(49);
   });
 
   it('pairs with computeWindow: an index just past the exclusive end lands inside it', () => {
@@ -819,6 +847,63 @@ describe('virtual-grid — restoreIndexForWindow (phlix-ui__design::S-design-005
     expect(restoreIndexForWindow({ focusIndex: stepped, ...w })).toBe(w.endIndex - 1);
     // And one row up past its first row lands on the band start.
     expect(restoreIndexForWindow({ focusIndex: w.startIndex - 1, ...w })).toBe(w.startIndex);
+  });
+});
+
+describe('virtual-grid — visibleEndIndexForWindow (r2 minor: the fold the restore clamps to)', () => {
+  it('is computeWindow\'s band end minus exactly the overscan tail', () => {
+    const input = {
+      scrollTop: 100 * 356,
+      viewportHeight: 768,
+      rowHeight: 356,
+      columns: 5,
+      itemCount: 5000,
+      overscan: 2,
+    };
+    const w = computeWindow(input);
+    const fold = visibleEndIndexForWindow(input);
+    // firstVisible = floor(35600/356) = 100; visibleRows = ceil(768/356)+1 = 4;
+    // fold row 104 → item index 520. The rendered band ends at 530 (row 106):
+    // the 10 items past the fold are exactly the 2 overscan rows.
+    expect(fold).toBe(520);
+    expect(w.endIndex).toBe(530);
+    expect(w.endIndex - fold).toBe(input.overscan * input.columns);
+  });
+
+  it('clamps to itemCount at the bottom of the list (there is no fold past the end)', () => {
+    expect(
+      visibleEndIndexForWindow({
+        scrollTop: 400000, // past the 1000-row × 356px total height
+        viewportHeight: 768,
+        rowHeight: 356,
+        columns: 5,
+        itemCount: 5000,
+        overscan: 2,
+      }),
+    ).toBe(5000);
+  });
+
+  it('degrades like computeWindow: full range when the grid cannot virtualize', () => {
+    expect(
+      visibleEndIndexForWindow({
+        scrollTop: 0,
+        viewportHeight: 768,
+        rowHeight: 0,
+        columns: 3,
+        itemCount: 9,
+        overscan: 2,
+      }),
+    ).toBe(9);
+    expect(
+      visibleEndIndexForWindow({
+        scrollTop: 0,
+        viewportHeight: 768,
+        rowHeight: 100,
+        columns: 3,
+        itemCount: 0,
+        overscan: 2,
+      }),
+    ).toBe(0);
   });
 });
 

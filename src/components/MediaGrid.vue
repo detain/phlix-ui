@@ -66,6 +66,7 @@ import {
   labelHeightForRootFontSize,
   restoreIndexForWindow,
   shouldLoadMore,
+  visibleEndIndexForWindow,
 } from './virtual-grid';
 
 const props = withDefaults(
@@ -409,16 +410,21 @@ const virtualized = computed(() => containerWidth.value > 0 && effectiveRowHeigh
  *  up front), else the loaded count. */
 const effectiveCount = computed(() => effectiveItemCount(props.items.length, props.total));
 
-const windowResult = computed(() =>
-  computeWindow({
-    scrollTop: scrollTop.value,
-    viewportHeight: viewportHeight.value,
-    rowHeight: effectiveRowHeight.value,
-    columns: effectiveColumns.value,
-    itemCount: effectiveCount.value,
-    overscan: props.overscan,
-  }),
-);
+/**
+ * The one window input: {@link computeWindow} and the focus-restore seam below
+ * both read it, so the fold the restore clamps to can never be computed from
+ * different numbers than the band it is clamping into.
+ */
+const windowInput = computed(() => ({
+  scrollTop: scrollTop.value,
+  viewportHeight: viewportHeight.value,
+  rowHeight: effectiveRowHeight.value,
+  columns: effectiveColumns.value,
+  itemCount: effectiveCount.value,
+  overscan: props.overscan,
+}));
+
+const windowResult = computed(() => computeWindow(windowInput.value));
 
 /**
  * The card window: entries past the loaded set are skeleton slots (`item:
@@ -509,27 +515,61 @@ function bandUnchanged(
  *     the pure verdict {@link restoreIndexForWindow} names the surviving row
  *     nearest the lost one — the band's first row when focus went out above,
  *     the LAST VISIBLE row when it went out below — and focus moves there
- *     after the patch. This is what makes `scrollToIndex` safe: a far jump
- *     still unmounts the row the viewer stood on (that is virtualization
- *     working), but it can no longer do so SILENTLY — the jump lands the
- *     viewer on the destination window's edge row instead of on `<body>`.
+ *     after the patch. "Visible" is literal: the landing is clamped to
+ *     {@link visibleEndIndexForWindow}, not to the rendered band's end, which
+ *     reaches `overscan` rows past the fold and would otherwise be an off-screen
+ *     row the browser then scrolls to. This is what makes `scrollToIndex` safe:
+ *     a far jump still unmounts the row the viewer stood on (that is
+ *     virtualization working), but it can no longer do so SILENTLY — the jump
+ *     lands the viewer on the destination window's edge row instead of on
+ *     `<body>`.
  *  3. A destination whose edge row is still a skeleton (random-access paging
  *     has not delivered it yet) keeps the restore PENDING; the fill watcher
  *     completes it the moment a real card exists at that index, so a jump into
  *     unfetched territory still ends with focus inside the grid.
  */
 const rootEl = ref<HTMLElement | null>(null);
+/** The rendered cell container — the element whose children ARE the card window. */
+const gridEl = ref<HTMLElement | null>(null);
 const focusIndex = ref<number | null>(null);
 /** Index awaiting a focus landing because its card is not rendered/focusable yet. */
 let pendingFocusRestore: number | null = null;
 
-/** The grid index a focus event's target belongs to (its `data-grid-index` holder), or null. */
+/**
+ * The grid index a focus event's target belongs to, or null.
+ *
+ * Two sources, in that order:
+ *
+ *  1. The `data-grid-index` marker MediaGrid binds on its OWN rendered output —
+ *     the default `MediaCard` and the skeleton slot.
+ *  2. POSITION, for a host that owns the card. A host filling `#card` replaces
+ *     the default content wholesale, and the slot gives it no attribute to bind
+ *     (review r2, major: with the marker as the only index source the seam was
+ *     inert on `LibraryPage` — the one production surface that calls
+ *     `scrollToIndex` — so the finding it is supposed to cure stayed live there).
+ *     The slot renders one cell per {@link visibleItems} entry into the grid
+ *     container, so the cell's position among that container's children is the
+ *     entry, and the entry carries the absolute index. Deriving it here keeps the
+ *     seam host-agnostic instead of making every host remember an attribute.
+ *
+ * A host whose slot renders more than one root element per item desynchronises
+ * (2) — the same assumption the grid's own CSS layout already makes.
+ */
 function gridIndexOf(node: EventTarget | null): number | null {
   const el = node instanceof Element ? node : null;
-  const holder = el?.closest('[data-grid-index]');
-  if (!holder) return null;
-  const n = Number.parseInt(holder.getAttribute('data-grid-index') ?? '', 10);
-  return Number.isFinite(n) ? n : null;
+  if (!el) return null;
+  const holder = el.closest('[data-grid-index]');
+  if (holder) {
+    const n = Number.parseInt(holder.getAttribute('data-grid-index') ?? '', 10);
+    if (Number.isFinite(n)) return n;
+  }
+  const grid = gridEl.value;
+  if (!grid || !grid.contains(el)) return null;
+  let cell: Element | null = el;
+  while (cell && cell.parentElement !== grid) cell = cell.parentElement;
+  if (!cell) return null;
+  const pos = Array.from(grid.children).indexOf(cell);
+  return pos >= 0 ? (visibleItems.value[pos]?.index ?? null) : null;
 }
 
 function onGridFocusIn(e: FocusEvent): void {
@@ -549,23 +589,70 @@ function onGridFocusOut(e: FocusEvent): void {
   const next = e.relatedTarget as Element | null;
   if (next && rootEl.value?.contains(next)) return;
   focusIndex.value = null;
+  // A move to a KNOWN destination outside the grid retires a queued landing: the
+  // viewer is somewhere now, so the grid has no claim left on their position.
+  // (A null `relatedTarget` is the unmount case — nothing went anywhere — and
+  // part 3 of the seam must keep its request armed.)
+  if (next) pendingFocusRestore = null;
+}
+
+/**
+ * Any focus that lands OUTSIDE this grid ends the grid's claim on the viewer's
+ * position (review r2, minor: a restore pending against a skeleton used to fire
+ * on delivery no matter where the viewer had got to, stealing focus out from
+ * under them). This has to watch the DOCUMENT, not the root: once the band has
+ * unmounted the focused row, `activeElement` is `<body>` and the viewer moving to
+ * the sidebar fires no focusout HERE at all — only a focusin over there, and the
+ * detached card cannot report its own departure either. So both halves of the
+ * claim are retired from this one listener: the queued landing, and the stale
+ * `focusIndex` a later band slide would otherwise restore from.
+ *
+ * The law is the one this step's own round-1 test states: once the grid no longer
+ * holds the viewer's position it must stop claiming it.
+ */
+function onDocumentFocusIn(e: Event): void {
+  const root = rootEl.value;
+  if (!root) return;
+  const target = e.target instanceof Node ? e.target : null;
+  if (target && root.contains(target)) return;
+  pendingFocusRestore = null;
+  focusIndex.value = null;
 }
 
 const FOCUSABLE_SELECTOR = 'a[href], button, [tabindex]:not([tabindex="-1"])';
 
 /**
+ * The rendered cell holding absolute `index` — marker first (MediaGrid's own
+ * default card and skeleton slots), then position for a host-owned `#card`.
+ * The inverse of {@link gridIndexOf}; both must agree or a restore lands on the
+ * row it just read focus from.
+ */
+function cellForIndex(index: number): HTMLElement | null {
+  const grid = gridEl.value;
+  const marked = grid?.querySelector<HTMLElement>(`[data-grid-index="${index}"]`);
+  if (marked) return marked;
+  if (!grid) return null;
+  const pos = visibleItems.value.findIndex((entry) => entry.index === index);
+  return pos >= 0 ? (Array.from(grid.children)[pos] as HTMLElement | undefined) ?? null : null;
+}
+
+/**
  * Focus the card at `index` — its first focusable control. False when the slot
  * is not rendered at all or is still a skeleton placeholder (nothing focusable
  * mounts there YET — part 3 of the seam keeps the request pending).
+ *
+ * `preventScroll` because the landing must not move the viewport: the row the
+ * seam picks is inside the fold the viewer is looking at, and if it ever is not,
+ * yanking the screen is worse than a focus the viewer can see at the edge.
  */
 function focusCardAt(index: number): boolean {
-  const holder = rootEl.value?.querySelector<HTMLElement>(`[data-grid-index="${index}"]`);
+  const holder = cellForIndex(index);
   if (!holder) return false;
   const target =
     holder.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
     (holder.matches(FOCUSABLE_SELECTOR) ? holder : null);
   if (!target) return false;
-  target.focus();
+  target.focus({ preventScroll: true });
   return true;
 }
 
@@ -586,7 +673,12 @@ function queueRestore(): void {
 watch(
   () => [windowResult.value.startIndex, windowResult.value.endIndex] as const,
   ([startIndex, endIndex]) => {
-    const restore = restoreIndexForWindow({ focusIndex: focusIndex.value, startIndex, endIndex });
+    const restore = restoreIndexForWindow({
+      focusIndex: focusIndex.value,
+      startIndex,
+      endIndex,
+      visibleEndIndex: visibleEndIndexForWindow(windowInput.value),
+    });
     if (restore === null || restore === focusIndex.value) return;
     pendingFocusRestore = restore;
     queueRestore();
@@ -861,6 +953,9 @@ onMounted(() => {
     // bursts and isn't latency-critical).
     window.addEventListener('scroll', throttledMeasure, { passive: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
+    // Focus anywhere in the document can retire a queued restore — see
+    // `onDocumentFocusIn`. `focusin` bubbles, so one document listener covers it.
+    document.addEventListener('focusin', onDocumentFocusIn);
   }
   attachResizeObserver();
   attachSentinel();
@@ -870,6 +965,9 @@ onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('scroll', throttledMeasure);
     window.removeEventListener('resize', scheduleMeasure);
+  }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('focusin', onDocumentFocusIn);
   }
   if (frame) {
     if (typeof frame === 'number') cancelAnimationFrame(frame);
@@ -973,7 +1071,7 @@ watch(
     <!-- virtualized grid -->
     <template v-else>
       <div ref="sizerEl" class="media-grid-sizer" :style="sizerStyle" :role="wrapperRole">
-        <div class="media-grid" :style="[gridStyle, innerStyle]" :role="gridRole">
+        <div ref="gridEl" class="media-grid" :style="[gridStyle, innerStyle]" :role="gridRole">
           <template v-for="entry in visibleItems" :key="entry.item?.id ?? `skel-${entry.index}`">
             <slot v-if="entry.item" name="card" :item="entry.item" :index="entry.index">
               <!-- S223: the S35 `:lazy="false"` opt-out is GONE. Its "native lazy over

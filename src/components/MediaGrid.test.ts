@@ -1315,12 +1315,13 @@ describe('MediaGrid — D-pad focus stays inside the grid across scroll jumps (d
   }
 
   /** Mount a virtualized single-column grid of `n` real cards. */
-  async function mountFocusedGrid(n = 200) {
+  async function mountFocusedGrid(n = 200, slots?: Record<string, string>) {
     installFakeScrolling();
     mockLayout(1000, 0);
     window.innerHeight = 768;
     const w = mount(MediaGrid, {
       props: { items: makeItems(n), total: n, columns: 1, rowHeight: 204 },
+      ...(slots ? { slots } : {}),
       attachTo: document.body,
     });
     await nextTick();
@@ -1334,6 +1335,29 @@ describe('MediaGrid — D-pad focus stays inside the grid across scroll jumps (d
     const holder = el.querySelector<HTMLElement>(`[data-grid-index="${i}"]`);
     expect(holder, `card ${i} must be rendered to be focused`).not.toBeNull();
     holder!.querySelector<HTMLElement>('a[href]')!.focus();
+    await nextTick();
+  }
+
+  /**
+   * Mount the same virtualized grid with a HOST-OWNED card — the `#card` slot
+   * LibraryPage fills: the host supplies its own element and binds NO
+   * `data-grid-index` (r2 major: that is exactly the surface the seam was inert
+   * on). Focused by POSITION, since there is no marker to query by.
+   */
+  async function mountHostOwnedGrid(n = 200) {
+    return mountFocusedGrid(n, {
+      card: `<template #card="{ item }"><div class="grid-cell" role="presentation"><a :href="'/m/' + item.id">{{ item.name }}</a></div></template>`,
+    });
+  }
+
+  function hostCells(w: ReturnType<typeof mount>): HTMLElement[] {
+    return Array.from((w.element as HTMLElement).querySelectorAll<HTMLElement>('.media-grid > *'));
+  }
+
+  async function focusHostCell(w: ReturnType<typeof mount>, i: number): Promise<void> {
+    const cell = hostCells(w)[i];
+    expect(cell, `host cell ${i} must be rendered to be focused`).toBeTruthy();
+    cell!.querySelector<HTMLElement>('a[href]')!.focus();
     await nextTick();
   }
 
@@ -1396,16 +1420,37 @@ describe('MediaGrid — D-pad focus stays inside the grid across scroll jumps (d
       expect(exposedFocusIndex(w)).toBe(12);
 
       // Scroll far above the focused card: it unmounts out the BOTTOM of the
-      // destination band, so the landing is that band's last visible row
-      // (endIndex-1 = 6) — the neighbour nearest the destroyed card, not the
-      // top of the screen.
+      // destination band, so the landing is that band's last VISIBLE row — the
+      // neighbour nearest the destroyed card, not the top of the screen. At
+      // scrollTop 0 the band renders rows 0..6 but only rows 0..4 reach the
+      // fold (vh 768 / rowHeight 204 → 5 rows), so the landing is row 4: rows 5
+      // and 6 are overscan, off-screen, and focusing one would scroll the
+      // viewport the viewer did not ask to move (r2 minor).
       await scrollTo(0);
       expect(w.element.contains(document.activeElement)).toBe(true);
-      expect(exposedFocusIndex(w)).toBe(6);
+      expect(exposedFocusIndex(w)).toBe(4);
       expect(document.activeElement).toBe(
-        w.element.querySelector('[data-grid-index="6"] a[href]'),
+        w.element.querySelector('[data-grid-index="4"] a[href]'),
       );
       expect(w.element.querySelector('[data-grid-index="12"]'), 'row 12 really unmounted').toBeNull();
+    } finally {
+      w.unmount();
+    }
+  });
+
+  it('the below-band landing never picks an overscan row (restore-to-LAST-VISIBLE)', async () => {
+    const w = await mountFocusedGrid();
+    try {
+      await scrollTo(2000);
+      await focusCard(w, 14);
+      // Back to the top: the rendered band is [0,7) but the fold is at 5, so the
+      // landing must sit strictly inside the fold, not on the band's last DOM row.
+      await scrollTo(0);
+      const landed = exposedFocusIndex(w);
+      expect(landed).not.toBeNull();
+      expect(landed! < 5, `landed at ${landed}, past the fold at 5`).toBe(true);
+      // And it is a row that exists in the rendered band.
+      expect(w.element.querySelector(`[data-grid-index="${landed}"]`)).not.toBeNull();
     } finally {
       w.unmount();
     }
@@ -1510,6 +1555,95 @@ describe('MediaGrid — D-pad focus stays inside the grid across scroll jumps (d
         outside.remove();
       }
     } finally {
+      w.unmount();
+    }
+  });
+
+  it('the seam is live on a HOST-OWNED card — LibraryPage\'s #card shape (r2 major)', async () => {
+    // The host replaces MediaGrid's default card, so NOTHING in the tree carries
+    // `data-grid-index`; the index has to come from the cell's position. Before
+    // this cure the band watcher saw focusIndex null on this surface — the only
+    // production caller of scrollToIndex — and the finding stayed live.
+    const w = await mountHostOwnedGrid();
+    try {
+      expect(w.findAll('[data-grid-index]').length, 'the host binds no marker').toBe(0);
+
+      await focusHostCell(w, 6);
+      expect(exposedFocusIndex(w), 'positional index source must arm the seam').toBe(6);
+
+      await scrollTo(2000); // band slides [0,7) -> [7,16); cell 6 unmounts
+      expect(
+        w.element.contains(document.activeElement),
+        `activeElement escaped the grid: ${document.activeElement?.nodeName}`,
+      ).toBe(true);
+      expect(exposedFocusIndex(w)).toBe(7);
+      const cells = hostCells(w);
+      // The destination band's first row is the cell at position 0 of the
+      // re-rendered grid, and focus sits on its link — not on <body>.
+      expect(document.activeElement).toBe(cells[0]?.querySelector('a[href]'));
+      expect(document.activeElement?.nodeName).toBe('A');
+      expect(
+        cells.some((c) => c.contains(document.activeElement)),
+        'the landing must be inside a rendered host cell',
+      ).toBe(true);
+    } finally {
+      w.unmount();
+    }
+  });
+
+  it('a host-owned card survives scrollToIndex too (the A-Z rail on LibraryPage)', async () => {
+    const w = await mountHostOwnedGrid();
+    try {
+      await focusHostCell(w, 2);
+      (w.vm as unknown as { scrollToIndex: (i: number) => void }).scrollToIndex(120);
+      await nextTick();
+      await nextTick();
+      expect(
+        w.element.contains(document.activeElement),
+        `the rail jump dropped focus: ${document.activeElement?.nodeName}`,
+      ).toBe(true);
+      expect(exposedFocusIndex(w)).toBe(118);
+      expect(document.activeElement?.nodeName).toBe('A');
+    } finally {
+      w.unmount();
+    }
+  });
+
+  it('must NOT yank focus into the grid after the viewer left a pending skeleton landing (r2 minor)', async () => {
+    installFakeScrolling();
+    mockLayout(1000, 0);
+    window.innerHeight = 768;
+    // 3 cards loaded of 200: the jump destination is skeleton, so the restore
+    // stays PENDING across whatever the viewer does next.
+    const w = mount(MediaGrid, {
+      props: { items: makeItems(3), total: 200, columns: 1, rowHeight: 204 },
+      attachTo: document.body,
+    });
+    await nextTick();
+    await nextTick();
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      await focusCard(w, 1);
+      (w.vm as unknown as { scrollToIndex: (i: number) => void }).scrollToIndex(120);
+      await nextTick();
+      await nextTick();
+      expect(w.element.querySelector('.skel-card'), 'the landing band is skeleton').not.toBeNull();
+
+      // The viewer gives up on the jump and moves to the sidebar. Nothing has
+      // focus inside the grid any more (the row they stood on is unmounted).
+      outside.focus();
+      await nextTick();
+      expect(exposedFocusIndex(w)).toBeNull();
+
+      // The page arrives. The grid must NOT steal focus back.
+      await w.setProps({ items: makeItems(200) });
+      await nextTick();
+      await nextTick();
+      expect(document.activeElement, 'focus was yanked out from under the viewer').toBe(outside);
+      expect(exposedFocusIndex(w)).toBeNull();
+    } finally {
+      outside.remove();
       w.unmount();
     }
   });
