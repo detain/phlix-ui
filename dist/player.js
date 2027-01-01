@@ -6456,7 +6456,7 @@ var wp = [
 			style: v(F.value)
 		}, null, 4)) : a("", !0), s("span", em, k(j(vp)(M.value)), 1)], 4)) : a("", !0)], 40, wp));
 	}
-}), [["__scopeId", "data-v-8a2e1bc6"]]), rm = "phlix-bandwidth-estimate";
+}), [["__scopeId", "data-v-1a5d5536"]]), rm = "phlix-bandwidth-estimate";
 function im(e) {
 	return Math.min(1e8, Math.max(1e5, e));
 }
@@ -13480,7 +13480,7 @@ var iC = { class: "player__stage" }, aC = ["src", "poster"], oC = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-a4b25e71"]]), Sw = "1.1.2", Cw = ["aria-label"], ww = ["src", "poster"], Tw = { class: "mini__body" }, Ew = { class: "mini__title" }, eT = { class: "mini__controls" }, tT = ["aria-label"], nT = ["aria-label", "aria-pressed"], rT = ["aria-label"], iT = ["aria-label"], aT = {
+}), [["__scopeId", "data-v-f8be78ac"]]), Sw = "1.1.2", Cw = ["aria-label"], ww = ["src", "poster"], Tw = { class: "mini__body" }, Ew = { class: "mini__title" }, eT = { class: "mini__controls" }, tT = ["aria-label"], nT = ["aria-label", "aria-pressed"], rT = ["aria-label"], iT = ["aria-label"], aT = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, oT = /*#__PURE__*/ X(/* @__PURE__ */ d({

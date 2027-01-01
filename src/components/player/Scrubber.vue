@@ -286,6 +286,14 @@ defineExpose({ playedRatio, previewActive });
      on normal hosts, so the track is unchanged there */
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
+/* TV overscan (phlix-ui-player-010 / S-player-011): on data-tv the track
+   ends clear max(device inset, 3% floor) via the --tv-safe-area token, so a
+   cropped panel never eats the scrub head's travel at 0/100%. Belt form —
+   off the marker (or without the token sheet) the fallback reproduces the
+   base rule byte-for-byte. */
+[data-tv] .scrubber {
+  padding-inline: var(--tv-safe-area-left, env(safe-area-inset-left, 0px)) var(--tv-safe-area-right, env(safe-area-inset-right, 0px));
+}
 /* D-pad/touch hit-pad (phlix-ui-player-055): the visible bar stays 24px, but
    an invisible 10px vertical / 8px horizontal overhang belongs to the host
    element, so pointer/keyboard events near the bar land on the slider.

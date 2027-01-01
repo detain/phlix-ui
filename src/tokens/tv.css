@@ -101,6 +101,39 @@
 }
 
 /* ============================================================================
+   phlix-ui-player-010 / S-player-011 — TV OVERSCAN insets.
+
+   shell-056's `--safe-area-*` vars carry the DEVICE edge only: a browser that
+   reports no inset (the common TV-browser case — `env(safe-area-inset-*)` is
+   0px there) still hands the panel a frame the set crops, because legacy CRT
+   overscan ate ~3% of every edge and the "just scan it larger" habit survived
+   into fixed-panel firmware. A TV-marked surface therefore needs a FLOOR under
+   the inset, not just the inset. `--tv-safe-area` is that floor — 3% of the
+   reference frame — and the four per-edge vars below compute
+   max(device inset, floor) so a consumer writes ONE belt lookup and never
+   re-derives the max() per rule.
+
+   The percentages resolve through the calc(max()) wrapper against the
+   reference box of whatever property consumes the var (the player frame for
+   `inset`/`bottom`, the control row's own width for `padding-inline`) — all
+   four edges of a framed player are the same box, so one floor covers them
+   uniformly.
+
+   Declared under [data-tv] (NOT the :root below): a 3% crop is a TV concern,
+   and off the marker the vars resolve to nothing — every consumer falls
+   through its belt to the plain device inset, byte-identical to the
+   pre-overscan layout (the zero-leak law in this file's header).
+   ============================================================================ */
+[data-tv] {
+  --tv-safe-area: 3%;  /* overscan floor — % of the consuming reference box */
+
+  --tv-safe-area-top:    calc(max(env(safe-area-inset-top, 0px), var(--tv-safe-area)));
+  --tv-safe-area-right:  calc(max(env(safe-area-inset-right, 0px), var(--tv-safe-area)));
+  --tv-safe-area-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tv-safe-area)));
+  --tv-safe-area-left:   calc(max(env(safe-area-inset-left, 0px), var(--tv-safe-area)));
+}
+
+/* ============================================================================
    phlix-ui-shell-056 / S-ui-shell-34 — safe-area metric tokens (DELIBERATE
    deviation from the `[data-tv]`-only law stated in this file's header).
 

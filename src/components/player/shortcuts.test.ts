@@ -380,3 +380,114 @@ describe('exposed surfaces clear device insets + scrubber hit pad (phlix-ui-play
     expect(height).toBe(24); // visual size preserved
   });
 });
+
+/**
+ * phlix-ui-player-010 / S-player-011 — TV OVERSCAN-SAFE INSETS under data-tv.
+ *
+ * The law above (phlix-ui-player-055) cleared the DEVICE inset only. On a TV
+ * that is the empty set: `env(safe-area-inset-*)` reports 0px there, while the
+ * panel still crops its own frame (legacy CRT overscan ate ~3% of every edge
+ * and the "scan it larger" habit survived into fixed-panel firmware), so the
+ * bottom row and the center badges sat under the crop with nothing to hold
+ * them back. The cure is a token FLOOR: `--tv-safe-area` (3%) and the four
+ * per-edge `--tv-safe-area-*` vars that compute
+ * `max(env(safe-area-inset-*, 0px), var(--tv-safe-area))`, declared on
+ * `[data-tv]` in the repo token layer (src/tokens/tv.css) and consumed by the
+ * three exposed player surfaces in the belt form
+ * `var(--tv-safe-area-X, env(safe-area-inset-X, 0px))` — off the marker (or
+ * with the token sheet absent) the fallback reproduces the 055 rule exactly.
+ *
+ * Proof shape follows the shell-056 / S-shell-026 / S-pages-019 doctrine:
+ * file-text contract pins over the token + consumer sources, membership
+ * assertions over the BUILT stylesheets (S232 — jsdom never applies an SFC
+ * <style>, and a rule that fails to reach dist is invisible to source pins),
+ * and a computed-style overscan mock (Player.test.ts / Scrubber.test.ts) that
+ * discriminates. The max() ARITHMETIC itself is pinned as declaration text:
+ * jsdom resolves neither env() nor calc(max(length, percentage)), so a
+ * computed assertion could not tell the floor from the inset — naming the
+ * shape is what a text pin can honestly prove here.
+ */
+describe('TV overscan insets ride the --tv-safe-area token (phlix-ui-player-010 / S-player-011)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Comment-stripped: the rationale blocks quote the very forms these regexes
+  // must convict, and a naive match would be satisfied by prose (the
+  // AppLayout.test.ts S232 precedent for stripping first).
+  const tvSrc = readFileSync(join(here, '../../tokens/tv.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const playerStyle = /<style scoped>([\s\S]*?)<\/style>/.exec(
+    readFileSync(join(here, '../Player.vue'), 'utf8'),
+  )?.[1] ?? '';
+  const scrubberStyle = /<style scoped>([\s\S]*?)<\/style>/.exec(
+    readFileSync(join(here, './Scrubber.vue'), 'utf8'),
+  )?.[1] ?? '';
+
+  /** Selector list of the (comment-stripped) tv.css rule that declares `needle`. */
+  function tvRuleSelectors(needle: string): string[] {
+    for (const chunk of tvSrc.split('}')) {
+      const brace = chunk.indexOf('{');
+      if (brace !== -1 && chunk.slice(brace).includes(needle)) {
+        return chunk.slice(0, brace).split(',').map((s) => s.replace(/\s+/g, ' ').trim());
+      }
+    }
+    throw new Error(`tv.css: no rule declares ${needle}`);
+  }
+
+  it('the token layer declares the 3% overscan floor on [data-tv], never on :root', () => {
+    expect(tvSrc).toMatch(/--tv-safe-area:\s*3%;/);
+    // Zero-leak law (tv.css header): a TV crop must never reach a non-TV host,
+    // so the floor belongs to the marker, unlike the device metrics below it.
+    expect(tvRuleSelectors('--tv-safe-area:').length).toBe(1);
+    for (const sel of tvRuleSelectors('--tv-safe-area:')) {
+      expect(sel, `overscan floor escaped [data-tv]: "${sel}"`).toBe('[data-tv]');
+    }
+  });
+
+  it('each edge var computes max(device inset, the floor) — the acceptance formula', () => {
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      expect(
+        tvSrc,
+        `tv.css [data-tv] must declare --tv-safe-area-${side} as max(env(safe-area-inset-${side}), var(--tv-safe-area))`,
+      ).toMatch(
+        new RegExp(
+          `--tv-safe-area-${side}:\\s*calc\\(max\\(env\\(safe-area-inset-${side},\\s*0px\\),\\s*var\\(--tv-safe-area\\)\\)\\)`,
+        ),
+      );
+      for (const sel of tvRuleSelectors(`--tv-safe-area-${side}:`)) {
+        expect(sel, `--tv-safe-area-${side} escaped [data-tv]: "${sel}"`).toBe('[data-tv]');
+      }
+    }
+  });
+
+  it('the bottom row, the center badge box and the scrubber ends each carry a [data-tv] belt arm', () => {
+    const belt = (side: string) => `var(--tv-safe-area-${side}, env(safe-area-inset-${side}, 0px))`;
+    const controls = /\[data-tv\] \.player__controls \{([\s\S]*?)\n\}/.exec(playerStyle);
+    expect(controls, '.player__controls TV arm exists').not.toBeNull();
+    expect(controls?.[1]).toContain(`inset-inline: calc(var(--space-6) + ${belt('left')}) calc(var(--space-6) + ${belt('right')})`);
+    expect(controls?.[1]).toContain(`bottom: calc(var(--space-5) + ${belt('bottom')})`);
+
+    const center = /\[data-tv\] \.player__center \{([\s\S]*?)\n\}/.exec(playerStyle);
+    expect(center, '.player__center TV arm exists').not.toBeNull();
+    // Symmetric per axis, so the badges stay on the true center while the box
+    // they may occupy shrinks inside the crop.
+    expect(center?.[1]).toContain(
+      `padding: ${belt('top')} ${belt('right')} ${belt('bottom')} ${belt('left')}`,
+    );
+
+    const scrubber = /\[data-tv\] \.scrubber \{([\s\S]*?)\n\}/.exec(scrubberStyle);
+    expect(scrubber, '.scrubber TV arm exists').not.toBeNull();
+    expect(scrubber?.[1]).toContain(`padding-inline: ${belt('left')} ${belt('right')}`);
+  });
+
+  it('the 055 env-only rules stay the base arm — the TV arm is additive, not a rewrite', () => {
+    // Anti-fork law: the non-TV declaration must keep the bare env() form the
+    // 055 pins above read, so a host without the marker is byte-identical.
+    const controls = /\.player__controls \{([\s\S]*?)\n\}/.exec(playerStyle);
+    expect(controls?.[1]).toMatch(/bottom: calc\(var\(--space-5\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    expect(controls?.[1]).not.toContain('--tv-safe-area');
+    const center = /\.player__center \{([\s\S]*?)\n\}/.exec(playerStyle);
+    expect(center, 'base .player__center rule').not.toBeNull();
+    expect(center?.[1]).not.toContain('padding');
+    expect(center?.[1]).not.toContain('--tv-safe-area');
+    const scrubber = /\.scrubber \{([\s\S]*?)\n\}/.exec(scrubberStyle);
+    expect(scrubber?.[1]).not.toContain('--tv-safe-area');
+  });
+});

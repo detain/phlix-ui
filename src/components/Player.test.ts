@@ -10,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setActivePinia, createPinia } from 'pinia';
 import { readBuiltCss, supportsBlockBodies } from '../test/builtCss';
@@ -4657,5 +4658,234 @@ describe('SkipControls — position-independent skipable projection (phlix-ui-pl
     const w = mountSkip(3); // intro window [0,35)
     expect(w.findAll('.skip-controls__btn').length).toBe(1);
     expect(w.text()).toContain('Skip intro');
+  });
+});
+
+/**
+ * phlix-ui-player-010 / S-player-011 — TV OVERSCAN-SAFE INSETS under data-tv.
+ *
+ * Finding ui-player-010: the player chrome cleared only the DEVICE inset
+ * (phlix-ui-player-055), and on a TV that inset is empty — `env(safe-area-inset-*)`
+ * reports 0px there — while the panel still crops its own frame (legacy CRT
+ * overscan ate ~3% of every edge and the habit survived into fixed-panel
+ * firmware). The bottom row and the center badges therefore sat under the crop.
+ *
+ * Fix: the token layer declares `--tv-safe-area` (a 3% floor) plus four
+ * per-edge vars computing `max(device inset, floor)` on `[data-tv]`
+ * (src/tokens/tv.css), and the three exposed player surfaces consume them in
+ * the belt form `var(--tv-safe-area-X, env(safe-area-inset-X, 0px))` — off the
+ * marker the fallback reproduces the 055 rule exactly (zero-leak law).
+ *
+ * Proof shape follows the S-shell-026 / S-pages-019 precedent: source pins over
+ * the authored CSS, membership pins over the BUILT stylesheets (S232 — jsdom
+ * never applies an SFC <style> in the plain mount, and a rule that fails to
+ * reach dist is invisible to source pins), plus a computed-style OVERSCAN MOCK
+ * that mounts the real player with the token sheets + the SFC block injected,
+ * so the assertion discriminates: under the pre-fix rule the overscan strip is
+ * invisible to the computed value.
+ *
+ * What the mock does and does not prove: jsdom resolves neither `env()` nor a
+ * percentage inside `calc(max(...))`, so the mock sets the token to the
+ * RESOLVED 5% figures (what the max() yields for that frame) and asserts the
+ * chrome absorbs them. The max() ARITHMETIC itself — floor vs. device inset —
+ * is pinned as declaration text in
+ * src/components/player/shortcuts.test.ts.
+ */
+describe('Player — TV overscan-safe insets under data-tv (phlix-ui__player::S-player-011)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  // Raw authored bytes of the SFC style block — the injected sheet must be the
+  // stylesheet as shipped, not a comment-stripped copy (this is the jsdom text).
+  const playerStyle =
+    /<style scoped>([\s\S]*?)<\/style>/.exec(readFileSync(join(here, './Player.vue'), 'utf8'))?.[1] ?? '';
+  const tvTokens = readFileSync(join(here, '../tokens/tv.css'), 'utf8');
+
+  // The gutter tokens resolved from the real package (AppLayout S-shell-026
+  // precedent), then the repo token layer, then the component block — the
+  // cascade order the app loads (src/tokens/index.ts).
+  const nodeRequire = createRequire(import.meta.url);
+  function resolveTokensStylesheet(): string {
+    try {
+      return nodeRequire.resolve('@phlix/tokens/style.css');
+    } catch {
+      return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'dist/style.css');
+    }
+  }
+  const scrubberStyle =
+    /<style scoped>([\s\S]*?)<\/style>/.exec(readFileSync(join(here, './player/Scrubber.vue'), 'utf8'))?.[1] ?? '';
+  const sheets = [readFileSync(resolveTokensStylesheet(), 'utf8'), tvTokens, playerStyle, scrubberStyle];
+
+  let styleEls: HTMLStyleElement[] = [];
+  beforeEach(() => {
+    styleEls = sheets.map((text) => {
+      const el = document.createElement('style');
+      el.textContent = text;
+      document.head.appendChild(el);
+      return el;
+    });
+  });
+  afterEach(() => {
+    // A global token sheet — or the TV marker — left on the shared jsdom
+    // document is a booby trap for the next test in the file.
+    styleEls.forEach((el) => el.remove());
+    styleEls = [];
+    document.documentElement.removeAttribute('data-tv');
+  });
+
+  /**
+   * The 5% overscan mock: a 1280x720 frame cropped 5% per edge is 64px inline
+   * and 36px block. A real engine hands the consumer `max(env, 3%)` — jsdom
+   * resolves neither env() nor a percentage inside max(), so the mock supplies
+   * that 5% strip as the token's RESOLVED figure (the number a 5% crop yields)
+   * and asserts the chrome absorbs it. The max() arithmetic itself — floor vs.
+   * device inset — is pinned as declaration text in shortcuts.test.ts, and the
+   * live token string reaching the property is asserted separately below.
+   */
+  const OVERSCAN_INLINE = 64;
+  const OVERSCAN_BLOCK = 36;
+
+  it('the bottom row declares the token belt on all three exposed edges (source pin)', () => {
+    const arm = /\[data-tv\] \.player__controls \{([^}]*)\}/.exec(playerStyle)?.[1] ?? '';
+    expect(arm).not.toBe('');
+    for (const side of ['left', 'right', 'bottom'] as const) {
+      expect(arm, `.player__controls TV arm must belt-consume --tv-safe-area-${side}`).toContain(
+        `var(--tv-safe-area-${side}, env(safe-area-inset-${side}, 0px))`,
+      );
+    }
+    // The gutter is preserved, not replaced: the crop is ADDED to the design
+    // inset, the same law the 055 rule states for the device inset.
+    expect(arm).toMatch(/inset-inline: calc\(var\(--space-6\) \+ var\(--tv-safe-area-left/);
+    expect(arm).toMatch(/bottom: calc\(var\(--space-5\) \+ var\(--tv-safe-area-bottom/);
+  });
+
+  it('the center badge box declares the belt on all four edges (source pin)', () => {
+    const arm = /\[data-tv\] \.player__center \{([^}]*)\}/.exec(playerStyle)?.[1] ?? '';
+    expect(arm).not.toBe('');
+    // One shorthand, four sides — no per-side follow-up pair for the minifier
+    // to collapse (S232 anti-pair law).
+    expect((arm.match(/padding:/g) || []).length).toBe(1);
+    expect(arm).not.toMatch(/padding-(top|right|bottom|left):/);
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      expect(arm, `--tv-safe-area-${side} must feed the center box`).toContain(
+        `var(--tv-safe-area-${side}, env(safe-area-inset-${side}, 0px))`,
+      );
+    }
+  });
+
+  it('the scrubber ends declare the belt on both inline edges (source pin)', () => {
+    const arm = /\[data-tv\] \.scrubber \{([^}]*)\}/.exec(scrubberStyle)?.[1] ?? '';
+    expect(arm).not.toBe('');
+    for (const side of ['left', 'right'] as const) {
+      expect(arm, `.scrubber TV arm must belt-consume --tv-safe-area-${side}`).toContain(
+        `var(--tv-safe-area-${side}, env(safe-area-inset-${side}, 0px))`,
+      );
+    }
+  });
+
+  it('the three arms ship in dist/style.css AND dist/player.css (S232)', () => {
+    // The compound `[data-tv] .x` selector is outside scopedRuleBodies' exact-
+    // selector law, so membership is asserted over selector token + declaration
+    // (S-pages-019 precedent), and BOTH artifacts are checked because the
+    // player graph ships twice.
+    for (const sheet of ['style.css', 'player.css'] as const) {
+      const css = readBuiltCss(sheet);
+      for (const target of ['player__controls', 'player__center'] as const) {
+        expect(
+          css,
+          `dist/${sheet} must carry the [data-tv] .${target} arm`,
+        ).toMatch(new RegExp(`\\[data-tv\\] \\.${target}\\[data-v-[0-9a-f]+\\]\\{`));
+      }
+      expect(
+        css,
+        `dist/${sheet} must carry the [data-tv] .scrubber arm`,
+      ).toMatch(/\[data-tv\] \.scrubber\[data-v-[0-9a-f]+\]\{/);
+    }
+    // The token BLOCK ships only in style.css — the same posture shell-056's
+    // --safe-area-* vars hold (grep-verified: player.css carries zero
+    // --safe-area-* declarations). That is why every consumer writes the belt
+    // form: a player-only consumer with no token sheet still computes the
+    // plain device inset through the env() half.
+    expect(readBuiltCss('style.css')).toMatch(/--tv-safe-area:\s*3%/);
+    expect(readBuiltCss('style.css')).toMatch(
+      /--tv-safe-area-bottom:\s*calc\(max\(env\(safe-area-inset-bottom,\s*0px\),\s*var\(--tv-safe-area\)\)\)/,
+    );
+  });
+
+  it('under the marker the live 3% floor reaches every exposed property', () => {
+    // No hand-set strip: this is the token as declared, resolving through the
+    // real cascade. jsdom keeps an unresolved percentage as text, so the
+    // computed value literally carries `max(0px, 3%)` — proof the floor is
+    // wired to the property, not merely present in the sheet.
+    document.documentElement.setAttribute('data-tv', 'true');
+    const { w } = mountPlayer();
+    const controls = w.get('.player__controls').element as HTMLElement;
+    expect(getComputedStyle(controls).bottom).toContain('max(0px, 3%)');
+    expect(getComputedStyle(controls).left).toContain('max(0px, 3%)');
+    const center = w.get('.player__center').element as HTMLElement;
+    expect(getComputedStyle(center).paddingTop).toContain('max(0px, 3%)');
+    const scrubber = w.get('.scrubber').element as HTMLElement;
+    expect(getComputedStyle(scrubber).paddingLeft).toContain('max(0px, 3%)');
+  });
+
+  it('overscan mock: the bottom row lands fully inside a 5% crop of a 1280x720 frame', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const { w } = mountPlayer();
+    const controls = w.get('.player__controls').element as HTMLElement;
+    // Feed the 5% strip as the token's resolved figure.
+    controls.style.setProperty('--tv-safe-area-bottom', `${OVERSCAN_BLOCK}px`);
+    controls.style.setProperty('--tv-safe-area-left', `${OVERSCAN_INLINE}px`);
+    controls.style.setProperty('--tv-safe-area-right', `${OVERSCAN_INLINE}px`);
+    // Block-end clearance = 20px gutter + 36px strip = 56px, which exceeds the
+    // 36px crop line by the whole gutter -> the row is inside the overscan edge.
+    expect(getComputedStyle(controls).bottom).toBe(`${20 + OVERSCAN_BLOCK}px`);
+    expect(20 + OVERSCAN_BLOCK).toBeGreaterThan(OVERSCAN_BLOCK);
+    // Inline clearance = 24px gutter + 64px strip = 88px > the 64px crop.
+    expect(getComputedStyle(controls).left).toBe(`${24 + OVERSCAN_INLINE}px`);
+    expect(getComputedStyle(controls).right).toBe(`${24 + OVERSCAN_INLINE}px`);
+    expect(24 + OVERSCAN_INLINE).toBeGreaterThan(OVERSCAN_INLINE);
+  });
+
+  it('overscan mock: the center badge box is inset by the full 5% crop on every edge', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const { w } = mountPlayer();
+    const center = w.get('.player__center').element as HTMLElement;
+    center.style.setProperty('--tv-safe-area-top', `${OVERSCAN_BLOCK}px`);
+    center.style.setProperty('--tv-safe-area-bottom', `${OVERSCAN_BLOCK}px`);
+    center.style.setProperty('--tv-safe-area-left', `${OVERSCAN_INLINE}px`);
+    center.style.setProperty('--tv-safe-area-right', `${OVERSCAN_INLINE}px`);
+    expect(getComputedStyle(center).paddingTop).toBe(`${OVERSCAN_BLOCK}px`);
+    expect(getComputedStyle(center).paddingBottom).toBe(`${OVERSCAN_BLOCK}px`);
+    expect(getComputedStyle(center).paddingLeft).toBe(`${OVERSCAN_INLINE}px`);
+    expect(getComputedStyle(center).paddingRight).toBe(`${OVERSCAN_INLINE}px`);
+    // Symmetric per axis, so the centered badges stay on the true frame center
+    // while the region they may occupy is crop-safe.
+    expect(getComputedStyle(center).paddingTop).toBe(getComputedStyle(center).paddingBottom);
+    expect(getComputedStyle(center).paddingLeft).toBe(getComputedStyle(center).paddingRight);
+  });
+
+  it('overscan mock: the scrubber ends clear the 5% crop, so the head travel survives it', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const { w } = mountPlayer();
+    const scrubber = w.get('.scrubber').element as HTMLElement;
+    scrubber.style.setProperty('--tv-safe-area-left', `${OVERSCAN_INLINE}px`);
+    scrubber.style.setProperty('--tv-safe-area-right', `${OVERSCAN_INLINE}px`);
+    // The track is padded (not positioned), so the strip is the whole inset.
+    expect(getComputedStyle(scrubber).paddingLeft).toBe(`${OVERSCAN_INLINE}px`);
+    expect(getComputedStyle(scrubber).paddingRight).toBe(`${OVERSCAN_INLINE}px`);
+  });
+
+  it('off the marker the chrome is byte-identical to the 055 rule (zero-leak pin)', () => {
+    // No data-tv on <html>: the TV arm never matches, the token resolves to
+    // nothing, and the belt falls through to its env() half — the pre-step
+    // layout exactly, which is what makes the cure safe to ship globally.
+    const { w } = mountPlayer();
+    const controls = w.get('.player__controls').element as HTMLElement;
+    expect(getComputedStyle(controls).bottom).toBe('20px');
+    expect(getComputedStyle(controls).left).toBe('24px');
+    const center = w.get('.player__center').element as HTMLElement;
+    expect(getComputedStyle(center).paddingTop).toBe('0px');
+    expect(getComputedStyle(center).paddingLeft).toBe('0px');
+    const scrubber = w.get('.scrubber').element as HTMLElement;
+    expect(getComputedStyle(scrubber).paddingLeft).toBe('0px');
+    expect(getComputedStyle(scrubber).paddingRight).toBe('0px');
   });
 });

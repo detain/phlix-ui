@@ -6,7 +6,7 @@ import { n as ue } from "./useMessages-CkVZytBX.js";
 import { N as de, t as et } from "./client-B70X6eYk.js";
 import { n as tt, r as nt } from "./playerErrors-B9PmbsrY.js";
 import { n as f, t as p } from "./Icon-CkPyiVbe.js";
-import { n as rt, t as it } from "./VolumeControl-C05d0j7W.js";
+import { n as rt, t as it } from "./VolumeControl-CkMvertx.js";
 import { t as m } from "./Skeleton-C0xAhLqP.js";
 import { a as at } from "./usePlayerStore-BDgKNGi9.js";
 import { i as ot } from "./usePageTitle-B0s_b3Ed.js";
@@ -273,4 +273,4 @@ var st = { class: "player-page" }, ct = ["src"], lt = { class: "player-header" }
 }), [["__scopeId", "data-v-efc186ce"]]);
 export { E as default };
 
-//# sourceMappingURL=AudiobookPlayerPage-Bn2A4f8H.js.map
+//# sourceMappingURL=AudiobookPlayerPage-Bi0C9ZBO.js.map

@@ -2706,6 +2706,15 @@ onBeforeUnmount(() => {
   gap: var(--space-5);
   pointer-events: none;
 }
+/* TV overscan (phlix-ui-player-010 / S-player-011): the center badges sit in
+   this full-frame flex box, so shrinking the box shrinks the region they may
+   occupy. The padding is symmetric per axis, which keeps the centered badges
+   on the true frame center while pinning them inside the overscan-safe rect
+   on any frame large enough to hold them. Belt form as above — off the
+   marker this computes to the same zero padding the box has today. */
+[data-tv] .player__center {
+  padding: var(--tv-safe-area-top, env(safe-area-inset-top, 0px)) var(--tv-safe-area-right, env(safe-area-inset-right, 0px)) var(--tv-safe-area-bottom, env(safe-area-inset-bottom, 0px)) var(--tv-safe-area-left, env(safe-area-inset-left, 0px));
+}
 .player__bigplay {
   pointer-events: auto;
   width: 84px;
@@ -2781,6 +2790,18 @@ onBeforeUnmount(() => {
   inset-inline: calc(var(--space-6) + env(safe-area-inset-left, 0px)) calc(var(--space-6) + env(safe-area-inset-right, 0px));
   bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
   transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+/* TV overscan (phlix-ui-player-010 / S-player-011): under the data-tv marker
+   the bottom row's edge insets ride the --tv-safe-area token, which computes
+   max(device inset, 3% floor) — a TV browser reports env() insets as 0px,
+   yet the panel still crops its frame, so the env-only inset above leaves
+   the row under the crop. The arm keeps the base rule's gutter and swaps the
+   bare env() for the belt form `var(--tv-safe-area-X, env(...))`: off the
+   marker (or without the token sheet loaded) the var is undefined and the
+   fallback reproduces the base rule byte-for-byte. */
+[data-tv] .player__controls {
+  inset-inline: calc(var(--space-6) + var(--tv-safe-area-left, env(safe-area-inset-left, 0px))) calc(var(--space-6) + var(--tv-safe-area-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--space-5) + var(--tv-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .player__btnrow {
