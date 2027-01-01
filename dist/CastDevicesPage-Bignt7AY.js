@@ -8,7 +8,7 @@ import { t as ie } from "./Badge-D8IkWnLr.js";
 import { t as ae } from "./PageHint-9JqyR3Tn.js";
 import { t as y } from "./helpLinks-CN9XVFOD.js";
 import { t as b } from "./Button-D2q2A-Hr.js";
-import { t as oe } from "./Slider-BEIlqCQ4.js";
+import { t as oe } from "./Slider-6V2OKb89.js";
 import { t as x } from "./Skeleton-C0xAhLqP.js";
 import { t as S } from "./EmptyState-CWbF6ybR.js";
 import { n as C, t as w } from "./Icon-CkPyiVbe.js";
@@ -433,4 +433,4 @@ var se = {
 }), [["__scopeId", "data-v-24c84660"]]);
 export { D as default };
 
-//# sourceMappingURL=CastDevicesPage-C8VwufHE.js.map
+//# sourceMappingURL=CastDevicesPage-Bignt7AY.js.map

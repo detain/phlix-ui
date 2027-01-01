@@ -7738,7 +7738,7 @@ var u_ = ["id"], d_ = [
 			}, k(e.error || ""), 9, f_)
 		], 2));
 	}
-}), [["__scopeId", "data-v-4eaeb068"]]), m_ = { class: "volume" }, h_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-bbeedaf9"]]), m_ = { class: "volume" }, h_ = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = uo(), n = ot(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");

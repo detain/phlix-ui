@@ -2,7 +2,7 @@ import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r
 import { useRoute as y, useRouter as b } from "vue-router";
 import { t as x } from "./Tabs-6NGZDQpF.js";
 import { t as S } from "./Switch-RTIBUGAG.js";
-import { t as C } from "./Slider-BEIlqCQ4.js";
+import { t as C } from "./Slider-6V2OKb89.js";
 import { t as w } from "./Select-XtRv-hBd.js";
 import { t as te } from "./Button-D2q2A-Hr.js";
 import { n as T, t as E } from "./Icon-CkPyiVbe.js";
@@ -559,4 +559,4 @@ var tt = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { V as default };
 
-//# sourceMappingURL=SettingsPage-DlHMgXef.js.map
+//# sourceMappingURL=SettingsPage-BhuIQsB8.js.map

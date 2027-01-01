@@ -3,7 +3,7 @@ import { t } from "./IconButton-MY9-2Fnv.js";
 import { n } from "./useMessages-CcIAZYvI.js";
 import { a as r } from "./usePreferencesStore-mpfVu2sR.js";
 import { N as i, t as a } from "./client-CV4M6f86.js";
-import { t as o } from "./Slider-BEIlqCQ4.js";
+import { t as o } from "./Slider-6V2OKb89.js";
 import { o as s } from "./usePlayerStore-a19vkIbs.js";
 import { Fragment as c, computed as l, createCommentVNode as u, createElementBlock as d, createElementVNode as f, createVNode as p, defineComponent as m, normalizeClass as h, normalizeStyle as g, onBeforeUnmount as _, openBlock as v, ref as y, renderList as b, toDisplayString as x, unref as S, watch as C } from "vue";
 // src/components/player/format-time.ts
@@ -295,4 +295,4 @@ var P = [
 }), [["__scopeId", "data-v-e76a3b82"]]);
 export { w as i, z as n, N as r, V as t };
 
-//# sourceMappingURL=VolumeControl-BZza3j7u.js.map
+//# sourceMappingURL=VolumeControl-BoDSbqst.js.map
