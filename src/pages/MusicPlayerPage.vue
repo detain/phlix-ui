@@ -380,7 +380,10 @@ const volumeIcon = computed<IconName>(() => {
 }
 .progress-fill {
   position: absolute;
-  left: 0;
+  /* ui-player-086 / S-player-051: logical anchor — the inline width:% binding
+     above is a size (direction-neutral); this is the edge it grows from.
+     Identical under ltr, mirrored under a future rtl. */
+  inset-inline-start: 0;
   top: 0;
   height: 100%;
   background: var(--accent);
@@ -404,7 +407,9 @@ const volumeIcon = computed<IconName>(() => {
 .progress-bar:hover .progress-fill::after {
   content: '';
   position: absolute;
-  right: -6px;
+  /* S-player-051: the fill's leading-edge cap — logical so it stays on the
+     fill's inline end (identical LTR: resolves to right). */
+  inset-inline-end: -6px;
   top: 50%;
   transform: translateY(-50%);
   width: 12px;

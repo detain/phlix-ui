@@ -63,7 +63,7 @@ var x = { class: "player-page" }, S = { class: "player-layout" }, C = { class: "
 		}
 		let le = t(() => Z.repeatMode.value === "one" ? "repeat-1" : "repeat"), ue = t(() => Z.muted.value || Z.volume.value === 0 ? "mute" : Z.volume.value < .5 ? "volume-low" : "volume");
 		return (t, c) => (f(), i("div", x, [a("div", S, [a("main", C, [
-			c[6] ||= ee("<div class=\"player-artwork\" data-v-3dbc1652><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-3dbc1652><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-3dbc1652></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-3dbc1652></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-3dbc1652></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-3dbc1652></circle></svg></div>", 1),
+			c[6] ||= ee("<div class=\"player-artwork\" data-v-eadf7c1b><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-eadf7c1b><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-eadf7c1b></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-eadf7c1b></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-eadf7c1b></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-eadf7c1b></circle></svg></div>", 1),
 			a("div", w, [
 				a("h2", T, p(m(Z).currentTrack.value?.title ?? m(y)("player.selectTrack")), 1),
 				c[4] ||= a("p", { class: "player-artist-name" }, "—", -1),
@@ -191,7 +191,7 @@ var x = { class: "player-page" }, S = { class: "player-layout" }, C = { class: "
 			})], 8, q)
 		], 2))), 128))]))])]), m(Z).loading.value ? (f(), i("div", J, [c[7] ||= a("div", { class: "player-loading__spinner" }, null, -1), a("span", Y, p(m(y)("music.loading")), 1)])) : r("", !0)]));
 	}
-}), [["__scopeId", "data-v-3dbc1652"]]);
+}), [["__scopeId", "data-v-eadf7c1b"]]);
 export { X as default };
 
-//# sourceMappingURL=MusicPlayerPage-Bf5boHH-.js.map
+//# sourceMappingURL=MusicPlayerPage-lo3UEzDT.js.map

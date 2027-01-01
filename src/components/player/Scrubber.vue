@@ -246,26 +246,32 @@ defineExpose({ playedRatio, previewActive });
     @keydown="onKeydown"
   >
     <div class="scrubber__track">
-      <!-- Fills are driven by a compositor-only `transform: scaleX()` (origin left)
-           rather than `width`, so the per-frame playback/drag updates don't trigger
-           layout/paint (R6.3). The 14px head keeps a position binding (a single
-           out-of-flow element — isolated, negligible layout). -->
+      <!-- Fills are driven by a compositor-only `transform: scaleX()` (origin
+           inline-start) rather than `width`, so the per-frame playback/drag
+           updates don't trigger layout/paint (R6.3). The 14px head keeps a
+           position binding (a single out-of-flow element — isolated, negligible
+           layout).
+           ui-player-086 / S-player-051: every percentage anchor below is
+           `inset-inline-start`, not physical `left` — identical under ltr,
+           mirrored under rtl. The self-centring `translate(-50%, …)` in the
+           style block stays physical (it is a size-relative nudge, not an
+           edge); a real RTL locale must revisit it. -->
       <div class="scrubber__buffered" :style="{ transform: `scaleX(${bufferedRatio})` }" />
       <div class="scrubber__played" :style="{ transform: `scaleX(${playedRatio})` }" />
       <span
         v-for="(t, i) in ticks"
         :key="i"
         class="scrubber__tick"
-        :style="{ left: `${t.ratio * 100}%` }"
+        :style="{ insetInlineStart: `${t.ratio * 100}%` }"
         :title="t.title"
       />
-      <div class="scrubber__head" :class="{ 'is-dragging': dragging }" :style="{ left: `${playedRatio * 100}%` }" />
+      <div class="scrubber__head" :class="{ 'is-dragging': dragging }" :style="{ insetInlineStart: `${playedRatio * 100}%` }" />
     </div>
 
     <div
       v-if="previewActive"
       class="scrubber__preview"
-      :style="{ left: previewLeft }"
+      :style="{ insetInlineStart: previewLeft }"
       aria-hidden="true"
     >
       <div v-if="previewThumb" class="scrubber__thumb" :style="previewThumbStyle" />
@@ -318,15 +324,21 @@ defineExpose({ playedRatio, previewActive });
   border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.22);
 }
-/* Fills span the full track (inset:0) and are scaled horizontally from the left
-   edge — `transform: scaleX(ratio)` composites, so per-frame timeupdate/drag
-   updates skip layout + paint (R6.3). */
+/* Fills span the full track (inset:0) and are scaled horizontally from the
+   inline-start edge — `transform: scaleX(ratio)` composites, so per-frame
+   timeupdate/drag updates skip layout + paint (R6.3).
+   ui-player-086 / S-player-051: the origin is declared twice on purpose. The
+   physical `left` is the fallback (identical LTR rendering in every browser,
+   including one that does not resolve a logical origin keyword); the logical
+   `inline-start` is the enhancement that mirrors the fill under a right-to-left
+   writing mode where supported. LTR lands on the left edge either way. */
 .scrubber__buffered {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   background: rgba(255, 255, 255, 0.34);
   transform-origin: left center;
+  transform-origin: inline-start center;
 }
 .scrubber__played {
   position: absolute;
@@ -335,6 +347,7 @@ defineExpose({ playedRatio, previewActive });
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
   transform-origin: left center;
+  transform-origin: inline-start center;
 }
 .scrubber__tick {
   position: absolute;

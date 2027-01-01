@@ -59,8 +59,9 @@ describe('Scrubber — rendering', () => {
     // guard against a regression back to the layout-triggering width property
     expect(played).not.toContain('width');
     expect(buffered).not.toContain('width');
-    // the playhead still tracks position (a single out-of-flow element)
-    expect(w.find('.scrubber__head').attributes('style')).toContain('left: 25%');
+    // the playhead still tracks position (a single out-of-flow element) —
+    // anchored logically (S-player-051: inset-inline-start, not physical left)
+    expect(w.find('.scrubber__head').attributes('style')).toContain('inset-inline-start: 25%');
   });
 
   it('exposes the ARIA slider contract', () => {
@@ -81,8 +82,8 @@ describe('Scrubber — rendering', () => {
     });
     const ticks = w.findAll('.scrubber__tick');
     expect(ticks).toHaveLength(2); // 0 and 999 dropped
-    expect(ticks[0].attributes('style')).toContain('left: 25%');
-    expect(ticks[1].attributes('style')).toContain('left: 75%');
+    expect(ticks[0].attributes('style')).toContain('inset-inline-start: 25%');
+    expect(ticks[1].attributes('style')).toContain('inset-inline-start: 75%');
   });
 });
 
@@ -124,7 +125,7 @@ describe('Scrubber — drag to seek (pointer)', () => {
     await w.vm.$nextTick();
     expect(w.emitted('seek')).toBeUndefined(); // no seek during drag
     // head follows the drag, not the (still 0) position prop
-    expect(w.find('.scrubber__head').attributes('style')).toContain('left: 75%');
+    expect(w.find('.scrubber__head').attributes('style')).toContain('inset-inline-start: 75%');
 
     firePointer(track.element, 'pointerup', 75);
     await w.vm.$nextTick();

@@ -6439,17 +6439,17 @@ var wp = [
 			(S(!0), o(e, null, w(L.value, (e, t) => (S(), o("span", {
 				key: t,
 				class: "scrubber__tick",
-				style: v({ left: `${e.ratio * 100}%` }),
+				style: v({ insetInlineStart: `${e.ratio * 100}%` }),
 				title: e.title
 			}, null, 12, Ep))), 128)),
 			s("div", {
 				class: _(["scrubber__head", { "is-dragging": f.value }]),
-				style: v({ left: `${E.value * 100}%` })
+				style: v({ insetInlineStart: `${E.value * 100}%` })
 			}, null, 6)
 		]), O.value ? (S(), o("div", {
 			key: 0,
 			class: "scrubber__preview",
-			style: v({ left: I.value }),
+			style: v({ insetInlineStart: I.value }),
 			"aria-hidden": "true"
 		}, [N.value ? (S(), o("div", {
 			key: 0,
@@ -6457,7 +6457,7 @@ var wp = [
 			style: v(F.value)
 		}, null, 4)) : a("", !0), s("span", em, k(j(vp)(M.value)), 1)], 4)) : a("", !0)], 40, wp));
 	}
-}), [["__scopeId", "data-v-1a5d5536"]]), rm = "phlix-bandwidth-estimate";
+}), [["__scopeId", "data-v-00db7ed7"]]), rm = "phlix-bandwidth-estimate";
 function im(e) {
 	return Math.min(1e8, Math.max(1e5, e));
 }
@@ -9961,7 +9961,7 @@ var _4 = ["aria-label"], v4 = ["src"], y4 = { class: "upnext__body" }, b4 = { cl
 		}, [s("polygon", { points: "5,3 19,12 5,21" })], -1), l(" " + k(g.value), 1)])) : a("", !0), s("div", s6, [(S(!0), o(e, null, w(p.value, (e) => (S(), o("span", {
 			key: e.id,
 			class: "marker-timeline__cell",
-			style: v({ left: `${e.ratio * 100}%` })
+			style: v({ insetInlineStart: `${e.ratio * 100}%` })
 		}, [s("button", {
 			type: "button",
 			class: _(["marker-timeline__tick", { "is-ad": e.isAd }]),
@@ -9983,7 +9983,7 @@ var _4 = ["aria-label"], v4 = ["src"], y4 = { class: "upnext__body" }, b4 = { cl
 			}, k(j(u)("player.findSimilar")), 9, f6)
 		])], 4))), 128))])], 2)) : a("", !0);
 	}
-}), [["__scopeId", "data-v-5b4a53d2"]]), m6 = [
+}), [["__scopeId", "data-v-d241dee0"]]), m6 = [
 	"aria-label",
 	"aria-expanded",
 	"aria-controls",

@@ -239,17 +239,17 @@ var k = [
 			(_(!0), u(s, null, y(W.value, (e, t) => (_(), u("span", {
 				key: t,
 				class: "scrubber__tick",
-				style: h({ left: `${e.ratio * 100}%` }),
+				style: h({ insetInlineStart: `${e.ratio * 100}%` }),
 				title: e.title
 			}, null, 12, j))), 128)),
 			d("div", {
 				class: m(["scrubber__head", { "is-dragging": p.value }]),
-				style: h({ left: `${F.value * 100}%` })
+				style: h({ insetInlineStart: `${F.value * 100}%` })
 			}, null, 6)
 		]), L.value ? (_(), u("div", {
 			key: 0,
 			class: "scrubber__preview",
-			style: h({ left: U.value }),
+			style: h({ insetInlineStart: U.value }),
 			"aria-hidden": "true"
 		}, [B.value ? (_(), u("div", {
 			key: 0,
@@ -257,7 +257,7 @@ var k = [
 			style: h(H.value)
 		}, null, 4)) : l("", !0), d("span", M, b(x(C)(z.value)), 1)], 4)) : l("", !0)], 40, k));
 	}
-}), [["__scopeId", "data-v-1a5d5536"]]), F = { class: "volume" }, I = /*#__PURE__*/ e(/* @__PURE__ */ p({
+}), [["__scopeId", "data-v-00db7ed7"]]), F = { class: "volume" }, I = /*#__PURE__*/ e(/* @__PURE__ */ p({
 	__name: "VolumeControl",
 	setup(e) {
 		let i = o(), s = r(), { t: l } = n(), d = c(() => i.muted ? 0 : i.volume), p = c(() => i.muted || i.volume <= 0 ? "mute" : i.volume < .5 ? "volume-low" : "volume");
@@ -290,4 +290,4 @@ var k = [
 }), [["__scopeId", "data-v-e76a3b82"]]);
 export { C as i, P as n, O as r, I as t };
 
-//# sourceMappingURL=VolumeControl-p1QQJ5Z7.js.map
+//# sourceMappingURL=VolumeControl-P1JMqN7t.js.map

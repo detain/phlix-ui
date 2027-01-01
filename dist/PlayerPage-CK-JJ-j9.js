@@ -13,7 +13,7 @@ import { a as ae, c as oe, d as se, f as ce, g as le, h as q, l as J, m as ue, o
 import { t as me } from "./useToastStore-C-q9iRWV.js";
 import { n as Y, t as X } from "./Icon-CkPyiVbe.js";
 import { t as he } from "./ThumbRating-CQwdZhcf.js";
-import { i as ge, n as _e, r as et, t as tt } from "./VolumeControl-p1QQJ5Z7.js";
+import { i as ge, n as _e, r as et, t as tt } from "./VolumeControl-P1JMqN7t.js";
 import { t as nt } from "./hls-playback-BTgrU8vr.js";
 import { t as Z } from "./IconButton-MY9-2Fnv.js";
 import { s as rt } from "./useFocusTrap-Ckdbygze.js";
@@ -2101,7 +2101,7 @@ var gd = ["aria-label"], _d = ["src"], ef = { class: "upnext__body" }, tf = { cl
 		}, [o("polygon", { points: "5,3 19,12 5,21" })], -1), s(" " + S(y.value), 1)])) : i("", !0), o("div", sm, [(v(!0), a(e, null, b(h.value, (e) => (v(), a("span", {
 			key: e.id,
 			class: "marker-timeline__cell",
-			style: m({ left: `${e.ratio * 100}%` })
+			style: m({ insetInlineStart: `${e.ratio * 100}%` })
 		}, [o("button", {
 			type: "button",
 			class: p(["marker-timeline__tick", { "is-ad": e.isAd }]),
@@ -2123,7 +2123,7 @@ var gd = ["aria-label"], _d = ["src"], ef = { class: "upnext__body" }, tf = { cl
 			}, S(w(u)("player.findSimilar")), 9, fm)
 		])], 4))), 128))])], 2)) : i("", !0);
 	}
-}), [["__scopeId", "data-v-5b4a53d2"]]), mm = [
+}), [["__scopeId", "data-v-d241dee0"]]), mm = [
 	"aria-label",
 	"aria-expanded",
 	"aria-controls",
@@ -3943,4 +3943,4 @@ var ev = { class: "player-page__stage" }, tv = ["aria-label"], nv = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { rv as default };
 
-//# sourceMappingURL=PlayerPage-DcEsA8pK.js.map
+//# sourceMappingURL=PlayerPage-CK-JJ-j9.js.map

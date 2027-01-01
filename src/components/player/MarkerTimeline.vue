@@ -124,7 +124,7 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
         v-for="tick in ticks"
         :key="tick.id"
         class="marker-timeline__cell"
-        :style="{ left: `${tick.ratio * 100}%` }"
+        :style="{ insetInlineStart: `${tick.ratio * 100}%` }"
       >
         <button
           type="button"
@@ -167,7 +167,9 @@ function onFindSimilar(tick: (typeof ticks.value)[number]): void {
 
 .marker-timeline__ad-badge {
   position: absolute;
-  left: var(--space-2);
+  /* ui-player-086 / S-player-051: logical edge — identical LTR, hangs off the
+     inline-start side under a right-to-left writing mode. */
+  inset-inline-start: var(--space-2);
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
