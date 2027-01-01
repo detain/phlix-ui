@@ -80,7 +80,7 @@ import type { SubtitleTrack } from '../components/player/transcode';
  * @return The prefixed URL for a root-relative path; otherwise `url` unchanged.
  */
 export function resolveSubtitleUrl(base: string, url: string): string {
-  return String(resolveAgainstMediaApiBase(base, url));
+  return resolveAgainstMediaApiBase(base, url);
 }
 
 /**

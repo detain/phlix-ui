@@ -40,7 +40,7 @@ import { useMessages } from '../../composables/useMessages';
 import type { HlsLevel } from './hls-playback';
 import type { Variant } from './transcode';
 import type { SelectOption } from '../ui/listbox';
-import { AUTO_QUALITY, ORIGINAL_QUALITY, qualityRungs, qualityLabel, qualityForLevel, levelIndexForQuality, levelIndexForVariant, qualityId } from './quality';
+import { AUTO_QUALITY, ORIGINAL_QUALITY, qualityRungs, qualityLabel, qualityForLevel, levelIndexForQuality, levelIndexForVariant, qualityId, type QualitySelection } from './quality';
 
 const props = withDefaults(
   defineProps<{
@@ -74,7 +74,7 @@ function toggleMenu(): void {
 const emit = defineEmits<{
   /** A quality choice — the hls.js level index to pin, `'auto'` for ABR,
    *  or a variant id string when loading a variant playlist directly. */
-  (e: 'select', level: number | 'auto' | string): void;
+  (e: 'select', level: QualitySelection): void;
 }>();
 
 const player = usePlayerStore();

@@ -1,5 +1,6 @@
 import type { HlsLevel } from './hls-playback';
 import type { Variant } from './transcode';
+import { type QualitySelection } from './quality';
 type __VLS_Props = {
     /** The live hls.js quality ladder (empty on native-HLS / before manifest parse). */
     levels?: HlsLevel[];
@@ -25,9 +26,9 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props & __VLS_Mo
 }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
     "update:open": (value: boolean) => any;
 } & {
-    select: (level: string | number) => any;
+    select: (level: QualitySelection) => any;
 }, string, import("vue").PublicProps, Readonly<__VLS_Props & __VLS_ModelProps> & Readonly<{
-    onSelect?: ((level: string | number) => any) | undefined;
+    onSelect?: ((level: QualitySelection) => any) | undefined;
     "onUpdate:open"?: ((value: boolean) => any) | undefined;
 }>, {
     open: boolean;

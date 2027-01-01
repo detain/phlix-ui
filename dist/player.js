@@ -8010,7 +8010,7 @@ var p_ = [
 			"open"
 		])) : a("", !0);
 	}
-}), [["__scopeId", "data-v-58498bdd"]]);
+}), [["__scopeId", "data-v-9e09f6bb"]]);
 // src/components/player/captions.ts
 function x_(e) {
 	if (!e) return [];
@@ -12451,7 +12451,7 @@ var e9 = class extends Error {
 function lC(e, t) {
 	let n = !1, r = t.map((t) => {
 		let r = function(e, t) {
-			return String(v4(e, t));
+			return v4(e, t);
 		}(e, t.url);
 		return r === t.url ? t : (n = !0, {
 			...t,
@@ -12587,7 +12587,7 @@ var uC = { class: "player__stage" }, dC = ["src", "poster"], fC = [
 			dt(e > 0 ? e : _t.value);
 		}
 		function pt(e) {
-			m.quality === "original" && e !== "auto" ? G.loadVariantPlaylist(le) : typeof e == "string" && e !== "auto" ? G.loadVariantPlaylist(e) : G.setLevel(e);
+			m.quality === "original" && e !== "auto" ? G.loadVariantPlaylist(le) : typeof e == "number" || e === "auto" ? G.setLevel(e) : G.loadVariantPlaylist(e);
 		}
 		let mt = !1;
 		function ht() {
@@ -12914,7 +12914,7 @@ var uC = { class: "player__stage" }, dC = ["src", "poster"], fC = [
 			na !== null && (clearInterval(na), na = null), ra = !0;
 			let t = .05;
 			na = setInterval(() => {
-				e.volume > t ? e.volume = Math.max(0, e.volume - t) : (clearInterval(na), na = null, e.volume = 0, e.pause(), m.pause());
+				e.volume > t ? e.volume = Math.max(0, e.volume - t) : (na !== null && clearInterval(na), na = null, e.volume = 0, e.pause(), m.pause());
 			}, 50);
 		}
 		xg({
@@ -13523,7 +13523,7 @@ var uC = { class: "player__stage" }, dC = ["src", "poster"], fC = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-f8be78ac"]]), tT = "1.1.2", nT = ["aria-label"], rT = ["src", "poster"], iT = { class: "mini__body" }, aT = { class: "mini__title" }, oT = { class: "mini__controls" }, sT = ["aria-label"], cT = ["aria-label", "aria-pressed"], lT = ["aria-label"], uT = ["aria-label"], dT = {
+}), [["__scopeId", "data-v-b82be3aa"]]), tT = "1.1.2", nT = ["aria-label"], rT = ["src", "poster"], iT = { class: "mini__body" }, aT = { class: "mini__title" }, oT = { class: "mini__controls" }, sT = ["aria-label"], cT = ["aria-label", "aria-pressed"], lT = ["aria-label"], uT = ["aria-label"], dT = {
 	class: "mini__progress",
 	"aria-hidden": "true"
 }, fT = /*#__PURE__*/ X(/* @__PURE__ */ d({

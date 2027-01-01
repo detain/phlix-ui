@@ -586,7 +586,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     openSyncPlayConnection(
       roomId,
       (msg) => {
-        onRemoteStateUpdate(msg as SyncPlayPlaybackCommand);
+        onRemoteStateUpdate(msg);
       },
       undefined,
       memberName,

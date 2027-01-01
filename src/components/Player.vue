@@ -102,7 +102,7 @@ import {
   type TextTrackInfo,
 } from './player/captions';
 import { useKeyboardShortcuts, isRemoteRevealKey, tvHelpRows, type ShortcutActions } from './player/shortcuts';
-import { levelIndexForQuality, AUTO_QUALITY, ORIGINAL_QUALITY, originalVariantAvailable, topLevelIndex } from './player/quality';
+import { levelIndexForQuality, AUTO_QUALITY, ORIGINAL_QUALITY, originalVariantAvailable, topLevelIndex, isHlsLevelSelection, type QualitySelection } from './player/quality';
 import { useSyncPlayStore, SYNC_DRIFT_THRESHOLD_SECONDS } from '../stores/useSyncPlayStore';
 import SyncPlayOverlay from './syncplay/SyncPlayOverlay.vue';
 import SyncPlayModal from './syncplay/SyncPlayModal.vue';
@@ -535,7 +535,7 @@ function retryTranscode(): void {
  *
  *  When `level` is a string id (not 'auto'), it means the selected variant doesn't
  *  have a matching hls.js level, so we load its playlist directly. */
-function onSelectQuality(level: number | 'auto' | string): void {
+function onSelectQuality(level: QualitySelection): void {
   // When player.quality is 'original', the user explicitly selected "Original".
   // Load the original variant playlist directly instead of using setLevel with
   // a potentially wrong ladder rung index.
@@ -543,13 +543,17 @@ function onSelectQuality(level: number | 'auto' | string): void {
     tc.loadVariantPlaylist(ORIGINAL_QUALITY);
     return;
   }
-  // If level is a string id (not 'auto'), load the variant playlist directly
-  // since there's no matching hls.js level for ABR switching.
-  if (typeof level === 'string' && level !== 'auto') {
-    tc.loadVariantPlaylist(level);
+  // A rung index or the 'auto' sentinel belong to the hls.js level API. Positive
+  // tests, not a negated string probe: with QualitySelection keeping 'auto' a
+  // distinct arm, `string & {}` survives a `!== 'auto'` narrowing, so the arms
+  // that ARE legal here are what this branch has to name.
+  if (isHlsLevelSelection(level)) {
+    tc.setLevel(level);
     return;
   }
-  tc.setLevel(level);
+  // Anything else is a variant id string (never 'auto' — that arm returned
+  // above), so there's no matching hls.js level and we load its playlist directly.
+  tc.loadVariantPlaylist(level);
 }
 
 /** One-shot guard so the persisted default quality is applied at most once per
@@ -1629,7 +1633,9 @@ function fadeOutAndPause(): void {
     if (v.volume > fadeStep) {
       v.volume = Math.max(0, v.volume - fadeStep);
     } else {
-      clearInterval(fadeTimer!);
+      if (fadeTimer !== null) {
+        clearInterval(fadeTimer);
+      }
       fadeTimer = null;
       v.volume = 0;
       v.pause();

@@ -27,6 +27,35 @@ export const AUTO_QUALITY = 'auto';
 export const ORIGINAL_QUALITY = 'original';
 
 /**
+ * ui-player-038 — one name for what the QualityMenu emits and Player receives:
+ * an hls.js level index to pin, the `'auto'` sentinel (hand back to ABR), or a
+ * variant id string (load that rendition's playlist directly).
+ *
+ * The `string & {}` arm is deliberate: a plain `number | 'auto' | string`
+ * collapses to `string | number` — `string` absorbs the literal, making
+ * `'auto'` untypable as a distinct arm and inviting a future reorder of the
+ * guard chain in `onSelectQuality` to feed `'auto'` into
+ * `loadVariantPlaylist(variantId: string)`. Keeping it a visible literal is
+ * what makes the narrowing at the `setLevel(number | 'auto')` call mechanical.
+ */
+export type QualitySelection = number | 'auto' | (string & {});
+
+/**
+ * ui-player-038 — the mechanical narrowing the collapsed union never gave.
+ *
+ * `setLevel(number | 'auto')` and `loadVariantPlaylist(variantId: string)` take
+ * disjoint arms of {@link QualitySelection}, but the `string & {}` arm is opaque
+ * to a `=== 'auto'` comparison (an intersection keeps its literal candidates), so
+ * no `typeof`/equality chain can strip it at the `setLevel` call. This predicate
+ * IS that strip: it names, in one greppable place, exactly the arms that are a
+ * level index or the ABR sentinel, so a future reorder cannot feed `'auto'` into
+ * `loadVariantPlaylist` — the false branch is provably a variant id string.
+ */
+export function isHlsLevelSelection(level: QualitySelection): level is number | 'auto' {
+  return typeof level === 'number' || level === AUTO_QUALITY;
+}
+
+/**
  * Map an encoded height (px) to a stable rung id, aligned with the fixed
  * `RenditionId` rungs. Uses inclusive lower bounds, so a height is FLOORED to
  * the standard rung at or below it — NOT snapped to the nearest rung. E.g. 1088
