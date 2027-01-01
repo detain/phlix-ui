@@ -66,9 +66,78 @@ function formatTime(secs: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-function onSeek(event: Event): void {
+/**
+ * Scrubber law (finding ui-player-030 / S-player-015).
+ *
+ * This control used to be `@input="onSeek"` with `:value="player.position"`, so
+ * every pixel of a drag wrote a real `element.currentTime` AND `timeupdate`
+ * kept rewriting the thumb out from under the pointer — the drag fought the
+ * playing position while the stream churned once per tick. `player/Scrubber.vue`
+ * already encodes the cure for the video surface (preview while down, exactly
+ * one seek on release, :150-191); this is that same law on the music page's
+ * native range input, with `pointerup`/`change` as the single commit point.
+ */
+
+/** True while the pointer owns the thumb, which suspends the `position` echo. */
+const scrubbing = ref(false);
+/** Drag-local position in seconds — the thumb's source of truth while scrubbing. */
+const scrubValue = ref(0);
+/** Seconds handed to `player.seek` by the gesture in hand. A browser fires
+ *  `change` after `pointerup`, so without this the release would seek twice. */
+let committedSeek: number | null = null;
+
+/** No duration means no meaningful range: a `max="0"` slider is a silently dead
+ *  control (the finding's second half), so it renders as a disabled affordance. */
+const seekable = computed(() => player.duration.value > 0);
+
+/** What the thumb, the fill and the elapsed readout show — the drag while the
+ *  pointer is down, the playing position otherwise. */
+const scrubPosition = computed(() =>
+  scrubbing.value ? scrubValue.value : player.position.value,
+);
+
+function commitSeek(seconds: number): void {
+  if (committedSeek === seconds) return; // release + trailing change = one seek
+  committedSeek = seconds;
+  player.seek(seconds);
+}
+
+function onScrubDown(): void {
+  if (!seekable.value) return;
+  scrubbing.value = true;
+  scrubValue.value = player.position.value;
+  committedSeek = null; // the dedupe is per gesture, never sticky across gestures
+}
+
+function onScrubInput(event: Event): void {
+  if (!seekable.value) return; // a disabled affordance never seeks, whatever reaches it
   const value = Number((event.target as HTMLInputElement).value);
-  player.seek(value);
+  if (scrubbing.value) {
+    scrubValue.value = value; // preview only — a drag tick must not hit the element
+    return;
+  }
+  // Keyboard arrows and a click-to-jump never arm a pointerdown here, so for
+  // them the `input` event IS the commit and must still seek.
+  commitSeek(value);
+}
+
+function onScrubUp(): void {
+  if (!scrubbing.value) return;
+  scrubbing.value = false;
+  commitSeek(scrubValue.value);
+}
+
+function onScrubCancel(): void {
+  // An interrupted gesture must not leave the thumb pinned to a drag value, but
+  // it also commits nothing: drop the preview and let the native trailing
+  // `change` decide whether the value actually moved.
+  scrubbing.value = false;
+}
+
+function onScrubChange(event: Event): void {
+  const value = Number((event.target as HTMLInputElement).value);
+  scrubbing.value = false;
+  commitSeek(value);
 }
 
 function onVolumeChange(event: Event): void {
@@ -119,22 +188,30 @@ const volumeIcon = computed<IconName>(() => {
           <span>{{ t('music.streamError') }}</span>
         </div>
 
-        <!-- Progress bar -->
+        <!-- Progress bar (S-player-015: drag-local thumb, one seek on release;
+             disabled affordance when the duration is unknown) -->
         <div class="player-progress">
-          <span class="progress-time">{{ formatTime(player.position.value) }}</span>
+          <span class="progress-time">{{ formatTime(scrubPosition) }}</span>
           <div class="progress-bar">
             <div
               class="progress-fill"
-              :style="{ width: player.duration.value > 0 ? `${(player.position.value / player.duration.value) * 100}%` : '0%' }"
+              :class="{ 'is-scrubbing': scrubbing }"
+              :style="{ width: seekable ? `${(scrubPosition / player.duration.value) * 100}%` : '0%' }"
             />
             <input
               type="range"
               class="progress-seek"
               min="0"
               :max="player.duration.value || 0"
-              :value="player.position.value"
+              :value="scrubPosition"
               :aria-label="t('music.seek')"
-              @input="onSeek"
+              :disabled="!seekable"
+              :title="seekable ? undefined : t('music.loading')"
+              @pointerdown="onScrubDown"
+              @pointerup="onScrubUp"
+              @pointercancel="onScrubCancel"
+              @input="onScrubInput"
+              @change="onScrubChange"
             >
           </div>
           <span class="progress-time">{{ formatTime(player.duration.value) }}</span>
@@ -402,6 +479,16 @@ const volumeIcon = computed<IconName>(() => {
   margin: 0;
   padding: 8px 0;
   box-sizing: border-box;
+}
+/* S-player-015: duration unknown → the slider is a disabled affordance, not a
+   silently dead control (the finding's `max=0` half). */
+.progress-seek:disabled {
+  cursor: not-allowed;
+}
+.progress-fill.is-scrubbing {
+  /* The thumb is drag-owned while the pointer is down; brighten the fill so the
+     preview reads as intentional rather than a stuck position. */
+  filter: brightness(1.15);
 }
 /* Show fill handle on hover */
 .progress-bar:hover .progress-fill::after {

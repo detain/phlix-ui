@@ -241,4 +241,144 @@ describe('MusicPlayerPage', () => {
     expect(player.play).not.toHaveBeenCalled();
     w.unmount();
   });
+
+  // ── S-player-015 / ui-player-030: drag-local value, commit on release ──────
+
+  describe('scrubber', () => {
+    function mountPlaying(over: Record<string, unknown> = {}): VueWrapper {
+      // The real composable's seek() writes position.value synchronously
+      // (useMusicPlayer.ts:655-660), so the fake must too — otherwise the
+      // thumb would snap back to a stale echo and the trailing `change` would
+      // report a value the browser never sends.
+      const position = ref(50);
+      holder.player = makeFakePlayer({
+        currentTrack: ref(track('t1', 'A')),
+        currentIndex: ref(0),
+        playing: ref(true),
+        position,
+        duration: ref(200),
+        seek: vi.fn((secs: number) => {
+          position.value = secs;
+        }),
+        ...over,
+      });
+      return mountPage();
+    }
+
+    // A browser fires `input` on every drag tick and `change` only on release;
+    // setValue() fires both at once, so ticks are dispatched as raw input
+    // events to keep the seek count faithful to the real gesture.
+    function dragTick(w: VueWrapper, seconds: string): void {
+      const seek = w.find('.progress-seek');
+      (seek.element as HTMLInputElement).value = seconds;
+      void seek.trigger('input');
+    }
+
+    it('issues no seek per drag tick and exactly one seek on release', async () => {
+      const w = mountPlaying();
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      await seek.trigger('pointerdown');
+      dragTick(w, '120');
+      await w.vm.$nextTick();
+      dragTick(w, '130');
+      await w.vm.$nextTick();
+      expect(player.seek).not.toHaveBeenCalled(); // per-tick seeks were the defect
+
+      await seek.trigger('pointerup');
+      await w.vm.$nextTick();
+      expect(player.seek).toHaveBeenCalledTimes(1);
+      expect(player.seek).toHaveBeenCalledWith(130);
+
+      // The native trailing `change` that follows pointerup must not double-commit.
+      await seek.trigger('change');
+      expect(player.seek).toHaveBeenCalledTimes(1);
+      w.unmount();
+    });
+
+    it('stops echoing timeupdate while the pointer is down', async () => {
+      const w = mountPlaying();
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      await seek.trigger('pointerdown');
+      dragTick(w, '130');
+      await w.vm.$nextTick();
+      // A timeupdate lands mid-drag: the raw `:value="position"` echo used to
+      // yank the thumb off the pointer here.
+      player.position.value = 175;
+      await w.vm.$nextTick();
+      expect((seek.element as HTMLInputElement).value).toBe('130');
+      // The elapsed readout follows the drag, not the echo.
+      expect(w.findAll('.progress-time')[0].text()).toBe('2:10');
+      w.unmount();
+    });
+
+    it('resumes the position echo after the gesture commits', async () => {
+      const w = mountPlaying();
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      await seek.trigger('pointerdown');
+      dragTick(w, '130');
+      await seek.trigger('pointerup');
+      await w.vm.$nextTick();
+      expect(player.seek).toHaveBeenCalledWith(130);
+
+      // Post-release timeupdate drives the thumb again.
+      player.position.value = 175;
+      await w.vm.$nextTick();
+      expect((seek.element as HTMLInputElement).value).toBe('175');
+      w.unmount();
+    });
+
+    it('keyboard and click seeks (no pointerdown) still commit, once each', async () => {
+      const w = mountPlaying();
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      // Arrow-key nudge: `input` then `change`, with no pointer gesture arming
+      // the drag — the page must not swallow keyboard seeks.
+      (seek.element as HTMLInputElement).value = '80';
+      await seek.trigger('input');
+      expect(player.seek).toHaveBeenCalledTimes(1);
+      expect(player.seek).toHaveBeenCalledWith(80);
+      await seek.trigger('change'); // same value → deduped
+      expect(player.seek).toHaveBeenCalledTimes(1);
+      w.unmount();
+    });
+
+    it('a cancelled drag commits nothing and drops the drag-local value', async () => {
+      const w = mountPlaying();
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      await seek.trigger('pointerdown');
+      dragTick(w, '120');
+      await seek.trigger('pointercancel');
+      await w.vm.$nextTick();
+      expect(player.seek).not.toHaveBeenCalled();
+      // The thumb returns to the live position, not the abandoned drag value.
+      expect((seek.element as HTMLInputElement).value).toBe('50');
+      w.unmount();
+    });
+
+    it('renders a disabled affordance when the duration is unknown', async () => {
+      const w = mountPlaying({ duration: ref(0), position: ref(0) });
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+      expect(seek.attributes('disabled')).toBeDefined();
+
+      // A dead slider must not seek even if a gesture reaches it.
+      await seek.trigger('pointerdown');
+      dragTick(w, '10');
+      await seek.trigger('pointerup');
+      expect(player.seek).not.toHaveBeenCalled();
+
+      // The fill collapses to zero rather than dividing by the unknown duration.
+      expect(w.find('.progress-fill').attributes('style')).toContain('width: 0%');
+      w.unmount();
+    });
+  });
 });
