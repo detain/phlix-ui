@@ -608,14 +608,28 @@ async function confirmDeletePlaylist(): Promise<void> {
   const playlist = collection.value;
   if (!playlist || !canManage.value || deleting.value) return;
   deleting.value = true;
+  // S-pages-012 (ui-pages-014): capture the generation this DELETE was armed
+  // under. `loadGen` is bumped by unmount AND by any superseding load (an id
+  // change or a profile epoch switch), so a run that lands after the user has
+  // left writes nothing: no success toast, no `router.replace()` yanking them
+  // off wherever they navigated to, no error toast onto a page that never
+  // asked. The refs below die with the instance, but the toast store and the
+  // router are GLOBAL — they are what a late arrival actually corrupts.
+  const myGen = loadGen;
+  const stale = (): boolean => myGen !== loadGen;
   try {
     await getClient().deletePlaylist(playlist.id);
+    if (stale()) return;
     toasts.success(t('playlist.deleted', { name: playlist.name }));
     deleteOpen.value = false;
     if (router?.hasRoute('playlists')) void router.replace({ name: 'playlists' });
   } catch (e) {
-    toasts.error(t('playlist.deleteFailed'), { message: wireErrorLine(e, t('playlist.deleteFailed'), config?.locale) });
+    if (!stale()) {
+      toasts.error(t('playlist.deleteFailed'), { message: wireErrorLine(e, t('playlist.deleteFailed'), config?.locale) });
+    }
   } finally {
+    // Unconditional: a superseded (not unmounted) run must still release the
+    // button's loading latch, or the next delete on the live instance is dead.
     deleting.value = false;
   }
 }

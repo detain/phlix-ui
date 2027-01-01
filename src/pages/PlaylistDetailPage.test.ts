@@ -1142,3 +1142,53 @@ describe('S-ui-pages-31 — windowed rendering + visible-range detail fan-out (p
     w.unmount();
   });
 });
+
+// --- S-pages-012 / ui-pages-014: leaving mid-delete gates toast + replace ----
+// confirmDeletePlaylist used to write straight to the GLOBAL toast store and
+// router on resolution, with no generation gate: a delete that landed after
+// the user had navigated away toasted a dead page and router.replace()-ed them
+// off wherever they actually were. The fix captures gen=loadGen up front and
+// gates every post-await write on it (unmount bumps loadGen).
+describe('PlaylistDetailPage — unmount mid-delete (S-pages-012)', () => {
+  // Top-level describe: the main suite's beforeEach does not reach it, so the
+  // fresh-pinia / body-clear / owner-sign-in setup is restated here (same
+  // convention as the windowing describe above).
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    document.body.innerHTML = '';
+    clearMediaItemCache();
+    signIn({ id: 'u1' });
+  });
+
+  it('a delete that lands after unmount toasts nothing and never calls router.replace()', async () => {
+    let resolveDelete!: (v: { message?: string }) => void;
+    const client = fakeClient();
+    (client.deletePlaylist as ReturnType<typeof vi.fn>).mockImplementation(
+      () => new Promise((res) => {
+        resolveDelete = res;
+      }),
+    );
+    const router = makeRouter();
+    const w = await mountPage(client, router);
+    await flushPromises();
+    const replace = vi.spyOn(router, 'replace');
+    const toasts = useToastStore();
+
+    // Open the confirm modal and press Delete — the DELETE is now in flight.
+    await w.findAll('button').find((b) => b.text() === 'Delete playlist')!.trigger('click');
+    await flushPromises();
+    const confirm = Array.from(document.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Delete',
+    );
+    (confirm as HTMLButtonElement).click();
+    await flushPromises();
+    expect(client.deletePlaylist).toHaveBeenCalledWith('pl1');
+
+    w.unmount(); // leave the page mid-delete…
+    resolveDelete({ message: 'ok' }); // …then let it succeed.
+    await flushPromises();
+
+    expect(replace).not.toHaveBeenCalled();
+    expect(toasts.toasts.filter((x) => x.tone === 'success')).toHaveLength(0);
+  });
+});

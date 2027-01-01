@@ -267,15 +267,16 @@ var on = { class: "playlist-detail" }, sn = { class: "playlist-detail__head" }, 
 		}
 		async function na() {
 			let e = A.value;
-			if (e && O.value && !I.value) {
-				I.value = !0;
-				try {
-					await x().deletePlaylist(e.id), w.success(_("playlist.deleted", { name: e.name })), F.value = !1, S?.hasRoute("playlists") && S.replace({ name: "playlists" });
-				} catch (e) {
-					w.error(_("playlist.deleteFailed"), { message: h(e, _("playlist.deleteFailed"), D?.locale) });
-				} finally {
-					I.value = !1;
-				}
+			if (!e || !O.value || I.value) return;
+			I.value = !0;
+			let t = Y, n = () => t !== Y;
+			try {
+				if (await x().deletePlaylist(e.id), n()) return;
+				w.success(_("playlist.deleted", { name: e.name })), F.value = !1, S?.hasRoute("playlists") && S.replace({ name: "playlists" });
+			} catch (e) {
+				n() || w.error(_("playlist.deleteFailed"), { message: h(e, _("playlist.deleteFailed"), D?.locale) });
+			} finally {
+				I.value = !1;
 			}
 		}
 		return p(k, () => void X()), p(() => cr.epoch, () => void X()), ne(() => {
@@ -414,7 +415,7 @@ var on = { class: "playlist-detail" }, sn = { class: "playlist-detail__head" }, 
 			_: 1
 		}, 8, ["model-value", "title"])) : r("", !0)]));
 	}
-}), [["__scopeId", "data-v-7a621c9c"]]);
+}), [["__scopeId", "data-v-9f2d99b0"]]);
 export { b as default };
 
-//# sourceMappingURL=PlaylistDetailPage-Dm4olyKs.js.map
+//# sourceMappingURL=PlaylistDetailPage-BJCTQijC.js.map

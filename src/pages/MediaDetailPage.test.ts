@@ -1075,3 +1075,43 @@ describe('MediaDetailPage — modal reset on id change + payload-keyed write-bac
     w.unmount();
   });
 });
+
+// --- S-pages-012 / ui-pages-013: leaving mid-DELETE must not navigate --------
+// confirmRemove's stale() oracle used to compare ONLY its own controller
+// against `removeController`, and unmount never touched that controller — so a
+// remove that resolved after the user had navigated away toasted and ran
+// backOrHome(), yanking them off the page they actually landed on.
+describe('MediaDetailPage — unmount mid-remove (S-pages-012)', () => {
+  it('a remove that lands after unmount toasts nothing and never calls router.back()/replace()', async () => {
+    let resolveDelete!: (r: Response) => void;
+    const deletePending = new Promise<Response>((res) => {
+      resolveDelete = res;
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1' })))
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0 }))
+      .mockReturnValue(deletePending);
+    const { w, router } = await mountAt('m1', fetchMock);
+    await flushPromises();
+    const back = vi.spyOn(router, 'back');
+    const replace = vi.spyOn(router, 'replace');
+    const toasts = useToastStore();
+
+    // Arm the shared ConfirmDialog (R13-05) and press Remove.
+    w.findComponent(MediaDetail).vm.$emit('remove', media({ id: 'm1' }));
+    await flushPromises();
+    w.findComponent({ name: 'ConfirmDialog' }).vm.$emit('confirm');
+    await flushPromises();
+    // by-id + similar + the DELETE itself, still outstanding.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    w.unmount(); // leave the page mid-DELETE…
+    resolveDelete(jsonResponse({ id: 'm1' })); // …then let it succeed.
+    await flushPromises();
+
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(toasts.toasts.filter((x) => x.tone === 'success')).toHaveLength(0);
+  });
+});

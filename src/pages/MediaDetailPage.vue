@@ -253,6 +253,14 @@ onBeforeUnmount(() => {
   disposed = true;
   controller?.abort();
   controller = null;
+  // S-pages-012 (ui-pages-013): the remove DELETE has its own controller and
+  // outlives the by-id load's abort — leaving mid-DELETE used to let its late
+  // resolution toast and `backOrHome()` on a dead page, yanking the user off
+  // wherever they navigated to. Abort + null it so `confirmRemove`'s stale()
+  // oracle is false-forbidden: `disposed` covers the no-AbortController host
+  // and the nulled comparison covers every supersession shape.
+  removeController?.abort();
+  removeController = null;
 });
 
 function go(name: string, id: string): void {
@@ -440,7 +448,11 @@ async function confirmRemove(): Promise<void> {
   removeController?.abort();
   const myController = typeof AbortController !== 'undefined' ? new AbortController() : null;
   removeController = myController;
-  const stale = (): boolean => myController !== removeController;
+  // S-pages-012 (ui-pages-013): OR in `disposed` — unmount nulls
+  // `removeController` too, but a run that captured a NULL controller (no
+  // AbortController host) would compare null===null and sail past the
+  // inequality alone.
+  const stale = (): boolean => disposed || myController !== removeController;
   try {
     const client = new ApiClient({ baseUrl: apiBase.value });
     await client.deleteMediaItem(m.id);

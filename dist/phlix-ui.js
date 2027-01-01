@@ -1395,7 +1395,7 @@ function lv(e) {
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-D0zpO6MR.js")
+			component: () => import("./MediaDetailPage-BmMISa7W.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
@@ -1487,7 +1487,7 @@ function lv(e) {
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-Dm4olyKs.js")
+			component: () => import("./PlaylistDetailPage-BJCTQijC.js")
 		}
 	];
 	return e.app === "hub" && n.push({
