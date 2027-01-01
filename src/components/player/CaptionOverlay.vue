@@ -44,6 +44,14 @@ export const S504_SUBOFFSET_TOKEN = 'S504SUBOFFSETX9P2';
  * exists in this library to delay audio alone, so shifting the captions by the
  * same amount is what restores lip-sync; hosts with a real audio graph read the
  * same store channel.
+ *
+ * Ticker cost (S-player-041 / finding ui-player-062): the delay ticker recomputes
+ * at ~4 Hz and most ticks land inside the cue already on screen. Two things keep
+ * that from becoming wasted work: `readCueLinesAt` finds the window by binary
+ * search over a cached per-track cue index instead of scanning all 2-4k cues, and
+ * every write here goes through `setLines()`, which publishes ONLY on a content
+ * change — so the `lines` ref's identity (and with it the overlay re-render) moves
+ * at most once per actual caption change instead of once per tick.
  */
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import type { CaptionStyle } from '../../stores/usePreferencesStore';
@@ -74,6 +82,36 @@ const player = usePlayerStore();
 const captionDelay = computed(() => player.subtitleOffset + player.audioOffset);
 
 const lines = ref<string[]>([]);
+
+/**
+ * Content signature of a lines array (finding ui-player-062). Caption lines are
+ * already split on newlines and trimmed by `cleanCueText`, but the signature
+ * prefixes the element count so it stays unambiguous for ANY payload — two
+ * different arrays never share one signature, which is what makes the change-gate
+ * below safe to compare on.
+ */
+function linesSignature(next: string[]): string {
+  return `${next.length}\u0000${next.join('\u0000')}`;
+}
+
+/** The signature of the array `lines` currently holds. Kept beside the ref (not
+ *  derived from it) so the gate is a string compare rather than a re-walk. */
+let linesSig = linesSignature(lines.value);
+
+/**
+ * Publish a read. The identity of `lines` changes ONLY when its content changed
+ * (S-player-041): the delay ticker recomputes at ~4 Hz and most ticks land
+ * inside the cue already on screen, so the old unconditional assignment wrote a
+ * fresh array whose identity check always failed — the overlay re-rendered
+ * identical text up to four times a second. With the gate, one content change is
+ * at most one `lines.value` identity change.
+ */
+function setLines(next: string[]): void {
+  const sig = linesSignature(next);
+  if (sig === linesSig) return;
+  linesSig = sig;
+  lines.value = next;
+}
 
 /** Measured height (px) of `controlsRoot` — the real bottom-bar the captions lift
  *  above. Refreshed by the ResizeObserver and re-read whenever the element swaps. */
@@ -144,7 +182,7 @@ function renderLines(): string[] {
 let tickerVideo: HTMLVideoElement | null = null;
 
 function onOffsetTimeUpdate(): void {
-  lines.value = renderLines();
+  setLines(renderLines());
 }
 
 function detachTicker(): void {
@@ -162,11 +200,11 @@ function syncOffsetTicker(): void {
   } else if (!wants && tickerVideo) {
     detachTicker();
   }
-  lines.value = renderLines(); // re-read NOW (delay changed, or first bind)
+  setLines(renderLines()); // re-read NOW (delay changed, or first bind)
 }
 
 function onCueChange(): void {
-  lines.value = renderLines();
+  setLines(renderLines());
 }
 
 function clearRecheck(): void {
@@ -193,7 +231,7 @@ function scheduleModeRecheck(): void {
     if (!boundTrack) return;
     applyTrackModes(props.video, props.language);
     const next = renderLines();
-    if (next.length) lines.value = next;
+    if (next.length) setLines(next);
   }, 0);
 }
 
@@ -227,7 +265,7 @@ function rebind(): void {
   if (track) {
     boundTrack = track;
     track.addEventListener('cuechange', onCueChange);
-    lines.value = renderLines(); // catch already-active cues (offset-aware S-ui-once-16)
+    setLines(renderLines()); // catch already-active cues (offset-aware S-ui-once-16)
     // Server subtitle sidecars (VTT) load their cues asynchronously the moment
     // the track flips to `hidden` above. When captions START enabled (a server
     // default), that fetch races this synchronous read — `activeCues` is still
@@ -250,7 +288,7 @@ function rebind(): void {
     scheduleModeRecheck();
     syncOffsetTicker(); // S-ui-once-16: (re)point the ticker for the freshly bound track
   } else {
-    lines.value = [];
+    setLines([]);
   }
 }
 

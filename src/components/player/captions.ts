@@ -309,6 +309,87 @@ export function captionRenderTime(mediaTime: number, delaySeconds: number): numb
   return mediaTime - delay;
 }
 
+// ---- cue interval index (S-player-041 / ui-player-062) -----------------------
+
+/** One cue as the index holds it: its bounds read ONCE at build time, the cue
+ *  itself (its text is still read live, so a re-parsed payload is never stale),
+ *  and its position in the engine's list — the tie-break that keeps a
+ *  multi-cue read emitting lines in the same order the old linear scan did. */
+interface IndexedCue {
+  readonly start: number;
+  readonly end: number;
+  readonly at: number;
+  readonly cue: TextTrackCue;
+}
+
+/**
+ * A reusable stab index for one track's cue list: the cues ordered by `start`
+ * plus a running `maxEnd` prefix. Binary-searching `ordered` finds the last cue
+ * that has STARTED by the position; walking backwards from there and stopping at
+ * the first `i` with `maxEnd[i] <= position` is sound because every cue at an
+ * index `<= i` ends at or before `maxEnd[i]`, so none of them can cover the
+ * position. That turns the per-tick cost from O(all cues) into O(log n + active).
+ */
+interface CueIndex {
+  /** The exact array-like this index was built from. */
+  readonly cues: ArrayLike<TextTrackCue>;
+  /** Its length at build time — a live `TextTrackCueList` grows in place. */
+  readonly length: number;
+  /** Its last cue object at build time, which catches a same-length REPLACE. */
+  readonly last: TextTrackCue | undefined;
+  readonly ordered: IndexedCue[];
+  /** `maxEnd[i]` = the largest `end` among `ordered[0..i]`. */
+  readonly maxEnd: number[];
+}
+
+/** Per-track cache of the above. A WeakMap so an unbound track's index goes away
+ *  with the track — no eviction path to get wrong and nothing to leak across a
+ *  session of sidecar loads. RESIDUE, documented on purpose: bounds are sampled
+ *  at build time, so a cue whose `start`/`end` is mutated IN PLACE without the
+ *  list's identity, length or last element changing is not re-read. Engines
+ *  replace the cue list when a sidecar re-parses; nothing in this library edits a
+ *  live cue's timing. */
+const cueIndexCache = new WeakMap<TextTrack, CueIndex>();
+
+/** Order the list by `start` (then by source position, so the sort is stable in
+ *  intent and not merely by the engine's accident) and build the `maxEnd` prefix.
+ *  Cues without usable numeric bounds are dropped here exactly as the old scan
+ *  skipped them inline; `Infinity` ends are KEPT, as they were. */
+function buildCueIndex(cues: ArrayLike<TextTrackCue>): { ordered: IndexedCue[]; maxEnd: number[] } {
+  const n = typeof cues.length === 'number' ? cues.length : 0;
+  const ordered: IndexedCue[] = [];
+  for (let i = 0; i < n; i++) {
+    const cue = cues[i];
+    if (!cue) continue;
+    const { start, end } = cue as { start?: number; end?: number };
+    if (typeof start !== 'number' || typeof end !== 'number') continue;
+    if (Number.isNaN(start) || Number.isNaN(end)) continue;
+    ordered.push({ start, end, at: i, cue });
+  }
+  ordered.sort((a, b) => a.start - b.start || a.at - b.at);
+  const maxEnd: number[] = new Array(ordered.length);
+  let run = -Infinity;
+  for (let i = 0; i < ordered.length; i++) {
+    if (ordered[i].end > run) run = ordered[i].end;
+    maxEnd[i] = run;
+  }
+  return { ordered, maxEnd };
+}
+
+/** The track's index, rebuilt only when the cue list it was built from is no
+ *  longer the list on the track (new array-like, new length, or a replaced tail).
+ *  A feature film's 2-4k cues are parsed once and then read ~4×/s by the delay
+ *  ticker, so the build is paid once and every later read is the search alone. */
+function cueIndexFor(track: TextTrack, cues: ArrayLike<TextTrackCue>): CueIndex {
+  const n = typeof cues.length === 'number' ? cues.length : 0;
+  const last = n > 0 ? cues[n - 1] ?? undefined : undefined;
+  const cached = cueIndexCache.get(track);
+  if (cached && cached.cues === cues && cached.length === n && cached.last === last) return cached;
+  const built: CueIndex = { cues, length: n, last, ...buildCueIndex(cues) };
+  cueIndexCache.set(track, built);
+  return built;
+}
+
 /**
  * Offset-aware twin of readActiveCueLines(): the cue lines whose `[start, end)`
  * window covers `positionSeconds`, read from the track's FULL cue list rather
@@ -318,17 +399,48 @@ export function captionRenderTime(mediaTime: number, delaySeconds: number): numb
  * skipped. A caller falls back to readActiveCueLines when `track.cues` is
  * unavailable (sidecar still loading, an exotic engine, jsdom): the delay then
  * stays INERT for that read rather than blanking a cue the engine can paint.
+ *
+ * The window is found by binary search over a cached per-track index rather than
+ * by scanning the list (finding ui-player-062): at a 2k-cue sidecar and a 4 Hz
+ * `timeupdate` the scan was 8k cue-property reads a second to answer a question
+ * that is settled in ~11 comparisons.
  */
 export function readCueLinesAt(track: TextTrack | null | undefined, positionSeconds: number): string[] {
   if (!track || !Number.isFinite(positionSeconds)) return [];
-  const cues = toArray<TextTrackCue>(track.cues as unknown as ArrayLike<TextTrackCue>);
-  const lines: string[] = [];
-  for (const cue of cues) {
-    const { start, end } = cue as { start?: number; end?: number };
-    if (typeof start !== 'number' || typeof end !== 'number') continue;
-    if (start <= positionSeconds && positionSeconds < end) {
-      lines.push(...cleanCueText((cue as VTTCue).text));
+  const cues = track.cues as unknown as ArrayLike<TextTrackCue> | null | undefined;
+  if (!cues || typeof cues.length !== 'number') return [];
+  const { ordered, maxEnd } = cueIndexFor(track, cues);
+  if (!ordered.length) return [];
+
+  // Highest index whose cue has STARTED at or before the position; everything
+  // above it starts later and cannot cover the position.
+  let lo = 0;
+  let hi = ordered.length - 1;
+  let started = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (ordered[mid].start <= positionSeconds) {
+      started = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
     }
+  }
+  if (started < 0) return []; // the position precedes every cue
+
+  // Walk back over the started cues, collecting those that have not yet ENDED,
+  // and stop the moment no earlier cue can still be open.
+  const hits: IndexedCue[] = [];
+  for (let i = started; i >= 0; i--) {
+    if (maxEnd[i] <= positionSeconds) break;
+    if (positionSeconds < ordered[i].end) hits.push(ordered[i]);
+  }
+  if (!hits.length) return [];
+
+  hits.sort((a, b) => a.at - b.at); // engine order, exactly what the scan emitted
+  const lines: string[] = [];
+  for (const hit of hits) {
+    lines.push(...cleanCueText((hit.cue as VTTCue).text));
   }
   return lines;
 }

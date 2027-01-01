@@ -604,3 +604,229 @@ describe('offset helpers (S-ui-once-16)', () => {
     expect(readCueLinesAt({ cues: CUES } as unknown as TextTrack, Number.NaN)).toEqual([]);
   });
 });
+
+// ---- delay-ticker cost (S-player-041 / finding ui-player-062) ----------------
+
+/** A 2k-cue sidecar shaped like a feature film's, whose cue BOUNDS are spies: every
+ *  `start`/`end` read increments a counter. `readCueLinesAt` reads the bounds of a
+ *  cue only when it (re)builds the track's index, so the counter separates "indexed
+ *  search" from "linear scan" mechanically instead of by a wall-clock guess. */
+function spyCueList(n: number): { list: ArrayLike<FakeCue>; reads: () => number } {
+  let bound = 0;
+  const items: FakeCue[] = [];
+  for (let i = 0; i < n; i++) {
+    const start = i;
+    const end = i + 1;
+    items.push({
+      get start() {
+        bound += 1;
+        return start;
+      },
+      get end() {
+        bound += 1;
+        return end;
+      },
+      text: `Cue ${i}`,
+    });
+  }
+  const list: Record<number, FakeCue> & { length: number } = { length: items.length };
+  items.forEach((c, i) => (list[i] = c));
+  return { list, reads: () => bound };
+}
+
+/** A plain (unspied) N-cue list, cue `i` covering `[i, i+1)`. */
+function cueList(n: number): FakeCue[] {
+  return Array.from({ length: n }, (_, i) => ({ start: i, end: i + 1, text: `Cue ${i}` }));
+}
+
+describe('binary-searched cue reads (S-player-041)', () => {
+  it('indexes the cue list once, then answers later reads without touching its bounds', () => {
+    const N = 2000;
+    const { list, reads } = spyCueList(N);
+    const track = { cues: list } as unknown as TextTrack;
+    expect(reads()).toBe(0);
+
+    // First read pays the index build: every cue's bounds are sampled exactly once.
+    expect(readCueLinesAt(track, 1500.5)).toEqual(['Cue 1500']);
+    expect(reads()).toBeGreaterThanOrEqual(2 * N);
+
+    // A later read is a SEARCH over the cached index, not a scan of the list: a
+    // 2k-cue scan would add 4000 bound reads, this adds a couple of probes at most.
+    const before = reads();
+    expect(readCueLinesAt(track, 1750.25)).toEqual(['Cue 1750']);
+    expect(readCueLinesAt(track, 1999.9)).toEqual(['Cue 1999']);
+    expect(readCueLinesAt(track, 3.4)).toEqual(['Cue 3']);
+    expect(reads() - before).toBeLessThan(10);
+  });
+
+  it('rebuilds the index when the cue list grows (a sidecar that finishes loading)', () => {
+    const cues = cueList(20);
+    const track = { cues } as unknown as TextTrack;
+    expect(readCueLinesAt(track, 25)).toEqual([]); // past the end — cached index
+    cues.push({ start: 25, end: 26, text: 'Late cue' }); // length changed → rebuild
+    expect(readCueLinesAt(track, 25)).toEqual(['Late cue']);
+  });
+
+  it('rebuilds the index when the track swaps its cue list wholesale', () => {
+    const track = { cues: cueList(10) } as unknown as TextTrack;
+    expect(readCueLinesAt(track, 12)).toEqual([]);
+    (track as unknown as { cues: FakeCue[] }).cues = [...cueList(10), { start: 12, end: 13, text: 'Swapped in' }];
+    expect(readCueLinesAt(track, 12)).toEqual(['Swapped in']);
+  });
+
+  it('finds the same cues a linear scan would, on a pseudo-random overlapping set', () => {
+    // Deterministic LCG — no fixture file, no clock, no Math.random.
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const cues: FakeCue[] = [];
+    let t = 0;
+    for (let i = 0; i < 300; i++) {
+      t += rnd() * 3;
+      cues.push({ start: t, end: t + 0.5 + rnd() * 4, text: `L${i}` });
+    }
+    const track = { cues } as unknown as TextTrack;
+    // Reference: the pre-fix linear scan, in source order, start-inclusive /
+    // end-exclusive. Positions cover inside-cue, gaps, overlaps, before-all,
+    // after-all (the search must not merely be fast, it must be identical).
+    const probe = [0, cues[0].start, cues[0].start + 0.001, t + 50];
+    for (let i = 0; i < cues.length; i++) probe.push(cues[i].start, cues[i].end, cues[i].start + 0.37);
+    for (const pos of probe) {
+      const expected: string[] = [];
+      for (const c of cues) if (c.start <= pos && pos < c.end) expected.push(c.text);
+      expect(readCueLinesAt(track, pos), `position ${pos}`).toEqual(expected);
+    }
+  });
+
+  it('orders multi-cue reads by engine (source) order on an unsorted list', () => {
+    // Deliberately NOT sorted by start, and with a 3-way overlap at 3.2.
+    const cues: FakeCue[] = [
+      { start: 3, end: 4, text: 'Third' },
+      { start: 1, end: 2, text: 'First' },
+      { start: 2.5, end: 3.5, text: 'Mid' },
+      { start: 3.1, end: 3.2, text: 'Brief' },
+    ];
+    const track = { cues } as unknown as TextTrack;
+    expect(readCueLinesAt(track, 3.15)).toEqual(['Third', 'Mid', 'Brief']); // 3.15 < 3.2 keeps 'Brief' inside its window
+    expect(readCueLinesAt(track, 1.5)).toEqual(['First']);
+    expect(readCueLinesAt(track, 2.2)).toEqual([]); // the gap between First and Mid
+  });
+
+  it('keeps the documented edge semantics: inclusive start, exclusive end, Infinity ends, skipped bad bounds, multi-line text', () => {
+    const cues: FakeCue[] = [
+      { start: 1, end: 2, text: 'A\nB' },
+      { start: 5, end: Number.POSITIVE_INFINITY, text: 'Open' },
+      { start: Number.NaN, end: 9, text: 'Broken' },
+      { start: 7, end: Number.NaN, text: 'AlsoBroken' },
+    ];
+    const track = { cues } as unknown as TextTrack;
+    expect(readCueLinesAt(track, 1)).toEqual(['A', 'B']); // start inclusive, lines split
+    expect(readCueLinesAt(track, 2)).toEqual([]); // end exclusive
+    expect(readCueLinesAt(track, 1e6)).toEqual(['Open']); // an Infinity end is still open
+    expect(readCueLinesAt(track, 8)).toEqual(['Open']); // the NaN-bounded cues never surface
+  });
+});
+
+describe('change-gated lines identity (S-player-041)', () => {
+  it('holds one lines identity across ticks inside the same cue and changes it once per content change', async () => {
+    const en = fakeTrack({ language: 'en', activeCues: [], cues: cueList(2000) });
+    const { video, handlers, setTime } = videoClock([en], 10.5);
+    const w = mountOverlay({ video, language: 'en' });
+    const player = usePlayerStore();
+    player.setSubtitleOffset(0.5); // render position = currentTime - 0.5
+    await nextTick();
+
+    const vm = w.vm as unknown as { lines: string[] };
+    expect(vm.lines).toEqual(['Cue 10']);
+    const painted = vm.lines;
+
+    // Ten ticker reads at the SAME render position: identical content → ZERO
+    // identity changes. (Pre-fix this wrote ten fresh arrays and re-rendered
+    // identical text ten times.)
+    for (let i = 0; i < 10; i++) fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toBe(painted);
+
+    // A content change → exactly one identity change.
+    setTime(11.5); // render 11.0 → cue 11
+    fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toEqual(['Cue 11']);
+    const second = vm.lines;
+    expect(second).not.toBe(painted);
+
+    // Ten more ticks inside cue 11 → still no further identity change.
+    for (let i = 0; i < 10; i++) fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toBe(second);
+
+    // Crossing into a gap publishes the empty read once, and re-ticking there
+    // changes nothing further.
+    setTime(12.9); // render 12.4 → inside cue 12, so still content-stable
+    fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toEqual(['Cue 12']);
+    const third = vm.lines;
+    for (let i = 0; i < 5; i++) fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toBe(third);
+  });
+
+  it('suppresses the identity change when a NEW cue carries the SAME text', async () => {
+    // The signature gate, not an array cache: moving from one cue to the next is
+    // a new read of a different cue, and only the content decides whether the
+    // overlay repaints.
+    const cues: FakeCue[] = [
+      { start: 1, end: 2, text: 'Same words' },
+      { start: 2, end: 3, text: 'Same words' },
+      { start: 3, end: 4, text: 'Different' },
+    ];
+    const en = fakeTrack({ language: 'en', activeCues: [], cues });
+    const { video, handlers, setTime } = videoClock([en], 1.5);
+    const w = mountOverlay({ video, language: 'en' });
+    const player = usePlayerStore();
+    player.setSubtitleOffset(0.5);
+    await nextTick();
+    const vm = w.vm as unknown as { lines: string[] };
+    expect(vm.lines).toEqual(['Same words']);
+    const first = vm.lines;
+
+    setTime(2.5); // render 2.0 → the SECOND cue, identical text
+    fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toBe(first); // no repaint owed — the screen already reads this
+
+    setTime(3.5); // render 3.0 → the different cue
+    fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toEqual(['Different']);
+    expect(vm.lines).not.toBe(first);
+  });
+
+  it('still repaints on a delay change that lands inside the same cue text, and on a cuechange re-read', async () => {
+    // The gate must not swallow a real change: the same cue text across a delay
+    // scrub is genuinely the same screen, while a cuechange that brings NEW text
+    // always gets through.
+    const en = fakeTrack({ language: 'en', activeCues: [], cues: cueList(50) });
+    const { video, handlers } = videoClock([en], 10.5);
+    const w = mountOverlay({ video, language: 'en' });
+    const player = usePlayerStore();
+    player.setSubtitleOffset(0.5);
+    await nextTick();
+    const vm = w.vm as unknown as { lines: string[] };
+    const painted = vm.lines;
+    expect(painted).toEqual(['Cue 10']);
+
+    // Delay nudged within cue 10's window → same content → identity held.
+    player.setSubtitleOffset(0.2);
+    await nextTick();
+    expect(vm.lines).toBe(painted);
+
+    // Delay nudged across a cue boundary → new content → identity moves.
+    player.setSubtitleOffset(2.5);
+    await nextTick();
+    fireTimeupdate(handlers);
+    await nextTick();
+    expect(vm.lines).toEqual(['Cue 8']);
+    expect(vm.lines).not.toBe(painted);
+  });
+});
