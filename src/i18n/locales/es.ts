@@ -834,6 +834,7 @@ export const ES_MESSAGES = {
     loadFailed: 'No se pudieron cargar tus libros. Inténtalo de nuevo.',
     missingBookId: 'Ningún libro seleccionado. Elige uno de tu biblioteca.',
     notFound: 'Libro no encontrado',
+    pagesCount: '{count} página | {count} páginas',
   },
   photos: {
     undated: 'Sin fecha',

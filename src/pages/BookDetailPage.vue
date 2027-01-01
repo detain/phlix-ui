@@ -219,7 +219,11 @@ function goBack(): void {
                         </div>
                         <p class="book-progress__text">
                             {{ book.progress.percent_complete.toFixed(0) }}% complete
-                            ({{ book.progress.current_page }} / {{ book.progress.total_pages }} pages)
+                            <!-- ui-pages-056 (S-pages-041): the noun agreed with the
+                                 TOTAL, so a one-page book read "1 pages". The count
+                                 rides the pipe-plural catalog key; `count` drives
+                                 Intl.PluralRules selection in createTranslator. -->
+                            ({{ book.progress.current_page }} / {{ t('books.pagesCount', { count: book.progress.total_pages }) }})
                         </p>
                     </div>
 

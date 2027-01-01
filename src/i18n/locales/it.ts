@@ -832,6 +832,7 @@ export const IT_MESSAGES = {
     loadFailed: 'Impossibile caricare i libri. Riprova.',
     missingBookId: 'Nessun libro selezionato. Scegline uno dalla tua libreria.',
     notFound: 'Libro non trovato',
+    pagesCount: '{count} pagina | {count} pagine',
   },
   photos: {
     undated: 'Senza data',

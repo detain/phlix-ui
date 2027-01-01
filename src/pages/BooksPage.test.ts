@@ -137,6 +137,32 @@ describe('BooksPage — states', () => {
   });
 });
 
+/**
+ * S-pages-041 (finding ui-pages-056): the card used to hardcode the noun —
+ * `{{ page_count }} pages` — so a one-page book rendered "1 pages". The count
+ * now rides `books.pagesCount`; these pins prove the call site passes `count`
+ * and the singular arm reaches the card.
+ */
+describe('S-pages-041: card page count through books.pagesCount', () => {
+  it('agrees with a one-page book: "1 page", never "1 pages"', async () => {
+    stubFetch({ books: [book({ metadata: { author: 'A N. Other', page_count: 1 } })] });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const pages = w.find('.book-card__pages');
+    expect(pages.exists()).toBe(true);
+    expect(pages.text()).toBe('1 page');
+    w.unmount();
+  });
+
+  it('takes the plural arm for a multi-page book', async () => {
+    stubFetch();
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    expect(w.find('.book-card__pages').text()).toBe('304 pages');
+    w.unmount();
+  });
+});
+
 describe('BooksPage — navigation', () => {
   it('navigates to book-detail with the id when a card is clicked', async () => {
     stubFetch({ books: [book({ id: 'b42', name: 'Neuromancer' })] });

@@ -21,6 +21,7 @@ import { IT_MESSAGES } from './locales/it';
 import { PT_BR_MESSAGES } from './locales/pt_BR';
 import { JA_MESSAGES } from './locales/ja';
 import { type PhlixLocaleCode } from './locales';
+import { selectPluralTemplate } from '../utils/plural';
 
 describe('i18n message catalog (R6.5c)', () => {
   describe('DEFAULT_MESSAGES', () => {
@@ -197,6 +198,42 @@ describe('i18n message catalog (R6.5c)', () => {
       expect(t('music.albumCount', { count: 9 })).toBe('9 albums');
       expect(t('music.trackCount', { count: 1 })).toBe('1 track');
       expect(t('music.trackCount', { count: 12 })).toBe('12 tracks');
+    });
+
+    /**
+     * S-pages-041 (finding ui-pages-056) — the reader/book page counts moved from
+     * template text (`{{ page_count }} pages`) onto the pipe-plural catalog key.
+     * The English arms are pinned here; the mounted pages pin their own call sites
+     * (BookDetailPage.test.ts / BooksPage.test.ts).
+     */
+    it('routes books.pagesCount through the plural machinery', () => {
+      expect(pluralMessageKeys()).toContain('books.pagesCount');
+      const t = createTranslator();
+      expect(t('books.pagesCount', { count: 1 })).toBe('1 page');
+      expect(t('books.pagesCount', { count: 2 })).toBe('2 pages');
+      expect(t('books.pagesCount', { count: 480 })).toBe('480 pages');
+    });
+
+    /**
+     * The finding's Slavic leg: `n === 1` was never the plural test in Polish —
+     * CLDR pl splits one(1) / few(2–4, minus 12–14) / many(0, 5+, 12–14). A
+     * four-segment pl fixture run through the SAME selector the translator uses
+     * proves the few form is reachable, which the old template text could never
+     * render. (Locale-explicit because `t()` selects on the host locale — the
+     * same shape as the Russian mapping pins in utils/plural.test.ts.)
+     */
+    it('shows the pl few-form for a page-count plural', () => {
+      const pl = '{count} strona | {count} strony | {count} stron | {count} strony';
+      expect(selectPluralTemplate(pl, 1, { locale: 'pl' })).toBe('{count} strona'); // one
+      expect(selectPluralTemplate(pl, 3, { locale: 'pl' })).toBe('{count} strony'); // few
+      expect(selectPluralTemplate(pl, 24, { locale: 'pl' })).toBe('{count} strony'); // few
+      expect(selectPluralTemplate(pl, 0, { locale: 'pl' })).toBe('{count} stron'); // many
+      expect(selectPluralTemplate(pl, 12, { locale: 'pl' })).toBe('{count} stron'); // many
+      expect(selectPluralTemplate(pl, 480, { locale: 'pl' })).toBe('{count} stron'); // many
+      // The shipped English two-segment template degrades honestly under pl:
+      // the few slot takes the last supplied form — never a separator leak.
+      const en = DEFAULT_MESSAGES.books.pagesCount;
+      expect(selectPluralTemplate(en, 3, { locale: 'pl' })).toBe('{count} pages');
     });
 
     /**

@@ -1159,6 +1159,11 @@ export const DEFAULT_MESSAGES = {
     loadFailed: 'Couldn’t load your books. Please try again.',
     missingBookId: 'No book was selected. Choose one from your library.',
     notFound: 'Book not found',
+    // ui-pages-056 (S-pages-041): reader/book page counts through the pipe-plural
+    // machinery. `count` drives Intl.PluralRules selection (utils/plural.ts) — the
+    // book-reader's `{current} / {total}` line passes BOTH the moved-from page and
+    // the total; the total is the quantity that agrees with the noun.
+    pagesCount: '{count} page | {count} pages',
   },
   /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
   photos: {

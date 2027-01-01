@@ -832,6 +832,7 @@ export const PT_BR_MESSAGES = {
     loadFailed: 'Não foi possível carregar seus livros. Tente novamente.',
     missingBookId: 'Nenhum livro selecionado. Escolha um da sua biblioteca.',
     notFound: 'Livro não encontrado',
+    pagesCount: '{count} página | {count} páginas',
   },
   photos: {
     undated: 'Sem data',

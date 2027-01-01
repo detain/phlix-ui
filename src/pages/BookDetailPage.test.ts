@@ -269,6 +269,48 @@ function authRejected(): Response {
   } as unknown as Response;
 }
 
+/**
+ * S-pages-041 (finding ui-pages-056): the progress line used to render the noun
+ * as template text — `({{ current }} / {{ total }} pages)` — so a one-page book
+ * read "1 pages" in every locale. The count now rides `books.pagesCount` through
+ * the pipe-plural machinery; these pins prove the call site passes `count` and
+ * that the singular arm actually reaches the screen.
+ */
+describe('S-pages-041: progress page count through books.pagesCount', () => {
+  function withProgress(current: number, total: number): BookDetail {
+    return bookDetail({
+      progress: {
+        book_id: 'b1',
+        user_id: 'u1',
+        position_ms: 0,
+        current_page: current,
+        total_pages: total,
+        percent_complete: Math.round((current / total) * 100),
+        last_read_at: null,
+      },
+    });
+  }
+
+  it('agrees with a one-page total: "1 page", never "1 pages"', async () => {
+    stubFetch({ book: withProgress(1, 1) });
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    const line = w.find('.book-progress__text');
+    expect(line.exists()).toBe(true);
+    expect(line.text()).toContain('(1 / 1 page)');
+    expect(line.text()).not.toContain('pages');
+    w.unmount();
+  });
+
+  it('takes the plural arm for a multi-page total', async () => {
+    stubFetch({ book: withProgress(12, 480) });
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    expect(w.find('.book-progress__text').text()).toContain('(12 / 480 pages)');
+    w.unmount();
+  });
+});
+
 describe('S-ui-pages-18: wire-error classification', () => {
   it('a 401 renders the classified error with a retry — distinct from the not-found arm', async () => {
     vi.stubGlobal('fetch', vi.fn((url: unknown) => {

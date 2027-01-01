@@ -974,6 +974,7 @@ export declare const DEFAULT_MESSAGES: {
         loadFailed: string;
         missingBookId: string;
         notFound: string;
+        pagesCount: string;
     };
     /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
     photos: {

@@ -285,7 +285,11 @@ function goToBook(book: BookListItem): void {
                             {{ book.metadata.author }}
                         </span>
                         <span v-if="book.metadata?.page_count" class="book-card__pages">
-                            {{ book.metadata.page_count }} pages
+                            <!-- ui-pages-056 (S-pages-041): was a hardcoded plural
+                                 noun with no singular branch — "1 pages" on a
+                                 one-page book. Routed through the pipe-plural
+                                 catalog key like the detail page's progress line. -->
+                            {{ t('books.pagesCount', { count: book.metadata.page_count }) }}
                         </span>
                     </div>
                 </button>

@@ -817,6 +817,7 @@ export declare const PT_BR_MESSAGES: {
         loadFailed: string;
         missingBookId: string;
         notFound: string;
+        pagesCount: string;
     };
     photos: {
         undated: string;

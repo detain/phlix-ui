@@ -832,6 +832,7 @@ export const DE_MESSAGES = {
     loadFailed: 'Deine Bücher konnten nicht geladen werden. Bitte versuche es erneut.',
     missingBookId: 'Kein Buch ausgewählt. Wähle eines aus deiner Bibliothek.',
     notFound: 'Buch nicht gefunden',
+    pagesCount: '{count} Seite | {count} Seiten',
   },
   photos: {
     undated: 'Undatiert',

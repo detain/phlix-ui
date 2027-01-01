@@ -2552,7 +2552,8 @@ var di = {
 	books: {
 		loadFailed: "Couldn’t load your books. Please try again.",
 		missingBookId: "No book was selected. Choose one from your library.",
-		notFound: "Book not found"
+		notFound: "Book not found",
+		pagesCount: "{count} page | {count} pages"
 	},
 	photos: {
 		undated: "Undated",

@@ -204,6 +204,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     // S-pages-027: French keeps the identical-spelling 'Photo' for the
     // library-kind label (the same cognate class as search.kindPhoto above).
     'library.typePhoto',
+    // S-pages-041 (ui-pages-056): 'page' is a true French cognate — the
+    // pipe-plural template is byte-identical by legitimate coincidence (same
+    // class as the history.minutesWatched entry above), and the plural arms
+    // still select through the house machinery.
+    'books.pagesCount',
   ],
   de: [
     // design-026 sweep: German uses the English loanwords verbatim in media UI.

@@ -836,6 +836,7 @@ export const FR_MESSAGES = {
     loadFailed: 'Impossible de charger vos livres. Veuillez réessayer.',
     missingBookId: 'Aucun livre sélectionné. Choisissez-en un dans votre bibliothèque.',
     notFound: 'Livre introuvable',
+    pagesCount: '{count} page | {count} pages',
   },
   photos: {
     undated: 'Sans date',

@@ -833,6 +833,7 @@ export const JA_MESSAGES = {
     loadFailed: '本を読み込めませんでした。もう一度お試しください。',
     missingBookId: '本が選択されていません。ライブラリから選択してください。',
     notFound: '本が見つかりません',
+    pagesCount: '{count}ページ',
   },
   photos: {
     undated: '日付なし',
