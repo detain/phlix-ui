@@ -10025,7 +10025,7 @@ var i3 = ["aria-label"], a3 = ["src"], o3 = { class: "upnext__body" }, s3 = { cl
 			s("span", h6, [s("span", g6, k(e.startLabel), 1), e.durationLabel ? (S(), o("span", _6, "· " + k(e.durationLabel), 1)) : a("", !0)])
 		], 8, f6)]))), 128))], 8, d6)) : (S(), o("p", v6, k(j(l)("player.noChapters")), 1))], 8, c6)) : a("", !0)], 512));
 	}
-}), [["__scopeId", "data-v-177e91a7"]]), b6 = {
+}), [["__scopeId", "data-v-7c82401b"]]), b6 = {
 	key: 0,
 	class: "marker-timeline__ad-badge",
 	"aria-live": "polite"
