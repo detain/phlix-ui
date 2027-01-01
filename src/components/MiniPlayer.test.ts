@@ -650,7 +650,10 @@ describe('MiniPlayer — HLS support (UI-1.8)', () => {
 
   it('the dock takes the master back when the Player unmounts into the dock (route-leave handoff)', async () => {
     const destroy = vi.fn();
-    const attachHls = vi.fn(async () => mockHlsHandle(destroy));
+    // The two params are load-bearing for the typecheck: a zero-arg spy types
+    // `mock.calls[0]` as the empty tuple, so asserting the URL below would not
+    // compile. Same shape as the sibling pin above.
+    const attachHls = vi.fn(async (_video: HTMLVideoElement, _url: string) => mockHlsHandle(destroy));
     vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
     // The Player owns the master BEFORE the dock mounts: the dock renders and waits.
     usePlayerStore().fullPlayerMounted = true;
