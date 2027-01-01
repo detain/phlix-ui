@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, effectScope } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
@@ -14,20 +14,35 @@ import { setActivePinia, createPinia } from 'pinia';
 // `watch(() => auth.isLoggedIn, …)`, and a plain-object getter tracks NO
 // dependency — the watcher would never re-fire against the mock (it works
 // against the real Pinia store). Reactive here keeps the mock honest.
-const { post, state } = await vi.hoisted(async () => {
+const { post, resolveUrl, state } = await vi.hoisted(async () => {
   const { reactive } = await import('vue');
-  return { post: vi.fn(), state: reactive({ loggedIn: true }) };
+  return {
+    post: vi.fn(),
+    // S-player-037 — the beacon seam reuses `resolveUrl`, the ONE base-resolution
+    // law on ApiClient. Identity is all the tests need: the composable only
+    // feature-detects the method and feeds its answer to the same-origin gate.
+    resolveUrl: vi.fn((endpoint: string) => endpoint),
+    state: reactive({ loggedIn: true, user: null as { id: string } | null }),
+  };
 });
 vi.mock('../stores/useAuthStore', () => ({
   useAuthStore: () => ({
     get isLoggedIn() {
       return state.loggedIn;
     },
-    client: { post },
+    // The real store's `user` decides the resume bucket (S-player-026). Null by
+    // default keeps every pre-existing test in the PENDING scope it already ran
+    // under; only the forced-persist test below names an account.
+    get user() {
+      return state.user;
+    },
+    client: { post, resolveUrl },
   }),
 }));
 
 import { useResumeReporter } from './useResumeReporter';
+import { setDefaultTokenStore } from '../api/client';
+import { CookieTokenStore } from '../api/tokenStore';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { ApiError } from '../api/errors';
 import type { MediaItem } from '../types/media-item';
@@ -62,8 +77,16 @@ function watching(position = 120, duration = 600) {
 beforeEach(() => {
   localStorage.clear();
   state.loggedIn = true;
+  state.user = null;
   post.mockReset();
   post.mockResolvedValue({}); // default; session-create overridden per test
+  // S-player-037 — bearer custody + no beacon by default, so the pre-existing
+  // fetch-path tests keep the behavior they were written against. The beacon
+  // tests below opt into cookie custody / a sendBeacon explicitly.
+  setDefaultTokenStore(null);
+  resolveUrl.mockReset();
+  resolveUrl.mockImplementation((endpoint: string) => endpoint);
+  delete (navigator as { sendBeacon?: unknown }).sendBeacon;
   vi.stubGlobal(
     'matchMedia',
     vi.fn((q: string) => ({
@@ -443,5 +466,182 @@ describe('phlix-ui-player-045 — dead-session invalidation + honest throttle wi
     await r.report();
     await r.report();
     expect(progressCalls()).toBe(1);
+  });
+});
+
+// phlix-ui__player::S-player-037 (finding ui-player-059) — the pagehide flush.
+// A tab closed / page discarded mid-play runs NEITHER component teardown leg
+// (Player.onBeforeUnmount, MiniPlayer.close), so the tail seconds died in the
+// server session AND in the throttled local map. The reporter now owns a
+// `pagehide` listener that records the tail (saveResume + FORCED
+// persistResume(true)) and flushes the server leg through reportFinal(), which
+// rides navigator.sendBeacon where the credential allows one (cookie custody,
+// same-origin) since a fetch started during unload may never leave the UA.
+//
+// These run the reporter INSIDE an effect scope (as the shell does — PhlixApp
+// `loadResume` → `resumeScope.run(build)`), which is the ONLY thing that arms
+// the listener; the unscoped tests above therefore never saw it.
+describe('phlix-ui-player-059 — pagehide flush + sendBeacon final report (S-player-037)', () => {
+  /** Opt the browser into a beacon-capable, cookie-custody, same-origin page. */
+  function installBeacon(handler: () => boolean = () => true) {
+    setDefaultTokenStore(new CookieTokenStore());
+    (navigator as unknown as { sendBeacon: () => boolean }).sendBeacon = vi.fn(handler);
+    return navigator.sendBeacon as ReturnType<typeof vi.fn>;
+  }
+  /** The account's persisted resume map (the bucket `state.user.id` selects). */
+  function persistedResumeMap(): Record<string, number> {
+    return JSON.parse(localStorage.getItem('phlix.resume#u1') ?? 'null') as Record<string, number> | null ?? {};
+  }
+
+  afterEach(() => {
+    delete (navigator as unknown as { sendBeacon?: unknown }).sendBeacon;
+    setDefaultTokenStore(null);
+    vi.useRealTimers();
+  });
+
+  it('a dispatched pagehide mid-play records the tail, force-persists, and beacons the final report', async () => {
+    vi.useFakeTimers();
+    state.user = { id: 'u1' }; // a named account → a real resume bucket to write
+    post.mockResolvedValueOnce({ session_id: 'sess-1' });
+    const player = watching(120, 600);
+
+    const scope = effectScope();
+    const r = scope.run(() => useResumeReporter())!;
+    await r.report(true); // mint the session (fetch path, unaffected by custody)
+
+    // Advance the playhead WITHOUT forcing a persist: saveResume's own write is
+    // throttled (< 5s since the last), so the map holds 145 in memory but
+    // localStorage still says 120 until something forces it.
+    player.updateProgress(145, 600);
+    localStorage.clear();
+    post.mockClear();
+
+    const beacon = installBeacon();
+    window.dispatchEvent(new Event('pagehide'));
+
+    // LOCAL leg: the forced persist wrote the tail SYNCHRONOUSLY — no timer was
+    // advanced, which is exactly what `persistResume(true)` buys over the
+    // throttled `saveResume` path.
+    expect(persistedResumeMap().m1).toBe(145);
+
+    // SERVER leg: the final report rode a same-origin sendBeacon, so the fetch
+    // `post` never ran (a fetch started during unload may not be delivered).
+    expect(post).not.toHaveBeenCalled();
+    expect(beacon).toHaveBeenCalledTimes(1);
+    const [url, data] = beacon.mock.calls[0];
+    expect(url).toBe('/api/v1/sessions/sess-1/progress');
+    const payload = JSON.parse(await (data as Blob).text()) as Record<string, unknown>;
+    expect(payload).toEqual({
+      media_item_id: 'm1',
+      position_ticks: Math.floor(145 * 10_000_000),
+      duration_ticks: Math.floor(600 * 10_000_000),
+      is_paused: false,
+    });
+
+    scope.stop();
+  });
+
+  it('the pagehide listener is registered once + in capture, and removed with the scope', () => {
+    // Instantiate the stores BEFORE spying: `usePlayerStore` builds the prefs
+    // store, which registers its OWN bubble-phase `pagehide` persist listener
+    // (2-arg, no options). Pinning the player store first keeps that listener
+    // out of the spy window, so the only `pagehide` add/remove the spy sees is
+    // the reporter's — the filter below then targets it by its options.
+    usePlayerStore();
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const scope = effectScope();
+    scope.run(() => useResumeReporter());
+
+    const pagehideAdd = add.mock.calls.find((c) => c[0] === 'pagehide' && (c[2] as { once?: boolean } | undefined)?.once === true);
+    expect(pagehideAdd, 'pagehide listener never registered').toBeDefined();
+    // once + capture pairing (the acceptance's "once/capture"): options object.
+    expect(pagehideAdd![2]).toEqual({ once: true, capture: true });
+
+    scope.stop();
+    const pagehideRemove = remove.mock.calls.find((c) => c[0] === 'pagehide' && (c[2] as { capture?: boolean } | undefined)?.capture === true);
+    expect(pagehideRemove, 'pagehide listener leaked past scope disposal').toBeDefined();
+    // removeEventListener matches on `capture` — the options object is not by identity.
+    expect(pagehideRemove![2]).toMatchObject({ capture: true });
+
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it('once:true means one page flushes exactly one pagehide report', async () => {
+    post.mockResolvedValueOnce({ session_id: 'sess-1' });
+    watching(120, 600);
+    const scope = effectScope();
+    const r = scope.run(() => useResumeReporter())!;
+    await r.report(true);
+
+    const beacon = installBeacon();
+    // Two unloads (the store is still mid-play after the first — nothing in the
+    // handler clears it), so ONLY the once:true pairing can stop the second.
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(beacon).toHaveBeenCalledTimes(1);
+
+    scope.stop();
+  });
+
+  it('no double-flush with route-leave: a pagehide after the leave flush posts nothing new', async () => {
+    post.mockResolvedValueOnce({ session_id: 'sess-1' });
+    const player = watching(120, 600);
+    const scope = effectScope();
+    const r = scope.run(() => useResumeReporter())!;
+    await r.report(true);
+
+    const beacon = installBeacon();
+    // The route-leave leg: the component flushes, then tears the store down
+    // (MiniPlayer.close order — reportFinal() THEN closePlayer() nulls current).
+    await r.reportFinal();
+    player.closePlayer();
+    expect(beacon).toHaveBeenCalledTimes(1);
+
+    // A later unload must NOT re-flush the same retained position: the guard
+    // sees no live media once closePlayer() has run.
+    window.dispatchEvent(new Event('pagehide'));
+    expect(beacon).toHaveBeenCalledTimes(1);
+
+    scope.stop();
+  });
+
+  it('a REFUSED beacon enqueue falls through to the fetch leg (payload never lost)', async () => {
+    post.mockResolvedValueOnce({ session_id: 'sess-1' });
+    watching(120, 600);
+    const r = useResumeReporter();
+    await r.report(true);
+    post.mockClear();
+
+    const beacon = installBeacon(() => false); // platform declined the queue
+    await r.reportFinal();
+
+    expect(beacon).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
+      '/api/v1/sessions/sess-1/progress',
+      expect.objectContaining({ position_ticks: 120 * 10_000_000 }),
+    );
+  });
+
+  it('bearer custody never beacons — the flush stays on the fetch path', async () => {
+    // The beacon carries no headers, so it can only ride the auto-attached
+    // same-origin cookie. Under bearer custody (the localStorage default) there
+    // is no deliverable-on-unload credential, so `post` must run instead.
+    setDefaultTokenStore(null); // bearer
+    post.mockResolvedValueOnce({ session_id: 'sess-1' });
+    watching(120, 600);
+    const r = useResumeReporter();
+    await r.report(true);
+    post.mockClear();
+
+    const beacon = installBeacon();
+    // installBeacon set cookie custody; override back to bearer to isolate the
+    // custody gate (sendBeacon is present but must be ignored).
+    setDefaultTokenStore(null);
+    await r.reportFinal();
+
+    expect(beacon).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

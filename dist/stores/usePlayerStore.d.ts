@@ -416,6 +416,7 @@ export declare const usePlayerStore: import("pinia").SetupStoreDefinition<"phlix
     upNext: import("vue").ComputedRef<import("../types/media-item").MediaDetail | null>;
     inResumeBand: (pos: number, dur: number) => boolean;
     saveResume: (id: string, pos: number, dur: number) => void;
+    persistResume: (force?: boolean) => void;
     resumePositionFor: (id: string | null | undefined) => number | null;
     clearResume: (id: string) => void;
     mergeServerResume: (positions: Record<string, number>, serverTouched?: Record<string, number>) => void;

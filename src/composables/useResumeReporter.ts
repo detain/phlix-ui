@@ -9,6 +9,8 @@ import { getCurrentScope, onScopeDispose, watch } from 'vue';
 import { usePlayerStore, TICKS_PER_SECOND, RESUME_MIN_SECONDS } from '../stores/usePlayerStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { ApiError } from '../api/errors';
+import { defaultTokenStore } from '../api/client';
+import { resolveTokenStoreMode } from '../api/tokenStore';
 
 /** W109 S506 code-resident survival token for the final-position-on-unmount path. */
 export const S506_FINALPOS_TOKEN = 'S506FINALPOSX9P4';
@@ -27,6 +29,42 @@ const REPORT_THROTTLE = 15000;
  */
 function isDeadSessionError(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 401 || e.status === 404);
+}
+
+/** The client shape the beacon seam needs: `resolveUrl` is the ONE base-resolution
+ *  law on {@link ApiClient}, feature-detected because the reporter's auth store is
+ *  duck-typed by host integrations and tests. */
+interface BeaconCapableClient {
+  resolveUrl?(endpoint: string): string;
+}
+
+/**
+ * S-player-037 (finding ui-player-059) — the URL the final report may ride as a
+ * `sendBeacon`, or null when a beacon cannot carry this request's credential.
+ *
+ * A beacon POSTs WITHOUT headers, so the only credential it can ride is the
+ * cookie the browser attaches automatically — same-origin, cookie custody (the
+ * CP-014 `credentialsPolicy` law: the session cookie goes same-origin and
+ * nowhere else; a cross-origin beacon would carry neither the cookie nor a
+ * Bearer header and would answer 401 at best). Bearer custody has no
+ * deliverable-on-unload credential at all, so there the flush stays on the
+ * fetch path. Fail-closed on every leg: no window/navigator, no `sendBeacon`,
+ * bearer custody, a client without `resolveUrl`, an unparseable URL or a
+ * foreign origin all answer null and the caller keeps the existing behavior.
+ */
+function finalBeaconTarget(client: BeaconCapableClient, endpoint: string): string | null {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
+    return null;
+  }
+  if (resolveTokenStoreMode(defaultTokenStore()) !== 'cookie') return null;
+  if (typeof client.resolveUrl !== 'function') return null;
+  try {
+    const url = client.resolveUrl(endpoint);
+    if (new URL(url, window.location.href).origin !== window.location.origin) return null;
+    return url;
+  } catch {
+    return null;
+  }
 }
 
 /** The subset of playback state the resume WRITE path needs to persist. Retained
@@ -87,7 +125,10 @@ export interface UseResumeReporter {
    * `getOrCreateDeviceId`), so there is no per-stream session to tear down on unmount —
    * flushing the final position IS the complete quit contract (S506: the finding's
    * "close live-stream ids on unmount" is therefore n/a, recorded here as the note it
-   * required).
+   * required). S-player-037 (ui-player-059): it is ALSO what the composable's own
+   * `pagehide` listener runs on unload — and there it rides `navigator.sendBeacon`
+   * where the credential allows one (cookie custody, same-origin), since a fetch
+   * started during unload may never leave the browser.
    */
   reportFinal: () => Promise<void>;
 }
@@ -227,13 +268,36 @@ export function useResumeReporter(): UseResumeReporter {
     // out or no retained progress → safe no-op.
     if (!auth.isLoggedIn || !sessionId || !progress) return;
     const sid = sessionId;
+    const endpoint = `/api/v1/sessions/${encodeURIComponent(sid)}/progress`;
+    const body = {
+      media_item_id: progress.mediaId,
+      position_ticks: Math.floor(progress.position * TICKS_PER_SECOND),
+      duration_ticks: Math.floor(progress.duration * TICKS_PER_SECOND),
+      is_paused: !progress.playing,
+    };
+    // S-player-037 (finding ui-player-059) — the beacon leg FIRST: when this flush
+    // rides a pagehide, an `await fetch` may never leave the UA, and a beacon is
+    // the one payload the platform promises to deliver across unload. Where a
+    // beacon can carry the credential (see `finalBeaconTarget`) and the platform
+    // ACCEPTED it, the hand-off is complete and no fetch follows. Everywhere else
+    // — bearer custody, foreign base, no `sendBeacon`, a refused enqueue — the
+    // fetch leg below runs exactly as before, so the live-page callers (route-
+    // leave / mini-player close) keep their delivered-or-swallowed semantics,
+    // dead-session drop included (a beacon reports no response to invalidate).
+    const beaconUrl = finalBeaconTarget(auth.client, endpoint);
+    if (beaconUrl !== null) {
+      try {
+        // A JSON-typed Blob: a raw string body would arrive as text/plain and the
+        // server's body parse would 400 a well-formed report.
+        if (navigator.sendBeacon(beaconUrl, new Blob([JSON.stringify(body)], { type: 'application/json' }))) {
+          return;
+        }
+      } catch {
+        /* beacon refused — fall through to the fetch leg */
+      }
+    }
     try {
-      await auth.client.post(`/api/v1/sessions/${encodeURIComponent(sid)}/progress`, {
-        media_item_id: progress.mediaId,
-        position_ticks: Math.floor(progress.position * TICKS_PER_SECOND),
-        duration_ticks: Math.floor(progress.duration * TICKS_PER_SECOND),
-        is_paused: !progress.playing,
-      });
+      await auth.client.post(endpoint, body);
     } catch (e) {
       // phlix-ui-player-045 — dead session (401/404): drop it so a re-login or
       // a fresh report path re-mints instead of trusting a tombstone.
@@ -241,6 +305,36 @@ export function useResumeReporter(): UseResumeReporter {
       // best-effort — a failed final flush leaves the last server checkpoint (or the
       // local resume map / another device) to cover it. Must never crash teardown.
     }
+  }
+
+  /**
+   * S-player-037 (finding ui-player-059) — the pagehide flush. A tab closed or a
+   * mobile page discarded runs NEITHER component teardown leg (Player.vue's
+   * `onBeforeUnmount`, MiniPlayer's `close()`): the seconds watched since the last
+   * checkpoint die with the page, in the server session AND in the throttled local
+   * map. This handler closes both: record the live tail through `saveResume`,
+   * FORCE its persist (`persistResume(true)` — the 5s throttle window would
+   * otherwise outlive the unload), and run the server flush through `reportFinal`
+   * (which rides a beacon where one can carry the credential).
+   *   The guard is the mid-play state itself: logged in, live media, known
+   * duration, past the resume floor. After a route-leave the store carries no
+   * media (`closePlayer()` nulls it) and that leg's `reportFinal()` already ran —
+   * so a later unload no-ops here instead of re-posting the same retained
+   * position: this guard plus the once/capture pairing at registration is what
+   * "no double-flush with route-leave" means in code. Logged-out / sub-floor play
+   * never held a session or a stored position to protect — same law as every
+   * other leg of this composable.
+   */
+  function flushOnPagehide(): void {
+    const media = player.current;
+    if (!auth.isLoggedIn || !media || !(player.duration > 0) || player.position <= RESUME_MIN_SECONDS) return;
+    try {
+      player.saveResume(media.id, player.position, player.duration);
+      player.persistResume(true);
+    } catch {
+      /* the local leg must never veto the server leg; both are best-effort */
+    }
+    void reportFinal();
   }
 
   // A throttled checkpoint as the position advances, plus an immediate (forced)
@@ -264,15 +358,33 @@ export function useResumeReporter(): UseResumeReporter {
       if (!loggedIn) sessionId = null;
     },
   );
-  // These `watch()` handles are only auto-stopped when registered inside a
-  // reactive scope. Stop them explicitly so a scoped caller (component setup)
-  // does not leak watchers onto the shared player store after unmount; an
+  // The `watch()` handles above are only auto-stopped when registered inside a
+  // reactive scope, so they are stopped explicitly below — a scoped caller must
+  // not leak watchers onto the shared player store after unmount, and an
   // unscoped caller keeps the previous module-lifetime behavior unchanged.
+  // S-player-037 — the pagehide flush rides the SAME scope gate. `capture: true`
+  // runs it before the bubble-phase listeners an unload may starve; `once: true` pairs with it so
+  // one page flushes exactly one pagehide report. Registered ONLY inside a
+  // reactive scope, and removed with it — the same law as the watchers above and
+  // the usePreferencesStore pagehide pair: an unscoped caller would leak a
+  // listener onto the shared `window` for the module's life, so a later
+  // `pagehide` (or the next test in this file, which shares one jsdom window)
+  // would run a DEAD reporter's flush too. The shell always builds the reporter
+  // inside its effect scope (PhlixApp `loadResume` → `resumeScope.run(build)`),
+  // so every production page gets the listener; the guards in
+  // `flushOnPagehide` keep a logged-out / not-playing page from doing anything.
   if (getCurrentScope()) {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', flushOnPagehide, { once: true, capture: true });
+    }
     onScopeDispose(() => {
       stopPosition();
       stopPlaying();
       stopLogout();
+      if (typeof window !== 'undefined') {
+        // Matches on `capture` — the options object is not compared by identity.
+        window.removeEventListener('pagehide', flushOnPagehide, { capture: true });
+      }
     });
   }
 

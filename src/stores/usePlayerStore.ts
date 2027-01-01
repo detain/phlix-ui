@@ -886,6 +886,13 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     upNext,
     inResumeBand,
     saveResume,
+    // S-player-037 (finding ui-player-059): the pagehide flush leg lives in
+    // `useResumeReporter`, which is the only consumer that knows a page is being
+    // torn down mid-play. It records the tail through `saveResume` and then has to
+    // FORCE the write — the 5s persist throttle can outlive the unload, so a
+    // throttled-only flush is a position that is never stored. Exported for that
+    // one caller; every in-store write path still resolves the throttle itself.
+    persistResume,
     resumePositionFor,
     clearResume,
     mergeServerResume,

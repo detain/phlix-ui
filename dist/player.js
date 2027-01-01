@@ -3675,6 +3675,7 @@ var uo = H("phlix-player", () => {
 		upNext: O,
 		inResumeBand: P,
 		saveResume: F,
+		persistResume: N,
 		resumePositionFor: function(e) {
 			return e ? S.value[e] ?? null : null;
 		},

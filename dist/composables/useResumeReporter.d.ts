@@ -33,7 +33,10 @@ export interface UseResumeReporter {
      * `getOrCreateDeviceId`), so there is no per-stream session to tear down on unmount —
      * flushing the final position IS the complete quit contract (S506: the finding's
      * "close live-stream ids on unmount" is therefore n/a, recorded here as the note it
-     * required).
+     * required). S-player-037 (ui-player-059): it is ALSO what the composable's own
+     * `pagehide` listener runs on unload — and there it rides `navigator.sendBeacon`
+     * where the credential allows one (cookie custody, same-origin), since a fetch
+     * started during unload may never leave the browser.
      */
     reportFinal: () => Promise<void>;
 }
