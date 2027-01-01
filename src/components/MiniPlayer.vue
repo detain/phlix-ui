@@ -26,10 +26,15 @@ import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import type { UseResumeReporter } from '../composables/useResumeReporter';
 import Icon from './Icon.vue';
 import { useMessages } from '../composables/useMessages';
-import { useMediaApiBase } from '../composables/useApiBase';
+import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { attachHls } from './player/hls-playback';
 import type { HlsHandle } from './player/hls-playback';
 import { useImageSrc } from '../composables/useImageSrc';
+// phlix-ui__player::S-player-005 (finding ui-player-004): the failure ladder's
+// one-shot recovery leg re-mints the signed stream URL through the same media
+// detail endpoint PlayerPage's remint seam (phlix-ui-player-044) uses.
+import { ApiClient } from '../api/client';
+import type { MediaItem } from '../types/media-item';
 // phlix-ui__player::S-player-004 (finding ui-player-012): the vFocusable binding
 // below auto-resolves `v-focusable` in this template (<script setup> convention,
 // the BrowsePage/PhlixApp idiom). Stamping is gated app-wide (S-ui-pages-24
@@ -63,6 +68,10 @@ const DOCK_FOCUS = {
   favorite: { group: 'miniplayer', order: 91 },
   expand: { group: 'miniplayer', order: 92 },
   close: { group: 'miniplayer', order: 93 },
+  // S-player-005: the unavailable notice's escape hatch is a control too — on a
+  // remote-only host a pointer-less viewer must be able to reach the full player
+  // from the dead state, or the affordance is decoration.
+  openFull: { group: 'miniplayer', order: 94 },
 };
 
 /** S241: image URLs in a media payload are ROOT-RELATIVE server paths (`/api/v1/artwork/…`),
@@ -94,6 +103,36 @@ const resumeReporter = inject<UseResumeReporter | null>('resumeReporter', null);
  *  current item changes (below) so replay / next episode can finish again. */
 let finishSignaled = false;
 
+/**
+ * phlix-ui__player::S-player-005 (finding ui-player-004) — the dock's failure ladder.
+ *
+ * The dock persists across routes carrying watch-time-minted SIGNED URLs; when one
+ * expires, or the network drops, or hls.js reports a fatal, playback died with ZERO
+ * feedback — and because a frozen <video> fires no `pause` event, `store.playing`
+ * stayed true and the chip kept looking live. The full Player has a recovery ladder
+ * (PlayerPage's capture-phase remint seam, phlix-ui-player-044, then Player.vue's
+ * transcode fallback); the dock had none. Three legs now, in escalation order:
+ *
+ *   1. A fatal HLS error (attachHls's `onError`) gets ONE bounded re-resolve of the
+ *      signed direct URL through the store mint (`remintStreamUrl`). The dock never
+ *      sets `transcodeNeeded` — it has no transcode machinery, and starting a job is
+ *      the full Player's escalation, not the dock's.
+ *   2. A <video> MediaError (the element's own `error` event — the terminal signal
+ *      for a direct-play death, an expired URL, or a re-mint that came back dead)
+ *      logs the code, forces `playing=false`, and raises the 'unavailable' affordance
+ *      offering open-full-player, where the real ladder lives.
+ *   3. A spent/failed re-resolve (leg 1's recovery exhausted) ALSO raises the
+ *      affordance, so the ladder always terminates in honest feedback, never a freeze.
+ *
+ * Both latches re-arm when the docked item changes (the `current?.id` watcher below),
+ * exactly like PlayerPage resets `remintAttempted` per `load()` — a fresh title earns
+ * a fresh recovery chance.
+ */
+/** True once the dock is in its terminal 'unavailable' state (renders the affordance). */
+const unavailable = ref(false);
+/** One-shot gate for the signed-URL re-resolve; re-armed on a docked-item change. */
+let remintAttempted = false;
+
 // Per-user favorite state (Feature 16.2). A SINGLE compact favorite toggle in the
 // dock (NOT the ThumbRating widget — the dock stays compact) bound to the current
 // item. The store keeps no global apiBase, so each call is threaded the MEDIA-scoped
@@ -105,6 +144,10 @@ let finishSignaled = false;
 // so reading `store.isFavorite(id)` reflects that without a redundant double-fetch.
 const userItemData = useUserItemDataStore();
 const mediaApiBase = useMediaApiBase();
+// S-player-005: the re-minted signed URL is prefixed with the SAME base law
+// PlayerPage's streamUrlFor uses — direct origin first, relay proxy as fallback
+// (S247: the relay carries the byte stream, direct is a bandwidth preference).
+const directBase = useMediaDirectBase();
 
 /** Favorited state of the current dock item per the store (false when unknown). */
 const isFavorited = computed(() => (player.current ? userItemData.isFavorite(player.current.id) : false));
@@ -218,6 +261,72 @@ function close(): void {
   player.closePlayer();
 }
 
+/** Enter the terminal 'unavailable' state: stop claiming to play, show the affordance. */
+function markUnavailable(): void {
+  // A frozen element fires no `pause`, so `player.pause()` is what breaks the
+  // live-looking-chip lie: it flips `playing=false` (and saves the resume tail).
+  player.pause();
+  unavailable.value = true;
+}
+
+/**
+ * The <video> element's own `error` event — the terminal arm of the ladder.
+ *
+ * `MediaError.code` is the diagnostic the finding says was never surfaced (2 network,
+ * 3 decode, 4 unsupported — the same 3/4 + pre-first-frame 2 shape PlayerPage treats as
+ * a possibly-expired signed URL). The dock does NOT re-mint here: a direct-play element
+ * death hands off to the full Player (which owns PlayerPage's remint + transcode ladder)
+ * via the affordance, exactly as the finding prescribes. The HLS arm is the one that
+ * gets a bounded re-resolve, because there the dock is the sole live surface.
+ */
+function onVideoError(): void {
+  const code = videoRef.value?.error?.code;
+  // ui-player-004: the code is the point — the dock previously killed playback
+  // with zero feedback. Same channel + shape as Player.vue's play-rejection debug.
+  console.debug('[phlix-ui] MiniPlayer: media error', code ?? 'unknown');
+  markUnavailable();
+}
+
+/**
+ * One bounded re-resolve of the signed stream URL via the store mint (leg 1).
+ *
+ * A fatal HLS error is, from the client side, indistinguishable from an expired
+ * watch-time-minted URL — so ask the media detail endpoint once more for a fresh
+ * `stream_url` and write it into the store (`player.streamUrl`), clearing the dead
+ * master so the raw `:src` binding reloads the dock on the freshly-minted direct
+ * stream. This NEVER sets `transcodeNeeded` and never POSTs a transcode: recovery in
+ * the dock is a URL re-mint, not a job start. If the re-resolve itself fails (or the
+ * gate is already spent), the affordance comes up so the ladder terminates honestly.
+ */
+function remintStreamUrl(): void {
+  const id = player.current?.id;
+  if (!id || remintAttempted) {
+    markUnavailable();
+    return;
+  }
+  remintAttempted = true;
+  // The dock is the sole live surface on this arm, so the element froze: reflect that
+  // now; a successful re-mint reloads and the user's next play resumes from the store.
+  player.pause();
+  void (async () => {
+    try {
+      const base = directBase.value || mediaApiBase.value;
+      const client = new ApiClient({ baseUrl: mediaApiBase.value });
+      const res = await client.get<{ item?: MediaItem }>(`/api/v1/media/${encodeURIComponent(id)}`);
+      const fresh = res?.item?.stream_url;
+      // Same id still docked, and a minted URL came back — swap the store's stream
+      // URL (prefixed on the direct-first base like PlayerPage.streamUrlFor) and drop
+      // the dead master so the dock reloads on the fresh direct stream.
+      if (player.current?.id !== id || !fresh) throw new Error('dock re-mint unavailable');
+      player.streamUrl = /^https?:\/\//.test(fresh) ? fresh : `${base}${fresh}`;
+      player.hlsMasterUrl = '';
+    } catch {
+      // Recovery spent — the ladder's terminal rung.
+      markUnavailable();
+    }
+  })();
+}
+
 /**
  * Monotonic setup-generation token (mirrors PhotoViewPage's `loadSeq`): a
  * hide→show while an attach is in flight overlaps two setupHls runs, and only
@@ -249,6 +358,16 @@ async function setupHls(): Promise<void> {
         video.muted = player.muted;
         video.playbackRate = player.rate;
         if (player.playing) void video.play()?.catch(() => {});
+      },
+      // S-player-005 (ui-player-004): a fatal hls.js error was swallowed whole — the
+      // dock froze silently. Route it into the ladder's one-shot re-mint, but ONLY
+      // while this run still owns the master (the same ownership terms as the
+      // post-await re-check): a superseded run's late fatal must not spend the newer
+      // session's recovery gate. `attachHls` destroys its own instance on a fatal
+      // before calling this, so there is no handle to release here.
+      onError: () => {
+        if (seq !== setupSeq || player.hlsMasterUrl !== masterUrl) return;
+        remintStreamUrl();
       },
     });
     // `attachHls` awaits (manifest load). During that window this run can go stale
@@ -327,10 +446,15 @@ onMounted(async () => {
 // Re-arm the finish latch when the docked item changes (replay / next episode /
 // the user starts another title in the dock) so each item can send its own
 // end-of-playback finish signal. Mirrors Player.vue's per-source reset.
+// S-player-005: the same per-source reset re-arms the failure ladder — a fresh
+// title is a fresh stream with a fresh signed URL, so it earns its own one-shot
+// recovery chance and drops any prior 'unavailable' state.
 watch(
   () => player.current?.id,
   () => {
     finishSignaled = false;
+    unavailable.value = false;
+    remintAttempted = false;
   },
 );
 
@@ -401,10 +525,11 @@ onBeforeUnmount(() => {
         @pause="onPause"
         @timeupdate="onTimeUpdate"
         @ended="onEnded"
+        @error="onVideoError"
         @click="expand"
       />
 
-      <div class="mini__body">
+      <div v-if="!unavailable" class="mini__body">
         <p class="mini__title">{{ title }}</p>
         <div class="mini__controls">
           <button
@@ -429,6 +554,29 @@ onBeforeUnmount(() => {
             <Icon :name="isFavorited ? 'bookmark' : 'bookmark-plus'" />
           </button>
           <button v-focusable="DOCK_FOCUS.expand" type="button" class="mini__btn" :aria-label="t('player.expand')" @click="expand">
+            <Icon name="expand" />
+          </button>
+          <button v-focusable="DOCK_FOCUS.close" type="button" class="mini__btn mini__btn--close" :aria-label="t('player.closePlayer')" @click="close">
+            <Icon name="x" />
+          </button>
+        </div>
+      </div>
+
+      <!-- S-player-005 (ui-player-004): the terminal rung. Playback died (a fatal
+           HLS error whose one-shot re-mint was spent/failed, or a <video> MediaError),
+           so the dock stops pretending and names it — with an escape to the full
+           Player, which owns the real recovery ladder (remint seam + transcode). -->
+      <div v-else class="mini__unavailable" role="alert">
+        <p class="mini__title mini__unavailable-text">{{ t('player.transcodeHeading') }}</p>
+        <div class="mini__controls">
+          <button
+            v-focusable="DOCK_FOCUS.openFull"
+            type="button"
+            class="mini__btn mini__btn--open"
+            data-testid="mini-open-full"
+            :aria-label="t('player.expand')"
+            @click="expand"
+          >
             <Icon name="expand" />
           </button>
           <button v-focusable="DOCK_FOCUS.close" type="button" class="mini__btn mini__btn--close" :aria-label="t('player.closePlayer')" @click="close">
@@ -488,6 +636,22 @@ onBeforeUnmount(() => {
   gap: var(--space-1);
   min-width: 0;
   flex: 1;
+}
+/* S-player-005: the 'unavailable' notice reuses the body's column layout so the
+   dock keeps its shape when playback dies — only the controls swap to the
+   escape hatch. The text reads in the accent so it is unmistakably the failure
+   state, not the title. */
+.mini__unavailable {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+.mini__unavailable-text {
+  color: var(--accent-text);
+  white-space: normal;
 }
 .mini__title {
   font-family: var(--font-display);

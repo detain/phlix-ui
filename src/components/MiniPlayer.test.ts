@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import MiniPlayer from './MiniPlayer.vue';
 import { usePlayerStore } from '../stores/usePlayerStore';
+import type { AttachHlsOptions } from './player/hls-playback';
 import { useSyncPlayStore } from '../stores/useSyncPlayStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
@@ -1170,5 +1171,175 @@ describe('MiniPlayer — D-pad reachability on a browse route (S-player-004 / ui
     expect(w.findAll('.mini__btn').every((b) => !b.attributes('tabindex'))).toBe(true);
     expect(focusableRegistry.size).toBe(0);
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__player::S-player-005 (finding ui-player-004) — the dock's failure ladder.
+ *
+ * The dock persisted across routes carrying watch-time-minted signed URLs and died
+ * SILENTLY on any stream failure: `attachHls` got no `onError`, the <video> bound no
+ * `@error`, and a frozen element fires no `pause`, so `store.playing` stayed true and
+ * the chip kept looking live. These pins prove the three rungs now present:
+ *   - a <video> MediaError logs the code, flips playing=false, and raises the
+ *     'unavailable' affordance offering open-full-player;
+ *   - a fatal HLS error gets ONE bounded re-resolve via the store mint (never a
+ *     transcode POST — the dock has no transcode machinery);
+ *   - a spent/failed re-resolve terminates in the same affordance;
+ *   - the latches re-arm on a docked-item change (a fresh title earns a fresh chance).
+ */
+describe('MiniPlayer — failure ladder (S-player-005 / ui-player-004)', () => {
+  /** Minimal JSON Response for the re-mint fetch stub. */
+  function jsonResponse(body: unknown): Response {
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    } as unknown as Response;
+  }
+  function errorResponse(status = 500): Response {
+    return {
+      ok: false,
+      status,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ error: 'mint failed' }),
+      text: async () => '{"error":"mint failed"}',
+    } as unknown as Response;
+  }
+
+  /** A mock HlsHandle (same shape as the sibling HLS block's). */
+  function mockHlsHandle(destroy = vi.fn()) {
+    return {
+      destroy,
+      levels: [],
+      getCurrentLevel: () => -1,
+      setCurrentLevel: vi.fn(),
+      setNextLevel: vi.fn(),
+      autoLevelEnabled: true,
+      bandwidthEstimate: 0,
+      onLevelSwitched: () => vi.fn(),
+      audioTracks: [],
+      getCurrentAudioTrack: () => -1,
+      setAudioTrack: () => true,
+      onAudioTrackSwitched: () => () => {},
+      onLevelLoaded: () => () => {},
+      hasAudio: () => false,
+      loadSource: () => true,
+    };
+  }
+
+  /**
+   * Mount the dock the way production does for a LIVE HLS session (direct streamUrl
+   * + persisted master), with `attachHls` spied so the test can fire the fatal error
+   * the dock now handles. `fireFatal` is handed the captured `opts.onError`.
+   */
+  async function mountHlsDock(fireFatal: (fire: () => void) => void) {
+    const store = usePlayerStore();
+    store.setCurrent(media(), { streamUrl: 'http://x/stream' });
+    store.hlsMasterUrl = 'http://h:8096/hls/job-1/master.m3u8';
+    store.showMiniPlayer();
+    const attachHls = vi.fn(
+      async (_v: HTMLVideoElement, _url: string, opts: AttachHlsOptions = {}) => {
+        fireFatal(() => opts.onError?.('fatal network error'));
+        return mockHlsHandle();
+      },
+    );
+    vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
+    const w = mount(MiniPlayer, { attachTo: document.body, global: { stubs: { transition: true } } });
+    mounted.push(w);
+    stubVideo(w.find('video').element as HTMLVideoElement);
+    await nextTick();
+    await flushPromises();
+    return { w, store, attachHls };
+  }
+
+  it('a <video> MediaError logs the code, flips playing=false, and shows the open-full-player affordance', async () => {
+    const { w, store, video } = mountActive();
+    store.play();
+    await nextTick();
+    expect(store.playing).toBe(true);
+
+    // jsdom's <video> has no MediaError; plant code 3 (decode) the way the browser would.
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 3 }) });
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    video.dispatchEvent(new Event('error'));
+    await nextTick();
+
+    // Rung 2 of the ladder: the code is surfaced (the finding's zero-feedback defect) …
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining('MiniPlayer'), 3);
+    // … playing is forced false (a frozen element fires no pause, so this is the fix) …
+    expect(store.playing).toBe(false);
+    // … and the 'unavailable' affordance is up, offering the full player.
+    expect(w.find('.mini__unavailable').exists()).toBe(true);
+    const open = w.find('[data-testid="mini-open-full"]');
+    expect(open.exists()).toBe(true);
+    open.trigger('click');
+    expect(w.emitted('expand')).toEqual([['m1']]);
+  });
+
+  it('a fatal HLS error re-resolves the signed URL once via the store mint and never starts a transcode', async () => {
+    let fire: () => void = () => {};
+    const fetchMock = vi.fn((_url: unknown) => Promise.resolve(jsonResponse({ item: { stream_url: '/media/m1/stream?exp=2&sig=fresh' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { w, store, attachHls } = await mountHlsDock((f) => (fire = f));
+    expect(attachHls).toHaveBeenCalledTimes(1);
+
+    fire(); // the dock's attachHls onError arm
+    await flushPromises();
+
+    // Exactly one re-resolve against the media detail endpoint …
+    const detailCalls = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/v1/media/m1'));
+    expect(detailCalls).toHaveLength(1);
+    // … and NO transcode POST anywhere — the dock never escalates to a job (acceptance:
+    // "never sets transcodeNeeded"; it has no such ref, so the wire is the proof).
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/transcode'))).toBe(false);
+    // The store carries the freshly-minted direct URL and dropped the dead master.
+    expect(store.streamUrl).toBe('/media/m1/stream?exp=2&sig=fresh');
+    expect(store.hlsMasterUrl).toBe('');
+    // A SUCCESSFUL recovery does not raise the affordance — the dock reloaded.
+    expect(w.find('.mini__unavailable').exists()).toBe(false);
+    w.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('a fatal whose re-resolve FAILS raises the affordance, and a second fatal never re-fetches (one bounded)', async () => {
+    let fire: () => void = () => {};
+    const fetchMock = vi.fn((_url: unknown) => Promise.resolve(errorResponse(500)));
+    vi.stubGlobal('fetch', fetchMock);
+    const { w, store } = await mountHlsDock((f) => (fire = f));
+
+    fire();
+    await flushPromises();
+
+    // The recovery attempt spent itself; the ladder terminates in the affordance.
+    expect(store.playing).toBe(false);
+    expect(w.find('.mini__unavailable').exists()).toBe(true);
+    const detailCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/v1/media/m1')).length;
+    expect(detailCalls()).toBe(1);
+
+    // A second fatal on the still-owned master hits the spent gate: NO second fetch.
+    fire();
+    await flushPromises();
+    expect(detailCalls()).toBe(1);
+    w.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('the ladder re-arms on a docked-item change — a fresh title clears the unavailable state', async () => {
+    const { w, store, video } = mountActive();
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 4 }) });
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    video.dispatchEvent(new Event('error'));
+    await nextTick();
+    expect(w.find('.mini__unavailable').exists()).toBe(true);
+
+    // A new title in the dock (fresh stream, fresh signed URL) resets the per-source latch.
+    store.setCurrent(media({ id: 'm2', name: 'Interstellar' }), { streamUrl: 'http://x/s2' });
+    await nextTick();
+    expect(w.find('.mini__unavailable').exists()).toBe(false);
+    expect(w.find('.mini__body').exists()).toBe(true);
   });
 });
