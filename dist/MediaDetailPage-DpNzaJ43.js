@@ -9,7 +9,7 @@ import { o as le } from "./usePlayerStore-BoRNEsBj.js";
 import { t as ue } from "./useToastStore-C-q9iRWV.js";
 import { r as de } from "./useAuthStore-IAHn3JDC.js";
 import { a as et, o as tt, r as b, t as nt } from "./useUserItemDataStore-tJrX0WhC.js";
-import { t as x } from "./MediaDetail-BLx5Jzop.js";
+import { t as x } from "./MediaDetail-DMgapD_g.js";
 import { s as rt } from "./episode-order-DnHnQpR4.js";
 import { t as S } from "./MediaCard-BinBWFew.js";
 import { a as C } from "./usePreferencesStore-D5Y4DAKX.js";
@@ -456,4 +456,4 @@ var E = { class: "series-detail" }, D = ["aria-label"], O = { class: "series-det
 }), [["__scopeId", "data-v-db535e72"]]);
 export { j as default };
 
-//# sourceMappingURL=MediaDetailPage-iviO3OOb.js.map
+//# sourceMappingURL=MediaDetailPage-DpNzaJ43.js.map

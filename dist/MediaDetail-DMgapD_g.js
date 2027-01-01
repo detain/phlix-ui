@@ -709,7 +709,8 @@ var ut = { class: "media-detail" }, dt = {
 					title: _(T)("detail.trailerFrameTitle", { name: e.item.name }),
 					allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture",
 					allowfullscreen: "",
-					referrerpolicy: "strict-origin-when-cross-origin"
+					referrerpolicy: "strict-origin-when-cross-origin",
+					sandbox: "allow-scripts allow-same-origin allow-presentation allow-autoplay"
 				}, null, 8, uo)])]),
 				_: 1
 			}, 8, ["modelValue", "title"])) : i("", !0),
@@ -721,7 +722,7 @@ var ut = { class: "media-detail" }, dt = {
 			}, null, 8, ["item"])) : i("", !0)
 		]));
 	}
-}), O = /* @__PURE__ */ e({ default: () => k }), k = /*#__PURE__*/ T(D, [["__scopeId", "data-v-ea0418e0"]]);
+}), O = /* @__PURE__ */ e({ default: () => k }), k = /*#__PURE__*/ T(D, [["__scopeId", "data-v-12302d31"]]);
 export { O as n, k as t };
 
-//# sourceMappingURL=MediaDetail-BLx5Jzop.js.map
+//# sourceMappingURL=MediaDetail-DMgapD_g.js.map
