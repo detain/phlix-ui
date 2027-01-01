@@ -1,11 +1,5 @@
 import { type SelectOptionInput } from './listbox';
-type __VLS_Props = {
-    modelValue: string | number | null;
-    options: readonly SelectOptionInput[];
-    placeholder?: string;
-    label?: string;
-    disabled?: boolean;
-};
+import { type FormFieldProps } from './formField';
 /**
  * phlix-ui-design-039 (S-ui-design-31): public seam parity with Select/Menu —
  * `toggleList` drives the widget; `flipped` ports the retired local dropUp
@@ -22,7 +16,12 @@ type __VLS_ModelProps = {
      */
     'open'?: boolean;
 };
-declare const __VLS_export: import("vue").DefineComponent<__VLS_Props & __VLS_ModelProps, {
+declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
+    modelValue: string | number | null;
+    options: readonly SelectOptionInput[];
+    placeholder?: string;
+    disabled?: boolean;
+} & __VLS_ModelProps, {
     toggleList: typeof toggleList;
     flipped: import("vue").Ref<boolean, boolean>;
 }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
@@ -30,13 +29,20 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props & __VLS_Mo
 } & {
     change: (v: string | number | null) => any;
     "update:modelValue": (v: string | number | null) => any;
-}, string, import("vue").PublicProps, Readonly<__VLS_Props & __VLS_ModelProps> & Readonly<{
+}, string, import("vue").PublicProps, Readonly<FormFieldProps & {
+    modelValue: string | number | null;
+    options: readonly SelectOptionInput[];
+    placeholder?: string;
+    disabled?: boolean;
+} & __VLS_ModelProps> & Readonly<{
     onChange?: ((v: string | number | null) => any) | undefined;
     "onUpdate:modelValue"?: ((v: string | number | null) => any) | undefined;
     "onUpdate:open"?: ((value: boolean) => any) | undefined;
 }>, {
+    error: string | null;
     disabled: boolean;
     open: boolean;
+    labelVisible: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;
 export default _default;

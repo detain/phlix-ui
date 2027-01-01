@@ -1,4 +1,5 @@
-type __VLS_Props = {
+import { type FormFieldProps } from '../ui/formField';
+type __VLS_Props = FormFieldProps & {
     modelValue: string;
     label: string;
     type?: 'text' | 'email' | 'password';
@@ -7,8 +8,6 @@ type __VLS_Props = {
     placeholder?: string;
     autocomplete?: string;
     inputmode?: 'text' | 'email' | 'numeric' | 'tel' | 'url' | 'none';
-    /** Inline validation message; when set the field renders invalid + describes the input. */
-    error?: string | null;
     required?: boolean;
     minlength?: number;
     disabled?: boolean;
@@ -24,6 +23,7 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {
     type: "text" | "email" | "password";
     disabled: boolean;
     required: boolean;
+    labelVisible: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;
 export default _default;
