@@ -177,7 +177,7 @@ onMounted(loadHistory);
       </ul>
 
       <p v-if="items.length >= REQUESTED_LIMIT" class="admin-history__more" role="note">
-        Showing {{ items.length }} items (capped at {{ REQUESTED_LIMIT }}). Older items are not shown.
+        Showing {{ pluralCount(items.length, 'item', 'items') }} (capped at {{ REQUESTED_LIMIT }}). Older items are not shown.
       </p>
     </template>
   </section>

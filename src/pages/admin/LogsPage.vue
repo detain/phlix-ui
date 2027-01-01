@@ -14,7 +14,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, inject, typ
 import { ApiClient } from '../../api/client';
 import { AdminLogsApi, ALL_LOGS, type LogFile } from '../../api/admin/logs';
 import { useToastStore } from '../../stores/useToastStore';
-import { plural } from '../../utils/plural';
+import { plural, pluralCount } from '../../utils/plural';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
@@ -1065,7 +1065,7 @@ onBeforeUnmount(() => {
     </Button>
 
     <p v-if="truncated" class="admin-logs__truncated" role="note">
-      Showing the most recent {{ lineCount }} lines
+      Showing the most recent {{ pluralCount(lineCount, 'line', 'lines') }}
       ({{ selected === ALL_LOGS ? 'more lines available across files' : 'file is larger' }}).
     </p>
 

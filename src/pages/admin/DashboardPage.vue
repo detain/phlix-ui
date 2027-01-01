@@ -25,6 +25,7 @@ import {
   type TopUser,
 } from '../../api/admin/dashboard';
 import { useToastStore } from '../../stores/useToastStore';
+import { pluralCount } from '../../utils/plural';
 import { wireErrorLine } from '../../utils/wireErrors';
 import type { PhlixAppConfig } from '../../app/types';
 import { useSequencedFetch } from '../../composables/useSequencedFetch';
@@ -464,7 +465,7 @@ onBeforeUnmount(() => {
           <Badge
             v-if="nowPlaying.length > 0"
             tone="accent"
-            :label="`${nowPlaying.length} active sessions`"
+            :label="pluralCount(nowPlaying.length, 'active session', 'active sessions')"
           >
             {{ nowPlaying.length }}
           </Badge>
@@ -584,7 +585,7 @@ onBeforeUnmount(() => {
           <div class="admin-dash__storage-grid">
             <div v-for="s in storage" :key="s.media_type" class="admin-dash__storage-card">
               <Badge :tone="mediaTypeTone(s.media_type)">{{ s.media_type }}</Badge>
-              <div class="admin-dash__storage-count">{{ s.item_count.toLocaleString() }} items</div>
+              <div class="admin-dash__storage-count">{{ pluralCount(s.item_count, 'item', 'items', { formatNumber: true }) }}</div>
               <div class="admin-dash__storage-size">{{ formatBytes(s.total_bytes) }}</div>
             </div>
           </div>
