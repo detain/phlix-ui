@@ -673,6 +673,8 @@ export declare const FR_MESSAGES: {
         scanCompleted: string;
         scanFailed: string;
         scanStatusUnavailable: string;
+        scanFailedHint: string;
+        scanFailedDetails: string;
         typeMovie: string;
         typeSeries: string;
         typeMusic: string;

@@ -669,6 +669,8 @@ export declare const PT_BR_MESSAGES: {
         scanCompleted: string;
         scanFailed: string;
         scanStatusUnavailable: string;
+        scanFailedHint: string;
+        scanFailedDetails: string;
         typeMovie: string;
         typeSeries: string;
         typeMusic: string;

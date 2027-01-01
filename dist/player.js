@@ -2046,6 +2046,8 @@ var vr = {
 		scanCompleted: "Completed",
 		scanFailed: "Failed",
 		scanStatusUnavailable: "Status unavailable",
+		scanFailedHint: "Scan failed — check the server logs for details.",
+		scanFailedDetails: "Technical details",
 		typeMovie: "Movie",
 		typeSeries: "Series",
 		typeMusic: "Music",
