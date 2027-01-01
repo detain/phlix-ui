@@ -1212,15 +1212,34 @@ function maybeApplyServerDefault(): void {
   }
 }
 
-/** Auto-select an audio track matching `prefs.defaultAudioLang` if the user has
- *  a preference and no explicit audio track has been selected yet (P3B-S2).
- *  Runs once per source after tracks are enumerated; a manual track selection
- *  through `onSelectAudio` marks the flag complete via the watch on
- *  `effectiveActiveAudio`. */
+/** Auto-select an audio track matching `prefs.defaultAudioLang` once the track
+ *  list is enumerated (P3B-S2, reworked for ui-player-008). Fires at most once
+ *  per source — `audioPrefAutoApplied` is set here AND by every real pick
+ *  through `onSelectAudio`, so a manual choice can never be overridden by a
+ *  later track-listing. The old `current >= 0` guard is GONE: an active index
+ *  exists on every enumerated path (hls.js auto-selects its default rendition,
+ *  the playback-info list shows the server default, the synthesized 'Original'
+ *  entry is always active), so the guard read "nothing picked yet" as "explicit
+ *  selection already active" and the preference was dead on the dominant
+ *  Chrome/Firefox paths — the finding's whole complaint. Once-per-source
+ *  enforcement belongs to the flag, not to an index probe.
+ *
+ *  Deliberate posture (the finding's third clause): the playback-info branch
+ *  (`isInfoAudioActive`) is EXCLUDED from auto-apply. A pick there is not a
+ *  cheap rendition switch — it falls the session over to the on-demand HLS
+ *  transcode (see `onSelectAudio`), a server-side job and a session restart.
+ *  That flip stays a HUMAN decision: the preference is auto-applied only where
+ *  switching costs nothing (hls.js renditions on the MSE path, native
+ *  `audioTracks` on Safari); direct multi-audio users get the menu with the
+ *  server default active and choose the transcode knowingly. The flag is NOT
+ *  burned on this branch — if the session later lands on HLS for any reason,
+ *  the cheap paths above can still honor the preference. */
 function maybeApplyDefaultAudioLang(): void {
   if (audioPrefAutoApplied) return;
   const preferredLang = prefs.defaultAudioLang;
   if (!preferredLang) return; // no preference set
+  // Posture above: never auto-fire the direct-play transcode fall-over.
+  if (isInfoAudioActive.value) return;
   // Find a track matching the preferred language (case-insensitive BCP-47 match).
   const tracks = effectiveAudioTracks.value;
   if (!tracks.length) return;
@@ -1228,10 +1247,7 @@ function maybeApplyDefaultAudioLang(): void {
     t.language?.toLowerCase() === preferredLang.toLowerCase(),
   );
   if (matchIndex < 0) return;
-  // Only auto-apply if no explicit track has been selected yet.
-  const current = effectiveActiveAudio.value;
-  if (current >= 0 && current < tracks.length) return; // explicit selection already active
-  onSelectAudio(matchIndex);
+  onSelectAudio(matchIndex); // marks the flag itself (ui-player-008); set again for once-per-source clarity
   audioPrefAutoApplied = true;
 }
 
@@ -1276,6 +1292,12 @@ function onSelectAudio(index: number): void {
   // enable) may fire for it — the menu renders it precisely because the
   // session has nothing to switch.
   if (hasOriginalAudio.value) return;
+  // ui-player-008: every real pick — including confirming the already-active
+  // track below — marks the preference applied for this source, so a later
+  // track-listing can never auto-apply over a deliberate choice. (The
+  // synthesized 'Original' entry above is NOT a choice: it exists precisely
+  // because the session has nothing to switch.)
+  audioPrefAutoApplied = true;
   if (isHlsAudioActive.value) {
     // P3B: route audio track selection through the hls.js controller
     tc.setAudioTrack(index);

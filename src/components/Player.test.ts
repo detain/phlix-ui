@@ -1788,6 +1788,103 @@ describe('Player — direct-play playback-info tracks (audio menu + signed subti
   });
 });
 
+describe('Player — prefs.defaultAudioLang auto-apply (ui-player-008)', () => {
+  /** The two renditions an HLS (MSE) session exposes, in menu order. */
+  function hlsPair() {
+    return [
+      { index: 0, name: 'English 5.1', lang: 'eng', default: true, autoselect: true },
+      { index: 1, name: 'Japanese', lang: 'jpn', default: false, autoselect: false },
+    ];
+  }
+
+  /** Shadow the real jsdom audioTracks with a fake enable-able native list
+   *  (Safari-style enumeration; mirrors the captions describe's helper). */
+  function injectNativeAudio(video: HTMLVideoElement, count: number) {
+    const tracks = Array.from({ length: count }, (_, i) => ({ language: `a${i}`, label: `Audio ${i + 1}`, id: `a${i}`, enabled: i === 0 }));
+    const list: Record<number, unknown> & { length: number } = { length: count };
+    tracks.forEach((t, i) => (list[i] = t));
+    Object.defineProperty(video, 'audioTracks', { configurable: true, get: () => list });
+    return tracks;
+  }
+
+  it('applies the preferred language on the HLS path even though a rendition is already active', async () => {
+    // ui-player-008: hls.js auto-selects its default rendition, so an active
+    // index (0) always exists on the MSE path — the old `current >= 0` guard
+    // read that as "explicit selection already active" and the preference was
+    // dead for every Chrome/Firefox user.
+    usePreferencesStore().defaultAudioLang = 'jpn';
+    const { video } = mountPlayer({ streamUrl: 'http://x/movie.mp4' });
+    tc().state.value = 'ready';
+    tc().audioTracks.value = hlsPair();
+    video.dispatchEvent(new Event('loadedmetadata')); // refreshTracks → maybeApplyDefaultAudioLang
+    await nextTick();
+    expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);
+    expect(tc().setAudioTrack).toHaveBeenCalledWith(1); // the jpn rendition, by list position
+    // Once per source: a later track-listing must not re-apply over the pick.
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await nextTick();
+    expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies the preferred language on the native (Safari) path where track 0 is already enabled', async () => {
+    // The rare pre-fix case was activeAudioIndex === -1; with a normal list
+    // (track 0 enabled) the old guard bailed here too.
+    usePreferencesStore().defaultAudioLang = 'a1';
+    const { video } = mountPlayer();
+    const audio = injectNativeAudio(video, 2);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await nextTick();
+    expect(audio[1].enabled).toBe(true);
+    expect(audio[0].enabled).toBe(false);
+  });
+
+  it('a manual pick marks the preference applied, so a later track-listing cannot override it', async () => {
+    // The Acceptance's second clause: onSelectAudio sets the flag itself (the
+    // docblock once claimed a watch on effectiveActiveAudio did this — no such
+    // watch ever existed), so a deliberate choice survives re-enumeration.
+    usePreferencesStore().defaultAudioLang = 'jpn';
+    const { w, video } = mountPlayer({ streamUrl: 'http://x/movie.mp4' });
+    tc().state.value = 'ready';
+    tc().audioTracks.value = hlsPair();
+    await w.find('.capmenu__btn').trigger('click');
+    await nextTick();
+    // Deliberate pick of English (the already-active rendition) BEFORE any
+    // enumeration-driven auto-apply has run (no loadedmetadata yet).
+    await w.find('[aria-label="Audio track"]').findAll('[role="radio"]')[0].trigger('click');
+    await nextTick();
+    expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);
+    expect(tc().setAudioTrack).toHaveBeenCalledWith(0);
+    // A later track-listing must NOT auto-apply jpn over the manual pick.
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await nextTick();
+    expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('does NOT auto-apply on the playback-info branch: the transcode fall-over stays a human decision', async () => {
+    // Deliberate info-branch posture (the finding's third clause): a pick on
+    // the direct-play info list falls the session over to the on-demand HLS
+    // transcode — a server job and a session restart — so the preference is
+    // never auto-applied there.
+    usePreferencesStore().defaultAudioLang = 'jpn';
+    const { w, video } = mountPlayer({ streamUrl: 'http://x/movie.mp4', playbackAudioTracks: [
+      { index: 0, streamIndex: 1, language: 'eng', label: 'English 5.1', default: true },
+      { index: 1, streamIndex: 2, language: 'jpn', label: 'Japanese', default: false },
+    ] });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await nextTick();
+    expect(tc().start).not.toHaveBeenCalled(); // no transcode fired on the viewer's behalf
+    expect(w.find('.prep').exists()).toBe(false);
+    expect(tc().setAudioTrack).not.toHaveBeenCalled();
+    // And the flag is NOT burned on this branch: once the session lands on
+    // HLS (for any reason), the cheap rendition switch still honors the pref.
+    tc().state.value = 'ready';
+    tc().audioTracks.value = hlsPair();
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await nextTick();
+    expect(tc().setAudioTrack).toHaveBeenCalledWith(1);
+  });
+});
+
 /** jsdom has no Fullscreen API (`document.fullscreenEnabled` is undefined) — opt in per test. */
 function stubFullscreenEnabled(): void {
   Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, get: () => true });
