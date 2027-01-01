@@ -8087,7 +8087,7 @@ var n1 = ["id"], r1 = [
 			}, k(n.error || ""), 9, c1)
 		], 2));
 	}
-}), [["__scopeId", "data-v-0300f7ea"]]), u1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-0fadc804"]]), u1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [

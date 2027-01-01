@@ -1,8 +1,18 @@
-import { type FormFieldProps } from './formField';
+import { type FormFieldProps, type InputType } from './formField';
 type __VLS_Props = FormFieldProps & {
     modelValue: string | number;
     placeholder?: string;
-    type?: string;
+    /**
+     * ui-design-034 (S-design-026) — the prop was `string`, which made the
+     * widget's own behavior unreadable from its type: `onInput` branches on
+     * `type === 'number'` and `min`/`max` are only meaningful for a number
+     * field, yet a typo (`type="numbr"`) compiled and silently degraded the
+     * control to a text input at runtime. `AuthField` already restricted its
+     * same-named prop to a union (and this file's own `inputmode`/
+     * `enterkeyhint` props are unions per ui-design-028); the family now
+     * spells the set once as `InputType` in formField.ts.
+     */
+    type?: InputType;
     min?: string | number;
     max?: string | number;
     disabled?: boolean;
@@ -35,7 +45,7 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     "onUpdate:modelValue"?: ((v: string | number) => any) | undefined;
 }>, {
     error: string | null;
-    type: string;
+    type: InputType;
     disabled: boolean;
     labelVisible: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;

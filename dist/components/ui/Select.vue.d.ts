@@ -1,4 +1,4 @@
-import { type SelectOptionInput } from './listbox';
+import { type SelectionModel, type SelectionValue, type SelectOptionInput } from './listbox';
 import { type FormFieldProps } from './formField';
 /** Toggle the dropdown open/closed — exposed for programmatic control (e.g. QualityMenu Q-key). */
 declare function toggleMenu(): void;
@@ -7,7 +7,8 @@ type __VLS_ModelProps = {
     'open'?: boolean;
 };
 declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
-    modelValue: string | number | null;
+    /** ui-design-034 — the family v-model contract (see listbox.ts). */
+    modelValue: SelectionModel;
     options: readonly SelectOptionInput[];
     placeholder?: string;
     disabled?: boolean;
@@ -26,10 +27,11 @@ declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
 }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
     "update:open": (value: boolean) => any;
 } & {
-    change: (v: string | number) => any;
-    "update:modelValue": (v: string | number) => any;
+    change: (v: SelectionValue) => any;
+    "update:modelValue": (v: SelectionValue) => any;
 }, string, import("vue").PublicProps, Readonly<FormFieldProps & {
-    modelValue: string | number | null;
+    /** ui-design-034 — the family v-model contract (see listbox.ts). */
+    modelValue: SelectionModel;
     options: readonly SelectOptionInput[];
     placeholder?: string;
     disabled?: boolean;
@@ -43,8 +45,8 @@ declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
      */
     tone?: "default" | "glass";
 } & __VLS_ModelProps> & Readonly<{
-    onChange?: ((v: string | number) => any) | undefined;
-    "onUpdate:modelValue"?: ((v: string | number) => any) | undefined;
+    onChange?: ((v: SelectionValue) => any) | undefined;
+    "onUpdate:modelValue"?: ((v: SelectionValue) => any) | undefined;
     "onUpdate:open"?: ((value: boolean) => any) | undefined;
 }>, {
     error: string | null;

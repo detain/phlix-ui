@@ -1,4 +1,4 @@
-import { type SelectOptionInput } from './listbox';
+import { type SelectionModel, type SelectionValue, type SelectOptionInput } from './listbox';
 import { type FormFieldProps } from './formField';
 /**
  * phlix-ui-design-039 (S-ui-design-31): public seam parity with Select/Menu —
@@ -17,7 +17,8 @@ type __VLS_ModelProps = {
     'open'?: boolean;
 };
 declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
-    modelValue: string | number | null;
+    /** ui-design-034 — the family v-model contract (see listbox.ts). */
+    modelValue: SelectionModel;
     options: readonly SelectOptionInput[];
     placeholder?: string;
     disabled?: boolean;
@@ -27,16 +28,17 @@ declare const __VLS_export: import("vue").DefineComponent<FormFieldProps & {
 }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {
     "update:open": (value: boolean) => any;
 } & {
-    change: (v: string | number | null) => any;
-    "update:modelValue": (v: string | number | null) => any;
+    change: (v: SelectionValue) => any;
+    "update:modelValue": (v: SelectionValue) => any;
 }, string, import("vue").PublicProps, Readonly<FormFieldProps & {
-    modelValue: string | number | null;
+    /** ui-design-034 — the family v-model contract (see listbox.ts). */
+    modelValue: SelectionModel;
     options: readonly SelectOptionInput[];
     placeholder?: string;
     disabled?: boolean;
 } & __VLS_ModelProps> & Readonly<{
-    onChange?: ((v: string | number | null) => any) | undefined;
-    "onUpdate:modelValue"?: ((v: string | number | null) => any) | undefined;
+    onChange?: ((v: SelectionValue) => any) | undefined;
+    "onUpdate:modelValue"?: ((v: SelectionValue) => any) | undefined;
     "onUpdate:open"?: ((value: boolean) => any) | undefined;
 }>, {
     error: string | null;
