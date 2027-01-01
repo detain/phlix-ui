@@ -1884,7 +1884,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-C1Ps8tem.js")
+	component: () => import("./DashboardPage-Zbf5D3aM.js")
 }, py = {
 	name: "admin-users",
 	path: "users",
@@ -1896,7 +1896,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-DRYESCGn.js")
+	component: () => import("./LogsPage-B_XvyBwY.js")
 }, hy = {
 	name: "admin-webhooks",
 	path: "webhooks",
@@ -1962,7 +1962,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "history",
 	label: "nav.watchHistory",
 	icon: "film",
-	component: () => import("./HistoryPage-Cc2qbdLS.js")
+	component: () => import("./HistoryPage-BnSSlT81.js")
 }, c2 = {
 	name: "admin-syncplay",
 	path: "syncplay",

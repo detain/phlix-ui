@@ -128,7 +128,7 @@ var j = {
 					}, null, 4)], 8, B), a("span", V, g(function(e) {
 						return Math.round(e.progress_percent);
 					}(e)) + "%", 1)])) : r("", !0)
-				])]))), 128))]), X.value.length >= _(200) ? (f(), i("p", H, " Showing " + g(X.value.length) + " items (capped at " + g(_(200)) + "). Older items are not shown. ", 1)) : r("", !0)], 64)) : (f(), n(D, {
+				])]))), 128))]), X.value.length >= _(200) ? (f(), i("p", H, " Showing " + g(_(A)(X.value.length, "item", "items")) + " (capped at " + g(_(200)) + "). Older items are not shown. ", 1)) : r("", !0)], 64)) : (f(), n(D, {
 					key: 2,
 					icon: "film",
 					title: "No watch history yet",
@@ -137,7 +137,7 @@ var j = {
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-a58de5c6"]]);
+}), [["__scopeId", "data-v-8eae3399"]]);
 export { W as default };
 
-//# sourceMappingURL=HistoryPage-Cc2qbdLS.js.map
+//# sourceMappingURL=HistoryPage-BnSSlT81.js.map

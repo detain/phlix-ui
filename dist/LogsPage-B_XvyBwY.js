@@ -2,8 +2,8 @@ import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r
 import { t as ne } from "./client-CV4M6f86.js";
 import { n as re, t as v } from "./logs-DI1camO5.js";
 import { t as ie } from "./useToastStore-C-q9iRWV.js";
-import { o as ae } from "./messages-BbPq1LZ-.js";
-import { r as oe } from "./wireErrors-Cm6rYI1z.js";
+import { c as ae, o as oe } from "./messages-BbPq1LZ-.js";
+import { r as y } from "./wireErrors-Cm6rYI1z.js";
 import { t as se } from "./useSequencedFetch-CL2OpUsD.js";
 import { n as ce } from "./useMessages-CcIAZYvI.js";
 import { t as le } from "./Select-B1IGrk0u.js";
@@ -12,9 +12,9 @@ import { t as de } from "./Chip-UqAAibkC.js";
 import { t as et } from "./PageHint-9JqyR3Tn.js";
 import { t as tt } from "./helpLinks-CN9XVFOD.js";
 import { t as nt } from "./Switch-RTIBUGAG.js";
-import { t as y } from "./Button-D2q2A-Hr.js";
+import { t as b } from "./Button-D2q2A-Hr.js";
 import { t as rt } from "./Skeleton-C0xAhLqP.js";
-import { t as b } from "./EmptyState-CWbF6ybR.js";
+import { t as x } from "./EmptyState-CWbF6ybR.js";
 import { n as it } from "./Icon-CkPyiVbe.js";
 // src/pages/admin/LogsPage.vue?vue&type=script&setup=true&lang.ts
 var at = {
@@ -41,7 +41,7 @@ var at = {
 	key: 5,
 	class: "admin-logs__loading",
 	"aria-hidden": "true"
-}, sn = ["innerHTML"], cn = 5e3, ln = 6e3, x = "Couldn’t read log", un = 40, S = /*#__PURE__*/ it(/* @__PURE__ */ c({
+}, sn = ["innerHTML"], cn = 5e3, ln = 6e3, S = "Couldn’t read log", un = 40, C = /*#__PURE__*/ it(/* @__PURE__ */ c({
 	__name: "LogsPage",
 	props: { client: {} },
 	setup(c) {
@@ -50,7 +50,7 @@ var at = {
 			500,
 			1e3,
 			2e3
-		], S = {
+		], C = {
 			debug: "debug",
 			info: "info",
 			notice: "info",
@@ -67,7 +67,7 @@ var at = {
 			["info", /\binfo\b/i],
 			["debug", /\bdebug\b/i]
 		];
-		function C(e) {
+		function w(e) {
 			return e.replace(/[.-]\d{4}-\d{2}-\d{2}\.log$/, "");
 		}
 		function er(e) {
@@ -78,13 +78,13 @@ var at = {
 		function tr(e) {
 			let t = /("([^"]+)":\s*)("(?:[^"\\]|\\.)*"|\d+\.?\d*|true|false|null)/g, n = "", r = 0, i;
 			for (; (i = t.exec(e)) !== null;) {
-				n += w(e.slice(r, i.index));
+				n += T(e.slice(r, i.index));
 				let t;
-				t = i[3].startsWith("\"") ? `<span class="json-string">${w(i[3])}</span>` : i[3] === "true" || i[3] === "false" ? `<span class="json-boolean">${w(i[3])}</span>` : i[3] === "null" ? `<span class="json-null">${w(i[3])}</span>` : `<span class="json-number">${w(i[3])}</span>`, n += `<span class="json-key">${w(i[1])}</span>` + t, r = i.index + i[0].length;
+				t = i[3].startsWith("\"") ? `<span class="json-string">${T(i[3])}</span>` : i[3] === "true" || i[3] === "false" ? `<span class="json-boolean">${T(i[3])}</span>` : i[3] === "null" ? `<span class="json-null">${T(i[3])}</span>` : `<span class="json-number">${T(i[3])}</span>`, n += `<span class="json-key">${T(i[1])}</span>` + t, r = i.index + i[0].length;
 			}
-			return n += w(e.slice(r));
+			return n += T(e.slice(r));
 		}
-		function w(e) {
+		function T(e) {
 			return e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 		}
 		let nr = /* @__PURE__ */ new Map();
@@ -136,7 +136,7 @@ var at = {
 			let i = e, a = e.replace(/\s+\[\]$/, ""), o = t;
 			if (n) {
 				let e = a.match(/^(\S+\.log)\s+/i);
-				e && (o = C(e[1]), a = a.slice(e[0].length));
+				e && (o = w(e[1]), a = a.slice(e[0].length));
 			}
 			let s = NaN, c = "", l = a.match(/^\[([^\]]+)\]\s*/);
 			if (l) {
@@ -157,9 +157,9 @@ var at = {
 		function lr(e, t) {
 			var n;
 			let r = t ?? e.source;
-			return `${r ? `${w(r)} ` : ""}${e.localTime ? `${w(e.localTime)} ` : ""}${e.channel ? `${function(e) {
-				return `<span class="log-badge log-badge--channel">${w(e)}</span>`;
-			}(e.channel)} ` : ""}${e.level ? `${n = e.level, `<span class="log-badge log-badge--${S[n] ?? "debug"}">${w(n.toUpperCase())}</span>`}: ` : ""}${e.message ? tr(e.message) : ""}`;
+			return `${r ? `${T(r)} ` : ""}${e.localTime ? `${T(e.localTime)} ` : ""}${e.channel ? `${function(e) {
+				return `<span class="log-badge log-badge--channel">${T(e)}</span>`;
+			}(e.channel)} ` : ""}${e.level ? `${n = e.level, `<span class="log-badge log-badge--${C[n] ?? "debug"}">${T(n.toUpperCase())}</span>`}: ` : ""}${e.message ? tr(e.message) : ""}`;
 		}
 		function ur(e, t) {
 			return [
@@ -175,28 +175,28 @@ var at = {
 			for (let n = 0; n < e.length; n++) t ^= e.charCodeAt(n), t = Math.imul(t, 16777619);
 			return `${(t >>> 0).toString(36)}:${e.length}`;
 		}
-		let T = /* @__PURE__ */ new Map(), ei = "", ti = c, E = l("apiBase", ""), D = l("phlixConfig", null), ni = t(() => typeof E == "string" ? E : E?.value ?? ""), O = new re(ti.client ?? new ne({ baseUrl: ni.value })), ri = ie(), { t: k } = ce(), A = m([]), j = m(""), M = m(200), N = m([]), ii = m(!1), P = m(!1), F = m(!0), I = m(null), L = m(null), R = m(null), z = null, B = m(0), ai = null;
+		let E = /* @__PURE__ */ new Map(), ei = "", ti = c, D = l("apiBase", ""), O = l("phlixConfig", null), ni = t(() => typeof D == "string" ? D : D?.value ?? ""), k = new re(ti.client ?? new ne({ baseUrl: ni.value })), ri = ie(), { t: A } = ce(), j = m([]), M = m(""), N = m(200), P = m([]), ii = m(!1), F = m(!1), I = m(!0), L = m(null), R = m(null), z = m(null), B = null, V = m(0), ai = null;
 		function oi(e) {
 			return e.scrollHeight - e.scrollTop - e.clientHeight <= un;
 		}
 		function si() {
-			R.value && oi(R.value) && (B.value = 0);
+			z.value && oi(z.value) && (V.value = 0);
 		}
 		function ci() {
-			R.value && (R.value.scrollTop = R.value.scrollHeight), B.value = 0;
+			z.value && (z.value.scrollTop = z.value.scrollHeight), V.value = 0;
 		}
-		let li = se(), ui = se(), di = t(() => A.value.length === 0 ? [{
+		let li = se(), ui = se(), di = t(() => j.value.length === 0 ? [{
 			value: "",
 			label: "(no log files)"
 		}] : [{
 			value: v,
 			label: "All logs (combined)"
-		}, ...A.value.map((e) => ({
+		}, ...j.value.map((e) => ({
 			value: e.name,
-			label: C(e.name)
+			label: w(e.name)
 		}))]);
 		function ea() {
-			let e = j.value === v, t = j.value && j.value !== "__all__" ? C(j.value) : "", n = /* @__PURE__ */ new Date(), r = `${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`, i = D?.locale ?? "en";
+			let e = M.value === v, t = M.value && M.value !== "__all__" ? w(M.value) : "", n = /* @__PURE__ */ new Date(), r = `${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`, i = O?.locale ?? "en";
 			return {
 				isCombined: e,
 				fallbackSource: t,
@@ -206,8 +206,8 @@ var at = {
 		}
 		function ta(e) {
 			let { isCombined: t, fallbackSource: n, localeKey: r, context: i } = ea();
-			i !== ei && (T = /* @__PURE__ */ new Map(), ei = i);
-			let a = T.get(e);
+			i !== ei && (E = /* @__PURE__ */ new Map(), ei = i);
+			let a = E.get(e);
 			if (a) return a;
 			let o = cr(e, n, t, r), s = lr(o), c = {
 				info: o,
@@ -215,10 +215,10 @@ var at = {
 				plain: ur(o),
 				fingerprint: dr(s)
 			};
-			return T.size >= ln && T.clear(), T.set(e, c), c;
+			return E.size >= ln && E.clear(), E.set(e, c), c;
 		}
-		let V = t(() => {
-			let e = N.value.map(ta), t = [], n = /* @__PURE__ */ new Map(), r = (e, r) => {
+		let H = t(() => {
+			let e = P.value.map(ta), t = [], n = /* @__PURE__ */ new Map(), r = (e, r) => {
 				let i = r === void 0, a = i ? e.single : lr(e.info, r), o = i ? e.plain : ur(e.info, r), s = i ? e.fingerprint : dr(a), c = n.get(s) ?? 0;
 				n.set(s, c + 1), t.push({
 					level: e.info.level,
@@ -245,79 +245,79 @@ var at = {
 		}), na = t(() => it.map((e) => ({
 			value: e,
 			label: String(e)
-		}))), H = m(""), U = m(/* @__PURE__ */ new Set()), ra = [...new Set(Object.values(S))], ia = t(() => H.value.trim().toLowerCase()), W = t(() => ia.value !== "" || U.value.size > 0);
+		}))), U = m(""), W = m(/* @__PURE__ */ new Set()), ra = [...new Set(Object.values(C))], ia = t(() => U.value.trim().toLowerCase()), G = t(() => ia.value !== "" || W.value.size > 0);
 		function aa(e, t) {
-			if (U.value.size > 0 && (e === null || !U.value.has(S[e]))) return !1;
+			if (W.value.size > 0 && (e === null || !W.value.has(C[e]))) return !1;
 			let n = ia.value;
 			return n === "" || t.toLowerCase().includes(n);
 		}
-		let G = t(() => W.value ? V.value.filter((e) => aa(e.level, e.text)) : V.value);
+		let K = t(() => G.value ? H.value.filter((e) => aa(e.level, e.text)) : H.value);
 		function oa() {
-			H.value = "", U.value = /* @__PURE__ */ new Set();
+			U.value = "", W.value = /* @__PURE__ */ new Set();
 		}
-		async function K() {
-			F.value = !0, I.value = null, await li.run(() => O.list(), {
+		async function sa() {
+			I.value = !0, L.value = null, await li.run(() => k.list(), {
 				apply: (e) => {
-					A.value = e, e.length > 0 && j.value === "" && (j.value = v), j.value !== "" && j.value !== "__all__" && !e.some((e) => e.name === j.value) && (j.value = v);
+					j.value = e, e.length > 0 && M.value === "" && (M.value = v), M.value !== "" && M.value !== "__all__" && !e.some((e) => e.name === M.value) && (M.value = v);
 				},
 				fail: (e) => {
-					I.value = oe(e, "Couldn’t list logs.", D?.locale), ri.error(I.value);
+					L.value = y(e, "Couldn’t list logs.", O?.locale), ri.error(L.value);
 				},
 				settle: () => {
-					F.value = !1;
+					I.value = !1;
 				}
 			});
 		}
 		let q = m(null), J = 0, Y = m("");
 		async function X(e = !1) {
-			let t = j.value;
+			let t = M.value;
 			if (t === "") return;
-			let n = M.value;
-			P.value = !0, await ui.run(async () => t === "__all__" ? O.tailAll(n) : O.tail(t, n), {
+			let n = N.value;
+			F.value = !0, await ui.run(async () => t === "__all__" ? k.tailAll(n) : k.tail(t, n), {
 				apply: (e) => {
 					let r = `${t}|${n}`, i = r !== ai;
 					ai = r;
-					let a = new Set(N.value), o = 0, s = 0;
+					let a = new Set(P.value), o = 0, s = 0;
 					for (let t of e.lines) {
 						if (a.has(t)) continue;
 						o++;
 						let e = ta(t);
 						aa(e.info.level, e.plain) && s++;
 					}
-					(o > 0 || i) && (N.value = e.lines), ii.value = e.truncated, L.value = null, q.value = null, J = 0, Y.value = s > 0 && a.size > 0 ? `${s} new ${ae(s, {
+					(o > 0 || i) && (P.value = e.lines), ii.value = e.truncated, R.value = null, q.value = null, J = 0, Y.value = s > 0 && a.size > 0 ? `${s} new ${oe(s, {
 						one: "line",
 						other: "lines"
 					})}` : "";
-					let c = R.value;
-					i || c === null || oi(c) ? (B.value = 0, u(() => {
-						R.value && (R.value.scrollTop = R.value.scrollHeight);
-					})) : B.value += s;
+					let c = z.value;
+					i || c === null || oi(c) ? (V.value = 0, u(() => {
+						z.value && (z.value.scrollTop = z.value.scrollHeight);
+					})) : V.value += s;
 				},
 				fail: (t) => {
-					let n = oe(t, x, D?.locale);
-					N.value.length === 0 && (L.value = n), q.value = (/* @__PURE__ */ new Date()).toLocaleTimeString(), (e || J === 0) && ri.error(n), J++;
+					let n = y(t, S, O?.locale);
+					P.value.length === 0 && (R.value = n), q.value = (/* @__PURE__ */ new Date()).toLocaleTimeString(), (e || J === 0) && ri.error(n), J++;
 				},
 				settle: () => {
-					P.value = !1;
+					F.value = !1;
 				}
 			});
 		}
 		function Z() {
-			z !== null && (clearInterval(z), z = null);
+			B !== null && (clearInterval(B), B = null);
 		}
-		function sa() {
-			Z(), $.value && j.value !== "" && (z = setInterval(() => void X(), cn));
+		function ca() {
+			Z(), $.value && M.value !== "" && (B = setInterval(() => void X(), cn));
 		}
 		function Q() {
-			document.hidden ? Z() : sa();
+			document.hidden ? Z() : ca();
 		}
 		let $ = m(!1);
-		return te([j, M], () => void X()), te([
+		return te([M, N], () => void X()), te([
 			$,
-			j,
-			M
-		], sa), f(() => {
-			K(), document.addEventListener("visibilitychange", Q);
+			M,
+			N
+		], ca), f(() => {
+			sa(), document.addEventListener("visibilitychange", Q);
 		}), d(() => {
 			Z(), document.removeEventListener("visibilitychange", Q);
 		}), (t, c) => (p(), i("section", at, [
@@ -346,22 +346,22 @@ var at = {
 			}, 8, ["links", "details"]),
 			a("div", ot, [
 				a("label", st, [c[7] ||= a("span", { class: "admin-logs__label" }, "File", -1), s(le, {
-					modelValue: j.value,
-					"onUpdate:modelValue": c[0] ||= (e) => j.value = e,
+					modelValue: M.value,
+					"onUpdate:modelValue": c[0] ||= (e) => M.value = e,
 					options: di.value,
 					label: "Log file"
 				}, null, 8, ["modelValue", "options"])]),
 				a("label", ct, [c[8] ||= a("span", { class: "admin-logs__label" }, "Lines", -1), s(le, {
-					"model-value": M.value,
+					"model-value": N.value,
 					options: na.value,
 					label: "Line count",
-					"onUpdate:modelValue": c[1] ||= (e) => M.value = Number(e)
+					"onUpdate:modelValue": c[1] ||= (e) => N.value = Number(e)
 				}, null, 8, ["model-value", "options"])]),
-				s(y, {
+				s(b, {
 					variant: "outline",
 					size: "sm",
-					loading: P.value,
-					disabled: j.value === "",
+					loading: F.value,
+					disabled: M.value === "",
 					onClick: c[2] ||= () => void X(!0)
 				}, {
 					default: _(() => [...c[9] ||= [o(" Refresh ", -1)]]),
@@ -375,12 +375,12 @@ var at = {
 				}, null, 8, ["modelValue"])
 			]),
 			a("div", lt, [s(ue, {
-				modelValue: H.value,
-				"onUpdate:modelValue": c[4] ||= (e) => H.value = e,
+				modelValue: U.value,
+				"onUpdate:modelValue": c[4] ||= (e) => U.value = e,
 				class: "admin-logs__filter-field",
 				"data-testid": "logs-filter-text",
-				label: g(k)("admin.logs.filterLabel"),
-				placeholder: g(k)("admin.logs.filterPlaceholder")
+				label: g(A)("admin.logs.filterLabel"),
+				placeholder: g(A)("admin.logs.filterPlaceholder")
 			}, null, 8, [
 				"modelValue",
 				"label",
@@ -388,14 +388,14 @@ var at = {
 			]), a("div", {
 				class: "admin-logs__levels",
 				role: "group",
-				"aria-label": g(k)("admin.logs.levelsLabel")
-			}, [a("span", dt, h(g(k)("admin.logs.levelsLabel")), 1), a("div", en, [(p(), i(e, null, ee(ra, (e) => s(de, {
+				"aria-label": g(A)("admin.logs.levelsLabel")
+			}, [a("span", dt, h(g(A)("admin.logs.levelsLabel")), 1), a("div", en, [(p(), i(e, null, ee(ra, (e) => s(de, {
 				key: e,
-				selected: U.value.has(e),
-				"aria-label": g(k)("admin.logs.levelChip", { level: e.toUpperCase() }),
+				selected: W.value.has(e),
+				"aria-label": g(A)("admin.logs.levelChip", { level: e.toUpperCase() }),
 				"onUpdate:selected": () => function(e) {
-					let t = new Set(U.value);
-					t.has(e) ? t.delete(e) : t.add(e), U.value = t;
+					let t = new Set(W.value);
+					t.has(e) ? t.delete(e) : t.add(e), W.value = t;
 				}(e)
 			}, {
 				default: _(() => [o(h(e.toUpperCase()), 1)]),
@@ -405,13 +405,13 @@ var at = {
 				"aria-label",
 				"onUpdate:selected"
 			])), 64))])], 8, ut)]),
-			W.value ? (p(), i("p", tn, h(g(k)("admin.logs.filteredCount", {
-				shown: G.value.length,
-				total: V.value.length
+			G.value ? (p(), i("p", tn, h(g(A)("admin.logs.filteredCount", {
+				shown: K.value.length,
+				total: H.value.length
 			})), 1)) : r("", !0),
 			q.value ? (p(), i("p", nn, " Last update failed at " + h(q.value) + " — showing the most recent successful read. ", 1)) : r("", !0),
 			Y.value ? (p(), i("p", rn, h(Y.value), 1)) : r("", !0),
-			B.value > 0 ? (p(), n(y, {
+			V.value > 0 ? (p(), n(b, {
 				key: 3,
 				class: "admin-logs__jump",
 				variant: "outline",
@@ -420,41 +420,41 @@ var at = {
 				"data-testid": "logs-jump-latest",
 				onClick: ci
 			}, {
-				default: _(() => [o(" Jump to latest (" + h(B.value) + " new " + h(g(ae)(B.value, {
+				default: _(() => [o(" Jump to latest (" + h(V.value) + " new " + h(g(oe)(V.value, {
 					one: "line",
 					other: "lines"
 				})) + ") ", 1)]),
 				_: 1
 			})) : r("", !0),
-			ii.value ? (p(), i("p", an, " Showing the most recent " + h(M.value) + " lines (" + h(j.value === g("__all__") ? "more lines available across files" : "file is larger") + "). ", 1)) : r("", !0),
-			(F.value || P.value) && N.value.length === 0 ? (p(), i("div", on, [s(rt, {
+			ii.value ? (p(), i("p", an, " Showing the most recent " + h(g(ae)(N.value, "line", "lines")) + " (" + h(M.value === g("__all__") ? "more lines available across files" : "file is larger") + "). ", 1)) : r("", !0),
+			(I.value || F.value) && P.value.length === 0 ? (p(), i("div", on, [s(rt, {
 				variant: "text",
 				lines: 8
-			})])) : I.value ? (p(), n(b, {
+			})])) : L.value ? (p(), n(x, {
 				key: 6,
 				icon: "alert",
 				title: "Couldn’t load log files",
-				description: I.value,
+				description: L.value,
 				role: "alert"
 			}, {
-				actions: _(() => [s(y, {
+				actions: _(() => [s(b, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: K
+					onClick: sa
 				}, {
 					default: _(() => [...c[10] ||= [o("Retry", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : L.value ? (p(), n(b, {
+			}, 8, ["description"])) : R.value ? (p(), n(x, {
 				key: 7,
 				icon: "alert",
-				title: x,
-				description: L.value && L.value !== x ? L.value : void 0,
+				title: S,
+				description: R.value && R.value !== S ? R.value : void 0,
 				role: "alert"
 			}, {
-				actions: _(() => [s(y, {
+				actions: _(() => [s(b, {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
@@ -464,34 +464,34 @@ var at = {
 					_: 1
 				})]),
 				_: 1
-			}, 8, ["description"])) : W.value && G.value.length === 0 && V.value.length > 0 ? (p(), n(b, {
+			}, 8, ["description"])) : G.value && K.value.length === 0 && H.value.length > 0 ? (p(), n(x, {
 				key: 8,
 				icon: "search",
 				"data-testid": "logs-filter-empty",
-				title: g(k)("admin.logs.noMatchesTitle"),
-				description: g(k)("admin.logs.noMatchesHint")
+				title: g(A)("admin.logs.noMatchesTitle"),
+				description: g(A)("admin.logs.noMatchesHint")
 			}, {
-				actions: _(() => [s(y, {
+				actions: _(() => [s(b, {
 					variant: "solid",
 					size: "sm",
 					"data-testid": "logs-clear-filter-empty",
 					onClick: oa
 				}, {
-					default: _(() => [o(h(g(k)("admin.logs.clearFilters")), 1)]),
+					default: _(() => [o(h(g(A)("admin.logs.clearFilters")), 1)]),
 					_: 1
 				})]),
 				_: 1
 			}, 8, ["title", "description"])) : (p(), i("pre", {
 				key: 9,
 				ref_key: "preEl",
-				ref: R,
+				ref: z,
 				class: "admin-logs__output",
 				"data-testid": "logs-output",
 				onScroll: si
-			}, [G.value.length === 0 ? (p(), i(e, { key: 0 }, [o("(no output)")], 64)) : (p(!0), i(e, { key: 1 }, ee(G.value, (t) => (p(), i(e, { key: t.key }, [a("span", { innerHTML: t.content }, null, 8, sn), c[12] ||= o("\n", -1)], 64))), 128))], 544))
+			}, [K.value.length === 0 ? (p(), i(e, { key: 0 }, [o("(no output)")], 64)) : (p(!0), i(e, { key: 1 }, ee(K.value, (t) => (p(), i(e, { key: t.key }, [a("span", { innerHTML: t.content }, null, 8, sn), c[12] ||= o("\n", -1)], 64))), 128))], 544))
 		]));
 	}
-}), [["__scopeId", "data-v-ee150393"]]);
-export { S as default };
+}), [["__scopeId", "data-v-684be670"]]);
+export { C as default };
 
-//# sourceMappingURL=LogsPage-DRYESCGn.js.map
+//# sourceMappingURL=LogsPage-B_XvyBwY.js.map

@@ -1,16 +1,17 @@
-import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeStyle as ee, onBeforeUnmount as te, onMounted as ne, openBlock as u, ref as d, renderList as f, resolveComponent as re, toDisplayString as p, unref as ie, watch as ae, withCtx as m } from "vue";
-import { t as oe } from "./client-CV4M6f86.js";
-import { t as se } from "./dashboard-CVwfq86K.js";
-import { t as ce } from "./useToastStore-C-q9iRWV.js";
-import { r as h } from "./wireErrors-Cm6rYI1z.js";
-import { t as g } from "./useSequencedFetch-CL2OpUsD.js";
-import { t as _ } from "./Badge-D8IkWnLr.js";
+import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, normalizeStyle as ee, onBeforeUnmount as te, onMounted as ne, openBlock as u, ref as d, renderList as f, resolveComponent as re, toDisplayString as p, unref as m, watch as ie, withCtx as h } from "vue";
+import { t as ae } from "./client-CV4M6f86.js";
+import { t as oe } from "./dashboard-CVwfq86K.js";
+import { t as se } from "./useToastStore-C-q9iRWV.js";
+import { c as ce } from "./messages-BbPq1LZ-.js";
+import { r as g } from "./wireErrors-Cm6rYI1z.js";
+import { t as _ } from "./useSequencedFetch-CL2OpUsD.js";
+import { t as v } from "./Badge-D8IkWnLr.js";
 import { t as le } from "./PageHint-9JqyR3Tn.js";
 import { t as ue } from "./helpLinks-CN9XVFOD.js";
-import { t as v } from "./Button-D2q2A-Hr.js";
+import { t as y } from "./Button-D2q2A-Hr.js";
 import { t as de } from "./Select-B1IGrk0u.js";
-import { t as y } from "./Skeleton-C0xAhLqP.js";
-import { t as b } from "./EmptyState-CWbF6ybR.js";
+import { t as b } from "./Skeleton-C0xAhLqP.js";
+import { t as x } from "./EmptyState-CWbF6ybR.js";
 import { n as et } from "./Icon-CkPyiVbe.js";
 // src/pages/admin/DashboardPage.vue?vue&type=script&setup=true&lang.ts
 var tt = {
@@ -72,11 +73,11 @@ var tt = {
 }, ti = {
 	class: "admin-dash__activity-list",
 	role: "list"
-}, ni = { class: "admin-dash__activity-user" }, ri = ["title"], ii = ["datetime", "title"], x = 20, ai = 3e4, S = "Couldn’t load now playing", C = "Couldn’t load top users", w = "Couldn’t load top media", T = "Couldn’t load storage", E = "Couldn’t load activity", oi = 2, D = /*#__PURE__*/ et(/* @__PURE__ */ c({
+}, ni = { class: "admin-dash__activity-user" }, ri = ["title"], ii = ["datetime", "title"], S = 20, ai = 3e4, C = "Couldn’t load now playing", w = "Couldn’t load top users", T = "Couldn’t load top media", E = "Couldn’t load storage", D = "Couldn’t load activity", oi = 2, O = /*#__PURE__*/ et(/* @__PURE__ */ c({
 	__name: "DashboardPage",
 	props: { client: {} },
 	setup(c) {
-		let et = c, D = l("apiBase", ""), O = l("phlixConfig", null), si = t(() => typeof D == "string" ? D : D?.value ?? ""), k = new se(et.client ?? new oe({ baseUrl: si.value })), A = ce();
+		let et = c, O = l("apiBase", ""), k = l("phlixConfig", null), si = t(() => typeof O == "string" ? O : O?.value ?? ""), A = new oe(et.client ?? new ae({ baseUrl: si.value })), j = se();
 		function ci(e) {
 			if (e === 0) return "—";
 			let t = Math.floor(e / 3600), n = Math.floor(e % 3600 / 60);
@@ -103,7 +104,7 @@ var tt = {
 			let i = Math.floor(r / 60);
 			return i < 24 ? `${i}h ago` : `${Math.floor(i / 24)}d ago`;
 		}
-		function j(e) {
+		function M(e) {
 			switch ((e ?? "").toLowerCase()) {
 				case "movie": return "accent";
 				case "series": return "success";
@@ -132,14 +133,14 @@ var tt = {
 				value: 90,
 				label: "Last 90 days"
 			}
-		], M = d(30), N = d([]), P = d([]), F = d([]), I = d([]), L = d([]), ta = d(!0), R = d(!0), z = d(!0), na = d(!0), B = d(!0), V = d(!1), H = d(!0), U = d(null), W = d(null), G = d(null), K = d(null), q = d(null), ra = t(() => I.value.reduce((e, t) => e + t.transcode_cache_bytes, 0)), ia = g(), aa = g(), oa = g(), sa = g(), ca = g();
+		], N = d(30), P = d([]), F = d([]), I = d([]), L = d([]), R = d([]), ta = d(!0), na = d(!0), z = d(!0), ra = d(!0), B = d(!0), V = d(!1), H = d(!0), U = d(null), W = d(null), G = d(null), K = d(null), q = d(null), ia = t(() => L.value.reduce((e, t) => e + t.transcode_cache_bytes, 0)), aa = _(), oa = _(), sa = _(), ca = _(), la = _();
 		async function J(e = !1) {
-			e || (U.value = null), await ia.run(() => k.getNowPlaying(), {
+			e || (U.value = null), await aa.run(() => A.getNowPlaying(), {
 				apply: (e) => {
-					N.value = e, U.value = null, to = 0;
+					P.value = e, U.value = null, no = 0;
 				},
 				fail: (t) => {
-					e ? (to += 1) >= oi && (U.value = h(t, S, O?.locale)) : (U.value = h(t, S, O?.locale), A.error(U.value));
+					e ? (no += 1) >= oi && (U.value = g(t, C, k?.locale)) : (U.value = g(t, C, k?.locale), j.error(U.value));
 				},
 				settle: () => {
 					ta.value = !1;
@@ -147,91 +148,91 @@ var tt = {
 			});
 		}
 		async function Y(e) {
-			R.value = !0, W.value = null, await aa.run(() => k.getTopUsers(10, e), {
-				apply: (e) => {
-					P.value = e;
-				},
-				fail: (e) => {
-					W.value = h(e, C, O?.locale), A.error(W.value);
-				},
-				settle: () => {
-					R.value = !1;
-				}
-			});
-		}
-		async function X(e) {
-			z.value = !0, G.value = null, await oa.run(() => k.getTopMedia(10, e), {
+			na.value = !0, W.value = null, await oa.run(() => A.getTopUsers(10, e), {
 				apply: (e) => {
 					F.value = e;
 				},
 				fail: (e) => {
-					G.value = h(e, w, O?.locale), A.error(G.value);
-				},
-				settle: () => {
-					z.value = !1;
-				}
-			});
-		}
-		async function la() {
-			K.value = null, await sa.run(() => k.getStorage(), {
-				apply: (e) => {
-					I.value = e;
-				},
-				fail: (e) => {
-					K.value = h(e, T, O?.locale), A.error(K.value);
+					W.value = g(e, w, k?.locale), j.error(W.value);
 				},
 				settle: () => {
 					na.value = !1;
 				}
 			});
 		}
-		let ua = 0, Z = /* @__PURE__ */ new Set();
-		function da(e, t, n) {
+		async function X(e) {
+			z.value = !0, G.value = null, await sa.run(() => A.getTopMedia(10, e), {
+				apply: (e) => {
+					I.value = e;
+				},
+				fail: (e) => {
+					G.value = g(e, T, k?.locale), j.error(G.value);
+				},
+				settle: () => {
+					z.value = !1;
+				}
+			});
+		}
+		async function ua() {
+			K.value = null, await ca.run(() => A.getStorage(), {
+				apply: (e) => {
+					L.value = e;
+				},
+				fail: (e) => {
+					K.value = g(e, E, k?.locale), j.error(K.value);
+				},
+				settle: () => {
+					ra.value = !1;
+				}
+			});
+		}
+		let da = 0, Z = /* @__PURE__ */ new Set();
+		function eo(e, t, n) {
 			return n === 0 || t < e || e >= 100;
 		}
 		async function Q(e, t = !1) {
 			let n = Math.min(Math.max(1, e), 100);
-			t ? V.value = !0 : (B.value = !0, q.value = null), await ca.run(() => k.getActivity(n), {
+			t ? V.value = !0 : (B.value = !0, q.value = null), await la.run(() => A.getActivity(n), {
 				apply: (e) => {
 					if (t) {
 						let t = e.filter((e) => !Z.has(e.id));
 						for (let e of t) Z.add(e.id);
-						L.value = [...L.value, ...t], H.value = !da(n, e.length, t.length);
+						R.value = [...R.value, ...t], H.value = !eo(n, e.length, t.length);
 					} else {
-						L.value = e, Z.clear();
+						R.value = e, Z.clear();
 						for (let t of e) Z.add(t.id);
-						H.value = !da(n, e.length, e.length);
+						H.value = !eo(n, e.length, e.length);
 					}
-					ua = n;
+					da = n;
 				},
 				fail: (e) => {
-					let n = h(e, E, O?.locale);
-					t || (q.value = n), A.error(n);
+					let n = g(e, D, k?.locale);
+					t || (q.value = n), j.error(n);
 				},
 				settle: () => {
 					B.value = !1, V.value = !1;
 				}
 			});
 		}
-		function eo() {
-			Q(Math.min(ua + x, 100), !0);
+		function to() {
+			Q(Math.min(da + S, 100), !0);
 		}
-		let $ = null, to = 0;
-		function no() {
+		let $ = null, no = 0;
+		function ro() {
 			$ !== null && (clearInterval($), $ = null);
 		}
-		function ro() {
+		function io() {
 			$ === null && ($ = setInterval(() => void J(!0), ai));
 		}
-		function io() {
-			document.hidden ? no() : ro();
+		function ao() {
+			document.hidden ? ro() : io();
 		}
-		return ae(M, (e) => {
+		return ie(N, (e) => {
 			Y(e), X(e);
 		}), ne(() => {
-			J(), la(), Q(x), Y(M.value), X(M.value), ro(), document.addEventListener("visibilitychange", io);
+			J(), ua(), Q(S), Y(N.value), X(N.value), io(), document.addEventListener("visibilitychange", ao);
 		}), te(() => {
-			no(), document.removeEventListener("visibilitychange", io);
+			ro(), document.removeEventListener("visibilitychange", ao);
 		}), (t, c) => {
 			let l = re("RouterLink");
 			return u(), i("section", tt, [
@@ -239,17 +240,17 @@ var tt = {
 					id: "dash-heading",
 					class: "admin-dash__title"
 				}, "Dashboard", -1), s(de, {
-					"model-value": M.value,
+					"model-value": N.value,
 					options: ea,
 					label: "Date range",
 					class: "admin-dash__range",
-					"onUpdate:modelValue": c[0] ||= (e) => M.value = Number(e)
+					"onUpdate:modelValue": c[0] ||= (e) => N.value = Number(e)
 				}, null, 8, ["model-value"])]),
 				s(le, {
-					links: ie(ue).dashboard.links,
-					details: ie(ue).dashboard.details
+					links: m(ue).dashboard.links,
+					details: m(ue).dashboard.details
 				}, {
-					default: m(() => [...c[6] ||= [
+					default: h(() => [...c[6] ||= [
 						o(" A live overview of your server. The cards show ", -1),
 						a("strong", null, "who’s watching right now", -1),
 						o(", your ", -1),
@@ -270,38 +271,38 @@ var tt = {
 					a("section", it, [a("header", at, [c[7] ||= a("h2", {
 						id: "np-heading",
 						class: "admin-dash__card-title"
-					}, "Now playing", -1), N.value.length > 0 ? (u(), n(_, {
+					}, "Now playing", -1), P.value.length > 0 ? (u(), n(v, {
 						key: 0,
 						tone: "accent",
-						label: `${N.value.length} active sessions`
+						label: m(ce)(P.value.length, "active session", "active sessions")
 					}, {
-						default: m(() => [o(p(N.value.length), 1)]),
+						default: h(() => [o(p(P.value.length), 1)]),
 						_: 1
-					}, 8, ["label"])) : r("", !0)]), ta.value ? (u(), i("div", ot, [s(y, {
+					}, 8, ["label"])) : r("", !0)]), ta.value ? (u(), i("div", ot, [s(b, {
 						variant: "text",
 						lines: 4
-					})])) : U.value ? (u(), n(b, {
+					})])) : U.value ? (u(), n(x, {
 						key: 1,
 						icon: "alert",
-						title: S,
-						description: U.value && U.value !== S ? U.value : void 0,
+						title: C,
+						description: U.value && U.value !== C ? U.value : void 0,
 						role: "alert"
 					}, {
-						actions: m(() => [s(v, {
+						actions: h(() => [s(y, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
 							onClick: c[1] ||= (e) => J()
 						}, {
-							default: m(() => [...c[8] ||= [o("Retry", -1)]]),
+							default: h(() => [...c[8] ||= [o("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : N.value.length === 0 ? (u(), n(b, {
+					}, 8, ["description"])) : P.value.length === 0 ? (u(), n(x, {
 						key: 2,
 						icon: "play",
 						title: "No active sessions"
-					})) : (u(), i("ul", st, [(u(!0), i(e, null, f(N.value, (e) => (u(), i("li", {
+					})) : (u(), i("ul", st, [(u(!0), i(e, null, f(P.value, (e) => (u(), i("li", {
 						key: e.session_id,
 						class: "admin-dash__np-item"
 					}, [a("div", ct, [
@@ -310,8 +311,8 @@ var tt = {
 							class: "admin-dash__np-mtitle",
 							title: e.media_title
 						}, p(e.media_title), 9, ut),
-						s(_, { tone: j(e.media_type) }, {
-							default: m(() => [o(p(e.media_type), 1)]),
+						s(v, { tone: M(e.media_type) }, {
+							default: h(() => [o(p(e.media_type), 1)]),
 							_: 2
 						}, 1032, ["tone"])
 					]), a("div", dt, [a("div", {
@@ -327,27 +328,27 @@ var tt = {
 					a("section", nn, [c[11] ||= a("header", { class: "admin-dash__card-head" }, [a("h2", {
 						id: "tu-heading",
 						class: "admin-dash__card-title"
-					}, "Top users")], -1), R.value ? (u(), i("div", rn, [s(y, {
+					}, "Top users")], -1), na.value ? (u(), i("div", rn, [s(b, {
 						variant: "text",
 						lines: 4
-					})])) : W.value ? (u(), n(b, {
+					})])) : W.value ? (u(), n(x, {
 						key: 1,
 						icon: "alert",
-						title: C,
-						description: W.value && W.value !== C ? W.value : void 0,
+						title: w,
+						description: W.value && W.value !== w ? W.value : void 0,
 						role: "alert"
 					}, {
-						actions: m(() => [s(v, {
+						actions: h(() => [s(y, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: c[2] ||= (e) => Y(M.value)
+							onClick: c[2] ||= (e) => Y(N.value)
 						}, {
-							default: m(() => [...c[9] ||= [o("Retry", -1)]]),
+							default: h(() => [...c[9] ||= [o("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : P.value.length === 0 ? (u(), n(b, {
+					}, 8, ["description"])) : F.value.length === 0 ? (u(), n(x, {
 						key: 2,
 						icon: "user",
 						title: "No user data yet"
@@ -359,7 +360,7 @@ var tt = {
 						a("th", { scope: "col" }, "User"),
 						a("th", { scope: "col" }, "Watch time"),
 						a("th", { scope: "col" }, "Plays")
-					])], -1), a("tbody", null, [(u(!0), i(e, null, f(P.value, (e, t) => (u(), i("tr", { key: e.user_id }, [
+					])], -1), a("tbody", null, [(u(!0), i(e, null, f(F.value, (e, t) => (u(), i("tr", { key: e.user_id }, [
 						a("td", sn, p(t + 1), 1),
 						a("td", null, p(e.user_name), 1),
 						a("td", null, p(ci(e.total_watch_time_seconds)), 1),
@@ -368,31 +369,31 @@ var tt = {
 					a("section", cn, [c[13] ||= a("header", { class: "admin-dash__card-head" }, [a("h2", {
 						id: "tm-heading",
 						class: "admin-dash__card-title"
-					}, "Top media")], -1), z.value ? (u(), i("div", ln, [s(y, {
+					}, "Top media")], -1), z.value ? (u(), i("div", ln, [s(b, {
 						variant: "text",
 						lines: 4
-					})])) : G.value ? (u(), n(b, {
+					})])) : G.value ? (u(), n(x, {
 						key: 1,
 						icon: "alert",
-						title: w,
-						description: G.value && G.value !== w ? G.value : void 0,
+						title: T,
+						description: G.value && G.value !== T ? G.value : void 0,
 						role: "alert"
 					}, {
-						actions: m(() => [s(v, {
+						actions: h(() => [s(y, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: c[3] ||= (e) => X(M.value)
+							onClick: c[3] ||= (e) => X(N.value)
 						}, {
-							default: m(() => [...c[12] ||= [o("Retry", -1)]]),
+							default: h(() => [...c[12] ||= [o("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : F.value.length === 0 ? (u(), n(b, {
+					}, 8, ["description"])) : I.value.length === 0 ? (u(), n(x, {
 						key: 2,
 						icon: "film",
 						title: "No media data yet"
-					})) : (u(), i("ol", un, [(u(!0), i(e, null, f(F.value, (e, t) => (u(), i("li", {
+					})) : (u(), i("ol", un, [(u(!0), i(e, null, f(I.value, (e, t) => (u(), i("li", {
 						key: e.media_item_id,
 						class: "admin-dash__media-item"
 					}, [
@@ -402,19 +403,19 @@ var tt = {
 							to: `/app/media/${e.media_item_id}`,
 							class: "admin-dash__media-info admin-dash__media-info--link"
 						}, {
-							default: m(() => [a("span", {
+							default: h(() => [a("span", {
 								class: "admin-dash__media-title",
 								title: e.media_title
-							}, p(e.media_title), 9, er), s(_, { tone: j(e.media_type) }, {
-								default: m(() => [o(p(e.media_type), 1)]),
+							}, p(e.media_title), 9, er), s(v, { tone: M(e.media_type) }, {
+								default: h(() => [o(p(e.media_type), 1)]),
 								_: 2
 							}, 1032, ["tone"])]),
 							_: 2
 						}, 1032, ["to"])) : (u(), i("span", tr, [a("span", {
 							class: "admin-dash__media-title",
 							title: e.media_title
-						}, p(e.media_title), 9, nr), s(_, { tone: j(e.media_type) }, {
-							default: m(() => [o(p(e.media_type), 1)]),
+						}, p(e.media_title), 9, nr), s(v, { tone: M(e.media_type) }, {
+							default: h(() => [o(p(e.media_type), 1)]),
 							_: 2
 						}, 1032, ["tone"])])),
 						a("div", rr, [a("span", null, p(e.play_count) + " plays", 1), a("span", null, p(ci(e.total_duration_seconds)), 1)])
@@ -422,74 +423,74 @@ var tt = {
 					a("section", ir, [c[15] ||= a("header", { class: "admin-dash__card-head" }, [a("h2", {
 						id: "st-heading",
 						class: "admin-dash__card-title"
-					}, "Storage")], -1), na.value ? (u(), i("div", ar, [s(y, {
+					}, "Storage")], -1), ra.value ? (u(), i("div", ar, [s(b, {
 						variant: "text",
 						lines: 3
-					})])) : K.value ? (u(), n(b, {
-						key: 1,
-						icon: "alert",
-						title: T,
-						description: K.value && K.value !== T ? K.value : void 0,
-						role: "alert"
-					}, {
-						actions: m(() => [s(v, {
-							variant: "solid",
-							size: "sm",
-							"left-icon": "rewind",
-							onClick: la
-						}, {
-							default: m(() => [...c[14] ||= [o("Retry", -1)]]),
-							_: 1
-						})]),
-						_: 1
-					}, 8, ["description"])) : I.value.length === 0 ? (u(), n(b, {
-						key: 2,
-						icon: "image",
-						title: "No storage data"
-					})) : (u(), i(e, { key: 3 }, [a("div", or, [(u(!0), i(e, null, f(I.value, (e) => (u(), i("div", {
-						key: e.media_type,
-						class: "admin-dash__storage-card"
-					}, [
-						s(_, { tone: j(e.media_type) }, {
-							default: m(() => [o(p(e.media_type), 1)]),
-							_: 2
-						}, 1032, ["tone"]),
-						a("div", sr, p(e.item_count.toLocaleString()) + " items", 1),
-						a("div", cr, p(li(e.total_bytes)), 1)
-					]))), 128))]), ra.value > 0 ? (u(), i("p", lr, " Transcode cache: " + p(li(ra.value)), 1)) : r("", !0)], 64))]),
-					a("section", ur, [c[18] ||= a("header", { class: "admin-dash__card-head" }, [a("h2", {
-						id: "act-heading",
-						class: "admin-dash__card-title"
-					}, "Recent activity")], -1), B.value ? (u(), i("div", dr, [s(y, {
-						variant: "text",
-						lines: 5
-					})])) : q.value ? (u(), n(b, {
+					})])) : K.value ? (u(), n(x, {
 						key: 1,
 						icon: "alert",
 						title: E,
-						description: q.value && q.value !== E ? q.value : void 0,
+						description: K.value && K.value !== E ? K.value : void 0,
 						role: "alert"
 					}, {
-						actions: m(() => [s(v, {
+						actions: h(() => [s(y, {
 							variant: "solid",
 							size: "sm",
 							"left-icon": "rewind",
-							onClick: c[4] ||= (e) => Q(x)
+							onClick: ua
 						}, {
-							default: m(() => [...c[16] ||= [o("Retry", -1)]]),
+							default: h(() => [...c[14] ||= [o("Retry", -1)]]),
 							_: 1
 						})]),
 						_: 1
-					}, 8, ["description"])) : L.value.length === 0 ? (u(), n(b, {
+					}, 8, ["description"])) : L.value.length === 0 ? (u(), n(x, {
+						key: 2,
+						icon: "image",
+						title: "No storage data"
+					})) : (u(), i(e, { key: 3 }, [a("div", or, [(u(!0), i(e, null, f(L.value, (e) => (u(), i("div", {
+						key: e.media_type,
+						class: "admin-dash__storage-card"
+					}, [
+						s(v, { tone: M(e.media_type) }, {
+							default: h(() => [o(p(e.media_type), 1)]),
+							_: 2
+						}, 1032, ["tone"]),
+						a("div", sr, p(m(ce)(e.item_count, "item", "items", { formatNumber: !0 })), 1),
+						a("div", cr, p(li(e.total_bytes)), 1)
+					]))), 128))]), ia.value > 0 ? (u(), i("p", lr, " Transcode cache: " + p(li(ia.value)), 1)) : r("", !0)], 64))]),
+					a("section", ur, [c[18] ||= a("header", { class: "admin-dash__card-head" }, [a("h2", {
+						id: "act-heading",
+						class: "admin-dash__card-title"
+					}, "Recent activity")], -1), B.value ? (u(), i("div", dr, [s(b, {
+						variant: "text",
+						lines: 5
+					})])) : q.value ? (u(), n(x, {
+						key: 1,
+						icon: "alert",
+						title: D,
+						description: q.value && q.value !== D ? q.value : void 0,
+						role: "alert"
+					}, {
+						actions: h(() => [s(y, {
+							variant: "solid",
+							size: "sm",
+							"left-icon": "rewind",
+							onClick: c[4] ||= (e) => Q(S)
+						}, {
+							default: h(() => [...c[16] ||= [o("Retry", -1)]]),
+							_: 1
+						})]),
+						_: 1
+					}, 8, ["description"])) : R.value.length === 0 ? (u(), n(x, {
 						key: 2,
 						icon: "list",
 						title: "No recent activity"
-					})) : (u(), i("div", ei, [a("ul", ti, [(u(!0), i(e, null, f(L.value, (e) => (u(), i("li", {
+					})) : (u(), i("div", ei, [a("ul", ti, [(u(!0), i(e, null, f(R.value, (e) => (u(), i("li", {
 						key: e.id,
 						class: "admin-dash__activity-item"
 					}, [
-						s(_, { tone: di(e.event_type) }, {
-							default: m(() => [o(p(e.event_type), 1)]),
+						s(v, { tone: di(e.event_type) }, {
+							default: h(() => [o(p(e.event_type), 1)]),
 							_: 2
 						}, 1032, ["tone"]),
 						a("span", ni, p(e.user_name), 1),
@@ -502,21 +503,21 @@ var tt = {
 							datetime: e.created_at,
 							title: e.created_at
 						}, p(ui(e.created_at)), 9, ii)
-					]))), 128))]), H.value ? (u(), n(v, {
+					]))), 128))]), H.value ? (u(), n(y, {
 						key: 0,
 						variant: "outline",
 						size: "sm",
 						loading: V.value,
-						onClick: eo
+						onClick: to
 					}, {
-						default: m(() => [...c[17] ||= [o(" Load more ", -1)]]),
+						default: h(() => [...c[17] ||= [o(" Load more ", -1)]]),
 						_: 1
 					}, 8, ["loading"])) : r("", !0)]))])
 				])
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-4061f713"]]);
-export { D as default };
+}), [["__scopeId", "data-v-58262d8f"]]);
+export { O as default };
 
-//# sourceMappingURL=DashboardPage-C1Ps8tem.js.map
+//# sourceMappingURL=DashboardPage-Zbf5D3aM.js.map
