@@ -208,3 +208,43 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left:   env(safe-area-inset-left, 0px);
 }
+
+/* ============================================================================
+   phlix-ui-shell-027 / S-shell-025 — GLASS KILL-SWITCH TOKEN (TV arms).
+
+   The sticky marquee bar is glass: `backdrop-filter: blur(18px) saturate(1.2)`
+   over `--surface-glass-strong`, and that blur is a per-frame GPU compositor
+   job. TV firmwares are exactly where it hurts most — weak SoC GPUs, and
+   legacy WebKit engines whose `backdrop-filter` is either software-composited
+   or quietly broken — yet the arm was unconditional: grep confirmed this file
+   had ZERO backdrop-filter overrides, so `[data-tv]` re-sized every control
+   while the bar kept paying the blur bill on the 10-foot panel.
+
+   The cure is the Slider pattern named in this file's type-ramp block: the
+   TOKEN layer owns the TV value, the component reads it with its original
+   literal as the fallback. That choice is load-bearing over the alternative
+   (a `[data-tv] .shell__bar { backdrop-filter: none }` override sitting in
+   this file): the bar's own rule is SCOPED — it compiles to
+   `.shell__bar[data-v-…]`, specificity (0,2,0), which an override selector of
+   the same specificity could only beat by shipping LATER in the bundle. This
+   file's position relative to the SFC blocks is Rollup's, not the cascade's,
+   so an order-win is a landmine. An inherited custom property has no
+   specificity to fight and no source order to lose.
+
+   Zero-leak law holds: the token is declared under `[data-tv]` ONLY (unlike
+   the `:root` safe-area metrics above, which are a documented device-metric
+   deviation). Off the marker the var resolves to nothing and the consumer
+   falls through to its literal — byte-identical to the pre-fix blur, the same
+   belt shape as `--thumb-size` / `--track-height`.
+
+   Both properties are killed together by ONE token: the bar declares
+   `-webkit-backdrop-filter` alongside the standard one (legacy TV engines read
+   the prefixed half), and a token that only reached the standard property
+   would leave the blur alive under WebKit — the exact host this arm exists
+   for. The value is `none`, the initial value of the property, so the kill is
+   a plain "no filter": nothing to re-tune, nothing to fall back to.
+   ============================================================================ */
+[data-tv] {
+  --marquee-backdrop-filter: none;
+}
+

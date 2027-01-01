@@ -378,3 +378,152 @@ describe('AppLayout — bottom safe-area clearance on main, footer-less page (ph
     expect(getComputedStyle(main).paddingBottom).toBe('58px');
   });
 });
+
+// phlix-ui__shell::S-shell-025 (ui-shell-027) — the glass marquee's blur is a
+// per-frame GPU compositor job that the `[data-tv]` arms used to leave
+// unconditional: tv.css re-sized every control for the 10-foot panel while the
+// sticky bar kept paying `blur(18px) saturate(1.2)`, on firmwares where that is
+// software-composited or quietly broken. Cure: the bar reads a TV kill-switch
+// TOKEN with its own literal as the fallback, declared under `[data-tv]` only
+// (src/tokens/tv.css), i.e. the Slider pattern rather than a cascade override.
+//
+// Three layers of proof, because each alone is blind to one failure mode:
+//  (a) source text — the fallback form is present and no bare literal survives;
+//  (b) the BUILT stylesheet (S232 doctrine) — a source regex cannot see the
+//      rule failing to reach dist, which is exactly how S34's block went
+//      invisible for 11 green tests;
+//  (c) a COMPUTED-STYLE snapshot — the only one that proves the arm actually
+//      wins, and the reason the token design was chosen over
+//      `[data-tv] .shell__bar{…}`: the bar's rule is scoped
+//      (`.shell__bar[data-v-…]`, specificity (0,2,0)), so an override of the
+//      same specificity wins only by shipping later in the bundle — Rollup's
+//      order, not a law. An inherited custom property has neither to fight.
+//      jsdom resolves this var() form (probe: `none` with the marker, the
+//      literal without), so the assertion discriminates in BOTH states.
+describe('AppLayout — [data-tv] kills the glass blur via the marquee token (phlix-ui__shell::S-shell-025)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfcSrc = readFileSync(join(here, './AppLayout.vue'), 'utf8');
+  const styleBlock = /<style scoped>([\s\S]*?)<\/style>/.exec(sfcSrc)?.[1] ?? '';
+  // Comment-stripped: the rationale prose quotes the literal, and a text pin
+  // that can be satisfied by a comment proves nothing (the shell-050 pin above
+  // strips for the same reason).
+  const cssSrc = styleBlock.replace(/\/\*[\s\S]*?\*\//g, '');
+  const tokensSrc = readFileSync(join(here, '../tokens/tv.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  const TOKEN_FALLBACK = 'var(--marquee-backdrop-filter, blur(18px) saturate(1.2))';
+
+  it('the bar declares BOTH backdrop-filter halves as token-with-literal-fallback', () => {
+    // Legacy TV WebKit reads the prefixed half, so a kill that reached only the
+    // standard property would leave the blur alive on the host this arm exists
+    // for. Both must carry the lookup.
+    expect(cssSrc).toMatch(new RegExp(`-webkit-backdrop-filter:\\s*${TOKEN_FALLBACK.replace(/[(),]/g, '\\$&')};`));
+    expect(cssSrc).toMatch(new RegExp(`(^|;)\\s*backdrop-filter:\\s*${TOKEN_FALLBACK.replace(/[(),]/g, '\\$&')};`));
+    // The literal survives ONLY inside the two fallbacks: an unguarded
+    // `blur(18px) saturate(1.2)` anywhere in the rule would blur on TV again.
+    expect((cssSrc.match(/blur\(18px\)\s*saturate\(1\.2\)/g) || []).length).toBe(2);
+    expect((cssSrc.match(/--marquee-backdrop-filter/g) || []).length).toBe(2);
+  });
+
+  it('the token is declared under [data-tv] ONLY — never :root (the zero-leak law)', () => {
+    // Unlike the --safe-area-* metrics above (a documented device-metric
+    // deviation), this token changes a MODE's rendering: on the marker it is
+    // `none`, off the marker it resolves to nothing and the consumer falls
+    // through to the blur, byte-identical to the pre-fix desktop bar.
+    expect(tokensSrc).toMatch(/\[data-tv\]\s*\{[^}]*--marquee-backdrop-filter:\s*none;/);
+    expect(tokensSrc).not.toMatch(/:root\s*\{[^}]*--marquee-backdrop-filter/);
+    // And the token layer must NOT fight the cascade for the bar: no override
+    // selector here, so no Rollup ordering landmine under the SFC's scoped rule.
+    expect(tokensSrc).not.toMatch(/\.shell__bar/);
+  });
+
+  it('the token declaration AND the belted bar rule both ship in dist/style.css (S232)', () => {
+    const built = readBuiltCss('style.css');
+    // (a) the token value, under the marker;
+    expect(built, '--marquee-backdrop-filter must ship under [data-tv]').toMatch(
+      /\[data-tv\][^{]*\{[^}]*--marquee-backdrop-filter:\s*none/,
+    );
+    // (b) the consumer, by declaration head — the minifier may normalise
+    // whitespace inside var()/blur().
+    const bar = scopedRuleBodies(built, '.shell__bar');
+    expect(bar.length, 'the bar rule must reach the built stylesheet').toBeGreaterThanOrEqual(1);
+    for (const prop of ['backdrop-filter', '-webkit-backdrop-filter']) {
+      expect(
+        bar.some((b) => new RegExp(`(?:^|;)\\s*${prop.replace(/-/g, '\\-')}:var\\(--marquee-backdrop-filter,`).test(b)),
+        `${prop} must read the marquee token in the built CSS`,
+      ).toBe(true);
+    }
+    // (c) tripwire: the built bar rule must never hold a literal blur outside
+    // the fallback — i.e. exactly one blur per declaration, both prefixed.
+    const blurTotal = bar.reduce((n, b) => n + ((b.match(/blur\(18px\)/g) || []).length), 0);
+    expect(blurTotal, 'the literal blur may appear only as the two fallbacks').toBe(2);
+  });
+
+  // The computed-style leg: inject the sheets the app actually loads, in
+  // cascade order (src/tokens/index.ts), exactly as the S-shell-026 block does.
+  const nodeRequire = createRequire(import.meta.url);
+  function resolveTokensStylesheet(): string {
+    try {
+      return nodeRequire.resolve('@phlix/tokens/style.css');
+    } catch {
+      return join(dirname(nodeRequire.resolve('@phlix/tokens/package.json')), 'dist/style.css');
+    }
+  }
+  const sheets = [
+    readFileSync(resolveTokensStylesheet(), 'utf8'),
+    readFileSync(join(here, '../tokens/tv.css'), 'utf8'),
+    styleBlock,
+  ];
+
+  let styleEls: HTMLStyleElement[] = [];
+  beforeEach(() => {
+    styleEls = sheets.map((text) => {
+      const el = document.createElement('style');
+      el.textContent = text;
+      document.head.appendChild(el);
+      return el;
+    });
+  });
+  afterEach(() => {
+    styleEls.forEach((el) => el.remove());
+    styleEls = [];
+    document.documentElement.removeAttribute('data-tv');
+  });
+
+  function mountBar(): HTMLElement {
+    // attachTo: jsdom resolves inherited custom properties only for an element
+    // in the document, and the marker lives on <html>.
+    const w = mount(AppLayout, { slots: { default: '<div class="M">page</div>' }, attachTo: document.body });
+    wrappers.push(w);
+    return w.get('header.shell__bar').element as HTMLElement;
+  }
+
+  it('COMPUTED: [data-tv] on <html> resolves the sticky bar blur to none', () => {
+    document.documentElement.setAttribute('data-tv', 'true');
+    const bar = mountBar();
+    expect(getComputedStyle(bar).backdropFilter).toBe('none');
+    // The PREFIXED half is pinned at the source + built-artifact layers above,
+    // and cannot be asserted here: jsdom's CSSOM does not implement
+    // `-webkit-backdrop-filter` at all, so getPropertyValue answers '' for it
+    // whether the declaration is a blur or none (probe on the real sheets:
+    // standard='none', prefixed='' with the marker; standard='blur(18px)
+    // saturate(1.2)', prefixed='' without). An assertion here would be a
+    // tautology on '' — the S232 leg is what proves both halves ship.
+  });
+
+  it('COMPUTED: off the marker the bar keeps the exact pre-fix blur (zero leak)', () => {
+    const bar = mountBar();
+    expect(getComputedStyle(bar).backdropFilter).toBe('blur(18px) saturate(1.2)');
+  });
+
+  it('the sticky bar is still sticky and still glass when the blur is killed', () => {
+    // The arm removes the compositor job, not the panel: a TV bar that lost
+    // position:sticky or its background would be a different bug. The fill is
+    // asserted as a translucent colour (jsdom normalizes the nocturne
+    // `--surface-glass-strong` to `rgba(20, 16, 11, 0.82)`), never by a literal
+    // that would fork from the token package's value.
+    document.documentElement.setAttribute('data-tv', 'true');
+    const bar = mountBar();
+    expect(getComputedStyle(bar).position).toBe('sticky');
+    expect(getComputedStyle(bar).background).toMatch(/^rgba\(\d+, \d+, \d+, 0?\.\d+\)$/);
+  });
+});

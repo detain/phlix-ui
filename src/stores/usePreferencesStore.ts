@@ -356,11 +356,18 @@ function systemPrefersLight(): boolean {
 }
 
 /**
- * TV-host signal (phlix-ui-player-032): shells that render on a TV pass
- * `PhlixAppConfig.defaultTv: true` to createPhlixApp (the Tizen widget does),
- * and createPhlixApp mirrors its merged config onto `window.__PHLIX__` before
- * any store constructs — that mirror is what publishes the signal here. Read
- * defensively; a missing/partial global simply means "not a declared TV".
+ * TV-HOST channel — one arm of `tvModeActive()`, never the whole signal.
+ * (phlix-ui-player-032; demoted from sole authority by S-shell-025.)
+ * Shells that render on a TV pass `PhlixAppConfig.defaultTv: true` to
+ * createPhlixApp (the Tizen widget does), and createPhlixApp mirrors its merged
+ * config onto `window.__PHLIX__` before any store constructs — that mirror is
+ * what publishes the signal here. Read defensively; a missing/partial global
+ * simply means "not a declared TV".
+ *
+ * Why it cannot answer "is this a TV?" on its own: it is a value the HOST
+ * passes, so it is true for exactly the embedders that bother to pass it. A
+ * browser on a TV set never does — that viewer's TV mode is the `tv` preference
+ * below. Asking this channel alone is the bug ui-shell-027 recorded.
  */
 function tvHostDeclared(): boolean {
   if (typeof window === 'undefined') return false;
@@ -369,13 +376,73 @@ function tvHostDeclared(): boolean {
 }
 
 /**
+ * The persisted TV-mode preference — the exact value `applyToRoot` turns into
+ * the `[data-tv]` attribute (src/composables/useTheme.ts:87). Read straight off
+ * the storage seam rather than through `readStoredPreferences()`, because that
+ * function's env layer calls `defaultAtmosphere()`, which calls
+ * `tvModeActive()`, which would call back into it: an infinite recursion. No
+ * policy is re-implemented here — the boolean type test is the same arm
+ * `sanitizeStoredPreferences` applies to this key, and a value failing it is
+ * exactly what `applyToRoot` would never receive as truthy.
+ */
+function tvModeStored(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return false;
+    const parsed: unknown = JSON.parse(raw);
+    return isPlainObject(parsed) && parsed.tv === true;
+  } catch {
+    // Unreadable storage holds no preference. `hasStoredPreferences()` treats a
+    // malformed-but-present blob as a choice, so a JSON failure here can only
+    // ever suppress the host channel's FIRST-RUN default — never a stored true.
+    return false;
+  }
+}
+
+/**
+ * THE TV signal (phlix-ui-shell-027 / S-shell-025) — "is this session on a TV?"
+ * as the atmosphere default must answer it.
+ *
+ * The bug this closes: the store used to ask `tvHostDeclared()` ALONE. That
+ * channel is a value the HOST passes, so it is true only for the embedders that
+ * bother to pass it (the Tizen widget). A browser on a TV set never passes it —
+ * that viewer's TV mode is the `tv` preference they toggle in Settings, which
+ * is what stamps `[data-tv]` and arms every 10-foot token. So a browser-on-TV
+ * booted the GPU-heavy ambient canvas ON while already paying for the TV ramp,
+ * and kept doing so on every reload, since the preference persists.
+ *
+ * The answer is the UNION of the two channels, which makes it a SUPERSET of the
+ * signal that stamps `[data-tv]`: the attribute is on whenever this is true.
+ *   - `tvModeStored()` — the persisted mode, i.e. what `applyToRoot` reads
+ *     (createPhlixApp calls it "the SSOT for tv mode active at boot");
+ *   - `tvHostDeclared()` — the device channel player-032 added and pinned
+ *     (phlix-ui-player-032 r1 M-1, createPhlixApp.test.ts:1776). It is kept, not
+ *     replaced: a Tizen widget whose blob predates the `tv` key has `[data-tv]`
+ *     OFF (applyStoredThemeEarly seeds `defaultTv` under its `firstTime` gate
+ *     only), but it is still running on TV silicon, which is the reason
+ *     player-032 turned the glow off there. Dropping that arm would have
+ *     reddened `usePreferencesStore.test.ts` "a persisted blob without the key
+ *     hydrates the environment default" — an existing pin this step must not
+ *     bargain away, since it protects a real TV host rather than the one the
+ *     finding names.
+ */
+function tvModeActive(): boolean {
+  return tvModeStored() || tvHostDeclared();
+}
+
+/**
  * Conservative atmosphere default (phlix-ui-player-032): the ambient glow is
  * OFF by default on TV hosts and on OSes that prefer reduced motion, ON
  * everywhere else. This is only the DEFAULT — an explicit user choice is
  * persisted and always wins (stored keys spread after the env base).
+ *
+ * phlix-ui-shell-027 / S-shell-025: the TV arm moved from `tvHostDeclared()` to
+ * `tvModeActive()`, i.e. from "the host declared a TV" to "this session IS a
+ * TV", which is the question `[data-tv]` answers.
  */
 function defaultAtmosphere(): boolean {
-  return !(systemPrefersReduced() || tvHostDeclared());
+  return !(systemPrefersReduced() || tvModeActive());
 }
 
 /**

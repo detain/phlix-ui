@@ -148,15 +148,24 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
    `top: inset` would instead leave the row under-cut at rest (sticky never
    moves an element in-flow) and double-shift it once pinned. Token-with-
    env-fallback form (see `.shell__skip`); `is-hidden`'s `-100%` needs no
-   change — the bar's own box now includes the inset strip, so it clears whole. */
+   change — the bar's own box now includes the inset strip, so it clears whole.
+
+   phlix-ui-shell-027 / S-shell-025 — the blur is now a TOKEN lookup with its
+   own literal as the fallback, so a `[data-tv]` arm in the token layer
+   (src/tokens/tv.css `--marquee-backdrop-filter`) kills the GPU compositor job
+   on 10-foot hosts instead of fighting this rule for the cascade. Read with
+   the fallback: off the marker (and with no token stylesheet loaded at all) the
+   var resolves to nothing and the bar blurs exactly as before, byte-identical.
+   Both halves carry it — legacy TV WebKit reads the `-webkit-` one, so a kill
+   that reached only the standard property would leave the blur alive there. */
 .shell__bar {
   position: sticky;
   top: 0;
   padding-top: var(--safe-area-top, env(safe-area-inset-top, 0px));
   z-index: 50;
   background: var(--surface-glass-strong);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: var(--marquee-backdrop-filter, blur(18px) saturate(1.2));
+  backdrop-filter: var(--marquee-backdrop-filter, blur(18px) saturate(1.2));
   border-bottom: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-2);
   transition: transform 300ms var(--ease-out);

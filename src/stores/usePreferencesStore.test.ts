@@ -227,6 +227,120 @@ describe('usePreferencesStore', () => {
   });
 
   /**
+   * phlix-ui-shell-027 / S-shell-025 — the atmosphere TV arm keys off the REAL
+   * TV signal, not only the host flag.
+   *
+   * The block above proves the HOST channel (`window.__PHLIX__.defaultTv`, the
+   * Tizen widget's path). It also shows what that channel is: a value an
+   * embedder passes. A browser sitting on a TV set passes nothing — that
+   * viewer's TV mode is the persisted `tv` preference they armed in Settings,
+   * which is precisely what `applyToRoot` stamps as `[data-tv]` on <html>
+   * (useTheme.ts:87). Deriving the default from `defaultTv` alone therefore left
+   * the browser-on-TV booting the GPU-heavy ambient canvas ON while it already
+   * wore every 10-foot token, on every reload, because the preference persists.
+   *
+   * These pins hold the two answers to ONE signal: where `tv` is true, the
+   * atmosphere default must be false.
+   */
+  describe('atmosphere keys off the real TV signal, not just the host flag (phlix-ui__shell::S-shell-025)', () => {
+    afterEach(() => delete (window as unknown as Record<string, unknown>).__PHLIX__);
+
+    it('a stored tv:true with NO host flag boots atmosphere OFF (the browser-on-TV case)', () => {
+      // The finding verbatim: no `defaultTv` anywhere, only the persisted mode.
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      // One signal, both answers: the same flag that will stamp [data-tv]...
+      expect(s.tv).toBe(true);
+      // ...is the one the atmosphere default now derives from.
+      expect(s.atmosphere).toBe(false);
+      expect(readStoredPreferences().atmosphere).toBe(false);
+    });
+
+    it('the stored-mode arm reaches the same default through reset()', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      s.atmosphere = true; // explicit ON
+      s.reset();
+      // reset re-derives from the env base, which now sees the stored mode.
+      expect(s.atmosphere).toBe(false);
+    });
+
+    it('an explicit stored atmosphere:true still wins over the stored TV mode', () => {
+      // The DEFAULT law is untouched by this step: a persisted choice — either
+      // way — is never rewritten by the environment layer.
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true, atmosphere: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.tv).toBe(true);
+      expect(s.atmosphere).toBe(true);
+    });
+
+    it('a non-TV viewer is unaffected: stored tv:false boots atmosphere ON', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: false }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.tv).toBe(false);
+      expect(s.atmosphere).toBe(true);
+    });
+
+    it('the stored-mode arm is a TYPE gate: a junk tv value cannot turn the glow off', () => {
+      // Same law as `sanitizeStoredPreferences`' boolean arm and the same truth
+      // `applyToRoot` consumes (a non-true value never stamps [data-tv]).
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: 'yes' }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.atmosphere).toBe(true);
+    });
+
+    it('DEFAULT_PREFERENCES keeps its atmosphere:true literal (env layer only)', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+      freshPinia();
+      expect(usePreferencesStore().atmosphere).toBe(false);
+      expect(DEFAULT_PREFERENCES.atmosphere).toBe(true);
+      expect(DEFAULT_PREFERENCES.tv).toBe(false);
+    });
+
+    it('the host channel is KEPT, not replaced: a pre-tv-key blob on a declared TV still boots OFF', () => {
+      // phlix-ui-player-032 r1 M-1 — the Tizen widget's blob may predate the
+      // `tv` key, so `[data-tv]` is off at boot (applyStoredThemeEarly seeds
+      // defaultTv under its firstTime gate only) while the silicon is still a
+      // TV. The signal is a UNION: dropping this arm would regress that pin.
+      localStorage.setItem('phlix.prefs', JSON.stringify({ theme: 'midnight' }));
+      (window as unknown as Record<string, unknown>).__PHLIX__ = { defaultTv: true };
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.tv).toBe(false); // no stored mode
+      expect(s.atmosphere).toBe(false); // device channel still holds
+    });
+
+    it('a stored tv:false does NOT re-admit atmosphere on declared TV hardware', () => {
+      // The union reads the device channel independently of the mode flag, so
+      // turning 10-foot sizing off on a TV box keeps the glow off by default.
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: false }));
+      (window as unknown as Record<string, unknown>).__PHLIX__ = { defaultTv: true };
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.tv).toBe(false);
+      expect(s.atmosphere).toBe(false);
+    });
+
+    it('SSR-safe: a storage read that throws degrades to "no stored mode", never a crash', () => {
+      const getItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = () => {
+        throw new Error('quota / security error');
+      };
+      try {
+        freshPinia();
+        expect(usePreferencesStore().atmosphere).toBe(true);
+      } finally {
+        Storage.prototype.getItem = getItem;
+      }
+    });
+  });
+
+  /**
    * S-shell-050 (finding phlix-ui-shell-062) — boot used to be dark-only: with
    * no stored pref, an OS declaring `prefers-color-scheme: light` still landed
    * on 'nocturne' with no automatic path out. The theme DEFAULT is now seeded
