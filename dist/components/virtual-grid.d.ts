@@ -518,6 +518,22 @@ export declare function createLoadMoreLimiter(): LoadMoreLimiter;
  */
 export declare function computeWindow(input: WindowInput): WindowResult;
 /**
+ * The exclusive item index at which the RENDERED band's on-screen part ends —
+ * the "fold" of the window: everything from here to {@link WindowResult.endIndex}
+ * is the overscan tail, mounted so a scroll has pixels ready but sitting BELOW
+ * the viewport. This is the same arithmetic {@link computeWindow} already does,
+ * with `overscan` dropped from `endRow` and the identical degrade for a grid
+ * that cannot virtualize (`rowHeight` ≤ 0 / an empty set), so the two never
+ * disagree about what the viewer can see.
+ *
+ * The restore seam needs it because "restore to the LAST VISIBLE row" is a
+ * promise about the VIEWPORT, not about the DOM: clamping the landing here keeps
+ * a below-band restore from focusing an off-screen overscan row, which
+ * `focus()` would then scroll into view — a viewport jump the viewer never asked
+ * for (phlix-ui__design::S-design-005 review r2, minor).
+ */
+export declare function visibleEndIndexForWindow(input: WindowInput): number;
+/**
  * Input to {@link restoreIndexForWindow}: the absolute item index that holds
  * focus and the item band a windowed render is about to show.
  */
@@ -529,6 +545,14 @@ export interface FocusRestoreInput {
     startIndex: number;
     /** Last rendered item index (exclusive) of the NEW window. */
     endIndex: number;
+    /**
+     * Optional exclusive item index of the last ON-SCREEN item of the new window —
+     * {@link visibleEndIndexForWindow}. It only ever moves the below-band landing
+     * UP (never past `endIndex - 1`, never out of the band) and is ignored when
+     * absent or non-finite, so a caller that has no viewport measurement keeps the
+     * band-edge behaviour it already had.
+     */
+    visibleEndIndex?: number;
 }
 /**
  * Clamp a focused item index into a rendered window band — the
@@ -550,10 +574,15 @@ export interface FocusRestoreInput {
  * - A band that still CONTAINS the index returns it unchanged — the row
  *   survived the move and the caller must not touch focus.
  * - Focus scrolled out ABOVE the band lands on `startIndex` (the first row the
- *   new window renders); focus scrolled out BELOW lands on `endIndex - 1` —
- *   the LAST VISIBLE row, the neighbour nearest the one being destroyed. That
- *   is what makes a downward edge-step and an upward jump symmetric instead of
- *   one of them teleporting the viewer across the viewport.
+ *   new window renders); focus scrolled out BELOW lands on the last row of the
+ *   band that is actually ON SCREEN — `min(visibleEndIndex, endIndex) - 1`, the
+ *   neighbour nearest the one being destroyed. Without a `visibleEndIndex` the
+ *   whole band is taken as visible and the landing is `endIndex - 1`. That is
+ *   what makes a downward edge-step and an upward jump symmetric instead of one
+ *   of them teleporting the viewer across the viewport, and why the fold is
+ *   supplied when the caller knows it: `endIndex` reaches `overscan` rows past
+ *   the fold, and focusing one of those makes the browser scroll the viewport
+ *   down to a row the viewer could not see (r2 minor).
  */
 export declare function restoreIndexForWindow(input: FocusRestoreInput): number | null;
 /**
