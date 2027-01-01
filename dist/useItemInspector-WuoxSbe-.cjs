@@ -1,0 +1,2 @@
+let e=require("vue");function t(){let t=(0,e.ref)(null),n=(0,e.ref)(!1);return{inspectorItem:t,inspectorOpen:n,openInspector:function(e){t.value=e,n.value=!0}}}Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return t}});
+//# sourceMappingURL=useItemInspector-WuoxSbe-.cjs.map
