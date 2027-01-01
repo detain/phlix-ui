@@ -824,6 +824,9 @@ export declare const DE_MESSAGES: {
         notFound: string;
         pagesCount: string;
     };
+    audiobooks: {
+        loadFailed: string;
+    };
     photos: {
         undated: string;
         slideshowNoLibrary: string;

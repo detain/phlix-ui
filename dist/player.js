@@ -2201,6 +2201,7 @@ var vr = {
 		notFound: "Book not found",
 		pagesCount: "{count} page | {count} pages"
 	},
+	audiobooks: { loadFailed: "Couldn’t load your audiobooks. Please try again." },
 	photos: {
 		undated: "Undated",
 		slideshowNoLibrary: "Open the slideshow from an album."

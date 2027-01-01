@@ -999,6 +999,17 @@ export declare const DEFAULT_MESSAGES: {
         notFound: string;
         pagesCount: string;
     };
+    /**
+     * AudiobooksPage (`/app/audiobooks`) surfaces (S-pages-016, findings
+     * ui-pages-020 + ui-pages-021). The listing flattened every load failure to
+     * the raw-English constant 'Couldn’t load audiobooks' (the page is on the
+     * copy-carve-out roster, but a wire-error line is classified copy, not a
+     * deferred label sweep — the books twin `books.loadFailed` predates this and
+     * the reader now rides that one).
+     */
+    audiobooks: {
+        loadFailed: string;
+    };
     /** PhotoAlbumsPage (`/app/photo/albums`) group headers (S-ui-pages-40, phlix-ui-pages-009). */
     photos: {
         undated: string;
