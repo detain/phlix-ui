@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
 .explore-title {
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-snug);
   color: var(--text);
 }

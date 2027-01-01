@@ -199,7 +199,7 @@ watch(() => profiles.epoch, () => void load());
   font-size: var(--text-xl, 1.25rem);
 }
 .playlist-tile__name {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

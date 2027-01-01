@@ -737,7 +737,7 @@ onBeforeUnmount(() => {
   background: var(--surface, #141420);
   color: var(--text-muted);
   font-size: var(--text-sm, 0.875rem);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   cursor: pointer;
   transition: color var(--dur-base, 0.18s), border-color var(--dur-base, 0.18s);
 }
@@ -778,7 +778,7 @@ onBeforeUnmount(() => {
 }
 .filterbar__field-label {
   font-size: var(--text-2xs, 0.7rem);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-wide, 0.06em);
   text-transform: uppercase;
   color: var(--text-subtle, #71717a);
@@ -867,7 +867,7 @@ onBeforeUnmount(() => {
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-radius: var(--radius-md, 8px);
   font-size: var(--text-sm, 0.875rem);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   cursor: pointer;
 }
 .filterbar__preset-add {
@@ -910,7 +910,7 @@ onBeforeUnmount(() => {
 .filterbar__clear {
   margin-left: auto;
   font-size: var(--text-sm, 0.875rem);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text-subtle, #71717a);
   background: none;
   border: none;

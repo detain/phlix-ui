@@ -1295,7 +1295,7 @@ watch(
 }
 .media-grid-empty__title {
   font-family: var(--font-display, inherit);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   font-size: var(--text-md, 1.05rem);
   color: var(--text-muted, #cbd5e1);
 }

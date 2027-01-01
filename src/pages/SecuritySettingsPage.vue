@@ -583,7 +583,7 @@ onMounted(() => {
 .security-settings-page__card-title {
     font-family: var(--font-display);
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--text);
     margin: 0;
 }
@@ -621,7 +621,7 @@ onMounted(() => {
 
 .register-form__label {
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--text-muted);
 }
 
@@ -673,7 +673,7 @@ onMounted(() => {
 .register-form__segment:has(input:checked) {
     background: var(--surface-3);
     color: var(--text);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
 }
 
 .register-form__segment input {
@@ -755,7 +755,7 @@ onMounted(() => {
 .security-settings-page__info-title {
     font-family: var(--font-display);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--text);
     margin: 0 0 var(--space-2) 0;
 }
@@ -777,7 +777,7 @@ onMounted(() => {
 .security-settings-page__notes-title {
     font-family: var(--font-display);
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--text);
     margin: 0 0 var(--space-3) 0;
 }

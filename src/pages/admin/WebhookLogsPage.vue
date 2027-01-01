@@ -477,7 +477,7 @@ void loadDeliveries('');
 
 .admin-webhook-logs__title {
   font-size: 1.5rem;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }
@@ -506,7 +506,7 @@ void loadDeliveries('');
 
 .admin-webhook-logs__filter-label {
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--color-text-muted, #6b7280);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -552,7 +552,7 @@ void loadDeliveries('');
   padding: 0.75rem 1rem;
   text-align: start;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--color-text-muted, #6b7280);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -635,7 +635,7 @@ void loadDeliveries('');
 
 .admin-webhook-logs__detail-label {
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--color-text-muted, #6b7280);
   text-transform: uppercase;
   letter-spacing: 0.05em;

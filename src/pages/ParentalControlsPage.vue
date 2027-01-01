@@ -1160,7 +1160,7 @@ function askDeleteTag(tag: ProfileTag): void {
   background: var(--surface-2);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--text);
 }
 
@@ -1245,7 +1245,7 @@ function askDeleteTag(tag: ProfileTag): void {
 }
 
 .parental-section__item-name {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -1286,7 +1286,7 @@ function askDeleteTag(tag: ProfileTag): void {
 }
 
 .parental-section__limits-value {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
 }
 

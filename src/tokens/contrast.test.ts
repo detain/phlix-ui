@@ -724,3 +724,77 @@ describe('S-admin-025 — LogsPage severity badges + json ink (ship-state + AA l
     });
   }
 });
+
+/* ---------------- S-design-044 — accent-dot per-swatch ink lock ---------------- */
+
+/**
+ * phlix-ui-design-061 / S-design-044 (DSYS-011) — the AppearanceSettings accent
+ * picker paints a `check` glyph inside a solid colour swatch to mark the active
+ * accent. The dot shipped a flat `color: #fff`, which is legible on the dark
+ * swatches but collapses to ~2.0:1 on the amber (#f5a524) and ~2.3:1 on the
+ * lime (#6cc04a) — the selected state was near-invisible on exactly the two
+ * lightest presets. The cure gives every preset its own `ink` (the
+ * higher-contrast of white / black for that fill).
+ *
+ * The check is a GRAPHICAL OBJECT that conveys state (WCAG 1.4.11 non-text
+ * contrast), so the floor is the same 3:1 `AA_UI` this file already binds the
+ * focus ring to — NOT the 4.5:1 text floor. The lock reads the shipped ACCENTS
+ * array from AppearanceSettings.vue, recomputes each ratio from the swatch, and
+ * pins three things: the roster is the seven presets it knows (a new swatch
+ * cannot ship an illegible ink unnoticed), every (ink, swatch) clears 3:1, and
+ * the chosen ink is the WINNER of white-vs-black on that swatch (the choice is
+ * principled, not a hand-picked hex). The old flat #fff is pinned extinct in the
+ * stylesheet, and the disease is pinned by name: white on amber/lime is < 3:1.
+ */
+describe('S-design-044 — AppearanceSettings accent-dot ink ≥ AA (3:1) on every swatch', () => {
+  const appearance = readFileSync(join(SRC, 'components/AppearanceSettings.vue'), 'utf8');
+
+  /** resolve a swatch value to a 6-digit hex: literal `#rgb`/`#rrggbb`, or the amber ramp var. */
+  function swatchHex(value: string): string {
+    const varM = value.match(/^var\(--amber-(\d+)\)$/);
+    if (varM) {
+      const hex = ramp[varM[1]];
+      if (!hex) throw new Error(`unknown amber ramp step in swatch: ${value}`);
+      return hex;
+    }
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value)) return value;
+    throw new Error(`swatch is neither a hex nor an amber-ramp var: ${value}`);
+  }
+
+  /** the parsed presets: label + swatch + ink, straight from the shipped array. */
+  const presets = [...appearance.matchAll(/label:\s*'([^']+)',\s*swatch:\s*'([^']+)',\s*ink:\s*'([^']+)'/g)]
+    .map((m) => ({ label: m[1], swatch: m[2], ink: m[3] }));
+
+  it('the roster is the seven presets this lock knows (a new swatch reddens here)', () => {
+    expect(presets.map((p) => p.label)).toEqual([
+      'Amber', 'Crimson', 'Magenta', 'Violet', 'Azure', 'Teal', 'Lime',
+    ]);
+  });
+
+  for (const p of presets) {
+    it(`[${p.label}] ink ≥ 3:1 on its swatch, and is the higher-contrast of white/black`, () => {
+      const fill = hexToRgb(swatchHex(p.swatch));
+      const white = contrast(hexToRgb('#fff'), fill);
+      const black = contrast(hexToRgb('#000'), fill);
+      const chosen = contrast(hexToRgb(p.ink), fill);
+      expect(chosen, `${p.ink} on ${p.swatch}`).toBeGreaterThanOrEqual(AA_UI);
+      // the ink is the winner, not a coin flip: its ratio is the max of the two.
+      expect(chosen, `${p.label}: ink is not the higher-contrast of white/black`).toBeCloseTo(
+        Math.max(white, black),
+        6,
+      );
+    });
+  }
+
+  it('the flat #fff dot colour is extinct in the stylesheet (the disease)', () => {
+    // the dot rule must not re-hardcode white ink; the inline per-swatch ink owns it.
+    const dotRule = appearance.slice(
+      appearance.indexOf('.aps__accent-dot {'),
+      appearance.indexOf('}', appearance.indexOf('.aps__accent-dot {')),
+    );
+    expect(dotRule).not.toMatch(/color:\s*#fff/);
+    // and the disease, by name: the old flat white could not clear 3:1 on the lightest two.
+    expect(contrast(hexToRgb('#fff'), hexToRgb(swatchHex('var(--amber-500)')))).toBeLessThan(AA_UI);
+    expect(contrast(hexToRgb('#fff'), hexToRgb(swatchHex('#6cc04a')))).toBeLessThan(AA_UI);
+  });
+});

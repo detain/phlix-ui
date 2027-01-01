@@ -291,7 +291,7 @@ function onJoined(room: SyncPlayRoom): void {
 .syncplay-page__title {
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }
@@ -304,7 +304,7 @@ function onJoined(room: SyncPlayRoom): void {
 
 .syncplay-page__section-title {
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }
@@ -362,7 +362,7 @@ function onJoined(room: SyncPlayRoom): void {
 }
 
 .syncplay-page__room-name {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }
@@ -386,7 +386,7 @@ function onJoined(room: SyncPlayRoom): void {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .syncplay-page__status-badge--synced {
@@ -412,7 +412,7 @@ function onJoined(room: SyncPlayRoom): void {
 
 .syncplay-page__members-title {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--color-text-secondary);
   margin: 0 0 var(--space-3) 0;
   text-transform: uppercase;
@@ -449,13 +449,13 @@ function onJoined(room: SyncPlayRoom): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   font-size: var(--text-sm);
 }
 
 .syncplay-page__member-name {
   flex: 1;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--text);
 }
 
@@ -484,7 +484,7 @@ function onJoined(room: SyncPlayRoom): void {
 
 .syncplay-page__empty-text {
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }

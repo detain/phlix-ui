@@ -434,7 +434,7 @@ onMounted(() => {
 .device-sessions-page__card-title {
   font-family: var(--font-display);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin: 0;
 }
@@ -508,7 +508,7 @@ onMounted(() => {
 
 .session-item__badge {
   font-size: var(--text-2xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
   color: var(--text-muted);

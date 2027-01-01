@@ -311,7 +311,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 .media-table-row__cert {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   padding: 0 4px;

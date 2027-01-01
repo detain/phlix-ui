@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
 
 .page-title {
     font-size: var(--text-2xl);
-    font-weight: 700;
+    font-weight: var(--fw-bold);
     color: var(--color-text);
     margin: 0;
 }

@@ -384,7 +384,7 @@ watch(() => props.id, () => {
 .photo-name {
     flex: 1;
     font-size: var(--text-lg);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--color-text);
     margin: 0;
     white-space: nowrap;
@@ -504,7 +504,7 @@ watch(() => props.id, () => {
 
 .section-title {
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;

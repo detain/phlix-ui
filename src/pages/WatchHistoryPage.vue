@@ -473,7 +473,7 @@ watch(
 .history-title {
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-snug);
   color: var(--text);
 }
@@ -487,7 +487,7 @@ watch(
 .history-group__date {
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   margin-bottom: var(--space-4);
   padding-bottom: var(--space-2);
@@ -557,7 +557,7 @@ watch(
 .history-item__title {
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   letter-spacing: var(--tracking-snug);
   color: var(--text);
   white-space: nowrap;

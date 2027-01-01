@@ -102,15 +102,24 @@ const THEMES = computed<ThemeChoice[]>(() => [
 ]);
 
 /** Accent presets — `null` keeps the theme's amber; otherwise a hex override fed
- *  through `deriveAccentVars` by `useTheme`. */
-const ACCENTS: { value: string | null; label: string; swatch: string }[] = [
-  { value: null, label: 'Amber', swatch: 'var(--amber-500)' },
-  { value: '#e5484d', label: 'Crimson', swatch: '#e5484d' },
-  { value: '#d6409f', label: 'Magenta', swatch: '#d6409f' },
-  { value: '#8e4ec6', label: 'Violet', swatch: '#8e4ec6' },
-  { value: '#4c6ef5', label: 'Azure', swatch: '#4c6ef5' },
-  { value: '#0fa3a3', label: 'Teal', swatch: '#0fa3a3' },
-  { value: '#6cc04a', label: 'Lime', swatch: '#6cc04a' },
+ *  through `deriveAccentVars` by `useTheme`.
+ *
+ *  `ink` is the check glyph's colour on that swatch (S-design-044 /
+ *  ui-design-061). The check is a graphical object, so WCAG 1.4.11's 3:1 floor
+ *  governs it, NOT the old flat `#fff` — white computed ~2.0:1 on the amber and
+ *  ~2.3:1 on the lime, i.e. the selected marker was near-invisible on the two
+ *  lightest swatches. Each preset now carries the higher-contrast of white /
+ *  black for its own fill; `src/tokens/contrast.test.ts` recomputes the ratio
+ *  from `swatch` and pins that `ink` is that winner and clears 3:1 on every
+ *  swatch, so a new preset cannot silently ship an illegible check. */
+const ACCENTS: { value: string | null; label: string; swatch: string; ink: string }[] = [
+  { value: null, label: 'Amber', swatch: 'var(--amber-500)', ink: '#000' },
+  { value: '#e5484d', label: 'Crimson', swatch: '#e5484d', ink: '#000' },
+  { value: '#d6409f', label: 'Magenta', swatch: '#d6409f', ink: '#000' },
+  { value: '#8e4ec6', label: 'Violet', swatch: '#8e4ec6', ink: '#fff' },
+  { value: '#4c6ef5', label: 'Azure', swatch: '#4c6ef5', ink: '#000' },
+  { value: '#0fa3a3', label: 'Teal', swatch: '#0fa3a3', ink: '#000' },
+  { value: '#6cc04a', label: 'Lime', swatch: '#6cc04a', ink: '#000' },
 ];
 
 const DENSITY_OPTIONS = [
@@ -320,7 +329,7 @@ onBeforeUnmount(() => clearTimeout(resetTimer));
           :tabindex="accentRovingIndex === i ? 0 : -1"
           @click="prefs.accent = a.value"
         >
-          <span class="aps__accent-dot" :style="{ background: a.swatch }">
+          <span class="aps__accent-dot" :style="{ background: a.swatch, color: a.ink }">
             <Icon v-if="prefs.accent === a.value" name="check" />
           </span>
         </button>
@@ -608,7 +617,10 @@ onBeforeUnmount(() => clearTimeout(resetTimer));
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  color: #fff;
+  /* The check ink is PER-SWATCH — set inline from `a.ink` in the template
+     (S-design-044 / ui-design-061). A flat `#fff` here was the disease: ~2:1 on
+     the amber/lime swatches. Do not reintroduce a colour default; the inline
+     ink is the single source and the contrast lock pins it. */
   font-size: 0.9em;
   box-shadow: var(--shadow-1);
 }

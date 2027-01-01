@@ -181,9 +181,12 @@ describe('tv.css — [data-tv] focus ring covers the Menu active row (S-ui-desig
   it('carries the exact ring tokens with outline:none consistency', () => {
     expect(ring.body).toContain('outline: none');
     // S-design-023 (ui-design-029): the #f5a524 ghost fallback left with the
-    // retired-palette sweep — the ring law itself is unchanged.
+    // retired-palette sweep. S-design-044 (ui-design-061): the ring COLOUR
+    // moved from the raw `var(--accent)` fill to the theme's OWN ring token
+    // `--accent-ring`, so a plugin retune reaches the TV cursor like every
+    // desktop seat — the WIDTH (3px) and the black underlay are unchanged.
     expect(ring.body).toContain(
-      'box-shadow: 0 0 0 3px var(--accent), 0 0 0 5px rgba(0, 0, 0, 0.6);'
+      'box-shadow: 0 0 0 3px var(--accent-ring), 0 0 0 5px rgba(0, 0, 0, 0.6);'
     );
   });
 

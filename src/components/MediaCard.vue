@@ -878,7 +878,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 }
 .media-card__badge {
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   padding: 3px var(--space-2);
@@ -971,7 +971,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 }
 .media-card__title {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   font-size: var(--text-md);
   line-height: var(--leading-snug);
   letter-spacing: var(--tracking-snug);
@@ -995,7 +995,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 .media-card__cert {
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 3px;
   padding: 0 4px;
@@ -1144,7 +1144,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 }
 .media-card__caption-title {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   font-size: var(--text-base);
   letter-spacing: var(--tracking-snug);
   line-height: var(--leading-snug);

@@ -301,7 +301,7 @@ function selectLibrary(id: string): void {
     align-items: center;
     gap: var(--space-3);
     font-size: var(--text-2xl);
-    font-weight: 700;
+    font-weight: var(--fw-bold);
     color: var(--color-text);
     margin: 0;
 }
@@ -348,7 +348,7 @@ function selectLibrary(id: string): void {
 
 .group-label {
     font-size: var(--text-lg);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--color-text);
     margin: 0;
     padding-bottom: var(--space-2);
@@ -426,7 +426,7 @@ function selectLibrary(id: string): void {
 
 .album-title {
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: var(--fw-semibold);
     color: var(--color-text);
     margin: 0;
 }

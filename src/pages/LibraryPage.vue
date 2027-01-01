@@ -983,7 +983,7 @@ async function confirmRemove(): Promise<void> {
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--border-strong);
   font-size: var(--text-2xs);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-wide, 0.06em);
   text-transform: uppercase;
   color: var(--text-subtle);

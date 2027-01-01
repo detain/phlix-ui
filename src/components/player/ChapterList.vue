@@ -229,7 +229,7 @@ function onSeek(chapter: ChapterDisplay): void {
 
 .chapterlist__title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: rgba(255, 255, 255, 0.9);
   margin: 0;
 }

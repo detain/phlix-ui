@@ -58,9 +58,40 @@
   --text-hero: calc(clamp(3rem, 1.8rem + 5vw, 5.5rem) * var(--tv-type-scale));
 }
 
+/* ============================================================================
+   phlix-ui-design-061 / S-design-044 — ELEVATION -> RING MAP (the estate law).
+
+   The design system ships more than one focus-ring width; which one a control
+   wears is a function of the ELEVATION the control sits at on the
+   @phlix/tokens shadow ladder (shadow.css — --shadow-1 hairline/chips,
+   --shadow-2 cards/glass bars, --shadow-3 menus/popovers), never of taste.
+   The higher a surface floats, the more its own shadow already separates it
+   from the ground, and the thinner the ring that still clears WCAG 1.4.11's
+   3:1 floor against that ground:
+
+     ring-map: inline — controls resting on --bg/--surface (--shadow-1): 3px
+     ring-map: composite — small round targets carrying their own lift (--shadow-2, the slider knob): 4px
+     ring-map: floating — menu and popover surfaces and the controls inside them (--shadow-3): 2px
+     ring-map: inset — a ring drawn INSIDE the control's own box (the Tabs scrollable panel): 2px
+
+   The inset row is a MECHANISM tier, not an elevation one: an inset ring hugs
+   the clip edge inside the control's box and gains nothing from spreading, so
+   it is 2px regardless of where the surface floats. One more mechanism rule
+   belongs to this map: trap containers (Modal / Sheet) wear NO ring — focus
+   lives in the controls inside them, which ring per the tiers above.
+
+   Every `src/components/ui` seat is pinned to this map, seat by seat,
+   by src/tokens/focus-ring-map.test.ts, and the [data-tv] block below is
+   pinned to the INLINE tier's width there — the TV ring is the 10-foot
+   instance of the inline control (3px) plus a 5px black underlay, the
+   ground-independence compensation for a ring that can land on any backdrop.
+   A retune therefore moves the whole estate in ONE edit, and a seat drifting
+   off its tier reddens the suite instead of forking the ring vocabulary.
+   ============================================================================ */
+
 /* High-contrast focus ring on every :focus within the INTERACTIVE set. TVs
-   have no pointer, so the `:focus-visible` heuristic (which suppresses the
-   ring after a mouse click) would hide the cursor for D-pad navigation — show
+   have no pointer, so the `:focus-visible` heuristic (which suppresses
+   the ring after a mouse click) would hide the cursor for D-pad navigation — show
    it on every focus instead. `[data-focusable]` is the spatial-nav directive's
    tag (v-focusable).
 
@@ -85,7 +116,19 @@
    activeIndex), so that selector joins the list below: ONE shared declaration
    block makes ring-token divergence impossible, and everything stays scoped to
    `[data-tv]` — non-TV surfaces are zero-affected (the component must not ship
-   its own [data-tv] rule; the ring is token-owned, pinned in Menu.test.ts). */
+   its own [data-tv] rule; the ring is token-owned, pinned in Menu.test.ts).
+
+   phlix-ui-design-061 / S-design-044 — the ring COLOUR now reads the theme's
+   OWN ring token, `--accent-ring`, exactly as every `src/components/ui`
+   seat does (Button.vue, Chip.vue, …), instead of hardcoding `var(--accent)`.
+   A plugin/theme that retunes the ring (`--accent-ring` is in the
+   THEME_TOKEN_ALLOWLIST; `--accent` is the fill, a different job) previously
+   left the TV cursor on the raw fill — the one focus surface in the estate
+   that ignored the retune. `--accent-ring` is pinned >= 3:1 on the opaque
+   grounds by the contrast lock, and the 5px black underlay below keeps the
+   ring ground-independent on an arbitrary backdrop, so following the token
+   costs nothing in visibility and closes the fork. The WIDTH stays the INLINE
+   tier (3px) per the elevation->ring map above; only the colour moved. */
 [data-tv] a:focus,
 [data-tv] button:focus,
 [data-tv] input:focus,
@@ -96,7 +139,7 @@
 [data-tv] .phlix-menu__item.is-active {
   outline: none;
   box-shadow:
-    0 0 0 3px var(--accent),
+    0 0 0 3px var(--accent-ring),
     0 0 0 5px rgba(0, 0, 0, 0.6);
 }
 
