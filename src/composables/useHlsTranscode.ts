@@ -371,6 +371,53 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
   // global handle/state of the newer one. Every guard checks BOTH.
   let runSeq = 0;
 
+  // ui-player-026: README law "Page Visibility API for Polling" — while the tab
+  // is hidden the preparing poll PARKS: no status round advances until the next
+  // visibilitychange reports the page visible again (in-repo pattern:
+  // useResumeSync.ts's scoped attach/remove pair). The listener is lazy — it
+  // exists exactly while a round is parked, so a visible page never pays for
+  // one — and cleanup() both removes it and releases the parked round: the
+  // released run then dies at its own isStale() guard, so a torn-down session
+  // can never dangle on visibility. Parking consumes no attempt, so a
+  // backgrounded tab never erodes the maxWaitMs budget either.
+  let visibilityListener: (() => void) | null = null;
+  let parkedRelease: (() => void) | null = null;
+
+  /** Resolves immediately when the page is visible; while hidden, parks until
+   *  a visibilitychange reports it visible or the session is torn down. */
+  function whenVisible(): Promise<void> {
+    if (typeof document === 'undefined' || !document.hidden) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const finish = (): void => {
+        if (visibilityListener) {
+          document.removeEventListener('visibilitychange', visibilityListener);
+          visibilityListener = null;
+        }
+        parkedRelease = null;
+        resolve();
+      };
+      visibilityListener = (): void => {
+        if (!document.hidden) finish();
+      };
+      parkedRelease = finish;
+      document.addEventListener('visibilitychange', visibilityListener);
+    });
+  }
+
+  /** Remove any live visibility listener and release a parked poll round. */
+  function dropVisibilityPark(): void {
+    if (parkedRelease) {
+      const finish = parkedRelease;
+      parkedRelease = null;
+      finish();
+      return;
+    }
+    if (visibilityListener) {
+      document.removeEventListener('visibilitychange', visibilityListener);
+      visibilityListener = null;
+    }
+  }
+
   function makeClient(): TranscodeHttpClient {
     return opts.client ?? new ApiClient({ baseUrl: opts.apiBase(), timeoutMs: 60000 });
   }
@@ -420,6 +467,10 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
       // transport, never for the job's answer.
       let consecutivePollFailures = 0;
       for (let attempt = 0; !ready && attempt < maxAttempts; attempt++) {
+        // ui-player-026: park while the tab is hidden — zero polls advance
+        // until visibilitychange reports the page visible again.
+        await whenVisible();
+        if (isStale()) return;
         let payload: unknown;
         try {
           payload = await client.get(transcodeStatusPath(startRes.jobId), undefined, abortController.signal);
@@ -693,6 +744,9 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
 
   function cleanup(): void {
     cancelled = true;
+    // ui-player-026: the visibility park belongs to this session — remove the
+    // listener and release a parked round (it exits at its isStale() guard).
+    dropVisibilityPark();
     // Invalidate any in-flight rung probe (it checks the token before load)
     // AND kill its request — ui-player-036: the discarded probe's HEAD is
     // aborted here, never orphaned.

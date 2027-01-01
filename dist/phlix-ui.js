@@ -1411,7 +1411,7 @@ function lv(e) {
 			path: `${t}${tv}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-DPwZL1sM.js")
+			component: () => import("./PlayerPage-BGC6ke9i.js")
 		},
 		{
 			path: `${t}/login`,

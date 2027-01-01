@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, vi, type Mock } from 'vitest';
+import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 import { defaultProbeRungPlaylist, RUNG_PROBE_TIMEOUT_MS, useHlsTranscode, type RungPlaylistProbe, type TranscodeHttpClient } from './useHlsTranscode';
 import type { AttachHlsOptions, HlsHandle, HlsLevel } from '../components/player/hls-playback';
 
@@ -559,6 +559,103 @@ describe('useHlsTranscode', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  // ── ui-player-026 — preparing poll honors page visibility ─────────────────
+  // README law "Page Visibility API for Polling": a backgrounded tab must not
+  // keep hammering the status endpoint. While document.hidden the loop parks
+  // at the TOP of each round — zero GETs advance — until a visibilitychange
+  // reports the page visible again. cleanup() removes the listener (and
+  // releases the parked round), so a torn-down session never dangles on the
+  // document. In-repo pattern: useResumeSync.ts's attach/remove pair.
+  describe('preparing poll honors page visibility (ui-player-026)', () => {
+    function setDocHidden(hidden: boolean): void {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    }
+
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).hidden; // leave the jsdom default intact for later files
+    });
+
+    it('hidden page advances ZERO polls; visibilitychange->visible resumes the loop to ready', async () => {
+      setDocHidden(true);
+      const h = harness({
+        statuses: [
+          { status: 'running', playlist_ready: false, progress: 10 },
+          { status: 'running', playlist_ready: true, progress: 60 },
+        ],
+      });
+      const running = h.controller.start(fakeVideo(), 'm');
+      await flushRun();
+      // The start POST fired (it precedes the loop); the poll parked BEFORE
+      // its first round — nothing advanced while the tab was backgrounded.
+      expect(h.post).toHaveBeenCalledTimes(1);
+      expect(h.get).not.toHaveBeenCalled();
+      expect(h.attach).not.toHaveBeenCalled();
+      expect(h.controller.state.value).toBe('preparing');
+
+      // The tab returns: the parked round wakes and the loop runs to ready.
+      setDocHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await running;
+      expect(h.get.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(h.controller.state.value).toBe('ready');
+      expect(h.attach).toHaveBeenCalledTimes(1);
+    });
+
+    it('cleanup() while parked removes the listener and releases the round — no poll ever fires after teardown', async () => {
+      setDocHidden(true);
+      const h = harness({ statuses: [{ status: 'running', playlist_ready: false, progress: 5 }] });
+      const running = h.controller.start(fakeVideo(), 'm');
+      await flushRun();
+      expect(h.get).not.toHaveBeenCalled();
+
+      const removeSpy = vi.spyOn(document, 'removeEventListener');
+      h.controller.cleanup();
+      try {
+        expect(removeSpy.mock.calls.some((c) => c[0] === 'visibilitychange')).toBe(true);
+      } finally {
+        removeSpy.mockRestore();
+      }
+      // The released park must not resurrect the dead session at its guard.
+      await running;
+      expect(h.get).not.toHaveBeenCalled();
+
+      // The document is clean: a later visibilitychange finds no listener and
+      // no parked round — still zero polls.
+      setDocHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flushRun();
+      expect(h.get).not.toHaveBeenCalled();
+    });
+
+    it('a visible page never arms a visibility listener (happy path unchanged)', async () => {
+      const addSpy = vi.spyOn(document, 'addEventListener');
+      try {
+        const h = harness({ statuses: [{ status: 'running', playlist_ready: true, progress: 90 }] });
+        await h.controller.start(fakeVideo(), 'm');
+        expect(h.controller.state.value).toBe('ready');
+        expect(addSpy.mock.calls.filter((c) => c[0] === 'visibilitychange')).toHaveLength(0);
+      } finally {
+        addSpy.mockRestore();
+      }
+    });
+
+    it('parking consumes no attempt: a long hide does not erode the maxWait budget', async () => {
+      setDocHidden(true);
+      // maxWaitMs 50 / pollIntervalMs 1 = 50 rounds. A hidden tab parked a
+      // whole while must still get its full ladder once it returns — the
+      // timeout measures the JOB's silence, not the user's tab-switching.
+      const h = harness({ statuses: [{ status: 'running', playlist_ready: false, progress: 5 }] });
+      const running = h.controller.start(fakeVideo(), 'm');
+      await flushRun();
+      expect(h.get).not.toHaveBeenCalled();
+      setDocHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await running;
+      expect(h.controller.state.value).toBe('error'); // never became ready — timed out
+      expect(h.get.mock.calls.length).toBe(50); // the FULL budget, park charged nothing
     });
   });
 
