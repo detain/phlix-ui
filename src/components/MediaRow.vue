@@ -57,13 +57,35 @@ const props = withDefaults(
     /** Admin opt-in (U5): render each card's "Match" action + forward `match`. */
     canMatch?: boolean;
     /**
+     * U5 match-apply refresh, extended to the page-owned rails by S-pages-035
+     * (finding ui-pages-047): the host broadcasts the item it just patched
+     * (metadata match, poster pick) and this rail substitutes it for the stale
+     * card of the same id, so the fix is visible without a re-fetch or a
+     * remount. No-ops for a rail that does not own the id, which is what lets a
+     * page send ONE broadcast to every rail on screen.
+     *
+     * `HomeRow` takes the same prop and patches its OWN `items` — it fetched
+     * them, so it may write them. This component is presentational and the list
+     * is the caller's, so the patch is a derived render list (see
+     * {@link displayItems}) and never a write-back to a prop.
+     */
+    appliedItem?: MediaItem | null;
+    /**
      * Hints the browser to prioritize loading the posters in this row (maps to
      * the HTML `fetchpriority` attribute on the underlying `<img>` elements).
      * Use `high` for the first visible row to improve LCP.
      */
     fetchPriority?: 'high' | 'low' | 'auto';
   }>(),
-  { loading: false, error: null, count: null, skeletonCount: 6, hideWhenEmpty: false, canMatch: false },
+  {
+    loading: false,
+    error: null,
+    count: null,
+    skeletonCount: 6,
+    hideWhenEmpty: false,
+    canMatch: false,
+    appliedItem: null,
+  },
 );
 
 const emit = defineEmits<{
@@ -84,6 +106,25 @@ const emit = defineEmits<{
 
 const isEmpty = computed(() => !props.loading && !props.error && props.items.length === 0);
 const collapsed = computed(() => props.hideWhenEmpty && isEmpty.value);
+
+/**
+ * S-pages-035 (finding ui-pages-047) — the rail's render list: `props.items`
+ * with the broadcast `appliedItem` prop substituted for the entry of the same id.
+ *
+ * HomeRow owns the list it fetched and patches its own `items` ref when the page
+ * broadcasts an applied item; a MediaRow's list belongs to its CALLER, so the
+ * same reconciliation happens at render instead — the stale card is never
+ * written back into the caller's array. When nothing was applied (or this rail
+ * does not own the id) the SAME array identity is handed back, so an unrelated
+ * broadcast costs no re-render here and the `props.items.length` scroll-state
+ * watcher below stays inert.
+ */
+const displayItems = computed<MediaItem[]>(() => {
+  const applied = props.appliedItem;
+  if (!applied) return props.items;
+  if (!props.items.some((i) => i.id === applied.id)) return props.items;
+  return props.items.map((i) => (i.id === applied.id ? applied : i));
+});
 
 /* ---------------------------------------------------------------------------
  * S21 — prev/next scroll arrows (pointer/hover devices only).
@@ -268,7 +309,9 @@ watch(
       </button>
 
       <ul ref="railEl" class="media-row__rail" :aria-label="title" @scroll="updateScrollState">
-        <li v-for="item in items" :key="item.id" class="media-row__cell">
+        <!-- displayItems, not `items`: the applied-item broadcast (S-pages-035)
+             substitutes the patched card here — see the computed's note. -->
+        <li v-for="item in displayItems" :key="item.id" class="media-row__cell">
           <MediaCard
             :item="item"
             :to="cardTo ? cardTo(item) : undefined"

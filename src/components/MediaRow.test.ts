@@ -264,6 +264,52 @@ describe('MediaRow', () => {
 });
 
 /**
+ * S-pages-035 (finding ui-pages-047) — the `applied-item` broadcast, which used
+ * to be a HomeRow-only affordance. HomeRow owns the list it fetched and patches
+ * its own `items`; a MediaRow's list belongs to its CALLER (BrowsePage's five
+ * page-owned rails, and every other host), so this component reconciles at
+ * render instead — the patched card replaces the stale one in what it renders,
+ * never in the array it was handed.
+ */
+describe('MediaRow — applied-item broadcast (S-pages-035)', () => {
+  it('swaps the patched card in when the broadcast arrives, without a remount', async () => {
+    const stale = media({ id: 'a', name: 'Old Name', poster_url: 'https://img/old.jpg' });
+    const other = media({ id: 'b', name: 'Other' });
+    const w = mount(MediaRow, { props: { title: 'X', items: [stale, other] } });
+    const names = () => w.findAllComponents(MediaCard).map((c) => (c.props('item') as MediaItem).name);
+    expect(names()).toEqual(['Old Name', 'Other']);
+
+    await w.setProps({
+      appliedItem: media({ id: 'a', name: 'New Name', poster_url: 'https://img/new.jpg' }),
+    });
+    expect(names()).toEqual(['New Name', 'Other']);
+  });
+
+  it('no-ops a broadcast for an id this rail does not show', async () => {
+    const mine = media({ id: 'a', name: 'Old Name' });
+    const w = mount(MediaRow, { props: { title: 'X', items: [mine] } });
+    await w.setProps({ appliedItem: media({ id: 'zzz', name: 'Stranger' }) });
+    // Identity, not equality: the caller's object is handed to the card as-is.
+    expect(w.findComponent(MediaCard).props('item')).toBe(mine);
+  });
+
+  it('never writes the patch back into the caller array', async () => {
+    const stale = media({ id: 'a', name: 'Old Name' });
+    const items = [stale];
+    const w = mount(MediaRow, { props: { title: 'X', items } });
+    await w.setProps({ appliedItem: media({ id: 'a', name: 'New Name' }) });
+    expect(w.findComponent(MediaCard).props('item')).not.toBe(stale);
+    expect(items[0].name).toBe('Old Name');
+  });
+
+  it('passes the caller cards through untouched with no broadcast', () => {
+    const a = media({ id: 'a', name: 'Old Name' });
+    const w = mount(MediaRow, { props: { title: 'X', items: [a] } });
+    expect(w.findComponent(MediaCard).props('item')).toBe(a);
+  });
+});
+
+/**
  * S09 — the inter-rail gap, and the containment claim its AC asks to be
  * re-checked.
  *

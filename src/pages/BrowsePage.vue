@@ -79,11 +79,22 @@ const { syncResume, continueWatchingItems } = useResumeSync();
 
 // Interactive metadata match (U5) — admin-only. A card "Match" action opens the
 // modal for that item; on a successful apply we (a) replace the registry entry so
-// Continue Watching reflects it AND (b) push the applied item down to every
-// HomeRow rail as the `applied-item` prop — each rail patches its OWN internal
-// `items` in place if it owns the id (no-op otherwise). The rails render from
-// their own fetched `items`, not the registry, so without (b) the clicked card
-// would stay stale until a full reload.
+// Continue Watching reflects it AND (b) push the applied item down to EVERY rail
+// on the page as the `applied-item` prop — a rail that owns the id reconciles it,
+// one that doesn't no-ops. The rails render from their own fetched `items`, not
+// the registry, so without (b) the clicked card would stay stale until a full
+// reload.
+//
+// S-pages-035 (finding ui-pages-047) is half of (b) becoming true. The broadcast
+// used to reach only the two HomeRow groups (configured shelves + library
+// rails); the five page-owned `MediaRow` rails — Continue Watching, Next Up,
+// Favorites, Recommended, Most Watched — rendered from their own refs and never
+// received it, so an admin poster fix appeared on some rails and not others
+// until a remount. HomeRow owns the list it fetched and patches its internal
+// `items`; `MediaRow` is presentational, so it reconciles at render instead
+// (see its `displayItems`). The five refs here stay the caller's — the page
+// does NOT map-patch them, which would fight the loaders' generation discipline
+// and, for Continue Watching, mutate a derived computed.
 const matchTarget = ref<MediaItem | null>(null);
 const matchOpen = ref(false);
 /** The most recently applied item, broadcast to every rail to reconcile. */
@@ -234,8 +245,9 @@ const showNextUp = computed(
 // Optimistic local-patch: `useUserItemDataStore.toggleFavorite` (called by MediaCard)
 // already mutates the store optimistically. The `watchlist` event from the card
 // (back-compat relay) is handled by `onWatchlist` which adds/removes the item from
-// `favoriteItems` in-place — no refetch. The rail refreshes only on page (re)entry
-// via `onMounted` → `loadFavorites()`.
+// `favoriteItems` in-place — no refetch. The rail refreshes on page (re)entry via
+// `onMounted` → `loadFavorites()`, and (S-pages-035, ui-pages-047) whenever the
+// store ROLLS BACK one of those patches — see `favoritesAssertions` below.
 const FAVORITES_LIMIT = 24;
 let favoritesGen = 0;
 const favoriteItems = ref<MediaItem[]>([]);
@@ -259,6 +271,11 @@ async function loadFavorites(): Promise<void> {
     favoriteItems.value = items;
     items.forEach((i) => userItemData.hydrate(i));
     remember(items);
+    // The server just answered for every row of this rail, so no local patch is
+    // owed a verdict any more. Cleaved AFTER the hydrate above: those writes are
+    // the truth this rail now renders, and an assertion still standing while they
+    // land could read as a revert against data we have just re-loaded.
+    favoritesAssertions.clear();
   } catch (e) {
     if (gen !== favoritesGen) return; // a newer load owns the rail now — don't surface a stale error
     favoritesError.value = wireErrorLine(e, t('browse.loadFavoritesError'), config?.locale);
@@ -270,6 +287,43 @@ async function loadFavorites(): Promise<void> {
 const showFavorites = computed(
   () => !favoritesLoading.value && !favoritesError.value && favoriteItems.value.length > 0,
 );
+
+/**
+ * S-pages-035 (finding ui-pages-047) — re-read the server when a store rollback
+ * contradicts the rail's optimistic patch.
+ *
+ * `onWatchlist` patches `favoriteItems` in place (U-N5) from the flag the card
+ * just wrote into `useUserItemDataStore`. That store flips optimistically and
+ * ROLLS BACK when the `addFavorite`/`removeFavorite` write fails — restoring the
+ * last value the server confirmed (its `serverTruth` path) — and that rollback
+ * is invisible here: no event reaches the page, so the rail kept showing a
+ * favorite the server never recorded, or went on missing one it did, until a
+ * remount.
+ *
+ * So the page records what each local patch ASSERTED — item id → the favorite
+ * flag the rail renders for it — and watches the store's flag for exactly those
+ * ids. A flag that moves off the asserted value is a revert: the patch is void,
+ * so the assertion is dropped FIRST (one refetch per revert; leaving it in
+ * would have `loadFavorites`' own hydrate re-trigger it forever) and the rail
+ * re-reads the truth. Reading `isFavorite` in the source is what subscribes it:
+ * `entries` is a `shallowRef` over a `shallowReactive` Map, so a per-key `set`
+ * fires the same per-key trigger every MediaCard's badge computeds use.
+ *
+ * The map is scope-bound and dies with the scope: `loadFavorites` clears it on
+ * every success, and both reload paths below clear it before refetching — the
+ * profile/account epoch watchers in the store REPLACE the whole map, which would
+ * otherwise read as every assertion reverting at once and start a second fetch
+ * behind the one those watchers already fire.
+ */
+const favoritesAssertions = reactive(new Map<string, boolean>());
+const favoritesReverted = computed(() =>
+  [...favoritesAssertions].filter(([id, asserted]) => userItemData.isFavorite(id) !== asserted),
+);
+watch(favoritesReverted, (reverts) => {
+  if (reverts.length === 0) return; // a delete inside the handler re-fires this with nothing left
+  reverts.forEach(([id]) => favoritesAssertions.delete(id));
+  void loadFavorites();
+});
 
 // --- Recommended rail (S26) --------------------------------------------------
 // A "Recommended" rail surfacing the existing "because you watched" engine on
@@ -448,6 +502,8 @@ watch(apiBase, () => {
   favoritesGen += 1;
   recommendationsGen += 1;
   mostWatchedGen += 1;
+  // New scope, new server: no patch made under the old base owes a verdict.
+  favoritesAssertions.clear();
   load();
 });
 
@@ -470,6 +526,9 @@ watch(
     nextUpGen += 1;
     favoritesGen += 1;
     recommendationsGen += 1;
+    // See `watch(apiBase, …)` above: the store drops its whole entry map on this
+    // same epoch bump, so clear the assertions before that can read as a revert.
+    favoritesAssertions.clear();
     favoriteItems.value = [];
     nextUpItems.value = [];
     recommendedItems.value = [];
@@ -558,9 +617,14 @@ function onWatchlist(item: MediaItem): void {
     if (!favoriteItems.value.some((f) => f.id === item.id)) {
       favoriteItems.value = [...favoriteItems.value, item];
     }
+    // S-pages-035 (ui-pages-047): record what this patch asserted, so the store
+    // rolling the flag back (a failed write) re-fetches the rail instead of
+    // leaving it wrong until remount.
+    favoritesAssertions.set(item.id, true);
   } else {
     toasts.info(t('itemActions.removedFromList', { name: item.name }));
     favoriteItems.value = favoriteItems.value.filter((f) => f.id !== item.id);
+    favoritesAssertions.set(item.id, false);
   }
 }
 function onInfo(item: MediaItem): void {
@@ -645,6 +709,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :title="t('browse.continueWatching')"
       :items="continueItems"
       :can-match="auth.isAdmin"
+      :applied-item="appliedItem"
       hide-when-empty
       fetch-priority="high"
       @play="onPlay"
@@ -670,6 +735,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :title="t('browse.nextUp')"
       :items="nextUpItems"
       :can-match="auth.isAdmin"
+      :applied-item="appliedItem"
       hide-when-empty
       @play="onPlay"
       @watchlist="onWatchlist"
@@ -691,6 +757,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :title="t('itemActions.watchlist')"
       :items="favoriteItems"
       :can-match="auth.isAdmin"
+      :applied-item="appliedItem"
       hide-when-empty
       @play="onPlay"
       @watchlist="onWatchlist"
@@ -714,6 +781,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :title="t('browse.recommended')"
       :items="recommendedItems"
       :can-match="auth.isAdmin"
+      :applied-item="appliedItem"
       hide-when-empty
       @play="onPlay"
       @watchlist="onWatchlist"
@@ -738,6 +806,7 @@ function onSeeAll(row: HomeRowConfig): void {
       :title="t('browse.mostWatched')"
       :items="mostWatchedItems"
       :can-match="auth.isAdmin"
+      :applied-item="appliedItem"
       hide-when-empty
       @play="onPlay"
       @watchlist="onWatchlist"

@@ -67,7 +67,7 @@ import { useProfileStore } from '../stores/useProfileStore';
 import type { MediaItem } from '../types/media-item';
 import type { LibrarySummary } from '../api/libraries';
 import type { PhlixAppConfig } from '../app/types';
-import { isRoute, hasQuery } from '../test/route-match';
+import { isRoute, hasQuery, pathnameOf } from '../test/route-match';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import { ERROR_MESSAGES } from '../i18n/errors';
 
@@ -126,6 +126,11 @@ const NEXT_UP_PATH = '/api/v1/users/me/next-up';
 const MOST_WATCHED_PATH = '/api/v1/media/most-watched';
 const RECOMMENDATIONS_PATH = '/api/v1/me/recommendations';
 const FAVORITES_PATH = '/api/v1/users/me/favorites';
+/** The favorite WRITE route (`POST`/`DELETE /api/v1/media/{id}/favorite`) — the
+ *  one a card's optimistic toggle answers, so a failure here is what makes the
+ *  store roll its flag back (S-pages-035 / ui-pages-047). Matched as a pathname
+ *  suffix, like the rails above, so a hub-proxy base still routes it. */
+const FAVORITE_WRITE_SUFFIX = '/favorite';
 const CONTINUE_WATCHING_PATH = '/api/v1/users/me/continue-watching';
 const LIBRARIES_PATH = '/api/v1/libraries';
 
@@ -198,6 +203,10 @@ function stubFetch(
      *  see useResumeSync) on top of the list-row MediaItem fields. */
     continueWatching?: Array<MediaItem & { position_ticks?: number }>;
     libraryError?: boolean;
+    /** Reject the favorite WRITE (`/api/v1/media/{id}/favorite`) so the store's
+     *  optimistic flip rolls back while the page sits mounted — drives the
+     *  S-pages-035 (ui-pages-047) revert-refetch leg. */
+    favoriteWriteError?: boolean;
     /** Reject the library-list request with a hub-style 503 `{error, code}` body
      *  (drives the relay-code → actionable-message mapping in BrowsePage). */
     library503?: { error: string; code: string };
@@ -233,6 +242,11 @@ function stubFetch(
     if (isRoute(u, FAVORITES_PATH)) {
       const items = favoritesOf();
       return Promise.resolve(jsonResponse({ items, limit: 24, offset: 0 }));
+    }
+    // A pathname SUFFIX (not isRoute) — the item id sits mid-path, so there is no
+    // fixed absolute route to suffix-match here.
+    if (opts.favoriteWriteError && pathnameOf(u).endsWith(FAVORITE_WRITE_SUFFIX)) {
+      return Promise.reject(new Error('favorite write offline'));
     }
     if (isRoute(u, CONTINUE_WATCHING_PATH)) {
       // Return items with position_ticks for resume position
@@ -779,6 +793,150 @@ describe('BrowsePage — Favorites row (Feature 17.5)', () => {
     await flushPromises();
 
     expect(favoritesRow(w)).toBeUndefined();
+  });
+});
+
+/**
+ * S-pages-035 (finding ui-pages-047) — the two halves of the fix.
+ *
+ * (1) The `appliedItem` broadcast used to reach ONLY the two HomeRow groups; the
+ * five page-owned `MediaRow` rails (Continue Watching / Next Up / Favorites /
+ * Recommended / Most Watched) render their own refs and never received it, so an
+ * admin poster fix appeared on the library rails while the same card stayed
+ * stale on these until a remount. They are now bound, and `MediaRow`
+ * reconciles the broadcast at render (its list belongs to the caller, so — unlike
+ * HomeRow, which owns what it fetched — it never writes back).
+ *
+ * (2) `onWatchlist` patches `favoriteItems` from the store's OPTIMISTIC flag.
+ * When the store later rolls that flag back (its `addFavorite`/
+ * `removeFavorite` write failed) nothing reached the page, so the rail kept
+ * showing the reverted state until remount. The page now records what each
+ * patch asserted and re-reads the rail when the store contradicts it.
+ */
+describe('BrowsePage — applied-item reaches every rail (S-pages-035)', () => {
+  // The hoisted auth mock's `user` is a MODULE-level object that no beforeEach
+  // resets, and `usePlayerStore` scopes its resume storage by user id
+  // (`phlix.resume#<id>` vs the bare `phlix.resume` — see `resumeScopeOf`). So an
+  // admin flip here leaks the storage scope into every later test in the file:
+  // the card-actions resume test, which seeds the BARE key, then reads an empty
+  // map and plays the first episode instead of the resumed one. Restore it for
+  // this block (the modal is `v-if="auth.isAdmin"`, so the flip is unavoidable).
+  afterEach(() => {
+    authUser.id = '';
+    authUser.is_admin = false;
+  });
+  it('binds the broadcast on all five MediaRow rails and refreshes their cards', async () => {
+    stubFetch({
+      libraries: ONE_LIBRARY,
+      media: { items: [media({ id: 'p1', name: 'Old Name' })], total: 1 },
+      favorites: [media({ id: 'p1', name: 'Old Name' })],
+      nextUp: [media({ id: 'p1', name: 'Old Name' })],
+      recommendations: [recRow('p1', 'Old Name')],
+      mostWatched: [media({ id: 'p1', name: 'Old Name' })],
+      continueWatching: [
+        { ...media({ id: 'p1', name: 'Old Name', type: 'movie' }), position_ticks: 600_000_000 },
+      ],
+    });
+    const w = mountPage();
+    const auth = useAuthStore();
+    auth.user = { id: 'admin', is_admin: true };
+    await flushPromises();
+
+    const rails = [continueRow, nextUpRow, favoritesRow, recommendedRow, mostWatchedRow];
+    // Every rail is on screen carrying the pre-match card.
+    const found = rails.map((find) => find(w));
+    found.forEach((rail) => expect(rail).toBeTruthy());
+    const names = () =>
+      w.findAllComponents(MediaCard).map((c) => (c.props('item') as MediaItem).name);
+    expect(names().filter((n) => n === 'Old Name')).toHaveLength(6); // 5 rails + the library rail
+
+    found.forEach((rail) => expect(rail!.props('appliedItem')).toBeNull());
+    w.findComponent(MetadataMatchModal).vm.$emit(
+      'applied',
+      media({ id: 'p1', name: 'New Name', poster_url: 'https://img/new.jpg' }),
+    );
+    await flushPromises();
+
+    // (a) the prop is bound on each of the five, not just the HomeRows …
+    rails.forEach((find) => expect(find(w)!.props('appliedItem')).not.toBeNull());
+    // … and (b) the patched card renders everywhere without a remount.
+    const after = names();
+    expect(after).toContain('New Name');
+    expect(after).not.toContain('Old Name');
+  });
+
+  it('leaves a rail that does not own the id untouched', async () => {
+    stubFetch({
+      libraries: ONE_LIBRARY,
+      favorites: [media({ id: 'f1', name: 'Fave' })],
+    });
+    const w = mountPage();
+    useAuthStore().user = { id: 'admin', is_admin: true };
+    await flushPromises();
+
+    w.findComponent(MetadataMatchModal).vm.$emit(
+      'applied',
+      media({ id: 'elsewhere', name: 'Someone Else' }),
+    );
+    await flushPromises();
+
+    const items = favoritesRow(w)!.props('items') as MediaItem[];
+    expect(items.map((i) => i.id)).toEqual(['f1']);
+    expect(
+      w.findAllComponents(MediaCard).map((c) => (c.props('item') as MediaItem).name),
+    ).not.toContain('Someone Else');
+  });
+});
+
+describe('BrowsePage — favorites rail re-reads on a store revert (S-pages-035)', () => {
+  it('refetches favoriteItems when the store rolls the optimistic flag back', async () => {
+    // The card's favorite write FAILS, so the store reverts to the last
+    // server-confirmed value (favorite=true). onWatchlist has already removed the
+    // row locally on the optimistic `false`; the revert must re-read the rail
+    // rather than leave it wrong until remount.
+    const seeded = media({ id: 'f2', name: 'Keep Me', user_data: { favorite: true, rating: null } });
+    const fn = stubFetch({
+      libraries: ONE_LIBRARY,
+      favorites: [seeded],
+      favoriteWriteError: true,
+    });
+    const w = mountPage();
+    const userItemData = useUserItemDataStore();
+    await flushPromises();
+    expect((favoritesRow(w)!.props('items') as MediaItem[]).map((i) => i.id)).toEqual(['f2']);
+    const favoritesCalls = () => fn.mock.calls.filter(([u]) => isRoute(u, FAVORITES_PATH)).length;
+    const callsAfterMount = favoritesCalls();
+    expect(callsAfterMount).toBe(1);
+
+    // MediaCard.onFavorite's exact ordering: fire the optimistic store toggle,
+    // then re-emit `watchlist` synchronously while that optimistic flag is set.
+    void userItemData.toggleFavorite('f2', '');
+    favoritesRow(w)!.vm.$emit('watchlist', media({ id: 'f2', name: 'Keep Me' }));
+    await flushPromises();
+
+    // The rollback restored the server truth (favorite) and the page re-read.
+    expect(userItemData.isFavorite('f2')).toBe(true);
+    expect(favoritesCalls()).toBeGreaterThan(callsAfterMount);
+    expect((favoritesRow(w)!.props('items') as MediaItem[]).map((i) => i.id)).toContain('f2');
+  });
+
+  it('does NOT refetch when the optimistic write is confirmed (patch stays)', async () => {
+    // The other arm: the store's flip stands (no revert), so the U-N5 local patch
+    // must stay a single in-place edit — no gratuitous re-fetch.
+    const fav = media({ id: 'f9', name: 'Drop Me', user_data: { favorite: true, rating: null } });
+    const fn = stubFetch({ libraries: ONE_LIBRARY, favorites: [fav] });
+    const w = mountPage();
+    const userItemData = useUserItemDataStore();
+    await flushPromises();
+
+    const callsAfterMount = fn.mock.calls.filter(([u]) => isRoute(u, FAVORITES_PATH)).length;
+    void userItemData.toggleFavorite('f9', '');
+    favoritesRow(w)!.vm.$emit('watchlist', media({ id: 'f9', name: 'Drop Me' }));
+    await flushPromises();
+
+    expect(userItemData.isFavorite('f9')).toBe(false);
+    expect(favoritesRow(w)).toBeUndefined();
+    expect(fn.mock.calls.filter(([u]) => isRoute(u, FAVORITES_PATH)).length).toBe(callsAfterMount);
   });
 });
 
