@@ -1923,6 +1923,13 @@ let mediaSessionTeardown: (() => void) | null = null;
 
 // ---- lifecycle --------------------------------------------------------------
 onMounted(() => {
+  // ui-player-069 (S-player-034): raise the single-attacher bit FIRST — a Player
+  // mount is what ends the dock's ownership of the persisted master, and child
+  // onMounted runs BEFORE PlayerPage.load()'s hideMiniPlayer(), so for that
+  // window this bit is the only signal the dock has. While it is true the dock
+  // must not attach: two hls.js instances on one master is the transient
+  // double fetch/decode (audio doubling) the finding recorded.
+  player.fullPlayerMounted = true;
   player.setCurrent(props.media, { resetPosition: false, streamUrl: props.streamUrl });
   // Seed the favorite/love controls from the item's server `user_data` (Feature
   // 16). Tolerant of an absent `user_data` (seeds neutral defaults) and a null
@@ -2056,9 +2063,21 @@ onBeforeUnmount(() => {
   // shared player store is cleared. Uses the LIVE position when still intact and the
   // last RETAINED checkpoint otherwise; no-op when logged out / no session.
   void resumeReporter?.reportFinal?.();
+  // ui-player-069: this surface no longer owns the master — lower the bit so
+  // the dock may resume attaching (the route-leave handoff raised miniPlayer
+  // before any unmount ran, so the dock's watcher re-keys on this flip).
+  player.fullPlayerMounted = false;
   clearIdle();
   stopUpNextCountdown();
   tc.cleanup();
+  // ui-player-067 (S-player-034): tc.cleanup() deliberately KEEPS the persisted
+  // master — it is the dock's lifeline when a session continues there. When NO
+  // dock is taking over (route-leave with miniPlayer=false, the error path, an
+  // account switch — any flow that destroys the player without closePlayer()),
+  // a dead signed master must not survive on the store: MiniPlayer's visible
+  // predicate and a PlayerPage remount would aim at it until a fresh probe
+  // lands. Keep it only when the dock is the handoff target.
+  if (!player.miniPlayer) player.hlsMasterUrl = '';
   if (typeof document !== 'undefined') {
     document.removeEventListener('fullscreenchange', onFullscreenChange);
     document.removeEventListener('keydown', onRemoteRevealKeydown);

@@ -117,6 +117,17 @@ function toggleFavorite(): void {
 }
 
 const visible = computed(() => player.miniPlayer && !!player.current && (!!player.streamUrl || !!player.hlsMasterUrl));
+/**
+ * ui-player-069 (S-player-034): at most ONE attacher per master. `visible` says
+ * the dock should show; this says the dock may TAKE the master. While the full
+ * Player is mounted it owns the element (PlayerPage shows one surface at a
+ * time), and during an expand handoff both elements genuinely exist for a tick
+ * — Player's onMounted runs before PlayerPage.load()'s hideMiniPlayer() — so a
+ * master alone cannot pick the owner. The bit is mount state on the store, not
+ * a second `v-if`: the dock keeps rendering its poster/direct src while the
+ * Player is up; it just never attaches a second hls.js to the same playlist.
+ */
+const mayAttachHls = computed(() => !player.fullPlayerMounted);
 const title = computed(() => player.current?.name ?? '');
 const progressPct = computed(() => Math.max(0, Math.min(1, player.progress)));
 
@@ -246,7 +257,7 @@ async function setupHls(): Promise<void> {
     // hide-branch destroyed `hlsHandle` while it was still null, so installing
     // now would strand a LIVE segment-fetcher with no owner. A stale run discards
     // its own handle instead of assigning.
-    if (seq !== setupSeq || !visible.value || player.hlsMasterUrl !== masterUrl) {
+    if (seq !== setupSeq || !visible.value || !mayAttachHls.value || player.hlsMasterUrl !== masterUrl) {
       handle.destroy();
       return;
     }
@@ -280,13 +291,19 @@ async function setupHls(): Promise<void> {
  *    clears a stale master while the dock stays open (003) must tear the live
  *    handle down — `visible` alone never changed, so the old watcher left a
  *    previous item's segment-fetcher bleeding into the next session. In-flight
- *    runs self-destroy via setupHls's own post-await equality guard. */
+ *    runs self-destroy via setupHls's own post-await equality guard.
+ *  - ui-player-069: keyed on `mayAttachHls` as well, and it tears down on that
+ *    signal alone. The full Player mounting mid-attach is the same class of
+ *    event as the master going away — the dock loses ownership of the stream —
+ *    so the live handle must die here rather than keep fetching beside the
+ *    Player's own instance. */
 watch(
-  () => [visible.value, player.hlsMasterUrl] as const,
-  async ([vis, master]) => {
-    if (!vis || !master) {
-      // Tear down HLS when hiding OR when the master goes away — the handle
-      // keeps fetching segments if left alive.
+  () => [visible.value, player.hlsMasterUrl, mayAttachHls.value] as const,
+  async ([vis, master, mayAttach]) => {
+    if (!vis || !master || !mayAttach) {
+      // Tear down HLS when hiding, when the master goes away, or when the full
+      // Player takes ownership — the handle keeps fetching segments if left
+      // alive.
       hlsHandle.value?.destroy();
       hlsHandle.value = null;
       return;
@@ -299,8 +316,10 @@ watch(
 // Also try to attach on mount in case visible + master were already true
 // (e.g. store state restored, or the dock mounts mid-transcode-session).
 // No `!streamUrl` condition (phlix-ui-player-002): the production pair has both.
+// `mayAttachHls` (ui-player-069): a dock mounting while a full Player is up
+// renders, but the Player owns the master — it never attaches here.
 onMounted(async () => {
-  if (visible.value && player.hlsMasterUrl) {
+  if (visible.value && player.hlsMasterUrl && mayAttachHls.value) {
     await setupHls();
   }
 });

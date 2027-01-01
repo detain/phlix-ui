@@ -569,6 +569,106 @@ describe('MiniPlayer — HLS support (UI-1.8)', () => {
     expect(destroy).toHaveBeenCalledTimes(1); // dock leg: the live handle is gone
     expect(attachHls).toHaveBeenCalledTimes(1); // and nothing re-attached the old master
   });
+
+  /**
+   * phlix-ui__player::S-player-034 (finding ui-player-069) — at most ONE
+   * attacher per master.
+   *
+   * The hazard is the dock↔full handoff: on expand BOTH elements exist for a
+   * tick, because Player's own onMounted runs BEFORE PlayerPage.load() calls
+   * `hideMiniPlayer()` (a child mounts before its parent's route hook), so
+   * `miniPlayer` is still true when the Player takes the stream. Two hls.js
+   * instances pointed at one master is a transient double fetch/decode — audio
+   * doubling on some engines until the dock's element goes away.
+   *
+   * The cure is the store's `fullPlayerMounted` bit, which the dock gates its
+   * attach on. `Player.test.ts` pins that bit to the Player's real mount
+   * lifecycle; these pins hold the dock's half of the law, and the attach-count
+   * spy is the proof: while the bit is up the dock issues ZERO attaches, and a
+   * flip mid-session tears the handle it already owns.
+   */
+  it('issues no attach while the full Player owns the master, even with the dock visible (ui-player-069)', async () => {
+    const attachHls = vi.fn(async () => mockHlsHandle());
+    vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
+    const store = usePlayerStore();
+    // The bit is raised BEFORE the dock mounts — the Player is already up.
+    store.fullPlayerMounted = true;
+    const { w } = mountTranscoded(attachHls);
+    await nextTick();
+    await flushPromises();
+
+    expect(w.find('.mini').exists()).toBe(true); // the dock still renders (it shows, it just does not take the stream)
+    expect(attachHls).not.toHaveBeenCalled(); // and it attached nothing
+    w.unmount();
+  });
+
+  it('tears the live handle down the moment the full Player mounts — the handoff never leaves two attachers (ui-player-069)', async () => {
+    const destroy = vi.fn();
+    const attachHls = vi.fn(async () => mockHlsHandle(destroy));
+    vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
+    const { store } = mountTranscoded(attachHls);
+    await nextTick();
+    await flushPromises();
+
+    // Dock owns it: exactly one attach, nothing destroyed.
+    expect(attachHls).toHaveBeenCalledTimes(1);
+    expect(destroy).not.toHaveBeenCalled();
+
+    // Expand: the Player mounts (its onMounted raises the bit) while `miniPlayer`
+    // is STILL true — the exact overlap window the finding describes.
+    store.fullPlayerMounted = true;
+    await nextTick();
+    await flushPromises();
+
+    expect(destroy).toHaveBeenCalledTimes(1); // the dock released the master
+    expect(attachHls).toHaveBeenCalledTimes(1); // and no second attach ever ran: at most one attacher
+  });
+
+  it('an attach in flight when the Player mounts discards its own handle instead of installing (ui-player-069)', async () => {
+    type Handle = ReturnType<typeof mockHlsHandle>;
+    let resolveAttach!: (h: Handle) => void;
+    const handle = mockHlsHandle(vi.fn());
+    const attachHls = vi.fn(
+      () =>
+        new Promise<Handle>((resolve) => {
+          resolveAttach = resolve;
+        }),
+    );
+    vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
+    const { store } = mountTranscoded(attachHls);
+    await nextTick();
+    expect(attachHls).toHaveBeenCalledTimes(1); // manifest load parked
+
+    // The Player takes ownership mid-flight, then the dock's run resolves.
+    store.fullPlayerMounted = true;
+    await nextTick();
+    resolveAttach(handle);
+    await flushPromises();
+
+    expect(handle.destroy).toHaveBeenCalledTimes(1); // stale run self-destroyed, never installed
+  });
+
+  it('the dock takes the master back when the Player unmounts into the dock (route-leave handoff)', async () => {
+    const destroy = vi.fn();
+    const attachHls = vi.fn(async () => mockHlsHandle(destroy));
+    vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
+    // The Player owns the master BEFORE the dock mounts: the dock renders and waits.
+    usePlayerStore().fullPlayerMounted = true;
+    const { w, store } = mountTranscoded(attachHls);
+    await nextTick();
+    await flushPromises();
+    expect(attachHls).not.toHaveBeenCalled();
+
+    // Player leaves the route WITHOUT closePlayer (the ui-player-067 handoff):
+    // its onBeforeUnmount lowers the bit, and `miniPlayer` is already true.
+    store.fullPlayerMounted = false;
+    await nextTick();
+    await flushPromises();
+
+    expect(attachHls).toHaveBeenCalledTimes(1); // the dock picks the session up
+    expect(attachHls.mock.calls[0][1]).toBe('http://h:8096/hls/job-1/master.m3u8');
+    w.unmount();
+  });
 });
 
 describe('MiniPlayer — finish signal (S30)', () => {

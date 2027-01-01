@@ -269,6 +269,16 @@ export const usePlayerStore = defineStore('phlix-player', () => {
 
   const hlsMasterUrl = ref('');
   const miniPlayer = ref(false);
+  /** ui-player-069: the full Player's mount bit — the single-attacher law for
+   *  `hlsMasterUrl`. Player.vue raises it in onMounted and lowers it in
+   *  onBeforeUnmount; MiniPlayer gates its own HLS attach on it, because during
+   *  an expand handoff both elements exist for a tick (Player's onMounted runs
+   *  BEFORE PlayerPage.load() calls hideMiniPlayer) and two hls.js instances on
+   *  one master is a transient double fetch/decode — audio doubling on some
+   *  engines. Mount state, not session state: `closePlayer()` never touches it
+   *  (only a live Player can lower it), and the dock keeps RENDERING while it
+   *  is true — it just must not attach. */
+  const fullPlayerMounted = ref(false);
   /** Whose resume bucket the live maps belong to RIGHT NOW — see `resumeScopeOf`.
    *  Reactive over the auth store, so an account transition (login, logout, a hub
    *  in-place re-auth, or `/auth/me` merely landing its answer) moves it. */
@@ -876,6 +886,7 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     audioOffset,
     hlsMasterUrl,
     miniPlayer,
+    fullPlayerMounted,
     resumeMap,
     // S-player-026: which account's bucket the maps above belong to ('' = the
     // logged-out guest pair). Read-only for pins and devtools — every write path

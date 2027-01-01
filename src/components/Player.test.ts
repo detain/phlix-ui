@@ -4914,3 +4914,41 @@ describe('Player — TV overscan-safe insets under data-tv (phlix-ui__player::S-
     expect(getComputedStyle(scrubber).paddingRight).toBe('0px');
   });
 });
+
+describe('Player — master ownership across the dock handoff (phlix-ui__player::S-player-034)', () => {
+  // Findings ui-player-067 + ui-player-069. The Player's teardown is the moment
+  // the persisted HLS master either SURVIVES (the dock is taking the session) or
+  // DIES (no dock waiting, and a dead signed master must not sit on the store);
+  // the mount/unmount pair is what the dock gates its own attach on. The
+  // transcode composable is mocked file-wide, so the master is placed on the
+  // store by hand exactly where the real start() persists it (post-attach).
+  it('raises the full-player bit on mount and lowers it on unmount (the dock attach gate)', () => {
+    const store = usePlayerStore();
+    expect(store.fullPlayerMounted).toBe(false);
+    const { w } = mountPlayer();
+    expect(store.fullPlayerMounted).toBe(true);
+    w.unmount();
+    expect(store.fullPlayerMounted).toBe(false);
+  });
+
+  it('keeps the persisted master when the dock takes over (miniPlayer true) — ui-player-067 handoff', () => {
+    const store = usePlayerStore();
+    const { w } = mountPlayer();
+    store.hlsMasterUrl = 'http://h:8096/hls/job-1/master.m3u8';
+    store.showMiniPlayer();
+    w.unmount();
+    expect(store.hlsMasterUrl).toBe('http://h:8096/hls/job-1/master.m3u8');
+  });
+
+  it('clears the persisted master when no dock takes over (miniPlayer false) — ui-player-067 dead-master survival', () => {
+    const store = usePlayerStore();
+    const { w } = mountPlayer();
+    store.hlsMasterUrl = 'http://h:8096/hls/job-1/master.m3u8';
+    // miniPlayer stays false: the flows that destroy the player WITHOUT
+    // closePlayer() — a route leave with no live session to dock, the error
+    // path, an account switch. Old code left the dead signed master on the
+    // store for MiniPlayer's visible predicate / a PlayerPage remount to aim at.
+    w.unmount();
+    expect(store.hlsMasterUrl).toBe('');
+  });
+});
