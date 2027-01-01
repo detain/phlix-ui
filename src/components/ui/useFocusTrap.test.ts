@@ -892,8 +892,12 @@ describe('focusables — CSS-hidden controls excluded (phlix-ui-design-018)', ()
  * must not yank focus out of the buried panel and its capture-phase Escape
  * must not collapse the modal underneath an open panel. The seam grants trap
  * IDENTITY without trap weight: one real layer-stack slot + the
- * [data-focus-trap] mark — NO keydown listener, NO scroll lock, and NO focus
- * operations, ever (phlix-ui-design-017 law: a zone close must not yank).
+ * [data-focus-trap] mark, NO scroll lock, and NO focus operations, ever
+ * (phlix-ui-design-017 law: a zone close must not yank). Its ONE listener is
+ * the S-design-001 TV-BACK arm: a capture-phase Escape that fires only while
+ * the zone owns the top layer AND only for a press whose target lies OUTSIDE
+ * the zone, retargeting a non-bubbling Escape at the zone root so the widget's
+ * own handler closes it — closing and refocus stay the widget's contract.
  * While the zone is the top layer, the outer trap's CU-106 gate falls silent
  * and the spatial engine scopes its candidate pool to the panel subtree.
  * NOTE [RED-AT-ANCHOR: seam not exported] — at the anchor this whole block
@@ -1005,6 +1009,146 @@ describe('teleport trap zone seam (phlix-ui-design-009)', () => {
     z1().dispatchEvent(esc);
     expect(escapeCalls.length).toBe(1);
     expect(esc.defaultPrevented).toBe(true);
+    w.unmount();
+  });
+
+  /**
+   * phlix-ui__design::S-design-001 — the second half of the seat's Acceptance:
+   * "trap suite pins a live keydown arm on the topmost zone".
+   *
+   * The zone used to be identity-only: it held a layer slot and the
+   * `[data-focus-trap]` mark but installed NO listener, so a tizen TV-BACK
+   * press (which rings the bell on the FIRST body-order trap — the modal panel
+   * a teleported menu lives outside) died silently at the outer trap's CU-106
+   * gate. The arm now installed by `useTeleportTrapZone` must satisfy three
+   * properties, each pinned below:
+   *  1. LIVE on an EXTERNAL press — an Escape whose target is outside the zone
+   *     is RETARGETED at the zone root, so the widget's own handler closes it;
+   *  2. NON-BUBBLING retarget — document-level bubble listeners (player
+   *     shortcuts, spatial nav, command palette) must not see a second Escape
+   *     per press;
+   *  3. TOPMOST-gated — a zone buried under a newer layer stays silent, exactly
+   *     the CU-106 law the real traps obey.
+   * Plus the verdict-consumption mirror: the original press is prevented ONLY
+   * when the widget consumed the retarget.
+   */
+  it('S-design-001: an EXTERNAL bubbling Escape is retargeted NON-bubbling onto the zone root; the outer trap stays silent', async () => {
+    const { w, z1, escapeCalls, panel, oa } = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    expect(layerFocusDepth()).toBe(2);
+
+    // Stand in for the widget's own `@keydown` (Menu's panel-local arm): a
+    // listener on the ZONE ROOT. It records what it was handed and consumes it.
+    const seen: Array<{ key: string; bubbles: boolean; atRoot: boolean }> = [];
+    const rootHandler = (e: KeyboardEvent) => {
+      seen.push({ key: e.key, bubbles: e.bubbles, atRoot: e.target === panel() });
+      e.preventDefault();
+    };
+    panel().addEventListener('keydown', rootHandler);
+
+    // The tizen shape: the press is aimed at the trap that is FIRST in body
+    // order — the outer surface — because the focused row is teleported
+    // outside it. So the event target is NOT inside the zone.
+    oa().focus();
+    expect(panel().contains(document.activeElement as Node)).toBe(false);
+    const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    oa().dispatchEvent(evt);
+
+    expect(seen, 'the zone root must be handed the Escape').toEqual([
+      { key: 'Escape', bubbles: false, atRoot: true },
+    ]);
+    expect(
+      escapeCalls,
+      'the outer trap must never see the press — the topmost zone owns it',
+    ).toEqual([]);
+    expect(
+      evt.defaultPrevented,
+      'the widget consumed the retarget, so the original press is marked handled',
+    ).toBe(true);
+
+    panel().removeEventListener('keydown', rootHandler);
+    void z1;
+    w.unmount();
+  });
+
+  it('S-design-001: an unconsumed retarget leaves the original press UN-prevented (a non-dismissible widget must not swallow BACK)', async () => {
+    const { w, escapeCalls, panel, oa } = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    const seen: number[] = [];
+    // A widget that declines to close: it does NOT preventDefault.
+    const rootHandler = () => {
+      seen.push(1);
+    };
+    panel().addEventListener('keydown', rootHandler);
+    oa().focus();
+    const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    oa().dispatchEvent(evt);
+    expect(seen.length, 'the widget was still asked').toBe(1);
+    expect(
+      evt.defaultPrevented,
+      'a non-handling zone must not report the press as consumed',
+    ).toBe(false);
+    expect(escapeCalls).toEqual([]);
+    panel().removeEventListener('keydown', rootHandler);
+    w.unmount();
+  });
+
+  it('S-design-001: a zone BURIED under a newer layer stays silent — the topmost gate holds for the arm too', async () => {
+    // Two independent zone harnesses over the module-global stack: the second
+    // zone engages ON TOP of the first, so the first is no longer the key owner.
+    const a = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    const b = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    expect(layerFocusDepth(), 'outer-a + zone-a + outer-b + zone-b').toBe(4);
+
+    const hitA: number[] = [];
+    const hitB: number[] = [];
+    const ha = () => hitA.push(1);
+    const hb = () => hitB.push(1);
+    a.panel().addEventListener('keydown', ha);
+    b.panel().addEventListener('keydown', hb);
+
+    // Dispatch at <body>: outside BOTH zones, so neither target-guard exempts it.
+    const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(evt);
+
+    expect(hitB, 'the TOPMOST zone owns the press').toEqual([1]);
+    expect(hitA.length, 'a buried zone must not close under a live layer above it').toBe(0);
+    expect(
+      [...a.escapeCalls, ...b.escapeCalls],
+      'no outer trap takes the key while any zone owns the top slot',
+    ).toEqual([]);
+
+    a.panel().removeEventListener('keydown', ha);
+    b.panel().removeEventListener('keydown', hb);
+    a.w.unmount();
+    b.w.unmount();
+  });
+
+  it('S-design-001: a real keypress INSIDE the zone is never doubled — the arm defers to normal propagation', async () => {
+    const { w, z1, panel, escapeCalls } = makeZoneHarness(true);
+    await nextTick();
+    await nextTick();
+    const seen: number[] = [];
+    const rootHandler = (e: KeyboardEvent) => {
+      seen.push(1);
+      e.preventDefault();
+    };
+    panel().addEventListener('keydown', rootHandler);
+    z1().focus();
+    // Focus sits inside the zone, so the tizen bridge retargets to activeElement
+    // and the event's target IS within the zone: the widget's handler runs ONCE,
+    // by ordinary propagation, with no second retarget stacked on it.
+    const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    z1().dispatchEvent(evt);
+    expect(seen.length, 'exactly one Escape reaches the widget — no doubling').toBe(1);
+    expect(escapeCalls).toEqual([]);
+    panel().removeEventListener('keydown', rootHandler);
     w.unmount();
   });
 });

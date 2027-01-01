@@ -612,10 +612,22 @@ export function useFocusTrap(
  * WEIGHT: while `active`, it occupies one slot on the shared focus-layer stack
  * (outer traps then CU-106-gate themselves silent — a key belongs to the TOP
  * layer alone) and marks the container `[data-focus-trap]` so trap-scope
- * spatial routing includes it. It never installs a keydown listener, never
- * locks scroll, and NEVER moves focus — not on engage, not on release
- * (phlix-ui-design-017: closing a menu must not yank). Key handling and
- * refocus stay entirely the widget's own contract.
+ * spatial routing includes it. It never locks scroll and NEVER moves focus —
+ * not on engage, not on release (phlix-ui-design-017: closing a menu must not
+ * yank). Key handling and refocus stay entirely the widget's own contract —
+ * including for the ONE listener this seam installs (S-design-001 /
+ * phlix-ui__design::S-design-001): a capture-phase Escape arm that fires ONLY
+ * while the zone owns the top layer AND only for a press whose target lies
+ * OUTSIDE the zone. That is the tizen TV-BACK shape — `createFocusTrapLayer`
+ * dispatches a bubbling Escape at the FIRST body-order `[data-focus-trap]`
+ * (the modal panel, when a menu teleports outside it), which without this arm
+ * dies silently at the outer trap's CU-106 gate. The arm closes nothing
+ * itself: it RETARGETS a non-bubbling Escape at the zone root so the widget's
+ * own handler decides what closing means, and prevents the original only when
+ * the widget consumed it. A real keypress inside the zone is never doubled
+ * (target-inside guard), and `bubbles: false` keeps the document-level bubble
+ * listeners (player shortcuts, spatial nav, command palette) from seeing a
+ * second Escape per press.
  */
 export function useTeleportTrapZone(
   container: Ref<HTMLElement | null>,
@@ -624,11 +636,53 @@ export function useTeleportTrapZone(
   let myHandle: TrapHandle | null = null;
   let zoneEl: HTMLElement | null = null;
 
+  // S-design-001 / phlix-ui__design::S-design-001 — the TV-BACK arm. tizen's
+  // `createFocusTrapLayer` dispatches a bubbling Escape at the FIRST body-order
+  // `[data-focus-trap]`. When a panel teleports OUT of the modal hosting it
+  // (Menu's list → <body>), that first trap is the modal panel, not this zone,
+  // so the press lands on a sibling surface and the modal's own CU-106 gate
+  // swallows it (this zone owns the top slot). Without an arm here the press
+  // dies silently and D-pad BACK is a dead end. This listener catches exactly
+  // that external press and hands it to the widget: a NON-bubbling Escape
+  // retargeted at the zone root, which the widget's own `@keydown` closes. It
+  // never closes anything itself and never moves focus (phlix-ui-design-017
+  // no-yank law) — closing and refocus stay the widget's contract.
+  function onZoneEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    // Same top-layer law as useFocusTrap's CU-106 gate: a key belongs to the
+    // TOP layer alone. A zone buried under a newer layer stays silent. An
+    // empty stack (clearLayerFocus orphan-recovery) has no accounting, so fall
+    // through exactly as the real trap does.
+    if (myHandle !== null && layerStack.depth() > 0 && !layerStack.isTop(myHandle)) return;
+    const root = container.value ?? zoneEl;
+    if (!root) return;
+    // A press whose target is already inside the zone needs no retarget — it
+    // reaches the widget's own handler by normal propagation. Doubling it here
+    // would run the widget's close twice; the retargeted event itself lands on
+    // this guard (root contains root) and stops, so there is no loop. Only an
+    // EXTERNAL press — the tizen shape aimed at a sibling trap — is redirected.
+    if (root.contains(e.target as Node | null)) return;
+    // bubbles:false is deliberate: document-level BUBBLE listeners exist
+    // (player/shortcuts.ts, useSpatialNav.ts, useCommandPaletteHotkey.ts,
+    // Player.vue) and a bubbling retarget would hand them a second Escape per
+    // press. Dispatched AT the root it still fires the root's own @keydown.
+    const retarget = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: false,
+      cancelable: true,
+    });
+    root.dispatchEvent(retarget);
+    // Mirror the widget's verdict onto the original press so the host sees it
+    // was consumed — but only when it actually was.
+    if (retarget.defaultPrevented) e.preventDefault();
+  }
+
   function engage() {
     if (myHandle !== null) return;
     myHandle = { opener: document.activeElement as HTMLElement | null, container };
     layerStack.push(myHandle);
     liveTrapHandles.add(myHandle);
+    document.addEventListener('keydown', onZoneEscape, true);
     const el = container.value;
     if (el) {
       zoneEl = el;
@@ -648,6 +702,7 @@ export function useTeleportTrapZone(
   }
 
   function release() {
+    document.removeEventListener('keydown', onZoneEscape, true);
     (zoneEl ?? container.value)?.removeAttribute(FOCUS_TRAP_ATTR);
     zoneEl = null;
     if (myHandle !== null) liveTrapHandles.delete(myHandle);

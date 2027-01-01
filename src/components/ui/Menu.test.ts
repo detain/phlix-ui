@@ -818,6 +818,52 @@ describe('Menu — teleported panel owns its layer under an outer trap (phlix-ui
   });
 
   /**
+   * phlix-ui__design::S-design-001 — the TV-BACK leg the seat's Acceptance
+   * names. The pin above dispatches Escape on the MENU node, which the panel's
+   * own `@keydown` already handles; it proves nothing about the tizen shape.
+   * The real TV path (`phlix-tizen-client/src/tizenBridge.ts`
+   * `createFocusTrapLayer().close()`) rings the bell on the FIRST body-order
+   * `[data-focus-trap]` — the modal panel, because a menu open inside a modal
+   * teleports its list to <body> OUTSIDE that panel, so `trap.contains(
+   * activeElement)` is false and the target is the panel itself. Without the
+   * topmost-zone Escape arm that press died silently at the modal's CU-106
+   * gate (the menu zone owns the top slot): D-pad BACK was a dead end.
+   */
+  it('tizen TV BACK: bubbling Escape on the FIRST body-order [data-focus-trap] (the modal panel) closes the menu, modal stays open [S-design-001]', async () => {
+    const { w, modalOpen } = await openNestedMenu();
+    const menu = getMenuEl();
+    expect(menu, 'nested menu should be open').not.toBeNull();
+    // The TV state: D-pad focus sits on a menu ROW, which lives in the
+    // teleported list — a body-order SIBLING of the modal panel, not inside it.
+    const row = menu!.querySelector<HTMLElement>('[tabindex="0"]');
+    row!.focus();
+    expect(document.activeElement).toBe(row);
+
+    // Replicate the bridge verbatim: querySelector of the first trap, retarget
+    // to activeElement only if the trap contains it (it does not → the panel).
+    const trap = document.querySelector('[data-focus-trap]') as HTMLElement;
+    expect(trap, 'first body-order trap is the modal panel, not the teleported menu').not.toBeNull();
+    expect(trap.classList.contains('phlix-modal__panel')).toBe(true);
+    expect(
+      trap.contains(document.activeElement as Node),
+      'the focused row is teleported outside the modal panel subtree',
+    ).toBe(false);
+    const target = trap.contains(document.activeElement as Node)
+      ? (document.activeElement as HTMLElement)
+      : trap;
+    const evt = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    target.dispatchEvent(evt);
+    await flushPromises();
+    await nextTick();
+
+    expect(getMenuEl(), 'TV BACK on a Menu inside a Modal must close the menu').toBeNull();
+    expect(modalOpen.value, 'the modal underneath must stay open').toBe(true);
+    expect(document.body.querySelector('.phlix-modal__panel'), 'modal panel still mounted').not.toBeNull();
+    expect(evt.defaultPrevented, 'the widget consumed the retarget, so the original press is marked handled').toBe(true);
+    w.unmount();
+  });
+
+  /**
    * phlix-ui-design-043 (S-design-031): the design-009 pins above measure ONE
    * Tab press. The auditor's finding is about the PERMANENT property — the
    * nested panel is a cage that never opens — so the seat's acceptance names
