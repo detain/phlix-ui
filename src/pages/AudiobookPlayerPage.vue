@@ -28,6 +28,9 @@ import VolumeControl from '../components/player/VolumeControl.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { usePageTitle } from '../composables/usePageTitle';
+// phlix-ui__player::S-player-017 (finding ui-player-065): the shared
+// quantization law behind the progress readouts.
+import { useQuantizedSeconds } from '../composables/useQuantizedSeconds';
 
 const route = useRoute();
 const router = useRouter();
@@ -59,6 +62,19 @@ const audioRef = ref<HTMLAudioElement | null>(null);
 const playing = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
+/**
+ * ui-player-065 (S-player-017): the display line of the quantization law.
+ * `onTimeUpdate` writes `currentTime` from the element every ~250 ms, and both
+ * progress bindings below — the Scrubber's `:position` and the elapsed readout —
+ * re-rendered off that raw value. Neither renders at that precision (formatTime
+ * floors; the bar is a handful of pixels), so they now ride the whole-second
+ * computed shared with the dock and the full player: between second edges the
+ * computed holds its identity and Vue never queues the render. `currentTime`
+ * itself stays RAW on purpose — chapter projection, the progress-save payload
+ * (`position_ms`) and the seek paths all read it, and quantizing those would
+ * cost real precision.
+ */
+const displayTime = useQuantizedSeconds(currentTime);
 // phlix-ui-player-019 (S-ui-player-08): volume/mute live in the shared player
 // store — the same primitive the video Player drives (VolumeControl: mute
 // memory + prefs.defaultVolume persistence) — and the watchers beside
@@ -497,13 +513,13 @@ const chapterMarkers = computed<ScrubberChapter[]>(() =>
                     <div class="player-progress">
                         <Scrubber
                             class="player-progress__scrubber"
-                            :position="currentTime"
+                            :position="displayTime"
                             :duration="duration"
                             :chapters="chapterMarkers"
                             @seek="seekTo"
                         />
                         <div class="progress-times">
-                            <span>{{ formatTime(currentTime) }}</span>
+                            <span>{{ formatTime(displayTime) }}</span>
                             <span>{{ formatTime(duration) }}</span>
                         </div>
                     </div>

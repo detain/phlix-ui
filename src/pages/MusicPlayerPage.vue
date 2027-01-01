@@ -19,6 +19,9 @@ import Icon, { type IconName } from '../components/Icon.vue';
 import Sheet from '../components/ui/Sheet.vue';
 import IconButton from '../components/ui/IconButton.vue';
 import QueueList from '../components/player/QueueList.vue';
+// phlix-ui__player::S-player-017 (finding ui-player-065): the shared
+// quantization law behind the progress readouts.
+import { useQuantizedSeconds } from '../composables/useQuantizedSeconds';
 
 const { t } = useMessages();
 const apiBase = useMediaApiBase();
@@ -93,10 +96,23 @@ let committedSeek: number | null = null;
  *  control (the finding's second half), so it renders as a disabled affordance. */
 const seekable = computed(() => player.duration.value > 0);
 
+/**
+ * ui-player-065 (S-player-017): the display line of the quantization law.
+ * `useMusicPlayer` writes `position` from every `timeupdate` (~4 Hz), and all
+ * three bindings below — the elapsed text, the fill width and the range echo —
+ * re-rendered off that raw value. The text floors to seconds anyway and the fill
+ * is a handful of pixels, so the readout now rides the whole-second computed
+ * (Player.vue's `displayPosition` shape, shared through `useQuantizedSeconds`):
+ * between second edges the computed holds its identity and nothing re-renders.
+ * Seek math stays on the raw value — `commitSeek`/`player.seek` below, and the
+ * drag preview, which is the thumb's source of truth while the pointer owns it.
+ */
+const displayPosition = useQuantizedSeconds(() => player.position.value);
+
 /** What the thumb, the fill and the elapsed readout show — the drag while the
- *  pointer is down, the playing position otherwise. */
+ *  pointer is down, the quantized playing position otherwise. */
 const scrubPosition = computed(() =>
-  scrubbing.value ? scrubValue.value : player.position.value,
+  scrubbing.value ? scrubValue.value : displayPosition.value,
 );
 
 function commitSeek(seconds: number): void {

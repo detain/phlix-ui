@@ -177,6 +177,93 @@ describe('MiniPlayer — transport + store sync', () => {
   });
 });
 
+// ── S-player-017: the dock adopts the quantization law (ui-player-025) ────────
+//
+// The dock is mounted ONCE at the shell, so a raw progress binding re-patches it
+// over every route for the life of the session — the cost phlix-ui-player-030
+// quantized away in the full player. `player.progress` rides the raw store
+// position, which `onTimeUpdate` rewrites on every `timeupdate` (~4 Hz). The
+// fill now rides the 2%-step/1-Hz computed, so between display steps the
+// computed holds its identity, Vue queues nothing, and no patch reaches the
+// element. These specs count what a raw binding cannot fake: the fill's rendered
+// style, read after every real tick.
+describe('MiniPlayer — quantized progress patch rate (phlix-ui__player::S-player-017)', () => {
+  /** Drive a REAL `timeupdate` (the house idiom) at the element's current
+   *  position and report the style the fill rendered afterwards. A changed
+   *  string is a patch, and a patch means the render effect ran. */
+  async function tick(w: VueWrapper, video: HTMLVideoElement): Promise<string> {
+    video.dispatchEvent(new Event('timeupdate'));
+    await nextTick();
+    return w.find('.mini__progress-fill').attributes('style') ?? '';
+  }
+
+  it('a 4 Hz tick stream over 2 s patches the fill at most twice a second', async () => {
+    // A 4 s clip is the WORST case for a 2%-only step (2% of 4 s is 80 ms), so
+    // this is the window where the 1 Hz half of the law is load-bearing: 8 raw
+    // ticks must land on at most 4 patches.
+    const { w, video, state } = mountActive();
+    state.duration = 4;
+    state.currentTime = 0;
+    await tick(w, video); // settle: the fill renders once at the seed position
+
+    let patches = 0;
+    let last = await tick(w, video);
+    for (let i = 2; i <= 8; i++) {
+      state.currentTime = i * 0.25; // 4 Hz for two seconds
+      const style = await tick(w, video);
+      if (style !== last) patches++;
+      last = style;
+    }
+    expect(patches).toBeLessThanOrEqual(4); // ≤ 2 progress-driven patches/s
+    expect(patches).toBe(2); // …and it is NOT a frozen bar: 1 s and 2 s edges
+    w.unmount();
+  });
+
+  it('the fill carries the display step, not the raw ratio', async () => {
+    // Conviction: the pre-fix binding was `Math.max(0, Math.min(1,
+    // player.progress))`, which at 1.75 s of a 4 s clip renders `scaleX(0.4375)`
+    // — a number no bar can show, paid for with a patch every tick. The law
+    // renders the step it falls on.
+    const { w, video, state } = mountActive();
+    state.duration = 4;
+    state.currentTime = 1.75;
+    const style = await tick(w, video);
+    expect(style).toContain('scaleX(0.25)');
+    expect(style).not.toContain('0.4375');
+    w.unmount();
+  });
+
+  it('on long media the step is 2% of the track, so a 2 s window need not patch at all', async () => {
+    // 200 s → 50 levels → a 4 s step: the 1 Hz floor is inert here and the 2%
+    // half alone decides. The raw binding would have patched 7 times.
+    const { w, video, state } = mountActive();
+    state.duration = 200;
+    state.currentTime = 60; // exactly a level (0.3)
+    await tick(w, video);
+
+    let patches = 0;
+    let last = w.find('.mini__progress-fill').attributes('style') ?? '';
+    for (let i = 1; i <= 8; i++) {
+      state.currentTime = 60 + i * 0.25;
+      const style = await tick(w, video);
+      if (style !== last) patches++;
+      last = style;
+    }
+    expect(patches).toBe(0); // nothing crossed 62 s, so nothing repainted
+    expect(last).toContain('scaleX(0.3)');
+    w.unmount();
+  });
+
+  it('template law: the fill binds the quantized computed, never raw store progress', () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './MiniPlayer.vue'), 'utf8');
+    const template = source.slice(source.indexOf('<template>'));
+    expect(template).toContain(':style="{ transform: `scaleX(${progressPct})` }"');
+    // The old shape — a raw clamp of `player.progress` — is what re-rendered 4×/s.
+    expect(source).not.toContain('Math.max(0, Math.min(1, player.progress))');
+    expect(source).toContain('useQuantizedProgress(');
+  });
+});
+
 describe('MiniPlayer — external command bus (seek seam)', () => {
   it('applies an absolute store.seekTo to its element + syncs the store position', async () => {
     const { store, state } = mountActive();

@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
@@ -253,6 +256,86 @@ describe('AudiobookPlayerPage — i18n adoption and error rail (phlix-ui-player-
     await scrub.trigger('keydown', { key: 'ArrowRight' });
     expect(audioEl.currentTime).toBe(5);
     w.unmount();
+  });
+});
+
+// ── S-player-017 / ui-player-065: the audiobook page adopts the law ───────────
+//
+// `onTimeUpdate` writes the page's `currentTime` ref off every element tick
+// (~4 Hz), and both progress bindings — the Scrubber's `:position` and the
+// elapsed readout — rode that raw value. They now ride the shared whole-second
+// computed; `currentTime` itself stays raw because the progress-save payload
+// (`position_ms`) and chapter projection read it.
+describe('AudiobookPlayerPage — quantized display bindings (phlix-ui__player::S-player-017)', () => {
+  /** Load the page with a known duration on the element. */
+  async function mountWithDuration(durationSeconds: number) {
+    const { post } = stubFetch();
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    const audioEl = w.find('audio').element as HTMLMediaElement;
+    Object.defineProperty(audioEl, 'duration', { configurable: true, value: durationSeconds });
+    await w.find('audio').trigger('loadedmetadata');
+    return { w, audioEl, post };
+  }
+
+  /** Drive a real timeupdate at `seconds` and report the fill's rendered style. */
+  async function tick(w: VueWrapper, audioEl: HTMLMediaElement, seconds: number): Promise<string> {
+    audioEl.currentTime = seconds;
+    await w.find('audio').trigger('timeupdate');
+    return w.find('.scrubber__played').attributes('style') ?? '';
+  }
+
+  it('the bar and the readout show the whole second, not the raw tick', async () => {
+    const { w, audioEl } = await mountWithDuration(100);
+    const style = await tick(w, audioEl, 60.25);
+    // Raw, this is scaleX(0.6025) — a fraction no bar can show, paid for with a
+    // patch every tick. The law renders the step it falls on.
+    expect(style).toContain('scaleX(0.6)');
+    expect(style).not.toContain('0.6025');
+    expect(w.findAll('.progress-times span')[0].text()).toBe('1:00');
+    w.unmount();
+  });
+
+  it('a 4 Hz raw stream over 2 s patches the bar at most twice a second', async () => {
+    const { w, audioEl } = await mountWithDuration(4); // worst case: 1 Hz floor is the step
+    await tick(w, audioEl, 0);
+    let patches = 0;
+    let last = w.find('.scrubber__played').attributes('style') ?? '';
+    for (let i = 1; i <= 8; i++) {
+      await tick(w, audioEl, i * 0.25);
+      const style = w.find('.scrubber__played').attributes('style') ?? '';
+      if (style !== last) patches++;
+      last = style;
+    }
+    expect(patches).toBeLessThanOrEqual(4); // ≤ 2 progress-driven patches/s
+    expect(patches).toBe(2); // …and the bar still advances
+    w.unmount();
+  });
+
+  it('quantization is display-only: the raw position still drives the save payload', async () => {
+    // The law's other clause, and the one that would be a regression: the
+    // progress POST carries `position_ms`, and flooring it would lose the
+    // listener's real place in the book.
+    const { w, audioEl, post } = await mountWithDuration(100);
+    await tick(w, audioEl, 60.25);
+    await w.find('audio').trigger('ended');
+    await flushPromises();
+    const [, init] = post.mock.calls[0] as [unknown, RequestInit];
+    const body = JSON.parse(init.body as string) as { position_ms: number };
+    expect(body.position_ms).toBe(60250); // raw ms, not the floored 60000
+    w.unmount();
+  });
+
+  it('template law: both progress bindings read the quantized computed', async () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), './AudiobookPlayerPage.vue'),
+      'utf8',
+    );
+    const template = source.slice(source.indexOf('<template>'));
+    expect(source).toContain('useQuantizedSeconds(currentTime)');
+    expect(template).toContain(':position="displayTime"');
+    expect(template).toContain('{{ formatTime(displayTime) }}');
+    expect(template).not.toContain(':position="currentTime"');
   });
 });
 

@@ -6,6 +6,7 @@ import { t as b } from "./Icon-CW9FfPUX.js";
 import { t as ae } from "./Sheet-DjMe_sI1.js";
 import { t as x } from "./IconButton-8aotsTxz.js";
 import { t as S } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
+import { n as oe } from "./useQuantizedSeconds-C5zXCART.js";
 // src/components/player/QueueList.vue?vue&type=script&setup=true&lang.ts
 var C = {
 	key: 0,
@@ -82,22 +83,22 @@ var C = {
 			], 2);
 		}), 128))]));
 	}
-}), [["__scopeId", "data-v-f46373ae"]]), oe = { class: "player-page" }, se = { class: "player-layout" }, ce = { class: "player-main" }, le = { class: "player-info" }, ue = { class: "player-track-name" }, k = {
+}), [["__scopeId", "data-v-f46373ae"]]), se = { class: "player-page" }, ce = { class: "player-layout" }, le = { class: "player-main" }, ue = { class: "player-info" }, k = { class: "player-track-name" }, A = {
 	key: 0,
 	class: "player-error",
 	role: "alert"
-}, A = { class: "player-progress" }, j = { class: "progress-time" }, M = { class: "progress-bar" }, N = [
+}, j = { class: "player-progress" }, M = { class: "progress-time" }, N = { class: "progress-bar" }, P = [
 	"max",
 	"value",
 	"aria-label",
 	"disabled",
 	"title"
-], P = { class: "progress-time" }, F = { class: "player-controls" }, I = ["aria-label", "title"], L = ["disabled", "aria-label"], R = ["aria-label"], z = ["disabled", "aria-label"], B = ["aria-label", "title"], V = { class: "player-volume" }, H = ["aria-label", "title"], U = ["value", "aria-label"], de = { class: "player-queue" }, et = { class: "player-queue__title" }, tt = { class: "player-queue-fab" }, nt = ["aria-label", "title"], rt = {
+], F = { class: "progress-time" }, I = { class: "player-controls" }, L = ["aria-label", "title"], R = ["disabled", "aria-label"], z = ["aria-label"], B = ["disabled", "aria-label"], V = ["aria-label", "title"], H = { class: "player-volume" }, U = ["aria-label", "title"], de = ["value", "aria-label"], et = { class: "player-queue" }, tt = { class: "player-queue__title" }, nt = { class: "player-queue-fab" }, rt = ["aria-label", "title"], it = {
 	key: 0,
 	class: "player-loading",
 	role: "status",
 	"aria-live": "polite"
-}, it = { class: "sr-only" }, W = /*#__PURE__*/ S(/* @__PURE__ */ l({
+}, at = { class: "sr-only" }, W = /*#__PURE__*/ S(/* @__PURE__ */ l({
 	__name: "MusicPlayerPage",
 	setup(e) {
 		let { t: n } = y(), s = ne(), l = re(), h = ie({
@@ -126,33 +127,33 @@ var C = {
 		function T(e) {
 			return !isFinite(e) || e < 0 ? "0:00" : `${Math.floor(e / 60)}:${Math.floor(e % 60).toString().padStart(2, "0")}`;
 		}
-		let E = m(!1), D = m(0), W = null, G = t(() => h.duration.value > 0), K = t(() => E.value ? D.value : h.position.value);
+		let E = m(!1), D = m(0), W = null, G = t(() => h.duration.value > 0), ot = oe(() => h.position.value), K = t(() => E.value ? D.value : ot.value);
 		function q(e) {
 			W !== e && (W = e, h.seek(e));
 		}
-		function at() {
+		function st() {
 			G.value && (E.value = !0, D.value = h.position.value, W = null);
 		}
-		function ot(e) {
+		function ct(e) {
 			if (!G.value) return;
 			let t = Number(e.target.value);
 			E.value ? D.value = t : q(t);
 		}
-		function st() {
+		function lt() {
 			E.value && (E.value = !1, q(D.value));
 		}
-		function ct() {
+		function J() {
 			E.value = !1;
 		}
-		function lt(e) {
+		function ut(e) {
 			let t = Number(e.target.value);
 			E.value = !1, q(t);
 		}
-		function J(e) {
+		function dt(e) {
 			let t = Number(e.target.value) / 100;
 			h.setVolume(t);
 		}
-		let Y = t(() => h.repeatMode.value === "one" ? "repeat-1" : "repeat"), ut = t(() => h.muted.value || h.volume.value === 0 ? "mute" : h.volume.value < .5 ? "volume-low" : "volume"), X = m(!1), Z = null;
+		let Y = t(() => h.repeatMode.value === "one" ? "repeat-1" : "repeat"), en = t(() => h.muted.value || h.volume.value === 0 ? "mute" : h.volume.value < .5 ? "volume-low" : "volume"), X = m(!1), Z = null;
 		function Q(e) {
 			e.matches && (X.value = !1);
 		}
@@ -164,17 +165,17 @@ var C = {
 		function $(e, t) {
 			h.moveTrack(e, t);
 		}
-		return (e, t) => (p(), i("div", oe, [
-			a("div", se, [a("main", ce, [
-				t[6] ||= o("<div class=\"player-artwork\" data-v-6ec934a7><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-6ec934a7><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-6ec934a7></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-6ec934a7></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-6ec934a7></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-6ec934a7></circle></svg></div>", 1),
-				a("div", le, [a("h2", ue, g(_(h).currentTrack.value?.title ?? _(n)("player.selectTrack")), 1)]),
-				_(h).error.value ? (p(), i("div", k, [c(b, {
+		return (e, t) => (p(), i("div", se, [
+			a("div", ce, [a("main", le, [
+				t[6] ||= o("<div class=\"player-artwork\" data-v-40e68130><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-40e68130><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-40e68130></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-40e68130></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-40e68130></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-40e68130></circle></svg></div>", 1),
+				a("div", ue, [a("h2", k, g(_(h).currentTrack.value?.title ?? _(n)("player.selectTrack")), 1)]),
+				_(h).error.value ? (p(), i("div", A, [c(b, {
 					name: "alert-circle",
 					class: "player-error__icon"
 				}), a("span", null, g(_(n)("music.streamError")), 1)])) : r("", !0),
-				a("div", A, [
-					a("span", j, g(T(K.value)), 1),
-					a("div", M, [a("div", {
+				a("div", j, [
+					a("span", M, g(T(K.value)), 1),
+					a("div", N, [a("div", {
 						class: u(["progress-fill", { "is-scrubbing": E.value }]),
 						style: d({ width: G.value ? `${K.value / _(h).duration.value * 100}%` : "0%" })
 					}, null, 6), a("input", {
@@ -186,15 +187,15 @@ var C = {
 						"aria-label": _(n)("music.seek"),
 						disabled: !G.value,
 						title: G.value ? void 0 : _(n)("music.loading"),
-						onPointerdown: at,
-						onPointerup: st,
-						onPointercancel: ct,
-						onInput: ot,
-						onChange: lt
-					}, null, 40, N)]),
-					a("span", P, g(T(_(h).duration.value)), 1)
+						onPointerdown: st,
+						onPointerup: lt,
+						onPointercancel: J,
+						onInput: ct,
+						onChange: ut
+					}, null, 40, P)]),
+					a("span", F, g(T(_(h).duration.value)), 1)
 				]),
-				a("div", F, [
+				a("div", I, [
 					a("button", {
 						type: "button",
 						class: u(["control-btn", { "is-active": S.value }]),
@@ -204,7 +205,7 @@ var C = {
 					}, [c(b, {
 						name: "shuffle",
 						class: "control-btn__icon"
-					})], 10, I),
+					})], 10, L),
 					a("button", {
 						type: "button",
 						class: "control-btn",
@@ -214,7 +215,7 @@ var C = {
 					}, [c(b, {
 						name: "skip-back",
 						class: "control-btn__icon"
-					})], 8, L),
+					})], 8, R),
 					a("button", {
 						type: "button",
 						class: "control-btn control-btn--play",
@@ -223,7 +224,7 @@ var C = {
 					}, [c(b, {
 						name: _(h).playing.value ? "pause" : "play",
 						class: "control-btn__icon control-btn__icon--lg"
-					}, null, 8, ["name"])], 8, R),
+					}, null, 8, ["name"])], 8, z),
 					a("button", {
 						type: "button",
 						class: "control-btn",
@@ -233,7 +234,7 @@ var C = {
 					}, [c(b, {
 						name: "skip-forward",
 						class: "control-btn__icon"
-					})], 8, z),
+					})], 8, B),
 					a("button", {
 						type: "button",
 						class: u(["control-btn", { "is-active": _(h).repeatMode.value !== "off" }]),
@@ -243,27 +244,27 @@ var C = {
 					}, [c(b, {
 						name: Y.value,
 						class: "control-btn__icon"
-					}, null, 8, ["name"])], 10, B)
+					}, null, 8, ["name"])], 10, V)
 				]),
-				a("div", V, [a("button", {
+				a("div", H, [a("button", {
 					type: "button",
 					class: "volume-btn",
 					"aria-label": _(h).muted.value ? _(n)("player.unmute") : _(n)("player.mute"),
 					title: _(h).muted.value ? _(n)("player.unmute") : _(n)("player.mute"),
 					onClick: t[3] ||= (e) => _(h).toggleMute()
 				}, [c(b, {
-					name: ut.value,
+					name: en.value,
 					class: "volume-btn__icon"
-				}, null, 8, ["name"])], 8, H), a("input", {
+				}, null, 8, ["name"])], 8, U), a("input", {
 					type: "range",
 					class: "volume-slider",
 					min: "0",
 					max: "100",
 					value: Math.round(_(h).volume.value * 100),
 					"aria-label": _(n)("player.volume"),
-					onInput: J
-				}, null, 40, U)])
-			]), a("aside", de, [a("h3", et, g(_(n)("player.queue")), 1), c(O, {
+					onInput: dt
+				}, null, 40, de)])
+			]), a("aside", et, [a("h3", tt, g(_(n)("player.queue")), 1), c(O, {
 				tracks: _(h).queue.value,
 				"current-index": _(h).currentIndex.value,
 				playing: _(h).playing.value,
@@ -275,7 +276,7 @@ var C = {
 				"playing",
 				"onRemove"
 			])])]),
-			a("div", tt, [c(x, {
+			a("div", nt, [c(x, {
 				name: "list-music",
 				label: _(n)("player.openQueue"),
 				pressed: X.value,
@@ -296,7 +297,7 @@ var C = {
 				}, [c(b, {
 					name: Y.value,
 					class: "control-btn__icon"
-				}, null, 8, ["name"])], 10, nt)]),
+				}, null, 8, ["name"])], 10, rt)]),
 				default: v(() => [c(O, {
 					tracks: _(h).queue.value,
 					"current-index": _(h).currentIndex.value,
@@ -311,10 +312,10 @@ var C = {
 				])]),
 				_: 1
 			}, 8, ["modelValue", "title"]),
-			_(h).loading.value ? (p(), i("div", rt, [t[7] ||= a("div", { class: "player-loading__spinner" }, null, -1), a("span", it, g(_(n)("music.loading")), 1)])) : r("", !0)
+			_(h).loading.value ? (p(), i("div", it, [t[7] ||= a("div", { class: "player-loading__spinner" }, null, -1), a("span", at, g(_(n)("music.loading")), 1)])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-6ec934a7"]]);
+}), [["__scopeId", "data-v-40e68130"]]);
 export { W as default };
 
-//# sourceMappingURL=MusicPlayerPage-0O3CKlb0.js.map
+//# sourceMappingURL=MusicPlayerPage-CosctZdW.js.map

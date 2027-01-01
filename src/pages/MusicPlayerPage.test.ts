@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ref } from 'vue';
+import { ref, type Ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import MusicPlayerPage from './MusicPlayerPage.vue';
 import type { MusicTrack } from '../types/music';
@@ -387,7 +387,99 @@ describe('MusicPlayerPage', () => {
     });
   });
 
-  // ── S-player-045 / ui-player-084: no permanent em-dash rows ─────────────────
+  // ── S-player-017 / ui-player-065: the display line is quantized ─────────────
+
+  describe('quantized display bindings (ui-player-065)', () => {
+    /** Mount with a LIVE position ref, so a test can write the ticks the real
+     *  `useMusicPlayer` timeupdate handler would write. */
+    function mountTicking(position: Ref<number>, duration = 200): VueWrapper {
+      holder.player = makeFakePlayer({
+        currentTrack: ref(track('t1', 'A')),
+        currentIndex: ref(0),
+        playing: ref(true),
+        position,
+        duration: ref(duration),
+      });
+      return mountPage();
+    }
+
+    it('the elapsed text, the fill and the thumb all read the whole-second line', async () => {
+      const w = mountTicking(ref(10.25));
+      await w.vm.$nextTick();
+      // formatTime floors, so the TEXT alone cannot convict — the fill and the
+      // thumb can: 10 s of 200 is 5%, where the raw tick rendered 5.125% and a
+      // thumb value of 10.25 that no second-granular control can sit on.
+      expect(w.findAll('.progress-time')[0].text()).toBe('0:10');
+      expect(w.find('.progress-fill').attributes('style')).toContain('width: 5%');
+      expect((w.find('.progress-seek').element as HTMLInputElement).value).toBe('10');
+      w.unmount();
+    });
+
+    it('a 4 Hz raw stream over 2 s patches the bar no more than twice a second', async () => {
+      // The page-level half of the acceptance bound: 8 store writes, and only a
+      // crossed second may repaint. Raw, every one of these eight wrote a new
+      // width (60.25 → 30.125%, 60.5 → 30.25%, …) — eight patches for a bar
+      // that cannot show a quarter of a second.
+      const position = ref(60.25);
+      const w = mountTicking(position);
+      await w.vm.$nextTick();
+
+      let patches = 0;
+      let last = w.find('.progress-fill').attributes('style') ?? '';
+      for (let i = 1; i <= 8; i++) {
+        position.value = 60.25 + i * 0.25; // 4 Hz for two seconds
+        await w.vm.$nextTick();
+        const style = w.find('.progress-fill').attributes('style') ?? '';
+        if (style !== last) patches++;
+        last = style;
+      }
+      expect(patches).toBeLessThanOrEqual(2); // the 1 Hz line, twice in two seconds
+      expect(patches).toBe(2); // …and the bar still advances (61 s, 62 s)
+      expect(last).toContain('width: 31%');
+      w.unmount();
+    });
+
+    it('the step still advances on the display edge — the bar is not frozen', async () => {
+      const position = ref(10.25);
+      const w = mountTicking(position);
+      await w.vm.$nextTick();
+      position.value = 11.05; // second edge
+      await w.vm.$nextTick();
+      expect(w.find('.progress-fill').attributes('style')).toContain('width: 5.5%');
+      expect(w.findAll('.progress-time')[0].text()).toBe('0:11');
+      w.unmount();
+    });
+
+    it('quantization is display-only: the raw position survives for seek math', async () => {
+      // The law's other clause. A commit carries the value the pointer was on,
+      // and a keyboard/click seek is never floored by the display line —
+      // flooring a seek would move the playhead for a rendering convenience.
+      const position = ref(10.25);
+      const w = mountTicking(position);
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const seek = w.find('.progress-seek');
+
+      (seek.element as HTMLInputElement).value = '80.75';
+      await seek.trigger('input'); // no pointerdown → the input IS the commit
+      expect(player.seek).toHaveBeenCalledWith(80.75);
+      expect(position.value).toBe(10.25); // untouched by the display line
+      w.unmount();
+    });
+
+    it('template law: the display bindings funnel through the quantized line', () => {
+      const source = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), './MusicPlayerPage.vue'),
+        'utf8',
+      );
+      expect(source).toContain('useQuantizedSeconds(');
+      // Thumb, fill and text all read the one scrubbing-aware computed, and that
+      // computed's non-drag branch is the quantized value.
+      expect(source).toContain('scrubbing.value ? scrubValue.value : displayPosition.value');
+      expect(source).not.toContain('scrubbing.value ? scrubValue.value : player.position.value');
+    });
+  });
+
+  // ── S-player-045 / ui-player-084: no permanent em-dash rows ──────────────────
 
   describe('now-playing info (ui-player-084)', () => {
     it('renders no artist/album placeholder rows', () => {

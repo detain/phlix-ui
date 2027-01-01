@@ -30,6 +30,9 @@ import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { attachHls } from './player/hls-playback';
 import type { HlsHandle } from './player/hls-playback';
 import { useImageSrc } from '../composables/useImageSrc';
+// phlix-ui__player::S-player-017 (findings ui-player-025/ui-player-065): the
+// shared quantization law the full player encodes as `displayPosition`.
+import { useQuantizedProgress } from '../composables/useQuantizedSeconds';
 // phlix-ui__player::S-player-005 (finding ui-player-004): the failure ladder's
 // one-shot recovery leg re-mints the signed stream URL through the same media
 // detail endpoint PlayerPage's remint seam (phlix-ui-player-044) uses.
@@ -180,7 +183,21 @@ const visible = computed(() => player.miniPlayer && !!player.current && (!!playe
  */
 const mayAttachHls = computed(() => !player.fullPlayerMounted);
 const title = computed(() => player.current?.name ?? '');
-const progressPct = computed(() => Math.max(0, Math.min(1, player.progress)));
+/**
+ * ui-player-025 (S-player-017): the dock's fill, quantized. `player.progress`
+ * rides the raw store position, which `onTimeUpdate` rewrites ~4×/s, and the
+ * store's `progress` computed therefore changed identity on every tick — so the
+ * root template of a component mounted at the SHELL re-rendered four times a
+ * second over every route for the life of the session. The fill is a few pixels
+ * wide, so it is fed the 2%-step/1-Hz line of the shared quantization law
+ * (`useQuantizedSeconds`): between display steps the computed holds its identity
+ * and Vue never queues the render. `scaleX` keeps its CSS transition, so the
+ * coarser value still reads as smooth motion rather than as a jankier bar.
+ */
+const progressPct = useQuantizedProgress(
+  () => player.progress,
+  () => player.duration,
+);
 
 // S-ui-player-05 (phlix-ui-player-007): inbound commands reach the dock.
 // Mirrors Player.vue's session watcher — apply state, feed the position, and
