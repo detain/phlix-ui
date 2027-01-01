@@ -5,8 +5,8 @@
  * @license MIT
  */
 
-import { getCurrentInstance, onUnmounted, shallowRef, type Ref } from 'vue';
-import { usePlayerStore, TICKS_PER_SECOND } from '../stores/usePlayerStore';
+import { effectScope, getCurrentInstance, onUnmounted, shallowRef, watch, type EffectScope, type Ref } from 'vue';
+import { usePlayerStore, resumeScopeOf, TICKS_PER_SECOND } from '../stores/usePlayerStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import type { MediaItem } from '../types/media-item';
 
@@ -16,6 +16,40 @@ import type { MediaItem } from '../types/media-item';
  *  ticks→seconds for the resume map. */
 interface ContinueWatchingItem extends MediaItem {
   position_ticks?: number;
+}
+
+/**
+ * The row's own last-write instant, in epoch ms — the fuel the merge's
+ * touched-recency contest runs on (S-player-026). `updated_at` here is
+ * `playback_state.updated_at`, passed through verbatim by MediaItemShaper, so it
+ * is a naive SERVER-clock datetime with no timezone marker. Per the house law on
+ * that shape (DeviceSessionsPage's `formatDate`: never hand it to
+ * `new Date(string)`, which applies browser-TZ semantics to a tz-less stamp), the
+ * numeric parts are read as-is and only compared against other instants that
+ * share the same caveat — a row whose stamp cannot be read is reported as UNTIMED
+ * and the merge falls back to its conservative fill-gaps arm.
+ */
+function serverStampMs(value: unknown): number | undefined {
+  if (typeof value !== 'string' || value === '') return undefined;
+  // A marker-bearing ISO stamp is unambiguous: parse it whole.
+  if (/([Zz]|[+-]\d{2}:?\d{2})$/.test(value)) {
+    const marked = Date.parse(value);
+    return Number.isFinite(marked) ? marked : undefined;
+  }
+  const naive = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(value);
+  if (naive) {
+    const ms = Date.UTC(
+      Number(naive[1]),
+      Number(naive[2]) - 1,
+      Number(naive[3]),
+      Number(naive[4]),
+      Number(naive[5]),
+      Number(naive[6]),
+    );
+    return Number.isFinite(ms) ? ms : undefined;
+  }
+  const loose = Date.parse(value);
+  return Number.isFinite(loose) ? loose : undefined;
 }
 
 export interface UseResumeSync {
@@ -93,23 +127,37 @@ async function runSyncResume(): Promise<void> {
   const player = usePlayerStore();
   const auth = useAuthStore();
   if (!auth.isLoggedIn) return;
+  // Whose answer this request is. A response that lands after the account moved
+  // (logout, or a re-login to a DIFFERENT user on a shared browser, while this
+  // fetch was in flight) belongs to nobody — merging it would hand the next
+  // account the previous one's positions and rail, which is finding ui-player-022
+  // arriving through the network instead of through localStorage. Same
+  // epoch-at-start law useUserItemDataStore.ts:286 applies to its writes.
+  const scopeAtStart = resumeScopeOf(auth.isLoggedIn, auth.user?.id);
 
   try {
     const data = await auth.client.get<{ items?: ContinueWatchingItem[] }>(
       '/api/v1/users/me/continue-watching',
     );
+    if (resumeScopeOf(auth.isLoggedIn, auth.user?.id) !== scopeAtStart) return;
     const positions: Record<string, number> = {};
+    // Per-id row freshness (epoch ms) alongside the positions — the input the
+    // merge's touched-recency contest needs. Sparse by design: a row with no
+    // readable stamp is simply UNTIMED and keeps the conservative arm.
+    const touched: Record<string, number> = {};
     const validItems: MediaItem[] = [];
     for (const item of data.items ?? []) {
       const ticks = item.position_ticks;
       if (typeof item.id === 'string' && typeof ticks === 'number' && ticks > 0) {
         positions[item.id] = Math.floor(ticks / TICKS_PER_SECOND);
+        const stamp = serverStampMs(item.updated_at);
+        if (stamp !== undefined) touched[item.id] = stamp;
         // Retain the full item payload so BrowsePage can render the rail
         // without requiring the item to be present in any loaded rail.
         validItems.push(item as MediaItem);
       }
     }
-    player.mergeServerResume(positions);
+    player.mergeServerResume(positions, touched);
     // Wholesale reassignment (NOT in-place mutation) of the shared ref so its
     // consumers reactively update — this is the fix for U-N4.
     syncedItems.value = validItems;
@@ -127,6 +175,48 @@ function syncResumeShared(): Promise<void> {
 }
 
 /**
+ * The rail's half of the account-scoping law (S-player-026, finding ui-player-022).
+ *
+ * `syncedItems` is a MODULE-level shared ref, so it outlives every component and
+ * every pinia instance in the tab: A's continue-watching rows stayed on the rail for
+ * B on a shared browser even after the position map was namespaced away, because
+ * nothing owned this ref at an account transition. The seat's arm is explicit —
+ * "isLoggedIn=false clears resumeMap/syncedItems" — and clearing on ANY scope change
+ * (logout, a switch to another account, `/auth/me` merely landing) is the strict
+ * superset: rows fetched for one account are never this account's rail.
+ *
+ * It runs in a DETACHED `effectScope`, deliberately outside the refcounted component
+ * lifecycle: `attachVisibilityListener` keeps a `visibilitychange` listener alive
+ * across mounts, and a rail cleared only "while some consumer is mounted" would let
+ * the next login's refocus re-sync stamp stale rows back in. Re-bound whenever the
+ * auth store IDENTITY changes (a fresh pinia hands out a new store object, and the
+ * watcher must observe the live session, not the one that first armed it), with the
+ * previous scope stopped so repeated re-bindings cannot stack.
+ */
+let accountScope: EffectScope | null = null;
+let accountScopeBound: unknown = null;
+
+function bindAccountScope(auth: ReturnType<typeof useAuthStore>): void {
+  if (accountScopeBound === auth) return;
+  accountScope?.stop();
+  accountScopeBound = auth;
+  const scope = effectScope();
+  accountScope = scope;
+  scope.run(() => {
+    // Sync flush, and the same pure `resumeScopeOf` the player store watches, so
+    // the map and the rail move on one seam and can never disagree about which
+    // account is current.
+    watch(
+      () => resumeScopeOf(auth.isLoggedIn, auth.user?.id),
+      () => {
+        if (syncedItems.value.length > 0) syncedItems.value = [];
+      },
+      { flush: 'sync' },
+    );
+  });
+}
+
+/**
  * useResumeSync — the cross-device resume READ path.
  *
  * The web player's resume map is otherwise localStorage-only, so a title paused on
@@ -134,7 +224,9 @@ function syncResumeShared(): Promise<void> {
  * sessions) never surfaced here. This fetches the server's per-user resume
  * positions (`GET /api/v1/users/me/continue-watching`, already aggregated across
  * the user's sessions) and merges them in via `usePlayerStore.mergeServerResume`
- * (which keeps any local position — see its fill-gaps policy). The merged map feeds
+ * (which resolves a local-vs-server contest by touched-recency — see its policy
+ * docblock — and supplies each row's `updated_at` as the server side of that
+ * contest). The merged map feeds
  * both the player's resume prompt and the Browse "Continue Watching" rail, while the
  * full item payloads feed the rail directly (`continueWatchingItems`).
  *
@@ -145,6 +237,7 @@ function syncResumeShared(): Promise<void> {
  */
 export function useResumeSync(): UseResumeSync {
   attachVisibilityListener();
+  bindAccountScope(useAuthStore());
 
   return {
     syncResume: syncResumeShared,

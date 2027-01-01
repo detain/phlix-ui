@@ -6,9 +6,10 @@
  */
 
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { MediaItem } from '../types/media-item';
 import { usePreferencesStore } from './usePreferencesStore';
+import { useAuthStore } from './useAuthStore';
 
 /** Resume is offered only when progress is past this many seconds… */
 export const RESUME_MIN_SECONDS = 30;
@@ -21,6 +22,31 @@ const RESUME_KEY = 'phlix.resume';
  *  resume map (LRU). Stored SEPARATELY so `phlix.resume`'s payload shape stays a
  *  flat `Record<string, number>` (id → seconds) for backward compatibility. */
 const RESUME_TOUCHED_KEY = 'phlix.resume.touched';
+/** Account-scoping separator for the resume pair (S-player-026, finding
+ *  ui-player-022). A signed-in account persists under
+ *  `phlix.resume#<user.id>` / `phlix.resume.touched#<user.id>`, so a SHARED
+ *  browser can never serve one account's positions to the next: the BARE pair is
+ *  the logged-out bucket and, by construction, no authenticated session ever
+ *  writes into it. The bare names are kept rather than migrated — every
+ *  pre-login/local-file resume position a browser already holds lives under them,
+ *  and they belong to no account to bucket them under. */
+const RESUME_BUCKET_SEP = '#';
+/** Sentinel scope for "session live, account not yet named": a reload while
+ *  signed in restores the token mirror (`isLoggedIn` true) before `/auth/me`
+ *  resolves the user, and until the id lands there is no correct bucket — the
+ *  guest pair is not the account's and the account's key is unknown. Reads and
+ *  writes are skipped for this scope, which lasts one round-trip. */
+const RESUME_SCOPE_PENDING = '?';
+/** How recently a position must have been touched BY THIS DEVICE to count as the
+ *  live session in `mergeServerResume` (S-player-026). Two independent reasons:
+ *  the tab-refocus re-sync fires while the user is watching, and the server's
+ *  last checkpoint is throttled to 15 s (useResumeReporter), so an unstamped
+ *  comparison would yank the scrubber back under a live playhead; and the wire's
+ *  `updated_at` is a naive SERVER-clock datetime with no timezone marker
+ *  (MediaItemShaper passes `playback_state.updated_at` through verbatim), so
+ *  "newer" across the two clocks is only trustworthy once this device has
+ *  demonstrably gone quiet on the id. */
+export const RESUME_LOCAL_LIVE_WINDOW_MS = 10 * 60 * 1000;
 /** Hard cap on the number of distinct ids the persisted resume map may hold. Beyond
  *  this, the least-recently-touched entries are evicted before each persist so the
  *  map can never grow unbounded across a user's lifetime of watching. */
@@ -53,10 +79,28 @@ export interface MediaSessionHandlers {
   onPrevious?: () => void;
 }
 
-function readResumeMap(): Record<string, number> {
-  if (typeof localStorage === 'undefined') return {};
+/** Which localStorage bucket an auth state resolves to (S-player-026). Pure and
+ *  exported so the resume READ path (`useResumeSync`) and the store can never
+ *  disagree about who is holding the pen:
+ *    ''                       — logged out: the bare (guest) pair.
+ *    RESUME_SCOPE_PENDING     — logged in, account id not yet known.
+ *    any other string         — that account's own bucket.
+ *  A logged-in user object that carries NO usable id (a host-supplied stub, an
+ *  older `/auth/me`) resolves to the guest bucket: there is no key to namespace
+ *  under, and degrading to the shared bucket is the shape every consumer of this
+ *  store had before namespacing existed. */
+export function resumeScopeOf(loggedIn: boolean, userId: unknown): string {
+  if (!loggedIn) return '';
+  if (typeof userId === 'string') return userId;
+  return RESUME_SCOPE_PENDING;
+}
+
+/** Read one persisted resume bucket. `key` is null for the PENDING scope, whose
+ *  maps are empty BY LAW (see `resumeScopeOf`). */
+function readResumeMap(key: string | null): Record<string, number> {
+  if (!key || typeof localStorage === 'undefined') return {};
   try {
-    const raw = localStorage.getItem(RESUME_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     // Mirror `readTouchedMap`: a corrupt blob like "null" parses fine but is
     // not a usable object — returning it would flip `resumeMap.value` to null
@@ -64,8 +108,9 @@ function readResumeMap(): Record<string, number> {
     // (typeof-safe but index-shaped): a stored "[7,8,9]" would have become the
     // map itself and numeric ids would read as bogus positions, so
     // `!Array.isArray` refuses arrays with the same severity as the scalar
-    // forms. Known design gap (not fixed here): the map is keyed by media id
-    // only, so resume positions bleed across profiles on a shared browser.
+    // forms. (The audit that pinned this once recorded "resume positions bleed
+    // across profiles on a shared browser" as a known gap left open; S-player-026
+    // closed it with the account bucket above, not here.)
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, number>) : {};
   } catch {
     return {};
@@ -75,10 +120,10 @@ function readResumeMap(): Record<string, number> {
 /** Best-effort read of the companion last-touched map. Always returns a usable
  *  object — a missing/corrupt/partial map just means those ids have no recorded
  *  touch time (treated as oldest), so eviction still works without it. */
-function readTouchedMap(): Record<string, number> {
-  if (typeof localStorage === 'undefined') return {};
+function readTouchedMap(key: string | null): Record<string, number> {
+  if (!key || typeof localStorage === 'undefined') return {};
   try {
-    const raw = localStorage.getItem(RESUME_TOUCHED_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     // Same law as `readResumeMap`: refuse null, scalars AND JSON arrays — an
     // array would become the touched map itself and corrupt eviction order.
@@ -190,6 +235,7 @@ function normalizeMediaOffset(v: unknown): number | null {
  */
 export const usePlayerStore = defineStore('phlix-player', () => {
   const prefs = usePreferencesStore();
+  const auth = useAuthStore();
 
   const current = ref<MediaItem | null>(null);
   /** Stream URL of the current media — so a mini-player can continue the EXACT
@@ -223,11 +269,26 @@ export const usePlayerStore = defineStore('phlix-player', () => {
 
   const hlsMasterUrl = ref('');
   const miniPlayer = ref(false);
-  const resumeMap = ref<Record<string, number>>(readResumeMap());
+  /** Whose resume bucket the live maps belong to RIGHT NOW — see `resumeScopeOf`.
+   *  Reactive over the auth store, so an account transition (login, logout, a hub
+   *  in-place re-auth, or `/auth/me` merely landing its answer) moves it. */
+  const resumeScope = computed(() => resumeScopeOf(auth.isLoggedIn, auth.user?.id));
+  /** The localStorage pair for the live scope, or null while the scope is PENDING
+   *  — the one state in which resume persistence is deliberately SKIPPED. Resolved
+   *  at WRITE time (never captured), so a throttled flush armed under one account
+   *  can never land in the next one's bucket. */
+  const resumeKeys = computed<{ map: string; touched: string } | null>(() => {
+    const scope = resumeScope.value;
+    if (scope === RESUME_SCOPE_PENDING) return null;
+    const suffix = scope === '' ? '' : `${RESUME_BUCKET_SEP}${scope}`;
+    return { map: RESUME_KEY + suffix, touched: RESUME_TOUCHED_KEY + suffix };
+  });
+  const resumeMap = ref<Record<string, number>>(readResumeMap(resumeKeys.value?.map ?? null));
   /** INTERNAL per-id last-touched timestamps (epoch ms) driving LRU eviction of the
    *  bounded resume map. Deliberately NOT in the public store return — no consumer
-   *  reads it; it exists only to decide which resume entries to drop at the cap. */
-  const lastTouched = ref<Record<string, number>>(readTouchedMap());
+   *  reads it; it exists only to decide which resume entries to drop at the cap,
+   *  and (S-player-026) to settle a local-vs-server merge contest. */
+  const lastTouched = ref<Record<string, number>>(readTouchedMap(resumeKeys.value?.touched ?? null));
 
   /** Command bus (see PlayerCommand) — the latest external transport intent. The
    *  live media component watches this and applies it to its real <video>. */
@@ -279,8 +340,14 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     const write = () => {
       lastPersist = Date.now();
       const commit = () => {
-        localStorage.setItem(RESUME_KEY, JSON.stringify(resumeMap.value));
-        localStorage.setItem(RESUME_TOUCHED_KEY, JSON.stringify(lastTouched.value));
+        const keys = resumeKeys.value;
+        // PENDING scope: skip the write. The maps stay authoritative in memory and
+        // the next persist after the id lands writes them to the right bucket, but
+        // nothing may be stored while the owner is unknown — that is exactly how a
+        // shared browser used to inherit one account's positions into another.
+        if (!keys) return;
+        localStorage.setItem(keys.map, JSON.stringify(resumeMap.value));
+        localStorage.setItem(keys.touched, JSON.stringify(lastTouched.value));
       };
       try {
         commit();
@@ -311,6 +378,47 @@ export const usePlayerStore = defineStore('phlix-player', () => {
       }, RESUME_PERSIST_THROTTLE - since);
     }
   }
+
+  /** Re-seat the resume state on every account-scope change (S-player-026, finding
+   *  ui-player-022). This lives at STORE level because that is the law phlix-ui-design-008
+   *  wrote after the lazy-palette leak: an account-scoped carrier pruned only inside
+   *  a lazily-mounted consumer is not pruned at all — `useResumeSync()` is a dynamic
+   *  import armed on first login (S-shell-046), so a watcher placed there can be
+   *  absent at the exact moment the account dies, and the player store is instantiated
+   *  by the shell's own boot path regardless of what ever plays. SYNC flush mirrors
+   *  useCommandStore.ts:283 / useUserItemDataStore.ts:112: `logout()` flips
+   *  `accessToken`, nulls `user` and bumps `accountEpoch` in ONE synchronous block
+   *  before its awaited client leg and hard navigation, so the wipe has to land in
+   *  that same block or the next account's boot can read the previous one's maps.
+   *    • scope → an account id: the maps are REPLACED by that account's own persisted
+   *      bucket — never merged with the guest's, which is the direction a shared
+   *      browser leaks in.
+   *    • scope → logged out: the maps are CLEARED and the cleared state is
+   *      force-persisted into the guest pair. That is the seat's law verbatim
+   *      ("isLoggedIn=false clears resumeMap"), carrying the same disclosed reading
+   *      useCommandStore records for recents — WIPE-ON-LOGOUT costs the logging-out
+   *      user their guest-bucket positions too. The account's own `#<id>` bucket is
+   *      left intact BECAUSE it is namespaced: that is the whole point of the split.
+   *    • scope → PENDING: cleared, nothing read, nothing written.
+   *  A pending throttled flush is cancelled before the maps move, so a write armed
+   *  under one account can never serialise into the next one's bucket. */
+  watch(
+    resumeScope,
+    (scope) => {
+      clearTimeout(persistTimer);
+      persistTimer = undefined;
+      const keys = resumeKeys.value;
+      if (scope === '' && keys) {
+        resumeMap.value = {};
+        lastTouched.value = {};
+        persistResume(true);
+        return;
+      }
+      resumeMap.value = readResumeMap(keys?.map ?? null);
+      lastTouched.value = readTouchedMap(keys?.touched ?? null);
+    },
+    { flush: 'sync' },
+  );
 
   function inResumeBand(pos: number, dur: number): boolean {
     return dur > 0 && pos > RESUME_MIN_SECONDS && pos < dur * RESUME_MAX_RATIO;
@@ -347,20 +455,43 @@ export const usePlayerStore = defineStore('phlix-player', () => {
    * `GET /api/v1/users/me/continue-watching`, so a title you paused on the TV
    * offers to resume on the web.
    *
-   * Fill-gaps policy: a position already in the local map (set by THIS device's
-   * recent watching) always wins; server positions only seed ids the local map
-   * doesn't already track. The local map carries no per-id timestamps, so this
-   * conservative choice never overwrites a fresh local position with a possibly
-   * staler server one. Persists once if anything changed.
+   * Touched-recency policy (S-player-026, finding ui-player-022 — this REPLACES the
+   * old fill-gaps rule, under which a position this browser recorded once shadowed
+   * the account's own newer server row forever, so a title finished on the TV and
+   * restarted on the phone never moved here): when BOTH sides hold an id, the newer
+   * TOUCH wins — `serverTouched` carries the per-id instant the server row was last
+   * written, supplied by `useResumeSync` from the row's `updated_at`. Concretely:
+   *   • an id the local map does not track is seeded, exactly as before;
+   *   • an id with no recorded local touch is treated as oldest (the same law
+   *     `evictToCapacity` applies to a missing stamp), so a stamped server row takes it;
+   *   • an id this device touched inside `RESUME_LOCAL_LIVE_WINDOW_MS` is immune —
+   *     that is the live playhead, and the visibility re-sync must never rewind it;
+   *   • a row the wire carried no usable stamp for cannot demonstrate freshness, so
+   *     it keeps the conservative fill-gaps behavior it always had.
+   * A merged row is stamped touched-NOW, not with the server's stamp: what the LRU
+   * and the next contest must measure is when THIS device learned the position, and
+   * the server's clock is a different machine's (see `RESUME_LOCAL_LIVE_WINDOW_MS`).
+   * Persists once if anything changed.
    */
-  function mergeServerResume(positions: Record<string, number>): void {
+  function mergeServerResume(positions: Record<string, number>, serverTouched?: Record<string, number>): void {
+    const now = Date.now();
     let changed = false;
     for (const [id, seconds] of Object.entries(positions)) {
-      if (id && !(id in resumeMap.value) && seconds > 0) {
-        resumeMap.value[id] = Math.floor(seconds);
-        touch(id);
-        changed = true;
+      if (!id || !(seconds > 0)) continue;
+      if (id in resumeMap.value) {
+        const localTouched = lastTouched.value[id];
+        // Live on this device: no server row overwrites it, whatever the stamps say.
+        if (typeof localTouched === 'number' && now - localTouched < RESUME_LOCAL_LIVE_WINDOW_MS) continue;
+        const raw = serverTouched?.[id];
+        const stamp = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+        // Untimed row → no proof it is the newer touch → keep local (fill-gaps).
+        if (stamp === null) continue;
+        // A recorded local touch that is at least as new as the row wins outright.
+        if (typeof localTouched === 'number' && stamp <= localTouched) continue;
       }
+      resumeMap.value[id] = Math.floor(seconds);
+      touch(id);
+      changed = true;
     }
     if (changed) {
       // Server-seeded ids count toward the cap too — bound the map before persisting
@@ -746,6 +877,10 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     hlsMasterUrl,
     miniPlayer,
     resumeMap,
+    // S-player-026: which account's bucket the maps above belong to ('' = the
+    // logged-out guest pair). Read-only for pins and devtools — every write path
+    // resolves it itself, and the account watcher is the only thing that moves it.
+    resumeScope,
     lastCommand,
     progress,
     upNext,

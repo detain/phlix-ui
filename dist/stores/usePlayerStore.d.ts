@@ -9,6 +9,16 @@ import type { MediaItem } from '../types/media-item';
 export declare const RESUME_MIN_SECONDS = 30;
 /** …and before this fraction of the runtime (else it's effectively finished). */
 export declare const RESUME_MAX_RATIO = 0.95;
+/** How recently a position must have been touched BY THIS DEVICE to count as the
+ *  live session in `mergeServerResume` (S-player-026). Two independent reasons:
+ *  the tab-refocus re-sync fires while the user is watching, and the server's
+ *  last checkpoint is throttled to 15 s (useResumeReporter), so an unstamped
+ *  comparison would yank the scrubber back under a live playhead; and the wire's
+ *  `updated_at` is a naive SERVER-clock datetime with no timezone marker
+ *  (MediaItemShaper passes `playback_state.updated_at` through verbatim), so
+ *  "newer" across the two clocks is only trustworthy once this device has
+ *  demonstrably gone quiet on the id. */
+export declare const RESUME_LOCAL_LIVE_WINDOW_MS: number;
 /** Hard cap on the number of distinct ids the persisted resume map may hold. Beyond
  *  this, the least-recently-touched entries are evicted before each persist so the
  *  map can never grow unbounded across a user's lifetime of watching. */
@@ -38,6 +48,17 @@ export interface MediaSessionHandlers {
     onNext?: () => void;
     onPrevious?: () => void;
 }
+/** Which localStorage bucket an auth state resolves to (S-player-026). Pure and
+ *  exported so the resume READ path (`useResumeSync`) and the store can never
+ *  disagree about who is holding the pen:
+ *    ''                       — logged out: the bare (guest) pair.
+ *    RESUME_SCOPE_PENDING     — logged in, account id not yet known.
+ *    any other string         — that account's own bucket.
+ *  A logged-in user object that carries NO usable id (a host-supplied stub, an
+ *  older `/auth/me`) resolves to the guest bucket: there is no key to namespace
+ *  under, and degrading to the shared bucket is the shape every consumer of this
+ *  store had before namespacing existed. */
+export declare function resumeScopeOf(loggedIn: boolean, userId: unknown): string;
 /**
  * Media-delay bounds for the caption/audio offset channels (S-ui-once-16):
  * the stepper moves in 0.1 s steps and the window is ±10 s — a delay beyond
@@ -381,6 +402,7 @@ export declare const usePlayerStore: import("pinia").SetupStoreDefinition<"phlix
     hlsMasterUrl: import("vue").Ref<string, string>;
     miniPlayer: import("vue").Ref<boolean, boolean>;
     resumeMap: import("vue").Ref<Record<string, number>, Record<string, number>>;
+    resumeScope: import("vue").ComputedRef<string>;
     lastCommand: import("vue").Ref<{
         type: "seekTo" | "seekBy";
         value: number;
@@ -396,7 +418,7 @@ export declare const usePlayerStore: import("pinia").SetupStoreDefinition<"phlix
     saveResume: (id: string, pos: number, dur: number) => void;
     resumePositionFor: (id: string | null | undefined) => number | null;
     clearResume: (id: string) => void;
-    mergeServerResume: (positions: Record<string, number>) => void;
+    mergeServerResume: (positions: Record<string, number>, serverTouched?: Record<string, number>) => void;
     setCurrent: (media: MediaItem, opts?: {
         resetPosition?: boolean;
         streamUrl?: string;

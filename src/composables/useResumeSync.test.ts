@@ -10,15 +10,35 @@ import { setActivePinia, createPinia } from 'pinia';
 
 // Mock the auth store so we control isLoggedIn + the client.get response. The real
 // usePlayerStore is used so we assert the merge reaches the actual resume map.
-const { get, state } = vi.hoisted(() => ({ get: vi.fn(), state: { loggedIn: true } }));
-vi.mock('../stores/useAuthStore', () => ({
-  useAuthStore: () => ({
+// `state` is a REAL reactive object (the useResumeReporter.test.ts idiom): the
+// composable's account-scope watcher is `watch(() => resumeScopeOf(auth.isLoggedIn,
+// auth.user?.id), …)`, and a plain-object getter tracks NO dependency — it would
+// never re-fire against the mock. Reactive keeps the mock honest for the new
+// syncedItems-clear / account-switch pins. The pre-existing pins only READ
+// state.loggedIn, so widening it to reactive state is behavior-preserving for them.
+const { get, state } = await vi.hoisted(async () => {
+  const { reactive } = await import('vue');
+  return {
+    get: vi.fn(),
+    state: reactive({ loggedIn: true, userId: '' as string }),
+  };
+});
+// A STABLE singleton (the real useAuthStore() hands back one pinia instance per
+// app), so the composable's identity-keyed rebind guard sees the same object
+// across calls and never stacks watchers. Reads route through the shared reactive
+// `state`, so the account-scope watcher tracks the same transitions it does live.
+vi.mock('../stores/useAuthStore', () => {
+  const authMock = {
     get isLoggedIn() {
       return state.loggedIn;
     },
+    get user() {
+      return state.userId ? { id: state.userId } : null;
+    },
     client: { get },
-  }),
-}));
+  };
+  return { useAuthStore: () => authMock };
+});
 
 import { useResumeSync } from './useResumeSync';
 import { usePlayerStore } from '../stores/usePlayerStore';
@@ -26,6 +46,7 @@ import { usePlayerStore } from '../stores/usePlayerStore';
 beforeEach(() => {
   localStorage.clear();
   state.loggedIn = true;
+  state.userId = '';
   get.mockReset();
   vi.stubGlobal(
     'matchMedia',
@@ -179,5 +200,57 @@ describe('audit #5 — listener refcount + in-flight dedupe', () => {
     get.mockResolvedValue({ items: [] });
     await syncResume();
     expect(get).toHaveBeenCalledTimes(2);
+  });
+});
+
+// S-player-026 (finding ui-player-022) — the module-level `syncedItems` rail and
+// the in-flight merge are account-scoped too, not just the localStorage map.
+describe('useResumeSync — S-player-026 account-scoped rail', () => {
+  it('clears syncedItems when the account scope moves (logout)', async () => {
+    get.mockResolvedValue({
+      items: [{ id: 'cw1', name: 'CW', type: 'movie', position_ticks: 600_000_000 }],
+    });
+    const { syncResume, continueWatchingItems } = useResumeSync();
+    await syncResume();
+    expect(continueWatchingItems.value.map((i) => i.id)).toEqual(['cw1']);
+
+    // A logs out. The shared module ref must not keep A's rows for the next user.
+    state.loggedIn = false;
+    expect(continueWatchingItems.value).toEqual([]);
+  });
+
+  it('clears syncedItems on a switch to a different account (no reload)', async () => {
+    state.userId = 'userA';
+    get.mockResolvedValue({
+      items: [{ id: 'a-item', name: 'A', type: 'movie', position_ticks: 600_000_000 }],
+    });
+    const { syncResume, continueWatchingItems } = useResumeSync();
+    await syncResume();
+    expect(continueWatchingItems.value.map((i) => i.id)).toEqual(['a-item']);
+
+    // B authenticates in the same document — A's rail rows are gone before B's
+    // own sync ever lands.
+    state.userId = 'userB';
+    expect(continueWatchingItems.value).toEqual([]);
+  });
+
+  it('a response that lands after the account moved is NOT merged', async () => {
+    // A's continue-watching fetch is in flight; the account switches to B before
+    // it resolves. Merging A's positions into B's session is exactly the leak the
+    // finding is about, arriving over the network rather than through storage.
+    state.userId = 'userA';
+    let resolveGet!: (value: unknown) => void;
+    get.mockImplementationOnce(() => new Promise((res) => { resolveGet = res; }));
+    const { syncResume } = useResumeSync();
+    const inflight = syncResume();
+
+    // Account moves while the request is open.
+    state.userId = 'userB';
+    const player = usePlayerStore();
+    resolveGet({ items: [{ id: 'a-secret', position_ticks: 600_000_000 }] });
+    await inflight;
+
+    expect(player.resumePositionFor('a-secret')).toBeNull();
+    expect(player.resumeMap).toEqual({});
   });
 });

@@ -28,7 +28,9 @@ export interface UseResumeSync {
  * sessions) never surfaced here. This fetches the server's per-user resume
  * positions (`GET /api/v1/users/me/continue-watching`, already aggregated across
  * the user's sessions) and merges them in via `usePlayerStore.mergeServerResume`
- * (which keeps any local position — see its fill-gaps policy). The merged map feeds
+ * (which resolves a local-vs-server contest by touched-recency — see its policy
+ * docblock — and supplies each row's `updated_at` as the server side of that
+ * contest). The merged map feeds
  * both the player's resume prompt and the Browse "Continue Watching" rail, while the
  * full item payloads feed the rail directly (`continueWatchingItems`).
  *

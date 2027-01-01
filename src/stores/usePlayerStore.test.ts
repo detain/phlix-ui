@@ -7,8 +7,9 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { usePlayerStore, RESUME_MIN_SECONDS, RESUME_MAX_ENTRIES } from './usePlayerStore';
+import { usePlayerStore, RESUME_MIN_SECONDS, RESUME_MAX_ENTRIES, RESUME_LOCAL_LIVE_WINDOW_MS } from './usePlayerStore';
 import { usePreferencesStore } from './usePreferencesStore';
+import { useAuthStore } from './useAuthStore';
 import type { MediaItem } from '../types/media-item';
 
 function media(id: string, over: Partial<MediaItem> = {}): MediaItem {
@@ -1212,5 +1213,173 @@ describe('usePlayerStore — S-player-028 micro-hardening', () => {
     // …but a later larger estimate is still adopted (grow-only upward intact)
     p.updateProgress(13, 5500);
     expect(p.duration).toBe(5500);
+  });
+});
+
+// S-player-026 (finding ui-player-022) — account-scoped resume state. The three
+// Acceptance arms: (1) account B on a shared browser sees none of A's positions
+// (namespaced key + isLoggedIn=false clears resumeMap), (2) merge prefers
+// touched-recency over fill-gaps, (3) store tests cover both — this block is (3).
+//
+// The auth seam is the REAL useAuthStore (not a mock) so these pins exercise the
+// exact accountEpoch/isLoggedIn/user transitions production runs: setTokens mints
+// a session, `user` lands the account id, logout() flips both null + bumps the
+// epoch in one synchronous block. logout() owns a hard navigation, so it is
+// neutralised the way useCommandStore.test.ts does for the same reason.
+describe('usePlayerStore — S-player-026 account-scoped resume bucket', () => {
+  function neutralizeNavigation(): ReturnType<typeof vi.spyOn> {
+    const locationObj = { href: '' };
+    return vi.spyOn(window, 'location', 'get').mockReturnValue(locationObj as Location);
+  }
+  const bucket = (suffix: string) => JSON.parse(localStorage.getItem(suffix) ?? 'null') as Record<string, number> | null;
+
+  it('keeps the bare keys as the logged-out bucket (backward compat)', () => {
+    // The ~20 specs that seed the literal `phlix.resume` with no auth user present
+    // must stay green: logged-out scope reads AND writes the un-suffixed pair.
+    localStorage.setItem('phlix.resume', JSON.stringify({ legacy: 300 }));
+    const p = usePlayerStore();
+    expect(p.resumePositionFor('legacy')).toBe(300);
+    p.saveResume('fresh', 60, 120);
+    expect(bucket('phlix.resume')!.fresh).toBe(60);
+    expect(p.resumeScope).toBe('');
+  });
+
+  it('persists an authenticated account under its namespaced bucket, never the guest key', () => {
+    const auth = useAuthStore();
+    const p = usePlayerStore();
+    auth.setTokens('at-A', 'rt-A');
+    auth.user = { id: 'userA' } as never;
+    p.saveResume('m1', 60, 120);
+    expect(p.resumeScope).toBe('userA');
+    expect(bucket('phlix.resume#userA')!.m1).toBe(60);
+    expect(bucket('phlix.resume.touched#userA')!.m1).toBeTypeOf('number');
+    // No authenticated session ever writes the shared/guest pair.
+    expect(localStorage.getItem('phlix.resume')).toBeNull();
+    expect(localStorage.getItem('phlix.resume.touched')).toBeNull();
+  });
+
+  it('account B on a shared browser sees none of account A positions (no reload)', () => {
+    const auth = useAuthStore();
+    const p = usePlayerStore();
+    // A signs in on this browser and records a position.
+    auth.setTokens('at-A', 'rt-A');
+    auth.user = { id: 'userA' } as never;
+    p.saveResume('secretA', 60, 120);
+    expect(p.resumePositionFor('secretA')).toBe(60);
+    // B signs in on the SAME document (SPA path — no window.location reload).
+    auth.user = null;
+    auth.setTokens('at-B', 'rt-B');
+    auth.user = { id: 'userB' } as never;
+    expect(p.resumeScope).toBe('userB');
+    expect(p.resumePositionFor('secretA')).toBeNull();
+    expect(p.resumeMap).toEqual({});
+    // A's own bucket is untouched — that is the whole point of namespacing.
+    expect(bucket('phlix.resume#userA')!.secretA).toBe(60);
+  });
+
+  it('logout clears resumeMap and force-persists the emptied guest bucket', async () => {
+    const navSpy = neutralizeNavigation();
+    try {
+      const auth = useAuthStore();
+      const p = usePlayerStore();
+      auth.setTokens('at-A', 'rt-A');
+      auth.user = { id: 'userA' } as never;
+      p.saveResume('m1', 60, 120);
+      // Seed a guest position too, so we can prove logout WIRES the guest pair to
+      // empty (the seat's "isLoggedIn=false clears resumeMap" arm) rather than
+      // merely leaving whatever the previous account had in memory.
+      await auth.logout();
+      expect(p.resumeScope).toBe('');
+      expect(p.resumeMap).toEqual({});
+      expect(p.resumePositionFor('m1')).toBeNull();
+      // The guest pair now reads empty; A's namespaced bucket survives intact.
+      expect(bucket('phlix.resume')).toEqual({});
+      expect(bucket('phlix.resume#userA')!.m1).toBe(60);
+    } finally {
+      navSpy.mockRestore();
+    }
+  });
+
+  it('a boot that restored a token before /auth/me reads no bucket until the id lands', () => {
+    // PENDING scope: token present (isLoggedIn true) but user not yet resolved.
+    // Reading the guest pair here would leak it into the account's session, and
+    // writing it would corrupt the guest bucket — so the maps start empty and
+    // persistence is skipped.
+    localStorage.setItem('access_token', 'tok');
+    localStorage.setItem('phlix.resume', JSON.stringify({ guest: 500 }));
+    const p = usePlayerStore();
+    expect(p.resumeScope).toBe('?');
+    expect(p.resumeMap).toEqual({}); // guest blob NOT read into the account session
+    p.saveResume('during-pending', 60, 120);
+    // Nothing written while the owner is unknown.
+    expect(bucket('phlix.resume')).toEqual({ guest: 500 }); // unchanged
+    expect(localStorage.getItem('phlix.resume#')).toBeNull();
+  });
+});
+
+describe('usePlayerStore — S-player-026 mergeServerResume touched-recency', () => {
+  const T0 = 1_700_000_000_000;
+
+  it('fills a gap id the local map does not track (unchanged arm)', () => {
+    const p = usePlayerStore();
+    p.mergeServerResume({ 'new-id': 300 });
+    expect(p.resumePositionFor('new-id')).toBe(300);
+  });
+
+  it('a server row newer than a STALE local touch overwrites it', () => {
+    // The old fill-gaps law is what this arm replaces: once this browser had
+    // recorded an id, a strictly newer server position never landed. Recency now
+    // decides, so a title restarted on the phone surfaces here.
+    vi.useFakeTimers({ now: T0 });
+    const p = usePlayerStore();
+    p.saveResume('m1', 100, 600); // local touch = T0
+    vi.advanceTimersByTime(RESUME_LOCAL_LIVE_WINDOW_MS + 1000); // now outside the window
+    p.mergeServerResume({ m1: 400 }, { m1: Date.now() }); // server stamp is newer
+    expect(p.resumePositionFor('m1')).toBe(400);
+    vi.useRealTimers();
+  });
+
+  it('a local touch inside the live window is immune to the server row', () => {
+    // The tab-refocus re-sync fires WHILE the user is watching, and the server's
+    // last checkpoint is throttled to 15s — an unstamped comparison would rewind
+    // the scrubber under a live playhead.
+    vi.useFakeTimers({ now: T0 });
+    const p = usePlayerStore();
+    p.saveResume('m1', 100, 600);
+    vi.advanceTimersByTime(1000); // still live
+    p.mergeServerResume({ m1: 400 }, { m1: Date.now() });
+    expect(p.resumePositionFor('m1')).toBe(100);
+    vi.useRealTimers();
+  });
+
+  it('a server row no newer than the local touch does not overwrite', () => {
+    vi.useFakeTimers({ now: T0 });
+    const p = usePlayerStore();
+    p.saveResume('m1', 100, 600); // local touch = T0
+    vi.advanceTimersByTime(RESUME_LOCAL_LIVE_WINDOW_MS + 1000);
+    p.mergeServerResume({ m1: 400 }, { m1: T0 }); // stamp EQUAL to local → local wins
+    expect(p.resumePositionFor('m1')).toBe(100);
+    vi.useRealTimers();
+  });
+
+  it('an UNTIMED server row keeps the conservative fill-gaps behavior', () => {
+    // A row whose updated_at the wire did not carry (or carried unreadably) has no
+    // way to demonstrate freshness, so it must never overwrite a local position.
+    vi.useFakeTimers({ now: T0 });
+    const p = usePlayerStore();
+    p.saveResume('m1', 100, 600);
+    vi.advanceTimersByTime(RESUME_LOCAL_LIVE_WINDOW_MS + 1000);
+    p.mergeServerResume({ m1: 400 }); // no stamps at all
+    expect(p.resumePositionFor('m1')).toBe(100);
+    vi.useRealTimers();
+  });
+
+  it('a server row takes an id with NO recorded local touch (treated as oldest)', () => {
+    // An id seeded straight into the map (no touch) is the same "absent → oldest"
+    // law evictToCapacity applies; a stamped server row takes it.
+    const p = usePlayerStore();
+    p.resumeMap.untouched = 10; // a local id that carries no lastTouched stamp
+    p.mergeServerResume({ untouched: 500 }, { untouched: Date.now() });
+    expect(p.resumePositionFor('untouched')).toBe(500);
   });
 });
