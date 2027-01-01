@@ -603,6 +603,7 @@ export declare const PT_BR_MESSAGES: {
         joiningRoom: string;
         members: string;
         moreMembers: string;
+        unknownMember: string;
         synced: string;
         outOfSync: string;
         reSyncing: string;

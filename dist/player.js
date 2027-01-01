@@ -1981,6 +1981,7 @@ var vr = {
 		joiningRoom: "Joining “{name}”.",
 		members: "{count} member | {count} members",
 		moreMembers: "+{count} more",
+		unknownMember: "Unknown member",
 		synced: "Synced",
 		outOfSync: "Out of sync",
 		reSyncing: "Re-syncing…",
@@ -11594,7 +11595,7 @@ function h5(e) {
 		...t
 	}))).map((e) => ({
 		id: e.id ?? "",
-		name: e.name ?? "Unknown",
+		name: typeof e.name == "string" && e.name !== "" ? e.name : null,
 		role: e.is_host === !0 ? "owner" : "contributor",
 		isOnline: !0,
 		lastSeen: p5(e.joined_at)
@@ -11672,7 +11673,9 @@ var y5 = class {
 function b5(e) {
 	if (!(e instanceof K) || e.status !== 400) return !1;
 	let t = e.body;
-	return typeof t == "object" && !!t && t.error === "Invalid password";
+	if (typeof t != "object" || !t) return !1;
+	let n = t;
+	return n.error_code === "syncplay.invalid_password" || n.error === "Invalid password";
 }
 var x5 = null, S5 = null;
 function C5(e) {
@@ -12322,7 +12325,7 @@ var C9 = class extends Error {
 			s("div", iS, [s("span", aS, [u(Y, { name: "user" }), l(" " + k(j(i)("syncplay.members", { count: m.value })), 1)]), s("ul", oS, [(S(!0), o(e, null, w(j(c).onlineMembers.slice(0, 5), (e) => (S(), o("li", {
 				key: e.id,
 				class: "syncplay-overlay__member"
-			}, [n[0] ||= s("span", { class: "syncplay-overlay__member-dot" }, null, -1), s("span", sS, k(e.name), 1)]))), 128)), j(c).onlineMembers.length > 5 ? (S(), o("li", cS, k(j(i)("syncplay.moreMembers", { count: j(c).onlineMembers.length - 5 })), 1)) : a("", !0)])]),
+			}, [n[0] ||= s("span", { class: "syncplay-overlay__member-dot" }, null, -1), s("span", sS, k(e.name ?? i("syncplay.unknownMember")), 1)]))), 128)), j(c).onlineMembers.length > 5 ? (S(), o("li", cS, k(j(i)("syncplay.moreMembers", { count: j(c).onlineMembers.length - 5 })), 1)) : a("", !0)])]),
 			u(vy, {
 				variant: "ghost",
 				size: "sm",
@@ -12333,7 +12336,7 @@ var C9 = class extends Error {
 			})
 		])) : a("", !0);
 	}
-}), [["__scopeId", "data-v-8e07f8ae"]]), uS = ["aria-label"], dS = ["aria-checked", "tabindex"], fS = ["aria-checked", "tabindex"], pS = {
+}), [["__scopeId", "data-v-a740c0ac"]]), uS = ["aria-label"], dS = ["aria-checked", "tabindex"], fS = ["aria-checked", "tabindex"], pS = {
 	key: 0,
 	class: "syncplay-modal__fields"
 }, mS = { class: "syncplay-modal__field" }, hS = {

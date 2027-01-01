@@ -144,7 +144,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
             lastSync: string;
             activeUsers: {
                 id: string;
-                name: string;
+                name: string | null;
                 role: import("@phlix/contracts").SyncPlayRole;
                 isOnline: boolean;
                 lastSeen: string;
@@ -173,7 +173,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
             lastSync: string;
             activeUsers: {
                 id: string;
-                name: string;
+                name: string | null;
                 role: import("@phlix/contracts").SyncPlayRole;
                 isOnline: boolean;
                 lastSeen: string;
@@ -199,7 +199,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
         lastSync: string;
         activeUsers: {
             id: string;
-            name: string;
+            name: string | null;
             role: import("@phlix/contracts").SyncPlayRole;
             isOnline: boolean;
             lastSeen: string;
@@ -218,7 +218,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
         lastSync: string;
         activeUsers: {
             id: string;
-            name: string;
+            name: string | null;
             role: import("@phlix/contracts").SyncPlayRole;
             isOnline: boolean;
             lastSeen: string;
@@ -227,13 +227,13 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     } | null>;
     members: import("vue").Ref<{
         id: string;
-        name: string;
+        name: string | null;
         role: import("@phlix/contracts").SyncPlayRole;
         isOnline: boolean;
         lastSeen: string;
     }[], SyncPlayUser[] | {
         id: string;
-        name: string;
+        name: string | null;
         role: import("@phlix/contracts").SyncPlayRole;
         isOnline: boolean;
         lastSeen: string;
@@ -265,7 +265,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     isSynced: import("vue").ComputedRef<boolean>;
     onlineMembers: import("vue").ComputedRef<{
         id: string;
-        name: string;
+        name: string | null;
         role: import("@phlix/contracts").SyncPlayRole;
         isOnline: boolean;
         lastSeen: string;

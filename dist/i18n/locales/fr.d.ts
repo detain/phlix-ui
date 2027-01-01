@@ -607,6 +607,7 @@ export declare const FR_MESSAGES: {
         joiningRoom: string;
         members: string;
         moreMembers: string;
+        unknownMember: string;
         synced: string;
         outOfSync: string;
         reSyncing: string;
