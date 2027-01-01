@@ -35,7 +35,15 @@ import {
   contractViolations,
   readErrorChannel,
   type FormFieldMember,
-} from './formFieldContract';
+} from '../test/formFieldContract';
+
+// NOTE: this file lives in `src/__tests__/`, NOT beside `src/test/formFieldContract.ts`.
+// `src/test/**` is excluded from coverage (it is test harness, not shipped source), and
+// `src/__tests__/vitest-coverage-include.test.ts` fails any source file that has a
+// COLOCATED `*.test.ts` yet is excluded from the report — a colocated
+// `src/test/formFieldContract.test.ts` reds that guard with
+// `expected [ 'src/test/formFieldContract.ts' ] to deeply equal []`. Same rule the
+// `src/test/route-match.ts` twin documents at its own top.
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OPTIONS = [

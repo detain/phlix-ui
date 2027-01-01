@@ -33,7 +33,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { nextTick } from 'vue';
-import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { mount, flushPromises, type VueWrapper, type DOMWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import WebhookLogsPage from './WebhookLogsPage.vue';
 import Select from '../../components/ui/Select.vue';
@@ -41,6 +41,7 @@ import EmptyState from '../../components/ui/EmptyState.vue';
 import { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { useToastStore } from '../../stores/useToastStore';
+import { FORM_FIELD_MEMBERS } from '../../test/formFieldContract';
 import type { WebhookDelivery, WebhookDeliveryStatus } from '../../api/admin/webhooks';
 
 function delivery(over: Partial<WebhookDelivery> = {}): WebhookDelivery {
@@ -94,6 +95,36 @@ async function mountRich(client: ApiClient): Promise<VueWrapper> {
   const w = mount(WebhookLogsPage, { props: { client }, attachTo: document.body });
   await flushPromises();
   return w;
+}
+
+/**
+ * The page's OWN live regions — the census the S-admin-028 invariant is about.
+ *
+ * S-admin-028 cured a blanket `aria-live` on the whole content pane, so every
+ * 5-second poll re-announced the entire table; the count line is meant to be the
+ * one channel. That law is about regions THIS PAGE declares.
+ *
+ * phlix-ui__design::S-design-040 (finding ui-design-056) gave every form
+ * primitive an inline-error channel, and the contract's shape requires that
+ * region to be ALWAYS MOUNTED and empty when valid — an `aria-live` node that
+ * mounts together with its text is not reliably announced, so a conditional node
+ * would break the very feature the primitives just gained. This page renders a
+ * `<Select>` in its status filter (WebhookLogsPage.vue:277), so a raw
+ * `[aria-live]` count is now 2: the count line plus one inert, empty
+ * per-primitive error region that can never re-announce a poll.
+ *
+ * So the census excludes exactly the nodes the family contract owns — read off
+ * `FORM_FIELD_MEMBERS`, the same table the contract test asserts from, so this
+ * carve-out cannot quietly widen to cover some future page-level region. The
+ * assertion below still fails on a second PAGE-declared live region, which is
+ * the thing S-admin-028 actually forbids.
+ */
+const FORM_FIELD_MSG_SELECTORS = FORM_FIELD_MEMBERS.map((m) => m.msg);
+
+function pageLiveRegions(w: VueWrapper): DOMWrapper<Element>[] {
+  return w
+    .findAll('[aria-live]')
+    .filter((el) => !FORM_FIELD_MSG_SELECTORS.some((sel) => el.element.matches(sel)));
 }
 
 function textOf(w: VueWrapper): string {
@@ -540,11 +571,23 @@ describe('WebhookLogsPage — a11y: keyboard-expandable rows and scoped aria-liv
       w.find('.admin-webhook-logs__content').attributes('aria-live'),
       'blanket live region removed — polls must not re-announce the table',
     ).toBeUndefined();
-    const live = w.findAll('[aria-live]');
+    const allLive = w.findAll('[aria-live]');
+    const isFormFieldRegion = (el: DOMWrapper<Element>) =>
+      FORM_FIELD_MSG_SELECTORS.some((sel) => el.element.matches(sel));
+    const live = allLive.filter((el) => !isFormFieldRegion(el));
     expect(live).toHaveLength(1);
     expect(live[0]!.classes()).toContain('admin-webhook-logs__count');
     expect(live[0]!.attributes('aria-live')).toBe('polite');
     expect(live[0]!.attributes('role')).toBe('status');
+    // The one extra [aria-live] node in the tree is the status <Select>'s
+    // inline-error region (S-design-040). It must be EMPTY here: an empty
+    // per-primitive region announces nothing on a poll, which is what keeps it
+    // outside the S-admin-028 law rather than a second channel. If it ever
+    // carries text without an error, or a page declares its own second region,
+    // the census above and this assertion fail together.
+    const primitiveRegions = allLive.filter((el) => isFormFieldRegion(el));
+    expect(primitiveRegions).toHaveLength(1);
+    expect(primitiveRegions[0]!.text()).toBe('');
     w.unmount();
   });
 });
@@ -635,7 +678,9 @@ describe('WebhookLogsPage — backlog render ceiling (S-admin-043 / ui-admin-022
   it('exactly one aria-live region renders in the truncated state (S-admin-028 invariant)', async () => {
     const { client } = makeClient({ deliveries: backlog(250) });
     const w = await mountRich(client);
-    const live = w.findAll('[aria-live]');
+    // Page-owned regions only — see pageLiveRegions for why the contract's
+    // always-mounted per-primitive error node is not part of this count.
+    const live = pageLiveRegions(w);
     expect(live).toHaveLength(1);
     expect(live[0]!.classes()).toContain('admin-webhook-logs__count');
     w.unmount();

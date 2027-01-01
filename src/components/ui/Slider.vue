@@ -229,9 +229,10 @@ function onKeydown(e: KeyboardEvent) {
    mounted-but-zero-height when valid, because an aria-live region that mounts
    with its content is not reliably announced. */
 .phlix-slider__error:not(:empty) { min-height: 1em; }
-/* ui-design-056 — the invalid read. Plain var(--error), no color-mix(): the rail
-   has no border to tint, so the accent itself carries the state, and that keeps
-   this rule out of the CU-076 @supports-not dance the bordered members need. */
+/* ui-design-056 — the invalid read. Plain var(--error), deliberately NOT a
+   color-mix interpolation: the rail has no border to tint, so the accent
+   itself carries the state, and that keeps this rule out of the CU-076
+   @supports-not dance the bordered members need. */
 .phlix-slider.is-invalid .phlix-slider__fill { background: var(--error); }
 .phlix-slider.is-invalid .phlix-slider__thumb { background: var(--error); }
 .phlix-slider__control:focus-visible { outline: none; }
