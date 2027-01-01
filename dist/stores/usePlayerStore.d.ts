@@ -401,6 +401,7 @@ export declare const usePlayerStore: import("pinia").SetupStoreDefinition<"phlix
     audioOffset: import("vue").Ref<number, number>;
     hlsMasterUrl: import("vue").Ref<string, string>;
     miniPlayer: import("vue").Ref<boolean, boolean>;
+    fullPlayerMounted: import("vue").Ref<boolean, boolean>;
     resumeMap: import("vue").Ref<Record<string, number>, Record<string, number>>;
     resumeScope: import("vue").ComputedRef<string>;
     lastCommand: import("vue").Ref<{
