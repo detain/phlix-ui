@@ -881,6 +881,14 @@ export const DEFAULT_MESSAGES = {
      *  number-invariant, so a single segment; `{count}` rides the established
      *  interpolation seam, no hand-rolled plural. */
     moreMembers: '+{count} more',
+    /**
+     * phlix-ui__player::S-player-050 (review ui-player-051): the display of a
+     * member whose wire row carries NO name. `normalizeMembers()` used to bake
+     * the English literal `'Unknown'` into the view-model, so this string — and
+     * only this string — may stand for that gap, in every locale. Named on the
+     * house `cast.unknownDevice` pattern (a label, so no terminal period).
+     */
+    unknownMember: 'Unknown member',
     synced: 'Synced',
     outOfSync: 'Out of sync',
     reSyncing: 'Re-syncing…',

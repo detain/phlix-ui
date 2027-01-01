@@ -619,6 +619,7 @@ export const JA_MESSAGES = {
     joiningRoom: '「{name}」に参加しています。',
     members: 'メンバー{count}人',
     moreMembers: '+{count}人',
+    unknownMember: '不明なメンバー',
     synced: '同期済み',
     outOfSync: '同期がずれています',
     reSyncing: '再同期中…',

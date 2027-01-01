@@ -35,6 +35,16 @@ const effectiveApiBase = computed(() => props.apiBase ?? mediaApiBase.value);
 
 const roomName = computed(() => syncPlay.currentRoom?.name ?? 'SyncPlay');
 const memberCount = computed(() => syncPlay.onlineMembers.length);
+
+/**
+ * phlix-ui__player::S-player-050 (review ui-player-051): `SyncPlayUser.name` is
+ * `string | null` now — the api layer stopped baking the English 'Unknown' into
+ * the view-model — so this overlay mints the localized placeholder at its own
+ * render site. Without it a nameless member would render an empty row.
+ */
+function memberName(member: { name: string | null }): string {
+  return member.name ?? t('syncplay.unknownMember');
+}
 const status = computed(() => syncPlay.syncStatus);
 
 const statusLabel = computed(() => {
@@ -126,7 +136,7 @@ function retryRealtimeConnection(): void {
           class="syncplay-overlay__member"
         >
           <span class="syncplay-overlay__member-dot" />
-          <span class="syncplay-overlay__member-name">{{ member.name }}</span>
+          <span class="syncplay-overlay__member-name">{{ memberName(member) }}</span>
         </li>
         <!-- phlix-ui-player-050: the overflow chip is localized (was hardcoded
              English '+n more'); minted key syncplay.moreMembers, {count}. -->

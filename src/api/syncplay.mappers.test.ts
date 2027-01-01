@@ -125,8 +125,19 @@ describe('normalizeMembers() — the dict/array split', () => {
     it('names an id-less, name-less member honestly rather than crashing', () => {
         const members = normalizeMembers({ members: [{}] });
         expect(members[0]!.id).toBe('');
-        expect(members[0]!.name).toBe('Unknown');
+        // phlix-ui__player::S-player-050 (review ui-player-051): the adapter no
+        // longer bakes the English 'Unknown' into the view-model — absence is
+        // reported as `null` and the localized `syncplay.unknownMember` is
+        // minted at each render site. This assertion is the contract: if the
+        // literal came back here, every locale's member list would print English.
+        expect(members[0]!.name).toBeNull();
         expect(members[0]!.role).toBe('contributor');
+    });
+
+    it('treats an empty-string wire name as absence, not as a display name', () => {
+        // `?? ` alone would have let `name: ''` through as a printable (empty)
+        // name; the null contract is what the views branch on.
+        expect(normalizeMembers({ members: [{ id: 'a', name: '' }] })[0]!.name).toBeNull();
     });
 
     it('is_host must be exactly TRUE — a truthy string does not confer ownership', () => {

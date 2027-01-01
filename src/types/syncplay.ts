@@ -46,7 +46,22 @@ export interface SyncPlaySession {
 
 export interface SyncPlayUser {
   id: string;
-  name: string;
+  /**
+   * The member's own display name, or `null` when the wire carried none.
+   *
+   * phlix-ui__player::S-player-050 (review ui-player-051): this used to be a
+   * non-nullable `string` because `normalizeMembers()` substituted the English
+   * literal `'Unknown'` on the adapter's way out. That made hardcoded copy the
+   * DISPLAY CONTRACT — every locale's member list printed English, and no
+   * consumer could tell a real name from a placeholder (an avatar initial was
+   * cut from 'Unknown' just as happily as from 'Ada').
+   *
+   * The adapter now says what it knows and nothing more: absence is `null`, and
+   * the copy is the VIEW's job. Every render site must go through
+   * `t('syncplay.unknownMember')`; `?? '?'`-style guards on `.charAt()` are not
+   * enough on their own, since a null name dereferenced is a crash.
+   */
+  name: string | null;
   role: SyncPlayRole;
   isOnline: boolean;
   lastSeen: string; // ISO 8601

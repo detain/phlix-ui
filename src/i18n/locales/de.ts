@@ -618,6 +618,7 @@ export const DE_MESSAGES = {
     joiningRoom: '„{name}“ wird beigetreten.',
     members: '{count} Mitglied | {count} Mitglieder',
     moreMembers: '+{count} weitere',
+    unknownMember: 'Unbekanntes Mitglied',
     synced: 'Synchronisiert',
     outOfSync: 'Nicht synchron',
     reSyncing: 'Erneut wird synchronisiert…',

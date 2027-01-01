@@ -9,7 +9,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SyncPlayApi, getSyncPlayApi, groupToSession, normalizeMembers } from './syncplay';
+import { SyncPlayApi, getSyncPlayApi, groupToSession, normalizeMembers, isSyncPlayInvalidPassword } from './syncplay';
+import { ApiError } from './errors';
 import type {
   CreateRoomInput,
   JoinRoomInput,
@@ -187,5 +188,57 @@ describe('CU-095 — contracts is the SSOT, view-model carries no wire phantoms'
     const members = normalizeMembers({ members: { u1: { id: 'u1', name: 'Ann', is_host: true, joined_at: 1 } } });
     expect(members[0]).not.toHaveProperty('profileId');
     expect(members[0]!.role).toBe('owner');
+  });
+});
+
+/**
+ * phlix-ui__player::S-player-050 (review ui-player-054) — one spec per arm of
+ * the join-gate classifier. Before this step the branch read ONLY the English
+ * prose, so a server that reworded or localized its refusal silently degraded
+ * the modal to generic copy (no re-prompt, no focus). The contract token is
+ * read first now; the prose survives as the dated legacy arm because the REST
+ * rail as shipped forwards `['error']` alone (`SyncPlayController::joinGroup`)
+ * and its exact bytes are pinned server-side by
+ * `SyncPlayJoinRejectionWireContractTest`.
+ */
+describe('isSyncPlayInvalidPassword — error_code first, prose as dated legacy arm', () => {
+  const refusal = (body: unknown, status = 400): ApiError =>
+    new ApiError('Bad request', status, body);
+
+  it('CONTRACT ARM: classifies on error_code with no prose at all', () => {
+    expect(isSyncPlayInvalidPassword(refusal({ error_code: 'syncplay.invalid_password' }))).toBe(true);
+  });
+
+  it('CONTRACT ARM: a reworded/localized prose still classifies', () => {
+    // The regression the finding names: server copy changes, behavior holds.
+    expect(
+      isSyncPlayInvalidPassword(
+        refusal({ error: 'Das Gruppenpasswort ist nicht korrekt.', error_code: 'syncplay.invalid_password' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('LEGACY ARM: prose-only 400 (the shape servers ship today) still classifies', () => {
+    expect(isSyncPlayInvalidPassword(refusal({ error: 'Invalid password' }))).toBe(true);
+  });
+
+  it('LEGACY ARM: the prose is byte-exact — a punctuated variant does NOT classify', () => {
+    // The un-dotted form is the contract (SH-041 R2); this pins that the legacy
+    // arm is strict equality, not a substring/case-insensitive sniff.
+    expect(isSyncPlayInvalidPassword(refusal({ error: 'Invalid password.' }))).toBe(false);
+    expect(isSyncPlayInvalidPassword(refusal({ error: 'invalid password' }))).toBe(false);
+  });
+
+  it('a DIFFERENT refusal code is never the password gate', () => {
+    expect(isSyncPlayInvalidPassword(refusal({ error: 'Group is full.', error_code: 'syncplay.group_full' }))).toBe(false);
+  });
+
+  it('status, shape and type guards hold: only a 400 ApiError with a refusal body', () => {
+    expect(isSyncPlayInvalidPassword(refusal({ error_code: 'syncplay.invalid_password' }, 401))).toBe(false);
+    expect(isSyncPlayInvalidPassword(refusal(null))).toBe(false);
+    expect(isSyncPlayInvalidPassword(refusal('Invalid password'))).toBe(false);
+    expect(isSyncPlayInvalidPassword(refusal({}))).toBe(false);
+    expect(isSyncPlayInvalidPassword(new Error('Invalid password'))).toBe(false);
+    expect(isSyncPlayInvalidPassword(undefined)).toBe(false);
   });
 });

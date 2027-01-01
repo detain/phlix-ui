@@ -177,6 +177,19 @@ function groupId(raw: RawSyncPlayGroup): string {
  * every returned member. CU-095: an earlier revision also fabricated a
  * `profileId: 0` here — the wire has no such field and no consumer ever read
  * it, so the view-model no longer carries one.
+ *
+ * phlix-ui__player::S-player-050 (review ui-player-051): `name` is
+ * `string | null`, and null means the wire said nothing. This replaced
+ * `name: m.name ?? 'Unknown'`, which hardcoded ENGLISH DISPLAY COPY in the
+ * api layer — it reached every locale's member list untranslated, and it
+ * destroyed the difference between "the member has no name" and "the member is
+ * called Unknown", so no view could localize or style the gap. The adapter
+ * reports; the view chooses the words (`t('syncplay.unknownMember')` at each
+ * render site).
+ *
+ * The wire-side self-nickname default at {@link SyncPlayApi.joinRoom}'s
+ * `'Guest'` fallback and the server's `'Anonymous'` are a DIFFERENT concern —
+ * that is a name the server actually holds, so it arrives here as a string.
  */
 export function normalizeMembers(raw: RawSyncPlayGroup | undefined): SyncPlayUser[] {
   const members = raw?.members;
@@ -186,7 +199,7 @@ export function normalizeMembers(raw: RawSyncPlayGroup | undefined): SyncPlayUse
     : Object.entries(members).map(([key, value]) => ({ id: key, ...value }));
   return list.map((m) => ({
     id: m.id ?? '',
-    name: m.name ?? 'Unknown',
+    name: typeof m.name === 'string' && m.name !== '' ? m.name : null,
     role: m.is_host === true ? 'owner' : 'contributor',
     isOnline: true,
     lastSeen: isoFromUnixSeconds(m.joined_at),
@@ -408,21 +421,34 @@ export class SyncPlayApi {
  *
  * M-UI-14's classification seam, shaped exactly like the estate precedent
  * `isTmdbUnconfigured` (client.ts): the caller never re-parses wire JSON and
- * never renders a server string — the REST join rail answers gate refusals
- * with 400 `{"error":"Invalid password"}` (`SyncPlayController::joinGroup()`
- * passing `SyncPlayManager`'s message; NO `code` field on the REST rail, so
- * classification is status + the fixed refusal string, and the localized
- * copy comes from `src/i18n/errors.ts`'s registered
- * `syncplay.invalid_password`, never from the body).
+ * never renders a server string — the localized copy comes from
+ * `src/i18n/errors.ts`'s registered `syncplay.invalid_password`, never from
+ * the body.
+ *
+ * phlix-ui__player::S-player-050 (review ui-player-054): behavior now keys on
+ * the CONTRACT token first — `SyncPlayManager::joinGroup()` emits
+ * `error_code: 'syncplay.invalid_password'` on the refusal array, and every
+ * other SyncPlay consumer in the estate keys on the wire error_code (the WS
+ * rail's `syncplay_error` frames already ride it). The REST 400 body as
+ * shipped today carries only the prose (`SyncPlayController::joinGroup()`
+ * passes `['error']` through and drops `error_code`), so the exact-string
+ * match stays as the DATED LEGACY ARM below — proven byte-pinned from the
+ * server side by `SyncPlayJoinRejectionWireContractTest`, which is why it may
+ * not be deleted, only demoted. Once the REST rail forwards `error_code`, the
+ * legacy arm goes dead with no behavior change; the day the server rewords the
+ * prose, the contract arm still answers.
  */
 export function isSyncPlayInvalidPassword(e: unknown): boolean {
   if (!(e instanceof ApiError) || e.status !== 400) return false;
   const body: unknown = e.body;
-  return (
-    body !== null &&
-    typeof body === 'object' &&
-    (body as { error?: unknown }).error === 'Invalid password'
-  );
+  if (body === null || typeof body !== 'object') return false;
+  const envelope = body as { error_code?: unknown; error?: unknown };
+  // Contract arm: the machine token, stable across rewording and localization.
+  if (envelope.error_code === 'syncplay.invalid_password') return true;
+  // Dated legacy arm (kept for servers as of 2027-01-01, which send prose
+  // only on the REST rail): the un-dotted refusal string, strict equality —
+  // the punctuation IS the contract (SH-041 R2), do not "fix" it.
+  return envelope.error === 'Invalid password';
 }
 
 /** Singleton instance for app-wide use. */

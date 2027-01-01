@@ -622,6 +622,7 @@ export const FR_MESSAGES = {
     joiningRoom: 'Connexion à « {name} ».',
     members: '{count} membre | {count} membres',
     moreMembers: '+{count} de plus',
+    unknownMember: 'Membre inconnu',
     synced: 'Synchronisé',
     outOfSync: 'Désynchronisé',
     reSyncing: 'Resynchronisation…',

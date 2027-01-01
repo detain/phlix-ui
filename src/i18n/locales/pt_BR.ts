@@ -618,6 +618,7 @@ export const PT_BR_MESSAGES = {
     joiningRoom: 'Entrando em “{name}”.',
     members: '{count} membro | {count} membros',
     moreMembers: '+{count} a mais',
+    unknownMember: 'Membro desconhecido',
     synced: 'Sincronizado',
     outOfSync: 'Fora de sincronia',
     reSyncing: 'Ressincronizando…',

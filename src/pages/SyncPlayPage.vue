@@ -63,6 +63,14 @@ const effectiveApiBase = computed(() => mediaApiBase.value);
  * arms stay as the forward-adoption surface: when a real per-member role
  * arrives on the wire, correct labels light up here with no page change
  * (review ui__fedev #4 / CU-096).
+ *
+ * phlix-ui__player::S-player-050 (review ui-player-052): the default arm used
+ * to `return role` — a wire token outside the four mapped values (e.g. a
+ * future 'moderator') printed its snake_case English spelling straight to the
+ * member DOM in every locale. An unmapped enum is never display copy: the arm
+ * now logs the unmapped value (the page cannot name what the contract has not
+ * mapped, but a developer should be able to see it arrived) and falls back to
+ * `syncplay.roleMember`, the honest generic label of the vocabulary.
  */
 function getRoleLabel(role: SyncPlayRole): string {
   switch (role) {
@@ -75,8 +83,25 @@ function getRoleLabel(role: SyncPlayRole): string {
     case 'none':
       return t('syncplay.roleMember');
     default:
-      return role;
+      console.warn(`[syncplay] unmapped member role from the wire: ${JSON.stringify(role)}`);
+      return t('syncplay.roleMember');
   }
+}
+
+/**
+ * A member's display name (phlix-ui__player::S-player-050, review ui-player-051).
+ * `normalizeMembers()` now yields `name: string | null` — null is the wire's
+ * own silence — so the localized placeholder is minted HERE, at the render
+ * site, instead of riding in from the api layer as English prose.
+ */
+function memberName(member: { name: string | null }): string {
+  return member.name ?? t('syncplay.unknownMember');
+}
+
+/** Avatar initial, derived from the same string the row prints. */
+function memberInitial(member: { name: string | null }): string {
+  const name = member.name ?? t('syncplay.unknownMember');
+  return name.charAt(0).toUpperCase();
 }
 
 const statusIcon = computed(() => {
@@ -231,9 +256,9 @@ function onJoined(room: SyncPlayRoom): void {
             class="syncplay-page__member"
           >
             <span class="syncplay-page__member-avatar">
-              {{ member.name.charAt(0).toUpperCase() ?? '?' }}
+              {{ memberInitial(member) }}
             </span>
-            <span class="syncplay-page__member-name">{{ member.name }}</span>
+            <span class="syncplay-page__member-name">{{ memberName(member) }}</span>
             <span class="syncplay-page__member-role">
               {{ getRoleLabel(member.role) }}
             </span>

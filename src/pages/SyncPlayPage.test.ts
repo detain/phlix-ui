@@ -546,13 +546,45 @@ describe('SyncPlayPage — active room', () => {
     expect(w.find('.syncplay-page__member-role').text()).toBe(label);
   });
 
-  it('falls back to the raw role string for a value outside the union', async () => {
+  /**
+   * phlix-ui__player::S-player-050 (review ui-player-052) INVERTS this arm. The
+   * page used to `return role` for a value outside the union, which painted the
+   * snake_case wire token ('moderator', 'archivist') on the member DOM in every
+   * locale — an unmapped enum is not display copy. The unmapped value now falls
+   * back to the honest generic label and is logged, so a developer still sees
+   * what arrived.
+   */
+  it('never renders an unmapped role token — falls back to the Member label and logs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { w } = await mountPage({
       session: makeSession(),
       room,
       members: [makeUser({ role: 'archivist' as never })],
     });
-    expect(w.find('.syncplay-page__member-role').text()).toBe('archivist');
+    const roleEl = w.find('.syncplay-page__member-role');
+    expect(roleEl.text()).toBe('Member');
+    expect(roleEl.text()).not.toContain('archivist');
+    // The token is not lost, it is moved out of the DOM: the wire value must
+    // reach the console, or the fallback silently hides a contract gap.
+    expect(warn.mock.calls.flat().join(' ')).toContain('archivist');
+  });
+
+  /**
+   * phlix-ui__player::S-player-050 (review ui-player-051): `SyncPlayUser.name`
+   * is `string | null`, and the placeholder is catalog copy, not an adapter
+   * literal — so a null name renders `syncplay.unknownMember` and the avatar
+   * initial comes from the SAME string (no crash on `.charAt()` of null).
+   */
+  it('renders the localized placeholder for a member whose name is null', async () => {
+    const { w } = await mountPage({
+      session: makeSession(),
+      room,
+      members: [makeUser({ id: 'u9', name: null })],
+    });
+    const row = w.find('.syncplay-page__member');
+    expect(row.find('.syncplay-page__member-name').text()).toBe('Unknown member');
+    expect(row.find('.syncplay-page__member-name').text()).not.toBe('Unknown');
+    expect(row.find('.syncplay-page__member-avatar').text()).toBe('U');
   });
 });
 
