@@ -192,9 +192,13 @@ function onInput(e: Event) {
      declaration would be DROPPED and the surface degrade to the initial value.
      Static approximations from the default (Nocturne) palette, per the repo's
      own @supports-not doctrine (cf. the dvh block in Player.vue). Themed
-     consumers get the default-palette approximation on older engines. */
+     consumers get the default-palette approximation on older engines.
+     ui-design-041 / S-design-029: that approximation is a TOKEN now —
+     --error-border in src/tokens/tv.css, with this seat's original literal as
+     the belt, so the floor value has one home instead of a hand-copied hex
+     per component. Pixel-identical; the @supports-not shape is untouched. */
 @supports not (color: color-mix(in srgb, red, blue)) {
-  .phlix-input.is-invalid .phlix-input__field { border-color: rgb(160, 71, 62); }
+  .phlix-input.is-invalid .phlix-input__field { border-color: var(--error-border, rgb(160, 71, 62)); }
 }
 
 </style>

@@ -1077,6 +1077,15 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
 }
 .media-card__actions :deep(.thumb-rating__btn.is-blue) {
+  /* The blanket white above retires the themed glyph ink, so the ±2 state has
+     to be re-declared from OUTSIDE ThumbRating's subtree — which is why this
+     rule exists at all, and why its token must not be a child component's
+     private property. --thumb-blue is declared in the repo token layer
+     (src/tokens/tv.css :root), so this read is a theme lookup; it used to
+     resolve only because ThumbRating wrote the name on `.thumb-rating`, an
+     ANCESTOR of this selector, and custom properties inherit downward
+     (ui-design-041 / S-design-029). Same #3b82f6 belt as the child wears, so
+     the paint is byte-identical with or without the token layer. */
   color: var(--thumb-blue, #3b82f6);
 }
 

@@ -317,3 +317,79 @@
   --blur-lg: 0px;
 }
 
+/* ============================================================================
+   phlix-ui-design-041 / S-design-029 — THE ERROR-BORDER FLOOR TOKEN
+   (--error-border).
+
+   CU-076 cured the CSS feature floor by giving every `color-mix()` site a
+   static approximation inside an `@supports not (color: color-mix(…))` block —
+   the shape an engine that cannot parse the function still applies. The cure
+   shipped the SAME approximation as a bare literal in each seat:
+   `rgb(160, 71, 62)` in Input.vue and AuthField.vue (and, in files outside
+   this step's seats, Combobox.vue and Select.vue). One value, hand-copied, so
+   the doctrine had no name — and a value with no name cannot be re-tuned,
+   cannot be censused, and cannot be carved out. It also split the estate in
+   two: Button/IconButton ride the canonical `var(--error)` on their danger
+   fills with no literal at all, while the invalid-field borders spoke a
+   hand-copied rgb().
+
+   The cure is the token layer holding the value ONCE. `--error-border` is the
+   Nocturne-palette static approximation of `--error` mixed 60% into
+   `--border`; each seat moves from the bare literal to
+   `var(--error-border, rgb(160, 71, 62))` — the belt idiom this file already
+   wears for `--blur-*`, `--safe-area-*` and `--marquee-backdrop-filter`, so a
+   bundle that never loads the token layer paints byte-identical ink. The
+   fallback is the literal it replaces, so the conversion is pixel-neutral and
+   NOT a retired-palette ghost (the S-design-023 law bans a fallback that
+   DISAGREES with its token).
+
+   Deliberately a `:root` repo token and NOT a plugin-theme token: the value is
+   a floor approximation of a per-theme mix, and `THEME_TOKEN_ALLOWLIST` is a
+   1:1 transcription of `@phlix/tokens/src/css/colors.css` (pinned by
+   src/composables/themeTokens.allowlist.test.ts and mirrored server-side), so
+   declaring it here changes no colour contract across repos. Per-theme floors
+   would need a value per theme block in that package — a follow-up, not this
+   step. Behaviour is unchanged for every theme: themed consumers on old
+   engines keep getting the default-palette approximation, exactly as before.
+
+   Pinned by src/tokens/error-border-token.test.ts.
+   ============================================================================ */
+:root {
+  --error-border: rgb(160, 71, 62);
+}
+
+/* ============================================================================
+   phlix-ui-design-041 / S-design-029 — THE RATING BLUE (--thumb-blue), moved
+   out of one component's subtree.
+
+   ThumbRating.vue declared `--thumb-blue` on its OWN root because the amber
+   theme set has no blue and the product asks for a solid blue at the
+   max-magnitude (±2) state. Fine in isolation — but MediaCard.vue reaches into
+   that subtree with `.media-card__actions :deep(.thumb-rating__btn.is-blue)`
+   to restore the blue its own blanket white override had just removed, and
+   that rule reads `var(--thumb-blue)`. A custom property inherits DOWNWARD, so
+   the only reason MediaCard's read resolved at all is that ThumbRating happens
+   to declare the name on an ANCESTOR of the element being styled. Two files,
+   one value, and the dependency is invisible in both directions: rename or
+   remove the local declaration inside ThumbRating and MediaCard silently drops
+   to its fallback, with nothing in either file saying so.
+
+   The cure declares the name where every subtree can see it — the repo token
+   layer — so the read is a theme lookup rather than a cross-file reach into a
+   child component's private scope. ThumbRating keeps the belt
+   `var(--thumb-blue, #3b82f6)` and drops its local declaration; MediaCard
+   keeps the same belt on the same rule, which now resolves against `:root`
+   instead of against a descendant-scope accident. The card's `:deep` survives
+   because it is still overriding a child's glyph colour (a scoped-style
+   necessity); what ends is the coupling to another component's local token.
+
+   Same non-contract note as `--error-border` above: this is a repo token, not
+   a `THEME_TOKEN_ALLOWLIST` member, so no plugin theme can rewrite it and no
+   cross-repo transcription pin moves.
+
+   Pinned by src/tokens/error-border-token.test.ts.
+   ============================================================================ */
+:root {
+  --thumb-blue: #3b82f6;
+}
+

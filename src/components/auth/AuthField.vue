@@ -215,11 +215,15 @@ defineExpose({ focus: () => inputEl.value?.focus() });
      declaration would be DROPPED and the surface degrade to the initial value.
      Static approximations from the default (Nocturne) palette, per the repo's
      own @supports-not doctrine (cf. the dvh block in Player.vue). Themed
-     consumers get the default-palette approximation on older engines. */
+     consumers get the default-palette approximation on older engines.
+     ui-design-041 / S-design-029: the invalid-border approximation now reads
+     the --error-border token (src/tokens/tv.css) with this seat's original
+     literal as the belt, so Input.vue and this file share ONE floor value
+     instead of two hand-copied rgb() literals. Pixel-identical. */
 @supports not (color: color-mix(in srgb, red, blue)) {
   .authfield__input { background: rgba(22, 19, 15, 0.8); }
   .authfield__input:focus { background: rgba(22, 19, 15, 0.95); }
-  .is-invalid .authfield__input { border-color: rgb(160, 71, 62); }
+  .is-invalid .authfield__input { border-color: var(--error-border, rgb(160, 71, 62)); }
 }
 
 </style>

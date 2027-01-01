@@ -1060,13 +1060,23 @@ onBeforeUnmount(() => {
 }
 /* phlix-ui-admin-049 — inline poll-failure banner: the loaded table stays
  * visible and a failed background refresh is disclosed here (the SettingsPage
- * restart-banner idiom, error tokens instead of warning). */
+ * restart-banner idiom, error tokens instead of warning).
+ *
+ * ui-design-041 / S-design-029 consequence, disclosed: this seat already read
+ * `var(--error-border, …)` when NO stylesheet declared that name, so the border
+ * was the phantom's fallback (a 30%-alpha Tailwind red). S-design-029 declares
+ * `--error-border` in the repo token layer (src/tokens/tv.css :root), which
+ * makes this read resolve — the banner border is now the CU-076 floor value,
+ * the same ink the invalid-field borders wear. The belt is re-valued to match
+ * the token so no disagreeing ghost fallback survives here (the S-design-023
+ * retired-fallback law: a fallback that disagrees with its token is dead ink
+ * that paints silently the moment the token stops resolving). */
 .admin-tasks__poll-failure {
   margin: 0 0 var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--error-soft, rgba(220, 38, 38, 0.08));
-  border: 1px solid var(--error-border, rgba(220, 38, 38, 0.3));
+  border: 1px solid var(--error-border, rgb(160, 71, 62));
   color: var(--error, var(--text));
   font-size: var(--text-sm);
 }

@@ -30,8 +30,14 @@
  * job — do NOT bind both events to a mutating handler or you double-write.
  *
  * Colour: the amber-themed token set has no blue, so the max-magnitude (±2)
- * "solid blue" state the product asks for uses a local `--thumb-blue` custom
- * property declared on the root. White/wireframe uses `var(--text)`.
+ * "solid blue" state the product asks for reads `--thumb-blue`. That token is
+ * declared in the repo token layer (src/tokens/tv.css), NOT locally on this
+ * component's root: MediaCard.vue reaches into this subtree to restore the
+ * blue its own blanket white override removed, and a custom property inherits
+ * only DOWNWARD, so a local declaration made that cross-file read resolve by
+ * accident of scope (ui-design-041 / S-design-029). Both seats wear the same
+ * `#3b82f6` belt, so a bundle without the token layer paints as before.
+ * White/wireframe uses `var(--text)`.
  *
  * Motion: the fill/scale transition is gated TWICE — (1) the library-wide
  * `html[data-reduced-motion='true'] *` kill-switch from @phlix/tokens neutralizes
@@ -147,8 +153,11 @@ function onDown(): void {
 <style scoped>
 .thumb-rating {
   /* No blue token exists in the amber-themed set; the product wants a clear
-     "solid blue" for the max-magnitude (±2) state, so define it locally here. */
-  --thumb-blue: #3b82f6;
+     "solid blue" for the max-magnitude (±2) state. --thumb-blue is declared in
+     the repo token layer (src/tokens/tv.css :root), NOT here: MediaCard.vue
+     reads the same name from OUTSIDE this subtree, and a locally-scoped
+     declaration made that read resolve only by inheriting down into the card's
+     own rule (ui-design-041 / S-design-029). */
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -198,9 +207,10 @@ function onDown(): void {
   fill: currentColor;
 }
 
-/* level ±2 — solid blue + slightly larger. */
+/* level ±2 — solid blue + slightly larger. The belt carries the original
+   literal so a bundle that never loads the token layer paints as before. */
 .thumb-rating__btn.is-blue {
-  color: var(--thumb-blue);
+  color: var(--thumb-blue, #3b82f6);
 }
 .thumb-rating__btn.is-blue .thumb-rating__icon {
   transform: scale(1.15);
