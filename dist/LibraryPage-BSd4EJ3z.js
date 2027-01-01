@@ -22,35 +22,36 @@ import { t as rt } from "./ConfirmDialog-MHPUnNQy.js";
 import { n as it, t as at } from "./useItemInspector-DrCdQdr4.js";
 import { t as ot } from "./client-Gi6lB8DW.js";
 import { r as st } from "./useResolvePlayable-ICjLcyyf.js";
-import { r as ct } from "./wireErrors-DEq1PSP-.js";
-import { o as lt } from "./usePlayerStore-BoRNEsBj.js";
-import { t as ut } from "./useToastStore-C-q9iRWV.js";
-import { i as dt } from "./usePageTitle-B0s_b3Ed.js";
-import { n as en } from "./useMessages-BOWqzxJk.js";
-import { n as tn, r as nn, t as rn } from "./BulkActionBar-CgwloEgQ.js";
+import { t as ct } from "./usePlaySupersedator-CNi4hqDf.js";
+import { r as lt } from "./wireErrors-DEq1PSP-.js";
+import { o as ut } from "./usePlayerStore-BoRNEsBj.js";
+import { t as dt } from "./useToastStore-C-q9iRWV.js";
+import { i as en } from "./usePageTitle-B0s_b3Ed.js";
+import { n as tn } from "./useMessages-BOWqzxJk.js";
+import { n as nn, r as rn, t as an } from "./BulkActionBar-CgwloEgQ.js";
 // src/components/MediaListRow.vue?vue&type=script&setup=true&lang.ts
-var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "media-list-row__body" }, on = { class: "media-list-row__title" }, F = ["href", "onClick"], I = ["href"], sn = { class: "media-list-row__meta" }, L = {
+var on = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "media-list-row__body" }, sn = { class: "media-list-row__title" }, F = ["href", "onClick"], I = ["href"], cn = { class: "media-list-row__meta" }, ln = {
 	key: 0,
 	class: "numeric"
-}, R = {
+}, L = {
 	key: 1,
 	class: "media-list-row__dot"
-}, z = {
+}, R = {
 	key: 2,
 	class: "media-list-row__cert"
-}, cn = {
+}, z = {
 	key: 3,
 	class: "media-list-row__dot"
-}, B = {
+}, un = {
 	key: 4,
 	class: "numeric"
-}, V = {
+}, B = {
 	key: 0,
 	class: "media-list-row__overview"
-}, ln = {
+}, V = {
 	key: 1,
 	class: "media-list-row__overview media-list-row__overview--empty"
-}, un = /*#__PURE__*/ A(/* @__PURE__ */ c({
+}, dn = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "MediaListRow",
 	props: {
 		item: {},
@@ -95,7 +96,7 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 			onEditMetadata: c[8] ||= (e) => d("edit-metadata", o.item),
 			onExploreData: c[9] ||= (e) => d("explore-data", o.item)
 		}, null, 8, ["item", "can-match"])]), a("div", P, [
-			a("h3", on, [y(p) ? (h(), n(y(C), {
+			a("h3", sn, [y(p) ? (h(), n(y(C), {
 				key: 0,
 				to: m.value,
 				custom: ""
@@ -111,42 +112,42 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 				href: m.value,
 				class: "media-list-row__link"
 			}, v(o.item.name), 9, I))]),
-			a("div", sn, [
-				o.item.year ? (h(), i("span", L, v(o.item.year), 1)) : r("", !0),
-				o.item.year && (o.item.rating || o.item.runtime) ? (h(), i("span", R)) : r("", !0),
-				o.item.rating ? (h(), i("span", z, v(o.item.rating), 1)) : r("", !0),
-				o.item.rating && o.item.runtime ? (h(), i("span", cn)) : r("", !0),
-				o.item.runtime ? (h(), i("span", B, v(o.item.runtime) + "m", 1)) : r("", !0),
+			a("div", cn, [
+				o.item.year ? (h(), i("span", ln, v(o.item.year), 1)) : r("", !0),
+				o.item.year && (o.item.rating || o.item.runtime) ? (h(), i("span", L)) : r("", !0),
+				o.item.rating ? (h(), i("span", R, v(o.item.rating), 1)) : r("", !0),
+				o.item.rating && o.item.runtime ? (h(), i("span", z)) : r("", !0),
+				o.item.runtime ? (h(), i("span", un, v(o.item.runtime) + "m", 1)) : r("", !0),
 				(h(!0), i(e, null, _(b.value, (e) => (h(), i("span", {
 					key: e,
 					class: "media-list-row__genre"
 				}, v(e), 1))), 128))
 			]),
-			o.item.overview ? (h(), i("p", V, v(o.item.overview), 1)) : (h(), i("p", ln, " No description yet. "))
-		])], 12, an));
+			o.item.overview ? (h(), i("p", B, v(o.item.overview), 1)) : (h(), i("p", V, " No description yet. "))
+		])], 12, on));
 	}
-}), [["__scopeId", "data-v-4bb90f01"]]), dn = ["aria-label"], er = ["data-wash"], tr = ["src", "srcset"], nr = { class: "media-backdrop-row__poster" }, rr = { class: "media-backdrop-row__body" }, H = { class: "media-backdrop-row__title" }, U = ["href", "onClick"], ir = ["href"], ar = { class: "media-backdrop-row__meta" }, or = {
+}), [["__scopeId", "data-v-4bb90f01"]]), er = ["aria-label"], tr = ["data-wash"], nr = ["src", "srcset"], rr = { class: "media-backdrop-row__poster" }, ir = { class: "media-backdrop-row__body" }, ar = { class: "media-backdrop-row__title" }, H = ["href", "onClick"], U = ["href"], or = { class: "media-backdrop-row__meta" }, sr = {
 	key: 0,
 	class: "numeric"
-}, sr = {
+}, cr = {
 	key: 1,
 	class: "media-backdrop-row__dot"
-}, cr = {
+}, lr = {
 	key: 2,
 	class: "media-backdrop-row__cert"
-}, lr = {
+}, ur = {
 	key: 3,
 	class: "media-backdrop-row__dot"
-}, ur = {
+}, dr = {
 	key: 4,
 	class: "numeric"
-}, dr = {
+}, ei = {
 	key: 0,
 	class: "media-backdrop-row__overview"
-}, ei = {
+}, ti = {
 	key: 1,
 	class: "media-backdrop-row__overview media-backdrop-row__overview--empty"
-}, ti = /*#__PURE__*/ A(/* @__PURE__ */ c({
+}, ni = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "MediaBackdropRow",
 	props: {
 		item: {},
@@ -204,12 +205,12 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 				alt: "",
 				decoding: "async",
 				onLoad: ce
-			}, null, 42, tr)) : (h(), i("div", {
+			}, null, 42, nr)) : (h(), i("div", {
 				key: 1,
 				class: "media-backdrop-row__ambient",
 				style: f(ie.value)
-			}, null, 4)), c[10] ||= a("div", { class: "media-backdrop-row__scrim" }, null, -1)], 10, er)) : r("", !0),
-			a("div", nr, [s(se, {
+			}, null, 4)), c[10] ||= a("div", { class: "media-backdrop-row__scrim" }, null, -1)], 10, tr)) : r("", !0),
+			a("div", rr, [s(se, {
 				item: o.item,
 				"can-match": o.canMatch,
 				"poster-sizes": "200px",
@@ -226,8 +227,8 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 				onEditMetadata: c[8] ||= (e) => T("edit-metadata", o.item),
 				onExploreData: c[9] ||= (e) => T("explore-data", o.item)
 			}, null, 8, ["item", "can-match"])]),
-			a("div", rr, [
-				a("h3", H, [y(ee) ? (h(), n(y(C), {
+			a("div", ir, [
+				a("h3", ar, [y(ee) ? (h(), n(y(C), {
 					key: 0,
 					to: te.value,
 					custom: ""
@@ -236,50 +237,50 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 						href: te.value,
 						class: "media-backdrop-row__link",
 						onClick: e
-					}, v(o.item.name), 9, U)]),
+					}, v(o.item.name), 9, H)]),
 					_: 1
 				}, 8, ["to"])) : (h(), i("a", {
 					key: 1,
 					href: te.value,
 					class: "media-backdrop-row__link"
-				}, v(o.item.name), 9, ir))]),
-				a("div", ar, [
-					o.item.year ? (h(), i("span", or, v(o.item.year), 1)) : r("", !0),
-					o.item.year && (o.item.rating || o.item.runtime) ? (h(), i("span", sr)) : r("", !0),
-					o.item.rating ? (h(), i("span", cr, v(o.item.rating), 1)) : r("", !0),
-					o.item.rating && o.item.runtime ? (h(), i("span", lr)) : r("", !0),
-					o.item.runtime ? (h(), i("span", ur, v(o.item.runtime) + "m", 1)) : r("", !0),
+				}, v(o.item.name), 9, U))]),
+				a("div", or, [
+					o.item.year ? (h(), i("span", sr, v(o.item.year), 1)) : r("", !0),
+					o.item.year && (o.item.rating || o.item.runtime) ? (h(), i("span", cr)) : r("", !0),
+					o.item.rating ? (h(), i("span", lr, v(o.item.rating), 1)) : r("", !0),
+					o.item.rating && o.item.runtime ? (h(), i("span", ur)) : r("", !0),
+					o.item.runtime ? (h(), i("span", dr, v(o.item.runtime) + "m", 1)) : r("", !0),
 					(h(!0), i(e, null, _(A.value, (e) => (h(), i("span", {
 						key: e,
 						class: "media-backdrop-row__genre"
 					}, v(e), 1))), 128))
 				]),
-				o.item.overview ? (h(), i("p", dr, v(o.item.overview), 1)) : (h(), i("p", ei, " No description yet. "))
+				o.item.overview ? (h(), i("p", ei, v(o.item.overview), 1)) : (h(), i("p", ti, " No description yet. "))
 			])
-		], 12, dn));
+		], 12, er));
 	}
-}), [["__scopeId", "data-v-c9cd8772"]]), ni = ["aria-label", "aria-rowindex"], ri = {
+}), [["__scopeId", "data-v-c9cd8772"]]), ri = ["aria-label", "aria-rowindex"], ii = {
 	class: "media-table-row__cell media-table-row__cell--poster",
 	role: "cell"
-}, ii = {
+}, ai = {
 	class: "media-table-row__cell media-table-row__cell--title",
 	role: "cell"
-}, ai = { class: "media-table-row__title" }, oi = ["href", "onClick"], W = ["href"], si = {
+}, oi = { class: "media-table-row__title" }, si = ["href", "onClick"], ci = ["href"], W = {
 	class: "media-table-row__cell media-table-row__cell--year numeric",
 	role: "cell"
-}, ci = {
+}, li = {
 	class: "media-table-row__cell media-table-row__cell--rating",
 	role: "cell"
-}, li = {
+}, ui = {
 	key: 0,
 	class: "media-table-row__cert"
-}, ui = {
+}, di = {
 	class: "media-table-row__cell media-table-row__cell--runtime numeric",
 	role: "cell"
-}, G = {
+}, ea = {
 	class: "media-table-row__cell media-table-row__cell--genres",
 	role: "cell"
-}, di = /*#__PURE__*/ A(/* @__PURE__ */ c({
+}, ta = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "MediaTableRow",
 	props: {
 		item: {},
@@ -313,7 +314,7 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 			"aria-rowindex": b.value,
 			style: f(S.value)
 		}, [
-			a("div", ri, [s(se, {
+			a("div", ii, [s(se, {
 				item: c.item,
 				"can-match": c.canMatch,
 				"poster-sizes": "120px",
@@ -330,7 +331,7 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 				onEditMetadata: l[8] ||= (e) => p("edit-metadata", c.item),
 				onExploreData: l[9] ||= (e) => p("explore-data", c.item)
 			}, null, 8, ["item", "can-match"])]),
-			a("div", ii, [a("h3", ai, [y(m) ? (h(), n(y(C), {
+			a("div", ai, [a("h3", oi, [y(m) ? (h(), n(y(C), {
 				key: 0,
 				to: g.value,
 				custom: ""
@@ -339,30 +340,30 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 					href: g.value,
 					class: "media-table-row__link",
 					onClick: e
-				}, v(c.item.name), 9, oi)]),
+				}, v(c.item.name), 9, si)]),
 				_: 1
 			}, 8, ["to"])) : (h(), i("a", {
 				key: 1,
 				href: g.value,
 				class: "media-table-row__link"
-			}, v(c.item.name), 9, W))])]),
-			a("div", si, v(c.item.year ?? "—"), 1),
-			a("div", ci, [c.item.rating ? (h(), i("span", li, v(c.item.rating), 1)) : (h(), i(e, { key: 1 }, [o("—")], 64))]),
-			a("div", ui, v(c.item.runtime ? `${c.item.runtime}m` : "—"), 1),
-			a("div", G, [(h(!0), i(e, null, _(T.value, (e) => (h(), i("span", {
+			}, v(c.item.name), 9, ci))])]),
+			a("div", W, v(c.item.year ?? "—"), 1),
+			a("div", li, [c.item.rating ? (h(), i("span", ui, v(c.item.rating), 1)) : (h(), i(e, { key: 1 }, [o("—")], 64))]),
+			a("div", di, v(c.item.runtime ? `${c.item.runtime}m` : "—"), 1),
+			a("div", ea, [(h(!0), i(e, null, _(T.value, (e) => (h(), i("span", {
 				key: e,
 				class: "media-table-row__genre"
 			}, v(e), 1))), 128)), T.value.length === 0 ? (h(), i(e, { key: 0 }, [o("—")], 64)) : r("", !0)])
-		], 12, ni));
+		], 12, ri));
 	}
-}), [["__scopeId", "data-v-f3dbfae9"]]), K = ["aria-label"], ea = [
+}), [["__scopeId", "data-v-f3dbfae9"]]), G = ["aria-label"], K = [
 	"disabled",
 	"aria-label",
 	"onClick"
-], ta = { class: "index-rail__label" }, q = {
+], na = { class: "index-rail__label" }, ra = {
 	class: "index-rail__full",
 	"aria-hidden": "true"
-}, na = /*#__PURE__*/ A(/* @__PURE__ */ c({
+}, ia = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "IndexRail",
 	props: {
 		buckets: {},
@@ -382,19 +383,19 @@ var an = ["aria-label"], N = { class: "media-list-row__poster" }, P = { class: "
 			disabled: e.count === 0,
 			"aria-label": e.ariaLabel ?? `Jump to ${e.label} (${e.count})`,
 			onClick: (t) => r("jump", e.offset)
-		}, [a("span", ta, v(e.label), 1), a("span", q, v(e.label), 1)], 10, ea))), 128))], 8, K));
+		}, [a("span", na, v(e.label), 1), a("span", ra, v(e.label), 1)], 10, K))), 128))], 8, G));
 	}
-}), [["__scopeId", "data-v-0128a376"]]), J = /* @__PURE__ */ new Map();
-function Y(e) {
-	for (let [t, n] of J) e - n.ts >= 3e5 && J.delete(t);
-	for (; J.size >= 64;) {
+}), [["__scopeId", "data-v-0128a376"]]), q = /* @__PURE__ */ new Map();
+function aa(e) {
+	for (let [t, n] of q) e - n.ts >= 3e5 && q.delete(t);
+	for (; q.size >= 64;) {
 		let e = null, t = 1e400;
-		for (let [n, r] of J) r.ts < t && (t = r.ts, e = n);
+		for (let [n, r] of q) r.ts < t && (t = r.ts, e = n);
 		if (e === null) break;
-		J.delete(e);
+		q.delete(e);
 	}
 }
-function ra(e, t) {
+function J(e, t) {
 	return JSON.stringify([
 		e,
 		t.libraryId ?? "",
@@ -411,10 +412,10 @@ function ra(e, t) {
 		+!!t.topLevel
 	]);
 }
-function ia(e) {
+function oa(e) {
 	return typeof e == "object" && !!e && "name" in e && e.name === "AbortError";
 }
-async function aa(e, t, n) {
+async function sa(e, t, n) {
 	let r = new ot({ baseUrl: e }), i = new URLSearchParams();
 	i.set("field", t.field), t.order && i.set("order", t.order), t.libraryId && i.set("libraryId", t.libraryId), t.query && i.set("search", t.query), t.topLevel && i.set("topLevel", "1"), t.yearMin !== void 0 && i.set("yearFrom", String(t.yearMin)), t.yearMax !== void 0 && i.set("yearTo", String(t.yearMax)), t.match && i.set("match", t.match), t.genres?.forEach((e) => i.append("genres[]", e)), t.ratings?.forEach((e) => i.append("ratings[]", String(e))), t.actors?.forEach((e) => i.append("actors[]", e)), t.studios?.forEach((e) => i.append("companies[]", e));
 	let a = await r.get(`/api/v1/media/index?${i.toString()}`, void 0, n);
@@ -424,17 +425,17 @@ async function aa(e, t, n) {
 		total: typeof a.total == "number" ? a.total : 0
 	};
 }
-async function oa(e, t, n) {
-	let r = ra(e, t), i = J.get(r);
+async function ca(e, t, n) {
+	let r = J(e, t), i = q.get(r);
 	if (i && Date.now() - i.ts < 3e5) return i.data;
 	try {
-		let i = await aa(e, t, n);
-		return Y(Date.now()), J.set(r, {
+		let i = await sa(e, t, n);
+		return aa(Date.now()), q.set(r, {
 			data: i,
 			ts: Date.now()
 		}), i;
 	} catch (e) {
-		return n?.aborted || ia(e) ? {
+		return n?.aborted || oa(e) ? {
 			field: t.field,
 			buckets: [],
 			total: 0,
@@ -448,37 +449,37 @@ async function oa(e, t, n) {
 	}
 }
 // src/pages/LibraryPage.vue?vue&type=script&setup=true&lang.ts
-var sa = { class: "library-page" }, ca = {
+var la = { class: "library-page" }, ua = {
 	key: 1,
 	class: "library"
-}, la = { class: "library-header" }, ua = { class: "library-title" }, da = { class: "library-count numeric" }, eo = [
+}, da = { class: "library-header" }, eo = { class: "library-title" }, to = { class: "library-count numeric" }, no = [
 	"role",
 	"aria-label",
 	"aria-rowcount"
-], to = {
+], ro = {
 	key: 0,
 	class: "library-table__head",
 	role: "rowgroup"
-}, no = {
+}, io = {
 	class: "grid-cell",
 	role: "presentation"
-}, ro = [
+}, ao = [
 	"checked",
 	"aria-label",
 	"onClick"
-], io = 6, ao = 1, X = /*#__PURE__*/ A(/* @__PURE__ */ c({
+], oo = 6, so = 1, co = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "LibraryPage",
 	setup(c) {
-		let f = te(), C = T(), w = ee(), A = ne(), j = re(), M = E(), an = lt(), N = ut(), { t: P } = en(), on = l("phlixConfig", null), F = D(), I = ie(), sn = ae(), L = nn(), R = g(!1), z = t(() => A.items.filter((e) => e !== void 0).map((e) => e.id)), cn = ["add-to-playlist", "mark-watched"], B = g(null), V = g(!1);
+		let f = te(), C = T(), w = ee(), A = ne(), j = re(), M = E(), on = ut(), N = dt(), { t: P } = tn(), sn = l("phlixConfig", null), F = D(), I = ie(), cn = ae(), ln = ct(), L = rn(), R = g(!1), z = t(() => A.items.filter((e) => e !== void 0).map((e) => e.id)), un = ["add-to-playlist", "mark-watched"], B = g(null), V = g(!1);
 		b(z, (e) => L.prune(e), { flush: "post" });
-		function ln() {
+		function er() {
 			return new ot({ baseUrl: f.value });
 		}
-		async function dn() {
+		async function tr() {
 			if (!(V.value || B.value !== null)) {
 				V.value = !0;
 				try {
-					let e = await ln().getPlaylists();
+					let e = await er().getPlaylists();
 					B.value = e.filter((e) => O(e.created_by, M.user?.id ?? null, M.isAdmin)).sort((e, t) => e.name.localeCompare(t.name));
 				} catch {
 					B.value = [];
@@ -487,7 +488,7 @@ var sa = { class: "library-page" }, ca = {
 				}
 			}
 		}
-		async function er() {
+		async function nr() {
 			if (R.value) return;
 			let e = L.order(z.value).filter((e) => !F.isWatched(e));
 			if (e.length === 0) {
@@ -496,7 +497,7 @@ var sa = { class: "library-page" }, ca = {
 			}
 			R.value = !0;
 			try {
-				await tn(e, io, (e) => F.toggleWatched(e, f.value));
+				await nn(e, oo, (e) => F.toggleWatched(e, f.value));
 			} finally {
 				R.value = !1;
 			}
@@ -509,14 +510,14 @@ var sa = { class: "library-page" }, ca = {
 				total: String(n)
 			})), L.mode.value ? L.toggleMode() : L.clear();
 		}
-		async function tr(e) {
+		async function rr(e) {
 			if (R.value) return;
 			let t = (B.value ?? []).find((t) => t.id === e), n = L.order(z.value);
 			if (!t || n.length === 0) return;
 			R.value = !0;
-			let r = ln(), i = 0;
+			let r = er(), i = 0;
 			try {
-				await tn(n, io, async (e) => {
+				await nn(n, oo, async (e) => {
 					try {
 						await r.addToPlaylist(t.id, e), i += 1;
 					} catch {}
@@ -534,12 +535,12 @@ var sa = { class: "library-page" }, ca = {
 				total: String(a)
 			})), L.mode.value ? L.toggleMode() : L.clear();
 		}
-		let nr = t(() => I.viewMode === "list"), rr = t(() => I.viewMode === "backdrop"), H = t(() => I.viewMode === "table"), U = t(() => H.value && A.items.length > 0), ir = t(() => A.total > 0 ? A.total + 1 : -1), ar = { gridTemplateColumns: ce }, or = k(180), sr = k(300), cr = k(180), lr = t(() => nr.value || rr.value || H.value ? ao : void 0), ur = t(() => nr.value ? or : rr.value ? sr : H.value ? cr : void 0), dr = g(null), ei = g([]), ni = null, ri = t(() => ei.value.some((e) => e.count > 0));
-		async function ii() {
-			ni?.abort();
+		let ir = t(() => I.viewMode === "list"), ar = t(() => I.viewMode === "backdrop"), H = t(() => I.viewMode === "table"), U = t(() => H.value && A.items.length > 0), or = t(() => A.total > 0 ? A.total + 1 : -1), sr = { gridTemplateColumns: ce }, cr = k(180), lr = k(300), ur = k(180), dr = t(() => ir.value || ar.value || H.value ? so : void 0), ei = t(() => ir.value ? cr : ar.value ? lr : H.value ? ur : void 0), ti = g(null), ri = g([]), ii = null, ai = t(() => ri.value.some((e) => e.count > 0));
+		async function oi() {
+			ii?.abort();
 			let e = new AbortController();
-			ni = e;
-			let t = A.queryParams, n = await oa(f.value, {
+			ii = e;
+			let t = A.queryParams, n = await ca(f.value, {
 				field: A.sort,
 				order: t.order,
 				libraryId: t.libraryId,
@@ -553,41 +554,41 @@ var sa = { class: "library-page" }, ca = {
 				actors: t.actors,
 				studios: t.companies
 			}, e.signal);
-			e.signal.aborted || (ei.value = n.buckets);
+			e.signal.aborted || (ri.value = n.buckets);
 		}
-		function ai(e) {
-			dr.value?.scrollToIndex(e);
+		function si(e) {
+			ti.value?.scrollToIndex(e);
 		}
-		let oi = g(null), W = g(!1), si = g(!1), ci = g(null), { inspectorItem: li, inspectorOpen: ui, openInspector: G } = at();
+		let ci = g(null), W = g(!1), li = g(!1), ui = g(null), { inspectorItem: di, inspectorOpen: ea, openInspector: G } = at();
 		function K(e) {
-			oi.value = e, W.value = !0;
+			ci.value = e, W.value = !0;
 		}
-		function ea() {
-			X();
+		function na() {
+			Y();
 		}
-		function ta(e) {
+		function ra(e) {
 			A.items = A.items.map((t) => t?.id === e.id ? e : t), N.success(P("library.posterUpdated", { name: e.name }));
 		}
 		let q = t(() => {
 			let e = C.params.id;
 			return Array.isArray(e) ? e[0] : e ?? "";
-		}), J = t(() => j.byId(q.value)?.name ?? "Library");
-		dt(() => j.byId(q.value)?.name);
-		let Y = t(() => j.byId(q.value)?.type === "music");
-		function ra() {
-			Y.value && A.sort === "name" ? A.setSort("artist") : !Y.value && A.sort === "artist" && A.setSort("name");
+		}), aa = t(() => j.byId(q.value)?.name ?? "Library");
+		en(() => j.byId(q.value)?.name);
+		let J = t(() => j.byId(q.value)?.type === "music");
+		function oa() {
+			J.value && A.sort === "name" ? A.setSort("artist") : !J.value && A.sort === "artist" && A.setSort("name");
 		}
-		b(Y, () => {
+		b(J, () => {
 			if (!q.value || A.libraryId !== q.value) return;
 			let e = A.sort;
-			ra(), A.sort !== e && (A.reset(), A.fetchMedia(f.value));
+			oa(), A.sort !== e && (A.reset(), A.fetchMedia(f.value));
 		});
-		function ia() {
+		function sa() {
 			if (!q.value) return;
 			let e = A.sort;
-			A.clearFilters(), A.setLibraryId(q.value), A.setTopLevel(!0), aa(), ra(), A.reset(), A.fetchMedia(f.value), A.sort === e && ii();
+			A.clearFilters(), A.setLibraryId(q.value), A.setTopLevel(!0), co(), oa(), A.reset(), A.fetchMedia(f.value), A.sort === e && oi();
 		}
-		function aa() {
+		function co() {
 			let e = C.query.actors, t = Array.isArray(e) ? e.filter((e) => !!e) : e ? [e] : [];
 			t.length && A.setActors(t);
 			let n = C.query.genres, r = Array.isArray(n) ? n.filter((e) => !!e) : n ? [n] : [];
@@ -597,89 +598,85 @@ var sa = { class: "library-page" }, ca = {
 			let o = Array.isArray(C.query.match) ? C.query.match[0] : C.query.match;
 			(o === "matched" || o === "unmatched") && A.setMatchStatus(o);
 		}
-		function X() {
-			A.reset(), A.fetchMedia(f.value), ii();
+		function Y() {
+			A.reset(), A.fetchMedia(f.value), oi();
 		}
 		m(() => {
-			j.load(f.value), ia();
-		}), b(q, ia), b(f, X), b(() => A.sort, () => {
-			ii();
-		}), b(() => sn.epoch, () => {
-			A.cancelScheduled(), A.clearCache(), X();
+			j.load(f.value), sa();
+		}), b(q, sa), b(f, Y), b(() => A.sort, () => {
+			oi();
+		}), b(() => cn.epoch, () => {
+			A.cancelScheduled(), A.clearCache(), Y();
 		}), p(() => {
 			A.setLibraryId(void 0), A.setTopLevel(!1), A.clearFilters(), A.reset();
 		});
-		function oo() {
-			X();
+		function lo() {
+			Y();
 		}
-		function so(e, t) {
+		function uo(e, t) {
 			A.ensureRange(f.value, e, t);
 		}
-		function co(e, t) {
+		function es(e, t) {
 			w?.push({
 				name: e,
 				params: { id: t }
 			}).catch(() => {});
 		}
-		let lo = null;
-		function uo(e) {
+		function ts(e) {
 			return typeof e == "object" && !!e && e.name === "AbortError";
 		}
-		async function Z(e) {
-			lo?.abort();
-			let t = typeof AbortController < "u" ? new AbortController() : null;
-			lo = t;
-			let n = () => t !== lo;
+		async function X(e) {
+			let t = ln.begin();
 			try {
-				let r = new ot({ baseUrl: f.value }), i = await st(r, f.value, e, an.resumeMap, t?.signal);
-				if (n()) return;
-				if (!i) {
+				let n = new ot({ baseUrl: f.value }), r = await st(n, f.value, e, on.resumeMap, t.signal);
+				if (t.stale()) return;
+				if (!r) {
 					N.info(P("library.nothingToPlay"));
 					return;
 				}
-				co("player", i.id);
+				es("player", r.id);
 			} catch (e) {
-				if (n() || uo(e)) return;
-				N.error(ct(e, P("library.unknownError"), on?.locale));
+				if (t.stale() || ts(e)) return;
+				N.error(lt(e, P("library.unknownError"), sn?.locale));
 			}
 		}
-		function Q() {}
-		function es(e) {
-			w?.hasRoute("media") && co("media", e.id);
-		}
-		function ts(e) {
-			F.isWatched(e.id) ? N.success(P("library.markedWatched", { name: e.name })) : N.info(P("library.markedUnwatched", { name: e.name }));
+		function Z() {}
+		function Q(e) {
+			w?.hasRoute("media") && es("media", e.id);
 		}
 		function ns(e) {
-			oi.value = e, W.value = !0;
+			F.isWatched(e.id) ? N.success(P("library.markedWatched", { name: e.name })) : N.info(P("library.markedUnwatched", { name: e.name }));
 		}
 		function rs(e) {
-			ci.value = e, si.value = !0;
+			ci.value = e, W.value = !0;
 		}
-		let is = null, $ = g(null);
-		function as(e) {
+		function is(e) {
+			ui.value = e, li.value = !0;
+		}
+		let as = null, $ = g(null);
+		function os(e) {
 			$.value = e;
 		}
-		async function os() {
+		async function ss() {
 			let e = $.value;
 			if ($.value = null, !e) return;
-			is?.abort();
+			as?.abort();
 			let t = typeof AbortController < "u" ? new AbortController() : null;
-			is = t;
-			let n = () => t !== is;
+			as = t;
+			let n = () => t !== as;
 			try {
 				if (await new ot({ baseUrl: f.value }).deleteMediaItem(e.id), n()) return;
 				A.items = A.items.filter((t) => t?.id !== e.id), N.success(P("library.itemRemoved", { name: e.name }));
 			} catch (t) {
-				if (n() || uo(t)) return;
-				N.error(P("library.itemRemoveFailed", { name: e.name }), { message: ct(t, P("library.unknownError"), on?.locale) });
+				if (n() || ts(t)) return;
+				N.error(P("library.itemRemoveFailed", { name: e.name }), { message: lt(t, P("library.unknownError"), sn?.locale) });
 			}
 		}
-		return (t, c) => (h(), i("div", sa, [
-			q.value ? (h(), i("section", ca, [
-				a("div", la, [
-					a("h1", ua, v(J.value), 1),
-					a("span", da, v(y(P)("library.titlesCount", {
+		return (t, c) => (h(), i("div", la, [
+			q.value ? (h(), i("section", ua, [
+				a("div", da, [
+					a("h1", eo, v(aa.value), 1),
+					a("span", to, v(y(P)("library.titlesCount", {
 						count: y(A).total,
 						total: y(A).total.toLocaleString()
 					})), 1),
@@ -695,8 +692,8 @@ var sa = { class: "library-page" }, ca = {
 					})) : r("", !0)
 				]),
 				s(ue, {
-					"show-artist-sort": Y.value,
-					onChange: oo
+					"show-artist-sort": J.value,
+					onChange: lo
 				}, null, 8, ["show-artist-sort"]),
 				y(A).error ? (h(), n(de, {
 					key: 0,
@@ -709,7 +706,7 @@ var sa = { class: "library-page" }, ca = {
 						variant: "solid",
 						size: "sm",
 						"left-icon": "rewind",
-						onClick: X
+						onClick: Y
 					}, {
 						default: x(() => [...c[7] ||= [o("Retry", -1)]]),
 						_: 1
@@ -719,20 +716,20 @@ var sa = { class: "library-page" }, ca = {
 					key: 1,
 					class: "library-table",
 					role: U.value ? "table" : void 0,
-					"aria-label": U.value ? `${J.value} titles` : void 0,
-					"aria-rowcount": U.value ? ir.value : void 0
-				}, [U.value ? (h(), i("div", to, [a("div", {
+					"aria-label": U.value ? `${aa.value} titles` : void 0,
+					"aria-rowcount": U.value ? or.value : void 0
+				}, [U.value ? (h(), i("div", ro, [a("div", {
 					class: "library-table__head-row",
 					role: "row",
 					"aria-rowindex": "1",
-					style: ar
+					style: sr
 				}, [(h(!0), i(e, null, _(y(le), (e, t) => (h(), i("span", {
 					key: e.label,
 					class: d(["library-table__head-cell", { "library-table__head-cell--hidden": t === 0 }]),
 					role: "columnheader"
 				}, v(e.label), 3))), 128))])])) : r("", !0), s(oe, {
 					ref_key: "gridRef",
-					ref: dr,
+					ref: ti,
 					"data-view-mode": y(I).viewMode,
 					"grid-role": U.value ? "rowgroup" : void 0,
 					items: y(A).items,
@@ -741,21 +738,21 @@ var sa = { class: "library-page" }, ca = {
 					"loading-more": y(A).loading && y(A).items.length > 0,
 					"has-more": y(A).hasMore,
 					"can-match": y(M).isAdmin,
-					columns: lr.value,
-					"row-height": ur.value,
-					onNeedRange: so,
-					onPlay: Z,
-					onWatchlist: Q,
-					onInfo: es,
+					columns: dr.value,
+					"row-height": ei.value,
+					onNeedRange: uo,
+					onPlay: X,
+					onWatchlist: Z,
+					onInfo: Q,
 					onMatch: K,
-					onMarkWatched: ts,
-					onRefresh: ns,
+					onMarkWatched: ns,
+					onRefresh: rs,
 					onEditMetadata: K,
 					onExploreData: y(G),
-					onChoosePoster: rs,
-					onRemove: as
+					onChoosePoster: is,
+					onRemove: os
 				}, {
-					card: x(({ item: e, index: t }) => [a("div", no, [y(L).active.value ? (h(), i("input", {
+					card: x(({ item: e, index: t }) => [a("div", io, [y(L).active.value ? (h(), i("input", {
 						key: 0,
 						type: "checkbox",
 						class: "grid-cell__select",
@@ -764,55 +761,55 @@ var sa = { class: "library-page" }, ca = {
 						onClick: S((n) => function(e, t, n) {
 							L.toggle(e, t, n instanceof MouseEvent && n.shiftKey, z.value);
 						}(e.id, t, n), ["stop"])
-					}, null, 8, ro)) : r("", !0), nr.value ? (h(), n(un, {
+					}, null, 8, ao)) : r("", !0), ir.value ? (h(), n(dn, {
 						key: 1,
 						item: e,
 						"can-match": y(M).isAdmin,
-						onPlay: Z,
-						onWatchlist: Q,
-						onInfo: es,
+						onPlay: X,
+						onWatchlist: Z,
+						onInfo: Q,
 						onMatch: K,
-						onMarkWatched: ts,
-						onRefresh: ns,
-						onChoosePoster: rs,
-						onRemove: as,
+						onMarkWatched: ns,
+						onRefresh: rs,
+						onChoosePoster: is,
+						onRemove: os,
 						onEditMetadata: K,
 						onExploreData: y(G)
 					}, null, 8, [
 						"item",
 						"can-match",
 						"onExploreData"
-					])) : rr.value ? (h(), n(ti, {
+					])) : ar.value ? (h(), n(ni, {
 						key: 2,
 						item: e,
 						"can-match": y(M).isAdmin,
-						onPlay: Z,
-						onWatchlist: Q,
-						onInfo: es,
+						onPlay: X,
+						onWatchlist: Z,
+						onInfo: Q,
 						onMatch: K,
-						onMarkWatched: ts,
-						onRefresh: ns,
-						onChoosePoster: rs,
-						onRemove: as,
+						onMarkWatched: ns,
+						onRefresh: rs,
+						onChoosePoster: is,
+						onRemove: os,
 						onEditMetadata: K,
 						onExploreData: y(G)
 					}, null, 8, [
 						"item",
 						"can-match",
 						"onExploreData"
-					])) : H.value ? (h(), n(di, {
+					])) : H.value ? (h(), n(ta, {
 						key: 3,
 						item: e,
 						index: t,
 						"can-match": y(M).isAdmin,
-						onPlay: Z,
-						onWatchlist: Q,
-						onInfo: es,
+						onPlay: X,
+						onWatchlist: Z,
+						onInfo: Q,
 						onMatch: K,
-						onMarkWatched: ts,
-						onRefresh: ns,
-						onChoosePoster: rs,
-						onRemove: as,
+						onMarkWatched: ns,
+						onRefresh: rs,
+						onChoosePoster: is,
+						onRemove: os,
 						onEditMetadata: K,
 						onExploreData: y(G)
 					}, null, 8, [
@@ -824,14 +821,14 @@ var sa = { class: "library-page" }, ca = {
 						key: 4,
 						item: e,
 						"can-match": y(M).isAdmin,
-						onPlay: Z,
-						onWatchlist: Q,
-						onInfo: es,
+						onPlay: X,
+						onWatchlist: Z,
+						onInfo: Q,
 						onMatch: K,
-						onMarkWatched: ts,
-						onRefresh: ns,
-						onChoosePoster: rs,
-						onRemove: as,
+						onMarkWatched: ns,
+						onRefresh: rs,
+						onChoosePoster: is,
+						onRemove: os,
 						onEditMetadata: K,
 						onExploreData: y(G)
 					}, null, 8, [
@@ -852,20 +849,20 @@ var sa = { class: "library-page" }, ca = {
 					"columns",
 					"row-height",
 					"onExploreData"
-				])], 8, eo)),
-				y(L).active.value ? (h(), n(rn, {
+				])], 8, no)),
+				y(L).active.value ? (h(), n(an, {
 					key: 2,
 					count: y(L).count.value,
 					total: y(A).items.length,
 					busy: R.value,
-					actions: cn,
+					actions: un,
 					playlists: B.value,
 					"playlists-loading": V.value,
 					onSelectAll: c[1] ||= (e) => y(L).selectAll(z.value),
 					onClear: c[2] ||= (e) => y(L).clear(),
-					onRequestPlaylists: dn,
-					onMarkWatched: er,
-					onAddToPlaylist: tr
+					onRequestPlaylists: tr,
+					onMarkWatched: nr,
+					onAddToPlaylist: rr
 				}, null, 8, [
 					"count",
 					"total",
@@ -873,10 +870,10 @@ var sa = { class: "library-page" }, ca = {
 					"playlists",
 					"playlists-loading"
 				])) : r("", !0),
-				ri.value ? (h(), n(na, {
+				ai.value ? (h(), n(ia, {
 					key: 3,
-					buckets: ei.value,
-					onJump: ai
+					buckets: ri.value,
+					onJump: si
 				}, null, 8, ["buckets"])) : r("", !0)
 			])) : (h(), n(de, {
 				key: 0,
@@ -888,15 +885,15 @@ var sa = { class: "library-page" }, ca = {
 				key: 2,
 				modelValue: W.value,
 				"onUpdate:modelValue": c[3] ||= (e) => W.value = e,
-				item: oi.value,
-				onApplied: ea
+				item: ci.value,
+				onApplied: na
 			}, null, 8, ["modelValue", "item"])) : r("", !0),
 			y(M).isAdmin ? (h(), n(nt, {
 				key: 3,
-				modelValue: si.value,
-				"onUpdate:modelValue": c[4] ||= (e) => si.value = e,
-				item: ci.value,
-				onApplied: ta
+				modelValue: li.value,
+				"onUpdate:modelValue": c[4] ||= (e) => li.value = e,
+				item: ui.value,
+				onApplied: ra
 			}, null, 8, ["modelValue", "item"])) : r("", !0),
 			s(rt, {
 				open: $.value !== null,
@@ -906,17 +903,17 @@ var sa = { class: "library-page" }, ca = {
 				"onUpdate:open": c[5] ||= (e) => {
 					e || ($.value = null);
 				},
-				onConfirm: os
+				onConfirm: ss
 			}, null, 8, ["open", "message"]),
 			y(M).isAdmin ? (h(), n(it, {
 				key: 4,
-				modelValue: y(ui),
-				"onUpdate:modelValue": c[6] ||= (e) => u(ui) ? ui.value = e : null,
-				item: y(li)
+				modelValue: y(ea),
+				"onUpdate:modelValue": c[6] ||= (e) => u(ea) ? ea.value = e : null,
+				item: y(di)
 			}, null, 8, ["modelValue", "item"])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-bb990085"]]);
-export { X as default };
+}), [["__scopeId", "data-v-75a137a4"]]);
+export { co as default };
 
-//# sourceMappingURL=LibraryPage-C_xEUw0V.js.map
+//# sourceMappingURL=LibraryPage-BSd4EJ3z.js.map
