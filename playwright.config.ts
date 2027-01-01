@@ -40,6 +40,11 @@ export default defineConfig({
             // Small tolerance absorbs sub-pixel anti-aliasing noise without hiding real
             // regressions; `animations: 'disabled'` freezes CSS animations/transitions
             // (film-grain, Reveal entrances) at a stable frame.
+            //
+            // This is the FULL-PAGE default. ui-once-024 adds an element-level pass in
+            // `e2e/visual.spec.ts` (`ELEMENTS`) that overrides `maxDiffPixelRatio` with a
+            // tightened value: 1% of a ~25,000 px page shot is slack enough to swallow a
+            // component losing its token colors, while 1% of one card is not.
             maxDiffPixelRatio: 0.01,
             animations: 'disabled',
             caret: 'hide',
