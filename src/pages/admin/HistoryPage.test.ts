@@ -9,6 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, RouterLinkStub, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import HistoryPage from './HistoryPage.vue';
+import { REQUESTED_LIMIT } from '../../api/admin/history';
 import Button from '../../components/ui/Button.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import { useToastStore } from '../../stores/useToastStore';
@@ -71,7 +72,12 @@ describe('Admin HistoryPage — all-users list', () => {
     const { client, get } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    expect(get).toHaveBeenCalledWith('/api/v1/admin/watch-history', undefined);
+    // The page must REQUEST its window, not inherit the server default of 50
+    // while promising 200 (ui-admin-025/057): the limit travels as a string
+    // query param built by history.ts from the shared REQUESTED_LIMIT.
+    expect(get).toHaveBeenCalledWith('/api/v1/admin/watch-history', {
+      limit: String(REQUESTED_LIMIT),
+    });
     const text = w.text();
     expect(text).toContain('Test Movie');
     expect(text).toContain('movie');
@@ -187,12 +193,23 @@ describe('Admin HistoryPage — all-users list', () => {
     w.unmount();
   });
 
-  it('shows the truncation note past 50 items', async () => {
-    const many = Array.from({ length: 50 }, (_, i) => ({ ...sampleRow, id: `wh-${i}` }));
+  it('shows the truncation note at the requested limit, and the copy names that limit', async () => {
+    const many = Array.from({ length: REQUESTED_LIMIT }, (_, i) => ({ ...sampleRow, id: `wh-${i}` }));
     const { client } = makeClient({ data: many });
     const w = mountPage(client);
     await flushPromises();
-    expect(w.text()).toContain('Showing 50 items');
+    // One shared constant feeds the threshold AND the sentence: no more
+    // "capped at 200" while the page fetched 50 (ui-admin-025).
+    expect(w.text()).toContain(`Showing ${REQUESTED_LIMIT} items (capped at ${REQUESTED_LIMIT})`);
+    w.unmount();
+  });
+
+  it('no longer fires the truncation note at the old 50-row threshold', async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ ...sampleRow, id: `wh-${i}` }));
+    const { client } = makeClient({ data: fifty });
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.find('.admin-history__more').exists()).toBe(false);
     w.unmount();
   });
 

@@ -17,7 +17,7 @@
  */
 import { ref, computed, onMounted, inject, type ComputedRef } from 'vue';
 import { ApiClient } from '../../api/client';
-import { AdminHistoryApi, type AdminWatchHistoryItem } from '../../api/admin/history';
+import { AdminHistoryApi, REQUESTED_LIMIT, type AdminWatchHistoryItem } from '../../api/admin/history';
 import { useToastStore } from '../../stores/useToastStore';
 import { useNow } from '../../composables/useNow';
 import { wireErrorLine } from '../../utils/wireErrors';
@@ -60,7 +60,7 @@ async function loadHistory(): Promise<void> {
   loading.value = true;
   error.value = null;
   try {
-    items.value = await api.getAllWatchHistory();
+    items.value = await api.getAllWatchHistory({ limit: REQUESTED_LIMIT });
   } catch (e) {
     error.value = wireErrorLine(e, HISTORY_LOAD_ERROR, config?.locale);
     toasts.error(error.value);
@@ -176,8 +176,8 @@ onMounted(loadHistory);
         </li>
       </ul>
 
-      <p v-if="items.length >= 50" class="admin-history__more" role="note">
-        Showing {{ items.length }} items (capped at 200). Older items are not shown.
+      <p v-if="items.length >= REQUESTED_LIMIT" class="admin-history__more" role="note">
+        Showing {{ items.length }} items (capped at {{ REQUESTED_LIMIT }}). Older items are not shown.
       </p>
     </template>
   </section>

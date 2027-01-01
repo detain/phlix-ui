@@ -50,6 +50,23 @@ export interface AdminWatchHistoryItem {
   progress_percent: number;
 }
 
+/**
+ * The window this client asks the admin watch-history endpoint for — and the
+ * ONE number the HistoryPage footer names.
+ *
+ * phlix-server `WatchHistoryController::index()` defaults `limit` to 50 and
+ * clamps it to `max(1, min(limit, 200))` (cross-checked against phlix-server
+ * `src/Server/Http/Controllers/Admin/WatchHistoryController.php:61-62`), so 200
+ * is the most a single call can return and the endpoint has no offset: `limit`
+ * is a WINDOW. The page used to call with no options at all, so it silently
+ * fetched the server default of 50 while its footer promised "capped at 200" —
+ * a misleading completeness claim on an audit surface (ui-admin-025), and a
+ * payload the client neither requested nor enforced (ui-admin-057). Exporting
+ * one constant and sharing it between the request, the truncation threshold and
+ * the copy is what keeps the three from ever drifting apart again.
+ */
+export const REQUESTED_LIMIT = 200;
+
 // ---------------------------------------------------------------------------
 // Admin all-users watch-history normalisers
 //
