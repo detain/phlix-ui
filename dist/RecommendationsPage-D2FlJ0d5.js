@@ -3,7 +3,7 @@ import { useRouter as m } from "vue-router";
 import { n as h } from "./useApiBase-BXD5Hbq6.js";
 import { n as g } from "./useMessages-CcIAZYvI.js";
 import { t as _ } from "./client-CV4M6f86.js";
-import { t as ee } from "./MediaGrid-DhAmzkXQ.js";
+import { t as ee } from "./MediaGrid-BH-ZaW3Q.js";
 import { t as v } from "./MetadataMatchModal-DBwwnxuN.js";
 import { n as y, t as b } from "./useItemInspector-DEZC5kgH.js";
 import { t as x } from "./EmptyState-CWbF6ybR.js";
@@ -148,4 +148,4 @@ var k = { class: "recommendations-page" }, A = "Couldn’t load recommendations"
 }), [["__scopeId", "data-v-137d663b"]]);
 export { j as default };
 
-//# sourceMappingURL=RecommendationsPage-wHgL2U4y.js.map
+//# sourceMappingURL=RecommendationsPage-D2FlJ0d5.js.map

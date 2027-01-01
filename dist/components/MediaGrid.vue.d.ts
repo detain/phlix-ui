@@ -5,7 +5,7 @@ type __VLS_Props = {
      *
      * `undefined` is a real element, not a missing one: the store pre-sizes this
      * buffer to `total` and fills a slot only once its page has been fetched, so
-     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-019). The
+     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-018). The
      * prop says so instead of pretending each row is a card; the renderer's guard
      * is `visibleItems`' `item: MediaItem | null` narrowing below.
      */

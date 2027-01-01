@@ -7,7 +7,7 @@ import { t as E } from "./useAuthStore-L8MWtMsa.js";
 import { t as D } from "./useUserItemDataStore-DkkxQIzJ.js";
 import { a as ie } from "./usePreferencesStore-mpfVu2sR.js";
 import { r as ae } from "./useProfileStore-kmZxMb9R.js";
-import { t as oe } from "./MediaGrid-DhAmzkXQ.js";
+import { t as oe } from "./MediaGrid-BH-ZaW3Q.js";
 import { r as O, t as se } from "./MediaCard-D0ehvaLL.js";
 import { a as k, n as ce, t as le } from "./virtual-grid-W74s8m_F.js";
 import { n as A } from "./Icon-CkPyiVbe.js";
@@ -916,7 +916,7 @@ var sa = { class: "library-page" }, ca = {
 			}, null, 8, ["modelValue", "item"])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-77d363af"]]);
+}), [["__scopeId", "data-v-a9339af2"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-Dpc0lByk.js.map
+//# sourceMappingURL=LibraryPage-AFXlzKjl.js.map
