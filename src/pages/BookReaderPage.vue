@@ -23,11 +23,13 @@
  * light/sepia/dark mode switches mirror the selected theme through
  * aria-pressed — reader mode was previously stateful only as a CSS highlight.
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { ApiClient, defaultTokenStore, resolveTokenStoreMode } from '../api/client';
+import { wireErrorLine } from '../utils/wireErrors';
+import type { PhlixAppConfig } from '../app/types';
 import type { TokenStore, TokenStoreMode } from '../api/client';
 import { useProfileStore } from '../stores/useProfileStore';
 import type { BookDetail, BookChapter, BookProgress } from '../types/book';
@@ -37,6 +39,7 @@ import Skeleton from '../components/ui/Skeleton.vue';
 import { usePageTitle } from '../composables/usePageTitle';
 
 const { t } = useMessages();
+const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const route = useRoute();
 const router = useRouter();
 const apiBase = useMediaApiBase();
@@ -176,9 +179,13 @@ async function loadBook(): Promise<void> {
         if (!book.value) {
             error.value = 'Book not found';
         }
-    } catch {
+    } catch (e) {
         if (gen !== loadGen) return; // a stale failure must not blank a newer pane
-        error.value = 'Couldn’t load book';
+        // ui-pages-021 (S-pages-016): the detail page classifies the SAME payload
+        // and the reader flattened it to a bare English constant, so a registered
+        // wire code (expired session, rate-limit, offline) localized on the detail
+        // surface and not on the mid-flow one. The BookDetailPage catch body, verbatim.
+        error.value = wireErrorLine(e, t('books.loadFailed'), config?.locale);
         book.value = null;
     } finally {
         if (gen === loadGen) loading.value = false;

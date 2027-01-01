@@ -843,6 +843,9 @@ export const FR_MESSAGES = {
     notFound: 'Livre introuvable',
     pagesCount: '{count} page | {count} pages',
   },
+  audiobooks: {
+    loadFailed: 'Impossible de charger vos livres audio. Veuillez réessayer.',
+  },
   photos: {
     undated: 'Sans date',
     slideshowNoLibrary: 'Ouvrez le diaporama depuis un album.',

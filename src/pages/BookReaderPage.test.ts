@@ -13,6 +13,7 @@ import BookReaderPage from './BookReaderPage.vue';
 import Button from '../components/ui/Button.vue';
 import { isRoute } from '../test/route-match';
 import { useProfileStore } from '../stores/useProfileStore';
+import { ERROR_MESSAGES } from '../i18n/errors';
 import type { BookDetail, BookProgress } from '../types/book';
 
 /**
@@ -162,7 +163,10 @@ describe('BookReaderPage — load', () => {
     stubFetch({ error: true });
     const w = await mountAt(makeRouter());
     await flushPromises();
-    expect(w.find('.reader-error').text()).toContain('Couldn’t load book');
+    // S-pages-016 (ui-pages-021): the raw error is no longer discarded — a
+    // non-ApiError failure renders its own message through wireErrorLine arm 3,
+    // exactly as BookDetailPage.test.ts pins for the same payload.
+    expect(w.find('.reader-error').text()).toContain('reader down');
     w.unmount();
   });
 
@@ -187,6 +191,43 @@ describe('BookReaderPage — load', () => {
     const err = w.find('.reader-error');
     expect(err.text()).toContain('No book was selected. Choose one from your library.');
     expect(err.text()).not.toMatch(/Invalid .* ID/i);
+    w.unmount();
+  });
+});
+
+/**
+ * S-pages-016 (finding ui-pages-021): the reader used to flatten every load
+ * failure to the raw constant 'Couldn’t load book' while its detail-page sibling
+ * classified the SAME payload — registered wire codes (expired session,
+ * rate-limit, offline) localized on the detail surface and not on the mid-flow
+ * one. The catch now rides wireErrorLine exactly like BookDetailPage; this pins
+ * the registered-code arm reaches the pane.
+ */
+describe('BookReaderPage — registered wire code localizes on the reader (S-pages-016)', () => {
+  it('a 401 carrying auth.required renders the catalog message, never the raw server text', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown, init?: RequestInit) => {
+      const u = typeof url === 'string' ? url : '';
+      if (init && init.method === 'POST') return Promise.reject(new Error('unexpected POST'));
+      if (isRoute(u, READ_PATH)) {
+        return Promise.resolve({
+          ok: false,
+          status: 401,
+          headers: { get: () => 'application/json' } as unknown as Headers,
+          json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+          text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+        } as unknown as Response);
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = await mountAt(makeRouter());
+    await flushPromises();
+    const err = w.find('.reader-error');
+    expect(err.exists()).toBe(true);
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    expect(err.text()).not.toContain('Couldn’t load book');
+    // The retry Button the error arm already carried stays wired to loadBook.
+    expect(findBtnByText(w, 'Retry')).toBeDefined();
     w.unmount();
   });
 });

@@ -839,6 +839,9 @@ export const PT_BR_MESSAGES = {
     notFound: 'Livro não encontrado',
     pagesCount: '{count} página | {count} páginas',
   },
+  audiobooks: {
+    loadFailed: 'Não foi possível carregar seus audiolivros. Tente novamente.',
+  },
   photos: {
     undated: 'Sem data',
     slideshowNoLibrary: 'Abra o slide show a partir de um álbum.',

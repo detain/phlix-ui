@@ -840,6 +840,9 @@ export const JA_MESSAGES = {
     notFound: '本が見つかりません',
     pagesCount: '{count}ページ',
   },
+  audiobooks: {
+    loadFailed: 'オーディオブックを読み込めませんでした。もう一度お試しください。',
+  },
   photos: {
     undated: '日付なし',
     slideshowNoLibrary: 'スライドショーはアルバムから開いてください。',

@@ -87,6 +87,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+import { ERROR_MESSAGES } from '../i18n/errors';
+
 describe('AudiobooksPage — states', () => {
   it('loads audiobooks on mount from GET /api/v1/audiobooks and renders a card', async () => {
     const fetchFn = stubFetch({ audiobooks: [audiobook({ name: 'The Martian' })] });
@@ -123,7 +125,10 @@ describe('AudiobooksPage — states', () => {
     await flushPromises();
     const err = w.find('.audiobooks-page__error');
     expect(err.exists()).toBe(true);
-    expect(err.text()).toContain('Couldn’t load audiobooks');
+    // S-pages-016 (ui-pages-020): a non-ApiError failure now renders its own
+    // message through wireErrorLine (arm 3) instead of the flattened constant —
+    // the same shape the BooksPage twin pins.
+    expect(err.text()).toContain('audiobooks down');
     w.unmount();
   });
 });
@@ -288,7 +293,7 @@ describe('AudiobooksPage — S-ui-pages-33: paged library_id listing + pager', (
     expect(w.findAll('.audiobook-card')).toHaveLength(UP_G33_PAGE);
     expect(w.find('[data-pager="audiobooks"]').exists()).toBe(true);
     const banner = w.findAll('.audiobooks-page__error');
-    expect(banner.some((b) => b.text().includes('Couldn’t load audiobooks'))).toBe(true);
+    expect(banner.some((b) => b.text().includes('page down'))).toBe(true);
     void fetchFn;
     w.unmount();
   });
@@ -304,6 +309,72 @@ describe('AudiobooksPage — S-ui-pages-33: paged library_id listing + pager', (
     expect(w.text()).toContain('Legacy Probe');
     expect(w.find('[data-pager="audiobooks"]').exists()).toBe(false);
     expect(w.find('[data-testid="audiobooks-library"]').exists()).toBe(false);
+    w.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S-pages-016 (phlix-ui__pages::S-pages-016, findings ui-pages-020) — the
+// wire-error classification + retry pair the BooksPage twin ships (its
+// S-ui-pages-18 block): a registered wire code localizes instead of the raw
+// server text, BOTH failure arms carry a retry Button, and the banner retry
+// re-issues the FAILED page offset (goToOffset's equal-offset guard makes the
+// re-fetch path otherwise unreachable — the docblock promised a retry the
+// page never shipped).
+// ---------------------------------------------------------------------------
+
+/** A 401 carrying a registered wire code — ApiClient rejects with an ApiError. */
+function authRejected(): Response {
+  return {
+    ok: false,
+    status: 401,
+    headers: { get: () => 'application/json' } as unknown as Headers,
+    json: async () => ({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+    text: async () => JSON.stringify({ error: 'SQLSTATE[HY000]: auth token rejected', code: 'auth.required' }),
+  } as unknown as Response;
+}
+
+describe('S-pages-016: wire-error classification + retry affordance (ui-pages-020)', () => {
+  it('a 401 on the bootstrap probe renders the classified line with a retry — a failed list is never the empty shelf', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, '/api/v1/libraries')) return Promise.resolve(jsonResponse({ libraries: [] }));
+      if (isRoute(u, LIST_PATH)) return Promise.resolve(authRejected());
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    }));
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const err = w.find('.audiobooks-page__error');
+    expect(err.exists()).toBe(true);
+    expect(err.attributes('role')).toBe('alert');
+    expect(err.text()).toContain(ERROR_MESSAGES.en['auth.required']);
+    expect(err.text()).not.toContain('SQLSTATE');
+    // The takeover arm (nothing loaded) carries the retry Button.
+    expect(w.find('[data-testid="audiobooks-retry"]').exists()).toBe(true);
+    expect(w.find('.audiobooks-page__empty').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it('the banner retry re-issues the FAILED page offset, not page one', async () => {
+    const fetchFn = stubPagedFetch({ failOffset: '100' });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    await w.find('[data-pager="audiobooks"] [data-nav="next"]').trigger('click');
+    await flushPromises();
+    // The banner arm (rows already shown) carries its own retry Button.
+    const banner = w.find('.audiobooks-page__error');
+    expect(banner.exists()).toBe(true);
+    const before = upG33BookCalls(fetchFn).length;
+    await banner.find('[data-testid="audiobooks-retry"]').trigger('click');
+    await flushPromises();
+    const calls = upG33BookCalls(fetchFn);
+    // The retry re-issued the FAILED page (not page one) — the stub keeps that
+    // offset failing, so the signal stays visible (failed != silent truncation).
+    expect(calls.length).toBe(before + 1);
+    const params = upG33SearchParams(calls[calls.length - 1]![0]);
+    expect(params.get('offset')).toBe('100');
+    expect(params.get('library_id')).toBe('lib1');
+    expect(w.find('.audiobooks-page__error').text()).toContain('page down');
     w.unmount();
   });
 });
