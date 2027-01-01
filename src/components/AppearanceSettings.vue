@@ -41,6 +41,10 @@ import {
   CAPTION_EDGE_OPTIONS,
 } from './player/captions';
 import type { CaptionSize, CaptionBackground, CaptionEdge } from '../stores/usePreferencesStore';
+// phlix-ui__once::S-once-046: the idle-window label for the screensaver slider.
+// A unit is not prose, so it rides the same `formatPx`/`formatSecs` class and no
+// catalog key — but it lives with the feature's pure core, not re-declared here.
+import { formatIdleDelay } from './screensaver/idle';
 
 const props = withDefaults(
   defineProps<{
@@ -390,6 +394,37 @@ onBeforeUnmount(() => clearTimeout(resetTimer));
           @update:model-value="(v) => (prefs.reducedMotion = v as 'auto' | 'on' | 'off')"
         />
       </div>
+    </section>
+
+    <!-- phlix-ui__once::S-once-046 (finding ui-once-073): the idle screensaver.
+         Opt-in and default OFF, in the same class as the loudness toggle two
+         panels over — a screen that takes itself over unasked is the worst thing
+         a shared TV can do. The delay slider is 30 s … 30 min: the feature's own
+         clamp (`clampScreensaverDelay`, 15 s … 2 h) is the hydration GUARD for
+         stored values from any source, and the control deliberately offers a
+         narrower, humane band than the guard accepts. A host can block the whole
+         feature with `features.screensaver: false` (shared-kiosk deployments);
+         that kill-switch is why the row is not gated on anything here. -->
+    <section class="aps__group">
+      <h3 class="aps__title">{{ t('settings.screensaver') }}</h3>
+      <div class="aps__row aps__row--switch">
+        <Switch :model-value="prefs.screensaver" :label="t('settings.screensaver')" @update:model-value="(v) => (prefs.screensaver = v)" />
+      </div>
+      <div class="aps__row">
+        <span class="aps__label">{{ t('settings.screensaverDelay') }} <span class="aps__value">{{ formatIdleDelay(prefs.screensaverDelaySeconds) }}</span></span>
+        <div class="aps__slider">
+          <Slider
+            :model-value="prefs.screensaverDelaySeconds"
+            :min="30"
+            :max="1800"
+            :step="30"
+            :label="t('settings.screensaverDelay')"
+            :format-value="formatIdleDelay"
+            @update:model-value="(v) => (prefs.screensaverDelaySeconds = v)"
+          />
+        </div>
+      </div>
+      <p class="aps__hint">{{ t('settings.screensaverHelp') }}</p>
     </section>
 
     <div class="aps__foot">

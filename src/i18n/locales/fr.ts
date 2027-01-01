@@ -898,6 +898,10 @@ export const FR_MESSAGES = {
     loudnessNormalization: 'Normalisation du volume',
     loudnessNormalizationHelp:
       'Lisse les écarts de volume entre les contenus lors de la lecture dans ce navigateur. La normalisation selon la norme de radiodiffusion côté serveur est un réglage distinct de l’opérateur.',
+    screensaver: 'Économiseur d’écran en cas d’inactivité',
+    screensaverDelay: 'Durée d’inactivité',
+    screensaverHelp:
+      'Après une période sans action, l’écran affiche votre diaporama photo. Il ne prend jamais l’écran pendant la lecture ni lorsqu’une boîte de dialogue est ouverte.',
     defaultLanguage: 'Langue par défaut',
     defaultSubtitleLanguage: 'Langue de sous-titres par défaut',
     captionSize: 'Taille des sous-titres',

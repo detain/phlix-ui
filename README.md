@@ -247,7 +247,7 @@ almost always pass two: `app` and `apiBase`:
 | `home?` | `string` | Path the app treats as "home": where login/signup land, where the brand link points, and where a logged-in non-admin is bounced from an admin-only route. Defaults to `routerBase`; the hub sets it to its servers list so it never lands on the server-only Browse page. |
 | `menu?` | `MenuItem[]` | Navigation entries rendered in the app shell. |
 | `extraRoutes?` | `RouteRecordRaw[]` | Extra routes merged after the built-ins (e.g. spread `buildAdminRoutes()` here). |
-| `features?` | `Record<string, boolean>` | Arbitrary feature-flag map. Recognized keys include `resumeSync` (cross-device continue-watching pull on login; default true on the server, false on the hub). |
+| `features?` | `Record<string, boolean>` | Arbitrary feature-flag map. Recognized keys include `resumeSync` (cross-device continue-watching pull on login; default true on the server, false on the hub) and `screensaver` (an explicit `false` is the idle screensaver's host kill-switch for shared-kiosk deployments; absent means enabled-by-user-preference). |
 | `commands?` | `Command[]` | App-injected ⌘K command-palette entries (registered alongside the built-ins). |
 | `hubRelay?` | `HubRelayConfig` | Hub-relay pending-command consumer config: the host supplies the server id + a token provider (tokens expire hourly; re-read on every reconnect). When present, the app opens the hub's SyncPlay relay socket at boot so "Alexa, play X" can reach the player. |
 | `defaultTheme?` | `ThemeName` | Initial theme for a first-time visitor. An open string alias: the three built-in ids (`nocturne`, `daylight`, `midnight`) and registered plugin themes both ride this seam (`BUILT_IN_THEME_IDS` / `isBuiltInThemeId` pin the built-in set). A stored user choice wins over this default; the one exception is the login-time server-wins adoption of the account's saved theme (see [Theming](#three-built-in-themes)). |
@@ -697,7 +697,7 @@ eagerly and the six translated ones riding a loader seam — plus `ERROR_TITLES`
 
 It is a **separate map**, not `errors.*` keys folded into `DEFAULT_MESSAGES`,
 for two reasons: (1) every locale bundle is `satisfies PhlixMessages` with exact
-1081-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
+1084-key identity and downstream clients (tizen, windows) have pinned bundle↔installed
 equality on every ui tag since the `v0.99.5` era (now `v1.1.2`-era) — the catalog's
 205 error strings per locale (129 dotted registry entries plus 76 flat generic-message
 entries; 1,435 across the seven error catalogs) would churn every equality pin

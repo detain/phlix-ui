@@ -895,6 +895,10 @@ export const JA_MESSAGES = {
     loudnessNormalization: 'ラウドネス正規化',
     loudnessNormalizationHelp:
       'このブラウザでの再生中に項目間の音量差をならします。サーバー側の放送規格に準拠した正規化は運用者別の設定です。',
+    screensaver: 'アイドル時のスクリーンセーバー',
+    screensaverDelay: 'アイドル時間',
+    screensaverHelp:
+      '一定時間操作がないと、画面にフォトスライドショーを表示します。再生中やダイアログが開いている間は画面を占有しません。',
     defaultLanguage: '標準言語',
     defaultSubtitleLanguage: '字幕の標準言語',
     captionSize: '字幕サイズ',

@@ -214,6 +214,22 @@ export interface Preferences {
    *  carries the full disclosure). Default OFF: an opt-in leveler, never a
    *  silent change to everyone's audio. */
   loudnessNormalization: boolean;
+  /** Idle screensaver opt-in (phlix-ui__once::S-once-046, finding
+   *  phlix-ui-once-073). Default OFF for the same reason as
+   *  `loudnessNormalization`: a screen that takes itself over unasked is the
+   *  worst thing a shared TV can do, so this never appears for a user who did
+   *  not turn it on. A host can also block it outright with
+   *  `PhlixAppConfig.features.screensaver === false` (shared-kiosk
+   *  deployments) — see `screensaverHostEnabled` in
+   *  `components/screensaver/idle`, which ANDs with this carrier. */
+  screensaver: boolean;
+  /** Idle window before the takeover, in SECONDS (S-once-046). Hydrated by the
+   *  generic finite-number arm of `sanitizeStoredPreferences` — a TYPE gate, not
+   *  a value policy, like `subtitleOffsetSeconds` above — so the clamp is the
+   *  CONSUMER's job: `clampScreensaverDelay` bounds it to 15 s … 2 h at the
+   *  poll, and the settings slider keeps the user inside that band by
+   *  construction. Default 300 s (five minutes). */
+  screensaverDelaySeconds: number;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -243,6 +259,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   subtitleOffsetSeconds: 0,
   audioOffsetSeconds: 0,
   loudnessNormalization: false,
+  screensaver: false,
+  screensaverDelaySeconds: 300,
 };
 
 /** True for a plain object payload (not null, not an array). */
@@ -506,6 +524,12 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
   const subtitleOffsetSeconds = ref<number>(initial.subtitleOffsetSeconds);
   const audioOffsetSeconds = ref<number>(initial.audioOffsetSeconds);
   const loudnessNormalization = ref<boolean>(initial.loudnessNormalization);
+  // S-once-046: the idle takeover is opt-in, so the boolean hydrates through the
+  // generic boolean arm and the delay through the generic finite-number arm of
+  // `sanitizeStoredPreferences` — no new normalizer. The delay's VALUE bounds are
+  // the consumer's (`clampScreensaverDelay`), per the type-gate law above.
+  const screensaver = ref<boolean>(initial.screensaver);
+  const screensaverDelaySeconds = ref<number>(initial.screensaverDelaySeconds);
 
   const systemReduced = ref(systemPrefersReduced());
   // S-ui-shell-11 (finding phlix-ui-shell-031): the change listener used to be an
@@ -553,6 +577,8 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
       subtitleOffsetSeconds: subtitleOffsetSeconds.value,
       audioOffsetSeconds: audioOffsetSeconds.value,
       loudnessNormalization: loudnessNormalization.value,
+      screensaver: screensaver.value,
+      screensaverDelaySeconds: screensaverDelaySeconds.value,
     };
   }
 
@@ -680,6 +706,8 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     subtitleOffsetSeconds.value = d.subtitleOffsetSeconds;
     audioOffsetSeconds.value = d.audioOffsetSeconds;
     loudnessNormalization.value = d.loudnessNormalization;
+    screensaver.value = d.screensaver;
+    screensaverDelaySeconds.value = d.screensaverDelaySeconds;
   }
 
   /**
@@ -719,6 +747,8 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
     subtitleOffsetSeconds,
     audioOffsetSeconds,
     loudnessNormalization,
+    screensaver,
+    screensaverDelaySeconds,
     systemReduced,
     effectiveReducedMotion,
     snapshot,

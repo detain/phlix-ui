@@ -894,6 +894,10 @@ export const IT_MESSAGES = {
     loudnessNormalization: 'Normalizzazione del volume',
     loudnessNormalizationHelp:
       'Uniforma i salti di volume tra i contenuti durante la riproduzione in questo browser. La normalizzazione secondo lo standard di radiodiffusione lato server è un’impostazione separata dell’operatore.',
+    screensaver: 'Salvaschermo di inattività',
+    screensaverDelay: 'Tempo di inattività',
+    screensaverHelp:
+      'Dopo un periodo senza input lo schermo mostra la tua presentazione di foto. Non prende mai il controllo durante la riproduzione o con una finestra di dialogo aperta.',
     defaultLanguage: 'Lingua predefinita',
     defaultSubtitleLanguage: 'Lingua sottotitoli predefinita',
     captionSize: 'Dimensione sottotitoli',

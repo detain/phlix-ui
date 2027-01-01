@@ -210,6 +210,49 @@ describe('AppearanceSettings — playback panel', () => {
     expect(w.text()).toContain('Smooths volume jumps between items');
   });
 
+  // ---------------------------------------------------------------------------
+  // Idle screensaver (phlix-ui__once::S-once-046)
+  // ---------------------------------------------------------------------------
+
+  it('carries the screensaver switch in the APPEARANCE panel, default off', () => {
+    // The playback panel's "exactly 3 switches" pin above is the other half of
+    // this placement: the screensaver row lives here, so the audio-surface count
+    // never moved.
+    const w = mountPanel('appearance');
+    const sw = w.findAllComponents(Switch).find((s) => s.props('label') === 'Idle screensaver')!;
+    expect(sw).toBeTruthy();
+    expect(sw.props('modelValue')).toBe(false);
+  });
+
+  it('writes screensaver via its switch', async () => {
+    const w = mountPanel('appearance');
+    const prefs = usePreferencesStore();
+    const sw = w.findAllComponents(Switch).find((s) => s.props('label') === 'Idle screensaver')!;
+    sw.vm.$emit('update:modelValue', true);
+    expect(prefs.screensaver).toBe(true);
+    // The help row promises the kiosk-safety contract in the user's own words.
+    expect(w.text()).toContain('It never takes over during playback or while a dialog is open');
+  });
+
+  it('writes screensaverDelaySeconds via a slider narrowed to the humane band', async () => {
+    const w = mountPanel('appearance');
+    const prefs = usePreferencesStore();
+    const slider = w.findAllComponents(Slider).find((s) => s.props('label') === 'Idle time')!;
+    // 30 s … 30 min by step of 30: narrower than the feature's own hydration
+    // clamp (15 s … 2 h in clampScreensaverDelay) ON PURPOSE — the clamp is the
+    // guard for stored values, the control never offers the aggressive ends.
+    expect(slider.props('min')).toBe(30);
+    expect(slider.props('max')).toBe(1800);
+    expect(slider.props('step')).toBe(30);
+    expect(slider.props('modelValue')).toBe(300); // the five-minute default
+
+    slider.vm.$emit('update:modelValue', 900);
+    expect(prefs.screensaverDelaySeconds).toBe(900);
+    await nextTick();
+    // The row's value chip re-renders through formatIdleDelay, not raw seconds.
+    expect(w.text()).toContain('15 min');
+  });
+
   it('writes default volume via the slider', async () => {
     const w = mountPanel('playback');
     const prefs = usePreferencesStore();

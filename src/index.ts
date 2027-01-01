@@ -696,6 +696,39 @@ export { useResumeSync } from './composables/useResumeSync';
 export type { UseResumeSync } from './composables/useResumeSync';
 export { useResumeReporter } from './composables/useResumeReporter';
 export type { UseResumeReporter } from './composables/useResumeReporter';
+// phlix-ui__once::S-once-046 (finding ui-once-073) — the idle screensaver seam.
+// The composable is the arm (a host that owns its own chrome mounts the clock and
+// renders whatever takeover it likes); the pure core is the decision, exported so
+// a client shell can reuse the SAME clamp/predicate/slideshow math instead of
+// re-deriving it. Neither export is a `defineAsyncComponent(` factory: the barrel
+// census in `index.test.ts` pins that count, and the takeover SFC stays behind
+// PhlixApp.vue's own lazy edge so its photos-API + ambient-art imports never
+// touch the boot chunk.
+export { useIdleScreensaver } from './composables/useIdleScreensaver';
+export type { UseIdleScreensaver } from './composables/useIdleScreensaver';
+export {
+  clampScreensaverDelay,
+  elapsedSince,
+  formatIdleDelay,
+  hasPlayingMedia,
+  IDLE_ACTIVITY_EVENTS,
+  isEditableFocusTarget,
+  nextSlideIndex,
+  SCREENSAVER_DEFAULT_DELAY_SECONDS,
+  SCREENSAVER_MAX_DELAY_SECONDS,
+  SCREENSAVER_MIN_DELAY_SECONDS,
+  SCREENSAVER_POLL_MS,
+  SCREENSAVER_SLIDE_REQUEST_SECONDS,
+  screensaverHostEnabled,
+  shouldEngage,
+  slideshowIntervalMs,
+} from './components/screensaver/idle';
+export type {
+  FocusTargetLike,
+  IdleEngageGate,
+  MediaElementLike,
+  MediaQueryDocumentLike,
+} from './components/screensaver/idle';
 export { deriveAccentVars } from '@phlix/tokens';
 // Per-route page titles (U1) — `setPageTitle`/`usePageTitle` write the canonical
 // `"<title> · Phlix"` document title; `setAppName`/`formatPageTitle` are exposed

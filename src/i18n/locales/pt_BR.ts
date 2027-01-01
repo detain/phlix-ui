@@ -894,6 +894,10 @@ export const PT_BR_MESSAGES = {
     loudnessNormalization: 'Normalização de volume',
     loudnessNormalizationHelp:
       'Suaviza os saltos de volume entre itens durante a reprodução neste navegador. A normalização no padrão de radiodifusão no servidor é uma configuração separada do operador.',
+    screensaver: 'Protetor de tela por inatividade',
+    screensaverDelay: 'Tempo de inatividade',
+    screensaverHelp:
+      'Depois de um período sem atividade, a tela mostra a sua apresentação de fotos. Ela nunca assume o controle durante a reprodução nem com uma caixa de diálogo aberta.',
     defaultLanguage: 'Idioma padrão',
     defaultSubtitleLanguage: 'Idioma de legenda padrão',
     captionSize: 'Tamanho das legendas',

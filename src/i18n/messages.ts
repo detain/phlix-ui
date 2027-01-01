@@ -1281,6 +1281,12 @@ export const DEFAULT_MESSAGES = {
     loudnessNormalization: 'Loudness normalization',
     loudnessNormalizationHelp:
       'Smooths volume jumps between items while playing in this browser. Server-side broadcast-standard normalization is a separate operator setting.',
+    // Idle screensaver (S-once-046). The switch + slider are labels (no
+    // terminal period, COPY LAW 3); the help line is running text.
+    screensaver: 'Idle screensaver',
+    screensaverDelay: 'Idle time',
+    screensaverHelp:
+      'After a period of inactivity the screen shows your photo slideshow. It never takes over during playback or while a dialog is open.',
     // Subtitles rows
     defaultLanguage: 'Default language',
     defaultSubtitleLanguage: 'Default subtitle language',

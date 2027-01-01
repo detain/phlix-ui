@@ -894,6 +894,10 @@ export const DE_MESSAGES = {
     loudnessNormalization: 'Lautstärkenormalisierung',
     loudnessNormalizationHelp:
       'Glättet Lautheitssprünge zwischen Inhalten, während hier im Browser abgespielt wird. Die serverseitige Normalisierung nach Rundfunkstandard ist eine separate Betreiber-Einstellung.',
+    screensaver: 'Bildschirmschoner bei Inaktivität',
+    screensaverDelay: 'Inaktivitätszeit',
+    screensaverHelp:
+      'Nach einer Zeit ohne Eingabe zeigt der Bildschirm deine Fotodiashow. Während der Wiedergabe oder bei offenem Dialog wird der Bildschirm nie übernommen.',
     defaultLanguage: 'Standardsprache',
     defaultSubtitleLanguage: 'Standard-Untertitelsprache',
     captionSize: 'Untertitel-Größe',

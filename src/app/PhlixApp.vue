@@ -123,6 +123,16 @@
              (1100), modals/sheets (1000) and the watcher gate (80) — so it is
              immune to both the flush layout and the overlay ladder. -->
         <ToastHost />
+        <!-- phlix-ui__once::S-once-046 (finding ui-once-073): the idle takeover
+             rides the SAME v-if-the-chunk-exists shape as the palette and the
+             mini-player above — `screensaverActive` is the poll's verdict (opted
+             in, host-allowed, visible, nothing playing, no focus layer open, no
+             field holding the caret, idle past the window), and the overlay is
+             only fetched/mounted while that is true. It sits LAST so it paints
+             over the shell, the palette and the toast host; `dismiss` restarts
+             the idle clock, which is what keeps a host with no photo library
+             (the overlay emits it on a failed load) out of a retry loop. -->
+        <ScreensaverOverlay v-if="screensaverActive" @dismiss="dismissScreensaver" />
     </AppLayout>
 </template>
 
@@ -147,6 +157,7 @@ import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useCommandPaletteHotkey } from '../composables/useCommandPaletteHotkey';
+import { useIdleScreensaver } from '../composables/useIdleScreensaver';
 import { usePreconnect, resolveImageOrigin } from '../composables/usePreconnect';
 import { useMessages } from '../composables/useMessages';
 import { useSpatialNav } from '../composables/useSpatialNav';
@@ -254,6 +265,21 @@ const CommandPalette = defineAsyncComponent(() => import('../components/CommandP
 // login the v-if already enforces, the chunk is fetched only once a signed-in
 // shell actually mounts it — the CommandPalette precedent (:194-196) verbatim.
 const MiniPlayer = defineAsyncComponent(() => import('../components/MiniPlayer.vue'));
+
+// phlix-ui__once::S-once-046 (finding ui-once-073): the idle screensaver's
+// takeover layer. Same `defineAsyncComponent` law as the two above — the overlay
+// imports the player's ambient art (`components/player/ambient`) and the photos
+// API, and a static import would put both in the boot chunk every logged-out
+// screen ships. Lazy here is also the COST model, not just bytes: the overlay's
+// `onMounted` is what calls `photoApi.getSlideshow`, so a machine that never
+// idles never asks the server for a slideshow.
+const ScreensaverOverlay = defineAsyncComponent(() => import('../components/screensaver/ScreensaverOverlay.vue'));
+
+// The idle clock itself is pure DOM-edge code (listeners + a 1 Hz poll) with no
+// player or photos edge, so it mounts statically with the shell: the poll must
+// be running before the overlay could ever be needed, and it costs the boot
+// chunk one interval callback.
+const { active: screensaverActive, dismiss: dismissScreensaver } = useIdleScreensaver();
 
 /** Expanding the persistent mini-player navigates to the full player route.
  *  Resolved through the ROUTE TABLE (S-ui-shell-32): a `${home}/player/...`

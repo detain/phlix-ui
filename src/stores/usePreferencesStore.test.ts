@@ -388,6 +388,82 @@ describe('usePreferencesStore', () => {
     });
   });
 
+  describe('screensaver + screensaverDelaySeconds (S-once-046)', () => {
+    it('both default off-the-shelf: OFF opt-in and a five-minute window', () => {
+      expect(DEFAULT_PREFERENCES.screensaver).toBe(false);
+      expect(DEFAULT_PREFERENCES.screensaverDelaySeconds).toBe(300);
+      const s = usePreferencesStore();
+      expect(s.screensaver).toBe(false);
+      expect(s.screensaverDelaySeconds).toBe(300);
+    });
+
+    it('persist into the prefs blob', async () => {
+      vi.useFakeTimers();
+      const s = usePreferencesStore();
+      s.screensaver = true;
+      s.screensaverDelaySeconds = 900;
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.runAllTimersAsync();
+      const raw = JSON.parse(localStorage.getItem('phlix.prefs')!);
+      expect(raw.screensaver).toBe(true);
+      expect(raw.screensaverDelaySeconds).toBe(900);
+    });
+
+    it('hydrate from storage', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ screensaver: true, screensaverDelaySeconds: 45 }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.screensaver).toBe(true);
+      expect(s.screensaverDelaySeconds).toBe(45);
+    });
+
+    it('a pre-S-once-046 blob (no keys) hydrates the defaults, not undefined', () => {
+      localStorage.setItem('phlix.prefs', JSON.stringify({ tv: true }));
+      freshPinia();
+      const s = usePreferencesStore();
+      expect(s.screensaver).toBe(false);
+      expect(s.screensaverDelaySeconds).toBe(300);
+    });
+
+    it('the delay rides the generic finite-number arm: junk values fall back to the default, in-band numbers pass verbatim', () => {
+      // The store is a TYPE gate, not a value policy (see the interface
+      // docblock): 5 s hydrates as 5 and the CONSUMER clamps it to the 15 s
+      // floor — that clamp is pinned in components/screensaver/idle.test.ts.
+      localStorage.setItem('phlix.prefs', JSON.stringify({ screensaverDelaySeconds: 'soon', screensaver: 'yes' }));
+      freshPinia();
+      let s = usePreferencesStore();
+      expect(s.screensaverDelaySeconds).toBe(300);
+      expect(s.screensaver).toBe(false);
+
+      localStorage.setItem('phlix.prefs', JSON.stringify({ screensaverDelaySeconds: Number.POSITIVE_INFINITY }));
+      freshPinia();
+      s = usePreferencesStore();
+      expect(s.screensaverDelaySeconds).toBe(300);
+
+      localStorage.setItem('phlix.prefs', JSON.stringify({ screensaverDelaySeconds: 5 }));
+      freshPinia();
+      s = usePreferencesStore();
+      expect(s.screensaverDelaySeconds).toBe(5);
+    });
+
+    it('are included in snapshot()', () => {
+      const s = usePreferencesStore();
+      s.screensaver = true;
+      s.screensaverDelaySeconds = 60;
+      expect(s.snapshot().screensaver).toBe(true);
+      expect(s.snapshot().screensaverDelaySeconds).toBe(60);
+    });
+
+    it('reset() clears them back to defaults', () => {
+      const s = usePreferencesStore();
+      s.screensaver = true;
+      s.screensaverDelaySeconds = 60;
+      s.reset();
+      expect(s.screensaver).toBe(false);
+      expect(s.screensaverDelaySeconds).toBe(300);
+    });
+  });
+
   describe('viewMode (S67 — alternate section views)', () => {
     it('defaults to the poster grid', () => {
       expect(DEFAULT_PREFERENCES.viewMode).toBe('grid');
