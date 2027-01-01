@@ -816,4 +816,58 @@ describe('useMusicPlayer — controls & transitions (S-ui-player-03)', () => {
     expect(player.playing.value).toBe(false);
     expect(player.queue.value).toHaveLength(0);
   });
+
+  // ── S-player-045 / ui-player-083: reorder is queue state, so it lives here ──
+
+  it('moveTrack() reorders the queue and leaves playback alone', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B), mkTrack('c', C)]);
+    await player.play(player.queue.value[1]); // playing b
+    await flushPromises();
+    const playCalls = created[0].play.mock.calls.length;
+
+    player.moveTrack('c', -1); // c swaps places with the current track
+    expect(player.queue.value.map((t) => t.id)).toEqual(['a', 'c', 'b']);
+    // currentIndex names a SLOT, and the move put b one slot later — the pointer
+    // must follow the track, not stay where it was.
+    expect(player.currentIndex.value).toBe(2);
+    expect(player.currentTrack.value?.id).toBe('b');
+    expect(created[0].play).toHaveBeenCalledTimes(playCalls); // no restart
+    expect(created[0].pause).not.toHaveBeenCalled(); // no retirement either
+  });
+
+  it('moveTrack() keeps a moved-away current track pointed at itself', async () => {
+    const prefs = usePreferencesStore();
+    prefs.gaplessEnabled = false;
+    prefs.crossfadeDuration = 0;
+
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B), mkTrack('c', C)]);
+    await player.play(player.queue.value[0]); // playing a
+    await flushPromises();
+
+    player.moveTrack('a', 1); // the current track moves down the queue
+    expect(player.queue.value.map((t) => t.id)).toEqual(['b', 'a', 'c']);
+    expect(player.currentIndex.value).toBe(1);
+    expect(player.currentTrack.value?.id).toBe('a');
+    expect(player.playing.value).toBe(true);
+  });
+
+  it('moveTrack() clamps at the queue edges and ignores unknown ids', () => {
+    const player = makePlayer();
+    player.loadTracks([mkTrack('a', A), mkTrack('b', B)]);
+
+    player.moveTrack('a', -1); // already first
+    expect(player.queue.value.map((t) => t.id)).toEqual(['a', 'b']);
+    player.moveTrack('b', 1); // already last
+    expect(player.queue.value.map((t) => t.id)).toEqual(['a', 'b']);
+    player.moveTrack('nope', 1); // unknown id
+    expect(player.queue.value).toHaveLength(2);
+    player.moveTrack('a', 0); // a no-op delta must not touch the list
+    expect(player.queue.value.map((t) => t.id)).toEqual(['a', 'b']);
+  });
 });

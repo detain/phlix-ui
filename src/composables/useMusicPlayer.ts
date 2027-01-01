@@ -643,6 +643,34 @@ export function useMusicPlayer(opts: MusicPlayerOptions) {
   }
 
   /**
+   * Reorder the queue by moving `id` `delta` slots (±1 from the page's arrows).
+   *
+   * Finding ui-player-083 / S-player-045: the queue had no reorder surface at
+   * any width, and the mobile CSS hid the only list it had. Reordering is
+   * queue-state, so it lives here and not as a page-side `queue.value.splice`
+   * (the S-ui-player-03 law: controls drive the composable, not DOM fiction).
+   *
+   * Playback is untouched — no element is reloaded and no play intent is
+   * retired, because a reorder is not a new track request. The only state that
+   * can go stale is `currentIndex`, which points at a SLOT: it is re-derived
+   * from the current track's id so it keeps naming the same track wherever the
+   * move lands it.
+   */
+  function moveTrack(id: string, delta: number): void {
+    const from = queue.value.findIndex((t) => t.id === id);
+    if (from === -1 || delta === 0) return;
+    const to = Math.max(0, Math.min(queue.value.length - 1, from + delta));
+    if (to === from) return;
+    const currentId = currentTrack.value?.id;
+    const [track] = queue.value.splice(from, 1);
+    queue.value.splice(to, 0, track);
+    if (currentId) {
+      const idx = queue.value.findIndex((t) => t.id === currentId);
+      if (idx !== -1) currentIndex.value = idx;
+    }
+  }
+
+  /**
    * Seek to an absolute position (seconds) on the LOGICAL current element.
    *
    * During a crossfade the logical "current" track is the INCOMING (idle-slot)
@@ -692,6 +720,7 @@ export function useMusicPlayer(opts: MusicPlayerOptions) {
     next,
     previous,
     removeTrack,
+    moveTrack,
     seek,
     setVolume,
     toggleMute,

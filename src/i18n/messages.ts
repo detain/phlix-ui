@@ -441,6 +441,16 @@ export const DEFAULT_MESSAGES = {
     queue: 'Queue',
     queueEmpty: 'Queue is empty',
     removeFromQueue: 'Remove from queue',
+    /**
+     * S-player-045 / ui-player-083 — the queue's reorder affordances. Named for
+     * the track, because a screen reader announces the button out of row order
+     * ("Move Karma Police up"), and a bare "Move up" over six identical rows
+     * says nothing about which one it will move.
+     */
+    moveUp: 'Move {title} up',
+    moveDown: 'Move {title} down',
+    /** Label of the affordance that opens the queue sheet below 768 px. */
+    openQueue: 'Open queue',
     // Volume / speed / quality
     mute: 'Mute',
     unmute: 'Unmute',

@@ -11,11 +11,14 @@
  * Uses the shared {@link useMusicPlayer} composable for playback state.
  * When no track is loaded, shows an empty-player state with instructions.
  */
-import { ref, computed, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, onUnmounted } from 'vue';
 import { useMessages } from '../composables/useMessages';
 import { useMediaApiBase, useMediaDirectBase } from '../composables/useApiBase';
 import { useMusicPlayer } from '../composables/useMusicPlayer';
 import Icon, { type IconName } from '../components/Icon.vue';
+import Sheet from '../components/ui/Sheet.vue';
+import IconButton from '../components/ui/IconButton.vue';
+import QueueList from '../components/player/QueueList.vue';
 
 const { t } = useMessages();
 const apiBase = useMediaApiBase();
@@ -156,6 +159,40 @@ const volumeIcon = computed<IconName>(() => {
   if (player.muted.value || player.volume.value === 0) return 'mute';
   return player.volume.value < 0.5 ? 'volume-low' : 'volume';
 });
+
+// --- mobile queue sheet (S-player-045 / ui-player-083) ----------------------
+/**
+ * Whether the sheet's copy of the queue exists in the DOM. The sidebar is
+ * CSS-hidden below 768 px, so under that width this sheet is the queue's only
+ * surface; above it the FAB is hidden and the sidebar owns the list.
+ */
+const queueSheetOpen = ref(false);
+
+/**
+ * The sheet is opened by a CSS-hidden-above-768 affordance, so it can be left
+ * open across a resize (rotate a tablet to landscape, drag the window wide).
+ * The sidebar comes back at that breakpoint, so the sheet must not linger as a
+ * second live copy of the list — nor trap focus behind a full-size queue.
+ */
+let wideMq: MediaQueryList | null = null;
+function onWideChange(e: MediaQueryListEvent): void {
+  if (!e.matches) queueSheetOpen.value = false;
+}
+onMounted(() => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    wideMq = window.matchMedia('(min-width: 769px)');
+    wideMq.addEventListener('change', onWideChange);
+  }
+});
+onBeforeUnmount(() => {
+  wideMq?.removeEventListener('change', onWideChange);
+  wideMq = null;
+});
+
+/** Reorder a queue row (±1) through the composable, never by page-side splice. */
+function onMoveTrack(id: string, delta: number): void {
+  player.moveTrack(id, delta);
+}
 </script>
 
 <template>
@@ -174,12 +211,15 @@ const volumeIcon = computed<IconName>(() => {
         </div>
 
         <!-- Track info -->
+        <!-- S-player-045 / ui-player-084: this block used to carry two more
+             rows beneath the title, hardwired to '—'. MusicTrack (types/music.ts)
+             carries no artist/album field at all, so those slots could never
+             fill — a permanent fake empty state. They are gone; a future caller
+             that passes real artist/album context re-adds them behind a v-if. -->
         <div class="player-info">
           <h2 class="player-track-name">
             {{ player.currentTrack.value?.title ?? t('player.selectTrack') }}
           </h2>
-          <p class="player-artist-name">—</p>
-          <p class="player-album-name">—</p>
         </div>
 
         <!-- Error state -->
@@ -298,43 +338,56 @@ const volumeIcon = computed<IconName>(() => {
       <aside class="player-queue">
         <h3 class="player-queue__title">{{ t('player.queue') }}</h3>
 
-        <div v-if="player.queue.value.length === 0" class="player-queue__empty">
-          <Icon name="list-music" class="player-queue__empty-icon" />
-          <p>{{ t('player.queueEmpty') }}</p>
-        </div>
-
-        <ul v-else class="queue-list" role="list">
-          <li
-            v-for="(track, index) in player.queue.value"
-            :key="track.id"
-            class="queue-item"
-            :class="{
-              'is-current': player.currentIndex.value === index,
-              'is-playing': player.currentIndex.value === index && player.playing.value,
-            }"
-            role="listitem"
-          >
-            <span class="queue-item__num">
-              <template v-if="player.currentIndex.value !== index">
-                {{ index + 1 }}
-              </template>
-              <Icon v-else-if="player.playing.value" name="play" class="queue-item__playing-icon" />
-              <Icon v-else name="pause" class="queue-item__playing-icon" />
-            </span>
-            <span class="queue-item__title">{{ track.title }}</span>
-            <span class="queue-item__duration">{{ formatTime(track.durationSecs) }}</span>
-            <button
-              type="button"
-              class="queue-item__remove"
-              :aria-label="t('player.removeFromQueue')"
-              @click="player.removeTrack(track.id)"
-            >
-              <Icon name="x" class="queue-item__remove-icon" />
-            </button>
-          </li>
-        </ul>
+        <!-- S-player-045: the rows moved to QueueList, which the mobile sheet
+             below renders a second time — the sidebar is CSS-hidden under 768 px
+             and the sheet is the queue's only surface there. -->
+        <QueueList
+          :tracks="player.queue.value"
+          :current-index="player.currentIndex.value"
+          :playing="player.playing.value"
+          @remove="player.removeTrack"
+          @move="onMoveTrack"
+        />
       </aside>
     </div>
+
+    <!-- Mobile queue affordance (S-player-045 / ui-player-083). CSS-hidden
+         above 768 px, where the sidebar already is the queue; below it the
+         sidebar is hidden and this opens the sheet that replaces it. -->
+    <div class="player-queue-fab">
+      <IconButton
+        name="list-music"
+        :label="t('player.openQueue')"
+        :pressed="queueSheetOpen"
+        @click="queueSheetOpen = !queueSheetOpen"
+      />
+    </div>
+
+    <Sheet v-model="queueSheetOpen" side="bottom" :title="t('player.queue')">
+      <QueueList
+        :tracks="player.queue.value"
+        :current-index="player.currentIndex.value"
+        :playing="player.playing.value"
+        @remove="player.removeTrack"
+        @move="onMoveTrack"
+      />
+      <!-- The acceptance names the three things the hidden sidebar used to own:
+           reorder, remove, repeat. Repeat is also in the always-visible
+           transport row; it is echoed here because on a phone the queue sheet
+           is where a listener decides "play this one again". -->
+      <template #footer>
+        <button
+          type="button"
+          class="control-btn"
+          :class="{ 'is-active': player.repeatMode.value !== 'off' }"
+          :aria-label="t('player.repeat')"
+          :title="t('player.repeat')"
+          @click="toggleRepeat"
+        >
+          <Icon :name="repeatIcon" class="control-btn__icon" />
+        </button>
+      </template>
+    </Sheet>
 
     <!-- Loading overlay -->
     <div v-if="player.loading.value" class="player-loading" role="status" aria-live="polite">
@@ -369,6 +422,11 @@ const volumeIcon = computed<IconName>(() => {
   }
   .player-queue {
     display: none;
+  }
+  /* S-player-045: the sidebar's only surface on a phone was `display: none` —
+     the queue vanished with it. The FAB replaces it and opens the sheet. */
+  .player-queue-fab {
+    display: inline-grid;
   }
 }
 
@@ -407,12 +465,6 @@ const volumeIcon = computed<IconName>(() => {
   font-size: var(--text-xl, 1.25rem);
   color: var(--text, #e4e4e7);
   margin: 0 0 var(--space-1, 4px);
-}
-.player-artist-name,
-.player-album-name {
-  font-size: var(--text-sm, 0.875rem);
-  color: var(--text-muted);
-  margin: 0;
 }
 
 /* Error */
@@ -608,101 +660,16 @@ const volumeIcon = computed<IconName>(() => {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.player-queue__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-8, 32px) var(--space-4, 16px);
-  color: var(--text-muted);
-  text-align: center;
-  gap: var(--space-2, 8px);
-}
-.player-queue__empty-icon {
-  width: 32px;
-  height: 32px;
-  opacity: 0.5;
-}
-.player-queue__empty p {
-  margin: 0;
-  font-size: var(--text-sm, 0.875rem);
-}
 
-.queue-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.queue-item {
-  display: grid;
-  grid-template-columns: 32px 1fr auto 28px;
-  gap: var(--space-2, 8px);
-  align-items: center;
-  padding: var(--space-2, 8px) var(--space-3, 12px);
-  border-bottom: 1px solid var(--border, #3f3f46);
-  transition: background var(--dur-fast, 0.18s);
-}
-.queue-item:last-child {
-  border-bottom: none;
-}
-.queue-item:hover {
-  background: var(--surface-3, #3f3f46);
-}
-.queue-item.is-current {
-  background: var(--surface-3, #3f3f46);
-}
-.queue-item.is-playing .queue-item__title {
-  color: var(--accent);
-}
-
-.queue-item__num {
-  font-size: var(--text-xs, 0.75rem);
-  color: var(--text-muted);
-  text-align: center;
-}
-.queue-item__playing-icon {
-  width: 12px;
-  height: 12px;
-  color: var(--accent);
-}
-.queue-item__title {
-  font-size: var(--text-sm, 0.875rem);
-  color: var(--text, #e4e4e7);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.queue-item__duration {
-  font-size: var(--text-xs, 0.75rem);
-  font-family: var(--font-mono, monospace);
-  color: var(--text-muted);
-}
-.queue-item__remove {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--dur-fast, 0.18s), background var(--dur-fast, 0.18s);
-}
-.queue-item:hover .queue-item__remove {
-  opacity: 1;
-}
-.queue-item__remove:hover {
-  background: var(--surface-4, #52525b);
-  color: var(--text, #e4e4e7);
-}
-.queue-item__remove-icon {
-  width: 14px;
-  height: 14px;
+/* Mobile queue affordance (S-player-045 / ui-player-083). Hidden above the
+   sidebar breakpoint, where the queue is already on screen; below it the
+   sidebar is hidden and this is the way back to reorder/remove/repeat. */
+.player-queue-fab {
+  display: none;
+  position: fixed;
+  inset-inline-end: var(--space-4, 16px);
+  bottom: var(--space-4, 16px);
+  z-index: 20;
 }
 
 /* Loading overlay */

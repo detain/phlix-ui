@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import MusicPlayerPage from './MusicPlayerPage.vue';
@@ -46,6 +49,7 @@ function makeFakePlayer(over: Record<string, unknown> = {}) {
     next: vi.fn(),
     previous: vi.fn(),
     removeTrack: vi.fn(),
+    moveTrack: vi.fn(),
     seek: vi.fn(),
     setVolume: vi.fn(),
     toggleMute: vi.fn(),
@@ -55,8 +59,9 @@ function makeFakePlayer(over: Record<string, unknown> = {}) {
   };
 }
 
-function mountPage(): VueWrapper {
+function mountPage(options: { attachTo?: HTMLElement } = {}): VueWrapper {
   return mount(MusicPlayerPage, {
+    ...options,
     global: {
       provide: { apiBase: '' },
       stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
@@ -378,6 +383,131 @@ describe('MusicPlayerPage', () => {
 
       // The fill collapses to zero rather than dividing by the unknown duration.
       expect(w.find('.progress-fill').attributes('style')).toContain('width: 0%');
+      w.unmount();
+    });
+  });
+
+  // ── S-player-045 / ui-player-084: no permanent em-dash rows ─────────────────
+
+  describe('now-playing info (ui-player-084)', () => {
+    it('renders no artist/album placeholder rows', () => {
+      holder.player = makeFakePlayer({
+        currentTrack: ref(track('t1', 'Karma Police')),
+        currentIndex: ref(0),
+      });
+      const w = mountPage();
+      // MusicTrack carries no artist/album field, so these slots could never
+      // fill — the cure is their removal, not a v-if over a lying literal.
+      expect(w.find('.player-artist-name').exists()).toBe(false);
+      expect(w.find('.player-album-name').exists()).toBe(false);
+      const info = w.find('.player-info');
+      expect(info.text()).toBe('Karma Police');
+      expect(info.text()).not.toContain('—');
+      w.unmount();
+    });
+
+    it('the page source no longer hardwires the em-dash rows', () => {
+      const src = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'MusicPlayerPage.vue'),
+        'utf8',
+      );
+      expect(src).not.toContain('player-artist-name');
+      expect(src).not.toContain('player-album-name');
+    });
+  });
+
+  // ── S-player-045 / ui-player-083: the queue survives below 768 px ───────────
+
+  describe('mobile queue sheet (ui-player-083)', () => {
+    // jsdom applies no CSS, so the breakpoint itself is proven by a source pin
+    // on the stylesheet (the same posture Sheet.test.ts takes for its dvh
+    // pair); the sheet machinery is proven by driving the affordance.
+    const pageSrc = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'MusicPlayerPage.vue'),
+      'utf8',
+    );
+
+    it('the media block that hides the sidebar shows the queue affordance', () => {
+      const block = pageSrc.match(/@media \(max-width: 768px\) \{([\s\S]*?)\n\}/);
+      expect(block, 'the 768 px block must exist').not.toBeNull();
+      expect(block![1]).toContain('.player-queue {\n    display: none;');
+      // ui-player-083 was exactly this rule with nothing replacing it.
+      expect(block![1]).toContain('.player-queue-fab {\n    display: inline-grid;');
+    });
+
+    it('a queue affordance opens a sheet carrying reorder, remove and repeat', async () => {
+      document.body.innerHTML = '';
+      holder.player = makeFakePlayer({
+        queue: ref([track('t1', 'A'), track('t2', 'B')]),
+        currentIndex: ref(0),
+      });
+      const w = mountPage({ attachTo: document.body });
+
+      const fab = w.find('.player-queue-fab button');
+      expect(fab.exists(), 'the sheet needs an opener below the breakpoint').toBe(true);
+      expect(fab.attributes('aria-label')).toBe('Open queue');
+      await fab.trigger('click');
+      await w.vm.$nextTick();
+
+      // The Sheet teleports to <body>, so the assertions read from there.
+      const sheet = document.body.querySelector('.phlix-sheet');
+      expect(sheet, 'the affordance opens the queue sheet').not.toBeNull();
+      expect(sheet!.querySelectorAll('.queue-item')).toHaveLength(2);
+      // Reorder: both arrows per row (row 0's up is the queue edge → disabled).
+      expect(sheet!.querySelectorAll('.queue-item__move')).toHaveLength(4);
+      // Remove: one per row, and it reaches the composable.
+      const removes = sheet!.querySelectorAll<HTMLButtonElement>('.queue-item__remove');
+      expect(removes).toHaveLength(2);
+      // Repeat: the footer echo of the transport-row control.
+      expect(sheet!.querySelector('[aria-label="Repeat"]')).not.toBeNull();
+
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      removes[1].click();
+      expect(player.removeTrack).toHaveBeenCalledWith('t2');
+      w.unmount();
+    });
+
+    it('the sheet reorder arrows drive moveTrack with the right delta', async () => {
+      document.body.innerHTML = '';
+      holder.player = makeFakePlayer({
+        queue: ref([track('t1', 'A'), track('t2', 'B'), track('t3', 'C')]),
+      });
+      const w = mountPage({ attachTo: document.body });
+      await w.find('.player-queue-fab button').trigger('click');
+      await w.vm.$nextTick();
+
+      const player = holder.player as ReturnType<typeof makeFakePlayer>;
+      const rows = Array.from(document.body.querySelectorAll('.queue-item'));
+      const moves = (row: Element) => row.querySelectorAll<HTMLButtonElement>('.queue-item__move');
+
+      // Row 0 sits at the queue top: up is disabled, down moves it.
+      expect(moves(rows[0])[0].disabled).toBe(true);
+      moves(rows[0])[1].click();
+      expect(player.moveTrack).toHaveBeenLastCalledWith('t1', 1);
+      // Middle row: both directions live.
+      moves(rows[1])[0].click();
+      expect(player.moveTrack).toHaveBeenLastCalledWith('t2', -1);
+      // Last row: down is the edge.
+      expect(moves(rows[2])[1].disabled).toBe(true);
+      moves(rows[2])[0].click();
+      expect(player.moveTrack).toHaveBeenLastCalledWith('t3', -1);
+      w.unmount();
+    });
+
+    it('the sidebar list reaches the same controls, so nothing is mobile-only', () => {
+      holder.player = makeFakePlayer({
+        queue: ref([track('t1', 'A'), track('t2', 'B')]),
+      });
+      const w = mountPage();
+      expect(w.findAll('.queue-item__move')).toHaveLength(4);
+      expect(w.findAll('.queue-item__remove')).toHaveLength(2);
+      // The row actions are no longer hover-gated: `opacity: 0` until :hover is
+      // invisible on a touch screen, and touch is who needed this list back.
+      const listSrc = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '../components/player/QueueList.vue'),
+        'utf8',
+      );
+      expect(listSrc).not.toMatch(/\.queue-item__remove \{[^}]*opacity: 0/);
       w.unmount();
     });
   });
