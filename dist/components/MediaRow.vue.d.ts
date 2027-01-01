@@ -26,6 +26,20 @@ type __VLS_Props = {
     /** Admin opt-in (U5): render each card's "Match" action + forward `match`. */
     canMatch?: boolean;
     /**
+     * U5 match-apply refresh, extended to the page-owned rails by S-pages-035
+     * (finding ui-pages-047): the host broadcasts the item it just patched
+     * (metadata match, poster pick) and this rail substitutes it for the stale
+     * card of the same id, so the fix is visible without a re-fetch or a
+     * remount. No-ops for a rail that does not own the id, which is what lets a
+     * page send ONE broadcast to every rail on screen.
+     *
+     * `HomeRow` takes the same prop and patches its OWN `items` — it fetched
+     * them, so it may write them. This component is presentational and the list
+     * is the caller's, so the patch is a derived render list (see
+     * {@link displayItems}) and never a write-back to a prop.
+     */
+    appliedItem?: MediaItem | null;
+    /**
      * Hints the browser to prioritize loading the posters in this row (maps to
      * the HTML `fetchpriority` attribute on the underlying `<img>` elements).
      * Use `high` for the first visible row to improve LCP.
@@ -71,6 +85,7 @@ declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {}, {}, {},
     canMatch: boolean;
     skeletonCount: number;
     hideWhenEmpty: boolean;
+    appliedItem: import("../types/media-item").MediaDetail | null;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const __VLS_export: __VLS_WithSlots<typeof __VLS_base, __VLS_Slots>;
 declare const _default: typeof __VLS_export;
