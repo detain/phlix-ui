@@ -97,6 +97,7 @@ export declare function useMusicPlayer(opts: MusicPlayerOptions): {
     next: () => Promise<void>;
     previous: () => Promise<void>;
     removeTrack: (id: string) => void;
+    moveTrack: (id: string, delta: number) => void;
     seek: (seconds: number) => void;
     setVolume: (next: number) => void;
     toggleMute: () => void;

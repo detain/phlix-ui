@@ -291,6 +291,9 @@ export declare const ES_MESSAGES: {
         queue: string;
         queueEmpty: string;
         removeFromQueue: string;
+        moveUp: string;
+        moveDown: string;
+        openQueue: string;
         mute: string;
         unmute: string;
         volume: string;
