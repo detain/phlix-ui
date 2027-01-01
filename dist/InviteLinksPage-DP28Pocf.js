@@ -61,22 +61,22 @@ var tt = class {
 }, ut = { class: "invite-links__list" }, dt = { class: "invite-link-card__main" }, en = { class: "invite-link-card__names" }, tn = { class: "invite-link-card__server" }, nn = { class: "invite-link-card__library" }, rn = { class: "invite-link-card__meta" }, an = { class: "invite-link-card__uses" }, on = { class: "invite-link-card__expires" }, sn = { class: "invite-link-card__actions" }, C = {
 	key: 1,
 	class: "invite-link-card__secret-note"
-}, cn = { class: "modal__body" }, ln = {
+}, cn = { class: "modal__header" }, ln = { class: "modal__body" }, un = {
 	key: 0,
 	class: "invite-result"
-}, un = { class: "form-field form-field--full" }, dn = { class: "invite-result__row" }, er = {
+}, dn = { class: "form-field form-field--full" }, er = { class: "invite-result__row" }, tr = {
 	class: "invite-result__value",
 	"data-testid": "created-url"
-}, tr = {
+}, nr = {
 	key: 0,
 	class: "form-field form-field--full"
-}, nr = { class: "invite-result__row" }, rr = {
+}, rr = { class: "invite-result__row" }, ir = {
 	class: "invite-result__value invite-result__value--token",
 	"data-testid": "created-token"
-}, ir = {
+}, ar = {
 	key: 1,
 	class: "form-grid"
-}, ar = { class: "form-field" }, or = { class: "form-field" }, sr = { class: "form-field" }, cr = { class: "form-field" }, lr = { class: "form-field form-field--full" }, ur = { class: "modal__footer" }, w = "Couldn’t load invite links", T = /*#__PURE__*/ S(/* @__PURE__ */ l({
+}, or = { class: "form-field" }, sr = { class: "form-field" }, cr = { class: "form-field" }, lr = { class: "form-field" }, ur = { class: "form-field form-field--full" }, dr = { class: "modal__footer" }, w = "Couldn’t load invite links", T = /*#__PURE__*/ S(/* @__PURE__ */ l({
 	__name: "InviteLinksPage",
 	props: { client: {} },
 	setup(l) {
@@ -107,18 +107,18 @@ var tt = class {
 		}, {
 			value: "readwrite",
 			label: "Read/Write"
-		}], E = l.client ?? oe, D = new tt(E), dr = new nt(E), ei = new rt(E), O = se(), k = d([]), A = d([]), j = d(!0), M = d(null), { t: N } = ce(), P = d(!1), F = d(null), I = d(null), L = d(!1), R = d(!1), z = d(null), B = d(null), V = d(null), H = d(null), U = d("read"), W = d(1), G = d(604800), K = d([]), q = d(!1), J = d(null), ti = n(() => {
+		}], E = l.client ?? oe, D = new tt(E), ei = new nt(E), ti = new rt(E), O = se(), k = d([]), A = d([]), j = d(!0), M = d(null), { t: N } = ce(), P = d(!1), F = d(null), I = d(null), L = d(!1), R = d(!1), z = d(null), B = d(null), V = d(null), H = d(null), U = d("read"), W = d(1), G = d(604800), K = d([]), q = d(!1), J = d(null), ni = n(() => {
 			let e = /* @__PURE__ */ new Map();
 			for (let t of A.value) t.serverId && e.set(t.serverId, t.serverName ?? t.serverId);
 			return e;
-		}), ni = n(() => {
+		}), ri = n(() => {
 			let e = /* @__PURE__ */ new Map();
 			for (let t of K.value) e.set(t.id, t.name);
 			return e;
-		}), ri = n(() => A.value.filter((e) => !!e.serverId).map((e) => ({
+		}), ii = n(() => A.value.filter((e) => !!e.serverId).map((e) => ({
 			value: e.serverId,
 			label: e.serverName ?? e.serverId
-		}))), ii = n(() => [{
+		}))), ai = n(() => [{
 			value: "",
 			label: "All libraries"
 		}, ...K.value.map((e) => ({
@@ -137,18 +137,18 @@ var tt = class {
 				e && (j.value = !1);
 			}
 		}
-		async function X() {
+		async function oi() {
 			try {
-				let e = await dr.list();
+				let e = await ei.list();
 				A.value = e.servers ?? [];
 			} catch (e) {
 				O.error(g(e, "Couldn’t load servers.", h?.locale));
 			}
 		}
-		async function ai(e) {
+		async function si(e) {
 			q.value = !0, H.value = null;
 			try {
-				let t = await ei.listByServer(e);
+				let t = await ti.listByServer(e);
 				K.value = t.libraries ?? [];
 			} catch (e) {
 				O.error(g(e, "Couldn’t load libraries.", h?.locale));
@@ -156,18 +156,18 @@ var tt = class {
 				q.value = !1;
 			}
 		}
-		function oi(e) {
+		function X(e) {
 			let t = String(e).trim();
 			if (t === "") return 1;
 			let n = typeof e == "number" ? e : parseInt(t, 10);
 			return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : null;
 		}
-		async function si() {
+		async function ci() {
 			if (!V.value) {
 				O.error("Select a server.");
 				return;
 			}
-			let e = oi(W.value);
+			let e = X(W.value);
 			if (e === null) O.error("Max uses must be a whole number — 0 for unlimited.");
 			else {
 				R.value = !0;
@@ -183,7 +183,7 @@ var tt = class {
 					try {
 						await navigator.clipboard.writeText(t.url), O.success("Invite link created and copied to clipboard.");
 					} catch {
-						O.success("Invite link created.");
+						O.warning("Invite link created — but it wasn’t copied. Copy it below before closing this dialog.");
 					}
 					await Y();
 				} catch (e) {
@@ -193,7 +193,7 @@ var tt = class {
 				}
 			}
 		}
-		async function ci(e) {
+		async function li(e) {
 			try {
 				await D.revoke(e), O.success(N("invite.revoked")), await Y();
 			} catch (e) {
@@ -202,11 +202,11 @@ var tt = class {
 				I.value = null;
 			}
 		}
-		async function li() {
+		async function ui() {
 			let e = I.value;
-			e !== null && await ci(e);
+			e !== null && await li(e);
 		}
-		async function ui(e) {
+		async function di(e) {
 			if (e.url !== null) {
 				J.value = e.id;
 				try {
@@ -218,7 +218,7 @@ var tt = class {
 				}
 			}
 		}
-		async function di() {
+		async function ea() {
 			if (z.value) {
 				B.value = "url";
 				try {
@@ -230,7 +230,7 @@ var tt = class {
 				}
 			}
 		}
-		async function ea() {
+		async function ta() {
 			let e = z.value?.token;
 			if (e) {
 				B.value = "token";
@@ -243,21 +243,24 @@ var tt = class {
 				}
 			}
 		}
-		async function ta() {
-			$(), L.value = !0, await X();
+		async function na() {
+			$(), L.value = !0, await oi();
 		}
 		function Z() {
 			L.value = !1, $();
 		}
+		function ra() {
+			z.value || Z();
+		}
 		let Q = d(null);
-		ue(Q, L, { onEscape: () => (Z(), !0) });
+		ue(Q, L, { onEscape: () => !z.value && (Z(), !0) });
 		function $() {
 			z.value = null, B.value = null, V.value = null, H.value = null, U.value = "read", W.value = 1, G.value = 604800, K.value = [];
 		}
-		function na(e) {
-			e ? ai(String(e)) : (K.value = [], H.value = null);
+		function ia(e) {
+			e ? si(String(e)) : (K.value = [], H.value = null);
 		}
-		function ra(e) {
+		function aa(e) {
 			switch (e) {
 				case "read": return "info";
 				case "readwrite": return "success";
@@ -272,7 +275,7 @@ var tt = class {
 				variant: "solid",
 				size: "md",
 				"left-icon": "plus",
-				onClick: ta
+				onClick: na
 			}, {
 				default: m(() => [...l[8] ||= [s(" New invite ", -1)]]),
 				_: 1
@@ -343,11 +346,11 @@ var tt = class {
 					key: e.id,
 					class: "invite-link-card"
 				}, [o("div", dt, [o("div", en, [
-					o("span", tn, f((t = e.server_id, ti.value.get(t) ?? t)), 1),
+					o("span", tn, f((t = e.server_id, ni.value.get(t) ?? t)), 1),
 					l[14] ||= o("span", { class: "invite-link-card__separator" }, "›", -1),
-					o("span", nn, f((n = e.library_id) === null ? "All libraries" : ni.value.get(n) ?? n), 1)
+					o("span", nn, f((n = e.library_id) === null ? "All libraries" : ri.value.get(n) ?? n), 1)
 				]), o("div", rn, [
-					c(de, { tone: ra(e.permission) }, {
+					c(de, { tone: aa(e.permission) }, {
 						default: m(() => [s(f(e.permission), 1)]),
 						_: 2
 					}, 1032, ["tone"]),
@@ -361,7 +364,7 @@ var tt = class {
 					variant: "ghost",
 					size: "sm",
 					loading: J.value === e.id,
-					onClick: (t) => ui(e)
+					onClick: (t) => di(e)
 				}, {
 					default: m(() => [...l[16] ||= [s(" Copy URL ", -1)]]),
 					_: 1
@@ -377,7 +380,7 @@ var tt = class {
 			(u(), r(t, { to: "body" }, [L.value ? (u(), a("div", {
 				key: 0,
 				class: "modal-backdrop",
-				onClick: ae(Z, ["self"])
+				onClick: ae(ra, ["self"])
 			}, [o("div", {
 				ref_key: "createModalEl",
 				ref: Q,
@@ -386,10 +389,11 @@ var tt = class {
 				"aria-modal": "true",
 				"aria-labelledby": "create-modal-title"
 			}, [
-				o("header", { class: "modal__header" }, [l[19] ||= o("h2", {
+				o("header", cn, [l[19] ||= o("h2", {
 					id: "create-modal-title",
 					class: "modal__title"
-				}, "New invite link", -1), o("button", {
+				}, "New invite link", -1), z.value ? i("", !0) : (u(), a("button", {
+					key: 0,
 					type: "button",
 					class: "modal__close",
 					"aria-label": "Close",
@@ -401,56 +405,56 @@ var tt = class {
 					fill: "none",
 					stroke: "currentColor",
 					"stroke-width": "2"
-				}, [o("path", { d: "M18 6L6 18M6 6l12 12" })], -1)]])]),
-				o("div", cn, [z.value ? (u(), a("div", ln, [
+				}, [o("path", { d: "M18 6L6 18M6 6l12 12" })], -1)]]))]),
+				o("div", ln, [z.value ? (u(), a("div", un, [
 					l[24] ||= o("p", {
 						class: "invite-result__warning",
 						role: "alert"
 					}, [o("strong", null, "This is shown only once."), s(" The hub keeps just a one-way hash of the secret — once you close this dialog the URL can never be recovered. Copy it now and store it somewhere safe. ")], -1),
-					o("div", un, [l[21] ||= o("span", {
+					o("div", dn, [l[21] ||= o("span", {
 						class: "form-label",
 						id: "created-url-label"
-					}, "Invite URL", -1), o("div", dn, [o("code", er, f(z.value.url), 1), c(_, {
+					}, "Invite URL", -1), o("div", er, [o("code", tr, f(z.value.url), 1), c(_, {
 						variant: "ghost",
 						size: "sm",
 						loading: B.value === "url",
-						onClick: di
+						onClick: ea
 					}, {
 						default: m(() => [...l[20] ||= [s(" Copy ", -1)]]),
 						_: 1
 					}, 8, ["loading"])])]),
-					z.value.token ? (u(), a("div", tr, [l[23] ||= o("span", {
+					z.value.token ? (u(), a("div", nr, [l[23] ||= o("span", {
 						class: "form-label",
 						id: "created-token-label"
-					}, "Secret token", -1), o("div", nr, [o("code", rr, f(z.value.token), 1), c(_, {
+					}, "Secret token", -1), o("div", rr, [o("code", ir, f(z.value.token), 1), c(_, {
 						variant: "ghost",
 						size: "sm",
 						loading: B.value === "token",
-						onClick: ea
+						onClick: ta
 					}, {
 						default: m(() => [...l[22] ||= [s(" Copy ", -1)]]),
 						_: 1
 					}, 8, ["loading"])])])) : i("", !0)
-				])) : (u(), a("div", ir, [
-					o("div", ar, [l[25] ||= o("label", {
+				])) : (u(), a("div", ar, [
+					o("div", or, [l[25] ||= o("label", {
 						class: "form-label",
 						for: "server-select"
 					}, [s("Server "), o("span", { class: "form-required" }, "*")], -1), c(x, {
 						id: "server-select",
 						modelValue: V.value,
 						"onUpdate:modelValue": l[2] ||= (e) => V.value = e,
-						options: ri.value,
+						options: ii.value,
 						placeholder: "Select a server",
-						onChange: na
+						onChange: ia
 					}, null, 8, ["modelValue", "options"])]),
-					o("div", or, [l[26] ||= o("label", {
+					o("div", sr, [l[26] ||= o("label", {
 						class: "form-label",
 						for: "library-select"
 					}, "Library", -1), c(x, {
 						id: "library-select",
 						modelValue: H.value,
 						"onUpdate:modelValue": l[3] ||= (e) => H.value = e,
-						options: ii.value,
+						options: ai.value,
 						disabled: !V.value || q.value,
 						placeholder: q.value ? "Loading…" : "All libraries"
 					}, null, 8, [
@@ -459,7 +463,7 @@ var tt = class {
 						"disabled",
 						"placeholder"
 					])]),
-					o("div", sr, [l[27] ||= o("label", {
+					o("div", cr, [l[27] ||= o("label", {
 						class: "form-label",
 						for: "permission-select"
 					}, "Permission", -1), c(x, {
@@ -468,7 +472,7 @@ var tt = class {
 						"onUpdate:modelValue": l[4] ||= (e) => U.value = e,
 						options: T
 					}, null, 8, ["modelValue"])]),
-					o("div", cr, [l[28] ||= o("label", {
+					o("div", lr, [l[28] ||= o("label", {
 						class: "form-label",
 						for: "max-uses"
 					}, "Max uses", -1), ie(o("input", {
@@ -483,7 +487,7 @@ var tt = class {
 						void 0,
 						{ number: !0 }
 					]])]),
-					o("div", lr, [l[29] ||= o("label", {
+					o("div", ur, [l[29] ||= o("label", {
 						class: "form-label",
 						for: "expires-select"
 					}, "Expires in", -1), c(x, {
@@ -493,7 +497,7 @@ var tt = class {
 						options: S
 					}, null, 8, ["modelValue"])])
 				]))]),
-				o("footer", ur, [z.value ? (u(), r(_, {
+				o("footer", dr, [z.value ? (u(), r(_, {
 					key: 0,
 					variant: "solid",
 					size: "md",
@@ -513,7 +517,7 @@ var tt = class {
 					size: "md",
 					loading: R.value,
 					disabled: !V.value,
-					onClick: si
+					onClick: ci
 				}, {
 					default: m(() => [...l[32] ||= [s(" Create invite ", -1)]]),
 					_: 1
@@ -527,7 +531,7 @@ var tt = class {
 				"onUpdate:open": l[7] ||= (e) => {
 					e || (I.value = null);
 				},
-				onConfirm: li
+				onConfirm: ui
 			}, null, 8, [
 				"open",
 				"message",
@@ -535,7 +539,7 @@ var tt = class {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-b2e84ca2"]]);
+}), [["__scopeId", "data-v-986ae363"]]);
 export { T as default };
 
-//# sourceMappingURL=InviteLinksPage-CaDs99ab.js.map
+//# sourceMappingURL=InviteLinksPage-DP28Pocf.js.map

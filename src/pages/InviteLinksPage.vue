@@ -283,7 +283,13 @@ async function createLink(): Promise<void> {
       await navigator.clipboard.writeText(result.url);
       toasts.success('Invite link created and copied to clipboard.');
     } catch {
-      toasts.success('Invite link created.');
+      // ui-pages-040: this arm used to report plain success, so the safety net
+      // failing was indistinguishable from it working — and the reveal about to
+      // render is the last place this secret ever exists, so a user who trusted
+      // that toast and dismissed would have lost the link. The warning is the
+      // DISTINCT voice: the link is live, the clipboard does not hold it, and
+      // the copy buttons below are now the only way to capture it.
+      toasts.warning('Invite link created — but it wasn’t copied. Copy it below before closing this dialog.');
     }
     await loadLinks();
   } catch (e) {
@@ -373,6 +379,18 @@ function closeCreateModal(): void {
   resetForm();
 }
 
+/**
+ * ui-pages-040 (McpTokensPage :30 precedent): the result view is the LAST place
+ * the plaintext URL/token ever exist (phlix-hub 779fc7f hash-storage law), so an
+ * accidental dismissal is a permanent loss. While createdLink is set the backdrop
+ * click does nothing — the hand-rolled twin of Modal's `:dismissible="false"` —
+ * and Done is the only exit. The form view keeps every dismissal it had.
+ */
+function onBackdropClick(): void {
+  if (createdLink.value) return;
+  closeCreateModal();
+}
+
 // webux m1: the hand-rolled create-modal now rides the same focus-trap
 // primitive as Modal/CommandPalette/ShortcutsHelp — Tab stays inside the
 // dialog, Escape closes it. This dialog's whole job is capturing a shown-once
@@ -380,6 +398,10 @@ function closeCreateModal(): void {
 const createModalEl = ref<HTMLElement | null>(null);
 useFocusTrap(createModalEl, showCreateModal, {
   onEscape: () => {
+    // ui-pages-040: returning false while the secret is on screen is the
+    // hand-rolled `:dismissible="false"` — the trap leaves Esc un-prevented and
+    // the modal open, exactly as Modal.vue's own guard does.
+    if (createdLink.value) return false;
     closeCreateModal();
     return true;
   },
@@ -546,11 +568,16 @@ onMounted(() => loadLinks(true));
 
     <!-- Create Modal -->
     <Teleport to="body">
-      <div v-if="showCreateModal" class="modal-backdrop" @click.self="closeCreateModal">
+      <div v-if="showCreateModal" class="modal-backdrop" @click.self="onBackdropClick">
         <div ref="createModalEl" class="modal" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
           <header class="modal__header">
             <h2 id="create-modal-title" class="modal__title">New invite link</h2>
-            <button type="button" class="modal__close" aria-label="Close" @click="closeCreateModal">
+            <!-- ui-pages-040: the ✕ is removed (not merely refused) while the
+                 one-time secret is on screen — McpTokensPage's `hide-close`
+                 precedent. A button that advertises an exit the acceptance
+                 forbids ("Done is the only exit") is itself the affordance an
+                 accidental click finds. -->
+            <button v-if="!createdLink" type="button" class="modal__close" aria-label="Close" @click="closeCreateModal">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M18 6L6 18M6 6l12 12" />
               </svg>

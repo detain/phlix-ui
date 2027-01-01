@@ -588,3 +588,136 @@ describe('InviteLinksPage — a failed refresh keeps the rows [S-pages-036 / ui-
     w.unmount();
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * S-pages-032 / ui-pages-040 — the show-once reveal is hostile to
+ * accidental dismissal, and a failed auto-copy says so.
+ *
+ * McpTokensPage :30 is the named precedent: while the plaintext is on
+ * screen, Esc and a backdrop click do nothing, the ✕ is gone, and Done
+ * is the only exit. This page hand-rolls its modal, so the precedent
+ * lands as its three legs: the trap's onEscape refuses while createdLink
+ * is set (useFocusTrap's `return false` contract — the same shape
+ * Modal.vue:80 uses for :dismissible="false"), @click.self routes through
+ * a guarded handler, and the ✕ is removed by v-if (the hide-close leg).
+ * ------------------------------------------------------------------ */
+describe('InviteLinksPage — the show-once reveal cannot be dismissed [S-pages-032 / ui-pages-040]', () => {
+  /** Open the modal, pick the server, POST, and land on the result view. */
+  async function reveal(w: VueWrapper): Promise<void> {
+    await findBtnByText(w, 'New invite')!.trigger('click');
+    await flushPromises();
+    w.findAllComponents(Select)[0].vm.$emit('update:modelValue', 'srv-1');
+    await flushPromises();
+    await findBtnByText(w, 'Create invite')!.trigger('click');
+    await flushPromises();
+    expect(document.querySelector('.invite-result')).not.toBeNull();
+  }
+
+  it('while the secret is on screen: no ✕, Esc and backdrop do nothing — Done is the only exit', async () => {
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await reveal(w);
+
+    // Leg 1 (hide-close precedent): the ✕ is REMOVED, not merely refused — a
+    // button advertising an exit the acceptance forbids is itself the thing an
+    // accidental click finds.
+    expect(document.querySelector('.modal__close'), 'the reveal must have no ✕').toBeNull();
+
+    // Leg 2: Escape. The trap's onEscape returns false while createdLink is
+    // set, so the dialog stays open and the secret stays on screen.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(document.querySelector('.modal')).not.toBeNull();
+    expect(document.querySelector('[data-testid="created-url"]')?.textContent).toBe('https://hub/invite/new');
+
+    // Leg 3: backdrop click. .self passes exactly when the target IS the
+    // backdrop — which is what a stray click beside the panel is.
+    const backdrop = document.querySelector('.modal-backdrop') as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    backdrop.click();
+    await flushPromises();
+    expect(document.querySelector('.modal')).not.toBeNull();
+    expect(document.querySelector('[data-testid="created-url"]')?.textContent).toBe('https://hub/invite/new');
+
+    // Control (McpTokensPage.test :729 law): the dialog IS closable — so the
+    // three refusals above are the dismissal paths being blocked, not "nothing
+    // can ever close this". Done is the exit that still works.
+    await findBtnByText(w, 'Done')!.trigger('click');
+    await flushPromises();
+    expect(document.querySelector('.modal')).toBeNull();
+    w.unmount();
+  });
+
+  it('the FORM view keeps every dismissal — the guard is scoped to the reveal', async () => {
+    // Anti-overreach: the same three paths must still close a half-filled form
+    // (nothing shown-once has been lost yet). If the guards read the modal as
+    // always non-dismissible, the legs below redden.
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtnByText(w, 'New invite')!.trigger('click');
+    await flushPromises();
+
+    expect(document.querySelector('.modal__close'), 'the form keeps its ✕').not.toBeNull();
+    (document.querySelector('.modal-backdrop') as HTMLElement).click();
+    await flushPromises();
+    expect(document.querySelector('.modal')).toBeNull();
+
+    await findBtnByText(w, 'New invite')!.trigger('click');
+    await flushPromises();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flushPromises();
+    expect(document.querySelector('.modal')).toBeNull();
+    w.unmount();
+  });
+
+  it('a failed auto-copy raises a DISTINCT warning, never the plain success', async () => {
+    // The finding's second half: the catch arm used to toast
+    // 'Invite link created.' with tone success, so the safety net failing read
+    // exactly like it working — and a user who trusted that and dismissed lost
+    // the secret for good. The warning must name the failure and point at the
+    // copy buttons that are now the only capture path.
+    writeText.mockImplementationOnce(() => Promise.reject(new Error('clipboard denied')));
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await reveal(w);
+
+    const toasts = useToastStore().toasts;
+    const warn = toasts.find((t) => t.tone === 'warning');
+    expect(warn, 'failed auto-copy must raise a warning').toBeDefined();
+    expect(warn!.message).toContain('wasn’t copied');
+    expect(warn!.message).toContain('Copy');
+    // Distinctness, both directions: no success toast may claim the clipboard
+    // holds the URL, and the old plain-success arm must not ride along.
+    expect(toasts.some((t) => t.tone === 'success' && t.message.includes('copied'))).toBe(false);
+
+    // The reveal still renders and its Copy buttons still capture — the warning
+    // is a voice, not a veto. (writeText's rejection was once-only.)
+    writeText.mockClear();
+    const copyBtns = w.findAllComponents(Button).filter((b) => b.text().trim() === 'Copy');
+    expect(copyBtns).toHaveLength(2);
+    await copyBtns[0]!.trigger('click');
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith('https://hub/invite/new');
+    w.unmount();
+  });
+
+  it('control: the success path still toasts the copied confirmation', async () => {
+    // Pins the arm the warning must be DISTINCT from: a working auto-copy
+    // keeps its success toast (the pre-existing behaviour, unchanged).
+    const { client } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await reveal(w);
+
+    expect(
+      useToastStore().toasts.some(
+        (t) => t.tone === 'success' && t.message === 'Invite link created and copied to clipboard.',
+      ),
+    ).toBe(true);
+    expect(useToastStore().toasts.some((t) => t.tone === 'warning')).toBe(false);
+    w.unmount();
+  });
+});
