@@ -33,8 +33,9 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
     >
       <span class="index-rail__label">{{ b.label }}</span>
       <!-- Revealed on hover/focus: the FULL label as a pill sliding out to the
-           left, so labels wider than the rail (years, genres, runtime ranges)
-           are readable without permanently widening the rail. -->
+           inline-start side (left in LTR, right under dir=rtl), so labels wider
+           than the rail (years, genres, runtime ranges) are readable without
+           permanently widening the rail. -->
       <span class="index-rail__full" aria-hidden="true">{{ b.label }}</span>
     </button>
   </nav>
@@ -43,7 +44,9 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
 <style scoped>
 .index-rail {
   position: fixed;
-  right: var(--space-1);
+  /* S-design-041 (ui-design-057): inline-end gutter — the rail docks to the
+     reading edge, mirroring under dir=rtl (identical LTR: === right). */
+  inset-inline-end: var(--space-1);
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
@@ -130,11 +133,13 @@ const emit = defineEmits<{ (e: 'jump', offset: number): void }>();
   cursor: default;
 }
 
-/* The full-label pill: hidden by default, slides out to the left on hover/focus
-   so the complete text is readable even when the button clips it. */
+/* The full-label pill: hidden by default, slides out to the inline-start side
+   on hover/focus so the complete text is readable even when the button clips
+   it. S-design-041 (ui-design-057): logical end edge — under dir=rtl the rail
+   docks left and the pill slides out to the right; LTR is unchanged. */
 .index-rail__full {
   position: absolute;
-  right: calc(100% + 4px);
+  inset-inline-end: calc(100% + 4px);
   top: 50%;
   transform: translateY(-50%);
   padding: 2px 8px;

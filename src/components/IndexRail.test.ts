@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import IndexRail from './IndexRail.vue';
 import type { IndexBucket } from '../api/index-buckets';
@@ -192,5 +192,95 @@ describe('IndexRail — TV hit-box floor (phlix-ui-design-046)', () => {
     expect(m, 'dist/style.css carries the [data-tv] index-rail floor').toBeTruthy();
     expect(m![1]).toMatch(/min-width:var\(--tv-control-min,var\(--control-h,3\.25rem\)\)/);
     expect(m![1]).toMatch(/min-height:var\(--tv-control-min,var\(--control-h,3\.25rem\)\)/);
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-041 (finding ui-design-057) — RTL honesty at the
+ * IndexRail seat. The rail docked to a physical `right: var(--space-1)` and its
+ * hover/focus full-label pill hung off a physical `right: calc(100% + 4px)`, so
+ * under a right-to-left writing mode the rail stayed on the visual right while
+ * the page mirrored around it, and the pill slid the wrong way. Both edges are
+ * now `inset-inline-end`, byte-identical in LTR (== right) and mirrored under
+ * rtl.
+ *
+ * The proof is the repo-proven dir-flip snapshot (UserMenu.test.ts /
+ * S-shell-049, scrub-rtl.test.ts / S-player-051): jsdom's getComputedStyle
+ * resolves `inset-inline-end` per inherited direction (probe-verified on this
+ * install). The rail edge is `var(--space-1)` with NO fallback, so the token is
+ * declared on the test root (the probe's own finding: a declared custom
+ * property substitutes fine, so the fallback-less var is measurable); the pill's
+ * `calc(100% + 4px)` needs no token. A physical `right:` could never mirror, so
+ * the rtl half is the teeth; the ltr half is the identical-rendering guarantee.
+ */
+describe('IndexRail — dir=rtl mirror snapshot (S-design-041)', () => {
+  const railSrc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), './IndexRail.vue'),
+    'utf8',
+  );
+  const railStyle = /<style scoped>([\s\S]*?)<\/style>/.exec(railSrc)?.[1] ?? '';
+
+  let styleEl: HTMLStyleElement | null = null;
+  afterEach(() => {
+    styleEl?.remove();
+    styleEl = null;
+    document.body.innerHTML = '';
+  });
+
+  function inject() {
+    styleEl = document.createElement('style');
+    styleEl.textContent = railStyle;
+    document.head.appendChild(styleEl);
+  }
+
+  it('the rail docks to the inline-end edge and mirrors across dir', () => {
+    inject();
+    // --space-1 has no CSS fallback; declare it on the root so jsdom resolves
+    // the edge to a deterministic pixel (probe: a declared custom property
+    // substitutes correctly under getComputedStyle).
+    const root = document.createElement('div');
+    root.style.setProperty('--space-1', '4px');
+    document.body.appendChild(root);
+    const rail = document.createElement('nav');
+    rail.className = 'index-rail';
+    root.appendChild(rail);
+
+    root.setAttribute('dir', 'ltr');
+    expect(getComputedStyle(rail).right, 'ltr: rail at the physical right edge').toBe('4px');
+    expect(getComputedStyle(rail).left, 'ltr: no left edge constrained').toBe('auto');
+    root.setAttribute('dir', 'rtl');
+    expect(getComputedStyle(rail).left, 'rtl: rail mirrors to the left edge').toBe('4px');
+    expect(getComputedStyle(rail).right, 'rtl: right edge released').toBe('auto');
+  });
+
+  it('the full-label pill hangs off the inline-end edge and mirrors across dir', () => {
+    inject();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const btn = document.createElement('button');
+    btn.className = 'index-rail__btn';
+    const pill = document.createElement('span');
+    pill.className = 'index-rail__full';
+    btn.appendChild(pill);
+    root.appendChild(btn);
+
+    root.setAttribute('dir', 'ltr');
+    expect(getComputedStyle(pill).right, 'ltr: pill off the right edge').toBe('calc(100% + 4px)');
+    expect(getComputedStyle(pill).left, 'ltr: no left edge constrained').toBe('auto');
+    root.setAttribute('dir', 'rtl');
+    expect(getComputedStyle(pill).left, 'rtl: pill mirrors to the left edge').toBe('calc(100% + 4px)');
+    expect(getComputedStyle(pill).right, 'rtl: right edge released').toBe('auto');
+  });
+
+  it('both shipped rules carry the logical edge, not a physical right (census)', () => {
+    const railRule = /(?<![\w.-])\.index-rail\s*\{([^}]*)\}/.exec(railStyle)?.[1] ?? '';
+    expect(railRule, 'base rail rule must be present').not.toBe('');
+    expect(railRule).toMatch(/inset-inline-end:/);
+    expect(railRule).not.toMatch(/(^|[;{\s])right\s*:/);
+
+    const pillRule = /\.index-rail__full\s*\{([^}]*)\}/.exec(railStyle)?.[1] ?? '';
+    expect(pillRule, 'pill rule must be present').not.toBe('');
+    expect(pillRule).toMatch(/inset-inline-end:/);
+    expect(pillRule).not.toMatch(/(^|[;{\s])right\s*:/);
   });
 });

@@ -400,7 +400,9 @@ onBeforeUnmount(() => {
 .phlix-select__trigger:hover:not(:disabled) { border-color: var(--border-strong); }
 .phlix-select__trigger:focus-visible { outline: none; border-color: var(--accent-ring); box-shadow: 0 0 0 3px var(--accent-soft); }
 .phlix-select__trigger:disabled { cursor: not-allowed; }
-.phlix-select__value { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* S-design-041 (ui-design-057): `start`, not physical `left` — the trigger
+   value truncates toward the inline end, so it must mirror under dir=rtl. */
+.phlix-select__value { flex: 1; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phlix-select__value.is-placeholder { color: var(--text-subtle); }
 .phlix-select__caret { color: var(--text-subtle); transition: transform var(--dur-base) var(--ease-out); }
 .phlix-select.is-open .phlix-select__caret { transform: rotate(180deg); }

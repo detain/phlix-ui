@@ -1417,3 +1417,65 @@ describe('Menu — close-restore covers non-button triggers (phlix-ui__design::S
     expect(code).toMatch(/import[^;]*\bFOCUSABLE\b[^;]*from '\.\/useFocusTrap'/);
   });
 });
+
+/**
+ * phlix-ui__design::S-design-041 (finding ui-design-057) — RTL honesty at the
+ * Menu seat. `.phlix-menu__item` pinned its copy to a physical `text-align:
+ * left`; under a right-to-left writing mode the label must sit at the inline
+ * start, so the declaration is now `start`.
+ *
+ * Same repo-proven dir-flip snapshot as UserMenu.test.ts (S-shell-049) and
+ * Select.test.ts (this step): jsdom does not inject the scoped SFC `<style>`,
+ * so the block is injected from the raw source and `dir` is flipped on the
+ * teleported list subtree after mount (the list lives on <body>). With the
+ * shipped rule in the cascade, a physical `left` computes to `left` and
+ * reddens the `start` expectation; `start` holds in both directions.
+ */
+describe('Menu — dir=rtl mirror snapshot (S-design-041)', () => {
+  const menuSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Menu.vue'), 'utf8');
+  const menuStyle = /<style scoped>([\s\S]*?)<\/style>/.exec(menuSrc)?.[1] ?? '';
+
+  let rtlStyleEl: HTMLStyleElement | null = null;
+  afterEach(() => {
+    rtlStyleEl?.remove();
+    rtlStyleEl = null;
+  });
+
+  it('the item copy keeps a direction-relative start edge across a dir flip', async () => {
+    rtlStyleEl = document.createElement('style');
+    rtlStyleEl.textContent = menuStyle;
+    document.head.appendChild(rtlStyleEl);
+
+    const w = mount(Menu, { props: { items, open: true }, attachTo: document.body });
+    await flushPromises();
+    await nextTick();
+    const list = document.querySelector('.phlix-menu__list');
+    expect(list, 'open menu teleports its list to <body>').not.toBeNull();
+    const item = document.querySelector('.phlix-menu__item');
+    expect(item).not.toBeNull();
+
+    (list as Element).setAttribute('dir', 'ltr');
+    expect(getComputedStyle(item!).textAlign, 'ltr: copy at the inline start').toBe('start');
+    (list as Element).setAttribute('dir', 'rtl');
+    expect(getComputedStyle(item!).textAlign, 'rtl: still inline start, never the pinned left').toBe('start');
+    w.unmount();
+  });
+
+  it('the shipped rule carries the logical keyword, not a physical left (census)', () => {
+    const body = /\.phlix-menu__item\s*\{([^}]*)\}/.exec(menuStyle)?.[1] ?? '';
+    expect(body, 'item rule must be present').not.toBe('');
+    expect(body).toMatch(/text-align:\s*start/);
+    expect(body).not.toMatch(/text-align:\s*left/);
+  });
+
+  it('the teleported list anchor stays physical (allowlisted: updatePosition writes an inline left)', () => {
+    // S-design-041 allowlist — the twin of the Select listbox entry.
+    // `.phlix-menu__list` is positioned by an INLINE physical `left` set from
+    // the trigger rect (the rule's own comment says so), so its CSS `left: 0`
+    // is the fixed-overlay origin, not a direction edge. Logical there would
+    // constrain both edges under rtl and stretch the panel.
+    const body = /\.phlix-menu__list\s*\{([^}]*)\}/.exec(menuStyle)?.[1] ?? '';
+    expect(body).toMatch(/(^|[;{\s])left:\s*0/);
+    expect(body).not.toMatch(/inset-inline/);
+  });
+});

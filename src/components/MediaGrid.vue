@@ -1363,7 +1363,9 @@ watch(
 /* --- back to top --- */
 .media-grid-top {
   position: fixed;
-  right: var(--space-6, 24px);
+  /* S-design-041 (ui-design-057): the FAB hugs the inline-end bottom corner,
+     so it mirrors under dir=rtl (identical LTR: inset-inline-end === right). */
+  inset-inline-end: var(--space-6, 24px);
   bottom: var(--space-6, 24px);
   z-index: 30;
   width: 44px;

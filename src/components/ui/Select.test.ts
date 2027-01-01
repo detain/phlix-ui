@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import Select from './Select.vue';
@@ -811,5 +811,77 @@ describe('Select — teleported list lazy-mounts (S-design-019)', () => {
     expect(document.querySelector('.phlix-select__list')).toBeNull();
     expect(document.querySelectorAll('.phlix-select__option')).toHaveLength(0);
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-041 (finding ui-design-057) — RTL honesty at the
+ * Select seat. `.phlix-select__value` truncated its label toward a physical
+ * `text-align: left`, which pins the ellipsis to the visual left under a
+ * right-to-left writing mode; the value must be direction-relative (`start`)
+ * so it truncates toward the inline end in BOTH directions.
+ *
+ * The proof is the repo-proven dir-flip snapshot (UserMenu.test.ts / S-shell-049
+ * and scrub-rtl.test.ts / S-player-051 precedent). jsdom does NOT inject a
+ * scoped SFC `<style>`, so this suite injects the block itself (the raw source
+ * carries the UNSCOPED selectors, which match the mounted nodes) and flips
+ * `dir` on the mounted root, exactly the reflow a real dir change triggers.
+ *
+ * Why the teeth are "not `left`", not a physical-edge flip: `text-align`'s
+ * initial value is `start`, so a bare element reads `start` regardless — the
+ * assertion is only load-bearing because the SHIPPED rule is in the cascade.
+ * With the real rule injected, a physical `left` computes to `left` (jsdom does
+ * not map it to the logical keyword) and reddens the `start` expectation; the
+ * correct `start` computes to `start` in both directions, which is precisely
+ * the direction-relative promise a physical `left` cannot keep. The source-form
+ * census below is the belt-and-suspenders arm that survives any jsdom quirk.
+ */
+describe('Select — dir=rtl mirror snapshot (S-design-041)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const src = readFileSync(join(here, 'Select.vue'), 'utf8');
+  const styleText = /<style scoped>([\s\S]*?)<\/style>/.exec(src)?.[1] ?? '';
+
+  let styleEl: HTMLStyleElement | null = null;
+  afterEach(() => {
+    styleEl?.remove();
+    styleEl = null;
+    document.body.innerHTML = '';
+  });
+
+  function inject() {
+    styleEl = document.createElement('style');
+    styleEl.textContent = styleText;
+    document.head.appendChild(styleEl);
+  }
+
+  it('the trigger value keeps a direction-relative start edge across a dir flip', async () => {
+    inject();
+    const w = mount(Select, { props: { modelValue: 'year', options: opts }, attachTo: document.body });
+    const root = w.element;
+    const value = w.get('.phlix-select__value').element;
+
+    root.setAttribute('dir', 'ltr');
+    expect(getComputedStyle(value).textAlign, 'ltr: value aligns to the inline start').toBe('start');
+    root.setAttribute('dir', 'rtl');
+    expect(getComputedStyle(value).textAlign, 'rtl: still inline start, never the pinned left').toBe('start');
+    w.unmount();
+  });
+
+  it('the shipped rule carries the logical keyword, not a physical left (census)', () => {
+    const body = /\.phlix-select__value\s*\{([^}]*)\}/.exec(styleText)?.[1] ?? '';
+    expect(body, 'value rule must be present').not.toBe('');
+    expect(body).toMatch(/text-align:\s*start/);
+    expect(body).not.toMatch(/text-align:\s*left/);
+  });
+
+  it('the teleported listbox anchor stays physical (allowlisted: useAnchoredPlacement writes an inline left)', () => {
+    // S-design-041 allowlist. `.phlix-select__list` is positioned by an INLINE
+    // physical `left` from useAnchoredPlacement (getBoundingClientRect), so its
+    // CSS `left: 0` is the fixed-overlay origin, NOT a direction edge — turning
+    // it logical would leave both edges constrained under rtl and stretch the
+    // panel. Pinned here so a future sweep cannot "fix" it into a regression.
+    const body = /\.phlix-select__list\s*\{([^}]*)\}/.exec(styleText)?.[1] ?? '';
+    expect(body).toMatch(/(^|[;{\s])left:\s*0/);
+    expect(body).not.toMatch(/inset-inline/);
   });
 });

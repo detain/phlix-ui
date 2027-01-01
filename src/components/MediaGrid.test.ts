@@ -1648,3 +1648,80 @@ describe('MediaGrid — D-pad focus stays inside the grid across scroll jumps (d
     }
   });
 });
+
+/**
+ * phlix-ui__design::S-design-041 (finding ui-design-057) — RTL honesty at the
+ * MediaGrid seat. The back-to-top FAB pinned itself to a physical
+ * `right: var(--space-6, 24px)`, so under a right-to-left writing mode it
+ * stayed glued to the visual right while the whole grid mirrored around it;
+ * the declaration is now `inset-inline-end`, which is byte-identical in LTR
+ * (== right) and flips to the left edge under rtl.
+ *
+ * The proof is the repo-proven dir-flip snapshot (UserMenu.test.ts /
+ * S-shell-049, scrub-rtl.test.ts / S-player-051): jsdom's getComputedStyle
+ * resolves `inset-inline-end` per inherited direction (probe-verified on this
+ * install, var() fallback included), so the SAME shipped rule must land on the
+ * right edge under ltr and the left edge under rtl. A physical `right:` could
+ * never mirror, so the rtl half is the teeth.
+ *
+ * The FAB is asserted through the injected scoped style over a bare
+ * `.media-grid-top` node rather than a live mount: the button is gated behind
+ * `showBackToTop` (virtualized + scrolled past 1.5× viewport), whose mount
+ * harnesses are the `it.skip` flaky-timer tests above (timer-state pollution).
+ * Injecting the shipped rule text and reading the computed edge isolates the
+ * exact thing this step changed — the CSS edge — with zero of that flakiness,
+ * and the same injectStyles idiom is what scrub-rtl.test.ts uses for its
+ * MarkerTimeline/Page arms.
+ */
+describe('MediaGrid — dir=rtl mirror snapshot (S-design-041)', () => {
+  const sfc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'MediaGrid.vue'),
+    'utf8',
+  );
+  const styleText = /<style scoped>([\s\S]*?)<\/style>/.exec(sfc)?.[1] ?? '';
+
+  let styleEl: HTMLStyleElement | null = null;
+  afterEach(() => {
+    styleEl?.remove();
+    styleEl = null;
+    document.body.innerHTML = '';
+  });
+
+  it('the back-to-top FAB mirrors across dir; ltr keeps the exact physical right edge', () => {
+    styleEl = document.createElement('style');
+    styleEl.textContent = styleText;
+    document.head.appendChild(styleEl);
+
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const fab = document.createElement('button');
+    fab.className = 'media-grid-top';
+    root.appendChild(fab);
+
+    // ltr half == the pre-step physical `right: var(--space-6, 24px)` (24px
+    // fallback resolves because --space-6 is undefined on this bare node).
+    root.setAttribute('dir', 'ltr');
+    expect(getComputedStyle(fab).right, 'ltr: FAB at the physical right edge').toBe('24px');
+    expect(getComputedStyle(fab).left, 'ltr: no left edge constrained').toBe('auto');
+    // rtl half == the teeth a physical `right:` could never pass.
+    root.setAttribute('dir', 'rtl');
+    expect(getComputedStyle(fab).left, 'rtl: FAB mirrors to the left edge').toBe('24px');
+    expect(getComputedStyle(fab).right, 'rtl: right edge released').toBe('auto');
+  });
+
+  it('the shipped rule carries the logical edge, not a physical right (census)', () => {
+    const body = /\.media-grid-top\s*\{([^}]*)\}/.exec(styleText)?.[1] ?? '';
+    expect(body, 'FAB rule must be present').not.toBe('');
+    expect(body).toMatch(/inset-inline-end:/);
+    expect(body).not.toMatch(/(^|[;{\s])right\s*:/);
+  });
+
+  it('the virtual-grid inner sizer stays a symmetric physical pair (allowlisted)', () => {
+    // S-design-041 allowlist. innerStyle pins BOTH left:'0' and right:'0' on
+    // the absolutely-positioned window so it spans the full track width in
+    // either direction — a direction-neutral pair, not a directional edge.
+    // Converting one side to a logical inset would leave the other pinned and
+    // collapse the band under rtl. Pinned so a future sweep cannot "fix" it.
+    expect(sfc).toMatch(/left:\s*'0',\s*right:\s*'0'/);
+  });
+});

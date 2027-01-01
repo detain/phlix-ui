@@ -414,7 +414,9 @@ useTeleportTrapZone(menuEl, isOpen);
   background: transparent;
   border: none;
   cursor: pointer;
-  text-align: left;
+  /* S-design-041 (ui-design-057): direction-relative start, never physical
+     left — item copy must mirror under dir=rtl. */
+  text-align: start;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
