@@ -28,6 +28,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import { wireErrorLine } from '../utils/wireErrors';
 import { ApiClient } from '../api/client';
 import { useMessages } from '../composables/useMessages';
@@ -51,6 +52,9 @@ const auth = useAuthStore();
 const profiles = useProfileStore();
 const player = usePlayerStore();
 const { t } = useMessages();
+// S-pages-004: the abort-previous + stale()-before-navigate pin copied from
+// BrowsePage is replaced by the shared composable the estate converged on.
+const supersede = usePlaySupersedator();
 
 // phlix-ui-pages-010 — hardware posture read. The SAME queries
 // hostHasKeyboardInput() evaluates (components/player/shortcuts.ts:66):
@@ -114,9 +118,10 @@ const scheduleSearch = debounce(() => {
 // 'hello' (H in flight), type 'hello world' (W fires); if H resolved AFTER W it
 // rewrote items/serverTotal and re-ran the hydrate pass with 'hello' rows while
 // input/URL said 'hello world', and its finally closed W's spinner. Supersede,
-// not just throttle, in this file's pinned-controller idiom (verbatim shape of
-// playController below): swap the pin, abort the previous request at the wire,
-// and gate EVERY state write — items, serverTotal, the hydrate pass, the error
+// not just throttle, in this file's pinned-controller idiom (the shape the
+// play flows now share via usePlaySupersedator below): swap the pin, abort the
+// previous request at the wire, and gate EVERY state write — items,
+// serverTotal, the hydrate pass, the error
 // branch — plus the loading-flag finally, behind stale(). The controller pin is
 // deliberately chosen over a bare sequence counter: ApiClient honours a caller
 // AbortSignal (its request() forwards it to fetch), so one token both
@@ -391,7 +396,6 @@ function go(name: string, id: string): void {
   void router.push({ name, params: { id } }).catch(() => {});
 }
 
-let playController: AbortController | null = null;
 function isAbort(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
 }
@@ -399,14 +403,20 @@ function isAbort(e: unknown): boolean {
 /**
  * Play a result card (BrowsePage Feature-9 protocol): a movie/episode/audio/
  * image plays as-is; a series/season resolves to the viewer's next-up / resume
- * episode via `resolvePlayable`. A rapid second Play supersedes the first —
- * the stale resolve's navigation is discarded. Nothing playable toasts.
+ * episode via `resolvePlayable`. S-pages-004 (finding ui-pages-004): the
+ * hand-rolled `playController` pin (BrowsePage's idiom cloned here) is replaced
+ * by the shared {@link usePlaySupersedator}, so supersede has ONE implementation
+ * across Browse / Library / Search / Explore / Recommendations / WatchHistory.
+ * A rapid second Play still supersedes the first — `begin()` aborts the older
+ * attempt at the wire and the `stale()` guard discards a late arrival's
+ * navigation — and the composable adds the leg the pin never had: DISPOSE.
+ * Leaving the page mid-play aborts the live request without superseding it, so
+ * that `AbortError` reaches the `isAbort` arm below (a live path, not defensive
+ * theater) and a play can never yank the user onto the player from a page they
+ * already left. Nothing playable toasts.
  */
 async function onPlay(item: MediaItem): Promise<void> {
-  playController?.abort();
-  const myController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  playController = myController;
-  const stale = (): boolean => myController !== playController;
+  const attempt = supersede.begin();
   try {
     const client = new ApiClient({ baseUrl: apiBase.value });
     const resolved = await resolvePlayable(
@@ -414,16 +424,16 @@ async function onPlay(item: MediaItem): Promise<void> {
       apiBase.value,
       item,
       player.resumeMap,
-      myController?.signal,
+      attempt.signal,
     );
-    if (stale()) return;
+    if (attempt.stale()) return;
     if (!resolved) {
       toasts.info(t('library.nothingToPlay'));
       return;
     }
     go('player', resolved.id);
   } catch (e) {
-    if (stale() || isAbort(e)) return;
+    if (attempt.stale() || isAbort(e)) return;
     toasts.info(t('library.nothingToPlay'));
   }
 }

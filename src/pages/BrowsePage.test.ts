@@ -1381,6 +1381,62 @@ describe('BrowsePage — card actions', () => {
     expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'e1' } });
   });
 
+  // S-pages-004 (phlix-ui-pages-004): the play flow now runs on the shared
+  // usePlaySupersedator, which adds the dispose leg the hand-rolled pin never
+  // had — leaving the page mid-play aborts the live request at the wire
+  // (onScopeDispose). The mock below is WIRE-HONEST: its fetch rejects with an
+  // AbortError when the caller's signal aborts, mirroring the real fetch
+  // contract, so the late release cannot resurrect the navigation. The swallow
+  // happens through the isAbort arm — nothing supersedes the play after
+  // unmount (stale() is false there), which is what makes that arm a live path
+  // rather than the dead defense the finding named.
+  it('a play in flight at unmount is aborted at the wire; a late resolve navigates nothing', async () => {
+    let release!: (eps: MediaItem[]) => void;
+    const gate = new Promise<MediaItem[]>((res) => {
+      release = res;
+    });
+    const fn = vi.fn((url: unknown, init?: { signal?: AbortSignal }) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, FAVORITES_PATH)) {
+        return Promise.resolve(jsonResponse({ items: [], limit: 24, offset: 0 }));
+      }
+      if (isRoute(u, LIBRARIES_PATH)) {
+        return Promise.resolve(jsonResponse({ libraries: ONE_LIBRARY }));
+      }
+      if (hasQuery(u, 'parentId')) {
+        return new Promise<Response>((resolve, reject) => {
+          gate.then((eps) => resolve(jsonResponse({ items: eps, total: eps.length })));
+          const signal = init?.signal;
+          if (signal) {
+            const onAbort = (): void =>
+              reject(Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }));
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+      return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const router = makeRouter(true);
+    const push = vi.spyOn(router, 'push');
+    const w = mountPage({ router });
+    await flushPromises();
+    w.findComponent(HomeRow).vm.$emit('play', media({ id: 's1', type: 'series' }));
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+    // Even a late arrival must not yank the user to the player after the page died.
+    release([media({ id: 'e1', type: 'episode', season_number: 1, episode_number: 1 })]);
+    await flushPromises();
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'e1' } });
+    // The AbortError rejection is swallowed silently: no "nothing to play"
+    // info copy and no error toast onto the page the user already left.
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+    expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
+  });
+
   it('shows a state-aware "added" toast when the item is now favorited', async () => {
     stubFetch({ libraries: ONE_LIBRARY, media: { items: [media({ id: 'p1', name: 'Dune' })], total: 1 } });
     const w = mountPage();

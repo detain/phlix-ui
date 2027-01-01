@@ -49,6 +49,7 @@ import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
 import { ApiClient, type PlaylistSummary } from '../api/client';
 import { resolvePlayable } from '../composables/useResolvePlayable';
+import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import { wireErrorLine } from '../utils/wireErrors';
 import type { PhlixAppConfig } from '../app/types';
 import { usePlayerStore } from '../stores/usePlayerStore';
@@ -80,6 +81,9 @@ const userItemData = useUserItemDataStore();
 // reflects the chosen mode onto the single MediaGrid mount (see the template).
 const prefs = usePreferencesStore();
 const profiles = useProfileStore();
+// S-pages-004: the abort-previous + stale()-before-navigate pin copied from
+// BrowsePage is replaced by the shared composable the estate converged on.
+const supersede = usePlaySupersedator();
 
 /**
  * S-ui-once-18 (finding phlix-ui-once-022) — grid multi-select + bulk actions.
@@ -509,7 +513,6 @@ function go(name: string, id: string): void {
   router?.push({ name, params: { id } }).catch(() => {});
 }
 
-let playController: AbortController | null = null;
 function isAbort(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
 }
@@ -517,20 +520,25 @@ function isAbort(e: unknown): boolean {
 /**
  * Play a card immediately (Feature 9). A movie/episode/audio/image plays as-is;
  * a series/season is resolved to the viewer's next-up / resume episode (or its
- * first) via `resolvePlayable`. A rapid second Play supersedes the first: each
- * call aborts the previous controller, so the older (now-stale) resolve rejects
- * with an `AbortError` we swallow and discards its navigation. Nothing playable
- * (e.g. a series with no episodes) toasts rather than navigating. The poster
- * CLICK still routes to detail — only this Play action resolves-then-plays.
+ * first) via `resolvePlayable`. S-pages-004 (finding ui-pages-004): the
+ * hand-rolled `playController` pin (BrowsePage's idiom cloned here) is replaced
+ * by the shared {@link usePlaySupersedator}, so supersede has ONE implementation
+ * across Browse / Library / Search / Explore / Recommendations / WatchHistory.
+ * A rapid second Play still supersedes the first — `begin()` aborts the older
+ * attempt at the wire and the `stale()` guard discards a late arrival's
+ * navigation — and the composable adds the leg the pin never had: DISPOSE.
+ * Leaving the page mid-play aborts the live request without superseding it, so
+ * that `AbortError` reaches the `isAbort` arm below (a live path, not defensive
+ * theater) and a play can never yank the user onto the player from a page they
+ * already left. Nothing playable (e.g. a series with no episodes) toasts rather
+ * than navigating. The poster CLICK still routes to detail — only this Play
+ * action resolves-then-plays.
  * S-ui-pages-08 (phlix-ui-pages-048): a THROWN resolve (ApiError/NetworkError/
  * TimeoutError) is not "nothing to play" — it surfaces as an error-classified
  * toast via `wireErrorLine`; only the empty/null resolution keeps the info copy.
  */
 async function onPlay(item: MediaItem): Promise<void> {
-  playController?.abort();
-  const myController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  playController = myController;
-  const stale = (): boolean => myController !== playController;
+  const attempt = supersede.begin();
   try {
     const client = new ApiClient({ baseUrl: apiBase.value });
     const resolved = await resolvePlayable(
@@ -538,16 +546,16 @@ async function onPlay(item: MediaItem): Promise<void> {
       apiBase.value,
       item,
       player.resumeMap,
-      myController?.signal,
+      attempt.signal,
     );
-    if (stale()) return;
+    if (attempt.stale()) return;
     if (!resolved) {
       toasts.info(t('library.nothingToPlay'));
       return;
     }
     go('player', resolved.id);
   } catch (e) {
-    if (stale() || isAbort(e)) return;
+    if (attempt.stale() || isAbort(e)) return;
     toasts.error(wireErrorLine(e, t('library.unknownError'), config?.locale));
   }
 }

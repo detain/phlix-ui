@@ -694,6 +694,72 @@ describe('SearchPage — card actions reach the page (CU-089)', () => {
     w.unmount();
   });
 
+  // S-pages-004 (phlix-ui-pages-004): the play flow now runs on the shared
+  // usePlaySupersedator, which adds the dispose leg the hand-rolled pin never
+  // had — leaving the page mid-play aborts the live request at the wire
+  // (onScopeDispose). The mock below is WIRE-HONEST: its fetch rejects with an
+  // AbortError when the caller's signal aborts, mirroring the real fetch
+  // contract, so the late release cannot resurrect the navigation. The swallow
+  // happens through the isAbort arm — nothing supersedes the play after
+  // unmount (stale() is false there), which is what makes that arm a live path
+  // rather than the dead defense the finding named.
+  it('a play in flight at unmount is aborted at the wire; a late resolve navigates nothing', async () => {
+    let release!: (eps: MediaItem[]) => void;
+    const gate = new Promise<MediaItem[]>((res) => {
+      release = res;
+    });
+    const fn = vi.fn((url: unknown, init?: { signal?: AbortSignal }) => {
+      const u = typeof url === 'string' ? url : '';
+      if (isRoute(u, SEARCH_PATH)) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [media({ id: 's1', name: 'Slow Series', type: 'series' })],
+            query: 'q',
+            total: 1,
+          }),
+        );
+      }
+      if (hasQuery(u, 'parentId')) {
+        return new Promise<Response>((resolve, reject) => {
+          gate.then((eps) => resolve(jsonResponse({ items: eps, total: eps.length })));
+          const signal = init?.signal;
+          if (signal) {
+            const onAbort = (): void =>
+              reject(Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }));
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch URL: ${u}`));
+    });
+    vi.stubGlobal('fetch', fn);
+    const router = makeRouter();
+    const push = vi.spyOn(router, 'push');
+    const w = await mountAt({ query: { q: 'slow' }, router });
+    await flushPromises();
+
+    w.findComponent(MediaGrid).vm.$emit('play', media({ id: 's1', name: 'Slow Series', type: 'series' }));
+    await flushPromises();
+    w.unmount();
+    await flushPromises();
+
+    // Even a late arrival must not yank the user to the player after the page died.
+    release([media({ id: 'e1', name: 'Pilot', type: 'episode', season_number: 1, episode_number: 1 })]);
+    await flushPromises();
+    // Asserted on the push spy, not currentRoute: unmounting tears the router
+    // plugin out of the test app and resets currentRoute to START_LOCATION, so
+    // the route object is meaningless after the page dies (every other test in
+    // this file unmounts last for the same reason).
+    expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'e1' } });
+
+    // The AbortError rejection is swallowed silently: on THIS page the catch
+    // arm that toasts "nothing to play" is the non-abort path, so an unmount
+    // abort that toasted would show up here.
+    const toasts = useToastStore();
+    expect(toasts.toasts.some((t) => /nothing to play/i.test(t.message))).toBe(false);
+  });
+
   it('Info on a result navigates to the media detail route', async () => {
     stubFetch();
     const router = makeRouter();
