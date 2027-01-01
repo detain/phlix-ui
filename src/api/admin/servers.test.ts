@@ -268,3 +268,86 @@ describe('AdminServersApi', () => {
     });
   });
 });
+
+/**
+ * S-admin-010 (phlix-ui-admin-010 / -043) — per-row validation of the fleet
+ * list, and element-checked `hostnameCandidates`.
+ *
+ * `listServers()` proved the envelope was an array and then mapped
+ * `(data as Raw[]).map(toServerListItem)` — every element raw-cast to `Raw`
+ * and dereferenced twice inside the mapper (`r['id']`, `r['name']`). A `null`
+ * fleet row, which `json_encode` emits for a PHP list with a removed element,
+ * therefore threw a `TypeError` out of the one admin module whose own docblock
+ * promises a malformed payload "degrades to zeros / empty values rather than
+ * throwing" — the fleet page rendered nothing at all.
+ *
+ * `hostnameCandidates[0] as string | undefined` was the ui-admin-043 half: the
+ * container was checked, the ELEMENT never was, so a server whose first
+ * candidate is a number or an object published that value as the row's `url`
+ * AND as its `hostname` fallback.
+ */
+describe('AdminServersApi — fleet row boundary validation (S-admin-010)', () => {
+  function clientOver(fetchImpl: typeof fetch): AdminServersApi {
+    return new AdminServersApi(
+      new ApiClient({
+        baseUrl: 'https://hub.example.com',
+        tokenStore: new MemoryTokenStore({ access: 'tok-1' }),
+        fetchImpl,
+      }),
+    );
+  }
+
+  it('a legal null fleet row no longer throws — the list degrades, the rest survive', async () => {
+    const { fetch } = makeFetch([
+      {
+        status: 200,
+        body: {
+          success: true,
+          data: [
+            { id: 'srv-1', name: 'One', hostname: 'a.example.com', online: true },
+            null,
+            'not-a-row',
+            { id: 'srv-2', name: 'Two', hostname: 'b.example.com', online: false },
+          ],
+        },
+      },
+    ]);
+    const api = clientOver(fetch);
+    const servers = await api.listServers();
+    expect(servers.map((s) => s.id)).toEqual(['srv-1', 'srv-2']);
+  });
+
+  it('element-checks hostnameCandidates: a non-string first candidate is not a url', async () => {
+    const { fetch } = makeFetch([
+      {
+        status: 200,
+        body: {
+          success: true,
+          data: [
+            // The drift class: candidate [0] is an OBJECT, so the old cast put
+            // a `{}` into `url` and into the `hostname` fallback.
+            { id: 'srv-o', name: 'Obj', hostnameCandidates: [{ scheme: 'https' }] },
+            { id: 'srv-n', name: 'Num', hostnameCandidates: [443, 'https://ok'] },
+            { id: 'srv-s', name: 'Str', hostnameCandidates: 'https://nope' },
+          ],
+        },
+      },
+    ]);
+    const servers = await clientOver(fetch).listServers();
+    expect(servers[0]!.url).toBeUndefined();
+    expect(servers[0]!.hostname).toBe('');
+    // The surviving STRING is still first-of-what-is-valid, not index 0.
+    expect(servers[1]!.url).toBe('https://ok');
+    expect(servers[2]!.url).toBeUndefined();
+    expect(servers[2]!.hostname).toBe('');
+  });
+
+  it('keeps a real first candidate as both url and hostname fallback', async () => {
+    const { fetch } = makeFetch([
+      { status: 200, body: { success: true, data: [{ id: 's', name: 'S', hostnameCandidates: ['https://home'] }] } },
+    ]);
+    const [server] = await clientOver(fetch).listServers();
+    expect(server.url).toBe('https://home');
+    expect(server.hostname).toBe('https://home');
+  });
+});

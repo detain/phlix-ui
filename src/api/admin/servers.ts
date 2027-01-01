@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { isRecord } from './internal/boundaries';
+import { asArray, asStringArray, isRecord } from './internal/boundaries';
 
 /** Server info returned by `GET /api/v1/servers/{id}` or the fleet list. */
 export interface ServerInfo {
@@ -86,10 +86,13 @@ function toServerInfo(r: Raw): ServerInfo {
 }
 
 function toServerListItem(r: Raw): ServerListItem {
-  const hostnameCandidates = Array.isArray(r['hostnameCandidates'])
-    ? r['hostnameCandidates']
-    : [];
-  const firstHostname = hostnameCandidates[0] as string | undefined;
+  // Element-checked (ui-admin-043): the old shape proved the CONTAINER was an
+  // array and then read `[0] as string | undefined`, so a server whose first
+  // candidate is a number or an object published that value as the row's
+  // `url` — and `hostname` fell back to it. `asStringArray` keeps only real
+  // strings, so `[0]` is a `string | undefined` because it genuinely is one.
+  const hostnameCandidates = asStringArray(r['hostnameCandidates']);
+  const firstHostname = hostnameCandidates[0];
   return {
     id: asString(r['id'] ?? r['serverId']),
     name: asString(r['name'] ?? r['serverName']),
@@ -121,8 +124,14 @@ export class AdminServersApi {
     const { data } = await this.client.get<{ success?: boolean; data?: unknown }>(
       '/api/v1/servers',
     );
-    if (!Array.isArray(data)) return [];
-    return (data as Raw[]).map(toServerListItem);
+    // ui-admin-010: this used to be `(data as Raw[]).map(toServerListItem)`,
+    // which proved the container and then handed each ELEMENT to a normaliser
+    // that dereferences `r['id']` — so a legal `null` row in the fleet array
+    // threw a TypeError out of the one module whose docblock promises it
+    // "degrades to zeros / empty values rather than throwing". `asArray` now
+    // drops non-record elements at the shared boundary, so the promise is the
+    // behaviour and the fleet list shortens instead of failing to render.
+    return asArray(data).map(toServerListItem);
   }
 
   /**

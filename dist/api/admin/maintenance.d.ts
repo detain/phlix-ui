@@ -136,6 +136,23 @@ export interface CleanupOrphanedStatsInput {
     limit?: number;
 }
 /**
+ * Narrow one raw catalogue row. Returns `null` for anything that is not a
+ * record naming a task with a recognised `mode` (ui-admin-010).
+ *
+ * `mode` and `destructive` are the two fields `TasksPage` acts on: `mode`
+ * picks the sync-vs-queued branch that decides whether the POST body IS the
+ * result or a job to poll, and `destructive` gates the confirm dialog fired
+ * before a DELETE-shaped task. A raw `as MaintenanceTask[]` cast let both
+ * flow unvalidated, so a wire drift in `mode` (a third spelling, or the
+ * string `"false"`) silently took the sync branch for a queued task, and a
+ * truthy non-boolean `destructive` was indistinguishable from the real `true`
+ * the server sends. Both are coerced to the declared type here — `destructive`
+ * strictly (`=== true`, the same arm the `dedupe-paths` POST already uses on
+ * the request side), `mode` through the whitelist, which drops the row rather
+ * than inventing a mode the page cannot branch on.
+ */
+export declare function parseTask(raw: unknown): MaintenanceTask | null;
+/**
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
  * produce a poll loop against `undefined`. `status` counts as present only when

@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { isRecord } from './internal/boundaries';
+import { asRecord } from './internal/boundaries';
 
 // ── Relay health types ─────────────────────────────────────────────────────────
 
@@ -184,16 +184,29 @@ function toNetworkHealth(raw: Raw): NetworkHealth {
       status: 'offline',
       measuredAt: asString(raw['measuredAt'], new Date().toISOString()),
       stale: asBool(raw['stale']),
+      // This branch HAS a sentence to say — the status was unreadable, and
+      // 'Unknown status' is the reason the caller should surface. It is
+      // written unconditionally on purpose.
       error: asString(raw['error'], 'Unknown status'),
     };
   }
-  return {
+  const health: NetworkHealth = {
     latencyMs: asNullableNumber(raw['latencyMs']),
     status: status as NetworkHealthStatus,
     measuredAt: asString(raw['measuredAt'], new Date().toISOString()),
     stale: asBool(raw['stale']),
-    error: asString(raw['error'] ?? null),
   };
+  // ui-admin-044: `error` is declared OPTIONAL (`error?: string`), so the old
+  // `error: asString(raw['error'] ?? null)` — whose fallback is `''` — wrote
+  // the key on every clean payload. A consumer then could not tell "the
+  // server said nothing" from "the server said the empty string", and
+  // `'error' in network` was always true. The key now travels only when the
+  // wire carried a string. (The repo's tsconfig has no
+  // `exactOptionalPropertyTypes`, which is why the old lie compiled; fixing
+  // that flag is a separate owner-queue concern, not this boundary.)
+  const error = raw['error'];
+  if (typeof error === 'string') health.error = error;
+  return health;
 }
 
 /**
@@ -211,10 +224,19 @@ export class AdminNetworkHealthApi {
    */
   async getRelayHealth(): Promise<RelayHealth> {
     const { data } = await this.client.get<Raw>('/api/v1/health/relay');
-    const d = isRecord(data) ? data : {};
+    const d = asRecord(data);
+    // ui-admin-043: these two nested legs used to be `d['relay'] as Raw ?? {}`.
+    // After the outer `isRecord` the ELEMENT type is `unknown`, so the cast
+    // admitted ANY non-null value into the record position — a `"relay":
+    // "down"` string or a `"hub": []` array reached `toRelayHealth`/`toHubHealth`
+    // and every key read returned `undefined`, which the mappers then coerced to
+    // `false`/`0`/`null`. That is the direction that lies: a relay the server
+    // reported as a STRING rendered as "not connected, never measured" rather
+    // than as the malformed payload it is. `asRecord` degrades a non-record to
+    // the honest empty view the same mappers already handle.
     return {
-      relay: toRelayHealth(d['relay'] as Raw ?? {}),
-      hub: toHubHealth(d['hub'] as Raw ?? {}),
+      relay: toRelayHealth(asRecord(d['relay'])),
+      hub: toHubHealth(asRecord(d['hub'])),
     };
   }
 
@@ -223,7 +245,7 @@ export class AdminNetworkHealthApi {
    */
   async getNetworkHealth(): Promise<NetworkHealth> {
     const { data } = await this.client.get<Raw>('/api/v1/health/network');
-    const d = isRecord(data) ? data : {};
+    const d = asRecord(data);
     return toNetworkHealth(d);
   }
 

@@ -16,7 +16,13 @@ export interface Tuner {
     host: string;
     port: number;
     device_id?: string;
-    enabled: boolean | number;
+    /**
+     * Normalised to a real boolean at the API boundary (ui-admin-046). It used
+     * to be declared `boolean | number` because the wire can carry a TINYINT
+     * `0`/`1` — that is the wire's problem, not the consumer's, and every
+     * consumer had to solve it separately.
+     */
+    enabled: boolean;
     last_seen?: string;
     status?: string;
     capabilities?: string[];
@@ -32,7 +38,8 @@ export interface Channel {
     transport?: string;
     frequency?: number;
     modulation?: string;
-    enabled: boolean | number;
+    /** Normalised to a real boolean at the boundary (ui-admin-046). */
+    enabled: boolean;
     created_at?: string;
 }
 /** Shape of a programme in the TV guide / EPG. */
@@ -69,7 +76,8 @@ export interface SeriesRule {
     channel_id?: string;
     keep_until?: string;
     priority?: number;
-    enabled: boolean | number;
+    /** Normalised to a real boolean at the boundary (ui-admin-046). */
+    enabled: boolean;
     created_at?: string;
 }
 /** Body accepted by {@link AdminLiveTvApi.updateTuner}. */
@@ -115,18 +123,6 @@ export interface CreateSeriesRuleInput {
     days_ahead?: number;
     keep_until?: string;
 }
-/**
- * AdminLiveTvApi (RA.11) — typed wrapper over the admin Live TV / DVR endpoints
- * (`/api/v1/admin/livetv/*`), ported 1:1 from the deleted React `LiveTvApi`.
- * Covers tuner discovery/CRUD, channels, EPG/guide listing + refresh, DVR
- * recordings CRUD + upcoming/by-series queries, and auto-DVR series rules.
- *
- * Every method maps 1:1 to a React `LiveTvApi` method — same endpoint paths,
- * verbs, request bodies and query params. List unwraps are guarded with
- * `Array.isArray(...)` so a malformed payload degrades to `[]` rather than
- * throwing (a strict improvement over the React source); non-2xx responses
- * surface `ApiError` via the shared client.
- */
 export declare class AdminLiveTvApi {
     private readonly client;
     constructor(client: ApiClient);

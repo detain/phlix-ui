@@ -23,6 +23,7 @@ import {
   MAINTENANCE_ENDPOINTS,
   MAINTENANCE_TASK_NAMES,
   parseJob,
+  parseTask,
   type MaintenanceJob,
 } from './maintenance';
 import type { ApiClient } from '../client';
@@ -338,5 +339,130 @@ describe('AdminMaintenanceApi — sync POSTs', () => {
       delete: vi.fn(),
     } as unknown as ApiClient;
     await expect(new AdminMaintenanceApi(client).reapScanJobs()).rejects.toThrow('scan reaper exploded');
+  });
+});
+
+/**
+ * S-admin-010 (phlix-ui-admin-010 / -042) — per-row validation of the task
+ * catalogue, and per-VALUE coercion of the `deleted` rollup.
+ *
+ * `listTasks()` is the one list in this file that drove a DECISION rather than
+ * a display: `TasksPage` branches on `mode` to choose between "the response
+ * body IS the result" and "poll the job", and gates its confirm dialog on
+ * `destructive`. Both crossed a container-only `Array.isArray` guard as raw
+ * wire values, so a `mode` the page had never heard of silently took the sync
+ * branch for a queued task (the result card rendered a job receipt), and the
+ * string `"false"` — truthy in PHP, and truthy in a Vue `v-if` — was
+ * indistinguishable from the real `true` that arms a DELETE-shaped task.
+ *
+ * `cleanupOrphanedStats()` guarded the CONTAINER of `deleted` and then cast it
+ * whole to `Record<string, number>`; a driver that returns the INT column as
+ * the string `'12'` turned the caller's `+=` into concatenation and the total
+ * into a `NaN`-ish rollup on the result card.
+ */
+describe('AdminMaintenanceApi — task catalogue per-row validation (S-admin-010)', () => {
+  const goodTask = {
+    task: 'dedupe-paths', mode: 'queued', label: 'Dedupe paths',
+    description: 'Find duplicate paths', destructive: true,
+  };
+
+  it('drops non-record rows instead of deref-throwing on them', async () => {
+    const { api } = makeClient({ get: { success: true, data: [goodTask, null, 'x'] } });
+    const tasks = await api.listTasks();
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.task).toBe('dedupe-paths');
+  });
+
+  it('whitelists `mode`: an unrecognised value drops the row', async () => {
+    for (const mode of ['async', 'SYNC', '', true, null, 0]) {
+      const { api } = makeClient({ get: { success: true, data: [{ ...goodTask, mode }] } });
+      expect(await api.listTasks(), `mode ${JSON.stringify(mode)} must not cross`).toEqual([]);
+    }
+  });
+
+  it('coerces `destructive` strictly — a truthy non-boolean reads false', async () => {
+    // The direction that cannot arm a confirm-less destructive run.
+    for (const destructive of ['true', 'false', 1, {}, [], 'yes']) {
+      const { api } = makeClient({
+        get: { success: true, data: [{ ...goodTask, destructive }] },
+      });
+      const [task] = await api.listTasks();
+      expect(task!.destructive, `destructive ${JSON.stringify(destructive)}`).toBe(false);
+    }
+    const { api } = makeClient({
+      get: { success: true, data: [{ ...goodTask, destructive: false }] },
+    });
+    expect((await api.listTasks())[0]!.destructive).toBe(false);
+  });
+
+  it('falls `label` back to the task name and `description` to empty', async () => {
+    const { api } = makeClient({
+      get: { success: true, data: [{ task: 'reap-scan-jobs', mode: 'sync' }] },
+    });
+    const [task] = await api.listTasks();
+    expect(task).toEqual({
+      task: 'reap-scan-jobs', mode: 'sync', label: 'reap-scan-jobs',
+      description: '', destructive: false,
+    });
+  });
+
+  it('drops a row with no usable task name', async () => {
+    const { api } = makeClient({ get: { success: true, data: [{ mode: 'sync' }, { task: '', mode: 'sync' }] } });
+    expect(await api.listTasks()).toEqual([]);
+  });
+
+  it('parseTask is exported and total over junk input', async () => {
+    for (const junk of [null, undefined, 'x', 7, [], {}]) {
+      expect(parseTask(junk)).toBeNull();
+    }
+  });
+
+  it('listJobs drops a null row rather than throwing (asArray contract)', async () => {
+    const { api } = makeClient({
+      get: { success: true, data: [{ id: 'j1', task: 'storage-snapshot', status: 'queued' }, null] },
+    });
+    const jobs = await api.listJobs();
+    expect(jobs.map((j) => j.id)).toEqual(['j1']);
+  });
+});
+
+describe('AdminMaintenanceApi — deleted-map value coercion (S-admin-010)', () => {
+  it('coerces every per-table count to a number so the rollup cannot NaN', async () => {
+    const { api } = makeClient({
+      post: {
+        task: 'cleanup-orphaned-stats',
+        data: {
+          deleted: { 'playhistory.video_id': '12', 'stats.track_id': 7, 'weird.col': null },
+          total: '19', limit: 500, truncated: '1',
+        },
+      },
+    });
+    const res = await api.cleanupOrphanedStats();
+    expect(res.data.deleted).toEqual({
+      'playhistory.video_id': 12, 'stats.track_id': 7, 'weird.col': 0,
+    });
+    // The key stays visible: it names a table the server reported on, so
+    // dropping it would hide that the table was touched at all.
+    const sum = Object.values(res.data.deleted).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(19);
+    expect(res.data.total).toBe(19);
+    // `truncated` keeps the file's existing STRICT arm (`=== true`, pinned
+    // above for the sync results): the string `'1'` is not the boolean the
+    // server writes, and "offer run-again" is a claim the boundary does not
+    // make on a drifted value.
+    expect(res.data.truncated).toBe(false);
+    const strict = makeClient({
+      post: { task: 'cleanup-orphaned-stats', data: { deleted: {}, truncated: true } },
+    }).api;
+    expect((await strict.cleanupOrphanedStats()).data.truncated).toBe(true);
+  });
+
+  it('degrades a non-record `deleted` to {} without throwing', async () => {
+    for (const junk of [null, 'nope', [1, 2], 7]) {
+      const { api } = makeClient({
+        post: { task: 'cleanup-orphaned-stats', data: { deleted: junk } },
+      });
+      expect((await api.cleanupOrphanedStats()).data.deleted).toEqual({});
+    }
   });
 });

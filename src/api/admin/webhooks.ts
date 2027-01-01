@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asArray, asStringArray, isRecord } from './internal/boundaries';
 
 /**
  * A webhook subscription row as returned by `WebhookAdminController`
@@ -20,6 +21,28 @@ export interface Webhook {
   events: string[];
   created_at?: string;
   [k: string]: unknown;
+}
+
+/**
+ * Narrow one subscription row (ui-admin-010). `Webhook` carries an index
+ * signature, so this is a guard-and-coerce of the keys the UI reads, not a
+ * projection: every wire key travels, and a key the server did not send stays
+ * absent. `events` is the one dereferenced container — the edit form maps it
+ * into checkboxes and `SUBSCRIBABLE_EVENTS.includes()` runs per element — so a
+ * `null` or a string there used to throw inside the page, and an array
+ * carrying a non-string produced a checkbox with `undefined` as its id. A row
+ * with no `id` is dropped: it cannot be updated or deleted.
+ */
+function normaliseWebhook(raw: unknown): Webhook | null {
+  if (!isRecord(raw)) return null;
+  const id = raw['id'];
+  if (typeof id !== 'string' || id === '') return null;
+  const row: Record<string, unknown> = { ...raw };
+  row['id'] = id;
+  row['name'] = typeof raw['name'] === 'string' ? raw['name'] : '';
+  row['url'] = typeof raw['url'] === 'string' ? raw['url'] : '';
+  row['events'] = asStringArray(raw['events']);
+  return row as Webhook;
 }
 
 /** Body accepted by {@link AdminWebhooksApi.create}. */
@@ -106,6 +129,13 @@ export const SUBSCRIBABLE_EVENTS: ReadonlyArray<string> = Object.freeze(
 );
 
 /**
+ * Degradation target for the two single-row unwraps: a `{ webhook }` body that
+ * is not a record used to be handed to the caller as `undefined`, which the
+ * page then dereferenced. An empty row keeps the form renderable.
+ */
+const EMPTY_WEBHOOK: Webhook = { id: '', name: '', url: '', events: [] };
+
+/**
  * AdminWebhooksApi (RA.4) — typed wrapper over the admin webhook CRUD + test
  * endpoints (`/api/v1/admin/webhooks*`), ported 1:1 from the deleted React
  * `WebhooksApi`. Lists webhook subscriptions, creates / updates / removes them,
@@ -130,17 +160,22 @@ export class AdminWebhooksApi {
 
   /** `GET /api/v1/admin/webhooks` → unwraps `{ webhooks }`. */
   async list(): Promise<Webhook[]> {
-    const { webhooks } = await this.client.get<{ webhooks: Webhook[] }>(
+    const { webhooks } = await this.client.get<{ webhooks: unknown }>(
       '/api/v1/admin/webhooks',
     );
-    return Array.isArray(webhooks) ? webhooks : [];
+    // ui-admin-010: `Array.isArray(webhooks) ? webhooks : []` proved the
+    // container and typed every element `Webhook` unchecked — the same
+    // container-only posture as the deliveries leg below.
+    return asArray(webhooks)
+      .map(normaliseWebhook)
+      .filter((w): w is Webhook => w !== null);
   }
 
   /** `POST /api/v1/admin/webhooks` → `201 { webhook }`. */
   create(input: CreateWebhookInput): Promise<Webhook> {
     return this.client
-      .post<{ webhook: Webhook }>('/api/v1/admin/webhooks', input)
-      .then(({ webhook }) => webhook);
+      .post<{ webhook: unknown }>('/api/v1/admin/webhooks', input)
+      .then(({ webhook }) => normaliseWebhook(webhook) ?? EMPTY_WEBHOOK);
   }
 
   /**
@@ -149,11 +184,11 @@ export class AdminWebhooksApi {
    */
   update(id: string, input: UpdateWebhookInput): Promise<Webhook> {
     return this.client
-      .put<{ webhook: Webhook }>(
+      .put<{ webhook: unknown }>(
         `/api/v1/admin/webhooks/${encodeURIComponent(id)}`,
         input,
       )
-      .then(({ webhook }) => webhook);
+      .then(({ webhook }) => normaliseWebhook(webhook) ?? { ...EMPTY_WEBHOOK, id });
   }
 
   /** `DELETE /api/v1/admin/webhooks/{id}` → `{ message }` or 204 No Content. */
@@ -191,6 +226,28 @@ export class AdminWebhooksApi {
 export type WebhookDeliveryStatus = 'pending' | 'processing' | 'delivered' | 'failed';
 
 /**
+ * The members of {@link WebhookDeliveryStatus} as an exhaustive `Record` —
+ * adding a union member without a key here is a compile error, so the
+ * whitelist can never silently lag the type. The four literals mirror the
+ * server's own vocabulary (`WebhookDeliveryRecord` status constants plus
+ * `WebhookService`'s transient claim state, documented on the type above),
+ * and this is the same posture `maintenance.ts` takes with
+ * `JOB_STATUS_MEMBERS` (S-ui-admin-05): an unrecognised wire string must not
+ * be allowed to masquerade as a union member, because every consumer
+ * `switch` on the union has a `default` arm that trusts the type.
+ */
+const DELIVERY_STATUS_MEMBERS: Record<WebhookDeliveryStatus, true> = {
+  pending: true,
+  processing: true,
+  delivered: true,
+  failed: true,
+};
+
+function isWebhookDeliveryStatus(value: unknown): value is WebhookDeliveryStatus {
+  return typeof value === 'string' && Object.hasOwn(DELIVERY_STATUS_MEMBERS, value);
+}
+
+/**
  * One delivery attempt row as serialized by `WebhookDeliveryRecord::toArray()`,
  * served by `AdminWebhooksController::getDeliveries()`
  * (`GET /api/v1/admin/webhooks/deliveries`). Timestamps are ISO-8601 (ATOM)
@@ -215,6 +272,74 @@ export interface WebhookDelivery {
   created_at: string;
   /** ISO-8601 successful-delivery time (null until delivered). */
   delivered_at: string | null;
+}
+
+function asFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return null;
+}
+
+/**
+ * Nullable-string coercion for the three ISO-8601 columns.
+ *
+ * `''` is read as ABSENCE here, mirroring the server's own
+ * `HealthController::nullableString()` posture that `networkHealth.ts` already
+ * follows: a PHP driver that hands back a NULL datetime column as the empty
+ * string means "no timestamp", and the interface declares
+ * `string | null` precisely so `null` can be said. `response_body` is NOT run
+ * through this — an empty body is a real response, distinct from "no response
+ * yet", so it keeps `asNullableString` below.
+ */
+function asNullableTimestamp(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function asNullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+/**
+ * Narrow one raw delivery row (ui-admin-010).
+ *
+ * The envelope guard upstream proved `deliveries` was an ARRAY; it proved
+ * nothing about its ELEMENTS, and the old `as WebhookDelivery[]` cast let
+ * every field flow unvalidated into a typed row. Two of them were live
+ * hazards at the one consumer:
+ *  - `status` feeds `WebhookLogsPage.statusTone`, a `switch` over the union
+ *    whose `default` arm renders "neutral" — so a wire string outside the
+ *    union (server drift, or a re-spelled literal) rendered as PENDING
+ *    rather than announcing the unknown. Whitelisting it means an
+ *    unrecognised value degrades to `null` and the row is dropped, exactly
+ *    as `parseJob` in `maintenance.ts` drops a malformed job.
+ *  - `response_code` is rendered behind `!== null`, and a PHP driver that
+ *    returns the column as the STRING `'200'` (or `'0'` for a connect
+ *    failure) would have printed `'0'` as a real code. Coerced through
+ *    `asFiniteNumber` so the declared `number | null` is the truth.
+ *
+ * `id` / `event_id` / `attempt` are `INT` columns and are coerced the same
+ * way with a `0` fallback — a row without an id is not a row, so `id`
+ * failing to a number the page can still key on is the honest degradation;
+ * the timestamp pair keeps the interface's `string | null` exactly.
+ */
+function normaliseDelivery(raw: unknown): WebhookDelivery | null {
+  if (!isRecord(raw)) return null;
+  const status = raw['status'];
+  if (!isWebhookDeliveryStatus(status)) return null;
+  return {
+    id: asFiniteNumber(raw['id']) ?? 0,
+    event_id: asFiniteNumber(raw['event_id']) ?? 0,
+    webhook_url: typeof raw['webhook_url'] === 'string' ? raw['webhook_url'] : '',
+    attempt: asFiniteNumber(raw['attempt']) ?? 0,
+    status,
+    response_code: asFiniteNumber(raw['response_code']),
+    response_body: asNullableString(raw['response_body']),
+    next_retry_at: asNullableTimestamp(raw['next_retry_at']),
+    created_at: typeof raw['created_at'] === 'string' ? raw['created_at'] : '',
+    delivered_at: asNullableTimestamp(raw['delivered_at']),
+  };
 }
 
 /** Query params accepted by {@link AdminWebhookLogsApi.list}. */
@@ -281,13 +406,18 @@ export class AdminWebhookLogsApi {
       wantsEvent ? { event_id: String(eventId).trim() } : undefined,
     );
 
-    const raw = Array.isArray(response?.data?.deliveries)
-      ? (response.data.deliveries as WebhookDelivery[])
-      : [];
+    // Per-row narrowing (ui-admin-010): `asArray` drops elements that cannot
+    // be records — a legal `null` row used to reach `raw['status']` and throw
+    // a TypeError out of a boundary this module's docblock promises merely
+    // degrades — and `normaliseDelivery` then guards/coerces each field the
+    // interface declares. A row whose `status` is outside the union is
+    // dropped rather than rendered under a `default` arm that lies.
+    const deliveries = asArray(response?.data?.deliveries)
+      .map(normaliseDelivery)
+      .filter((d): d is WebhookDelivery => d !== null);
     return {
-      deliveries: raw,
-      total:
-        typeof response?.data?.total === 'number' ? response.data.total : raw.length,
+      deliveries,
+      total: asFiniteNumber(response?.data?.total) ?? deliveries.length,
     };
   }
 }

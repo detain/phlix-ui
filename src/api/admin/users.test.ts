@@ -757,3 +757,162 @@ describe('AdminUsersApi.listPage — server-side windows (S-ui-admin-28)', () =>
     expect(page.pagination.count).toBe(0);
   });
 });
+
+/**
+ * S-admin-010 (phlix-ui-admin-046 / -043) — per-row validation of the profile,
+ * schedule and tag lists.
+ *
+ * All three declared a result shape and then ended in
+ * `Array.isArray(x) ? x : []`, so the container was proved and every ELEMENT
+ * crossed raw under the interface type — the exact drift class this file's own
+ * {@link normalizeUser} had already solved for user rows, and the reason
+ * `listProfiles()` could hand the profile grid a `null` row that threw on
+ * `row.name`.
+ *
+ * The optionality posture is pinned here too (ui-admin-044): `settings` is
+ * attached by `hydrateProfile()` ONLY when a `profile_settings` row exists, so
+ * a normaliser that fills absent keys with defaults would destroy the
+ * "no authoritative rating" signal `resolveRatingCode` reads. The wire-truth
+ * fixture below is a real partial row and must come back with the same key set
+ * it went in with.
+ */
+describe('AdminUsersApi — profile/schedule/tag row validation (S-admin-010)', () => {
+  it('listProfiles() drops a null row instead of throwing on the deref', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ profiles: [sampleProfile, null, 'junk'] });
+    const res = await api.listProfiles(1);
+    expect(res).toHaveLength(1);
+    expect(res[0]!.name).toBe('Kids');
+  });
+
+  it('passes a partial wire row through with its key set intact (ui-admin-044)', async () => {
+    const { api, get } = makeClient();
+    // The shape `users.fixtures.test.ts` records as the real server answer for
+    // a profile with no settings row: id + name + a rating, nothing else.
+    const partial = { id: 12, name: 'Kids', rating: 'PG' };
+    get.mockResolvedValue({ profiles: [partial] });
+    const [row] = await api.listProfiles(1);
+    expect(Object.keys(row).sort()).toEqual(['id', 'name', 'rating']);
+    // No invented `settings: {}` — that would read as "settings exist with no
+    // content_rating" instead of "no settings row".
+    expect(Object.hasOwn(row, 'settings')).toBe(false);
+  });
+
+  it('narrows a present settings block and drops a non-string content_rating', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      profiles: [
+        {
+          id: 'p1', user_id: 'u1', name: 'Kids', pin_hash: null, created_at: '',
+          settings: {
+            content_rating: 'PG',
+            pin_required_for_admin: '1',
+            max_daily_watch_time: '900',
+            allow_unrated: 1,
+            allowed_genres: ['sci-fi', null, 7, 'anime'],
+          },
+        },
+        {
+          id: 'p2', user_id: 'u2', name: 'Junk', pin_hash: null, created_at: '',
+          settings: 'not-a-record',
+        },
+      ],
+    });
+    const rows = await api.listProfiles(1);
+    const s = rows[0]!.settings!;
+    expect(s.content_rating).toBe('PG');
+    expect(s.pin_required_for_admin).toBe(false);
+    expect(s.max_daily_watch_time).toBe(900);
+    expect(s.allow_unrated).toBe(false);
+    expect(s.allowed_genres).toEqual(['sci-fi', 'anime']);
+    // The genre keys the wire did NOT send stay absent.
+    expect(Object.hasOwn(s, 'blocked_genres')).toBe(false);
+    // A present-but-unusable settings block is made ABSENT, so
+    // resolveRatingCode answers null rather than deref-ing a string.
+    expect(Object.hasOwn(rows[1]!, 'settings')).toBe(false);
+    expect(resolveRatingCode(rows[1]!)).toBeNull();
+  });
+
+  it('getProfile() degrades a malformed body to an empty row, never undefined', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({});
+    expect(await api.getProfile('p-9')).toEqual({
+      id: '', user_id: '', name: '', pin_hash: null, created_at: '',
+    });
+  });
+
+  it('profileSchedules() coerces is_active and days_of_week, keeps profile_id absent', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      schedules: [
+        { id: 4, name: 'School', start_time: '15:30', end_time: '21:00', days_of_week: ['Mon', null, 7], is_active: 1 },
+        { id: 5, name: 'Off', start_time: '1', end_time: '2', days_of_week: 'mon,tue', is_active: 'false' },
+        null,
+      ],
+    });
+    const rows = await api.profileSchedules('12');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.days_of_week).toEqual(['Mon']);
+    expect(rows[0]!.is_active).toBe(true);
+    expect(rows[1]!.days_of_week).toEqual([]);
+    expect(rows[1]!.is_active).toBe(false);
+    // Never read by a consumer, so an absent one is not invented (the server
+    // does emit it — `AccessSchedule::toArray()` — but a partial row must not
+    // gain a UUID the wire never attributed).
+    expect(Object.hasOwn(rows[0]!, 'profile_id')).toBe(false);
+  });
+
+  it('profileSchedules() drops a row with no id — it cannot name a mutation URL', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ schedules: [{ name: 'ghost', days_of_week: [], is_active: true }] });
+    expect(await api.profileSchedules('12')).toEqual([]);
+  });
+
+  it('profileTags() drops an unrecognised tag_type rather than guessing a list', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      tags: [
+        { id: 2, tag: 'swimsuit', tag_type: 'blocked' },
+        { id: 3, tag: 'cooking', tag_type: 'allowed' },
+        // Guessing `allowed` would silently un-block content the operator
+        // meant to block; guessing `blocked` would hide a tag. So: drop.
+        { id: 4, tag: 'drift', tag_type: 'hidden' },
+        { id: 5, tag: 'nulltype', tag_type: null },
+      ],
+    });
+    const rows = await api.profileTags('12');
+    expect(rows.map((t) => t.id)).toEqual([2, 3]);
+    expect(rows.map((t) => t.tag_type)).toEqual(['blocked', 'allowed']);
+  });
+
+  it('list() drops a null user row instead of throwing inside normalizeUser', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ users: [sampleUser, null, 7] });
+    const res = await api.list();
+    expect(res).toHaveLength(1);
+    expect(res[0]!.username).toBe('alice');
+  });
+
+  it('get() degrades a malformed { user } to an empty row, not undefined', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({});
+    const u = await api.get('u-1');
+    expect(u.id).toBe('u-1');
+    expect(u.username).toBe('');
+    expect(u.is_admin).toBe(false);
+  });
+
+  it('listOwnProfiles() drops non-record rows and coerces both booleans', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      profiles: [
+        { id: 'p1', user_id: 'u1', name: 'A', avatar_url: null, is_active: 1, is_admin: '0', created_at: '', updated_at: '' },
+        null,
+      ],
+    });
+    const rows = await api.listOwnProfiles();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.is_active).toBe(true);
+    expect(rows[0]!.is_admin).toBe(false);
+  });
+});

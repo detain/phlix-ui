@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { isRecord } from './internal/boundaries';
+import { asArray, isRecord } from './internal/boundaries';
 
 /**
  * AdminMaintenanceApi (S78) — typed wrapper over the admin maintenance-task
@@ -55,6 +55,22 @@ export type MaintenanceTaskName = (typeof MAINTENANCE_TASK_NAMES)[number];
 
 /** How a task executes: `sync` finishes inside the request, `queued` returns a job to poll. */
 export type MaintenanceTaskMode = 'sync' | 'queued';
+
+/**
+ * The members of {@link MaintenanceTaskMode} as an exhaustive `Record` — the
+ * same compile-time-lagged-never shape as {@link JOB_STATUS_MEMBERS} below.
+ * `mode` is the field `TasksPage` branches on to decide whether a POST's
+ * response IS the result or a job to poll, so an unrecognised wire value must
+ * not be allowed through as a third mode.
+ */
+const TASK_MODE_MEMBERS: Record<MaintenanceTaskMode, true> = {
+  sync: true,
+  queued: true,
+};
+
+function isMaintenanceTaskMode(value: unknown): value is MaintenanceTaskMode {
+  return typeof value === 'string' && Object.hasOwn(TASK_MODE_MEMBERS, value);
+}
 
 /** A job's lifecycle state, as recorded in `maintenance_jobs.status`. */
 export type MaintenanceJobStatus = 'queued' | 'running' | 'completed' | 'failed';
@@ -179,6 +195,61 @@ export interface CleanupOrphanedStatsInput {
 }
 
 /**
+ * Narrow one raw catalogue row. Returns `null` for anything that is not a
+ * record naming a task with a recognised `mode` (ui-admin-010).
+ *
+ * `mode` and `destructive` are the two fields `TasksPage` acts on: `mode`
+ * picks the sync-vs-queued branch that decides whether the POST body IS the
+ * result or a job to poll, and `destructive` gates the confirm dialog fired
+ * before a DELETE-shaped task. A raw `as MaintenanceTask[]` cast let both
+ * flow unvalidated, so a wire drift in `mode` (a third spelling, or the
+ * string `"false"`) silently took the sync branch for a queued task, and a
+ * truthy non-boolean `destructive` was indistinguishable from the real `true`
+ * the server sends. Both are coerced to the declared type here — `destructive`
+ * strictly (`=== true`, the same arm the `dedupe-paths` POST already uses on
+ * the request side), `mode` through the whitelist, which drops the row rather
+ * than inventing a mode the page cannot branch on.
+ */
+export function parseTask(raw: unknown): MaintenanceTask | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const task = raw['task'];
+  const mode = raw['mode'];
+  if (typeof task !== 'string' || task === '' || !isMaintenanceTaskMode(mode)) {
+    return null;
+  }
+  return {
+    task,
+    mode,
+    label: typeof raw['label'] === 'string' ? raw['label'] : task,
+    description: typeof raw['description'] === 'string' ? raw['description'] : '',
+    destructive: raw['destructive'] === true,
+  };
+}
+
+/**
+ * Coerce every value of a `deleted`-style per-key counter map to a finite
+ * number (ui-admin-042).
+ *
+ * The server writes `INT` values, but a driver can hand back the numeric
+ * STRING `'12'`; the old `rawDeleted as Record<string, number>` cast then let
+ * `total += v` run string concatenation and produce a `NaN`-ish rollup on the
+ * result card. Non-numeric values fall back to `0` — the key stays visible
+ * (it names a table the server reported on) with an honest zero count rather
+ * than being dropped, which would hide that the table was touched at all.
+ */
+function asNumberMap(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, raw] of Object.entries(value)) {
+    const n = typeof raw === 'number' ? raw : Number(typeof raw === 'string' && raw.trim() !== '' ? raw : NaN);
+    out[key] = Number.isFinite(n) ? n : 0;
+  }
+  return out;
+}
+
+/**
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
  * produce a poll loop against `undefined`. `status` counts as present only when
@@ -247,12 +318,18 @@ export class AdminMaintenanceApi {
 
   /** `GET /api/v1/admin/maintenance/tasks` → the catalogue, in render order. */
   async listTasks(signal?: AbortSignal): Promise<MaintenanceTask[]> {
-    const response = await this.client.get<{ success: boolean; data: MaintenanceTask[] }>(
+    const response = await this.client.get<{ success: boolean; data: unknown }>(
       MAINTENANCE_ENDPOINTS.tasks,
       undefined,
       signal,
     );
-    return Array.isArray(response?.data) ? response.data : [];
+    // Per-row narrowing (ui-admin-010): `asArray` drops a `null` element that
+    // would otherwise deref-throw inside the normaliser, and `parseTask`
+    // guards `mode` (which drives the sync-vs-queued branch) and coerces
+    // `destructive` (which gates the confirm dialog) to their declared types.
+    return asArray(response?.data)
+      .map(parseTask)
+      .filter((t): t is MaintenanceTask => t !== null);
   }
 
   /**
@@ -274,7 +351,7 @@ export class AdminMaintenanceApi {
       Object.keys(query).length > 0 ? query : undefined,
       signal,
     );
-    const rows = Array.isArray(response?.data) ? response.data : [];
+    const rows = asArray(response?.data);
     return rows.map(parseJob).filter((j): j is MaintenanceJob => j !== null);
   }
 
@@ -363,7 +440,14 @@ export class AdminMaintenanceApi {
     return {
       task: raw?.task ?? 'cleanup-orphaned-stats',
       data: {
-        deleted: isRecord(rawDeleted) ? (rawDeleted as Record<string, number>) : {},
+        // Per-VALUE coercion (ui-admin-042): the old `isRecord(...) ? cast`
+        // shape proved the container and handed the values through unvalidated
+        // under a `Record<string, number>` type, so a numeric-string count
+        // arriving from the driver turned the caller's `+=` into concatenation
+        // and the rollup into NaN. The acceptance names this map
+        // "purgeDeleted"; `cleanupOrphanedStats`'s `deleted` field is the real
+        // symbol — there is no `purgeDeleted` in this module.
+        deleted: asNumberMap(rawDeleted),
         total: Number(data?.total ?? 0),
         limit: Number(data?.limit ?? 0),
         truncated: data?.truncated === true,

@@ -7,7 +7,7 @@
 
 import { ApiError } from '../client';
 import type { ApiClient } from '../client';
-import { isRecord } from './internal/boundaries';
+import { asArray, asRecord, asStringArray, isRecord } from './internal/boundaries';
 
 /**
  * AdminPluginsApi (U6) — typed wrapper over the admin plugin-management endpoints
@@ -317,6 +317,180 @@ function normalisePluginSecretStatus(raw: unknown): PluginSecretStatusMap {
   return out;
 }
 
+/**
+ * Coerce one raw settings-schema entry into a well-typed
+ * {@link PluginSettingDescriptor}, or `null` if it is not a record at all.
+ *
+ * `required` and `secret` are taken with a STRICT `=== true` — the same arm
+ * this file already uses for every other destructive-or-sensitive boolean
+ * (`created === true`, `advanced === true`, `set === true`). That posture is
+ * what makes this the cure rather than a reshuffle: `PluginsPage` renders the
+ * configure form FROM these two flags, so `secret` selects the password input
+ * and the omit-blank rule, and `required` draws the star. A plugin manifest
+ * that declares `"secret": "yes"` or `"required": 1` previously flowed through
+ * the container-only guard and read truthy in the template, arming the
+ * secret-omission rule on a PLAIN field (which then drops the operator's
+ * value from the save payload) and starring a non-required one. Both degrade
+ * to `false`, the direction that cannot lose data.
+ *
+ * `type` falls back to `'string'` — the neutral control, so an unrecognised
+ * manifest type renders a text input instead of matching no branch and
+ * rendering nothing at all (a setting the operator cannot see cannot be set).
+ * `label` falls back to the schema KEY so the field is always named.
+ *
+ * OPTIONALITY IS THE CONTRACT (ui-admin-044): `default`, `link`, `link_text`
+ * and `tier` are copied ONLY when the wire carried them. `default` is
+ * documented as "present ONLY when the manifest declares a default", which is
+ * how the UI distinguishes "no default" from "default null" — writing
+ * `undefined` under the key would erase exactly that distinction, since
+ * `Object.hasOwn(d, 'default')` reads `true` for an explicit `undefined`.
+ * `tier` is whitelisted: an unrecognised string degrades to the key being
+ * omitted, which the page reads as `standard`.
+ */
+function normaliseSettingDescriptor(key: string, raw: unknown): PluginSettingDescriptor | null {
+  if (!isRecord(raw)) return null;
+  const tier = raw['tier'];
+  const descriptor: PluginSettingDescriptor = {
+    type: typeof raw['type'] === 'string' && raw['type'] !== '' ? raw['type'] : 'string',
+    required: raw['required'] === true,
+    secret: raw['secret'] === true,
+    label: typeof raw['label'] === 'string' && raw['label'] !== '' ? raw['label'] : key,
+    description: typeof raw['description'] === 'string' ? raw['description'] : '',
+  };
+  if (Object.hasOwn(raw, 'default')) descriptor.default = raw['default'];
+  const link = raw['link'];
+  if (typeof link === 'string' && link !== '') descriptor.link = link;
+  const linkText = raw['link_text'];
+  if (typeof linkText === 'string' && linkText !== '') descriptor.link_text = linkText;
+  if (tier === 'standard' || tier === 'advanced') descriptor.tier = tier;
+  return descriptor;
+}
+
+/**
+ * Coerce the raw `settings_schema` payload into a {@link PluginSettingsSchema}
+ * (ui-admin-011). The pre-fix shape guarded only that the container was an
+ * object and then typed it `Record<string, PluginSettingDescriptor>` whole, so
+ * every descriptor's FLOWED UNVALIDATED. Entries that are not records are
+ * dropped; every surviving entry is narrowed field by field.
+ */
+export function normaliseSettingsSchema(raw: unknown): PluginSettingsSchema {
+  const rec = asRecord(raw);
+  const out: PluginSettingsSchema = {};
+  for (const [key, value] of Object.entries(rec)) {
+    const descriptor = normaliseSettingDescriptor(key, value);
+    if (descriptor !== null) out[key] = descriptor;
+  }
+  return out;
+}
+
+/**
+ * Coerce the raw `settings` payload into a {@link PluginSettings} map. Values
+ * are deliberately NOT narrowed — a plugin's setting may legitimately be any
+ * JSON type and the descriptor is what says which — but the CONTAINER is
+ * rebuilt so a non-object degrades to `{}` rather than handing `null` or an
+ * array to `Object.entries` downstream.
+ */
+function normalisePluginSettings(raw: unknown): PluginSettings {
+  return { ...asRecord(raw) };
+}
+
+/**
+ * Narrow one installed-plugin row (ui-admin-010). Returns `null` for anything
+ * that is not a record naming a plugin, so `list()` cannot emit a row whose
+ * `name` — the value every enable/disable/update POST and every `:key` in the
+ * grid is built from — is `undefined`. `enabled` is coerced strictly, which is
+ * the direction that cannot offer the operator an "enable" action on a plugin
+ * the server already has running.
+ */
+function normalisePlugin(raw: unknown): Plugin | null {
+  if (!isRecord(raw)) return null;
+  const name = typeof raw['name'] === 'string' ? raw['name'] : '';
+  if (name === '') return null;
+  return {
+    ...raw,
+    name,
+    id: typeof raw['id'] === 'number' || typeof raw['id'] === 'string' ? raw['id'] : name,
+    version: typeof raw['version'] === 'string' ? raw['version'] : '',
+    type: typeof raw['type'] === 'string' ? raw['type'] : '',
+    enabled: raw['enabled'] === true,
+  };
+}
+
+/**
+ * Narrow one catalog entry (ui-admin-010, `CatalogPlugin.tags`). `tags` is the
+ * live hazard: the card template does `v-if="p.tags.length"` then
+ * `p.tags.some(t => t.toLowerCase()…)` in the filter, so a `null`/non-array
+ * wire value throws on `.length` and a numeric element throws on
+ * `.toLowerCase()`. {@link asStringArray} drops both classes rather than
+ * stringifying them into invented tags. `installed`/`enabled` are strict: a
+ * drifted truthy `installed` would offer "Update" for a plugin that is not
+ * there, and the theme-card badge reads `enabled`.
+ */
+function normaliseCatalogPlugin(raw: unknown): CatalogPlugin | null {
+  if (!isRecord(raw)) return null;
+  const name = typeof raw['name'] === 'string' ? raw['name'] : '';
+  if (name === '') return null;
+  const title = typeof raw['title'] === 'string' && raw['title'] !== '' ? raw['title'] : name;
+  return {
+    name,
+    title,
+    type: typeof raw['type'] === 'string' ? raw['type'] : '',
+    summary: typeof raw['summary'] === 'string' ? raw['summary'] : '',
+    description: typeof raw['description'] === 'string' ? raw['description'] : '',
+    repo: typeof raw['repo'] === 'string' ? raw['repo'] : '',
+    author: typeof raw['author'] === 'string' ? raw['author'] : '',
+    tags: asStringArray(raw['tags']),
+    installed: raw['installed'] === true,
+    enabled: raw['enabled'] === true,
+  };
+}
+
+/** Narrow one fetched catalog, dropping entries that are not catalogs at all. */
+function normaliseCatalog(raw: unknown): Catalog | null {
+  if (!isRecord(raw)) return null;
+  return {
+    source: typeof raw['source'] === 'string' ? raw['source'] : '',
+    name: typeof raw['name'] === 'string' ? raw['name'] : '',
+    plugins: asArray(raw['plugins'])
+      .map(normaliseCatalogPlugin)
+      .filter((p): p is CatalogPlugin => p !== null),
+  };
+}
+
+/** Narrow one catalog fetch failure. */
+function normaliseCatalogError(raw: unknown): CatalogError | null {
+  if (!isRecord(raw)) return null;
+  return {
+    source: typeof raw['source'] === 'string' ? raw['source'] : '',
+    error: typeof raw['error'] === 'string' ? raw['error'] : '',
+  };
+}
+
+/**
+ * Narrow one update-status row (ui-admin-010). `latest_version` and `repo` are
+ * nullable and are kept that way — the interface says `string | null`, so an
+ * absent key must read as `null`, not as `''`, because `''` is a version
+ * string a comparison could rank above a real one. `update_available` is the
+ * server's verdict and is taken strictly, so a drifted truthy value cannot
+ * inflate the badge count.
+ */
+function normalisePluginUpdate(raw: unknown): PluginUpdate | null {
+  if (!isRecord(raw)) return null;
+  const name = typeof raw['name'] === 'string' ? raw['name'] : '';
+  if (name === '') return null;
+  const latest = raw['latest_version'];
+  const repo = raw['repo'];
+  return {
+    name,
+    installed_version: typeof raw['installed_version'] === 'string' ? raw['installed_version'] : '',
+    latest_version: typeof latest === 'string' ? latest : null,
+    update_available: raw['update_available'] === true,
+    repo: typeof repo === 'string' ? repo : null,
+    checkable: raw['checkable'] === true,
+    error: typeof raw['error'] === 'string' ? raw['error'] : null,
+  };
+}
+
 /** The default / safe fallback channel — the server's default too (S27). */
 const CHANNEL_STABLE = 'stable';
 
@@ -398,26 +572,40 @@ export class AdminPluginsApi {
 
   /** `GET /api/v1/admin/plugins` → unwraps `{ plugins }` (defended to `[]`). */
   async list(): Promise<Plugin[]> {
-    const { plugins } = await this.client.get<{ plugins: Plugin[] }>('/api/v1/admin/plugins');
-    return Array.isArray(plugins) ? plugins : [];
+    const { plugins } = await this.client.get<{ plugins: unknown }>(
+      '/api/v1/admin/plugins',
+    );
+    // Per-row narrowing (ui-admin-010): the old `Array.isArray(...) ? plugins
+    // : []` proved only the container, so every row flowed raw-cast to
+    // `Plugin[]` — a `null` element reached the grid's `p.name` `:key`, and a
+    // drifted truthy `enabled` rendered an enabled switch over a disabled
+    // plugin. `asArray` drops non-records; `normalisePlugin` coerces the rest.
+    return asArray(plugins)
+      .map(normalisePlugin)
+      .filter((p): p is Plugin => p !== null);
   }
 
   /** `GET /api/v1/admin/plugins/{name}` → unwraps `{ plugin }` (schema + masked settings + secret status). */
   async get(name: string): Promise<PluginDetail> {
-    const { plugin } = await this.client.get<{ plugin: PluginDetail }>(
+    const { plugin } = await this.client.get<{ plugin: unknown }>(
       `/api/v1/admin/plugins/${encodeURIComponent(name)}`,
     );
+    const rec = asRecord(plugin);
+    // A malformed body (no `name`) degrades to an empty detail keyed by the
+    // name the caller asked for, exactly as the pre-fix `...plugin` spread did
+    // — the page still renders, with no settings rather than wrong settings.
+    const base: Plugin = normalisePlugin(rec) ?? { name, version: '', type: '', enabled: false };
     return {
-      ...plugin,
-      settings_schema:
-        plugin && typeof plugin.settings_schema === 'object' && plugin.settings_schema !== null
-          ? plugin.settings_schema
-          : {},
-      settings:
-        plugin && typeof plugin.settings === 'object' && plugin.settings !== null
-          ? plugin.settings
-          : {},
-      secret_status: normalisePluginSecretStatus(plugin?.secret_status),
+      ...rec,
+      ...base,
+      // Per-DESCRIPTOR validation (ui-admin-011): the guard used to stop at
+      // `typeof settings_schema === 'object'`, so each descriptor's
+      // `required`/`secret`/`type`/`label` reached the configure form
+      // unvalidated — and those four flags ARE the form (password input,
+      // omit-blank rule, required star, control kind).
+      settings_schema: normaliseSettingsSchema(rec['settings_schema']),
+      settings: normalisePluginSettings(rec['settings']),
+      secret_status: normalisePluginSecretStatus(rec['secret_status']),
     };
   }
 
@@ -457,13 +645,22 @@ export class AdminPluginsApi {
    * throwing on `.map`.
    */
   async catalog(): Promise<CatalogResponse> {
-    const res = await this.client.get<Partial<CatalogResponse>>('/api/v1/admin/plugins/catalog');
+    const res = await this.client.get<unknown>('/api/v1/admin/plugins/catalog');
+    const rec = asRecord(res);
     return {
-      default_source: typeof res.default_source === 'string' ? res.default_source : '',
-      sources: Array.isArray(res.sources) ? res.sources : [],
-      catalogs: Array.isArray(res.catalogs) ? res.catalogs : [],
-      errors: Array.isArray(res.errors) ? res.errors : [],
-      channel: res.channel !== undefined ? normaliseChannelInfo(res.channel) : undefined,
+      default_source: typeof rec['default_source'] === 'string' ? rec['default_source'] : '',
+      sources: asStringArray(rec['sources']),
+      // Per-catalog and per-ENTRY narrowing (ui-admin-010): each array used to
+      // be guarded only with `Array.isArray(...) ? … : []`, so a catalog whose
+      // `plugins` held a `null` row — or a row whose `tags` held one — reached
+      // the card grid, where `p.tags.length` and `tag.toLowerCase()` throw.
+      catalogs: asArray(rec['catalogs'])
+        .map(normaliseCatalog)
+        .filter((c): c is Catalog => c !== null),
+      errors: asArray(rec['errors'])
+        .map(normaliseCatalogError)
+        .filter((e): e is CatalogError => e !== null),
+      channel: rec['channel'] !== undefined ? normaliseChannelInfo(rec['channel']) : undefined,
     };
   }
 
@@ -499,13 +696,22 @@ export class AdminPluginsApi {
    * than throwing on `.map`.
    */
   async checkUpdates(): Promise<UpdateCheckResponse> {
-    const res = await this.client.get<Partial<UpdateCheckResponse>>(
-      '/api/v1/admin/plugins/updates',
-    );
+    const res = await this.client.get<unknown>('/api/v1/admin/plugins/updates');
+    const rec = asRecord(res);
+    const updates = asArray(rec['updates'])
+      .map(normalisePluginUpdate)
+      .filter((u): u is PluginUpdate => u !== null);
     return {
-      auto_update: res.auto_update === true,
-      available: typeof res.available === 'number' ? res.available : 0,
-      updates: Array.isArray(res.updates) ? res.updates : [],
+      auto_update: rec['auto_update'] === true,
+      // Recomputed from the rows that survived narrowing when the wire count
+      // is absent or unparseable: `available` drives the "N updates" badge,
+      // and trusting a drifted count over the rows the UI can actually act on
+      // is the same lie as the unvalidated rows themselves.
+      available:
+        typeof rec['available'] === 'number' && Number.isFinite(rec['available'])
+          ? rec['available']
+          : updates.length,
+      updates,
     };
   }
 
@@ -603,24 +809,24 @@ export class AdminPluginsApi {
    * read its per-field map with {@link pluginValidationErrors}.
    */
   async updateSettings(name: string, settings: PluginSettings): Promise<PluginDetail> {
-    const { plugin } = await this.client.put<{ plugin: PluginDetail }>(
+    const { plugin } = await this.client.put<{ plugin: unknown }>(
       `/api/v1/admin/plugins/${encodeURIComponent(name)}/settings`,
       { settings },
     );
+    const rec = asRecord(plugin);
+    const base: Plugin = normalisePlugin(rec) ?? { name, version: '', type: '', enabled: false };
     return {
-      ...plugin,
-      settings_schema:
-        plugin && typeof plugin.settings_schema === 'object' && plugin.settings_schema !== null
-          ? plugin.settings_schema
-          : {},
-      settings:
-        plugin && typeof plugin.settings === 'object' && plugin.settings !== null
-          ? plugin.settings
-          : {},
+      ...rec,
+      ...base,
+      // Same law as get(): the schema drives the re-rendered form, so it is
+      // normalised per descriptor here too — a save response that re-labelled
+      // a secret would otherwise arm the omit-blank rule on a plain field.
+      settings_schema: normaliseSettingsSchema(rec['settings_schema']),
+      settings: normalisePluginSettings(rec['settings']),
       // Same law as get(): a drifted truthy/falsey `set` (e.g. '0') must not
       // make a still-secret field look cleared — and an absent map must not
       // silently vanish, it normalises to the honest `{}` ("unknown").
-      secret_status: normalisePluginSecretStatus(plugin?.secret_status),
+      secret_status: normalisePluginSecretStatus(rec['secret_status']),
     };
   }
 

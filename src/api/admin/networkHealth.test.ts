@@ -179,11 +179,46 @@ describe('AdminNetworkHealthApi — network health', () => {
     // "never measured" can be said out loud.
     expect(result.latencyMs).toBeNull();
     expect(result.measuredAt).toBeDefined();
-    // ⚠ `error` is DELIBERATELY still `''` here and not `undefined`. It is
-    // declared `error?: string` (optional, not nullable), both values are
-    // falsy at every read site, and it was outside S257's enumerated scope —
-    // recorded as found-not-fixed rather than swept in.
-    expect(result.error).toBe('');
+    // 🚨 ROTATED PIN (phlix-ui-admin-044 / S-admin-010). This used to read
+    // `.toBe('')` with the comment "`error` is DELIBERATELY still `''` …
+    // outside S257's enumerated scope — recorded as found-not-fixed". The
+    // field is declared `error?: string`, so writing the key on every clean
+    // payload made "the server said nothing" and "the server said the empty
+    // string" the same value, and `'error' in network` was permanently true.
+    // The mapper now omits the key when the wire did not send it, which is
+    // what this step's acceptance names ("optional error/version keys omitted
+    // when absent").
+    expect(result.error).toBeUndefined();
+    expect(Object.hasOwn(result, 'error')).toBe(false);
+  });
+
+  it('omits `error` when the wire does not send it, and keeps it when it does (ui-admin-044)', async () => {
+    // The pair is the point: an assertion that only the ABSENT case moved
+    // would also pass against a mapper that dropped `error` always.
+    const clean = await new AdminNetworkHealthApi({
+      get: vi.fn().mockResolvedValue({
+        data: { status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z' },
+      }),
+    } as unknown as ApiClient).getNetworkHealth();
+    const dirty = await new AdminNetworkHealthApi({
+      get: vi.fn().mockResolvedValue({
+        data: {
+          status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z',
+          error: 'hub heartbeat stale',
+        },
+      }),
+    } as unknown as ApiClient).getNetworkHealth();
+
+    expect(Object.hasOwn(clean, 'error')).toBe(false);
+    expect(dirty.error).toBe('hub heartbeat stale');
+    // A wire `error: ''` is a string the server chose to send, so it travels
+    // as `''` — the boundary no longer decides that empty means absent.
+    const empty = await new AdminNetworkHealthApi({
+      get: vi.fn().mockResolvedValue({
+        data: { status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z', error: '' },
+      }),
+    } as unknown as ApiClient).getNetworkHealth();
+    expect(empty.error).toBe('');
   });
 
   it('converts string latencyMs to number', async () => {
@@ -341,11 +376,13 @@ describe('AdminNetworkHealthApi — S40 staleness flags (S251)', () => {
  * and are declared plain `int`; their `0` fallback is CORRECT and a test below
  * pins that it survived, so the diff cannot be read as a blanket sweep.
  *
- * ⚠ Also not fixed here, deliberately: `NetworkHealth.error` is declared
- * `error?: string` and the mapper always produces a string (`''` when absent).
- * That is the same family, but `error` is OPTIONAL rather than nullable, both
- * values are falsy at every read site, and it was outside this step's enumerated
- * scope. Recorded, not swept in.
+ * ⚠ Recorded by S257 as found-not-fixed, and SINCE FIXED (phlix-ui-admin-044 /
+ * S-admin-010): `NetworkHealth.error` is declared `error?: string` and the
+ * mapper used to always produce a string (`''` when absent), so absent and
+ * empty were indistinguishable. The key is now omitted when the wire did not
+ * send it — pinned in the network-health block above, not here, because this
+ * block is the S257 nullable-field audit and `error` is optional rather than
+ * nullable.
  *
  * Wire shape verified against phlix-server `origin/master`
  * (`src/Server/Http/Controllers/Admin/HealthController.php`), not against the
@@ -513,5 +550,62 @@ describe('AdminNetworkHealthApi — nullable wire fields (S257)', () => {
     expect(snap.relay.lastConnectErrorAt).toBe('2026-01-01T00:03:00Z');
     expect(snap.hub.lastLatencyMs).toBe(77);
     expect(snap.network.latencyMs).toBeNull();
+  });
+});
+
+/**
+ * S-admin-010 (phlix-ui-admin-043) — the nested relay/hub legs are now
+ * narrowed with `asRecord` instead of `d['relay'] as Raw ?? {}`.
+ *
+ * After the outer `isRecord` the element type is `unknown`, so that cast
+ * admitted ANY non-null value into the record position. A payload shaped
+ * `{ relay: "down" }` — a string, not a leg — reached `toRelayHealth`, every
+ * key read returned `undefined`, and the mapper's own fallbacks then reported
+ * the honest-looking verdict "not connected, never measured" for a response
+ * that merely had the wrong SHAPE. `asRecord` degrades a non-record to the
+ * empty view the mappers already handle, and the key no longer has to exist at
+ * all for the read to be safe.
+ */
+describe('AdminNetworkHealthApi — nested leg narrowing (S-admin-010)', () => {
+  function relayOver(body: unknown) {
+    const get = vi.fn(async () => ({ data: body }));
+    return new AdminNetworkHealthApi({ get } as unknown as ApiClient);
+  }
+
+  it.each([
+    ['a string', 'down'],
+    ['an array', []],
+    ['a number', 502],
+    ['null', null],
+    ['undefined', undefined],
+  ])('degrades a `relay` leg that is %s to the empty view without throwing', async (_label, value) => {
+    const res = await relayOver({ relay: value, hub: value }).getRelayHealth();
+    expect(res.relay).toEqual({
+      connected: false, active: false, reconnectAttempts: 0, lastDisconnectTime: null,
+      activeSessions: 0, lastConnectError: null, lastConnectErrorAt: null, stale: false,
+    });
+    expect(res.hub).toEqual({
+      lastSuccessfulHeartbeat: null, consecutiveFailures: 0, lastLatencyMs: null,
+      isEnrolled: false, enrollmentExpiresAt: null, stale: false,
+    });
+  });
+
+  it('passes a real nested record through by reference to the mapper', async () => {
+    const res = await relayOver({
+      relay: { connected: true, active: true, activeSessions: 3 },
+      hub: { isEnrolled: true, consecutiveFailures: 2 },
+    }).getRelayHealth();
+    expect(res.relay.connected).toBe(true);
+    expect(res.relay.activeSessions).toBe(3);
+    expect(res.hub.isEnrolled).toBe(true);
+    expect(res.hub.consecutiveFailures).toBe(2);
+  });
+
+  it('survives a wholly non-object data envelope', async () => {
+    for (const body of [null, undefined, 'nope', 7, []]) {
+      const get = vi.fn(async () => ({ data: body }));
+      const res = await new AdminNetworkHealthApi({ get } as unknown as ApiClient).getRelayHealth();
+      expect(res.relay.connected).toBe(false);
+    }
   });
 });

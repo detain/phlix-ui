@@ -6,6 +6,7 @@
  */
 
 import { normalizeBool, type ApiClient, type AuthUser } from '../client';
+import { asArray, asRecord, asStringArray, isRecord } from './internal/boundaries';
 
 /**
  * A user's account status (S1 approval gate). `pending` accounts cannot log in
@@ -62,9 +63,15 @@ export interface User {
  * Coerce a raw user row's `is_admin` to a real boolean via {@link normalizeBool}
  * so wire shapes `0 | 1 | "0" | "1" | true | false` all collapse to one type.
  * Other fields are passed through unchanged.
+ *
+ * The row is first PROVED to be a record (ui-admin-010): every caller used to
+ * guard only the container (`Array.isArray(users)`) and then map, so a `null`
+ * element reached `row.is_admin` here and threw a TypeError out of a boundary
+ * the module promises degrades rather than fails. A non-record is dropped.
  */
-function normalizeUser(row: User): User {
-  return { ...row, is_admin: normalizeBool(row.is_admin) };
+function normalizeUser(raw: unknown): User | null {
+  if (!isRecord(raw)) return null;
+  return { ...raw, is_admin: normalizeBool(raw['is_admin']) } as User;
 }
 
 /** Body accepted by {@link AdminUsersApi.create}. */
@@ -225,6 +232,69 @@ export interface Profile {
    *  condition that attaches {@link rating}, so rating-present ⇔ settings-present. */
   settings?: ProfileSettings;
   created_at: string;
+}
+
+/**
+ * Narrow one raw profile row (ui-admin-046).
+ *
+ * {@link AdminUsersApi.listProfiles} used to end in
+ * `Array.isArray(profiles) ? profiles : []` — the container was proved, then
+ * EVERY element was handed to the caller under the `Profile[]` type without a
+ * look. A `null` row therefore reached the profile grid and threw on
+ * `row.name`, and `settings` — declared a {@link ProfileSettings} object —
+ * could arrive as a string or an array, which `resolveRatingCode` then read
+ * `.content_rating` off. `asArray` drops the non-record rows at the shared
+ * boundary; this narrows what survives.
+ *
+ * POSTURE: every wire key is passed through, and a key the server did not
+ * send is left ABSENT rather than filled with a default (ui-admin-044's
+ * optionality truth). `settings` is genuinely optional —
+ * `hydrateProfile()` attaches it only when a `profile_settings` row exists —
+ * so inventing `{}` would erase the difference the UI reads as "no
+ * authoritative rating". The two ids are likewise passed through untouched:
+ * they travel straight into a URL and are never compared or arithmetically
+ * ordered, so stringifying one would be a new wire claim, not a guard.
+ */
+function normalizeProfile(raw: unknown): Profile | null {
+  if (!isRecord(raw)) return null;
+  // Worked as an open record and asserted ONCE at the return: the spread of a
+  // `Record<string, unknown>` does not overlap `Profile`'s required keys, so a
+  // direct `as Profile` on it is exactly the unvalidated cast this step exists
+  // to remove — and an explicit key-by-key projection would INVENT the keys a
+  // partial wire row never sent, which the optionality posture above forbids
+  // (`users.fixtures.test.ts` pins a real such row: `{id, name, rating}`).
+  const profile: Record<string, unknown> = { ...raw };
+  if (!Object.hasOwn(raw, 'settings')) return profile as unknown as Profile;
+  const settings = asRecord(raw['settings']);
+  const contentRating = settings['content_rating'];
+  if (typeof contentRating !== 'string' || contentRating === '') {
+    // A present-but-unusable settings block is the same nothing as an absent
+    // one, and is made absent here: `resolveRatingCode` must answer `null`,
+    // not read `.content_rating` off an array or a string.
+    delete profile['settings'];
+    return profile as unknown as Profile;
+  }
+  const normalised: Record<string, unknown> = {
+    ...settings,
+    content_rating: contentRating,
+    pin_required_for_admin: settings['pin_required_for_admin'] === true,
+    max_daily_watch_time: asCount(settings['max_daily_watch_time']),
+    allow_unrated: settings['allow_unrated'] === true,
+  };
+  for (const key of ['allowed_genres', 'blocked_genres'] as const) {
+    if (Object.hasOwn(settings, key)) normalised[key] = asStringArray(settings[key]);
+  }
+  profile['settings'] = normalised;
+  return profile as unknown as Profile;
+}
+
+/** Count coercion for the settings block: finite number, numeric string, else 0. */
+function asCount(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return 0;
 }
 
 /**
@@ -483,12 +553,13 @@ export interface OwnProfile {
  * whatever the server's hydration posture becomes (phlix-ui-admin-006).
  * All other fields pass through unchanged.
  */
-function normalizeOwnProfile(row: OwnProfile): OwnProfile {
+function normalizeOwnProfile(raw: unknown): OwnProfile | null {
+  if (!isRecord(raw)) return null;
   return {
-    ...row,
-    is_active: normalizeBool(row.is_active),
-    is_admin: normalizeBool(row.is_admin),
-  };
+    ...raw,
+    is_active: normalizeBool(raw['is_active']),
+    is_admin: normalizeBool(raw['is_admin']),
+  } as OwnProfile;
 }
 
 /**
@@ -620,6 +691,81 @@ export interface ProfileTag {
   profile_id: string;
   tag: string;
   tag_type: 'blocked' | 'allowed';
+}
+
+/**
+ * The members of {@link ProfileTag['tag_type']} as an exhaustive `Record`, so
+ * the whitelist cannot silently lag the union — the same compile-time posture
+ * `maintenance.ts` takes with `JOB_STATUS_MEMBERS` (S-ui-admin-05).
+ */
+const TAG_TYPE_MEMBERS: Record<ProfileTag['tag_type'], true> = {
+  blocked: true,
+  allowed: true,
+};
+
+/**
+ * Narrow one raw access-schedule row (ui-admin-046).
+ *
+ * `is_active` is a TINYINT column on this surface and is coerced through
+ * {@link normalizeBool} to the declared `boolean`, and `days_of_week` is the
+ * nested container the old code let through unvalidated — a row whose value
+ * was the JSON string `"mon,tue"`, or an array carrying one `null`, reached
+ * the parental-controls page and threw on `.join`/`.map`. Both are fields the
+ * page DEREFERENCES, which is why they are coerced even when absent (the
+ * declared type must hold for a consumer that reads them unguarded).
+ *
+ * `profile_id` is deliberately copied ONLY when the wire sent it: unlike the
+ * two above it is never read by any consumer (the page addresses a schedule
+ * by `id` in the URL), so an absent one cannot throw — and inventing a UUID
+ * for a row the server did not attribute would be a false claim, not a guard.
+ * `id` is the same story in the opposite direction: it names every mutation
+ * URL, so a row without one is unusable and is dropped.
+ */
+function normalizeAccessSchedule(raw: unknown): AccessSchedule | null {
+  if (!isRecord(raw)) return null;
+  const id = asCount(raw['id']);
+  if (id === 0 && !Object.hasOwn(raw, 'id')) return null;
+  const row: Record<string, unknown> = { ...raw };
+  row['id'] = id;
+  row['days_of_week'] = asStringArray(raw['days_of_week']);
+  row['is_active'] = normalizeBool(raw['is_active']);
+  if (Object.hasOwn(raw, 'profile_id')) {
+    row['profile_id'] = typeof raw['profile_id'] === 'string' ? raw['profile_id'] : String(raw['profile_id']);
+  }
+  for (const key of ['name', 'start_time', 'end_time'] as const) {
+    if (typeof raw[key] !== 'string') row[key] = '';
+  }
+  return row as unknown as AccessSchedule;
+}
+
+/**
+ * Narrow one raw profile-tag row (ui-admin-046). `tag_type` selects which list
+ * the page renders the tag into, so an unrecognised wire string is DROPPED
+ * rather than defaulted: guessing `allowed` would silently un-block content an
+ * operator meant to block, and guessing `blocked` would hide a tag. Both
+ * directions are wrong, so the row does not cross the boundary. Same for a row
+ * without an `id` — it cannot be deleted. `tag` is coerced to the declared
+ * string because the chip renders it directly.
+ */
+function normalizeProfileTag(raw: unknown): ProfileTag | null {
+  if (!isRecord(raw)) return null;
+  const tagType = raw['tag_type'];
+  if (
+    typeof tagType !== 'string' ||
+    !Object.prototype.hasOwnProperty.call(TAG_TYPE_MEMBERS, tagType)
+  ) {
+    return null;
+  }
+  const id = asCount(raw['id']);
+  if (id === 0 && !Object.hasOwn(raw, 'id')) return null;
+  const row: Record<string, unknown> = { ...raw };
+  row['id'] = id;
+  row['tag'] = typeof raw['tag'] === 'string' ? raw['tag'] : '';
+  row['tag_type'] = tagType;
+  if (Object.hasOwn(raw, 'profile_id')) {
+    row['profile_id'] = typeof raw['profile_id'] === 'string' ? raw['profile_id'] : String(raw['profile_id']);
+  }
+  return row as unknown as ProfileTag;
 }
 
 /**
@@ -760,8 +906,10 @@ export class AdminUsersApi {
    */
   async list(params?: { status?: UserStatus }): Promise<User[]> {
     const query = params?.status ? `?status=${encodeURIComponent(params.status)}` : '';
-    const { users } = await this.client.get<{ users: User[] }>(`/api/v1/admin/users${query}`);
-    return Array.isArray(users) ? users.map(normalizeUser) : [];
+    const { users } = await this.client.get<{ users: unknown }>(`/api/v1/admin/users${query}`);
+    return asArray(users)
+      .map(normalizeUser)
+      .filter((u): u is User => u !== null);
   }
 
   /**
@@ -786,10 +934,12 @@ export class AdminUsersApi {
     if (params.status) parts.push(`status=${encodeURIComponent(params.status)}`);
     parts.push(`limit=${params.limit}`, `offset=${params.offset}`);
     const body = await this.client.get<{
-      users?: User[];
+      users?: unknown;
       pagination?: Partial<UserListPagination>;
     }>(`/api/v1/admin/users?${parts.join('&')}`);
-    const users = Array.isArray(body.users) ? body.users.map(normalizeUser) : [];
+    const users = asArray(body.users)
+      .map(normalizeUser)
+      .filter((u): u is User => u !== null);
     return {
       users,
       pagination: {
@@ -833,10 +983,21 @@ export class AdminUsersApi {
 
   /** `GET /api/v1/admin/users/{id}` → unwraps `{ user }`. */
   async get(id: string | number): Promise<User> {
-    const { user } = await this.client.get<{ user: User }>(
+    const { user } = await this.client.get<{ user: unknown }>(
       `/api/v1/admin/users/${encodeURIComponent(id)}`,
     );
-    return normalizeUser(user);
+    // A `null`/non-record body used to be returned verbatim and dereferenced
+    // by the caller (ui-admin-010); it degrades to an empty row instead.
+    return (
+      normalizeUser(user) ?? {
+        id: String(id),
+        username: '',
+        email: '',
+        is_admin: false,
+        created_at: '',
+        updated_at: '',
+      }
+    );
   }
 
   /**
@@ -936,10 +1097,15 @@ export class AdminUsersApi {
 
   /** `GET /api/v1/admin/users/{userId}/profiles` → unwraps `{ profiles }`. */
   async listProfiles(userId: string | number): Promise<Profile[]> {
-    const { profiles } = await this.client.get<{ profiles: Profile[] }>(
+    const { profiles } = await this.client.get<{ profiles: unknown }>(
       `/api/v1/admin/users/${encodeURIComponent(userId)}/profiles`,
     );
-    return Array.isArray(profiles) ? profiles : [];
+    // ui-admin-046: the container guard was the whole validation, so every row
+    // crossed as a `Profile` unchecked — the drift class this file's own
+    // {@link normalizeUser} already solved for user rows.
+    return asArray(profiles)
+      .map(normalizeProfile)
+      .filter((p): p is Profile => p !== null);
   }
 
   /**
@@ -976,10 +1142,21 @@ export class AdminUsersApi {
    * with `{ error: 'Profile not found' }` for an unknown id.
    */
   async getProfile(id: number | string): Promise<Profile> {
-    const { profile } = await this.client.get<{ profile: Profile }>(
+    const { profile } = await this.client.get<{ profile: unknown }>(
       `/api/v1/admin/profiles/${encodeURIComponent(id)}`,
     );
-    return profile;
+    // A malformed body degrades to a row that says "no name, no rating" rather
+    // than handing the caller `undefined` to dereference — the same posture the
+    // list takes by dropping the row.
+    return (
+      normalizeProfile(profile) ?? {
+        id: '',
+        user_id: '',
+        name: '',
+        pin_hash: null,
+        created_at: '',
+      }
+    );
   }
 
   /** `PUT /api/v1/admin/profiles/{id}` → `{ message }`. Only defined fields
@@ -1036,8 +1213,10 @@ export class AdminUsersApi {
    * real booleans.
    */
   async listOwnProfiles(): Promise<OwnProfile[]> {
-    const { profiles } = await this.client.get<{ profiles: OwnProfile[] }>('/api/v1/profiles');
-    return Array.isArray(profiles) ? profiles.map(normalizeOwnProfile) : [];
+    const { profiles } = await this.client.get<{ profiles: unknown }>('/api/v1/profiles');
+    return asArray(profiles)
+      .map(normalizeOwnProfile)
+      .filter((p): p is OwnProfile => p !== null);
   }
 
   /**
@@ -1099,10 +1278,13 @@ export class AdminUsersApi {
    * `GET /api/v1/admin/profiles/{id}/schedules` → list of access schedules.
    */
   async profileSchedules(profileId: string | number): Promise<AccessSchedule[]> {
-    const { schedules } = await this.client.get<{ schedules: AccessSchedule[] }>(
+    const { schedules } = await this.client.get<{ schedules: unknown }>(
       `/api/v1/admin/profiles/${encodeURIComponent(profileId)}/schedules`,
     );
-    return Array.isArray(schedules) ? schedules : [];
+    // ui-admin-046: the declared row shape was asserted, never checked.
+    return asArray(schedules)
+      .map(normalizeAccessSchedule)
+      .filter((s): s is AccessSchedule => s !== null);
   }
 
   /**
@@ -1201,10 +1383,15 @@ export class AdminUsersApi {
    * `GET /api/v1/admin/profiles/{id}/tags` → list of profile tags.
    */
   async profileTags(profileId: string | number): Promise<ProfileTag[]> {
-    const { tags } = await this.client.get<{ tags: ProfileTag[] }>(
+    const { tags } = await this.client.get<{ tags: unknown }>(
       `/api/v1/admin/profiles/${encodeURIComponent(profileId)}/tags`,
     );
-    return Array.isArray(tags) ? tags : [];
+    // ui-admin-046: `tag_type` picks which list the page renders the tag into,
+    // so an unrecognised value is dropped rather than guessed (see
+    // {@link normalizeProfileTag}).
+    return asArray(tags)
+      .map(normalizeProfileTag)
+      .filter((t): t is ProfileTag => t !== null);
   }
 
   /**

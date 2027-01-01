@@ -357,3 +357,132 @@ describe('AdminLiveTvApi — series rules', () => {
     expect(res.success).toBe(true);
   });
 });
+
+/**
+ * S-admin-010 (phlix-ui-admin-010 / -046) — per-row boundary validation for
+ * Live TV, and the `enabled` normalisation that retires the
+ * `boolean | number` union from the public row types.
+ *
+ * Every list in this module used to end in `Array.isArray(x) ? x : []` and
+ * every single-object unwrap in `return tuner` — the envelope was proved, the
+ * rows were raw. Two classes were live:
+ *  - `enabled` was DECLARED `boolean | number`, so the wire's sloppiness
+ *    leaked into the consumer surface and each call site coerced it its own
+ *    way (`Boolean(tuner.enabled)` in one place, a bare `!tuner.enabled` in
+ *    another, which is `false` for BOTH `0` and `false` but also for `''`).
+ *    The union is gone from the interfaces and the coercion happens once here.
+ *  - `start_time` / `end_time` are INT columns a driver can hand back as
+ *    numeric STRINGS, and the recordings table feeds them to
+ *    `formatDate`/`formatTime`/`formatDuration(start, end)` — arithmetic — so
+ *    `'1700000000'` rendered at the epoch and made the duration NaN.
+ */
+describe('AdminLiveTvApi — boundary row validation (S-admin-010)', () => {
+  it('listTuners() drops a null row instead of throwing on the deref', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ tuners: [sampleTuner, null, 'junk'] });
+    const res = await api.listTuners();
+    expect(res).toHaveLength(1);
+    expect(res[0]!.tuner_id).toBe('tuner-1');
+  });
+
+  it('normalizes every wire `enabled` shape to a real boolean at the boundary', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      tuners: [
+        { ...sampleTuner, tuner_id: 'a', enabled: true },
+        { ...sampleTuner, tuner_id: 'b', enabled: 1 },
+        { ...sampleTuner, tuner_id: 'c', enabled: '1' },
+        { ...sampleTuner, tuner_id: 'd', enabled: 'true' },
+        { ...sampleTuner, tuner_id: 'e', enabled: 0 },
+        { ...sampleTuner, tuner_id: 'f', enabled: '0' },
+        { ...sampleTuner, tuner_id: 'g', enabled: false },
+        // No spread of sampleTuner here: it carries `enabled: true`, which
+        // would defeat the point of the absent-value case.
+        { tuner_id: 'h', type: 'HDHomeRun', name: 'H', host: 'h', port: 1 },
+      ],
+    });
+    const res = await api.listTuners();
+    expect(res.map((t) => t.enabled)).toEqual([true, true, true, true, false, false, false, false]);
+    expect(res.every((t) => typeof t.enabled === 'boolean')).toBe(true);
+  });
+
+  it('coerces start_time/end_time from numeric strings so the formatters get numbers', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      recordings: [{ id: 'r1', channel_id: 'ch-1', start_time: '1700000000', end_time: '1700007200' }],
+    });
+    const [rec] = await api.listRecordings();
+    expect(rec.start_time).toBe(1700000000);
+    expect(rec.end_time).toBe(1700007200);
+    expect(typeof rec.start_time).toBe('number');
+    // An absent epoch is 0, which the formatters render as the epoch rather
+    // than as NaN or the string 'undefined'.
+    expect(rec.size).toBeUndefined();
+  });
+
+  it('leaves an optional key ABSENT when the wire did not send it (ui-admin-044)', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      channels: [{ id: 'ch-1', name: 'BBC One', number: '1', enabled: true }],
+    });
+    const [channel] = await api.listChannels();
+    for (const key of ['tuner_id', 'callsign', 'transport', 'frequency', 'modulation', 'created_at']) {
+      expect(Object.hasOwn(channel, key), key).toBe(false);
+    }
+    const full = await (async () => {
+      get.mockResolvedValue({
+        channels: [{ id: 'ch-2', name: 'X', number: '2', enabled: 1, callsign: 'X1', frequency: '506000000' }],
+      });
+      return api.listChannels();
+    })();
+    expect(full[0]!.callsign).toBe('X1');
+    expect(full[0]!.frequency).toBe(506000000);
+  });
+
+  it('drops junk elements out of `capabilities` rather than stringifying them', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      tuners: [{ ...sampleTuner, capabilities: ['dvb', null, 7, 'atsc'] }],
+    });
+    expect((await api.listTuners())[0]!.capabilities).toEqual(['dvb', 'atsc']);
+  });
+
+  it('normalizes `enabled` on channels and series rules too', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ channels: [{ id: 'c', name: 'n', number: '1', enabled: 1 }] });
+    expect((await api.listChannels())[0]!.enabled).toBe(true);
+    get.mockResolvedValue({ rules: [{ id: 'r', title_pattern: 'P', enabled: '0' }] });
+    expect((await api.listSeriesRules())[0]!.enabled).toBe(false);
+  });
+
+  it('getTuner() degrades a malformed body to an empty row, never undefined', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({});
+    const tuner = await api.getTuner('nope');
+    expect(tuner).toEqual({ tuner_id: '', type: '', name: '', host: '', port: 0, enabled: false });
+  });
+
+  it('listRecordings() and listBySeries() both drop non-record rows', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({ recordings: [sampleRecording, null] });
+    expect(await api.listRecordings()).toHaveLength(1);
+    get.mockResolvedValue({ recordings: [null, sampleRecording] });
+    expect(await api.listBySeries('s1')).toHaveLength(1);
+    get.mockResolvedValue({ recordings: [null, 'x'] });
+    expect(await api.listUpcoming()).toEqual([]);
+  });
+
+  it('coerces the guide `programs` epochs and keeps a junk row out', async () => {
+    const { api, get } = makeClient();
+    get.mockResolvedValue({
+      programs: [
+        { id: 'p1', title: 'News', start_time: '1700000000', end_time: '1700003600', season: '4', year: '2026' },
+        null,
+      ],
+    });
+    const [program] = await api.listGuide();
+    expect(program.start_time).toBe(1700000000);
+    expect(program.season).toBe(4);
+    expect(program.year).toBe(2026);
+  });
+});

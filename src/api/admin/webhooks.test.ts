@@ -387,3 +387,144 @@ describe('AdminWebhookLogsApi — deliveries', () => {
     expect(phantom.deleteLog).toBeUndefined();
   });
 });
+
+/**
+ * S-admin-010 (phlix-ui-admin-010 / -011) — per-row validation at the
+ * webhook boundaries.
+ *
+ * Both boundaries in this module guarded the CONTAINER and then raw-cast the
+ * rows: `list()` ended in `Array.isArray(webhooks) ? webhooks : []` and
+ * `AdminWebhookLogsApi.list()` in `deliveries as WebhookDelivery[]`. Neither
+ * proved anything about an ELEMENT, so the module docblock's promise that a
+ * malformed payload "degrades to [] rather than throwing mid-render" was
+ * false for the shape it was written about — a `null` row (which
+ * `json_encode` emits for a gapped PHP list) reached a per-row deref and
+ * threw a `TypeError` out of the boundary designed to prevent exactly that.
+ *
+ * The two coercion targets were live at the one consumer:
+ *  - `WebhookDelivery.status` feeds `WebhookLogsPage.statusTone`, a `switch`
+ *    over the union whose `default` arm renders "neutral"/PENDING. An
+ *    unrecognised wire string therefore displayed as PENDING — the UI
+ *    claiming a delivery is queued when the server named something else.
+ *  - `response_code` is rendered behind `!== null`, so the string `'0'` a PHP
+ *    driver emits for a connect failure printed as a real HTTP code.
+ */
+describe('AdminWebhookLogsApi — per-row boundary validation (S-admin-010)', () => {
+  function logsApi(body: unknown) {
+    const get = vi.fn(async () => body);
+    return new AdminWebhookLogsApi({ get } as unknown as ApiClient);
+  }
+
+  const goodRow = {
+    id: 91, event_id: 7, webhook_url: 'https://example.com/hook', attempt: 2,
+    status: 'failed', response_code: 500, response_body: 'boom',
+    next_retry_at: null, created_at: '2026-08-07T10:00:00+00:00', delivered_at: null,
+  };
+
+  it('a legal null row no longer throws — it is dropped', async () => {
+    const res = await logsApi({
+      success: true,
+      data: { deliveries: [goodRow, null, 'junk', [1, 2]] },
+    }).list();
+    expect(res.deliveries).toHaveLength(1);
+    expect(res.deliveries[0]!.id).toBe(91);
+  });
+
+  it('whitelists `status`: a value outside the union drops the row', async () => {
+    // The named wrong answer: a drifted status rendered under statusTone's
+    // `default` arm as PENDING rather than being refused at the boundary.
+    for (const status of ['drifted', 'PENDING', '', 0, true, null]) {
+      const res = await logsApi({
+        success: true, data: { deliveries: [{ ...goodRow, status }] },
+      }).list();
+      expect(res.deliveries, `status ${JSON.stringify(status)} must not cross`).toEqual([]);
+    }
+  });
+
+  it('carries every union member through, including the transient `processing`', async () => {
+    for (const status of ['pending', 'processing', 'delivered', 'failed']) {
+      const res = await logsApi({
+        success: true, data: { deliveries: [{ ...goodRow, status }] },
+      }).list();
+      expect(res.deliveries.map((d) => d.status)).toEqual([status]);
+    }
+  });
+
+  it('coerces response_code and the int columns from numeric strings', async () => {
+    const res = await logsApi({
+      success: true,
+      data: {
+        deliveries: [{
+          ...goodRow, id: '91', event_id: '7', attempt: '3',
+          response_code: '200', next_retry_at: '', delivered_at: '2026-08-07T10:05:00+00:00',
+        }],
+      },
+    }).list();
+    const row = res.deliveries[0]!;
+    expect(row.id).toBe(91);
+    expect(row.event_id).toBe(7);
+    expect(row.attempt).toBe(3);
+    expect(row.response_code).toBe(200);
+    // A null-ish column stays NULL, never 0: `0` is a code the page prints.
+    expect(row.next_retry_at).toBeNull();
+    expect(row.delivered_at).toBe('2026-08-07T10:05:00+00:00');
+  });
+
+  it('maps a connect-failure `response_code: 0` to the number 0, not null', async () => {
+    // The pair to the test above: 0 IS a real value here (the server writes it
+    // when the POST never got a response), so it must survive the coercion.
+    const res = await logsApi({
+      success: true, data: { deliveries: [{ ...goodRow, response_code: 0 }] },
+    }).list();
+    expect(res.deliveries[0]!.response_code).toBe(0);
+  });
+
+  it('recomputes `total` from the surviving rows when the wire count is absent', async () => {
+    const res = await logsApi({
+      success: true, data: { deliveries: [goodRow, null] },
+    }).list();
+    expect(res.total).toBe(1);
+    const explicit = await logsApi({
+      success: true, data: { deliveries: [goodRow], total: '42' },
+    }).list();
+    expect(explicit.total).toBe(42);
+  });
+});
+
+describe('AdminWebhooksApi — subscription row boundary (S-admin-010)', () => {
+  function hooksApi(body: unknown) {
+    const get = vi.fn(async () => body);
+    const post = vi.fn(async () => body);
+    return new AdminWebhooksApi({ get, post } as unknown as ApiClient);
+  }
+
+  it('list() drops non-record rows instead of emitting them', async () => {
+    const res = await hooksApi({
+      webhooks: [{ id: 'w1', name: 'A', url: 'https://a', events: ['alert'] }, null, 7],
+    }).list();
+    expect(res).toHaveLength(1);
+    expect(res[0]!.id).toBe('w1');
+  });
+
+  it('coerces `events` to a string list — the checkbox map cannot throw', async () => {
+    const res = await hooksApi({
+      webhooks: [{ id: 'w1', name: 'A', url: 'https://a', events: ['alert', null, 3, 'user.login'] }],
+    }).list();
+    expect(res[0]!.events).toEqual(['alert', 'user.login']);
+    const junk = await hooksApi({
+      webhooks: [{ id: 'w1', name: 'A', url: 'https://a', events: 'alert' }],
+    }).list();
+    expect(junk[0]!.events).toEqual([]);
+  });
+
+  it('drops a row with no usable id — it can be neither updated nor deleted', async () => {
+    const res = await hooksApi({ webhooks: [{ name: 'ghost', url: 'https://a', events: [] }] }).list();
+    expect(res).toEqual([]);
+  });
+
+  it('create() degrades a malformed { webhook } to an empty row, not undefined', async () => {
+    const api = hooksApi({});
+    const created = await api.create({ name: 'n', url: 'https://u', secret: 's', events: [] });
+    expect(created).toEqual({ id: '', name: '', url: '', events: [] });
+  });
+});

@@ -19,6 +19,7 @@ import {
   pluginErrorCode,
   pluginValidationErrors,
   normaliseChannelInfo,
+  normaliseSettingsSchema,
 } from './plugins';
 import { ApiError } from '../client';
 import type { ApiClient } from '../client';
@@ -427,5 +428,248 @@ describe('AdminPluginsApi — job poll (S-admin-003)', () => {
     const { api, get } = makeApi({ get: () => ({}) });
     expect(await api.jobStatus('pj/1')).toBeNull();
     expect(get).toHaveBeenCalledWith('/api/v1/admin/plugins/jobs/pj%2F1');
+  });
+});
+
+/**
+ * S-admin-010 (phlix-ui-admin-010 / -011) — per-descriptor and per-row
+ * validation across the plugin boundaries.
+ *
+ * `get()`/`updateSettings()` guarded that `settings_schema` was AN OBJECT and
+ * then typed it `Record<string, PluginSettingDescriptor>` whole, so every
+ * descriptor's four behavioural fields flowed unvalidated into the configure
+ * form that renders FROM them: `secret` selects the password input and the
+ * omit-blank rule, `required` draws the star, `type` picks the control. A
+ * manifest declaring `"secret": "yes"` therefore armed the omit-blank rule on
+ * a PLAIN field — which silently drops the operator's typed value from the
+ * save payload — and `required: 1` starred a field the plugin does not
+ * require. Both flags now take the strict `=== true` arm this file already
+ * pins for `created`, `advanced` and `set`.
+ *
+ * `catalog()` guarded each array and raw-cast each entry, and
+ * `CatalogPlugin.tags` is the one element list the CARD DEREFERENCES twice
+ * (`v-if="p.tags.length"`, then `tag.toLowerCase()` in the search filter), so a
+ * `null` tag threw inside the grid.
+ */
+describe('AdminPluginsApi — settings_schema per-descriptor validation (S-admin-010)', () => {
+  it('takes secret/required strictly, so a truthy non-boolean cannot arm the omit-blank rule', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'anidb', version: '1.0.0', type: 'metadata', enabled: true,
+          settings_schema: {
+            api_key: { type: 'string', required: 'yes', secret: 1, label: 'Key', description: '' },
+            plain: { type: 'string', required: false, secret: false, label: 'Plain', description: '' },
+          },
+          settings: {},
+        },
+      }),
+    });
+    const detail = await api.get('anidb');
+    expect(detail.settings_schema.api_key.secret).toBe(false);
+    expect(detail.settings_schema.api_key.required).toBe(false);
+    expect(detail.settings_schema.plain.secret).toBe(false);
+  });
+
+  it('carries a real true through unchanged (the pair to the strictness test)', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'anidb', version: '1.0.0', type: 'metadata', enabled: true,
+          settings_schema: { api_key: { type: 'string', required: true, secret: true, label: 'Key', description: 'd' } },
+          settings: {},
+        },
+      }),
+    });
+    const d = (await api.get('anidb')).settings_schema.api_key;
+    expect(d.secret).toBe(true);
+    expect(d.required).toBe(true);
+    expect(d.description).toBe('d');
+  });
+
+  it('falls a MISSING type back to `string`, and a blank label back to the key', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'p', version: '', type: 'metadata', enabled: false,
+          settings_schema: {
+            max_items: { label: '', description: 'x' },
+            future: { type: 'wat', required: false, secret: false, label: 'F', description: '' },
+          },
+          settings: {},
+        },
+      }),
+    });
+    const s = (await api.get('p')).settings_schema;
+    // A key with NO type is the drift that used to render `undefined`; the
+    // neutral control is a text box, so `string` is the honest fallback.
+    expect(s.max_items.type).toBe('string');
+    expect(s.max_items.label).toBe('max_items');
+    // A type the UI does not know still TRAVELS: PluginsPage's control mapping
+    // has its own default branch (text box), and whitelisting the manifest
+    // vocabulary here would erase a type the server adds tomorrow.
+    expect(s.future.type).toBe('wat');
+  });
+
+  it('omits an optional descriptor key the wire did not send (default/link/tier)', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'p', version: '', type: 'metadata', enabled: false,
+          settings_schema: { a: { type: 'int', required: false, secret: false, label: 'A', description: '' } },
+          settings: {},
+        },
+      }),
+    });
+    const d = (await api.get('p')).settings_schema.a;
+    // `default` present-but-undefined is the lie: the UI reads its presence to
+    // tell "no default" from "default null".
+    expect(Object.hasOwn(d, 'default')).toBe(false);
+    expect(Object.hasOwn(d, 'link')).toBe(false);
+    expect(Object.hasOwn(d, 'tier')).toBe(false);
+  });
+
+  it('keeps `default: null` as a PRESENT key, and whitelists tier', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'p', version: '', type: 'metadata', enabled: false,
+          settings_schema: {
+            n: { type: 'string', required: false, secret: false, label: 'N', description: '', default: null },
+            t: { type: 'string', required: false, secret: false, label: 'T', description: '', tier: 'advanced' },
+            u: { type: 'string', required: false, secret: false, label: 'U', description: '', tier: 'wizard' },
+          },
+          settings: {},
+        },
+      }),
+    });
+    const s = (await api.get('p')).settings_schema;
+    expect(Object.hasOwn(s.n, 'default')).toBe(true);
+    expect(s.n.default).toBeNull();
+    expect(s.t.tier).toBe('advanced');
+    expect(Object.hasOwn(s.u, 'tier')).toBe(false);
+  });
+
+  it('drops a schema entry that is not a record', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        plugin: {
+          name: 'p', version: '', type: 'metadata', enabled: false,
+          settings_schema: { good: { type: 'string', required: false, secret: false, label: 'G', description: '' }, junk: 'nope', n: null },
+          settings: {},
+        },
+      }),
+    });
+    expect(Object.keys((await api.get('p')).settings_schema)).toEqual(['good']);
+  });
+
+  it('normalises the schema on the PUT settings response too, not just on get', async () => {
+    const { api } = makeApi({
+      put: () => ({
+        plugin: {
+          name: 'p', version: '', type: 'metadata', enabled: true,
+          settings_schema: { s: { type: 'string', required: 'true', secret: 'true', label: 'S', description: '' } },
+          settings: { s: 'v' },
+        },
+      }),
+    });
+    const d = (await api.updateSettings('p', { s: 'v' })).settings_schema.s;
+    expect(d.secret).toBe(false);
+    expect(d.required).toBe(false);
+  });
+
+  it('normaliseSettingsSchema is total over junk input', async () => {
+    for (const junk of [null, undefined, 'x', 7, []]) {
+      expect(normaliseSettingsSchema(junk)).toEqual({});
+    }
+  });
+});
+
+describe('AdminPluginsApi — plugin / catalog row validation (S-admin-010)', () => {
+  it('list() drops non-record rows and coerces enabled strictly', async () => {
+    const { api } = makeApi({
+      get: () => ({ plugins: [samplePlugin, null, 'junk', { name: 'x', enabled: '1' }] }),
+    });
+    const plugins = await api.list();
+    expect(plugins.map((p) => p.name)).toEqual(['anidb', 'x']);
+    // A drifted truthy `enabled` would render an enabled switch over a
+    // disabled plugin, and the switch's `:model-value` drives the POST body.
+    expect(plugins[1]!.enabled).toBe(false);
+  });
+
+  it('list() drops a row with no name — it is the grid key and the endpoint path', async () => {
+    const { api } = makeApi({ get: () => ({ plugins: [{ version: '1', enabled: true }] }) });
+    expect(await api.list()).toEqual([]);
+  });
+
+  it('catalog() coerces tags to strings and drops the junk elements', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        catalogs: [
+          {
+            source: 'https://c', name: 'C',
+            plugins: [
+              { name: 'p1', title: 'P1', tags: ['metadata', null, 7, 'anime'], installed: 'yes', enabled: 1 },
+              { name: 'p2', title: 'P2', tags: 'not-an-array' },
+            ],
+          },
+        ],
+      }),
+    });
+    const [catalog] = (await api.catalog()).catalogs;
+    expect(catalog.plugins[0]!.tags).toEqual(['metadata', 'anime']);
+    expect(catalog.plugins[1]!.tags).toEqual([]);
+    // `title` falls back to `name`; `installed`/`enabled` are strict, so a
+    // drifted truthy value cannot offer "Update" for a plugin that is absent.
+    expect(catalog.plugins[0]!.installed).toBe(false);
+    expect(catalog.plugins[1]!.title).toBe('P2');
+    // A row with no title at all falls back to `name` rather than rendering a
+    // blank card header.
+    expect(catalog.plugins[1]!.enabled).toBe(false);
+  });
+
+  it('catalog() drops non-record catalogs and entries instead of throwing on .map', async () => {
+    const { api } = makeApi({
+      get: () => ({ catalogs: [null, 'x', { plugins: [null, { name: 'ok' }] }], errors: [null, { source: 's', error: 'e' }] }),
+    });
+    const res = await api.catalog();
+    expect(res.catalogs).toHaveLength(1);
+    expect(res.catalogs[0]!.plugins.map((p) => p.name)).toEqual(['ok']);
+    expect(res.errors).toEqual([{ source: 's', error: 'e' }]);
+  });
+
+  it('catalog() coerces `sources` to strings', async () => {
+    const { api } = makeApi({ get: () => ({ sources: ['https://a', null, 3, 'https://b'] }) });
+    expect((await api.catalog()).sources).toEqual(['https://a', 'https://b']);
+  });
+
+  it('checkUpdates() narrows rows and recomputes `available` from what survived', async () => {
+    const { api } = makeApi({
+      get: () => ({
+        auto_update: 'true',
+        updates: [
+          { name: 'a', installed_version: '1.0.0', latest_version: '1.1.0', update_available: true, repo: 'r', checkable: true, error: null },
+          { name: 'b', installed_version: '1.0.0', latest_version: null, update_available: 'yes', repo: null, checkable: 0, error: 'boom' },
+          null,
+        ],
+      }),
+    });
+    const res = await api.checkUpdates();
+    expect(res.updates).toHaveLength(2);
+    expect(res.auto_update).toBe(false);
+    expect(res.available).toBe(2);
+    expect(res.updates[1]!.update_available).toBe(false);
+    expect(res.updates[1]!.latest_version).toBeNull();
+    expect(res.updates[1]!.error).toBe('boom');
+  });
+
+  it('get() degrades a malformed body to an empty detail keyed by the requested name', async () => {
+    const { api } = makeApi({ get: () => ({}) });
+    const detail = await api.get('anidb');
+    expect(detail.name).toBe('anidb');
+    expect(detail.enabled).toBe(false);
+    expect(detail.settings_schema).toEqual({});
+    expect(detail.settings).toEqual({});
+    expect(detail.secret_status).toEqual({});
   });
 });

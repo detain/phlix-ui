@@ -282,6 +282,14 @@ export interface PluginUninstallResult {
     name: string;
 }
 /**
+ * Coerce the raw `settings_schema` payload into a {@link PluginSettingsSchema}
+ * (ui-admin-011). The pre-fix shape guarded only that the container was an
+ * object and then typed it `Record<string, PluginSettingDescriptor>` whole, so
+ * every descriptor's FLOWED UNVALIDATED. Entries that are not records are
+ * dropped; every surviving entry is narrowed field by field.
+ */
+export declare function normaliseSettingsSchema(raw: unknown): PluginSettingsSchema;
+/**
  * Coerce the raw `channel` payload into a well-typed {@link CatalogChannelInfo},
  * defending every field so a malformed / older-server response degrades to the
  * safe `stable` default with no options rather than throwing. Options that lack
