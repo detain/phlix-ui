@@ -91,7 +91,6 @@ export interface Plugin {
     type: string;
     enabled: boolean;
     installed_at?: string;
-    [key: string]: unknown;
 }
 /** A plugin's detail: identity + the manifest settings schema + masked values. */
 export interface PluginDetail extends Plugin {

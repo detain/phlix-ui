@@ -31,8 +31,9 @@ import type { ApiClient } from '../client';
  */
 /**
  * A single member of a duplicate group: a hydrated `media_items` row plus the
- * add-only `descendant_count`. The index signature keeps the full row available
- * (metadata etc.) without enumerating every column the server may send.
+ * add-only `descendant_count`. The type names only the keys the UI reads; any
+ * other column the server sends stays present at runtime but is not part of
+ * this public contract (S-admin-035 dropped the former index signature).
  */
 export interface DuplicateMember {
     /** `media_items.id` (CHAR(36) UUID). */
@@ -45,7 +46,6 @@ export interface DuplicateMember {
     type?: string;
     /** Child-row count (episodes/seasons) for this row, added by the finder. */
     descendant_count: number;
-    [k: string]: unknown;
 }
 /**
  * A duplicate group as returned verbatim by `DuplicateFinder::findForLibrary()`

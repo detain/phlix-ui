@@ -17,7 +17,6 @@ export interface Webhook {
     secret?: string;
     events: string[];
     created_at?: string;
-    [k: string]: unknown;
 }
 /** Body accepted by {@link AdminWebhooksApi.create}. */
 export interface CreateWebhookInput {

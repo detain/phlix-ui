@@ -14,13 +14,11 @@ export interface Collection {
     library_id: string;
     item_count?: number;
     created_at?: string;
-    [k: string]: unknown;
 }
 /** A media item within a collection. */
 export interface MediaItem {
     id: string;
     title?: string;
-    [k: string]: unknown;
 }
 /** Body accepted by {@link AdminCollectionsApi.create}. */
 export interface CreateCollectionInput {

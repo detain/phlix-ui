@@ -118,7 +118,14 @@ export interface Library {
     auto_collections?: {
         enabled: boolean;
     };
-    [k: string]: unknown;
+    /**
+     * Per-library media-item count (ui__webux m26). `LibraryController::index()`
+     * enriches each list row with `item_count` from `countByType`; the key is
+     * OMITTED when the count rail is unwired, so it stays optional and every
+     * read must guard (never fabricate a number). Declared here rather than
+     * reached through the former index signature, which S-admin-035 dropped.
+     */
+    item_count?: number;
 }
 /**
  * Every member of the `library_scan_jobs.type` ENUM, in the column's own ordinal
