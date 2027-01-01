@@ -1962,7 +1962,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "history",
 	label: "nav.watchHistory",
 	icon: "film",
-	component: () => import("./HistoryPage-D1N1vi41.js")
+	component: () => import("./HistoryPage-Cc2qbdLS.js")
 }, c2 = {
 	name: "admin-syncplay",
 	path: "syncplay",

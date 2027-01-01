@@ -43,7 +43,7 @@ var j = {
 		async function $() {
 			Z.value = !0, Q.value = null;
 			try {
-				X.value = await q.getAllWatchHistory();
+				X.value = await q.getAllWatchHistory({ limit: 200 });
 			} catch (e) {
 				Q.value = C(e, U, G?.locale), J.error(Q.value);
 			} finally {
@@ -128,7 +128,7 @@ var j = {
 					}, null, 4)], 8, B), a("span", V, g(function(e) {
 						return Math.round(e.progress_percent);
 					}(e)) + "%", 1)])) : r("", !0)
-				])]))), 128))]), X.value.length >= 50 ? (f(), i("p", H, " Showing " + g(X.value.length) + " items (capped at 200). Older items are not shown. ", 1)) : r("", !0)], 64)) : (f(), n(D, {
+				])]))), 128))]), X.value.length >= _(200) ? (f(), i("p", H, " Showing " + g(X.value.length) + " items (capped at " + g(_(200)) + "). Older items are not shown. ", 1)) : r("", !0)], 64)) : (f(), n(D, {
 					key: 2,
 					icon: "film",
 					title: "No watch history yet",
@@ -137,7 +137,7 @@ var j = {
 			]);
 		};
 	}
-}), [["__scopeId", "data-v-27fbad41"]]);
+}), [["__scopeId", "data-v-a58de5c6"]]);
 export { W as default };
 
-//# sourceMappingURL=HistoryPage-D1N1vi41.js.map
+//# sourceMappingURL=HistoryPage-Cc2qbdLS.js.map
