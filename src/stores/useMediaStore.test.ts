@@ -760,7 +760,7 @@ describe('useMediaStore — availableGenres (derived)', () => {
     s.reset();
     await s.fetchMedia('');
     // The buffer is sparse by contract now (`(MediaItem | undefined)[]`,
-    // phlix-ui__shell::S-shell-019), so the slots this test rewrites are read with
+    // phlix-ui__shell::S-shell-018), so the slots this test rewrites are read with
     // a guard and the skeleton branch is asserted rather than assumed: index 5 is
     // past the 3-item page and must contribute no genre.
     s.items[0] = { ...s.items[0]!, genres: ['Action', 'Thriller'] };

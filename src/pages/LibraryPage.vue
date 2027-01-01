@@ -92,7 +92,7 @@ const BULK_CONCURRENCY = 6;
 const selection = useGridSelection();
 const selectionBusy = ref(false);
 // The selection model is keyed by id, and a skeleton slot has no id to key on:
-// `store.items` is the sparse absolute-index buffer (phlix-ui__shell::S-shell-019),
+// `store.items` is the sparse absolute-index buffer (phlix-ui__shell::S-shell-018),
 // so the not-yet-loaded slots are dropped here rather than reaching
 // `useGridSelection` as `undefined` votes that `selectAll` would then hand to every
 // bulk endpoint.

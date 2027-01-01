@@ -66,7 +66,7 @@ const props = withDefaults(
      *
      * `undefined` is a real element, not a missing one: the store pre-sizes this
      * buffer to `total` and fills a slot only once its page has been fetched, so
-     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-019). The
+     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-018). The
      * prop says so instead of pretending each row is a card; the renderer's guard
      * is `visibleItems`' `item: MediaItem | null` narrowing below.
      */
@@ -417,10 +417,12 @@ const windowResult = computed(() =>
  * stated ONCE as an annotation instead of cast per entry (design-040).
  *
  * `item ?? null` is the guard this window owes the sparse buffer (finding
- * ui-shell-019): a `MediaItem[]` prop typed every unloaded slot as a card, and
- * the non-virtualized branch — which maps the WHOLE buffer, holes included —
- * handed that phantom `undefined` straight to `MediaCard`'s `item` prop. Now the
- * skeleton is explicit on both branches.
+ * ui-shell-019, shipped by S-shell-018): a `MediaItem[]` prop typed every
+ * unloaded slot as a card, and the non-virtualized branch iterates the WHOLE
+ * buffer — `map` visits a hole too, calling its callback with `undefined`
+ * there — so before this guard a hole reached `MediaCard`'s `item` prop as a
+ * phantom `undefined` the types swore was a card. Now the skeleton is
+ * explicit on both branches.
  */
 const visibleItems = computed<{ item: MediaItem | null; index: number }[]>(() => {
   if (!virtualized.value) {
