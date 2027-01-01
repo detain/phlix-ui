@@ -176,7 +176,10 @@ const queueSheetOpen = ref(false);
  */
 let wideMq: MediaQueryList | null = null;
 function onWideChange(e: MediaQueryListEvent): void {
-  if (!e.matches) queueSheetOpen.value = false;
+  // `wideMq` matches when the viewport is WIDE, so the close fires on
+  // e.matches. The narrow transition is the one where the sheet is the queue's
+  // only surface, and must not be yanked shut.
+  if (e.matches) queueSheetOpen.value = false;
 }
 onMounted(() => {
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -414,20 +417,6 @@ function onMoveTrack(id: string, delta: number): void {
   margin: 0 auto;
   width: 100%;
   flex: 1;
-}
-
-@media (max-width: 768px) {
-  .player-layout {
-    grid-template-columns: 1fr;
-  }
-  .player-queue {
-    display: none;
-  }
-  /* S-player-045: the sidebar's only surface on a phone was `display: none` —
-     the queue vanished with it. The FAB replaces it and opens the sheet. */
-  .player-queue-fab {
-    display: inline-grid;
-  }
 }
 
 /* Main player */
@@ -670,6 +659,30 @@ function onMoveTrack(id: string, delta: number): void {
   inset-inline-end: var(--space-4, 16px);
   bottom: var(--space-4, 16px);
   z-index: 20;
+}
+
+/* S-player-045 (r1 cure): the breakpoint block lives at the END of this sheet,
+   after every base rule it overrides. A media query adds no specificity, so
+   `.player-queue-fab[data-v-x] { display: inline-grid }` here and the base
+   `{ display: none }` above compile to the identical selector and the LATER one
+   wins — declared at the top of the block, the override was outranked by its
+   own base rule and the affordance never rendered at any width. Source order is
+   the only thing making these rules apply, so they stay below the base
+   declarations above; MusicPlayerPage.test.ts pins that ordering. */
+@media (max-width: 768px) {
+  .player-layout {
+    grid-template-columns: 1fr;
+  }
+  /* The sidebar is the queue's surface above the breakpoint; below it the sheet
+     owns the list, so the sidebar steps aside rather than showing a second copy. */
+  .player-queue {
+    display: none;
+  }
+  /* S-player-045: the sidebar's only surface on a phone was `display: none` —
+     the queue vanished with it. The FAB replaces it and opens the sheet. */
+  .player-queue-fab {
+    display: inline-grid;
+  }
 }
 
 /* Loading overlay */

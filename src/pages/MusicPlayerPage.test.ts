@@ -433,6 +433,29 @@ describe('MusicPlayerPage', () => {
       expect(block![1]).toContain('.player-queue {\n    display: none;');
       // ui-player-083 was exactly this rule with nothing replacing it.
       expect(block![1]).toContain('.player-queue-fab {\n    display: inline-grid;');
+
+      // Typing the declaration is not the same as winning the cascade, and a
+      // media query adds no specificity: the media rule and its base rule
+      // compile to the identical `.x[data-v-scope]` selector, so the LATER one
+      // in source order is what the browser applies. A base rule declared
+      // below the block silently outvotes the override (r1 major — the FAB was
+      // `display: none` at every width while this pin stayed green). So pin the
+      // ordering the override depends on: every base rule it touches must sit
+      // above the block.
+      const mediaAt = pageSrc.indexOf('@media (max-width: 768px)');
+      for (const baseRule of [
+        '.player-layout {\n  display: grid;',
+        '.player-queue {\n  display: flex;',
+        '.player-queue-fab {\n  display: none;',
+      ]) {
+        const baseAt = pageSrc.indexOf(baseRule);
+        expect(baseAt, `${baseRule.split(' {')[0]} base rule must exist`).toBeGreaterThan(-1);
+        expect(
+          baseAt,
+          `${baseRule.split(' {')[0]} base rule must be declared ABOVE the 768 px block, ` +
+            'or its override is outranked by its own base rule',
+        ).toBeLessThan(mediaAt);
+      }
     });
 
     it('a queue affordance opens a sheet carrying reorder, remove and repeat', async () => {
@@ -465,6 +488,62 @@ describe('MusicPlayerPage', () => {
       removes[1].click();
       expect(player.removeTrack).toHaveBeenCalledWith('t2');
       w.unmount();
+    });
+
+    it('the resize guard closes the sheet on the WIDE transition only', async () => {
+      document.body.innerHTML = '';
+      // The guard exists because the sheet's opener is CSS-hidden above the
+      // breakpoint, so a resize can leave the sheet up over a returning
+      // full-size queue. r1 major: the predicate was inverted — it closed the
+      // sheet when the phone got NARROWER and let it linger when the window got
+      // wide, which is the one case the guard is for. Capture the listener the
+      // page registers so both directions can be fired.
+      let onChange: ((e: { matches: boolean }) => void) | null = null;
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: false,
+          media: '(min-width: 769px)',
+          addEventListener: (_: string, cb: (e: { matches: boolean }) => void) => {
+            onChange = cb;
+          },
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      );
+
+      holder.player = makeFakePlayer({
+        queue: ref([track('t1', 'A'), track('t2', 'B')]),
+      });
+      const w = mountPage({ attachTo: document.body });
+      expect(onChange, 'the page must register a breakpoint listener').not.toBeNull();
+
+      await w.find('.player-queue-fab button').trigger('click');
+      await w.vm.$nextTick();
+      expect(document.body.querySelector('.phlix-sheet'), 'open').not.toBeNull();
+
+      // Narrower still: the sheet IS the queue down here — it must not be shut.
+      onChange!({ matches: false });
+      await w.vm.$nextTick();
+      expect(
+        document.body.querySelector('.phlix-sheet'),
+        'a narrow transition must not yank the sheet shut',
+      ).not.toBeNull();
+
+      // Wider: the sidebar is back, so the scrim + focus trap must step aside
+      // rather than sit over a second live copy of the list.
+      onChange!({ matches: true });
+      await w.vm.$nextTick();
+      await w.vm.$nextTick();
+      expect(
+        document.body.querySelector('.phlix-sheet'),
+        'crossing the breakpoint upward closes the sheet',
+      ).toBeNull();
+
+      w.unmount();
+      vi.unstubAllGlobals();
     });
 
     it('the sheet reorder arrows drive moveTrack with the right delta', async () => {
