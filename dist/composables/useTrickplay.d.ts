@@ -17,13 +17,26 @@
  * re-wrapped in `url()` by Scrubber, yielding invalid CSS (finding 001(b)), and
  * the old 10-column grid fiction scattered frames to wrong cells (001(c)).
  *
- * Caching (finding 052): every SETTLED outcome — positive / empty / negative —
- * caches per media id and short-circuits refetches completely. The old guard
- * fell through on a cached null, turning each hover into a refetch storm against
- * a known-missing resource. Aborts never enter the cache: cancellation is not
- * absence (audit #11). Signals merge for real via `AbortSignal.any` — the old
- * `signal ?? opts.signal` silently dropped the component-level signal whenever a
- * caller supplied one, so unmount could not cancel caller-initiated fetches.
+ * Caching: the outcome cache is a MODULE-LEVEL `Map` keyed by media id, not a
+ * per-composable one (finding 064) — a per-instance `new Map()` is rebuilt on
+ * every mount, so remounting the player re-fetched the descriptor AND the whole
+ * frame timeline for a media id already settled. The singleton survives the
+ * remount, so the second mount's `fetch()` short-circuits with zero network; the
+ * `ApiClient` is likewise memoised per base at module scope (the markerClient()
+ * pattern in Player.vue), so a remount reuses one client rather than rebuilding
+ * it per call.
+ *
+ * What enters the cache (findings 052 + 071): a SETTLED positive, an
+ * empty-success, and a genuine ABSENCE (a 404) — each short-circuits refetches so
+ * hovers on a known-missing resource stop hammering it (the old guard fell through
+ * on a cached null, turning each hover into a refetch storm). A transport failure
+ * (5xx, timeout, offline) does NOT: it says nothing about whether the artefacts
+ * exist, and negative-caching it permanently disabled scrub previews for that
+ * media for the session on a single blip. Aborts never enter the cache either —
+ * cancellation is not absence (audit #11). Signals merge for real via
+ * `AbortSignal.any` — the old `signal ?? opts.signal` silently dropped the
+ * component-level signal whenever a caller supplied one, so unmount could not
+ * cancel caller-initiated fetches.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -88,6 +101,13 @@ export interface TrickplayController {
     /** Clear the cached data (e.g., when media changes). */
     reset: () => void;
 }
+/**
+ * Drop the module-scope caches. The singleton survives across composable
+ * instances (that is the point of finding 064), and so across tests in a file —
+ * this is the test-isolation seam, mirroring `clearMediaItemCache`. It also
+ * releases the memoised clients so a fresh suite rebuilds them.
+ */
+export declare function clearTrickplayCache(): void;
 /**
  * Composable for managing trickplay (sprite preview) data.
  *

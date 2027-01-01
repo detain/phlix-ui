@@ -9,17 +9,21 @@
  * resolves a playback position to sprite-sheet POSITION PARTS `{url, x, y}`
  * (CSS background-position percentages), never a full shorthand string —
  * a consumer re-wrapping a shorthand in `url()` yields invalid CSS
- * (finding phlix-ui-player-001). Settled outcomes (positive / empty / negative)
- * cache per media id and short-circuit refetches; aborts never enter the cache
- * (finding phlix-ui-player-052, audit #11).
+ * (finding phlix-ui-player-001). The outcome cache is MODULE-LEVEL keyed by
+ * media id (finding phlix-ui-player-064), so a player remount reuses a settled
+ * result with zero refetches and the ApiClient is memoised per base. A settled
+ * positive, an empty-success and a genuine 404 ABSENCE cache and short-circuit;
+ * a transport failure (5xx / timeout / offline) and an abort never enter the
+ * cache (findings phlix-ui-player-052 + 071, audit #11).
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useTrickplay } from './useTrickplay';
+import { useTrickplay, clearTrickplayCache } from './useTrickplay';
 import { ApiClient } from '../api/client';
+import { ApiError, NetworkError, TimeoutError } from '../api/errors';
 
 vi.mock('../api/client');
 
@@ -53,6 +57,13 @@ function wireTimeline(count: number) {
 function parsedFrames(count: number) {
     return wireTimeline(count).map(({ time, x, y }) => ({ time, x, y }));
 }
+
+// The outcome cache is a module singleton (finding 064), so it survives across
+// tests in this file. Reset it before every test for isolation — the same seam
+// `clearMediaItemCache` gives the media-item cache.
+beforeEach(() => {
+    clearTrickplayCache();
+});
 
 describe('useTrickplay — wire shape (finding phlix-ui-player-001)', () => {
     beforeEach(() => {
@@ -141,18 +152,21 @@ describe('useTrickplay — wire shape (finding phlix-ui-player-001)', () => {
         expect(thumbnailAt(5)).toBeNull();
     });
 
-    it('negative-caches a failing timeline fetch — neither leg re-hammers', async () => {
+    it('does not negative-cache a failing timeline fetch — a 5xx blip stays retryable (finding 071)', async () => {
         const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockResolvedValue(wirePayload());
-        const timelineSpy = vi.spyOn(ApiClient.prototype, 'get').mockRejectedValue(new Error('boom'));
+        const timelineSpy = vi.spyOn(ApiClient.prototype, 'get').mockRejectedValue(new ApiError('boom', 503));
 
         const { fetch, data, error } = useTrickplay({ apiBase: () => API_BASE });
         await fetch('m1');
         expect(error.value).toBe('boom');
         expect(data.value).toBeNull();
 
+        // A transport failure caches nothing — the descriptor's success is only
+        // cached on a FULL success — so the retry re-fetches both legs rather
+        // than disabling scrub previews for the session on one blip.
         await fetch('m1');
-        expect(payloadSpy).toHaveBeenCalledTimes(1);
-        expect(timelineSpy).toHaveBeenCalledTimes(1);
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+        expect(timelineSpy).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -290,13 +304,13 @@ describe('useTrickplay — fetch states', () => {
     });
 });
 
-describe('useTrickplay — negative cache honours (finding phlix-ui-player-052)', () => {
+describe('useTrickplay — absence cache honours (findings phlix-ui-player-052 + 071)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
-    it('honours a cached negative — a failed media id is NOT refetched on every hover', async () => {
-        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockRejectedValue(new Error('404 not found'));
+    it('honours a cached 404 absence — a known-missing media id is NOT refetched on every hover', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockRejectedValue(new ApiError('404 not found', 404));
 
         const { fetch, data } = useTrickplay({ apiBase: () => API_BASE });
         await fetch('media-gone');
@@ -306,6 +320,7 @@ describe('useTrickplay — negative cache honours (finding phlix-ui-player-052)'
         await fetch('media-gone');
         await fetch('media-gone');
         // The old guard fell through on a cached null → refetch storm per hover.
+        // A 404 is a genuine absence, so it stays negative-cached.
         expect(payloadSpy).toHaveBeenCalledTimes(1);
         expect(data.value).toBeNull();
     });
@@ -323,6 +338,103 @@ describe('useTrickplay — negative cache honours (finding phlix-ui-player-052)'
         await fetch('media-race'); // same id again — must hit the network, not a cached null
         expect(spy).toHaveBeenCalledTimes(2);
         expect(data.value).toEqual({ sprite_url: SPRITE, timeline: parsedFrames(2) });
+    });
+
+    it('does not negative-cache a 500 descriptor error — a transient server fault stays retryable (finding 071)', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay');
+        payloadSpy.mockRejectedValueOnce(new ApiError('bad gateway', 502));
+
+        const { fetch, error, data } = useTrickplay({ apiBase: () => API_BASE });
+        await fetch('media-blip');
+        expect(error.value).toBe('bad gateway');
+        expect(data.value).toBeNull();
+
+        // The blip cached nothing: a later success for the SAME id reaches the
+        // wire and populates, instead of a cached null disabling previews for
+        // the whole session on one transient fault.
+        payloadSpy.mockResolvedValueOnce(wirePayload());
+        vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+        await fetch('media-blip');
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+        expect(data.value).toEqual({ sprite_url: SPRITE, timeline: parsedFrames(2) });
+    });
+
+    it('does not negative-cache a timeout transport error (finding 071)', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay');
+        payloadSpy.mockRejectedValueOnce(new TimeoutError());
+
+        const { fetch } = useTrickplay({ apiBase: () => API_BASE });
+        await fetch('media-slow');
+        expect(payloadSpy).toHaveBeenCalledTimes(1);
+
+        payloadSpy.mockResolvedValueOnce(wirePayload());
+        vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+        await fetch('media-slow'); // a timeout is transient — the same id must re-hit the wire
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not negative-cache an offline transport error (finding 071)', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay');
+        payloadSpy.mockRejectedValueOnce(new NetworkError());
+
+        const { fetch } = useTrickplay({ apiBase: () => API_BASE });
+        await fetch('media-offline');
+        expect(payloadSpy).toHaveBeenCalledTimes(1);
+
+        payloadSpy.mockResolvedValueOnce(wirePayload());
+        vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+        await fetch('media-offline'); // reconnecting must retry — offline is not absence
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('useTrickplay — module-scope cache + memoised client across remount (finding phlix-ui-player-064)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('a remounted composable re-fetches NOTHING for an already-settled media id', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockResolvedValue(wirePayload());
+        const timelineSpy = vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+
+        // First mount.
+        const first = useTrickplay({ apiBase: () => API_BASE });
+        await first.fetch('m1');
+        expect(payloadSpy).toHaveBeenCalledTimes(1);
+        expect(timelineSpy).toHaveBeenCalledTimes(1);
+
+        // Second mount for the SAME media id — a fresh composable instance, but
+        // the module cache survives the remount, so neither leg touches the
+        // network (the old per-instance Map was rebuilt empty every mount).
+        const second = useTrickplay({ apiBase: () => API_BASE });
+        await second.fetch('m1');
+        expect(payloadSpy).toHaveBeenCalledTimes(1);
+        expect(timelineSpy).toHaveBeenCalledTimes(1);
+        expect(second.data.value).toEqual({ sprite_url: SPRITE, timeline: parsedFrames(2) });
+    });
+
+    it('reuses one memoised ApiClient per base across mounts (markerClient pattern)', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockResolvedValue(wirePayload());
+        vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+
+        // Two DIFFERENT media ids force two network fetches; a per-call client
+        // would run them on two distinct instances, the memoised client on one.
+        await useTrickplay({ apiBase: () => API_BASE }).fetch('m1');
+        await useTrickplay({ apiBase: () => API_BASE }).fetch('m2');
+
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+        expect(payloadSpy.mock.contexts?.[0]).toBe(payloadSpy.mock.contexts?.[1]);
+    });
+
+    it('a different base builds a separate client — the memo is keyed, not one global', async () => {
+        const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockResolvedValue(wirePayload());
+        vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue(wireTimeline(2));
+
+        await useTrickplay({ apiBase: () => API_BASE }).fetch('m1');
+        await useTrickplay({ apiBase: () => 'https://other.example.com' }).fetch('m2');
+
+        expect(payloadSpy).toHaveBeenCalledTimes(2);
+        expect(payloadSpy.mock.contexts?.[0]).not.toBe(payloadSpy.mock.contexts?.[1]);
     });
 });
 

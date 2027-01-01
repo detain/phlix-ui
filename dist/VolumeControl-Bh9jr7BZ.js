@@ -2,17 +2,17 @@ import { n as e } from "./Icon-CkPyiVbe.js";
 import { t } from "./IconButton-MY9-2Fnv.js";
 import { n } from "./useMessages-CcIAZYvI.js";
 import { a as r } from "./usePreferencesStore-BFGGFj-4.js";
-import { t as i } from "./client-CV4M6f86.js";
-import { t as a } from "./Slider-BA6AddqP.js";
-import { a as o } from "./usePlayerStore-BDgKNGi9.js";
-import { Fragment as s, computed as c, createCommentVNode as l, createElementBlock as u, createElementVNode as d, createVNode as f, defineComponent as p, normalizeClass as m, normalizeStyle as h, onBeforeUnmount as g, openBlock as _, ref as v, renderList as y, toDisplayString as b, unref as x, watch as S } from "vue";
+import { N as i, t as a } from "./client-CV4M6f86.js";
+import { t as o } from "./Slider-BA6AddqP.js";
+import { a as s } from "./usePlayerStore-BDgKNGi9.js";
+import { Fragment as c, computed as l, createCommentVNode as u, createElementBlock as d, createElementVNode as f, createVNode as p, defineComponent as m, normalizeClass as h, normalizeStyle as g, onBeforeUnmount as _, openBlock as v, ref as y, renderList as b, toDisplayString as x, unref as S, watch as C } from "vue";
 // src/components/player/format-time.ts
-function C(e) {
+function w(e) {
 	if (!isFinite(e) || e < 0) return "0:00";
 	let t = Math.floor(e), n = Math.floor(t / 3600), r = Math.floor(t % 3600 / 60), i = t % 60, a = n > 0 ? String(r).padStart(2, "0") : String(r);
 	return `${n > 0 ? `${n}:` : ""}${a}:${String(i).padStart(2, "0")}`;
 }
-function w(e) {
+function T(e) {
 	if (typeof e != "object" || !e) return {
 		spriteUrl: null,
 		timelineUrl: null
@@ -23,7 +23,7 @@ function w(e) {
 		timelineUrl: typeof t.timeline_url == "string" && t.timeline_url !== "" ? t.timeline_url : null
 	};
 }
-function T(e) {
+function E(e) {
 	if (!Array.isArray(e)) return [];
 	let t = [];
 	for (let n of e) {
@@ -37,7 +37,7 @@ function T(e) {
 	}
 	return t.sort((e, t) => e.time - t.time), t;
 }
-function E(e, t) {
+function D(e, t) {
 	let n = 0, r = e.length - 1;
 	for (; n <= r;) {
 		let i = n + r >>> 1;
@@ -47,14 +47,19 @@ function E(e, t) {
 	}
 	return n >= e.length ? e.length - 1 : n === 0 ? 0 : t - e[n - 1].time <= e[n].time - t ? n - 1 : n;
 }
-function D(e) {
+function O(e) {
 	return typeof e == "object" && !!e && e.name === "AbortError";
 }
-function O(e) {
-	let t = v(null), n = v(!1), r = v(null), a = /* @__PURE__ */ new Map();
-	function o() {
-		return new i({ baseUrl: e.apiBase() });
-	}
+var k = /* @__PURE__ */ new Map(), A = /* @__PURE__ */ new Map();
+function j(e) {
+	let t = A.get(e);
+	return t === void 0 && (t = new a({ baseUrl: e }), A.set(e, t)), t;
+}
+function M(e) {
+	return e instanceof i && e.status === 404;
+}
+function N(e) {
+	let t = y(null), n = y(!1), r = y(null);
 	return {
 		data: t,
 		loading: n,
@@ -68,53 +73,53 @@ function O(e) {
 					x: r / 5 * 100,
 					y: a > 1 ? i / (a - 1) * 100 : 0
 				};
-			}(n.sprite_url, E(n.timeline, e), n.timeline.length);
+			}(n.sprite_url, D(n.timeline, e), n.timeline.length);
 		},
-		fetch: async function(i, s) {
-			if (a.has(i)) {
-				t.value = a.get(i) ?? null;
+		fetch: async function(i, a) {
+			if (k.has(i)) {
+				t.value = k.get(i) ?? null;
 				return;
 			}
-			let c = function(e, t) {
+			let o = function(e, t) {
 				return e !== void 0 && t !== void 0 ? AbortSignal.any([e, t]) : e ?? t;
-			}(s, e.signal);
-			if (!c?.aborted) {
+			}(a, e.signal);
+			if (!o?.aborted) {
 				n.value = !0, r.value = null;
 				try {
-					let e = o(), n = w(await e.getTrickplay(i, c));
-					if (n.spriteUrl === null || n.timelineUrl === null) {
+					let n = j(e.apiBase()), r = T(await n.getTrickplay(i, o));
+					if (r.spriteUrl === null || r.timelineUrl === null) {
 						let e = {
 							sprite_url: null,
 							timeline: []
 						};
-						a.set(i, e), t.value = e;
+						k.set(i, e), t.value = e;
 						return;
 					}
-					let r = T(await e.get(n.timelineUrl, void 0, c)), s = {
-						sprite_url: n.spriteUrl,
-						timeline: r
+					let a = E(await n.get(r.timelineUrl, void 0, o)), s = {
+						sprite_url: r.spriteUrl,
+						timeline: a
 					};
-					a.set(i, s), t.value = s;
+					k.set(i, s), t.value = s;
 				} catch (e) {
-					if (D(e)) return;
-					a.set(i, null), r.value = e instanceof Error ? e.message : "Failed to load trickplay data", t.value = null;
+					if (O(e)) return;
+					M(e) && k.set(i, null), r.value = e instanceof Error ? e.message : "Failed to load trickplay data", t.value = null;
 				} finally {
 					n.value = !1;
 				}
 			}
 		},
 		reset: function() {
-			t.value = null, n.value = !1, r.value = null, a.clear();
+			t.value = null, n.value = !1, r.value = null, k.clear();
 		}
 	};
 }
 // src/components/player/Scrubber.vue?vue&type=script&setup=true&lang.ts
-var k = [
+var P = [
 	"aria-valuemax",
 	"aria-valuenow",
 	"aria-valuetext",
 	"aria-label"
-], A = { class: "scrubber__track" }, j = ["title"], M = { class: "scrubber__time numeric" }, N = 1600, P = /*#__PURE__*/ e(/* @__PURE__ */ p({
+], F = { class: "scrubber__track" }, I = ["title"], L = { class: "scrubber__time numeric" }, R = 1600, z = /*#__PURE__*/ e(/* @__PURE__ */ m({
 	__name: "Scrubber",
 	props: {
 		position: {},
@@ -130,55 +135,55 @@ var k = [
 		"scrub-end"
 	],
 	setup(e, { expose: t, emit: r }) {
-		let { t: i } = n(), a = e, o = r, f = v(null), p = v(!1), S = v(!1), w = v(0), T = v(0), E = v(null), D = null, O = (e) => Math.min(1, Math.max(0, e));
-		function P() {
+		let { t: i } = n(), a = e, o = r, s = y(null), p = y(!1), m = y(!1), C = y(0), T = y(0), E = y(null), D = null, O = (e) => Math.min(1, Math.max(0, e));
+		function k() {
 			D !== null && (clearTimeout(D), D = null), E.value = null;
 		}
-		g(P);
-		let F = c(() => p.value ? w.value : a.duration > 0 ? O(a.position / a.duration) : 0), I = c(() => a.duration > 0 ? O(a.buffered / a.duration) : 0), L = c(() => (p.value || S.value || E.value !== null) && a.duration > 0), R = c(() => p.value ? w.value : S.value ? T.value : E.value ?? 0), z = c(() => R.value * a.duration), B = c(() => L.value ? a.thumbnailAt?.(z.value) ?? null : null), V = (e) => `url("${e.replace(/[\\"]/g, "\\$&").replace(/[\r\n]/g, "")}")`, H = c(() => {
+		_(k);
+		let A = l(() => p.value ? C.value : a.duration > 0 ? O(a.position / a.duration) : 0), j = l(() => a.duration > 0 ? O(a.buffered / a.duration) : 0), M = l(() => (p.value || m.value || E.value !== null) && a.duration > 0), N = l(() => p.value ? C.value : m.value ? T.value : E.value ?? 0), z = l(() => N.value * a.duration), B = l(() => M.value ? a.thumbnailAt?.(z.value) ?? null : null), V = (e) => `url("${e.replace(/[\\"]/g, "\\$&").replace(/[\r\n]/g, "")}")`, H = l(() => {
 			let e = B.value;
 			return e === null ? {} : typeof e == "string" ? { backgroundImage: V(e) } : {
 				backgroundImage: V(e.url),
 				backgroundPosition: `${e.x}% ${e.y}%`,
 				backgroundSize: "600% auto"
 			};
-		}), U = c(() => `${Math.min(96, Math.max(4, R.value * 100))}%`), W = c(() => a.duration > 0 ? a.chapters.filter((e) => e.start > 0 && e.start < a.duration).map((e) => ({
+		}), U = l(() => `${Math.min(96, Math.max(4, N.value * 100))}%`), W = l(() => a.duration > 0 ? a.chapters.filter((e) => e.start > 0 && e.start < a.duration).map((e) => ({
 			...e,
 			ratio: e.start / a.duration
 		})) : []);
 		function G(e) {
-			let t = f.value;
+			let t = s.value;
 			if (!t) return 0;
 			let n = t.getBoundingClientRect();
 			return n.width <= 0 ? 0 : O((e.clientX - n.left) / n.width);
 		}
 		function K(e) {
 			if (a.duration <= 0) return;
-			P(), p.value = !0;
+			k(), p.value = !0;
 			try {
-				f.value?.setPointerCapture?.(e.pointerId);
+				s.value?.setPointerCapture?.(e.pointerId);
 			} catch {}
 			let t = G(e);
-			w.value = t, o("scrub-start"), e.preventDefault();
+			C.value = t, o("scrub-start"), e.preventDefault();
 		}
 		function q(e) {
 			let t = G(e);
-			T.value = t, p.value && (w.value = t);
+			T.value = t, p.value && (C.value = t);
 		}
 		function J(e) {
 			if (p.value) {
 				p.value = !1;
 				try {
-					f.value?.releasePointerCapture?.(e.pointerId);
+					s.value?.releasePointerCapture?.(e.pointerId);
 				} catch {}
-				o("seek", w.value * a.duration), o("scrub-end");
+				o("seek", C.value * a.duration), o("scrub-end");
 			}
 		}
 		function Y() {
-			P(), S.value = !0;
+			k(), m.value = !0;
 		}
 		function X() {
-			S.value = !1;
+			m.value = !1;
 		}
 		function Z(e) {
 			let t = a.duration, n;
@@ -201,16 +206,16 @@ var k = [
 				o("seek", n), function(e) {
 					E.value = O(e), D !== null && clearTimeout(D), D = setTimeout(() => {
 						D = null, E.value = null;
-					}, N);
+					}, R);
 				}(n / t), e.preventDefault();
 			}
 		}
 		return t({
-			playedRatio: F,
-			previewActive: L
-		}), (t, n) => (_(), u("div", {
+			playedRatio: A,
+			previewActive: M
+		}), (t, n) => (v(), d("div", {
 			ref_key: "trackEl",
-			ref: f,
+			ref: s,
 			class: "scrubber",
 			role: "slider",
 			tabindex: "0",
@@ -218,8 +223,8 @@ var k = [
 			"aria-valuemin": 0,
 			"aria-valuemax": Math.round(e.duration),
 			"aria-valuenow": Math.round(e.position),
-			"aria-valuetext": x(C)(e.position),
-			"aria-label": x(i)("player.seek"),
+			"aria-valuetext": S(w)(e.position),
+			"aria-label": S(i)("player.seek"),
 			onPointerdown: K,
 			onPointermove: q,
 			onPointerup: J,
@@ -227,58 +232,58 @@ var k = [
 			onPointerenter: Y,
 			onPointerleave: X,
 			onKeydown: Z
-		}, [d("div", A, [
-			d("div", {
+		}, [f("div", F, [
+			f("div", {
 				class: "scrubber__buffered",
-				style: h({ transform: `scaleX(${I.value})` })
+				style: g({ transform: `scaleX(${j.value})` })
 			}, null, 4),
-			d("div", {
+			f("div", {
 				class: "scrubber__played",
-				style: h({ transform: `scaleX(${F.value})` })
+				style: g({ transform: `scaleX(${A.value})` })
 			}, null, 4),
-			(_(!0), u(s, null, y(W.value, (e, t) => (_(), u("span", {
+			(v(!0), d(c, null, b(W.value, (e, t) => (v(), d("span", {
 				key: t,
 				class: "scrubber__tick",
-				style: h({ insetInlineStart: `${e.ratio * 100}%` }),
+				style: g({ insetInlineStart: `${e.ratio * 100}%` }),
 				title: e.title
-			}, null, 12, j))), 128)),
-			d("div", {
-				class: m(["scrubber__head", { "is-dragging": p.value }]),
-				style: h({ insetInlineStart: `${F.value * 100}%` })
+			}, null, 12, I))), 128)),
+			f("div", {
+				class: h(["scrubber__head", { "is-dragging": p.value }]),
+				style: g({ insetInlineStart: `${A.value * 100}%` })
 			}, null, 6)
-		]), L.value ? (_(), u("div", {
+		]), M.value ? (v(), d("div", {
 			key: 0,
 			class: "scrubber__preview",
-			style: h({ insetInlineStart: U.value }),
+			style: g({ insetInlineStart: U.value }),
 			"aria-hidden": "true"
-		}, [B.value ? (_(), u("div", {
+		}, [B.value ? (v(), d("div", {
 			key: 0,
 			class: "scrubber__thumb",
-			style: h(H.value)
-		}, null, 4)) : l("", !0), d("span", M, b(x(C)(z.value)), 1)], 4)) : l("", !0)], 40, k));
+			style: g(H.value)
+		}, null, 4)) : u("", !0), f("span", L, x(S(w)(z.value)), 1)], 4)) : u("", !0)], 40, P));
 	}
-}), [["__scopeId", "data-v-00db7ed7"]]), F = { class: "volume" }, I = /*#__PURE__*/ e(/* @__PURE__ */ p({
+}), [["__scopeId", "data-v-00db7ed7"]]), B = { class: "volume" }, V = /*#__PURE__*/ e(/* @__PURE__ */ m({
 	__name: "VolumeControl",
 	setup(e) {
-		let i = o(), s = r(), { t: l } = n(), d = c(() => i.muted ? 0 : i.volume), p = c(() => i.muted || i.volume <= 0 ? "mute" : i.volume < .5 ? "volume-low" : "volume");
+		let i = s(), a = r(), { t: c } = n(), u = l(() => i.muted ? 0 : i.volume), f = l(() => i.muted || i.volume <= 0 ? "mute" : i.volume < .5 ? "volume-low" : "volume");
 		function m(e) {
 			i.setVolume(e), e <= 0 && !i.muted && i.toggleMute();
 		}
-		return S(() => i.volume, (e) => {
-			s.defaultVolume = e;
-		}), (e, n) => (_(), u("div", F, [f(t, {
-			name: p.value,
-			label: x(i).muted ? x(l)("player.unmute") : x(l)("player.mute"),
+		return C(() => i.volume, (e) => {
+			a.defaultVolume = e;
+		}), (e, n) => (v(), d("div", B, [p(t, {
+			name: f.value,
+			label: S(i).muted ? S(c)("player.unmute") : S(c)("player.mute"),
 			size: "sm",
 			class: "volume__btn",
-			onClick: n[0] ||= (e) => x(i).toggleMute()
-		}, null, 8, ["name", "label"]), f(a, {
+			onClick: n[0] ||= (e) => S(i).toggleMute()
+		}, null, 8, ["name", "label"]), p(o, {
 			class: "volume__slider",
-			"model-value": d.value,
+			"model-value": u.value,
 			min: 0,
 			max: 1,
 			step: .05,
-			label: x(l)("player.volume"),
+			label: S(c)("player.volume"),
 			"format-value": (e) => `${Math.round(e * 100)}%`,
 			"onUpdate:modelValue": m
 		}, null, 8, [
@@ -288,6 +293,6 @@ var k = [
 		])]));
 	}
 }), [["__scopeId", "data-v-e76a3b82"]]);
-export { C as i, P as n, O as r, I as t };
+export { w as i, z as n, N as r, V as t };
 
-//# sourceMappingURL=VolumeControl-P1JMqN7t.js.map
+//# sourceMappingURL=VolumeControl-Bh9jr7BZ.js.map

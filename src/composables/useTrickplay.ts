@@ -17,19 +17,33 @@
  * re-wrapped in `url()` by Scrubber, yielding invalid CSS (finding 001(b)), and
  * the old 10-column grid fiction scattered frames to wrong cells (001(c)).
  *
- * Caching (finding 052): every SETTLED outcome — positive / empty / negative —
- * caches per media id and short-circuits refetches completely. The old guard
- * fell through on a cached null, turning each hover into a refetch storm against
- * a known-missing resource. Aborts never enter the cache: cancellation is not
- * absence (audit #11). Signals merge for real via `AbortSignal.any` — the old
- * `signal ?? opts.signal` silently dropped the component-level signal whenever a
- * caller supplied one, so unmount could not cancel caller-initiated fetches.
+ * Caching: the outcome cache is a MODULE-LEVEL `Map` keyed by media id, not a
+ * per-composable one (finding 064) — a per-instance `new Map()` is rebuilt on
+ * every mount, so remounting the player re-fetched the descriptor AND the whole
+ * frame timeline for a media id already settled. The singleton survives the
+ * remount, so the second mount's `fetch()` short-circuits with zero network; the
+ * `ApiClient` is likewise memoised per base at module scope (the markerClient()
+ * pattern in Player.vue), so a remount reuses one client rather than rebuilding
+ * it per call.
+ *
+ * What enters the cache (findings 052 + 071): a SETTLED positive, an
+ * empty-success, and a genuine ABSENCE (a 404) — each short-circuits refetches so
+ * hovers on a known-missing resource stop hammering it (the old guard fell through
+ * on a cached null, turning each hover into a refetch storm). A transport failure
+ * (5xx, timeout, offline) does NOT: it says nothing about whether the artefacts
+ * exist, and negative-caching it permanently disabled scrub previews for that
+ * media for the session on a single blip. Aborts never enter the cache either —
+ * cancellation is not absence (audit #11). Signals merge for real via
+ * `AbortSignal.any` — the old `signal ?? opts.signal` silently dropped the
+ * component-level signal whenever a caller supplied one, so unmount could not
+ * cancel caller-initiated fetches.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
 import { ref, type Ref } from 'vue';
 import { ApiClient } from '../api/client';
+import { ApiError } from '../api/errors';
 
 /**
  * Columns in the server-baked sprite grid. FfmpegRunner::TRICKPLAY_SPRITE_COLUMNS
@@ -211,6 +225,58 @@ function isAbortError(e: unknown): boolean {
 }
 
 /**
+ * Module-level outcome cache keyed by media id (finding 064). A per-composable
+ * `Map` is rebuilt on every mount, so remounting the player re-fetched the
+ * descriptor AND the whole frame timeline for a media id already settled in a
+ * previous instance. This singleton survives the remount, so the second mount's
+ * `fetch()` short-circuits with zero network. A `null` value is a cached ABSENCE
+ * (a 404), never a transport blip — see the catch in {@link useTrickplay}.
+ */
+const trickplayCache = new Map<string, TrickplayData | null>();
+
+/**
+ * Module-level `ApiClient` memo keyed by base (finding 064, the markerClient()
+ * pattern in Player.vue). Rebuilt only when the base changes, so a remount
+ * reuses one client instead of constructing a fresh one per fetch.
+ */
+const clientByBase = new Map<string, ApiClient>();
+
+/**
+ * The `ApiClient` for `base`, memoised at module scope. `opts.apiBase()` is read
+ * once per fetch and used as the key, so a hub-proxied playback base and the
+ * page-origin base keep separate clients.
+ */
+function clientForBase(base: string): ApiClient {
+    let client = clientByBase.get(base);
+    if (client === undefined) {
+        client = new ApiClient({ baseUrl: base });
+        clientByBase.set(base, client);
+    }
+    return client;
+}
+
+/**
+ * True when a thrown error is a genuine HTTP ABSENCE (404) rather than a
+ * transport failure. Only an absence may be negative-cached (finding 071): a
+ * 5xx, timeout or offline error is transient and says nothing about whether the
+ * artefacts exist, so it must stay retryable.
+ */
+function isAbsenceError(e: unknown): boolean {
+    return e instanceof ApiError && e.status === 404;
+}
+
+/**
+ * Drop the module-scope caches. The singleton survives across composable
+ * instances (that is the point of finding 064), and so across tests in a file —
+ * this is the test-isolation seam, mirroring `clearMediaItemCache`. It also
+ * releases the memoised clients so a fresh suite rebuilds them.
+ */
+export function clearTrickplayCache(): void {
+    trickplayCache.clear();
+    clientByBase.clear();
+}
+
+/**
  * Composable for managing trickplay (sprite preview) data.
  *
  * @param opts - Configuration options
@@ -221,16 +287,6 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
     const data = ref<TrickplayData | null>(null);
     const loading = ref(false);
     const error = ref<string | null>(null);
-
-    /** Per-media-id cache so repeated fetches for the same ID are no-ops. */
-    const cache = new Map<string, TrickplayData | null>();
-
-    /** Build a client wired to the caller's apiBase. */
-    function clientForBase(): ApiClient {
-        return new ApiClient({
-            baseUrl: opts.apiBase(),
-        });
-    }
 
     /**
      * Maps a playback position (seconds) to sprite-sheet position parts
@@ -245,11 +301,12 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
     }
 
     async function fetch(mediaId: string, signal?: AbortSignal): Promise<void> {
-        // Every settled outcome — positive OR negative — short-circuits here.
-        // The old guard returned only on a cached positive and fell through on a
-        // cached null, hammering a known-missing resource on every hover (052).
-        if (cache.has(mediaId)) {
-            data.value = cache.get(mediaId) ?? null;
+        // A SETTLED outcome — positive, empty, or a genuine 404 absence — lives in
+        // the module cache and short-circuits here (052). The old per-instance Map
+        // was rebuilt empty on every mount, so a remount re-fetched an already
+        // settled media id (064); this singleton survives it.
+        if (trickplayCache.has(mediaId)) {
+            data.value = trickplayCache.get(mediaId) ?? null;
             // Cached states resolve without touching the loading flag.
             return;
         }
@@ -263,13 +320,13 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
         loading.value = true;
         error.value = null;
         try {
-            const client = clientForBase();
+            const client = clientForBase(opts.apiBase());
             const descriptor = parseDescriptor(await client.getTrickplay(mediaId, merged));
             if (descriptor.spriteUrl === null || descriptor.timelineUrl === null) {
                 // Empty-success (no artefacts): cache the emptiness, skip the
                 // second leg entirely — there is no timeline resource to fetch.
                 const empty: TrickplayData = { sprite_url: null, timeline: [] };
-                cache.set(mediaId, empty);
+                trickplayCache.set(mediaId, empty);
                 data.value = empty;
                 return;
             }
@@ -277,7 +334,7 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
             // server never inlines it into the payload (finding 001(a)).
             const frames = parseTimeline(await client.get(descriptor.timelineUrl, undefined, merged));
             const parsed: TrickplayData = { sprite_url: descriptor.spriteUrl, timeline: frames };
-            cache.set(mediaId, parsed);
+            trickplayCache.set(mediaId, parsed);
             data.value = parsed;
         } catch (e) {
             if (isAbortError(e)) {
@@ -285,9 +342,13 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
                 // a re-fetch after remount would silently return null forever.
                 return;
             }
-            // Cache negative results so we don't repeatedly hammer a missing
-            // resource — the honouring short-circuit lives at the top of fetch().
-            cache.set(mediaId, null);
+            // Absence-vs-failure (071): cache a genuine 404 so hovers stop
+            // re-hammering a known-missing resource, but leave a 5xx / timeout /
+            // offline failure UNCACHED so it stays retryable — conflating the two
+            // permanently disabled previews for the session on one transient blip.
+            if (isAbsenceError(e)) {
+                trickplayCache.set(mediaId, null);
+            }
             error.value = e instanceof Error ? e.message : 'Failed to load trickplay data';
             data.value = null;
         } finally {
@@ -299,7 +360,10 @@ export function useTrickplay(opts: UseTrickplayOptions): TrickplayController {
         data.value = null;
         loading.value = false;
         error.value = null;
-        cache.clear();
+        // The cache is module-scope now, so reset() drops every settled entry —
+        // the explicit-invalidation seam. The base-keyed clients are cheap to
+        // rebuild and are left in place.
+        trickplayCache.clear();
     }
 
     return {
