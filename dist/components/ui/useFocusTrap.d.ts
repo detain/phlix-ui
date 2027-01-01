@@ -185,9 +185,21 @@ export declare function useFocusTrap(container: Ref<HTMLElement | null>, active:
  * WEIGHT: while `active`, it occupies one slot on the shared focus-layer stack
  * (outer traps then CU-106-gate themselves silent — a key belongs to the TOP
  * layer alone) and marks the container `[data-focus-trap]` so trap-scope
- * spatial routing includes it. It never installs a keydown listener, never
- * locks scroll, and NEVER moves focus — not on engage, not on release
- * (phlix-ui-design-017: closing a menu must not yank). Key handling and
- * refocus stay entirely the widget's own contract.
+ * spatial routing includes it. It never locks scroll and NEVER moves focus —
+ * not on engage, not on release (phlix-ui-design-017: closing a menu must not
+ * yank). Key handling and refocus stay entirely the widget's own contract —
+ * including for the ONE listener this seam installs (S-design-001 /
+ * phlix-ui__design::S-design-001): a capture-phase Escape arm that fires ONLY
+ * while the zone owns the top layer AND only for a press whose target lies
+ * OUTSIDE the zone. That is the tizen TV-BACK shape — `createFocusTrapLayer`
+ * dispatches a bubbling Escape at the FIRST body-order `[data-focus-trap]`
+ * (the modal panel, when a menu teleports outside it), which without this arm
+ * dies silently at the outer trap's CU-106 gate. The arm closes nothing
+ * itself: it RETARGETS a non-bubbling Escape at the zone root so the widget's
+ * own handler decides what closing means, and prevents the original only when
+ * the widget consumed it. A real keypress inside the zone is never doubled
+ * (target-inside guard), and `bubbles: false` keeps the document-level bubble
+ * listeners (player shortcuts, spatial nav, command palette) from seeing a
+ * second Escape per press.
  */
 export declare function useTeleportTrapZone(container: Ref<HTMLElement | null>, active: Ref<boolean>): void;

@@ -7283,12 +7283,23 @@ function cg(e, t, n = {}) {
 }
 function lg(e, t) {
 	let n = null, r = null;
-	function i() {
+	function i(t) {
+		if (t.key !== "Escape" || n !== null && Eh.depth() > 0 && !Eh.isTop(n)) return;
+		let i = e.value ?? r;
+		if (!i || i.contains(t.target)) return;
+		let a = new KeyboardEvent("keydown", {
+			key: "Escape",
+			bubbles: !1,
+			cancelable: !0
+		});
+		i.dispatchEvent(a), a.defaultPrevented && t.preventDefault();
+	}
+	function a() {
 		if (n !== null) return;
 		n = {
 			opener: document.activeElement,
 			container: e
-		}, Eh.push(n), ag.add(n);
+		}, Eh.push(n), ag.add(n), document.addEventListener("keydown", i, !0);
 		let t = e.value;
 		t && (r = t, t.setAttribute(bh, "")), g(() => {
 			if (n === null) return;
@@ -7296,10 +7307,10 @@ function lg(e, t) {
 			t && (r = t, t.setAttribute(bh, ""));
 		});
 	}
-	function a() {
-		(r ?? e.value)?.removeAttribute(bh), r = null, n !== null && ag.delete(n), sg(n), n = null;
+	function o() {
+		document.removeEventListener("keydown", i, !0), (r ?? e.value)?.removeAttribute(bh), r = null, n !== null && ag.delete(n), sg(n), n = null;
 	}
-	I(t, (e) => e ? i() : a(), { immediate: !0 }), y(a);
+	I(t, (e) => e ? a() : o(), { immediate: !0 }), y(o);
 }
 // src/components/player/shortcuts.ts
 var ug = [
