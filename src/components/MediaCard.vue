@@ -897,8 +897,13 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
   /* Translucent glass only: the blur is load-bearing here and wasted GPU on
-   * the opaque --new fill, so it lives on this variant, not the base rule. */
-  backdrop-filter: blur(8px);
+   * the opaque --new fill, so it lives on this variant, not the base rule.
+   * design-035 / S-design-027: the radius reads the --blur-sm rung of the
+   * backdrop-blur ladder (src/tokens/tv.css) with the original 8px as its own
+   * fallback, so the seat paints an identical blur whether or not the token
+   * layer loaded, and the [data-tv] low-power carve-out retires it from ONE
+   * declaration instead of hunting this literal. */
+  backdrop-filter: blur(var(--blur-sm, 8px));
 }
 
 .media-card__progress {

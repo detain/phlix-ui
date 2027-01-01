@@ -632,7 +632,14 @@ onBeforeUnmount(() => {
      instead, matching the MediaGrid/Tooltip/ToastHost resting-surface idiom.
      Blur stays legal only on hover/overlay transient variants — none ship on
      this component, so the rule is backdrop-filter-free by contract, pinned
-     in FilterBar.test.ts. */
+     in FilterBar.test.ts.
+     design-035 / S-design-027 adds the second half of that law: the 16px
+     retired here is the ladder's HEAVY rung, `--blur-lg` (src/tokens/tv.css),
+     so any future transient blur on this bar writes
+     `blur(var(--blur-lg, 16px))` and inherits the [data-tv] low-power
+     carve-out for free instead of re-pinning a literal the token layer no
+     longer owns. Nothing here changes today — the rule stays
+     backdrop-filter-free. */
   background: var(--surface-glass-strong);
   border: 1px solid var(--border-subtle, #1f1f23);
   box-shadow: var(--shadow-2, 0 4px 16px rgba(0, 0, 0, 0.3));

@@ -1374,7 +1374,9 @@ watch(
   place-items: center;
   border-radius: var(--radius-full, 999px);
   background: var(--surface-glass-strong);
-  backdrop-filter: blur(12px);
+  /* design-035 / S-design-027: --blur-md from the backdrop-blur ladder
+   * (src/tokens/tv.css), original 12px kept as the belt fallback. */
+  backdrop-filter: blur(var(--blur-md, 12px));
   border: 1px solid var(--border-strong, #3f3f46);
   color: var(--text, #e4e4e7);
   box-shadow: var(--shadow-3, 0 8px 24px rgba(0, 0, 0, 0.4));

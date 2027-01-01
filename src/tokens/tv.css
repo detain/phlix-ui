@@ -248,3 +248,72 @@
   --marquee-backdrop-filter: none;
 }
 
+/* ============================================================================
+   phlix-ui-design-035 / S-design-027 — BACKDROP BLUR LADDER (--blur-sm/md/lg).
+
+   The estate had ONE blur token and five hand-rolled tiers. `--scrim-blur`
+   (a theme-tuned px scalar consumed as `blur(var(--scrim-blur))` by Modal,
+   Sheet and CommandPalette) sat beside hand-pinned `blur(8px)` on the
+   MediaCard quality badge, `blur(12px)` on the ToastHost toast and the
+   MediaGrid back-to-top FAB, and the `blur(16px)` the FilterBar sticky bar
+   used to wear. Every tier drifted on its own, and the design-025 /
+   design-019 low-power carve-outs had NOTHING to hook: switching glass blur
+   off for a weak compositor meant finding and editing each literal
+   separately, which is why none of them ever did.
+
+   The cure is a named ladder in the repo token layer:
+
+     --blur-sm : 8px   — small translucent chrome (a badge chip)
+     --blur-md : 12px  — resting glass surfaces (toasts, floating controls)
+     --blur-lg : 16px  — the heavy tier (sticky-bar / large-popover glass)
+
+   Each value is the literal it replaces, so the conversion is pixel-neutral:
+   a seat moves from `blur(12px)` to `blur(var(--blur-md, 12px))` and paints
+   the same 12px blur. `--blur-lg` ships declared-but-unconsumed today — the
+   16px seats still hand-pin it (Select.vue's popover; FilterBar's retired
+   treatment survives only in that component's design-025 comment). They are
+   outside this step's named seats, and the tier exists so their own steps
+   move onto a home instead of writing a fresh literal.
+
+   WHY A px SCALAR AND NOT A WHOLE FILTER VALUE: `--scrim-blur` sets the
+   shape. @phlix/tokens/src/css/colors.css:80-81 documents it in terms — "keep
+   --scrim-blur a px scalar so consumers write blur(var(--scrim-blur))" — and
+   the plugin-theme grammar accepts exactly that shape (PX_PATTERN in
+   src/composables/themeTokens.ts). A ladder in the same shape is one idiom,
+   not two. `--scrim-blur` itself stays theme-owned and untouched: it is in
+   THEME_TOKEN_ALLOWLIST, mirrored by the server's ThemeTokenAllowlist, and
+   pinned seat-by-seat in Modal.test.ts / CommandPalette.test.ts, so folding
+   the scrim into a component ladder would break the plugin contract across
+   repos for zero rendering gain.
+
+   Zero-leak law: the consumer's fallback is its ORIGINAL literal, so a bundle
+   that never loads this stylesheet (a consumer importing only Player CSS)
+   paints byte-identical glass — the same belt the `--safe-area-*` metrics and
+   `--marquee-backdrop-filter` above wear.
+
+   Pinned by src/tokens/blur-ladder.test.ts.
+   ============================================================================ */
+:root {
+  --blur-sm: 8px;
+  --blur-md: 12px;
+  --blur-lg: 16px;
+}
+
+/* LOW-POWER / TV CARVE-OUT — the acceptance's second clause: the carve-out
+   hooks the TOKENS, not the seats. A 10-foot panel is where a per-frame
+   backdrop readback hurts most (weak SoC GPUs, legacy WebKit engines whose
+   `backdrop-filter` is software-composited or quietly broken), which is the
+   reason shell-025 killed the marquee blur outright. Collapsing the ladder to
+   a zero radius retires the blur from the painted pixel on every tier at once
+   while the glass FILL survives — the translucent --surface-glass-strong
+   behind a badge, a toast or the FAB still separates chrome from a scrolling
+   poster wall, which is what keeps those seats legible. What this lever buys
+   is ONE edit that reaches every seat; a surface that needs the property
+   itself gone keeps the whole-value `--marquee-backdrop-filter` mechanism,
+   and the two compose because they govern different declarations. */
+[data-tv] {
+  --blur-sm: 0px;
+  --blur-md: 0px;
+  --blur-lg: 0px;
+}
+

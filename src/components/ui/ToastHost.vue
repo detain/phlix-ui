@@ -111,7 +111,12 @@ onBeforeUnmount(() => {
   background: var(--surface-glass-strong);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-3);
-  backdrop-filter: blur(12px);
+  /* design-035 / S-design-027: the --blur-md rung of the backdrop-blur ladder
+   * (src/tokens/tv.css), with the original 12px as its own fallback so the
+   * toast paints an identical blur if the token layer never loads. The
+   * [data-tv] carve-out collapses the ladder to 0px, which retires this
+   * compositor job from ONE token declaration rather than this literal. */
+  backdrop-filter: blur(var(--blur-md, 12px));
   pointer-events: auto;
 }
 .phlix-toast__icon { font-size: 1.2em; margin-top: 0.1em; flex-shrink: 0; }
