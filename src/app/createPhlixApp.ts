@@ -29,7 +29,7 @@ import { phlixUiVersion } from '../version';
 import { applyStoredThemeEarly } from '../composables/useTheme';
 import { setThemeCacheOrigin } from '../composables/themeTokens';
 import { focusableRegistry, installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
-import { captureFocusToken, restoreFocusToken } from '../composables/useSpatialNav';
+import { captureFocusToken, restoreFocusTokenAfterScroll } from '../composables/useSpatialNav';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
@@ -798,15 +798,20 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         // back on the tile the viewer stood on, or the D-pad walks from <body>
         // and the arrows scroll the window. TV mode has no separate counter-
         // rationale any more: focus restore rides the same saved-position path.
-        // vue-router invokes this after a nextTick (the popped view is rendered),
-        // so the token resolves against live DOM; the returned offset is still
-        // applied afterwards and wins the final scroll — it was recorded with
-        // the focused tile on screen, so viewport and focus agree. Web path is
-        // byte-identical: nothing is ever captured when TV mode is off.
+        // phlix-ui__shell::S-shell-005 (ui-shell-005): the restore is DEFERRED
+        // one animation frame, not run inline. This hook's return value is the
+        // offset the router applies AFTER it returns, so an inline restore ran
+        // against the PRE-scroll window — and a virtualized grid re-windows on
+        // scroll, so the identity had to be resolved after the band settled at
+        // the saved position. `restoreFocusTokenAfterScroll` waits for that
+        // frame; the returned offset still wins the final scroll, and the token
+        // (a stable item identity, not a positional chain) then resolves to the
+        // same card the viewer stood on. Web path is byte-identical: nothing is
+        // ever captured or restored when TV mode is off.
         scrollBehavior(to, _from, saved) {
             if (tvSpatialActive.value && saved !== null) {
                 const token = focusTokens.get(to.fullPath);
-                if (token !== undefined) restoreFocusToken(token);
+                if (token !== undefined) void restoreFocusTokenAfterScroll(token);
             }
             return saved ?? { top: 0 };
         },
@@ -961,7 +966,20 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
         if (tvSpatialActive.value && from.matched.length > 0) {
             const token = captureFocusToken();
             if (token !== null) {
-                if (!focusTokens.has(from.fullPath) && focusTokens.size >= FOCUS_TOKEN_CAP) {
+                // ui-shell-053: DELETE-then-SET so a RE-CAPTURE refreshes
+                // recency. `Map.set` on a key that already exists keeps that
+                // key's ORIGINAL insertion slot, so a hot route the viewer
+                // returns to over and over sat at the oldest position and was
+                // the FIRST entry evicted once the map hit the cap — exactly
+                // backwards. Deleting first re-inserts it as the most-recent,
+                // so the insertion order IS the capture-recency order and the
+                // cap now evicts the LEAST-recently-captured route. A re-set of
+                // an existing key shrinks the map first, so it never triggers a
+                // spurious eviction (the old `!has` guard's job).
+                if (focusTokens.has(from.fullPath)) {
+                    focusTokens.delete(from.fullPath);
+                }
+                if (focusTokens.size >= FOCUS_TOKEN_CAP) {
                     const oldest = focusTokens.keys().next().value;
                     if (oldest !== undefined) focusTokens.delete(oldest);
                 }

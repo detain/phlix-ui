@@ -372,11 +372,83 @@ describe('S-ui-shell-21 — TV spatial activation + focus-token restore', () => 
     expect(await scrollBehavior(login, router.currentRoute.value, null)).toEqual({ top: 0 });
     expect(document.activeElement).not.toBe(tile);
 
+    // S-shell-005 (ui-shell-005): the pop restore is now DEFERRED one animation
+    // frame so it runs AFTER the router applies its scroll. Run that frame inline
+    // here so the wiring assertion below is deterministic; the deferral itself is
+    // pinned in spatial-nav.test.ts (`restoreFocusTokenAfterScroll`).
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+
     // Pop arm: the platform hands us the entry's saved position (vue-router
     // records {left, top} when leaving a page; jsdom's scroll is the origin).
-    // Focus must land back on the captured tile BEFORE the offset is applied.
+    // Focus must land back on the captured tile once the deferred frame runs.
     expect(await scrollBehavior(login, router.currentRoute.value, { left: 0, top: 0 })).toEqual({ left: 0, top: 0 });
     expect(document.activeElement).toBe(tile);
+
+    app.unmount?.();
+    tile.remove();
+  });
+
+  it('re-capturing a hot route refreshes its recency so the cap evicts the stale route first', async () => {
+    // ui-shell-053: the token map is FIFO-capped, and the OLD code only pruned
+    // when the key was ABSENT, so a `Map.set` on an existing key kept that key's
+    // ORIGINAL insertion slot. A route the viewer returns to over and over (a
+    // hot route) therefore stayed the oldest entry and was the FIRST evicted at
+    // the cap — exactly backwards. The fix is delete-then-set, so a re-capture
+    // re-inserts the route as the most-recent.
+    //
+    // Drive it through the observable contract: `scrollBehavior` restores focus
+    // only for a fullPath still present in the map. Distinct query strings on the
+    // public login route give unlimited distinct fullPaths that all navigate.
+    const tile = document.createElement('button');
+    tile.id = 'shell53-viewer-tile';
+    document.body.appendChild(tile);
+
+    const app = createPhlixApp({ apiBase: '', defaultTv: true });
+    const router = routerOf(app);
+    const scrollBehavior = router.options.scrollBehavior;
+    if (!scrollBehavior) throw new Error('factory did not install a scrollBehavior');
+    // Run the deferred pop restore inline so the assertion is deterministic.
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+
+    const path = (k: number): string => `/app/login?n=${k}`;
+    const resolve = (k: number): RouteLocationNormalized => router.resolve(path(k)) as RouteLocationNormalized;
+    // Focus the tile then push — the push captures the LEAVING route's token.
+    const pushCaptured = async (k: number): Promise<void> => {
+      tile.focus();
+      await router.push(path(k));
+    };
+
+    await router.push(path(0)); // landing: from = START_LOCATION, nothing captured
+    await pushCaptured(1); // capture hot (route 0) — inserted first
+    await pushCaptured(0); // capture route 1; now standing on hot again
+    await pushCaptured(2); // RE-CAPTURE hot. Old code: hot keeps slot 0 (oldest).
+    //                          New code: hot moves to most-recent, so route 1 is
+    //                          now the oldest entry.
+
+    // Fill to exactly the cap (50) then push ONE more capture to trigger a single
+    // eviction. After this the map holds 50 entries and one victim has dropped.
+    for (let k = 3; k <= 51; k += 1) {
+      await pushCaptured(k);
+    }
+
+    // The discriminator: the hot route was re-captured, so it must SURVIVE the
+    // eviction. Under the old insertion-slot-preserving code it was the oldest
+    // and would have been the one dropped.
+    tile.blur();
+    expect(await scrollBehavior(resolve(0), router.currentRoute.value, { left: 0, top: 0 })).toEqual({ left: 0, top: 0 });
+    expect(document.activeElement, 're-captured hot route must survive the cap').toBe(tile);
+
+    // And the route that WAS oldest after the refresh (route 1, never re-captured)
+    // is the eviction victim: no token, no restore.
+    tile.blur();
+    expect(await scrollBehavior(resolve(1), router.currentRoute.value, { left: 0, top: 0 })).toEqual({ left: 0, top: 0 });
+    expect(document.activeElement, 'stale route is the one the cap evicts').not.toBe(tile);
 
     app.unmount?.();
     tile.remove();

@@ -313,17 +313,73 @@ export function useSpatialNav(opts: SpatialNavOptions = {}): SpatialNavHandle {
 }
 
 /* ------------------------------------------------------------------ *
- * Focus tokens — S-ui-shell-21 (phlix-ui-shell-029)                   *
+ * Focus tokens — S-ui-shell-21 (phlix-ui-shell-029), identity-reshaped *
+ * by phlix-ui__shell::S-shell-005 (findings ui-shell-005/053)         *
  *                                                                     *
  * Scroll position alone does not restore a TV session: after a pop,   *
  * focus lands on <body> and the D-pad arrows scroll the window         *
  * instead of moving between tiles. `createPhlixApp` captures a token  *
- * on every push and replays it in `scrollBehavior` on the matching    *
- * pop, so the walk resumes exactly where the viewer left it.          *
+ * on every push and replays it on the matching pop, so the walk        *
+ * resumes exactly where the viewer left it.                            *
+ *                                                                     *
+ * ui-shell-005 is the OTHER half of that sentence. The token this     *
+ * seam shipped with was a `tag:nth-of-type(k)` chain, and in a        *
+ * virtualized grid `k` is a SLOT IN THE CURRENT WINDOW, not the item  *
+ * the viewer stood on: the grid re-windows on scroll, so the pop      *
+ * resolved to a DIFFERENT card (or to nothing, and focus went to      *
+ * <body>). A wrong card is worse than a miss — it silently moves the  *
+ * remote to a title the viewer never chose. The token is therefore    *
+ * IDENTITY-FIRST: a host's `data-focus-id` stamp names the item, and  *
+ * the positional chain survives only as the last resort for DOM that  *
+ * carries no identity at all. The restore is additionally deferred    *
+ * one animation frame, because `createPhlixApp` asks for it from      *
+ * inside `scrollBehavior`, whose return value is the scroll the router *
+ * applies NEXT — restoring there ran before the window had moved.     *
  * ------------------------------------------------------------------ */
 
 /** Valid CSS identifier for the `#id` shortcut (documented selector syntax). */
 const ID_TOKEN_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/**
+ * The DOM-contract attribute a host stamps with a STABLE ITEM IDENTITY —
+ * a media id, a library id, anything that names the same thing before and
+ * after a re-render. `captureFocusToken` prefers it over any positional
+ * address, which is what makes a restore survive a virtualized grid
+ * (ui-shell-005). Deliberately NOT stamped by `v-focusable`: registration
+ * ("can the D-pad reach this") and identity ("which item is this") are
+ * different questions, and a host that has no item id to publish simply
+ * stamps nothing and keeps the positional fallback.
+ */
+export const FOCUS_ID_ATTR = 'data-focus-id';
+
+/**
+ * A control that can actually take focus. A virtualized card's root is an
+ * `<article>` — `focus()` on it is a SILENT no-op — so an identity that
+ * names a container has to be entered through its first real control.
+ */
+const RESTORE_FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** True when `v` holds a control byte, which no quoted CSS string can carry. */
+function hasControlByte(v: string): boolean {
+  for (let i = 0; i < v.length; i += 1) {
+    const c = v.charCodeAt(i);
+    if (c <= 0x1f || c === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * The `[data-focus-id="…"]` selector naming `value`, or null when the value
+ * cannot be one. `\` and `"` are escaped because they are the only two
+ * characters a double-quoted CSS attribute value cannot carry verbatim; the
+ * value itself is NOT trimmed, because the selector has to match the
+ * attribute the host actually wrote, whitespace included.
+ */
+function focusIdToken(value: string): string | null {
+  if (value.trim() === '' || hasControlByte(value)) return null;
+  const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return `[${FOCUS_ID_ATTR}="${escaped}"]`;
+}
 
 /** One `tag:nth-of-type(k)` segment; `k` only when the parent has tag twins. */
 function pathSegment(node: Element): string {
@@ -346,10 +402,13 @@ function pathSegment(node: Element): string {
 
 /**
  * Snapshot of what currently holds focus, as a CSS selector resolvable after a
- * re-render (`#id` where one exists, else a `body`-anchored nth-of-type path).
- * Returns null when nothing meaningful is focused (body / documentElement /
- * absent) or in SSR. Deliberately element-generic: text fields included, since
- * restoring focus is the point of the pop.
+ * re-render. ui-shell-005 made this IDENTITY-FIRST: a host's `data-focus-id`
+ * stamp on the focused control (or the card that contains it) wins, because it
+ * names the ITEM and survives a virtualized re-window. Only DOM that carries no
+ * identity at all falls back to the `#id` shortcut or a `body`-anchored
+ * nth-of-type path. Returns null when nothing meaningful is focused (body /
+ * documentElement / absent) or in SSR. Deliberately element-generic: text
+ * fields included, since restoring focus is the point of the pop.
  */
 export function captureFocusToken(): string | null {
   if (typeof document === 'undefined') return null;
@@ -357,11 +416,33 @@ export function captureFocusToken(): string | null {
   if (!(active instanceof HTMLElement) || active === document.body || active === document.documentElement) {
     return null;
   }
-  if (active.id && ID_TOKEN_RE.test(active.id)) return `#${active.id}`;
+  // ui-shell-005 — IDENTITY FIRST. Walk from the focused control up toward
+  // <body> and stop at the nearest `data-focus-id`: that names the ITEM, which
+  // survives a virtualized re-window, whereas a positional chain names a SLOT IN
+  // THE CURRENT WINDOW and re-resolves to a different card after the band
+  // slides. The `pathSegment` tail from the identity anchor down to `active`
+  // keeps sub-card precision (which control inside the card held focus), and a
+  // card's OWN internals never re-window, so that tail is stable. Only when
+  // nothing on the chain carries an identity does the walk fall through to the
+  // pre-existing `#id` shortcut and the body-anchored nth-of-type chain — the
+  // last-resort address for DOM a host never stamped.
   const segments: string[] = [];
   let node: Element | null = active;
   while (node && node !== document.body) {
     segments.unshift(pathSegment(node));
+    const focusId = node.getAttribute(FOCUS_ID_ATTR);
+    if (focusId !== null) {
+      const idToken = focusIdToken(focusId);
+      if (idToken !== null) {
+        // The `segments.length > 1` test chooses between two CONNECTOR shapes of
+        // a CSS path (with/without a descendant tail) — no noun, no plural.
+        // eslint-disable-next-line plural/no-hand-rolled-plural -- false positive on selector build
+        return idToken + (segments.length > 1 ? ' > ' + segments.slice(1).join(' > ') : '');
+      }
+      // An unusable stamp (empty / control byte) must NOT anchor the chain —
+      // keep climbing so a real identity, an id, or the positional fallback
+      // still produces a resolvable token.
+    }
     if (node.id && ID_TOKEN_RE.test(node.id)) {
       // Anchor the rest of the chain at the nearest stable ancestor id. The
       // `segments.length > 1` test chooses between two CONNECTOR shapes of a CSS
@@ -376,10 +457,14 @@ export function captureFocusToken(): string | null {
 
 /**
  * Re-focus the element `captureFocusToken` recorded. Returns true when the
- * target still resolves (mounted or not). The companion scroll follows the
- * focused node: WebKit's `scrollIntoViewIfNeeded` when present (Tizen/older
- * engines), else standard `scrollIntoView` — both feature-guarded so engines
- * without them (jsdom) still restore focus.
+ * target still resolves (mounted or not). An identity token that names a
+ * NON-focusable container (a card's `<article>` root) is entered through its
+ * first focusable control, since `.focus()` on the container is a no-op. The
+ * companion scroll follows the element that actually took focus: WebKit's
+ * `scrollIntoViewIfNeeded` when present (Tizen/older engines), else standard
+ * `scrollIntoView` — both feature-guarded so engines without them (jsdom)
+ * still restore focus. For a router pop, prefer {@link
+ * restoreFocusTokenAfterScroll}, which runs this after the scroll settles.
  */
 export function restoreFocusToken(token: string): boolean {
   if (typeof document === 'undefined') return false;
@@ -390,12 +475,40 @@ export function restoreFocusToken(token: string): boolean {
     return false; // malformed token (older DOM) → honest miss, never throw in a router hook
   }
   if (!el) return false;
-  el.focus();
-  const maybeLegacy = el as HTMLElement & { scrollIntoViewIfNeeded?: (centerIfNeeded?: boolean) => void };
+  // ui-shell-005: an identity token names the CARD, whose root is normally a
+  // non-focusable `<article>` — `.focus()` there is a SILENT no-op, so the pop
+  // would land on nothing. Enter the container through its first real control.
+  // A token that already names a focusable element (every pre-existing `#id` /
+  // positional case) takes the direct branch, byte-identical to before.
+  const inner = el.matches(RESTORE_FOCUSABLE) ? el : el.querySelector<HTMLElement>(RESTORE_FOCUSABLE);
+  const target = inner ?? el;
+  target.focus();
+  const maybeLegacy = target as HTMLElement & { scrollIntoViewIfNeeded?: (centerIfNeeded?: boolean) => void };
   if (typeof maybeLegacy.scrollIntoViewIfNeeded === 'function') {
     maybeLegacy.scrollIntoViewIfNeeded(true);
-  } else if (typeof el.scrollIntoView === 'function') {
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  } else if (typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   return true;
+}
+
+/**
+ * ui-shell-005: run {@link restoreFocusToken} AFTER the scroll settles.
+ *
+ * `createPhlixApp` asks for its pop restore from INSIDE `scrollBehavior`, whose
+ * return value is the offset the router applies NEXT — so a synchronous restore
+ * there ran against the pre-scroll window, and the virtualized band had not
+ * yet re-windowed to the position the token names. Waiting one animation frame
+ * lets the router scroll first, then the restore resolves the identity against
+ * the settled DOM. An engine with no `requestAnimationFrame` (SSR) restores
+ * immediately rather than never. Resolves with the inner verdict so a caller
+ * (or a test) can await whether the target landed.
+ */
+export function restoreFocusTokenAfterScroll(token: string): Promise<boolean> {
+  if (typeof requestAnimationFrame !== 'function') {
+    return Promise.resolve(restoreFocusToken(token));
+  }
+  return new Promise<boolean>((resolve) => {
+    requestAnimationFrame(() => resolve(restoreFocusToken(token)));
+  });
 }

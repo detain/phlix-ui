@@ -5,12 +5,18 @@
  * @license MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { defineComponent } from 'vue';
 import { mount } from '@vue/test-utils';
 import { rectCenter, bestCandidate, type Candidate, type Rect } from './spatial-nav';
 import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
-import { useSpatialNav, captureFocusToken, restoreFocusToken } from './useSpatialNav';
+import {
+  useSpatialNav,
+  captureFocusToken,
+  restoreFocusToken,
+  restoreFocusTokenAfterScroll,
+  FOCUS_ID_ATTR,
+} from './useSpatialNav';
 
 /** A 10x10 box at (x,y) top-left. */
 function box(x: number, y: number, w = 10, h = 10): Rect {
@@ -212,6 +218,138 @@ describe('focus tokens — capture/restore (S-ui-shell-21, phlix-ui-shell-029)',
     const token = captureFocusToken();
     btn.blur();
     expect(restoreFocusToken(token!)).toBe(true);
+    expect(document.activeElement).toBe(btn);
+  });
+});
+
+describe('focus tokens — stable identity + post-scroll restore (phlix-ui__shell::S-shell-005, ui-shell-005)', () => {
+  let host: HTMLDivElement;
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+  });
+  afterEach(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === 'function') active.blur();
+    vi.unstubAllGlobals();
+    host.remove();
+  });
+
+  /** A virtualized window of cards; each card's root names its item, its
+   *  first child is the D-pad control. `ids` are the items currently in band. */
+  function windowCards(ids: string[]): void {
+    host.innerHTML = ids
+      .map((id) => `<article class="card" ${FOCUS_ID_ATTR}="${id}"><button>${id}</button></article>`)
+      .join('');
+  }
+  const cardFor = (id: string): HTMLElement | null =>
+    host.querySelector<HTMLElement>(`[${FOCUS_ID_ATTR}="${id}"]`);
+
+  it('capture is IDENTITY-FIRST: a data-focus-id on the card wins over the positional chain', () => {
+    windowCards(['A', 'B', 'C']);
+    const btn = cardFor('B')!.querySelector('button')!;
+    btn.focus();
+    const token = captureFocusToken();
+    // The token names the ITEM, not slot 2 — and keeps a `> button` tail for
+    // sub-card precision (which control inside the card held focus).
+    expect(token).toBe(`[${FOCUS_ID_ATTR}="B"] > button`);
+  });
+
+  it('an unusable stamp (empty) is skipped — the walk climbs to a stable id', () => {
+    host.innerHTML = '<div id="grid-anchor"><article data-focus-id=""><button>x</button></article></div>';
+    const btn = host.querySelector('button')!;
+    btn.focus();
+    const token = captureFocusToken();
+    // The empty `data-focus-id` on the card must NOT anchor the chain; the walk
+    // keeps climbing and anchors at the nearest real id, carrying the tail down.
+    expect(token).toBe('#grid-anchor > article > button');
+  });
+
+  it('a data-focus-id carrying a double-quote is escaped and still resolves', () => {
+    const tricky = 'he"llo';
+    host.innerHTML = `<article><button>x</button></article>`;
+    const card = host.querySelector('article')!;
+    card.setAttribute(FOCUS_ID_ATTR, tricky);
+    const btn = card.querySelector('button')!;
+    btn.focus();
+    const token = captureFocusToken();
+    expect(token).toBe(`[${FOCUS_ID_ATTR}="he\\"llo"] > button`);
+    btn.blur();
+    expect(restoreFocusToken(token!)).toBe(true);
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('the VIRTUALIZED-GRID case: focus lands on the SAME card after re-windowing', () => {
+    // The finding verbatim: a positional chain resolves a slot in the CURRENT
+    // window, so after the band slides the pop lands on a DIFFERENT card.
+    windowCards(['A', 'B', 'C']);
+    const btnB = cardFor('B')!.querySelector('button')!;
+    btnB.focus();
+    const token = captureFocusToken();
+    btnB.blur();
+
+    // Re-window: the viewer scrolled, so the band now holds B, C, D — B moved
+    // from slot 2 to slot 1, and whatever sat at slot 2 before is gone.
+    windowCards(['B', 'C', 'D']);
+
+    // A positional `:nth-of-type(2)` restore would now hit C — the wrong title.
+    // The identity restore must find B regardless of where it sits.
+    expect(restoreFocusToken(token!)).toBe(true);
+    const landed = document.activeElement as HTMLElement;
+    expect(landed.tagName.toLowerCase()).toBe('button');
+    expect(landed.textContent).toBe('B');
+    expect(landed.closest(`[${FOCUS_ID_ATTR}]`)?.getAttribute(FOCUS_ID_ATTR)).toBe('B');
+  });
+
+  it('restore enters a NON-focusable container through its first control', () => {
+    // A bare identity token (the focused element WAS the card root) names an
+    // <article>; `.focus()` on it is a silent no-op, so restore must descend.
+    windowCards(['A', 'B']);
+    const target = cardFor('A')!.querySelector('button')!;
+    expect(restoreFocusToken(`[${FOCUS_ID_ATTR}="A"]`)).toBe(true);
+    expect(document.activeElement).toBe(target);
+  });
+
+  it('restore is still false for an identity that no longer resolves', () => {
+    windowCards(['A']);
+    expect(restoreFocusToken(`[${FOCUS_ID_ATTR}="ghost-005"]`)).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('restoreFocusTokenAfterScroll defers the restore to the next frame', async () => {
+    // The router applies its scroll AFTER scrollBehavior returns, so the grid
+    // re-windows one frame later. A synchronous restore ran against the
+    // PRE-scroll DOM; the deferred one must wait for the frame.
+    let frameCb: FrameRequestCallback | null = null;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frameCb = cb;
+      return 1;
+    });
+    windowCards(['A', 'B']);
+    const btn = cardFor('B')!.querySelector('button')!;
+    const token = `[${FOCUS_ID_ATTR}="B"] > button`;
+
+    const pending = restoreFocusTokenAfterScroll(token);
+    // The rAF was REQUESTED (the callback is captured) but has NOT run yet, so
+    // the restore has not happened — focus is still on <body>. This is the whole
+    // point of the deferral: the router gets to apply its scroll first.
+    expect(typeof frameCb).toBe('function');
+    expect(document.activeElement).toBe(document.body);
+
+    // Fire the frame: the restore runs and resolves with its verdict. TS cannot
+    // see the closure assignment below `null`, so the read-back goes through
+    // `unknown`.
+    (frameCb as unknown as FrameRequestCallback)(0);
+    expect(await pending).toBe(true);
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('restoreFocusTokenAfterScroll restores inline when the engine has no rAF (SSR belt)', async () => {
+    vi.stubGlobal('requestAnimationFrame', undefined);
+    windowCards(['A', 'B']);
+    const btn = cardFor('B')!.querySelector('button')!;
+    const verdict = await restoreFocusTokenAfterScroll(`[${FOCUS_ID_ATTR}="B"] > button`);
+    expect(verdict).toBe(true);
     expect(document.activeElement).toBe(btn);
   });
 });
