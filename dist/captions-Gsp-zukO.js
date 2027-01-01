@@ -135,59 +135,103 @@ function v(e) {
 function y(e, t) {
 	return e - (Number.isFinite(t) ? t : 0);
 }
-function b(e, t) {
-	if (!e || !Number.isFinite(t)) return [];
-	let n = r(e.cues), i = [];
-	for (let e of n) {
-		let { start: n, end: r } = e;
-		typeof n == "number" && typeof r == "number" && n <= t && t < r && i.push(..._(e.text));
+var b = /* @__PURE__ */ new WeakMap();
+function x(e) {
+	let t = typeof e.length == "number" ? e.length : 0, n = [];
+	for (let r = 0; r < t; r++) {
+		let t = e[r];
+		if (!t) continue;
+		let { start: i, end: a } = t;
+		typeof i == "number" && typeof a == "number" && (Number.isNaN(i) || Number.isNaN(a) || n.push({
+			start: i,
+			end: a,
+			at: r,
+			cue: t
+		}));
 	}
-	return i;
+	n.sort((e, t) => e.start - t.start || e.at - t.at);
+	let r = Array(n.length), i = -1e400;
+	for (let e = 0; e < n.length; e++) n[e].end > i && (i = n[e].end), r[e] = i;
+	return {
+		ordered: n,
+		maxEnd: r
+	};
 }
-var x = {
+function S(e, t) {
+	let n = typeof t.length == "number" ? t.length : 0, r = n > 0 ? t[n - 1] ?? void 0 : void 0, i = b.get(e);
+	if (i && i.cues === t && i.length === n && i.last === r) return i;
+	let a = {
+		cues: t,
+		length: n,
+		last: r,
+		...x(t)
+	};
+	return b.set(e, a), a;
+}
+function C(e, t) {
+	if (!e || !Number.isFinite(t)) return [];
+	let n = e.cues;
+	if (!n || typeof n.length != "number") return [];
+	let { ordered: r, maxEnd: i } = S(e, n);
+	if (!r.length) return [];
+	let a = 0, o = r.length - 1, s = -1;
+	for (; a <= o;) {
+		let e = a + o >> 1;
+		r[e].start <= t ? (s = e, a = e + 1) : o = e - 1;
+	}
+	if (s < 0) return [];
+	let c = [];
+	for (let e = s; e >= 0 && !(i[e] <= t); e--) t < r[e].end && c.push(r[e]);
+	if (!c.length) return [];
+	c.sort((e, t) => e.at - t.at);
+	let l = [];
+	for (let e of c) l.push(..._(e.cue.text));
+	return l;
+}
+var w = {
 	sm: .75,
 	md: 1,
 	lg: 1.35,
 	xl: 1.75
 };
-function S(t, n) {
+function T(t, n) {
 	return {
 		value: t,
 		label: e.player[n],
 		key: `player.${n}`
 	};
 }
-var C = [
-	S("sm", "captionSizeSmall"),
-	S("md", "captionSizeMedium"),
-	S("lg", "captionSizeLarge"),
-	S("xl", "captionSizeExtraLarge")
-], w = [
-	S("#ffffff", "captionColorWhite"),
-	S("#ffd400", "captionColorYellow"),
-	S("#66e0ff", "captionColorCyan"),
-	S("#7cff7c", "captionColorGreen")
-], T = [
+var E = [
+	T("sm", "captionSizeSmall"),
+	T("md", "captionSizeMedium"),
+	T("lg", "captionSizeLarge"),
+	T("xl", "captionSizeExtraLarge")
+], D = [
+	T("#ffffff", "captionColorWhite"),
+	T("#ffd400", "captionColorYellow"),
+	T("#66e0ff", "captionColorCyan"),
+	T("#7cff7c", "captionColorGreen")
+], O = [
 	{
 		value: "none",
 		label: e.player.off,
 		key: "player.off"
 	},
-	S("semi", "captionBackgroundSemi"),
-	S("solid", "captionBackgroundSolid")
-], E = [
-	S("none", "captionEdgeNone"),
-	S("drop-shadow", "captionEdgeDropShadow"),
-	S("outline", "captionEdgeOutline"),
-	S("raised", "captionEdgeRaised")
+	T("semi", "captionBackgroundSemi"),
+	T("solid", "captionBackgroundSolid")
+], k = [
+	T("none", "captionEdgeNone"),
+	T("drop-shadow", "captionEdgeDropShadow"),
+	T("outline", "captionEdgeOutline"),
+	T("raised", "captionEdgeRaised")
 ];
-function D(e, t) {
+function A(e, t) {
 	return e.map((e) => ({
 		value: e.value,
 		label: t(e.key)
 	}));
 }
-function O(e, t, n) {
+function j(e, t, n) {
 	if (e.labelKind === "generated") return t(e.kind === "audio" ? "player.audioTrackNumbered" : "player.trackNumbered", { number: e.index + 1 });
 	if (e.labelKind === "language") {
 		let r = e.trackLanguage ?? e.language;
@@ -195,14 +239,14 @@ function O(e, t, n) {
 	}
 	return e.label;
 }
-function k(e) {
+function M(e) {
 	switch (e) {
 		case "semi": return "rgba(0, 0, 0, 0.6)";
 		case "solid": return "#000000";
 		default: return "transparent";
 	}
 }
-function A(e) {
+function N(e) {
 	switch (e) {
 		case "drop-shadow": return "0 2px 6px rgba(0, 0, 0, 0.85)";
 		case "outline": return "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px rgba(0, 0, 0, 0.9)";
@@ -210,15 +254,15 @@ function A(e) {
 		default: return "none";
 	}
 }
-function j(e) {
+function P(e) {
 	return {
-		"--cap-scale": String(x[e.size] ?? 1),
+		"--cap-scale": String(w[e.size] ?? 1),
 		"--cap-color": typeof e.textColor == "string" && t(e.textColor) ? e.textColor : n.textColor,
-		"--cap-bg": k(e.background),
+		"--cap-bg": M(e.background),
 		"--cap-pad": e.background === "none" ? "0" : "0.12em 0.42em",
-		"--cap-shadow": A(e.edge)
+		"--cap-shadow": N(e.edge)
 	};
 }
-export { O as _, m as a, y as c, u as d, l as f, d as g, b as h, C as i, j as l, v as m, w as n, p as o, D as p, E as r, f as s, T as t, c as u, a as v };
+export { j as _, m as a, y as c, u as d, l as f, d as g, C as h, E as i, P as l, v as m, D as n, p as o, A as p, k as r, f as s, O as t, c as u, a as v };
 
-//# sourceMappingURL=captions-x-Gb3A-l.js.map
+//# sourceMappingURL=captions-Gsp-zukO.js.map

@@ -20,7 +20,7 @@ import { s as ot } from "./useFocusTrap-P4kHjTIV.js";
 import { i as st, n as ct, o as lt, r as ut, s as dt, t as ft } from "./shortcuts-CStPINMl.js";
 import { t as Y } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
 import { t as pt } from "./Select-D-dsGxNW.js";
-import { _ as mt, a as ht, c as X, d as gt, f as _t, g as en, h as tn, i as nn, l as rn, m as an, n as on, o as sn, p as cn, r as ln, s as Z, t as un, u as dn, v as fn } from "./captions-x-Gb3A-l.js";
+import { _ as mt, a as ht, c as X, d as gt, f as _t, g as en, h as tn, i as nn, l as rn, m as an, n as on, o as sn, p as cn, r as ln, s as Z, t as un, u as dn, v as fn } from "./captions-Gsp-zukO.js";
 import { t as pn } from "./Modal-DhIDMG22.js";
 import { t as mn } from "./Button-CvISsL1K.js";
 import { t as hn } from "./Chip-CTQ2b8RS.js";
@@ -666,60 +666,69 @@ var ao = ["aria-label"], oo = { class: "shortcuts__head" }, so = { class: "short
 		controlsRoot: {}
 	},
 	setup(t, { expose: r }) {
-		let o = t, s = U(), c = n(() => s.subtitleOffset + s.audioOffset), l = y([]), u = y(0), d = n(() => o.lifted ? u.value : 0), f = n(() => ({
-			...rn(o.styleConfig),
-			"--phlix-sub-offset": `${d.value}px`
-		})), g = null;
-		function _() {
-			let e = o.controlsRoot;
-			u.value = e && typeof e.offsetHeight == "number" ? e.offsetHeight : 0;
+		let o = t, s = U(), c = n(() => s.subtitleOffset + s.audioOffset), l = y([]);
+		function u(e) {
+			return `${e.length} ${e.join("\0")}`;
 		}
-		function x() {
-			g?.disconnect(), g = null;
+		let d = u(l.value);
+		function f(e) {
+			let t = u(e);
+			t !== d && (d = t, l.value = e);
+		}
+		let g = y(0), _ = n(() => o.lifted ? g.value : 0), x = n(() => ({
+			...rn(o.styleConfig),
+			"--phlix-sub-offset": `${_.value}px`
+		})), C = null;
+		function w() {
+			let e = o.controlsRoot;
+			g.value = e && typeof e.offsetHeight == "number" ? e.offsetHeight : 0;
+		}
+		function T() {
+			C?.disconnect(), C = null;
 		}
 		E(() => o.controlsRoot, function() {
-			x(), _();
+			T(), w();
 			let e = o.controlsRoot;
-			e && typeof ResizeObserver < "u" && (g = new ResizeObserver(() => _()), g.observe(e));
-		}, { immediate: !0 }), h(x);
-		let C = null, w = null, T = null;
-		function D() {
-			if (!C) return [];
-			if (c.value === 0) return an(C);
-			let e = C.cues;
-			if (!e || typeof e.length != "number") return an(C);
-			let t = o.video && typeof o.video.currentTime == "number" ? o.video.currentTime : 0;
-			return tn(C, X(t, c.value));
-		}
-		let O = null;
-		function k() {
-			l.value = D();
-		}
+			e && typeof ResizeObserver < "u" && (C = new ResizeObserver(() => w()), C.observe(e));
+		}, { immediate: !0 }), h(T);
+		let D = null, O = null, k = null;
 		function A() {
-			O?.removeEventListener?.("timeupdate", k), O = null;
+			if (!D) return [];
+			if (c.value === 0) return an(D);
+			let e = D.cues;
+			if (!e || typeof e.length != "number") return an(D);
+			let t = o.video && typeof o.video.currentTime == "number" ? o.video.currentTime : 0;
+			return tn(D, X(t, c.value));
 		}
-		function j() {
-			let e = o.video, t = c.value !== 0 && !!C && !!e && typeof e.addEventListener == "function";
-			t && e && O !== e ? (A(), e.addEventListener("timeupdate", k), O = e) : !t && O && A(), l.value = D();
-		}
+		let j = null;
 		function M() {
-			l.value = D();
+			f(A());
 		}
 		function N() {
-			T != null && (clearTimeout(T), T = null);
+			j?.removeEventListener?.("timeupdate", M), j = null;
 		}
 		function P() {
-			N(), T = setTimeout(() => {
-				if (T = null, !C) return;
-				Z(o.video, o.language);
-				let e = D();
-				e.length && (l.value = e);
-			}, 0);
+			let e = o.video, t = c.value !== 0 && !!D && !!e && typeof e.addEventListener == "function";
+			t && e && j !== e ? (N(), e.addEventListener("timeupdate", M), j = e) : !t && j && N(), f(A());
 		}
 		function F() {
-			N(), A(), C?.removeEventListener("cuechange", M), w?.removeEventListener("load", M), C = null, w = null;
+			f(A());
 		}
-		function I(e, t) {
+		function I() {
+			k != null && (clearTimeout(k), k = null);
+		}
+		function L() {
+			I(), k = setTimeout(() => {
+				if (k = null, !D) return;
+				Z(o.video, o.language);
+				let e = A();
+				e.length && f(e);
+			}, 0);
+		}
+		function R() {
+			I(), N(), D?.removeEventListener("cuechange", F), O?.removeEventListener("load", F), D = null, O = null;
+		}
+		function z(e, t) {
 			let n = e?.querySelectorAll?.("track");
 			if (!n) return null;
 			for (let e = 0; e < n.length; e++) {
@@ -729,25 +738,25 @@ var ao = ["aria-label"], oo = { class: "shortcuts__head" }, so = { class: "short
 			return null;
 		}
 		return E(() => [o.video, o.language], function() {
-			F(), Z(o.video, o.language);
+			R(), Z(o.video, o.language);
 			let e = en(o.video, o.language);
 			if (e) {
-				if (C = e, e.addEventListener("cuechange", M), l.value = D(), !l.value.length) {
-					let t = I(o.video, e);
-					t && t.readyState !== 2 && (w = t, t.addEventListener("load", M));
+				if (D = e, e.addEventListener("cuechange", F), f(A()), !l.value.length) {
+					let t = z(o.video, e);
+					t && t.readyState !== 2 && (O = t, t.addEventListener("load", F));
 				}
-				P(), j();
-			} else l.value = [];
-		}, { immediate: !0 }), E(c, j), h(F), r({ lines: l }), (n, r) => l.value.length ? (v(), a("div", {
+				L(), P();
+			} else f([]);
+		}, { immediate: !0 }), E(c, P), h(R), r({ lines: l }), (n, r) => l.value.length ? (v(), a("div", {
 			key: 0,
 			class: p(["player__captions", { "is-lifted": t.lifted }]),
-			style: m(f.value)
+			style: m(x.value)
 		}, [(v(!0), a(e, null, b(l.value, (e, t) => (v(), a("p", {
 			key: t,
 			class: "player__caption-line"
 		}, S(e), 1))), 128))], 6)) : i("", !0);
 	}
-}), [["__scopeId", "data-v-0c8b04d6"]]), es = ["aria-label", "aria-expanded"], ts = ["aria-label"], ns = { class: "capmenu__head" }, rs = { class: "capmenu__title" }, is = ["aria-label"], as = ["aria-checked", "tabindex"], os = { class: "capmenu__check" }, ss = { class: "capmenu__optlabel" }, cs = [
+}), [["__scopeId", "data-v-a87f67c3"]]), es = ["aria-label", "aria-expanded"], ts = ["aria-label"], ns = { class: "capmenu__head" }, rs = { class: "capmenu__title" }, is = ["aria-label"], as = ["aria-checked", "tabindex"], os = { class: "capmenu__check" }, ss = { class: "capmenu__optlabel" }, cs = [
 	"aria-checked",
 	"tabindex",
 	"onClick"
@@ -3864,4 +3873,4 @@ var g0 = { class: "player-page__stage" }, _0 = ["aria-label"], ev = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { tv as default };
 
-//# sourceMappingURL=PlayerPage-B7LQywnx.js.map
+//# sourceMappingURL=PlayerPage-CDWNTRgU.js.map

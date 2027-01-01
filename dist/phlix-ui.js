@@ -1408,7 +1408,7 @@ function ly(e) {
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-B7LQywnx.js")
+			component: () => import("./PlayerPage-CDWNTRgU.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1432,7 +1432,7 @@ function ly(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-Dh7cXZfy.js")
+			component: () => import("./SettingsPage-Z6wlDvFC.js")
 		},
 		{
 			path: `${t}/explore`,

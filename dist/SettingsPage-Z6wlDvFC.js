@@ -12,7 +12,7 @@ import { t as oe } from "./useThemeSyncStore-CVcTZukn.js";
 import { t as se } from "./useToastStore-C-q9iRWV.js";
 import { n as E } from "./useMessages-Br-x7cJ8.js";
 import { t as ce } from "./useApiBase-BXD5Hbq6.js";
-import { i as le, n as ue, r as de, t as et } from "./captions-x-Gb3A-l.js";
+import { i as le, n as ue, r as de, t as et } from "./captions-Gsp-zukO.js";
 import { l as D } from "./idle-BPmkqdDI.js";
 import { t as O } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
 import { t as k } from "./SecuritySettingsPage-DZaCh7lH.js";
@@ -593,4 +593,4 @@ var tt = {
 }), [["__scopeId", "data-v-6b849802"]]);
 export { H as default };
 
-//# sourceMappingURL=SettingsPage-Dh7cXZfy.js.map
+//# sourceMappingURL=SettingsPage-Z6wlDvFC.js.map

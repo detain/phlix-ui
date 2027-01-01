@@ -105,6 +105,11 @@ export declare function captionRenderTime(mediaTime: number, delaySeconds: numbe
  * skipped. A caller falls back to readActiveCueLines when `track.cues` is
  * unavailable (sidecar still loading, an exotic engine, jsdom): the delay then
  * stays INERT for that read rather than blanking a cue the engine can paint.
+ *
+ * The window is found by binary search over a cached per-track index rather than
+ * by scanning the list (finding ui-player-062): at a 2k-cue sidecar and a 4 Hz
+ * `timeupdate` the scan was 8k cue-property reads a second to answer a question
+ * that is settled in ~11 comparisons.
  */
 export declare function readCueLinesAt(track: TextTrack | null | undefined, positionSeconds: number): string[];
 /** Multiplier applied to the overlay's responsive base font-size. */
