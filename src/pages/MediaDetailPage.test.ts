@@ -953,3 +953,125 @@ describe('MediaDetailPage — SWR cache write-back on admin edits (pages-015) [S
     second.w.unmount();
   });
 });
+
+// --- S-pages-005 / phlix-ui-pages-005: modals are per-id; cache writes are
+// payload-keyed --------------------------------------------------------------
+// Two defects, one scenario: the page component is REUSED across `/app/media/:id`
+// navigations (same route record), so `matchOpen`/`posterPickerOpen`/`matchTarget`
+// survived an A→B change — a match modal opened on A stayed open over B, and
+// `matchTarget` still pointed at A. And the pages-015 write-back keyed the cache
+// off the ROUTE id, so a match/poster response landing after an A→B navigation
+// wrote A's payload under B's key, poisoning B's fresh-cache read.
+describe('MediaDetailPage — modal reset on id change + payload-keyed write-back (S-pages-005)', () => {
+  const MatchModalStub = {
+    name: 'MetadataMatchModal',
+    props: ['modelValue', 'item'],
+    template:
+      '<div class="match-modal-stub" :data-open="String(modelValue)" :data-item-id="item ? item.id : \'\'" />',
+  };
+  const PosterPickerStub = {
+    name: 'PosterPicker',
+    props: ['modelValue', 'item'],
+    template: '<div class="poster-picker-stub" :data-open="String(modelValue)" />',
+  };
+
+  async function mountAdminBoth(id: string, fetchMock: ReturnType<typeof vi.fn>) {
+    vi.stubGlobal('fetch', fetchMock);
+    const auth = useAuthStore();
+    auth.user = { id: 'admin', is_admin: true } as unknown as (typeof auth)['user'];
+    const router = makeRouter();
+    router.push(`/app/media/${id}`);
+    await router.isReady();
+    const w = mount(MediaDetailPage, {
+      global: {
+        plugins: [router],
+        stubs: { MetadataMatchModal: MatchModalStub, PosterPicker: PosterPickerStub },
+      },
+    });
+    return { w, router };
+  }
+
+  /** m1 → m2 → back to m1 over the SAME reused component (the bug's habitat).
+   *  Both items carry NO genres so load() skips the similar fetch — every mock
+   *  leg below is a by-id fetch, keeping the sequential Once chain aligned. */
+  function navFetch() {
+    return vi
+      .fn()
+      .mockResolvedValueOnce(byId(media({ id: 'm1', name: 'First', genres: [] })))
+      .mockResolvedValueOnce(byId(media({ id: 'm2', name: 'Second', genres: [] })))
+      .mockResolvedValue(jsonResponse({ items: [], total: 0 }));
+  }
+
+  it('load() closes match + poster modals on an A→B id change and re-pins matchTarget to B', async () => {
+    const fetchMock = navFetch();
+    const { w, router } = await mountAdminBoth('m1', fetchMock);
+    await flushPromises();
+
+    // Open BOTH modals on A.
+    w.findComponent(MediaDetail).vm.$emit('match', media({ id: 'm1' }));
+    w.findComponent(MediaDetail).vm.$emit('choose-poster', media({ id: 'm1' }));
+    await flushPromises();
+    expect(w.find('.match-modal-stub').attributes('data-open')).toBe('true');
+    expect(w.find('.poster-picker-stub').attributes('data-open')).toBe('true');
+
+    // A→B: the component is reused, load() re-runs — no modal may ride over.
+    await router.push('/app/media/m2');
+    await flushPromises();
+    const match = () => w.find('.match-modal-stub');
+    expect(match().attributes('data-open')).toBe('false');
+    expect(w.find('.poster-picker-stub').attributes('data-open')).toBe('false');
+    // matchTarget was nulled by load() and re-pinned to the item that LOADED (B).
+    expect(match().attributes('data-item-id')).toBe('m2');
+
+    // Back-navigation to A: still no modal over the page.
+    router.back();
+    await flushPromises();
+    await flushPromises();
+    expect(match().attributes('data-open')).toBe('false');
+    expect(w.find('.poster-picker-stub').attributes('data-open')).toBe('false');
+    w.unmount();
+  });
+
+  it('a match applied after an A→B navigation caches the payload under updated.id, never under B', async () => {
+    const fetchMock = navFetch();
+    const { w, router } = await mountAdminBoth('m1', fetchMock);
+    await flushPromises();
+    await router.push('/app/media/m2');
+    await flushPromises();
+    // B's own entry is in the cache from its load.
+    expect(getMediaItemCacheEntry('m2')?.item.id).toBe('m2');
+
+    // A's modal response lands late: payload carries A's id while the route is B.
+    w.findComponent({ name: 'MetadataMatchModal' }).vm.$emit(
+      'applied',
+      media({ id: 'm1', name: 'First REMASTERED' }),
+    );
+    await flushPromises();
+
+    // The edit is written under A's key…
+    expect(getMediaItemCacheEntry('m1')?.item.name).toBe('First REMASTERED');
+    // …and B's entry is NOT overwritten with A's payload.
+    expect(getMediaItemCacheEntry('m2')?.item.id).toBe('m2');
+    expect(getMediaItemCacheEntry('m2')?.item.name).toBe('Second');
+    w.unmount();
+  });
+
+  it('a poster applied after an A→B navigation caches the payload under updated.id, never under B', async () => {
+    const fetchMock = navFetch();
+    const { w, router } = await mountAdminBoth('m1', fetchMock);
+    await flushPromises();
+    await router.push('/app/media/m2');
+    await flushPromises();
+
+    w.findComponent({ name: 'PosterPicker' }).vm.$emit(
+      'applied',
+      media({ id: 'm1', poster_url: '/posters/a-selected.jpg' }),
+    );
+    await flushPromises();
+
+    expect(getMediaItemCacheEntry('m1')?.item.poster_url).toBe('/posters/a-selected.jpg');
+    expect(getMediaItemCacheEntry('m2')?.item.id).toBe('m2');
+    expect(getMediaItemCacheEntry('m2')?.item.poster_url).toBeNull();
+    w.unmount();
+  });
+});

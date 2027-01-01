@@ -155,6 +155,15 @@ async function load(): Promise<void> {
   error.value = null;
   similar.value = [];
   seasons.value = [];
+  // S-pages-005 (ui-pages-005): a new id is a DIFFERENT title, so the metadata
+  // modals must not ride over with it. Neither open flag is route-scoped, so a
+  // match modal opened on A stayed open over B, and `matchTarget` — which BOTH
+  // MetadataMatchModal and PosterPicker read as `:item` — still pointed at A.
+  // Reset all three alongside the rest of the per-id state; the branches below
+  // re-pin `matchTarget` to the item that actually loaded.
+  matchOpen.value = false;
+  posterPickerOpen.value = false;
+  matchTarget.value = null;
   if (!id) {
     error.value = t('common.missingMediaId');
     loading.value = false;
@@ -381,7 +390,10 @@ function onMatchApplied(updated: MediaItem): void {
   matchTarget.value = updated;
   // pages-015 (S-ui-pages-11): write the edited payload back into the shared SWR
   // cache so a revisit inside the TTL renders the EDIT, not the pre-edit item.
-  cacheMediaItem(currentId.value, updated);
+  // S-pages-005 (ui-pages-005): key the write off the PAYLOAD's id, not the
+  // route's — a response that lands after an A→B navigation carries A's item,
+  // and writing it under B's key would poison B's cache entry with A's data.
+  cacheMediaItem(updated.id, updated);
   toasts.success(t('library.metadataUpdated', { name: updated.name }));
   if (updated.type === 'series') {
     const client = new ApiClient({ baseUrl: apiBase.value });
@@ -410,7 +422,8 @@ function onPosterApplied(updated: MediaItem): void {
   matchTarget.value = updated;
   // pages-015 (S-ui-pages-11): same write-back law as onMatchApplied — the poster
   // edit must survive a revisit within the cache TTL.
-  cacheMediaItem(currentId.value, updated);
+  // S-pages-005 (ui-pages-005): payload-keyed for the same cross-key reason.
+  cacheMediaItem(updated.id, updated);
   toasts.success(t('library.posterUpdated', { name: updated.name }));
 }
 
