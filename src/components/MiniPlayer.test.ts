@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { defineComponent, h, nextTick } from 'vue';
 import { setActivePinia, createPinia } from 'pinia';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,6 +16,8 @@ import MiniPlayer from './MiniPlayer.vue';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { useSyncPlayStore } from '../stores/useSyncPlayStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
+import { focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
+import { useSpatialNav } from '../composables/useSpatialNav';
 import type { MediaItem } from '../types/media-item';
 
 function media(over: Partial<MediaItem> = {}): MediaItem {
@@ -861,5 +863,209 @@ describe('MiniPlayer — static glass (phlix-ui-player-035)', () => {
     const rule = miniChipRule();
     expect(rule).toContain('linear-gradient('); // the static proxy does the frost's job
     expect(rule).toContain('var(--surface-glass-strong'); // theme overrides still honored
+  });
+});
+
+// ── S-player-004 (finding ui-player-012) — the dock is a D-pad surface on EVERY
+// route. The dock is shell-mounted (PhlixApp.vue, sibling of <RouterView>) while
+// the Player's own shortcut map mounts on exactly one route, so on Browse the
+// corner video responded to no key at all: its four controls were @click-only and
+// never entered `focusableRegistry`, which is what `useSpatialNav.liveCandidates()`
+// draws from — the engine was not rejecting the dock, it could not SEE it. The cure
+// is registration (`v-focusable`), not a key handler: a focused <button> activates
+// natively on Enter/Space. These pins are the seat's acceptance — registry
+// membership + the `data-focus-order` stamps, and a real engine walk that lands on
+// each of the four.
+
+/** Stub `getBoundingClientRect` (jsdom answers zero-size, which the engine skips). */
+function stubDockRect(el: HTMLElement, x: number, y: number, w = 34, h = 34): void {
+  el.getBoundingClientRect = () =>
+    ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y, toJSON() {} }) as DOMRect;
+}
+
+/**
+ * Mount the dock under a host that runs the real `useSpatialNav` engine with the
+ * gate ON (what `createPhlixApp` wires from the host's `spatialNav` config / the
+ * live `prefs.tv`), plus one plain "page" control standing in for a Browse rail —
+ * the origin the viewer is actually focused on when they press toward the dock.
+ */
+function mountDockOnSpatialHost() {
+  setSpatialStampsEnabled(true);
+  focusableRegistry.clear();
+  const store = usePlayerStore();
+  store.setCurrent(media(), { streamUrl: 'http://x/stream' });
+  store.showMiniPlayer();
+
+  const page = document.createElement('button');
+  page.type = 'button';
+  page.textContent = 'Continue Watching rail';
+  document.body.appendChild(page);
+
+  let nav!: ReturnType<typeof useSpatialNav>;
+  const Host = defineComponent({
+    setup() {
+      nav = useSpatialNav({ enabled: true });
+      return () => h(MiniPlayer);
+    },
+  });
+  const w = mount(Host, { attachTo: document.body, global: { stubs: { transition: true } } });
+  mounted.push(w);
+  stubVideo(w.find('video').element as HTMLVideoElement);
+
+  // The page control is a registry member the dock must be reachable FROM; the
+  // manual add mirrors the engine tests (useSpatialNav.test.ts:57).
+  focusableRegistry.add(page);
+  stubDockRect(page, 0, 0, 200, 60);
+  // The dock's real geometry: a fixed chip at the bottom-right, its four buttons
+  // in one row (the CSS lays them out left-to-right at 34px each).
+  const [play, favorite, expand, close] = (w.findAll('.mini__btn') as unknown as VueWrapper[]).map(
+    (b) => b.element as HTMLElement,
+  );
+  stubDockRect(play, 600, 500);
+  stubDockRect(favorite, 638, 500);
+  stubDockRect(expand, 676, 500);
+  stubDockRect(close, 714, 500);
+  return { w, nav, store, page, buttons: { play, favorite, expand, close } };
+}
+
+/** A bubbling keydown FROM the focused element — the path a real remote produces. */
+function press(key: string, el: HTMLElement): KeyboardEvent {
+  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  el.dispatchEvent(e);
+  return e;
+}
+
+describe('MiniPlayer — D-pad reachability on a browse route (S-player-004 / ui-player-012)', () => {
+  let page: HTMLElement | null = null;
+  afterEach(() => {
+    page?.remove();
+    page = null;
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+  });
+
+  it('the four dock buttons enter the registry with group + order stamps when the host is on', async () => {
+    const h = mountDockOnSpatialHost();
+    page = h.page;
+    const { play, favorite, expand, close } = h.buttons;
+
+    for (const [el, order] of [
+      [play, '90'],
+      [favorite, '91'],
+      [expand, '92'],
+      [close, '93'],
+    ] as Array<[HTMLElement, string]>) {
+      expect(el.getAttribute('data-focusable')).toBe('');
+      expect(el.getAttribute('data-focus-group')).toBe('miniplayer');
+      expect(el.getAttribute('data-focus-order')).toBe(order);
+      expect(el.getAttribute('tabindex'), 'stamped 0, never the old -1 tab-orphan').toBe('0');
+      expect(focusableRegistry.has(el)).toBe(true);
+    }
+
+    // Unmount drains (the directive's `unmounted` law) — no leak from a dock that
+    // hides when the user logs out.
+    h.w.unmount();
+    expect(focusableRegistry.has(expand)).toBe(false);
+    expect(focusableRegistry.has(close)).toBe(false);
+  });
+
+  it('the band sits above the page bands so focusFirst() still lands the viewer in the PAGE', async () => {
+    const h = mountDockOnSpatialHost();
+    page = h.page;
+    // BrowsePage's highest shipped rail band is `20 + i` (BrowsePage.vue) and its
+    // Continue-Watching rail is 0; a dock that out-numbered them would steal the
+    // route's landing spot, so the dock registers LAST. `focusFirst()` resolves the
+    // registry by `data-focus-order` ascending.
+    const dockOrders = (el: HTMLElement) => Number(el.getAttribute('data-focus-order'));
+    expect(Math.max(...Object.values(h.buttons).map(dockOrders))).toBeGreaterThan(20);
+    // With a page control stamped in the rail band, entering the route lands there.
+    h.page.setAttribute('data-focus-order', '0');
+    h.nav.focusFirst();
+    await nextTick();
+    expect(document.activeElement).toBe(h.page);
+  });
+
+  it('a D-pad walk from a rail lands on play/pause, then visits favorite/expand/close', async () => {
+    const h = mountDockOnSpatialHost();
+    page = h.page;
+    const { play, favorite, expand, close } = h.buttons;
+
+    // The viewer is standing on the Browse rail; the dock is the only thing below.
+    h.page.focus();
+    const down = press('ArrowDown', h.page);
+    expect(document.activeElement, 'the first press toward the dock reaches it at all').toBe(play);
+    expect(down.defaultPrevented, 'a consumed press never scrolls the page').toBe(true);
+
+    // Walking right along the chip hits every control in visual order.
+    press('ArrowRight', play);
+    expect(document.activeElement).toBe(favorite);
+    press('ArrowRight', favorite);
+    expect(document.activeElement).toBe(expand);
+    press('ArrowRight', expand);
+    expect(document.activeElement).toBe(close);
+    // …and back left.
+    press('ArrowLeft', close);
+    expect(document.activeElement).toBe(expand);
+  });
+
+  it('activating the focused dock button performs its action (Enter/Space on a <button> is native .click())', async () => {
+    const h = mountDockOnSpatialHost();
+    page = h.page;
+    const { play, favorite, expand, close } = h.buttons;
+    const userData = useUserItemDataStore();
+    const favSpy = vi.spyOn(userData, 'toggleFavorite').mockResolvedValue();
+
+    // jsdom's stubbed <video> never fires its own events, so each activation is
+    // followed by the element event the browser would have produced (the idiom of
+    // the transport test at the top of this file).
+    const video = h.w.find('video').element as HTMLVideoElement;
+    h.page.focus();
+    press('ArrowDown', h.page);
+    expect(document.activeElement, 'the walk lands on the transport control').toBe(play);
+    // Enter/Space on a focused <button> is a native click — jsdom does not
+    // synthesize it from a keydown, so `.click()` stands for that activation.
+    (document.activeElement as HTMLElement).click();
+    video.dispatchEvent(new Event('play'));
+    await nextTick();
+    expect(h.store.playing, 'the remote can start the dock').toBe(true);
+
+    // …and the same control again pauses it: the toggle is reachable, not one-shot.
+    play.click();
+    video.dispatchEvent(new Event('pause'));
+    await nextTick();
+    expect(h.store.playing).toBe(false);
+
+    // expand emits the media id for the host to navigate to the full player.
+    expand.click();
+    expect(h.w.findComponent(MiniPlayer).emitted('expand')).toEqual([['m1']]);
+
+    // favorite reaches the store's single write.
+    favorite.click();
+    expect(favSpy).toHaveBeenCalledWith('m1', '');
+
+    // close clears the dock through the store.
+    close.click();
+    await nextTick();
+    expect(h.store.current).toBeNull();
+    expect(h.store.miniPlayer).toBe(false);
+  });
+
+  it('web default (host off): the dock DOM carries NO focusable attributes and the registry stays empty', async () => {
+    setSpatialStampsEnabled(false); // the S-ui-pages-24 seam: a plain web host never opted in
+    focusableRegistry.clear();
+    const store = usePlayerStore();
+    store.setCurrent(media(), { streamUrl: 'http://x/stream' });
+    store.showMiniPlayer();
+    const w = mount(MiniPlayer, { attachTo: document.body, global: { stubs: { transition: true } } });
+    mounted.push(w);
+    stubVideo(w.find('video').element as HTMLVideoElement);
+    await nextTick();
+
+    expect(w.findAll('.mini__btn').length).toBe(4); // the buttons render…
+    expect(w.find('[data-focusable]').exists()).toBe(false); // …but the directive is inert
+    expect(w.find('[data-focus-order]').exists()).toBe(false);
+    expect(w.findAll('.mini__btn').every((b) => !b.attributes('tabindex'))).toBe(true);
+    expect(focusableRegistry.size).toBe(0);
+    w.unmount();
   });
 });

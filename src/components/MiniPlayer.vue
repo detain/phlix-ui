@@ -30,6 +30,40 @@ import { useMediaApiBase } from '../composables/useApiBase';
 import { attachHls } from './player/hls-playback';
 import type { HlsHandle } from './player/hls-playback';
 import { useImageSrc } from '../composables/useImageSrc';
+// phlix-ui__player::S-player-004 (finding ui-player-012): the vFocusable binding
+// below auto-resolves `v-focusable` in this template (<script setup> convention,
+// the BrowsePage/PhlixApp idiom). Stamping is gated app-wide (S-ui-pages-24
+// seam), so on a plain web host the dock renders byte-identical to before.
+import { focusable as vFocusable } from '../directives/focusable';
+
+/**
+ * S-player-004 (finding ui-player-012) — the dock's D-pad registration.
+ *
+ * The dock is mounted at the SHELL (`PhlixApp.vue`, sibling of `<RouterView>`),
+ * so it is on screen over every route, while the Player's own shortcut map is
+ * mounted on exactly one of them. On Browse the corner video therefore
+ * responded to no key at all: its four controls were `@click`-only and never
+ * entered `focusableRegistry`, so `useSpatialNav`'s `liveCandidates()` had
+ * nothing to walk TO — the geometry was not rejecting the dock, it could not
+ * see it. Registering them makes the dock a D-pad surface on every route, and
+ * Enter/Space activates a focused `<button>` natively, so no key handler and no
+ * Media Session fallback is needed here.
+ *
+ * The order band sits ABOVE every page-local band on purpose (BrowsePage rails
+ * top out at `20 + i` over a handful of rows, Search/Detail actions at 0-1):
+ * `focusFirst()` resolves the registry by `data-focus-order` ascending, and a
+ * viewer entering a route must still land in the PAGE, not on the overlay.
+ * The dock is reached by walking to it, exactly as a pointer user reaches it.
+ * The four values are a stable identity (no per-render object literal), so the
+ * directive's `updated` hook never re-applies them on the 4 Hz `timeupdate`
+ * re-render this component does.
+ */
+const DOCK_FOCUS = {
+  play: { group: 'miniplayer', order: 90 },
+  favorite: { group: 'miniplayer', order: 91 },
+  expand: { group: 'miniplayer', order: 92 },
+  close: { group: 'miniplayer', order: 93 },
+};
 
 /** S241: image URLs in a media payload are ROOT-RELATIVE server paths (`/api/v1/artwork/…`),
  *  so bound verbatim they resolve against the HUB origin instead of the selected server's
@@ -354,11 +388,18 @@ onBeforeUnmount(() => {
       <div class="mini__body">
         <p class="mini__title">{{ title }}</p>
         <div class="mini__controls">
-          <button type="button" class="mini__btn" :aria-label="player.playing ? t('player.pause') : t('player.play')" @click="togglePlay">
+          <button
+            v-focusable="DOCK_FOCUS.play"
+            type="button"
+            class="mini__btn"
+            :aria-label="player.playing ? t('player.pause') : t('player.play')"
+            @click="togglePlay"
+          >
             <Icon :name="player.playing ? 'pause' : 'play'" />
           </button>
           <button
             v-if="player.current"
+            v-focusable="DOCK_FOCUS.favorite"
             type="button"
             class="mini__btn mini__btn--favorite"
             :class="{ 'is-on': isFavorited }"
@@ -368,10 +409,10 @@ onBeforeUnmount(() => {
           >
             <Icon :name="isFavorited ? 'bookmark' : 'bookmark-plus'" />
           </button>
-          <button type="button" class="mini__btn" :aria-label="t('player.expand')" @click="expand">
+          <button v-focusable="DOCK_FOCUS.expand" type="button" class="mini__btn" :aria-label="t('player.expand')" @click="expand">
             <Icon name="expand" />
           </button>
-          <button type="button" class="mini__btn mini__btn--close" :aria-label="t('player.closePlayer')" @click="close">
+          <button v-focusable="DOCK_FOCUS.close" type="button" class="mini__btn mini__btn--close" :aria-label="t('player.closePlayer')" @click="close">
             <Icon name="x" />
           </button>
         </div>
