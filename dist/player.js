@@ -13034,13 +13034,11 @@ var ow = { class: "player__stage" }, sw = ["src", "poster"], cw = [
 		function wr() {
 			if (Sr) return;
 			let e = h.defaultAudioLang;
-			if (!e) return;
+			if (!e || ur.value) return;
 			let t = fr.value;
 			if (!t.length) return;
 			let n = t.findIndex((t) => t.language?.toLowerCase() === e.toLowerCase());
-			if (n < 0) return;
-			let r = pr.value;
-			r >= 0 && r < t.length || (ti(n), Sr = !0);
+			n < 0 || (ti(n), Sr = !0);
 		}
 		let Tr = r(() => nr.value.some((e) => e.language === m.subtitleLang));
 		function Er() {
@@ -13050,7 +13048,7 @@ var ow = { class: "player__stage" }, sw = ["src", "poster"], cw = [
 		let ei = null;
 		function ti(e) {
 			if (!dr.value) {
-				if (or.value) G.setAudioTrack(e);
+				if (Sr = !0, or.value) G.setAudioTrack(e);
 				else if (ur.value) {
 					if (e === pr.value) return;
 					lr.value = e, ei = e, W.value = !0, ut(N.value?.currentTime ?? 0);
@@ -13787,7 +13785,7 @@ var ow = { class: "player__stage" }, sw = ["src", "poster"], cw = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-9d202ae4"]]), wT = "1.1.2", TT = ["aria-label"], ET = ["src", "poster"], eE = {
+}), [["__scopeId", "data-v-94a06592"]]), wT = "1.1.2", TT = ["aria-label"], ET = ["src", "poster"], eE = {
 	key: 0,
 	class: "mini__body"
 }, tE = { class: "mini__title" }, nE = { class: "mini__controls" }, rE = ["aria-label"], iE = ["aria-label", "aria-pressed"], aE = ["aria-label"], oE = ["aria-label"], sE = {

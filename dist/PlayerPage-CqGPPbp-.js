@@ -2797,13 +2797,11 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 		function ls() {
 			if (ss) return;
 			let e = C.defaultAudioLang;
-			if (!e) return;
+			if (!e || co.value) return;
 			let t = uo.value;
 			if (!t.length) return;
 			let n = t.findIndex((t) => t.language?.toLowerCase() === e.toLowerCase());
-			if (n < 0) return;
-			let r = fo.value;
-			r >= 0 && r < t.length || (ps(n), ss = !0);
+			n < 0 || (ps(n), ss = !0);
 		}
 		let us = n(() => _a.value.some((e) => e.language === x.subtitleLang));
 		function ds() {
@@ -2813,7 +2811,7 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 		let fs = null;
 		function ps(e) {
 			if (!lo.value) {
-				if (io.value) Z.setAudioTrack(e);
+				if (ss = !0, io.value) Z.setAudioTrack(e);
 				else if (co.value) {
 					if (e === fo.value) return;
 					so.value = e, fs = e, X.value = !0, nr(B.value?.currentTime ?? 0);
@@ -3550,7 +3548,7 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-9d202ae4"]]), m0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-94a06592"]]), m0 = "blur(3px) saturate(1.35)";
 async function h0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3873,4 +3871,4 @@ var g0 = { class: "player-page__stage" }, _0 = ["aria-label"], ev = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { tv as default };
 
-//# sourceMappingURL=PlayerPage-BJQLR7Xw.js.map
+//# sourceMappingURL=PlayerPage-CqGPPbp-.js.map
