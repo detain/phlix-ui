@@ -13725,10 +13725,17 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-9d202ae4"]]), xT = "1.1.2", ST = ["aria-label"], CT = ["src", "poster"], wT = { class: "mini__body" }, TT = { class: "mini__title" }, ET = { class: "mini__controls" }, eE = ["aria-label"], tE = ["aria-label", "aria-pressed"], nE = ["aria-label"], rE = ["aria-label"], iE = {
+}), [["__scopeId", "data-v-9d202ae4"]]), xT = "1.1.2", ST = ["aria-label"], CT = ["src", "poster"], wT = {
+	key: 0,
+	class: "mini__body"
+}, TT = { class: "mini__title" }, ET = { class: "mini__controls" }, eE = ["aria-label"], tE = ["aria-label", "aria-pressed"], nE = ["aria-label"], rE = ["aria-label"], iE = {
+	key: 1,
+	class: "mini__unavailable",
+	role: "alert"
+}, aE = { class: "mini__title mini__unavailable-text" }, oE = { class: "mini__controls" }, sE = ["aria-label"], cE = ["aria-label"], lE = {
 	class: "mini__progress",
 	"aria-hidden": "true"
-}, aE = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}, uE = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "MiniPlayer",
 	emits: ["expand"],
 	setup(e, { emit: t }) {
@@ -13748,53 +13755,79 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 			close: {
 				group: "miniplayer",
 				order: 93
+			},
+			openFull: {
+				group: "miniplayer",
+				order: 94
 			}
-		}, { imgSrc: l } = p3(), d = t, p = uo(), m = x9(), { t: h } = J(), g = C(null), x = C(null), w = f("resumeReporter", null), T = !1, E = ws(), D = pa(), O = r(() => p.current ? E.isFavorite(p.current.id) : !1);
-		function A() {
+		}, { imgSrc: l } = p3(), d = t, p = uo(), m = x9(), { t: h } = J(), g = C(null), x = C(null), w = f("resumeReporter", null), T = !1, E = C(!1), D = !1, O = ws(), A = pa(), M = function() {
+			let e = f("mediaDirectBase", void 0);
+			return r(() => da(e));
+		}(), N = r(() => p.current ? O.isFavorite(p.current.id) : !1);
+		function P() {
 			let e = p.current?.id;
-			e && E.toggleFavorite(e, D.value);
+			e && O.toggleFavorite(e, A.value);
 		}
-		let M = r(() => p.miniPlayer && !!p.current && (!!p.streamUrl || !!p.hlsMasterUrl)), N = r(() => !p.fullPlayerMounted), P = r(() => p.current?.name ?? ""), F = r(() => Math.max(0, Math.min(1, p.progress)));
+		let F = r(() => p.miniPlayer && !!p.current && (!!p.streamUrl || !!p.hlsMasterUrl)), z = r(() => !p.fullPlayerMounted), B = r(() => p.current?.name ?? ""), V = r(() => Math.max(0, Math.min(1, p.progress)));
 		I(() => m.currentSession, (e) => {
-			if (!M.value || !e) return;
+			if (!F.value || !e) return;
 			let t = g.value;
 			if (t && (e.state === "playing" ? (t.play()?.catch(() => {}), p.play()) : e.state === "paused" && (t.pause(), p.pause()), m.updateLocalPosition(t.currentTime), Math.abs(m.driftAmount) > 2)) {
 				let n = Math.min(t.duration || e.playbackPosition, Math.max(0, e.playbackPosition));
 				t.currentTime = n, p.updateProgress(n, t.duration || p.duration);
 			}
 		});
-		function z() {
+		function H() {
 			let e = g.value;
 			e && (e.volume = p.volume, e.muted = p.muted, e.playbackRate = p.rate, p.position > 0 && (!e.duration || p.position < e.duration) && (e.currentTime = p.position), p.playing && e.play()?.catch(() => {}));
 		}
-		function B() {
+		function ee() {
 			p.play(), m.notifyTransportCommand("", "play");
 		}
-		function V() {
+		function U() {
 			p.pause(), m.notifyTransportCommand("", "pause");
 		}
-		function H() {
+		function te() {
 			let e = g.value;
 			e && (p.updateProgress(e.currentTime, e.duration), m.isInRoom && m.updateLocalPosition(e.currentTime));
 		}
-		function ee() {
+		function ne() {
 			T || (T = !0, w?.finish());
 		}
-		function U() {
+		function re() {
 			let e = g.value;
 			e && (e.paused ? e.play()?.catch(() => {}) : e.pause());
 		}
-		function te() {
+		function ie() {
 			p.current && d("expand", p.current.id);
 		}
-		function ne() {
+		function ae() {
 			w?.reportFinal?.(), p.closePlayer();
 		}
-		let re = 0;
-		async function ie() {
+		function oe() {
+			p.pause(), E.value = !0;
+		}
+		function se() {
+			let e = g.value?.error?.code;
+			console.debug("[phlix-ui] MiniPlayer: media error", e ?? "unknown"), oe();
+		}
+		function ce() {
+			let e = p.current?.id;
+			!e || D ? oe() : (D = !0, p.pause(), (async () => {
+				try {
+					let t = M.value || A.value, n = (await new ua({ baseUrl: A.value }).get(`/api/v1/media/${encodeURIComponent(e)}`))?.item?.stream_url;
+					if (p.current?.id !== e || !n) throw Error("dock re-mint unavailable");
+					p.streamUrl = /^https?:\/\//.test(n) ? n : `${t}${n}`, p.hlsMasterUrl = "";
+				} catch {
+					oe();
+				}
+			})());
+		}
+		let le = 0;
+		async function ue() {
 			let e = g.value;
 			if (!e || !p.hlsMasterUrl) return;
-			let t = ++re, n = p.hlsMasterUrl;
+			let t = ++le, n = p.hlsMasterUrl;
 			x.value?.destroy(), x.value = null;
 			try {
 				let r = await wm(e, n, {
@@ -13802,9 +13835,12 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 					onReady: () => {
 						let e = g.value;
 						e && (e.volume = p.volume, e.muted = p.muted, e.playbackRate = p.rate, p.playing && e.play()?.catch(() => {}));
+					},
+					onError: () => {
+						t === le && p.hlsMasterUrl === n && ce();
 					}
 				});
-				if (t !== re || !M.value || !N.value || p.hlsMasterUrl !== n) {
+				if (t !== le || !F.value || !z.value || p.hlsMasterUrl !== n) {
 					r.destroy();
 					return;
 				}
@@ -13812,15 +13848,15 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 			} catch {}
 		}
 		return I(() => [
-			M.value,
+			F.value,
 			p.hlsMasterUrl,
-			N.value
+			z.value
 		], async ([e, t, n]) => {
-			!e || !t || !n ? (x.value?.destroy(), x.value = null) : await ie();
+			!e || !t || !n ? (x.value?.destroy(), x.value = null) : await ue();
 		}, { flush: "post" }), b(async () => {
-			M.value && p.hlsMasterUrl && N.value && await ie();
+			F.value && p.hlsMasterUrl && z.value && await ue();
 		}), I(() => p.current?.id, () => {
-			T = !1;
+			T = !1, E.value = !1, D = !1;
 		}), I(() => p.playing, (e) => {
 			let t = g.value;
 			t && (e && t.paused ? t.play()?.catch(() => {}) : !e && !t.paused && t.pause());
@@ -13830,9 +13866,9 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 			let n = e.type === "seekTo" ? e.value : p.position + e.value, r = t.duration && t.duration > 0 ? t.duration : p.duration, i = r > 0 ? Math.min(r, Math.max(0, n)) : Math.max(0, n);
 			t.currentTime = i, p.updateProgress(i, t.duration || void 0), m.notifyTransportCommand("", "seek", { position: i });
 		}), y(() => {
-			w?.reportFinal?.(), re++, x.value?.destroy(), x.value = null, g.value?.pause?.();
+			w?.reportFinal?.(), le++, x.value?.destroy(), x.value = null, g.value?.pause?.();
 		}), (e, t) => (S(), i(n, { name: "mini" }, {
-			default: L(() => [M.value ? (S(), o("div", {
+			default: L(() => [F.value ? (S(), o("div", {
 				key: 0,
 				class: "mini",
 				role: "region",
@@ -13847,50 +13883,62 @@ var rw = { class: "player__stage" }, iw = ["src", "poster"], aw = [
 					poster: j(l)(j(p).current?.poster_url) ?? void 0,
 					preload: "metadata",
 					playsinline: "",
-					onLoadedmetadata: z,
-					onPlay: B,
-					onPause: V,
-					onTimeupdate: H,
-					onEnded: ee,
-					onClick: te
+					onLoadedmetadata: H,
+					onPlay: ee,
+					onPause: U,
+					onTimeupdate: te,
+					onEnded: ne,
+					onError: se,
+					onClick: ie
 				}, null, 40, CT),
-				s("div", wT, [s("p", TT, k(P.value), 1), s("div", ET, [
+				E.value ? (S(), o("div", iE, [s("p", aE, k(j(h)("player.transcodeHeading")), 1), s("div", oE, [R((S(), o("button", {
+					type: "button",
+					class: "mini__btn mini__btn--open",
+					"data-testid": "mini-open-full",
+					"aria-label": j(h)("player.expand"),
+					onClick: ie
+				}, [u(Y, { name: "expand" })], 8, sE)), [[j(ng), c.openFull]]), R((S(), o("button", {
+					type: "button",
+					class: "mini__btn mini__btn--close",
+					"aria-label": j(h)("player.closePlayer"),
+					onClick: ae
+				}, [u(Y, { name: "x" })], 8, cE)), [[j(ng), c.close]])])])) : (S(), o("div", wT, [s("p", TT, k(B.value), 1), s("div", ET, [
 					R((S(), o("button", {
 						type: "button",
 						class: "mini__btn",
 						"aria-label": j(p).playing ? j(h)("player.pause") : j(h)("player.play"),
-						onClick: U
+						onClick: re
 					}, [u(Y, { name: j(p).playing ? "pause" : "play" }, null, 8, ["name"])], 8, eE)), [[j(ng), c.play]]),
 					j(p).current ? R((S(), o("button", {
 						key: 0,
 						type: "button",
-						class: _(["mini__btn mini__btn--favorite", { "is-on": O.value }]),
-						"aria-label": O.value ? j(h)("itemActions.removeFavorite") : j(h)("itemActions.addFavorite"),
-						"aria-pressed": O.value ? "true" : "false",
-						onClick: A
-					}, [u(Y, { name: O.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, tE)), [[j(ng), c.favorite]]) : a("", !0),
+						class: _(["mini__btn mini__btn--favorite", { "is-on": N.value }]),
+						"aria-label": N.value ? j(h)("itemActions.removeFavorite") : j(h)("itemActions.addFavorite"),
+						"aria-pressed": N.value ? "true" : "false",
+						onClick: P
+					}, [u(Y, { name: N.value ? "bookmark" : "bookmark-plus" }, null, 8, ["name"])], 10, tE)), [[j(ng), c.favorite]]) : a("", !0),
 					R((S(), o("button", {
 						type: "button",
 						class: "mini__btn",
 						"aria-label": j(h)("player.expand"),
-						onClick: te
+						onClick: ie
 					}, [u(Y, { name: "expand" })], 8, nE)), [[j(ng), c.expand]]),
 					R((S(), o("button", {
 						type: "button",
 						class: "mini__btn mini__btn--close",
 						"aria-label": j(h)("player.closePlayer"),
-						onClick: ne
+						onClick: ae
 					}, [u(Y, { name: "x" })], 8, rE)), [[j(ng), c.close]])
-				])]),
-				s("div", iE, [s("div", {
+				])])),
+				s("div", lE, [s("div", {
 					class: "mini__progress-fill",
-					style: v({ transform: `scaleX(${F.value})` })
+					style: v({ transform: `scaleX(${V.value})` })
 				}, null, 4)])
 			], 8, ST)) : a("", !0)]),
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-e01d70f2"]]);
-export { S2 as AMBIENT_SAMPLE_H, C2 as AMBIENT_SAMPLE_INTERVAL_MS, x2 as AMBIENT_SAMPLE_W, wg as ARROW_ICONS, t_ as ARROW_LABELS, l4 as AmbientCanvas, l0 as CAPTION_BACKGROUND_OPTIONS, c0 as CAPTION_COLOR_OPTIONS, u0 as CAPTION_EDGE_OPTIONS, s0 as CAPTION_SIZE_OPTIONS, a0 as CAPTION_SIZE_SCALE, g0 as CaptionOverlay, ay as CaptionsMenu, h4 as DIRECT_PLAY_EXTENSIONS, aE as MiniPlayer, bg as PLAYER_SHORTCUTS, bT as Player, p1 as QualityMenu, Ca as RESUME_MAX_RATIO, Sa as RESUME_MIN_SECONDS, m4 as ResumePrompt, gm as Scrubber, h_ as ShortcutsHelp, u6 as SkipButton, f1 as SpeedMenu, b2 as SubtitleSearch, g4 as TRANSCODE_EXTENSIONS, r6 as TranscodeNotice, l6 as TranscodePreparing, C4 as UPNEXT_COUNTDOWN_SECONDS, T4 as UPNEXT_RING_CIRCUMFERENCE, w4 as UPNEXT_RING_RADIUS, w3 as UpNext, T_ as VolumeControl, E1 as activeAudioIndex, r4 as ambientGradient, T1 as applyAudioTrack, w1 as applyTrackModes, wm as attachHls, T2 as averageRegion, h0 as captionStyleVars, n0 as cleanCueText, m0 as edgeShadow, v4 as extensionOf, tm as formatTime, a_ as handleShortcut, C1 as hasActiveCaptions, s4 as isBatterySaving, gh as isFailedStatus, b4 as isFatalMediaError, xm as isNativeHlsSupported, hh as isPlayable, r_ as isTypingTarget, x1 as listAudioTracks, b1 as listSubtitleTracks, y4 as needsTranscode, ih as parseSubtitleTracks, ph as parseTranscodeStart, mh as parseTranscodeStatus, xT as phlixUiVersion, r0 as readActiveCueLines, _h as resolveStreamUrl, S1 as resolveTextTrack, e4 as rgbString, t4 as rgbaString, E4 as ringDashoffset, E2 as sampleAmbient, oh as transcodeStartPath, fh as transcodeStatusPath, bh as useHlsTranscode, o_ as useKeyboardShortcuts, uo as usePlayerStore };
+}), [["__scopeId", "data-v-84b1d302"]]);
+export { S2 as AMBIENT_SAMPLE_H, C2 as AMBIENT_SAMPLE_INTERVAL_MS, x2 as AMBIENT_SAMPLE_W, wg as ARROW_ICONS, t_ as ARROW_LABELS, l4 as AmbientCanvas, l0 as CAPTION_BACKGROUND_OPTIONS, c0 as CAPTION_COLOR_OPTIONS, u0 as CAPTION_EDGE_OPTIONS, s0 as CAPTION_SIZE_OPTIONS, a0 as CAPTION_SIZE_SCALE, g0 as CaptionOverlay, ay as CaptionsMenu, h4 as DIRECT_PLAY_EXTENSIONS, uE as MiniPlayer, bg as PLAYER_SHORTCUTS, bT as Player, p1 as QualityMenu, Ca as RESUME_MAX_RATIO, Sa as RESUME_MIN_SECONDS, m4 as ResumePrompt, gm as Scrubber, h_ as ShortcutsHelp, u6 as SkipButton, f1 as SpeedMenu, b2 as SubtitleSearch, g4 as TRANSCODE_EXTENSIONS, r6 as TranscodeNotice, l6 as TranscodePreparing, C4 as UPNEXT_COUNTDOWN_SECONDS, T4 as UPNEXT_RING_CIRCUMFERENCE, w4 as UPNEXT_RING_RADIUS, w3 as UpNext, T_ as VolumeControl, E1 as activeAudioIndex, r4 as ambientGradient, T1 as applyAudioTrack, w1 as applyTrackModes, wm as attachHls, T2 as averageRegion, h0 as captionStyleVars, n0 as cleanCueText, m0 as edgeShadow, v4 as extensionOf, tm as formatTime, a_ as handleShortcut, C1 as hasActiveCaptions, s4 as isBatterySaving, gh as isFailedStatus, b4 as isFatalMediaError, xm as isNativeHlsSupported, hh as isPlayable, r_ as isTypingTarget, x1 as listAudioTracks, b1 as listSubtitleTracks, y4 as needsTranscode, ih as parseSubtitleTracks, ph as parseTranscodeStart, mh as parseTranscodeStatus, xT as phlixUiVersion, r0 as readActiveCueLines, _h as resolveStreamUrl, S1 as resolveTextTrack, e4 as rgbString, t4 as rgbaString, E4 as ringDashoffset, E2 as sampleAmbient, oh as transcodeStartPath, fh as transcodeStatusPath, bh as useHlsTranscode, o_ as useKeyboardShortcuts, uo as usePlayerStore };
 
 //# sourceMappingURL=player.js.map
