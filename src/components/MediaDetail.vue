@@ -1070,7 +1070,12 @@ onBeforeUnmount(() => {
 
     <!-- In-app trailer embed. Rendered only when we could build a SAFE YouTube
          embed URL (site === YouTube + validated key); the src is bound via
-         `:src` so Vue escapes it — the key is never string-injected into HTML. -->
+         `:src` so Vue escapes it — the key is never string-injected into HTML.
+         The frame is SANDBOXED (S-once-045): the embed needs scripts, its own
+         origin, autoplay and the Presentation API to play, and gets nothing
+         else — no top-navigation, no forms, no popups — so a trailer_key
+         poisoned upstream cannot drive the host page. -->
+
     <Modal v-if="youtubeEmbedUrl" v-model="trailerOpen" :title="t('detail.trailerModalTitle', { name: item.name })" size="lg">
       <div class="media-detail__trailer-embed">
         <iframe
@@ -1080,6 +1085,7 @@ onBeforeUnmount(() => {
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowfullscreen
           referrerpolicy="strict-origin-when-cross-origin"
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-autoplay"
         />
       </div>
     </Modal>

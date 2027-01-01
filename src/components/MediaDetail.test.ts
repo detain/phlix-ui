@@ -1341,6 +1341,38 @@ describe('MediaDetail — Play Trailer', () => {
     host.remove();
   });
 
+  // S-once-045 / ui-once-072 — the trailer iframe is SANDBOXED. It gets the
+  // minimum capability set a YouTube embed needs to play (scripts, its own
+  // origin, autoplay, the Presentation API) and nothing else — no top-nav,
+  // no forms, no popups — so a trailer_key poisoned upstream cannot drive the
+  // host page. The exact token list is pinned here; adding or dropping a token
+  // is a posture change that must be deliberate.
+  it('sandboxes the trailer iframe with the exact minimum capability set', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const w = mount(MediaDetail, {
+      props: {
+        item: media({ trailer_url: 'https://youtu.be/dQw4w9WgXcQ', trailer_site: 'YouTube', trailer_key: 'dQw4w9WgXcQ' }),
+      },
+      attachTo: host,
+    });
+    await w.find('.media-detail__trailer-btn').trigger('click');
+    await nextTick();
+    const iframe = document.querySelector<HTMLIFrameElement>('.media-detail__trailer-iframe');
+    expect(iframe).not.toBeNull();
+    expect(iframe!.getAttribute('sandbox')).toBe(
+      'allow-scripts allow-same-origin allow-presentation allow-autoplay',
+    );
+    // And the capability set must NOT silently gain an escape hatch.
+    const tokens = new Set((iframe!.getAttribute('sandbox') ?? '').split(/\s+/).filter(Boolean));
+    expect(tokens.has('allow-top-navigation')).toBe(false);
+    expect(tokens.has('allow-top-navigation-by-user-activation')).toBe(false);
+    expect(tokens.has('allow-forms')).toBe(false);
+    expect(tokens.has('allow-popups')).toBe(false);
+    w.unmount();
+    host.remove();
+  });
+
   it('rejects a bad trailer_key and falls back to opening the URL in a new tab', async () => {
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     const host = document.createElement('div');
