@@ -7,7 +7,12 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia, disposePinia } from 'pinia';
-import { useAuthStore } from './useAuthStore';
+import type { InjectionKey } from 'vue';
+import {
+  useAuthStore,
+  GUEST_AUTH,
+  type AuthInjectView,
+} from './useAuthStore';
 import { ApiError } from '../api/errors';
 import { resetCookieSessionProbe, setDefaultTokenStore } from '../api/client';
 import { CookieTokenStore } from '../api/tokenStore';
@@ -852,5 +857,39 @@ describe('useAuthStore.init — a rejection evicts the memo (phlix-ui-shell-014)
     // Settled: a third call rides the memo — zero added probes.
     await s.init();
     expect(probe).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * ui-design-034 (phlix-ui__design::S-design-026) — the typed injection key for
+ * the ambient auth read.
+ *
+ * The mirror of `PHLIX_COMMANDS_INJECTION_KEY`'s pin in
+ * `useCommandStore.test.ts`: the declared type is what makes a mistyped key (or
+ * the old double-cast `inject('auth', …) as …`) fail vue-tsc, so the runtime
+ * companion is asserted here.
+ */
+describe('ui-design-034 — typed auth injection key', () => {
+  it('exports PHLIX_AUTH_INJECTION_KEY as a symbol-typed InjectionKey<AuthInjectView>', async () => {
+    const mod = await import('./useAuthStore');
+    expect(mod.PHLIX_AUTH_INJECTION_KEY).toBeDefined();
+    expect(typeof mod.PHLIX_AUTH_INJECTION_KEY).toBe('symbol');
+    const asKey: InjectionKey<AuthInjectView> | undefined = mod.PHLIX_AUTH_INJECTION_KEY;
+    expect(asKey).toBe(mod.PHLIX_AUTH_INJECTION_KEY);
+  });
+
+  it('the full store satisfies the view structurally (a host provides the store, not a narrowed copy)', () => {
+    setActivePinia(createPinia());
+    const store = useAuthStore();
+    // Assignability is the load-bearing half: `createPhlixApp` provides
+    // `useAuthStore(pinia)` under the symbol, so if the view ever grew a member
+    // the store does not carry, THIS is the line that must red — not a consumer
+    // silently reading `undefined` off a provided value.
+    const view: AuthInjectView = store;
+    expect(typeof view.isAdmin).toBe('boolean');
+  });
+
+  it('GUEST_AUTH is the single no-session default and is not an admin', () => {
+    expect(GUEST_AUTH).toEqual({ isAdmin: false });
   });
 });

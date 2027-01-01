@@ -1,5 +1,85 @@
 ## [Unreleased]
 
+## Unreleased — phlix-ui__design 2027-01-01 (phlix-ui__design::S-design-026)
+
+### Changed
+
+- **The selection-widget family now has ONE value contract** (finding
+  ui-design-034, merged TS-007/TS-008/TS-009). `src/components/ui/listbox.ts`
+  exports `SelectionValue = string | number` and
+  `SelectionModel<T extends SelectionValue = SelectionValue> = T | null`, and
+  `Select.vue` + `Combobox.vue` spell their `modelValue` prop and their
+  `update:modelValue`/`change` emits from those two names. The prop half stays
+  nullable — `null` means "nothing chosen yet", which is not the same state as
+  `''` or `0` and is what every filter ref starts in. The EMIT half is now
+  `SelectionValue` (never null) on BOTH widgets: `Combobox` used to declare
+  `string | number | null` on its emits while its only emit site (`select()`,
+  passing `o.value`) can never deliver null — there is no clear-to-null
+  affordance in the widget — so consumers were forced to null-guard a callback
+  that cannot hand them one, while `Select` (same machinery, correct old
+  signature) did not. The pair is the law the implementations already followed.
+  `SelectOption` and `SelectOptionInput` gained a defaulted type parameter
+  (`<T extends SelectionValue = SelectionValue>`) so an enum-backed consumer can
+  write `SelectOption<'asc' | 'desc'>`; every bare existing spelling —
+  `quality.ts`, `QualityMenu.vue`, `captions.ts` and the two widgets'
+  `options` props — resolves to exactly the old type.
+
+### Consumer compile impact (enumerated, per the seat's contract NOTE)
+
+- **`Input.type` narrowed from `string` to `InputType`** — the one SOURCE-BREAKING
+  item in this landing. The set is
+  `'text' | 'search' | 'email' | 'password' | 'tel' | 'url' | 'number'`. A tag
+  consumer breaks ONLY if it passes a value outside that set, or passes one the
+  compiler cannot pin to a literal. Measured across the five in-estate tag
+  consumers (`phlix-server/web-ui`, `phlix-hub/web-ui`, `phlix-windows-client`,
+  `phlix-tizen-client`, `phlix-syncplay`): ZERO `<Input>` tags exist outside
+  `phlix-ui` itself — none of those packages imports `Input` from `@phlix/ui` at
+  all — and in-repo every literal is inside the set (`text`, `number`,
+  `search`). The `:type=` dynamic bindings that DO look adjacent estate-wide are
+  on a native `<input>`, not this component (`PluginsPage.vue:1650`, whose
+  `inputType()` helper already returns `'number' | 'text'`). An EXTERNAL consumer
+  that computes the value behind a bare `string` now fails vue-tsc; the fix is to
+  annotate the helper with the exported `InputType` (or `Extract<InputType, …>`
+  for a narrower set), not to widen the prop back.
+  `date`/`time`/`color`/`file`/`range` are deliberately OUT of the set: each
+  needs a value model this primitive's `string | number` cannot carry, so
+  reaching for one is a different component, not a wider union.
+- **`Combobox` emit narrowing is NOT a break.** A `@update:modelValue` handler
+  that accepted `string | number | null` still accepts the narrower
+  `string | number` (parameter contravariance); the only code that could red is
+  one that ASSIGNS the emitted value to a `| null`-only target, which the old
+  signature permitted and nothing in the estate does.
+- **`SelectionModel`/`SelectionValue`/`InputType`/`FormFieldProps` are additive
+  exports** off the package root (`export * from './components/ui'`).
+  `FormFieldProps` reaches the published surface for the first time here — it
+  always existed in source, but a consumer wrapping a primitive could not name
+  the prop contract without it.
+- **The typed auth key is additive on BOTH sides.** `createPhlixApp` now provides
+  the store under `PHLIX_AUTH_INJECTION_KEY` AND the legacy `'auth'` string (same
+  instance, pinned in `createPhlixApp.test.ts`), so no external provider or
+  string-side injector changes. `SeriesSeasons.vue`'s
+  `inject('auth', {isAdmin:false} as …) as …` double cast is gone — the typed key
+  plus the shared `GUEST_AUTH` default carry the shape now, which is the whole
+  point of the key (a mistyped inject no longer compiles). The view is declared
+  as `{ readonly isAdmin: boolean }` rather than the full store: the full store
+  is structurally assignable to it (asserted in `useAuthStore.test.ts`), and
+  widening the interface is additive for every host already providing the store.
+- **Release-window NOTE:** the typed-inject migration's provide side for the
+  OTHER ambient keys (`apiBase`, `mediaApiBase`, `mediaDirectBase`, `loginPath`,
+  `phlixConfig`) still rides plain strings in `createPhlixApp.ts`; this step
+  converted only the `'auth'` leg named by the finding. The owner's NOTE gate
+  (`contract:phlix-ui`, A6) covers the union narrowing above; the remaining
+  string keys are follow-up work, not part of this landing.
+
+### dist
+
+- `dist/` rebuilt in this commit (S176: the committed `dist/` IS the published
+  package — `@phlix/ui` ships by GitHub tag with `files: ["dist"]` and no
+  `prepare` script, so stale output is shipped code). The new type exports land
+  in `dist/index.d.ts` / `dist/components/ui/listbox.d.ts` + `formField.d.ts`,
+  and the hashed chunks rehash because SFC comments are not free.
+
+
 ## Unreleased — phlix-ui__once 2026-12-29 (phlix-ui__once::S-once-043)
 
 ### Added

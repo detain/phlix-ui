@@ -19,7 +19,7 @@
 import { computed, ref } from 'vue';
 import Icon from '../Icon.vue';
 import { useMessages } from '../../composables/useMessages';
-import { errorAria, isInvalid, nameLabel, useFormField, type FormFieldProps } from '../ui/formField';
+import { errorAria, isInvalid, nameLabel, useFormField, type FormFieldProps, type InputType } from '../ui/formField';
 
 const { t } = useMessages();
 
@@ -32,7 +32,16 @@ const props = withDefaults(
     FormFieldProps & {
       modelValue: string;
       label: string;
-      type?: 'text' | 'email' | 'password';
+      /**
+       * ui-design-034 (S-design-026) — the auth card's narrower set is now an
+       * EXTRACT of the family's `InputType` rather than a separately spelled
+       * literal, so the two same-named props on sibling primitives cannot drift
+       * apart again (the finding's point: `Input` had `type?: string` while this
+       * file restricted the same prop to a union). `password` is what the
+       * reveal toggle keys off (`isPassword`), and the other three are the
+       * shapes the auth forms actually use.
+       */
+      type?: Extract<InputType, 'text' | 'email' | 'password'>;
       id?: string;
       name?: string;
       placeholder?: string;

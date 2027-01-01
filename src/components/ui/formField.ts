@@ -48,6 +48,31 @@
  */
 import { computed, useId, type ComputedRef } from 'vue';
 
+/**
+ * ui-design-034 (phlix-ui__design::S-design-026) — the restricted `type` set for
+ * the native control a form primitive wraps.
+ *
+ * This lives in the family-contract module rather than in `Input.vue` because the
+ * set is SHARED: `Input` accepts all of it, and `AuthField` accepts a declared
+ * SUBSET of it (`Extract<InputType, …>`, so the auth card's password-reveal
+ * toggle stays tied to a type that actually means "secret"). Spelling the set
+ * once is what keeps the two props — the same name, on sibling primitives — from
+ * drifting into two dialects again, which is the whole reason this module exists.
+ *
+ * The set is the input types whose VALUE SHAPE the family's model can carry
+ * (`string | number`) and whose controls it styles and wires. A date/time/color/
+ * file/range control needs its own value model and is deliberately out: reaching
+ * for one is a different component, not a wider union.
+ */
+export type InputType =
+  | 'text'
+  | 'search'
+  | 'email'
+  | 'password'
+  | 'tel'
+  | 'url'
+  | 'number';
+
 /** Props every member of the form-primitive family carries (contract items 1, 5). */
 export interface FormFieldProps {
   /** Accessible name for the control; see `labelVisible` for whether it also paints. */

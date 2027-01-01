@@ -11,7 +11,14 @@
  *   <Input v-model="count" type="number" min="1" max="10" />
  */
 import { computed, useAttrs } from 'vue';
-import { errorAria, isInvalid, nameLabel, useFormField, type FormFieldProps } from './formField';
+import {
+  errorAria,
+  isInvalid,
+  nameLabel,
+  useFormField,
+  type FormFieldProps,
+  type InputType,
+} from './formField';
 
 /**
  * ui-design-028 (S-design-022) — the native control is the contract surface.
@@ -36,7 +43,17 @@ const props = withDefaults(
     FormFieldProps & {
       modelValue: string | number;
       placeholder?: string;
-      type?: string;
+      /**
+       * ui-design-034 (S-design-026) — the prop was `string`, which made the
+       * widget's own behavior unreadable from its type: `onInput` branches on
+       * `type === 'number'` and `min`/`max` are only meaningful for a number
+       * field, yet a typo (`type="numbr"`) compiled and silently degraded the
+       * control to a text input at runtime. `AuthField` already restricted its
+       * same-named prop to a union (and this file's own `inputmode`/
+       * `enterkeyhint` props are unions per ui-design-028); the family now
+       * spells the set once as `InputType` in formField.ts.
+       */
+      type?: InputType;
       min?: string | number;
       max?: string | number;
       disabled?: boolean;

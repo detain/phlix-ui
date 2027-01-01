@@ -17,7 +17,7 @@ import { isRoute } from '../test/route-match';
 import { setSpatialStampsEnabled, spatialStampsEnabled } from '../directives/focusable';
 import { readSocketHint } from '../api/socketHint';
 import { getHubRelaySocket, closeHubRelayConnection, type HubRelayConfig } from '../api/hubRelay';
-import { useAuthStore } from '../stores/useAuthStore';
+import { useAuthStore, PHLIX_AUTH_INJECTION_KEY, type AuthInjectView } from '../stores/useAuthStore';
 import { usePreferencesStore } from '../stores/usePreferencesStore';
 import { useConnectionStore } from '../stores/useConnectionStore';
 import { setDefaultTokenStore, resetCookieSessionProbe } from '../api/client';
@@ -2314,5 +2314,42 @@ describe('provided apiBase — reactive reads vs the admin snapshot convention (
     connectionOf(app).setApiBase('http://live.example:8096');
     expect(snapshot).toBe('http://cfg.example:8096');
     expect(provided.value).toBe('http://live.example:8096');
+  });
+});
+
+/**
+ * ui-design-034 (phlix-ui__design::S-design-026) — the PROVIDE half of the typed
+ * auth key, pinned at the factory.
+ *
+ * The consumer seam (SeriesSeasons) dual-reads symbol-then-string, so the app is
+ * the one place that must satisfy BOTH legs: the symbol is what a component in
+ * this package now compiles against, and the legacy `'auth'` string is what the
+ * dev/visual harnesses, existing specs and hosts outside this package provide and
+ * inject. If either leg ever stops being provided, the dual read silently
+ * degrades every non-admin viewer's UI — so both are asserted here, and asserted
+ * to be the SAME store instance (a second `useAuthStore(pinia)` call would be a
+ * second session, which is exactly what the pinia-scoped store forbids).
+ */
+describe('provided auth — typed symbol + legacy string, one store instance (ui-design-034)', () => {
+  function providesOf(app: ReturnType<typeof createPhlixApp>): Record<PropertyKey, unknown> {
+    return (app as unknown as { _context: { provides: Record<PropertyKey, unknown> } })._context
+      .provides;
+  }
+
+  it('provides the store under PHLIX_AUTH_INJECTION_KEY and under the legacy "auth" string, identically', () => {
+    const app = createPhlixApp({ app: 'server', apiBase: 'http://cfg.example:8096', routerBase: '/app' });
+    const provides = providesOf(app);
+    const typed = provides[PHLIX_AUTH_INJECTION_KEY];
+    const legacy = provides['auth'];
+
+    expect(typed, 'nothing provided under the typed symbol key').toBeDefined();
+    expect(legacy, 'the legacy string leg was dropped — external providers break').toBeDefined();
+    // ONE instance, not two store constructions.
+    expect(typed).toBe(legacy);
+    // And it is the app's own pinia store: the view contract holds.
+    const pinia = (app.config.globalProperties as { $pinia?: Pinia }).$pinia;
+    if (!pinia) throw new Error('pinia did not install $pinia on the app');
+    expect(typed).toBe(useAuthStore(pinia));
+    expect(typeof (typed as AuthInjectView).isAdmin).toBe('boolean');
   });
 });

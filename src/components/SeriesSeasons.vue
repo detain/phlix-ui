@@ -16,6 +16,7 @@ import { ref, computed, inject } from 'vue';
 import type { MediaItem, MediaFile } from '../types/media-item';
 import type { SeasonGroup } from './series-grouping';
 import { ApiClient } from '../api/client';
+import { PHLIX_AUTH_INJECTION_KEY, GUEST_AUTH, type AuthInjectView } from '../stores/useAuthStore';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
 import Icon from './Icon.vue';
@@ -40,7 +41,17 @@ const emit = defineEmits<{
     (e: 'open', item: MediaItem): void;
 }>();
 
-const auth = inject('auth', { isAdmin: false } as { isAdmin: boolean }) as { isAdmin: boolean };
+// ui-design-034 (S-design-026) — zero casts. This line used to read
+//   inject('auth', { isAdmin: false } as { isAdmin: boolean }) as { isAdmin: boolean }
+// — a double cast on an ambient string key: the `as` pair existed only to
+// convince the compiler that a string lookup returned the shape the component
+// wanted, so a mistyped key or a wrong default still compiled. The typed key
+// carries the contract now, and `GUEST_AUTH` is the shared no-session default.
+// The string leg stays as the fallback (dev/visual harnesses and existing specs
+// provide `'auth'`, and hosts outside this package inject it that way) — the
+// same dual-read law `PHLIX_COMMANDS_INJECTION_KEY` follows in CommandPalette.
+const injectedAuth = inject(PHLIX_AUTH_INJECTION_KEY);
+const auth: AuthInjectView = injectedAuth ?? inject('auth', GUEST_AUTH);
 
 // M-UI-10 — the episode-detail fetch is a MEDIA endpoint; an explicit `apiBase`
 // prop still wins (consumer override), but the default follows the media-scoped

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import SeriesSeasons from './SeriesSeasons.vue';
+import { PHLIX_AUTH_INJECTION_KEY } from '../stores/useAuthStore';
 import { groupEpisodesBySeason } from './series-grouping';
 import type { MediaItem } from '../types/media-item';
 // M-UI-10 re-pin: the component now fetches episode detail through a
@@ -451,5 +452,45 @@ describe('SeriesSeasons — design-026 catalog routing (S-ui-design-22b)', () =>
     expect(counts[1]).toContain('1 episode');
     expect(w.find('.series-seasons__play').attributes('aria-label')).toMatch(/^Play /);
     w.unmount();
+  });
+});
+
+// ── ui-design-034 (phlix-ui__design::S-design-026): the auth read is a typed key, not a cast pair.
+describe('SeriesSeasons — typed auth injection (ui-design-034)', () => {
+  const vueSrc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), './SeriesSeasons.vue'),
+    'utf8',
+  );
+
+  it('mounts admin through the TYPED symbol key alone (the provide side is wired)', () => {
+    const w = mount(SeriesSeasons, {
+      props: { seasons, apiBase: 'https://server.test' },
+      global: { provide: { [PHLIX_AUTH_INJECTION_KEY]: { isAdmin: true } } },
+    });
+    expect(w.find('.series-seasons__files-btn').exists()).toBe(true);
+  });
+
+  it('still honours the legacy string key (dual-read law: harnesses and external hosts provide "auth")', () => {
+    const w = mount(SeriesSeasons, {
+      props: { seasons, apiBase: 'https://server.test' },
+      global: { provide: { auth: { isAdmin: true } } },
+    });
+    expect(w.find('.series-seasons__files-btn').exists()).toBe(true);
+  });
+
+  it('with NO provider at all it falls back to the guest default and hides the admin surface', () => {
+    const w = mount(SeriesSeasons, { props: { seasons, apiBase: 'https://server.test' } });
+    expect(w.find('.series-seasons__files-btn').exists()).toBe(false);
+  });
+
+  it('carries zero casts on the inject line (the finding is a cast PAIR, and `as` may not return)', () => {
+    // Strip comments so the documentation of the OLD shape cannot satisfy this,
+    // then read the inject statements: none may use `as`.
+    const code = vueSrc
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const injectLines = code.split('\n').filter((l) => l.includes('inject('));
+    expect(injectLines.length, 'no inject() call found').toBeGreaterThan(0);
+    for (const line of injectLines) expect(line).not.toMatch(/\bas\b/);
   });
 });

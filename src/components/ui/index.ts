@@ -14,7 +14,11 @@ export { default as Switch } from './Switch.vue';
 export { default as Chip } from './Chip.vue';
 export { default as Select } from './Select.vue';
 export { default as Combobox } from './Combobox.vue';
-export type { SelectOption, SelectOptionInput } from './listbox';
+export type { SelectOption, SelectOptionInput, SelectionModel, SelectionValue } from './listbox';
+// ui-design-034 (S-design-026) — the family's prop contract, published so a
+// consumer can annotate a wrapper/helper against the SAME set instead of a bare
+// `string` that widens the narrowed `type` prop back to nothing at the call site.
+export type { FormFieldProps, InputType } from './formField';
 export { default as Modal } from './Modal.vue';
 export { default as ConfirmDialog } from './ConfirmDialog.vue';
 export { default as Sheet } from './Sheet.vue';

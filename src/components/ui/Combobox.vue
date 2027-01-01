@@ -33,7 +33,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
-import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOptionInput } from './listbox';
+import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectionModel, type SelectionValue, type SelectOptionInput } from './listbox';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
@@ -46,7 +46,8 @@ const props = withDefaults(
   // captioned, and its consumers own the caption.
   defineProps<
     FormFieldProps & {
-      modelValue: string | number | null;
+      /** ui-design-034 — the family v-model contract (see listbox.ts). */
+      modelValue: SelectionModel;
       options: readonly SelectOptionInput[];
       placeholder?: string;
       disabled?: boolean;
@@ -58,8 +59,13 @@ const props = withDefaults(
 const { t } = useMessages();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', v: string | number | null): void;
-  (e: 'change', v: string | number | null): void;
+  // ui-design-034 — the nullability here was a lie: Combobox's only emit site
+  // (select()) passes `o.value`, a SelectionValue, and there is no clear-to-
+  // null affordance in the widget. Declaring `| null` forced every consumer to
+  // null-guard a callback that cannot deliver null. The emit half is the value
+  // the user chose; the nullable prop half stays `SelectionModel`.
+  (e: 'update:modelValue', v: SelectionValue): void;
+  (e: 'change', v: SelectionValue): void;
 }>();
 
 const opts = computed(() => normalizeOptions(props.options));

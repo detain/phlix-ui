@@ -26,12 +26,48 @@ export interface Disableable {
  */
 type Indexable = readonly (Disableable & object)[];
 
-export interface SelectOption extends Disableable {
-  value: string | number;
+/**
+ * The value space of the selection-widget family. An option's `value` — and
+ * therefore anything a Select/Combobox writes back through `v-model` — is a
+ * string or a number: the two shapes a native form value can hold. Named once
+ * here so no widget re-spells it (ui-design-034).
+ */
+export type SelectionValue = string | number;
+
+/**
+ * ui-design-034 (phlix-ui__design::S-design-026) — the ONE v-model contract for
+ * the selection family (`Select`, `Combobox`).
+ *
+ * `null` is a first-class member and means "nothing is chosen" — the state every
+ * consumer starts a filter in (`<Select v-model="sortBy">` before the viewer
+ * picks). It is NOT the same thing as `''` or `0`, which are real choices the
+ * widgets must be able to distinguish from "unset", which is exactly why the
+ * model is nullable rather than defaulted to an empty string.
+ *
+ * THE TWO HALVES ARE DELIBERATELY ASYMMETRIC:
+ *   prop  `modelValue: SelectionModel<T>`  — may be null (nothing chosen yet)
+ *   emit  `update:modelValue: T`           — never null (a selection event
+ *                                            always carries the chosen value)
+ * Both widgets now spell that pair from these two names. Before this step they
+ * disagreed: `Select` declared the nullable prop and a non-null emit, while
+ * `Combobox` declared nullable on BOTH — a null it never actually emitted (its
+ * only emit site passes `o.value`), so a `Combobox` consumer had to null-guard
+ * a callback that cannot deliver null, and a `Select` one could not. The pair
+ * above is what both implementations do; the generic is there so a consumer
+ * whose option set is an enum (`SelectionModel<'asc' | 'desc'>`) can say so.
+ */
+export type SelectionModel<T extends SelectionValue = SelectionValue> = T | null;
+
+export interface SelectOption<T extends SelectionValue = SelectionValue> extends Disableable {
+  value: T;
   label: string;
 }
 
-export type SelectOptionInput = SelectOption | string | number;
+/**
+ * What `options` accepts. The `T` defaults to `SelectionValue`, so every
+ * existing `readonly SelectOptionInput[]` site keeps compiling unchanged.
+ */
+export type SelectOptionInput<T extends SelectionValue = SelectionValue> = SelectOption<T> | T;
 
 /** Normalize string/number/option inputs to SelectOption[]. */
 export function normalizeOptions(input: readonly SelectOptionInput[]): SelectOption[] {

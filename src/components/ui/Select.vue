@@ -29,7 +29,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import Icon from '../Icon.vue';
-import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOptionInput } from './listbox';
+import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectionModel, type SelectionValue, type SelectOptionInput } from './listbox';
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
@@ -43,7 +43,8 @@ const props = withDefaults(
   // would double the text on every one of them.
   defineProps<
     FormFieldProps & {
-      modelValue: string | number | null;
+      /** ui-design-034 — the family v-model contract (see listbox.ts). */
+      modelValue: SelectionModel;
       options: readonly SelectOptionInput[];
       placeholder?: string;
       disabled?: boolean;
@@ -64,8 +65,11 @@ const props = withDefaults(
 const { t } = useMessages();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', v: string | number): void;
-  (e: 'change', v: string | number): void;
+  // ui-design-034 — a selection event always carries the CHOSEN value, so the
+  // emit half is `SelectionValue` (never null) while the prop half is
+  // `SelectionModel` (may be null). Both halves now spell the shared names.
+  (e: 'update:modelValue', v: SelectionValue): void;
+  (e: 'change', v: SelectionValue): void;
 }>();
 
 const opts = computed(() => normalizeOptions(props.options));

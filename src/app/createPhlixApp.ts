@@ -31,7 +31,7 @@ import { setThemeCacheOrigin } from '../composables/themeTokens';
 import { focusableRegistry, installFocusable, setSpatialStampsEnabled } from '../directives/focusable';
 import { captureFocusToken, restoreFocusTokenAfterScroll } from '../composables/useSpatialNav';
 import { usePreferencesStore, hasStoredPreferences } from '../stores/usePreferencesStore';
-import { useAuthStore } from '../stores/useAuthStore';
+import { useAuthStore, PHLIX_AUTH_INJECTION_KEY } from '../stores/useAuthStore';
 import { useLibrariesStore } from '../stores/useLibrariesStore';
 import { useServerStore } from '../stores/useServerStore';
 import { useConnectionStore, CONNECTION_API_BASE_KEY } from '../stores/useConnectionStore';
@@ -1178,6 +1178,14 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
     app.use(pinia);
     // Provide auth store for components that use inject (e.g. SeriesSeasons).
     // Must be after app.use(pinia) so getActivePinia() resolves correctly.
+    //
+    // ui-design-034 (S-design-026) — provided under BOTH keys: the typed symbol
+    // (what a component in this package now injects, so a mistyped key no longer
+    // compiles) and the legacy `'auth'` string (dev/visual harnesses and specs
+    // string-provide it, and hosts outside this package inject it that way). The
+    // dual-read law is the one `PHLIX_COMMANDS_INJECTION_KEY` above already
+    // follows; the string leg may not be dropped until those providers move.
+    app.provide(PHLIX_AUTH_INJECTION_KEY, useAuthStore(pinia));
     app.provide('auth', useAuthStore(pinia));
     app.use(router);
 
