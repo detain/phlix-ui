@@ -506,7 +506,14 @@ describe('S-design-002 — derived repo-wide ink-on-fill census (src/**/*.vue gr
   it('a renamed or removed token THROWS out of the parse (silent token-drop is the vacuous-green class)', () => {
     expect(() => resolveTokenHex('nocturne', '--error-renamed')).toThrow(/not found/);
     expect(() => resolveTokenHex('midnight', '--text-on-accent-renamed')).toThrow(/not found/);
-    expect(() => resolveCensusInk('var(--nope)', 'nocturne')).toThrow(/not a census contrast ink/);
+    // A DEFINED non-ink token, not a made-up one: phlix-tokens'
+    // check-consumer-refs.mjs scans consumer trees including *.ts, so a bare
+    // invented `var(--nope)` here is convicted as a NEW-VIOLATION and reddens
+    // that repo's whole suite. --space-4 is canonical, is not in
+    // CONTRAST_INK_TOKENS and is not on the deferred roster, and
+    // resolveCensusInk still throws for it — same negative case, one fewer
+    // false alarm estate-wide.
+    expect(() => resolveCensusInk('var(--space-4)', 'nocturne')).toThrow(/not a census contrast ink/);
   });
 
   it('the census is derived from the repo, not a hand-written table (source-form pin)', () => {
