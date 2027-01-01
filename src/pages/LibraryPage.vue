@@ -91,7 +91,14 @@ const profiles = useProfileStore();
 const BULK_CONCURRENCY = 6;
 const selection = useGridSelection();
 const selectionBusy = ref(false);
-const visibleIds = computed(() => store.items.map((item) => item.id));
+// The selection model is keyed by id, and a skeleton slot has no id to key on:
+// `store.items` is the sparse absolute-index buffer (phlix-ui__shell::S-shell-019),
+// so the not-yet-loaded slots are dropped here rather than reaching
+// `useGridSelection` as `undefined` votes that `selectAll` would then hand to every
+// bulk endpoint.
+const visibleIds = computed(() =>
+  store.items.filter((item): item is MediaItem => item !== undefined).map((item) => item.id),
+);
 const bulkActions = ['add-to-playlist', 'mark-watched'] as const;
 /** Manageable playlist rows for the bar's add disclosure; null = never fetched. */
 const bulkPlaylists = ref<PlaylistSummary[] | null>(null);
@@ -331,7 +338,10 @@ function onMatchApplied(): void {
 }
 
 function onPosterApplied(updated: MediaItem): void {
-  store.items = store.items.map((i) => (i.id === updated.id ? updated : i));
+  // `i?.id` because the buffer is the sparse absolute-index grid (see
+  // `visibleIds`): a skeleton slot has no id to compare, and must survive the
+  // rewrite untouched.
+  store.items = store.items.map((i) => (i?.id === updated.id ? updated : i));
   toasts.success(t('library.posterUpdated', { name: updated.name }));
 }
 
@@ -588,7 +598,8 @@ async function confirmRemove(): Promise<void> {
     const client = new ApiClient({ baseUrl: apiBase.value });
     await client.deleteMediaItem(item.id);
     if (stale()) return;
-    store.items = store.items.filter((i) => i.id !== item.id);
+    // A skeleton slot (`undefined`) is not the deleted row and stays a skeleton.
+    store.items = store.items.filter((i) => i?.id !== item.id);
     toasts.success(t('library.itemRemoved', { name: item.name }));
   } catch (e) {
     if (stale() || isAbort(e)) return;

@@ -1,19 +1,19 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createTextVNode as o, createVNode as s, defineComponent as c, inject as l, isRef as u, normalizeClass as d, normalizeStyle as f, onBeforeUnmount as p, onMounted as m, openBlock as h, ref as g, renderList as _, toDisplayString as v, unref as y, watch as b, withCtx as x, withModifiers as S } from "vue";
 import { RouterLink as C, routerKey as w, useRoute as T, useRouter as ee } from "vue-router";
 import { n as te } from "./useApiBase-BXD5Hbq6.js";
-import { t as ne } from "./useMediaStore-CPGAorl4.js";
+import { t as ne } from "./useMediaStore-DmlvbtjO.js";
 import { t as re } from "./useLibrariesStore-BA_uHP3x.js";
 import { t as E } from "./useAuthStore-L8MWtMsa.js";
 import { t as D } from "./useUserItemDataStore-DkkxQIzJ.js";
 import { a as ie } from "./usePreferencesStore-mpfVu2sR.js";
 import { r as ae } from "./useProfileStore-kmZxMb9R.js";
-import { t as oe } from "./MediaGrid-BIj5xmm7.js";
+import { t as oe } from "./MediaGrid-SAZuK1qB.js";
 import { r as O, t as se } from "./MediaCard-CjK_cBf-.js";
 import { a as k, n as ce, t as le } from "./virtual-grid-W74s8m_F.js";
 import { n as A } from "./Icon-CkPyiVbe.js";
 import { t as j } from "./useImageSrc-CaP_4WBe.js";
 import { t as M } from "./safeUrl-BwQkGg02.js";
-import { t as ue } from "./FilterBar-BCjaHw1B.js";
+import { t as ue } from "./FilterBar-h385K8M3.js";
 import { t as de } from "./EmptyState-CWbF6ybR.js";
 import { t as et } from "./Button-D2q2A-Hr.js";
 import { t as tt } from "./MetadataMatchModal-CDaObMoZ.js";
@@ -469,7 +469,7 @@ var sa = { class: "library-page" }, ca = {
 ], io = 6, ao = 1, X = /*#__PURE__*/ A(/* @__PURE__ */ c({
 	__name: "LibraryPage",
 	setup(c) {
-		let f = te(), C = T(), w = ee(), A = ne(), j = re(), M = E(), an = lt(), N = ut(), { t: P } = en(), on = l("phlixConfig", null), F = D(), I = ie(), sn = ae(), L = nn(), R = g(!1), z = t(() => A.items.map((e) => e.id)), cn = ["add-to-playlist", "mark-watched"], B = g(null), V = g(!1);
+		let f = te(), C = T(), w = ee(), A = ne(), j = re(), M = E(), an = lt(), N = ut(), { t: P } = en(), on = l("phlixConfig", null), F = D(), I = ie(), sn = ae(), L = nn(), R = g(!1), z = t(() => A.items.filter((e) => e !== void 0).map((e) => e.id)), cn = ["add-to-playlist", "mark-watched"], B = g(null), V = g(!1);
 		b(z, (e) => L.prune(e), { flush: "post" });
 		function ln() {
 			return new ot({ baseUrl: f.value });
@@ -566,7 +566,7 @@ var sa = { class: "library-page" }, ca = {
 			X();
 		}
 		function ta(e) {
-			A.items = A.items.map((t) => t.id === e.id ? e : t), N.success(P("library.posterUpdated", { name: e.name }));
+			A.items = A.items.map((t) => t?.id === e.id ? e : t), N.success(P("library.posterUpdated", { name: e.name }));
 		}
 		let q = t(() => {
 			let e = C.params.id;
@@ -669,7 +669,7 @@ var sa = { class: "library-page" }, ca = {
 			let n = () => t !== is;
 			try {
 				if (await new ot({ baseUrl: f.value }).deleteMediaItem(e.id), n()) return;
-				A.items = A.items.filter((t) => t.id !== e.id), N.success(P("library.itemRemoved", { name: e.name }));
+				A.items = A.items.filter((t) => t?.id !== e.id), N.success(P("library.itemRemoved", { name: e.name }));
 			} catch (t) {
 				if (n() || uo(t)) return;
 				N.error(P("library.itemRemoveFailed", { name: e.name }), { message: ct(t, P("library.unknownError"), on?.locale) });
@@ -916,7 +916,7 @@ var sa = { class: "library-page" }, ca = {
 			}, null, 8, ["modelValue", "item"])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-c117b821"]]);
+}), [["__scopeId", "data-v-77d363af"]]);
 export { X as default };
 
-//# sourceMappingURL=LibraryPage-BGloPlqd.js.map
+//# sourceMappingURL=LibraryPage-IO5vjWWl.js.map

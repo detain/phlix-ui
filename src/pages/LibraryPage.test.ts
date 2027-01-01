@@ -1919,7 +1919,7 @@ describe('LibraryPage — profile-switch reload [S-ui-pages-12]', () => {
     vi.stubGlobal('fetch', fn);
     const { w } = await mountAt('lib1');
     await flushPromises();
-    expect(useMediaStore().items.map((i) => i.name)).toEqual(['P1 Row']);
+    expect(useMediaStore().items.map((i) => i?.name)).toEqual(['P1 Row']);
     expect(mediaCall).toBe(1);
 
     const profiles = useProfileStore();
@@ -1934,7 +1934,7 @@ describe('LibraryPage — profile-switch reload [S-ui-pages-12]', () => {
     // Without the clearCache arm the store would answer call 2 from the
     // retained query cache and the grid would keep painting P1's rows.
     expect(mediaCall).toBe(2);
-    expect(useMediaStore().items.map((i) => i.name)).toEqual(['P2 Row']);
+    expect(useMediaStore().items.map((i) => i?.name)).toEqual(['P2 Row']);
     w.unmount();
   });
 });

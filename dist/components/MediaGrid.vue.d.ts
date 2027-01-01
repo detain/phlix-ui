@@ -1,7 +1,15 @@
 import type { MediaItem } from '../types/media-item';
 type __VLS_Props = {
-    /** Items to render (the already-loaded page set). */
-    items: MediaItem[];
+    /**
+     * Items to render — the buffer laid out at ABSOLUTE index = server offset.
+     *
+     * `undefined` is a real element, not a missing one: the store pre-sizes this
+     * buffer to `total` and fills a slot only once its page has been fetched, so
+     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-019). The
+     * prop says so instead of pretending each row is a card; the renderer's guard
+     * is `visibleItems`' `item: MediaItem | null` narrowing below.
+     */
+    items: (MediaItem | undefined)[];
     /** Full server result count. When set, the grid is sized to this up front so
      *  the page length is final immediately and not-yet-loaded rows render as
      *  skeletons until scrolled into view (on-demand paging fills them in). */

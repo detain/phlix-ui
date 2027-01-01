@@ -94,7 +94,20 @@ function delay(ms: number): Promise<void> {
  *   · URL-sync helpers (toQuery / applyQuery) — wire with bindMediaStoreToRouter
  */
 export const useMediaStore = defineStore('media', () => {
-    const items = ref<MediaItem[]>([]);
+    /**
+     * The grid buffer, laid out at ABSOLUTE index = server offset.
+     *
+     * `undefined` is a first-class member of this array, not an accident of it
+     * being short: the grid is sized to `total` up front and only the pages that
+     * have been fetched (or scrolled to) hold a row, so the rest are skeleton
+     * slots (finding ui-shell-019). Typing the buffer `MediaItem[]` made that
+     * deliberate hole a lie every consumer read through — `items[i]` claimed a
+     * `MediaItem` and handed back `undefined`. The element type now says what the
+     * buffer actually holds, so each access site is written with the skeleton in
+     * mind (see `availableGenres` below, `ensureRange`'s skip, and the guards in
+     * `MediaGrid.vue` / `LibraryPage.vue`).
+     */
+    const items = ref<(MediaItem | undefined)[]>([]);
     const total = ref(0);
     const loading = ref(false);
     const error = ref<string | null>(null);
@@ -197,7 +210,11 @@ export const useMediaStore = defineStore('media', () => {
     const availableGenres = computed(() => {
         if (!items.value || items.value.length === 0) return [];
         const genres = new Set<string>();
-        items.value.forEach((item) => item.genres?.forEach((g) => genres.add(g)));
+        // `item?.` is load-bearing, not defensive padding: the buffer carries
+        // skeleton slots (see `items` above), and a forEach over a sparse
+        // pre-sized grid hands this callback `undefined` for every page the user
+        // has not scrolled to yet.
+        items.value.forEach((item) => item?.genres?.forEach((g) => genres.add(g)));
         return Array.from(genres).sort();
     });
 
@@ -426,15 +443,34 @@ export const useMediaStore = defineStore('media', () => {
     }
 
     /**
-     * Splice a fetched page into `items` at its ABSOLUTE offset (random access).
+     * Write a fetched page into `items` at its ABSOLUTE offset (random access).
      * The grid is pre-sized to `total`, so a page placed at e.g. index 5000 fills
      * those skeleton slots without disturbing the rows already loaded elsewhere.
+     *
+     * MUTATED IN PLACE (finding ui-shell-018). The first version copied the whole
+     * buffer (`items.value.slice()`), wrote the page into the copy and reassigned,
+     * which costs O(total) per page — on a pre-sized 5 000-slot library that is a
+     * full array copy plus a deep reactive walk for every 24-row page, i.e. during
+     * exactly the scroll that pages, on TV-class hardware. `Array.prototype.splice`
+     * is no cheaper here: with a tail past the page it still shifts every element
+     * after it, so the O(total) copy just moves inside the engine. Writing the
+     * page's own indexes instead is O(pageItems) and invalidates only the slots
+     * that changed.
+     *
+     * The consequence consumers must know: `items.value` keeps its IDENTITY across
+     * a fill. `MediaGrid.vue` used to bust its window cache on the new array
+     * reference (the S35 stall fix); it now also compares the visible band's
+     * entries, since identity never moves. Pinned by the mutation-strategy test in
+     * useMediaStore.test.ts.
      */
     function placePage(pageOffset: number, pageItems: MediaItem[]): void {
         if (pageItems.length === 0) return;
-        const next = items.value.slice();
-        for (let k = 0; k < pageItems.length; k++) next[pageOffset + k] = pageItems[k];
-        items.value = next;
+        const buffer = items.value;
+        // Direct index assignment past the current end grows the buffer and leaves
+        // the slots in between untouched — the same skeleton shape the old
+        // slice-copy produced, so `items.length` (which `hasMore` reads) and every
+        // consumer's view of the loaded edge are unchanged.
+        for (let k = 0; k < pageItems.length; k++) buffer[pageOffset + k] = pageItems[k];
     }
 
     /**

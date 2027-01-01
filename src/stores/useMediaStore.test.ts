@@ -121,7 +121,7 @@ describe('useMediaStore — dedupe + abort', () => {
     const p2 = s.fetchMedia(''); // supersedes → aborts the first
     await p2;
     expect(signals[0].aborted).toBe(true); // first was aborted
-    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['a-0', 'a-1', 'a-2']);
     resolveFirst(jsonResponse({ items: makeItems('STALE', 5), total: 5, limit: 24, offset: 0 }));
     await p1;
     // stale resolution must NOT clobber the latest state
@@ -515,6 +515,51 @@ describe('useMediaStore — ensureRange (random-access paging / A-Z jump)', () =
     expect(s.items[3]).toBeUndefined(); // the un-scrolled gap stays a skeleton
   });
 
+  // phlix-ui__shell::S-shell-018 (finding ui-shell-018): the fill must not copy
+  // the whole pre-sized buffer per page. On a virtualized scroll the grid is
+  // sized to `total` (thousands of slots), and every page fetched during the
+  // scroll used to pay an O(total) `slice()` + reassign + deep reactive walk —
+  // on TV-class hardware, during exactly the paging that scrolls.
+  it('placePage mutates the buffer IN PLACE — no full-array copy per page (ui-shell-018)', async () => {
+    fetchMock = offsetAware();
+    vi.stubGlobal('fetch', fetchMock);
+    const s = useMediaStore();
+    s.limit = 3;
+    await s.fetchMedia(''); // page 0 → items[0..2]
+    const buffer = s.items;
+    const row0 = s.items[0];
+
+    await s.ensureRange('', 9, 12); // fills the page at absolute offset 9
+
+    // Same array object — the fill wrote INTO it. The pre-fix implementation
+    // built a copy and reassigned, so this identity check is the strategy pin:
+    // a re-slice of the total-length buffer per page is what must not come back.
+    expect(s.items).toBe(buffer);
+    // The page landed at its absolute index; the untouched row kept its identity.
+    expect(s.items[9]?.id).toBe('o9-0');
+    expect(s.items[0]).toBe(row0);
+    // The buffer grew to cover the page, and the gap in between is still
+    // skeleton — the shape the copy-and-reassign produced, byte-for-byte.
+    expect(s.items).toHaveLength(12);
+    expect(s.items[3]).toBeUndefined();
+    expect(s.items[8]).toBeUndefined();
+  });
+
+  it('placePage source carries no slice-copy and no buffer reassignment (ui-shell-018)', () => {
+    // The behavioral identity pin above can be satisfied by an implementation
+    // that copies once and mutates after; this reads the function's own body
+    // (comments stripped — prose naming the strategy must not make a check pass,
+    // same law as the applyQuery source pin above).
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'useMediaStore.ts'), 'utf8');
+    const placePageCode = src
+      .slice(src.indexOf('function placePage('), src.indexOf('async function fetchPageWithRetry('))
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '');
+    expect(placePageCode).not.toContain('.slice('); // no full-array copy
+    expect(placePageCode).not.toMatch(/items\.value\s*=/); // no reassign of the buffer
+    expect(placePageCode).toMatch(/buffer\[pageOffset \+ k\]/); // direct in-place index write
+  });
+
   it('skips pages already loaded — no duplicate network calls', async () => {
     fetchMock = offsetAware();
     vi.stubGlobal('fetch', fetchMock);
@@ -714,9 +759,14 @@ describe('useMediaStore — availableGenres (derived)', () => {
     const s = useMediaStore();
     s.reset();
     await s.fetchMedia('');
-    s.items[0] = { ...s.items[0], genres: ['Action', 'Thriller'] };
-    s.items[1] = { ...s.items[1], genres: ['Comedy', 'Action'] };
-    s.items[2] = { ...s.items[2], genres: ['Drama'] };
+    // The buffer is sparse by contract now (`(MediaItem | undefined)[]`,
+    // phlix-ui__shell::S-shell-019), so the slots this test rewrites are read with
+    // a guard and the skeleton branch is asserted rather than assumed: index 5 is
+    // past the 3-item page and must contribute no genre.
+    s.items[0] = { ...s.items[0]!, genres: ['Action', 'Thriller'] };
+    s.items[1] = { ...s.items[1]!, genres: ['Comedy', 'Action'] };
+    s.items[2] = { ...s.items[2]!, genres: ['Drama'] };
+    expect(s.items[5]).toBeUndefined();
     expect(s.availableGenres).toEqual(['Action', 'Comedy', 'Drama', 'Thriller']);
   });
 
@@ -946,7 +996,7 @@ describe('useMediaStore — a superseded append is dropped (audit #4)', () => {
     const s = useMediaStore();
     s.limit = 3;
     await s.fetchMedia(''); // page 0 of query #1 → a-0..a-2
-    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['a-0', 'a-1', 'a-2']);
 
     // Route by URL so the assertions never depend on which call wins the race:
     // the append (offset=3) stays in flight; the page-0 refetch resolves now.
@@ -965,7 +1015,7 @@ describe('useMediaStore — a superseded append is dropped (audit #4)', () => {
     const appendP = s.loadMore('');
     s.setSearch('q2');
     await s.fetchMedia(''); // query #2 takes over while the append is open
-    expect(s.items.map((i) => i.id)).toEqual(['c-0', 'c-1', 'c-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['c-0', 'c-1', 'c-2']);
 
     // The old query's page-1 body lands LATE. Pre-fix, appends were untracked
     // and `key === activeKey` can never hold for one, so these stale rows were
@@ -973,7 +1023,7 @@ describe('useMediaStore — a superseded append is dropped (audit #4)', () => {
     resolveAppend(jsonResponse({ items: makeItems('b', 3), total: 6, limit: 3, offset: 3 }));
     await appendP;
 
-    expect(s.items.map((i) => i.id)).toEqual(['c-0', 'c-1', 'c-2']); // no b-* rows
+    expect(s.items.map((i) => i?.id)).toEqual(['c-0', 'c-1', 'c-2']); // no b-* rows
     expect(s.loading).toBe(false);
     expect(s.error).toBeNull();
   });
@@ -987,7 +1037,7 @@ describe('useMediaStore — a superseded append is dropped (audit #4)', () => {
     await s.fetchMedia('');
     await s.loadMore('');
     expect(s.items).toHaveLength(6);
-    expect(s.items.map((i) => i.id)).toEqual([
+    expect(s.items.map((i) => i?.id)).toEqual([
       'p1-0', 'p1-1', 'p1-2', 'p2-0', 'p2-1', 'p2-2',
     ]);
     expect(s.loading).toBe(false);
@@ -1044,7 +1094,7 @@ describe('useMediaStore — server-scope invalidation', () => {
 
     server.setCurrent('srv-a', 'A');
     await s.fetchMedia('/api/v1/servers/srv-a/proxy');
-    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['a-0', 'a-1', 'a-2']);
 
     server.setCurrent('srv-b', 'B');
     await nextTick();
@@ -1055,7 +1105,7 @@ describe('useMediaStore — server-scope invalidation', () => {
     await s.fetchMedia('/api/v1/servers/srv-b/proxy');
     // the switch must NOT serve A's cached page for B's identical query
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(s.items.map((i) => i.id)).toEqual(['b-0', 'b-1', 'b-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['b-0', 'b-1', 'b-2']);
   });
 
   it('scoped retention — switching back to A serves A from cache (no third call)', async () => {
@@ -1072,7 +1122,7 @@ describe('useMediaStore — server-scope invalidation', () => {
     await nextTick(); // settle the switch's epoch flush before the next load (production: store watchers flush first)
     await s.fetchMedia('/api/v1/servers/srv-a/proxy');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(s.items.map((i) => i.id)).toEqual(['a-0', 'a-1', 'a-2']);
+    expect(s.items.map((i) => i?.id)).toEqual(['a-0', 'a-1', 'a-2']);
   });
 
   it('null -> server is a scope change: the unscoped page is not served under a server', async () => {
@@ -1272,7 +1322,7 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     expect(profiles.epoch).toBe(0);
 
     await s.fetchMedia(''); // adult's query, cached under the shared (profile-blind) key
-    expect(s.items.map((i) => i.id)).toEqual(['adult-1']);
+    expect(s.items.map((i) => i?.id)).toEqual(['adult-1']);
     expect(s.items[0]!.user_data?.watched).toBe(true);
     expect(s.cache.size).toBe(1);
     expect(mediaCalls()).toBe(1);
@@ -1293,7 +1343,7 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     // it is exactly the leak the docblock claims is closed.
     await s.fetchMedia('');
     expect(mediaCalls()).toBe(2);
-    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items.map((i) => i?.id)).toEqual(['kid-1']);
     expect(s.items[0]!.user_data?.watched).toBe(false);
     // And the kid's request carried the re-minted kid bearer, proving the
     // server-side scope actually moved (not a same-token replay of the adult).
@@ -1351,7 +1401,7 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     // promise — it issues its own request.
     await s.fetchMedia('');
     expect(mediaCount).toBe(2);
-    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items.map((i) => i?.id)).toEqual(['kid-1']);
     expect(s.items[0]!.user_data?.watched).toBe(false);
 
     // The adult's late payload now resolves: it is dropped by the supersede arm
@@ -1360,7 +1410,7 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     // poisoned it.
     resolveAdult(jsonResponse({ items: [watchedItem('adult-1', true)], total: 1, limit: 24, offset: 0 }));
     await p;
-    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items.map((i) => i?.id)).toEqual(['kid-1']);
     expect(s.items[0]!.user_data?.watched).toBe(false);
     await s.fetchMedia('');
     expect(mediaCount).toBe(2); // cache hit — no third network call, and it is the kid's entry
@@ -1469,7 +1519,7 @@ describe('useMediaStore — profile-switch invalidation (phlix-ui__shell::S-shel
     await s.fetchMedia('');
     expect(mediaCount).toBe(2);
     expect(mediaAuth[mediaAuth.length - 1]).toBe(`Bearer ${KID_TOKEN}`);
-    expect(s.items.map((i) => i.id)).toEqual(['kid-1']);
+    expect(s.items.map((i) => i?.id)).toEqual(['kid-1']);
     expect(s.items[0]!.user_data?.watched).toBe(false);
     // What stands under the key afterwards is the kid's row, not a repopulated
     // adult one.

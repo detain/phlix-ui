@@ -581,12 +581,12 @@ describe('ExplorePage — stale similar list supersede [S-ui-pages-01]', () => {
 
     await router.push({ path: '/app/explore', query: { item: 'm2' } });
     await flushPromises();
-    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem) => i.name)).toEqual(['Similar B1']);
+    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem | undefined) => i?.name)).toEqual(['Similar B1']);
 
     releaseStale(jsonResponse({ items: [similarItem('a1', 'Similar A1')] }));
     await flushPromises();
     // The stale m1 arrival must not touch the grid — m2 owns it.
-    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem) => i.name)).toEqual(['Similar B1']);
+    expect(w.findComponent(MediaGrid).props('items').map((i: MediaItem | undefined) => i?.name)).toEqual(['Similar B1']);
   });
 
   it('a superseded REJECTION never surfaces an error over the newer result', async () => {

@@ -23,7 +23,7 @@ interface CacheEntry {
  *   · URL-sync helpers (toQuery / applyQuery) — wire with bindMediaStoreToRouter
  */
 export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media", {
-    items: import("vue").Ref<{
+    items: import("vue").Ref<({
         stream_url?: string | null | undefined;
         duration?: number | null | undefined;
         cast?: {
@@ -100,7 +100,7 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
         still_url?: string | null | undefined;
         backdrop_url?: string | null | undefined;
         backdrop_srcset?: string | null | undefined;
-    }[], import("../types/media-item").MediaDetail[] | {
+    } | undefined)[], (import("../types/media-item").MediaDetail | undefined)[] | ({
         stream_url?: string | null | undefined;
         duration?: number | null | undefined;
         cast?: {
@@ -177,7 +177,7 @@ export declare const useMediaStore: import("pinia").SetupStoreDefinition<"media"
         still_url?: string | null | undefined;
         backdrop_url?: string | null | undefined;
         backdrop_srcset?: string | null | undefined;
-    }[]>;
+    } | undefined)[]>;
     total: import("vue").Ref<number, number>;
     loading: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;

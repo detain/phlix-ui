@@ -61,8 +61,16 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    /** Items to render (the already-loaded page set). */
-    items: MediaItem[];
+    /**
+     * Items to render — the buffer laid out at ABSOLUTE index = server offset.
+     *
+     * `undefined` is a real element, not a missing one: the store pre-sizes this
+     * buffer to `total` and fills a slot only once its page has been fetched, so
+     * every not-yet-loaded index is a skeleton (phlix-ui__shell::S-shell-019). The
+     * prop says so instead of pretending each row is a card; the renderer's guard
+     * is `visibleItems`' `item: MediaItem | null` narrowing below.
+     */
+    items: (MediaItem | undefined)[];
     /** Full server result count. When set, the grid is sized to this up front so
      *  the page length is final immediately and not-yet-loaded rows render as
      *  skeletons until scrolled into view (on-demand paging fills them in). */
@@ -329,18 +337,27 @@ function scheduleMeasure(): void {
  * closure, so no cross-instance pollution.
  *
  * `source` is part of the cache key (S35): on-demand paging fills skeleton slots
- * by REPLACING `items` with a new array (see useMediaStore.placePage), WITHOUT
- * moving the scroll window. Keying only on start/end would then keep returning
- * the previously-cached slice — still holding `null` for the just-loaded indices,
- * so those posters stayed stuck as skeletons until a scroll shifted the band and
- * incidentally busted the cache. Keying on the array identity too makes a fill
- * re-slice immediately, while a pure scroll tick (same array, same band) still
- * skips the work.
+ * WITHOUT moving the scroll window, and keying only on start/end would then keep
+ * returning the previously-cached slice — still holding `null` for the just-loaded
+ * indices, so those posters stayed stuck as skeletons until a scroll shifted the
+ * band and incidentally busted the cache.
+ *
+ * `band` joins the key because the shape of a fill changed underneath this guard
+ * (phlix-ui__shell::S-shell-018): `useMediaStore.placePage` now writes the page
+ * into the EXISTING array instead of replacing it, precisely so a 5 000-slot
+ * library stops paying an O(total) copy per 24-row page. Array identity therefore
+ * never moves on a fill, and `source === source` alone would keep every cached
+ * window stale forever. `band` is the snapshot of exactly the source entries this
+ * window read, so the comparison costs O(visible rows) — the same order as the
+ * re-slice it avoids — and a pure scroll tick (same band, same values) still skips
+ * the work.
  */
 type WindowCache = {
   startIndex: number;
   endIndex: number;
-  source: readonly MediaItem[];
+  source: readonly (MediaItem | undefined)[];
+  /** The source values behind [startIndex, endIndex) at cache time. */
+  band: readonly (MediaItem | undefined)[];
   items: { item: MediaItem | null; index: number }[];
 };
 let windowCache: WindowCache | null = null;
@@ -398,10 +415,16 @@ const windowResult = computed(() =>
  * The card window: entries past the loaded set are skeleton slots (`item:
  * null`). The non-virtualized branch yields real items; the boundary type is
  * stated ONCE as an annotation instead of cast per entry (design-040).
+ *
+ * `item ?? null` is the guard this window owes the sparse buffer (finding
+ * ui-shell-019): a `MediaItem[]` prop typed every unloaded slot as a card, and
+ * the non-virtualized branch — which maps the WHOLE buffer, holes included —
+ * handed that phantom `undefined` straight to `MediaCard`'s `item` prop. Now the
+ * skeleton is explicit on both branches.
  */
 const visibleItems = computed<{ item: MediaItem | null; index: number }[]>(() => {
   if (!virtualized.value) {
-    return props.items.map((item, index) => ({ item, index }));
+    return props.items.map((item, index) => ({ item: item ?? null, index }));
   }
   // Read `items` up-front so the computed ALWAYS tracks it as a reactive
   // dependency — even on a cache hit. Without this read the cache-hit early
@@ -410,25 +433,53 @@ const visibleItems = computed<{ item: MediaItem | null; index: number }[]>(() =>
   // skeletons until a scroll happened to change the window band (S35).
   const source = props.items;
   const { startIndex, endIndex } = windowResult.value;
-  // Gating: skip recompute when neither the window band NOR the source array
+  // Gating: skip recompute when neither the window band NOR the values behind it
   // moved. The scrollTop ref updates on every tick, but startIndex/endIndex only
-  // change when the row band actually shifts, and `source` only changes when a
-  // page is (re)placed — so a pure scroll tick still avoids re-slicing.
+  // change when the row band actually shifts, and the band values only change when
+  // a page is placed — so a pure scroll tick still avoids re-slicing. `source`
+  // identity is checked first as the cheap pre-filter it is (a host swapping the
+  // whole array busts the cache without walking the band); it can no longer catch a
+  // fill on its own, since placePage mutates in place (see the WindowCache note).
   if (
     windowCache &&
     windowCache.startIndex === startIndex &&
     windowCache.endIndex === endIndex &&
-    windowCache.source === source
+    windowCache.source === source &&
+    bandUnchanged(windowCache.band, source, startIndex, endIndex)
   ) {
     return windowCache.items;
   }
   const out: { item: MediaItem | null; index: number }[] = [];
+  const band: (MediaItem | undefined)[] = [];
   // Indices past the loaded set render as skeletons (pre-sized grid); they fill
   // in once on-demand paging fetches them.
-  for (let i = startIndex; i < endIndex; i++) out.push({ item: source[i] ?? null, index: i });
-  windowCache = { startIndex, endIndex, source, items: out };
+  for (let i = startIndex; i < endIndex; i++) {
+    const item = source[i];
+    band.push(item);
+    out.push({ item: item ?? null, index: i });
+  }
+  windowCache = { startIndex, endIndex, source, band, items: out };
   return out;
 });
+
+/**
+ * True when every source entry behind [from, to) is the value cached in `band`.
+ * Identity-compares (the store hands back the same object per row), so it costs a
+ * pointer check per visible row and nothing else. A short `source` (the buffer
+ * has not grown to `to` yet) reads `undefined` on both sides of each pair, which
+ * compares equal — the band is skeleton, exactly as cached.
+ */
+function bandUnchanged(
+  band: readonly (MediaItem | undefined)[],
+  source: readonly (MediaItem | undefined)[],
+  from: number,
+  to: number,
+): boolean {
+  for (let i = from; i < to; i++) {
+    if (band[i - from] !== source[i]) return false;
+  }
+  return true;
+}
 
 /**
  * The load-more re-arm law (phlix-ui-design-020), in place.

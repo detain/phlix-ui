@@ -114,23 +114,32 @@ var at = ["role"], ot = ["aria-label"], st = {
 			overscan: b.overscan
 		})), un = n(() => {
 			if (!H.value) return b.items.map((e, t) => ({
-				item: e,
+				item: e ?? null,
 				index: t
 			}));
 			let e = b.items, { startIndex: t, endIndex: n } = U.value;
-			if (I && I.startIndex === t && I.endIndex === n && I.source === e) return I.items;
-			let r = [];
-			for (let i = t; i < n; i++) r.push({
-				item: e[i] ?? null,
-				index: i
-			});
+			if (I && I.startIndex === t && I.endIndex === n && I.source === e && dn(I.band, e, t, n)) return I.items;
+			let r = [], i = [];
+			for (let a = t; a < n; a++) {
+				let t = e[a];
+				i.push(t), r.push({
+					item: t ?? null,
+					index: a
+				});
+			}
 			return I = {
 				startIndex: t,
 				endIndex: n,
 				source: e,
+				band: i,
 				items: r
 			}, r;
-		}), W = et(), G = d(!1);
+		});
+		function dn(e, t, n, r) {
+			for (let i = n; i < r; i++) if (e[i - n] !== t[i]) return !1;
+			return !0;
+		}
+		let W = et(), G = d(!1);
 		g(() => [
 			b.loadingMore,
 			b.items.length,
@@ -142,7 +151,7 @@ var at = ["role"], ot = ["aria-label"], st = {
 				hasMore: n
 			}), G.value = W.appendFailed();
 		}, { immediate: !0 });
-		function dn() {
+		function er() {
 			W.noteScroll(), x("load-more");
 		}
 		g(() => [
@@ -167,20 +176,20 @@ var at = ["role"], ot = ["aria-label"], st = {
 		], ([e, t, n]) => {
 			!e || n <= t || (clearTimeout(K), K = setTimeout(() => x("need-range", t, n), 120));
 		}, { immediate: !0 });
-		let q = n(() => z.value ? le(R.value ?? 0) : null), J = n(() => q.value === null ? {} : { gridAutoRows: `${q.value}px` }), er = n(() => ({
+		let q = n(() => z.value ? le(R.value ?? 0) : null), J = n(() => q.value === null ? {} : { gridAutoRows: `${q.value}px` }), tr = n(() => ({
 			gridTemplateColumns: H.value || L.value !== null ? `repeat(${B.value}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${C.value}px, 1fr))`,
 			...J.value
-		})), tr = n(() => H.value ? { height: `${U.value.totalHeight}px` } : {}), nr = n(() => H.value ? {
+		})), nr = n(() => H.value ? { height: `${U.value.totalHeight}px` } : {}), rr = n(() => H.value ? {
 			position: "absolute",
 			top: "0",
 			left: "0",
 			right: "0",
 			transform: `translateY(${U.value.padTop}px)`
-		} : {}), rr = n(() => ({
+		} : {}), ir = n(() => ({
 			gridTemplateColumns: L.value === null ? `repeat(auto-fill, minmax(${C.value}px, 1fr))` : `repeat(${B.value}, minmax(0, 1fr))`,
 			...J.value
-		})), Y = n(() => q.value === null ? {} : { height: `${q.value}px` }), X = n(() => b.gridRole ? "presentation" : void 0), ir = n(() => H.value && O.value > D.value * 1.5);
-		function ar() {
+		})), Y = n(() => q.value === null ? {} : { height: `${q.value}px` }), X = n(() => b.gridRole ? "presentation" : void 0), ar = n(() => H.value && O.value > D.value * 1.5);
+		function or() {
 			if (typeof window > "u") return;
 			let e = typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 			window.scrollTo?.({
@@ -202,32 +211,32 @@ var at = ["role"], ot = ["aria-label"], st = {
 				e.some((e) => e.isIntersecting) && b.hasMore && !b.loading && !b.loadingMore && W.allowsEmission(b.paused) && x("load-more");
 			}, { rootMargin: "400px 0px" }), T.value && Z.observe(T.value));
 		}
-		function or() {
+		function sr() {
 			Z?.disconnect(), Z = null;
 		}
 		g(() => T.value, (e) => {
-			or(), e && (Q(), F());
+			sr(), e && (Q(), F());
 		});
 		let $ = null;
-		function sr() {
+		function cr() {
 			!$ && typeof ResizeObserver < "u" && w.value && ($ = new ResizeObserver(F), $.observe(w.value));
 		}
-		function cr() {
+		function lr() {
 			$?.disconnect(), $ = null;
 		}
 		return g(() => w.value, (e) => {
-			cr(), e && (sr(), F());
+			lr(), e && (cr(), F());
 		}), re(() => {
-			cn(), typeof window < "u" && (window.addEventListener("scroll", N, { passive: !0 }), window.addEventListener("resize", F, { passive: !0 })), sr(), Q();
+			cn(), typeof window < "u" && (window.addEventListener("scroll", N, { passive: !0 }), window.addEventListener("resize", F, { passive: !0 })), cr(), Q();
 		}), ne(() => {
-			typeof window < "u" && (window.removeEventListener("scroll", N), window.removeEventListener("resize", F)), P &&= (typeof P == "number" ? cancelAnimationFrame(P) : clearTimeout(P), 0), clearTimeout(K), cr(), or();
+			typeof window < "u" && (window.removeEventListener("scroll", N), window.removeEventListener("resize", F)), P &&= (typeof P == "number" ? cancelAnimationFrame(P) : clearTimeout(P), 0), clearTimeout(K), lr(), sr();
 		}), g(() => b.items.length, () => c(F)), g(() => b.gridRole, () => c(F)), (n, c) => (u(), i("div", {
 			class: "media-grid-root",
 			role: X.value
 		}, [s.loading && s.items.length === 0 ? (u(), i("div", {
 			key: 0,
 			class: te(["media-grid media-grid--skeleton", { paused: s.paused }]),
-			style: l(rr.value),
+			style: l(ir.value),
 			role: "status",
 			"aria-busy": "true",
 			"aria-label": h(S)("media.loadingMedia")
@@ -252,11 +261,11 @@ var at = ["role"], ot = ["aria-label"], st = {
 				ref_key: "sizerEl",
 				ref: w,
 				class: "media-grid-sizer",
-				style: l(tr.value),
+				style: l(nr.value),
 				role: X.value
 			}, [a("div", {
 				class: "media-grid",
-				style: l([er.value, nr.value]),
+				style: l([tr.value, rr.value]),
 				role: s.gridRole
 			}, [(u(!0), i(e, null, f(un.value, (t) => (u(), i(e, { key: t.item?.id ?? `skel-${t.index}` }, [t.item ? p(n.$slots, "card", {
 				item: t.item,
@@ -310,7 +319,7 @@ var at = ["role"], ot = ["aria-label"], st = {
 				a("button", {
 					type: "button",
 					class: "media-grid-retry",
-					onClick: dn
+					onClick: er
 				}, m(h(S)("common.retry")), 1)
 			])) : r("", !0),
 			s.hasMore && !s.loadingMore ? (u(), i("div", {
@@ -321,17 +330,17 @@ var at = ["role"], ot = ["aria-label"], st = {
 				"aria-hidden": "true"
 			}, null, 512)) : r("", !0)
 		], 64)), o(t, { name: "media-grid-fade" }, {
-			default: ie(() => [ir.value ? (u(), i("button", {
+			default: ie(() => [ar.value ? (u(), i("button", {
 				key: 0,
 				type: "button",
 				class: "media-grid-top",
 				"aria-label": h(S)("media.backToTop"),
-				onClick: ar
+				onClick: or
 			}, [o(v, { name: "arrow-up" })], 8, an)) : r("", !0)]),
 			_: 1
 		})], 8, at));
 	}
-}), [["__scopeId", "data-v-8ecd7e50"]]);
+}), [["__scopeId", "data-v-168d8b14"]]);
 export { y as t };
 
-//# sourceMappingURL=MediaGrid-BIj5xmm7.js.map
+//# sourceMappingURL=MediaGrid-SAZuK1qB.js.map
