@@ -649,10 +649,34 @@ export const usePlayerStore = defineStore('phlix-player', () => {
     if (handlers.onNext) set('nexttrack', handlers.onNext);
     if (handlers.onPrevious) set('previoustrack', handlers.onPrevious);
     if (handlers.onSeek) {
-      set('seekto', (d: MediaSessionActionDetails) => handlers.onSeek?.(d.seekTime ?? 0));
+      // ui-player-031: seekTime wins; a delta-only seekto (Chrome fast-seek
+      // delivers seekDelta with seekTime ABSENT) resolves against the live
+      // position — the old `?? 0` landed every such seek at content start.
+      // seekDelta is not in the DOM lib's details type, so widen it locally.
+      type SeekDetails = MediaSessionActionDetails & { seekDelta?: number };
+      // Absolute target for a computed seek: floored at 0, capped at duration
+      // only when a trustworthy duration is loaded (mirrors the
+      // setMediaPositionState guard). Neither seek key present is a no-op.
+      const clampSeek = (target: number): number => {
+        const lo = Math.max(0, target);
+        return duration.value > 0 && Number.isFinite(duration.value) ? Math.min(lo, duration.value) : lo;
+      };
+      set('seekto', (d: SeekDetails) => {
+        if (typeof d.seekTime === 'number') handlers.onSeek?.(d.seekTime);
+        else if (typeof d.seekDelta === 'number') handlers.onSeek?.(clampSeek(position.value + d.seekDelta));
+      });
+      // ui-player-009: TV/lock-screen surfaces dispatch seekbackward/
+      // seekforward for dedicated skip keys; unhandled, the UA treats the
+      // action as unsupported and the keys do nothing. Both ride the same
+      // absolute-seek path: seekOffset is signed (negative going back), and
+      // ±10 s is the platform default a UA omits it with.
+      const skip = (fallback: number) => (d: MediaSessionActionDetails) =>
+        handlers.onSeek?.(clampSeek(position.value + (typeof d.seekOffset === 'number' ? d.seekOffset : fallback)));
+      set('seekbackward', skip(-10));
+      set('seekforward', skip(10));
     }
     return () => {
-      for (const a of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto'] as MediaSessionAction[]) set(a, null);
+      for (const a of ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekbackward', 'seekforward'] as MediaSessionAction[]) set(a, null);
     };
   }
 

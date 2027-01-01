@@ -571,13 +571,26 @@ var xt = V("phlix-player", () => {
 					t.setActionHandler(e, n);
 				} catch {}
 			};
-			return e.onPlay && n("play", e.onPlay), e.onPause && n("pause", e.onPause), e.onNext && n("nexttrack", e.onNext), e.onPrevious && n("previoustrack", e.onPrevious), e.onSeek && n("seekto", (t) => e.onSeek?.(t.seekTime ?? 0)), () => {
+			if (e.onPlay && n("play", e.onPlay), e.onPause && n("pause", e.onPause), e.onNext && n("nexttrack", e.onNext), e.onPrevious && n("previoustrack", e.onPrevious), e.onSeek) {
+				let t = (e) => {
+					let t = Math.max(0, e);
+					return s.value > 0 && Number.isFinite(s.value) ? Math.min(t, s.value) : t;
+				};
+				n("seekto", (n) => {
+					typeof n.seekTime == "number" ? e.onSeek?.(n.seekTime) : typeof n.seekDelta == "number" && e.onSeek?.(t(o.value + n.seekDelta));
+				});
+				let r = (n) => (r) => e.onSeek?.(t(o.value + (typeof r.seekOffset == "number" ? r.seekOffset : n)));
+				n("seekbackward", r(-10)), n("seekforward", r(10));
+			}
+			return () => {
 				for (let e of [
 					"play",
 					"pause",
 					"nexttrack",
 					"previoustrack",
-					"seekto"
+					"seekto",
+					"seekbackward",
+					"seekforward"
 				]) n(e, null);
 			};
 		},

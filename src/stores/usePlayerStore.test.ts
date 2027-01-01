@@ -375,6 +375,84 @@ describe('usePlayerStore — Media Session', () => {
     expect(ms.playbackState).toBe('paused');
   });
 
+  /** Stub a minimal mediaSession and return the setActionHandler spy plus a
+   *  reader that pulls the handler bound for one action out of its call log. */
+  function fakeMediaSession(): { setActionHandler: ReturnType<typeof vi.fn>; handlerFor: (action: string) => ((d: never) => void) | null } {
+    const setActionHandler = vi.fn();
+    vi.stubGlobal('navigator', { mediaSession: { metadata: null, playbackState: 'none', setActionHandler } });
+    const handlerFor = (action: string) => {
+      const calls = setActionHandler.mock.calls.filter((c) => c[0] === action);
+      return (calls[calls.length - 1]?.[1] ?? null) as ((d: never) => void) | null;
+    };
+    return { setActionHandler, handlerFor };
+  }
+
+  it('binds seven seek-capable arms and clears all seven on teardown (S-player-010)', () => {
+    const { setActionHandler } = fakeMediaSession();
+    const p = usePlayerStore();
+    const teardown = p.bindMediaSession({
+      onPlay: vi.fn(), onPause: vi.fn(), onNext: vi.fn(), onPrevious: vi.fn(), onSeek: vi.fn(),
+    });
+    const SEVEN = ['nexttrack', 'pause', 'play', 'previoustrack', 'seekbackward', 'seekforward', 'seekto'];
+    // Registration leg: exactly seven distinct actions bound with a handler.
+    const registered = [...new Set(
+      setActionHandler.mock.calls.filter((c) => c[1] !== null).map((c) => c[0]),
+    )].sort();
+    expect(registered).toEqual(SEVEN);
+    teardown();
+    // Teardown leg: the same seven cleared (set to null), nothing else touched.
+    const cleared = [...new Set(
+      setActionHandler.mock.calls.filter((c) => c[1] === null).map((c) => c[0]),
+    )].sort();
+    expect(cleared).toEqual(SEVEN);
+  });
+
+  it('seekto with only seekDelta seeks position + delta, clamped to the window (S-player-010)', () => {
+    const { handlerFor } = fakeMediaSession();
+    const p = usePlayerStore();
+    const onSeek = vi.fn();
+    p.bindMediaSession({ onSeek });
+    p.updateProgress(40, 200);
+    const seekto = handlerFor('seekto') as (d: { seekTime?: number; seekDelta?: number }) => void;
+    seekto({ seekDelta: 10 });
+    expect(onSeek).toHaveBeenLastCalledWith(50); // plain delta off live position
+    seekto({ seekDelta: 170 });
+    expect(onSeek).toHaveBeenLastCalledWith(200); // upper clamp at duration
+    seekto({ seekDelta: -60 });
+    expect(onSeek).toHaveBeenLastCalledWith(0); // lower clamp at start
+    seekto({ seekTime: 10, seekDelta: 5 });
+    expect(onSeek).toHaveBeenLastCalledWith(10); // absolute seekTime still wins
+  });
+
+  it('seekto with neither seekTime nor seekDelta is a no-op (S-player-010)', () => {
+    const { handlerFor } = fakeMediaSession();
+    const p = usePlayerStore();
+    const onSeek = vi.fn();
+    p.bindMediaSession({ onSeek });
+    p.updateProgress(40, 200);
+    const seekto = handlerFor('seekto') as (d: Record<string, never>) => void;
+    seekto({});
+    expect(onSeek).not.toHaveBeenCalled();
+  });
+
+  it('seekbackward/seekforward skip via seekOffset, defaulting to ±10s, clamped (S-player-010)', () => {
+    const { handlerFor } = fakeMediaSession();
+    const p = usePlayerStore();
+    const onSeek = vi.fn();
+    p.bindMediaSession({ onSeek });
+    p.updateProgress(40, 200);
+    const back = handlerFor('seekbackward') as (d: { seekOffset?: number }) => void;
+    const fwd = handlerFor('seekforward') as (d: { seekOffset?: number }) => void;
+    back({ seekOffset: -30 });
+    expect(onSeek).toHaveBeenLastCalledWith(10); // signed offset honoured
+    fwd({ seekOffset: 30 });
+    expect(onSeek).toHaveBeenLastCalledWith(70);
+    back({});
+    expect(onSeek).toHaveBeenLastCalledWith(30); // platform default −10
+    fwd({ seekOffset: 500 });
+    expect(onSeek).toHaveBeenLastCalledWith(200); // upper clamp
+  });
+
   it('setMediaPositionState pushes duration/position/rate to the OS scrubber', () => {
     const setPositionState = vi.fn();
     vi.stubGlobal('navigator', {
