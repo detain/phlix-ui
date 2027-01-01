@@ -1234,25 +1234,52 @@ describe('MiniPlayer — failure ladder (S-player-005 / ui-player-004)', () => {
    * Mount the dock the way production does for a LIVE HLS session (direct streamUrl
    * + persisted master), with `attachHls` spied so the test can fire the fatal error
    * the dock now handles. `fireFatal` is handed the captured `opts.onError`.
+   *
+   * r1 options:
+   *  - `provide`: the media bases, so the DIRECT-FIRST prefix law can be pinned on a
+   *    mount where the two bases genuinely differ (both resolve to `''` otherwise,
+   *    which is why the original specs could not see a flipped `||`).
+   *  - `nativeDestroy`: reproduce the NATIVE branch of `attachHls`, whose `destroy()`
+   *    is a real element teardown (`hls-playback.ts:371-377`: `removeAttribute('src')`
+   *    + `load()`), not the instance-only release the hls.js branch does.
    */
-  async function mountHlsDock(fireFatal: (fire: () => void) => void) {
+  async function mountHlsDock(
+    fireFatal: (fire: () => void) => void,
+    r1: { provide?: Record<string, unknown>; nativeDestroy?: boolean } = {},
+  ) {
     const store = usePlayerStore();
     store.setCurrent(media(), { streamUrl: 'http://x/stream' });
     store.hlsMasterUrl = 'http://h:8096/hls/job-1/master.m3u8';
     store.showMiniPlayer();
     const attachHls = vi.fn(
-      async (_v: HTMLVideoElement, _url: string, opts: AttachHlsOptions = {}) => {
+      async (v: HTMLVideoElement, _url: string, opts: AttachHlsOptions = {}) => {
         fireFatal(() => opts.onError?.('fatal network error'));
-        return mockHlsHandle();
+        return mockHlsHandle(
+          r1.nativeDestroy
+            ? vi.fn(() => {
+                v.removeAttribute('src');
+                v.load(); // jsdom's HTMLMediaElement.load() is a no-op stub
+              })
+            : vi.fn(),
+        );
       },
     );
     vi.spyOn(await import('../components/player/hls-playback'), 'attachHls').mockImplementation(attachHls);
-    const w = mount(MiniPlayer, { attachTo: document.body, global: { stubs: { transition: true } } });
+    const w = mount(MiniPlayer, {
+      attachTo: document.body,
+      global: { stubs: { transition: true }, provide: r1.provide ?? {} },
+    });
     mounted.push(w);
     stubVideo(w.find('video').element as HTMLVideoElement);
     await nextTick();
     await flushPromises();
     return { w, store, attachHls };
+  }
+
+  /** Plant a `MediaError` on jsdom's <video> the way a real fatal would. */
+  function plantMediaError(video: HTMLVideoElement, code: number): void {
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code }) });
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
   }
 
   it('a <video> MediaError logs the code, flips playing=false, and shows the open-full-player affordance', async () => {
@@ -1341,5 +1368,93 @@ describe('MiniPlayer — failure ladder (S-player-005 / ui-player-004)', () => {
     await nextTick();
     expect(w.find('.mini__unavailable').exists()).toBe(false);
     expect(w.find('.mini__body').exists()).toBe(true);
+  });
+
+  /**
+   * r1 cure (major): the leg-1 re-mint on the NATIVE-HLS attach path (Safari/iOS —
+   * `hls-playback.ts:337`). One element `error` reaches BOTH listeners the dock
+   * shares with that branch: Vue's `@error` (registered first, at render) and the
+   * handle's `onErr` (registered later, at the post-flush attach). Before the cure,
+   * the same fatal therefore (a) raised the terminal affordance through
+   * `onVideoError` before the re-resolve even started, and (b) let the master
+   * watcher's teardown — the native `destroy()` is `removeAttribute('src')` +
+   * `load()` (`hls-playback.ts:371-377`), and `flush: 'post'` means it runs AFTER
+   * Vue patched the fresh `:src`) — erase the freshly-minted URL. A successful
+   * re-mint on that path ended with the affordance up over a source-less element:
+   * the one bounded re-resolve spent its gate and recovered nothing.
+   */
+  it('r1: on the native-HLS path one element fatal cannot both raise the affordance and erase its own fresh src', async () => {
+    let fire: () => void = () => {};
+    const fetchMock = vi.fn((_url: unknown) => Promise.resolve(jsonResponse({ item: { stream_url: '/media/m1/stream?exp=2&sig=fresh' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { w, store } = await mountHlsDock((f) => (fire = f), {
+      nativeDestroy: true,
+      provide: { mediaDirectBase: 'https://server.test', mediaApiBase: '/api/v1/servers/srv-1/proxy' },
+    });
+    const video = w.find('video').element as HTMLVideoElement;
+
+    // The native dispatch order: Vue's @error listener first, then the handle's onErr.
+    plantMediaError(video, 4);
+    video.dispatchEvent(new Event('error'));
+    fire();
+    await flushPromises();
+    await nextTick();
+
+    // The recovery ran once and WON: the store carries the direct-first minted URL …
+    expect(store.streamUrl).toBe('https://server.test/media/m1/stream?exp=2&sig=fresh');
+    expect(store.hlsMasterUrl).toBe('');
+    // … the element STILL carries it (the pre-swap handle release means the
+    // watcher's teardown found no handle and could not removeAttribute('src')), …
+    expect(video.getAttribute('src')).toBe('https://server.test/media/m1/stream?exp=2&sig=fresh');
+    // … and the terminal affordance is down: a successful re-mint is not the dead state.
+    expect(w.find('.mini__unavailable').exists()).toBe(false);
+    expect(w.find('.mini__body').exists()).toBe(true);
+    expect(store.playing).toBe(false);
+    w.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * r1 cure (minor): the ⚠ DIRECT-FIRST IS LOAD-BEARING law (`PlayerPage.vue:268-272`)
+   * is copied into the dock at `remintStreamUrl`; PlayerPage's copy is pinned by
+   * `PlayerPage.test.ts`, this one had no pin — every existing spec resolved both
+   * bases to `''` outside a provided app, so flipping the `||` operands or dropping
+   * the prefix kept the suite green. These two are the matched pair mirroring
+   * PlayerPage's S247 tests: they differ in exactly one input (whether a direct
+   * origin exists) and assert opposite prefixes.
+   */
+  it('r1: the re-minted URL is prefixed DIRECT-FIRST when the server advertised an origin', async () => {
+    let fire: () => void = () => {};
+    const fetchMock = vi.fn((_url: unknown) => Promise.resolve(jsonResponse({ item: { stream_url: '/media/m1/stream?exp=2&sig=fresh' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { w, store } = await mountHlsDock((f) => (fire = f), {
+      provide: { mediaDirectBase: 'https://server.test', mediaApiBase: '/api/v1/servers/srv-1/proxy' },
+    });
+
+    fire();
+    await flushPromises();
+
+    // Direct wins over the relay: the whole file's bytes must not move through the hub.
+    expect(store.streamUrl).toBe('https://server.test/media/m1/stream?exp=2&sig=fresh');
+    w.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('r1: the re-minted URL falls back to the RELAY base when no direct origin exists', async () => {
+    let fire: () => void = () => {};
+    const fetchMock = vi.fn((_url: unknown) => Promise.resolve(jsonResponse({ item: { stream_url: '/media/m1/stream?exp=2&sig=fresh' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const { w, store } = await mountHlsDock((f) => (fire = f), {
+      provide: { mediaDirectBase: '', mediaApiBase: '/api/v1/servers/srv-1/proxy' },
+    });
+
+    fire();
+    await flushPromises();
+
+    // The control for the test above: with no reachable origin the relay is correct
+    // (S247). Either spec alone is ambiguous; read together they pin the ordering.
+    expect(store.streamUrl).toBe('/api/v1/servers/srv-1/proxy/media/m1/stream?exp=2&sig=fresh');
+    w.unmount();
+    vi.unstubAllGlobals();
   });
 });

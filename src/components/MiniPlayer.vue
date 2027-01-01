@@ -120,7 +120,10 @@ let finishSignaled = false;
  *   2. A <video> MediaError (the element's own `error` event — the terminal signal
  *      for a direct-play death, an expired URL, or a re-mint that came back dead)
  *      logs the code, forces `playing=false`, and raises the 'unavailable' affordance
- *      offering open-full-player, where the real ladder lives.
+ *      offering open-full-player, where the real ladder lives. While the dock owns a
+ *      live master this same event is leg 1's trigger (r1: on the native-HLS branch
+ *      `attachHls`'s `onError` rides the identical element event), so it enters the
+ *      recovery instead of terminating it.
  *   3. A spent/failed re-resolve (leg 1's recovery exhausted) ALSO raises the
  *      affordance, so the ladder always terminates in honest feedback, never a freeze.
  *
@@ -132,6 +135,11 @@ let finishSignaled = false;
 const unavailable = ref(false);
 /** One-shot gate for the signed-URL re-resolve; re-armed on a docked-item change. */
 let remintAttempted = false;
+/** True while a re-resolve is in flight. The native-HLS branch of `attachHls` puts its
+ *  own `onError` on the SAME element `error` event this dock binds, so one fatal reaches
+ *  leg 1 twice; without this the second arrival would hit the spent gate and terminate
+ *  the ladder while its own recovery is still running. */
+let reminting = false;
 
 // Per-user favorite state (Feature 16.2). A SINGLE compact favorite toggle in the
 // dock (NOT the ThumbRating widget — the dock stays compact) bound to the current
@@ -274,16 +282,34 @@ function markUnavailable(): void {
  *
  * `MediaError.code` is the diagnostic the finding says was never surfaced (2 network,
  * 3 decode, 4 unsupported — the same 3/4 + pre-first-frame 2 shape PlayerPage treats as
- * a possibly-expired signed URL). The dock does NOT re-mint here: a direct-play element
- * death hands off to the full Player (which owns PlayerPage's remint + transcode ladder)
- * via the affordance, exactly as the finding prescribes. The HLS arm is the one that
- * gets a bounded re-resolve, because there the dock is the sole live surface.
+ * a possibly-expired signed URL). On a DIRECT-play death (no master in the store) the
+ * dock does NOT re-mint here: the element hands off to the full Player (which owns
+ * PlayerPage's remint + transcode ladder) via the affordance, exactly as the finding
+ * prescribes. The HLS arm is the one that gets a bounded re-resolve, because there the
+ * dock is the sole live surface.
+ *
+ * r1 (S-player-005 verdict): while the dock OWNS a live master, this event is the
+ * SAME fatal `attachHls`'s `onError` routes into leg 1 — on the native-HLS branch
+ * both listeners sit on this one element event, and Vue's `@error` is registered
+ * first (the element renders before the post-flush attach runs). Raising the
+ * terminal affordance here would therefore cancel the recovery before its fetch
+ * ever lands, so the dock-owned-master case defers to the ladder instead. The
+ * defer is gated on `mayAttachHls` (ui-player-069 ownership, same term the attach
+ * watcher uses): while the full Player holds the master the dock must not spend
+ * the one-shot gate, nor `pause()` out from under the surface that owns the
+ * element. Once the master is gone (direct playback, or a re-mint that came back
+ * dead) this is the terminal rung again, and a spent gate inside `remintStreamUrl`
+ * still terminates in the affordance — the ladder can stall, but never loop.
  */
 function onVideoError(): void {
   const code = videoRef.value?.error?.code;
   // ui-player-004: the code is the point — the dock previously killed playback
   // with zero feedback. Same channel + shape as Player.vue's play-rejection debug.
   console.debug('[phlix-ui] MiniPlayer: media error', code ?? 'unknown');
+  if (player.hlsMasterUrl && mayAttachHls.value) {
+    remintStreamUrl();
+    return;
+  }
   markUnavailable();
 }
 
@@ -292,19 +318,29 @@ function onVideoError(): void {
  *
  * A fatal HLS error is, from the client side, indistinguishable from an expired
  * watch-time-minted URL — so ask the media detail endpoint once more for a fresh
- * `stream_url` and write it into the store (`player.streamUrl`), clearing the dead
- * master so the raw `:src` binding reloads the dock on the freshly-minted direct
- * stream. This NEVER sets `transcodeNeeded` and never POSTs a transcode: recovery in
+ * `stream_url` and write it into the store (`player.streamUrl`), releasing the
+ * dead handle BEFORE the swap so the dock reloads on the freshly-minted direct
+ * stream. The order is the cure (r1 verdict, native-HLS branch): the master
+ * watcher runs `flush: 'post'` — after Vue has already patched `:src` — so a
+ * handle left alive across the swap means its teardown (`hls-playback.ts:371-377`:
+ * `removeAttribute('src')` + `load()` on the native branch) erases the URL that
+ * was just written. Destroying first makes that teardown a no-op on both branches.
+ * This NEVER sets `transcodeNeeded` and never POSTs a transcode: recovery in
  * the dock is a URL re-mint, not a job start. If the re-resolve itself fails (or the
  * gate is already spent), the affordance comes up so the ladder terminates honestly.
  */
 function remintStreamUrl(): void {
   const id = player.current?.id;
+  // A re-resolve already in flight owns the one gate — a second fatal arriving on
+  // the same element event (the native branch's own `onErr`) must not spend it a
+  // second time, and must not terminate either: the first attempt decides.
+  if (reminting) return;
   if (!id || remintAttempted) {
     markUnavailable();
     return;
   }
   remintAttempted = true;
+  reminting = true;
   // The dock is the sole live surface on this arm, so the element froze: reflect that
   // now; a successful re-mint reloads and the user's next play resumes from the store.
   player.pause();
@@ -318,11 +354,21 @@ function remintStreamUrl(): void {
       // URL (prefixed on the direct-first base like PlayerPage.streamUrlFor) and drop
       // the dead master so the dock reloads on the fresh direct stream.
       if (player.current?.id !== id || !fresh) throw new Error('dock re-mint unavailable');
+      // Release BEFORE the swap (see the docblock): the handle dies, its element
+      // listeners die with it, and the post-flush watcher finds nothing left to
+      // tear down once the master write clears — so the fresh `:src` survives.
+      hlsHandle.value?.destroy();
+      hlsHandle.value = null;
       player.streamUrl = /^https?:\/\//.test(fresh) ? fresh : `${base}${fresh}`;
       player.hlsMasterUrl = '';
+      // Recovery won the race the element error started: if the affordance was
+      // already up when the re-mint landed, the dead state is no longer true.
+      unavailable.value = false;
     } catch {
       // Recovery spent — the ladder's terminal rung.
       markUnavailable();
+    } finally {
+      reminting = false;
     }
   })();
 }
@@ -363,8 +409,10 @@ async function setupHls(): Promise<void> {
       // dock froze silently. Route it into the ladder's one-shot re-mint, but ONLY
       // while this run still owns the master (the same ownership terms as the
       // post-await re-check): a superseded run's late fatal must not spend the newer
-      // session's recovery gate. `attachHls` destroys its own instance on a fatal
-      // before calling this, so there is no handle to release here.
+      // session's recovery gate. Handle release is `remintStreamUrl`'s job, not this
+      // callback's: only the MSE branch destroys its own instance before calling
+      // through (hls-playback.ts:529-533) — the NATIVE branch leaves the handle (and
+      // its element listeners) live, so the swap has to release it itself.
       onError: () => {
         if (seq !== setupSeq || player.hlsMasterUrl !== masterUrl) return;
         remintStreamUrl();
@@ -455,6 +503,7 @@ watch(
     finishSignaled = false;
     unavailable.value = false;
     remintAttempted = false;
+    reminting = false;
   },
 );
 
