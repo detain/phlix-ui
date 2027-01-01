@@ -126,6 +126,22 @@ function harness(opts: {
     hasAudioValue: opts.hasAudioValue ?? false,
     fireLevelLoaded: () => undefined,
   };
+  // phlix-ui-player-035: the handle's write-side members answer boolean now
+  // (false once the real handle latches dead on release). These adapters keep
+  // the calls landing on the SAME vi.fn seams the pins below assert against,
+  // so only the return contract changed — never the recording behaviour.
+  const writeLevel = (index: number): boolean => {
+    hls.setCurrentLevel(index);
+    return true;
+  };
+  const writeNextLevel = (index: number): boolean => {
+    hls.setNextLevel(index);
+    return true;
+  };
+  const writeSource = (url: string): boolean => {
+    loadSource(url);
+    return true;
+  };
   const attach = vi.fn(async (_video: HTMLVideoElement, _url: string, attachOpts?: { onReady?: () => void }): Promise<HlsHandle> => {
     if (opts.attachRejects) throw new Error('attach failed');
     hls.fireReady = () => attachOpts?.onReady?.();
@@ -135,8 +151,8 @@ function harness(opts: {
         destroy,
         levels: [],
         getCurrentLevel: () => -1,
-        setCurrentLevel: hls.setCurrentLevel,
-        setNextLevel: hls.setNextLevel,
+        setCurrentLevel: writeLevel,
+        setNextLevel: writeNextLevel,
         autoLevelEnabled: true,
         bandwidthEstimate: 0,
         onLevelSwitched: () => hls.unsubscribe,
@@ -144,13 +160,13 @@ function harness(opts: {
         // switches (tracks come from video.audioTracks), so no capture here.
         audioTracks: [],
         getCurrentAudioTrack: () => -1,
-        setAudioTrack: () => {},
+        setAudioTrack: (): boolean => true,
         onAudioTrackSwitched: () => () => {},
         // The native mirror of the L2 handle surface: presence unknowable (false),
         // and no LEVEL_LOADED tick exists to subscribe to.
         onLevelLoaded: () => () => {},
         hasAudio: () => false,
-        loadSource,
+        loadSource: writeSource,
       };
     }
     return {
@@ -159,8 +175,8 @@ function harness(opts: {
         return hls.levels;
       },
       getCurrentLevel: () => hls.currentLevel,
-      setCurrentLevel: hls.setCurrentLevel,
-      setNextLevel: hls.setNextLevel,
+      setCurrentLevel: writeLevel,
+      setNextLevel: writeNextLevel,
       get autoLevelEnabled(): boolean {
         return hls.autoLevelEnabled;
       },
@@ -176,7 +192,7 @@ function harness(opts: {
         return hls.audioTracks;
       },
       getCurrentAudioTrack: () => hls.currentAudioTrack,
-      setAudioTrack: () => {},
+      setAudioTrack: (): boolean => true,
       onAudioTrackSwitched: (cb: (trackIndex: number) => void): (() => void) => {
         hls.fireAudioTrackSwitched = (index: number) => cb(index);
         // Distinct unsubscribe per subscription — mirrors the real handle, and
@@ -188,7 +204,7 @@ function harness(opts: {
         return () => {};
       },
       hasAudio: () => hls.hasAudioValue,
-      loadSource,
+      loadSource: writeSource,
     };
   });
   const post = vi.fn(async () => {

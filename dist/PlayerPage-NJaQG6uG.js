@@ -14,7 +14,7 @@ import { t as me } from "./useToastStore-C-q9iRWV.js";
 import { n as Y, t as X } from "./Icon-CkPyiVbe.js";
 import { t as he } from "./ThumbRating-BMBgC0Rb.js";
 import { i as ge, n as _e, r as et, t as tt } from "./VolumeControl-CkMvertx.js";
-import { t as nt } from "./hls-playback-BSMl5PHk.js";
+import { t as nt } from "./hls-playback-BTgrU8vr.js";
 import { t as Z } from "./IconButton-MY9-2Fnv.js";
 import { s as rt } from "./useFocusTrap-Ckdbygze.js";
 import { i as it, n as at, o as ot, r as st, s as ct, t as lt } from "./shortcuts-aeWgbGhP.js";
@@ -3943,4 +3943,4 @@ var ev = { class: "player-page__stage" }, tv = ["aria-label"], nv = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { rv as default };
 
-//# sourceMappingURL=PlayerPage-BGC6ke9i.js.map
+//# sourceMappingURL=PlayerPage-NJaQG6uG.js.map

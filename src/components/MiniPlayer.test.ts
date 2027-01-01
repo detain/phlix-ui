@@ -317,11 +317,12 @@ describe('MiniPlayer — HLS support (UI-1.8)', () => {
       onLevelSwitched: () => vi.fn(),
       audioTracks: [],
       getCurrentAudioTrack: () => -1,
-      setAudioTrack: () => {},
+      // phlix-ui-player-035: the handle's write-side members answer boolean.
+      setAudioTrack: () => true,
       onAudioTrackSwitched: () => () => {},
       onLevelLoaded: () => () => {},
       hasAudio: () => false,
-      loadSource: () => {},
+      loadSource: () => true,
     };
   }
 

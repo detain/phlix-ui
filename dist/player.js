@@ -6495,23 +6495,25 @@ async function um(e, t, n = {}) {
 		}, a = () => {
 			i(), n.onReady?.();
 		}, o = () => n.onError?.("native hls error");
-		return e.addEventListener("loadedmetadata", a), e.addEventListener("error", o), e.src = t, e.readyState >= 1 && i(), {
+		e.addEventListener("loadedmetadata", a), e.addEventListener("error", o), e.src = t, e.readyState >= 1 && i();
+		let s = !1;
+		return {
 			destroy() {
-				r = 0, e.removeEventListener("loadedmetadata", a), e.removeEventListener("error", o), e.removeAttribute("src"), e.load();
+				s = !0, r = 0, e.removeEventListener("loadedmetadata", a), e.removeEventListener("error", o), e.removeAttribute("src"), e.load();
 			},
 			levels: [],
 			getCurrentLevel: () => -1,
-			setCurrentLevel: () => void 0,
-			setNextLevel: () => void 0,
+			setCurrentLevel: () => !1,
+			setNextLevel: () => !1,
 			autoLevelEnabled: !0,
 			bandwidthEstimate: 0,
 			onLevelSwitched: () => () => void 0,
 			audioTracks: [],
 			getCurrentAudioTrack: () => -1,
-			setAudioTrack: () => void 0,
+			setAudioTrack: () => !1,
 			onAudioTrackSwitched: () => () => void 0,
 			loadSource(t) {
-				e.src = t;
+				return !s && (e.src = t, !0);
 			},
 			onLevelLoaded: () => () => void 0,
 			hasAudio: () => !1
@@ -6560,31 +6562,32 @@ async function um(e, t, n = {}) {
 		lm.add(o), o.interval = setInterval(() => function(e) {
 			lm.has(e) && om(e.hls.bandwidthEstimate);
 		}(o), 3e4);
-		function s() {
-			lm.has(o) && (u(), om(a.bandwidthEstimate), lm.delete(o), o.interval !== null && clearInterval(o.interval));
+		let s = !1;
+		function c() {
+			s = !0, lm.has(o) && (d(), om(a.bandwidthEstimate), lm.delete(o), o.interval !== null && clearInterval(o.interval));
 		}
-		let c = null, l = null;
-		function u() {
-			c = null, l = null;
+		let l = null, u = null;
+		function d() {
+			l = null, u = null;
 		}
 		a.on(r.Events.MANIFEST_PARSED, () => {
-			u(), n.onReady?.();
+			d(), n.onReady?.();
 		}), a.on(r.Events.ERROR, (e, t) => {
-			t?.fatal && (n.onError?.(t.details ?? "fatal hls error"), s(), a.destroy());
+			t?.fatal && (n.onError?.(t.details ?? "fatal hls error"), c(), a.destroy());
 		});
-		let d = [];
+		let f = [];
 		return a.on(r.Events.LEVEL_LOADED, () => {
-			u();
-			for (let e of [...d]) e();
+			d();
+			for (let e of [...f]) e();
 		}), a.loadSource(t), a.attachMedia(e), {
 			destroy() {
-				s();
+				c();
 				try {
 					a.destroy();
 				} catch {}
 			},
 			get levels() {
-				return c ||= a.levels.map((e, t) => ({
+				return l ||= a.levels.map((e, t) => ({
 					index: t,
 					height: e.height,
 					width: e.width,
@@ -6596,10 +6599,10 @@ async function um(e, t, n = {}) {
 				return a.currentLevel;
 			},
 			setCurrentLevel(e) {
-				a.currentLevel = e;
+				return !s && (a.currentLevel = e, !0);
 			},
 			setNextLevel(e) {
-				a.nextLevel = e;
+				return !s && (a.nextLevel = e, !0);
 			},
 			get autoLevelEnabled() {
 				return a.autoLevelEnabled;
@@ -6612,7 +6615,7 @@ async function um(e, t, n = {}) {
 				return a.on(r.Events.LEVEL_SWITCHED, t), () => a.off(r.Events.LEVEL_SWITCHED, t);
 			},
 			get audioTracks() {
-				return l ||= (a.audioTracks ?? []).map((e, t) => ({
+				return u ||= (a.audioTracks ?? []).map((e, t) => ({
 					index: t,
 					name: e.name ?? "",
 					lang: e.lang ?? "",
@@ -6624,23 +6627,23 @@ async function um(e, t, n = {}) {
 				return a.audioTrack ?? -1;
 			},
 			setAudioTrack(e) {
-				a.audioTrack = e;
+				return !s && (a.audioTrack = e, !0);
 			},
 			onAudioTrackSwitched(e) {
 				let t = (t, n) => e(n.id);
 				return a.on(r.Events.AUDIO_TRACK_SWITCHED, t), () => a.off(r.Events.AUDIO_TRACK_SWITCHED, t);
 			},
 			onLevelLoaded(e) {
-				return d.push(e), () => {
-					let t = d.indexOf(e);
-					t >= 0 && d.splice(t, 1);
+				return f.push(e), () => {
+					let t = f.indexOf(e);
+					t >= 0 && f.splice(t, 1);
 				};
 			},
 			hasAudio() {
 				return (a.audioTracks?.length ?? 0) > 0 || a.levels.some((e) => cm(e.audioCodec));
 			},
 			loadSource(e) {
-				a.loadSource(e);
+				return !s && (a.loadSource(e), !0);
 			}
 		};
 	}

@@ -38,23 +38,25 @@ async function c(n, r, c = {}) {
 		}, i = () => {
 			t(), c.onReady?.();
 		}, a = () => c.onError?.("native hls error");
-		return n.addEventListener("loadedmetadata", i), n.addEventListener("error", a), n.src = r, n.readyState >= 1 && t(), {
+		n.addEventListener("loadedmetadata", i), n.addEventListener("error", a), n.src = r, n.readyState >= 1 && t();
+		let o = !1;
+		return {
 			destroy() {
-				e = 0, n.removeEventListener("loadedmetadata", i), n.removeEventListener("error", a), n.removeAttribute("src"), n.load();
+				o = !0, e = 0, n.removeEventListener("loadedmetadata", i), n.removeEventListener("error", a), n.removeAttribute("src"), n.load();
 			},
 			levels: [],
 			getCurrentLevel: () => -1,
-			setCurrentLevel: () => void 0,
-			setNextLevel: () => void 0,
+			setCurrentLevel: () => !1,
+			setNextLevel: () => !1,
 			autoLevelEnabled: !0,
 			bandwidthEstimate: 0,
 			onLevelSwitched: () => () => void 0,
 			audioTracks: [],
 			getCurrentAudioTrack: () => -1,
-			setAudioTrack: () => void 0,
+			setAudioTrack: () => !1,
 			onAudioTrackSwitched: () => () => void 0,
 			loadSource(e) {
-				n.src = e;
+				return !o && (n.src = e, !0);
 			},
 			onLevelLoaded: () => () => void 0,
 			hasAudio: () => !1
@@ -103,31 +105,32 @@ async function c(n, r, c = {}) {
 		s.add(f), f.interval = setInterval(() => function(e) {
 			s.has(e) && a(e.hls.bandwidthEstimate);
 		}(f), 3e4);
-		function p() {
-			s.has(f) && (g(), a(d.bandwidthEstimate), s.delete(f), f.interval !== null && clearInterval(f.interval));
+		let p = !1;
+		function m() {
+			p = !0, s.has(f) && (_(), a(d.bandwidthEstimate), s.delete(f), f.interval !== null && clearInterval(f.interval));
 		}
-		let m = null, h = null;
-		function g() {
-			m = null, h = null;
+		let h = null, g = null;
+		function _() {
+			h = null, g = null;
 		}
 		d.on(l.Events.MANIFEST_PARSED, () => {
-			g(), c.onReady?.();
+			_(), c.onReady?.();
 		}), d.on(l.Events.ERROR, (e, t) => {
-			t?.fatal && (c.onError?.(t.details ?? "fatal hls error"), p(), d.destroy());
+			t?.fatal && (c.onError?.(t.details ?? "fatal hls error"), m(), d.destroy());
 		});
-		let _ = [];
+		let v = [];
 		return d.on(l.Events.LEVEL_LOADED, () => {
-			g();
-			for (let e of [..._]) e();
+			_();
+			for (let e of [...v]) e();
 		}), d.loadSource(r), d.attachMedia(n), {
 			destroy() {
-				p();
+				m();
 				try {
 					d.destroy();
 				} catch {}
 			},
 			get levels() {
-				return m ||= d.levels.map((e, t) => ({
+				return h ||= d.levels.map((e, t) => ({
 					index: t,
 					height: e.height,
 					width: e.width,
@@ -139,10 +142,10 @@ async function c(n, r, c = {}) {
 				return d.currentLevel;
 			},
 			setCurrentLevel(e) {
-				d.currentLevel = e;
+				return !p && (d.currentLevel = e, !0);
 			},
 			setNextLevel(e) {
-				d.nextLevel = e;
+				return !p && (d.nextLevel = e, !0);
 			},
 			get autoLevelEnabled() {
 				return d.autoLevelEnabled;
@@ -155,7 +158,7 @@ async function c(n, r, c = {}) {
 				return d.on(l.Events.LEVEL_SWITCHED, t), () => d.off(l.Events.LEVEL_SWITCHED, t);
 			},
 			get audioTracks() {
-				return h ||= (d.audioTracks ?? []).map((e, t) => ({
+				return g ||= (d.audioTracks ?? []).map((e, t) => ({
 					index: t,
 					name: e.name ?? "",
 					lang: e.lang ?? "",
@@ -167,23 +170,23 @@ async function c(n, r, c = {}) {
 				return d.audioTrack ?? -1;
 			},
 			setAudioTrack(e) {
-				d.audioTrack = e;
+				return !p && (d.audioTrack = e, !0);
 			},
 			onAudioTrackSwitched(e) {
 				let t = (t, n) => e(n.id);
 				return d.on(l.Events.AUDIO_TRACK_SWITCHED, t), () => d.off(l.Events.AUDIO_TRACK_SWITCHED, t);
 			},
 			onLevelLoaded(e) {
-				return _.push(e), () => {
-					let t = _.indexOf(e);
-					t >= 0 && _.splice(t, 1);
+				return v.push(e), () => {
+					let t = v.indexOf(e);
+					t >= 0 && v.splice(t, 1);
 				};
 			},
 			hasAudio() {
 				return (d.audioTracks?.length ?? 0) > 0 || d.levels.some((e) => o(e.audioCodec));
 			},
 			loadSource(e) {
-				d.loadSource(e);
+				return !p && (d.loadSource(e), !0);
 			}
 		};
 	}
@@ -191,4 +194,4 @@ async function c(n, r, c = {}) {
 }
 export { c as t };
 
-//# sourceMappingURL=hls-playback-BSMl5PHk.js.map
+//# sourceMappingURL=hls-playback-BTgrU8vr.js.map

@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Hls from 'hls.js';
 import { createPinia, setActivePinia, disposePinia, type Pinia } from 'pinia';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
-import { attachHls, clampBandwidth, codecStringCarriesAudio, isNativeHlsSupported } from './hls-playback';
+import { attachHls, clampBandwidth, codecStringCarriesAudio, isNativeHlsSupported, type HlsHandle } from './hls-playback';
 
 // Fake hls.js: controllable isSupported, captured instances, manual event firing.
 interface FakeLevel {
@@ -56,6 +56,10 @@ vi.mock('hls.js', () => {
     }
     // Audio rendition group surface (empty = no EXT-X-MEDIA group attached).
     audioTracks: Array<{ index: number; name?: string; lang?: string; default?: boolean; autoselect?: boolean }> = [];
+    // phlix-ui-player-035: the real hls.js `audioTrack` scalar the handle's
+    // setAudioTrack writes — modelled so the pins can prove a released handle
+    // leaves it untouched.
+    audioTrack = -1;
     constructor(config: Record<string, unknown>) {
       this.config = config;
       FakeHls.instances.push(this);
@@ -92,6 +96,7 @@ type FakeHlsInstance = {
   nextLevel: number;
   autoLevelEnabled: boolean;
   bandwidthEstimate: number;
+  audioTrack: number;
   audioTracks: Array<{ index: number; name?: string; lang?: string; default?: boolean; autoselect?: boolean }>;
   handlers: Record<string, Array<(...args: unknown[]) => void>>;
   emit(ev: string, data?: unknown): void;
@@ -915,6 +920,83 @@ describe('hls-playback', () => {
       const persisted = localStorage.getItem(BW_KEY);
       inst.emit('error', { fatal: true, details: 'b' });
       expect(localStorage.getItem(BW_KEY)).toBe(persisted);
+    });
+  });
+
+  // phlix-ui-player-035: the fatal arm releases AND destroys the hls.js
+  // instance, but the handle it returned used to stay fully live —
+  // useHlsTranscode nulls its `handle` only in cleanup, so a stale reference
+  // could write currentLevel/audioTrack or re-point loadSource straight into a
+  // torn-down player (masked while state 'error' hides the menus). The handle
+  // now latches dead on EVERY release path: the setters answer false and touch
+  // nothing.
+  describe('handle dead-latch on release (phlix-ui-player-035)', () => {
+    /** Every write-side member, with the value it must refuse post-release. */
+    function assertInert(handle: HlsHandle, inst: FakeHlsInstance): void {
+      const before = { level: inst.currentLevel, next: inst.nextLevel, audio: inst.audioTrack, loaded: inst.loaded };
+      expect(handle.setCurrentLevel(2)).toBe(false);
+      expect(handle.setNextLevel(1)).toBe(false);
+      expect(handle.setAudioTrack(3)).toBe(false);
+      expect(handle.loadSource('http://h/late.m3u8')).toBe(false);
+      expect(inst.currentLevel).toBe(before.level);
+      expect(inst.nextLevel).toBe(before.next);
+      expect(inst.audioTrack).toBe(before.audio);
+      expect(inst.loaded).toBe(before.loaded); // no re-point of a destroyed player
+    }
+
+    it('the fatal arm latches the handle: setters return false and touch nothing', async () => {
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      inst.emit('error', { fatal: true, details: 'fragLoadError' });
+      expect(inst.destroyed).toBe(true);
+      assertInert(handle, inst);
+    });
+
+    it('an explicit destroy() latches the handle the same way', async () => {
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      handle.destroy();
+      assertInert(handle, inst);
+    });
+
+    it('a live handle still applies every write and answers true (the latch is not blanket-false)', async () => {
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      expect(handle.setCurrentLevel(2)).toBe(true);
+      expect(inst.currentLevel).toBe(2);
+      expect(handle.setNextLevel(1)).toBe(true);
+      expect(inst.nextLevel).toBe(1);
+      expect(handle.setAudioTrack(3)).toBe(true);
+      expect(inst.audioTrack).toBe(3);
+      expect(handle.loadSource('http://h/second.m3u8')).toBe(true);
+      expect(inst.loaded).toBe('http://h/second.m3u8');
+    });
+
+    it('one session releasing does not latch a sibling handle (per-attach, not module-wide)', async () => {
+      const a = await attachHls(fakeVideo(), 'http://h/a.m3u8', {});
+      const b = await attachHls(fakeVideo(), 'http://h/b.m3u8', {});
+      const instB = FakeHls.instances[1];
+      a.destroy();
+      expect(b.setCurrentLevel(1)).toBe(true);
+      expect(instB.currentLevel).toBe(1);
+      expect(b.loadSource('http://h/b2.m3u8')).toBe(true);
+      expect(instB.loaded).toBe('http://h/b2.m3u8');
+      b.destroy();
+    });
+
+    it('the native path refuses to re-attach a src after destroy()', async () => {
+      FakeHls.supported = false;
+      const video = fakeVideo('probably');
+      const handle = await attachHls(video, 'http://h/native.m3u8');
+      expect(handle.loadSource('http://h/live.m3u8')).toBe(true);
+      expect(video.src).toBe('http://h/live.m3u8');
+      handle.destroy();
+      expect(handle.loadSource('http://h/late.m3u8')).toBe(false);
+      expect(video.src).toBe('http://h/live.m3u8'); // the teardown's clear stands
+      // The degraded Auto-only members report the latch honestly too.
+      expect(handle.setCurrentLevel(2)).toBe(false);
+      expect(handle.setNextLevel(1)).toBe(false);
+      expect(handle.setAudioTrack(1)).toBe(false);
     });
   });
 });

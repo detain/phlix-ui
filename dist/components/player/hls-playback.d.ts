@@ -83,14 +83,22 @@ export interface HlsHandle {
     /**
      * Pin a level by index, flushing the buffer for an IMMEDIATE switch. Pass `-1`
      * to re-enable Auto/ABR. No-op on the native-HLS path.
+     *
+     * @returns whether the write was applied: `false` once the handle has been
+     * released (phlix-ui-player-035) — after `destroy()` or a fatal error the
+     * hls.js instance is gone, so the call touches nothing rather than writing
+     * into a torn-down player.
      */
-    setCurrentLevel(index: number): void;
+    setCurrentLevel(index: number): boolean;
     /**
      * Queue a level switch that takes effect on the NEXT fragment (no buffer
      * flush) — smoother than {@link setCurrentLevel} but not immediate. Pass `-1`
      * for Auto. No-op on the native-HLS path.
+     *
+     * @returns `true` when queued, `false` when the handle is released (see
+     * {@link HlsHandle.setCurrentLevel} for the latch law).
      */
-    setNextLevel(index: number): void;
+    setNextLevel(index: number): boolean;
     /** True while ABR ("Auto") is picking the level. Always `true` on native HLS. */
     readonly autoLevelEnabled: boolean;
     /** hls.js's rolling bandwidth estimate in bits/sec (0 on the native path). */
@@ -115,8 +123,11 @@ export interface HlsHandle {
     /**
      * Switch to a different audio track by index. The index maps into
      * {@link HlsHandle.audioTracks}. No-op on the native-HLS path.
+     *
+     * @returns `true` when the switch was applied, `false` when the handle is
+     * released (see {@link HlsHandle.setCurrentLevel} for the latch law).
      */
-    setAudioTrack(index: number): void;
+    setAudioTrack(index: number): boolean;
     /**
      * Subscribe to hls.js `AUDIO_TRACK_SWITCHED` — fires when the active audio
      * track changes. Returns an unsubscribe function. On the native-HLS path this
@@ -129,8 +140,12 @@ export interface HlsHandle {
      * source, which will clear the buffer and restart playback from the
      * beginning of the new playlist. Use this for non-ABR variant selection
      * (e.g. "Original" quality).
+     *
+     * @returns `true` when the new playlist was handed to the player, `false`
+     * when the handle is released — post-destroy / post-fatal the call touches
+     * nothing (phlix-ui-player-035).
      */
-    loadSource(url: string): void;
+    loadSource(url: string): boolean;
     /**
      * Subscribe to hls.js `LEVEL_LOADED` — fires each time a level's media
      * playlist (and its codec reconciliation) lands, including the FIRST load

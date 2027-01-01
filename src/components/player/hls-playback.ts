@@ -89,14 +89,22 @@ export interface HlsHandle {
   /**
    * Pin a level by index, flushing the buffer for an IMMEDIATE switch. Pass `-1`
    * to re-enable Auto/ABR. No-op on the native-HLS path.
+   *
+   * @returns whether the write was applied: `false` once the handle has been
+   * released (phlix-ui-player-035) — after `destroy()` or a fatal error the
+   * hls.js instance is gone, so the call touches nothing rather than writing
+   * into a torn-down player.
    */
-  setCurrentLevel(index: number): void;
+  setCurrentLevel(index: number): boolean;
   /**
    * Queue a level switch that takes effect on the NEXT fragment (no buffer
    * flush) — smoother than {@link setCurrentLevel} but not immediate. Pass `-1`
    * for Auto. No-op on the native-HLS path.
+   *
+   * @returns `true` when queued, `false` when the handle is released (see
+   * {@link HlsHandle.setCurrentLevel} for the latch law).
    */
-  setNextLevel(index: number): void;
+  setNextLevel(index: number): boolean;
   /** True while ABR ("Auto") is picking the level. Always `true` on native HLS. */
   readonly autoLevelEnabled: boolean;
   /** hls.js's rolling bandwidth estimate in bits/sec (0 on the native path). */
@@ -121,8 +129,11 @@ export interface HlsHandle {
   /**
    * Switch to a different audio track by index. The index maps into
    * {@link HlsHandle.audioTracks}. No-op on the native-HLS path.
+   *
+   * @returns `true` when the switch was applied, `false` when the handle is
+   * released (see {@link HlsHandle.setCurrentLevel} for the latch law).
    */
-  setAudioTrack(index: number): void;
+  setAudioTrack(index: number): boolean;
   /**
    * Subscribe to hls.js `AUDIO_TRACK_SWITCHED` — fires when the active audio
    * track changes. Returns an unsubscribe function. On the native-HLS path this
@@ -135,8 +146,12 @@ export interface HlsHandle {
    * source, which will clear the buffer and restart playback from the
    * beginning of the new playlist. Use this for non-ABR variant selection
    * (e.g. "Original" quality).
+   *
+   * @returns `true` when the new playlist was handed to the player, `false`
+   * when the handle is released — post-destroy / post-fatal the call touches
+   * nothing (phlix-ui-player-035).
    */
-  loadSource(url: string): void;
+  loadSource(url: string): boolean;
   /**
    * Subscribe to hls.js `LEVEL_LOADED` — fires each time a level's media
    * playlist (and its codec reconciliation) lands, including the FIRST load
@@ -348,8 +363,13 @@ export async function attachHls(
     if (video.readyState >= 1) {
       applyPendingSeek();
     }
+    // phlix-ui-player-035: the same dead latch as the hls.js path — once
+    // destroy() has run, the setters no-op and report false instead of
+    // re-attaching a source to the element the teardown just cleared.
+    let nativeDead = false;
     return {
       destroy(): void {
+        nativeDead = true;
         pendingSeekSec = 0; // a destroyed handle never seeks (phlix-ui-player-043)
         video.removeEventListener('loadedmetadata', onLoaded);
         video.removeEventListener('error', onErr);
@@ -358,17 +378,23 @@ export async function attachHls(
       },
       levels: [],
       getCurrentLevel: () => -1,
-      setCurrentLevel: () => undefined,
-      setNextLevel: () => undefined,
+      // The native browser owns ABR, so these never applied a write — the latch
+      // only makes the post-destroy case explicit (and loadSource below).
+      setCurrentLevel: () => false,
+      setNextLevel: () => false,
       autoLevelEnabled: true,
       bandwidthEstimate: 0,
       onLevelSwitched: () => () => undefined,
       audioTracks: [],
       getCurrentAudioTrack: () => -1,
-      setAudioTrack: () => undefined,
+      setAudioTrack: () => false,
       onAudioTrackSwitched: () => () => undefined,
-      loadSource(newUrl: string): void {
+      loadSource(newUrl: string): boolean {
+        if (nativeDead) {
+          return false;
+        }
         video.src = newUrl;
+        return true;
       },
       // Native (Safari/iOS) path: the browser owns manifest parsing and audio,
       // so no level-details tick to subscribe to and audio presence is
@@ -452,6 +478,15 @@ export async function attachHls(
     _persistenceSlots.add(slot);
     slot.interval = setInterval(() => _saveBandwidth(slot), 30_000);
 
+    // phlix-ui-player-035: the handle's dead latch. Set FIRST — before the
+    // idempotence early-return — so EVERY release path (explicit destroy() and
+    // the fatal-error arm) flips it even when a re-fired error event re-enters.
+    // Once set, the level/audio/source setters below refuse to touch the
+    // instance: the fatal arm destroys hls.js but useHlsTranscode nulls its
+    // handle only in cleanup, so a stale reference used to write straight into
+    // a torn-down player.
+    let dead = false;
+
     // THE single release path (explicit destroy() AND fatal-error routing):
     // persist the LIVE estimate, deregister the slot, clear its interval —
     // all before hls.destroy() zeroes the instance. The finding convicted the
@@ -459,6 +494,7 @@ export async function attachHls(
     // 0 and the next attach clamped that '0' into a 100 Kbps ABR seed.
     // Idempotent: the has-check de-doubles a re-fired error event.
     function releaseSession(): void {
+      dead = true;
       if (!_persistenceSlots.has(slot)) {
         return;
       }
@@ -537,11 +573,19 @@ export async function attachHls(
       getCurrentLevel(): number {
         return hls.currentLevel;
       },
-      setCurrentLevel(index: number): void {
+      setCurrentLevel(index: number): boolean {
+        if (dead) {
+          return false; // phlix-ui-player-035: never write into a released instance
+        }
         hls.currentLevel = index;
+        return true;
       },
-      setNextLevel(index: number): void {
+      setNextLevel(index: number): boolean {
+        if (dead) {
+          return false;
+        }
         hls.nextLevel = index;
+        return true;
       },
       get autoLevelEnabled(): boolean {
         return hls.autoLevelEnabled;
@@ -570,8 +614,12 @@ export async function attachHls(
       getCurrentAudioTrack(): number {
         return hls.audioTrack ?? -1;
       },
-      setAudioTrack(index: number): void {
+      setAudioTrack(index: number): boolean {
+        if (dead) {
+          return false;
+        }
         hls.audioTrack = index;
+        return true;
       },
       onAudioTrackSwitched(callback: (trackIndex: number) => void): () => void {
         const listener = (_event: unknown, data: { id: number }): void => callback(data.id);
@@ -598,8 +646,12 @@ export async function attachHls(
         if ((hls.audioTracks?.length ?? 0) > 0) return true;
         return hls.levels.some((l) => codecStringCarriesAudio(l.audioCodec));
       },
-      loadSource(newUrl: string): void {
+      loadSource(newUrl: string): boolean {
+        if (dead) {
+          return false; // a released handle never re-points a destroyed player
+        }
         hls.loadSource(newUrl);
+        return true;
       },
     };
   }
