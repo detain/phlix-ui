@@ -518,6 +518,45 @@ export declare function createLoadMoreLimiter(): LoadMoreLimiter;
  */
 export declare function computeWindow(input: WindowInput): WindowResult;
 /**
+ * Input to {@link restoreIndexForWindow}: the absolute item index that holds
+ * focus and the item band a windowed render is about to show.
+ */
+export interface FocusRestoreInput {
+    /** The absolute index that holds (or held) focus inside the grid, or null
+     *  when the grid does not hold focus. */
+    focusIndex: number | null;
+    /** First rendered item index (inclusive) of the NEW window. */
+    startIndex: number;
+    /** Last rendered item index (exclusive) of the NEW window. */
+    endIndex: number;
+}
+/**
+ * Clamp a focused item index into a rendered window band — the
+ * restore-to-last-visible seam (ui-design-005, phlix-ui__design::S-design-005).
+ *
+ * {@link computeWindow} decides which rows exist in the DOM: everything outside
+ * the band is unmounted. A scroll jump that slides the window past the row
+ * holding focus therefore destroys the focused element out from under the
+ * viewer — on a TV the D-pad then presses arrow keys into `<body>` and the
+ * session is dead until focus is found again by luck. The component-side cure
+ * needs a verdict it can reach OUTSIDE the DOM, and that verdict is this
+ * function: given the index that held focus and the band the window has landed
+ * on, where must focus go so it stays inside the grid?
+ *
+ * - No focus (`null`, or a non-finite index) returns `null`: a session that
+ *   never stood on a card is not adopted by the grid.
+ * - An empty band (`endIndex <= startIndex`, nothing rendered to restore into)
+ *   returns `null`.
+ * - A band that still CONTAINS the index returns it unchanged — the row
+ *   survived the move and the caller must not touch focus.
+ * - Focus scrolled out ABOVE the band lands on `startIndex` (the first row the
+ *   new window renders); focus scrolled out BELOW lands on `endIndex - 1` —
+ *   the LAST VISIBLE row, the neighbour nearest the one being destroyed. That
+ *   is what makes a downward edge-step and an upward jump symmetric instead of
+ *   one of them teleporting the viewer across the viewport.
+ */
+export declare function restoreIndexForWindow(input: FocusRestoreInput): number | null;
+/**
  * Radius (items on each side of the active index) of the sliding strip window
  * {@link computeStripWindow} produces — `STRIP_WINDOW_RADIUS` kept as an
  * exported constant so the consumer (PhotoSlideshowPage) and its test pins

@@ -120,10 +120,16 @@ type __VLS_Slots = {
  * Scroll the window so the row containing `index` sits at the top — the A-Z
  * jump rail drives this with a letter's offset. Works for any index in the
  * pre-sized grid (on-demand paging fills the destination once it's in view).
+ *
+ * Focus-safe by construction (phlix-ui__design::S-design-005): the jump moves
+ * the rendered window, and the band watcher above restores the viewer's focus
+ * to the destination window's edge row when this jump unmounts the row they
+ * stood on — the rail can no longer drop the D-pad onto `<body>`.
  */
 declare function scrollToIndex(index: number): void;
 declare const __VLS_base: import("vue").DefineComponent<__VLS_Props, {
     scrollToIndex: typeof scrollToIndex;
+    focusIndex: import("vue").Ref<number | null, number | null>;
 }, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
     match: (item: import("../types/media-item").MediaDetail) => any;
     play: (item: import("../types/media-item").MediaDetail) => any;
