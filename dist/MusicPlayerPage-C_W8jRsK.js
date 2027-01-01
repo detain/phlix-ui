@@ -154,7 +154,7 @@ var C = {
 		}
 		let Y = t(() => h.repeatMode.value === "one" ? "repeat-1" : "repeat"), ut = t(() => h.muted.value || h.volume.value === 0 ? "mute" : h.volume.value < .5 ? "volume-low" : "volume"), X = m(!1), Z = null;
 		function Q(e) {
-			e.matches || (X.value = !1);
+			e.matches && (X.value = !1);
 		}
 		ee(() => {
 			typeof window < "u" && typeof window.matchMedia == "function" && (Z = window.matchMedia("(min-width: 769px)"), Z.addEventListener("change", Q));
@@ -166,7 +166,7 @@ var C = {
 		}
 		return (e, t) => (p(), i("div", oe, [
 			a("div", se, [a("main", ce, [
-				t[6] ||= o("<div class=\"player-artwork\" data-v-12f95df4><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-12f95df4><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-12f95df4></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-12f95df4></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-12f95df4></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-12f95df4></circle></svg></div>", 1),
+				t[6] ||= o("<div class=\"player-artwork\" data-v-6ec934a7><svg viewBox=\"0 0 100 100\" class=\"album-icon\" data-v-6ec934a7><rect x=\"10\" y=\"10\" width=\"80\" height=\"80\" rx=\"5\" fill=\"#3b2d5c\" data-v-6ec934a7></rect><rect x=\"25\" y=\"25\" width=\"50\" height=\"50\" rx=\"3\" fill=\"#6b4d8a\" data-v-6ec934a7></rect><circle cx=\"50\" cy=\"50\" r=\"12\" fill=\"#3b2d5c\" data-v-6ec934a7></circle><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#6b4d8a\" data-v-6ec934a7></circle></svg></div>", 1),
 				a("div", le, [a("h2", ue, g(_(h).currentTrack.value?.title ?? _(n)("player.selectTrack")), 1)]),
 				_(h).error.value ? (p(), i("div", k, [c(b, {
 					name: "alert-circle",
@@ -314,7 +314,7 @@ var C = {
 			_(h).loading.value ? (p(), i("div", rt, [t[7] ||= a("div", { class: "player-loading__spinner" }, null, -1), a("span", it, g(_(n)("music.loading")), 1)])) : r("", !0)
 		]));
 	}
-}), [["__scopeId", "data-v-12f95df4"]]);
+}), [["__scopeId", "data-v-6ec934a7"]]);
 export { W as default };
 
-//# sourceMappingURL=MusicPlayerPage-PXkrr8rj.js.map
+//# sourceMappingURL=MusicPlayerPage-C_W8jRsK.js.map
