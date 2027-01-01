@@ -142,6 +142,22 @@ export interface Preferences {
      *  carries the full disclosure). Default OFF: an opt-in leveler, never a
      *  silent change to everyone's audio. */
     loudnessNormalization: boolean;
+    /** Idle screensaver opt-in (phlix-ui__once::S-once-046, finding
+     *  phlix-ui-once-073). Default OFF for the same reason as
+     *  `loudnessNormalization`: a screen that takes itself over unasked is the
+     *  worst thing a shared TV can do, so this never appears for a user who did
+     *  not turn it on. A host can also block it outright with
+     *  `PhlixAppConfig.features.screensaver === false` (shared-kiosk
+     *  deployments) — see `screensaverHostEnabled` in
+     *  `components/screensaver/idle`, which ANDs with this carrier. */
+    screensaver: boolean;
+    /** Idle window before the takeover, in SECONDS (S-once-046). Hydrated by the
+     *  generic finite-number arm of `sanitizeStoredPreferences` — a TYPE gate, not
+     *  a value policy, like `subtitleOffsetSeconds` above — so the clamp is the
+     *  CONSUMER's job: `clampScreensaverDelay` bounds it to 15 s … 2 h at the
+     *  poll, and the settings slider keeps the user inside that band by
+     *  construction. Default 300 s (five minutes). */
+    screensaverDelaySeconds: number;
 }
 export declare const DEFAULT_PREFERENCES: Preferences;
 /** Read persisted prefs synchronously (used both by the store and the early
@@ -200,6 +216,8 @@ export declare const usePreferencesStore: import("pinia").SetupStoreDefinition<"
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
+    screensaver: import("vue").Ref<boolean, boolean>;
+    screensaverDelaySeconds: import("vue").Ref<number, number>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;

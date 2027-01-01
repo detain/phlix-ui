@@ -881,6 +881,9 @@ export declare const FR_MESSAGES: {
         preferredAudioQuality: string;
         loudnessNormalization: string;
         loudnessNormalizationHelp: string;
+        screensaver: string;
+        screensaverDelay: string;
+        screensaverHelp: string;
         defaultLanguage: string;
         defaultSubtitleLanguage: string;
         captionSize: string;

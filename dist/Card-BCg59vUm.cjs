@@ -1,0 +1,2 @@
+let e=require("vue");const t=require("./_plugin-vue_export-helper-BTmtiIyf.cjs");var n=(0,e.defineComponent)({__name:`Card`,props:{padding:{type:Boolean,default:!0}},setup(t){return(n,r)=>((0,e.openBlock)(),(0,e.createElementBlock)(`div`,{class:(0,e.normalizeClass)([`phlix-card`,{"phlix-card--no-padding":!t.padding}])},[(0,e.renderSlot)(n.$slots,`default`,{},void 0,!0)],2))}}),r=t.t(n,[[`__scopeId`,`data-v-0e99c3b2`]]);Object.defineProperty(exports,"t",{enumerable:!0,get:function(){return r}});
+//# sourceMappingURL=Card-BCg59vUm.cjs.map

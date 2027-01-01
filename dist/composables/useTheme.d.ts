@@ -116,6 +116,8 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
+    screensaver: import("vue").Ref<boolean, boolean>;
+    screensaverDelaySeconds: import("vue").Ref<number, number>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
@@ -123,7 +125,7 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     saveFilterPreset: (name: string, query: Record<string, string | string[]>) => import("..").FilterPreset;
     removeFilterPreset: (id: string) => void;
     reset: () => void;
-}, "tv" | "captionStyle" | "crossfadeDuration" | "theme" | "accent" | "atmosphere" | "density" | "gridDensity" | "cardSize" | "defaultVolume" | "defaultQuality" | "gaplessEnabled" | "preferredAudioQuality" | "loudnessNormalization" | "viewMode" | "reducedMotion" | "autoplay" | "defaultSubtitleLang" | "defaultAudioLang" | "subtitlePreferenceSet" | "filterPresets" | "showMarkerTimeline" | "crossfadeFadeIn" | "crossfadeFadeOut" | "subtitleOffsetSeconds" | "audioOffsetSeconds" | "systemReduced">, Pick<{
+}, "tv" | "captionStyle" | "crossfadeDuration" | "theme" | "accent" | "atmosphere" | "density" | "gridDensity" | "cardSize" | "defaultVolume" | "defaultQuality" | "gaplessEnabled" | "preferredAudioQuality" | "loudnessNormalization" | "screensaver" | "viewMode" | "reducedMotion" | "autoplay" | "defaultSubtitleLang" | "defaultAudioLang" | "subtitlePreferenceSet" | "filterPresets" | "showMarkerTimeline" | "crossfadeFadeIn" | "crossfadeFadeOut" | "subtitleOffsetSeconds" | "audioOffsetSeconds" | "screensaverDelaySeconds" | "systemReduced">, Pick<{
     theme: import("vue").Ref<string, string>;
     accent: import("vue").Ref<string | null, string | null>;
     density: import("vue").Ref<import("..").Density, import("..").Density>;
@@ -168,6 +170,8 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
+    screensaver: import("vue").Ref<boolean, boolean>;
+    screensaverDelaySeconds: import("vue").Ref<number, number>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;
@@ -220,6 +224,8 @@ export declare function useTheme(): import("pinia").Store<"phlix-prefs", Pick<{
     subtitleOffsetSeconds: import("vue").Ref<number, number>;
     audioOffsetSeconds: import("vue").Ref<number, number>;
     loudnessNormalization: import("vue").Ref<boolean, boolean>;
+    screensaver: import("vue").Ref<boolean, boolean>;
+    screensaverDelaySeconds: import("vue").Ref<number, number>;
     systemReduced: import("vue").Ref<boolean, boolean>;
     effectiveReducedMotion: import("vue").ComputedRef<boolean>;
     snapshot: () => Preferences;

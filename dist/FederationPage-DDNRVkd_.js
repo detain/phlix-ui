@@ -1,0 +1,278 @@
+import { Fragment as e, createBlock as t, createElementBlock as n, createElementVNode as r, createTextVNode as i, createVNode as a, defineComponent as o, inject as s, onMounted as ee, openBlock as c, ref as l, renderList as te, toDisplayString as u, unref as d, vModelText as f, watch as p, withCtx as m, withDirectives as h, withModifiers as g } from "vue";
+import { i as ne } from "./client-8Rvw_Gil.js";
+import { t as re } from "./useToastStore-C-q9iRWV.js";
+import { r as _ } from "./wireErrors-5kOR09Rr.js";
+import { n as ie } from "./useMessages-DQ3mfOpP.js";
+import { t as ae } from "./Badge-CU4oiu5A.js";
+import { t as v } from "./Button-CvISsL1K.js";
+import { t as oe } from "./Skeleton-BYvmo4Wh.js";
+import { t as y } from "./EmptyState-C0b6xKuh.js";
+import { t as se } from "./ConfirmDialog-DqzM_oMm.js";
+import { t as ce } from "./PageHint-BbbBoHH9.js";
+import { t as b } from "./hubHelpLinks-D0zq6Fpj.js";
+import { t as x } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
+// src/pages/FederationPage.vue?vue&type=script&setup=true&lang.ts
+var le = {
+	class: "federation",
+	"aria-labelledby": "federation-heading"
+}, ue = { class: "federation__head" }, de = { class: "federation__head-row" }, et = {
+	key: 0,
+	class: "federation__skel"
+}, tt = {
+	key: 2,
+	class: "federation__content"
+}, S = {
+	key: 1,
+	class: "federation__table-wrap"
+}, nt = {
+	class: "federation__table",
+	"aria-label": "Federation peers"
+}, rt = { class: "federation__name" }, C = { class: "federation__url" }, w = { class: "federation__num" }, T = { class: "federation__date" }, E = ["data-testid"], D = { class: "federation__actions" }, O = {
+	class: "federation__add",
+	"aria-labelledby": "federation-add-heading"
+}, k = { class: "federation__field" }, A = ["aria-invalid", "aria-describedby"], j = {
+	id: "federation-peer-name-error",
+	class: "federation__field-error",
+	"aria-live": "polite"
+}, M = { class: "federation__field" }, N = ["aria-invalid", "aria-describedby"], P = {
+	id: "federation-peer-url-error",
+	class: "federation__field-error",
+	"aria-live": "polite"
+}, F = { class: "federation__field" }, I = ["aria-invalid", "aria-describedby"], L = {
+	id: "federation-peer-key-error",
+	class: "federation__field-error",
+	"aria-live": "polite"
+}, R = "Couldn’t load federation peers", z = /*#__PURE__*/ x(/* @__PURE__ */ o({
+	__name: "FederationPage",
+	props: { client: {} },
+	setup(o) {
+		let x = o.client ?? ne, z = re(), B = s("phlixConfig", null), { t: it } = ie(), V = l([]), H = l(!0), U = l(null), W = l(""), G = l(""), K = l(""), q = l(!1), J = l(null), Y = l(null), X = l(null);
+		p(G, (e) => {
+			e.trim() && (J.value = null);
+		}), p(W, (e) => {
+			e.trim() && (Y.value = null);
+		}), p(K, (e) => {
+			e.trim() && (X.value = null);
+		});
+		async function Z(e = !1) {
+			e && (H.value = !0), U.value = null;
+			try {
+				let e = await x.get("/api/v1/me/federation/peers");
+				V.value = (e.peers || []).map((e) => ({
+					id: e.id ?? "",
+					name: e.name ?? "",
+					url: e.url ?? "",
+					status: e.status ?? "pending",
+					shared_libraries_count: e.shared_library_count,
+					last_sync: e.last_connected_at ?? e.last_seen_at ?? void 0
+				}));
+			} catch (e) {
+				U.value = _(e, R, B?.locale), z.error(U.value);
+			} finally {
+				e && (H.value = !1);
+			}
+		}
+		async function at() {
+			let e = W.value.trim(), t = G.value.trim(), n = K.value.trim();
+			if (J.value = t ? null : "Peer name is required.", Y.value = e ? null : "Peer server URL is required.", X.value = n ? null : "Peer public key is required.", e && t && n) {
+				q.value = !0;
+				try {
+					await x.post("/api/v1/me/federation/peers", {
+						url: e,
+						name: t,
+						public_key: n
+					}), z.success("Peer added."), W.value = "", G.value = "", K.value = "", J.value = null, Y.value = null, X.value = null, await Z();
+				} catch (e) {
+					z.error(_(e, "Couldn’t add peer.", B?.locale));
+				} finally {
+					q.value = !1;
+				}
+			}
+		}
+		let Q = l(null);
+		async function ot() {
+			let e = Q.value;
+			if (Q.value = null, !e) return;
+			let t = e.id;
+			try {
+				await x.delete(`/api/v1/me/federation/peers/${t}`), z.success("Peer removed."), await Z();
+			} catch (e) {
+				z.error(_(e, "Couldn’t remove peer.", B?.locale));
+			}
+		}
+		let st = [
+			"connected",
+			"disconnected",
+			"suspended",
+			"pending"
+		];
+		function $(e) {
+			return st.some((t) => t === e);
+		}
+		let ct = {
+			connected: "Connected",
+			disconnected: "Disconnected",
+			suspended: "Suspended",
+			pending: "Pending"
+		}, lt = {
+			connected: "success",
+			disconnected: "error",
+			suspended: "warning",
+			pending: "warning"
+		};
+		return ee(() => Z(!0)), (o, s) => (c(), n("section", le, [
+			r("header", ue, [r("div", de, [s[7] ||= r("h1", {
+				id: "federation-heading",
+				class: "federation__title"
+			}, "Federation", -1), a(v, {
+				variant: "ghost",
+				size: "sm",
+				"left-icon": "rewind",
+				disabled: H.value,
+				"data-testid": "federation-refresh",
+				onClick: s[0] ||= (e) => Z(!0)
+			}, {
+				default: m(() => [...s[6] ||= [i("Refresh", -1)]]),
+				_: 1
+			}, 8, ["disabled"])]), s[8] ||= r("p", { class: "federation__subtitle" }, "Connect with other Phlix servers to share libraries.", -1)]),
+			a(ce, {
+				links: d(b).federation.links,
+				details: d(b).federation.details
+			}, {
+				default: m(() => [...s[9] ||= [
+					i(" Federation links whole servers together as ", -1),
+					r("strong", null, "peers", -1),
+					i(" so their libraries can be shared across the group. Adding a peer needs that server’s address and public key. This is an administrator feature. ", -1)
+				]]),
+				_: 1
+			}, 8, ["links", "details"]),
+			H.value ? (c(), n("div", et, [a(oe, {
+				variant: "text",
+				lines: 6
+			})])) : U.value ? (c(), t(y, {
+				key: 1,
+				icon: "alert",
+				title: R,
+				description: U.value && U.value !== R ? U.value : void 0,
+				role: "alert"
+			}, {
+				actions: m(() => [a(v, {
+					variant: "solid",
+					size: "sm",
+					"left-icon": "rewind",
+					onClick: s[1] ||= (e) => Z(!0)
+				}, {
+					default: m(() => [...s[10] ||= [i("Retry", -1)]]),
+					_: 1
+				})]),
+				_: 1
+			}, 8, ["description"])) : (c(), n("div", tt, [
+				s[15] ||= r("h2", { class: "federation__section-title" }, "Connected peers", -1),
+				V.value.length === 0 ? (c(), t(y, {
+					key: 0,
+					icon: "cast",
+					title: "No federation peers connected",
+					description: "Add a peer below to start sharing libraries."
+				})) : (c(), n("div", S, [r("table", nt, [s[12] ||= r("thead", null, [r("tr", null, [
+					r("th", { scope: "col" }, "Peer"),
+					r("th", { scope: "col" }, "Shared libraries"),
+					r("th", { scope: "col" }, "Last sync"),
+					r("th", { scope: "col" }, "Status"),
+					r("th", {
+						scope: "col",
+						class: "federation__actions-col"
+					}, "Actions")
+				])], -1), r("tbody", null, [(c(!0), n(e, null, te(V.value, (e) => {
+					var t, o;
+					return c(), n("tr", { key: e.id }, [
+						r("td", null, [r("div", rt, u(e.name), 1), r("div", C, u(e.url), 1)]),
+						r("td", w, u(e.shared_libraries_count === void 0 ? "—" : e.shared_libraries_count), 1),
+						r("td", T, u((t = e.last_sync) ? new Date(t).toLocaleString() : "Never"), 1),
+						r("td", null, [r("span", {
+							class: "federation__status",
+							"data-testid": `status-${e.id}`
+						}, [a(ae, { tone: (o = e.status, $(o) ? lt[o] : "neutral") }, {
+							default: m(() => {
+								var t;
+								return [i(u((t = e.status, $(t) ? ct[t] : t)), 1)];
+							}),
+							_: 2
+						}, 1032, ["tone"])], 8, E)]),
+						r("td", null, [r("div", D, [a(v, {
+							variant: "ghost",
+							size: "sm",
+							"aria-label": `Remove ${e.name}`,
+							onClick: (t) => function(e) {
+								Q.value = e;
+							}(e)
+						}, {
+							default: m(() => [...s[11] ||= [i(" Remove ", -1)]]),
+							_: 1
+						}, 8, ["aria-label", "onClick"])])])
+					]);
+				}), 128))])])])),
+				r("section", O, [s[14] ||= r("h2", {
+					id: "federation-add-heading",
+					class: "federation__section-title"
+				}, "Add peer", -1), r("form", {
+					class: "federation__form",
+					onSubmit: g(at, ["prevent"])
+				}, [
+					r("div", k, [h(r("input", {
+						"onUpdate:modelValue": s[2] ||= (e) => G.value = e,
+						type: "text",
+						dir: "auto",
+						class: "federation__input",
+						placeholder: "Peer name",
+						"aria-label": "Peer name",
+						autocomplete: "off",
+						"aria-invalid": J.value ? "true" : void 0,
+						"aria-describedby": J.value ? "federation-peer-name-error" : void 0
+					}, null, 8, A), [[f, G.value]]), r("p", j, u(J.value || ""), 1)]),
+					r("div", M, [h(r("input", {
+						"onUpdate:modelValue": s[3] ||= (e) => W.value = e,
+						type: "url",
+						class: "federation__input",
+						placeholder: "https://other-server.example.com",
+						"aria-label": "Peer server URL",
+						autocomplete: "off",
+						"aria-invalid": Y.value ? "true" : void 0,
+						"aria-describedby": Y.value ? "federation-peer-url-error" : void 0
+					}, null, 8, N), [[f, W.value]]), r("p", P, u(Y.value || ""), 1)]),
+					r("div", F, [h(r("input", {
+						"onUpdate:modelValue": s[4] ||= (e) => K.value = e,
+						type: "text",
+						class: "federation__input",
+						placeholder: "Peer public key",
+						"aria-label": "Peer public key",
+						autocomplete: "off",
+						"aria-invalid": X.value ? "true" : void 0,
+						"aria-describedby": X.value ? "federation-peer-key-error" : void 0
+					}, null, 8, I), [[f, K.value]]), r("p", L, u(X.value || ""), 1)]),
+					a(v, {
+						type: "submit",
+						variant: "solid",
+						"left-icon": "plus",
+						loading: q.value
+					}, {
+						default: m(() => [...s[13] ||= [i(" Add peer ", -1)]]),
+						_: 1
+					}, 8, ["loading"])
+				], 32)])
+			])),
+			a(se, {
+				open: Q.value !== null,
+				message: Q.value ? d(it)("federation.removeConfirm", { name: Q.value.name }) : "",
+				"confirm-label": "Remove peer",
+				danger: "",
+				"onUpdate:open": s[5] ||= (e) => {
+					e || (Q.value = null);
+				},
+				onConfirm: ot
+			}, null, 8, ["open", "message"])
+		]));
+	}
+}), [["__scopeId", "data-v-3561d31e"]]);
+export { z as default };
+
+//# sourceMappingURL=FederationPage-DDNRVkd_.js.map

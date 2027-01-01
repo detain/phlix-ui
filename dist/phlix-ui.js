@@ -1,97 +1,99 @@
 import { t as e } from "./rolldown-runtime-BMBA7GOT.js";
-import { Fragment as t, Teleport as n, Transition as r, TransitionGroup as i, computed as a, createApp as o, createBlock as s, createCommentVNode as c, createElementBlock as l, createElementVNode as u, createTextVNode as d, createVNode as f, defineAsyncComponent as p, defineComponent as m, getCurrentScope as h, inject as g, mergeModels as _, mergeProps as v, nextTick as y, normalizeClass as b, normalizeStyle as x, onBeforeUnmount as S, onMounted as C, onScopeDispose as w, openBlock as T, provide as E, readonly as D, ref as O, renderList as k, renderSlot as A, resolveDynamicComponent as j, shallowRef as ee, toDisplayString as M, toValue as N, unref as P, useId as F, useModel as I, watch as L, withCtx as R, withDirectives as z, withModifiers as te } from "vue";
-import { createPinia as ne } from "pinia";
-import { RouterLink as B, RouterView as re, createRouter as ie, createWebHistory as ae, routerKey as oe, useRoute as se, useRouter as ce } from "vue-router";
-import { i as V } from "./safeRedirect-Hyly0sW5.js";
-import { t as H } from "./IconButton-MY9-2Fnv.js";
-import { i as le, l as ue, n as de, o as fe, r as pe, s as U } from "./useFocusTrap-P4kHjTIV.js";
-import { n as W, t as me } from "./useMessages-CcIAZYvI.js";
-import { n as G, t as K } from "./Icon-CkPyiVbe.js";
-import { A as q, B as he, C as ge, D as _e, E as et, F as tt, I as nt, L as rt, M as it, N as at, O as ot, P as st, R as ct, S as lt, T as ut, V as dt, a as J, b as ft, i as pt, j as mt, k as ht, n as gt, r as _t, t as en, v as tn, w as nn, x as rn, y as an, z as on } from "./usePreferencesStore-mpfVu2sR.js";
-import { a as sn, c as cn, i as ln, l as un, n as dn, o as fn, r as pn, s as mn, t as hn } from "./useSyncPlayStore-DlIo4qCS.js";
-import { n as gn, r as Y } from "./useAuthStore-COXgE2rq.js";
-import { n as _n, r as er, t as tr } from "./useProfileStore-CNQRa8rF.js";
-import { i as nr, n as rr, r as ir, t as ar } from "./useImageSrc-CaP_4WBe.js";
-import { A as or, C as sr, D as cr, E as lr, F as ur, I as dr, L as fr, M as pr, N as mr, O as hr, P as gr, S as _r, T as ei, _ as ti, b as ni, c as ri, d as ii, f as ai, g as oi, h as si, j as ci, k as li, l as ui, m as di, n as fi, o as pi, p as mi, r as hi, s as gi, t as _i, v as ea, x as ta, y as na } from "./client-CV4M6f86.js";
-import { t as ra } from "./Modal-r0XrTzSe.js";
-import { t as X } from "./Button-D2q2A-Hr.js";
-import { t as ia } from "./Menu-nIR_AyOt.js";
-import { t as aa } from "./NetworkHealthIndicator-DIKriP9U.js";
-import { t as Z } from "./useToastStore-C-q9iRWV.js";
-import { C as oa, S as sa, _ as ca, a as la, b as ua, c as da, d as fa, f as pa, g as ma, h as ha, i as ga, l as _a, m as eo, n as to, o as no, p as ro, r as io, s as ao, t as oo, u as so, v as co, w as lo, x as uo, y as fo } from "./cast-DS-hxUrx.js";
-import { a as po, i as mo, n as ho, r as go, t as _o } from "./Kbd-DsZBJhgN.js";
-import { t as es } from "./useLibrariesStore-BA_uHP3x.js";
-import { a as ts, i as ns, n as Q, r as rs, t as $ } from "./focusable-ZipMrs2x.js";
-import { t as is } from "./Tooltip-uv16aRZb.js";
-import { t as as } from "./Spinner-__rUFi3w.js";
-import { a as os } from "./shortcuts-CC4wpQJF.js";
-import { n as ss, t as cs } from "./useApiBase-BXD5Hbq6.js";
-import { t as ls } from "./safeHref-DBJvnC9v.js";
-import { t as us } from "./EmptyState-CWbF6ybR.js";
-import { n as ds, r as fs, t as ps } from "./useServerStore-XMDpISqo.js";
-import { a as ms, c as hs, i as gs, l as _s, n as ec, o as tc, r as nc, s as rc, t as ic, u as ac } from "./useConnectionStore-Bp5S0PX_.js";
-import { i as oc, n as sc, r as cc, t as lc } from "./usePageTitle-B0s_b3Ed.js";
-import { a as uc, c as dc, i as fc, l as pc, n as mc, o as hc, r as gc, s as _c, t as el, u as tl } from "./messages-BbPq1LZ-.js";
-import { t as nl } from "./PageHint-9JqyR3Tn.js";
-import { o as rl, t as il } from "./MediaCard-14qemGHF.js";
-import { t as al } from "./ThumbRating-CQwdZhcf.js";
-import { t as ol } from "./MediaGrid-B4ZQHe8I.js";
-import { t as sl } from "./MediaRow-B0ogDmZD.js";
-import { t as cl } from "./Badge-D8IkWnLr.js";
-import { t as ll } from "./Slider-6V2OKb89.js";
-import { t as ul } from "./Switch-RTIBUGAG.js";
-import { t as dl } from "./Chip-UqAAibkC.js";
-import { t as fl } from "./Select-DXKQXCRv.js";
-import { t as pl } from "./Combobox-CbFFcUMk.js";
-import { t as ml } from "./ConfirmDialog-DuL7GRxM.js";
-import { t as hl } from "./Skeleton-C0xAhLqP.js";
-import { t as gl } from "./HomeRow-D-IIuH_u.js";
-import { t as _l } from "./Tabs-6NGZDQpF.js";
-import { n as eu, t as tu } from "./metadata-sources-DycwNLPu.js";
-import { t as nu } from "./Input-CMZNh8cs.js";
-import { t as ru } from "./Card-BtgoThuz.js";
-import { n as iu, t as au } from "./logs-DI1camO5.js";
-import { t as ou } from "./dashboard-CVwfq86K.js";
-import { a as su, c as cu, d as lu, f as uu, h as du, i as fu, l as pu, m as mu, n as hu, o as gu, p as _u, r as ed, s as td, t as nd, u as rd } from "./users-6cw8YVcP.js";
-import { i as id, n as ad, r as od } from "./webhooks-Bza62cOd.js";
-import { t as sd } from "./services-C958-NQP.js";
-import { t as cd } from "./integrations-Btdsz3bM.js";
-import { t as ld } from "./backup-BqNZuORb.js";
-import { t as ud } from "./cast-L-3QWnU9.js";
-import { t as dd } from "./dlnaServer-Czvg_-yY.js";
-import { t as fd } from "./remoteAccess-Cj5ADAcV.js";
-import { t as pd } from "./liveTv-CPN7GXY-.js";
-import { t as md } from "./collections-CBp7DCDg.js";
-import { t as hd } from "./history-q-1eM6sp.js";
-import { t as gd } from "./syncPlay-2EQHy7YP.js";
-import { n as _d, r as ef, t as tf } from "./libraries-4_nW7Z8V.js";
-import { n as nf, r as rf, t as af } from "./useSettingsPrefs-DjELc-a9.js";
-import { i as of, n as sf, r as cf, t as lf } from "./plugins-uSwixlVM.js";
-import { n as uf, r as df, t as ff } from "./maintenance-C6nfVGNU.js";
-import { t as pf } from "./hubDashboard-C0rTVa6D.js";
-import { n as mf, t as hf } from "./media-query-BSZV7EI8.js";
-import { t as gf } from "./LoginForm-BY0Aw4x0.js";
-import { t as _f } from "./SignupForm-CTqH_vJZ.js";
-import { r as ep } from "./wireErrors-Cm6rYI1z.js";
-import { t as tp } from "./useMediaStore-CCnaHjyu.js";
-import { a as np, i as rp, n as ip, o as ap, r as op, t as sp } from "./useUserItemDataStore-DIoSnlUG.js";
-import { a as cp, i as lp, n as up, r as dp, t as fp } from "./libraries-CvkNmEh6.js";
-import { n as pp, t as mp } from "./debounce-Cz3OzTuk.js";
-import { i as hp, n as gp, o as _p, r as em } from "./usePlayerStore-bZI2L_dj.js";
-import { n as tm, t as nm } from "./useThemesStore-D4-y-J0I.js";
-import { t as rm } from "./useOnline-BNl9otos.js";
-import { n as im, t as am } from "./useNow-rr-491h2.js";
-import { t as om } from "./useResumeSync-CjeQ3NN_.js";
-import { t as sm } from "./HelpText-8bUh1rWb.js";
-import { t as cm } from "./useAnchoredPlacement-BQatBxmG.js";
+import { Fragment as t, Teleport as n, Transition as r, TransitionGroup as i, computed as a, createApp as o, createBlock as s, createCommentVNode as c, createElementBlock as l, createElementVNode as u, createTextVNode as d, createVNode as f, defineAsyncComponent as p, defineComponent as m, getCurrentScope as h, inject as g, mergeModels as _, mergeProps as v, nextTick as y, normalizeClass as b, normalizeStyle as x, onBeforeUnmount as S, onMounted as C, onScopeDispose as w, openBlock as T, provide as E, readonly as D, ref as O, renderList as k, renderSlot as A, resolveDynamicComponent as j, shallowRef as ee, toDisplayString as M, toValue as N, unref as P, useId as F, useModel as te, watch as I, withCtx as L, withDirectives as R, withModifiers as z } from "vue";
+import { createPinia as B } from "pinia";
+import { RouterLink as V, RouterView as ne, createRouter as re, createWebHistory as ie, routerKey as ae, useRoute as oe, useRouter as se } from "vue-router";
+import { i as ce } from "./safeRedirect-DzRUeSNg.js";
+import { t as H } from "./IconButton-8aotsTxz.js";
+import { a as le, i as ue, l as U, n as de, o as W, r as fe, s as G } from "./useFocusTrap-P4kHjTIV.js";
+import { n as K, t as pe } from "./useMessages-DQ3mfOpP.js";
+import { t as q } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
+import { A as me, B as he, C as J, D as ge, E as _e, F as et, I as tt, L as nt, M as rt, N as it, O as at, P as ot, R as st, S as ct, T as lt, V as ut, a as Y, b as dt, i as ft, j as pt, k as mt, n as ht, r as gt, t as _t, v as en, w as tn, x as nn, y as rn, z as an } from "./usePreferencesStore-D5Y4DAKX.js";
+import { t as X } from "./Icon-CW9FfPUX.js";
+import { a as on, c as sn, i as cn, l as ln, n as un, o as dn, r as fn, s as pn, t as mn } from "./useSyncPlayStore-tofkKbTK.js";
+import { n as hn, r as Z } from "./useAuthStore-DePrAjea.js";
+import { n as gn, r as _n, t as er } from "./useProfileStore-shQ9t3HO.js";
+import { i as tr, n as nr, r as rr, t as ir } from "./useImageSrc-CaP_4WBe.js";
+import { A as ar, C as or, D as sr, E as cr, F as lr, I as ur, L as dr, M as fr, N as pr, O as mr, P as hr, S as gr, T as _r, _ as ei, b as ti, c as ni, d as ri, f as ii, g as ai, h as oi, j as si, k as ci, l as li, m as ui, n as di, o as fi, p as pi, r as mi, s as hi, t as gi, v as _i, x as ea, y as ta } from "./client-8Rvw_Gil.js";
+import { t as na } from "./Modal-BLKec4Vt.js";
+import { t as ra } from "./Button-CvISsL1K.js";
+import { t as ia } from "./Menu-DYhvkAKu.js";
+import { t as aa } from "./NetworkHealthIndicator-BSJI9_jG.js";
+import { t as oa } from "./useToastStore-C-q9iRWV.js";
+import { C as sa, S as ca, _ as la, a as ua, b as da, c as fa, d as pa, f as ma, g as ha, h as ga, i as _a, l as eo, m as to, n as no, o as ro, p as io, r as ao, s as oo, t as so, u as co, v as lo, w as uo, x as fo, y as po } from "./cast-DLEPnTye.js";
+import { a as mo, i as ho, n as go, r as _o, t as es } from "./Kbd-BjDSkVk_.js";
+import { t as ts } from "./useLibrariesStore-BMvSvRbG.js";
+import { a as ns, c as rs, d as is, f as as, h as os, i as ss, l as cs, m as ls, n as us, o as ds, p as fs, r as ps, s as ms, t as hs, u as gs } from "./idle-BPmkqdDI.js";
+import { t as _s } from "./Tooltip-Im3-qjdB.js";
+import { t as ec } from "./Spinner-CoXmt1Qo.js";
+import { a as tc, i as nc, n as Q, r as rc, t as $ } from "./focusable-ZipMrs2x.js";
+import { a as ic } from "./shortcuts-Dq537MQy.js";
+import { n as ac, t as oc } from "./useApiBase-BXD5Hbq6.js";
+import { t as sc } from "./safeHref-DBJvnC9v.js";
+import { t as cc } from "./EmptyState-C0b6xKuh.js";
+import { n as lc, r as uc, t as dc } from "./useServerStore-XMDpISqo.js";
+import { a as fc, c as pc, i as mc, l as hc, n as gc, o as _c, r as el, s as tl, t as nl, u as rl } from "./useConnectionStore-Bp5S0PX_.js";
+import { i as il, n as al, r as ol, t as sl } from "./usePageTitle-B0s_b3Ed.js";
+import { a as cl, c as ll, i as ul, l as dl, n as fl, o as pl, r as ml, s as hl, t as gl, u as _l } from "./messages-RxH5gpln.js";
+import { t as eu } from "./PageHint-BbbBoHH9.js";
+import { o as tu, t as nu } from "./MediaCard-BiGAUY58.js";
+import { t as ru } from "./ThumbRating-C_39LtJE.js";
+import { t as iu } from "./MediaGrid-CpCyMhrR.js";
+import { t as au } from "./MediaRow-D-EXK1Hg.js";
+import { t as ou } from "./Badge-CU4oiu5A.js";
+import { t as su } from "./Slider-CRZ9GCKw.js";
+import { t as cu } from "./Switch-VowvPqLp.js";
+import { t as lu } from "./Chip-CDyZvclI.js";
+import { t as uu } from "./Select-Bs2Mnt7E.js";
+import { t as du } from "./Combobox-CnTx0uRi.js";
+import { t as fu } from "./ConfirmDialog-DqzM_oMm.js";
+import { t as pu } from "./Skeleton-BYvmo4Wh.js";
+import { t as mu } from "./HomeRow-BzEKtzMw.js";
+import { t as hu } from "./Tabs-DyPDj964.js";
+import { n as gu, t as _u } from "./metadata-sources-DYTkUNbU.js";
+import { t as ed } from "./Input-BVLaI22y.js";
+import { t as td } from "./Card-oOVf7Pm-.js";
+import { n as nd, t as rd } from "./logs-uR_csGRQ.js";
+import { t as id } from "./dashboard-D_AptK1X.js";
+import { a as ad, c as od, d as sd, f as cd, h as ld, i as ud, l as dd, m as fd, n as pd, o as md, p as hd, r as gd, s as _d, t as ef, u as tf } from "./users-CqYbJiXs.js";
+import { i as nf, n as rf, r as af } from "./webhooks-BOQkII_8.js";
+import { t as of } from "./services-BZh55bvn.js";
+import { t as sf } from "./integrations-DczV7XGs.js";
+import { t as cf } from "./backup-BiARfS1L.js";
+import { t as lf } from "./cast-OE8CyKP8.js";
+import { t as uf } from "./dlnaServer-D5gKT0Cr.js";
+import { t as df } from "./remoteAccess-kpiP22X6.js";
+import { t as ff } from "./liveTv-BX8keT5i.js";
+import { t as pf } from "./collections-DgotWqZw.js";
+import { t as mf } from "./history-B4SkUPHs.js";
+import { t as hf } from "./syncPlay-DryjoJP1.js";
+import { n as gf, r as _f, t as ep } from "./libraries-7VJ8c8Zc.js";
+import { n as tp, r as np, t as rp } from "./useSettingsPrefs-Aokv17N9.js";
+import { i as ip, n as ap, r as op, t as sp } from "./plugins-Dhvo9RZr.js";
+import { n as cp, r as lp, t as up } from "./maintenance-BdHOJS9Z.js";
+import { t as dp } from "./hubDashboard-7G8I-wLy.js";
+import { n as fp, t as pp } from "./media-query-BSZV7EI8.js";
+import { t as mp } from "./LoginForm-CxpdfFbp.js";
+import { t as hp } from "./SignupForm-C9cSj22O.js";
+import { r as gp } from "./wireErrors-5kOR09Rr.js";
+import { t as _p } from "./useMediaStore-Ce_GCQrP.js";
+import { a as em, i as tm, n as nm, o as rm, r as im, t as am } from "./useUserItemDataStore-ClS2Xnsg.js";
+import { a as om, i as sm, n as cm, r as lm, t as um } from "./libraries-BuJY9iaX.js";
+import { n as dm, t as fm } from "./debounce-Cz3OzTuk.js";
+import { i as pm, n as mm, o as hm, r as gm } from "./usePlayerStore-C6VYyGem.js";
+import { n as _m, t as eh } from "./useThemesStore-DdU8vZG4.js";
+import { t as th } from "./useOnline-BNl9otos.js";
+import { n as nh, t as rh } from "./useNow-rr-491h2.js";
+import { t as ih } from "./useResumeSync-HJO9IDYz.js";
+import { t as ah } from "./HelpText-B9nGcGQs.js";
+import { t as oh } from "./useAnchoredPlacement-BQatBxmG.js";
 // src/components/ui/Sheet.vue?vue&type=script&setup=true&lang.ts
-var lm = ["aria-labelledby"], um = {
+var sh = ["aria-labelledby"], ch = {
 	key: 0,
 	class: "phlix-sheet__header"
-}, dm = ["id"], fm = { class: "phlix-sheet__body" }, pm = {
+}, lh = ["id"], uh = { class: "phlix-sheet__body" }, dh = {
 	key: 1,
 	class: "phlix-sheet__footer"
-}, mm = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, fh = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "Sheet",
 	props: {
 		modelValue: { type: Boolean },
@@ -112,21 +114,21 @@ var lm = ["aria-labelledby"], um = {
 	},
 	emits: ["update:modelValue", "close"],
 	setup(e, { emit: t }) {
-		let { t: i } = W(), o = e, d = t, p = a(() => o.modelValue), m = O(null), h = F();
+		let { t: i } = K(), o = e, d = t, p = a(() => o.modelValue), m = O(null), h = F();
 		function g() {
 			d("update:modelValue", !1), d("close");
 		}
 		function _() {
 			o.dismissible && g();
 		}
-		return U(m, p, {
+		return G(m, p, {
 			onEscape: () => o.dismissible ? (g(), !0) : !1,
 			initialFocus: () => o.initialFocus
 		}), (t, a) => (T(), s(n, { to: "body" }, [f(r, { name: `phlix-sheet-${e.side}` }, {
-			default: R(() => [e.modelValue ? (T(), l("div", {
+			default: L(() => [e.modelValue ? (T(), l("div", {
 				key: 0,
 				class: b(["phlix-sheet", `phlix-sheet--${e.side}`]),
-				onPointerdown: te(_, ["self"])
+				onPointerdown: z(_, ["self"])
 			}, [u("aside", {
 				ref_key: "panelEl",
 				ref: m,
@@ -136,25 +138,25 @@ var lm = ["aria-labelledby"], um = {
 				"aria-labelledby": e.title ? P(h) : void 0,
 				tabindex: "-1"
 			}, [
-				e.title || !e.hideClose ? (T(), l("header", um, [e.title ? (T(), l("h2", {
+				e.title || !e.hideClose ? (T(), l("header", ch, [e.title ? (T(), l("h2", {
 					key: 0,
 					id: P(h),
 					class: "phlix-sheet__title"
-				}, M(e.title), 9, dm)) : c("", !0), e.hideClose ? c("", !0) : (T(), s(H, v({
+				}, M(e.title), 9, lh)) : c("", !0), e.hideClose ? c("", !0) : (T(), s(H, v({
 					key: 1,
 					name: "x",
 					label: P(i)("common.close"),
 					size: "sm"
-				}, { [P(pe)]: "" }, { onClick: g }), null, 16, ["label"]))])) : c("", !0),
-				u("div", fm, [A(t.$slots, "default", {}, void 0, !0)]),
-				t.$slots.footer ? (T(), l("footer", pm, [A(t.$slots, "footer", {}, void 0, !0)])) : c("", !0)
-			], 8, lm)], 34)) : c("", !0)]),
+				}, { [P(fe)]: "" }, { onClick: g }), null, 16, ["label"]))])) : c("", !0),
+				u("div", uh, [A(t.$slots, "default", {}, void 0, !0)]),
+				t.$slots.footer ? (T(), l("footer", dh, [A(t.$slots, "footer", {}, void 0, !0)])) : c("", !0)
+			], 8, sh)], 34)) : c("", !0)]),
 			_: 3
 		}, 8, ["name"])]));
 	}
 }), [["__scopeId", "data-v-dfaa54e2"]]);
 // src/composables/useHeaderHideOnScroll.ts
-function hm(e) {
+function ph(e) {
 	let t = O(0), n = O("none"), r = O(!1), i = O(!1);
 	function a() {
 		let t = e?.value;
@@ -180,7 +182,7 @@ function hm(e) {
 		}), e) {
 			let t = () => {
 				r.value && o();
-			}, n = null, i = L(e, (e) => {
+			}, n = null, i = I(e, (e) => {
 				let r = e ?? null;
 				r !== n && (n?.removeEventListener("focusin", t), n = r, n?.addEventListener("focusin", t));
 			}, { immediate: !0 });
@@ -197,35 +199,35 @@ function hm(e) {
 	};
 }
 // src/app/AppLayout.vue?vue&type=script&setup=true&lang.ts
-var gm = { class: "shell" }, _m = {
+var mh = { class: "shell" }, hh = {
 	class: "shell__skip",
 	href: "#main"
-}, eh = { class: "shell__inner" }, th = { class: "shell__brand" }, nh = ["aria-label"], rh = { class: "shell__actions" }, ih = {
+}, gh = { class: "shell__inner" }, _h = { class: "shell__brand" }, eg = ["aria-label"], tg = { class: "shell__actions" }, ng = {
 	id: "main",
 	tabindex: "-1",
 	class: "shell__main"
-}, ah = {
+}, rg = {
 	key: 0,
 	class: "shell__footer"
-}, oh = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, ig = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "AppLayout",
 	setup(e) {
-		let t = J(), n = O(!1), r = O(null), { t: i } = W(), { isHidden: a } = hm(r);
-		return (e, o) => (T(), l("div", gm, [
-			u("a", _m, M(P(i)("shell.skipToContent")), 1),
-			f(V, { enabled: P(t).atmosphere }, null, 8, ["enabled"]),
+		let t = Y(), n = O(!1), r = O(null), { t: i } = K(), { isHidden: a } = ph(r);
+		return (e, o) => (T(), l("div", mh, [
+			u("a", hh, M(P(i)("shell.skipToContent")), 1),
+			f(ce, { enabled: P(t).atmosphere }, null, 8, ["enabled"]),
 			u("header", {
 				ref_key: "barRef",
 				ref: r,
 				class: b(["shell__bar", { "is-hidden": P(a) }])
-			}, [u("div", eh, [
-				u("div", th, [A(e.$slots, "logo", {}, () => [o[3] ||= u("span", { class: "shell__wordmark" }, [d("Phlix"), u("span", { class: "shell__dot" }, ".")], -1)], !0)]),
+			}, [u("div", gh, [
+				u("div", _h, [A(e.$slots, "logo", {}, () => [o[3] ||= u("span", { class: "shell__wordmark" }, [d("Phlix"), u("span", { class: "shell__dot" }, ".")], -1)], !0)]),
 				u("nav", {
 					class: "shell__nav",
 					"aria-label": P(i)("shell.primaryNav")
-				}, [A(e.$slots, "nav", {}, void 0, !0)], 8, nh),
+				}, [A(e.$slots, "nav", {}, void 0, !0)], 8, eg),
 				o[4] ||= u("span", { class: "shell__spacer" }, null, -1),
-				u("div", rh, [A(e.$slots, "actions", {}, void 0, !0)]),
+				u("div", tg, [A(e.$slots, "actions", {}, void 0, !0)]),
 				e.$slots.nav ? (T(), s(H, {
 					key: 0,
 					class: "shell__hamburger",
@@ -235,15 +237,15 @@ var gm = { class: "shell" }, _m = {
 					onClick: o[0] ||= (e) => n.value = !0
 				}, null, 8, ["label"])) : c("", !0)
 			])], 2),
-			u("main", ih, [A(e.$slots, "default", {}, void 0, !0)]),
-			e.$slots.footer ? (T(), l("footer", ah, [A(e.$slots, "footer", {}, void 0, !0)])) : c("", !0),
-			f(mm, {
+			u("main", ng, [A(e.$slots, "default", {}, void 0, !0)]),
+			e.$slots.footer ? (T(), l("footer", rg, [A(e.$slots, "footer", {}, void 0, !0)])) : c("", !0),
+			f(fh, {
 				modelValue: n.value,
 				"onUpdate:modelValue": o[2] ||= (e) => n.value = e,
 				side: "left",
 				title: P(i)("shell.menu")
 			}, {
-				default: R(() => [u("nav", {
+				default: L(() => [u("nav", {
 					class: "shell__drawer",
 					onClick: o[1] ||= (e) => n.value = !1
 				}, [A(e.$slots, "nav", {}, void 0, !0)])]),
@@ -251,25 +253,25 @@ var gm = { class: "shell" }, _m = {
 			}, 8, ["modelValue", "title"])
 		]));
 	}
-}), [["__scopeId", "data-v-d852cbda"]]), sh = {
+}), [["__scopeId", "data-v-d852cbda"]]), ag = {
 	key: 0,
 	class: "custody-starve",
 	role: "status",
 	"aria-live": "polite"
-}, ch = { class: "custody-starve__copy" }, lh = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, og = { class: "custody-starve__copy" }, sg = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "CustodyStarveBanner",
 	setup(e) {
-		let t = hn(), { t: n } = W(), r = a(() => t.syncPlayCustodyStarved || t.hubRelayCustodyStarved), i = O(!1);
-		L(r, (e, t) => {
+		let t = mn(), { t: n } = K(), r = a(() => t.syncPlayCustodyStarved || t.hubRelayCustodyStarved), i = O(!1);
+		I(r, (e, t) => {
 			e && !t && (i.value = !1);
 		});
 		let o = a(() => r.value && !i.value);
-		return (e, t) => o.value ? (T(), l("div", sh, [
-			f(K, {
+		return (e, t) => o.value ? (T(), l("div", ag, [
+			f(X, {
 				name: "alert",
 				class: "custody-starve__icon"
 			}),
-			u("span", ch, M(P(n)("shell.custodyStarveBanner")), 1),
+			u("span", og, M(P(n)("shell.custodyStarveBanner")), 1),
 			u("button", {
 				type: "button",
 				class: "custody-starve__dismiss",
@@ -277,10 +279,10 @@ var gm = { class: "shell" }, _m = {
 			}, M(P(n)("common.dismiss")), 1)
 		])) : c("", !0);
 	}
-}), [["__scopeId", "data-v-78f27d2e"]]), uh = ["aria-label", "title"], dh = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}), [["__scopeId", "data-v-78f27d2e"]]), cg = ["aria-label", "title"], lg = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "ThemeToggle",
 	setup(e) {
-		let t = J(), { t: n } = W(), r = g(oe, null), i = [
+		let t = Y(), { t: n } = K(), r = g(ae, null), i = [
 			"nocturne",
 			"daylight",
 			"midnight"
@@ -308,14 +310,14 @@ var gm = { class: "shell" }, _m = {
 			label: h.value,
 			variant: "ghost",
 			onClick: _
-		}, null, 8, ["name", "label"])) : d.value ? (T(), s(P(B), {
+		}, null, 8, ["name", "label"])) : d.value ? (T(), s(P(V), {
 			key: 1,
 			to: { name: "settings" },
 			class: "phlix-themetoggle phlix-themetoggle--link",
 			"aria-label": h.value,
 			title: h.value
 		}, {
-			default: R(() => [f(K, { name: m.value }, null, 8, ["name"])]),
+			default: L(() => [f(X, { name: m.value }, null, 8, ["name"])]),
 			_: 1
 		}, 8, ["aria-label", "title"])) : (T(), l("span", {
 			key: 2,
@@ -325,29 +327,29 @@ var gm = { class: "shell" }, _m = {
 			"aria-disabled": "true",
 			"aria-label": h.value,
 			title: h.value
-		}, [f(K, { name: m.value }, null, 8, ["name"])], 8, uh));
+		}, [f(X, { name: m.value }, null, 8, ["name"])], 8, cg));
 	}
 }), [["__scopeId", "data-v-bfefba1b"]]);
-function fh(e) {
+function ug(e) {
 	return e?.features?.profiles ?? e?.app !== "hub";
 }
 // src/app/shellPaths.ts
-function ph(e) {
+function dg(e) {
 	return e?.routerBase ?? "/app";
 }
 // src/app/UserMenu.vue?vue&type=script&setup=true&lang.ts
-var mh = ["aria-label", "aria-expanded"], hh = {
+var fg = ["aria-label", "aria-expanded"], pg = {
 	key: 0,
 	class: "usermenu__avatar"
-}, gh = ["src", "alt"], _h = ["data-initials"], eg = ["aria-label"], tg = { class: "usermenu__head" }, ng = { class: "usermenu__avatar usermenu__avatar--lg" }, rg = ["src", "alt"], ig = ["data-initials"], ag = { class: "usermenu__name" }, og = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, mg = ["src", "alt"], hg = ["data-initials"], gg = ["aria-label"], _g = { class: "usermenu__head" }, e_ = { class: "usermenu__avatar usermenu__avatar--lg" }, t_ = ["src", "alt"], n_ = ["data-initials"], r_ = { class: "usermenu__name" }, i_ = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "UserMenu",
 	setup(e) {
-		let n = Y(), r = er(), i = ce(), o = g("phlixConfig", null), p = a(() => ph(o)), m = a(() => fh(o)), { t: h } = W(), { imgSrc: _ } = ar(), v = O(!1), y = O(null), b = O(null), x = a(() => n.user?.username || n.user?.name || n.user?.email || h("shell.account")), C = O(!1);
+		let n = Z(), r = _n(), i = se(), o = g("phlixConfig", null), p = a(() => dg(o)), m = a(() => ug(o)), { t: h } = K(), { imgSrc: _ } = ir(), v = O(!1), y = O(null), b = O(null), x = a(() => n.user?.username || n.user?.name || n.user?.email || h("shell.account")), C = O(!1);
 		function w(e) {
 			let t = e.trim().split(/\s+/).filter(Boolean);
 			return t.length === 0 ? "?" : t.length === 1 ? t[0].slice(0, 2).toUpperCase() : (t[0][0] + t[t.length - 1][0]).toUpperCase();
 		}
-		L(() => n.user?.avatar_url, () => {
+		I(() => n.user?.avatar_url, () => {
 			C.value = !1;
 		});
 		function E() {
@@ -366,23 +368,23 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 		function F() {
 			ee.value !== null && D(ee.value);
 		}
-		U(b, v, {
+		G(b, v, {
 			lockScroll: !1,
 			onEscape: () => (E(), !0)
 		});
-		function I(e, t) {
+		function te(e, t) {
 			e[(t + e.length) % e.length]?.focus();
 		}
-		function R(e) {
+		function L(e) {
 			let t = Array.from(b.value?.querySelectorAll("[role=\"menuitem\"]:not([disabled])") ?? []);
 			if (t.length === 0) return;
 			let n = t.indexOf(document.activeElement);
 			switch (e.key) {
 				case "ArrowDown":
-					e.preventDefault(), I(t, n + 1);
+					e.preventDefault(), te(t, n + 1);
 					break;
 				case "ArrowUp":
-					e.preventDefault(), I(t, n === -1 ? -1 : n - 1);
+					e.preventDefault(), te(t, n === -1 ? -1 : n - 1);
 					break;
 				case "Home":
 					e.preventDefault(), t[0]?.focus();
@@ -390,13 +392,13 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 				case "End": e.preventDefault(), t[t.length - 1]?.focus();
 			}
 		}
-		function z(e) {
+		function R(e) {
 			y.value && !y.value.contains(e.target) && E();
 		}
-		return L(v, (e) => {
-			typeof document < "u" && (e ? document.addEventListener("pointerdown", z, !0) : document.removeEventListener("pointerdown", z, !0));
+		return I(v, (e) => {
+			typeof document < "u" && (e ? document.addEventListener("pointerdown", R, !0) : document.removeEventListener("pointerdown", R, !0));
 		}), S(() => {
-			typeof document < "u" && document.removeEventListener("pointerdown", z, !0);
+			typeof document < "u" && document.removeEventListener("pointerdown", R, !0);
 		}), (e, r) => (T(), l("div", {
 			ref_key: "rootEl",
 			ref: y,
@@ -408,21 +410,21 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 			"aria-haspopup": "menu",
 			"aria-expanded": v.value,
 			onClick: r[1] ||= (e) => v.value = !v.value
-		}, [P(n).isLoggedIn ? (T(), l("span", hh, [P(n).user?.avatar_url && !C.value ? (T(), l("img", {
+		}, [P(n).isLoggedIn ? (T(), l("span", pg, [P(n).user?.avatar_url && !C.value ? (T(), l("img", {
 			key: 0,
 			src: P(_)(P(n).user.avatar_url),
 			alt: x.value,
 			class: "usermenu__avatar-img",
 			onError: r[0] ||= (e) => C.value = !0
-		}, null, 40, gh)) : (T(), l("span", {
+		}, null, 40, mg)) : (T(), l("span", {
 			key: 1,
 			class: "usermenu__avatar-initials",
 			"data-initials": w(x.value),
 			"aria-hidden": "true"
-		}, null, 8, _h))])) : (T(), s(K, {
+		}, null, 8, hg))])) : (T(), s(X, {
 			key: 1,
 			name: "user"
-		}))], 8, mh), v.value ? (T(), l("div", {
+		}))], 8, fg), v.value ? (T(), l("div", {
 			key: 0,
 			ref_key: "panelEl",
 			ref: b,
@@ -430,33 +432,33 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 			role: "menu",
 			"aria-label": P(h)("shell.account"),
 			tabindex: "-1",
-			onKeydown: R
+			onKeydown: L
 		}, [P(n).isLoggedIn ? (T(), l(t, { key: 0 }, [
-			u("div", tg, [u("span", ng, [P(n).user?.avatar_url && !C.value ? (T(), l("img", {
+			u("div", _g, [u("span", e_, [P(n).user?.avatar_url && !C.value ? (T(), l("img", {
 				key: 0,
 				src: P(_)(P(n).user.avatar_url),
 				alt: x.value,
 				class: "usermenu__avatar-img",
 				onError: r[2] ||= (e) => C.value = !0
-			}, null, 40, rg)) : (T(), l("span", {
+			}, null, 40, t_)) : (T(), l("span", {
 				key: 1,
 				class: "usermenu__avatar-initials",
 				"data-initials": w(x.value),
 				"aria-hidden": "true"
-			}, null, 8, ig))]), u("span", ag, M(x.value), 1)]),
+			}, null, 8, n_))]), u("span", r_, M(x.value), 1)]),
 			u("button", {
 				type: "button",
 				class: "usermenu__item",
 				role: "menuitem",
 				onClick: r[3] ||= (e) => D(`${p.value}/history`)
-			}, [f(K, { name: "film" }), d(" " + M(P(h)("shell.watchHistory")), 1)]),
+			}, [f(X, { name: "film" }), d(" " + M(P(h)("shell.watchHistory")), 1)]),
 			u("button", {
 				type: "button",
 				class: "usermenu__item",
 				role: "menuitem",
 				"data-testid": "usermenu-playlists",
 				onClick: r[4] ||= (e) => D(`${p.value}/playlists`)
-			}, [f(K, { name: "list" }), d(" " + M(P(h)("shell.playlists")), 1)]),
+			}, [f(X, { name: "list" }), d(" " + M(P(h)("shell.playlists")), 1)]),
 			m.value ? (T(), l(t, { key: 0 }, [
 				j.value ? (T(), l("button", {
 					key: 0,
@@ -465,14 +467,14 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					role: "menuitem",
 					"data-testid": "usermenu-switch-profile",
 					onClick: A
-				}, [f(K, { name: "users" }), d(" " + M(P(h)("shell.switchProfile")), 1)])) : c("", !0),
+				}, [f(X, { name: "users" }), d(" " + M(P(h)("shell.switchProfile")), 1)])) : c("", !0),
 				u("button", {
 					type: "button",
 					class: "usermenu__item",
 					role: "menuitem",
 					"data-testid": "usermenu-manage-profiles",
 					onClick: r[5] ||= (e) => D(`${p.value}/profiles`)
-				}, [f(K, { name: "settings" }), d(" " + M(P(h)("shell.manageProfiles")), 1)]),
+				}, [f(X, { name: "settings" }), d(" " + M(P(h)("shell.manageProfiles")), 1)]),
 				N.value ? (T(), l("button", {
 					key: 1,
 					type: "button",
@@ -480,37 +482,37 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					role: "menuitem",
 					"data-testid": "usermenu-parental",
 					onClick: F
-				}, [f(K, { name: "lock" }), d(" " + M(P(h)("shell.parentalControls")), 1)])) : c("", !0)
+				}, [f(X, { name: "lock" }), d(" " + M(P(h)("shell.parentalControls")), 1)])) : c("", !0)
 			], 64)) : c("", !0),
 			u("button", {
 				type: "button",
 				class: "usermenu__item",
 				role: "menuitem",
 				onClick: r[6] ||= (e) => D(`${p.value}/settings`)
-			}, [f(K, { name: "settings" }), d(" " + M(P(h)("shell.settings")), 1)]),
+			}, [f(X, { name: "settings" }), d(" " + M(P(h)("shell.settings")), 1)]),
 			u("button", {
 				type: "button",
 				class: "usermenu__item",
 				role: "menuitem",
 				onClick: k
-			}, [f(K, { name: "log-out" }), d(" " + M(P(h)("shell.signOut")), 1)])
+			}, [f(X, { name: "log-out" }), d(" " + M(P(h)("shell.signOut")), 1)])
 		], 64)) : (T(), l("button", {
 			key: 1,
 			type: "button",
 			class: "usermenu__item",
 			role: "menuitem",
 			onClick: r[7] ||= (e) => D(`${p.value}/login`)
-		}, [f(K, { name: "user" }), d(" " + M(P(h)("shell.signIn")), 1)]))], 40, eg)) : c("", !0)], 512));
+		}, [f(X, { name: "user" }), d(" " + M(P(h)("shell.signIn")), 1)]))], 40, gg)) : c("", !0)], 512));
 	}
-}), [["__scopeId", "data-v-a7848e73"]]), sg = { class: "pin-prompt__hint" }, cg = {
+}), [["__scopeId", "data-v-a7848e73"]]), a_ = { class: "pin-prompt__hint" }, o_ = {
 	class: "pin-prompt__label",
 	for: "pin-prompt-field"
-}, lg = [
+}, s_ = [
 	"disabled",
 	"aria-describedby",
 	"aria-invalid",
 	"value"
-], ug = ["id"], dg = { class: "pin-prompt__actions" }, fg = /*#__PURE__*/ G(/* @__PURE__ */ m({
+], c_ = ["id"], l_ = { class: "pin-prompt__actions" }, u_ = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "PinPrompt",
 	props: {
 		modelValue: { type: Boolean },
@@ -523,8 +525,8 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 		"no-pin"
 	],
 	setup(e, { emit: t }) {
-		let n = e, r = t, i = er(), { t: o } = W(), p = O(""), m = O(!1), h = O(""), g = O(null), _ = a(() => `pin-prompt-error-${n.profileId || "none"}`), v = a(() => p.value.length > 0 && !m.value);
-		L(() => n.modelValue, (e) => {
+		let n = e, r = t, i = _n(), { t: o } = K(), p = O(""), m = O(!1), h = O(""), g = O(null), _ = a(() => `pin-prompt-error-${n.profileId || "none"}`), v = a(() => p.value.length > 0 && !m.value);
+		I(() => n.modelValue, (e) => {
 			e && (p.value = "", h.value = "", m.value = !1, y(() => g.value?.focus()));
 		}, { immediate: !0 });
 		async function b() {
@@ -548,19 +550,19 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 		function x() {
 			m.value || (p.value = "", h.value = "", r("update:modelValue", !1));
 		}
-		return (t, n) => (T(), s(ra, {
+		return (t, n) => (T(), s(na, {
 			"model-value": e.modelValue,
 			title: P(o)("profiles.pinTitle"),
 			"onUpdate:modelValue": n[1] ||= (e) => {
 				e || x();
 			}
 		}, {
-			default: R(() => [u("form", {
+			default: L(() => [u("form", {
 				class: "pin-prompt",
-				onSubmit: te(b, ["prevent"])
+				onSubmit: z(b, ["prevent"])
 			}, [
-				u("p", sg, M(P(o)("profiles.pinHint", { name: e.profileName })), 1),
-				u("label", cg, M(P(o)("profiles.pinLabel")), 1),
+				u("p", a_, M(P(o)("profiles.pinHint", { name: e.profileName })), 1),
+				u("label", o_, M(P(o)("profiles.pinLabel")), 1),
 				u("input", {
 					id: "pin-prompt-field",
 					ref_key: "inputEl",
@@ -576,7 +578,7 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					"aria-invalid": h.value ? "true" : void 0,
 					value: p.value,
 					onInput: n[0] ||= (e) => p.value = e.target.value
-				}, null, 40, lg),
+				}, null, 40, s_),
 				h.value ? (T(), l("p", {
 					key: 0,
 					id: _.value,
@@ -584,72 +586,72 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					"data-testid": "pin-prompt-error",
 					role: "alert",
 					"aria-live": "assertive"
-				}, M(h.value), 9, ug)) : c("", !0),
-				u("div", dg, [f(X, {
+				}, M(h.value), 9, c_)) : c("", !0),
+				u("div", l_, [f(ra, {
 					variant: "ghost",
 					type: "button",
 					disabled: m.value,
 					onClick: x
 				}, {
-					default: R(() => [d(M(P(o)("profiles.cancel")), 1)]),
+					default: L(() => [d(M(P(o)("profiles.cancel")), 1)]),
 					_: 1
-				}, 8, ["disabled"]), f(X, {
+				}, 8, ["disabled"]), f(ra, {
 					type: "submit",
 					variant: "solid",
 					loading: m.value,
 					disabled: !v.value
 				}, {
-					default: R(() => [d(M(P(o)("profiles.pinUnlock")), 1)]),
+					default: L(() => [d(M(P(o)("profiles.pinUnlock")), 1)]),
 					_: 1
 				}, 8, ["loading", "disabled"])])
 			], 32)]),
 			_: 1
 		}, 8, ["model-value", "title"]));
 	}
-}), [["__scopeId", "data-v-8e5e15e2"]]), pg = ["aria-label"], mg = { class: "whos__inner" }, hg = { class: "whos__title" }, gg = {
+}), [["__scopeId", "data-v-8e5e15e2"]]), d_ = ["aria-label"], f_ = { class: "whos__inner" }, p_ = { class: "whos__title" }, m_ = {
 	key: 0,
 	class: "whos__states",
 	"data-testid": "whos-loading",
 	"aria-live": "polite"
-}, _g = { class: "whos__state-text" }, e_ = {
+}, h_ = { class: "whos__state-text" }, g_ = {
 	key: 1,
 	class: "whos__states",
 	"data-testid": "whos-error",
 	role: "alert"
-}, t_ = { class: "whos__state-text" }, n_ = {
+}, __ = { class: "whos__state-text" }, e1 = {
 	key: 2,
 	class: "whos__grid"
-}, r_ = [
+}, t1 = [
 	"disabled",
 	"data-testid",
 	"onClick"
-], i_ = {
+], n1 = {
 	class: "whos__avatar",
 	"aria-hidden": "true"
-}, a_ = ["src"], o_ = {
+}, r1 = ["src"], i1 = {
 	key: 1,
 	class: "whos__avatar-initials"
-}, s_ = { class: "whos__name" }, c_ = {
+}, a1 = { class: "whos__name" }, o1 = {
 	key: 0,
 	class: "whos__active-badge"
-}, l_ = {
+}, s1 = {
 	key: 3,
 	class: "whos__inline-error",
 	role: "alert"
-}, u_ = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, c1 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "WhoIsWatching",
 	setup(e) {
-		let n = er(), r = Y(), i = ce(), { t: o } = W(), s = g("phlixConfig", null), d = a(() => {
+		let n = _n(), r = Z(), i = se(), { t: o } = K(), s = g("phlixConfig", null), d = a(() => {
 			let e = n.error ?? "", t = n.errorCode;
 			if (t === null) return e;
-			if (cr(t)) return _r(t, s?.locale, e);
+			if (sr(t)) return gr(t, s?.locale, e);
 			let r = o(t);
 			return r === t ? e : r;
-		}), { imgSrc: p } = ar(), m = a(() => n.loading && !n.loaded), h = a(() => n.loaded === !1 && n.error !== null), _ = O(null), v = O(!0);
+		}), { imgSrc: p } = ir(), m = a(() => n.loading && !n.loaded), h = a(() => n.loaded === !1 && n.error !== null), _ = O(null), v = O(!0);
 		function x() {
 			r.logout();
 		}
-		U(_, v, { onEscape: () => h.value ? (x(), !0) : !1 }), L(() => n.loaded, (e) => {
+		G(_, v, { onEscape: () => h.value ? (x(), !0) : !1 }), I(() => n.loaded, (e) => {
 			e && y(() => {
 				let e = _.value?.querySelectorAll(".whos__tile:not([disabled])");
 				e?.length && (_.value?.querySelector(".whos__tile--active:not([disabled])") ?? e[0]).focus();
@@ -684,13 +686,13 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 			"aria-modal": "true",
 			tabindex: "-1",
 			"aria-label": P(o)("profiles.whoIsWatching")
-		}, [u("div", mg, [
-			u("h1", hg, M(P(o)("profiles.whoIsWatching")), 1),
-			m.value ? (T(), l("div", gg, [r[3] ||= u("span", {
+		}, [u("div", f_, [
+			u("h1", p_, M(P(o)("profiles.whoIsWatching")), 1),
+			m.value ? (T(), l("div", m_, [r[3] ||= u("span", {
 				class: "whos__spinner",
 				"aria-hidden": "true"
-			}, null, -1), u("p", _g, M(P(o)("profiles.loading")), 1)])) : h.value ? (T(), l("div", e_, [
-				u("p", t_, M(d.value), 1),
+			}, null, -1), u("p", h_, M(P(o)("profiles.loading")), 1)])) : h.value ? (T(), l("div", g_, [
+				u("p", __, M(d.value), 1),
 				u("button", {
 					type: "button",
 					class: "whos__retry",
@@ -702,7 +704,7 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					"data-testid": "whos-signout",
 					onClick: r[1] ||= (e) => x()
 				}, M(P(o)("shell.signOut")), 1)
-			])) : (T(), l("ul", n_, [(T(!0), l(t, null, k(P(n).profiles, (e) => (T(), l("li", {
+			])) : (T(), l("ul", e1, [(T(!0), l(t, null, k(P(n).profiles, (e) => (T(), l("li", {
 				key: e.id,
 				class: "whos__cell"
 			}, [u("button", {
@@ -715,17 +717,17 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 				"data-testid": `whos-tile-${e.id}`,
 				onClick: (t) => w(e.id)
 			}, [
-				u("span", i_, [e.avatar_url ? (T(), l("img", {
+				u("span", n1, [e.avatar_url ? (T(), l("img", {
 					key: 0,
 					src: P(p)(e.avatar_url),
 					alt: "",
 					class: "whos__avatar-img"
-				}, null, 8, a_)) : (T(), l("span", o_, M(S(e.name)), 1))]),
-				u("span", s_, M(e.name), 1),
-				e.is_active ? (T(), l("span", c_, M(P(o)("profiles.active")), 1)) : c("", !0)
-			], 10, r_)]))), 128))])),
-			P(n).error && P(n).loaded ? (T(), l("p", l_, M(d.value), 1)) : c("", !0),
-			f(fg, {
+				}, null, 8, r1)) : (T(), l("span", i1, M(S(e.name)), 1))]),
+				u("span", a1, M(e.name), 1),
+				e.is_active ? (T(), l("span", o1, M(P(o)("profiles.active")), 1)) : c("", !0)
+			], 10, t1)]))), 128))])),
+			P(n).error && P(n).loaded ? (T(), l("p", s1, M(d.value), 1)) : c("", !0),
+			f(u_, {
 				"model-value": E.value !== null,
 				"profile-id": E.value ?? "",
 				"profile-name": D.value,
@@ -739,22 +741,22 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 				"profile-id",
 				"profile-name"
 			])
-		])], 8, pg));
+		])], 8, d_));
 	}
-}), [["__scopeId", "data-v-9d3b6003"]]), d_ = ["aria-label"], f_ = [
+}), [["__scopeId", "data-v-9d3b6003"]]), l1 = ["aria-label"], u1 = [
 	"role",
 	"onPointerenter",
 	"onPointerleave",
 	"onFocusin",
 	"onFocusout"
-], p_ = { class: "phlix-toast__content" }, m_ = {
+], d1 = { class: "phlix-toast__content" }, f1 = {
 	key: 0,
 	class: "phlix-toast__title"
-}, h_ = { class: "phlix-toast__message" }, g_ = ["onClick"], __ = 0, e1 = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, p1 = { class: "phlix-toast__message" }, m1 = ["onClick"], h1 = 0, g1 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "ToastHost",
 	props: { position: { default: "bottom" } },
 	setup(e) {
-		let { t: r } = W(), a = Z(), o = {
+		let { t: r } = K(), a = oa(), o = {
 			neutral: "info",
 			success: "success",
 			warning: "alert",
@@ -762,15 +764,15 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 			info: "info"
 		}, d = (e) => e.icon ?? o[e.tone];
 		return C(() => {
-			__++;
+			h1++;
 		}), S(() => {
-			__--;
+			h1--;
 		}), (o, p) => (T(), s(n, { to: "body" }, [u("div", {
 			class: b(["phlix-toasts", `phlix-toasts--${e.position}`]),
 			role: "region",
 			"aria-label": P(r)("common.notifications")
 		}, [f(i, { name: "phlix-toast" }, {
-			default: R(() => [(T(!0), l(t, null, k(P(a).toasts, (e) => (T(), l("div", {
+			default: L(() => [(T(!0), l(t, null, k(P(a).toasts, (e) => (T(), l("div", {
 				key: e.id,
 				class: b(["phlix-toast", `phlix-toast--${e.tone}`]),
 				role: e.tone === "error" ? "alert" : "status",
@@ -779,11 +781,11 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 				onFocusin: (t) => P(a).hold(e.id, "focus"),
 				onFocusout: (t) => P(a).release(e.id, "focus")
 			}, [
-				f(K, {
+				f(X, {
 					name: d(e),
 					class: "phlix-toast__icon"
 				}, null, 8, ["name"]),
-				u("div", p_, [e.title ? (T(), l("p", m_, M(e.title), 1)) : c("", !0), u("p", h_, M(e.message), 1)]),
+				u("div", d1, [e.title ? (T(), l("p", f1, M(e.title), 1)) : c("", !0), u("p", p1, M(e.message), 1)]),
 				e.action ? (T(), l("button", {
 					key: 0,
 					type: "button",
@@ -791,7 +793,7 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					onClick: (t) => {
 						e.action.onClick(), P(a).dismiss(e.id);
 					}
-				}, M(e.action.label), 9, g_)) : c("", !0),
+				}, M(e.action.label), 9, m1)) : c("", !0),
 				f(H, {
 					name: "x",
 					label: P(r)("common.dismiss"),
@@ -799,20 +801,63 @@ var mh = ["aria-label", "aria-expanded"], hh = {
 					class: "phlix-toast__close",
 					onClick: (t) => P(a).dismiss(e.id)
 				}, null, 8, ["label", "onClick"])
-			], 42, f_))), 128))]),
+			], 42, u1))), 128))]),
 			_: 1
-		})], 10, d_)]));
+		})], 10, l1)]));
 	}
 }), [["__scopeId", "data-v-835da51e"]]);
 // src/composables/useCommandPaletteHotkey.ts
-function t1() {
-	let e = po(), t = (t) => {
+function _1() {
+	let e = mo(), t = (t) => {
 		!t.metaKey && !t.ctrlKey || t.altKey || t.key !== "k" && t.key !== "K" || (t.preventDefault(), e.togglePalette());
 	};
 	typeof document < "u" && typeof document.addEventListener == "function" && (document.addEventListener("keydown", t), w(() => document.removeEventListener("keydown", t)));
 }
+// src/composables/useIdleScreensaver.ts
+function e0() {
+	let e = Y(), t = g("phlixConfig", null), n = O(!1), r = Date.now(), i = a(() => ms(e.screensaverDelaySeconds));
+	function o() {
+		r = Date.now();
+	}
+	if (typeof window < "u") {
+		let a = (e) => {
+			r = Date.now(), n.value && (e.type === "keydown" ? (e.stopImmediatePropagation(), e.preventDefault(), n.value = !1) : e.type === "pointermove" && (n.value = !1));
+		};
+		for (let e of hs) window.addEventListener(e, a, {
+			capture: !0,
+			passive: !1
+		});
+		let s = () => {
+			document.visibilityState === "visible" && o();
+		};
+		document.addEventListener("visibilitychange", s);
+		let c = setInterval(() => {
+			n.value = ls({
+				enabled: fs(t?.features) && e.screensaver === !0,
+				visible: document.hidden !== !0,
+				mediaPlaying: gs(document),
+				layerDepth: le(),
+				fieldFocused: is(document.activeElement),
+				elapsedMs: rs(Date.now(), r),
+				delayMs: i.value * 1e3
+			});
+		}, ns);
+		w(() => {
+			clearInterval(c), document.removeEventListener("visibilitychange", s);
+			for (let e of hs) window.removeEventListener(e, a, { capture: !0 });
+		});
+	}
+	return {
+		active: D(n),
+		delaySeconds: D(i),
+		touch: o,
+		dismiss: function() {
+			n.value = !1, o();
+		}
+	};
+}
 // src/composables/usePreconnect.ts
-function n1(e, t) {
+function t0(e, t) {
 	let n = (e ?? "").trim(), r;
 	if (!n) return null;
 	try {
@@ -822,28 +867,28 @@ function n1(e, t) {
 	}
 	return r.protocol === "http:" || r.protocol === "https:" ? r.origin : null;
 }
-function r1(e) {
-	let t = n1(e.documentOrigin) ?? void 0, n = (e.imageOrigin ?? "").trim() || (e.apiBase ?? "").trim();
+function n0(e) {
+	let t = t0(e.documentOrigin) ?? void 0, n = (e.imageOrigin ?? "").trim() || (e.apiBase ?? "").trim();
 	if (!n) return null;
-	let r = n1(n, t);
+	let r = t0(n, t);
 	return !r || t && r === t ? null : r;
 }
-function i1(e, t) {
+function r0(e, t) {
 	let n = document.head.querySelectorAll(`link[rel~="${e}"]`);
-	for (let e of Array.from(n)) if (n1(e.href) === t) return !0;
+	for (let e of Array.from(n)) if (t0(e.href) === t) return !0;
 	return !1;
 }
-function a1(e, t, n, r) {
-	if (i1(e, t)) return;
+function i0(e, t, n, r) {
+	if (r0(e, t)) return;
 	let i = document.createElement("link");
 	i.rel = e, i.href = t, n && (i.crossOrigin = "anonymous"), document.head.appendChild(i), r.push(i);
 }
-function o1(e, t = {}) {
+function a0(e, t = {}) {
 	if (typeof document > "u" || typeof window > "u") return;
-	let n = n1(window.location?.origin), r = Array.isArray(e) ? e : e == null ? [] : [e], i = [], a = /* @__PURE__ */ new Set();
+	let n = t0(window.location?.origin), r = Array.isArray(e) ? e : e == null ? [] : [e], i = [], a = /* @__PURE__ */ new Set();
 	for (let e of r) {
-		let r = n1(e);
-		r && (n && r === n || a.has(r) || (a.add(r), a1("preconnect", r, t.crossOrigin === !0, i), a1("dns-prefetch", r, !1, i)));
+		let r = t0(e);
+		r && (n && r === n || a.has(r) || (a.add(r), i0("preconnect", r, t.crossOrigin === !0, i), i0("dns-prefetch", r, !1, i)));
 	}
 	i.length && w(() => {
 		for (let e of i) e.remove();
@@ -851,50 +896,50 @@ function o1(e, t = {}) {
 	});
 }
 // src/composables/spatial-nav.ts
-function s1(e) {
+function o0(e) {
 	return {
 		x: (e.left + e.right) / 2,
 		y: (e.top + e.bottom) / 2
 	};
 }
-var c1 = .5, l1 = 2, u1 = 1e6;
-function d1(e, t, n, r) {
+var s0 = .5, c0 = 2, l0 = 1e6;
+function u0(e, t, n, r) {
 	return e < r && n < t;
 }
-function f1(e, t, n) {
-	let r = s1(e), i = null, a = 1e400;
+function d0(e, t, n) {
+	let r = o0(e), i = null, a = 1e400;
 	for (let o of n) {
-		let n = s1(o.rect), s, c, l;
+		let n = o0(o.rect), s, c, l;
 		switch (t) {
 			case "right":
-				if (n.x <= r.x + c1) continue;
-				s = n.x - r.x, c = Math.abs(n.y - r.y), l = d1(e.top, e.bottom, o.rect.top, o.rect.bottom);
+				if (n.x <= r.x + s0) continue;
+				s = n.x - r.x, c = Math.abs(n.y - r.y), l = u0(e.top, e.bottom, o.rect.top, o.rect.bottom);
 				break;
 			case "left":
-				if (n.x >= r.x - c1) continue;
-				s = r.x - n.x, c = Math.abs(n.y - r.y), l = d1(e.top, e.bottom, o.rect.top, o.rect.bottom);
+				if (n.x >= r.x - s0) continue;
+				s = r.x - n.x, c = Math.abs(n.y - r.y), l = u0(e.top, e.bottom, o.rect.top, o.rect.bottom);
 				break;
 			case "down":
-				if (n.y <= r.y + c1) continue;
-				s = n.y - r.y, c = Math.abs(n.x - r.x), l = d1(e.left, e.right, o.rect.left, o.rect.right);
+				if (n.y <= r.y + s0) continue;
+				s = n.y - r.y, c = Math.abs(n.x - r.x), l = u0(e.left, e.right, o.rect.left, o.rect.right);
 				break;
 			case "up":
-				if (n.y >= r.y - c1) continue;
-				s = r.y - n.y, c = Math.abs(n.x - r.x), l = d1(e.left, e.right, o.rect.left, o.rect.right);
+				if (n.y >= r.y - s0) continue;
+				s = r.y - n.y, c = Math.abs(n.x - r.x), l = u0(e.left, e.right, o.rect.left, o.rect.right);
 		}
-		let u = s + l1 * c;
-		l && (u -= u1), (u < a || u === a && (i === null || o.id < i.id)) && (a = u, i = o);
+		let u = s + c0 * c;
+		l && (u -= l0), (u < a || u === a && (i === null || o.id < i.id)) && (a = u, i = o);
 	}
 	return i;
 }
 // src/composables/useSpatialNav.ts
-var p1 = {
+var f0 = {
 	up: ["ArrowUp"],
 	down: ["ArrowDown"],
 	left: ["ArrowLeft"],
 	right: ["ArrowRight"]
 };
-function m1(e) {
+function p0(e) {
 	return {
 		left: e.left,
 		top: e.top,
@@ -902,10 +947,10 @@ function m1(e) {
 		bottom: e.bottom
 	};
 }
-function h1(e) {
+function m0(e) {
 	return e.width <= 0 && e.height <= 0;
 }
-function g1() {
+function h0() {
 	let e = Array.from(Q), t = (e) => {
 		let t = e.getAttribute("data-focus-order");
 		if (t === null || t === "") return 1e400;
@@ -918,9 +963,9 @@ function g1() {
 		order: t(e)
 	})).sort((e, t) => e.order - t.order || e.i - t.i).map((e) => e.el);
 }
-function _1(e = {}) {
+function g0(e = {}) {
 	let t = {
-		...p1,
+		...f0,
 		...e.keymap
 	}, n = /* @__PURE__ */ new WeakMap(), r = 0;
 	function i(e) {
@@ -939,11 +984,11 @@ function _1(e = {}) {
 		let e = [], t = /* @__PURE__ */ new Map(), n = 0;
 		for (let r of Q) {
 			let a = i(r);
-			if (h1(a)) continue;
+			if (m0(a)) continue;
 			let o = String(n++);
 			e.push({
 				id: o,
-				rect: m1(a)
+				rect: p0(a)
 			}), t.set(o, r);
 		}
 		return {
@@ -954,15 +999,15 @@ function _1(e = {}) {
 	function s(e) {
 		let t = /* @__PURE__ */ new Set();
 		for (let n of Q) e.contains(n) && t.add(n);
-		for (let n of le(e)) t.add(n);
+		for (let n of ue(e)) t.add(n);
 		let n = [], r = /* @__PURE__ */ new Map(), a = 0;
 		for (let e of t) {
 			let t = i(e);
-			if (h1(t)) continue;
+			if (m0(t)) continue;
 			let o = String(a++);
 			n.push({
 				id: o,
-				rect: m1(t)
+				rect: p0(t)
 			}), r.set(o, e);
 		}
 		return {
@@ -974,17 +1019,17 @@ function _1(e = {}) {
 		let t = typeof document < "u" ? document.activeElement : null;
 		if (e && t && e.contains(t)) {
 			let e = i(t);
-			if (!h1(e)) return m1(e);
+			if (!m0(e)) return p0(e);
 		}
 		if (t && Q.has(t)) {
 			let e = i(t);
-			if (!h1(e)) return m1(e);
+			if (!m0(e)) return p0(e);
 		}
 		if (t && t !== document.body && t !== document.documentElement) {
 			let e = i(t);
-			if (!h1(e) && function(e) {
+			if (!m0(e) && function(e) {
 				return typeof window > "u" ? !1 : e.left < window.innerWidth && e.right > 0 && e.top < window.innerHeight && e.bottom > 0;
-			}(m1(e))) return m1(e);
+			}(p0(e))) return p0(e);
 		}
 		return null;
 	}
@@ -993,7 +1038,7 @@ function _1(e = {}) {
 		if (r.length === 0) return e.onEdge?.(t), !1;
 		let a = c(n);
 		if (!a) return e.onEdge?.(t), !1;
-		let l = typeof document < "u" ? document.activeElement : null, u = f1(a, t, l ? r.filter((e) => i.get(e.id) !== l) : r);
+		let l = typeof document < "u" ? document.activeElement : null, u = d0(a, t, l ? r.filter((e) => i.get(e.id) !== l) : r);
 		return u ? (i.get(u.id)?.focus(), !0) : (e.onEdge?.(t), !1);
 	}
 	function u(e) {
@@ -1006,7 +1051,7 @@ function _1(e = {}) {
 		return null;
 	}
 	function d(t) {
-		if (!N(e.enabled ?? !1) || t.defaultPrevented || t.ctrlKey || t.metaKey || t.altKey || os(t.target)) return;
+		if (!N(e.enabled ?? !1) || t.defaultPrevented || t.ctrlKey || t.metaKey || t.altKey || ic(t.target)) return;
 		let n = document.activeElement?.closest("[data-focus-trap]") ?? t.target?.closest?.("[data-focus-trap]"), r = u(t.key);
 		r && l(r, n) && t.preventDefault();
 	}
@@ -1025,49 +1070,49 @@ function _1(e = {}) {
 		},
 		move: l,
 		focusFirst: function() {
-			g1()[0]?.focus();
+			h0()[0]?.focus();
 		},
-		layerDepth: () => ue.depth(),
-		clearLayerFocus: () => ue.clear(),
+		layerDepth: () => U.depth(),
+		clearLayerFocus: () => U.clear(),
 		registry: Q
 	};
 }
-var e0 = /^[A-Za-z][A-Za-z0-9_-]*$/, t0 = "data-focus-id", n0 = "a[href], button, input, select, textarea, [tabindex]:not([tabindex=\"-1\"])";
-function r0(e) {
+var _0 = /^[A-Za-z][A-Za-z0-9_-]*$/, ev = "data-focus-id", tv = "a[href], button, input, select, textarea, [tabindex]:not([tabindex=\"-1\"])";
+function nv(e) {
 	for (let t = 0; t < e.length; t += 1) {
 		let n = e.charCodeAt(t);
 		if (n <= 31 || n === 127) return !0;
 	}
 	return !1;
 }
-function i0(e) {
-	return e.trim() === "" || r0(e) ? null : `[${t0}="${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"]`;
+function rv(e) {
+	return e.trim() === "" || nv(e) ? null : `[${ev}="${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"]`;
 }
-function a0(e) {
+function iv(e) {
 	let t = e.tagName.toLowerCase(), n = e.parentElement;
 	if (!n) return t;
 	let r = 0, i = 0;
 	for (let t of n.children) t.tagName === e.tagName && (r += 1, t === e && (i = r));
 	return r > 1 ? `${t}:nth-of-type(${i})` : t;
 }
-function o0() {
+function av() {
 	if (typeof document > "u") return null;
 	let e = document.activeElement;
 	if (!(e instanceof HTMLElement) || e === document.body || e === document.documentElement) return null;
 	let t = [], n = e;
 	for (; n && n !== document.body;) {
-		t.unshift(a0(n));
-		let e = n.getAttribute(t0);
+		t.unshift(iv(n));
+		let e = n.getAttribute(ev);
 		if (e !== null) {
-			let n = i0(e);
+			let n = rv(e);
 			if (n !== null) return n + (t.length > 1 ? " > " + t.slice(1).join(" > ") : "");
 		}
-		if (n.id && e0.test(n.id)) return "#" + n.id + (t.length > 1 ? " > " + t.slice(1).join(" > ") : "");
+		if (n.id && _0.test(n.id)) return "#" + n.id + (t.length > 1 ? " > " + t.slice(1).join(" > ") : "");
 		n = n.parentElement;
 	}
 	return t.length > 0 ? t.join(" > ") : null;
 }
-function s0(e) {
+function ov(e) {
 	if (typeof document > "u") return !1;
 	let t;
 	try {
@@ -1076,7 +1121,7 @@ function s0(e) {
 		return !1;
 	}
 	if (!t) return !1;
-	let n = (t.matches(n0) ? t : t.querySelector(n0)) ?? t;
+	let n = (t.matches(tv) ? t : t.querySelector(tv)) ?? t;
 	n.focus();
 	let r = n;
 	return typeof r.scrollIntoViewIfNeeded == "function" ? r.scrollIntoViewIfNeeded(!0) : typeof n.scrollIntoView == "function" && n.scrollIntoView({
@@ -1085,29 +1130,29 @@ function s0(e) {
 	}), !0;
 }
 // src/utils/commandPaletteChord.ts
-var c0 = /Macintosh|Mac OS X|iPhone|iPad|iPod/;
-function l0(e) {
+var sv = /Macintosh|Mac OS X|iPhone|iPad|iPod/;
+function cv(e) {
 	return function(e) {
 		let t = e ?? (typeof navigator < "u" ? navigator.userAgent : "");
-		return c0.test(t);
+		return sv.test(t);
 	}(e) ? "⌘K" : "Ctrl+K";
 }
 // src/app/PhlixApp.vue?vue&type=script&setup=true&lang.ts
-var u0 = ["src", "alt"], d0 = { class: "brand-wordmark" }, f0 = {
+var lv = ["src", "alt"], uv = { class: "brand-wordmark" }, dv = {
 	key: 1,
 	class: "brand-tagline"
-}, p0 = ["aria-expanded"], m0 = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, fv = ["aria-expanded"], pv = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "PhlixApp",
 	setup(e) {
-		oa();
-		let n = po(), r = ce(), i = se(), { t: o } = W(), m = Z(), _ = ee(null), v = null;
-		L(() => i.meta?.fullBleed === !0, (e) => {
+		sa();
+		let n = mo(), r = se(), i = oe(), { t: o } = K(), m = oa(), _ = ee(null), v = null;
+		I(() => i.meta?.fullBleed === !0, (e) => {
 			e && (v || (v = import("./usePlayerUiStore-DhKUwoxd.js").then((e) => e.n).then((e) => e.usePlayerUiStore()), v.then((e) => {
 				_.value = e;
 			})));
 		}, { immediate: !0 });
 		let y = a(() => i.meta?.fullBleed === !0 && _.value?.theaterActive === !0);
-		if (t1(), typeof window < "u") {
+		if (_1(), typeof window < "u") {
 			let e = () => {
 				m.warning(o("auth.sessionExpired"));
 				let e = r.currentRoute.value;
@@ -1118,127 +1163,127 @@ var u0 = ["src", "alt"], d0 = { class: "brand-wordmark" }, f0 = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-DmUOon9Q.js")), S = p(() => import("./MiniPlayer-BMmKymNm.js"));
-		function C(e) {
+		let x = p(() => import("./CommandPalette-BdIjBqmd.js")), S = p(() => import("./MiniPlayer-CkMnDGYT.js")), C = p(() => import("./ScreensaverOverlay-Be_yJbKp.js")), { active: D, dismiss: O } = e0();
+		function A(e) {
 			r.push({
 				name: "player",
 				params: { id: e }
 			});
 		}
-		let D = g("phlixConfig", null), O = J(), A = D?.spatialNav;
-		_1({
-			enabled: A ? () => N(A.enabled ?? !0) : () => O.tv,
-			keymap: A?.keymap,
-			onEdge: A?.onEdge
-		}), o1(r1({
-			imageOrigin: D?.imageOrigin ?? null,
-			apiBase: D?.apiBase ?? null,
+		let F = g("phlixConfig", null), te = Y(), z = F?.spatialNav;
+		g0({
+			enabled: z ? () => N(z.enabled ?? !0) : () => te.tv,
+			keymap: z?.keymap,
+			onEdge: z?.onEdge
+		}), a0(n0({
+			imageOrigin: F?.imageOrigin ?? null,
+			apiBase: F?.apiBase ?? null,
 			documentOrigin: typeof window < "u" ? window.location.origin : null
 		}));
-		let F = Y(), I = er(), te = a(() => fh(D));
-		L(() => F.isLoggedIn && te.value, (e) => {
-			e && I.load();
+		let B = Z(), re = _n(), ie = a(() => ug(F));
+		I(() => B.isLoggedIn && ie.value, (e) => {
+			e && re.load();
 		}, { immediate: !0 });
-		let ne = h(), ie = null;
-		function ae() {
-			return ie ||= Promise.all([import("./useResumeSync-CjeQ3NN_.js").then((e) => e.n), Promise.resolve().then(() => d3)]).then(([e, t]) => {
+		let ae = h(), ce = null;
+		function le() {
+			return ce ||= Promise.all([import("./useResumeSync-HJO9IDYz.js").then((e) => e.n), Promise.resolve().then(() => u6)]).then(([e, t]) => {
 				let n = () => ({
 					syncResume: e.useResumeSync().syncResume,
 					reporter: t.useResumeReporter()
 				});
-				if (ne?.active) {
-					let e = ne.run(n);
+				if (ae?.active) {
+					let e = ae.run(n);
 					if (e) return e;
 				}
 				return n();
 			});
 		}
-		let oe = D?.features?.resumeSync ?? D?.app !== "hub";
-		L(() => F.isLoggedIn, (e) => {
-			e && ae().then((e) => {
-				oe && e.syncResume();
+		let ue = F?.features?.resumeSync ?? F?.app !== "hub";
+		I(() => B.isLoggedIn, (e) => {
+			e && le().then((e) => {
+				ue && e.syncResume();
 			});
 		}, { immediate: !0 }), E("resumeReporter", {
-			report: (e) => ae().then((t) => t.reporter.report(e)),
-			finish: () => ae().then((e) => e.reporter.finish()),
-			reportFinal: () => ae().then((e) => e.reporter.reportFinal())
+			report: (e) => le().then((t) => t.reporter.report(e)),
+			finish: () => le().then((e) => e.reporter.finish()),
+			reportFinal: () => le().then((e) => e.reporter.reportFinal())
 		});
-		let V = a(() => D?.branding ?? {}), le = a(() => V.value.wordmark ?? "Phlix"), ue = es();
-		function de(e) {
-			if (!ue.loaded) return !1;
-			let t = Array.isArray(e) ? e : [e];
-			return ue.items.some((e) => t.includes(e.type));
-		}
+		let U = a(() => F?.branding ?? {}), de = a(() => U.value.wordmark ?? "Phlix"), W = ts();
 		function fe(e) {
-			return (!e.requiresAdmin || F.isAdmin) && (!e.requiresLibraryType || de(e.requiresLibraryType));
+			if (!W.loaded) return !1;
+			let t = Array.isArray(e) ? e : [e];
+			return W.items.some((e) => t.includes(e.type));
 		}
-		let pe = a(() => (D?.menu ?? []).filter((e) => fe(e)));
-		function U(e) {
-			return (e.children ?? []).filter((e) => fe(e));
+		function G(e) {
+			return (!e.requiresAdmin || B.isAdmin) && (!e.requiresLibraryType || fe(e.requiresLibraryType));
+		}
+		let pe = a(() => (F?.menu ?? []).filter((e) => G(e)));
+		function q(e) {
+			return (e.children ?? []).filter((e) => G(e));
 		}
 		function me(e) {
 			if (e.to) {
 				r.push(e.to);
 				return;
 			}
-			let t = e.href ? ls(e.href) : void 0;
+			let t = e.href ? sc(e.href) : void 0;
 			t && (e.target === "_blank" ? window.open(t, "_blank", "noopener,noreferrer") : window.location.assign(t));
 		}
-		let G = a(() => {
-			var e = D;
-			return e?.home ?? ph(e);
-		}), q = a(() => ph(D)), he = a(() => (D?.menu ?? []).some((e) => e.libraryLinks || e.requiresLibraryType || (e.children ?? []).some((e) => e.requiresLibraryType))), ge = ss();
-		return L(() => F.isLoggedIn && he.value ? ge.value : null, (e) => {
-			e !== null && ue.load(e);
-		}, { immediate: !0 }), (e, r) => (T(), s(oh, { class: b({ "shell--flush": y.value }) }, {
-			logo: R(() => [z((T(), s(P(B), {
-				to: G.value,
+		let he = a(() => {
+			var e = F;
+			return e?.home ?? dg(e);
+		}), J = a(() => dg(F)), ge = a(() => (F?.menu ?? []).some((e) => e.libraryLinks || e.requiresLibraryType || (e.children ?? []).some((e) => e.requiresLibraryType))), _e = ac();
+		return I(() => B.isLoggedIn && ge.value ? _e.value : null, (e) => {
+			e !== null && W.load(e);
+		}, { immediate: !0 }), (e, r) => (T(), s(ig, { class: b({ "shell--flush": y.value }) }, {
+			logo: L(() => [R((T(), s(P(V), {
+				to: he.value,
 				class: "brand"
 			}, {
-				default: R(() => [
-					V.value.logoSrc ? (T(), l("img", {
+				default: L(() => [
+					U.value.logoSrc ? (T(), l("img", {
 						key: 0,
-						src: V.value.logoSrc,
-						alt: V.value.logoAlt ?? le.value,
+						src: U.value.logoSrc,
+						alt: U.value.logoAlt ?? de.value,
 						class: "brand-logo"
-					}, null, 8, u0)) : c("", !0),
-					u("span", d0, [d(M(le.value), 1), r[1] ||= u("span", { class: "brand-dot" }, ".", -1)]),
-					V.value.tagline ? (T(), l("span", f0, M(V.value.tagline), 1)) : c("", !0)
+					}, null, 8, lv)) : c("", !0),
+					u("span", uv, [d(M(de.value), 1), r[1] ||= u("span", { class: "brand-dot" }, ".", -1)]),
+					U.value.tagline ? (T(), l("span", dv, M(U.value.tagline), 1)) : c("", !0)
 				]),
 				_: 1
 			}, 8, ["to"])), [[P($)]])]),
-			nav: R(() => [pe.value.length ? (T(!0), l(t, { key: 0 }, k(pe.value, (e) => (T(), l(t, { key: e.id }, [U(e).length ? (T(), s(ia, {
+			nav: L(() => [pe.value.length ? (T(!0), l(t, { key: 0 }, k(pe.value, (e) => (T(), l(t, { key: e.id }, [q(e).length ? (T(), s(ia, {
 				key: 0,
 				items: function(e) {
-					return U(e).map((e) => ({
+					return q(e).map((e) => ({
 						key: e.id,
 						label: e.label,
-						disabled: !(e.to || e.href && ls(e.href)),
+						disabled: !(e.to || e.href && sc(e.href)),
 						onClick: () => me(e)
 					}));
 				}(e)
 			}, {
-				default: R(({ open: t }) => [z((T(), l("button", {
+				default: L(({ open: t }) => [R((T(), l("button", {
 					type: "button",
 					class: b(["nav-link nav-link--group", { "nav-link--group-open": t }]),
 					"aria-haspopup": "menu",
 					"aria-expanded": t ? "true" : "false"
-				}, [e.icon ? (T(), s(K, {
+				}, [e.icon ? (T(), s(X, {
 					key: 0,
 					name: e.icon,
 					class: "nav-link-icon"
-				}, null, 8, ["name"])) : c("", !0), d(" " + M(e.label), 1)], 10, p0)), [[P($)]])]),
+				}, null, 8, ["name"])) : c("", !0), d(" " + M(e.label), 1)], 10, fv)), [[P($)]])]),
 				_: 2
 			}, 1032, ["items"])) : function(e) {
 				return !!e.children?.length;
-			}(e) ? c("", !0) : (T(), l(t, { key: 1 }, [z((T(), s(j(e.href ? "a" : P(B)), {
+			}(e) ? c("", !0) : (T(), l(t, { key: 1 }, [R((T(), s(j(e.href ? "a" : P(V)), {
 				to: e.href ? void 0 : e.to,
-				href: e.href ? P(ls)(e.href) : void 0,
+				href: e.href ? P(sc)(e.href) : void 0,
 				target: e.href ? e.target : void 0,
 				rel: e.href && e.target === "_blank" ? "noopener noreferrer" : void 0,
 				class: "nav-link"
 			}, {
-				default: R(() => [e.icon ? (T(), s(K, {
+				default: L(() => [e.icon ? (T(), s(X, {
 					key: 0,
 					name: e.icon,
 					class: "nav-link-icon"
@@ -1249,7 +1294,7 @@ var u0 = ["src", "alt"], d0 = { class: "brand-wordmark" }, f0 = {
 				"href",
 				"target",
 				"rel"
-			])), [[P($)]]), (T(!0), l(t, null, k(e.libraryLinks ? P(ue).items : [], (t) => z((T(), s(P(B), {
+			])), [[P($)]]), (T(!0), l(t, null, k(e.libraryLinks ? P(W).items : [], (t) => R((T(), s(P(V), {
 				key: `${e.id}-${t.id}`,
 				to: {
 					name: "library",
@@ -1257,140 +1302,144 @@ var u0 = ["src", "alt"], d0 = { class: "brand-wordmark" }, f0 = {
 				},
 				class: "nav-link nav-link--sub"
 			}, {
-				default: R(() => [d(M(t.name), 1)]),
+				default: L(() => [d(M(t.name), 1)]),
 				_: 2
 			}, 1032, ["to"])), [[P($)]])), 128))], 64))], 64))), 128)) : (T(), l(t, { key: 1 }, [
-				z((T(), s(P(B), {
-					to: G.value,
+				R((T(), s(P(V), {
+					to: he.value,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("shell.browse")), 1)]),
+					default: L(() => [d(M(P(o)("shell.browse")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/recommendations`,
+				R((T(), s(P(V), {
+					to: `${J.value}/recommendations`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("shell.recommendations")), 1)]),
+					default: L(() => [d(M(P(o)("shell.recommendations")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/explore`,
+				R((T(), s(P(V), {
+					to: `${J.value}/explore`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("shell.explore")), 1)]),
+					default: L(() => [d(M(P(o)("shell.explore")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/syncplay`,
+				R((T(), s(P(V), {
+					to: `${J.value}/syncplay`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("syncplay.syncPlay")), 1)]),
+					default: L(() => [d(M(P(o)("syncplay.syncPlay")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/music`,
+				R((T(), s(P(V), {
+					to: `${J.value}/music`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("music.nav")), 1)]),
+					default: L(() => [d(M(P(o)("music.nav")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/playlists`,
+				R((T(), s(P(V), {
+					to: `${J.value}/playlists`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("shell.playlists")), 1)]),
+					default: L(() => [d(M(P(o)("shell.playlists")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]]),
-				z((T(), s(P(B), {
-					to: `${q.value}/settings`,
+				R((T(), s(P(V), {
+					to: `${J.value}/settings`,
 					class: "nav-link"
 				}, {
-					default: R(() => [d(M(P(o)("shell.settings")), 1)]),
+					default: L(() => [d(M(P(o)("shell.settings")), 1)]),
 					_: 1
 				}, 8, ["to"])), [[P($)]])
 			], 64))]),
-			actions: R(() => [
-				z(f(H, {
+			actions: L(() => [
+				R(f(H, {
 					name: "search",
-					label: P(o)("shell.openCommandPalette", { chord: P(l0)() }),
+					label: P(o)("shell.openCommandPalette", { chord: P(cv)() }),
 					variant: "ghost",
 					onClick: r[0] ||= (e) => P(n).openPalette()
 				}, null, 8, ["label"]), [[P($)]]),
-				f(dh),
-				P(F).isAdmin ? (T(), s(aa, { key: 0 })) : c("", !0),
-				f(og)
+				f(lg),
+				P(B).isAdmin ? (T(), s(aa, { key: 0 })) : c("", !0),
+				f(i_)
 			]),
-			default: R(() => [
-				y.value ? c("", !0) : (T(), s(lh, { key: 0 })),
-				f(P(re)),
-				P(I).gateOpen || P(I).arming && !P(I).loaded ? (T(), s(u_, { key: 1 })) : c("", !0),
+			default: L(() => [
+				y.value ? c("", !0) : (T(), s(sg, { key: 0 })),
+				f(P(ne)),
+				P(re).gateOpen || P(re).arming && !P(re).loaded ? (T(), s(c1, { key: 1 })) : c("", !0),
 				P(n).open ? (T(), s(P(x), { key: 2 })) : c("", !0),
-				P(F).isLoggedIn ? (T(), s(P(S), {
+				P(B).isLoggedIn ? (T(), s(P(S), {
 					key: 3,
-					onExpand: C
+					onExpand: A
 				})) : c("", !0),
-				f(e1)
+				f(g1),
+				P(D) ? (T(), s(P(C), {
+					key: 4,
+					onDismiss: P(O)
+				}, null, 8, ["onDismiss"])) : c("", !0)
 			]),
 			_: 1
 		}, 8, ["class"]));
 	}
-}), [["__scopeId", "data-v-550ea9ef"]]), h0 = { class: "phlix-not-found" }, g0 = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}), [["__scopeId", "data-v-63964d0c"]]), mv = { class: "phlix-not-found" }, hv = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "NotFoundPage",
 	setup(e) {
-		let { t } = W(), n = ce();
+		let { t } = K(), n = se();
 		function r() {
 			n.hasRoute("browse") ? n.replace({ name: "browse" }) : n.replace("/");
 		}
-		return (e, n) => (T(), l("div", h0, [f(us, {
+		return (e, n) => (T(), l("div", mv, [f(cc, {
 			icon: "search",
 			title: P(t)("notFound.title"),
 			description: P(t)("notFound.description")
 		}, {
-			actions: R(() => [f(X, {
+			actions: L(() => [f(ra, {
 				variant: "solid",
 				size: "sm",
 				onClick: r
 			}, {
-				default: R(() => [d(M(P(t)("notFound.goHome")), 1)]),
+				default: L(() => [d(M(P(t)("notFound.goHome")), 1)]),
 				_: 1
 			})]),
 			_: 1
 		}, 8, ["title", "description"])]));
 	}
-}), [["__scopeId", "data-v-c6233715"]]), _0 = "1.1.2", ev = null, tv = [
+}), [["__scopeId", "data-v-c6233715"]]), gv = "1.1.2", _v = null, ey = [
 	"login",
 	"signup",
 	"connect"
-], nv = /dynamically imported module|importing a module script failed|preload css|loading chunk|chunkloaderror/i;
-function rv(e, t, n = !1, r = { name: "browse" }) {
+], ty = /dynamically imported module|importing a module script failed|preload css|loading chunk|chunkloaderror/i;
+function ny(e, t, n = !1, r = { name: "browse" }) {
 	let i = typeof e.name == "string" ? e.name : "";
-	return tv.includes(i) || e.meta?.public === !0 ? !0 : t ? e.meta?.requiresAdmin === !0 && !n ? r : !0 : {
+	return ey.includes(i) || e.meta?.public === !0 ? !0 : t ? e.meta?.requiresAdmin === !0 && !n ? r : !0 : {
 		name: "login",
 		query: e.fullPath ? { redirect: e.fullPath } : {}
 	};
 }
-var iv = "mcp-tokens", av = "mcp-tokens", ov = "/app", sv = "/player/:id";
-function cv(e = ov, t) {
+var ry = "mcp-tokens", iy = "mcp-tokens", ay = "/app", oy = "/player/:id";
+function sy(e = ay, t) {
 	return {
-		id: iv,
-		label: mc(t)("nav.mcpTokens"),
+		id: ry,
+		label: fl(t)("nav.mcpTokens"),
 		icon: "key",
-		to: `${e}/${av}`
+		to: `${e}/${iy}`
 	};
 }
-var lv = "library", uv = "music", dv = "music";
-function fv(e, t, n = !0) {
-	return e.name === uv || e.name !== lv || !n || t !== dv ? null : { name: uv };
+var cy = "library", ly = "music", uy = "music";
+function dy(e, t, n = !0) {
+	return e.name === ly || e.name !== cy || !n || t !== uy ? null : { name: ly };
 }
-function pv(e, t) {
+function fy(e, t) {
 	var n;
 	let r = e.meta?.title;
 	if (typeof r == "string" && r) return t(r);
-	let i = (n = typeof e.name == "string" ? e.name : "") ? ev?.(n) ?? null : null;
+	let i = (n = typeof e.name == "string" ? e.name : "") ? _v?.(n) ?? null : null;
 	return i ? t("shell.navAdminGroup", { label: i }) : null;
 }
-function mv(e, t) {
+function py(e, t) {
 	if (e !== "hub" || t === null || t === "") return "";
 	let n;
 	try {
@@ -1400,131 +1449,131 @@ function mv(e, t) {
 	}
 	return n.protocol !== "https:" && n.protocol !== "http:" ? (console.warn(`[phlix-ui] mediaDirectBaseFor: rejected currentServerUrl (${t}) — scheme ${n.protocol} is not https:/http: (phlix-ui-shell-044); media falls back to the relay/api base.`), "") : t.replace(/\/+$/, "");
 }
-function hv(e) {
+function my(e) {
 	let t = e.routerBase ?? "/app", n = [
 		{
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-B3SbDMha.js")
+			component: () => import("./BrowsePage-C5hNld5t.js")
 		},
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-rwk_szLE.js")
+			component: () => import("./MediaDetailPage-Cf918CO1.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-GMD3ewMc.js")
+			component: () => import("./SeasonPage-LzCYeP_X.js")
 		},
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-BPwlDfLy.js")
+			component: () => import("./LibraryPage-Dgt0xgVr.js")
 		},
 		{
-			path: `${t}${sv}`,
+			path: `${t}${oy}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-C4aS-vuN.js")
+			component: () => import("./PlayerPage-C810HDXa.js")
 		},
 		{
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-CwRL14wX.js")
+			component: () => import("./LoginPage-9zCn-W0L.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-C_0jy2eg.js")
+			component: () => import("./SignupPage-TNC9fbTL.js")
 		},
 		{
 			path: `${t}/connect`,
 			name: "connect",
 			meta: { title: "connect.title" },
-			component: () => import("./ConnectPage-BfX8IXBq.js")
+			component: () => import("./ConnectPage-C0eF7uQS.js")
 		},
 		{
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-DpHysCTq.js")
+			component: () => import("./SettingsPage-DYYX0XBi.js")
 		},
 		{
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-CAXBFicj.js")
+			component: () => import("./ExplorePage-CzGInC7K.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-Dx-aTU4c.js")
+			component: () => import("./RecommendationsPage-BX9VmTt2.js")
 		},
 		{
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-Bjaq_mP-.js")
+			component: () => import("./WatchHistoryPage-D2NzFEYW.js")
 		},
 		{
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-oy_mB10c.js")
+			component: () => import("./SyncPlayPage-C3psgKV0.js")
 		},
 		{
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-DzTX3Q8P.js")
+			component: () => import("./MusicLibraryPage-BUxTgzDW.js")
 		},
 		{
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-BPMW1B1G.js")
+			component: () => import("./ParentalControlsPage-D6pQzh7I.js")
 		},
 		{
 			path: `${t}/profiles`,
 			name: "profiles",
 			meta: { title: "profiles.manageTitle" },
-			component: () => import("./ProfilesPage-CxAEe3J8.js")
+			component: () => import("./ProfilesPage-BEVe5wKt.js")
 		},
 		{
 			path: `${t}/playlists`,
 			name: "playlists",
-			component: () => import("./PlaylistsPage-iMmwiJwo.js")
+			component: () => import("./PlaylistsPage-DnoBbp_s.js")
 		},
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-B9uFC_S6.js")
+			component: () => import("./PlaylistDetailPage-C_7kDksG.js")
 		}
 	];
 	return e.app === "hub" && n.push({
-		path: `${t}/${av}`,
-		name: iv,
+		path: `${t}/${iy}`,
+		name: ry,
 		meta: { title: "mcpTokens.title" },
-		component: () => import("./McpTokensPage-D7rZ0Ltv.js")
+		component: () => import("./McpTokensPage-3XQCoYNC.js")
 	}), e.extraRoutes && n.push(...e.extraRoutes), n.push({
 		path: `${t}/:pathMatch(.*)*`,
 		name: "catchall",
 		meta: { public: !0 },
-		component: g0
+		component: hv
 	}), n;
 }
-function gv(e) {
-	typeof window < "u" && (window.__PHLIX_UI_VERSION__ = _0);
+function hy(e) {
+	typeof window < "u" && (window.__PHLIX_UI_VERSION__ = gv);
 	let t = typeof window < "u" ? window.__PHLIX__ : void 0, n = {
 		...typeof window < "u" && window.__PHLIX__ ? window.__PHLIX__ : {
 			app: "server",
 			apiBase: "",
-			routerBase: ov,
+			routerBase: ay,
 			menu: [],
 			extraRoutes: [],
 			features: {},
@@ -1538,55 +1587,55 @@ function gv(e) {
 	typeof window < "u" && (window.__PHLIX__ = {
 		...window.__PHLIX__ ?? {},
 		...n
-	}), ai(n.deviceHeaders ?? {}), mi(n.tokenStore ?? null);
+	}), ii(n.deviceHeaders ?? {}), pi(n.tokenStore ?? null);
 	try {
 		r = (typeof window > "u" ? null : window.localStorage.getItem("phlix.connection.apiBase")) || n.apiBase || "";
 	} catch {
 		r = n.apiBase || "";
 	}
-	ct(r), sa(n.defaultTheme, n.defaultTv);
+	st(r), ca(n.defaultTheme, n.defaultTv);
 	let i = O(typeof document < "u" && document.documentElement.getAttribute("data-tv") === "true"), s = n.spatialNav !== void 0;
 	i.value && n.spatialNav === void 0 && (n.spatialNav = { enabled: () => i.value });
 	let c = /* @__PURE__ */ new Map();
-	sc(n.branding?.wordmark), me(n.locale);
-	let l = mc(n.messages), u = ne();
-	if (!_t()) {
-		let e = J(u);
+	al(n.branding?.wordmark), pe(n.locale);
+	let l = fl(n.messages), u = B();
+	if (!gt()) {
+		let e = Y(u);
 		n.defaultTheme && (e.theme = n.defaultTheme), n.defaultTv !== void 0 && (e.tv = n.defaultTv);
 	}
-	let d = ie({
-		history: ae(),
-		routes: hv(n),
+	let d = re({
+		history: ie(),
+		routes: my(n),
 		scrollBehavior(e, t, n) {
 			if (i.value && n !== null) {
 				let t = c.get(e.fullPath);
 				t !== void 0 && function(e) {
 					return typeof requestAnimationFrame == "function" ? new Promise((t) => {
-						requestAnimationFrame(() => t(s0(e)));
-					}) : Promise.resolve(s0(e));
+						requestAnimationFrame(() => t(ov(e)));
+					}) : Promise.resolve(ov(e));
 				}(t);
 			}
 			return n ?? { top: 0 };
 		}
-	}), f = n.home ? { path: n.home } : { name: "browse" }, p = _s(u);
+	}), f = n.home ? { path: n.home } : { name: "browse" }, p = hc(u);
 	if (p.configure(n.onConnectionChange ?? null), n.hubRelay) try {
-		mn(n.hubRelay);
+		pn(n.hubRelay);
 	} catch (e) {
 		console.warn("[phlix-ui] hub relay bootstrap failed — continuing without the relay.", e);
 	}
-	let m = () => p.apiBase || n.apiBase, h = fs(u), g = a(() => function(e, t, n) {
+	let m = () => p.apiBase || n.apiBase, h = uc(u), g = a(() => function(e, t, n) {
 		return e === "hub" && n ? `${t}/api/v1/servers/${n}/proxy` : t;
-	}(n.app, m(), h.currentServerId)), _ = a(() => mv(n.app, h.currentServerUrl));
+	}(n.app, m(), h.currentServerId)), _ = a(() => py(n.app, h.currentServerUrl));
 	function v(e) {
-		if (e.name !== lv) return !0;
+		if (e.name !== cy) return !0;
 		let t = e.params.id, n = Array.isArray(t) ? t[0] : t;
 		if (!n) return !0;
-		let r = es(u);
-		return r.loaded ? fv(e, r.byId(n)?.type, d.hasRoute(uv)) ?? !0 : (r.load(g.value).catch(() => void 0), !0);
+		let r = ts(u);
+		return r.loaded ? dy(e, r.byId(n)?.type, d.hasRoute(ly)) ?? !0 : (r.load(g.value).catch(() => void 0), !0);
 	}
 	d.beforeEach(async (e, t) => {
 		if (i.value && t.matched.length > 0) {
-			let e = o0();
+			let e = av();
 			if (e !== null) {
 				if (c.has(t.fullPath) && c.delete(t.fullPath), c.size >= 50) {
 					let e = c.keys().next().value;
@@ -1602,18 +1651,18 @@ function gv(e) {
 			};
 		}(e, n.requireConnection === !0, m() !== "");
 		if (r !== null) return r;
-		let a = Y(u), o;
-		return e.meta?.requiresAdmin === !0 ? a.isLoggedIn === !0 && a.user === null ? (o = rv(e, !0, !0, f), a.init().then(() => {
+		let a = Z(u), o;
+		return e.meta?.requiresAdmin === !0 ? a.isLoggedIn === !0 && a.user === null ? (o = ny(e, !0, !0, f), a.init().then(() => {
 			if (d.currentRoute.value.fullPath !== e.fullPath) return;
-			let t = rv(e, a.isLoggedIn, a.isAdmin, f);
+			let t = ny(e, a.isLoggedIn, a.isAdmin, f);
 			t !== !0 && d.replace(t).catch(() => void 0);
-		}).catch(() => void 0)) : (await a.init(), o = rv(e, a.isLoggedIn, a.isAdmin, f)) : a.isLoggedIn === !0 ? (a.init().catch(() => void 0), o = rv(e, !0, !1, f)) : (await a.init(), o = rv(e, a.isLoggedIn, a.isAdmin, f)), o === !0 ? v(e) : o;
+		}).catch(() => void 0)) : (await a.init(), o = ny(e, a.isLoggedIn, a.isAdmin, f)) : a.isLoggedIn === !0 ? (a.init().catch(() => void 0), o = ny(e, !0, !1, f)) : (await a.init(), o = ny(e, a.isLoggedIn, a.isAdmin, f)), o === !0 ? v(e) : o;
 	}), d.afterEach((e) => {
-		cc(pv(e, l));
+		ol(fy(e, l));
 	});
 	let y = !1, b = !1;
 	d.onError((e) => {
-		(typeof e == "string" ? nv.test(e) : e instanceof Error && nv.test(e.message)) && (y || (y = !0, console.warn("[phlix-ui] Route chunk failed to load — a reload fetches the current version.", e)), typeof window > "u" || b || (b = !0, Z(u).show({
+		(typeof e == "string" ? ty.test(e) : e instanceof Error && ty.test(e.message)) && (y || (y = !0, console.warn("[phlix-ui] Route chunk failed to load — a reload fetches the current version.", e)), typeof window > "u" || b || (b = !0, oa(u).show({
 			message: l("shell.chunkLoadFailed"),
 			tone: "warning",
 			duration: 0,
@@ -1623,36 +1672,36 @@ function gv(e) {
 			}
 		})));
 	});
-	let x = o(m0);
-	if (x.provide("apiBase", a(() => m())), x.provide("mediaApiBase", g), x.provide("mediaDirectBase", _), x.provide("loginPath", a(() => `${n.routerBase ?? "/app"}/login`)), x.provide(ho, n.commands ?? []), x.provide("phlixConfig", n), x.use(u), x.provide(gn, Y(u)), x.provide("auth", Y(u)), x.use(d), rs(x), ns(!!n.spatialNav), !s) {
-		let e = J(u), t = L(() => e.tv, (e) => {
-			i.value = e, ns(e), e || Q.clear();
+	let x = o(pv);
+	if (x.provide("apiBase", a(() => m())), x.provide("mediaApiBase", g), x.provide("mediaDirectBase", _), x.provide("loginPath", a(() => `${n.routerBase ?? "/app"}/login`)), x.provide(go, n.commands ?? []), x.provide("phlixConfig", n), x.use(u), x.provide(hn, Z(u)), x.provide("auth", Z(u)), x.use(d), rc(x), nc(!!n.spatialNav), !s) {
+		let e = Y(u), t = I(() => e.tv, (e) => {
+			i.value = e, nc(e), e || Q.clear();
 		}), n = x.unmount;
 		x.unmount = () => {
-			t(), ns(!1), Q.clear(), n();
+			t(), nc(!1), Q.clear(), n();
 		};
 	}
 	let S = n.hubRelay;
 	if (S) {
-		let e = Y(u), t = L(() => e.accessToken, (e) => {
-			if (e === null) ln();
-			else if (sn() === null) try {
-				mn(S);
+		let e = Z(u), t = I(() => e.accessToken, (e) => {
+			if (e === null) cn();
+			else if (on() === null) try {
+				pn(S);
 			} catch (e) {
 				console.warn("[phlix-ui] hub relay re-open failed — continuing without the relay.", e);
 			}
 		}), n = x.unmount;
 		x.unmount = () => {
-			t(), ln(), n();
+			t(), cn(), n();
 		};
 	}
-	let C = L(() => p.apiBase, () => ct(m())), w = x.unmount;
+	let C = I(() => p.apiBase, () => st(m())), w = x.unmount;
 	return x.unmount = () => {
 		C(), w();
 	}, x;
 }
 // src/components/ui/Reveal.vue
-var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
+var gy = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "Reveal",
 	props: {
 		tag: { default: "div" },
@@ -1684,11 +1733,11 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 			}),
 			onTransitionend: a[0] ||= (e) => i.value = !0
 		}, {
-			default: R(() => [A(t.$slots, "default", {}, void 0, !0)]),
+			default: L(() => [A(t.$slots, "default", {}, void 0, !0)]),
 			_: 3
 		}, 40, ["class", "style"]));
 	}
-}), [["__scopeId", "data-v-9ef4ad05"]]), ey = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}), [["__scopeId", "data-v-9ef4ad05"]]), _y = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "PageTransition",
 	props: { mode: { default: "fade" } },
 	setup(e) {
@@ -1696,15 +1745,15 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 			name: `phlix-page-${e.mode}`,
 			mode: "out-in"
 		}, {
-			default: R(() => [A(t.$slots, "default", {}, void 0, !0)]),
+			default: L(() => [A(t.$slots, "default", {}, void 0, !0)]),
 			_: 3
 		}, 8, ["name"]));
 	}
-}), [["__scopeId", "data-v-06639673"]]), ty = { class: "phlix-help-popover" }, ny = [
+}), [["__scopeId", "data-v-06639673"]]), e2 = { class: "phlix-help-popover" }, t2 = [
 	"aria-expanded",
 	"aria-controls",
 	"aria-label"
-], ry = { class: "phlix-help-popover__header" }, iy = { class: "phlix-help-popover__title" }, ay = { class: "phlix-help-popover__body" }, oy = /*#__PURE__*/ G(/* @__PURE__ */ m({
+], n2 = { class: "phlix-help-popover__header" }, r2 = { class: "phlix-help-popover__title" }, i2 = { class: "phlix-help-popover__body" }, a2 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "HelpPopover",
 	props: /*@__PURE__*/ _({
 		helpText: {},
@@ -1724,7 +1773,7 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	}),
 	emits: ["update:open"],
 	setup(e) {
-		let { t } = W(), i = e, o = `phlix-help-popover-${F()}`, d = a(() => i.fieldLabel ? t("common.helpFor", { field: i.fieldLabel }) : t("common.help")), p = I(e, "open"), m = O(null), h = O(null), { style: g, updatePosition: _ } = cm(m, h, {
+		let { t } = K(), i = e, o = `phlix-help-popover-${F()}`, d = a(() => i.fieldLabel ? t("common.helpFor", { field: i.fieldLabel }) : t("common.help")), p = te(e, "open"), m = O(null), h = O(null), { style: g, updatePosition: _ } = oh(m, h, {
 			gap: 6,
 			fallbackWidth: 320,
 			fallbackHeight: 200
@@ -1733,7 +1782,7 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 			p.value || (p.value = !0, y(() => {
 				_();
 				let e = h.value;
-				e && fe(e, i.initialFocus)?.focus?.();
+				e && W(e, i.initialFocus)?.focus?.();
 			}));
 		}
 		function C() {
@@ -1745,15 +1794,15 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 		function E(e) {
 			p.value && m.value && h.value && !m.value.contains(e.target) && !h.value.contains(e.target) && C();
 		}
-		return L(p, (e) => {
+		return I(p, (e) => {
 			e ? document.addEventListener("pointerdown", E, !0) : document.removeEventListener("pointerdown", E, !0);
 		}, { immediate: !0 }), S(() => {
 			document.removeEventListener("pointerdown", E, !0);
-		}), U(h, p, {
+		}), G(h, p, {
 			lockScroll: !1,
 			onEscape: () => (C(), !0),
 			initialFocus: () => i.initialFocus
-		}), (i, a) => (T(), l("span", ty, [u("button", {
+		}), (i, a) => (T(), l("span", e2, [u("button", {
 			ref_key: "triggerEl",
 			ref: m,
 			type: "button",
@@ -1762,11 +1811,11 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 			"aria-controls": p.value ? o : void 0,
 			"aria-label": d.value,
 			onClick: w
-		}, [f(K, {
+		}, [f(X, {
 			name: "info",
 			size: .9
-		}), a[0] ||= u("span", { class: "phlix-help-popover__badge" }, "?", -1)], 8, ny), (T(), s(n, { to: "body" }, [f(r, { name: "phlix-help-popover" }, {
-			default: R(() => [p.value ? (T(), l("div", {
+		}), a[0] ||= u("span", { class: "phlix-help-popover__badge" }, "?", -1)], 8, t2), (T(), s(n, { to: "body" }, [f(r, { name: "phlix-help-popover" }, {
+			default: L(() => [p.value ? (T(), l("div", {
 				key: 0,
 				id: o,
 				ref_key: "panelEl",
@@ -1775,22 +1824,22 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 				style: x(P(g)),
 				role: "dialog",
 				"aria-modal": "false"
-			}, [u("header", ry, [u("span", iy, M(e.title ?? P(t)("help.defaultTitle")), 1), f(H, v({
+			}, [u("header", n2, [u("span", r2, M(e.title ?? P(t)("help.defaultTitle")), 1), f(H, v({
 				name: "x",
 				label: P(t)("common.close"),
 				size: "sm",
 				class: "phlix-help-popover__close"
-			}, { [P(pe)]: "" }, { onClick: C }), null, 16, ["label"])]), u("div", ay, [f(sm, {
+			}, { [P(fe)]: "" }, { onClick: C }), null, 16, ["label"])]), u("div", i2, [f(ah, {
 				text: e.helpText,
 				links: e.helpLinks
 			}, null, 8, ["text", "links"])])], 4)) : c("", !0)]),
 			_: 1
 		})]))]));
 	}
-}), [["__scopeId", "data-v-4808feae"]]), sy = ["aria-label", "role"], cy = {
+}), [["__scopeId", "data-v-4808feae"]]), o2 = ["aria-label", "role"], s2 = {
 	key: 1,
 	class: "rating-badge__no-rating"
-}, ly = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, c2 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "RatingBadge",
 	props: {
 		rating: {},
@@ -1798,23 +1847,23 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 		size: { default: "md" }
 	},
 	setup(e) {
-		let { t: n } = W(), r = e, i = a(() => r.rating === null ? 0 : Math.round(r.rating / 10 * r.maxStars)), o = a(() => r.rating !== null), c = a(() => `rating-badge--${r.size}`), u = a(() => r.rating === null ? n("rating.none") : n("rating.outOfTen", { score: r.rating.toFixed(1) }));
+		let { t: n } = K(), r = e, i = a(() => r.rating === null ? 0 : Math.round(r.rating / 10 * r.maxStars)), o = a(() => r.rating !== null), c = a(() => `rating-badge--${r.size}`), u = a(() => r.rating === null ? n("rating.none") : n("rating.outOfTen", { score: r.rating.toFixed(1) }));
 		return (r, a) => (T(), l("div", {
 			class: b(["rating-badge", [c.value, { "is-unrated": !o.value }]]),
 			"aria-label": u.value,
 			role: o.value ? "img" : void 0
-		}, [o.value ? (T(!0), l(t, { key: 0 }, k(e.maxStars, (e) => (T(), s(K, {
+		}, [o.value ? (T(!0), l(t, { key: 0 }, k(e.maxStars, (e) => (T(), s(X, {
 			key: e,
 			name: "star",
 			class: b(["rating-badge__star", { "is-filled": e <= i.value }])
-		}, null, 8, ["class"]))), 128)) : (T(), l("span", cy, M(P(n)("rating.none")), 1))], 10, sy));
+		}, null, 8, ["class"]))), 128)) : (T(), l("span", s2, M(P(n)("rating.none")), 1))], 10, o2));
 	}
-}), [["__scopeId", "data-v-c160b8ff"]]), uy = { class: "user-rating-picker__signin" }, dy = [
+}), [["__scopeId", "data-v-c160b8ff"]]), l2 = { class: "user-rating-picker__signin" }, u2 = [
 	"disabled",
 	"aria-label",
 	"onMouseenter",
 	"onClick"
-], fy = /*#__PURE__*/ G(/* @__PURE__ */ m({
+], d2 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "UserRatingPicker",
 	props: {
 		modelValue: {},
@@ -1827,9 +1876,9 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	},
 	emits: ["update:modelValue"],
 	setup(e, { emit: n }) {
-		let { t: r } = W(), i = e, o = n, d = Y(), p = Z(), m = O(null), h = O(!1), g = ss();
+		let { t: r } = K(), i = e, o = n, d = Z(), p = oa(), m = O(null), h = O(!1), g = ac();
 		function _() {
-			return new _i({ baseUrl: g.value });
+			return new gi({ baseUrl: g.value });
 		}
 		let v = a(() => !h.value || m.value === null ? i.modelValue : m.value / i.size * 10), y = a(() => v.value === null ? 0 : Math.round(v.value / 10 * i.size)), x = a(() => d.isLoggedIn), S = O(!1);
 		function C() {
@@ -1870,267 +1919,267 @@ var _v = /*#__PURE__*/ G(/* @__PURE__ */ m({
 				!i.readonly && x.value && (h.value = !0, m.value = e);
 			}(t),
 			onClick: (e) => w(t)
-		}, [f(K, { name: "star" })], 42, dy))), 128)), S.value ? (T(), s(K, {
+		}, [f(X, { name: "star" })], 42, u2))), 128)), S.value ? (T(), s(X, {
 			key: 0,
 			name: "spinner",
 			class: "user-rating-picker__spinner"
-		})) : c("", !0)], 64)) : (T(), l(t, { key: 0 }, [f(K, {
+		})) : c("", !0)], 64)) : (T(), l(t, { key: 0 }, [f(X, {
 			name: "lock",
 			class: "user-rating-picker__lock"
-		}), u("span", uy, M(P(r)("rating.signInToRate")), 1)], 64))], 34));
+		}), u("span", l2, M(P(r)("rating.signInToRate")), 1)], 64))], 34));
 	}
-}), [["__scopeId", "data-v-3b89fc61"]]), py = {
+}), [["__scopeId", "data-v-3b89fc61"]]), f2 = {
 	name: "admin-dashboard",
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-C5vdI6IB.js")
-}, my = {
+	component: () => import("./DashboardPage-VGwWtH2a.js")
+}, p2 = {
 	name: "admin-users",
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-DjR-iTGr.js")
-}, hy = {
+	component: () => import("./UsersPage-DSwNA4Ta.js")
+}, m2 = {
 	name: "admin-logs",
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-Dmyux3Ye.js")
-}, gy = {
+	component: () => import("./LogsPage-DG071yQZ.js")
+}, h2 = {
 	name: "admin-webhooks",
 	path: "webhooks",
 	label: "nav.webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-DyEpcVQc.js")
-}, _y = {
+	component: () => import("./WebhooksPage-aFEP6iHq.js")
+}, g2 = {
 	name: "admin-webhook-logs",
 	path: "webhook-logs",
 	label: "nav.webhookLogs",
 	icon: "list",
-	component: () => import("./WebhookLogsPage-CgzdRlT_.js")
-}, e2 = {
+	component: () => import("./WebhookLogsPage-CEs76KPx.js")
+}, _2 = {
 	name: "admin-services",
 	path: "services",
 	label: "nav.services",
 	icon: "star",
-	component: () => import("./ServicesPage-Cx3zJ8pw.js")
-}, t2 = {
+	component: () => import("./ServicesPage-Bhw8rvyH.js")
+}, e4 = {
 	name: "admin-integrations",
 	path: "integrations",
 	label: "nav.integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-DkZflnAv.js")
-}, n2 = {
+	component: () => import("./IntegrationsPage-VEqHP3el.js")
+}, t4 = {
 	name: "admin-backup",
 	path: "backup",
 	label: "nav.backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-Dw_IBsP4.js")
-}, r2 = {
+	component: () => import("./BackupPage-BpOw7SqJ.js")
+}, n4 = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-DJ_JUTNp.js")
-}, i2 = {
+	component: () => import("./CastDevicesPage-Bh9eor36.js")
+}, r4 = {
 	name: "admin-dlna",
 	path: "dlna",
 	label: "nav.dlnaServer",
 	icon: "monitor",
-	component: () => import("./DlnaServerPage-C40g8LmS.js")
-}, a2 = {
+	component: () => import("./DlnaServerPage-DJxqyKjf.js")
+}, i4 = {
 	name: "admin-remote-access",
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-C4tEsXFs.js")
-}, o2 = {
+	component: () => import("./RemoteAccessPage-BM7bfaV3.js")
+}, a4 = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-DdboRRkt.js")
-}, s2 = {
+	component: () => import("./LiveTvPage-mIe5roOH.js")
+}, o4 = {
 	name: "admin-collections",
 	path: "collections",
 	label: "nav.collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-BGLkDjkj.js")
-}, c2 = {
+	component: () => import("./CollectionsPage-6FedgYj9.js")
+}, s4 = {
 	name: "admin-history",
 	path: "history",
 	label: "nav.watchHistory",
 	icon: "film",
-	component: () => import("./HistoryPage-BnSSlT81.js")
-}, l2 = {
+	component: () => import("./HistoryPage-TloscdSh.js")
+}, c4 = {
 	name: "admin-syncplay",
 	path: "syncplay",
 	label: "nav.syncPlay",
 	icon: "play",
-	component: () => import("./SyncPlayPage-DMS89_WI.js")
-}, u2 = {
+	component: () => import("./SyncPlayPage-C0b0viNX.js")
+}, l4 = {
 	name: "admin-libraries",
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-BmQlK5ZZ.js")
-}, d2 = {
+	component: () => import("./LibrariesPage-PT4e0_G4.js")
+}, u4 = {
 	name: "admin-duplicates",
 	path: "duplicates",
 	label: "nav.duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-Q7k53NTQ.js")
-}, f2 = {
+	component: () => import("./DuplicatesPage-DJoMet7f.js")
+}, d4 = {
 	name: "admin-plugins",
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-C91r9-kZ.js")
-}, p2 = {
+	component: () => import("./PluginsPage-DoxKV0gH.js")
+}, f4 = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-9gzg71lk.js")
-}, m2 = {
+	component: () => import("./TasksPage-DVrvZZOk.js")
+}, p4 = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "nav.transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-E9BPmJmU.js")
-}, h2 = {
+	component: () => import("./TranscodingSettingsPage-CeVb-Njv.js")
+}, m4 = {
 	name: "admin-settings",
 	path: "settings",
 	label: "nav.settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-nFeOlaPr.js")
-}, g2 = {
+	component: () => import("./SettingsPage-Bx9st0HA.js")
+}, h4 = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-lIptLxxW.js")
-}, _2 = {
+	component: () => import("./HubDashboardPage-P6X8yH4Z.js")
+}, g4 = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-C4yltrci.js").then((e) => e.t)
-}, e4 = {
+	component: () => import("./MetricsPage-BAAREzlx.js").then((e) => e.t)
+}, _4 = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
 	label: "nav.auditLogs",
 	icon: "eye",
-	component: () => import("./AuditLogsPage-BJDUKoci.js")
-}, t4 = {
+	component: () => import("./AuditLogsPage-C5iGuD4c.js")
+}, e3 = {
 	name: "admin-requests",
 	path: "requests",
 	label: "nav.requestQueue",
 	icon: "list",
-	component: () => import("./RequestsPage-DQWZEoMp.js")
-}, n4 = [
-	py,
-	_2,
-	my,
-	hy,
-	gy,
-	_y,
-	e2,
-	t2,
-	n2,
-	r2,
-	i2,
-	a2,
-	o2,
-	s2,
-	c2,
-	l2,
-	u2,
-	d2,
+	component: () => import("./RequestsPage-C58c1CLu.js")
+}, t3 = [
 	f2,
-	m2,
+	g4,
 	p2,
+	m2,
 	h2,
 	g2,
+	_2,
 	e4,
-	t4
-], r4 = null, i4 = null;
-function a4(e, t) {
-	return (t ? mc(t) : i4 ??= mc())(e);
+	t4,
+	n4,
+	r4,
+	i4,
+	a4,
+	o4,
+	s4,
+	c4,
+	l4,
+	u4,
+	d4,
+	p4,
+	f4,
+	m4,
+	h4,
+	_4,
+	e3
+], n3 = null, r3 = null;
+function i3(e, t) {
+	return (t ? fl(t) : r3 ??= fl())(e);
 }
-function o4(e, t) {
+function a3(e, t) {
 	if (!e) return null;
-	r4 ??= Object.fromEntries(n4.map((e) => [e.name, e.label]));
-	let n = r4[e];
-	return n === void 0 ? null : a4(n, t);
+	n3 ??= Object.fromEntries(t3.map((e) => [e.name, e.label]));
+	let n = n3[e];
+	return n === void 0 ? null : i3(n, t);
 }
-var s4 = [
-	my,
-	hy,
-	h2
-], c4 = [
-	py,
-	_2,
-	gy,
-	_y,
-	e2,
-	t2,
-	n2,
-	r2,
-	i2,
-	a2,
-	o2,
-	s2,
-	c2,
-	l2,
-	u2,
-	d2,
-	f2,
-	m2,
-	p2
-], l4 = [
-	g2,
-	_2,
-	e4,
-	t4
-], u4 = [
-	py,
-	_2,
-	my,
-	hy,
-	gy,
-	_y,
-	e2,
-	t2,
-	n2,
-	r2,
-	i2,
-	a2,
-	o2,
-	s2,
-	c2,
-	l2,
-	u2,
-	d2,
-	f2,
-	m2,
+var o3 = [
 	p2,
-	h2
-], d4 = [
+	m2,
+	m4
+], s3 = [
+	f2,
+	g4,
+	h2,
 	g2,
 	_2,
-	...s4,
 	e4,
-	t4
+	t4,
+	n4,
+	r4,
+	i4,
+	a4,
+	o4,
+	s4,
+	c4,
+	l4,
+	u4,
+	d4,
+	p4,
+	f4
+], c3 = [
+	h4,
+	g4,
+	_4,
+	e3
+], l3 = [
+	f2,
+	g4,
+	p2,
+	m2,
+	h2,
+	g2,
+	_2,
+	e4,
+	t4,
+	n4,
+	r4,
+	i4,
+	a4,
+	o4,
+	s4,
+	c4,
+	l4,
+	u4,
+	d4,
+	p4,
+	f4,
+	m4
+], u3 = [
+	h4,
+	g4,
+	...o3,
+	_4,
+	e3
 ];
-function f4(e = "/app", t = u4, n) {
+function d3(e = "/app", t = l3, n) {
 	(function(e) {
-		ev = e;
-	})((e) => o4(e, n));
+		_v = e;
+	})((e) => a3(e, n));
 	let r = `${e}/admin`, i = t.map((e) => ({
 		...e,
-		label: a4(e.label, n)
+		label: i3(e.label, n)
 	})), a = t.map((e) => ({
 		path: e.path,
 		name: e.name,
@@ -2142,7 +2191,7 @@ function f4(e = "/app", t = u4, n) {
 	}), [{
 		path: r,
 		meta: { requiresAdmin: !0 },
-		component: () => import("./AdminLayout-B_cfgCe2.js"),
+		component: () => import("./AdminLayout-DjrNZSpz.js"),
 		props: {
 			base: e,
 			pages: i
@@ -2150,49 +2199,49 @@ function f4(e = "/app", t = u4, n) {
 		children: a
 	}];
 }
-function p4(e = "/app", t) {
-	return f4(e, u4, t);
+function f3(e = "/app", t) {
+	return d3(e, l3, t);
 }
-function m4(e = "/app", t) {
-	return f4(e, d4, t);
+function p3(e = "/app", t) {
+	return d3(e, u3, t);
 }
-function h4(e = "/app", t = u4, n) {
+function m3(e = "/app", t = l3, n) {
 	let r = `${e}/admin`;
 	return [{
 		id: "admin",
-		label: a4("nav.admin", n),
+		label: i3("nav.admin", n),
 		icon: "settings",
 		children: t.map((e) => ({
 			id: e.name,
-			label: a4(e.label, n),
+			label: i3(e.label, n),
 			icon: e.icon,
 			to: `${r}/${e.path}`
 		}))
 	}];
 }
 // src/components/ProfileImageSettings.vue?vue&type=script&setup=true&lang.ts
-var g4 = { class: "pis" }, _4 = { class: "pis__group" }, e3 = { class: "pis__avatar-wrap" }, t3 = { class: "pis__avatar" }, n3 = ["src"], r3 = {
+var h3 = { class: "pis" }, g3 = { class: "pis__group" }, _3 = { class: "pis__avatar-wrap" }, e6 = { class: "pis__avatar" }, t6 = ["src"], n6 = {
 	key: 1,
 	class: "pis__avatar-initials",
 	"aria-hidden": "true"
-}, i3 = {
+}, r6 = {
 	key: 0,
 	class: "pis__pending"
-}, a3 = { class: "pis__pending-name" }, o3 = { class: "pis__pending-size" }, s3 = { class: "pis__actions" }, c3 = 5242880, l3 = /*#__PURE__*/ G(/* @__PURE__ */ m({
+}, i6 = { class: "pis__pending-name" }, a6 = { class: "pis__pending-size" }, o6 = { class: "pis__actions" }, s6 = 5242880, c6 = /*#__PURE__*/ q(/* @__PURE__ */ m({
 	__name: "ProfileImageSettings",
 	setup(e) {
-		let { imgSrc: t } = ar(), n = [
+		let { imgSrc: t } = ir(), n = [
 			"image/png",
 			"image/jpeg",
 			"image/webp"
-		], r = Y(), i = Z(), o = g("phlixConfig", null), { t: s } = W(), p = O(null), m = O(null), h = O(null), _ = O(!1), v = O(!1);
+		], r = Z(), i = oa(), o = g("phlixConfig", null), { t: s } = K(), p = O(null), m = O(null), h = O(null), _ = O(!1), v = O(!1);
 		function y() {
 			h.value &&= (URL.revokeObjectURL(h.value), null);
 		}
 		S(y);
 		function b(e) {
 			let t = e.currentTarget.files?.[0] ?? null;
-			t && (n.includes(t.type) ? t.size > c3 ? (i.error(s("profiles.avatarTooLarge")), x()) : (y(), m.value = t, h.value = URL.createObjectURL(t)) : (i.error(s("profiles.avatarInvalidType")), x()));
+			t && (n.includes(t.type) ? t.size > s6 ? (i.error(s("profiles.avatarTooLarge")), x()) : (y(), m.value = t, h.value = URL.createObjectURL(t)) : (i.error(s("profiles.avatarInvalidType")), x()));
 		}
 		function x() {
 			p.value && (p.value.value = ""), m.value = null;
@@ -2210,7 +2259,7 @@ var g4 = { class: "pis" }, _4 = { class: "pis__group" }, e3 = { class: "pis__ava
 				try {
 					await r.uploadAvatar(m.value), i.success(s("profiles.avatarUpdated")), m.value = null;
 				} catch (e) {
-					i.error(ep(e, s("profiles.avatarUploadFailed"), o?.locale));
+					i.error(gp(e, s("profiles.avatarUploadFailed"), o?.locale));
 				} finally {
 					_.value = !1;
 				}
@@ -2222,21 +2271,21 @@ var g4 = { class: "pis" }, _4 = { class: "pis__group" }, e3 = { class: "pis__ava
 				try {
 					await r.deleteAvatar(), i.success(s("profiles.avatarRemoved")), C();
 				} catch (e) {
-					i.error(ep(e, s("profiles.avatarRemoveFailed"), o?.locale));
+					i.error(gp(e, s("profiles.avatarRemoveFailed"), o?.locale));
 				} finally {
 					v.value = !1;
 				}
 			}
 		}
 		let j = a(() => _.value || v.value);
-		return (e, n) => (T(), l("div", g4, [u("section", _4, [
+		return (e, n) => (T(), l("div", h3, [u("section", g3, [
 			n[2] ||= u("h3", { class: "pis__title" }, "Profile Image", -1),
-			u("div", e3, [u("div", t3, [w.value ? (T(), l("img", {
+			u("div", _3, [u("div", e6, [w.value ? (T(), l("img", {
 				key: 0,
 				src: P(t)(w.value),
 				alt: "Your profile image",
 				class: "pis__avatar-img"
-			}, null, 8, n3)) : (T(), l("span", r3, M(E.value), 1))]), m.value ? (T(), l("div", i3, [u("p", a3, M(m.value.name), 1), u("p", o3, M((m.value.size / 1024).toFixed(1)) + " KB", 1)])) : c("", !0)]),
+			}, null, 8, t6)) : (T(), l("span", n6, M(E.value), 1))]), m.value ? (T(), l("div", r6, [u("p", i6, M(m.value.name), 1), u("p", a6, M((m.value.size / 1024).toFixed(1)) + " KB", 1)])) : c("", !0)]),
 			u("input", {
 				ref_key: "fileInput",
 				ref: p,
@@ -2245,27 +2294,27 @@ var g4 = { class: "pis" }, _4 = { class: "pis__group" }, e3 = { class: "pis__ava
 				class: "pis__file-input",
 				onChange: b
 			}, null, 544),
-			u("div", s3, [f(X, {
+			u("div", o6, [f(ra, {
 				variant: "solid",
 				"left-icon": m.value ? "arrow-up" : "image",
 				loading: _.value,
 				disabled: j.value,
 				onClick: n[0] ||= (e) => m.value ? k() : (p.value?.click(), void 0)
 			}, {
-				default: R(() => [d(M(m.value ? "Upload" : "Choose Image"), 1)]),
+				default: L(() => [d(M(m.value ? "Upload" : "Choose Image"), 1)]),
 				_: 1
 			}, 8, [
 				"left-icon",
 				"loading",
 				"disabled"
-			]), f(X, {
+			]), f(ra, {
 				variant: "ghost",
 				"left-icon": (m.value, "x"),
 				loading: v.value,
 				disabled: j.value || !m.value && !D.value,
 				onClick: n[1] ||= (e) => m.value ? C() : A()
 			}, {
-				default: R(() => [d(M(m.value ? "Cancel" : "Remove"), 1)]),
+				default: L(() => [d(M(m.value ? "Cancel" : "Remove"), 1)]),
 				_: 1
 			}, 8, [
 				"left-icon",
@@ -2277,17 +2326,17 @@ var g4 = { class: "pis" }, _4 = { class: "pis__group" }, e3 = { class: "pis__ava
 	}
 }), [["__scopeId", "data-v-6f599274"]]);
 // src/composables/useMediaUrlSync.ts
-function u3(e, t) {
-	let n = tp(), r = !1, i = e.currentRoute.value.name, a = e.currentRoute.value.path, o = () => {
+function l6(e, t) {
+	let n = _p(), r = !1, i = e.currentRoute.value.name, a = e.currentRoute.value.path, o = () => {
 		let t = e.currentRoute.value;
 		return i === void 0 ? t.path === a : t.name === i;
 	};
 	n.setLibraryId(void 0), n.applyQuery(e.currentRoute.value.query), n.fetchMedia(N(t));
-	let s = L(() => JSON.stringify(n.toQuery()), () => {
+	let s = I(() => JSON.stringify(n.toQuery()), () => {
 		r || (r = !0, e.replace({ query: n.toQuery() }).finally(() => {
 			r = !1;
 		}), n.scheduleFetch(N(t)));
-	}), c = L(() => e.currentRoute.value.query, (e) => {
+	}), c = I(() => e.currentRoute.value.query, (e) => {
 		r || o() && JSON.stringify(e) !== JSON.stringify(n.toQuery()) && (r = !0, n.applyQuery(e), r = !1, n.fetchMedia(N(t)));
 	});
 	return () => {
@@ -2295,15 +2344,15 @@ function u3(e, t) {
 	};
 }
 // src/composables/useResumeReporter.ts
-var d3 = /* @__PURE__ */ e({
-	S506_FINALPOS_TOKEN: () => f3,
-	useResumeReporter: () => e6
-}), f3 = "S506FINALPOSX9P4", p3 = "phlix.deviceId", m3 = 15e3;
-function h3(e) {
-	return e instanceof mr && (e.status === 401 || e.status === 404);
+var u6 = /* @__PURE__ */ e({
+	S506_FINALPOS_TOKEN: () => d6,
+	useResumeReporter: () => _6
+}), d6 = "S506FINALPOSX9P4", f6 = "phlix.deviceId", p6 = 15e3;
+function m6(e) {
+	return e instanceof pr && (e.status === 401 || e.status === 404);
 }
-function g3(e, t) {
-	if (typeof window > "u" || typeof navigator > "u" || typeof navigator.sendBeacon != "function" || oi(pi()) !== "cookie" || typeof e.resolveUrl != "function") return null;
+function h6(e, t) {
+	if (typeof window > "u" || typeof navigator > "u" || typeof navigator.sendBeacon != "function" || ai(fi()) !== "cookie" || typeof e.resolveUrl != "function") return null;
 	try {
 		let n = e.resolveUrl(t);
 		return new URL(n, window.location.href).origin === window.location.origin ? n : null;
@@ -2311,17 +2360,17 @@ function g3(e, t) {
 		return null;
 	}
 }
-function _3() {
+function g6() {
 	if (typeof localStorage > "u") return "web";
 	try {
-		let e = localStorage.getItem(p3);
-		return e || (e = typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `web-${Date.now()}-${Math.random().toString(36).slice(2)}`, localStorage.setItem(p3, e)), e;
+		let e = localStorage.getItem(f6);
+		return e || (e = typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : `web-${Date.now()}-${Math.random().toString(36).slice(2)}`, localStorage.setItem(f6, e)), e;
 	} catch {
 		return "web";
 	}
 }
-function e6() {
-	let e = _p(), t = Y(), n = _3(), r = null, i = 0, a = !1, o = null;
+function _6() {
+	let e = hm(), t = Z(), n = g6(), r = null, i = 0, a = !1, o = null;
 	async function s() {
 		if (r) return r;
 		try {
@@ -2342,19 +2391,19 @@ function e6() {
 			playing: e.playing
 		};
 		let l = Date.now();
-		if (!(a || !n && l - i < m3)) {
+		if (!(a || !n && l - i < p6)) {
 			a = !0;
 			try {
 				let n = await s();
 				if (!n) return;
 				await t.client.post(`/api/v1/sessions/${encodeURIComponent(n)}/progress`, {
 					media_item_id: c.id,
-					position_ticks: Math.floor(e.position * hp),
-					duration_ticks: Math.floor(e.duration * hp),
+					position_ticks: Math.floor(e.position * pm),
+					duration_ticks: Math.floor(e.duration * pm),
 					is_paused: !e.playing
 				}), i = l;
 			} catch (e) {
-				h3(e) && (r = null);
+				m6(e) && (r = null);
 			} finally {
 				a = !1;
 			}
@@ -2372,17 +2421,17 @@ function e6() {
 		if (!t.isLoggedIn || !r || !i) return;
 		let a = `/api/v1/sessions/${encodeURIComponent(r)}/progress`, s = {
 			media_item_id: i.mediaId,
-			position_ticks: Math.floor(i.position * hp),
-			duration_ticks: Math.floor(i.duration * hp),
+			position_ticks: Math.floor(i.position * pm),
+			duration_ticks: Math.floor(i.duration * pm),
 			is_paused: !i.playing
-		}, c = g3(t.client, a);
+		}, c = h6(t.client, a);
 		if (c !== null) try {
 			if (navigator.sendBeacon(c, new Blob([JSON.stringify(s)], { type: "application/json" }))) return;
 		} catch {}
 		try {
 			await t.client.post(a, s);
 		} catch (e) {
-			h3(e) && (r = null);
+			m6(e) && (r = null);
 		}
 	}
 	function u() {
@@ -2394,7 +2443,7 @@ function e6() {
 			l();
 		}
 	}
-	let d = L(() => Math.floor(e.position), () => void c()), f = L(() => e.playing, () => void c(!0)), p = L(() => t.isLoggedIn, (e) => {
+	let d = I(() => Math.floor(e.position), () => void c()), f = I(() => e.playing, () => void c(!0)), p = I(() => t.isLoggedIn, (e) => {
 		e || (r = null);
 	});
 	return h() && (typeof window < "u" && window.addEventListener("pagehide", u, {
@@ -2414,14 +2463,14 @@ function e6() {
 					reached_end: !0
 				});
 			} catch (e) {
-				h3(e) && (r = null);
+				m6(e) && (r = null);
 			}
 		},
 		reportFinal: l
 	};
 }
 // src/index.ts
-var t6 = p(() => import("./MediaDetail-YLuIoA9T.js").then((e) => e.n)), n6 = p(() => import("./MetadataMatchModal-BsCjiZeJ.js").then((e) => e.n)), r6 = p(() => import("./FilterBar-CWHffcTq.js").then((e) => e.n)), i6 = p(() => import("./LibraryScanPage-CTkPcClC.js")), a6 = p(() => import("./MyServersPage-CJddNrJg.js")), o6 = p(() => import("./ServerDetailPage-BmDbNiFY.js")), s6 = p(() => import("./FederationPage-Dcpb03DE.js")), c6 = p(() => import("./FederationSharesPage-BGNN1AlX.js")), l6 = p(() => import("./ManageSharesPage-BmdeYBOo.js")), u6 = p(() => import("./SharedWithMePage-Bq02dCRF.js")), d6 = p(() => import("./RequestsPage-MiR5HwfT.js")), f6 = p(() => import("./InviteLinksPage-H18fQ5Gk.js")), p6 = p(() => import("./AcceptInvitePage-CPCXgNI1.js")), m6 = p(() => import("./SearchPage-BrI30svY.js")), h6 = p(() => import("./SecuritySettingsPage-B4nnvprM.js").then((e) => e.n)), g6 = p(() => import("./DeviceSessionsPage-By8PfhS3.js").then((e) => e.n)), _6 = p(() => import("./MusicAlbumPage-Dvn1F0dx.js")), eb = p(() => import("./MusicArtistsPage-CRP2gFG1.js")), tb = p(() => import("./MusicArtistPage-DeWwzt0K.js")), nb = p(() => import("./MusicTracksPage-S40iOCCC.js")), rb = p(() => import("./MusicPlayerPage-B-NY5P6z.js")), ib = p(() => import("./BooksPage-B5sG4vtr.js")), ab = p(() => import("./BookDetailPage-d__4oGFP.js")), ob = p(() => import("./BookReaderPage-DuQfBSDp.js")), sb = p(() => import("./AudiobooksPage-CkIo1G32.js")), cb = p(() => import("./AudiobookDetailPage-Dd_H_7qk.js")), lb = p(() => import("./AudiobookPlayerPage-K0j-RmK_.js")), ub = p(() => import("./PhotoAlbumsPage-DoQzGDmV.js")), db = p(() => import("./PhotoAlbumPage-D4CjulqW.js")), fb = p(() => import("./PhotoViewPage-DnwVvUUO.js")), pb = p(() => import("./PhotoSlideshowPage-BW4vrULJ.js"));
-export { tr as ACTIVE_PROFILE_KEY, au as ALL_LOGS, p6 as AcceptInvitePage, ld as AdminBackupApi, ud as AdminCastApi, md as AdminCollectionsApi, ou as AdminDashboardApi, dd as AdminDlnaServerApi, hd as AdminHistoryApi, pf as AdminHubDashboardApi, cd as AdminIntegrationsApi, tf as AdminLibrariesApi, pd as AdminLiveTvApi, iu as AdminLogsApi, ff as AdminMaintenanceApi, tu as AdminMetadataSourcesApi, lf as AdminPluginsApi, fd as AdminRemoteAccessApi, sd as AdminServicesApi, nf as AdminSettingsApi, gd as AdminSyncPlayApi, nd as AdminUsersApi, ad as AdminWebhooksApi, _i as ApiClient, mr as ApiError, V as AppBackdrop, oh as AppLayout, cb as AudiobookDetailPage, lb as AudiobookPlayerPage, sb as AudiobooksPage, tn as BUILT_IN_THEME_IDS, cl as Badge, ab as BookDetailPage, ob as BookReaderPage, ib as BooksPage, X as Button, ic as CONNECTION_API_BASE_KEY, ec as CONNECTION_CONFIRMED_ORIGIN_KEY, ps as CURRENT_SERVER_ID_KEY, ds as CURRENT_SERVER_NAME_KEY, ru as Card, dl as Chip, pl as Combobox, ml as ConfirmDialog, di as CookieTokenStore, en as DEFAULT_CAPTION_STYLE, el as DEFAULT_MESSAGES, gt as DEFAULT_PREFERENCES, hu as DEFAULT_THROTTLE_BPS, g6 as DeviceSessionsPage, ti as ERROR_CATALOG_CODES, ea as ERROR_CATALOG_LOADERS, na as ERROR_MESSAGES, ni as ERROR_TITLES, us as EmptyState, an as FOCUS_RING_MIN_CONTRAST, de as FOCUS_TRAP_ATTR, s6 as FederationPage, c6 as FederationSharesPage, r6 as FilterBar, ta as GENERIC_ERROR_MESSAGE, dn as HUB_SYNC_PLAY_PORT, oy as HelpPopover, sm as HelpText, K as Icon, H as IconButton, nu as Input, f6 as InviteLinksPage, _o as Kbd, _d as LIBRARY_TYPES, li as LOCALE_CODES, or as LOCALE_LOADERS, i6 as LibraryScanPage, si as LocalStorageTokenStore, gf as LoginForm, uf as MAINTENANCE_ENDPOINTS, df as MAINTENANCE_TASK_NAMES, ft as MAX_EXTENDS_DEPTH, iv as MCP_TOKENS_ROUTE_NAME, av as MCP_TOKENS_ROUTE_PATH, ip as MEDIA_CACHE_TTL_MS, fi as MUSIC_PAGE_SIZE, oo as MalformedCastEnvelopeError, l6 as ManageSharesPage, il as MediaCard, t6 as MediaDetail, ol as MediaGrid, gl as MediaHomeRow, sl as MediaRow, ia as Menu, n6 as MetadataMatchModal, ra as Modal, _6 as MusicAlbumPage, tb as MusicArtistPage, eb as MusicArtistsPage, rb as MusicPlayerPage, nb as MusicTracksPage, a6 as MyServersPage, am as NOW_TICK_MS, gr as NetworkError, pe as OVERLAY_CLOSE_ATTR, sv as PLAYER_ROUTE_PATH, sf as PLUGIN_SECRET_MASK, fc as PLURAL_CATEGORIES, ed as PROFILE_LAST_ERROR_CODE, fu as PROFILE_LAST_ERROR_TEXT, nl as PageHint, ey as PageTransition, m0 as PhlixApp, db as PhotoAlbumPage, ub as PhotoAlbumsPage, pb as PhotoSlideshowPage, fb as PhotoViewPage, l3 as ProfileImageSettings, su as RATING_LABELS, gu as RATING_MAX, td as RATING_OPTIONS, cu as RATING_RANKS, pu as RATING_WRITE_ORDER, mp as REQUEST_SEARCH_DEBOUNCE_MS, gp as RESUME_MAX_RATIO, em as RESUME_MIN_SECONDS, rn as RING_GROUND_KEYS, ov as ROUTER_BASE_DEFAULT, ly as RatingBadge, d6 as RequestsPage, _v as Reveal, ef as SCAN_JOB_TYPES, rf as SETTINGS_SECRET_MASK, dp as SORT_TITLE_ARTICLES, od as SUBSCRIBABLE_EVENTS, m6 as SearchPage, h6 as SecuritySettingsPage, fl as Select, o6 as ServerDetailPage, u6 as SharedWithMePage, mm as Sheet, _f as SignupForm, hl as Skeleton, ll as Slider, eu as SourcePriorityEditor, as as Spinner, ul as Switch, ua as SyncPlayControls, lt as THEME_CACHE_KEY, ge as THEME_TOKEN_ALLOWLIST, uo as THEME_TV_ATTR, rd as THROTTLE_BPS_LEVELS, lu as THROTTLE_BPS_OPTIONS, hi as TMDB_UNCONFIGURED_CODE, _l as Tabs, al as ThumbRating, ur as TimeoutError, e1 as ToastHost, is as Tooltip, fy as UserRatingPicker, id as WEBHOOK_EVENT_CATEGORIES, _n as activeProfileStorageKey, nn as activeThemeStyle, h4 as adminMenu, sa as applyStoredThemeEarly, ut as applyThemeTokens, f1 as bestCandidate, u3 as bindMediaStoreToRouter, f4 as buildAdminRoutes, m4 as buildHubAdminRoutes, pn as buildHubRelayUrl, hf as buildMediaQuery, mf as buildMediaUrl, p4 as buildServerAdminRoutes, op as cacheMediaItem, rp as clearMediaItemCache, et as clearThemeTokens, ln as closeHubRelayConnection, s4 as commonAdminPages, lp as compareByStrippedTitle, _e as compositedContrastOver, gv as createPhlixApp, mc as createTranslator, pp as debounce, lo as deriveAccentVars, dr as errMessage, _r as errorCodeMessage, sr as errorCodeTitle, fp as fetchLibraries, tm as fetchThemes, ot as focusRingLawViolation, $ as focusable, Q as focusableRegistry, lc as formatPageTitle, go as fuzzyScore, gi as getApi, ri as getDefaultApiHeaders, sn as getHubRelaySocket, np as getMediaItemCacheEntry, _t as hasStoredPreferences, l4 as hubAdminPages, rs as installFocusable, nc as isAllowedBase, ht as isAllowedThemeToken, q as isBuiltInThemeId, ei as isErrorCatalogLoaded, fn as isHubRelayCustodyStarved, ap as isMediaItemCacheFresh, fr as isOffline, lr as isPhlixErrorLocaleCode, ci as isPhlixLocaleCode, gs as isPlaintextPublic, uc as isPluralTemplate, ms as isPrivateHost, cr as isRegisteredErrorCode, rr as isRewritableImagePath, mt as isSafeThemeTokenValue, ui as isTmdbUnconfigured, to as listAirPlayDevices, io as listCastDevices, ga as listDlnaRenderers, la as listRokuDevices, hr as loadErrorCatalog, pr as loadLocaleMessages, mo as matchCommand, cv as mcpTokensMenuItem, gc as mergeMessages, tc as normalizeBase, uu as normalizeRatingCode, it as normalizeServerTheme, mn as openHubRelayConnection, rc as originOf, cn as parsePendingCommandFrame, at as parseThemeColor, no as pauseAirPlay, ao as pauseCast, da as pauseDlna, _0 as phlixUiVersion, _a as playAirPlay, so as playCast, cf as pluginErrorCode, of as pluginValidationErrors, hc as plural, _c as pluralCategory, dc as pluralCount, pc as pluralize, hs as probeServer, _u as ratingDisplayLabel, mu as ratingWriteIndex, st as readCachedTheme, pt as readStoredPreferences, s1 as rectCenter, ii as resetCookieSessionProbe, ir as resolveImageSrc, nr as resolveImageSrcset, fe as resolveOverlayLanding, du as resolveRatingCode, tt as resolveThemeBase, nt as resolveThemeTokens, oi as resolveTokenStoreMode, ls as safeHref, rt as sanitizeThemeTokens, fa as seekCast, pa as seekDlna, tl as selectPluralTemplate, ro as sendToRoku, c4 as serverAdminPages, sc as setAppName, ai as setDefaultApiHeaders, mi as setDefaultTokenStore, un as setHubRelayCustodyStarveListener, cc as setPageTitle, ns as setSpatialStampsEnabled, ct as setThemeCacheOrigin, up as sortLibraries, ts as spatialStampsEnabled, eo as startAirPlay, ha as startDlna, ma as stopAirPlay, ca as stopCast, co as stopDlna, cp as stripLeadingArticle, fo as takeOverCast, on as themeCacheKey, he as themeCacheScopeFor, cs as useApiBase, Y as useAuthStore, t1 as useCommandPaletteHotkey, po as useCommandStore, _s as useConnectionStore, U as useFocusTrap, ar as useImageSrc, es as useLibrariesStore, ss as useMediaApiBase, tp as useMediaStore, W as useMessages, im as useNow, rm as useOnline, oc as usePageTitle, _p as usePlayerStore, o1 as usePreconnect, J as usePreferencesStore, rl as usePrefetch, er as useProfileStore, e6 as useResumeReporter, om as useResumeSync, fs as useServerStore, af as useSettingsPrefsStore, _1 as useSpatialNav, oa as useTheme, nm as useThemesStore, Z as useToastStore, sp as useUserItemDataStore, ac as withScheme, dt as writeCachedTheme };
+var eb = p(() => import("./MediaDetail-CMbX9EPm.js").then((e) => e.n)), tb = p(() => import("./MetadataMatchModal-Cki4dB6O.js").then((e) => e.n)), nb = p(() => import("./FilterBar-BKqYpb20.js").then((e) => e.n)), rb = p(() => import("./LibraryScanPage-VyqjuytR.js")), ib = p(() => import("./MyServersPage-6KXD86pA.js")), ab = p(() => import("./ServerDetailPage-DaXKDmBg.js")), ob = p(() => import("./FederationPage-DDNRVkd_.js")), sb = p(() => import("./FederationSharesPage--zIC13Um.js")), cb = p(() => import("./ManageSharesPage-B7U2t5Gv.js")), lb = p(() => import("./SharedWithMePage-pUrVg3h0.js")), ub = p(() => import("./RequestsPage-COtrAIhS.js")), db = p(() => import("./InviteLinksPage-BdB-Ytbc.js")), fb = p(() => import("./AcceptInvitePage-DuoOYAF6.js")), pb = p(() => import("./SearchPage-9fd4PpvB.js")), mb = p(() => import("./SecuritySettingsPage-D5DjPJrc.js").then((e) => e.n)), hb = p(() => import("./DeviceSessionsPage-DeWF0f3C.js").then((e) => e.n)), gb = p(() => import("./MusicAlbumPage-DeZEZJRe.js")), _b = p(() => import("./MusicArtistsPage-CXipmK_h.js")), e8 = p(() => import("./MusicArtistPage-BSkb6OWJ.js")), t8 = p(() => import("./MusicTracksPage-BQs-G40m.js")), n8 = p(() => import("./MusicPlayerPage-CxBleW40.js")), r8 = p(() => import("./BooksPage-3XsYN1zK.js")), i8 = p(() => import("./BookDetailPage-C9ly1uKS.js")), a8 = p(() => import("./BookReaderPage-CnO9cPNs.js")), o8 = p(() => import("./AudiobooksPage-DCojCV85.js")), s8 = p(() => import("./AudiobookDetailPage-rX_JdKNW.js")), c8 = p(() => import("./AudiobookPlayerPage-CGUxS0jW.js")), l8 = p(() => import("./PhotoAlbumsPage-b0_oymRP.js")), u8 = p(() => import("./PhotoAlbumPage-DHL9CyRG.js")), d8 = p(() => import("./PhotoViewPage-Dtc2m354.js")), f8 = p(() => import("./PhotoSlideshowPage-DBjubV1I.js"));
+export { er as ACTIVE_PROFILE_KEY, rd as ALL_LOGS, fb as AcceptInvitePage, cf as AdminBackupApi, lf as AdminCastApi, pf as AdminCollectionsApi, id as AdminDashboardApi, uf as AdminDlnaServerApi, mf as AdminHistoryApi, dp as AdminHubDashboardApi, sf as AdminIntegrationsApi, ep as AdminLibrariesApi, ff as AdminLiveTvApi, nd as AdminLogsApi, up as AdminMaintenanceApi, _u as AdminMetadataSourcesApi, sp as AdminPluginsApi, df as AdminRemoteAccessApi, of as AdminServicesApi, tp as AdminSettingsApi, hf as AdminSyncPlayApi, ef as AdminUsersApi, rf as AdminWebhooksApi, gi as ApiClient, pr as ApiError, ce as AppBackdrop, ig as AppLayout, s8 as AudiobookDetailPage, c8 as AudiobookPlayerPage, o8 as AudiobooksPage, en as BUILT_IN_THEME_IDS, ou as Badge, i8 as BookDetailPage, a8 as BookReaderPage, r8 as BooksPage, ra as Button, nl as CONNECTION_API_BASE_KEY, gc as CONNECTION_CONFIRMED_ORIGIN_KEY, dc as CURRENT_SERVER_ID_KEY, lc as CURRENT_SERVER_NAME_KEY, td as Card, lu as Chip, du as Combobox, fu as ConfirmDialog, ui as CookieTokenStore, _t as DEFAULT_CAPTION_STYLE, gl as DEFAULT_MESSAGES, ht as DEFAULT_PREFERENCES, pd as DEFAULT_THROTTLE_BPS, hb as DeviceSessionsPage, ei as ERROR_CATALOG_CODES, _i as ERROR_CATALOG_LOADERS, ta as ERROR_MESSAGES, ti as ERROR_TITLES, cc as EmptyState, rn as FOCUS_RING_MIN_CONTRAST, de as FOCUS_TRAP_ATTR, ob as FederationPage, sb as FederationSharesPage, nb as FilterBar, ea as GENERIC_ERROR_MESSAGE, un as HUB_SYNC_PLAY_PORT, a2 as HelpPopover, ah as HelpText, hs as IDLE_ACTIVITY_EVENTS, X as Icon, H as IconButton, ed as Input, db as InviteLinksPage, es as Kbd, gf as LIBRARY_TYPES, ci as LOCALE_CODES, ar as LOCALE_LOADERS, rb as LibraryScanPage, oi as LocalStorageTokenStore, mp as LoginForm, cp as MAINTENANCE_ENDPOINTS, lp as MAINTENANCE_TASK_NAMES, dt as MAX_EXTENDS_DEPTH, ry as MCP_TOKENS_ROUTE_NAME, iy as MCP_TOKENS_ROUTE_PATH, nm as MEDIA_CACHE_TTL_MS, di as MUSIC_PAGE_SIZE, so as MalformedCastEnvelopeError, cb as ManageSharesPage, nu as MediaCard, eb as MediaDetail, iu as MediaGrid, mu as MediaHomeRow, au as MediaRow, ia as Menu, tb as MetadataMatchModal, na as Modal, gb as MusicAlbumPage, e8 as MusicArtistPage, _b as MusicArtistsPage, n8 as MusicPlayerPage, t8 as MusicTracksPage, ib as MyServersPage, rh as NOW_TICK_MS, hr as NetworkError, fe as OVERLAY_CLOSE_ATTR, oy as PLAYER_ROUTE_PATH, ap as PLUGIN_SECRET_MASK, ul as PLURAL_CATEGORIES, gd as PROFILE_LAST_ERROR_CODE, ud as PROFILE_LAST_ERROR_TEXT, eu as PageHint, _y as PageTransition, pv as PhlixApp, u8 as PhotoAlbumPage, l8 as PhotoAlbumsPage, f8 as PhotoSlideshowPage, d8 as PhotoViewPage, c6 as ProfileImageSettings, ad as RATING_LABELS, md as RATING_MAX, _d as RATING_OPTIONS, od as RATING_RANKS, dd as RATING_WRITE_ORDER, fm as REQUEST_SEARCH_DEBOUNCE_MS, mm as RESUME_MAX_RATIO, gm as RESUME_MIN_SECONDS, nn as RING_GROUND_KEYS, ay as ROUTER_BASE_DEFAULT, c2 as RatingBadge, ub as RequestsPage, gy as Reveal, _f as SCAN_JOB_TYPES, us as SCREENSAVER_DEFAULT_DELAY_SECONDS, ps as SCREENSAVER_MAX_DELAY_SECONDS, ss as SCREENSAVER_MIN_DELAY_SECONDS, ns as SCREENSAVER_POLL_MS, ds as SCREENSAVER_SLIDE_REQUEST_SECONDS, np as SETTINGS_SECRET_MASK, lm as SORT_TITLE_ARTICLES, af as SUBSCRIBABLE_EVENTS, pb as SearchPage, mb as SecuritySettingsPage, uu as Select, ab as ServerDetailPage, lb as SharedWithMePage, fh as Sheet, hp as SignupForm, pu as Skeleton, su as Slider, gu as SourcePriorityEditor, ec as Spinner, cu as Switch, da as SyncPlayControls, ct as THEME_CACHE_KEY, J as THEME_TOKEN_ALLOWLIST, fo as THEME_TV_ATTR, tf as THROTTLE_BPS_LEVELS, sd as THROTTLE_BPS_OPTIONS, mi as TMDB_UNCONFIGURED_CODE, hu as Tabs, ru as ThumbRating, lr as TimeoutError, g1 as ToastHost, _s as Tooltip, d2 as UserRatingPicker, nf as WEBHOOK_EVENT_CATEGORIES, gn as activeProfileStorageKey, tn as activeThemeStyle, m3 as adminMenu, ca as applyStoredThemeEarly, lt as applyThemeTokens, d0 as bestCandidate, l6 as bindMediaStoreToRouter, d3 as buildAdminRoutes, p3 as buildHubAdminRoutes, fn as buildHubRelayUrl, pp as buildMediaQuery, fp as buildMediaUrl, f3 as buildServerAdminRoutes, im as cacheMediaItem, ms as clampScreensaverDelay, tm as clearMediaItemCache, _e as clearThemeTokens, cn as closeHubRelayConnection, o3 as commonAdminPages, sm as compareByStrippedTitle, ge as compositedContrastOver, hy as createPhlixApp, fl as createTranslator, dm as debounce, uo as deriveAccentVars, rs as elapsedSince, ur as errMessage, gr as errorCodeMessage, or as errorCodeTitle, um as fetchLibraries, _m as fetchThemes, at as focusRingLawViolation, $ as focusable, Q as focusableRegistry, cs as formatIdleDelay, sl as formatPageTitle, _o as fuzzyScore, hi as getApi, ni as getDefaultApiHeaders, on as getHubRelaySocket, em as getMediaItemCacheEntry, gs as hasPlayingMedia, gt as hasStoredPreferences, c3 as hubAdminPages, rc as installFocusable, el as isAllowedBase, mt as isAllowedThemeToken, me as isBuiltInThemeId, is as isEditableFocusTarget, _r as isErrorCatalogLoaded, dn as isHubRelayCustodyStarved, rm as isMediaItemCacheFresh, dr as isOffline, cr as isPhlixErrorLocaleCode, si as isPhlixLocaleCode, mc as isPlaintextPublic, cl as isPluralTemplate, fc as isPrivateHost, sr as isRegisteredErrorCode, nr as isRewritableImagePath, pt as isSafeThemeTokenValue, li as isTmdbUnconfigured, no as listAirPlayDevices, ao as listCastDevices, _a as listDlnaRenderers, ua as listRokuDevices, mr as loadErrorCatalog, fr as loadLocaleMessages, ho as matchCommand, sy as mcpTokensMenuItem, ml as mergeMessages, as as nextSlideIndex, _c as normalizeBase, cd as normalizeRatingCode, rt as normalizeServerTheme, pn as openHubRelayConnection, tl as originOf, sn as parsePendingCommandFrame, it as parseThemeColor, ro as pauseAirPlay, oo as pauseCast, fa as pauseDlna, gv as phlixUiVersion, eo as playAirPlay, co as playCast, op as pluginErrorCode, ip as pluginValidationErrors, pl as plural, hl as pluralCategory, ll as pluralCount, dl as pluralize, pc as probeServer, hd as ratingDisplayLabel, fd as ratingWriteIndex, ot as readCachedTheme, ft as readStoredPreferences, o0 as rectCenter, ri as resetCookieSessionProbe, rr as resolveImageSrc, tr as resolveImageSrcset, W as resolveOverlayLanding, ld as resolveRatingCode, et as resolveThemeBase, tt as resolveThemeTokens, ai as resolveTokenStoreMode, sc as safeHref, nt as sanitizeThemeTokens, fs as screensaverHostEnabled, pa as seekCast, ma as seekDlna, _l as selectPluralTemplate, io as sendToRoku, s3 as serverAdminPages, al as setAppName, ii as setDefaultApiHeaders, pi as setDefaultTokenStore, ln as setHubRelayCustodyStarveListener, ol as setPageTitle, nc as setSpatialStampsEnabled, st as setThemeCacheOrigin, ls as shouldEngage, os as slideshowIntervalMs, cm as sortLibraries, tc as spatialStampsEnabled, to as startAirPlay, ga as startDlna, ha as stopAirPlay, la as stopCast, lo as stopDlna, om as stripLeadingArticle, po as takeOverCast, an as themeCacheKey, he as themeCacheScopeFor, oc as useApiBase, Z as useAuthStore, _1 as useCommandPaletteHotkey, mo as useCommandStore, hc as useConnectionStore, G as useFocusTrap, e0 as useIdleScreensaver, ir as useImageSrc, ts as useLibrariesStore, ac as useMediaApiBase, _p as useMediaStore, K as useMessages, nh as useNow, th as useOnline, il as usePageTitle, hm as usePlayerStore, a0 as usePreconnect, Y as usePreferencesStore, tu as usePrefetch, _n as useProfileStore, _6 as useResumeReporter, ih as useResumeSync, uc as useServerStore, rp as useSettingsPrefsStore, g0 as useSpatialNav, sa as useTheme, eh as useThemesStore, oa as useToastStore, am as useUserItemDataStore, rl as withScheme, ut as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map

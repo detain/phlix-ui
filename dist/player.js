@@ -122,7 +122,9 @@ var Ce = {
 	preferredAudioQuality: "high",
 	subtitleOffsetSeconds: 0,
 	audioOffsetSeconds: 0,
-	loudnessNormalization: !1
+	loudnessNormalization: !1,
+	screensaver: !1,
+	screensaverDelaySeconds: 300
 };
 function we(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
@@ -216,12 +218,12 @@ var ot = H("phlix-prefs", () => {
 	let e = at(), t = C(e.theme), n = C(e.accent), i = C(e.density), a = C(e.cardSize), o = C(e.gridDensity), s = C(e.viewMode), c = C(e.reducedMotion), l = C(e.autoplay), u = C(e.defaultVolume), d = C(e.defaultQuality), f = C(e.defaultSubtitleLang), p = C(e.defaultAudioLang), m = C(e.subtitlePreferenceSet), h = C({
 		...ye,
 		...e.captionStyle
-	}), g = C(e.atmosphere), _ = C(e.tv), v = C(e.filterPresets ? [...e.filterPresets] : []), y = C(e.showMarkerTimeline), b = C(e.crossfadeDuration), S = C(e.crossfadeFadeIn), w = C(e.crossfadeFadeOut), T = C(e.gaplessEnabled), E = C(e.preferredAudioQuality), D = C(e.subtitleOffsetSeconds), O = C(e.audioOffsetSeconds), k = C(e.loudnessNormalization), A = C(G()), j = null, M = (e) => {
-		A.value = e.matches;
+	}), g = C(e.atmosphere), _ = C(e.tv), v = C(e.filterPresets ? [...e.filterPresets] : []), y = C(e.showMarkerTimeline), b = C(e.crossfadeDuration), S = C(e.crossfadeFadeIn), w = C(e.crossfadeFadeOut), T = C(e.gaplessEnabled), E = C(e.preferredAudioQuality), D = C(e.subtitleOffsetSeconds), O = C(e.audioOffsetSeconds), k = C(e.loudnessNormalization), A = C(e.screensaver), j = C(e.screensaverDelaySeconds), M = C(G()), N = null, P = (e) => {
+		M.value = e.matches;
 	};
-	typeof window < "u" && typeof window.matchMedia == "function" && (j = window.matchMedia("(prefers-reduced-motion: reduce)")).addEventListener?.("change", M);
-	let N = r(() => c.value === "on" || c.value !== "off" && A.value);
-	function P() {
+	typeof window < "u" && typeof window.matchMedia == "function" && (N = window.matchMedia("(prefers-reduced-motion: reduce)")).addEventListener?.("change", P);
+	let F = r(() => c.value === "on" || c.value !== "off" && M.value);
+	function L() {
 		return {
 			theme: t.value,
 			accent: n.value,
@@ -248,26 +250,28 @@ var ot = H("phlix-prefs", () => {
 			preferredAudioQuality: E.value,
 			subtitleOffsetSeconds: D.value,
 			audioOffsetSeconds: O.value,
-			loudnessNormalization: k.value
+			loudnessNormalization: k.value,
+			screensaver: A.value,
+			screensaverDelaySeconds: j.value
 		};
 	}
-	let F = null;
-	function L() {
-		F !== null && (clearTimeout(F), F = null);
-		let e = P();
+	let R = null;
+	function z() {
+		R !== null && (clearTimeout(R), R = null);
+		let e = L();
 		if (typeof localStorage < "u") try {
 			localStorage.setItem(tt, JSON.stringify(e));
 		} catch {}
 	}
-	return I(P, (e) => {
-		F !== null && clearTimeout(F), F = setTimeout(() => {
-			F = null;
+	return I(L, (e) => {
+		R !== null && clearTimeout(R), R = setTimeout(() => {
+			R = null;
 			try {
 				localStorage.setItem(tt, JSON.stringify(e));
 			} catch {}
 		}, 250);
-	}, { deep: !0 }), typeof window < "u" && window.addEventListener("pagehide", L), x(() => {
-		F !== null && (clearTimeout(F), F = null), typeof window < "u" && window.removeEventListener("pagehide", L), j &&= (j.removeEventListener?.("change", M), null);
+	}, { deep: !0 }), typeof window < "u" && window.addEventListener("pagehide", z), x(() => {
+		R !== null && (clearTimeout(R), R = null), typeof window < "u" && window.removeEventListener("pagehide", z), N &&= (N.removeEventListener?.("change", P), null);
 	}), {
 		theme: t,
 		accent: n,
@@ -295,9 +299,11 @@ var ot = H("phlix-prefs", () => {
 		subtitleOffsetSeconds: D,
 		audioOffsetSeconds: O,
 		loudnessNormalization: k,
-		systemReduced: A,
-		effectiveReducedMotion: N,
-		snapshot: P,
+		screensaver: A,
+		screensaverDelaySeconds: j,
+		systemReduced: M,
+		effectiveReducedMotion: F,
+		snapshot: L,
 		audioQualityMinAutoBitrate: function() {
 			return ve(E.value);
 		},
@@ -314,7 +320,7 @@ var ot = H("phlix-prefs", () => {
 		},
 		reset: function() {
 			let e = Ce;
-			t.value = rt(), n.value = e.accent, i.value = e.density, a.value = e.cardSize, o.value = e.gridDensity, s.value = e.viewMode, c.value = e.reducedMotion, l.value = e.autoplay, u.value = e.defaultVolume, d.value = e.defaultQuality, f.value = e.defaultSubtitleLang, p.value = e.defaultAudioLang, m.value = e.subtitlePreferenceSet, h.value = { ...ye }, g.value = nt(), _.value = e.tv, v.value = [...e.filterPresets], y.value = e.showMarkerTimeline, b.value = e.crossfadeDuration, S.value = e.crossfadeFadeIn, w.value = e.crossfadeFadeOut, T.value = e.gaplessEnabled, E.value = e.preferredAudioQuality, D.value = e.subtitleOffsetSeconds, O.value = e.audioOffsetSeconds, k.value = e.loudnessNormalization;
+			t.value = rt(), n.value = e.accent, i.value = e.density, a.value = e.cardSize, o.value = e.gridDensity, s.value = e.viewMode, c.value = e.reducedMotion, l.value = e.autoplay, u.value = e.defaultVolume, d.value = e.defaultQuality, f.value = e.defaultSubtitleLang, p.value = e.defaultAudioLang, m.value = e.subtitlePreferenceSet, h.value = { ...ye }, g.value = nt(), _.value = e.tv, v.value = [...e.filterPresets], y.value = e.showMarkerTimeline, b.value = e.crossfadeDuration, S.value = e.crossfadeFadeIn, w.value = e.crossfadeFadeOut, T.value = e.gaplessEnabled, E.value = e.preferredAudioQuality, D.value = e.subtitleOffsetSeconds, O.value = e.audioOffsetSeconds, k.value = e.loudnessNormalization, A.value = e.screensaver, j.value = e.screensaverDelaySeconds;
 		}
 	};
 });
@@ -2248,6 +2254,9 @@ var vr = {
 		preferredAudioQuality: "Audio quality",
 		loudnessNormalization: "Loudness normalization",
 		loudnessNormalizationHelp: "Smooths volume jumps between items while playing in this browser. Server-side broadcast-standard normalization is a separate operator setting.",
+		screensaver: "Idle screensaver",
+		screensaverDelay: "Idle time",
+		screensaverHelp: "After a period of inactivity the screen shows your photo slideshow. It never takes over during playback or while a dialog is open.",
 		defaultLanguage: "Default language",
 		defaultSubtitleLanguage: "Default subtitle language",
 		captionSize: "Caption size",

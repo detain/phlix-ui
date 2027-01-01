@@ -108,7 +108,14 @@ export interface PhlixAppConfig {
     /** Feature flags. Recognized keys include `resumeSync` — whether the shell
      *  pulls cross-device continue-watching (`GET /api/v1/users/me/continue-watching`)
      *  on login. Defaults to true on the media server, false on the hub (which has
-     *  no such endpoint until inline browsing is scoped to a selected server). */
+     *  no such endpoint until inline browsing is scoped to a selected server).
+     *
+     *  `screensaver` (S-once-046) is the idle screensaver's HOST KILL-SWITCH: an
+     *  explicit `false` disables the feature for every user of this host, whatever
+     *  their own `prefs.screensaver` says, for shared-kiosk deployments where a
+     *  viewer's photo library must never take over the display. Read as
+     *  `!== false`, so an absent key means "not disabled" — the same posture
+     *  `resumeSync` gets at its consumer. */
     features?: Record<string, boolean>;
     /** App-injected ⌘K command-palette commands (R1.4). Registered alongside the
      *  built-ins by `createPhlixApp` (provided under the `phlixCommands` key). */
