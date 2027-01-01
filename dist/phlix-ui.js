@@ -1163,7 +1163,7 @@ var lv = ["src", "alt"], uv = { class: "brand-wordmark" }, dv = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-BdIjBqmd.js")), S = p(() => import("./MiniPlayer-CnrckDRt.js")), C = p(() => import("./ScreensaverOverlay-Be_yJbKp.js")), { active: D, dismiss: O } = e0();
+		let x = p(() => import("./CommandPalette-BdIjBqmd.js")), S = p(() => import("./MiniPlayer-DsvuRui3.js")), C = p(() => import("./ScreensaverOverlay-Be_yJbKp.js")), { active: D, dismiss: O } = e0();
 		function A(e) {
 			r.push({
 				name: "player",
