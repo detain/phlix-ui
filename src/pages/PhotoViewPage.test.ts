@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { createRouter, createMemoryHistory, createWebHistory, type Router } from 'vue-router';
 import { nextTick } from 'vue';
 import PhotoViewPage from './PhotoViewPage.vue';
 import { isRoute } from '../test/route-match';
@@ -448,6 +448,85 @@ describe('PhotoViewPage — zoom affordance pointer (phlix-ui-pages-059)', () =>
     // Green at anchor — accumulation guard for the kept affordance.
     await w.find('.image-wrapper img').trigger('click');
     expect(w.find('.image-container').classes()).toContain('zoomed');
+    w.unmount();
+  });
+});
+
+/**
+ * R13-08 [ui-pages-053]: the back button used to be an unconditional
+ * `router.push` to the album, so photo-view → album → photo-view added a NEW
+ * history entry on every visit and the two pages ping-ponged in the stack. The
+ * page now honors vue-router's recorded previous entry when one exists, and
+ * REPLACES into the album home on a cold deep link so the stranded view leaves
+ * the back stack — the MediaDetailPage `backOrHome` idiom.
+ */
+describe('PhotoViewPage — R13-08 back navigation', () => {
+  /**
+   * Two-entry stack over WEB history — only web history records `state.back`
+   * (memory history leaves `state` empty), and web history is what every real
+   * host runs, so this pins the production branch.
+   */
+  async function mountWarm(): Promise<{ w: VueWrapper; router: Router }> {
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [
+        { path: '/app/photo/albums', name: 'photo-albums', component: stub },
+        { path: '/app/photo/album/:id', name: 'photo-album', component: stub },
+        { path: '/app/photo/photo/:id', name: 'photo-view', component: PhotoViewPage },
+      ],
+    });
+    await router.push('/app/photo/albums');
+    await router.push({ path: '/app/photo/photo/p2', query: { library_id: 'lib1', album_id: 'alb1' } });
+    await router.isReady();
+    const w = mount(PhotoViewPage, {
+      props: { id: 'p2' },
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: { Icon: { props: ['name'], template: '<span class="icon" :data-icon="name" />' } },
+      },
+    });
+    return { w, router };
+  }
+
+  it('goes back via router.back when there IS in-app history', async () => {
+    stubFetch();
+    const { w, router } = await mountWarm();
+    await flushPromises();
+    const back = vi.spyOn(router, 'back');
+    const replace = vi.spyOn(router, 'replace');
+    await w.find('.back-button').trigger('click');
+    expect(back).toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('R13-08: cold deep-link (no in-app history) replaces into the album, not a push', async () => {
+    stubFetch();
+    // mountPage pushes ONE entry over memory history — history.state.back is
+    // empty, exactly the typed/pasted-URL case the old push stranded.
+    const router = makeRouter();
+    const w = await mountPage(router);
+    await flushPromises();
+    const back = vi.spyOn(router, 'back');
+    const replace = vi.spyOn(router, 'replace');
+    await w.find('.back-button').trigger('click');
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith({
+      path: '/app/photo/album/alb1',
+      query: { library_id: 'lib1' },
+    });
+    w.unmount();
+  });
+
+  it('R13-08: a cold deep link with no album_id lands on the albums home', async () => {
+    stubFetch();
+    const router = makeRouter();
+    const w = await mountPage(router, 'p2', { library_id: 'lib1' });
+    await flushPromises();
+    const replace = vi.spyOn(router, 'replace');
+    await w.find('.back-button').trigger('click');
+    expect(replace).toHaveBeenCalledWith({ path: '/app/photo/albums', query: { library_id: 'lib1' } });
     w.unmount();
   });
 });

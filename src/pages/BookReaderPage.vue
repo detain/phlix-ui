@@ -336,11 +336,23 @@ function decreaseFontSize(): void {
     }
 }
 
+/**
+ * R13-08 [ui-pages-053]: state-aware back. The old unconditional push added a
+ * NEW entry per visit, so the reader and the book's detail ping-ponged in the
+ * stack. Honor the previous entry vue-router records in web history `state.back`
+ * when one exists; on a cold deep link REPLACE into the book's detail (or the
+ * books home while the book never loaded) instead, so the deep-linked reader
+ * leaves the back stack (MediaDetailPage backOrHome idiom).
+ */
 function goBack(): void {
+    if (router.options.history.state?.back) {
+        router.back();
+        return;
+    }
     if (book.value) {
-        void router.push({ name: 'book-detail', params: { id: book.value.id } });
+        void router.replace({ name: 'book-detail', params: { id: book.value.id } });
     } else {
-        void router.push({ name: 'books' });
+        void router.replace({ name: 'books' });
     }
 }
 

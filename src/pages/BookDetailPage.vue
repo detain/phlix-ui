@@ -116,8 +116,20 @@ function downloadBook(): void {
     }
 }
 
+/**
+ * R13-08 [ui-pages-053]: state-aware back. The old unconditional push added a
+ * NEW entry per visit, so the detail page and the books home ping-ponged in the
+ * stack. Honor the previous entry vue-router records in web history
+ * `state.back` when one exists; on a cold deep link REPLACE into the books home
+ * instead, so the deep-linked detail leaves the back stack (MediaDetailPage
+ * backOrHome idiom).
+ */
 function goBack(): void {
-    void router.push({ name: 'books' });
+    if (router.options.history.state?.back) {
+        router.back();
+        return;
+    }
+    void router.replace({ name: 'books' });
 }
 </script>
 

@@ -155,14 +155,26 @@ function resetZoom(): void {
     isZoomed.value = false;
 }
 
+/**
+ * R13-08 [ui-pages-053]: state-aware back. The old unconditional push added a
+ * NEW entry per visit, so the photo view and its album ping-ponged in the stack.
+ * Honor the previous entry vue-router records in web history `state.back` when
+ * one exists; on a cold deep link (typed/pasted URL) there is none, so REPLACE
+ * into the album (or the albums home) and leave the deep-linked view out of the
+ * back stack. Same idiom as MediaDetailPage's backOrHome.
+ */
 function goBack(): void {
+    if (router.options.history.state?.back) {
+        router.back();
+        return;
+    }
     if (albumId.value) {
-        router.push({
+        void router.replace({
             path: `/app/photo/album/${albumId.value}`,
             query: libraryId.value ? { library_id: libraryId.value } : {},
         });
     } else {
-        router.push({
+        void router.replace({
             path: '/app/photo/albums',
             query: libraryId.value ? { library_id: libraryId.value } : {},
         });

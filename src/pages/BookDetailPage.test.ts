@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
-import { createRouter, createMemoryHistory, type Router } from 'vue-router';
+import { createRouter, createMemoryHistory, createWebHistory, type Router } from 'vue-router';
 import BookDetailPage from './BookDetailPage.vue';
 import Button from '../components/ui/Button.vue';
 import { isRoute } from '../test/route-match';
@@ -326,6 +326,72 @@ describe('S-ui-pages-18: wire-error classification', () => {
     expect(err.text()).not.toContain('SQLSTATE');
     expect(err.text()).not.toContain('Book not found');
     expect(w.find('button').exists()).toBe(true);
+    w.unmount();
+  });
+});
+
+/**
+ * R13-08 [ui-pages-053]: the back button used to be an unconditional
+ * `router.push({ name: 'books' })`, so detail → books home → detail added a NEW
+ * history entry on every visit and the two pages ping-ponged in the stack. The
+ * page now honors vue-router's recorded previous entry when one exists, and
+ * REPLACES into the books home on a cold deep link so the stranded detail
+ * leaves the back stack — the MediaDetailPage `backOrHome` idiom.
+ */
+describe('BookDetailPage — R13-08 back navigation', () => {
+  /**
+   * Two-entry stack over WEB history — only web history records `state.back`
+   * (memory history leaves `state` empty), and web history is what every real
+   * host runs, so this pins the production branch.
+   */
+  async function mountWarm(): Promise<{ w: VueWrapper; router: Router }> {
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [
+        { path: '/app/books', name: 'books', component: stub },
+        { path: '/app/books/:id', name: 'book-detail', component: BookDetailPage },
+      ],
+    });
+    await router.push('/app/books');
+    await router.push('/app/books/b1');
+    await router.isReady();
+    const w = mount(BookDetailPage, {
+      global: {
+        plugins: [router],
+        provide: { apiBase: '' },
+        stubs: {
+          Icon: { template: '<span class="icon" />' },
+          Skeleton: { template: '<div class="skeleton" />' },
+        },
+      },
+    });
+    return { w, router };
+  }
+
+  it('goes back via router.back when there IS in-app history', async () => {
+    stubFetch();
+    const { w, router } = await mountWarm();
+    await flushPromises();
+    const back = vi.spyOn(router, 'back');
+    const replace = vi.spyOn(router, 'replace');
+    await w.find('.book-detail-page__back').trigger('click');
+    expect(back).toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('R13-08: cold deep-link (no in-app history) replaces into the books home, not a push', async () => {
+    stubFetch();
+    // mountAt pushes ONE entry over memory history — history.state.back is
+    // empty, exactly the typed/pasted-URL case the old push stranded.
+    const router = makeRouter();
+    const w = await mountAt(router);
+    await flushPromises();
+    const back = vi.spyOn(router, 'back');
+    const replace = vi.spyOn(router, 'replace');
+    await w.find('.book-detail-page__back').trigger('click');
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith({ name: 'books' });
     w.unmount();
   });
 });
