@@ -6,12 +6,24 @@
  * pre-hoist local copy enforced, so the canonical pair can never silently
  * drift from the eleven duplicates it replaced.
  *
+ * The `asString` / `asNumber` / `asBool` blocks below are the truth tables
+ * for the scalar trio hoisted by S-admin-011 (finding phlix-ui-admin-012):
+ * seven drifting private copies collapsed into one pinned semantic each.
+ *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
  */
 
 import { describe, it, expect } from 'vitest';
-import { isRecord, asRecord, asArray, asStringArray } from './boundaries';
+import {
+  isRecord,
+  asRecord,
+  asArray,
+  asStringArray,
+  asString,
+  asNumber,
+  asBool,
+} from './boundaries';
 
 describe('isRecord', () => {
   it('accepts plain objects, including the empty one', () => {
@@ -144,5 +156,133 @@ describe('asStringArray', () => {
     // `CatalogPlugin.tags` card does `tag.toLowerCase()`, which throws on the
     // raw value instead. Dropping is the only honest third option.
     expect(asStringArray([null, 0, false])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Scalar trio (phlix-ui-admin-012 / S-admin-011) — truth tables.
+//
+// Seven admin modules carried private `asString`/`asNumber`/`asBool` copies
+// and they disagreed; these pins are the ONE semantic that survived the
+// hoist, so a future local duplicate has something to be measured against.
+// ---------------------------------------------------------------------------
+
+describe('asString', () => {
+  it('passes a real string through, including one that is empty', () => {
+    // `''` on the wire is a string the server chose to send, not absence —
+    // the networkHealth `error: ''` pin depends on this distinction.
+    expect(asString('down')).toBe('down');
+    expect(asString('')).toBe('');
+  });
+
+  it('treats null and undefined as absence and consults the fallback', () => {
+    expect(asString(null)).toBe('');
+    expect(asString(undefined)).toBe('');
+    expect(asString(null, 'offline')).toBe('offline');
+    expect(asString(undefined, 'offline')).toBe('offline');
+  });
+
+  it('stringifies a number or a boolean rather than blanking the cell', () => {
+    // The PHP side routinely emits "42" where the contract says int; a user
+    // id rendered as "42" is honest text, and '' is a hole in the table.
+    expect(asString(42)).toBe('42');
+    expect(asString(0)).toBe('0');
+    expect(asString(true)).toBe('true');
+    expect(asString(false)).toBe('false');
+    expect(asString(1, 'x')).toBe('1');
+  });
+
+  it('degrades the unnameable — array, object, function, symbol — to the fallback', () => {
+    expect(asString([1, 2])).toBe('');
+    expect(asString({ a: 1 }, 'fallback')).toBe('fallback');
+    expect(asString(() => undefined)).toBe('');
+    expect(asString(Symbol('s'), 'fb')).toBe('fb');
+  });
+});
+
+describe('asNumber', () => {
+  it('passes a finite number through, including zero', () => {
+    expect(asNumber(42)).toBe(42);
+    expect(asNumber(0)).toBe(0);
+    expect(asNumber(-3.5)).toBe(-3.5);
+    expect(asNumber(0, 99)).toBe(0);
+  });
+
+  it('converts a numeric string — the state files have always carried them', () => {
+    expect(asNumber('120')).toBe(120);
+    expect(asNumber(' 42 ')).toBe(42);
+    expect(asNumber('-1.5')).toBe(-1.5);
+    expect(asNumber('0')).toBe(0);
+  });
+
+  it('treats a blank or non-numeric string as absence, not zero', () => {
+    expect(asNumber('')).toBe(0);
+    expect(asNumber('   ')).toBe(0);
+    expect(asNumber('n/a', -1)).toBe(-1);
+    expect(asNumber('banana')).toBe(0);
+  });
+
+  it('rejects NaN and Infinity instead of poisoning downstream arithmetic', () => {
+    expect(asNumber(Number.NaN)).toBe(0);
+    expect(asNumber(Number.POSITIVE_INFINITY, 7)).toBe(7);
+    expect(asNumber(Number.NaN, 7)).toBe(7);
+  });
+
+  it('does NOT coerce booleans: a flag is never a count', () => {
+    expect(asNumber(true)).toBe(0);
+    expect(asNumber(false, 5)).toBe(5);
+  });
+
+  it('degrades null, undefined, arrays, objects and functions to the fallback', () => {
+    expect(asNumber(null)).toBe(0);
+    expect(asNumber(undefined, 3)).toBe(3);
+    expect(asNumber([1], 4)).toBe(4);
+    expect(asNumber({ a: 1 }, 4)).toBe(4);
+    expect(asNumber(() => undefined)).toBe(0);
+  });
+});
+
+describe('asBool', () => {
+  // 🚨 THE semantic that had to be CHOSEN, not majority-voted
+  // (phlix-ui-admin-012). servers.ts tested the wire value first; the
+  // networkHealth copy was `typeof === 'boolean' ? value : fallback`, which
+  // makes a `fallback = true` call site (servers `online`) report a server
+  // the wire says `online: 0` as ONLINE — the ui-admin-004 bug this tree is
+  // the cure for. Explicit falsey values answer BEFORE the fallback speaks.
+  it('passes a real boolean through, including false', () => {
+    expect(asBool(true)).toBe(true);
+    expect(asBool(false)).toBe(false);
+    // `false` beats even a truthy fallback — this is the ui-admin-004 pin:
+    // `online: false` with `fallback = true` must read OFFLINE.
+    expect(asBool(false, true)).toBe(false);
+  });
+
+  it('reads the falsey wire spellings as false before the fallback is consulted', () => {
+    expect(asBool(0)).toBe(false);
+    expect(asBool('0')).toBe(false);
+    expect(asBool('false')).toBe(false);
+    expect(asBool(0, true)).toBe(false);
+    expect(asBool('0', true)).toBe(false);
+    expect(asBool('false', true)).toBe(false);
+  });
+
+  it('reads the truthy wire spellings as true', () => {
+    expect(asBool(1)).toBe(true);
+    expect(asBool('1')).toBe(true);
+    expect(asBool('true')).toBe(true);
+    expect(asBool(1, true)).toBe(true);
+    expect(asBool('true', false)).toBe(true);
+  });
+
+  it('consults the fallback ONLY for missing or unrecognisable values', () => {
+    expect(asBool(undefined)).toBe(false);
+    expect(asBool(null)).toBe(false);
+    expect(asBool(undefined, true)).toBe(true);
+    expect(asBool(null, true)).toBe(true);
+    expect(asBool('banana')).toBe(false);
+    expect(asBool('banana', true)).toBe(true);
+    expect(asBool(2, true)).toBe(true);
+    expect(asBool([], false)).toBe(false);
+    expect(asBool({}, true)).toBe(true);
   });
 });

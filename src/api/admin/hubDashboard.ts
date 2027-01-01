@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { asArray, isRecord } from './internal/boundaries';
+import { asArray, asNumber, asString, isRecord } from './internal/boundaries';
 
 /** Server fleet summary — totals split by heartbeat-derived online/offline state. */
 export interface HubServersSummary {
@@ -42,21 +42,6 @@ export interface HubAuditEvent {
 }
 
 type Raw = Record<string, unknown>;
-
-function asString(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value;
-  if (value === null || value === undefined) return fallback;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return fallback;
-}
-
-function asNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return fallback;
-}
 
 function toServersSummary(value: unknown): HubServersSummary {
   const r = isRecord(value) ? value : {};

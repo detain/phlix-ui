@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { asArray } from './internal/boundaries';
+import { asArray, asNumber, asString } from './internal/boundaries';
 
 /** A recently-watched item as returned by `GET /api/v1/users/me/recently-watched`. */
 export interface RecentlyWatchedItem {
@@ -59,21 +59,6 @@ export interface AdminWatchHistoryItem {
 // ---------------------------------------------------------------------------
 
 type Raw = Record<string, unknown>;
-
-function asString(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value;
-  if (value === null || value === undefined) return fallback;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return fallback;
-}
-
-function asNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return fallback;
-}
 
 function toAdminWatchHistoryItem(r: Raw): AdminWatchHistoryItem {
   return {

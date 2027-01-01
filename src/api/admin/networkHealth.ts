@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { asRecord } from './internal/boundaries';
+import { asBool, asNumber, asRecord, asString } from './internal/boundaries';
 
 // ── Relay health types ─────────────────────────────────────────────────────────
 
@@ -100,24 +100,6 @@ export interface HealthSnapshot {
 }
 
 type Raw = Record<string, unknown>;
-
-function asBool(value: unknown, fallback = false): boolean {
-  return typeof value === 'boolean' ? value : fallback;
-}
-
-function asNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return fallback;
-}
-
-function asString(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value;
-  if (value === null || value === undefined) return fallback;
-  return fallback;
-}
 
 /**
  * Number-or-null normaliser (S257) — for wire fields the server declares

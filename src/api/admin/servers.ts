@@ -6,7 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
-import { asArray, asStringArray, isRecord } from './internal/boundaries';
+import { asArray, asStringArray, asBool, asNumber, asString, isRecord } from './internal/boundaries';
 
 /** Server info returned by `GET /api/v1/servers/{id}` or the fleet list. */
 export interface ServerInfo {
@@ -43,31 +43,12 @@ export interface ServerListItem {
 
 type Raw = Record<string, unknown>;
 
-function asString(value: unknown, fallback = ''): string {
-  if (typeof value === 'string') return value;
-  if (value === null || value === undefined) return fallback;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return fallback;
-}
-
-function asNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  return fallback;
-}
-
-// typeof-first tree (ui-admin-004, after networkHealth.ts): explicit falsey
-// wire values yield false BEFORE fallback is consulted; fallback only applies
-// to missing/unrecognized values. With the old `|| fallback` shape, every
-// call site passing fallback=true made `online` a constant.
-function asBool(value: unknown, fallback = false): boolean {
-  if (typeof value === 'boolean') return value;
-  if (value === 0 || value === '0' || value === 'false') return false;
-  if (value === 1 || value === '1' || value === 'true') return true;
-  return fallback;
-}
+// asString / asNumber / asBool are the canonical copies in
+// internal/boundaries.ts (phlix-ui-admin-012 / S-admin-011). The `asBool`
+// pinned there is this module's typeof-first tree — the ui-admin-004 cure:
+// explicit falsey wire values yield false BEFORE fallback is consulted, so a
+// call site passing `fallback = true` (below, for `online`) can never turn an
+// offline server into a constant.
 
 function toServerInfo(r: Raw): ServerInfo {
   return {

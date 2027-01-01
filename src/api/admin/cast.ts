@@ -6,6 +6,7 @@
  */
 
 import type { ApiClient } from '../client';
+import { asNumber, asString } from './internal/boundaries';
 
 /**
  * AdminCastApi (RA.8) — typed wrapper over the Chromecast + AirPlay device
@@ -67,13 +68,6 @@ export interface AirPlayPlaybackState {
 export interface CastActionResult {
   success: boolean;
   message?: string;
-}
-
-function asString(v: unknown): string {
-  return typeof v === 'string' ? v : '';
-}
-function asNumber(v: unknown): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 }
 
 /**
