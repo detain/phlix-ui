@@ -1,7 +1,7 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createStaticVNode as ee, createTextVNode as o, createVNode as s, defineComponent as c, inject as te, normalizeClass as ne, normalizeStyle as re, onMounted as ie, openBlock as l, ref as u, renderList as ae, toDisplayString as d, unref as oe, vModelText as se, withCtx as f, withDirectives as ce, withModifiers as le } from "vue";
 import { N as ue, t as de } from "./client-CV4M6f86.js";
 import { t as et } from "./remoteAccess-Cj5ADAcV.js";
-import { t as tt } from "./networkHealth-CjgQd8uS.js";
+import { t as tt } from "./networkHealth-CsxAe-Db.js";
 import { t as nt } from "./useToastStore-C-q9iRWV.js";
 import { r as p } from "./wireErrors-Cm6rYI1z.js";
 import { t as m } from "./Badge-D8IkWnLr.js";
@@ -921,4 +921,4 @@ var ct = {
 }), [["__scopeId", "data-v-7cc580fe"]]);
 export { rl as default };
 
-//# sourceMappingURL=RemoteAccessPage-CXSsjz0x.js.map
+//# sourceMappingURL=RemoteAccessPage-C4tEsXFs.js.map

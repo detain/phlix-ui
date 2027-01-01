@@ -14,7 +14,7 @@ import { t as M } from "./Button-D2q2A-Hr.js";
 import { t as N } from "./Skeleton-C0xAhLqP.js";
 import { t as P } from "./EmptyState-CWbF6ybR.js";
 import { t as F } from "./Badge-D8IkWnLr.js";
-import { t as re } from "./NetworkHealthIndicator-DitqA81s.js";
+import { t as re } from "./NetworkHealthIndicator-_LldJEam.js";
 import { n as ie } from "./Icon-CkPyiVbe.js";
 // node_modules/apexcharts/dist/core.esm.js
 var ae = Object.defineProperty, oe = Object.defineProperties, se = Object.getOwnPropertyDescriptors, ce = Object.getOwnPropertySymbols, le = Object.prototype.hasOwnProperty, ue = Object.prototype.propertyIsEnumerable, I = (e, t, n) => t in e ? ae(e, t, {
@@ -11592,7 +11592,7 @@ var rp = {
 	__name: "MetricsPage",
 	props: { client: {} },
 	setup(e) {
-		let u = l(() => import("./vue3-apexcharts-core-D54XJo-D.js")), x = e, C = d("apiBase", ""), w = d("phlixConfig", null), T = n(() => typeof C == "string" ? C : C?.value ?? ""), ie = new ed(x.client ?? new S({ baseUrl: T.value })), ae = E(), { t: oe } = j(), se = null, ce = null, le = null, ue = null, I = g(null), L = g([]), R = g([]), z = g([]), B = g(!0), de = g(!0), et = g(!0), tt = g(!0), V = g(null), H = g(null), U = g(null), W = g(null);
+		let u = l(() => import("./vue3-apexcharts-core-1Kr68aUr.js")), x = e, C = d("apiBase", ""), w = d("phlixConfig", null), T = n(() => typeof C == "string" ? C : C?.value ?? ""), ie = new ed(x.client ?? new S({ baseUrl: T.value })), ae = E(), { t: oe } = j(), se = null, ce = null, le = null, ue = null, I = g(null), L = g([]), R = g([]), z = g([]), B = g(!0), de = g(!0), et = g(!0), tt = g(!0), V = g(null), H = g(null), U = g(null), W = g(null);
 		function G(e) {
 			return e * 8 / 1e6;
 		}
@@ -12126,4 +12126,4 @@ var rp = {
 }), n_ = /* @__PURE__ */ e({ default: () => r_ }), r_ = /*#__PURE__*/ ie(t_, [["__scopeId", "data-v-19929e91"]]);
 export { r_ as default, su as n, n_ as t };
 
-//# sourceMappingURL=MetricsPage-x_bxfu66.js.map
+//# sourceMappingURL=MetricsPage-Ce6ThN7P.js.map

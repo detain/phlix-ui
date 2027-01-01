@@ -25,8 +25,14 @@ paths:
 - `makeFetch(scenarios)` replays `scenarios` **in call order**, one per `fetch`, then falls back to
   `{ status: 500, body: {} }` once exhausted — a client that makes N calls needs N entries. Pass
   `json: false` on a scenario to serve `text/plain` instead of `application/json`.
-- `ApiClient.get()` resolves `{ data: T }`, **not** a bare `T`. A fake that resolves the payload
-  directly still passes — against the wrong shape.
+- `ApiClient.get()` resolves **the parsed body as `T`** — its signature is `Promise<T>`
+  (`src/api/client.ts:1624`), NOT `Promise<{ data: T }>`. A fake that wraps the payload in
+  `{ data: … }` still passes — against the wrong shape, and against the real server it reads a
+  `data` key a flat endpoint never sends (ui-once-001: `networkHealth.ts` destructured
+  `{ data }` from `/health/relay` and `/health/network`, both flat bodies, so the panel mapped
+  every healthy response to its all-defaults view). Endpoints that DO wrap (`{ success, data }`)
+  resolve that whole envelope as `T`; destructure `{ data }` only where the manifest-verified
+  server body actually carries it.
 - A `vi.fn` async mock returning DIFFERENT object shapes per branch makes `vue-tsc` infer an
   over-narrow union (members become `never[]`). Widen it:
   `vi.fn(async (url: string): Promise<Record<string, unknown>> => { ... })`. `vitest` is green either

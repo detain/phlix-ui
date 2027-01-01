@@ -45,21 +45,27 @@ function makeClient(over: Over = {}) {
     // S134: the Network health section (and therefore the latency graph, which
     // carries a pluralised measurement count) had NO stub at all before this, so
     // the whole section was unreachable from this suite.
+    //
+    // ui-once-001: these two health branches used to return `{ data: body }` to
+    // match the OLD networkHealth mapper, which destructured `{ data }` off a
+    // body the server never wraps. `ApiClient.get()` resolves the PARSED BODY
+    // directly (`Promise<T>`), and `/health/relay` + `/health/network` emit FLAT
+    // bodies — so, like every other branch in this fake, they now resolve the
+    // body itself. A `{ data: … }` wrapper here would hand the corrected mapper
+    // a record whose `relay`/`hub`/`latencyMs` keys are all undefined, and the
+    // panel would degrade to its all-defaults view.
     if (endpoint === '/api/v1/health/relay') {
-      return {
-        data: over.relayHealth ?? {
-          relay: { connected: true, active: true, enrolled: true, disabled: false },
-          hub: { reachable: true, consecutiveFailures: 0 },
-        },
+      return over.relayHealth ?? {
+        relay: { connected: true, active: true, enrolled: true, disabled: false },
+        hub: { reachable: true, consecutiveFailures: 0 },
       };
     }
     if (endpoint === '/api/v1/health/network') {
       if (networkSeq.length > 0) {
         // Shift while more remain; the last body is returned for every further poll.
-        const body = networkSeq.length > 1 ? networkSeq.shift() : networkSeq[0];
-        return { data: body };
+        return networkSeq.length > 1 ? networkSeq.shift() : networkSeq[0];
       }
-      return { data: { latencyMs: 42, status: 'healthy', measuredAt: '2026-01-01T00:00:00Z' } };
+      return { latencyMs: 42, status: 'healthy', measuredAt: '2026-01-01T00:00:00Z' };
     }
     throw new Error(`unexpected GET ${endpoint}`);
   });

@@ -203,10 +203,19 @@ export class AdminNetworkHealthApi {
 
   /**
    * `GET /api/v1/health/relay` → relay tunnel and hub heartbeat status.
+   *
+   * ui-once-001: `ApiClient.get()` resolves the PARSED BODY (its signature is
+   * `Promise<T>`, `client.ts:1624`), and this endpoint's body is FLAT —
+   * `{ relay: {…}, hub: {…} }` (`HealthController::relayHealth()`), with no
+   * `{ success, data }` envelope. The old `const { data } = await …` therefore
+   * read a key the server never sends: `data` was `undefined`, `asRecord`
+   * degraded it to `{}`, and BOTH legs mapped to their all-defaults view —
+   * "disconnected, never measured" — no matter how healthy the server was.
+   * The body is now consumed raw.
    */
   async getRelayHealth(): Promise<RelayHealth> {
-    const { data } = await this.client.get<Raw>('/api/v1/health/relay');
-    const d = asRecord(data);
+    const body = await this.client.get<Raw>('/api/v1/health/relay');
+    const d = asRecord(body);
     // ui-admin-043: these two nested legs used to be `d['relay'] as Raw ?? {}`.
     // After the outer `isRecord` the ELEMENT type is `unknown`, so the cast
     // admitted ANY non-null value into the record position — a `"relay":
@@ -224,10 +233,14 @@ export class AdminNetworkHealthApi {
 
   /**
    * `GET /api/v1/health/network` → network latency to hub.
+   *
+   * ui-once-001: same flat-body fix as `getRelayHealth()` — the body IS the
+   * `{ latencyMs, status, measuredAt, … }` record (`HealthController::networkHealth()`),
+   * so the old `const { data } = await …` unwrapped a key that never exists.
    */
   async getNetworkHealth(): Promise<NetworkHealth> {
-    const { data } = await this.client.get<Raw>('/api/v1/health/network');
-    const d = asRecord(data);
+    const body = await this.client.get<Raw>('/api/v1/health/network');
+    const d = asRecord(body);
     return toNetworkHealth(d);
   }
 

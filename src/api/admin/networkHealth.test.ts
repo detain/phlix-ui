@@ -5,44 +5,62 @@
  * @license MIT
  */
 
+/**
+ * ui-once-001 — the fakes here resolve the TRUE flat server body.
+ *
+ * `ApiClient.get()` resolves the parsed body as `T` (`Promise<T>`,
+ * `src/api/client.ts:1624`), and `HealthController::relayHealth()` /
+ * `networkHealth()` emit FLAT bodies (`{ relay, hub }` and
+ * `{ latencyMs, status, measuredAt, … }`) — no `{ data }` envelope anywhere.
+ * The mapper used to `const { data } = await …` both endpoints, so against the
+ * real server `data` was always `undefined`, `asRecord` degraded it to `{}`,
+ * and the Network Health panel rendered its all-defaults view — "disconnected,
+ * never measured, offline" — no matter what the server said.
+ *
+ * That is the red-before/green-after proof: every assertion below that expects
+ * a REAL value (connected: true, latencyMs: 45, the S257/S251/S-admin-010
+ * carries) fails against the pre-fix destructure, because the pre-fix code
+ * reads a key the flat body never has. The old fakes wrapped every payload in
+ * `{ data: … }` to match the WRONG half of that pair, which is why the suite
+ * was green while the panel lied.
+ */
+
 import { describe, it, expect, vi } from 'vitest';
 import { AdminNetworkHealthApi } from './networkHealth';
 import type { ApiClient } from '../client';
 
 /** A mock ApiClient that returns different responses based on the URL.
- *  Note: ApiClient.get() returns Promise<{ data: T }>, not just T.
+ *  Note: ApiClient.get() resolves the PARSED BODY directly (`Promise<T>`), and
+ *  both /health endpoints emit flat bodies — so the fake resolves the payload
+ *  itself, with no `{ data }` wrapper (ui-once-001).
  */
 function makeClient() {
   const get = vi.fn().mockImplementation((url: string) => {
     if (url === '/api/v1/health/relay') {
       return Promise.resolve({
-        data: {
-          relay: {
-            connected: true,
-            active: true,
-            reconnectAttempts: 0,
-            lastDisconnectTime: null,
-            activeSessions: 5,
-          },
-          hub: {
-            lastSuccessfulHeartbeat: '2026-07-01T00:00:00Z',
-            consecutiveFailures: 0,
-            isEnrolled: true,
-            enrollmentExpiresAt: '2027-01-01T00:00:00Z',
-          },
+        relay: {
+          connected: true,
+          active: true,
+          reconnectAttempts: 0,
+          lastDisconnectTime: null,
+          activeSessions: 5,
+        },
+        hub: {
+          lastSuccessfulHeartbeat: '2026-07-01T00:00:00Z',
+          consecutiveFailures: 0,
+          isEnrolled: true,
+          enrollmentExpiresAt: '2027-01-01T00:00:00Z',
         },
       });
     }
     if (url === '/api/v1/health/network') {
       return Promise.resolve({
-        data: {
-          latencyMs: 45,
-          status: 'healthy',
-          measuredAt: '2026-07-01T12:00:00Z',
-        },
+        latencyMs: 45,
+        status: 'healthy',
+        measuredAt: '2026-07-01T12:00:00Z',
       });
     }
-    return Promise.resolve({ data: {} });
+    return Promise.resolve({});
   });
   const client = { get } as unknown as ApiClient;
   return { api: new AdminNetworkHealthApi(client), get };
@@ -62,7 +80,7 @@ describe('AdminNetworkHealthApi — relay health', () => {
   });
 
   it('handles missing relay key gracefully', async () => {
-    const get = vi.fn().mockResolvedValue({ data: {} });
+    const get = vi.fn().mockResolvedValue({});
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
 
@@ -78,20 +96,18 @@ describe('AdminNetworkHealthApi — relay health', () => {
   // representations. String 'true' falls back to false, string '5' falls back to 0.
   it('uses actual boolean/number values correctly', async () => {
     const get = vi.fn().mockResolvedValue({
-      data: {
-        relay: {
-          connected: true, // actual boolean
-          active: false, // actual boolean
-          reconnectAttempts: 3, // actual number
-          lastDisconnectTime: null,
-          activeSessions: 12, // actual number
-        },
-        hub: {
-          lastSuccessfulHeartbeat: null,
-          consecutiveFailures: 5, // actual number
-          isEnrolled: true, // actual boolean
-          enrollmentExpiresAt: null,
-        },
+      relay: {
+        connected: true, // actual boolean
+        active: false, // actual boolean
+        reconnectAttempts: 3, // actual number
+        lastDisconnectTime: null,
+        activeSessions: 12, // actual number
+      },
+      hub: {
+        lastSuccessfulHeartbeat: null,
+        consecutiveFailures: 5, // actual number
+        isEnrolled: true, // actual boolean
+        enrollmentExpiresAt: null,
       },
     });
     const client = { get } as unknown as ApiClient;
@@ -111,11 +127,9 @@ describe('AdminNetworkHealthApi — relay health', () => {
 describe('AdminNetworkHealthApi — network health', () => {
   it('GETs /api/v1/health/network and returns typed network health', async () => {
     const get = vi.fn().mockResolvedValue({
-      data: {
-        latencyMs: 45,
-        status: 'healthy',
-        measuredAt: '2026-07-01T12:00:00Z',
-      },
+      latencyMs: 45,
+      status: 'healthy',
+      measuredAt: '2026-07-01T12:00:00Z',
     });
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
@@ -129,12 +143,10 @@ describe('AdminNetworkHealthApi — network health', () => {
 
   it('returns offline status for unknown status strings', async () => {
     const get = vi.fn().mockResolvedValue({
-      data: {
-        latencyMs: null,
-        status: 'unknown-status',
-        measuredAt: '2026-07-01T12:00:00Z',
-        error: 'Unknown status',
-      },
+      latencyMs: null,
+      status: 'unknown-status',
+      measuredAt: '2026-07-01T12:00:00Z',
+      error: 'Unknown status',
     });
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
@@ -148,11 +160,9 @@ describe('AdminNetworkHealthApi — network health', () => {
 
   it('handles degraded status', async () => {
     const get = vi.fn().mockResolvedValue({
-      data: {
-        latencyMs: 500,
-        status: 'degraded',
-        measuredAt: '2026-07-01T12:00:00Z',
-      },
+      latencyMs: 500,
+      status: 'degraded',
+      measuredAt: '2026-07-01T12:00:00Z',
     });
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
@@ -164,7 +174,7 @@ describe('AdminNetworkHealthApi — network health', () => {
   });
 
   it('handles missing fields with defaults', async () => {
-    const get = vi.fn().mockResolvedValue({ data: {} });
+    const get = vi.fn().mockResolvedValue({});
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
 
@@ -184,7 +194,7 @@ describe('AdminNetworkHealthApi — network health', () => {
     // outside S257's enumerated scope — recorded as found-not-fixed". The
     // field is declared `error?: string`, so writing the key on every clean
     // payload made "the server said nothing" and "the server said the empty
-    // string" the same value, and `'error' in network` was permanently true.
+    // string" the same value, and `'error' in network` was always true.
     // The mapper now omits the key when the wire did not send it, which is
     // what this step's acceptance names ("optional error/version keys omitted
     // when absent").
@@ -197,15 +207,13 @@ describe('AdminNetworkHealthApi — network health', () => {
     // would also pass against a mapper that dropped `error` always.
     const clean = await new AdminNetworkHealthApi({
       get: vi.fn().mockResolvedValue({
-        data: { status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z' },
+        status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z',
       }),
     } as unknown as ApiClient).getNetworkHealth();
     const dirty = await new AdminNetworkHealthApi({
       get: vi.fn().mockResolvedValue({
-        data: {
-          status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z',
-          error: 'hub heartbeat stale',
-        },
+        status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z',
+        error: 'hub heartbeat stale',
       }),
     } as unknown as ApiClient).getNetworkHealth();
 
@@ -215,7 +223,7 @@ describe('AdminNetworkHealthApi — network health', () => {
     // as `''` — the boundary no longer decides that empty means absent.
     const empty = await new AdminNetworkHealthApi({
       get: vi.fn().mockResolvedValue({
-        data: { status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z', error: '' },
+        status: 'healthy', latencyMs: 12, measuredAt: '2026-07-01T12:00:00Z', error: '',
       }),
     } as unknown as ApiClient).getNetworkHealth();
     expect(empty.error).toBe('');
@@ -223,11 +231,9 @@ describe('AdminNetworkHealthApi — network health', () => {
 
   it('converts string latencyMs to number', async () => {
     const get = vi.fn().mockResolvedValue({
-      data: {
-        latencyMs: '120',
-        status: 'healthy',
-        measuredAt: '2026-07-01T12:00:00Z',
-      },
+      latencyMs: '120',
+      status: 'healthy',
+      measuredAt: '2026-07-01T12:00:00Z',
     });
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
@@ -243,33 +249,29 @@ describe('AdminNetworkHealthApi — health snapshot', () => {
     const get = vi.fn().mockImplementation((url: string) => {
       if (url === '/api/v1/health/relay') {
         return Promise.resolve({
-          data: {
-            relay: {
-              connected: true,
-              active: true,
-              reconnectAttempts: 0,
-              lastDisconnectTime: null,
-              activeSessions: 3,
-            },
-            hub: {
-              lastSuccessfulHeartbeat: '2026-07-01T00:00:00Z',
-              consecutiveFailures: 0,
-              isEnrolled: true,
-              enrollmentExpiresAt: null,
-            },
+          relay: {
+            connected: true,
+            active: true,
+            reconnectAttempts: 0,
+            lastDisconnectTime: null,
+            activeSessions: 3,
+          },
+          hub: {
+            lastSuccessfulHeartbeat: '2026-07-01T00:00:00Z',
+            consecutiveFailures: 0,
+            isEnrolled: true,
+            enrollmentExpiresAt: null,
           },
         });
       }
       if (url === '/api/v1/health/network') {
         return Promise.resolve({
-          data: {
-            latencyMs: 30,
-            status: 'healthy',
-            measuredAt: '2026-07-01T12:00:00Z',
-          },
+          latencyMs: 30,
+          status: 'healthy',
+          measuredAt: '2026-07-01T12:00:00Z',
         });
       }
-      return Promise.resolve({ data: {} });
+      return Promise.resolve({});
     });
     const client = { get } as unknown as ApiClient;
     const api = new AdminNetworkHealthApi(client);
@@ -302,9 +304,9 @@ describe('AdminNetworkHealthApi — health snapshot', () => {
 describe('AdminNetworkHealthApi — S40 staleness flags (S251)', () => {
   function clientReturning(relay: unknown, network: unknown) {
     const get = vi.fn().mockImplementation((url: string) => {
-      if (url === '/api/v1/health/relay') return Promise.resolve({ data: relay });
-      if (url === '/api/v1/health/network') return Promise.resolve({ data: network });
-      return Promise.resolve({ data: {} });
+      if (url === '/api/v1/health/relay') return Promise.resolve(relay);
+      if (url === '/api/v1/health/network') return Promise.resolve(network);
+      return Promise.resolve({});
     });
     return new AdminNetworkHealthApi({ get } as unknown as ApiClient);
   }
@@ -386,18 +388,20 @@ describe('AdminNetworkHealthApi — S40 staleness flags (S251)', () => {
  *
  * Wire shape verified against phlix-server `origin/master`
  * (`src/Server/Http/Controllers/Admin/HealthController.php`), not against the
- * brief: `/health/relay` emits `relay.lastConnectError`, `relay.lastConnectErrorAt`
+ * brief: BOTH endpoints return FLAT bodies (ui-once-001 — the old mapper's
+ * `{ data }` destructure read a key the server never sends); `/health/relay`
+ * emits `relay.lastConnectError`, `relay.lastConnectErrorAt`
  * (both `nullableString`) and `hub.lastLatencyMs` (`nullableInt`) as ALWAYS-PRESENT
- * keys with nullable values; `nullableString()` is "non-empty string, or null",
- * which is why the UI normaliser treats `''` as absence too.
+ * keys with nullable values; `nullableString()` is "non-empty string, or
+ * null", which is why the UI normaliser treats `''` as absence too.
  */
 describe('AdminNetworkHealthApi — nullable wire fields (S257)', () => {
   function networkClient(body: unknown) {
-    const get = vi.fn().mockResolvedValue({ data: body });
+    const get = vi.fn().mockResolvedValue(body);
     return new AdminNetworkHealthApi({ get } as unknown as ApiClient);
   }
   function relayClient(body: unknown) {
-    const get = vi.fn().mockResolvedValue({ data: body });
+    const get = vi.fn().mockResolvedValue(body);
     return new AdminNetworkHealthApi({ get } as unknown as ApiClient);
   }
 
@@ -530,18 +534,16 @@ describe('AdminNetworkHealthApi — nullable wire fields (S257)', () => {
     const get = vi.fn().mockImplementation((url: string) => {
       if (url === '/api/v1/health/relay') {
         return Promise.resolve({
-          data: {
-            relay: {
-              connected: false, active: false,
-              lastConnectError: 'connect ETIMEDOUT',
-              lastConnectErrorAt: '2026-01-01T00:03:00Z',
-            },
-            hub: { isEnrolled: true, lastLatencyMs: 77 },
+          relay: {
+            connected: false, active: false,
+            lastConnectError: 'connect ETIMEDOUT',
+            lastConnectErrorAt: '2026-01-01T00:03:00Z',
           },
+          hub: { isEnrolled: true, lastLatencyMs: 77 },
         });
       }
       return Promise.resolve({
-        data: { latencyMs: null, status: 'offline', measuredAt: '2026-01-01T00:00:00Z' },
+        latencyMs: null, status: 'offline', measuredAt: '2026-01-01T00:00:00Z',
       });
     });
     const snap = await new AdminNetworkHealthApi({ get } as unknown as ApiClient).getHealthSnapshot();
@@ -568,7 +570,9 @@ describe('AdminNetworkHealthApi — nullable wire fields (S257)', () => {
  */
 describe('AdminNetworkHealthApi — nested leg narrowing (S-admin-010)', () => {
   function relayOver(body: unknown) {
-    const get = vi.fn(async () => ({ data: body }));
+    // ui-once-001: the fake resolves the flat body directly — `get()` is
+    // `Promise<T>`, so this is exactly what the real client hands the mapper.
+    const get = vi.fn(async () => body);
     return new AdminNetworkHealthApi({ get } as unknown as ApiClient);
   }
 
@@ -601,9 +605,9 @@ describe('AdminNetworkHealthApi — nested leg narrowing (S-admin-010)', () => {
     expect(res.hub.consecutiveFailures).toBe(2);
   });
 
-  it('survives a wholly non-object data envelope', async () => {
+  it('survives a wholly non-object response body', async () => {
     for (const body of [null, undefined, 'nope', 7, []]) {
-      const get = vi.fn(async () => ({ data: body }));
+      const get = vi.fn(async () => body);
       const res = await new AdminNetworkHealthApi({ get } as unknown as ApiClient).getRelayHealth();
       expect(res.relay.connected).toBe(false);
     }

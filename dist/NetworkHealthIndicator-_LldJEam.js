@@ -1,6 +1,6 @@
 import { computed as e, createBlock as t, createCommentVNode as n, createElementVNode as r, defineComponent as i, inject as a, normalizeClass as o, onMounted as s, onUnmounted as c, openBlock as l, ref as u, unref as d, watch as f, withCtx as p } from "vue";
 import { I as m, t as h } from "./client-CV4M6f86.js";
-import { t as g } from "./networkHealth-CjgQd8uS.js";
+import { t as g } from "./networkHealth-CsxAe-Db.js";
 import { t as _ } from "./Tooltip-uv16aRZb.js";
 import { n as v, t as y } from "./Icon-CkPyiVbe.js";
 import { t as b } from "./Spinner-__rUFi3w.js";
@@ -95,4 +95,4 @@ ${P.value}`;
 }), [["__scopeId", "data-v-134d6321"]]);
 export { D as t };
 
-//# sourceMappingURL=NetworkHealthIndicator-DitqA81s.js.map
+//# sourceMappingURL=NetworkHealthIndicator-_LldJEam.js.map

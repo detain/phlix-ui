@@ -289,11 +289,17 @@ export function makeAdminMockClient(): ApiClient {
       case '/api/v1/admin/remote/portforward/candidates':
         return HOSTNAME_CANDIDATES;
       case '/api/v1/health/relay':
-        return { data: RELAY_HEALTH };
+        // ui-once-001: flat body, resolved raw. `get()` returns the parsed body
+        // (`Promise<T>`) and the server wraps NOTHING here, so the old
+        // `{ data: RELAY_HEALTH }` wrapper fed the mapper a record whose only
+        // key was `data` — `relay`/`hub` were undefined and the panel degraded
+        // to its all-defaults view. The dashboard cases above keep their
+        // `{ success, data }` wrapper because those mappers DO read `{ data }`.
+        return RELAY_HEALTH;
       case '/api/v1/health/network': {
         const sample = NETWORK_SAMPLES[Math.min(networkPoll, NETWORK_SAMPLES.length - 1)];
         networkPoll += 1;
-        return { data: { ...sample, stale: false } };
+        return { ...sample, stale: false };
       }
       default:
         throw new Error(`unexpected admin visual-harness GET ${endpoint}`);

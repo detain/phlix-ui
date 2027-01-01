@@ -51,14 +51,14 @@ var u = class {
 		i(this, "client", void 0), this.client = e;
 	}
 	async getRelayHealth() {
-		let { data: e } = await this.client.get("/api/v1/health/relay"), n = t(e);
+		let e = await this.client.get("/api/v1/health/relay"), n = t(e);
 		return {
 			relay: s(t(n.relay)),
 			hub: c(t(n.hub))
 		};
 	}
 	async getNetworkHealth() {
-		let { data: e } = await this.client.get("/api/v1/health/network");
+		let e = await this.client.get("/api/v1/health/network");
 		return l(t(e));
 	}
 	async getHealthSnapshot() {
@@ -72,4 +72,4 @@ var u = class {
 };
 export { u as t };
 
-//# sourceMappingURL=networkHealth-CjgQd8uS.js.map
+//# sourceMappingURL=networkHealth-CsxAe-Db.js.map

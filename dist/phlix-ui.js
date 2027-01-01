@@ -16,7 +16,7 @@ import { A as ar, C as or, D as sr, E as cr, F as lr, I as ur, L as dr, M as fr,
 import { t as na } from "./Modal-r0XrTzSe.js";
 import { t as X } from "./Button-D2q2A-Hr.js";
 import { t as ra } from "./Menu-nIR_AyOt.js";
-import { t as ia } from "./NetworkHealthIndicator-DitqA81s.js";
+import { t as ia } from "./NetworkHealthIndicator-_LldJEam.js";
 import { t as Z } from "./useToastStore-C-q9iRWV.js";
 import { C as aa, S as oa, _ as sa, a as ca, b as la, c as ua, d as da, f as fa, g as pa, h as ma, i as ha, l as ga, m as _a, n as eo, o as to, p as no, r as ro, s as io, t as ao, u as oo, v as so, w as co, x as lo, y as uo } from "./cast-C7qJ0amA.js";
 import { a as fo, i as po, n as mo, r as ho, t as go } from "./Kbd-DG61sq9i.js";
@@ -1944,7 +1944,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-CXSsjz0x.js")
+	component: () => import("./RemoteAccessPage-C4tEsXFs.js")
 }, a2 = {
 	name: "admin-livetv",
 	path: "livetv",
@@ -2016,7 +2016,7 @@ var gv = /*#__PURE__*/ G(/* @__PURE__ */ m({
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-x_bxfu66.js").then((e) => e.t)
+	component: () => import("./MetricsPage-Ce6ThN7P.js").then((e) => e.t)
 }, _2 = {
 	name: "admin-audit-logs",
 	path: "audit-logs",

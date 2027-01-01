@@ -100,10 +100,23 @@ export declare class AdminNetworkHealthApi {
     constructor(client: ApiClient);
     /**
      * `GET /api/v1/health/relay` → relay tunnel and hub heartbeat status.
+     *
+     * ui-once-001: `ApiClient.get()` resolves the PARSED BODY (its signature is
+     * `Promise<T>`, `client.ts:1624`), and this endpoint's body is FLAT —
+     * `{ relay: {…}, hub: {…} }` (`HealthController::relayHealth()`), with no
+     * `{ success, data }` envelope. The old `const { data } = await …` therefore
+     * read a key the server never sends: `data` was `undefined`, `asRecord`
+     * degraded it to `{}`, and BOTH legs mapped to their all-defaults view —
+     * "disconnected, never measured" — no matter how healthy the server was.
+     * The body is now consumed raw.
      */
     getRelayHealth(): Promise<RelayHealth>;
     /**
      * `GET /api/v1/health/network` → network latency to hub.
+     *
+     * ui-once-001: same flat-body fix as `getRelayHealth()` — the body IS the
+     * `{ latencyMs, status, measuredAt, … }` record (`HealthController::networkHealth()`),
+     * so the old `const { data } = await …` unwrapped a key that never exists.
      */
     getNetworkHealth(): Promise<NetworkHealth>;
     /**
