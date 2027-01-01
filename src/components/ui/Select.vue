@@ -33,25 +33,32 @@ import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOption
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
+import { errorAria, fieldIds, isInvalid, nameAria, type FormFieldProps } from './formField';
 
 const props = withDefaults(
-  defineProps<{
-    modelValue: string | number | null;
-    options: readonly SelectOptionInput[];
-    placeholder?: string;
-    label?: string;
-    disabled?: boolean;
-    /**
-     * Visual tone. `default` uses the app surface tokens (opaque light surfaces).
-     * `glass` (opt-in) overrides the surface/text/border tokens for a translucent
-     * dark, white-text treatment that matches the transparent player chrome — used
-     * by the in-player menus (SpeedMenu / QualityMenu / CaptionsMenu). The variant
-     * is class-only (a scoped `is-glass` modifier) so `Select` is unchanged
-     * everywhere else it's used.
-     */
-    tone?: 'default' | 'glass';
-  }>(),
-  { disabled: false, tone: 'default' },
+  // ui-design-056 — `label`, `error` and `labelVisible` are the family contract's
+  // props (src/components/ui/formField.ts). `labelVisible` defaults to FALSE here
+  // because a Select has always been named, not captioned, and its consumers
+  // paint their own captions (FilterBar, the player menus); flipping the default
+  // would double the text on every one of them.
+  defineProps<
+    FormFieldProps & {
+      modelValue: string | number | null;
+      options: readonly SelectOptionInput[];
+      placeholder?: string;
+      disabled?: boolean;
+      /**
+       * Visual tone. `default` uses the app surface tokens (opaque light surfaces).
+       * `glass` (opt-in) overrides the surface/text/border tokens for a translucent
+       * dark, white-text treatment that matches the transparent player chrome — used
+       * by the in-player menus (SpeedMenu / QualityMenu / CaptionsMenu). The variant
+       * is class-only (a scoped `is-glass` modifier) so `Select` is unchanged
+       * everywhere else it's used.
+       */
+      tone?: 'default' | 'glass';
+    }
+  >(),
+  { disabled: false, tone: 'default', error: null, labelVisible: false },
 );
 
 const { t } = useMessages();
@@ -63,6 +70,12 @@ const emit = defineEmits<{
 
 const opts = computed(() => normalizeOptions(props.options));
 const baseId = useId();
+// ui-design-056 — the contract's ids ride the SAME seed the option rows are
+// already built from (`${baseId}-opt-0`), so naming the error channel does not
+// renumber a single published id. See formField.ts `fieldIds`.
+const { labelId, msgId } = fieldIds(baseId);
+/** ui-design-056 — accessible-name wiring: the painted label wins, else aria-label. */
+const nameAttrs = computed(() => nameAria(props.label, labelId.value, props.labelVisible));
 /** Internal dropdown-open state — two-way synced with the external v-model:open
  *  (openModel) at the two choke points below (phlix-ui-design-010): openList /
  *  closeList are the ONLY `isOpen.value =` mutators and each writes the model
@@ -259,7 +272,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootEl" class="phlix-select" :class="{ 'is-open': isOpen, 'is-disabled': disabled, 'is-glass': tone === 'glass' }">
+  <div ref="rootEl" class="phlix-select" :class="{ 'is-open': isOpen, 'is-disabled': disabled, 'is-invalid': isInvalid(error), 'is-glass': tone === 'glass' }">
+    <!-- ui-design-056 — the label is OPT-IN text (labelVisible defaults false: a
+         Select has always been named, not captioned). When it does paint it
+         becomes the accessible name through `aria-labelledby` below and
+         `aria-label` is dropped, so the widget never names itself twice. -->
+    <span v-if="label && labelVisible" :id="labelId" class="phlix-select__label">{{ label }}</span>
     <button
       ref="triggerEl"
       type="button"
@@ -269,7 +287,9 @@ onBeforeUnmount(() => {
       :aria-expanded="isOpen"
       :aria-controls="isOpen ? `${baseId}-list` : undefined"
       :aria-activedescendant="isOpen ? activeId : undefined"
-      :aria-label="label"
+      :aria-label="nameAttrs['aria-label']"
+      :aria-labelledby="nameAttrs['aria-labelledby']"
+      v-bind="errorAria(error, msgId)"
       :disabled="disabled"
       @click="isOpen ? closeList() : openList()"
       @keydown="onTriggerKeydown"
@@ -323,12 +343,43 @@ onBeforeUnmount(() => {
         </li>
       </ul>
     </Teleport>
+
+    <!-- ui-design-056 — the inline-error channel, same shape as Input/AuthField:
+         the node is ALWAYS mounted and empty when there is no error, because an
+         aria-live region that mounts with its content is not reliably announced.
+         Nothing points at it (`aria-describedby` is set only while `error` is
+         truthy) and it reserves its own line so the control cannot jump. -->
+    <p :id="msgId" class="phlix-select__error" aria-live="polite">{{ error || '' }}</p>
   </div>
 </template>
 
 <style scoped>
 .phlix-select { position: relative; display: inline-block; }
 .phlix-select.is-disabled { opacity: 0.5; }
+/* ui-design-056 — opt-in caption. `font: inherit` + the same size/weight/colour
+   the Input caption ships, so a page that shows a visible label on one primitive
+   and the next reads the same. */
+.phlix-select__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text);
+}
+/* ui-design-056 — the inline-error line. Height is reserved ONLY while it has
+   text: the empty node must be zero-height because a Select also lives in the
+   player chrome (glass tone), where a permanently reserved line would push the
+   menu open. The node itself is still always mounted — that is what makes the
+   aria-live announcement reliable. */
+.phlix-select__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--error);
+}
+.phlix-select__error:not(:empty) { min-height: 1em; }
+.phlix-select.is-invalid .phlix-select__trigger { border-color: color-mix(in srgb, var(--error) 60%, var(--border)); }
+.phlix-select.is-invalid .phlix-select__trigger:focus-visible { box-shadow: 0 0 0 3px var(--error-bg); }
 .phlix-select__trigger {
   display: inline-flex;
   align-items: center;
@@ -431,5 +482,13 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .phlix-select__trigger, .phlix-select__caret { transition: none; }
+}
+  /* CU-076 (review ui__crossfe): color-mix() needs Chrome/Edge 111+ (2023);
+     Tizen 6.5's Chromium and other declared-floor engines predate it, where the
+     declaration would be DROPPED and the surface degrade to the initial value.
+     Same static approximation Input.vue and AuthField.vue ship for the invalid
+     border, so the family degrades identically. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .phlix-select.is-invalid .phlix-select__trigger { border-color: rgb(160, 71, 62); }
 }
 </style>

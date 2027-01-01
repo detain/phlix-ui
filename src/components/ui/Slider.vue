@@ -13,20 +13,28 @@
  *
  *   <Slider v-model="volume" :min="0" :max="1" :step="0.05" label="Volume" />
  */
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
+import { errorAria, fieldIds, isInvalid, nameAria, type FormFieldProps } from './formField';
 
 const props = withDefaults(
-  defineProps<{
-    modelValue: number;
-    min?: number;
-    max?: number;
-    step?: number;
-    disabled?: boolean;
-    label?: string;
-    /** Maps the value to a spoken/aria string (e.g. percent, timecode). */
-    formatValue?: (v: number) => string;
-  }>(),
-  { min: 0, max: 100, step: 1, disabled: false },
+  // ui-design-056 — `label`, `error` and `labelVisible` are the family contract's
+  // props (src/components/ui/formField.ts). `labelVisible` defaults false: a
+  // Slider has always been named, not captioned, and its consumers paint their
+  // own caption (AppearanceSettings' `.aps__label` span passes the SAME string
+  // twice on purpose — once to show, once to name). Defaulting true would print
+  // the row's label twice.
+  defineProps<
+    FormFieldProps & {
+      modelValue: number;
+      min?: number;
+      max?: number;
+      step?: number;
+      disabled?: boolean;
+      /** Maps the value to a spoken/aria string (e.g. percent, timecode). */
+      formatValue?: (v: number) => string;
+    }
+  >(),
+  { min: 0, max: 100, step: 1, disabled: false, error: null, labelVisible: false },
 );
 
 const emit = defineEmits<{
@@ -36,6 +44,10 @@ const emit = defineEmits<{
 
 const trackEl = ref<HTMLElement | null>(null);
 const dragging = ref(false);
+
+// ui-design-056 — the contract's ids + accessible-name wiring (see formField.ts).
+const { labelId, msgId } = fieldIds(useId());
+const nameAttrs = computed(() => nameAria(props.label, labelId.value, props.labelVisible));
 
 const percent = computed(() => {
   const span = props.max - props.min || 1;
@@ -129,31 +141,44 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div
-    class="phlix-slider"
-    :class="{ 'is-disabled': disabled }"
-    role="slider"
-    :tabindex="disabled ? -1 : 0"
-    :aria-label="label"
-    :aria-valuemin="min"
-    :aria-valuemax="max"
-    :aria-valuenow="modelValue"
-    :aria-valuetext="valueText"
-    :aria-disabled="disabled || undefined"
-    aria-orientation="horizontal"
-    @keydown="onKeydown"
-  >
+  <div class="phlix-slider" :class="{ 'is-invalid': isInvalid(error) }">
+    <!-- ui-design-056 — the ROOT is now the field column (label + control + error
+         line), the same shape Input/Select/Combobox ship, because a slider has no
+         native `<label for>` target to point at: `for` only addresses labelable
+         elements and a `role="slider"` host is a div. The control therefore takes
+         its name from `aria-labelledby` when the caption paints and from
+         `aria-label` when it does not — exactly one of the two, never both.
+         Geometry tokens stay declared here so they inherit to the control. -->
+    <span v-if="label && labelVisible" :id="labelId" class="phlix-slider__label">{{ label }}</span>
     <div
-      ref="trackEl"
-      class="phlix-slider__track"
-      @pointerdown="onPointerdown"
-      @pointermove="onPointermove"
-      @pointerup="onPointerup"
-      @pointercancel="onPointerup"
+      class="phlix-slider__control"
+      :class="{ 'is-disabled': disabled }"
+      role="slider"
+      :tabindex="disabled ? -1 : 0"
+      :aria-label="nameAttrs['aria-label']"
+      :aria-labelledby="nameAttrs['aria-labelledby']"
+      v-bind="errorAria(error, msgId)"
+      :aria-valuemin="min"
+      :aria-valuemax="max"
+      :aria-valuenow="modelValue"
+      :aria-valuetext="valueText"
+      :aria-disabled="disabled || undefined"
+      aria-orientation="horizontal"
+      @keydown="onKeydown"
     >
-      <div class="phlix-slider__fill" :style="{ width: percent + '%' }"></div>
-      <div class="phlix-slider__thumb" :style="{ left: percent + '%' }"></div>
+      <div
+        ref="trackEl"
+        class="phlix-slider__track"
+        @pointerdown="onPointerdown"
+        @pointermove="onPointermove"
+        @pointerup="onPointerup"
+        @pointercancel="onPointerup"
+      >
+        <div class="phlix-slider__fill" :style="{ width: percent + '%' }"></div>
+        <div class="phlix-slider__thumb" :style="{ left: percent + '%' }"></div>
+      </div>
     </div>
+    <p :id="msgId" class="phlix-slider__error" aria-live="polite">{{ error || '' }}</p>
   </div>
 </template>
 
@@ -177,13 +202,40 @@ function onKeydown(e: KeyboardEvent) {
      stays token-owned, exactly like the thumb/track aliases above. */
   --_hit-pad: 10px;
   --_hit: max(24px, calc(var(--_track) + 2 * var(--_hit-pad)));
+  /* ui-design-056 — the root is the field COLUMN (caption, control, error line),
+     matching Input/Select/Combobox; the geometry aliases stay here so they
+     inherit into the control below. */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* ui-design-056 — the interactive box. Everything that used to hang off the root
+   (focus ring, disabled dimming, hover/focus thumb scaling) moved here with it,
+   so the 5px rail, the >=24px hit band and the 14px thumb keep their old pixels. */
+.phlix-slider__control {
   display: flex;
   align-items: center;
   padding-block: var(--space-2);
   touch-action: none;
 }
-.phlix-slider:focus-visible { outline: none; }
-.phlix-slider.is-disabled { opacity: 0.5; pointer-events: none; }
+.phlix-slider__label { font-size: var(--text-sm); font-weight: var(--font-medium); color: var(--text); }
+.phlix-slider__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--error);
+}
+/* Height is reserved ONLY while the line carries text: the node must stay
+   mounted-but-zero-height when valid, because an aria-live region that mounts
+   with its content is not reliably announced. */
+.phlix-slider__error:not(:empty) { min-height: 1em; }
+/* ui-design-056 — the invalid read. Plain var(--error), no color-mix(): the rail
+   has no border to tint, so the accent itself carries the state, and that keeps
+   this rule out of the CU-076 @supports-not dance the bordered members need. */
+.phlix-slider.is-invalid .phlix-slider__fill { background: var(--error); }
+.phlix-slider.is-invalid .phlix-slider__thumb { background: var(--error); }
+.phlix-slider__control:focus-visible { outline: none; }
+.phlix-slider__control.is-disabled { opacity: 0.5; pointer-events: none; }
 .phlix-slider__track {
   position: relative;
   /* S-design-020: the band below is z-index:-1, and a negative child without a
@@ -229,12 +281,12 @@ function onKeydown(e: KeyboardEvent) {
   box-shadow: var(--shadow-2);
   transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-base) var(--ease-out);
 }
-.phlix-slider:hover .phlix-slider__thumb { transform: translate(-50%, -50%) scale(1.1); }
-.phlix-slider:focus-visible .phlix-slider__thumb {
+.phlix-slider__control:hover .phlix-slider__thumb { transform: translate(-50%, -50%) scale(1.1); }
+.phlix-slider__control:focus-visible .phlix-slider__thumb {
   box-shadow: 0 0 0 4px var(--accent-ring), var(--shadow-2);
 }
 @media (prefers-reduced-motion: reduce) {
   .phlix-slider__thumb { transition: none; }
-  .phlix-slider:hover .phlix-slider__thumb { transform: translate(-50%, -50%); }
+  .phlix-slider__control:hover .phlix-slider__thumb { transform: translate(-50%, -50%); }
 }
 </style>

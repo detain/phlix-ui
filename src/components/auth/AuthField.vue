@@ -16,36 +16,41 @@
  * forms need: `focus()`, so a rejected submit can move the caret to the first
  * invalid control instead of leaving the message unfocused below the footer.
  */
-import { computed, ref, useId } from 'vue';
+import { computed, ref } from 'vue';
 import Icon from '../Icon.vue';
 import { useMessages } from '../../composables/useMessages';
+import { errorAria, isInvalid, nameLabel, useFormField, type FormFieldProps } from '../ui/formField';
 
 const { t } = useMessages();
 
 const props = withDefaults(
-  defineProps<{
-    modelValue: string;
-    label: string;
-    type?: 'text' | 'email' | 'password';
-    id?: string;
-    name?: string;
-    placeholder?: string;
-    autocomplete?: string;
-    inputmode?: 'text' | 'email' | 'numeric' | 'tel' | 'url' | 'none';
-    /** Inline validation message; when set the field renders invalid + describes the input. */
-    error?: string | null;
-    required?: boolean;
-    minlength?: number;
-    disabled?: boolean;
-  }>(),
-  { type: 'text', error: null, required: false, disabled: false },
+  // ui-design-056 — `label`/`error`/`labelVisible` come from the family contract
+  // (src/components/ui/formField.ts). `label` stays REQUIRED here: an auth field
+  // without a name is not a valid state, so the intersection narrows it back
+  // from the contract's optional `string | undefined`.
+  defineProps<
+    FormFieldProps & {
+      modelValue: string;
+      label: string;
+      type?: 'text' | 'email' | 'password';
+      id?: string;
+      name?: string;
+      placeholder?: string;
+      autocomplete?: string;
+      inputmode?: 'text' | 'email' | 'numeric' | 'tel' | 'url' | 'none';
+      required?: boolean;
+      minlength?: number;
+      disabled?: boolean;
+    }
+  >(),
+  { type: 'text', error: null, required: false, disabled: false, labelVisible: true },
 );
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>();
 
-const uid = useId();
-const fieldId = computed(() => props.id ?? `authfield-${uid}`);
-const msgId = computed(() => `${fieldId.value}-msg`);
+// `prefix` keeps the published id shape (`authfield-…-msg`) exactly as it was
+// before the contract existed — see formField.ts.
+const { fieldId, msgId } = useFormField({ override: () => props.id, prefix: 'authfield' });
 
 const inputEl = ref<HTMLInputElement | null>(null);
 const revealed = ref(false);
@@ -72,8 +77,8 @@ defineExpose({ focus: () => inputEl.value?.focus() });
 </script>
 
 <template>
-  <div class="authfield" :class="{ 'is-invalid': !!error, 'has-toggle': isPassword }">
-    <label class="authfield__label" :for="fieldId">{{ label }}</label>
+  <div class="authfield" :class="{ 'is-invalid': isInvalid(error), 'has-toggle': isPassword }">
+    <label v-if="labelVisible" class="authfield__label" :for="fieldId">{{ label }}</label>
     <div class="authfield__wrap">
       <input
         ref="inputEl"
@@ -88,8 +93,8 @@ defineExpose({ focus: () => inputEl.value?.focus() });
         :required="required"
         :minlength="minlength"
         :disabled="disabled"
-        :aria-invalid="error ? 'true' : undefined"
-        :aria-describedby="error ? msgId : undefined"
+        :aria-label="nameLabel(label, labelVisible)"
+        v-bind="errorAria(error, msgId)"
         @input="onInput"
       />
       <button

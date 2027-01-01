@@ -10,7 +10,8 @@
  *   <Input v-model="name" label="Name" placeholder="e.g. Weekday Evenings" />
  *   <Input v-model="count" type="number" min="1" max="10" />
  */
-import { computed, useAttrs, useId } from 'vue';
+import { computed, useAttrs } from 'vue';
+import { errorAria, isInvalid, nameLabel, useFormField, type FormFieldProps } from './formField';
 
 /**
  * ui-design-028 (S-design-022) — the native control is the contract surface.
@@ -31,52 +32,48 @@ import { computed, useAttrs, useId } from 'vue';
 defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
-  defineProps<{
-    modelValue: string | number;
-    label?: string;
-    placeholder?: string;
-    type?: string;
-    min?: string | number;
-    max?: string | number;
-    disabled?: boolean;
-    /**
-     * ui__webux M19 — inline validation message. When set, the field renders
-     * invalid and the message is wired to the input via aria-invalid +
-     * aria-describedby and announced through an aria-live region. Same channel
-     * AuthField ships; pages can now fail a field in place instead of routing
-     * the failure to the toast stack.
-     */
-    error?: string | null;
-    /**
-     * ui-design-028 — on-screen-keyboard hint, bound on the native control.
-     * Finite enumerated set per the HTML Living Standard (union idiom per
-     * Button.vue's `variant`/`type`).
-     */
-    inputmode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
-    /**
-     * ui-design-028 — autofill hint, bound on the native control. Deliberately
-     * `string`, not a union: per HTML this is a space-separated token LIST
-     * (`autocomplete="name tel"`), so a finite union would reject valid values.
-     */
-    autocomplete?: string;
-    /**
-     * ui-design-028 — label for the OSK action key, bound on the native
-     * control. Finite enumerated set per the HTML Living Standard.
-     */
-    enterkeyhint?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
-    /**
-     * ui-design-028 — form field name. Only the control participates in form
-     * submission, so it must never land on the wrapper.
-     */
-    name?: string;
-  }>(),
-  { type: 'text', disabled: false, error: null },
+  defineProps<
+    FormFieldProps & {
+      modelValue: string | number;
+      placeholder?: string;
+      type?: string;
+      min?: string | number;
+      max?: string | number;
+      disabled?: boolean;
+      /**
+       * ui-design-028 — on-screen-keyboard hint, bound on the native control.
+       * Finite enumerated set per the HTML Living Standard (union idiom per
+       * Button.vue's `variant`/`type`).
+       */
+      inputmode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';
+      /**
+       * ui-design-028 — autofill hint, bound on the native control. Deliberately
+       * `string`, not a union: per HTML this is a space-separated token LIST
+       * (`autocomplete="name tel"`), so a finite union would reject valid values.
+       */
+      autocomplete?: string;
+      /**
+       * ui-design-028 — label for the OSK action key, bound on the native
+       * control. Finite enumerated set per the HTML Living Standard.
+       */
+      enterkeyhint?: 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
+      /**
+       * ui-design-028 — form field name. Only the control participates in form
+       * submission, so it must never land on the wrapper.
+       */
+      name?: string;
+    }
+  >(),
+  // ui-design-056 — `label`, `error` and `labelVisible` are the family contract's
+  // props (see formField.ts); `error` was ui__webux M19's, which put the failure
+  // under the field instead of routing it to the toast stack. Input is a
+  // labelled-field primitive, so its label paints by default.
+  { type: 'text', disabled: false, error: null, labelVisible: true },
 );
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string | number): void }>();
 
-const id = useId();
-const msgId = computed(() => `${id}-msg`);
+const { fieldId, msgId } = useFormField();
 
 // ui-design-028 — manual fallthrough split (see defineOptions above). Vue 3
 // does NOT exempt class/style from inheritAttrs:false, so the split is done by
@@ -87,7 +84,11 @@ const msgId = computed(() => `${id}-msg`);
 const attrs = useAttrs();
 const fieldAttrs = computed(() => {
   const { class: _class, style: _style, ...rest } = attrs as Record<string, unknown>;
-  return rest;
+  // ui-design-056 — the contract's error channel rides the SAME spread, because
+  // Vue's compiler refuses two `v-bind` objects on one element. It lands AFTER
+  // the fallthrough attrs, so a consumer's hand-written aria-invalid cannot win
+  // over the state the component is actually in.
+  return { ...rest, ...errorAria(props.error, msgId.value) };
 });
 
 function onInput(e: Event) {
@@ -107,13 +108,13 @@ function onInput(e: Event) {
 <template>
   <div
     class="phlix-input"
-    :class="[{ 'is-disabled': disabled, 'is-invalid': !!error }, attrs.class]"
+    :class="[{ 'is-disabled': disabled, 'is-invalid': isInvalid(error) }, attrs.class]"
     :style="attrs.style"
   >
-    <label v-if="label" :for="id" class="phlix-input__label">{{ label }}</label>
+    <label v-if="label && labelVisible" :for="fieldId" class="phlix-input__label">{{ label }}</label>
     <input
       v-bind="fieldAttrs"
-      :id="id"
+      :id="fieldId"
       class="phlix-input__field"
       :type="type"
       :value="modelValue"
@@ -125,8 +126,7 @@ function onInput(e: Event) {
       :autocomplete="autocomplete"
       :enterkeyhint="enterkeyhint"
       :name="name"
-      :aria-invalid="error ? 'true' : undefined"
-      :aria-describedby="error ? msgId : undefined"
+      :aria-label="nameLabel(label, labelVisible)"
       @input="onInput"
     />
     <p :id="msgId" class="phlix-input__error" aria-live="polite">{{ error || '' }}</p>

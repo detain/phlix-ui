@@ -37,16 +37,22 @@ import { normalizeOptions, nextEnabledIndex, edgeEnabledIndex, type SelectOption
 import { useAnchoredPlacement } from './useAnchoredPlacement';
 import { useTeleportTrapZone } from './useFocusTrap';
 import { useMessages } from '../../composables/useMessages';
+import { errorAria, fieldIds, isInvalid, nameAria, type FormFieldProps } from './formField';
 
 const props = withDefaults(
-  defineProps<{
-    modelValue: string | number | null;
-    options: readonly SelectOptionInput[];
-    placeholder?: string;
-    label?: string;
-    disabled?: boolean;
-  }>(),
-  { disabled: false },
+  // ui-design-056 — `label`, `error` and `labelVisible` are the family contract's
+  // props (src/components/ui/formField.ts). `labelVisible` defaults false for the
+  // same reason it does in Select: the widget has always been named, not
+  // captioned, and its consumers own the caption.
+  defineProps<
+    FormFieldProps & {
+      modelValue: string | number | null;
+      options: readonly SelectOptionInput[];
+      placeholder?: string;
+      disabled?: boolean;
+    }
+  >(),
+  { disabled: false, error: null, labelVisible: false },
 );
 
 const { t } = useMessages();
@@ -58,6 +64,11 @@ const emit = defineEmits<{
 
 const opts = computed(() => normalizeOptions(props.options));
 const baseId = useId();
+// ui-design-056 — same seed as the option rows (`${baseId}-opt-0`), so the error
+// channel adds ids without renumbering the ones already published.
+const { labelId, msgId } = fieldIds(baseId);
+/** ui-design-056 — accessible-name wiring: the painted label wins, else aria-label. */
+const nameAttrs = computed(() => nameAria(props.label, labelId.value, props.labelVisible));
 /**
  * phlix-ui-design-039 (S-ui-design-31): open state is a defineModel, matching
  * Select.vue's openModel — the widget accepts `v-model:open`, and external
@@ -272,7 +283,10 @@ defineExpose({ toggleList, flipped });
 </script>
 
 <template>
-  <div ref="rootEl" class="phlix-combobox" :class="{ 'is-open': open, 'is-disabled': disabled }">
+  <div ref="rootEl" class="phlix-combobox" :class="{ 'is-open': open, 'is-disabled': disabled, 'is-invalid': isInvalid(error) }">
+    <!-- ui-design-056 — opt-in caption; when it paints it becomes the accessible
+         name via aria-labelledby and aria-label is dropped (one name, never two). -->
+    <span v-if="label && labelVisible" :id="labelId" class="phlix-combobox__label">{{ label }}</span>
     <div class="phlix-combobox__field">
       <Icon name="search" class="phlix-combobox__search" />
       <input
@@ -285,7 +299,9 @@ defineExpose({ toggleList, flipped });
         :aria-expanded="open"
         :aria-controls="open ? `${baseId}-list` : undefined"
         :aria-activedescendant="open ? activeId : undefined"
-        :aria-label="label"
+        :aria-label="nameAttrs['aria-label']"
+        :aria-labelledby="nameAttrs['aria-labelledby']"
+        v-bind="errorAria(error, msgId)"
         :placeholder="placeholder ?? t('common.searchPlaceholder')"
         :disabled="disabled"
         :value="query"
@@ -325,12 +341,37 @@ defineExpose({ toggleList, flipped });
         <li v-if="filtered.length === 0" class="phlix-combobox__empty" role="presentation">{{ t('common.noMatches') }}</li>
       </ul>
     </Teleport>
+
+    <!-- ui-design-056 — the inline-error channel, same shape as Input/AuthField:
+         always mounted, empty when valid, described only while `error` is set. -->
+    <p :id="msgId" class="phlix-combobox__error" aria-live="polite">{{ error || '' }}</p>
   </div>
 </template>
 
 <style scoped>
 .phlix-combobox { position: relative; display: inline-block; }
 .phlix-combobox.is-disabled { opacity: 0.5; }
+/* ui-design-056 — opt-in caption + the family's inline-error line. Mirrors the
+   Select rules of the same names: caption sized/coloured like Input's, error
+   height reserved ONLY when it carries text (the empty node must stay
+   zero-height so the always-mounted aria-live region costs nothing in a dense
+   filter bar), invalid border/ring on the field. */
+.phlix-combobox__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text);
+}
+.phlix-combobox__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--error);
+}
+.phlix-combobox__error:not(:empty) { min-height: 1em; }
+.phlix-combobox.is-invalid .phlix-combobox__input { border-color: color-mix(in srgb, var(--error) 60%, var(--border)); }
+.phlix-combobox.is-invalid .phlix-combobox__input:focus-visible { box-shadow: 0 0 0 3px var(--error-bg); }
 .phlix-combobox__field { position: relative; display: flex; align-items: center; }
 .phlix-combobox__search {
   position: absolute; left: var(--space-3); color: var(--text-subtle); pointer-events: none; font-size: 1.05em;
@@ -382,5 +423,12 @@ defineExpose({ toggleList, flipped });
 .phlix-combobox__empty { padding: var(--space-3); font-size: var(--text-sm); color: var(--text-subtle); text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   .phlix-combobox__input, .phlix-combobox__caret { transition: none; }
+}
+  /* CU-076 (review ui__crossfe): color-mix() needs Chrome/Edge 111+ (2023);
+     Tizen 6.5's Chromium and other declared-floor engines predate it, where the
+     declaration would be DROPPED and the surface degrade to the initial value.
+     Same static approximation Input.vue / AuthField.vue / Select.vue ship. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .phlix-combobox.is-invalid .phlix-combobox__input { border-color: rgb(160, 71, 62); }
 }
 </style>
