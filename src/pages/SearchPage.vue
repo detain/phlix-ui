@@ -10,15 +10,12 @@
  * `?q=` URL param on mount), a virtualized results grid, loading skeleton on
  * initial search, and an empty state when no results are found.
  */
-import { onMounted, watch, ref, computed, inject } from 'vue';
+import { onMounted, watch, ref, computed, inject, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { useProfileStore } from '../stores/useProfileStore';
 import MediaGrid from '../components/MediaGrid.vue';
-import MetadataMatchModal from '../components/MetadataMatchModal.vue';
-import ItemDataInspector from '../components/ItemDataInspector.vue';
-import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Button from '../components/ui/Button.vue';
@@ -41,6 +38,14 @@ import { searchErrorCode, searchErrorInfo } from './searchErrors';
 import { focusable as vFocusable } from '../directives/focusable';
 import type { PhlixAppConfig } from '../app/types';
 import type { MediaItem, MediaType } from '../types/media-item';
+
+// S-pages-020 (ui-pages-026): the admin-only modal trio rides `defineAsyncComponent`
+// — the CommandPalette/MiniPlayer law already in PhlixApp.vue and the barrel's own
+// MetadataMatchModal export. Every open is admin-gated, so its ~1,280 source lines
+// must not ride this page's static chunk graph. Template tags are unchanged.
+const MetadataMatchModal = defineAsyncComponent(() => import('../components/MetadataMatchModal.vue'));
+const ItemDataInspector = defineAsyncComponent(() => import('../components/ItemDataInspector.vue'));
+const PosterPicker = defineAsyncComponent(() => import('../components/PosterPicker.vue'));
 
 const route = useRoute();
 const router = useRouter();

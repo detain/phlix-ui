@@ -16,7 +16,7 @@
  * to this library. The title comes from `useLibrariesStore` (loading the list if
  * a deep link landed here first).
  */
-import { onMounted, onBeforeUnmount, watch, computed, ref, inject } from 'vue';
+import { onMounted, onBeforeUnmount, watch, computed, ref, inject, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMediaStore } from '../stores/useMediaStore';
@@ -42,10 +42,7 @@ import FilterBar from '../components/FilterBar.vue';
 import IndexRail from '../components/IndexRail.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Button from '../components/ui/Button.vue';
-import MetadataMatchModal from '../components/MetadataMatchModal.vue';
-import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
-import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
 import { ApiClient, type PlaylistSummary } from '../api/client';
 import { resolvePlayable } from '../composables/useResolvePlayable';
@@ -61,6 +58,14 @@ import { useMessages } from '../composables/useMessages';
 import { mapLimit, useGridSelection } from '../composables/useGridSelection';
 import BulkActionBar from '../components/ui/BulkActionBar.vue';
 import { canManagePlaylist } from '../utils/playlistPermissions';
+
+// S-pages-020 (ui-pages-026): the admin-only modal trio rides `defineAsyncComponent`
+// — the CommandPalette/MiniPlayer law already in PhlixApp.vue and the barrel's own
+// MetadataMatchModal export. Every open is admin-gated, so its ~1,280 source lines
+// must not ride this page's static chunk graph. Template tags are unchanged.
+const MetadataMatchModal = defineAsyncComponent(() => import('../components/MetadataMatchModal.vue'));
+const PosterPicker = defineAsyncComponent(() => import('../components/PosterPicker.vue'));
+const ItemDataInspector = defineAsyncComponent(() => import('../components/ItemDataInspector.vue'));
 
 // On the hub this is the relay-proxy base for the selected server (so the grid
 // browses that paired server inline); on the media server it is the app's own base.

@@ -19,7 +19,7 @@
  * a rail fetch failure surfaces inside that rail (HomeRow), and a failure to load
  * the library list surfaces as a canonical EmptyState with Retry.
  */
-import { onMounted, onBeforeUnmount, watch, inject, computed, reactive, ref } from 'vue';
+import { onMounted, onBeforeUnmount, watch, inject, computed, reactive, ref, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
@@ -35,10 +35,7 @@ import HomeRow from '../components/HomeRow.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import Button from '../components/ui/Button.vue';
-import MetadataMatchModal from '../components/MetadataMatchModal.vue';
-import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
-import ItemDataInspector from '../components/ItemDataInspector.vue';
 // S-ui-pages-24 r1 (phlix-ui-pages-011): the vFocusable binding below
 // auto-resolves `v-focusable` in this template (<script setup> convention);
 // stamping is gated app-wide so a plain web host sees no DOM change. Rails
@@ -56,6 +53,14 @@ import { resolvePlayable } from '../composables/useResolvePlayable';
 import { usePlaySupersedator } from '../composables/usePlaySupersedator';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig, HomeRow as HomeRowConfig } from '../app/types';
+
+// S-pages-020 (ui-pages-026): the admin-only modal trio rides `defineAsyncComponent`
+// — the CommandPalette/MiniPlayer law already in PhlixApp.vue and the barrel's own
+// MetadataMatchModal export. Every open is admin-gated, so its ~1,280 source lines
+// must not ride this page's static chunk graph. Template tags are unchanged.
+const MetadataMatchModal = defineAsyncComponent(() => import('../components/MetadataMatchModal.vue'));
+const PosterPicker = defineAsyncComponent(() => import('../components/PosterPicker.vue'));
+const ItemDataInspector = defineAsyncComponent(() => import('../components/ItemDataInspector.vue'));
 
 defineSlots<{
   'toolbar-extra'?: never;

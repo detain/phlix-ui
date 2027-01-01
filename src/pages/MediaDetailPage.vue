@@ -15,7 +15,7 @@
  * similar/info card → navigate). Deep-links work and re-fetch when the route id
  * changes. Loading → Skeleton; error → EmptyState + retry.
  */
-import { ref, computed, inject, onMounted, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, inject, onMounted, watch, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import { wireErrorLine } from '../utils/wireErrors';
 import type { PhlixAppConfig } from '../app/types';
 import { useRoute, useRouter } from 'vue-router';
@@ -30,10 +30,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import MediaDetail from '../components/MediaDetail.vue';
 import SeriesDetail from '../components/SeriesDetail.vue';
-import MetadataMatchModal from '../components/MetadataMatchModal.vue';
-import PosterPicker from '../components/PosterPicker.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
-import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
 // S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
 // auto-resolves `v-focusable` in this template (<script setup> convention);
@@ -56,6 +53,14 @@ import {
   isMediaItemCacheFresh,
   cacheMediaItem,
 } from '../composables/useMediaItemCache';
+
+// S-pages-020 (ui-pages-026): the admin-only modal trio rides `defineAsyncComponent`
+// — the CommandPalette/MiniPlayer law already in PhlixApp.vue and the barrel's own
+// MetadataMatchModal export. Every open is admin-gated, so its ~1,280 source lines
+// must not ride this page's static chunk graph. Template tags are unchanged.
+const MetadataMatchModal = defineAsyncComponent(() => import('../components/MetadataMatchModal.vue'));
+const PosterPicker = defineAsyncComponent(() => import('../components/PosterPicker.vue'));
+const ItemDataInspector = defineAsyncComponent(() => import('../components/ItemDataInspector.vue'));
 
 interface MediaListResponse {
   items: MediaItem[];

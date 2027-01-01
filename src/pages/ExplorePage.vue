@@ -9,14 +9,12 @@
  * Route: /app/explore?item={mediaId}
  * Calls GET /api/v1/media/{id}/similar?limit=20 and displays as a MediaGrid.
  */
-import { onMounted, onBeforeUnmount, watch, computed, ref, inject } from 'vue';
+import { onMounted, onBeforeUnmount, watch, computed, ref, inject, defineAsyncComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
 import { ApiClient } from '../api/client';
 import MediaGrid from '../components/MediaGrid.vue';
-import MetadataMatchModal from '../components/MetadataMatchModal.vue';
-import ItemDataInspector from '../components/ItemDataInspector.vue';
 import { useItemInspector } from '../composables/useItemInspector';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
@@ -30,6 +28,13 @@ import { usePlayerStore } from '../stores/usePlayerStore';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig } from '../app/types';
 import { wireErrorLine } from '../utils/wireErrors';
+
+// S-pages-020 (ui-pages-026): the admin-only modal pair rides `defineAsyncComponent`
+// — the CommandPalette/MiniPlayer law already in PhlixApp.vue and the barrel's own
+// MetadataMatchModal export. Every open is admin-gated, so its source lines must
+// not ride this page's static chunk graph. Template tags are unchanged.
+const MetadataMatchModal = defineAsyncComponent(() => import('../components/MetadataMatchModal.vue'));
+const ItemDataInspector = defineAsyncComponent(() => import('../components/ItemDataInspector.vue'));
 
 /** Similar item from the similar-items engine (P4-S1). */
 interface SimilarItem {
