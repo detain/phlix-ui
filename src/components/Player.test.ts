@@ -1816,11 +1816,19 @@ describe('Player — prefs.defaultAudioLang auto-apply (ui-player-008)', () => {
     const { video } = mountPlayer({ streamUrl: 'http://x/movie.mp4' });
     tc().state.value = 'ready';
     tc().audioTracks.value = hlsPair();
+    // Establish the condition the name claims (the file's beforeEach resets the
+    // index to -1, which would leave this spec green even with the old guard
+    // back): on the MSE path an active rendition ALWAYS exists, so only the
+    // flag may gate the auto-apply — never an index probe.
+    tc().currentAudioTrack.value = 0; // hls.js settles the DEFAULT rendition
     video.dispatchEvent(new Event('loadedmetadata')); // refreshTracks → maybeApplyDefaultAudioLang
     await nextTick();
     expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);
     expect(tc().setAudioTrack).toHaveBeenCalledWith(1); // the jpn rendition, by list position
     // Once per source: a later track-listing must not re-apply over the pick.
+    // Re-asserted because the mocked controller never moves the index itself —
+    // without this the second leg would run at -1, not on an active rendition.
+    tc().currentAudioTrack.value = 0;
     video.dispatchEvent(new Event('loadedmetadata'));
     await nextTick();
     expect(tc().setAudioTrack).toHaveBeenCalledTimes(1);

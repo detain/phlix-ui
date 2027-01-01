@@ -1178,9 +1178,12 @@ function onSubtitleAdded(track: SubtitleTrack): void {
  *  chosen a caption state we never auto-apply, on this source or any later poll. */
 let serverDefaultApplied = false;
 /** One-shot guard so the user's default audio language is applied at most once per
- *  source (reset per source in `evaluateForCurrentMedia`). Only applies when the
- *  user has a `prefs.defaultAudioLang` preference and no explicit audio track has
- *  been selected yet. */
+ *  source (reset per source in `evaluateForCurrentMedia`). This flag ALONE is the
+ *  once-per-source authority: an active track index is NOT a user pick (hls.js
+ *  settles its default rendition, the playback-info list shows the server default,
+ *  the synthesized 'Original' entry is always active), so no index probe gates the
+ *  auto-apply. It is set by `maybeApplyDefaultAudioLang` AND by every real pick
+ *  through `onSelectAudio`. */
 let audioPrefAutoApplied = false;
 
 /** Apply the server's default subtitle track once the `<track>`s are enumerated,
