@@ -1461,3 +1461,131 @@ describe('computeGroupedBand — global band over month groups [S-pages-009]', (
     expect(clamp.groups[0].endIndex).toBe(1);
   });
 });
+
+/**
+ * phlix-ui__pages::S-pages-009 r1 [minor] — the OTHER half of the LABEL_HEIGHT law.
+ *
+ * The literal pins above catch someone editing the CONSTANT; they are blind to a
+ * CSS restyle, which is the drift the transcriptions exist to survive (mutation
+ * (e) of the review: `minmax(220px, 1fr)` → `minmax(240px, 1fr)` left every suite
+ * green). So this block reads the two pages' own `<style>` blocks back from disk
+ * — the same readback style as the MediaCard caption guard — and RE-DERIVES each
+ * constant from what the stylesheet actually says, with the rem values read from
+ * the @phlix/tokens package rather than remembered. Restyle `.photo-grid`,
+ * `.albums-grid`, `.group-label` or `.albums-content` and a test here reddens
+ * instead of the scroll model silently mis-banding.
+ *
+ * The derivation is at the 16px root and type-scale 1 (REM_BASIS_PX), i.e. how
+ * the constants were transcribed: `[data-tv]` ramps `--text-*` (r1 info), which
+ * under-reserves ~6px/row INSIDE an overscan of 2–3 rows (~700–940px). The photo
+ * bands have no exact placeholder-height consumer the way MediaGrid's pitch does,
+ * so no `labelHeightForRootFontSize` correction is wired here — deliberately, and
+ * now on the record in this file.
+ */
+describe('virtual-grid — the photo transcriptions are read back off the page CSS [S-pages-009]', () => {
+  const pkgTypography = readFileSync(resolveTokenCss('typography.css'), 'utf8');
+  const pkgSpacing = readFileSync(resolveTokenCss('spacing.css'), 'utf8');
+
+  const albumPageCss = styleSheetsOf(
+    readFileSync(join(SRC_DIR, 'pages/PhotoAlbumPage.vue'), 'utf8'),
+    'PhotoAlbumPage.vue',
+  ).join('\n');
+  const albumsPageCss = styleSheetsOf(
+    readFileSync(join(SRC_DIR, 'pages/PhotoAlbumsPage.vue'), 'utf8'),
+    'PhotoAlbumsPage.vue',
+  ).join('\n');
+
+  const decl = (source: string, token: string): string =>
+    new RegExp(`${token}:\\s*([^;]+);`).exec(source)?.[1].trim() ?? '';
+  const remPx = (source: string, token: string): number => {
+    const m = /([0-9]*\.?[0-9]+)rem/.exec(decl(source, token));
+    expect(m, `${token} must still be rem-valued where the transcription reads it`).not.toBeNull();
+    return Number.parseFloat(m![1]) * REM_BASIS_PX;
+  };
+  /** The body of one top-level rule of an SFC stylesheet ('' = selector renamed). */
+  const rule = (css: string, selector: string): string => {
+    const body = new RegExp(`\\.${selector} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    expect(body, `. ${selector} { … } must still exist — the constants are transcribed from it`).not.toBe('');
+    return body;
+  };
+  /** `minmax(Npx, 1fr)` of an auto-fill template. */
+  const minTrackPx = (css: string, selector: string): number => {
+    const m = /repeat\(auto-fill,\s*minmax\(([0-9.]+)px/.exec(rule(css, selector));
+    expect(m, `${selector} must keep an auto-fill minmax(Npx, 1fr) template`).not.toBeNull();
+    return Number.parseFloat(m![1]);
+  };
+  /** A `var(--token)` declaration resolved to px through the package. */
+  const varPx = (css: string, selector: string, property: string): number => {
+    const m = new RegExp(`${property}:\\s*var\\((--[a-z0-9-]+)\\)`).exec(rule(css, selector));
+    expect(m, `${selector} must still set ${property} from a single token`).not.toBeNull();
+    return remPx(pkgSpacing, m![1]);
+  };
+  /** Cover height as a multiple of the width: CSS `aspect-ratio: a / b` → b/a. */
+  const aspectRatio = (css: string, selector: string): number => {
+    const m = /aspect-ratio:\s*([0-9.]+)(?:\s*\/\s*([0-9.]+))?/.exec(rule(css, selector));
+    expect(m, `${selector} must keep an aspect-ratio`).not.toBeNull();
+    const w = Number.parseFloat(m![1]);
+    const h = m![2] ? Number.parseFloat(m![2]) : w;
+    return h / w;
+  };
+  const textPx = (token: string): number => remPx(pkgTypography, token) * Number.parseFloat(decl(pkgTypography, '--leading-normal'));
+
+  it('PHOTO_GRID_GEOMETRY.cardMin / .gap / .coverRatio / .fallbackWidth are the .photo-grid CSS', () => {
+    expect(PHOTO_GRID_GEOMETRY.cardMin).toBe(minTrackPx(albumPageCss, 'photo-grid'));
+    expect(PHOTO_GRID_GEOMETRY.gap).toBe(varPx(albumPageCss, 'photo-grid', 'gap'));
+    expect(PHOTO_GRID_GEOMETRY.coverRatio).toBe(aspectRatio(albumPageCss, 'photo-thumbnail'));
+    const maxW = /max-width:\s*([0-9.]+)px/.exec(rule(albumPageCss, 'photo-album-page'));
+    expect(maxW, '.photo-album-page must keep a px max-width — it is the fallback width').not.toBeNull();
+    expect(PHOTO_GRID_GEOMETRY.fallbackWidth).toBe(Number.parseFloat(maxW![1]));
+  });
+
+  it('PHOTO_GRID_GEOMETRY.infoHeight is still .photo-info padding + one .photo-name line', () => {
+    const pad = varPx(albumPageCss, 'photo-info', 'padding');
+    const name = rule(albumPageCss, 'photo-name');
+    expect(name).toContain('font-size: var(--text-sm);');
+    // The transcription floors (44 from 44.15): it may never round UP, or the
+    // model would claim more height than the rows really take.
+    const derived = 2 * pad + textPx('--text-sm');
+    expect(PHOTO_GRID_GEOMETRY.infoHeight).toBe(Math.floor(derived));
+    expect(derived - PHOTO_GRID_GEOMETRY.infoHeight).toBeGreaterThanOrEqual(0);
+    expect(derived - PHOTO_GRID_GEOMETRY.infoHeight).toBeLessThan(1);
+  });
+
+  it('ALBUM_GRID_GEOMETRY is the .albums-grid CSS read back', () => {
+    expect(ALBUM_GRID_GEOMETRY.cardMin).toBe(minTrackPx(albumsPageCss, 'albums-grid'));
+    expect(ALBUM_GRID_GEOMETRY.gap).toBe(varPx(albumsPageCss, 'albums-grid', 'gap'));
+    expect(ALBUM_GRID_GEOMETRY.coverRatio).toBe(aspectRatio(albumsPageCss, 'album-cover'));
+    const maxW = /max-width:\s*([0-9.]+)px/.exec(rule(albumsPageCss, 'photo-albums-page'));
+    expect(maxW, '.photo-albums-page must keep a px max-width').not.toBeNull();
+    expect(ALBUM_GRID_GEOMETRY.fallbackWidth).toBe(Number.parseFloat(maxW![1]));
+  });
+
+  it('ALBUM_GRID_GEOMETRY.infoHeight is still .album-info padding + gap + two text lines', () => {
+    const pad = varPx(albumsPageCss, 'album-info', 'padding');
+    const gap = varPx(albumsPageCss, 'album-info', 'gap');
+    const title = rule(albumsPageCss, 'album-title');
+    const count = rule(albumsPageCss, 'album-count');
+    expect(title).toContain('font-size: var(--text-base);');
+    expect(count).toContain('font-size: var(--text-sm);');
+    const derived = 2 * pad + gap + textPx('--text-base') + textPx('--text-sm');
+    expect(ALBUM_GRID_GEOMETRY.infoHeight).toBe(Math.floor(derived));
+    expect(derived - ALBUM_GRID_GEOMETRY.infoHeight).toBeLessThan(1);
+  });
+
+  it('ALBUM_GROUP_HEADER_HEIGHT is still .group-label + the .album-group gap', () => {
+    const label = rule(albumsPageCss, 'group-label');
+    expect(label).toContain('font-size: var(--text-lg);');
+    const border = /border-bottom:\s*([0-9.]+)px/.exec(label);
+    expect(border, '.group-label keeps a px hairline the model must count').not.toBeNull();
+    const derived =
+      textPx('--text-lg') +
+      varPx(albumsPageCss, 'group-label', 'padding-bottom') +
+      Number.parseFloat(border![1]) +
+      varPx(albumsPageCss, 'album-group', 'gap');
+    expect(ALBUM_GROUP_HEADER_HEIGHT).toBe(derived);
+  });
+
+  it('ALBUM_GROUP_SEPARATOR is still the .albums-content flex gap', () => {
+    expect(ALBUM_GROUP_SEPARATOR).toBe(varPx(albumsPageCss, 'albums-content', 'gap'));
+  });
+});

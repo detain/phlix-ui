@@ -543,6 +543,69 @@ describe('PhotoAlbumsPage — windowed albums grid [S-pages-009]', () => {
     w.unmount();
   });
 
+  /**
+   * r1 [minor] (S-pages-009) — the grouped band must run on the scroll OFFSET
+   * FROM THE CONTENT BOX, not the raw document scrollY: `computeGroupedBand`'s
+   * modeled tops start at the top of `.albums-content`, so feeding document
+   * scroll made the band lead the viewport by the page header + padding. The
+   * cure caches `rect.top` in measure(); these pins prove the cache is real by
+   * translation invariance — with the content box mocked at a document offset
+   * of DOC_TOP, scrolling to DOC_TOP + X must paint exactly what the unoffset
+   * page paints at scroll X.
+   */
+  function mockContentRect(docTop: number, width: number): void {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const isContent = this.classList.contains('albums-content');
+      const top = isContent ? docTop - window.scrollY : 0;
+      const w = isContent ? width : 0; // 0 width → other readers keep the fallback
+      return {
+        top,
+        left: 0,
+        right: w,
+        bottom: top + 1000,
+        width: w,
+        height: 1000,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+  }
+
+  it('the band follows the content box, not the document: a header offset cannot lead the scroll (r1 minor)', async () => {
+    const WIDTH = ALBUM_GRID_GEOMETRY.fallbackWidth; // keep the pitch identical to the fallback
+    const X = 300_000;
+    // scheduleMeasure() runs rAF inline so the mount-time measure is deterministic.
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 0;
+    });
+
+    // Baseline: no offset (rect.top ≡ 0) — the band the unoffset page paints.
+    mockContentRect(0, WIDTH);
+    const plain = await mountedWith(10_000);
+    Object.defineProperty(window, 'scrollY', { value: X, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    const baseline = plain.findAll('.group-label').map((l) => l.text());
+    expect(baseline.length).toBeGreaterThan(0);
+    plain.unmount();
+
+    // Same page, but the content box sits DOC_TOP px down the document: the
+    // section tops are modeled from THAT box, so the band has to park where it
+    // parked at scroll X without the offset — not 200px earlier.
+    const DOC_TOP = 200;
+    mockContentRect(DOC_TOP, WIDTH);
+    const w = await mountedWith(10_000);
+    Object.defineProperty(window, 'scrollY', { value: DOC_TOP + X, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(w.findAll('.group-label').map((l) => l.text())).toEqual(baseline);
+    w.unmount();
+  });
+
   it('structural pin: the card binding comes from the factory, not an inline literal', () => {
     const source = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), './PhotoAlbumsPage.vue'),

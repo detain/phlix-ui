@@ -215,27 +215,41 @@ function selectLibrary(id: string): void {
 const focusBinding = createFocusBindingCache();
 
 const contentEl = ref<HTMLElement | null>(null);
-const scrollY = ref(0);
+const scrollTop = ref(0);
 const viewportHeight = ref(0);
 const containerWidth = ref(0);
+/** Cached offset of the content box's top edge from the document top (px).
+ *  r1 minor (S-pages-009): `computeGroupedBand`'s modeled tops run from the TOP
+ *  OF THE CONTENT BOX, so feeding the raw document scrollY made the band lead
+ *  the viewport by the page header + padding. The offset is cached in measure()
+ *  (the PhotoAlbumPage/MediaGrid idiom — no rect read on the scroll path), and
+ *  only when the box is actually laid out: jsdom reports width 0, the cache
+ *  stays 0 and the band degrades to the old document-relative arithmetic, which
+ *  is what keeps the mount-ceiling pins provable here. */
+let contentTop = 0;
 
 function measure(): void {
     const el = contentEl.value;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
     if (vh > 0) viewportHeight.value = vh;
-    if (typeof window !== 'undefined') scrollY.value = window.scrollY;
-    // Only the WIDTH is measured — the section tops are MODELED (a group
-    // outside the band has no DOM to measure; see computeGroupedBand). jsdom
-    // reports 0 and the band keeps the page's CSS max-width fallback, which is
-    // what makes the mount ceiling provable rather than only observable.
     if (el && typeof el.getBoundingClientRect === 'function') {
         const rect = el.getBoundingClientRect();
-        if (rect.width > 0) containerWidth.value = rect.width;
+        if (rect.width > 0) {
+            containerWidth.value = rect.width;
+            // rect.top is VIEWPORT-relative: scrollY + rect.top is the document
+            // offset. The measured element is the UNTRANSFORMED content box, so
+            // this cannot absorb a band transform (the PhotoAlbumPage r1 major).
+            contentTop = typeof window !== 'undefined' ? window.scrollY + rect.top : 0;
+        }
+    }
+    if (typeof window !== 'undefined') {
+        scrollTop.value = Math.max(0, window.scrollY - contentTop);
     }
 }
 
 function onScroll(): void {
-    if (typeof window !== 'undefined') scrollY.value = window.scrollY;
+    const next = typeof window !== 'undefined' ? Math.max(0, window.scrollY - contentTop) : 0;
+    if (next !== scrollTop.value) scrollTop.value = next;
 }
 
 let frame: number | ReturnType<typeof setTimeout> = 0;
@@ -280,7 +294,7 @@ const albumsBand = computed(() => {
         itemCount: 0,
     });
     const band = computeGroupedBand({
-        scrollTop: scrollY.value,
+        scrollTop: scrollTop.value,
         viewportHeight: viewportHeight.value,
         groupSizes: groups.map((g) => g.albums.length),
         columns: geom.columns,

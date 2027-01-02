@@ -545,6 +545,99 @@ describe('PhotoAlbumPage — windowed photo grid [S-pages-009]', () => {
     expect(src).not.toContain("{ group: 'photos', order: i }");
   });
 
+  /**
+   * r1 [major] — the measured/observed box must be the UNTRANSFORMED sizer.
+   *
+   * `.photo-grid` rides `.photo-grid-sizer` at `translateY(padTop)`, and a
+   * browser's `getBoundingClientRect()` includes the element's own transform, so
+   * caching the scroll origin off the inner grid folds `padTop` into `sizerTop`
+   * on every re-measure: deep in a large album the band stops following the
+   * scroll and the viewport paints an empty grid. jsdom has no layout at all,
+   * which is why the MediaGrid harness mocks the rect (`mockLayout`) — these two
+   * pins put that mock on this page.
+   */
+  function mockGridRects(sizer: HTMLElement, inner: HTMLElement, docTop: number, width: number): void {
+    const rectOf = (el: HTMLElement, translated: boolean): DOMRect => {
+      const m = translated ? /translateY\(([-0-9.]+)px\)/.exec(el.getAttribute('style') ?? '') : null;
+      const top = docTop - window.scrollY + (m ? Number.parseFloat(m[1]) : 0);
+      return {
+        top,
+        left: 0,
+        right: width,
+        bottom: top + 1000,
+        width,
+        height: 1000,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    vi.spyOn(sizer, 'getBoundingClientRect').mockImplementation(() => rectOf(sizer, false));
+    vi.spyOn(inner, 'getBoundingClientRect').mockImplementation(() => rectOf(inner, true));
+  }
+
+  it('a re-measure while windowed keeps the band on the scroll — the sizer is measured, not the translated grid (r1 major)', async () => {
+    const DOC_TOP = 300; // the page header + padding above the grid
+    const WIDTH = PHOTO_GRID_GEOMETRY.fallbackWidth; // == the fallback: sizerTop is the ONLY variable
+    const SCROLL = 500_000; // deep in the 10k fixture, where padTop is ~499k
+    // scheduleMeasure() goes through rAF; run it inline so the re-measure is
+    // deterministic (the MediaGrid harness idiom).
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 0;
+    });
+    const w = await mountedWith(10_000);
+    const sizer = w.find('.photo-grid-sizer').element as HTMLElement;
+    const inner = w.find('.photo-grid').element as HTMLElement;
+    mockGridRects(sizer, inner, DOC_TOP, WIDTH);
+
+    // Park deep, then re-measure (a window resize — the ResizeObserver's browser
+    // twin on the same path) and scroll again on the same tick.
+    Object.defineProperty(window, 'scrollY', { value: SCROLL, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    window.dispatchEvent(new Event('resize'));
+    await flushPromises();
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+
+    const expected = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: SCROLL - DOC_TOP,
+      viewportHeight: window.innerHeight,
+      containerWidth: WIDTH,
+      itemCount: 10_000,
+    });
+    // Non-vacuity: the correct band is deep in the album, and a sizerTop
+    // inflated by padTop re-parks it at the head (scrollTop ≈ 879 → row 0).
+    expect(expected.startIndex).toBeGreaterThan(0);
+    const cards = w.findAll('button.photo-card');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(200);
+    expect(cards[0].text()).toContain(`p${expected.startIndex}.jpg`);
+    w.unmount();
+  });
+
+  it('the ResizeObserver observes the sizer, never the translated inner grid (r1 major)', async () => {
+    // The observed box is what decides WHEN the origin is re-cached. On the inner
+    // grid the band's own height changes fire it (the tail clamp 10 rows → 9 →
+    // …), which is how the corruption above gets produced without any resize.
+    const observed: Element[] = [];
+    class ROStub {
+      constructor(_cb: ResizeObserverCallback) {}
+      observe(el: Element): void {
+        observed.push(el);
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ROStub);
+    const w = await mountedWith(10_000);
+    expect(observed).toContain(w.find('.photo-grid-sizer').element);
+    expect(observed).not.toContain(w.find('.photo-grid').element);
+    w.unmount();
+  });
+
   it('the main grid cards keep loading=lazy and the band never re-mounts on a scroll tick that does not move it', async () => {
     const w = await mountedWith(10_000);
     const first = w.findAll('button.photo-card')[0].element;

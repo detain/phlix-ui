@@ -78,11 +78,17 @@ const imageErrors = ref<Set<string>>(new Set());
  * spatial-nav registry (ui-pages-025: a per-keypress O(n) rect scan) is bounded
  * by the band, not by the album.
  */
-const gridEl = ref<HTMLElement | null>(null);
+/** The UNTRANSFORMED outer box (r1 major, S-pages-009): the measured/observed
+ *  element. `.photo-grid` below rides it at translateY(padTop), and a browser's
+ *  getBoundingClientRect() includes the element's OWN transform — caching the
+ *  scroll origin off the inner grid folds padTop into sizerTop on every
+ *  re-measure, so the band stops following the scroll deep in a large album.
+ *  MediaGrid measures and observes its sizer for exactly this reason. */
+const sizerEl = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
 const viewportHeight = ref(0);
 const containerWidth = ref(0);
-/** Cached offset of the grid's top edge from the document top (px). Updated by
+/** Cached offset of the SIZER's top edge from the document top (px). Updated by
  *  measure() only (mount + resize + ResizeObserver), never per scroll tick —
  *  the MediaGrid idiom that keeps a forced layout read off the scroll path. */
 let sizerTop = 0;
@@ -91,7 +97,7 @@ let sizerTop = 0;
 const focusBinding = createFocusBindingCache();
 
 function measure(): void {
-    const el = gridEl.value;
+    const el = sizerEl.value;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
     if (vh > 0) viewportHeight.value = vh;
     if (el && typeof el.getBoundingClientRect === 'function') {
@@ -169,9 +175,13 @@ const innerGridStyle = computed(() =>
 
 let ro: ResizeObserver | null = null;
 function attachResizeObserver(): void {
-    if (ro || typeof ResizeObserver === 'undefined' || !gridEl.value) return;
+    // The sizer, not the inner grid (r1 major): the inner box's height is the
+    // BAND's height, so observing it lets the windowed rows themselves (the
+    // tail clamp 10 rows → 9 → …) re-fire the re-measure that corrupts the
+    // origin. The sizer is reserved at totalHeight and only layout moves it.
+    if (ro || typeof ResizeObserver === 'undefined' || !sizerEl.value) return;
     ro = new ResizeObserver(() => scheduleMeasure());
-    ro.observe(gridEl.value);
+    ro.observe(sizerEl.value);
 }
 
 onMounted(() => {
@@ -191,7 +201,7 @@ onMounted(() => {
 // not left on a detached node, when the branch remounts (a reload back through
 // the loading state).
 watch(
-    gridEl,
+    sizerEl,
     (el) => {
         if (el) {
             ro?.disconnect();
@@ -375,8 +385,8 @@ onBeforeUnmount(() => {
              translateY(padTop), so the scrollbar and the unmounted rows stay
              honest. The per-card v-focusable object comes from the cached
              factory — no fresh literal per card per render. -->
-        <div v-else class="photo-grid-sizer" :style="sizerStyle">
-            <div ref="gridEl" class="photo-grid" :style="innerGridStyle">
+        <div v-else ref="sizerEl" class="photo-grid-sizer" :style="sizerStyle">
+            <div class="photo-grid" :style="innerGridStyle">
                 <button
                     v-for="entry in visiblePhotos"
                     :key="entry.photo.id"
