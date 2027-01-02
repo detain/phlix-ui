@@ -79,6 +79,18 @@ const { t } = useMessages();
 const revokeTarget = ref<string | null>(null);
 
 /**
+ * ui-pages-017 (S-pages-014): a revocation is already in flight. The confirm
+ * gate stops a mis-click from revoking; it never stopped a DOUBLE-CLICK on
+ * the gate's own affirmative, which sent two DELETEs for the same share. Two
+ * locks now close that window: this flag guards the page-side entry (below),
+ * and the dialog runs on ConfirmDialog's ASYNC arm (`:action`), whose
+ * affirmative wears Button's `loading` treatment while the promise is pending
+ * — the house `:disabled`-in-flight control, so the second click never
+ * reaches a handler at all.
+ */
+const revoking = ref(false);
+
+/**
  * Load shares. `initial` shows the full-page skeleton (mount / retry); the
  * after-revoke reload updates the table in place so it doesn't flash out.
  */
@@ -119,11 +131,22 @@ async function revokeShare(shareId: string): Promise<void> {
   }
 }
 
-/** Execute the revocation the armed ConfirmDialog affirmed. */
+/** Execute the revocation the armed ConfirmDialog affirmed.
+ *
+ * ui-pages-017 (S-pages-014): the busy early-return is the page-side half of
+ * the double-click cure. The gate closing the dialog on the FIRST click used
+ * to leave the second click of a double-click free to re-enter here while the
+ * first DELETE was still in flight, so one share took two DELETEs.
+ */
 async function confirmRevoke(): Promise<void> {
   const id = revokeTarget.value;
-  if (id === null) return;
-  await revokeShare(id);
+  if (id === null || revoking.value) return;
+  revoking.value = true;
+  try {
+    await revokeShare(id);
+  } finally {
+    revoking.value = false;
+  }
 }
 
 function formatDate(dateStr: string | undefined): string {
@@ -231,8 +254,8 @@ onMounted(() => loadShares(true));
       :message="t('shares.revokeConfirm')"
       :confirm-label="t('shares.revokeLabel')"
       danger
+      :action="confirmRevoke"
       @update:open="(v: boolean) => { if (!v) revokeTarget = null; }"
-      @confirm="confirmRevoke"
     />
   </section>
 </template>

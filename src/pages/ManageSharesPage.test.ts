@@ -228,6 +228,26 @@ describe('ManageSharesPage — revoke', () => {
     w.unmount();
   });
 
+  it('a double-click on the gate affirmative issues exactly ONE DELETE (ui-pages-017)', async () => {
+    let resolveDel: (v: unknown) => void = () => {};
+    const del = vi.fn(() => new Promise((r) => (resolveDel = r)));
+    const get = vi.fn(async () => ({ outgoing: [hubShare] }));
+    const w = mountPage({ get, delete: del } as unknown as ApiClient);
+    await flushPromises();
+    await findBtn(w, 'Revoke share of Movies with bob@example.com')!.trigger('click');
+    await flushPromises();
+    // Two activations in one tick — the shape of a double-click. Before this
+    // step the second one reached a second DELETE for the same share.
+    affirmConfirmDialog();
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    resolveDel({});
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
   it('toasts when revoke fails (Error)', async () => {
     const { client, del } = makeClient();
     del.mockRejectedValueOnce(new Error('not allowed'));

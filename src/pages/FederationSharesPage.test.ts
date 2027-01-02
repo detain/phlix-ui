@@ -76,6 +76,17 @@ async function openOutgoingTab(w: VueWrapper): Promise<void> {
   await flushPromises();
 }
 
+/**
+ * S-pages-014 (ui-pages-018): the row Revoke button now ARMS the shared
+ * ConfirmDialog, which renders inside a teleported `<Modal>` — reach its
+ * affirmative through document.body, the same way ManageSharesPage.test does.
+ */
+function affirmConfirmDialog(): void {
+  const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-affirmative"]');
+  if (!btn) throw new Error('ConfirmDialog affirmative not found');
+  btn.click();
+}
+
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
@@ -185,17 +196,56 @@ describe('FederationSharesPage — accept / reject', () => {
 });
 
 describe('FederationSharesPage — revoke (outgoing)', () => {
-  it('Revoke → DELETEs the outgoing share, toasts, and reloads', async () => {
+  it('Revoke → DELETEs the outgoing share, toasts, and reloads — once the confirm gate is affirmed', async () => {
+    const { client, del, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await openOutgoingTab(w);
+    const before = get.mock.calls.length;
+    await findBtnByLabel(w, 'Revoke share of Shows')!.trigger('click');
+    await flushPromises();
+    affirmConfirmDialog(); // S-pages-014: the DELETE only runs after the gate is affirmed
+    await flushPromises();
+    expect(del).toHaveBeenCalledWith('/api/v1/me/federation/library-shares/outgoing/out1');
+    expect(get.mock.calls.length).toBeGreaterThan(before);
+    expect(useToastStore().toasts.some((t) => t.tone === 'success' && t.message === 'Share revoked.')).toBe(true);
+    w.unmount();
+  });
+
+  it('arming the gate sends nothing — a mis-click is not a revocation (ui-pages-018)', async () => {
     const { client, del } = makeClient();
     const w = mountPage(client);
     await flushPromises();
-    const outgoingTab = w.findAll('[role="tab"]').find((t) => t.text().trim().startsWith('Outgoing'))!;
-    await outgoingTab.trigger('click');
-    await flushPromises();
+    await openOutgoingTab(w);
     await findBtnByLabel(w, 'Revoke share of Shows')!.trigger('click');
     await flushPromises();
-    expect(del).toHaveBeenCalledWith('/api/v1/me/federation/library-shares/outgoing/out1');
-    expect(useToastStore().toasts.some((t) => t.tone === 'success' && t.message === 'Share revoked.')).toBe(true);
+    expect(del).not.toHaveBeenCalled();
+    // The gate speaks with the shares surfaces' own copy (ui-pages-018 named
+    // the existing itemActions/shares keys as the source of that voice).
+    expect(document.body.textContent).toContain('This person loses access immediately.');
+    expect(document.body.textContent).toContain('Remove');
+    w.unmount();
+  });
+
+  it('a double-click on the gate affirmative issues exactly ONE DELETE (ui-pages-018)', async () => {
+    let resolveDel: (v: unknown) => void = () => {};
+    const del = vi.fn(() => new Promise((r) => (resolveDel = r)));
+    const get = vi.fn(async (endpoint: string) =>
+      endpoint.endsWith('/incoming') ? { incoming_offers: [] } : { outgoing_shares: [outgoingShare] },
+    );
+    const w = mountPage({ get, post: vi.fn(), delete: del } as unknown as ApiClient);
+    await flushPromises();
+    await openOutgoingTab(w);
+    await findBtnByLabel(w, 'Revoke share of Shows')!.trigger('click');
+    await flushPromises();
+    // Two activations in one tick — the shape of a double-click.
+    affirmConfirmDialog();
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    resolveDel({});
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
@@ -218,7 +268,11 @@ describe('FederationSharesPage — revoke (outgoing)', () => {
     await openOutgoingTab(w);
     await findBtnByLabel(w, 'Revoke share of Shows')!.trigger('click');
     await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
     expect(useToastStore().toasts.some((t) => t.tone === 'error' && t.message === 'revoke failed')).toBe(true);
+    // A failed revoke must not leave the gate standing over the list.
+    expect(document.querySelector('.phlix-modal')).toBeNull();
     w.unmount();
   });
 });

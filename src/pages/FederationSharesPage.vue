@@ -31,6 +31,7 @@ import { useMessages } from '../composables/useMessages';
 import type { MessageKey } from '../i18n/messages';
 import Badge from '../components/ui/Badge.vue';
 import Button from '../components/ui/Button.vue';
+import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import Skeleton from '../components/ui/Skeleton.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import PageHint from '../components/ui/PageHint.vue';
@@ -62,6 +63,39 @@ const errorOutgoing = ref<string | null>(null);
 const processingIds = ref(new Set<string>());
 
 const isProcessing = (id: string) => processingIds.value.has(id);
+
+/**
+ * ui-pages-018 (S-pages-014): revoking an outgoing federation library share
+ * ends a peer's access and cannot be undone, so the row button now ARMS this
+ * target instead of issuing the DELETE on the first click — the R13-05 idiom
+ * every other destructive row on this page family already follows
+ * (ManageSharesPage, InviteLinksPage, DeviceSessionsPage).
+ */
+const revokeTarget = ref<OutgoingShare | null>(null);
+
+function askRevoke(share: OutgoingShare): void {
+  revokeTarget.value = share;
+}
+
+function onRevokeOpenChange(open: boolean): void {
+  if (!open) revokeTarget.value = null;
+}
+
+/**
+ * Execute the revocation the armed ConfirmDialog affirmed.
+ *
+ * This runs as ConfirmDialog's ASYNC arm (`:action`), which is what makes the
+ * gate's own affirmative busy-locked while the DELETE is in flight — the
+ * double-click half of ui-pages-018. `revokeShare` carries the page-side twin
+ * of that guard (`isProcessing` + the `processingIds` set) and toasts its own
+ * failure, so the dialog closes on either outcome rather than stranding an
+ * open gate over a half-applied list.
+ */
+async function confirmRevoke(): Promise<void> {
+  const target = revokeTarget.value;
+  if (target === null) return;
+  await revokeShare(target.id);
+}
 
 // Roving-tabindex keyboard model for the incoming/outgoing tablist (S-ui-pages-25,
 // phlix-ui-pages-022): the widget announces role=tablist/tab, so it must behave
@@ -508,7 +542,7 @@ onMounted(() => loadAll());
                     size="sm"
                     :aria-label="`Revoke share of ${share.library_name}`"
                     :disabled="isProcessing(share.id)"
-                    @click="revokeShare(share.id)"
+                    @click="askRevoke(share)"
                   >
                     Revoke
                   </Button>
@@ -519,6 +553,19 @@ onMounted(() => loadAll());
         </table>
       </div>
     </div>
+
+    <!-- ui-pages-018: the revoke gate. Copy rides the catalog the shares
+         surfaces already own (`shares.revokeConfirm` + the generic
+         `itemActions.remove` verb); the affirmative runs on ConfirmDialog's
+         async arm so it is busy-locked for the life of the DELETE. -->
+    <ConfirmDialog
+      :open="revokeTarget !== null"
+      :message="t('shares.revokeConfirm')"
+      :confirm-label="t('itemActions.remove')"
+      danger
+      :action="confirmRevoke"
+      @update:open="onRevokeOpenChange"
+    />
   </section>
 </template>
 

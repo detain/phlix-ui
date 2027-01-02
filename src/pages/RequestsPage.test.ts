@@ -64,6 +64,17 @@ function badgeForStatus(w: VueWrapper, label: string) {
   return w.findAllComponents(Badge).find((b) => b.text().trim() === label);
 }
 
+/**
+ * S-pages-014 (ui-pages-016): the row Delete button now ARMS the shared
+ * ConfirmDialog, which renders inside a teleported `<Modal>` — reach its
+ * affirmative through document.body, the same way ProfilesPage.test does.
+ */
+function affirmConfirmDialog(): void {
+  const btn = document.body.querySelector<HTMLButtonElement>('[data-testid="confirm-dialog-affirmative"]');
+  if (!btn) throw new Error('ConfirmDialog affirmative not found');
+  btn.click();
+}
+
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
@@ -300,16 +311,75 @@ describe('RequestsPage — create', () => {
 });
 
 describe('RequestsPage — delete', () => {
-  it('Delete → DELETEs the request, toasts, and reloads', async () => {
+  it('Delete → DELETEs the request, toasts, and reloads — once the confirm gate is affirmed', async () => {
     const { client, del, get } = makeClient();
     const w = mountPage(client);
     await flushPromises();
     const before = get.mock.calls.length;
     await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
     await flushPromises();
+    affirmConfirmDialog(); // S-pages-014: the DELETE only runs after the gate is affirmed
+    await flushPromises();
     expect(del).toHaveBeenCalledWith('/api/v1/me/requests/r1');
     expect(get.mock.calls.length).toBeGreaterThan(before);
     expect(useToastStore().toasts.some((t) => t.tone === 'success' && t.message === 'Request deleted.')).toBe(true);
+    w.unmount();
+  });
+
+  it('arming the gate sends nothing — a mis-click is not a deletion (ui-pages-016)', async () => {
+    const { client, del, get } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    const before = get.mock.calls.length;
+    await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
+    await flushPromises();
+    expect(del).not.toHaveBeenCalled();
+    expect(get.mock.calls.length).toBe(before);
+    // The gate is on screen and says what it costs.
+    expect(document.body.textContent).toContain('cannot be undone');
+    w.unmount();
+  });
+
+  it('dismissing the gate sends nothing and re-arms cleanly for a later delete', async () => {
+    const { client, del } = makeClient();
+    const w = mountPage(client);
+    await flushPromises();
+    await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
+    await flushPromises();
+    // Cancel is the dialog's first footer button (focus lands there by design).
+    const cancel = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.dataset.testid !== 'confirm-dialog-affirmative' && b.closest('.phlix-modal__footer'),
+    );
+    expect(cancel, 'ConfirmDialog cancel control missing').toBeTruthy();
+    cancel!.click();
+    await flushPromises();
+    expect(del).not.toHaveBeenCalled();
+    expect(document.querySelector('.phlix-modal')).toBeNull();
+    // And the row is still actionable: a second arm + affirm does delete.
+    await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
+    await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    w.unmount();
+  });
+
+  it('a double-click on the gate affirmative issues exactly ONE DELETE (ui-pages-016)', async () => {
+    let resolveDel: (v: unknown) => void = () => {};
+    const del = vi.fn(() => new Promise((r) => (resolveDel = r)));
+    const get = vi.fn(async () => ({ requests: [movieReq], count: 1 }));
+    const w = mountPage({ get, post: vi.fn(), delete: del } as unknown as ApiClient);
+    await flushPromises();
+    await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
+    await flushPromises();
+    // Two activations in one tick — the shape of a double-click.
+    affirmConfirmDialog();
+    affirmConfirmDialog();
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
+    resolveDel({});
+    await flushPromises();
+    expect(del).toHaveBeenCalledTimes(1);
     w.unmount();
   });
 
@@ -320,7 +390,25 @@ describe('RequestsPage — delete', () => {
     await flushPromises();
     await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
     await flushPromises();
+    affirmConfirmDialog();
+    await flushPromises();
     expect(useToastStore().toasts.some((t) => t.tone === 'error' && t.message === 'not yours')).toBe(true);
+    w.unmount();
+  });
+
+  it('a failed delete clears the in-flight guard so the row is retryable', async () => {
+    const { client, del } = makeClient();
+    del.mockRejectedValue(new Error('not yours'));
+    const w = mountPage(client);
+    await flushPromises();
+    for (const attempt of [1, 2]) {
+      await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
+      await flushPromises();
+      affirmConfirmDialog();
+      await flushPromises();
+      expect(del).toHaveBeenCalledTimes(attempt);
+      expect(document.querySelector('.phlix-modal')).toBeNull();
+    }
     w.unmount();
   });
 });
@@ -439,11 +527,16 @@ describe('S519 — requests-portal search + load hygiene (AD-16 / AD-17)', () =>
     expect(w.text()).toContain('Fight Club');
     expect(w.text()).toContain('Breaking Bad');
 
-    // Two deletes fire two overlapping reloads; the second must win.
+    // Two deletes fire two overlapping reloads; the second must win. Each one
+    // goes through the S-pages-014 confirm gate (arm → affirm).
     await findBtnByLabel(w, 'Delete request for Fight Club')!.trigger('click');
-    await flushPromises(); // issues reload #1 (dStale pending)
+    await flushPromises();
+    affirmConfirmDialog(); // issues reload #1 (dStale pending)
+    await flushPromises();
     await findBtnByLabel(w, 'Delete request for Breaking Bad')!.trigger('click');
-    await flushPromises(); // issues reload #2 (dFresh pending)
+    await flushPromises();
+    affirmConfirmDialog(); // issues reload #2 (dFresh pending)
+    await flushPromises();
 
     // The NEWER load resolves first: list empties.
     dFresh.resolve({ requests: [], count: 0 });

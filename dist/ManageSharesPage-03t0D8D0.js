@@ -29,8 +29,8 @@ var k = {
 	__name: "ManageSharesPage",
 	props: { client: {} },
 	setup(s) {
-		let O = c("phlixConfig", null), z = s.client ?? g, B = _(), V = d([]), H = d(!0), U = d(null), { t: W } = v(), G = d(null);
-		async function K(e = !1) {
+		let O = c("phlixConfig", null), z = s.client ?? g, B = _(), V = d([]), H = d(!0), U = d(null), { t: W } = v(), G = d(null), K = d(!1);
+		async function q(e = !1) {
 			e && (H.value = !0), U.value = null;
 			try {
 				let e = await z.get("/api/v1/me/shares/");
@@ -49,30 +49,37 @@ var k = {
 				e && (H.value = !1);
 			}
 		}
-		async function q(e) {
+		async function J(e) {
 			try {
-				await z.delete(`/api/v1/me/shares/${e}`), B.success(W("shares.revoked")), await K();
+				await z.delete(`/api/v1/me/shares/${e}`), B.success(W("shares.revoked")), await q();
 			} catch (e) {
 				B.error(b(e, W("shares.revokeFailed"), O?.locale));
 			} finally {
 				G.value = null;
 			}
 		}
-		async function J() {
+		async function Y() {
 			let e = G.value;
-			e !== null && await q(e);
-		}
-		function Y(e) {
-			return e ? new Date(e).toLocaleString() : "—";
+			if (!(e === null || K.value)) {
+				K.value = !0;
+				try {
+					await J(e);
+				} finally {
+					K.value = !1;
+				}
+			}
 		}
 		function X(e) {
+			return e ? new Date(e).toLocaleString() : "—";
+		}
+		function Z(e) {
 			switch (e) {
 				case "read": return "info";
 				case "write": return "success";
 				default: return "neutral";
 			}
 		}
-		return l(() => K(!0)), (s, c) => (u(), r("section", k, [
+		return l(() => q(!0)), (s, c) => (u(), r("section", k, [
 			c[7] ||= i("header", { class: "shares__head" }, [i("h1", {
 				id: "shares-heading",
 				class: "shares__title"
@@ -104,7 +111,7 @@ var k = {
 					variant: "solid",
 					size: "sm",
 					"left-icon": "rewind",
-					onClick: c[0] ||= (e) => K(!0)
+					onClick: c[0] ||= (e) => q(!0)
 				}, {
 					default: h(() => [...c[3] ||= [a("Retry", -1)]]),
 					_: 1
@@ -130,15 +137,15 @@ var k = {
 				return u(), r("tr", { key: e.id }, [
 					i("td", null, [i("span", N, p(e.library_name), 1)]),
 					i("td", null, p(e.shared_with), 1),
-					i("td", null, [o(S, { tone: X(e.permissions) }, {
+					i("td", null, [o(S, { tone: Z(e.permissions) }, {
 						default: h(() => [a(p(e.permissions), 1)]),
 						_: 2
 					}, 1032, ["tone"])]),
-					i("td", P, p(Y(e.created_at)), 1),
+					i("td", P, p(X(e.created_at)), 1),
 					i("td", F, [i("span", {
 						class: "shares__expires",
 						"data-testid": `expires-${e.id}`
-					}, [a(p(Y(e.expires_at)) + " ", 1), (s = e.expires_at) && new Date(s) < /* @__PURE__ */ new Date() ? (u(), t(S, {
+					}, [a(p(X(e.expires_at)) + " ", 1), (s = e.expires_at) && new Date(s) < /* @__PURE__ */ new Date() ? (u(), t(S, {
 						key: 0,
 						tone: "error"
 					}, {
@@ -161,10 +168,10 @@ var k = {
 				message: m(W)("shares.revokeConfirm"),
 				"confirm-label": m(W)("shares.revokeLabel"),
 				danger: "",
+				action: Y,
 				"onUpdate:open": c[1] ||= (e) => {
 					e || (G.value = null);
-				},
-				onConfirm: J
+				}
 			}, null, 8, [
 				"open",
 				"message",
@@ -172,7 +179,7 @@ var k = {
 			])
 		]));
 	}
-}), [["__scopeId", "data-v-b88a2922"]]);
+}), [["__scopeId", "data-v-cea011bf"]]);
 export { z as default };
 
-//# sourceMappingURL=ManageSharesPage-DCtLUB1q.js.map
+//# sourceMappingURL=ManageSharesPage-03t0D8D0.js.map

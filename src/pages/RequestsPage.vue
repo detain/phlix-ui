@@ -40,6 +40,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import PageHint from '../components/ui/PageHint.vue';
 import { hubPageHelp } from './hubHelpLinks';
 import Modal from '../components/ui/Modal.vue';
+import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import Input from '../components/ui/Input.vue';
 import { useImageSrc } from '../composables/useImageSrc';
 
@@ -203,14 +204,58 @@ async function createRequest(): Promise<void> {
   }
 }
 
-/** Delete an own request, then refresh the list. */
-async function deleteRequest(id: string): Promise<void> {
+/**
+ * ui-pages-016 (S-pages-014): the row Delete button no longer issues the
+ * DELETE on the first click. It ARMS the shared ConfirmDialog — the same gate
+ * ManageSharesPage, InviteLinksPage and DeviceSessionsPage put in front of a
+ * one-way action — and the request is deleted only when the member affirms.
+ * A request has no undo, so an accidental click used to be the deletion.
+ */
+const deleteTarget = ref<HubRequest | null>(null);
+
+/**
+ * Ids with a DELETE in flight (ui-pages-016). A Set, not a boolean, because
+ * the list keeps every row actionable: one request being deleted must not
+ * lock the others, while a second affirmation aimed at the SAME pending
+ * request is a no-op. Mirrors PlaylistDetailPage's `removingIds` — the page's
+ * own create path already guards this way through `submitting` + Button's
+ * `loading`, and this is its delete-side twin.
+ */
+const removingIds = ref<Set<string>>(new Set());
+
+/** Arm the confirm gate for one request. */
+function askDelete(req: HubRequest): void {
+  deleteTarget.value = req;
+}
+
+/** Drop the armed target when the gate closes (dismiss or affirm). */
+function onDeleteOpenChange(open: boolean): void {
+  if (!open) deleteTarget.value = null;
+}
+
+/**
+ * Execute the deletion the armed ConfirmDialog affirmed.
+ *
+ * ConfirmDialog emits `confirm` BEFORE `update:open`, so the snapshot below is
+ * always the row the member actually affirmed — the close cannot clear the
+ * target first. The `removingIds` check is the in-flight half of the same
+ * guard: while a DELETE is pending, a second affirmation of that request
+ * returns here instead of issuing a second request.
+ */
+async function confirmDelete(): Promise<void> {
+  const target = deleteTarget.value;
+  if (target === null || removingIds.value.has(target.id)) return;
+  removingIds.value = new Set(removingIds.value).add(target.id);
   try {
-    await http.delete(`/api/v1/me/requests/${id}`);
+    await http.delete(`/api/v1/me/requests/${target.id}`);
     toasts.success('Request deleted.');
     await loadRequests();
   } catch (e) {
     toasts.error(wireErrorLine(e, 'Couldn’t delete request.', config?.locale));
+  } finally {
+    const next = new Set(removingIds.value);
+    next.delete(target.id);
+    removingIds.value = next;
   }
 }
 
@@ -430,7 +475,8 @@ onUnmounted(() => applySearch.cancel());
             variant="ghost"
             size="sm"
             :aria-label="`Delete request for ${req.title}`"
-            @click="deleteRequest(req.id)"
+            :loading="removingIds.has(req.id)"
+            @click="askDelete(req)"
           >
             Delete
           </Button>
@@ -526,6 +572,20 @@ onUnmounted(() => applySearch.cancel());
         </Button>
       </template>
     </Modal>
+
+    <!-- ui-pages-016: the delete gate. Scenario copy is the caller's job
+         (ConfirmDialog's docblock), and this page is a documented copy
+         carve-out (PHLIX-COPY-CARVEOUT above), so the sentence sits here as
+         raw English like the rest of the page's body copy — the catalog
+         sweep for this surface is its own row, not this one. -->
+    <ConfirmDialog
+      :open="deleteTarget !== null"
+      message="This request is deleted immediately and cannot be undone."
+      confirm-label="Delete request"
+      danger
+      @update:open="onDeleteOpenChange"
+      @confirm="confirmDelete"
+    />
   </section>
 </template>
 
