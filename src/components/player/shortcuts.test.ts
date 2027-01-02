@@ -9,7 +9,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleShortcut, isTypingTarget, isRemoteRevealKey, PLAYER_SHORTCUTS, type ShortcutActions } from './shortcuts';
+import { defineComponent, h } from 'vue';
+import { mount } from '@vue/test-utils';
+import { handleShortcut, isTypingTarget, isRemoteRevealKey, useKeyboardShortcuts, PLAYER_SHORTCUTS, type ShortcutActions } from './shortcuts';
 // Namespace reads for the exports this step adds: against pre-fix sources the
 // members are absent, so every new pin below convicts as an assertion (the
 // suite still loads), not a module-link error.
@@ -502,5 +504,91 @@ describe('TV overscan insets ride the --tv-safe-area token (phlix-ui-player-010 
     expect(center?.[1]).not.toContain('--tv-safe-area');
     const scrubber = /\.scrubber \{([\s\S]*?)\n\}/.exec(scrubberStyle);
     expect(scrubber?.[1]).not.toContain('--tv-safe-area');
+  });
+});
+
+describe('S-player-020 (ui-player-028) — letter chords are inert while a control-bar menu is open', () => {
+  const LETTER_CHORDS = ['m', 'f', 'c', 'n', 'j', 'l', '?'];
+  const here = dirname(fileURLToPath(import.meta.url));
+  const playerSrc = readFileSync(join(here, '../Player.vue'), 'utf8');
+  const sleepSrc = readFileSync(join(here, './SleepTimer.vue'), 'utf8');
+  const speedSrc = readFileSync(join(here, './SpeedMenu.vue'), 'utf8');
+
+  const wrappers: ReturnType<typeof mount>[] = [];
+  afterEach(() => {
+    // the keymap listener lives on document — no cross-describe bleed
+    while (wrappers.length) wrappers.pop()?.unmount();
+  });
+
+  /** Mount the global keymap behind a gate mirroring Player.vue's enabled()
+   *  over the three control-bar pickers this step joined (quality, speed,
+   *  sleep). The menus object is the gate's live input, so flipping it to
+   *  false proves re-arm without a second listener. */
+  function gateHarness(menus: { quality: boolean; speed: boolean; sleep: boolean }) {
+    const a = actions();
+    const w = mount(
+      defineComponent({
+        setup() {
+          useKeyboardShortcuts(a, {
+            enabled: () => !menus.quality && !menus.speed && !menus.sleep,
+          });
+          return () => h('div');
+        },
+      }),
+      { attachTo: document.body },
+    );
+    wrappers.push(w);
+    return a;
+  }
+
+  function pressKey(key: string): void {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  }
+
+  const MENUS = [
+    ['quality', { quality: true, speed: false, sleep: false }],
+    ['speed', { quality: false, speed: true, sleep: false }],
+    ['sleep', { quality: false, speed: false, sleep: true }],
+  ] as const;
+
+  for (const [menu, open] of MENUS) {
+    it(`every letter chord is inert while the ${menu} menu is open, and re-arms once it closes`, () => {
+      const menus = { ...open };
+      const a = gateHarness(menus);
+      for (const key of LETTER_CHORDS) pressKey(key);
+      for (const fn of Object.values(a)) expect(fn, `${menu} menu open must swallow the chord`).not.toHaveBeenCalled();
+
+      // CONTROL: the gate is the open state, not a one-way latch — closed,
+      // the same chords land on their actions again.
+      menus.quality = false;
+      menus.speed = false;
+      menus.sleep = false;
+      for (const key of LETTER_CHORDS) pressKey(key);
+      expect(a.toggleMute).toHaveBeenCalledTimes(1); // m
+      expect(a.toggleFullscreen).toHaveBeenCalledTimes(1); // f
+      expect(a.toggleCaptions).toHaveBeenCalledTimes(1); // c
+      expect(a.sleepTimer).toHaveBeenCalledTimes(1); // n
+      expect(a.seekBy).toHaveBeenCalledTimes(2); // j + l
+      expect(a.toggleHelp).toHaveBeenCalledTimes(1); // ?
+    });
+  }
+
+  it('Player.vue wires the quality, speed and sleep pickers into the shortcut gate', () => {
+    const gate = /useKeyboardShortcuts\(shortcutActions, \{[\s\S]*?\n\}\);/.exec(playerSrc);
+    expect(gate, 'the useKeyboardShortcuts gate exists in Player.vue').not.toBeNull();
+    for (const flag of ['qualityMenuOpen', 'speedMenuOpen', 'sleepTimerOpen']) {
+      expect(gate?.[0], `gate must suppress while ${flag}`).toContain(`!${flag}.value`);
+    }
+  });
+
+  it('the pickers expose their open state outward: v-model:open on all three', () => {
+    // QualityMenu already spoke the contract; SpeedMenu relays Select's
+    // phlix-ui-design-010 open model and SleepTimer's listbox state is now a
+    // defineModel, so every open path is observable by the Player.
+    expect(playerSrc).toMatch(/<SpeedMenu v-model:open="speedMenuOpen" \/>/);
+    expect(playerSrc).toMatch(/<SleepTimer[\s\S]*?v-model:open="sleepTimerOpen"[\s\S]*?\/>/);
+    expect(sleepSrc).toMatch(/defineModel<boolean>\('open'/);
+    expect(speedSrc).toMatch(/defineModel<boolean>\('open'/);
+    expect(speedSrc).toMatch(/v-model:open="openModel"/);
   });
 });

@@ -22,6 +22,13 @@
  * (`player.off` + `media.runtimeMinutes` — reused, not shadow-minted) and the
  * active trigger name uses the `player.sleepTimerRemaining` template instead of
  * an English concatenation.
+ *
+ * S-player-020 (ui-player-028): the open state is now a `v-model:open` — the
+ * same contract QualityMenu/CaptionsMenu already speak — so the Player can see
+ * the menu open and suppress the letter shortcuts (m/f/c/n/j/l/?) while it is.
+ * Every internal mutator (toggleOpen, openMenu, closeMenu, pick, the
+ * click-outside dismiss) writes through the model, so each of them is
+ * observable by the parent.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import Icon from '../Icon.vue';
@@ -91,8 +98,14 @@ function formatRemaining(secs: number): string {
  * Toggle the sleep timer open/closed — if already open and active, cancel it.
  * This is the exposed Player-shortcut contract (`toggleOpen`); it must not
  * change without updating `Player.vue`'s sleep-timer key handler.
+ *
+ * S-player-020 (ui-player-028): open state is a two-way model (v-model:open),
+ * mirroring QualityMenu/CaptionsMenu, so the Player's shortcut gate can see
+ * the menu open. Every mutator below writes through it, so each open/close
+ * path — trigger click, keyboard, pick, click-outside dismiss — is observable
+ * by the parent.
  */
-const open = ref(false);
+const open = defineModel<boolean>('open', { default: false });
 const rootEl = ref<HTMLElement | null>(null);
 const triggerEl = ref<HTMLButtonElement | null>(null);
 const menuEl = ref<HTMLElement | null>(null);

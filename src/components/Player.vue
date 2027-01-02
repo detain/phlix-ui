@@ -286,6 +286,12 @@ const sleepTimerRef = ref<InstanceType<typeof SleepTimer> | null>(null);
 const qualityMenuRef = ref<InstanceType<typeof QualityMenu> | null>(null);
 /** Whether the quality menu is programmatically open (Q key). */
 const qualityMenuOpen = ref(false);
+/** Whether the speed picker's dropdown is open (S-player-020: the letter-chord
+ *  gate must see it, so `v-model:open` is lifted here from SpeedMenu). */
+const speedMenuOpen = ref(false);
+/** Whether the sleep-timer listbox is open (S-player-020: same gate, lifted
+ *  from SleepTimer via its new `v-model:open`). */
+const sleepTimerOpen = ref(false);
 /** Whether the member cast menu is open (S-ui-once-03). */
 const castMenuOpen = ref(false);
 /** Whole-seconds duration for the cast take-over payload (0 = unknown → omitted). */
@@ -1751,9 +1757,12 @@ const shortcutActions: ShortcutActions = {
   },
 };
 // Suppress player shortcuts while any of these Player overlays is open — the help
-// modal, captions menu, cast menu, chapter list, SyncPlay join dialog, subtitle-search modal and similar-by-marker modal
+// modal, captions menu, cast menu, chapter list, SyncPlay join dialog, subtitle-search modal,
+// similar-by-marker modal, quality menu, speed picker and sleep-timer listbox
 // (their own Esc/close + inner field/arrow keys win; no double-fire, and no TV D-pad
 // arrow or typed letter leaking through a dialog into seek/play behind it — UI-S2).
+// S-player-020 (ui-player-028): the quality/speed/sleep pickers join the gate, so
+// the letter chords m/f/c/n/j/l/? are inert while any control-bar menu is open.
 useKeyboardShortcuts(shortcutActions, {
   enabled: () =>
     !showHelp.value &&
@@ -1762,7 +1771,10 @@ useKeyboardShortcuts(shortcutActions, {
     !showSyncPlayModal.value &&
     !showSubtitleSearch.value &&
     !similarModalOpen.value &&
-    !castMenuOpen.value,
+    !castMenuOpen.value &&
+    !qualityMenuOpen.value &&
+    !speedMenuOpen.value &&
+    !sleepTimerOpen.value,
 });
 
 function toggleMute(): void {
@@ -2404,7 +2416,7 @@ onBeforeUnmount(() => {
           <ThumbRating :level="loveLevel" @cycle="onLove" />
 
           <VolumeControl />
-          <SpeedMenu />
+          <SpeedMenu v-model:open="speedMenuOpen" />
           <QualityMenu
             ref="qualityMenuRef"
             v-model:open="qualityMenuOpen"
@@ -2437,6 +2449,7 @@ onBeforeUnmount(() => {
 
           <SleepTimer
             ref="sleepTimerRef"
+            v-model:open="sleepTimerOpen"
             :on-expire="fadeOutAndPause"
           />
 
