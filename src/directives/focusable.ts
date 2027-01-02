@@ -117,6 +117,36 @@ export function installFocusable(app: App): void {
 }
 
 /**
+ * phlix-ui__pages::S-pages-009 (finding ui-pages-025) — the per-card binding
+ * hoist. A `v-for` card that writes `v-focusable="{ group, order: i }"` builds a
+ * FRESH object literal for every card on every re-render; on a 10 000-photo
+ * album that is 10 000 allocations per paint and a new identity in the
+ * directive's `tracked` Map each time. This factory hands out ONE stable object
+ * per `(group, order, disabled)` triple — the render allocates nothing, and the
+ * identity only changes when the binding MEANING changes (i.e. when `disabled`
+ * flips as a scroll window moves), which is exactly the transition the
+ * directive's `updated` hook must see to re-run `apply` and add/drop the element
+ * from the live registry. Cache it per component instance so it is GC'd with the
+ * page and never outlives the list it windows.
+ */
+export function createFocusBindingCache(): (
+  group: string,
+  order: number,
+  disabled?: boolean,
+) => FocusableOptions {
+  const cache = new Map<string, FocusableOptions>();
+  return (group, order, disabled) => {
+    const key = `${group}|${order}|${disabled ? 1 : 0}`;
+    let binding = cache.get(key);
+    if (!binding) {
+      binding = disabled ? { group, order, disabled: true } : { group, order };
+      cache.set(key, binding);
+    }
+    return binding;
+  };
+}
+
+/**
  * phlix-ui-shell-036 (S-ui-shell-39): the umbrella reset seam for this module's
  * two pieces of library-global state. The `unmounted` hook above already deletes
  * a directive-tracked element from {@link focusableRegistry} on every app

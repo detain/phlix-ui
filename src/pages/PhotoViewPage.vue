@@ -289,6 +289,7 @@ watch(() => props.id, () => {
                         :alt="photo.name"
                         title="Zoom: click here, use the header zoom button, or press Z"
                         aria-describedby="photo-view-key-hints"
+                        decoding="async"
                         @error="handleImageLoadError"
                         @click="toggleZoom"
                     />

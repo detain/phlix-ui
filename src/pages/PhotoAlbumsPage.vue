@@ -18,6 +18,7 @@
  * If no library is selected, prompts user to select one from their libraries.
  */
 import { inject, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import type { CSSProperties } from 'vue';
 import type { PhlixAppConfig } from '../app/types';
 import { wireErrorLine } from '../utils/wireErrors';
 
@@ -38,7 +39,14 @@ import Button from '../components/ui/Button.vue';
 // Stamping is gated app-wide (createPhlixApp + the host's `spatialNav`
 // config), so on a plain web host the directive renders NOTHING extra — the
 // page DOM is byte-identical to before.
-import { focusable as vFocusable } from '../directives/focusable';
+import { focusable as vFocusable, createFocusBindingCache } from '../directives/focusable';
+import {
+    computePhotoBand,
+    computeGroupedBand,
+    ALBUM_GRID_GEOMETRY,
+    ALBUM_GROUP_HEADER_HEIGHT,
+    ALBUM_GROUP_SEPARATOR,
+} from '../components/virtual-grid';
 import { pluralCount } from '../utils/plural';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
@@ -186,6 +194,192 @@ const photoLibraries = computed(() => libraries.items.filter((l) => l.type === '
 function selectLibrary(id: string): void {
     router.replace({ query: { library_id: id } });
 }
+
+/**
+ * phlix-ui__pages::S-pages-009 (ui-pages-025; the ui-pages-010 band law applied
+ * across the WHOLE listing) — the albums grid is windowed.
+ * `getPhotosGroupedByDate` ships one album per date, so a long-lived library
+ * is a linearly growing set of `v-focusable` album cards, and the spatial-nav
+ * engine's per-keypress `liveCandidates()` scan (useSpatialNav) is
+ * O(registry). The band is `computeGroupedBand` over ALBUM_GRID_GEOMETRY — a
+ * GLOBAL band, because a per-group window mounts every group's head anyway:
+ * the first draft of this cure windowed each month separately and the page's
+ * own registry pin caught it (834 twelve-album months still painted 10,000
+ * cards). Groups outside the band are height, not DOM: each intersecting
+ * section rides the shared `computeWindow` arithmetic for its own card rows.
+ *
+ * The picker buttons and the album cards take their `v-focusable` object from
+ * ONE cached factory (ui-pages-025's "fresh literal per card per render" arm):
+ * the album-card order keeps the PRE-EXISTING per-group index semantics.
+ */
+const focusBinding = createFocusBindingCache();
+
+const contentEl = ref<HTMLElement | null>(null);
+const scrollY = ref(0);
+const viewportHeight = ref(0);
+const containerWidth = ref(0);
+
+function measure(): void {
+    const el = contentEl.value;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
+    if (vh > 0) viewportHeight.value = vh;
+    if (typeof window !== 'undefined') scrollY.value = window.scrollY;
+    // Only the WIDTH is measured — the section tops are MODELED (a group
+    // outside the band has no DOM to measure; see computeGroupedBand). jsdom
+    // reports 0 and the band keeps the page's CSS max-width fallback, which is
+    // what makes the mount ceiling provable rather than only observable.
+    if (el && typeof el.getBoundingClientRect === 'function') {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0) containerWidth.value = rect.width;
+    }
+}
+
+function onScroll(): void {
+    if (typeof window !== 'undefined') scrollY.value = window.scrollY;
+}
+
+let frame: number | ReturnType<typeof setTimeout> = 0;
+function scheduleMeasure(): void {
+    if (frame) return;
+    const raf: (cb: FrameRequestCallback) => number | ReturnType<typeof setTimeout> =
+        typeof requestAnimationFrame === 'function'
+            ? requestAnimationFrame
+            : (cb) => setTimeout(() => cb(0), 16);
+    frame = raf(() => {
+        frame = 0;
+        measure();
+    });
+}
+
+interface AlbumView {
+    label: string;
+    entries: { album: PhotoAlbum; index: number }[];
+    sectionStyle: CSSProperties;
+    sizerStyle: CSSProperties;
+    innerStyle: CSSProperties;
+}
+
+/**
+ * One geometry pass resolves the columns + pitch at the current width, then
+ * `computeGroupedBand` picks the sections and each section's card band.
+ * `windowed` is the switch: while the band covers everything the page stays in
+ * PLAIN FLOW with zero style overrides (a small library renders exactly as it
+ * always did — and `computeGroupedBand` is never trusted to "degrade to all
+ * items" the way a raw `computeWindow` would on a zero pitch: an empty band is
+ * what a bound must fall back to here, never the whole library); only once
+ * something is skipped do the sections go absolute at their modeled tops and
+ * the sizers reserve the unmounted rows.
+ */
+const albumsBand = computed(() => {
+    const groups = groupedAlbums.value;
+    const geom = computePhotoBand({
+        ...ALBUM_GRID_GEOMETRY,
+        scrollTop: 0,
+        viewportHeight: 0,
+        containerWidth: containerWidth.value,
+        itemCount: 0,
+    });
+    const band = computeGroupedBand({
+        scrollTop: scrollY.value,
+        viewportHeight: viewportHeight.value,
+        groupSizes: groups.map((g) => g.albums.length),
+        columns: geom.columns,
+        rowHeight: geom.rowHeight,
+        headerHeight: ALBUM_GROUP_HEADER_HEIGHT,
+        separator: ALBUM_GROUP_SEPARATOR,
+        overscan: ALBUM_GRID_GEOMETRY.overscan,
+    });
+    const windowed =
+        band.groups.length < groups.length ||
+        band.groups.some((b) => {
+            const g = groups[b.groupIndex];
+            return b.startIndex > 0 || b.endIndex < g.albums.length;
+        });
+    const views: AlbumView[] = band.groups.map((b) => {
+        const group = groups[b.groupIndex];
+        const entries: { album: PhotoAlbum; index: number }[] = [];
+        for (let i = b.startIndex; i < b.endIndex; i++) {
+            const album = group.albums[i];
+            if (album) entries.push({ album, index: i });
+        }
+        return {
+            label: group.label,
+            entries,
+            sectionStyle: windowed
+                ? { position: 'absolute', top: `${b.top}px`, left: '0', right: '0' }
+                : {},
+            sizerStyle: windowed ? { height: `${b.gridHeight}px`, position: 'relative' } : {},
+            innerStyle: windowed
+                ? {
+                      position: 'absolute',
+                      top: '0',
+                      left: '0',
+                      right: '0',
+                      transform: `translateY(${b.padTop}px)`,
+                  }
+                : {},
+        };
+    });
+    return { views, windowed, totalHeight: band.totalHeight };
+});
+
+const groupViews = computed(() => albumsBand.value.views);
+const contentStyle = computed<CSSProperties>(() =>
+    albumsBand.value.windowed
+        ? { height: `${albumsBand.value.totalHeight}px`, position: 'relative' }
+        : {},
+);
+
+let ro: ResizeObserver | null = null;
+function attachResizeObserver(): void {
+    if (ro || typeof ResizeObserver === 'undefined' || !contentEl.value) return;
+    ro = new ResizeObserver(() => scheduleMeasure());
+    ro.observe(contentEl.value);
+}
+
+onMounted(() => {
+    if (typeof window !== 'undefined') {
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', scheduleMeasure);
+    }
+    scheduleMeasure();
+    attachResizeObserver();
+});
+
+// Re-measure when the groups themselves change (a library switch rebuilds the
+// sections and the content box can change size with them). POST-flush: the
+// fresh DOM is the one worth measuring.
+watch(groupedAlbums, () => scheduleMeasure(), { flush: 'post' });
+
+// The content branch mounts after onMounted (the albums land async), so the
+// observer and the first real measurement attach on the tick the element
+// exists — and re-attach, never left on a detached node, when it remounts.
+watch(
+    contentEl,
+    (el) => {
+        if (el) {
+            ro?.disconnect();
+            ro = null;
+            attachResizeObserver();
+            scheduleMeasure();
+        }
+    },
+    { flush: 'post' },
+);
+
+onBeforeUnmount(() => {
+    if (typeof window !== 'undefined') {
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', scheduleMeasure);
+    }
+    if (frame) {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame as number);
+        else clearTimeout(frame as ReturnType<typeof setTimeout>);
+        frame = 0;
+    }
+    ro?.disconnect();
+    ro = null;
+});
 </script>
 
 <template>
@@ -220,7 +414,7 @@ function selectLibrary(id: string): void {
                 <Button
                     v-for="(lib, i) in photoLibraries"
                     :key="lib.id"
-                    v-focusable="{ group: 'picker', order: i }"
+                    v-focusable="focusBinding('picker', i)"
                     variant="subtle"
                     @click="selectLibrary(lib.id)"
                 >
@@ -239,39 +433,52 @@ function selectLibrary(id: string): void {
             <p>This library has no photos.</p>
         </EmptyState>
 
-        <!-- Albums grid -->
-        <div v-else class="albums-content">
-            <section v-for="group in groupedAlbums" :key="group.label" class="album-group">
+        <!-- Albums grid — phlix-ui__pages::S-pages-009 (ui-pages-025): ONE
+             global computeGroupedBand over every month group; groups outside
+             the band are height, not DOM, and each rendered section rides the
+             shared computeWindow arithmetic for its own card rows. While the
+             band covers everything the page stays in plain flow (no styles at
+             all). Cards take their v-focusable object from the cached factory
+             (no fresh literal per card per render). -->
+        <div v-else ref="contentEl" class="albums-content" :style="contentStyle">
+            <section
+                v-for="group in groupViews"
+                :key="group.label"
+                :style="group.sectionStyle"
+                class="album-group"
+            >
                 <h2 class="group-label">{{ group.label }}</h2>
-                <div class="albums-grid">
-                    <!-- S-ui-pages-19 (phlix-ui-pages-001): album cards are real
-                         focusable buttons (BooksPage pattern), not click-only articles. -->
-                    <button
-                        v-for="(album, i) in group.albums"
-                        :key="album.id"
-                        v-focusable="{ group: 'albums', order: i }"
-                        type="button"
-                        class="album-card"
-                        @click="openAlbum(album)"
-                        @keydown.enter.prevent="openAlbum(album)"
-                        @keydown.space.prevent="openAlbum(album)"
-                    >
-                        <div class="album-cover">
-                            <img
-                                v-if="album.cover_photo?.thumbnail_url"
-                                :src="imgSrc(album.cover_photo.thumbnail_url)"
-                                :alt="albumTitle(album)"
-                                loading="lazy"
-                            />
-                            <div v-else class="album-cover-placeholder">
-                                <Icon name="image" />
+                <div class="albums-grid-sizer" :style="group.sizerStyle">
+                    <div class="albums-grid" :style="group.innerStyle">
+                        <!-- S-ui-pages-19 (phlix-ui-pages-001): album cards are real
+                             focusable buttons (BooksPage pattern), not click-only articles. -->
+                        <button
+                            v-for="entry in group.entries"
+                            :key="entry.album.id"
+                            v-focusable="focusBinding('albums', entry.index)"
+                            type="button"
+                            class="album-card"
+                            @click="openAlbum(entry.album)"
+                            @keydown.enter.prevent="openAlbum(entry.album)"
+                            @keydown.space.prevent="openAlbum(entry.album)"
+                        >
+                            <div class="album-cover">
+                                <img
+                                    v-if="entry.album.cover_photo?.thumbnail_url"
+                                    :src="imgSrc(entry.album.cover_photo.thumbnail_url)"
+                                    :alt="albumTitle(entry.album)"
+                                    loading="lazy"
+                                />
+                                <div v-else class="album-cover-placeholder">
+                                    <Icon name="image" />
+                                </div>
                             </div>
-                        </div>
-                        <div class="album-info">
-                            <h3 class="album-title">{{ albumTitle(album) }}</h3>
-                            <p class="album-count">{{ formatPhotoCount(album.photo_count) }}</p>
-                        </div>
-                    </button>
+                            <div class="album-info">
+                                <h3 class="album-title">{{ albumTitle(entry.album) }}</h3>
+                                <p class="album-count">{{ formatPhotoCount(entry.album.photo_count) }}</p>
+                            </div>
+                        </button>
+                    </div>
                 </div>
             </section>
         </div>

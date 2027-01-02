@@ -22,17 +22,20 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { photoApi } from '../api/photos';
-import type { PhotoAlbum } from '../types/photo';
+import type { PhotoAlbum, Photo } from '../types/photo';
 import { albumTitle } from '../types/photo';
 import Icon from '../components/Icon.vue';
 import Button from '../components/ui/Button.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
+import { computePhotoBand, PHOTO_GRID_GEOMETRY } from '../components/virtual-grid';
 // S-ui-pages-24 (phlix-ui-pages-011): the vFocusable binding below
 // auto-resolves `v-focusable` in this template (<script setup> convention);
 // stamping is gated app-wide so a plain web host sees no DOM change. See
 // PhotoAlbumsPage.vue for the full contract note.
-import { focusable as vFocusable } from '../directives/focusable';
+// phlix-ui__pages::S-pages-009 (ui-pages-025): the per-card binding object is
+// hoisted out of the render through createFocusBindingCache below.
+import { focusable as vFocusable, createFocusBindingCache } from '../directives/focusable';
 import { pluralize } from '../utils/plural';
 
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
@@ -57,6 +60,148 @@ const album = ref<PhotoAlbum | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const imageErrors = ref<Set<string>>(new Set());
+
+/**
+ * phlix-ui__pages::S-pages-009 (ui-pages-010 / ui-pages-025) — windowed album
+ * grid. The old template was a plain `v-for="(photo, i) in album.photos"`: the
+ * server ships up to 10,000 photos in ONE payload, so every one of them mounted
+ * a `<button>` + `<img>` + three @keydown arms + a fresh per-card
+ * `v-focusable` object literal, and `loading=lazy` defers only the fetch — the
+ * DOM/watcher/directive cost is exactly what the repo's MediaGrid windowing
+ * rule exists to avoid, and Tizen-class clients paid it in full.
+ *
+ * The band is the shared `computePhotoBand` (a `computeWindow` composition over
+ * the page's own CSS geometry, with the page's `max-width` as the fallback the
+ * virtualization runs on when measurement is absent — see virtual-grid.ts for
+ * why the MediaGrid "wait for a measurement" degrade is the wrong law for a
+ * single-payload 10k album). Cards outside the band are UNMOUNTED, so the
+ * spatial-nav registry (ui-pages-025: a per-keypress O(n) rect scan) is bounded
+ * by the band, not by the album.
+ */
+const gridEl = ref<HTMLElement | null>(null);
+const scrollTop = ref(0);
+const viewportHeight = ref(0);
+const containerWidth = ref(0);
+/** Cached offset of the grid's top edge from the document top (px). Updated by
+ *  measure() only (mount + resize + ResizeObserver), never per scroll tick —
+ *  the MediaGrid idiom that keeps a forced layout read off the scroll path. */
+let sizerTop = 0;
+
+/** One stable binding object per (group, order) — see createFocusBindingCache. */
+const focusBinding = createFocusBindingCache();
+
+function measure(): void {
+    const el = gridEl.value;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
+    if (vh > 0) viewportHeight.value = vh;
+    if (el && typeof el.getBoundingClientRect === 'function') {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0) containerWidth.value = rect.width;
+        sizerTop = typeof window !== 'undefined' ? window.scrollY + rect.top : 0;
+    }
+}
+
+/** Scroll handler: reads window.scrollY against the cached sizerTop — no
+ *  getBoundingClientRect on the scroll path. */
+function onScroll(): void {
+    const next = typeof window !== 'undefined' ? Math.max(0, window.scrollY - sizerTop) : 0;
+    if (next !== scrollTop.value) scrollTop.value = next;
+}
+
+// rAF-coalesced re-measure so resize/layout changes cost at most one pass per
+// frame (the fallback width keeps the band bounded even before this delivers).
+let frame: number | ReturnType<typeof setTimeout> = 0;
+function scheduleMeasure(): void {
+    if (frame) return;
+    const raf: (cb: FrameRequestCallback) => number | ReturnType<typeof setTimeout> =
+        typeof requestAnimationFrame === 'function'
+            ? requestAnimationFrame
+            : (cb) => setTimeout(() => cb(0), 16);
+    frame = raf(() => {
+        frame = 0;
+        measure();
+    });
+}
+
+const band = computed(() =>
+    computePhotoBand({
+        ...PHOTO_GRID_GEOMETRY,
+        scrollTop: scrollTop.value,
+        viewportHeight: viewportHeight.value,
+        containerWidth: containerWidth.value,
+        itemCount: album.value?.photos.length ?? 0,
+    }),
+);
+
+/** The photo window with absolute indices — aria, the focus order and
+ *  openPhoto all keep speaking global photo numbers (the slideshow strip
+ *  precedent, PhotoSlideshowPage:147-159). */
+const visiblePhotos = computed<{ photo: Photo; index: number }[]>(() => {
+    const photos = album.value?.photos ?? [];
+    const entries: { photo: Photo; index: number }[] = [];
+    for (let i = band.value.startIndex; i < band.value.endIndex; i++) {
+        const photo = photos[i];
+        if (photo) entries.push({ photo, index: i });
+    }
+    return entries;
+});
+
+/** True while the band is a strict subset of the album — the only state in
+ *  which the sizer needs to reserve the unmounted rows' height. */
+const windowed = computed(
+    () => band.value.startIndex > 0 || band.value.endIndex < (album.value?.photos.length ?? 0),
+);
+
+const sizerStyle = computed(() =>
+    windowed.value ? { height: `${band.value.totalHeight}px`, position: 'relative' as const } : {},
+);
+const innerGridStyle = computed(() =>
+    windowed.value
+        ? {
+              position: 'absolute' as const,
+              top: '0',
+              left: '0',
+              right: '0',
+              transform: `translateY(${band.value.padTop}px)`,
+          }
+        : {},
+);
+
+let ro: ResizeObserver | null = null;
+function attachResizeObserver(): void {
+    if (ro || typeof ResizeObserver === 'undefined' || !gridEl.value) return;
+    ro = new ResizeObserver(() => scheduleMeasure());
+    ro.observe(gridEl.value);
+}
+
+onMounted(() => {
+    if (libraryId.value) {
+        void loadAlbum();
+    }
+    if (typeof window !== 'undefined') {
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', scheduleMeasure);
+    }
+    measure();
+    attachResizeObserver();
+});
+
+// The grid mounts after the album arrives (v-else branch), so the observer and
+// the geometry are attached on the tick the element exists — and RE-attached,
+// not left on a detached node, when the branch remounts (a reload back through
+// the loading state).
+watch(
+    gridEl,
+    (el) => {
+        if (el) {
+            ro?.disconnect();
+            ro = null;
+            measure();
+            attachResizeObserver();
+        }
+    },
+    { flush: 'post' },
+);
 
 /**
  * phlix-ui__pages::S-pages-028 (ui-pages-035): the EmptyState headline was
@@ -130,12 +275,6 @@ function startSlideshow(): void {
     });
 }
 
-onMounted(() => {
-    if (libraryId.value) {
-        void loadAlbum();
-    }
-});
-
 watch([() => props.id, libraryId], () => {
     if (props.id && libraryId.value) {
         void loadAlbum();
@@ -143,9 +282,22 @@ watch([() => props.id, libraryId], () => {
 });
 
 // Leaving the page mid-load supersedes the in-flight request — its late
-// arrival must write nothing (see loadGen note above).
+// arrival must write nothing (see loadGen note above). The scroll/resize
+// listeners and the ResizeObserver are the window's own: torn down here so a
+// remount re-measures from scratch (S-pages-009).
 onBeforeUnmount(() => {
     loadGen += 1;
+    if (typeof window !== 'undefined') {
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', scheduleMeasure);
+    }
+    if (frame) {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame as number);
+        else clearTimeout(frame as ReturnType<typeof setTimeout>);
+        frame = 0;
+    }
+    ro?.disconnect();
+    ro = null;
 });
 </script>
 
@@ -216,34 +368,42 @@ onBeforeUnmount(() => {
         </EmptyState>
 
         <!-- Photo grid — S-ui-pages-19 (phlix-ui-pages-001): cards are real
-             focusable buttons (BooksPage pattern), not click-only articles. -->
-        <div v-else class="photo-grid">
-            <button
-                v-for="(photo, i) in album.photos"
-                :key="photo.id"
-                v-focusable="{ group: 'photos', order: i }"
-                type="button"
-                class="photo-card"
-                @click="openPhoto(photo.id)"
-                @keydown.enter.prevent="openPhoto(photo.id)"
-                @keydown.space.prevent="openPhoto(photo.id)"
-            >
-                <div class="photo-thumbnail">
-                    <img
-                        v-if="photo.thumbnail_url && !imageErrors.has(photo.id)"
-                        :src="imgSrc(photo.thumbnail_url)"
-                        :alt="photo.name"
-                        loading="lazy"
-                        @error="handleImageError(photo.id)"
-                    />
-                    <div v-else class="photo-placeholder">
-                        <Icon name="image" />
+             focusable buttons (BooksPage pattern), not click-only articles.
+             phlix-ui__pages::S-pages-009 (ui-pages-010/025): only the
+             computePhotoBand window + overscan mounts; the sizer reserves the
+             FULL album height (totalHeight) and the band rides it at
+             translateY(padTop), so the scrollbar and the unmounted rows stay
+             honest. The per-card v-focusable object comes from the cached
+             factory — no fresh literal per card per render. -->
+        <div v-else class="photo-grid-sizer" :style="sizerStyle">
+            <div ref="gridEl" class="photo-grid" :style="innerGridStyle">
+                <button
+                    v-for="entry in visiblePhotos"
+                    :key="entry.photo.id"
+                    v-focusable="focusBinding('photos', entry.index)"
+                    type="button"
+                    class="photo-card"
+                    @click="openPhoto(entry.photo.id)"
+                    @keydown.enter.prevent="openPhoto(entry.photo.id)"
+                    @keydown.space.prevent="openPhoto(entry.photo.id)"
+                >
+                    <div class="photo-thumbnail">
+                        <img
+                            v-if="entry.photo.thumbnail_url && !imageErrors.has(entry.photo.id)"
+                            :src="imgSrc(entry.photo.thumbnail_url)"
+                            :alt="entry.photo.name"
+                            loading="lazy"
+                            @error="handleImageError(entry.photo.id)"
+                        />
+                        <div v-else class="photo-placeholder">
+                            <Icon name="image" />
+                        </div>
                     </div>
-                </div>
-                <div class="photo-info">
-                    <p class="photo-name" :title="photo.name">{{ photo.name }}</p>
-                </div>
-            </button>
+                    <div class="photo-info">
+                        <p class="photo-name" :title="entry.photo.name">{{ entry.photo.name }}</p>
+                    </div>
+                </button>
+            </div>
         </div>
     </div>
 </template>

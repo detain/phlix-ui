@@ -6,6 +6,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, createWebHistory, type Router } from 'vue-router';
 import { nextTick } from 'vue';
@@ -528,5 +531,34 @@ describe('PhotoViewPage — R13-08 back navigation', () => {
     await w.find('.back-button').trigger('click');
     expect(replace).toHaveBeenCalledWith({ path: '/app/photo/albums', query: { library_id: 'lib1' } });
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (finding ui-pages-063) — the main photo surface
+ * decodes off the main thread. PhotoViewPage's full-res <img> carried no
+ * `decoding` attr, so a big JPEG's synchronous decode landed on the main
+ * thread on the weakest hosts. The in-repo idiom already exists (SeasonPage,
+ * MediaCard, ambientBackdrop.ts); this pins the page joined it.
+ */
+describe('PhotoViewPage — async decode on the main image [S-pages-009]', () => {
+  it('the main <img> carries decoding="async"', async () => {
+    stubFetch();
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    const img = w.find('.image-wrapper img');
+    expect(img.exists()).toBe(true);
+    expect(img.attributes('decoding')).toBe('async');
+    w.unmount();
+  });
+
+  it('structural pin: the attr sits on the img branch itself, not one fixture path', () => {
+    // The img is v-if="photo.full_url && !imageError" — the attr must ride the
+    // branch so EVERY photo that re-mounts it keeps the cure.
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), './PhotoViewPage.vue'),
+      'utf8',
+    );
+    expect(source).toMatch(/<img[\s\S]*?full_url[\s\S]*?decoding="async"[\s\S]*?\/>/);
   });
 });

@@ -7,12 +7,14 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { nextTick, ref } from 'vue';
 import {
   focusable,
   focusableRegistry,
   installFocusable,
   setSpatialStampsEnabled,
   spatialStampsEnabled,
+  createFocusBindingCache,
   __resetForTesting,
 } from './focusable';
 
@@ -229,5 +231,78 @@ describe('S-ui-shell-39 __resetForTesting seam', () => {
     expect((b.find('button').element as HTMLElement).hasAttribute('data-focusable')).toBe(false);
     b.unmount();
     expect(focusableRegistry.size).toBe(0);
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (finding ui-pages-025) — the per-card binding
+ * hoist. A `v-for` card that writes `v-focusable="{ group, order: i }"` builds a
+ * fresh object literal per card per render; the factory hands out ONE stable
+ * object per (group, order, disabled) triple. The render allocates nothing, and
+ * the identity only moves when the binding MEANING moves — the transition the
+ * directive's `updated` hook must see to re-run `apply` (registry add/drop)
+ * when a scroll window flips a card's `disabled`.
+ */
+describe('createFocusBindingCache — stable per-card bindings [S-pages-009]', () => {
+  beforeEach(() => focusableRegistry.clear());
+  afterEach(() => setSpatialStampsEnabled(false));
+
+  it('the same (group, order) triple returns the SAME object across calls', () => {
+    const binding = createFocusBindingCache();
+    const a = binding('photos', 7);
+    const b = binding('photos', 7);
+    expect(a).toBe(b);
+    expect(a).toEqual({ group: 'photos', order: 7 });
+  });
+
+  it('a different order or group is a different object', () => {
+    const binding = createFocusBindingCache();
+    expect(binding('photos', 1)).not.toBe(binding('photos', 2));
+    expect(binding('photos', 1)).not.toBe(binding('albums', 1));
+  });
+
+  it('flipping disabled changes the identity (the directive must see it) and back', () => {
+    const binding = createFocusBindingCache();
+    const on = binding('photos', 3, true);
+    const off = binding('photos', 3);
+    expect(on).not.toBe(off);
+    expect(on).toEqual({ group: 'photos', order: 3, disabled: true });
+    // The disabled arm is cached too: re-flipping returns the stable objects.
+    expect(binding('photos', 3, true)).toBe(on);
+    expect(binding('photos', 3)).toBe(off);
+  });
+
+  it('a second cache is independent of the first', () => {
+    const one = createFocusBindingCache();
+    const two = createFocusBindingCache();
+    expect(one('photos', 0)).not.toBe(two('photos', 0));
+  });
+
+  it('the hoisted binding drives the directive: disabled drops, enabled re-adds on update', async () => {
+    // The factory is not decoration: this is the exact lifecycle the windowed
+    // photo grid relies on. A card whose band state flips is re-bound to the
+    // OTHER cached triple; the identity change is what makes the directive's
+    // `updated` hook re-run `apply`, and `apply` is what adds/drops the live
+    // registry entry — so the spatial-nav pool stays bounded by the band.
+    setSpatialStampsEnabled(true);
+    const binding = createFocusBindingCache();
+    const inBand = ref(true);
+    const w = mount({
+      directives: { focusable },
+      setup: () => ({ inBand, binding }),
+      template: `<button v-focusable="binding('photos', 5, !inBand)">x</button>`,
+    });
+    const el = w.find('button').element as HTMLElement;
+    expect(focusableRegistry.has(el)).toBe(true);
+
+    inBand.value = false; // leaves the band → the disabled arm
+    await nextTick();
+    expect(focusableRegistry.has(el)).toBe(false);
+
+    inBand.value = true; // re-enters → the enabled arm
+    await nextTick();
+    expect(focusableRegistry.has(el)).toBe(true);
+    w.unmount();
+    expect(focusableRegistry.has(el)).toBe(false);
   });
 });

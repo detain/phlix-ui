@@ -1053,3 +1053,23 @@ describe('PhotoSlideshowPage — permanent accessible names (S-ui-pages-26)', ()
     w.unmount();
   });
 });
+
+/**
+ * phlix-ui__pages::S-pages-009 (finding ui-pages-063) — the main slide decodes
+ * off the main thread. The slideshow's full-res <img> carried no `decoding`
+ * attr while the fade `@load` replay fires after the decode commits, so a big
+ * JPEG's synchronous decode landed inside the transition window on the
+ * weakest hosts. This pins the attr on the mounted slide (the @load/@error
+ * arms already prove the element identity in this file).
+ */
+describe('PhotoSlideshowPage — async decode on the main slide [S-pages-009]', () => {
+  it('the main <img> carries decoding="async"', async () => {
+    stubFetch({ slides: [slide('s1'), slide('s2')] });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    const img = w.find('.slide-image');
+    expect(img.exists()).toBe(true);
+    expect(img.attributes('decoding')).toBe('async');
+    w.unmount();
+  });
+});

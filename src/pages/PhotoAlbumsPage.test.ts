@@ -14,6 +14,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { setActivePinia, createPinia } from 'pinia';
 import PhotoAlbumsPage from './PhotoAlbumsPage.vue';
 import { focusable, focusableRegistry, setSpatialStampsEnabled } from '../directives/focusable';
+import { ALBUM_GRID_GEOMETRY, computePhotoBand } from '../components/virtual-grid';
 import { isRoute } from '../test/route-match';
 
 /**
@@ -424,5 +425,130 @@ describe('PhotoAlbumsPage spatial stamping (host enabled)', () => {
     expect(cards[1].getAttribute('data-focus-order')).toBe('1');
     w.unmount();
     expect(cards.every((el) => !focusableRegistry.has(el))).toBe(true);
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (finding ui-pages-025; the ui-pages-010 band
+ * law applied across the WHOLE listing) — the albums grid is windowed. The
+ * server groups one album per date, so a long-lived library is a linearly
+ * growing set of `v-focusable` cards, and useSpatialNav's per-keypress
+ * `liveCandidates()` re-measures the WHOLE registry. The band is
+ * `computeGroupedBand` over ALBUM_GRID_GEOMETRY — a GLOBAL band: a per-group
+ * window mounts every group's head anyway (834 twelve-album months would still
+ * paint 10,000 cards), so groups outside the band are height, not DOM. jsdom
+ * supplies no layout, so the band runs on the page's CSS max-width (1400px) as
+ * its fallback — which is what makes the ceiling provable here rather than
+ * only observable in Chrome.
+ */
+describe('PhotoAlbumsPage — windowed albums grid [S-pages-009]', () => {
+  function datedAlbums(n: number): PhotoAlbum[] {
+    // Spread across distinct months so the GROUPING itself (the global band
+    // skipping whole month sections) is what the ceiling pins, not one giant
+    // group.
+    return Array.from({ length: n }, (_, i) => {
+      const year = 2000 + Math.floor(i / 12);
+      const month = String((i % 12) + 1).padStart(2, '0');
+      return album({ id: `alb${i}`, date: `${year}-${month}-01`, photo_count: 3 + (i % 7) });
+    });
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+  afterEach(() => {
+    setSpatialStampsEnabled(false);
+    focusableRegistry.clear();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
+  async function mountedWith(n: number): Promise<VueWrapper> {
+    stubFetch({ albums: datedAlbums(n) });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    return w;
+  }
+
+  it('the global band is bounded: a 10k-album library mounts ≤200 cards', async () => {
+    const w = await mountedWith(10_000);
+    const cards = w.findAll('button.album-card');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(200);
+    // Only the intersecting month sections exist at all: the pre-global-band
+    // draft mounted every group's head and blew past the ceiling here.
+    const labels = w.findAll('.group-label');
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.length).toBeLessThan(100);
+    w.unmount();
+  });
+
+  it('scrolling slides the global band: whole groups leave, later groups arrive', async () => {
+    const w = await mountedWith(10_000);
+    const headLabels = w.findAll('.group-label').map((l) => l.text());
+    Object.defineProperty(window, 'scrollY', { value: 300_000, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    const cards = w.findAll('button.album-card');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(200);
+    const deepLabels = w.findAll('.group-label').map((l) => l.text());
+    expect(deepLabels).not.toEqual(headLabels);
+    w.unmount();
+  });
+
+  it('a group smaller than the band renders whole (window is a ceiling, not a truncation)', async () => {
+    // 3 albums in 3 distinct months: every card mounts and the page keeps its
+    // plain flow — no absolute positioning, no reserved heights.
+    const w = await mountedWith(3);
+    expect(w.findAll('button.album-card')).toHaveLength(3);
+    expect(w.find('.albums-content').attributes('style') ?? '').toBe('');
+    expect(w.find('.album-group').attributes('style') ?? '').toBe('');
+    w.unmount();
+  });
+
+  it('each group carries its own sizer that reserves the group height', async () => {
+    // One group with 200 albums in the same month: the band mounts a window,
+    // the sizer reserves the FULL group height (rows × pitch).
+    const many = Array.from({ length: 200 }, (_, i) =>
+      album({ id: `x${i}`, date: '2024-05-01', photo_count: 4 }),
+    );
+    stubFetch({ albums: many });
+    const w = mountPage(makeRouter());
+    await flushPromises();
+    const band = computePhotoBand({
+      ...ALBUM_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: window.innerHeight,
+      containerWidth: 0,
+      itemCount: 200,
+    });
+    const sizers = w.findAll('.albums-grid-sizer');
+    expect(sizers).toHaveLength(1);
+    const heightMatch = /height:\s*([0-9.]+)px/.exec(sizers[0].attributes('style') ?? '');
+    expect(heightMatch, sizers[0].attributes('style')).not.toBeNull();
+    expect(Number.parseFloat(heightMatch![1])).toBeCloseTo(band.totalHeight, 0);
+    expect(w.findAll('button.album-card').length).toBeLessThanOrEqual(band.endIndex);
+    w.unmount();
+  });
+
+  it('the registry stays bounded by the band when the host is on (ui-pages-025)', async () => {
+    setSpatialStampsEnabled(true);
+    const w = await mountedWith(10_000);
+    // Every registry entry is a mounted card (plus the header controls); the
+    // unmounted tail never reached the directive at all. Pre-fix the registry
+    // grew with the library.
+    expect(focusableRegistry.size).toBeLessThanOrEqual(200);
+    const cards = w.findAll('button.album-card').map((c) => c.element as HTMLElement);
+    for (const el of cards) expect(focusableRegistry.has(el)).toBe(true);
+    w.unmount();
+  });
+
+  it('structural pin: the card binding comes from the factory, not an inline literal', () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), './PhotoAlbumsPage.vue'),
+      'utf8',
+    );
+    expect(source).toContain("v-focusable=\"focusBinding('albums', entry.index)\"");
+    expect(source).not.toContain("{ group: 'albums', order: i }");
   });
 });

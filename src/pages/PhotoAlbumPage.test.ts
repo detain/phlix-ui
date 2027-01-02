@@ -6,11 +6,20 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import PhotoAlbumPage from './PhotoAlbumPage.vue';
 import { isRoute } from '../test/route-match';
 import { ApiError } from '../api/errors';
+import {
+  focusableRegistry,
+  setSpatialStampsEnabled,
+  __resetForTesting,
+} from '../directives/focusable';
+import { computePhotoBand, PHOTO_GRID_GEOMETRY } from '../components/virtual-grid';
 
 /**
  * The album every test here deep-links to, and the exact detail route
@@ -386,6 +395,167 @@ describe('PhotoAlbumPage — stale album detail supersede [S-ui-pages-01]', () =
     await flushPromises();
     expect(w.text()).not.toContain('album down');
     expect(w.findAll('.photo-name').map((n) => n.text())).toEqual(['q1.jpg', 'q2.jpg']);
+    w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (findings ui-pages-010 / ui-pages-025 /
+ * ui-pages-063) — the windowed album grid.
+ *
+ * The pre-fix template was a plain `v-for="(photo, i) in album.photos"`: the
+ * server ships up to 10,000 photos in ONE payload, so every one mounted a
+ * `<button>` + `<img>` + three keydown arms + a fresh per-card `v-focusable`
+ * literal, and `loading=lazy` deferred only the fetch — the DOM/directive/
+ * registry cost landed on the TV SoC in full. These pins hold the cure: the
+ * mounted set is bounded by the computePhotoBand window NO MATTER the fixture
+ * size (jsdom supplies no layout, which is exactly why the band runs on the
+ * page's CSS max-width as its fallback — see virtual-grid.ts), the band slides
+ * with scroll, the sizer reserves the unmounted rows, and the spatial-nav
+ * registry (ui-pages-025's per-keypress O(n) rect scan) is bounded by the band.
+ * RED at anchor: every bound below blows up against the old all-photos render.
+ */
+describe('PhotoAlbumPage — windowed photo grid [S-pages-009]', () => {
+  function manyPhotos(n: number): Photo[] {
+    return Array.from({ length: n }, (_, i) => photo({ id: `p${i}`, name: `p${i}.jpg` }));
+  }
+
+  beforeEach(() => {
+    // jsdom's scrollY is pinned by these tests (the MediaGrid harness idiom);
+    // normalize on entry so a sibling file's fake value cannot leak in.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    __resetForTesting();
+  });
+
+  async function mountedWith(n: number): Promise<VueWrapper> {
+    stubFetch({ album: album({ photo_count: n, photos: manyPhotos(n) }) });
+    const w = await mountPage(makeRouter());
+    await flushPromises();
+    return w;
+  }
+
+  it('a 10,000-photo album mounts ≤200 card buttons — the acceptance ceiling', async () => {
+    const w = await mountedWith(10_000);
+    // The counter still speaks the WHOLE album: windowing the DOM must not
+    // window the data (photo_count is the server's number, not the band's).
+    expect(w.find('.photo-count').text()).toBe('10000 photos');
+    const cards = w.findAll('button.photo-card');
+    // jsdom's innerHeight is 768: visibleRows = ceil(768/313.33)+1 = 4, plus
+    // the 3-row overscan below = 7 rows × 6 columns = 42 mounted at the head.
+    expect(cards).toHaveLength(42);
+    expect(cards.length).toBeLessThanOrEqual(200);
+    // At the head the band sits flush: photo 0 is mounted, the first
+    // off-band photo is not.
+    expect(cards[0].text()).toContain('p0.jpg');
+    expect(cards[cards.length - 1].text()).toContain('p41.jpg');
+    expect(w.text()).not.toContain('p42.jpg');
+    w.unmount();
+  });
+
+  it('the band slides with scroll and stays bounded deep in the album', async () => {
+    const w = await mountedWith(10_000);
+    // Deep scroll: firstVisible = floor(5000 / 313.33) = 15, startRow = 15-3
+    // = 12 → startIndex 72; the head photo leaves the DOM entirely.
+    Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    const cards = w.findAll('button.photo-card');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(200);
+    expect(cards[0].text()).toContain('p72.jpg');
+    expect(w.text()).not.toContain('p0.jpg');
+    w.unmount();
+  });
+
+  it('the sizer reserves the FULL album height and the band rides it at padTop', async () => {
+    const w = await mountedWith(10_000);
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: window.innerHeight,
+      containerWidth: 0,
+      itemCount: 10_000,
+    });
+    const sizer = w.find('.photo-grid-sizer');
+    expect(sizer.exists()).toBe(true);
+    // jsdom's CSSOM rounds px on serialization; compare the NUMBER, not the string.
+    const heightMatch = /height:\s*([0-9.]+)px/.exec(sizer.attributes('style') ?? '');
+    expect(heightMatch, sizer.attributes('style')).not.toBeNull();
+    expect(Number.parseFloat(heightMatch![1])).toBeCloseTo(band.totalHeight, 0);
+    expect(sizer.attributes('style')).toContain('position: relative');
+    const translateOf = (style: string | undefined): number => {
+      const m = /translateY\(([0-9.]+)px\)/.exec(style ?? '');
+      return m ? Number.parseFloat(m[1]) : NaN;
+    };
+    expect(translateOf(w.find('.photo-grid').attributes('style'))).toBeCloseTo(band.padTop, 0);
+
+    // Scrolled: the band's padTop moves the inner grid down inside the sizer —
+    // the scrollbar position a real browser shows is the UNMOUNTED rows' height.
+    Object.defineProperty(window, 'scrollY', { value: 5000, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    const deep = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 5000,
+      viewportHeight: window.innerHeight,
+      containerWidth: 0,
+      itemCount: 10_000,
+    });
+    expect(deep.padTop).toBeGreaterThan(band.padTop);
+    expect(translateOf(w.find('.photo-grid').attributes('style'))).toBeCloseTo(deep.padTop, 0);
+    w.unmount();
+  });
+
+  it('a small album is NOT windowed: no sizer reservation, every card mounts', async () => {
+    // The 2-card fixtures every other test here uses must keep rendering whole
+    // (the window is a ceiling, never a truncation of a set that fits).
+    const w = await mountedWith(2);
+    const cards = w.findAll('button.photo-card');
+    expect(cards).toHaveLength(2);
+    const sizer = w.find('.photo-grid-sizer');
+    expect(sizer.attributes('style') ?? '').toBe('');
+    w.unmount();
+  });
+
+  it('the focus registry stays bounded by the band, not the album (ui-pages-025)', async () => {
+    // TV boot: stamps ON. The pre-fix page grew the registry to 10,002 entries
+    // and useSpatialNav's liveCandidates() re-measured every one per keypress.
+    setSpatialStampsEnabled(true);
+    const w = await mountedWith(10_000);
+    // 42 band cards (see the ceiling test's arithmetic) + the 2 header action
+    // buttons — the cards OUTSIDE the band never mounted, so the directive
+    // never saw them at all. Pre-fix this was 10,002.
+    expect(focusableRegistry.size).toBeLessThanOrEqual(200);
+    expect(focusableRegistry.size).toBe(44);
+    w.unmount();
+  });
+
+  it('the per-card binding comes from the cached factory — no inline literal (ui-pages-025)', () => {
+    // Structural pin: the render must ask the factory, never re-build the
+    // object. (The factory's own identity law is pinned in
+    // directives/focusable.test.ts.)
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'PhotoAlbumPage.vue'),
+      'utf8',
+    );
+    expect(src).toContain("v-focusable=\"focusBinding('photos', entry.index)\"");
+    expect(src).not.toContain("{ group: 'photos', order: i }");
+  });
+
+  it('the main grid cards keep loading=lazy and the band never re-mounts on a scroll tick that does not move it', async () => {
+    const w = await mountedWith(10_000);
+    const first = w.findAll('button.photo-card')[0].element;
+    // A scroll event that lands on the SAME row band must not churn the DOM:
+    // the computed re-runs but the band is identical, so the element survives.
+    Object.defineProperty(window, 'scrollY', { value: 5, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    await flushPromises();
+    expect(w.findAll('button.photo-card')[0].element).toBe(first);
+    const img = w.find('.photo-card img');
+    expect(img.attributes('loading')).toBe('lazy');
     w.unmount();
   });
 });

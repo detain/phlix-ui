@@ -547,6 +547,7 @@ watch([libraryId, albumId], () => {
                     :src="imgSrc(currentSlide.url)"
                     :alt="currentSlide.caption || `Slide ${currentIndex + 1}`"
                     class="slide-image"
+                    decoding="async"
                     @load="replaySlideFade"
                     @error="handleImageError"
                 />

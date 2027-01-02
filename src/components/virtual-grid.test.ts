@@ -11,11 +11,16 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  ALBUM_GRID_GEOMETRY,
+  ALBUM_GROUP_HEADER_HEIGHT,
+  ALBUM_GROUP_SEPARATOR,
   BACKDROP_ROW_NARROW_POSTER_WIDTH,
   COL_GAP,
   computeCardWidth,
   computeColumns,
   computeFixedRowHeight,
+  computeGroupedBand,
+  computePhotoBand,
   computeRowHeight,
   computeWindow,
   createLoadMoreLimiter,
@@ -25,6 +30,8 @@ import {
   BACKDROP_ROW_HEIGHT,
   BACKDROP_ROW_POSTER_WIDTH,
   LABEL_HEIGHT,
+  PHOTO_FALLBACK_VIEWPORT,
+  PHOTO_GRID_GEOMETRY,
   LABEL_HEIGHT_FIXED_PX,
   LABEL_HEIGHT_TEXT_PX,
   LIST_ROW_HEIGHT,
@@ -1119,5 +1126,338 @@ describe('createLoadMoreLimiter — the re-arm law (phlix-ui-design-020)', () =>
     l.noteAppend({ loadingMore: false, loadedCount: 30, hasMore: true }); // failed
     l.noteAppend({ loadingMore: false, loadedCount: 30, hasMore: false }); // stream ends
     expect(l.appendFailed(), 'a closed claim ends the old failure too').toBe(false);
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (ui-pages-010 / ui-pages-025) — the photo band.
+ *
+ * `computePhotoBand` is a composition, not a second windowing engine: it turns
+ * the page's CSS geometry into `computeWindow` inputs (and falls back to the
+ * page's own `max-width` when the container cannot be measured — the law that
+ * keeps a 10k-photo album bounded under jsdom, where MediaGrid's "wait for a
+ * measurement" degrade would mount all 10,000 cards). The band arithmetic
+ * itself is already pinned above; these pins hold the GEOMETRY transcription
+ * with literals (the repo's pin-with-literals law: an expectation derived from
+ * the constant under test cannot see the constant change) and the composition.
+ */
+describe('computePhotoBand — photo-grid band from CSS geometry [S-pages-009]', () => {
+  it('the .photo-grid geometry is the page CSS transcribed, pinned by literals', () => {
+    expect(PHOTO_GRID_GEOMETRY).toEqual({
+      cardMin: 220, // grid-template-columns: repeat(auto-fill, minmax(220px, 1fr))
+      gap: 16, // gap: var(--space-4)
+      coverRatio: 1, // .photo-thumbnail { aspect-ratio: 1 }
+      infoHeight: 44, // .photo-info: 2 × var(--space-3) padding + one var(--text-sm) line
+      fallbackWidth: 1600, // .photo-album-page { max-width: 1600px }
+      overscan: 3,
+    });
+  });
+
+  it('the .albums-grid geometry is the page CSS transcribed, pinned by literals', () => {
+    expect(ALBUM_GRID_GEOMETRY).toEqual({
+      cardMin: 280, // repeat(auto-fill, minmax(280px, 1fr))
+      gap: 20, // gap: var(--space-5)
+      coverRatio: 3 / 4, // .album-cover { aspect-ratio: 4 / 3 }
+      infoHeight: 79, // .album-info: 2 × var(--space-4) + var(--space-1) + base + sm lines
+      fallbackWidth: 1400, // .photo-albums-page { max-width: 1400px }
+      overscan: 2,
+    });
+  });
+
+  it('an UNMEASURED container (jsdom, pre-first-layout) still bands off the fallback width', () => {
+    // The acceptance law lives here: at the 1600px page box the photo grid is
+    // 6 columns × (1 nominal visible row + 3 overscan below) = 4 rows = 24
+    // slots max at the head — bounded with NO geometry at all, so the page
+    // never pays MediaGrid's "render everything until measured" fallback.
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: 0,
+      containerWidth: 0,
+      itemCount: 10_000,
+    });
+    expect(band.columns).toBe(6);
+    expect(band.rowHeight).toBeCloseTo(313.3333, 3); // (1600-80)/6 + 44 + 16
+    expect(band.startIndex).toBe(0);
+    expect(band.endIndex).toBe(24);
+    expect(band.padTop).toBe(0);
+    // 10,000 items at 6 columns = 1667 rows; the sizer must reserve them all.
+    expect(band.rowCount).toBe(1667);
+    expect(band.totalHeight).toBeCloseTo(1667 * ((1600 - 80) / 6 + 44 + 16), 1);
+    // The mount ceiling the acceptance names, with room for the page chrome.
+    expect(band.endIndex - band.startIndex).toBeLessThanOrEqual(200);
+  });
+
+  it('a measured container re-derives columns and pitch from the REAL width', () => {
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: 800,
+      containerWidth: 1000,
+      itemCount: 100,
+    });
+    expect(band.columns).toBe(4); // floor((1000+16)/(220+16))
+    expect(band.rowHeight).toBe(298); // (1000-48)/4 + 44 + 16 — exact
+    expect(band.startIndex).toBe(0);
+    expect(band.endIndex).toBe(28); // rows 0..6 (firstVisible 0, +1, overscan 3)
+  });
+
+  it('scrolling slides the band; the pitch is the unit the offset is counted in', () => {
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 1000,
+      viewportHeight: 800,
+      containerWidth: 1000,
+      itemCount: 100,
+    });
+    // firstVisible = floor(1000/298) = 3; startRow = 3-3 = 0; endRow = 3+4+3 = 10.
+    expect(band.startIndex).toBe(0);
+    expect(band.endIndex).toBe(40);
+    expect(band.padTop).toBe(0);
+    const deep = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 5000,
+      viewportHeight: 800,
+      containerWidth: 1000,
+      itemCount: 100,
+    });
+    // firstVisible = floor(5000/298) = 16 → startRow 13, endRow 23 (100 items =
+    // 25 rows): the band moved, padTop reserves the 13 unmounted rows above it.
+    expect(deep.startIndex).toBe(52);
+    expect(deep.endIndex).toBe(92);
+    expect(deep.padTop).toBe(13 * 298);
+  });
+
+  it('the tail band stays flush: the last item is always inside the window', () => {
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 73700, // totalHeight(1000) - viewport(800)
+      viewportHeight: 800,
+      containerWidth: 1000,
+      itemCount: 1000,
+    });
+    expect(band.endIndex).toBe(1000);
+    expect(band.startIndex).toBe(976); // 244..250 rows
+    expect(band.padTop).toBe(244 * 298);
+  });
+
+  it('a set smaller than the window renders whole (band == items)', () => {
+    const band = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: 800,
+      containerWidth: 1000,
+      itemCount: 3,
+    });
+    expect(band.startIndex).toBe(0);
+    expect(band.endIndex).toBe(3);
+  });
+
+  it('the album geometry bands a 10k-album library at the same ceiling', () => {
+    const band = computePhotoBand({
+      ...ALBUM_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: 0,
+      containerWidth: 0,
+      itemCount: 10_000,
+    });
+    expect(band.columns).toBe(4); // floor((1400+20)/(280+20))
+    expect(band.rowHeight).toBeCloseTo(350.25, 2); // (1400-60)/4 × 3/4 + 79 + 20
+    expect(band.endIndex - band.startIndex).toBe(12); // 3 rows × 4 columns
+    expect(band.endIndex - band.startIndex).toBeLessThanOrEqual(200);
+  });
+
+  it('degenerate inputs degrade honestly, never NaN and never a blank grid', () => {
+    const empty = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: 0,
+      viewportHeight: 0,
+      containerWidth: 0,
+      itemCount: 0,
+    });
+    expect(empty.startIndex).toBe(0);
+    expect(empty.endIndex).toBe(0);
+
+    const nan = computePhotoBand({
+      ...PHOTO_GRID_GEOMETRY,
+      scrollTop: NaN,
+      viewportHeight: NaN,
+      containerWidth: NaN,
+      itemCount: NaN,
+    });
+    expect(nan.startIndex).toBe(0);
+    expect(nan.endIndex).toBe(0);
+    expect(Number.isFinite(nan.rowHeight)).toBe(true);
+    expect(Number.isFinite(nan.padTop)).toBe(true);
+    expect(Number.isFinite(nan.totalHeight)).toBe(true);
+
+    // A non-finite fallback width cannot poison the pitch either: the band
+    // still resolves from the documented 1600 box.
+    const broken = computePhotoBand({
+      cardMin: 220,
+      gap: 16,
+      coverRatio: 1,
+      infoHeight: 44,
+      fallbackWidth: 0, // a caller that forgot its box
+      overscan: 3,
+      scrollTop: 0,
+      viewportHeight: 0,
+      containerWidth: 0,
+      itemCount: 100,
+    });
+    // computeColumns(width<=0) = 1 column; pitch stays finite and positive, so
+    // the window is bounded (rows 0..4), not the whole set and not NaN.
+    expect(broken.columns).toBe(1);
+    expect(Number.isFinite(broken.rowHeight)).toBe(true);
+    expect(broken.endIndex).toBeLessThanOrEqual(5);
+  });
+});
+
+/**
+ * phlix-ui__pages::S-pages-009 (ui-pages-025) — the GROUPED band behind
+ * PhotoAlbumsPage. The law it exists to enforce: a per-group window does NOT
+ * bound the DOM (every below-fold group still mounts its head), so the band is
+ * global — groups outside it are height, not DOM. The arithmetic below uses
+ * LITERALS (the repo's pin-with-literals law): ALBUM_GRID_GEOMETRY's own
+ * transcription is pinned separately above, and deriving these expectations
+ * from the constants would let a restyle move the pins with it.
+ */
+describe('computeGroupedBand — global band over month groups [S-pages-009]', () => {
+  // The album grid at the page's CSS max-width (1400px): 4 columns of 335px,
+  // pitch 335×3/4 + 79 + 20 = 350.25. Header block 56, separator 32, overscan 2.
+  const COLS = 4;
+  const PITCH = 350.25;
+  const HEADER = 56;
+  const SEP = 32;
+  const OVERSCAN = 2;
+  const VIEW = 768;
+
+  function band(sizes: number[], scrollTop = 0, viewportHeight = VIEW) {
+    return computeGroupedBand({
+      scrollTop,
+      viewportHeight,
+      groupSizes: sizes,
+      columns: COLS,
+      rowHeight: PITCH,
+      headerHeight: HEADER,
+      separator: SEP,
+      overscan: OVERSCAN,
+    });
+  }
+
+  it('the grouped constants are the page CSS transcribed, pinned by literals', () => {
+    expect(ALBUM_GROUP_HEADER_HEIGHT).toBe(56); // .group-label 31 + pad 8 + border 1 + gap 16
+    expect(ALBUM_GROUP_SEPARATOR).toBe(32); // .albums-content gap var(--space-8)
+    expect(PHOTO_FALLBACK_VIEWPORT).toBe(768); // the conservative TV-class viewport
+  });
+
+  it('an empty set is an empty band, not a throw', () => {
+    const r = band([]);
+    expect(r.groups).toEqual([]);
+    expect(r.totalHeight).toBe(0);
+  });
+
+  it('a library that fits the range renders WHOLE: every group, every card', () => {
+    // 3 month groups of 1 card: tops 0 / 438.25 / 876.5, all under the
+    // range end (768 + 2×350.25 overscan) — the page's plain-flow switch
+    // depends on this: no band skipping until something genuinely is skipped.
+    const r = band([1, 1, 1]);
+    expect(r.groups).toHaveLength(3);
+    expect(r.groups.map((g) => g.groupIndex)).toEqual([0, 1, 2]);
+    for (const g of r.groups) {
+      expect(g.startIndex).toBe(0);
+      expect(g.endIndex).toBe(1);
+    }
+    expect(r.groups[1].top).toBeCloseTo(438.25, 2);
+    expect(r.groups[2].top).toBeCloseTo(876.5, 1);
+    // totalHeight = 3 blocks minus the trailing separator.
+    expect(r.totalHeight).toBeCloseTo(3 * (HEADER + PITCH + SEP) - SEP, 1);
+  });
+
+  it('the head of a 10k library mounts a BOUNDED set: below-fold groups are skipped entirely', () => {
+    // 834 groups of 12 (10,004 albums): block height 56 + 3×350.25 + 32 =
+    // 1138.75. At the head only groups 0 and 1 reach rangeEnd 1468.5 — group 2
+    // starts at 2277.5 and is height, not DOM. 24 cards, not 10,004.
+    const sizes = Array.from({ length: 834 }, () => 12);
+    const r = band(sizes);
+    expect(r.groups.map((g) => g.groupIndex)).toEqual([0, 1]);
+    const mounted = r.groups.reduce((n, g) => n + (g.endIndex - g.startIndex), 0);
+    expect(mounted).toBe(24);
+    expect(mounted).toBeLessThanOrEqual(200);
+    expect(r.totalHeight).toBeCloseTo(834 * 1138.75 - 32, 0);
+  });
+
+  it('scrolling slides the global band: whole groups leave, later groups arrive', () => {
+    const sizes = Array.from({ length: 834 }, () => 12);
+    const deep = band(sizes, 100_000);
+    // tops[i] = i × 1138.75; rangeStart 99,299.5, rangeEnd 101,468.5 → the
+    // binary descent lands on group 87 and walks to 89.
+    expect(deep.groups.map((g) => g.groupIndex)).toEqual([87, 88, 89]);
+    const mounted = deep.groups.reduce((n, g) => n + (g.endIndex - g.startIndex), 0);
+    expect(mounted).toBe(36); // each 3-row group is fully inside the band
+    // The section tops the page parks its absolute sections at.
+    expect(deep.groups[0].top).toBeCloseTo(87 * 1138.75, 0);
+  });
+
+  it('the tail is flush: the last group is reachable and fully mounted', () => {
+    const sizes = Array.from({ length: 834 }, () => 12);
+    const total = 834 * 1138.75 - 32;
+    const r = band(sizes, total - VIEW);
+    const last = r.groups[r.groups.length - 1];
+    expect(last.groupIndex).toBe(833);
+    expect(last.endIndex).toBe(12);
+    expect(last.startIndex).toBe(0);
+  });
+
+  it('a giant single group bands inside itself: the ceiling holds for one month too', () => {
+    // 10,000 albums in ONE month: rows = 2500; the head band is rows 0..5
+    // (firstVisible 0, visibleRows ceil(768/350.25)+1 = 4, +2 overscan) → 24
+    // cards. The band is the same computeWindow the ungrouped grids use, so a
+    // pathological grouping cannot re-open the mount.
+    const r = band([10_000]);
+    expect(r.groups).toHaveLength(1);
+    expect(r.groups[0].startIndex).toBe(0);
+    expect(r.groups[0].endIndex).toBe(24);
+  });
+
+  it('a zero viewport falls back — never a band that hides the whole library', () => {
+    // The grouped range is TWO-sided: with viewportHeight 0 (an unmeasured
+    // host) a naive rangeEnd of 0 + overscan would still cover group 0, but
+    // the fallback is what keeps the model honest for the tail.
+    const r = band([1, 1, 1], 0, 0);
+    expect(r.groups).toHaveLength(3);
+    expect(r.groups[2].endIndex).toBe(1);
+  });
+
+  it('degenerate inputs stay finite and bounded, never NaN', () => {
+    const nan = computeGroupedBand({
+      scrollTop: NaN,
+      viewportHeight: NaN,
+      groupSizes: [NaN, 12, -5, 1.7],
+      columns: NaN,
+      rowHeight: NaN,
+      headerHeight: NaN,
+      separator: NaN,
+      overscan: NaN,
+    });
+    expect(Number.isFinite(nan.totalHeight)).toBe(true);
+    // pitch NaN → 0 → rows 0 → each group's band is EMPTY (height, not DOM)
+    // rather than the whole set: a broken model must never re-open the mount.
+    for (const g of nan.groups) {
+      expect(g.startIndex).toBe(0);
+      expect(g.endIndex).toBe(0);
+    }
+    // A negative scroll clamps to 0; a fractional size truncates (1.7 → 1 card).
+    const clamp = computeGroupedBand({
+      scrollTop: -500,
+      viewportHeight: 768,
+      groupSizes: [1],
+      columns: 4,
+      rowHeight: 350.25,
+      headerHeight: 56,
+      separator: 32,
+      overscan: 2,
+    });
+    expect(clamp.groups[0].endIndex).toBe(1);
   });
 });
