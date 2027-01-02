@@ -173,6 +173,24 @@ export interface AttachHlsOptions {
     getToken?: () => string | null;
     /** Called on a fatal playback error (after hls.js gives up recovering). */
     onError?: (detail: string) => void;
+    /**
+     * S-player-007 (finding ui-player-006): the credential-refresh seam, called AT
+     * MOST ONCE per attach when a fatal NETWORK error carries an HTTP 401/403 —
+     * which is what an expired bearer token looks like on the MSE path. The
+     * `xhrSetup` above re-reads {@link AttachHlsOptions.getToken} per request, but
+     * nothing in the hls.js lifecycle ever REFRESHES the pair, so a session longer
+     * than the access-token TTL used to die unrecoverably while the native
+     * (Safari) path got the page's re-mint.
+     *
+     * Resolve `true` (or return void) and the module calls `hls.startLoad()` so
+     * the next request carries the fresh token; resolve `false` or throw and the
+     * fatal escalates to {@link AttachHlsOptions.onError} at once — retrying with
+     * a credential that could not be renewed is a guaranteed second failure. A
+     * SECOND 401/403 after the seam is spent escalates too, so the ladder can
+     * never loop. Omit the seam and an auth fatal degrades to the plain bounded
+     * retry below rather than pretending a remint happened.
+     */
+    onAuthExpired?: () => boolean | void | Promise<boolean | void>;
     /** Called once media is attached and the manifest is parsed (ready to play). */
     onReady?: () => void;
     /** Optional per-app hls.js config overrides (e.g. a constrained TV tuning
@@ -186,6 +204,19 @@ export interface AttachHlsOptions {
      *  for native HLS it is set on video.currentTime after src is assigned. */
     startPosition?: number;
 }
+/**
+ * S-player-007 (finding ui-player-005): how many CONSECUTIVE `startLoad()`
+ * recoveries a fatal network error earns before the session escalates.
+ *
+ * Three, not a bigger number, because it is the SAME transient tolerance the
+ * estate already spends on the transport elsewhere (phlix-ui-player-013's
+ * `maxConsecutivePollFailures` for the transcode status poll) — a fourth blip
+ * in a row is not a network jitter, it is a stream that is not coming back, and
+ * the notice is the honest answer. The count is CONSECUTIVE: a manifest re-parse
+ * or a level load clears it, so a healthy long watch that blips once an hour
+ * never spends its budget.
+ */
+export declare const FATAL_NETWORK_RETRY_LIMIT = 3;
 /**
  * Clamp a bandwidth estimate to a reasonable range so a cold-start doesn't
  * land at the bottom rung on a fast network or blow up on a stale cached value.

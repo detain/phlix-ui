@@ -180,6 +180,24 @@ export interface AttachHlsOptions {
   getToken?: () => string | null;
   /** Called on a fatal playback error (after hls.js gives up recovering). */
   onError?: (detail: string) => void;
+  /**
+   * S-player-007 (finding ui-player-006): the credential-refresh seam, called AT
+   * MOST ONCE per attach when a fatal NETWORK error carries an HTTP 401/403 —
+   * which is what an expired bearer token looks like on the MSE path. The
+   * `xhrSetup` above re-reads {@link AttachHlsOptions.getToken} per request, but
+   * nothing in the hls.js lifecycle ever REFRESHES the pair, so a session longer
+   * than the access-token TTL used to die unrecoverably while the native
+   * (Safari) path got the page's re-mint.
+   *
+   * Resolve `true` (or return void) and the module calls `hls.startLoad()` so
+   * the next request carries the fresh token; resolve `false` or throw and the
+   * fatal escalates to {@link AttachHlsOptions.onError} at once — retrying with
+   * a credential that could not be renewed is a guaranteed second failure. A
+   * SECOND 401/403 after the seam is spent escalates too, so the ladder can
+   * never loop. Omit the seam and an auth fatal degrades to the plain bounded
+   * retry below rather than pretending a remint happened.
+   */
+  onAuthExpired?: () => boolean | void | Promise<boolean | void>;
   /** Called once media is attached and the manifest is parsed (ready to play). */
   onReady?: () => void;
   /** Optional per-app hls.js config overrides (e.g. a constrained TV tuning
@@ -196,6 +214,43 @@ export interface AttachHlsOptions {
 
 /** localStorage key for the last-seen hls.js bandwidth estimate (bits/sec). */
 const BW_EST_KEY = 'phlix-bandwidth-estimate';
+
+/**
+ * hls.js's `ErrorTypes.NETWORK_ERROR` value (S-player-007 / finding
+ * ui-player-005). Named as a literal rather than imported because the module
+ * loads hls.js dynamically — and the unit-test fake mirrors the same string.
+ * In hls.js's own wire shape this is the `type` field of an ERROR event's data,
+ * the PRIMARY classifier; `details` is only the sub-class inside it.
+ */
+const HLS_NETWORK_ERROR_TYPE = 'networkError';
+
+/**
+ * S-player-007 (finding ui-player-005): how many CONSECUTIVE `startLoad()`
+ * recoveries a fatal network error earns before the session escalates.
+ *
+ * Three, not a bigger number, because it is the SAME transient tolerance the
+ * estate already spends on the transport elsewhere (phlix-ui-player-013's
+ * `maxConsecutivePollFailures` for the transcode status poll) — a fourth blip
+ * in a row is not a network jitter, it is a stream that is not coming back, and
+ * the notice is the honest answer. The count is CONSECUTIVE: a manifest re-parse
+ * or a level load clears it, so a healthy long watch that blips once an hour
+ * never spends its budget.
+ */
+export const FATAL_NETWORK_RETRY_LIMIT = 3;
+
+/**
+ * The subset of an hls.js ERROR payload this module classifies on. hls.js types
+ * this as `ErrorData`; it is restated structurally because hls.js is a dynamic
+ * import here, so its types are not importable at this boundary.
+ */
+interface HlsErrorData {
+  fatal?: boolean;
+  details?: string;
+  /** hls.js `ErrorTypes`: 'networkError' | 'mediaError' | 'otherError'. */
+  type?: string;
+  /** Present on a network failure that got an HTTP answer — the 401/403 arm. */
+  response?: { code?: number; text?: string };
+}
 
 /**
  * Clamp a bandwidth estimate to a reasonable range so a cold-start doesn't
@@ -506,6 +561,27 @@ export async function attachHls(
       }
     }
 
+    // S-player-007: the fatal ladder's session state. `dead` above is the only
+    // other latch it consults.
+    //   - `fatalNetworkRecoveries` counts CONSECUTIVE startLoad() recoveries
+    //     (cleared by any forward progress: MANIFEST_PARSED / LEVEL_LOADED).
+    //   - `authRemintSpent` is the one-shot credential-refresh gate, the MSE
+    //     twin of the page's `remintAttempted` for a native element error.
+    let fatalNetworkRecoveries = 0;
+    let authRemintSpent = false;
+
+    /**
+     * S-player-007: the ladder's terminal arm — what EVERY fatal used to do.
+     * Notify the consumer, then route through the same release destroy() uses
+     * (phlix-ui-player-012: the interval and registration must never outlive
+     * the instance) and tear the player down.
+     */
+    function escalateFatal(detail: string): void {
+      opts.onError?.(detail);
+      releaseSession();
+      hls.destroy();
+    }
+
     // phlix-ui-player-057: the levels/audioTracks getters below mapped a FRESH
     // array on every property access, and the consumers' re-publishing watchers
     // read them on each tick (~6s LEVEL_LOADED) — the constant identity churn
@@ -522,16 +598,89 @@ export async function attachHls(
 
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       invalidateTrackCaches();
+      // S-player-007: a (re-)parsed manifest is the proof the session is
+      // healthy again, so the consecutive-fatal budget restarts. Without this
+      // the ceiling would be per-SESSION, and a long watch that blips once an
+      // hour would still spend its three recoveries and die on the fourth.
+      fatalNetworkRecoveries = 0;
       opts.onReady?.();
     });
-    hls.on(Hls.Events.ERROR, (_event: unknown, data: { fatal?: boolean; details?: string }) => {
-      if (data?.fatal) {
-        opts.onError?.(data.details ?? 'fatal hls error');
-        // Route through the same release as destroy() (phlix-ui-player-012):
-        // the interval and registration must never outlive the instance.
-        releaseSession();
-        hls.destroy();
+    hls.on(Hls.Events.ERROR, (_event: unknown, data: HlsErrorData) => {
+      if (!data?.fatal) {
+        return;
       }
+      const detail = data.details ?? 'fatal hls error';
+      // S-player-007 (findings ui-player-005 / ui-player-006): the ladder.
+      // Before this, EVERY `data.fatal` was terminal — onError, then the same
+      // release destroy() uses, then hls.destroy() — including the two classes
+      // hls.js documents as RECOVERABLE:
+      //  - a NETWORK_ERROR past the frag retry policy, whose prescribed cure is
+      //    `hls.startLoad()` (a retry-threshold blip used to collapse a healthy
+      //    session into the generic notice and lose live position);
+      //  - a NETWORK_ERROR whose HTTP status is 401/403, which is what an
+      //    EXPIRED bearer looks like on the MSE path. The `xhrSetup` above
+      //    re-reads `getToken()` per request but nothing in the hls.js
+      //    lifecycle ever REFRESHED the pair, so a session longer than the
+      //    access-token TTL died unrecoverably while the native (Safari) path
+      //    got the page's re-mint.
+      // A MEDIA (or unknown-type) fatal keeps the old teardown VERBATIM:
+      // `startLoad()` cannot fix a codec hls.js cannot demux, and re-seeking a
+      // broken buffer is how a real failure hides behind a green console.
+      //
+      // Classification keys on `data.type`, hls.js's primary classifier, NEVER
+      // on `details` alone — the same detail string can ride either arm, and an
+      // event that names no type (a hand-built one) stays terminal, which is
+      // what every pre-existing fatal pin in this module asserts.
+      if (data.type === HLS_NETWORK_ERROR_TYPE) {
+        const status = data.response?.code;
+        if (status === 401 || status === 403) {
+          // One credential refresh per attach. Spent, or no seam wired, means
+          // the retry would carry the same dead token — escalate now rather
+          // than guarantee a second failure.
+          if (authRemintSpent || !opts.onAuthExpired) {
+            escalateFatal(detail);
+            return;
+          }
+          authRemintSpent = true;
+          // The seam is async by nature (the refresh is a round trip) and a
+          // throw is a failed refresh, never a licence to keep playing.
+          void Promise.resolve()
+            .then(() => opts.onAuthExpired?.())
+            .then(
+              (verdict) => {
+                // The session may have died during the round trip (an explicit
+                // destroy(), or a later fatal that escalated): a released latch
+                // means the caller already owns the failure, so the late verdict
+                // must neither re-notify nor revive a torn-down player.
+                if (dead) {
+                  return;
+                }
+                if (verdict === false) {
+                  escalateFatal(detail);
+                  return;
+                }
+                // Success: the NEXT request re-reads getToken() through
+                // xhrSetup, so it carries the rotated token.
+                hls.startLoad();
+              },
+              () => {
+                if (!dead) {
+                  escalateFatal(detail);
+                }
+              },
+            );
+          return;
+        }
+        // An ordinary network fatal: bounded consecutive recoveries first.
+        if (fatalNetworkRecoveries >= FATAL_NETWORK_RETRY_LIMIT) {
+          escalateFatal(detail);
+          return;
+        }
+        fatalNetworkRecoveries += 1;
+        hls.startLoad();
+        return;
+      }
+      escalateFatal(detail);
     });
     // LEVEL_LOADED fan-out for the handle's onLevelLoaded subscribers (the
     // composable's muxed-audio refresh tick). A copy-iteration keeps an
@@ -539,6 +688,12 @@ export async function attachHls(
     const levelLoadedListeners: Array<() => void> = [];
     hls.on(Hls.Events.LEVEL_LOADED, () => {
       invalidateTrackCaches();
+      // S-player-007: a level's media playlist landing is forward progress on
+      // the wire, so the consecutive-fatal budget restarts here too. A
+      // segment-level recovery (fragLoadError → startLoad) never re-parses the
+      // manifest, and a stream that IS loading levels is not a stream to tear
+      // down for an old blip.
+      fatalNetworkRecoveries = 0;
       for (const notify of [...levelLoadedListeners]) notify();
     });
 

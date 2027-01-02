@@ -32,6 +32,10 @@ interface Harness {
    *  ui-player-036: the composable passes the attempt's AbortSignal as the
    *  second argument — cleanup/supersede/timeout abort it. */
   probe: Mock<(url: string, signal: AbortSignal) => Promise<RungPlaylistProbe>>;
+  /** S-player-007: the client's credential-refresh member the composable's
+   *  `onAuthExpired` seam calls on a 401/403 hls.js fatal. Absent from the
+   *  client when the harness was built with `refreshToken: null`. */
+  refreshToken: ReturnType<typeof vi.fn>;
 }
 
 /**
@@ -61,6 +65,10 @@ interface MockHls {
   hasAudioValue: boolean;
   /** Fire the `onLevelLoaded` subscriber (hls.js LEVEL_LOADED). */
   fireLevelLoaded(): void;
+  /** S-player-007: invoke the `onAuthExpired` seam the composable handed to
+   *  attach — what hls-playback calls when a fatal network error carries a
+   *  401/403. Resolves once the seam's own round trip settles. */
+  fireAuthExpired(): Promise<unknown>;
 }
 
 function level(index: number, height: number, width: number, bitrate: number): HlsLevel {
@@ -95,6 +103,11 @@ function harness(opts: {
    *  non-default scale, not just the shipped defaults (3 / 500). */
   maxConsecutivePollFailures?: number;
   pollRetryBackoffMs?: number;
+  /** S-player-007: what the client's `refreshToken()` answers. Defaults to a
+   *  succeeding spy; pass a function to script a failed refresh, or `null` to
+   *  build a client that has NO refresh member at all (the degraded shape that
+   *  must escalate rather than pretend a remint happened). */
+  refreshToken?: (() => Promise<boolean>) | null;
 } = {}): Harness {
   const destroy = vi.fn();
   const loadSource = vi.fn<(url: string) => void>();
@@ -125,6 +138,7 @@ function harness(opts: {
     fireAudioTrackSwitched: () => undefined,
     hasAudioValue: opts.hasAudioValue ?? false,
     fireLevelLoaded: () => undefined,
+    fireAuthExpired: async () => undefined,
   };
   // phlix-ui-player-035: the handle's write-side members answer boolean now
   // (false once the real handle latches dead on release). These adapters keep
@@ -142,71 +156,82 @@ function harness(opts: {
     loadSource(url);
     return true;
   };
-  const attach = vi.fn(async (_video: HTMLVideoElement, _url: string, attachOpts?: { onReady?: () => void }): Promise<HlsHandle> => {
-    if (opts.attachRejects) throw new Error('attach failed');
-    hls.fireReady = () => attachOpts?.onReady?.();
-    if (opts.nativeDegraded) {
-      // The exact Auto-only, no-op shape attachHls returns on the native (Safari) path.
+  const attach = vi.fn(
+    async (
+      _video: HTMLVideoElement,
+      _url: string,
+      attachOpts?: { onReady?: () => void; onAuthExpired?: () => boolean | void | Promise<boolean | void> },
+    ): Promise<HlsHandle> => {
+      if (opts.attachRejects) throw new Error('attach failed');
+      hls.fireReady = () => attachOpts?.onReady?.();
+      // S-player-007: capture the credential-refresh seam the composable wired,
+      // so a pin can drive it exactly as hls-playback's 401/403 arm does.
+      hls.fireAuthExpired = async () => {
+        await attachOpts?.onAuthExpired?.();
+      };
+      if (opts.nativeDegraded) {
+        // The exact Auto-only, no-op shape attachHls returns on the native (Safari) path.
+        return {
+          destroy,
+          levels: [],
+          getCurrentLevel: () => -1,
+          setCurrentLevel: writeLevel,
+          setNextLevel: writeNextLevel,
+          autoLevelEnabled: true,
+          bandwidthEstimate: 0,
+          onLevelSwitched: () => hls.unsubscribe,
+          // Audio track properties (P3B-S3) — the native path never fires audio
+          // switches (tracks come from video.audioTracks), so no capture here.
+          audioTracks: [],
+          getCurrentAudioTrack: () => -1,
+          setAudioTrack: (): boolean => true,
+          onAudioTrackSwitched: () => () => {},
+          // The native mirror of the L2 handle surface: presence unknowable (false),
+          // and no LEVEL_LOADED tick exists to subscribe to.
+          onLevelLoaded: () => () => {},
+          hasAudio: () => false,
+          loadSource: writeSource,
+        };
+      }
       return {
         destroy,
-        levels: [],
-        getCurrentLevel: () => -1,
+        get levels(): HlsLevel[] {
+          return hls.levels;
+        },
+        getCurrentLevel: () => hls.currentLevel,
         setCurrentLevel: writeLevel,
         setNextLevel: writeNextLevel,
-        autoLevelEnabled: true,
-        bandwidthEstimate: 0,
-        onLevelSwitched: () => hls.unsubscribe,
-        // Audio track properties (P3B-S3) — the native path never fires audio
-        // switches (tracks come from video.audioTracks), so no capture here.
-        audioTracks: [],
-        getCurrentAudioTrack: () => -1,
+        get autoLevelEnabled(): boolean {
+          return hls.autoLevelEnabled;
+        },
+        get bandwidthEstimate(): number {
+          return hls.bandwidthEstimate;
+        },
+        onLevelSwitched: (cb: (levelIndex: number) => void): (() => void) => {
+          hls.fireLevelSwitched = (index: number) => cb(index);
+          return hls.unsubscribe;
+        },
+        // Audio track properties (P3B-S3)
+        get audioTracks() {
+          return hls.audioTracks;
+        },
+        getCurrentAudioTrack: () => hls.currentAudioTrack,
         setAudioTrack: (): boolean => true,
-        onAudioTrackSwitched: () => () => {},
-        // The native mirror of the L2 handle surface: presence unknowable (false),
-        // and no LEVEL_LOADED tick exists to subscribe to.
-        onLevelLoaded: () => () => {},
-        hasAudio: () => false,
+        onAudioTrackSwitched: (cb: (trackIndex: number) => void): (() => void) => {
+          hls.fireAudioTrackSwitched = (index: number) => cb(index);
+          // Distinct unsubscribe per subscription — mirrors the real handle, and
+          // keeps the level-switched `hls.unsubscribe` counter undisturbed.
+          return () => {};
+        },
+        onLevelLoaded: (cb: () => void): (() => void) => {
+          hls.fireLevelLoaded = cb;
+          return () => {};
+        },
+        hasAudio: () => hls.hasAudioValue,
         loadSource: writeSource,
       };
-    }
-    return {
-      destroy,
-      get levels(): HlsLevel[] {
-        return hls.levels;
-      },
-      getCurrentLevel: () => hls.currentLevel,
-      setCurrentLevel: writeLevel,
-      setNextLevel: writeNextLevel,
-      get autoLevelEnabled(): boolean {
-        return hls.autoLevelEnabled;
-      },
-      get bandwidthEstimate(): number {
-        return hls.bandwidthEstimate;
-      },
-      onLevelSwitched: (cb: (levelIndex: number) => void): (() => void) => {
-        hls.fireLevelSwitched = (index: number) => cb(index);
-        return hls.unsubscribe;
-      },
-      // Audio track properties (P3B-S3)
-      get audioTracks() {
-        return hls.audioTracks;
-      },
-      getCurrentAudioTrack: () => hls.currentAudioTrack,
-      setAudioTrack: (): boolean => true,
-      onAudioTrackSwitched: (cb: (trackIndex: number) => void): (() => void) => {
-        hls.fireAudioTrackSwitched = (index: number) => cb(index);
-        // Distinct unsubscribe per subscription — mirrors the real handle, and
-        // keeps the level-switched `hls.unsubscribe` counter undisturbed.
-        return () => {};
-      },
-      onLevelLoaded: (cb: () => void): (() => void) => {
-        hls.fireLevelLoaded = cb;
-        return () => {};
-      },
-      hasAudio: () => hls.hasAudioValue,
-      loadSource: writeSource,
-    };
-  });
+    },
+  );
   const post = vi.fn(async () => {
     if (opts.postRejects) throw new Error('post failed');
     return opts.start ?? { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'running' };
@@ -229,7 +254,12 @@ function harness(opts: {
       : Promise.resolve(opts.probeOutcome ?? 'available'),
   );
 
-  const client = { post, get } as unknown as TranscodeHttpClient;
+  const refreshToken = vi.fn(opts.refreshToken ?? (async () => true));
+  const client = {
+    post,
+    get,
+    ...(opts.refreshToken === null ? {} : { refreshToken }),
+  } as unknown as TranscodeHttpClient;
   const sleeps: number[] = [];
   const controller = useHlsTranscode({
     apiBase: () => 'http://h:8096',
@@ -248,7 +278,7 @@ function harness(opts: {
     hlsConfig: opts.hlsConfig as never,
     ...(opts.useDefaultProbe ? {} : { probeRungPlaylist: probe }),
   });
-  return { controller, attach, destroy, post, get, hls, loadSource, probe, sleeps };
+  return { controller, attach, destroy, post, get, hls, loadSource, probe, sleeps, refreshToken };
 }
 
 describe('useHlsTranscode', () => {
@@ -1837,6 +1867,57 @@ describe('useHlsTranscode', () => {
         await first;
         expect(h.post.mock.calls.map((c) => String(c[0]))).toEqual(['/api/v1/media/m2/transcode']);
       });
+    });
+  });
+
+  // S-player-007 (finding ui-player-006): the composable's half of the 401/403
+  // remint. hls.js reports an expired bearer as a FATAL NETWORK error and an
+  // hls.js fatal never dispatches an element 'error' event, so PlayerPage's
+  // capture-phase re-mint ladder (which is what saves the native/Safari path)
+  // can never see it. The composable must therefore hand hls-playback a refresh
+  // seam wired to a REAL ApiClient credential refresh — that is the only path
+  // that rotates the pair through the module-single-flighted store.
+  describe('credential-refresh seam threaded to attach (S-player-007)', () => {
+    it('the attach options carry an onAuthExpired that refreshes through the client', async () => {
+      const h = harness();
+      await h.controller.start(fakeVideo(), 'media-1', 'web');
+      // The seam is what the ladder calls on a 401/403 network fatal; prove it
+      // was wired at all (an absent member would silently degrade the cure).
+      const attachOpts = h.attach.mock.calls[0][2] as { onAuthExpired?: () => unknown };
+      expect(typeof attachOpts.onAuthExpired).toBe('function');
+
+      // Driving it must reach the client's refresh exactly once and answer the
+      // ladder with its verdict.
+      await h.hls.fireAuthExpired();
+      expect(h.refreshToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('a refused refresh answers the ladder false so it escalates instead of retrying', async () => {
+      const h = harness({ refreshToken: async () => false });
+      await h.controller.start(fakeVideo(), 'media-1', 'web');
+      const attachOpts = h.attach.mock.calls[0][2] as { onAuthExpired?: () => Promise<unknown> };
+      await expect(attachOpts.onAuthExpired?.()).resolves.toBe(false);
+      expect(h.refreshToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('a client with no refresh member answers false — no fake remint, no throw', async () => {
+      const h = harness({ refreshToken: null });
+      await h.controller.start(fakeVideo(), 'media-1', 'web');
+      const attachOpts = h.attach.mock.calls[0][2] as { onAuthExpired?: () => Promise<unknown> };
+      // A double that never grew the member (or an older client) must degrade
+      // to the ladder's escalate arm rather than reject into the void.
+      await expect(attachOpts.onAuthExpired?.()).resolves.toBe(false);
+    });
+
+    it('a seam fired after the session moved on refreshes nothing', async () => {
+      const h = harness();
+      await h.controller.start(fakeVideo(), 'media-1', 'web');
+      const attachOpts = h.attach.mock.calls[0][2] as { onAuthExpired?: () => Promise<unknown> };
+      // cleanup() supersedes the run; a late 401 verdict from a dying session
+      // must not rotate credentials the live session is still using.
+      h.controller.cleanup();
+      await expect(attachOpts.onAuthExpired?.()).resolves.toBe(false);
+      expect(h.refreshToken).not.toHaveBeenCalled();
     });
   });
 });

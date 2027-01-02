@@ -45,6 +45,18 @@ export declare const CONSTRAINT_LEG_BARRIER_MS = 5000;
 export interface TranscodeHttpClient {
     post<T = unknown>(endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
     get<T = unknown>(endpoint: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T>;
+    /**
+     * S-player-007 (finding ui-player-006): OPTIONAL credential-refresh seam,
+     * called when the attached stream dies on a 401/403 network fatal — an
+     * expired bearer, which on the MSE path hls.js reports as a network error and
+     * NOTHING else in this flow ever re-authenticated. The real {@link ApiClient}
+     * implements it (its refresh is module-single-flighted per token store, so
+     * building a throwaway client to reach it can never race a sibling into a
+     * consumed refresh token). A test double that omits the member degrades an
+     * auth fatal to the pre-existing escalate, so the seam is additive, never a
+     * new dependency.
+     */
+    refreshToken?(): Promise<boolean>;
 }
 /** Options for {@link useHlsTranscode}. */
 export interface UseHlsTranscodeOptions {

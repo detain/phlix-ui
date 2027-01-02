@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Hls from 'hls.js';
 import { createPinia, setActivePinia, disposePinia, type Pinia } from 'pinia';
 import { usePreferencesStore } from '../../stores/usePreferencesStore';
-import { attachHls, clampBandwidth, codecStringCarriesAudio, isNativeHlsSupported, type HlsHandle } from './hls-playback';
+import { attachHls, clampBandwidth, codecStringCarriesAudio, FATAL_NETWORK_RETRY_LIMIT, isNativeHlsSupported, type HlsHandle } from './hls-playback';
 
 // Fake hls.js: controllable isSupported, captured instances, manual event firing.
 interface FakeLevel {
@@ -82,6 +82,13 @@ vi.mock('hls.js', () => {
     destroy(): void {
       this.destroyed = true;
     }
+    // S-player-007: the recovery arm of the fatal ladder calls this, so the
+    // retry BUDGET has to be countable — a startLoad() that never landed would
+    // leave the pins unable to tell a recovery from a silent no-op.
+    startLoads = 0;
+    startLoad(): void {
+      this.startLoads += 1;
+    }
   }
   return { default: FakeHls, Events };
 });
@@ -100,6 +107,8 @@ type FakeHlsInstance = {
   audioTracks: Array<{ index: number; name?: string; lang?: string; default?: boolean; autoselect?: boolean }>;
   handlers: Record<string, Array<(...args: unknown[]) => void>>;
   emit(ev: string, data?: unknown): void;
+  /** S-player-007: how many times the ladder called hls.startLoad(). */
+  startLoads: number;
 };
 
 type FakeHlsCtor = typeof Hls & {
@@ -997,6 +1006,209 @@ describe('hls-playback', () => {
       expect(handle.setCurrentLevel(2)).toBe(false);
       expect(handle.setNextLevel(1)).toBe(false);
       expect(handle.setAudioTrack(1)).toBe(false);
+    });
+  });
+
+  // S-player-007 (findings ui-player-005 / ui-player-006): the fatal ladder.
+  // Before this step EVERY `data.fatal` was terminal — onError → release →
+  // hls.destroy() — which turned a retry-threshold network blip into a lost
+  // session and let an expired bearer kill a Chromium (MSE) stream at the token
+  // TTL while Safari/native got the page's re-mint. The ladder now classifies:
+  // a fatal NETWORK error earns bounded startLoad() recoveries, a 401/403 earns
+  // one credential refresh first, and a MEDIA fatal keeps the old teardown.
+  describe('hls fatal classification (S-player-007)', () => {
+    /** Let the 401 arm's awaited seam settle. */
+    async function flush(): Promise<void> {
+      for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+    }
+
+    it('a fatal network error earns bounded startLoad() recoveries, then escalates', async () => {
+      const onError = vi.fn();
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError });
+      const inst = FakeHls.instances[0];
+
+      for (let i = 0; i < FATAL_NETWORK_RETRY_LIMIT; i++) {
+        inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError' });
+        expect(inst.startLoads).toBe(i + 1);
+        // A recovery is not a failure: nothing may reach the consumer yet, and
+        // the player must still be alive to serve the restarted load.
+        expect(onError).not.toHaveBeenCalled();
+        expect(inst.destroyed).toBe(false);
+      }
+
+      // The ceiling is <=3 recoveries, so the NEXT consecutive fatal escalates
+      // through the old terminal arm: consumer notified, instance destroyed.
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError' });
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith('manifestLoadError');
+      expect(inst.destroyed).toBe(true);
+      expect(inst.startLoads).toBe(FATAL_NETWORK_RETRY_LIMIT);
+      handle.destroy();
+    });
+
+    it('forward progress restarts the consecutive-fatal budget', async () => {
+      const onError = vi.fn();
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError });
+      const inst = FakeHls.instances[0];
+
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'fragLoadError' });
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'fragLoadError' });
+      expect(inst.startLoads).toBe(2);
+      // The stream loads a level: that IS the recovery landing, so the two
+      // blips stop counting against a session that is demonstrably working.
+      inst.emit('levelLoaded');
+      for (let i = 0; i < FATAL_NETWORK_RETRY_LIMIT; i++) {
+        inst.emit('error', { fatal: true, type: 'networkError', details: 'fragLoadError' });
+      }
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.startLoads).toBe(2 + FATAL_NETWORK_RETRY_LIMIT);
+      // A manifest re-parse clears it the same way (a rung reload never fires
+      // LEVEL_LOADED before its MANIFEST_PARSED).
+      inst.emit('manifestParsed');
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'fragLoadError' });
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.startLoads).toBe(2 + FATAL_NETWORK_RETRY_LIMIT + 1);
+      handle.destroy();
+    });
+
+    it('a 401 network fatal runs the credential refresh once, then startLoad()', async () => {
+      const onError = vi.fn();
+      const onAuthExpired = vi.fn(async () => true);
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError, onAuthExpired });
+      const inst = FakeHls.instances[0];
+
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      // One refresh + one restarted load — and NO escalation, which is the
+      // whole point: the next request re-reads getToken() through xhrSetup, so
+      // it carries the rotated token.
+      expect(onAuthExpired).toHaveBeenCalledTimes(1);
+      expect(inst.startLoads).toBe(1);
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.destroyed).toBe(false);
+
+      // A SECOND auth fatal on the same attach is the spent-gate case: the
+      // token was already reminted once and the stream still says 401, so the
+      // session escalates instead of looping on the refresh.
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 403 } });
+      await flush();
+      expect(onAuthExpired).toHaveBeenCalledTimes(1);
+      expect(inst.startLoads).toBe(1);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(inst.destroyed).toBe(true);
+      handle.destroy();
+    });
+
+    it('a 403 fatal whose refresh is refused or throws escalates without a retry', async () => {
+      const onError = vi.fn();
+      const refused = await attachHls(fakeVideo(), 'http://h/a.m3u8', {
+        onError,
+        onAuthExpired: async () => false,
+      });
+      const instA = FakeHls.instances[0];
+      instA.emit('error', { fatal: true, type: 'networkError', details: 'levelLoadError', response: { code: 403 } });
+      await flush();
+      // Retrying with a credential that could NOT be renewed is a guaranteed
+      // second failure — so no startLoad(), straight to the notice.
+      expect(instA.startLoads).toBe(0);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(instA.destroyed).toBe(true);
+
+      const boom = await attachHls(fakeVideo(), 'http://h/b.m3u8', {
+        onError,
+        onAuthExpired: () => Promise.reject(new Error('refresh transport down')),
+      });
+      const instB = FakeHls.instances[1];
+      instB.emit('error', { fatal: true, type: 'networkError', details: 'levelLoadError', response: { code: 401 } });
+      await flush();
+      // A THROWING seam is a failed refresh, never an unhandled rejection.
+      expect(instB.startLoads).toBe(0);
+      expect(onError).toHaveBeenCalledTimes(2);
+      expect(instB.destroyed).toBe(true);
+      refused.destroy();
+      boom.destroy();
+    });
+
+    it('an auth fatal with no refresh seam wired degrades to the bounded retry, not a fake remint', async () => {
+      const onError = vi.fn();
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError });
+      const inst = FakeHls.instances[0];
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      // No seam means nothing can rotate the token: the honest shape is the
+      // plain network retry (the finding's "or surface a remint request" arm),
+      // NOT a startLoad() that pretends a remint happened.
+      expect(inst.startLoads).toBe(0);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(inst.destroyed).toBe(true);
+      handle.destroy();
+    });
+
+    it('a refresh that settles after release neither re-notifies nor revives the player', async () => {
+      const onError = vi.fn();
+      let settle: (v: boolean) => void = () => undefined;
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {
+        onError,
+        onAuthExpired: () => new Promise<boolean>((resolve) => { settle = resolve; }),
+      });
+      const inst = FakeHls.instances[0];
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      // The consumer tears the session down while the round trip is in flight.
+      handle.destroy();
+      settle(true);
+      await flush();
+      // A late success must not resurrect a destroyed player, and the caller
+      // already owns the failure — so no second onError either.
+      expect(inst.startLoads).toBe(0);
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.destroyed).toBe(true);
+    });
+
+    it('a media fatal keeps the current teardown — no startLoad() at all', async () => {
+      const onError = vi.fn();
+      const onAuthExpired = vi.fn(async () => true);
+      await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError, onAuthExpired });
+      const inst = FakeHls.instances[0];
+      inst.emit('error', { fatal: true, type: 'mediaError', details: 'bufferStalledError' });
+      // startLoad() cannot fix a codec hls.js cannot demux, and re-seeking a
+      // broken buffer is how a real failure hides behind a green console.
+      expect(inst.startLoads).toBe(0);
+      expect(onAuthExpired).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith('bufferStalledError');
+      expect(inst.destroyed).toBe(true);
+    });
+
+    it('an untyped fatal keeps the pre-ladder terminal arm (the existing pins law)', async () => {
+      const onError = vi.fn();
+      await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError });
+      const inst = FakeHls.instances[0];
+      inst.emit('error', { fatal: true, details: 'fragLoadError' });
+      expect(inst.startLoads).toBe(0);
+      expect(onError).toHaveBeenCalledWith('fragLoadError');
+      expect(inst.destroyed).toBe(true);
+    });
+
+    it('escalation after recoveries still releases the persistence slot', async () => {
+      // The ladder must not resurrect the phlix-ui-player-012 zombie: whatever
+      // arm ends the session, the interval dies and the LIVE estimate persists.
+      const BW_KEY = 'phlix-bandwidth-estimate';
+      localStorage.removeItem(BW_KEY);
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {});
+      const inst = FakeHls.instances[0];
+      inst.bandwidthEstimate = 7_000_000;
+      for (let i = 0; i <= FATAL_NETWORK_RETRY_LIMIT; i++) {
+        inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError' });
+      }
+      expect(inst.destroyed).toBe(true);
+      expect(localStorage.getItem(BW_KEY)).toBe(String(7_000_000));
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(60_000);
+      expect(localStorage.getItem(BW_KEY)).toBe(String(7_000_000));
+      handle.destroy();
+      vi.useRealTimers();
+      localStorage.removeItem(BW_KEY);
     });
   });
 });

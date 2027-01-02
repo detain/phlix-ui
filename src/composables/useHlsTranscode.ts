@@ -82,6 +82,18 @@ export const CONSTRAINT_LEG_BARRIER_MS = 5000;
 export interface TranscodeHttpClient {
   post<T = unknown>(endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
   get<T = unknown>(endpoint: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T>;
+  /**
+   * S-player-007 (finding ui-player-006): OPTIONAL credential-refresh seam,
+   * called when the attached stream dies on a 401/403 network fatal — an
+   * expired bearer, which on the MSE path hls.js reports as a network error and
+   * NOTHING else in this flow ever re-authenticated. The real {@link ApiClient}
+   * implements it (its refresh is module-single-flighted per token store, so
+   * building a throwaway client to reach it can never race a sibling into a
+   * consumed refresh token). A test double that omits the member degrades an
+   * auth fatal to the pre-existing escalate, so the seam is additive, never a
+   * new dependency.
+   */
+  refreshToken?(): Promise<boolean>;
 }
 
 /** Options for {@link useHlsTranscode}. */
@@ -625,6 +637,25 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
           if (!isStale()) {
             state.value = 'error';
           }
+        },
+        // S-player-007 (finding ui-player-006): the MSE twin of the page's
+        // signed-URL re-mint. hls.js reports an expired bearer as a FATAL
+        // network error with a 401/403 status, and an hls.js fatal never
+        // dispatches an element 'error' event — so the page's capture-phase
+        // re-mint ladder (PlayerPage.onStageMediaError) can never see it, and
+        // Chromium MSE sessions died at the token TTL while Safari/native got
+        // recovery. Hand the credential refresh to hls-playback's ladder: it
+        // runs it AT MOST ONCE per attach, then calls startLoad() so the next
+        // request re-reads getToken() through xhrSetup — which resolves the
+        // boot-registered default store, the same store ApiClient.refreshToken
+        // rotates. A refresh the client cannot even attempt (no seam) or that
+        // answers false answers the ladder `false`, and the fatal escalates to
+        // `onError` exactly as it did before this step.
+        onAuthExpired: async () => {
+          if (isStale()) return false;
+          const client = makeClient();
+          if (typeof client.refreshToken !== 'function') return false;
+          return client.refreshToken();
         },
       });
       if (isStale()) {

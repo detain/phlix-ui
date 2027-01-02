@@ -1095,7 +1095,7 @@ var iv = ["src", "alt"], av = { class: "brand-wordmark" }, ov = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-BbvCogMC.js")), S = p(() => import("./MiniPlayer-Doj7PGEm.js")), C = p(() => import("./ScreensaverOverlay-ubNPOqv7.js")), { active: D, dismiss: O } = m1();
+		let x = p(() => import("./CommandPalette-BbvCogMC.js")), S = p(() => import("./MiniPlayer-DC0zXfKX.js")), C = p(() => import("./ScreensaverOverlay-ubNPOqv7.js")), { active: D, dismiss: O } = m1();
 		function A(e) {
 			r.push({
 				name: "player",
@@ -1408,7 +1408,7 @@ function ly(e) {
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-jk_Ig9Fc.js")
+			component: () => import("./PlayerPage-B4ftRt4m.js")
 		},
 		{
 			path: `${t}/login`,
