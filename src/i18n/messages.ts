@@ -367,6 +367,9 @@ export const DEFAULT_MESSAGES = {
     signupFailed: 'Couldn’t create your account. Please try again.',
     // CU-107 (webux review): the client's expireSession broadcast. The app shell
     // toasts this and routes to the sign-in screen with a redirect back.
+    // S-shell-029 (ui-shell-038): this is the ONE owner of the session-expiry
+    // line. `invite.sessionExpired` further down is its byte-identical twin and
+    // renders nothing.
     sessionExpired: 'Session expired. Please sign in again.',
   },
   connect: {
@@ -638,6 +641,17 @@ export const DEFAULT_MESSAGES = {
     needAuth: 'You’ve been invited to access a library. Sign in or create an account to accept.',
     notFound: 'This invite link was not found.',
     expired: 'This invite link has expired or been exhausted.',
+    /**
+     * @deprecated Dead twin of `auth.sessionExpired` (finding phlix-ui-shell-038,
+     * S-shell-029): byte-identical in English and in all six mirror bundles, and
+     * the session-expiry line has ONE owner — `auth.sessionExpired`, which
+     * `AcceptInvitePage.vue` now speaks through too. The key STAYS because the
+     * seven bundles ship exact key-set identity and tizen/windows pin
+     * bundle-to-installed equality, so deleting it is a breaking change that
+     * rides the next MAJOR per the README release policy; no alias ships (an
+     * alias key would be new public API). Overriding it now changes nothing.
+     * Census teeth: `messages.test.ts` holds the live call-site count at zero.
+     */
     sessionExpired: 'Session expired. Please sign in again.',
     invalidToken: 'Invalid invite token.',
     failed: 'Couldn’t accept the invite.',

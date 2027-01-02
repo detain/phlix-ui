@@ -42,7 +42,7 @@ var C = {
 					await j.post(`/api/v1/me/invite-links/${encodeURIComponent(S.token)}/redeem`), R.value = !0;
 				} catch (e) {
 					let t = e instanceof h ? e.status : 0;
-					if (t === 401) z.value = F("invite.sessionExpired"), N.replace(V.value);
+					if (t === 401) z.value = F("auth.sessionExpired"), N.replace(V.value);
 					else if (t === 410) z.value = F("invite.expired");
 					else if (t === 404) z.value = F("invite.notFound");
 					else {
@@ -96,7 +96,7 @@ var C = {
 			_: 1
 		})])], 64))])]));
 	}
-}), [["__scopeId", "data-v-68ac5fc0"]]);
+}), [["__scopeId", "data-v-883fa508"]]);
 export { j as default };
 
-//# sourceMappingURL=AcceptInvitePage-xZ3RD_Iz.js.map
+//# sourceMappingURL=AcceptInvitePage-Bo696ehH.js.map

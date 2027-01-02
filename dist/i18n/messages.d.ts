@@ -509,6 +509,17 @@ export declare const DEFAULT_MESSAGES: {
         needAuth: string;
         notFound: string;
         expired: string;
+        /**
+         * @deprecated Dead twin of `auth.sessionExpired` (finding phlix-ui-shell-038,
+         * S-shell-029): byte-identical in English and in all six mirror bundles, and
+         * the session-expiry line has ONE owner — `auth.sessionExpired`, which
+         * `AcceptInvitePage.vue` now speaks through too. The key STAYS because the
+         * seven bundles ship exact key-set identity and tizen/windows pin
+         * bundle-to-installed equality, so deleting it is a breaking change that
+         * rides the next MAJOR per the README release policy; no alias ships (an
+         * alias key would be new public API). Overriding it now changes nothing.
+         * Census teeth: `messages.test.ts` holds the live call-site count at zero.
+         */
         sessionExpired: string;
         invalidToken: string;
         failed: string;

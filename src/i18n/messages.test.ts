@@ -5,6 +5,9 @@
  * @license MIT
  */
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MESSAGES,
@@ -348,6 +351,96 @@ describe('i18n message catalog (R6.5c)', () => {
           mirrors[tag],
         );
       }
+    });
+  });
+
+  /**
+   * phlix-ui-shell-038 — the session-expiry line has ONE owner (S-shell-029).
+   *
+   * `auth.sessionExpired` and `invite.sessionExpired` shipped byte-identical in
+   * English AND in all six mirror bundles, so one sentence had two keys and a
+   * translator could correct half of it. The cure routes the invite page's 401
+   * arm through `auth.sessionExpired` and marks the twin `@deprecated`. The twin
+   * is NOT deleted: the seven bundles ship exact key-set identity and the
+   * tizen/windows consumers pin bundle↔installed equality, so removal is a
+   * breaking change that rides the next MAJOR per the README release policy, and
+   * no alias ships (an alias key would be new public API). Teeth:
+   *
+   *   A. the twin is byte-identical to the canonical key in all seven catalogs —
+   *      the routing moved a key, never a word, in any locale;
+   *   B. a live call-site census over src/ (source-reading, the
+   *      `locales.test.ts` :title-walk idiom): zero `t('invite.sessionExpired')`,
+   *      exactly the two `t('auth.sessionExpired')` sites (shell toast + invite
+   *      401 arm), so the deprecated key renders nothing and a re-bound call
+   *      site reddens the suite instead of quietly re-duplicating the string;
+   *   C. the retirement law sits AT the definition (the dated-hold posture
+   *      `spelling-standard.test.ts` pins), on the twin and not the canonical.
+   */
+  describe('session-expiry line has one owner (phlix-ui-shell-038)', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    // The census walks the whole src/ tree — the call sites live in app/ and
+    // pages/, not beside the catalog (same `..` root the :title walk in
+    // locales.test.ts uses).
+    const srcDir = join(here, '..');
+    // NB: `new URL('messages.ts', import.meta.url)` is NOT usable here —
+    // Vite's asset-import rewrite turns the file: base into a dev-server http:
+    // URL ("must be of scheme file"). Same reason the README read in
+    // locales.test.ts passes a VARIABLE rel; `join` is safe.
+    const messagesSrc = readFileSync(join(here, 'messages.ts'), 'utf8');
+
+    /** Count `t('<key>')` call sites across shipped sources (tests excluded). */
+    function callSites(key: string): number {
+      const needle = `t('${key}')`;
+      let hits = 0;
+      for (const rel of readdirSync(srcDir, { recursive: true, encoding: 'utf8' })) {
+        if (!/\.(vue|ts)$/.test(rel) || rel.endsWith('.test.ts') || rel.endsWith('.d.ts')) continue;
+        hits += readFileSync(join(srcDir, rel), 'utf8').split(needle).length - 1;
+      }
+      return hits;
+    }
+
+    it('the retired twin never renders: zero call sites, canonical has both', () => {
+      expect(callSites('invite.sessionExpired'), 'invite.sessionExpired gained a call site').toBe(0);
+      // 2 = the app-shell auth-expired toast + AcceptInvitePage's 401 arm. A
+      // floor-and-ceiling pin, so a deleted site is as loud as a re-added twin.
+      expect(callSites('auth.sessionExpired')).toBe(2);
+    });
+
+    it('the two keys are byte-identical in all seven catalogs', () => {
+      // The collapse must not be a re-word in disguise: whatever the invite page
+      // rendered before, it renders the same bytes now, in every locale.
+      expect(DEFAULT_MESSAGES.invite.sessionExpired).toBe(DEFAULT_MESSAGES.auth.sessionExpired);
+      expect(DEFAULT_MESSAGES.auth.sessionExpired).toBe('Session expired. Please sign in again.');
+      const mirrors: Record<PhlixLocaleCode, { auth: { sessionExpired: string }; invite: { sessionExpired: string } }> = {
+        es: ES_MESSAGES,
+        fr: FR_MESSAGES,
+        de: DE_MESSAGES,
+        it: IT_MESSAGES,
+        pt_BR: PT_BR_MESSAGES,
+        ja: JA_MESSAGES,
+      };
+      for (const tag of Object.keys(mirrors) as PhlixLocaleCode[]) {
+        expect(
+          mirrors[tag].invite.sessionExpired,
+          `${tag}: twin drifted from the canonical line`,
+        ).toBe(mirrors[tag].auth.sessionExpired);
+      }
+    });
+
+    it('the twin is annotated @deprecated with the retirement law at its definition', () => {
+      const lines = messagesSrc.split('\n');
+      const keyLines: number[] = [];
+      lines.forEach((line, i) => {
+        if (line.trimStart().startsWith('sessionExpired:')) keyLines.push(i);
+      });
+      // auth + invite. A third copy of the line re-opens the finding.
+      expect(keyLines.length, 'exactly two sessionExpired definitions').toBe(2);
+      const windowAbove = (i: number) => lines.slice(Math.max(0, i - 14), i).join('\n');
+      const twin = windowAbove(keyLines[1]!);
+      expect(twin, 'invite.sessionExpired lost its @deprecated tag').toContain('@deprecated');
+      expect(twin, 'the retirement path is not documented at the key').toContain('MAJOR');
+      expect(twin, 'the no-alias law is not stated at the key').toContain('no alias');
+      expect(windowAbove(keyLines[0]!), 'the canonical key must stay live').not.toContain('@deprecated');
     });
   });
 });

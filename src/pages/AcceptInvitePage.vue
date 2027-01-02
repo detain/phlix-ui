@@ -104,7 +104,10 @@ async function accept(): Promise<void> {
   } catch (e) {
     const status = e instanceof ApiError ? e.status : 0;
     if (status === 401) {
-      error.value = t('invite.sessionExpired');
+      // S-shell-029 (ui-shell-038): the session-expiry line has ONE owner,
+      // `auth.sessionExpired`. `invite.sessionExpired` was its byte-identical
+      // twin and is `@deprecated` — this call site was the only thing rendering it.
+      error.value = t('auth.sessionExpired');
       // ui-once-030: terminal failure after redeem settles — replace so the
       // secret-bearing /invite/:token entry never stays behind in history.
       void router.replace(loginTo.value);
