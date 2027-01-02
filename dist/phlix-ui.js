@@ -9,7 +9,7 @@ import { A as de, B as H, C as fe, D as pe, E as me, F as he, I as ge, L as _e, 
 import { n as G, t as tn } from "./useMessages-du0UkR0w.js";
 import { t as K } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
 import { t as q } from "./Icon-CW9FfPUX.js";
-import { a as nn, c as rn, i as an, l as on, n as sn, o as cn, r as ln, s as un, t as dn } from "./useSyncPlayStore-CAHWg6DB.js";
+import { a as nn, c as rn, i as an, l as on, n as sn, o as cn, r as ln, s as un, t as dn } from "./useSyncPlayStore-Dmb90g5x.js";
 import { a as fn, i as pn, l as mn, n as hn, o as gn, r as _n, s as er } from "./useFocusTrap-Bhq5su6N.js";
 import { n as tr, r as J } from "./useAuthStore-BJfMhGFt.js";
 import { n as nr, r as rr, t as ir } from "./useProfileStore-gc9oYquX.js";
@@ -20,7 +20,7 @@ import { t as Y } from "./Button-CvISsL1K.js";
 import { t as sa } from "./Menu-CZx8-ycC.js";
 import { t as ca } from "./NetworkHealthIndicator-BEo6Hxa_.js";
 import { t as X } from "./useToastStore-C-q9iRWV.js";
-import { C as la, S as ua, _ as da, a as fa, b as pa, c as ma, d as ha, f as ga, g as _a, h as eo, i as to, l as no, m as ro, n as io, o as ao, p as oo, r as so, s as co, t as lo, u as uo, v as fo, w as po, x as mo, y as ho } from "./cast-BQekbUQn.js";
+import { C as la, S as ua, _ as da, a as fa, b as pa, c as ma, d as ha, f as ga, g as _a, h as eo, i as to, l as no, m as ro, n as io, o as ao, p as oo, r as so, s as co, t as lo, u as uo, v as fo, w as po, x as mo, y as ho } from "./cast-Dh6MlR0h.js";
 import { a as go, i as _o, n as es, r as ts, t as ns } from "./Kbd-D5uzZwVy.js";
 import { t as rs } from "./useLibrariesStore-Ce6RF7LF.js";
 import { a as is, c as as, d as os, f as ss, h as cs, i as ls, l as us, m as ds, n as fs, o as ps, p as ms, r as hs, s as gs, t as _s, u as ec } from "./idle-BPmkqdDI.js";
@@ -1095,7 +1095,7 @@ var iv = ["src", "alt"], av = { class: "brand-wordmark" }, ov = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-BbvCogMC.js")), S = p(() => import("./MiniPlayer-DUToUjW7.js")), C = p(() => import("./ScreensaverOverlay-ubNPOqv7.js")), { active: D, dismiss: O } = m1();
+		let x = p(() => import("./CommandPalette-BbvCogMC.js")), S = p(() => import("./MiniPlayer-BYlb9nxn.js")), C = p(() => import("./ScreensaverOverlay-ubNPOqv7.js")), { active: D, dismiss: O } = m1();
 		function A(e) {
 			r.push({
 				name: "player",
@@ -1408,7 +1408,7 @@ function ly(e) {
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-DvPjW0ar.js")
+			component: () => import("./PlayerPage-b3eS1pYK.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1462,7 +1462,7 @@ function ly(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-CScUbha3.js")
+			component: () => import("./SyncPlayPage-YuVeRu-I.js")
 		},
 		{
 			path: `${t}/music`,

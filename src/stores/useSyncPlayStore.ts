@@ -306,9 +306,25 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   const localPlaybackPosition = ref(0);
   /** Monotonic capture of `Date.now()` (ms) at the moment we last received a
    *  session update from the server — used to extrapolate expected position.
-   *  S-ui-player-15 (finding phlix-ui-player-016): stamps now go through
+   *  S-ui-player-15 (finding phlix-ui-player-016): stamps go through
    *  `reanchorDriftCapture()`, which records them in the SERVER's frame. */
   let _lastDriftCaptureMs = 0;
+  /**
+   * phlix-ui-player-023 — the REACTIVE reference tick for the drift math.
+   *
+   * `_lastDriftCaptureMs` above is a plain `let`: nothing a reader can subscribe
+   * to moved as time passed, so `driftAmount` re-evaluated only when a session
+   * write or a position write dirtied it. Both of those stop exactly when drift
+   * starts MATTERING — a stalled or buffering element fires no `timeupdate`, and
+   * a client that has fallen out of step with the group is not receiving frames
+   * that pin its position. Every reader then kept getting the number measured at
+   * the last write, extrapolated against an anchor that had long stopped meaning
+   * anything: a green "Synced" badge on a member minutes behind, and a correction
+   * seek sized off that same stale value. This ref is the missing time driver;
+   * {@link tickDriftClock} advances it on the existing position-report heartbeat
+   * and on every re-anchor.
+   */
+  const driftClockMs = ref(0);
   /**
    * Session-scoped server↔local clock offset in milliseconds
    * (`serverTimeMs − Date.now()` at observation), or `null` when no sync-return
@@ -347,6 +363,23 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    */
   function reanchorDriftCapture(): void {
     _lastDriftCaptureMs = serverNowMs();
+    // phlix-ui-player-023: a re-anchor is a fresh reference tick — publish it on
+    // the reactive clock so every drift reader recomputes against the new anchor
+    // rather than the value cached under the old one.
+    driftClockMs.value = _lastDriftCaptureMs;
+  }
+
+  /**
+   * phlix-ui-player-023 — advance the reactive drift clock WITHOUT moving the
+   * anchor. The position-report heartbeat calls this each interval so the drift
+   * extrapolation re-evaluates as wall time passes even when nothing else does:
+   * a stalled media element fires no `timeupdate` (no position write) and an
+   * out-of-step client receives no frames (no session write), yet those are
+   * exactly the moments drift is growing. The anchor stays put — this only
+   * invalidates the cached computation so it re-reads `serverNowMs()`.
+   */
+  function tickDriftClock(): void {
+    driftClockMs.value = serverNowMs();
   }
 
   /**
@@ -405,6 +438,20 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * into an anchor stamp. The correction re-baselines with each sync-return
    * observation; a step that lands INSIDE an open window stays visible (and
    * punitive) only until the next answered report — at most one interval.
+   *
+   * phlix-ui-player-023: this is a computed over a TIME-DEPENDENT value, so it
+   * needs a time driver or its cache goes stale the moment the writes that
+   * usually invalidate it stop. `void driftClockMs.value` below pins the
+   * reactive reference tick as a dependency: the position-report heartbeat
+   * ({@link tickDriftClock}) advances it every interval and each re-anchor
+   * ({@link reanchorDriftCapture}) republishes it, so the badge and the
+   * correction seek re-read the live clock instead of the number frozen at the
+   * last position/session write. Without a driver, a stalled element (no
+   * `timeupdate`, so no `localPlaybackPosition` write) and an out-of-step client
+   * (no inbound frames, so no `currentSession` write) both kept serving a drift
+   * measured against an anchor that had stopped meaning anything — a false
+   * "Synced" and an undersized correction. The anchor itself is untouched by the
+   * tick; only the re-evaluation cadence changes.
    */
   const driftAmount = computed<number>(() => {
     const session = currentSession.value;
@@ -412,6 +459,9 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     // Pause introduces arbitrary local position offset — cannot compute drift.
     if (session.state === 'paused' || session.state === 'waiting') return 0;
 
+    // Reactive dependency [phlix-ui-player-023]: read to invalidate, not to
+    // contribute to the math — the live `serverNowMs()` is the reference now.
+    void driftClockMs.value;
     const elapsedMs = serverNowMs() - _lastDriftCaptureMs;
     const elapsedSec = elapsedMs / 1000;
     // Expected server position = last known position + time elapsed × rate
@@ -468,7 +518,16 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   /** Begin (or restart) the periodic position report. */
   function startPositionReporting(): void {
     stopPositionReporting();
-    _positionReportTimer = setInterval(reportLocalPosition, POSITION_REPORT_INTERVAL_MS);
+    // phlix-ui-player-023: this heartbeat is the drift clock's time driver. Tick
+    // FIRST, then report — the tick must fire even on the legs where
+    // `reportLocalPosition` returns early (no session, or a paused/waiting group
+    // that must not broadcast), so the extrapolation never re-reads a stale
+    // anchor. The tick only invalidates the cached computation; it does not move
+    // the anchor, so a report that sends nothing still refreshes the readers.
+    _positionReportTimer = setInterval(() => {
+      tickDriftClock();
+      reportLocalPosition();
+    }, POSITION_REPORT_INTERVAL_MS);
   }
 
   /** Stop the periodic position report; safe to call when not running. */

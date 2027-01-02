@@ -148,7 +148,7 @@ function E(e) {
 		return v.includes(e);
 	}(e.type);
 }
-var ee = .1, te = .99, D = 1.01, ne = class {
+var ee = .1, te = .99, ne = 1.01, D = class {
 	constructor(e) {
 		x(this, "samples", []), x(this, "driftRate", 1), x(this, "now", void 0), x(this, "samplesVersion", 0), x(this, "cacheVersion", -1), x(this, "cachedOffset", 0), x(this, "cachedLatency", 0), x(this, "cachedIsStable", !1), this.now = e;
 	}
@@ -205,7 +205,7 @@ var ee = .1, te = .99, D = 1.01, ne = class {
 		let t = e[0], n = e[e.length - 1], r = n.timestamp - t.timestamp;
 		if (r <= 0) return;
 		let i = (n.offset - t.offset) / r;
-		this.driftRate = 1 + ee * i / 1e3, this.driftRate = Math.min(D, Math.max(te, this.driftRate));
+		this.driftRate = 1 + ee * i / 1e3, this.driftRate = Math.min(ne, Math.max(te, this.driftRate));
 	}
 	getDriftRate() {
 		return this.driftRate;
@@ -261,7 +261,7 @@ function re(e) {
 }
 var ie = 250, ae = 2e3, oe = class e {
 	constructor(t) {
-		x(this, "send", void 0), x(this, "now", void 0), x(this, "memberId", void 0), x(this, "memberName", void 0), x(this, "options", void 0), x(this, "timeSync", void 0), x(this, "seekThrottleMs", void 0), x(this, "seekWindowOpen", !1), x(this, "pendingSeek", null), x(this, "seekFlushTimer", null), x(this, "group", null), x(this, "stateFoldStamp", null), x(this, "intendsMembership", !0), x(this, "destroyed", !1), x(this, "lastPingSendTime", null), x(this, "connectionEpoch", 0), x(this, "pingEpoch", 0), x(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "Host", this.timeSync = new ne(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
+		x(this, "send", void 0), x(this, "now", void 0), x(this, "memberId", void 0), x(this, "memberName", void 0), x(this, "options", void 0), x(this, "timeSync", void 0), x(this, "seekThrottleMs", void 0), x(this, "seekWindowOpen", !1), x(this, "pendingSeek", null), x(this, "seekFlushTimer", null), x(this, "group", null), x(this, "stateFoldStamp", null), x(this, "intendsMembership", !0), x(this, "destroyed", !1), x(this, "lastPingSendTime", null), x(this, "connectionEpoch", 0), x(this, "pingEpoch", 0), x(this, "consecutiveSyncRejections", 0), this.options = t, this.send = t.send, this.now = t.now, this.memberId = t.memberId, this.memberName = t.memberName ?? "Host", this.timeSync = new D(t.now), this.seekThrottleMs = e.parseSeekThrottleMs(t.seekThrottleMs);
 	}
 	static parseSeekThrottleMs(e) {
 		if (e === void 0) return ie;
@@ -1542,66 +1542,71 @@ var oo = class extends Error {
 	ea((e) => {
 		h.value = e;
 	});
-	let g = r(0), _ = 0, v = r(null), y = null, b = null;
-	function x() {
-		return Date.now() + (v.value ?? 0);
-	}
+	let g = r(0), _ = 0, v = r(0), y = r(null), b = null, x = null;
 	function S() {
-		_ = x();
+		return Date.now() + (y.value ?? 0);
 	}
-	function C(e) {
+	function C() {
+		_ = S(), v.value = _;
+	}
+	function w(e) {
 		if (e === void 0 || !Number.isFinite(e)) return;
-		let t = e - Date.now(), n = v.value;
+		let t = e - Date.now(), n = y.value;
 		if (n === null) {
-			v.value = t;
+			y.value = t;
 			return;
 		}
 		let r = t - n;
-		Math.abs(r) <= 500 ? v.value = n + r * eo : v.value = t;
+		Math.abs(r) <= 500 ? y.value = n + r * eo : y.value = t;
 	}
-	let w = t(() => o.value !== null), T = t(() => o.value ? o.value.state === "playing" || o.value.state === "paused" : !1), E = t(() => c.value.filter((e) => e.isOnline)), ee = t(() => {
+	let T = t(() => o.value !== null), E = t(() => o.value ? o.value.state === "playing" || o.value.state === "paused" : !1), ee = t(() => c.value.filter((e) => e.isOnline)), te = t(() => {
 		let e = o.value;
 		if (!e || e.state === "paused" || e.state === "waiting") return 0;
-		let t = (x() - _) / 1e3, n = e.playbackPosition + t * e.playbackRate;
+		v.value;
+		let t = (S() - _) / 1e3, n = e.playbackPosition + t * e.playbackRate;
 		return g.value - n;
 	});
-	function te() {
-		let e = o.value;
-		e ? e.state === "playing" && function(e) {
-			H && F && F.readyState === WebSocket.OPEN && H.reportPosition(e.playbackPosition, e.playbackRate > 0);
-		}({
-			sessionId: e.id,
-			playbackPosition: g.value * 1e3,
-			playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
-			serverTime: e.serverTime,
-			timestamp: (/* @__PURE__ */ new Date()).toISOString()
-		}) : D();
+	function ne() {
+		D(), b = setInterval(() => {
+			v.value = S(), function() {
+				let e = o.value;
+				e ? e.state === "playing" && function(e) {
+					H && F && F.readyState === WebSocket.OPEN && H.reportPosition(e.playbackPosition, e.playbackRate > 0);
+				}({
+					sessionId: e.id,
+					playbackPosition: g.value * 1e3,
+					playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
+					serverTime: e.serverTime,
+					timestamp: (/* @__PURE__ */ new Date()).toISOString()
+				}) : D();
+			}();
+		}, io);
 	}
 	function D() {
-		y !== null && (clearInterval(y), y = null);
+		b !== null && (clearInterval(b), b = null);
 	}
-	function ne(e, t, n, r, i) {
+	function O(e, t, n, r, i) {
 		let { room: s, session: l } = n;
-		o.value = l, v.value = null, S(), a.value = {
+		o.value = l, y.value = null, C(), a.value = {
 			...a.value ?? {},
 			...s,
 			currentSession: l
 		}, c.value = l.activeUsers, function(e, t, n, r, i) {
 			L = 0, V(!1), er = i ?? null, ut(), dt = 0, en = !1, cr(e, t, n, r);
 		}(t, (e) => {
-			O(e);
-		}, void 0, r, i), b = e, st(() => function() {
-			let e = b;
-			o.value && e && re(e).catch(() => {});
-		}()), D(), y = setInterval(te, io);
+			k(e);
+		}, void 0, r, i), x = e, st(() => function() {
+			let e = x;
+			o.value && e && ie(e).catch(() => {});
+		}()), ne();
 	}
-	function O(e) {
+	function k(e) {
 		if (!o.value) return;
-		C("serverTimeMs" in e ? e.serverTimeMs : void 0);
+		w("serverTimeMs" in e ? e.serverTimeMs : void 0);
 		let t = to(o.value, e);
-		t.reanchor && S(), o.value = t.session;
+		t.reanchor && C(), o.value = t.session;
 	}
-	function k(t, n, r) {
+	function re(t, n, r) {
 		if (o.value) {
 			if (!ur({
 				type: n,
@@ -1616,14 +1621,14 @@ var oo = class extends Error {
 					position: r?.position,
 					rate: r?.rate
 				});
-				e.reanchor && S(), o.value = e.session;
+				e.reanchor && C(), o.value = e.session;
 			}
 		}
 	}
-	async function re(t) {
+	async function ie(t) {
 		if (o.value) try {
 			let e = await N(t).getState(o.value.id);
-			o.value = e, S();
+			o.value = e, C();
 		} catch (t) {
 			throw d.value = u(t, i?.locale, e("syncplay.errorRefreshState")), t;
 		}
@@ -1639,12 +1644,12 @@ var oo = class extends Error {
 		hubRelayCustodyStarved: h,
 		localPlaybackPosition: g,
 		pendingPlayMedia: s,
-		isInRoom: w,
-		isSynced: T,
-		onlineMembers: E,
-		syncStatus: t(() => o.value ? o.value.state === "waiting" ? "re-syncing" : Math.abs(ee.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
-		driftAmount: ee,
-		serverClockOffsetMs: v,
+		isInRoom: T,
+		isSynced: E,
+		onlineMembers: ee,
+		syncStatus: t(() => o.value ? o.value.state === "waiting" ? "re-syncing" : Math.abs(te.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
+		driftAmount: te,
+		serverClockOffsetMs: y,
 		createAndJoinRoom: async function(t, n) {
 			f.value = !0, d.value = null;
 			let r = null;
@@ -1656,7 +1661,7 @@ var oo = class extends Error {
 				});
 				r = c.id;
 				let l = await e.joinRoom(c.id, i, o);
-				a.value = c, ne(t, c.id, l, i, s);
+				a.value = c, O(t, c.id, l, i, s);
 			} catch (n) {
 				if (d.value = u(n, i?.locale, e("syncplay.errorCreate")), r !== null) try {
 					await N(t).leaveRoom(r);
@@ -1670,7 +1675,7 @@ var oo = class extends Error {
 			f.value = !0, d.value = null;
 			try {
 				let e = N(t), i = ao(), a = r !== void 0 && r !== "" ? r : void 0, o = a === void 0 ? void 0 : da(a);
-				ne(t, n, await e.joinRoom(n, i, a), i, o);
+				O(t, n, await e.joinRoom(n, i, a), i, o);
 			} catch (t) {
 				throw d.value = u(t, i?.locale, e("syncplay.errorJoin")), t;
 			} finally {
@@ -1688,19 +1693,19 @@ var oo = class extends Error {
 						d.value = u(t, i?.locale, e("syncplay.errorLeave"));
 					}
 				} finally {
-					D(), lr(), a.value = null, o.value = null, c.value = [], g.value = 0, v.value = null, st(null), b = null, s.value = null, f.value = !1;
+					D(), lr(), a.value = null, o.value = null, c.value = [], g.value = 0, y.value = null, st(null), x = null, s.value = null, f.value = !1;
 				}
 			}
 		},
-		onRemoteStateUpdate: O,
-		sendCommand: k,
+		onRemoteStateUpdate: k,
+		sendCommand: re,
 		notifyTransportCommand: function(e, t, n) {
 			let r = o.value;
 			if (r && ro(r, t, n?.position)) try {
-				k(e, t, n);
+				re(e, t, n);
 			} catch {}
 		},
-		refreshState: re,
+		refreshState: ie,
 		refreshMembers: async function(t) {
 			if (a.value) try {
 				let e = await N(t).getMembers(a.value.id);
@@ -1731,4 +1736,4 @@ var oo = class extends Error {
 });
 export { sa as a, ii as c, tt as d, at as f, oa as i, ea as l, dr as n, ta as o, ai as r, na as s, so as t, et as u };
 
-//# sourceMappingURL=useSyncPlayStore-CAHWg6DB.js.map
+//# sourceMappingURL=useSyncPlayStore-Dmb90g5x.js.map

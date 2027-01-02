@@ -1,6 +1,6 @@
 import { Transition as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createVNode as o, defineComponent as ee, inject as te, normalizeClass as ne, normalizeStyle as s, onBeforeUnmount as c, onMounted as l, openBlock as u, ref as d, toDisplayString as f, unref as p, watch as m, withCtx as h, withDirectives as g } from "vue";
 import { o as _ } from "./usePlayerStore-CSvVmUAE.js";
-import { t as re } from "./useSyncPlayStore-CAHWg6DB.js";
+import { t as re } from "./useSyncPlayStore-Dmb90g5x.js";
 import { t as ie } from "./useUserItemDataStore-C9t59XpG.js";
 import { t as v } from "./Icon-CW9FfPUX.js";
 import { n as ae } from "./useMessages-du0UkR0w.js";
@@ -227,4 +227,4 @@ var et = ["aria-label"], tt = ["src", "poster"], nt = {
 }), [["__scopeId", "data-v-6bc40090"]]);
 export { k as default };
 
-//# sourceMappingURL=MiniPlayer-DUToUjW7.js.map
+//# sourceMappingURL=MiniPlayer-BYlb9nxn.js.map

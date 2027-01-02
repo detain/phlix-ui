@@ -477,3 +477,79 @@ describe('phlix-ui-player-016 — a committed send re-anchors the drift stamp in
         expect(store.syncStatus).toBe('synced');
     });
 });
+
+// ── phlix-ui-player-023 — the drift clock needs a time driver ────────────────
+//
+// `driftAmount` is a computed over a wall-clock value (`serverNowMs()` minus a
+// plain-`let` anchor). A computed re-evaluates only when a dependency it reads
+// changes, and neither of those was reactive: so once the writes that happen to
+// dirty it stopped, the badge and the correction seek kept acting on the number
+// measured at the LAST write — extrapolated against an anchor that had stopped
+// meaning anything. Both writers stop in exactly the situation where drift is
+// growing: a stalled media element fires no `timeupdate` (so no
+// `localPlaybackPosition` write) and a client that has fallen out of step with
+// the group receives no frames (so no `currentSession` write). The cure is a
+// reactive reference tick (`driftClockMs`) advanced by the position-report
+// heartbeat; the anchor is deliberately NOT moved by the tick — only the
+// re-evaluation cadence changes, so the ≤ one-open-window law above still holds.
+
+describe('phlix-ui-player-023 — drift decays on the heartbeat, not only on a write', () => {
+    it('a frozen local position still slides out of sync as the report clock ticks', async () => {
+        const store = useSyncPlayStore();
+        await store.joinRoom(BASE, GROUP_ID);
+        confirmGroup();
+
+        // Anchor at the join tick; local agrees with the group's position, so
+        // drift starts at zero and the badge reads synced.
+        store.updateLocalPosition(store.currentSession!.playbackPosition);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+        expect(store.syncStatus).toBe('synced');
+
+        // Five minutes pass with NOTHING written: no `timeupdate` (the element is
+        // stalled) and no inbound frame (the group has moved on without us). The
+        // group position advanced 300 s; our local element did not move at all.
+        vi.advanceTimersByTime(300_000);
+
+        // The heartbeat ticked the reactive clock, so the cached drift recomputed
+        // against the live one: local is now ~300 s BEHIND the extrapolation and
+        // the honest badge is out-of-sync. Under a wall-clock-blind cache this
+        // read returns the 0 measured before the advance — the false "Synced"
+        // this finding measured.
+        expect(store.driftAmount).toBeCloseTo(-300, 0);
+        expect(store.syncStatus).toBe('outOfSync');
+    });
+
+    it('staleness is bounded by ONE interval, and the tick is what invalidates the cache', async () => {
+        const store = useSyncPlayStore();
+        await store.joinRoom(BASE, GROUP_ID);
+        confirmGroup();
+        store.updateLocalPosition(store.currentSession!.playbackPosition);
+
+        // Read at the anchor: this is what POPULATES the computed's cache, and it
+        // is the shape a live badge has — the component evaluated `driftAmount`
+        // once and is holding the result. A test that skipped this read would
+        // never have a stale cache to invalidate: the first access after an
+        // advance computes fresh no matter how the driver is wired, and the
+        // assertion would pass against the unfixed code.
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+
+        // Advance LESS than one report interval. No tick has fired and nothing
+        // was written, so the read returns the cached 0: `serverNowMs()` moved
+        // but nothing invalidated the computation. This pins the honest bound —
+        // the driver is the heartbeat, not a per-read recompute — and it is the
+        // pre-fix behaviour preserved inside one window, where it costs nothing
+        // (drift here is clock skew, orders of magnitude under the 2 s threshold).
+        vi.advanceTimersByTime(POSITION_REPORT_INTERVAL_MS - 1);
+        expect(store.driftAmount).toBeCloseTo(0, 6);
+
+        // Cross the interval: the heartbeat fires, `driftClockMs` is republished,
+        // the cache invalidates, and the recomputed drift now carries the elapsed
+        // time. Delete the tick from `startPositionReporting` and this read stays
+        // the cached 0 — red — which is exactly the wall-clock-blind cache the
+        // finding measured. Advance by the constant rather than a bare literal:
+        // the interval it is pinned to IS the driver.
+        vi.advanceTimersByTime(1);
+        expect(store.driftAmount).toBeLessThan(-4); // ~5 s behind at 1×
+        expect(store.syncStatus).toBe('outOfSync');
+    });
+});

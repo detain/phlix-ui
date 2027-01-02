@@ -12264,66 +12264,71 @@ var nS = class extends Error {
 	})((e) => {
 		u.value = e;
 	});
-	let d = C(_9), p = C(0), m = 0, h = C(null), g = null, _ = null;
-	function v() {
-		return Date.now() + (h.value ?? 0);
-	}
+	let d = C(_9), p = C(0), m = 0, h = C(0), g = C(null), _ = null, v = null;
 	function y() {
-		m = v();
+		return Date.now() + (g.value ?? 0);
 	}
-	function b(e) {
+	function b() {
+		m = y(), h.value = m;
+	}
+	function x(e) {
 		if (e === void 0 || !Number.isFinite(e)) return;
-		let t = e - Date.now(), n = h.value;
+		let t = e - Date.now(), n = g.value;
 		if (n === null) {
-			h.value = t;
+			g.value = t;
 			return;
 		}
 		let r = t - n;
-		Math.abs(r) <= 500 ? h.value = n + r * C9 : h.value = t;
+		Math.abs(r) <= 500 ? g.value = n + r * C9 : g.value = t;
 	}
-	let x = r(() => i.value !== null), S = r(() => i.value ? i.value.state === "playing" || i.value.state === "paused" : !1), w = r(() => o.value.filter((e) => e.isOnline)), T = r(() => {
+	let S = r(() => i.value !== null), w = r(() => i.value ? i.value.state === "playing" || i.value.state === "paused" : !1), T = r(() => o.value.filter((e) => e.isOnline)), E = r(() => {
 		let e = i.value;
 		if (!e || e.state === "paused" || e.state === "waiting") return 0;
-		let t = (v() - m) / 1e3, n = e.playbackPosition + t * e.playbackRate;
+		h.value;
+		let t = (y() - m) / 1e3, n = e.playbackPosition + t * e.playbackRate;
 		return p.value - n;
 	});
-	function E() {
-		let e = i.value;
-		e ? e.state === "playing" && function(e) {
-			$ && u7 && u7.readyState === WebSocket.OPEN && $.reportPosition(e.playbackPosition, e.playbackRate > 0);
-		}({
-			sessionId: e.id,
-			playbackPosition: p.value * 1e3,
-			playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
-			serverTime: e.serverTime,
-			timestamp: (/* @__PURE__ */ new Date()).toISOString()
-		}) : D();
-	}
 	function D() {
-		g !== null && (clearInterval(g), g = null);
+		O(), _ = setInterval(() => {
+			h.value = y(), function() {
+				let e = i.value;
+				e ? e.state === "playing" && function(e) {
+					$ && u7 && u7.readyState === WebSocket.OPEN && $.reportPosition(e.playbackPosition, e.playbackRate > 0);
+				}({
+					sessionId: e.id,
+					playbackPosition: p.value * 1e3,
+					playbackRate: e.playbackRate > 0 ? e.playbackRate : 1,
+					serverTime: e.serverTime,
+					timestamp: (/* @__PURE__ */ new Date()).toISOString()
+				}) : O();
+			}();
+		}, eS);
 	}
-	function O(e, t, r, a, s) {
+	function O() {
+		_ !== null && (clearInterval(_), _ = null);
+	}
+	function k(e, t, r, a, s) {
 		let { room: c, session: l } = r;
-		i.value = l, h.value = null, y(), n.value = {
+		i.value = l, g.value = null, b(), n.value = {
 			...n.value ?? {},
 			...c,
 			currentSession: l
 		}, o.value = l.activeUsers, function(e, t, n, r, i) {
 			f7 = 0, t9(!1), a9 = i ?? null, g7(), _7 = 0, v7 = !1, m9(e, t, n, r);
 		}(t, (e) => {
-			k(e);
-		}, void 0, a, s), _ = e, l7(() => function() {
-			let e = _;
-			i.value && e && j(e).catch(() => {});
-		}()), D(), g = setInterval(E, eS);
+			A(e);
+		}, void 0, a, s), v = e, l7(() => function() {
+			let e = v;
+			i.value && e && M(e).catch(() => {});
+		}()), D();
 	}
-	function k(e) {
+	function A(e) {
 		if (!i.value) return;
-		b("serverTimeMs" in e ? e.serverTimeMs : void 0);
+		x("serverTimeMs" in e ? e.serverTimeMs : void 0);
 		let t = w9(i.value, e);
-		t.reanchor && y(), i.value = t.session;
+		t.reanchor && b(), i.value = t.session;
 	}
-	function A(t, n, r) {
+	function j(t, n, r) {
 		if (i.value) {
 			if (!g9({
 				type: n,
@@ -12338,14 +12343,14 @@ var nS = class extends Error {
 					position: r?.position,
 					rate: r?.rate
 				});
-				e.reanchor && y(), i.value = e.session;
+				e.reanchor && b(), i.value = e.session;
 			}
 		}
 	}
-	async function j(n) {
+	async function M(n) {
 		if (i.value) try {
 			let e = await i7(n).getState(i.value.id);
-			i.value = e, y();
+			i.value = e, b();
 		} catch (n) {
 			throw s.value = ig(n, t?.locale, e("syncplay.errorRefreshState")), n;
 		}
@@ -12361,12 +12366,12 @@ var nS = class extends Error {
 		hubRelayCustodyStarved: d,
 		localPlaybackPosition: p,
 		pendingPlayMedia: a,
-		isInRoom: x,
-		isSynced: S,
-		onlineMembers: w,
-		syncStatus: r(() => i.value ? i.value.state === "waiting" ? "re-syncing" : Math.abs(T.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
-		driftAmount: T,
-		serverClockOffsetMs: h,
+		isInRoom: S,
+		isSynced: w,
+		onlineMembers: T,
+		syncStatus: r(() => i.value ? i.value.state === "waiting" ? "re-syncing" : Math.abs(E.value) > 2 ? "outOfSync" : "synced" : "outOfSync"),
+		driftAmount: E,
+		serverClockOffsetMs: g,
 		createAndJoinRoom: async function(r, i) {
 			c.value = !0, s.value = null;
 			let a = null;
@@ -12378,7 +12383,7 @@ var nS = class extends Error {
 				});
 				a = c.id;
 				let l = await e.joinRoom(c.id, t, o);
-				n.value = c, O(r, c.id, l, t, s);
+				n.value = c, k(r, c.id, l, t, s);
 			} catch (n) {
 				if (s.value = ig(n, t?.locale, e("syncplay.errorCreate")), a !== null) try {
 					await i7(r).leaveRoom(a);
@@ -12392,7 +12397,7 @@ var nS = class extends Error {
 			c.value = !0, s.value = null;
 			try {
 				let e = i7(n), t = tS(), a = i !== void 0 && i !== "" ? i : void 0, o = a === void 0 ? void 0 : S9(a);
-				O(n, r, await e.joinRoom(r, t, a), t, o);
+				k(n, r, await e.joinRoom(r, t, a), t, o);
 			} catch (n) {
 				throw s.value = ig(n, t?.locale, e("syncplay.errorJoin")), n;
 			} finally {
@@ -12410,19 +12415,19 @@ var nS = class extends Error {
 						s.value = ig(n, t?.locale, e("syncplay.errorLeave"));
 					}
 				} finally {
-					D(), h9(), n.value = null, i.value = null, o.value = [], p.value = 0, h.value = null, l7(null), _ = null, a.value = null, c.value = !1;
+					O(), h9(), n.value = null, i.value = null, o.value = [], p.value = 0, g.value = null, l7(null), v = null, a.value = null, c.value = !1;
 				}
 			}
 		},
-		onRemoteStateUpdate: k,
-		sendCommand: A,
+		onRemoteStateUpdate: A,
+		sendCommand: j,
 		notifyTransportCommand: function(e, t, n) {
 			let r = i.value;
 			if (r && E9(r, t, n?.position)) try {
-				A(e, t, n);
+				j(e, t, n);
 			} catch {}
 		},
-		refreshState: j,
+		refreshState: M,
 		refreshMembers: async function(r) {
 			if (n.value) try {
 				let e = await i7(r).getMembers(n.value.id);
