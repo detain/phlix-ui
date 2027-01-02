@@ -637,3 +637,178 @@ export interface StripWindowResult {
  * honest one-item window on the active index.
  */
 export declare function computeStripWindow(input: StripWindowInput): StripWindowResult;
+/**
+ * Geometry of one photo-grid family, transcribed from the page's own CSS.
+ *
+ * {@link computeWindow} already owns the band arithmetic, but it consumes
+ * MEASURED pixels and a page cannot measure anything under jsdom (nor before
+ * its first layout pass in a browser). `MediaGrid` answers that by not
+ * virtualizing until a width arrives (`MediaGrid.vue`: "Virtualize only once we
+ * have real measurements; otherwise render everything") — the right call for a
+ * media library, whose count is bounded by the page's own paging, and the wrong
+ * one for an album, which ships up to 10 000 photos in ONE payload
+ * (ui-pages-010) and must therefore stay bounded with no geometry at all.
+ *
+ * So the photo band carries a documented fallback width — the page's own CSS
+ * `max-width` — and resolves a real band from it whenever measurement is
+ * absent. The DOM is then bounded on every host and every tick, which is what
+ * makes the acceptance pin ("10k-photo fixture mounts ≤200 buttons") provable
+ * in jsdom rather than only observable in Chrome.
+ */
+export interface PhotoGridGeometry {
+    /** The `repeat(auto-fill, minmax(Npx, 1fr))` track — the minimum card width. */
+    cardMin: number;
+    /** The grid's CSS `gap`, in px (both photo grids set one value for both axes). */
+    gap: number;
+    /** Cover height as a multiple of the card width: 1 for a square thumbnail, 0.75 for a 4/3 cover. */
+    coverRatio: number;
+    /** The fixed text block under the cover, in px (its padding + its rem-valued lines at a 16px root). */
+    infoHeight: number;
+    /** Width to model when the container cannot be measured — the page's CSS `max-width`. */
+    fallbackWidth: number;
+    /** Rows kept rendered above and below the visible band. */
+    overscan: number;
+}
+/**
+ * `.photo-grid` (PhotoAlbumPage): `minmax(220px, 1fr)` tracks, a `var(--space-4)`
+ * gap, a `aspect-ratio: 1` thumbnail and a `.photo-info` block of
+ * `var(--space-3)` padding (12 + 12) over one `var(--text-sm)` line
+ * (13px × `--leading-normal` 1.55 = 20.15) = 44px. The page box is
+ * `max-width: 1600px`.
+ *
+ * 3 rows of overscan is generous against the slideshow strip's 30 ITEMS
+ * ({@link STRIP_WINDOW_RADIUS}): a photo card is ~300px tall, so 3 rows is
+ * ~900px of ready pixels on each side — more than a TV page-scroll flick.
+ */
+export declare const PHOTO_GRID_GEOMETRY: PhotoGridGeometry;
+/**
+ * `.albums-grid` (PhotoAlbumsPage): `minmax(280px, 1fr)` tracks, a
+ * `var(--space-5)` gap, a `aspect-ratio: 4 / 3` cover and an `.album-info` block
+ * of `var(--space-4)` padding (16 + 16), a `var(--space-1)` gap (4) and two
+ * lines — `var(--text-base)` (15 × 1.55 = 23.25) and `var(--text-sm)`
+ * (13 × 1.55 = 20.15) = 79px. The page box is `max-width: 1400px`.
+ */
+export declare const ALBUM_GRID_GEOMETRY: PhotoGridGeometry;
+export interface PhotoBandInput extends Partial<PhotoGridGeometry> {
+    /** Grid top scrolled above the viewport top (≥ 0). */
+    scrollTop: number;
+    /** Visible viewport height (px). */
+    viewportHeight: number;
+    /** Measured grid width in px; ≤ 0 (jsdom, pre-first-layout) falls back to `fallbackWidth`. */
+    containerWidth: number;
+    /** Total item count. */
+    itemCount: number;
+}
+export interface PhotoBandResult extends WindowResult {
+    /** The resolved auto-fill column count (the same number the CSS tracks produce). */
+    columns: number;
+    /** The resolved row pitch including the row gap — the unit `padTop`/`totalHeight` are counted in. */
+    rowHeight: number;
+}
+/**
+ * The bounded render band over a photo/album grid, from either measured or
+ * fallback geometry (phlix-ui__pages::S-pages-009, findings ui-pages-010/025).
+ *
+ * Pure composition: resolve the column count and the row pitch the page's CSS
+ * will actually produce, then hand them to {@link computeWindow}, which owns
+ * the band + overscan itself. Nothing here re-implements that arithmetic, so
+ * the photo band and the media grid can never disagree about what a window is.
+ *
+ * `rowHeight` is always positive for a non-empty set (a fallback width is
+ * supplied), so the {@link computeWindow} "cannot virtualize" degrade — which
+ * returns the FULL item range — is unreachable for these pages. That is the
+ * point: the unbounded mount is the defect being cured.
+ */
+export declare function computePhotoBand(input: PhotoBandInput): PhotoBandResult;
+/**
+ * Height (px) of one `.album-group`'s HEADER BLOCK on PhotoAlbumsPage: the
+ * `.group-label` h2 (`var(--text-lg)` 20px × `--leading-normal` 1.55 = 31,
+ * + `var(--space-2)` padding-bottom 8 + the 1px bottom border = 40) plus the
+ * section's own `var(--space-4)` flex gap to the grid (16) = 56. Pinned by
+ * literal like every other geometry number here; it only has to be within an
+ * overscan row of the truth — the value sizes the SCROLL MODEL, and the band
+ * it feeds is generous by `overscan` rows on each side.
+ */
+export declare const ALBUM_GROUP_HEADER_HEIGHT = 56;
+/** Vertical gap (px) between two `.album-group` sections — the
+ *  `.albums-content` flex gap (`var(--space-8)` = 32). */
+export declare const ALBUM_GROUP_SEPARATOR = 32;
+/**
+ * Viewport height (px) a photo band assumes when the host has not measured one
+ * yet (first frame, or jsdom, which reports no layout at all). 768 is the
+ * conservative TV-class viewport the strip/grid sizing work has used as its
+ * reference since phlix-ui-pages-007. This is NOT a "render everything"
+ * degrade: the grouped band needs a POSITIVE range or a small library's tail
+ * groups would be skipped by a zero-height viewport — with a real fallback the
+ * band still bounds the DOM (≤ a few hundred cards at the 10k ceiling) while
+ * any library that FITS the page renders whole, in plain flow.
+ */
+export declare const PHOTO_FALLBACK_VIEWPORT = 768;
+export interface GroupedBandInput {
+    /** Document scroll offset (px, ≥ 0). */
+    scrollTop: number;
+    /** Visible viewport height (px). */
+    viewportHeight: number;
+    /** Item count of each group, in render order. */
+    groupSizes: number[];
+    /** Cards per grid row — the SAME number `computePhotoBand` resolves at this width. */
+    columns: number;
+    /** Grid row pitch incl. gap — `computePhotoBand(...).rowHeight` at this width. */
+    rowHeight: number;
+    /** Header block height of one group (incl. its gap down to the grid). */
+    headerHeight: number;
+    /** Gap between two group sections. */
+    separator: number;
+    /** Extra grid rows kept rendered above and below the visible band. */
+    overscan: number;
+}
+export interface GroupedBandGroup {
+    /** Index into `groupSizes` (the page renders its own group at this index). */
+    groupIndex: number;
+    /** Modeled document-space top of this section — where an absolute host parks it. */
+    top: number;
+    /** First rendered item index of this group (inclusive). */
+    startIndex: number;
+    /** Last rendered item index of this group (exclusive). */
+    endIndex: number;
+    /** Offset of the rendered rows inside the group's reserved grid height. */
+    padTop: number;
+    /** Full reserved height of the group's grid (rows × rowHeight). */
+    gridHeight: number;
+}
+export interface GroupedBandResult {
+    /** The groups intersecting the band, in order. Everything else is height, not DOM. */
+    groups: GroupedBandGroup[];
+    /** Total content height incl. separators (the scroll model the sizer reserves). */
+    totalHeight: number;
+}
+/**
+ * The bounded band over a GROUPED grid — one photo album per month, each group
+ * header interfixed between card rows (phlix-ui__pages::S-pages-009, finding
+ * ui-pages-025: PhotoAlbumsPage grows the focus registry linearly with the
+ * library, and the spatial-nav engine re-measures the WHOLE registry per
+ * keypress).
+ *
+ * Per-group windowing alone does NOT cure this: a group entirely below the
+ * fold still mounts its head band, so a library of many small groups mounts
+ * every group anyway (the first draft of this page proved it against its own
+ * registry pin — 10,000 cards with 834 twelve-album months). The band has to
+ * be GLOBAL: groups outside it render nothing at all and are replaced by the
+ * exact height they would have occupied.
+ *
+ * The model is two row kinds — a fixed header block and grid rows of
+ * `rowHeight` — so the section tops are cumulative sums, searched by binary
+ * descent (they ascend with the index) and walked only across the rendered
+ * span: O(log n + band), never O(n) per scroll tick. Each intersecting group's
+ * own row window is the SAME {@link computeWindow} the ungrouped grids use,
+ * fed the group-local scroll offset — so band + overscan arithmetic stays in
+ * one place.
+ *
+ * TOPS ARE MODELED, NEVER MEASURED — the same law MediaGrid's LABEL_HEIGHT
+ * lives by (a transcription of the page's own CSS, literal-pinned by tests so a
+ * restyle reds the test instead of silently mis-banding): a group outside the
+ * band has no DOM to measure, so measured tops are impossible exactly where the
+ * model is needed. Width (hence columns and pitch) IS measured when a host can
+ * measure it; only the fixed header/separator heights are transcribed.
+ */
+export declare function computeGroupedBand(input: GroupedBandInput): GroupedBandResult;
