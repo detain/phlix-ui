@@ -12,6 +12,7 @@ import SecuritySettingsPage from './SecuritySettingsPage.vue';
 import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { ERROR_MESSAGES } from '../i18n/errors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { isRoute } from '../test/route-match';
 // Source-copy pin precedent: src/__tests__/s524-debounce-pins.test.ts.
 import { readFileSync } from 'node:fs';
@@ -684,11 +685,17 @@ describe('SecuritySettingsPage — string-copy currency (pages-053/054)', () => 
   const here = dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(join(here, 'SecuritySettingsPage.vue'), 'utf8');
 
+  // S-pages-010 (ui-pages-011) swept this page onto the `security.*` catalog
+  // group, so the two copies these pins own no longer sit in the page source —
+  // they live in the catalog, which is where the shipped string actually is
+  // (same re-anchor the copySweepPins revealWarn pin documents for mcpTokens).
   it('uses the real ellipsis glyph in the two loading/status copies', () => {
-    expect(source).toContain('label="Loading credentials…"');
-    expect(source).toContain('Starting…');
-    expect(source).not.toContain('Loading credentials...');
-    expect(source).not.toContain('Starting...');
+    expect(source).toContain(":label=\"t('security.loading')\"");
+    expect(source).toContain("t('security.starting')");
+    expect(DEFAULT_MESSAGES.security.loading).toContain('Loading credentials…');
+    expect(DEFAULT_MESSAGES.security.starting).toBe('Starting…');
+    expect(DEFAULT_MESSAGES.security.loading).not.toContain('...');
+    expect(DEFAULT_MESSAGES.security.starting).not.toContain('...');
   });
 
   it('keeps triple-dot out of every single-line string literal (JS spread seats excluded by construction)', () => {
@@ -703,8 +710,10 @@ describe('SecuritySettingsPage — string-copy currency (pages-053/054)', () => 
 
   it('speaks the concise toast voice — zero "successfully." anywhere', () => {
     expect(source).not.toMatch(/successfully\./);
-    expect(source).toContain("'Passkey deleted.'");
-    expect(source).toContain("'Passkey registered.'");
+    expect(DEFAULT_MESSAGES.security.deleteSuccess).toBe('Passkey deleted.');
+    expect(DEFAULT_MESSAGES.security.registerSuccess).toBe('Passkey registered.');
+    expect(source).toContain("t('security.deleteSuccess')");
+    expect(source).toContain("t('security.registerSuccess')");
   });
 });
 

@@ -82,6 +82,10 @@ describe('CU-093 — rails and grid empty state ride the catalog', () => {
  * owns; only the untranslated protocol constants sit in the page source.
  */
 const NAMED_PAGES = ['SearchPage.vue', 'McpTokensPage.vue', 'ParentalControlsPage.vue'];
+// S-pages-010 (ui-pages-011): SecuritySettingsPage joins the roster — the
+// sweep landed the full `security.*` group, so any new inline English on the
+// passkey surface fails here.
+NAMED_PAGES.push('SecuritySettingsPage.vue');
 
 /**
  * S-admin-046 (the ADMIN_ADOPTION.md pilot sweep): swept admin pages join the
@@ -123,6 +127,14 @@ const PAGES_ALLOW_LIST: Array<{ file: string; value: string; reason: string }> =
     value: 'parental-page__profile-badge parental-page__profile-badge--unknown',
     reason:
       'a static class ATTRIBUTE carrying two BEM tokens (block + the unknown-profile modifier), not a sentence. It survives the CODEISH filter only because class lists have no code punctuation; the sibling `:class="{…}"` bindings are stripped as expressions, and this one is static. Translating it would break the stylesheet, not the label',
+  },
+  // S-pages-010 (ui-pages-011): SecuritySettingsPage joins the roster and
+  // brings one earned exception — the WebAuthn identity-handle fallback.
+  {
+    file: 'SecuritySettingsPage.vue',
+    value: 'phlix user',
+    reason:
+      'not copy but an identity HANDLE: the last-resort user.name baked INTO the credential at registration (options.user.name ?? username ?? email ?? this). The platform authenticator persists it and replays it in every future sign-in prompt, so localizing it would rewrite identity data per browser locale, not translate a label. The sibling rp name “PHLIX” is the same class (a credential field) and slips past the heuristic on its own, single-word',
   },
 ];
 
@@ -255,6 +267,42 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
       />\s*\{\{\s*tag\.tag_type\s*\}\}/,
     );
     expect(parental.split("t('common.cancel')").length - 1).toBe(5);
+    // S-pages-010 (ui-pages-011): the passkey sweep. Every string on the
+    // SecuritySettingsPage screen resolves through the security.* group (the
+    // attachment segment labels ride as MessageKey values in the page's
+    // attachmentOptions array and render through t(opt.label), so they are
+    // pinned by their key form, not a t('…') call site).
+    const security = readFileSync(join(here, '../pages/SecuritySettingsPage.vue'), 'utf8');
+    for (const key of [
+      'security.eyebrow', 'security.title', 'security.desc', 'security.cardTitle',
+      'security.loading', 'security.loadErrorTitle', 'security.loadFailed',
+      'security.emptyTitle', 'security.emptyDescription',
+      'security.kindPlatform', 'security.kindSecurityKey', 'security.kindPasskey',
+      'security.registered', 'security.nickname', 'security.nicknameExample',
+      'security.authenticatorType', 'security.add', 'security.starting',
+      'security.deleteSuccess', 'security.deleteError',
+      'security.registerSuccess', 'security.registerError', 'security.registerCancelled',
+      'security.deleteConfirm', 'security.deleteConfirmButton',
+      'security.whatTitle', 'security.whatBody',
+      'security.notesTitle', 'security.noteDevice', 'security.noteBackup',
+      'security.notePermanent', 'security.notePlatform',
+      'common.retry',
+    ]) {
+      expect(security, `SecuritySettingsPage lost t('${key}')`).toContain(`t('${key}'`);
+    }
+    for (const key of ['security.attachAuto', 'security.attachPlatform']) {
+      expect(security, `SecuritySettingsPage lost the ${key} segment option`).toContain(
+        `label: '${key}'`,
+      );
+    }
+    // The third segment reuses the row kind label (one key, two surfaces).
+    expect(security).toContain("label: 'security.kindSecurityKey'");
+    expect(security).toContain('t(opt.label)');
+    // Acceptance leg: the ConfirmDialog message is ONE key, not a JS template.
+    expect(security.split("t('security.deleteConfirm')").length - 1).toBe(1);
+    // The page's own mount suite pins the rendered English byte-for-byte; this
+    // is the source-level twin. A re-inline drops the call-site and reddens.
+    expect(security).toContain("t('settings.passkeyNotCreated')");
     // ui-admin-026's defect itself: the literal span duplicated the localized
     // Switch label. A re-added duplicate re-introduces the two-language row.
     expect(transcoding, 'TranscodingSettingsPage re-added the duplicate toggle span').not.toContain(
@@ -319,5 +367,50 @@ describe('phlix-ui-pages-021 — named pages ride the catalog (growth tripwire)'
     expect(tc['transcoding.saved']).toBe('Transcoding settings saved.');
     expect(tc['transcoding.saveError']).toBe('Couldn’t save transcoding settings.');
     expect(tc['transcoding.loadErrorTitle']).toBe('Couldn’t load transcoding settings');
+    // S-pages-010 (ui-pages-011): the passkey sweep must not silently RE-word
+    // what rendered before — every value below is byte-identical to the
+    // literal the page shipped (the wireErrorLine fallbacks keep their
+    // original punctuation exactly as the page wrote them).
+    const sec = DEFAULT_MESSAGES.security;
+    expect(sec.eyebrow).toBe('Account security');
+    expect(sec.title).toBe('Passkey settings');
+    expect(sec.desc).toBe('Manage your passkeys (WebAuthn/FIDO2 credentials) for passwordless login.');
+    expect(sec.cardTitle).toBe('Registered passkeys');
+    expect(sec.loading).toBe('Loading credentials…');
+    expect(sec.loadErrorTitle).toBe('Couldn’t load passkeys');
+    expect(sec.loadFailed).toBe('Couldn’t load credentials');
+    expect(sec.emptyTitle).toBe('No passkeys registered');
+    expect(sec.emptyDescription).toBe('Add a passkey to enable passwordless login on your devices.');
+    expect(sec.kindPlatform).toBe('Platform authenticator');
+    expect(sec.kindSecurityKey).toBe('Security key');
+    expect(sec.kindPasskey).toBe('Passkey');
+    expect(sec.registered).toBe('Registered {date}');
+    expect(sec.nickname).toBe('Nickname (optional)');
+    expect(sec.nicknameExample).toBe('e.g. Work laptop');
+    expect(sec.authenticatorType).toBe('Authenticator type');
+    expect(sec.attachAuto).toBe('Let device decide');
+    expect(sec.attachPlatform).toBe('Device passkey');
+    expect(sec.add).toBe('Add passkey');
+    expect(sec.starting).toBe('Starting…');
+    expect(sec.deleteSuccess).toBe('Passkey deleted.');
+    expect(sec.deleteError).toBe('Couldn’t delete passkey');
+    expect(sec.registerSuccess).toBe('Passkey registered.');
+    expect(sec.registerError).toBe('Couldn’t register the passkey.');
+    expect(sec.registerCancelled).toBe('Registration was cancelled or timed out — try again.');
+    expect(sec.deleteConfirm).toBe(
+      'Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.',
+    );
+    expect(sec.deleteConfirmButton).toBe('Delete passkey');
+    expect(sec.whatTitle).toBe('What is a passkey?');
+    expect(sec.whatBody).toBe(
+      'A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks.',
+    );
+    expect(sec.notesTitle).toBe('Security notes');
+    expect(sec.noteDevice).toBe('Passkeys are unique to each device and cannot be reused if lost.');
+    expect(sec.noteBackup).toBe('Keep backup codes or alternative login methods in a safe place.');
+    expect(sec.notePermanent).toBe('Deleting a passkey is permanent and cannot be undone.');
+    expect(sec.notePlatform).toBe(
+      'Platform authenticators (like Touch ID or Windows Hello) require the specific device.',
+    );
   });
 });

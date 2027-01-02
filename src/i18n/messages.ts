@@ -1362,6 +1362,63 @@ export const DEFAULT_MESSAGES = {
     // keys above are the transcoding page's own chrome, which this catalog
     // does render (TranscodingSettingsPage.vue).
   },
+  /**
+   * phlix-ui__pages::S-pages-010 (ui-pages-011): SecuritySettingsPage — the
+   * passkey (WebAuthn/FIDO2) management surface under Settings > Security.
+   * The page shipped its entire chrome as inline English on a seven-locale
+   * product; every string now resolves through this group and the page sits
+   * on the handCodedRails.test.ts NAMED_PAGES roster, so a re-inline reddens
+   * the suite. Values are byte-identical to the copy the page hardcoded —
+   * translation anchors pinned in handCodedRails.test.ts and in the page's
+   * own string-copy currency suite.
+   */
+  security: {
+    // Page chrome (heading block + card title)
+    eyebrow: 'Account security',
+    title: 'Passkey settings',
+    desc: 'Manage your passkeys (WebAuthn/FIDO2 credentials) for passwordless login.',
+    cardTitle: 'Registered passkeys',
+    // Loading / error / empty states
+    loading: 'Loading credentials…',
+    loadErrorTitle: 'Couldn’t load passkeys',
+    loadFailed: 'Couldn’t load credentials',
+    emptyTitle: 'No passkeys registered',
+    emptyDescription: 'Add a passkey to enable passwordless login on your devices.',
+    // Credential list rows (kind label + registered-on line)
+    kindPlatform: 'Platform authenticator',
+    kindSecurityKey: 'Security key',
+    kindPasskey: 'Passkey',
+    registered: 'Registered {date}',
+    // Registration form
+    nickname: 'Nickname (optional)',
+    nicknameExample: 'e.g. Work laptop',
+    authenticatorType: 'Authenticator type',
+    attachAuto: 'Let device decide',
+    attachPlatform: 'Device passkey',
+    add: 'Add passkey',
+    starting: 'Starting…',
+    // Toasts + status lines (COPY LAW 3: these are sentences, they carry the period;
+    // deleteError/registerError/loadFailed are the wireErrorLine generic arms —
+    // error SENTENCES, but they render as toast/status lines: the page shipped
+    // 'Couldn’t delete passkey' and 'Couldn’t load credentials' period-less and
+    // 'Couldn’t register the passkey.' with one; the anchors keep each byte-for-byte)
+    deleteSuccess: 'Passkey deleted.',
+    deleteError: 'Couldn’t delete passkey',
+    registerSuccess: 'Passkey registered.',
+    registerError: 'Couldn’t register the passkey.',
+    registerCancelled: 'Registration was cancelled or timed out — try again.',
+    // Delete confirmation (shared ConfirmDialog, R13-05)
+    deleteConfirm: 'Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods.',
+    deleteConfirmButton: 'Delete passkey',
+    // Explainer sections
+    whatTitle: 'What is a passkey?',
+    whatBody: 'A passkey is a FIDO2/WebAuthn credential that allows you to log in securely without a password. It uses public-key cryptography to protect your account from phishing and credential theft attacks.',
+    notesTitle: 'Security notes',
+    noteDevice: 'Passkeys are unique to each device and cannot be reused if lost.',
+    noteBackup: 'Keep backup codes or alternative login methods in a safe place.',
+    notePermanent: 'Deleting a passkey is permanent and cannot be undone.',
+    notePlatform: 'Platform authenticators (like Touch ID or Windows Hello) require the specific device.',
+  },
   // DeviceSessionsPage — the auth-token family (D-1a) surface embedded as the
   // Settings > Sessions tab. Titles bound via :title="t(...)" are kept
   // period-less by the CU-071 chrome-title law.

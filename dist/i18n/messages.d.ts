@@ -1137,6 +1137,52 @@ export declare const DEFAULT_MESSAGES: {
         loadErrorTitle: string;
         passkeyNotCreated: string;
     };
+    /**
+     * phlix-ui__pages::S-pages-010 (ui-pages-011): SecuritySettingsPage — the
+     * passkey (WebAuthn/FIDO2) management surface under Settings > Security.
+     * The page shipped its entire chrome as inline English on a seven-locale
+     * product; every string now resolves through this group and the page sits
+     * on the handCodedRails.test.ts NAMED_PAGES roster, so a re-inline reddens
+     * the suite. Values are byte-identical to the copy the page hardcoded —
+     * translation anchors pinned in handCodedRails.test.ts and in the page's
+     * own string-copy currency suite.
+     */
+    security: {
+        eyebrow: string;
+        title: string;
+        desc: string;
+        cardTitle: string;
+        loading: string;
+        loadErrorTitle: string;
+        loadFailed: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        kindPlatform: string;
+        kindSecurityKey: string;
+        kindPasskey: string;
+        registered: string;
+        nickname: string;
+        nicknameExample: string;
+        authenticatorType: string;
+        attachAuto: string;
+        attachPlatform: string;
+        add: string;
+        starting: string;
+        deleteSuccess: string;
+        deleteError: string;
+        registerSuccess: string;
+        registerError: string;
+        registerCancelled: string;
+        deleteConfirm: string;
+        deleteConfirmButton: string;
+        whatTitle: string;
+        whatBody: string;
+        notesTitle: string;
+        noteDevice: string;
+        noteBackup: string;
+        notePermanent: string;
+        notePlatform: string;
+    };
     sessions: {
         eyebrow: string;
         title: string;

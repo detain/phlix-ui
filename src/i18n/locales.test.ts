@@ -240,6 +240,11 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.subtitleFps',
     'player.subtitleHearingImpaired',
     'playlist.selectLabel',
+    // S-pages-010 (ui-pages-011): German keeps the English loanword 'Passkey'
+    // for the generic kind badge (same class as 'Webhooks'/'Backup' above; the
+    // inflected 'Passkeys' appears in the surrounding de values, so the bare
+    // singular is the deliberate form, not an untranslated leftover).
+    'security.kindPasskey',
     'settings.crossfade',
     'settings.tabServer',
     'settings.theme',
@@ -296,6 +301,10 @@ const UNTRANSLATED_OK: Record<PhlixLocaleCode, readonly string[]> = {
     'player.subtitleFps',
     'player.subtitleHearingImpaired',
     'player.volume',
+    // S-pages-010 (ui-pages-011): Italian keeps the English loanword 'Passkey'
+    // (Apple's own Italian UI does too; the inflected 'passkey' appears in the
+    // surrounding it values, so the capitalized badge is the deliberate form).
+    'security.kindPasskey',
     'settings.crossfade',
     'settings.tabServer',
     'shell.account',

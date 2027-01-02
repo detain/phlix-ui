@@ -23,6 +23,7 @@ import { useToastStore } from '../stores/useToastStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useMessages } from '../composables/useMessages';
 import { wireErrorLine } from '../utils/wireErrors';
+import type { MessageKey } from '../i18n/messages';
 import type { PhlixAppConfig } from '../app/types';
 
 interface Credential {
@@ -38,10 +39,16 @@ interface Credential {
 /** Registration-time choices the server does not store for us. */
 type AttachmentChoice = 'auto' | 'platform' | 'cross-platform';
 
-const attachmentOptions: Array<{ value: AttachmentChoice; label: string }> = [
-    { value: 'auto', label: 'Let device decide' },
-    { value: 'platform', label: 'Device passkey' },
-    { value: 'cross-platform', label: 'Security key' },
+/**
+ * S-pages-010 (ui-pages-011): the segment labels are catalog KEYS rendered
+ * through t() in the template — inline English here was invisible to the six
+ * shipped locales. `MessageKey` keeps the union honest: a typo is a type
+ * error, not a silent key-echo on screen.
+ */
+const attachmentOptions: Array<{ value: AttachmentChoice; label: MessageKey }> = [
+    { value: 'auto', label: 'security.attachAuto' },
+    { value: 'platform', label: 'security.attachPlatform' },
+    { value: 'cross-platform', label: 'security.kindSecurityKey' },
 ];
 
 interface PasskeyMeta {
@@ -182,9 +189,9 @@ function deviceIcon(kind: 'platform' | 'cross-platform' | null): IconName {
 }
 
 function deviceLabel(kind: 'platform' | 'cross-platform' | null): string {
-    if (kind === 'platform') return 'Platform authenticator';
-    if (kind === 'cross-platform') return 'Security key';
-    return 'Passkey';
+    if (kind === 'platform') return t('security.kindPlatform');
+    if (kind === 'cross-platform') return t('security.kindSecurityKey');
+    return t('security.kindPasskey');
 }
 
 async function loadCredentials(): Promise<void> {
@@ -198,7 +205,7 @@ async function loadCredentials(): Promise<void> {
         // Wire-error survivor law: the server's `error` text is debug prose
         // (relay/SQL flavored); registered codes localize through the contracts
         // catalog, everything else keeps the generic line.
-        error.value = wireErrorLine(e, 'Couldn’t load credentials', config?.locale);
+        error.value = wireErrorLine(e, t('security.loadFailed'), config?.locale);
     } finally {
         loading.value = false;
     }
@@ -221,10 +228,10 @@ async function confirmDelete(): Promise<void> {
         const client = getClient();
         await client.delete(`/api/v1/me/webauthn/credentials/${encodeURIComponent(credentialId)}`);
         forgetMeta(credentialId);
-        toasts.success('Passkey deleted.');
+        toasts.success(t('security.deleteSuccess'));
         await loadCredentials();
     } catch (e) {
-        toasts.error(wireErrorLine(e, 'Couldn’t delete passkey', config?.locale));
+        toasts.error(wireErrorLine(e, t('security.deleteError'), config?.locale));
     } finally {
         deletingId.value = null;
     }
@@ -338,14 +345,14 @@ async function handleRegister(): Promise<void> {
         }
         nickname.value = '';
 
-        statusLine.value = 'Passkey registered.';
-        toasts.success('Passkey registered.');
+        statusLine.value = t('security.registerSuccess');
+        toasts.success(t('security.registerSuccess'));
         await loadCredentials();
     } catch (e) {
         if (e instanceof Error && e.name === 'NotAllowedError') {
             // User dismissed the prompt, or it timed out. Neutral, actionable
             // status — the previous code swallowed this in total silence.
-            statusLine.value = 'Registration was cancelled or timed out — try again.';
+            statusLine.value = t('security.registerCancelled');
         } else {
             // S-pages-015 (ui-pages-019): terminal generic arm. The old
             // `else if (e instanceof Error)` left every non-Error rejection
@@ -355,7 +362,7 @@ async function handleRegister(): Promise<void> {
             // to the generic line for anything else, so the user always gets
             // a line; for plain Errors the message passthrough is unchanged.
             statusLine.value = null;
-            toasts.error(wireErrorLine(e, 'Couldn’t register the passkey.', config?.locale));
+            toasts.error(wireErrorLine(e, t('security.registerError'), config?.locale));
         }
     } finally {
         registering.value = false;
@@ -375,30 +382,30 @@ onMounted(() => {
 <template>
     <div class="security-settings-page">
         <header class="security-settings-page__head">
-            <p class="security-settings-page__eyebrow">Account security</p>
-            <h2 class="security-settings-page__title">Passkey settings</h2>
+            <p class="security-settings-page__eyebrow">{{ t('security.eyebrow') }}</p>
+            <h2 class="security-settings-page__title">{{ t('security.title') }}</h2>
             <p class="security-settings-page__desc">
-                Manage your passkeys (WebAuthn/FIDO2 credentials) for passwordless login.
+                {{ t('security.desc') }}
             </p>
         </header>
 
         <section class="security-settings-page__card">
             <header class="security-settings-page__card-header">
-                <h2 class="security-settings-page__card-title">Registered passkeys</h2>
+                <h2 class="security-settings-page__card-title">{{ t('security.cardTitle') }}</h2>
             </header>
 
             <div class="security-settings-page__card-body">
-                <Spinner v-if="loading" label="Loading credentials…" />
+                <Spinner v-if="loading" :label="t('security.loading')" />
 
                 <EmptyState
                     v-else-if="error"
                     icon="alert"
-                    title="Couldn’t load passkeys"
+                    :title="t('security.loadErrorTitle')"
                     :description="error"
                     role="alert">
                     <template #actions>
                         <Button variant="solid" size="sm" left-icon="refresh" @click="retry">
-                            Retry
+                            {{ t('common.retry') }}
                         </Button>
                     </template>
                 </EmptyState>
@@ -406,8 +413,8 @@ onMounted(() => {
                 <EmptyState
                     v-else-if="credentials.length === 0"
                     icon="key"
-                    title="No passkeys registered"
-                    description="Add a passkey to enable passwordless login on your devices."
+                    :title="t('security.emptyTitle')"
+                    :description="t('security.emptyDescription')"
                 />
 
                 <ul v-else class="credentials-list">
@@ -425,7 +432,7 @@ onMounted(() => {
                             </span>
                             <span class="credential-item__meta">
                                 {{ deviceLabel(attachmentKind(cred)) }} ·
-                                Registered {{ formatDate(cred.registered_at) }}
+                                {{ t('security.registered', { date: formatDate(cred.registered_at) }) }}
                             </span>
                         </div>
                         <Button
@@ -449,18 +456,18 @@ onMounted(() => {
             <footer class="security-settings-page__card-footer">
                 <div class="register-form">
                     <label class="register-form__field">
-                        <span class="register-form__label">Nickname (optional)</span>
+                        <span class="register-form__label">{{ t('security.nickname') }}</span>
                         <input
                             v-model="nickname"
                             type="text"
                             class="register-form__input"
-                            placeholder="e.g. Work laptop"
+                            :placeholder="t('security.nicknameExample')"
                             maxlength="60"
                             autocomplete="off"
                         >
                     </label>
                     <fieldset class="register-form__choice">
-                        <legend class="register-form__label">Authenticator type</legend>
+                        <legend class="register-form__label">{{ t('security.authenticatorType') }}</legend>
                         <div class="register-form__segments">
                             <label
                                 v-for="opt in attachmentOptions"
@@ -473,7 +480,7 @@ onMounted(() => {
                                     name="passkey-attachment"
                                     :value="opt.value"
                                 >
-                                <span>{{ opt.label }}</span>
+                                <span>{{ t(opt.label) }}</span>
                             </label>
                         </div>
                     </fieldset>
@@ -492,40 +499,38 @@ onMounted(() => {
                 >
                     <template v-if="registering">
                         <Spinner size="xs" class="mr-2" />
-                        Starting…
+                        {{ t('security.starting') }}
                     </template>
                     <template v-else>
                         <Icon name="plus" class="mr-2" />
-                        Add passkey
+                        {{ t('security.add') }}
                     </template>
                 </Button>
             </footer>
         </section>
 
         <section class="security-settings-page__info">
-            <h3 class="security-settings-page__info-title">What is a passkey?</h3>
+            <h3 class="security-settings-page__info-title">{{ t('security.whatTitle') }}</h3>
             <p>
-                A passkey is a FIDO2/WebAuthn credential that allows you to log in securely
-                without a password. It uses public-key cryptography to protect your account
-                from phishing and credential theft attacks.
+                {{ t('security.whatBody') }}
             </p>
         </section>
 
         <section class="security-settings-page__notes">
-            <h3 class="security-settings-page__notes-title">Security notes</h3>
+            <h3 class="security-settings-page__notes-title">{{ t('security.notesTitle') }}</h3>
             <ul class="security-settings-page__notes-list">
-                <li>Passkeys are unique to each device and cannot be reused if lost.</li>
-                <li>Keep backup codes or alternative login methods in a safe place.</li>
-                <li>Deleting a passkey is permanent and cannot be undone.</li>
-                <li>Platform authenticators (like Touch ID or Windows Hello) require the specific device.</li>
+                <li>{{ t('security.noteDevice') }}</li>
+                <li>{{ t('security.noteBackup') }}</li>
+                <li>{{ t('security.notePermanent') }}</li>
+                <li>{{ t('security.notePlatform') }}</li>
             </ul>
         </section>
 
         <!-- R13-05: shared in-app confirm replacing window.confirm -->
         <ConfirmDialog
           :open="pendingDeleteId !== null"
-          message="Deleting this passkey is permanent and cannot be undone — devices using it will fall back to your other sign-in methods."
-          confirm-label="Delete passkey"
+          :message="t('security.deleteConfirm')"
+          :confirm-label="t('security.deleteConfirmButton')"
           danger
           @update:open="(v: boolean) => { if (!v) pendingDeleteId = null; }"
           @confirm="confirmDelete"

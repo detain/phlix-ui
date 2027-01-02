@@ -319,7 +319,12 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
       expect(readFileSync(join(PAGES, f), 'utf8'), f).toContain(`>${want}</h1>`);
     }
     // UI-S9: the embedded Settings-tab panels demote their titles to h2.
-    expect(readFileSync(join(PAGES, 'SecuritySettingsPage.vue'), 'utf8')).toContain('>Passkey settings</h2>');
+    // SecuritySettingsPage.vue dropped from this static pin at S-pages-010
+    // (ui-pages-011): its h2 now renders t('security.title'), so the file no
+    // longer contains the literal. The law rides on twice over — the catalog
+    // value is pinned sentence-cased below, and the page's own mount suite
+    // asserts the rendered heading.
+    expect(DEFAULT_MESSAGES.security.title).toBe('Passkey settings');
   });
 
   it('the pages-027 sweep landed sentence-cased (scanner-view pins)', () => {
@@ -333,9 +338,11 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
       ['ServerDetailPage.vue', 'Heartbeat history'],
       ['ServerDetailPage.vue', 'Back to my servers'],
       ['SharedWithMePage.vue', 'Open server'],
-      ['SecuritySettingsPage.vue', 'Registered passkeys'],
-      ['SecuritySettingsPage.vue', 'Add passkey'], // the v-else branch alone
-      ['SecuritySettingsPage.vue', 'Security notes'],
+      // The three SecuritySettingsPage.vue pairs dropped from this static
+      // list at S-pages-010 (ui-pages-011): the headings and the button now
+      // render t('security.cardTitle'/'security.notesTitle'/'security.add'),
+      // so the literals live in the catalog. The law is enforced there below
+      // (same drop pattern as ParentalControlsPage's and McpTokensPage's h1s).
       ['BookReaderPage.vue', 'About this book'],
       ['BookReaderPage.vue', 'Book information'],
       ['PhotoViewPage.vue', 'File info'],
@@ -361,5 +368,10 @@ describe('page titles (copywriter m6 — sentence-case law, enforced)', () => {
   it('the cited catalog titles are sentence case', () => {
     expect(DEFAULT_MESSAGES.music.title).toBe('Music library');
     expect(DEFAULT_MESSAGES.parental.title).toBe('Parental controls');
+    // S-pages-010 (ui-pages-011): the three SecuritySettingsPage literals that
+    // left the page source ride the law through their catalog values.
+    expect(DEFAULT_MESSAGES.security.cardTitle).toBe('Registered passkeys');
+    expect(DEFAULT_MESSAGES.security.add).toBe('Add passkey');
+    expect(DEFAULT_MESSAGES.security.notesTitle).toBe('Security notes');
   });
 });
