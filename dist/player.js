@@ -2080,6 +2080,7 @@ var br = {
 		loadMostWatchedError: "Couldn’t load most watched.",
 		loadingLibraries: "Loading libraries",
 		loadLibrariesError: "Couldn’t load libraries.",
+		loadErrorTitle: "Couldn’t load your libraries",
 		removeConfirm: "Remove “{name}” from the library? This cannot be undone.",
 		rowLoadError: "Couldn’t load “{name}”."
 	},
@@ -2117,6 +2118,7 @@ var br = {
 		sharedReadOnly: "{name} (shared, read-only)",
 		add: "Add",
 		loadListFailed: "Couldn’t load playlists.",
+		loadListErrorTitle: "Couldn’t load playlists",
 		addedTo: "Added to playlist “{name}”.",
 		addFailed: "Couldn’t add to the playlist.",
 		createFailed: "Couldn’t create the playlist.",
@@ -2365,10 +2367,17 @@ var br = {
 		emptyTitle: "No active sessions",
 		emptyDescription: "No sessions were returned. Refresh to check again."
 	},
-	explore: { title: "Explore similar titles" },
-	recommendations: { title: "For you" },
+	explore: {
+		title: "Explore similar titles",
+		loadErrorTitle: "Couldn’t load similar items"
+	},
+	recommendations: {
+		title: "For you",
+		loadErrorTitle: "Couldn’t load recommendations"
+	},
 	history: {
 		title: "Watch history",
+		loadErrorTitle: "Couldn’t load watch history",
 		minutesWatched: "{minutes} min | {minutes} min"
 	},
 	season: {

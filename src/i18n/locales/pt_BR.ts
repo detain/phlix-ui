@@ -707,6 +707,7 @@ export const PT_BR_MESSAGES = {
     loadMostWatchedError: 'Não foi possível carregar “Mais assistidos”.',
     loadingLibraries: 'Carregando bibliotecas',
     loadLibrariesError: 'Não foi possível carregar as bibliotecas.',
+    loadErrorTitle: 'Não foi possível carregar suas bibliotecas',
     removeConfirm: 'Remover “{name}” da biblioteca? Esta ação não pode ser desfeita.',
     rowLoadError: 'Não foi possível carregar “{name}”.',
   },
@@ -744,6 +745,7 @@ export const PT_BR_MESSAGES = {
     sharedReadOnly: '{name} (compartilhada, somente leitura)',
     add: 'Adicionar',
     loadListFailed: 'Não foi possível carregar as playlists.',
+    loadListErrorTitle: 'Não foi possível carregar as playlists',
     addedTo: 'Adicionado à playlist “{name}”.',
     addFailed: 'Não foi possível adicionar à playlist.',
     createFailed: 'Não foi possível criar a playlist.',
@@ -999,12 +1001,15 @@ export const PT_BR_MESSAGES = {
   },
   explore: {
     title: 'Explorar semelhantes',
+    loadErrorTitle: 'Não foi possível carregar os títulos semelhantes',
   },
   recommendations: {
     title: 'Para você',
+    loadErrorTitle: 'Não foi possível carregar as recomendações',
   },
   history: {
     title: 'Histórico de reprodução',
+    loadErrorTitle: 'Não foi possível carregar o histórico de reprodução',
     minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {

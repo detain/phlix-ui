@@ -1005,6 +1005,10 @@ export const DEFAULT_MESSAGES = {
     loadMostWatchedError: 'Couldn’t load most watched.',
     loadingLibraries: 'Loading libraries',
     loadLibrariesError: 'Couldn’t load libraries.',
+    // S-pages-023 (ui-pages-036): the card title `browseErrors.ts` used to
+    // hardcode, so a registered-code miss reads the card in the package locale
+    // instead of the English frozen into the helper at import.
+    loadErrorTitle: 'Couldn’t load your libraries',
     removeConfirm: 'Remove “{name}” from the library? This cannot be undone.',
     // S-ui-design-22 (design-026): HomeRow shelf load-failure toast.
     rowLoadError: 'Couldn’t load “{name}”.',
@@ -1043,6 +1047,10 @@ export const DEFAULT_MESSAGES = {
     sharedReadOnly: '{name} (shared, read-only)',
     add: 'Add',
     loadListFailed: 'Couldn’t load playlists.',
+    // S-pages-023 (ui-pages-029): the PlaylistsPage EmptyState title that
+    // shipped as a module-scope const. Title voice carries no period (copy law
+    // 3); the toast sibling above keeps its sentence period.
+    loadListErrorTitle: 'Couldn’t load playlists',
     addedTo: 'Added to playlist “{name}”.',
     addFailed: 'Couldn’t add to the playlist.',
     createFailed: 'Couldn’t create the playlist.',
@@ -1455,12 +1463,20 @@ export const DEFAULT_MESSAGES = {
   },
   explore: {
     title: 'Explore similar titles',
+    // S-pages-023 (ui-pages-029): EmptyState titles that shipped as module-scope
+    // consts in their pages — the const shape builds the English once at import
+    // and freezes the locale with it, so a non-English package still read the
+    // error card in English. Each value is byte-identical to the literal it
+    // replaces; the page renders it through t() at render time.
+    loadErrorTitle: 'Couldn’t load similar items',
   },
   recommendations: {
     title: 'For you',
+    loadErrorTitle: 'Couldn’t load recommendations',
   },
   history: {
     title: 'Watch history',
+    loadErrorTitle: 'Couldn’t load watch history',
     // S-ui-pages-44 — spaced EN form (media.runtimeMinutes keeps the bare 'Nm'
     // on detail chrome; the history meta line wanted a readable unit). The
     // identical-branch pipe is the plural-invariant-unit idiom (cf. de

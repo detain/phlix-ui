@@ -707,6 +707,7 @@ export const DE_MESSAGES = {
     loadMostWatchedError: '„Am meisten gesehen“ konnte nicht geladen werden.',
     loadingLibraries: 'Bibliotheken werden geladen',
     loadLibrariesError: 'Bibliotheken konnten nicht geladen werden.',
+    loadErrorTitle: 'Bibliotheken konnten nicht geladen werden',
     removeConfirm: '„{name}“ aus der Bibliothek entfernen? Das lässt sich nicht rückgängig machen.',
     rowLoadError: '„{name}“ konnte nicht geladen werden.',
   },
@@ -744,6 +745,7 @@ export const DE_MESSAGES = {
     sharedReadOnly: '{name} (geteilt, schreibgeschützt)',
     add: 'Hinzufügen',
     loadListFailed: 'Die Playlists konnten nicht geladen werden.',
+    loadListErrorTitle: 'Die Playlists konnten nicht geladen werden',
     addedTo: 'Zur Playlist „{name}“ hinzugefügt.',
     addFailed: 'Das Hinzufügen zur Playlist ist fehlgeschlagen.',
     createFailed: 'Die Playlist konnte nicht erstellt werden.',
@@ -1000,12 +1002,15 @@ export const DE_MESSAGES = {
   },
   explore: {
     title: 'Ähnliches entdecken',
+    loadErrorTitle: 'Ähnliche Titel konnten nicht geladen werden',
   },
   recommendations: {
     title: 'Für dich',
+    loadErrorTitle: 'Empfehlungen konnten nicht geladen werden',
   },
   history: {
     title: 'Wiedergabeverlauf',
+    loadErrorTitle: 'Wiedergabeverlauf konnte nicht geladen werden',
     minutesWatched: '{minutes} Min. | {minutes} Min.',
   },
   season: {

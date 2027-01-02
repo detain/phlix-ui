@@ -84,8 +84,11 @@ interface GroupedHistory {
 const allItems = ref<HistoryItem[]>([]);
 const loading = ref(false);
 /** One voice per event (pages-029): the card title doubles as the generic
- * wire line; the description hides itself when that line would echo the title. */
-const WATCH_HISTORY_LOAD_ERROR = "Couldn’t load watch history";
+ * wire line; the description hides itself when that line would echo the title.
+ * S-pages-023 (ui-pages-029): was the module-scope const
+ * `WATCH_HISTORY_LOAD_ERROR`, whose English built at import and froze the
+ * locale with it — a computed re-reads the catalog every render. */
+const loadErrorTitle = computed(() => t('history.loadErrorTitle'));
 const error = ref<string | null>(null);
 
 /**
@@ -248,7 +251,7 @@ async function load(): Promise<void> {
     appendPage(page);
   } catch (e) {
     if (attempt.stale() || isAbort(e)) return;
-    error.value = wireErrorLine(e, WATCH_HISTORY_LOAD_ERROR, config?.locale);
+    error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
   } finally {
     // Generation-gated clear (MusicLibraryPage law): a superseded attempt
     // never takes the NEWER load's skeleton down mid-flight.
@@ -392,8 +395,8 @@ watch(
     <EmptyState
       v-else-if="error"
       icon="alert"
-      :title="WATCH_HISTORY_LOAD_ERROR"
-      :description="error && error !== WATCH_HISTORY_LOAD_ERROR ? error : undefined"
+      :title="loadErrorTitle"
+      :description="error && error !== loadErrorTitle ? error : undefined"
       role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

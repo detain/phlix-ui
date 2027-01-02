@@ -709,6 +709,7 @@ export const ES_MESSAGES = {
     loadMostWatchedError: 'No se pudo cargar “Lo más visto”.',
     loadingLibraries: 'Cargando bibliotecas',
     loadLibrariesError: 'No se pudieron cargar las bibliotecas.',
+    loadErrorTitle: 'No se pudieron cargar las bibliotecas',
     removeConfirm: '¿Quitar “{name}” de la biblioteca? Esta acción no se puede deshacer.',
     rowLoadError: 'No se pudo cargar “{name}”.',
   },
@@ -746,6 +747,7 @@ export const ES_MESSAGES = {
     sharedReadOnly: '{name} (compartida, solo lectura)',
     add: 'Añadir',
     loadListFailed: 'No se pudieron cargar las listas.',
+    loadListErrorTitle: 'No se pudieron cargar las listas',
     addedTo: 'Añadido a la lista “{name}”.',
     addFailed: 'No se pudo añadir a la lista.',
     createFailed: 'No se pudo crear la lista.',
@@ -1001,12 +1003,15 @@ export const ES_MESSAGES = {
   },
   explore: {
     title: 'Explorar similares',
+    loadErrorTitle: 'No se pudieron cargar los títulos similares',
   },
   recommendations: {
     title: 'Para ti',
+    loadErrorTitle: 'No se pudieron cargar las recomendaciones',
   },
   history: {
     title: 'Historial de reproducción',
+    loadErrorTitle: 'No se pudo cargar el historial de reproducción',
     minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {

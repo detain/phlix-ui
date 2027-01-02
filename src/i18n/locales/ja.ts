@@ -708,6 +708,7 @@ export const JA_MESSAGES = {
     loadMostWatchedError: '「よく観られている作品」を読み込めませんでした。',
     loadingLibraries: 'ライブラリを読み込み中',
     loadLibrariesError: 'ライブラリを読み込めませんでした。',
+    loadErrorTitle: 'ライブラリを読み込めません',
     removeConfirm: '「{name}」をライブラリから削除しますか？この操作は元に戻せません。',
     rowLoadError: '「{name}」を読み込めませんでした。',
   },
@@ -745,6 +746,7 @@ export const JA_MESSAGES = {
     sharedReadOnly: '{name}（共有・読み取り専用）',
     add: '追加',
     loadListFailed: 'プレイリストを読み込めませんでした。',
+    loadListErrorTitle: 'プレイリストを読み込めません',
     addedTo: 'プレイリスト「{name}」に追加しました。',
     addFailed: 'プレイリストに追加できませんでした。',
     createFailed: 'プレイリストを作成できませんでした。',
@@ -1000,12 +1002,15 @@ export const JA_MESSAGES = {
   },
   explore: {
     title: '類似作品を探す',
+    loadErrorTitle: '類似作品を読み込めません',
   },
   recommendations: {
     title: 'あなたへのおすすめ',
+    loadErrorTitle: 'おすすめを読み込めません',
   },
   history: {
     title: '視聴履歴',
+    loadErrorTitle: '視聴履歴を読み込めません',
     // S-ui-pages-44: Japanese has one plural category — single segment per
     // the plural-segment law (cf. artistsTotal); 分 attaches with no space.
     minutesWatched: '{minutes}分',

@@ -70,8 +70,11 @@ const loadingMore = ref(false);
 const hasMore = ref(false);
 const total = ref<number | null>(null);
 /** One voice per event (pages-029): the card title doubles as the generic
- * wire line; the description hides itself when that line would echo the title. */
-const EXPLORE_LOAD_ERROR = "Couldn’t load similar items";
+ * wire line; the description hides itself when that line would echo the title.
+ * S-pages-023 (ui-pages-029): was the module-scope const
+ * `EXPLORE_LOAD_ERROR`, whose English built at import and froze the locale with
+ * it — a computed re-reads the catalog every render. */
+const loadErrorTitle = computed(() => t('explore.loadErrorTitle'));
 const error = ref<string | null>(null);
 
 /** Convert a SimilarItem (from @phlix/contracts) to a MediaItem for MediaCard. */
@@ -129,7 +132,7 @@ async function load(): Promise<void> {
     if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
     // Wire-error law (review ui__webux survivor class): registered codes
     // localize through the contracts catalog, raw server text never renders.
-    error.value = wireErrorLine(e, EXPLORE_LOAD_ERROR, config?.locale);
+    error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
   } finally {
     if (gen === loadGen) loading.value = false;
   }
@@ -250,8 +253,8 @@ onBeforeUnmount(() => {
     <EmptyState
       v-else-if="error"
       icon="alert"
-      :title="EXPLORE_LOAD_ERROR"
-      :description="error && error !== EXPLORE_LOAD_ERROR ? error : undefined"
+      :title="loadErrorTitle"
+      :description="error && error !== loadErrorTitle ? error : undefined"
       role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

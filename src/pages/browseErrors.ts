@@ -19,8 +19,18 @@
  * own language instead of the English this file used to hardcode. The English
  * catalog strings are kept byte-identical to the former literals.
  * Any other/unknown code (or a direct-server failure with no code) keeps the
- * pre-existing behavior: the generic "Couldn't load your libraries" title with
- * the store's own message as the description.
+ * pre-existing behavior: the generic load-error title with the store's own
+ * message as the description.
+ *
+ * S-pages-023 (ui-pages-036): that generic title used to be the literal
+ * `"Couldn’t load your libraries"` built here at module scope, which meant the
+ * fallback fired in English for EVERY locale — and it fired exactly when users
+ * most needed their own language (a registered-code miss, i.e. a failure the
+ * error catalog has no entry for). The helper takes the resolved title as an
+ * argument instead, so `BrowsePage` hands it `t('browse.loadErrorTitle')` at
+ * call time and the locale is never frozen at import. The title is a REQUIRED
+ * parameter placed before the optional `locale`, so a caller that forgets it is
+ * a compile error rather than a silent English default.
  *
  * Pure + side-effect free so it is trivially unit-testable without mounting the
  * heavy BrowsePage SFC.
@@ -33,7 +43,8 @@ import type { PhlixErrorLocale } from '../i18n/errors';
 export function libraryLoadErrorInfo(
   code: string | null,
   fallbackDescription: string,
+  genericTitle: string,
   locale?: PhlixErrorLocale | null,
 ): { title: string; description: string } {
-  return wireErrorInfo(code, { title: "Couldn’t load your libraries", description: fallbackDescription }, locale);
+  return wireErrorInfo(code, { title: genericTitle, description: fallbackDescription }, locale);
 }

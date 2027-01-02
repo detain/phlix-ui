@@ -711,6 +711,7 @@ export const FR_MESSAGES = {
     loadMostWatchedError: 'Impossible de charger « Les plus regardés ».',
     loadingLibraries: 'Chargement des bibliothèques',
     loadLibrariesError: 'Impossible de charger les bibliothèques.',
+    loadErrorTitle: 'Impossible de charger tes bibliothèques',
     removeConfirm: 'Retirer « {name} » de la bibliothèque ? Cette action est irréversible.',
     rowLoadError: 'Impossible de charger « {name} ».',
   },
@@ -748,6 +749,7 @@ export const FR_MESSAGES = {
     sharedReadOnly: '{name} (partagée, lecture seule)',
     add: 'Ajouter',
     loadListFailed: 'Impossible de charger les playlists.',
+    loadListErrorTitle: 'Impossible de charger les playlists',
     addedTo: 'Ajouté à la playlist « {name} ».',
     addFailed: 'Impossible d’ajouter à la playlist.',
     createFailed: 'Impossible de créer la playlist.',
@@ -1003,12 +1005,15 @@ export const FR_MESSAGES = {
   },
   explore: {
     title: 'Titres similaires',
+    loadErrorTitle: 'Impossible de charger les titres similaires',
   },
   recommendations: {
     title: 'Pour vous',
+    loadErrorTitle: 'Impossible de charger les recommandations',
   },
   history: {
     title: 'Historique de lecture',
+    loadErrorTitle: 'Impossible de charger l’historique de lecture',
     minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {

@@ -24,7 +24,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { DEFAULT_MESSAGES, type MessageKey } from '../i18n/messages';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (name: string) => readFileSync(join(HERE, name), 'utf8');
@@ -319,5 +319,154 @@ describe('template-literal sentences ride param keys even on carved surfaces [S-
       expect(read(a.file), `${a.file} no longer carries the pinned literal`).toContain(a.value);
       expect(a.reason.length, `${a.file}: ${a.value.slice(0, 40)}…`).toBeGreaterThan(30);
     }
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * phlix-ui__pages::S-pages-023 (ui-pages-029 + ui-pages-036) — the
+ * module-scope load-error const, and why it is the house anti-pattern.
+ *
+ * The harm is not that the copy was English: it is WHERE the English was
+ * built. `const X_LOAD_ERROR = "Couldn’t load …"` at module scope evaluates
+ * once when the chunk is imported, so the string a user reads is fixed at
+ * import time — a package configured for `ja` renders the error card in
+ * English, and no consumer `messages` override can reach it, because the
+ * literal never consults the catalog. The error state is precisely the
+ * surface where a non-English user needs their own language most.
+ *
+ * The cure is a catalog key per domain resolved through t() at RENDER time.
+ * The prereq (S-pages-042) decided the roster, so the seat's 17 consts split
+ * cleanly: the member surfaces convert now, the carve-out surfaces defer to
+ * their own sweeps. This block holds BOTH halves honest — the four member
+ * pages are pinned to their keys, and the census below walks every page under
+ * src/pages/ so a module-scope load-error const on any NON-carved surface
+ * reddens the suite. A carve-out is a claim a file makes and the roster
+ * audits (S-pages-042's law), never a silent hole.
+ * ------------------------------------------------------------------ */
+
+/** The member surfaces this step converted: page → the key it now renders. */
+const MEMBER_LOAD_ERROR_SITES: Array<{ file: string; key: MessageKey; former: string }> = [
+  { file: 'PlaylistsPage.vue', key: 'playlist.loadListErrorTitle', former: 'Couldn’t load playlists' },
+  { file: 'ExplorePage.vue', key: 'explore.loadErrorTitle', former: 'Couldn’t load similar items' },
+  { file: 'RecommendationsPage.vue', key: 'recommendations.loadErrorTitle', former: 'Couldn’t load recommendations' },
+  { file: 'WatchHistoryPage.vue', key: 'history.loadErrorTitle', former: 'Couldn’t load watch history' },
+];
+
+/**
+ * Pages under src/pages/ that the COPY carve-out does not govern because the
+ * ADMIN ledger does: {file, reason}. AuditLogsPage sits at src/pages/ top
+ * level but is mounted ONLY by the admin router (`src/app/admin.ts`, route
+ * `admin-audit-logs`) and is deliberately absent from the public barrel
+ * (`src/index.ts` "intentionally NOT re-exported"), so its body copy rides
+ * ADMIN_ADOPTION.md row 24, exactly like src/pages/admin/*. It is NOT on the
+ * carve-out roster and must never be added there — that would resurrect the
+ * exemption the owner retired (S-admin-029).
+ */
+const ADMIN_GOVERNED: Array<{ file: string; reason: string }> = [
+  {
+    file: 'AuditLogsPage.vue',
+    reason:
+      'admin-only surface despite its path: mounted solely by src/app/admin.ts and not re-exported publicly; governed by ADMIN_ADOPTION.md row 24, not by the member copy carve-out',
+  },
+];
+
+/** Every module-scope `const X_LOAD_ERROR = "…"` declaration in a page source. */
+function loadErrorConsts(src: string): string[] {
+  return [...src.matchAll(/^const ([A-Z0-9_]*_LOAD_ERROR)\s*=\s*["'`]/gm)].map((m) => m[1]);
+}
+
+describe('member load-error copy resolves through the catalog [S-pages-023 / ui-pages-029]', () => {
+  for (const site of MEMBER_LOAD_ERROR_SITES) {
+    it(`${site.file} renders its load-error card through t('${site.key}')`, () => {
+      const page = read(site.file);
+      expect(page, `${site.file} lost t('${site.key}')`).toContain(`t('${site.key}')`);
+      // The const is gone, not merely unused: a leftover declaration means the
+      // English still builds at import, wherever it happens to be read from.
+      expect(page, `${site.file} still declares a module-scope load-error const`).not.toMatch(
+        /^const [A-Z0-9_]*_LOAD_ERROR\s*=/m,
+      );
+    });
+
+    it(`${site.key} ships the copy the const used to hardcode`, () => {
+      // Translation anchor (handCodedRails law): converting the site must not
+      // silently RE-WORD what members read.
+      const [group, leaf] = site.key.split('.');
+      const value = (DEFAULT_MESSAGES as unknown as Record<string, Record<string, string>>)[group][leaf];
+      expect(value, `${site.key} drifted from the former literal`).toBe(site.former);
+    });
+  }
+
+  it('no non-carved page keeps a module-scope load-error const (growth tripwire)', () => {
+    // The census is the seat's own acceptance wording, made mechanical. Scope:
+    // every .vue under src/pages/ (admin/ included, so the walk cannot be
+    // dodged by putting a new const one directory over). A page is exempt ONLY
+    // if the pinned carve-out roster names it, or the admin ledger governs it —
+    // both lists are audited elsewhere, so neither can quietly grow.
+    const carved = new Set(CARVE_OUT_ROSTER);
+    const adminLedger = new Set(ADMIN_GOVERNED.map((a) => a.file));
+    const offenders: string[] = [];
+    for (const abs of pageVues()) {
+      const rel = abs.slice(HERE.length + 1);
+      if (rel.startsWith('admin/') || adminLedger.has(rel) || carved.has(rel)) continue;
+      for (const name of loadErrorConsts(readFileSync(abs, 'utf8'))) {
+        offenders.push(`${rel}: ${name}`);
+      }
+    }
+    expect(offenders, 'module-scope load-error consts on member surfaces: ' + offenders.join(' | ')).toEqual([]);
+  });
+
+  it('the exemptions the census skips are each named and reasoned', () => {
+    // Same honesty law the S-pages-042 follow-on list follows: an exemption is
+    // a written row, and a stale row convicts itself.
+    for (const a of ADMIN_GOVERNED) {
+      expect(CARVE_OUT_ROSTER, `${a.file} must not join the copy carve-out`).not.toContain(a.file);
+      expect(read(a.file), `${a.file} no longer exists`).toContain('LOAD_ERROR');
+      expect(a.reason.length, `${a.file}: ${a.reason.slice(0, 40)}…`).toBeGreaterThan(30);
+    }
+    // The carve-out half of the seat's 17 is decided by the prereq's roster, so
+    // it must stay the single authority: every carved page that still holds a
+    // const is counted, and the count is pinned. A carve-out converting its own
+    // copy shrinks the number — rotate this pin in that step, never delete it.
+    const stillCarved = CARVE_OUT_ROSTER.filter((f) => loadErrorConsts(read(f)).length > 0);
+    expect(stillCarved.length, `carved pages holding a load-error const: ${stillCarved.join(', ')}`).toBe(13);
+  });
+});
+
+describe('the pages/*.ts error helpers take their title from the caller [S-pages-023 / ui-pages-036]', () => {
+  it('browseErrors.ts and searchErrors.ts carry no English title of their own', () => {
+    // The finding's exact shape: a fallback literal inside a helper is built at
+    // import, so the registered-code miss — the failure with no catalog entry,
+    // i.e. the one the user cannot otherwise decode — rendered in English for
+    // every locale. Both helpers now take the title as a parameter.
+    for (const [file, banned] of [
+      ['browseErrors.ts', 'Couldn’t load your libraries'],
+      ['searchErrors.ts', 'Search failed'],
+    ] as const) {
+      const src = readFileSync(join(HERE, file), 'utf8');
+      // Strip the docblock: the prose NAMED the old literal to explain the
+      // cure, and prose about a sentence must not trip the gate forbidding it.
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(code, `${file} re-hardcoded the fallback title`).not.toContain(banned);
+      expect(code, `${file} lost its genericTitle parameter`).toMatch(/genericTitle:\s*string/);
+    }
+  });
+
+  it('both call sites thread a t() title into the helper', () => {
+    // The parameter only helps if the caller resolves it per render — a caller
+    // passing a literal would rebuild the defect one level up.
+    expect(read('BrowsePage.vue'), 'BrowsePage stopped localizing the browse fallback').toContain(
+      "t('browse.loadErrorTitle')",
+    );
+    expect(read('SearchPage.vue'), 'SearchPage stopped localizing the search fallback').toContain(
+      "t('search.failedTitle')",
+    );
+  });
+
+  it('searchErrors drops its duplicate const in favour of the existing catalog key', () => {
+    // ui-pages-036's duplication leg: 'Search failed' existed in TWO places —
+    // the helper and `search.failedTitle`. The key survives, the copy dies.
+    expect(DEFAULT_MESSAGES.search.failedTitle).toBe('Search failed');
+    const src = readFileSync(join(HERE, 'searchErrors.ts'), 'utf8');
+    expect(src.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/title:\s*['"]/);
   });
 });

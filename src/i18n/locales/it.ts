@@ -707,6 +707,7 @@ export const IT_MESSAGES = {
     loadMostWatchedError: 'Impossibile caricare “Più guardati”.',
     loadingLibraries: 'Caricamento delle librerie',
     loadLibrariesError: 'Impossibile caricare le librerie.',
+    loadErrorTitle: 'Impossibile caricare le tue librerie',
     removeConfirm: 'Rimuovere “{name}” dalla libreria? Questa azione non può essere annullata.',
     rowLoadError: 'Impossibile caricare “{name}”.',
   },
@@ -744,6 +745,7 @@ export const IT_MESSAGES = {
     sharedReadOnly: '{name} (condivisa, sola lettura)',
     add: 'Aggiungi',
     loadListFailed: 'Impossibile caricare le playlist.',
+    loadListErrorTitle: 'Impossibile caricare le playlist',
     addedTo: 'Aggiunto alla playlist “{name}”.',
     addFailed: 'Impossibile aggiungere alla playlist.',
     createFailed: 'Impossibile creare la playlist.',
@@ -1000,12 +1002,15 @@ export const IT_MESSAGES = {
   },
   explore: {
     title: 'Esplora simili',
+    loadErrorTitle: 'Impossibile caricare i titoli simili',
   },
   recommendations: {
     title: 'Per te',
+    loadErrorTitle: 'Impossibile caricare i consigli',
   },
   history: {
     title: 'Cronologia',
+    loadErrorTitle: 'Impossibile caricare la cronologia',
     minutesWatched: '{minutes} min | {minutes} min',
   },
   season: {

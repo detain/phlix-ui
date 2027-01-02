@@ -197,9 +197,13 @@ async function doSearch(): Promise<void> {
         // the t() line; typed client errors keep their own client-written
         // message (arm 3); registered codes still win via the catalog arm of
         // searchErrorInfo below.
+        // S-pages-023 (ui-pages-036): the card title is the existing catalog key
+        // resolved here at call time — searchErrors.ts no longer carries its own
+        // 'Search failed' literal, so the fallback arm speaks the package locale.
         error.value = searchErrorInfo(
             searchErrorCode(e),
             wireErrorLine(e, t('search.requestFailed'), config?.locale),
+            t('search.failedTitle'),
             config?.locale,
         );
         items.value = [];

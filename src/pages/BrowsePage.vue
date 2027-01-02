@@ -552,9 +552,16 @@ watch(
 // Map the store's failure to an actionable title/description. On the hub, a browse
 // of a server whose relay tunnel isn't connected surfaces a `server.*` code (see
 // libraryLoadErrorInfo); otherwise this falls back to the generic error with the
-// store's own message.
+// store's own message. S-pages-023 (ui-pages-036): the generic title is resolved
+// through t() HERE — inside the computed, so it re-reads the catalog whenever the
+// card renders — instead of being a literal frozen into browseErrors.ts at import.
 const errorInfo = computed(() =>
-  libraryLoadErrorInfo(libraries.errorCode ?? null, libraries.error ?? '', config?.locale),
+  libraryLoadErrorInfo(
+    libraries.errorCode ?? null,
+    libraries.error ?? '',
+    t('browse.loadErrorTitle'),
+    config?.locale,
+  ),
 );
 
 const showEmpty = computed(

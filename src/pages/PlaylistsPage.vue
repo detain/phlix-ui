@@ -19,7 +19,7 @@
  * toasts this page complements were never cataloged; the ⋯ menu labels now are —
  * see itemActions.* / mediaItemMenu.ts).
  */
-import { inject, onMounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import type { PhlixAppConfig } from '../app/types';
 
 import { useRouter } from 'vue-router';
@@ -28,6 +28,7 @@ import { wireErrorLine } from '../utils/wireErrors';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useProfileStore } from '../stores/useProfileStore';
 import { usePageTitle } from '../composables/usePageTitle';
+import { useMessages } from '../composables/useMessages';
 import Button from '../components/ui/Button.vue';
 import Icon from '../components/Icon.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
@@ -48,13 +49,18 @@ function getClient(): ApiClient {
 }
 
 const router = useRouter();
+const { t } = useMessages();
 usePageTitle(() => 'Playlists');
 
 const playlists = ref<PlaylistSummary[]>([]);
 const loading = ref(true);
 /** One voice per event (pages-029): the card title doubles as the generic
- * wire line; the description hides itself when that line would echo the title. */
-const PLAYLISTS_LOAD_ERROR = "Couldn’t load playlists";
+ * wire line; the description hides itself when that line would echo the title.
+ * S-pages-023 (ui-pages-029): this was the module-scope const
+ * `PLAYLISTS_LOAD_ERROR = "Couldn’t load playlists"`, which built its English
+ * at import and froze the locale with it. A `computed` re-reads the catalog at
+ * render time, so the card honors `PhlixAppConfig.locale`/`messages`. */
+const loadErrorTitle = computed(() => t('playlist.loadListErrorTitle'));
 const error = ref<string | null>(null);
 
 /** S-ui-pages-12 / phlix-ui-pages-040: profile-scope generation — a response
@@ -73,7 +79,7 @@ async function load(): Promise<void> {
       (b.updated_at ?? '').localeCompare(a.updated_at ?? ''),
     );
   } catch (e) {
-    if (myGen === loadGen) error.value = wireErrorLine(e, PLAYLISTS_LOAD_ERROR, config?.locale);
+    if (myGen === loadGen) error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
   } finally {
     if (myGen === loadGen) loading.value = false;
   }
@@ -112,8 +118,8 @@ watch(() => profiles.epoch, () => void load());
     <EmptyState
       v-else-if="error"
       icon="alert"
-      :title="PLAYLISTS_LOAD_ERROR"
-      :description="error && error !== PLAYLISTS_LOAD_ERROR ? error : undefined"
+      :title="loadErrorTitle"
+      :description="error && error !== loadErrorTitle ? error : undefined"
       role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="refresh" @click="load">Retry</Button>

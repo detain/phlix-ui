@@ -9,7 +9,7 @@
  * Route: /app/recommendations
  * Calls GET /api/v1/me/recommendations?limit=20 and displays "Because you watched X" cards.
  */
-import { onMounted, ref, inject, defineAsyncComponent } from 'vue';
+import { onMounted, computed, ref, inject, defineAsyncComponent } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useMessages } from '../composables/useMessages';
@@ -54,8 +54,11 @@ const loadingMore = ref(false);
 const hasMore = ref(false);
 const total = ref<number | null>(null);
 /** One voice per event (pages-029): the card title doubles as the generic
- * wire line; the description hides itself when that line would echo the title. */
-const RECOMMENDATIONS_LOAD_ERROR = "Couldn’t load recommendations";
+ * wire line; the description hides itself when that line would echo the title.
+ * S-pages-023 (ui-pages-029): was the module-scope const
+ * `RECOMMENDATIONS_LOAD_ERROR`, whose English built at import and froze the
+ * locale with it — a computed re-reads the catalog every render. */
+const loadErrorTitle = computed(() => t('recommendations.loadErrorTitle'));
 const error = ref<string | null>(null);
 
 async function load(): Promise<void> {
@@ -67,7 +70,7 @@ async function load(): Promise<void> {
     total.value = items.value.length;
     hasMore.value = false;
   } catch (e) {
-    error.value = wireErrorLine(e, RECOMMENDATIONS_LOAD_ERROR, config?.locale);
+    error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
   } finally {
     loading.value = false;
   }
@@ -175,8 +178,8 @@ onMounted(() => {
     <EmptyState
       v-else-if="error"
       icon="alert"
-      :title="RECOMMENDATIONS_LOAD_ERROR"
-      :description="error && error !== RECOMMENDATIONS_LOAD_ERROR ? error : undefined"
+      :title="loadErrorTitle"
+      :description="error && error !== loadErrorTitle ? error : undefined"
       role="alert">
       <template #actions>
         <Button variant="solid" size="sm" left-icon="rewind" @click="retry">Retry</Button>

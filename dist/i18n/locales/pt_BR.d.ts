@@ -692,6 +692,7 @@ export declare const PT_BR_MESSAGES: {
         loadMostWatchedError: string;
         loadingLibraries: string;
         loadLibrariesError: string;
+        loadErrorTitle: string;
         removeConfirm: string;
         rowLoadError: string;
     };
@@ -729,6 +730,7 @@ export declare const PT_BR_MESSAGES: {
         sharedReadOnly: string;
         add: string;
         loadListFailed: string;
+        loadListErrorTitle: string;
         addedTo: string;
         addFailed: string;
         createFailed: string;
@@ -981,12 +983,15 @@ export declare const PT_BR_MESSAGES: {
     };
     explore: {
         title: string;
+        loadErrorTitle: string;
     };
     recommendations: {
         title: string;
+        loadErrorTitle: string;
     };
     history: {
         title: string;
+        loadErrorTitle: string;
         minutesWatched: string;
     };
     season: {

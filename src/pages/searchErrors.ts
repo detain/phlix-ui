@@ -20,12 +20,21 @@
  * assign verbatim (an `ApiError` body may carry `SQLSTATE[...]: …` text —
  * server-side debug prose that must never be the user's headline).
  * Any other/unknown code (or a direct-server failure with no code) gets the
- * generic "Search failed" title with the caller's fallback description
+ * generic load-failure title with the caller's fallback description
  * verbatim. phlix-ui-pages-049: callers must thread a CLIENT-WRITTEN line
  * here (SearchPage passes its `wireErrorLine(e, t('search.requestFailed'),
  * locale)` classification), never the raw `ApiError` message — the doctrine
  * above forbids server debug prose as user-facing copy, and that arm used to
  * leak through this exact slot.
+ *
+ * S-pages-023 (ui-pages-036): that generic title used to be the literal
+ * `'Search failed'` built here at module scope, which duplicated the catalog
+ * key `search.failedTitle` (`src/i18n/messages.ts`) and rendered it in English
+ * for every locale — on exactly the miss that most needs the user's language.
+ * The const is gone; the helper takes the title as a REQUIRED parameter (before
+ * the optional `locale`, so forgetting it is a compile error), and SearchPage
+ * hands it `t('search.failedTitle')` at call time. Locale is therefore never
+ * frozen at import.
  *
  * {@link searchErrorCode} is the shared `wireErrorCode` parse kept under this
  * file's name (contracts-law envelope `{error, code}` carried in
@@ -45,7 +54,8 @@ export { wireErrorCode as searchErrorCode } from '../utils/wireErrors';
 export function searchErrorInfo(
   code: string | null,
   fallbackDescription: string,
+  genericTitle: string,
   locale?: PhlixErrorLocale | null,
 ): { title: string; description: string } {
-  return wireErrorInfo(code, { title: 'Search failed', description: fallbackDescription }, locale);
+  return wireErrorInfo(code, { title: genericTitle, description: fallbackDescription }, locale);
 }
