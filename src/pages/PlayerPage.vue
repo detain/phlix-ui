@@ -168,6 +168,16 @@ const nextEp = ref<MediaItem | null>(null);
 
 const currentId = computed(() => String(route.params.id ?? ''));
 
+/**
+ * The id of the title that is ACTUALLY on screen: the page's item once one is loaded,
+ * and the route param before that. These are the same thing for every route-driven
+ * load, but the S-player-024 relay resolver moves `item` onto a new title with NO
+ * navigation, so `currentId` keeps naming the title the user was on. Anything that
+ * re-fetches for the LIVE stream (the player-044 URL re-mint) must ask this instead —
+ * see {@link onStageMediaError}.
+ */
+const playingId = computed(() => item.value?.id ?? currentId.value);
+
 // The playing item's title becomes the page title once it loads (and updates on
 // up-next advance, since the id watch reloads `item`); until then the route
 // default stands.
@@ -201,7 +211,9 @@ const ambientStyle = computed(() => {
 
 let controller: AbortController | null = null;
 let disposed = false;
-/** phlix-ui-player-044 — ONE signed-URL re-resolve per loaded item; reset in load(). */
+/** phlix-ui-player-044 — ONE signed-URL re-resolve per loaded item; reset in load()
+ *  AND when the S-player-024 resolver commits a relayed title — a relay load is a NEW
+ *  item without a route change, so it must own its recovery chance too (r1 major). */
 let remintAttempted = false;
 
 /**
@@ -445,18 +457,19 @@ async function loadEpisodeNeighbours(client: ApiClient, base: MediaItem, run: Lo
   }
 }
 
-async function load(): Promise<void> {
-  const id = currentId.value;
-  controller?.abort();
-  controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  // S172: claim a new generation and carry THIS run's identity into every async writer, so
-  // a run that is superseded while awaiting cannot commit an item, its neighbours or its
-  // up-next queue over the newer item's.
-  generation += 1;
-  const run: LoadRun = { generation, controller };
-  remintAttempted = false; // fresh item (or retry) gets its own one-shot recovery chance
-  loading.value = true;
-  error.value = null;
+/**
+ * Drop every piece of PER-TITLE chrome the page binds to `<Player>`: chapters, the
+ * intro/outro markers, the direct-play audio/subtitle track lists and the prev/next
+ * episode neighbours. `load()` clears them before a route fetch so a new title can
+ * never be presented with the title the user just left; the S-player-024 relay
+ * resolver needs the identical reset (it moves the page onto a title with NO route
+ * change, so none of `load()`'s resets run for it).
+ *
+ * The up-next queue is deliberately NOT part of this: `load()` never cleared it
+ * either (its writers — `applyNeighbours` / `loadQueue` — own it), so a caller that
+ * wants it gone says so explicitly.
+ */
+function clearItemChrome(): void {
   chapters.value = [];
   introMarker.value = null;
   outroMarker.value = null;
@@ -464,20 +477,21 @@ async function load(): Promise<void> {
   playbackSubtitleTracks.value = [];
   prevEp.value = null;
   nextEp.value = null;
-  player.hideMiniPlayer(); // the full player owns playback while we're on this route
-  if (!id) {
-    error.value = t('common.missingMediaId');
-    loading.value = false;
-    return;
-  }
-  const client = new ApiClient({ baseUrl: apiBase.value });
-  // Fire item + playback-info concurrently — BOTH requests are dispatched before we
-  // await either, so total marker latency is max(item, playback-info) rather than the
-  // sum of two serial round trips. The item is critical (errors propagate) and gates
-  // `loading`; playback-info is best-effort — markers/tracks populate reactively via the
-  // .then below when it resolves, and the Player `serverSubtitleTracks` watch handles
-  // late-arriving server subtitle tracks the same way. Errors degrade to empty markers
-  // (no skip buttons, no chapter ticks).
+}
+
+/**
+ * Best-effort per-title chrome fetch — chapters, the intro/outro markers and the
+ * direct-play audio/subtitle track lists — from `GET /api/v1/media/:id/playback-info`.
+ *
+ * Two callers, and they MUST stay in step: `load()` fires it alongside the item fetch,
+ * and the S-player-024 relay resolver fires it for the title it just moved the page
+ * onto. That second call site is the whole point of extracting it — a relayed title
+ * that never asked for its own chrome would keep showing the previous title's chapter
+ * list and skip-intro seconds (the r1 minor). A failure degrades to empty chrome (no
+ * skip buttons, no chapter ticks), exactly as on the route path; the S172 `run` token
+ * keeps a superseded fetch from writing over the item the user is on.
+ */
+function loadChrome(client: ApiClient, id: string, run: LoadRun): void {
   client
     .get<PlaybackInfo>(`/api/v1/media/${encodeURIComponent(id)}/playback-info`, undefined, run.controller?.signal)
     .then((info) => {
@@ -491,6 +505,35 @@ async function load(): Promise<void> {
       playbackSubtitleTracks.value = parseSubtitleTracks(info?.subtitle_tracks);
     })
     .catch(() => null);
+}
+
+async function load(): Promise<void> {
+  const id = currentId.value;
+  controller?.abort();
+  controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  // S172: claim a new generation and carry THIS run's identity into every async writer, so
+  // a run that is superseded while awaiting cannot commit an item, its neighbours or its
+  // up-next queue over the newer item's.
+  generation += 1;
+  const run: LoadRun = { generation, controller };
+  remintAttempted = false; // fresh item (or retry) gets its own one-shot recovery chance
+  loading.value = true;
+  error.value = null;
+  clearItemChrome();
+  player.hideMiniPlayer(); // the full player owns playback while we're on this route
+  if (!id) {
+    error.value = t('common.missingMediaId');
+    loading.value = false;
+    return;
+  }
+  const client = new ApiClient({ baseUrl: apiBase.value });
+  // Fire item + playback-info concurrently — BOTH requests are dispatched before we
+  // await either, so total marker latency is max(item, playback-info) rather than the
+  // sum of two serial round trips. The item is critical (errors propagate) and gates
+  // `loading`; playback-info is best-effort — markers/tracks populate reactively when it
+  // resolves, and the Player `serverSubtitleTracks` watch handles late-arriving server
+  // subtitle tracks the same way. See {@link loadChrome} for that half.
+  loadChrome(client, id, run);
 
   // UI-2.1 stale-while-revalidate item cache (shared singleton with MediaDetailPage).
   // A fresh cached item mounts the player instantly with NO by-id round trip; playback-info
@@ -575,16 +618,19 @@ async function load(): Promise<void> {
  * to the genre-similar fallback queue. This also guarantees player.upNext is populated
  * before auto-play checks it when onEnded() fires (Issue 8).
  *
- * `run` is the identity of the `load()` that produced `mediaItem`. This function is NOT
- * awaited by its caller, and it awaits internally, so `run` is what keeps a superseded run
- * from committing (S172).
+ * `run` is the identity of the `load()` (or, since S-player-024, the relay resolve) that
+ * produced `mediaItem`. This function is NOT awaited by its caller, and it awaits
+ * internally, so `run` is what keeps a superseded run from committing (S172).
  *
  * There is deliberately NO staleness check on ENTRY, because `run` is current at every
  * call site and a check here could therefore never fire — an unfalsifiable guard, which
- * this repo treats as a defect in its own right. The four call sites, all in `load()`:
- * the fresh-cache fast path runs in the same synchronous turn as `generation += 1` (the
+ * this repo treats as a defect in its own right. The four call sites in `load()`: the
+ * fresh-cache fast path runs in the same synchronous turn as `generation += 1` (the
  * first `await` in `load()` comes after it), and the other three are each preceded by an
- * `isStale(run)` return with no `await` in between. Add a call site behind a new `await`
+ * `isStale(run)` return with no `await` in between. The fifth, in
+ * {@link resolvePendingMedia}, sits behind an `await`, so it bumps `generation` and
+ * builds its token at the call site — same synchronous turn, same guarantee, and the
+ * bump is what retires the route run it supersedes. Add a call site behind a new `await`
  * and that invariant breaks — guard it there, or restore the entry check.
  *
  * The check that IS needed is after `await loadEpisodeNeighbours`, because a whole newer
@@ -630,12 +676,14 @@ async function applyItem(client: ApiClient, mediaItem: MediaItem, run: LoadRun):
  * swallowed and its store slot sat unconsumed, resurfacing on some later mount.
  *
  * Fetching by id reuses the page's own detail route (`/api/v1/media/:id`, the
- * shape that carries the server-minted signed `stream_url`), then mirrors what
- * `applyItem` does for a route load: hydrate the favorite/love seeds, refresh the
- * shared SWR cache, and move `item` + `streamUrl` onto the new title so the page's
- * bindings and the Player's props agree with the store the Player just wrote.
- * The page's `streamUrlFor` is what the Player threads into `setCurrent`, so the
- * resolved item direct-plays from the same base the route path uses.
+ * shape that carries the server-minted signed `stream_url`), then commits through
+ * the SAME path a route load uses — {@link applyItem} for the item, its
+ * favorite/love seeds, `streamUrl`, neighbours and up-next queue, plus
+ * {@link loadChrome} for chapters, markers and the track lists — so the page's
+ * bindings and the Player's props agree with the store the Player just wrote AND
+ * nothing still describes the title the command replaced. The page's
+ * `streamUrlFor` is what the Player threads into `setCurrent`, so the resolved item
+ * direct-plays from the same base the route path uses.
  *
  * Returning null is a real outcome, not a failure: the Player then emits
  * `pending-media` and {@link onPendingMedia} surfaces it. The post-await staleness
@@ -658,9 +706,28 @@ async function resolvePendingMedia(command: { mediaId: string; title: string }):
   // bails on the same test after awaiting, so neither side may commit here.
   if (syncPlay.pendingPlayMedia?.mediaId !== command.mediaId) return null;
   cacheMediaItem(resolved.id, resolved, Date.now());
-  userItemData.hydrate(resolved);
-  item.value = resolved;
-  streamUrl.value = streamUrlFor(resolved);
+  // A relayed title is a NEW item that arrives with NO route change, so it owes every
+  // reset a route load would have made (r1 major/minor): its own one-shot signed-URL
+  // recovery chance, none of the previous title's chrome or up-next queue, and a run
+  // token that retires whatever route fetch is still in flight. Without the gate reset
+  // a relayed item could inherit a spent `remintAttempted` and get zero re-mints;
+  // without the chrome reset the chapter menu and skip-intro seconds kept naming the
+  // title the user was watching when the command landed. Claiming a new generation is
+  // what makes an in-flight `load()` for the OLD title bail at its own `isStale` check
+  // instead of writing that item back over this one.
+  remintAttempted = false;
+  clearItemChrome();
+  player.setQueue([]); // up-next must not fire the previous title's remaining episodes
+  generation += 1;
+  const run: LoadRun = { generation, controller };
+  // The SAME commit path a route load uses: `item`, `streamUrl` and the favorite/love
+  // seeds move synchronously (applyItem's first `await` is the neighbour walk), then
+  // prev/next and the up-next queue re-seed for the NEW title. Not awaited — the Player
+  // needs the resolved item back now to `setCurrent` + play. This call site sits behind
+  // an `await`, so the run token is built HERE, at the call site, which is what keeps
+  // the "current on entry" invariant in the `applyItem` docblock true.
+  void applyItem(client, resolved, run);
+  loadChrome(client, resolved.id, run);
   return resolved;
 }
 
@@ -687,6 +754,12 @@ function onPendingMedia(_mediaId: string, title: string): void {
  * item data / cache are left untouched. If the re-resolve itself fails (or the
  * gate is already spent), the error proceeds untouched to Player.vue's legacy
  * fallback, so recovery can never loop or swallow the escalation path.
+ *
+ * It re-mints for the PLAYING item, not for the route param (r1 major). The two are
+ * the same on every route load, but a hub-relay "play X" moves the page onto a new
+ * title without navigating, so keying this off `currentId` would fetch the title the
+ * user had been watching and point the live `<video>` at ITS signed URL while the
+ * chrome and `player.current` named the relayed one.
  */
 function onStageMediaError(event: Event): void {
   const target = event.target;
@@ -695,12 +768,15 @@ function onStageMediaError(event: Event): void {
   if (remintAttempted || disposed) return;
   remintAttempted = true;
   event.stopPropagation(); // defer the Player fallback — one re-resolve comes first
-  const id = currentId.value;
+  const id = playingId.value;
   void (async () => {
     try {
       const client = new ApiClient({ baseUrl: apiBase.value });
       const res = await client.get<{ item: MediaItem }>(`/api/v1/media/${encodeURIComponent(id)}`);
-      if (disposed || currentId.value !== id || !res || !res.item) {
+      // Same value re-read after the await: if the page moved on to another title
+      // (route change OR a newer relay command) while this was in flight, the URL we
+      // just minted belongs to nothing that is playing — drop it.
+      if (disposed || playingId.value !== id || !res || !res.item) {
         throw new Error('stream re-resolve unavailable');
       }
       streamUrl.value = streamUrlFor(res.item); // reactive swap → <video> reloads

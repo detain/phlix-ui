@@ -1408,7 +1408,7 @@ function ly(e) {
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-BKZuCTr-.js")
+			component: () => import("./PlayerPage-jk_Ig9Fc.js")
 		},
 		{
 			path: `${t}/login`,

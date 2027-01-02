@@ -2284,4 +2284,328 @@ describe('PlayerPage — hub-relay pending_command contract (S-player-024 / ui-p
     // The override wins AND its `{title}` slot is filled from the frame.
     expect(useToastStore().toasts.map((t) => t.message)).toContain('OV-PENDING Dune');
   });
+
+  // ── r1 cure: the relayed title must OWN the page, not borrow it ─────────────
+  //
+  // Round 1 charged the resolver above with two things. (major) The player-044
+  // signed-URL re-mint keyed itself off `currentId`, which the relay path never
+  // moves — so a recoverable stream error on the relayed title re-minted the ROUTE
+  // title and pointed the live <video> at a movie nobody had asked for, and the
+  // relayed item could additionally inherit a `remintAttempted` gate the route item
+  // had already spent (zero recovery chances). (minor) The resolver committed only
+  // `item` + `streamUrl`, so the chapter list, the skip-intro seconds, the audio
+  // menu and the up-next queue went on naming the title the command replaced.
+  //
+  // Every value below is PER-TITLE and the two titles share nothing, so the three
+  // wrong implementations — never touched, cleared-and-never-refetched, and
+  // refetched-for-the-other-title — each redden a named assertion.
+  describe('r1 — the relayed title owns the page', () => {
+    function fatalVideo(w: VueWrapper, code: number): HTMLVideoElement {
+      const video = w.find('video').element as HTMLVideoElement;
+      Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code }) });
+      return video;
+    }
+
+    /** The signed URL served on each SUCCESSIVE p1 detail fetch: the first is the
+     *  resolver's (or the route's) mint, the second the page's re-mint. */
+    const P1_SIGS: Record<number, string> = { 1: 'p1-old', 2: 'p1-new' };
+    const LATE_SIGS: Record<number, string> = { 1: 'old', 2: 'LATE' };
+
+    /**
+     * Detail + playback-info + genre-queue routes served PER TITLE, with m1 and p1
+     * carrying different chapter seconds, different intro markers, different track
+     * labels, different genres (so a different queue fetch) and different signed URLs.
+     * `calls` counts the by-id detail route per title, which is what the re-mint pins
+     * read: a mint for the wrong title shows up as a count on the wrong key.
+     */
+    function divergingFetch() {
+      const calls = { m1: 0, p1: 0 };
+      const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+        const urlStr = String(url);
+        const path = pathnameOf(urlStr);
+        if (isRoute(urlStr, playbackInfoPath('m1'))) {
+          return Promise.resolve(jsonResponse({
+            intro_marker: { start_seconds: 5, end_seconds: 15 },
+            outro_marker: null,
+            chapters: [{ start_seconds: 10, end_seconds: 20, title: 'M1-CHAPTER' }],
+            audio_tracks: [{ index: 0, language: 'en', title: 'M1-AUDIO' }],
+          }));
+        }
+        if (isRoute(urlStr, playbackInfoPath('p1'))) {
+          return Promise.resolve(jsonResponse({
+            intro_marker: { start_seconds: 50, end_seconds: 60 },
+            outro_marker: null,
+            chapters: [{ start_seconds: 100, end_seconds: 110, title: 'P1-CHAPTER' }],
+            audio_tracks: [{ index: 0, language: 'fr', title: 'P1-AUDIO' }],
+          }));
+        }
+        if (isAnyPlaybackInfo(path)) {
+          return Promise.resolve(jsonResponse({ intro_marker: null, outro_marker: null, chapters: [] }));
+        }
+        if (isById(path, 'm1')) {
+          calls.m1 += 1;
+          return Promise.resolve(jsonResponse({
+            item: media({ id: 'm1', name: 'Route Title', genres: ['Sci-Fi'], stream_url: '/media/m1/stream?sig=m1-old' }),
+          }));
+        }
+        if (isById(path, 'p1')) {
+          calls.p1 += 1;
+          return Promise.resolve(jsonResponse({
+            item: media({
+              id: 'p1',
+              name: 'Inception',
+              genres: ['Drama'],
+              // The FIRST call is the resolver's fetch, the second the re-mint — which
+              // must answer with a freshly signed URL for the SAME title.
+              stream_url: `/media/p1/stream?sig=${P1_SIGS[calls.p1] ?? 'p1-new'}`,
+            }),
+          }));
+        }
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Sci-Fi')) {
+          return Promise.resolve(jsonResponse({ items: [media({ id: 'q-scifi', name: 'Sci-Fi Queue Row' })], total: 1 }));
+        }
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Drama')) {
+          return Promise.resolve(jsonResponse({ items: [media({ id: 'q-drama', name: 'Drama Queue Row' })], total: 1 }));
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+      return { fetchMock, calls };
+    }
+
+    it('moves the chrome and the up-next queue onto the relayed title', async () => {
+      const { fetchMock } = divergingFetch();
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+      const playerProps = () => w.findComponent(Player).props();
+      // The ROUTE title's chrome is live first, so the assertions below are about what
+      // replaces it and not about a page that never had any chrome to begin with.
+      expect(playerProps().chapters).toEqual([{ start: 10, end: 20, title: 'M1-CHAPTER' }]);
+      expect(playerProps().introMarker).toEqual({ start: 5, end: 15 });
+      expect((playerProps().playbackAudioTracks ?? []).map((a) => a.label)).toEqual(['M1-AUDIO']);
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-scifi']);
+
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+
+      expect(playerProps().media).toMatchObject({ id: 'p1' });
+      // P1's OWN values: `[]`/null would mean "cleared and never re-fetched", the M1
+      // values above would mean "never cleared".
+      expect(playerProps().chapters).toEqual([{ start: 100, end: 110, title: 'P1-CHAPTER' }]);
+      expect(playerProps().introMarker).toEqual({ start: 50, end: 60 });
+      expect((playerProps().playbackAudioTracks ?? []).map((a) => a.label)).toEqual(['P1-AUDIO']);
+      // Both titles are movies, so there are no episode neighbours — but the point of
+      // asserting it is that a leftover neighbour from an episode route could not hide
+      // behind this fixture.
+      expect(playerProps().prevEpisode).toBeNull();
+      expect(playerProps().nextEpisode).toBeNull();
+      // The queue is the DRAMA list the relayed item asked for: the Sci-Fi rows the
+      // route title seeded are gone, so up-next can never play the old title's tail.
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-drama']);
+      // And that chrome came from p1's own route, not from a re-read of m1's.
+      expect(fetchMock.mock.calls.some(([u]) => isRoute(String(u), playbackInfoPath('p1')))).toBe(true);
+    });
+
+    it('re-mints the PLAYING title\'s signed URL, not the route id\'s', async () => {
+      const { fetchMock, calls } = divergingFetch();
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+      const playerProps = () => w.findComponent(Player).props();
+      expect(playerProps().streamUrl).toBe('/media/p1/stream?sig=p1-old');
+      expect(calls).toEqual({ m1: 1, p1: 1 }); // one route load, one relay resolve
+
+      fatalVideo(w, 4).dispatchEvent(new Event('error'));
+      await flushPromises();
+      await w.vm.$nextTick();
+
+      // The re-mint went to p1 — the title on screen — and NOT to m1, the id the route
+      // still carries because the relay path never navigates. Pre-cure this fetched
+      // m1 and swapped the live <video> onto the old title's signed URL.
+      expect(calls).toEqual({ m1: 1, p1: 2 });
+      expect(playerProps().streamUrl).toBe('/media/p1/stream?sig=p1-new');
+      expect(w.find('video').attributes('src')).toBe('/media/p1/stream?sig=p1-new');
+      expect(playerProps().media).toMatchObject({ id: 'p1' });
+    });
+
+    it('gives the relayed title its OWN one-shot re-mint chance', async () => {
+      const { fetchMock, calls } = divergingFetch();
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+
+      // Spend the ROUTE title's gate first — the state a relay lands in when the user
+      // hit a bad stream on m1 and then asked for something else.
+      fatalVideo(w, 4).dispatchEvent(new Event('error'));
+      await flushPromises();
+      expect(calls).toEqual({ m1: 2, p1: 0 });
+
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+      expect(calls).toEqual({ m1: 2, p1: 1 });
+
+      // p1 errors: the gate has to have come back with the new item. Pre-cure the
+      // resolver left it spent, so this mint never happened and p1 was dead until
+      // reload — the exact failure class player-044 exists for.
+      fatalVideo(w, 4).dispatchEvent(new Event('error'));
+      await flushPromises();
+      await w.vm.$nextTick();
+      expect(calls).toEqual({ m1: 2, p1: 2 });
+      expect(w.findComponent(Player).props('streamUrl')).toBe('/media/p1/stream?sig=p1-new');
+    });
+
+    it('clears the previous title\'s up-next queue at once, not only when the new title\'s queue lands', async () => {
+      // The relayed title's genre-queue fetch is HELD OPEN, so the only thing that can
+      // keep the route title's rows out of up-next is the resolver's own synchronous
+      // clear. Pre-cure the page queued the old title's tail behind the new title's
+      // playback, and auto-advance fires it the moment the relayed movie ends.
+      let releaseQueue: ((r: Response) => void) | undefined;
+      const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+        const urlStr = String(url);
+        const path = pathnameOf(urlStr);
+        if (isAnyPlaybackInfo(path)) {
+          return Promise.resolve(jsonResponse({ intro_marker: null, outro_marker: null, chapters: [] }));
+        }
+        if (isById(path, 'm1')) return Promise.resolve(jsonResponse({ item: media({ id: 'm1', genres: ['Sci-Fi'] }) }));
+        if (isById(path, 'p1')) return Promise.resolve(jsonResponse({ item: media({ id: 'p1', name: 'Inception', genres: ['Drama'] }) }));
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Sci-Fi')) {
+          return Promise.resolve(jsonResponse({ items: [media({ id: 'q-scifi' })], total: 1 }));
+        }
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Drama')) {
+          return new Promise<Response>((resolve) => {
+            releaseQueue = resolve;
+          });
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-scifi']);
+
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+      expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'p1' });
+      expect(releaseQueue).toBeTypeOf('function'); // the new title's queue is still in flight
+      expect(usePlayerStore().queue).toHaveLength(0); // the old title's rows are gone NOW
+
+      releaseQueue?.(jsonResponse({ items: [media({ id: 'q-drama' })], total: 1 }));
+      await flushPromises();
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-drama']);
+    });
+
+    it('an in-flight fetch for the route title cannot land on top of the relayed title', async () => {
+      // The route's playback-info and genre-queue promises are STILL OPEN when the
+      // relay commits (`load()` fires playback-info before it awaits the item, and the
+      // genre queue rides on applyItem). The resolver therefore has to retire that run
+      // the way a route change does — by claiming a new generation. Pre-cure it left
+      // `generation` alone, so those late answers still counted as current and wrote
+      // the OLD title's chapters and up-next rows over the title now playing.
+      let releaseInfo: ((r: Response) => void) | undefined;
+      let releaseList: ((r: Response) => void) | undefined;
+      const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+        const urlStr = String(url);
+        const path = pathnameOf(urlStr);
+        if (isRoute(urlStr, playbackInfoPath('m1'))) {
+          return new Promise<Response>((resolve) => {
+            releaseInfo = resolve;
+          });
+        }
+        if (isRoute(urlStr, playbackInfoPath('p1'))) {
+          return Promise.resolve(jsonResponse({
+            intro_marker: null,
+            outro_marker: null,
+            chapters: [{ start_seconds: 100, end_seconds: 110, title: 'P1-CHAPTER' }],
+          }));
+        }
+        if (isById(path, 'm1')) return Promise.resolve(jsonResponse({ item: media({ id: 'm1', genres: ['Sci-Fi'] }) }));
+        if (isById(path, 'p1')) return Promise.resolve(jsonResponse({ item: media({ id: 'p1', name: 'Inception', genres: ['Drama'] }) }));
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Sci-Fi')) {
+          return new Promise<Response>((resolve) => {
+            releaseList = resolve;
+          });
+        }
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Drama')) {
+          return Promise.resolve(jsonResponse({ items: [media({ id: 'q-drama' })], total: 1 }));
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+      // The item loaded (so <Player> is mounted and can be asked to resolve), while its
+      // own chrome and queue are demonstrably still in flight.
+      expect(w.findComponent(Player).exists()).toBe(true);
+      expect(releaseInfo).toBeTypeOf('function');
+      expect(releaseList).toBeTypeOf('function');
+
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+      expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'p1' });
+      expect(w.findComponent(Player).props('chapters')).toEqual([{ start: 100, end: 110, title: 'P1-CHAPTER' }]);
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-drama']);
+
+      // The route title's late answers arrive. They describe a title nothing is playing
+      // any more, so both must be dropped.
+      releaseInfo?.(jsonResponse({
+        intro_marker: null,
+        outro_marker: null,
+        chapters: [{ start_seconds: 10, end_seconds: 20, title: 'M1-CHAPTER' }],
+      }));
+      releaseList?.(jsonResponse({ items: [media({ id: 'q-scifi' })], total: 1 }));
+      await flushPromises();
+
+      expect(w.findComponent(Player).props('chapters')).toEqual([{ start: 100, end: 110, title: 'P1-CHAPTER' }]);
+      expect(usePlayerStore().queue.map((m) => m.id)).toEqual(['q-drama']);
+    });
+
+    it('drops a re-mint that lands after the page moved on to a newer title', async () => {
+      // The post-await staleness re-read, forced rather than hoped for: p1's re-mint
+      // answer is held open while a NEWER relay command takes the page over, so the
+      // minted URL must be thrown away instead of swapping the live element back.
+      const held: { res?: Response; release?: (r: Response) => void } = {};
+      const calls = { p1: 0 };
+      const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+        const path = pathnameOf(String(url));
+        if (isAnyPlaybackInfo(path)) {
+          return Promise.resolve(jsonResponse({ intro_marker: null, outro_marker: null, chapters: [] }));
+        }
+        if (isById(path, 'm1')) return Promise.resolve(jsonResponse({ item: media({ id: 'm1', name: 'Route Title' }) }));
+        if (isById(path, 'p2')) return Promise.resolve(jsonResponse({ item: media({ id: 'p2', name: 'Arrival' }) }));
+        if (isById(path, 'p1')) {
+          calls.p1 += 1;
+          const res = jsonResponse({
+            item: media({ id: 'p1', name: 'Inception', stream_url: `/media/p1/stream?sig=${LATE_SIGS[calls.p1] ?? 'LATE'}` }),
+          });
+          if (calls.p1 === 2) {
+            return new Promise<Response>((resolve) => {
+              held.res = res;
+              held.release = resolve;
+            });
+          }
+          return Promise.resolve(res);
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+      const { w } = await mountAt('m1', fetchMock);
+      await flushPromises();
+      const syncPlay = useSyncPlayStore();
+      syncPlay.applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+      await flushPromises();
+      expect(w.findComponent(Player).props('streamUrl')).toBe('/media/p1/stream?sig=old');
+
+      fatalVideo(w, 4).dispatchEvent(new Event('error'));
+      await flushPromises();
+      expect(held.release).toBeTypeOf('function'); // the re-mint is in flight
+
+      syncPlay.applyPendingPlayMedia(hubCommand('p2', 'Arrival'));
+      await flushPromises();
+      expect(usePlayerStore().current?.id).toBe('p2');
+
+      held.release?.(held.res as Response);
+      await flushPromises();
+      await w.vm.$nextTick();
+
+      const url = w.findComponent(Player).props('streamUrl');
+      expect(url).not.toContain('sig=LATE'); // the overtaken mint was dropped
+      expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'p2' });
+    });
+  });
 });
