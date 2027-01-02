@@ -852,8 +852,13 @@ one exception, flagged where it appears: the Player surface ships on the seconda
 `PageHint` — all token-driven, theme-aware, keyboard-accessible. Plus `Icon`
 (Lucide via `unplugin-icons`; type-checked `IconName`, with every registered name in
 `src/components/icon-registry.ts` — the single source of truth `Icon.test.ts` iterates) and
-`AppBackdrop` (the atmosphere layer). `Card` and `Input` also live in that directory but are
-internal composition of the built-in pages — deliberately **not** root exports.
+`AppBackdrop` (the atmosphere layer). `Card` and `Input` also live in that directory and reach the
+root as well — accidentally, via `export * from './components/ui'`; the owner call on finding
+ui-once-013 **ratifies that surface public with a `@deprecated` posture** rather than breaking the
+v1 promise: both keep shipping with their signatures until a new MAJOR drops the root re-export
+(the release-policy note above is the mechanism, `AdminTranscodingApi.setPreferredAccelerator` the
+precedent). In-repo pages import the `.vue` files directly and are unaffected. `BulkActionBar`
+lives in that directory too and is genuinely internal — it is **not** a root export.
 
 **`Menu` keyboard contract — the Tab trap-owner choice (phlix-ui-design-043 / S-design-031).**
 Tab means two different things depending on where the panel sits, and the split is

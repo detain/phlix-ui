@@ -35,5 +35,21 @@ export type { MenuItem } from './Menu.vue';
 export { default as HelpText } from './HelpText.vue';
 export type { HelpLink } from './HelpText.vue';
 export { default as HelpPopover } from './HelpPopover.vue';
+/**
+ * @deprecated ui-once-013 (S-once-014) — RATIFIED PUBLIC, DO NOT ADOPT.
+ * `Input` is internal composition of the built-in pages that reached the
+ * package root by accident of `export * from './components/ui'`
+ * (src/index.ts), never by design. Dropping the re-export would reverse
+ * published behavior under the v1 semver promise, so the owner call (n22,
+ * 2026-12-27 — build-out preference) keeps it shipping with its signature
+ * intact and marks the root surface deprecated: the mechanism the README
+ * release-policy note on deprecated surface defines. Removal routes through
+ * a new MAJOR. In-repo pages import `Input.vue` directly and are unaffected.
+ */
 export { default as Input } from './Input.vue';
+/**
+ * @deprecated ui-once-013 (S-once-014) — same posture as `Input` above:
+ * accidental root surface, ratified public, not for adoption; removal is a
+ * MAJOR event.
+ */
 export { default as Card } from './Card.vue';

@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+## Unreleased — phlix-ui__once 2027-01-01 (phlix-ui__once::S-once-014)
+
+### Changed
+
+- **`Card` and `Input` root exports: ratified public with a `@deprecated`
+  posture** (finding ui-once-013, owner ruling n22 2026-12-27 — build-out
+  preference). The README claimed the two were "deliberately not root
+  exports"; in fact `src/components/ui/index.ts` exports both and the root
+  barrel's `export * from './components/ui'` re-exports them, so the
+  published `.d.ts` has carried them all along — accidental public surface
+  against the v1 semver promise. Option (a) — dropping the two re-exports —
+  is behavior-reversing and would need a MAJOR plus a consumer usage sweep;
+  the sweep is on record (zero `Card`/`Input` imports or tags across the
+  five in-estate consumers
+  (`phlix-server/web-ui`, `phlix-hub/web-ui`, `phlix-windows-client`,
+  `phlix-tizen-client`, `phlix-syncplay`) of `@phlix/ui`), but the v1 promise
+  covers external pinners too, so the owner's build-out call is option (b):
+  both exports now carry `@deprecated` docblocks in the barrel (the
+  `setPreferredAccelerator` precedent — documentation-only, rides a patch;
+  actual removal routes through a new MAJOR), and the README sentence
+  matches disk. The same sentence's roster is corrected: `BulkActionBar`
+  also lives in `src/components/ui/` and is genuinely **not** root-exported
+  (zero mentions in `src/index.ts` / `src/player.ts`) — it is now named as
+  the internal one. No runtime change; the dist rebuild carries the two
+  docblocks into `dist/components/ui/index.d.ts`.
+
 ## Unreleased — phlix-ui__design 2027-01-01 (phlix-ui__design::S-design-026)
 
 ### Changed
