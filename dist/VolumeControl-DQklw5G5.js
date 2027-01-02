@@ -262,7 +262,7 @@ var P = [
 			style: g(H.value)
 		}, null, 4)) : u("", !0), f("span", L, x(S(w)(z.value)), 1)], 4)) : u("", !0)], 40, P));
 	}
-}), [["__scopeId", "data-v-00db7ed7"]]), B = { class: "volume" }, V = /*#__PURE__*/ e(/* @__PURE__ */ m({
+}), [["__scopeId", "data-v-f93d913c"]]), B = { class: "volume" }, V = /*#__PURE__*/ e(/* @__PURE__ */ m({
 	__name: "VolumeControl",
 	setup(e) {
 		let i = s(), a = r(), { t: c } = n(), u = l(() => i.muted ? 0 : i.volume), f = l(() => i.muted || i.volume <= 0 ? "mute" : i.volume < .5 ? "volume-low" : "volume");
@@ -295,4 +295,4 @@ var P = [
 }), [["__scopeId", "data-v-e76a3b82"]]);
 export { w as i, z as n, N as r, V as t };
 
-//# sourceMappingURL=VolumeControl-CUiTqQAK.js.map
+//# sourceMappingURL=VolumeControl-DQklw5G5.js.map

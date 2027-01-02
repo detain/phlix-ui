@@ -13,7 +13,7 @@ import { _ as ae, a as oe, c as se, f as ce, g as le, h as q, l as ue, m as de, 
 import { t as ge } from "./useToastStore-C-q9iRWV.js";
 import { t as J } from "./Icon-CW9FfPUX.js";
 import { t as _e } from "./ThumbRating-BtK9b2nT.js";
-import { i as et, n as tt, r as nt, t as rt } from "./VolumeControl-CUiTqQAK.js";
+import { i as et, n as tt, r as nt, t as rt } from "./VolumeControl-DQklw5G5.js";
 import { t as it } from "./hls-playback-Cl-wV0VX.js";
 import { t as at } from "./IconButton-8aotsTxz.js";
 import { s as ot } from "./useFocusTrap-P4kHjTIV.js";
@@ -3548,7 +3548,7 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-05673ae2"]]), m0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-39e8b4c5"]]), m0 = "blur(3px) saturate(1.35)";
 async function h0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3871,4 +3871,4 @@ var g0 = { class: "player-page__stage" }, _0 = ["aria-label"], ev = { class: "pl
 }), [["__scopeId", "data-v-680bc67f"]]);
 export { tv as default };
 
-//# sourceMappingURL=PlayerPage-eXMozdKk.js.map
+//# sourceMappingURL=PlayerPage-DBcCU7hi.js.map

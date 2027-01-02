@@ -6590,7 +6590,7 @@ var pm = [
 			style: v(F.value)
 		}, null, 4)) : a("", !0), s("span", gm, k(M(rm)(j.value)), 1)], 4)) : a("", !0)], 40, pm));
 	}
-}), [["__scopeId", "data-v-00db7ed7"]]), ym = "phlix-bandwidth-estimate";
+}), [["__scopeId", "data-v-f93d913c"]]), ym = "phlix-bandwidth-estimate";
 function bm(e) {
 	return Math.min(1e8, Math.max(1e5, e));
 }
@@ -13798,7 +13798,7 @@ var cw = { class: "player__stage" }, lw = ["src", "poster"], uw = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-05673ae2"]]), ET = "1.1.2";
+}), [["__scopeId", "data-v-39e8b4c5"]]), ET = "1.1.2";
 function eE(e, t) {
 	if (!isFinite(e) || e <= 0) return 0;
 	let n = !isFinite(t) || t <= 0 ? 50 : Math.min(50, Math.max(1, Math.floor(t)));

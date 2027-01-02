@@ -357,17 +357,23 @@ describe('exposed surfaces clear device insets + scrubber hit pad (phlix-ui-play
   const playerSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../Player.vue'), 'utf8');
   const scrubberSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Scrubber.vue'), 'utf8');
 
-  it('Player controls carry env(safe-area-inset-*) on the exposed edges', () => {
+  // S-design-035 (ui-design-049) moved these two base rules off the raw device
+  // read and onto the shell-056 `--safe-area-*` tokens in the belt form. The
+  // 055 VALUES are unchanged — the token declares exactly
+  // `env(safe-area-inset-X, 0px)` — so the pins below still prove the exposed
+  // edges clear the insets; they now also prove the read goes through the
+  // token layer, which is the whole point of declaring it.
+  it('Player controls clear the exposed edges through the safe-area tokens (belt form)', () => {
     const controls = /\.player__controls \{([\s\S]*?)\n\}/.exec(playerSrc);
     expect(controls, '.player__controls rule exists').not.toBeNull();
-    expect(controls?.[1]).toMatch(/inset-inline: calc\(var\(--space-6\) \+ env\(safe-area-inset-left, 0px\)\) calc\(var\(--space-6\) \+ env\(safe-area-inset-right, 0px\)\)/);
-    expect(controls?.[1]).toMatch(/bottom: calc\(var\(--space-5\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    expect(controls?.[1]).toMatch(/inset-inline: calc\(var\(--space-6\) \+ var\(--safe-area-left, env\(safe-area-inset-left, 0px\)\)\) calc\(var\(--space-6\) \+ var\(--safe-area-right, env\(safe-area-inset-right, 0px\)\)\)/);
+    expect(controls?.[1]).toMatch(/bottom: calc\(var\(--space-5\) \+ var\(--safe-area-bottom, env\(safe-area-inset-bottom, 0px\)\)\)/);
   });
 
-  it('Scrubber ends carry env(safe-area-inset-left/right)', () => {
+  it('Scrubber ends clear the inline edges through the safe-area tokens (belt form)', () => {
     const root = /\.scrubber \{([\s\S]*?)\n\}/.exec(scrubberSrc);
     expect(root, '.scrubber rule exists').not.toBeNull();
-    expect(root?.[1]).toMatch(/padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\)/);
+    expect(root?.[1]).toMatch(/padding-inline: var\(--safe-area-left, env\(safe-area-inset-left, 0px\)\) var\(--safe-area-right, env\(safe-area-inset-right, 0px\)\)/);
   });
 
   it('Scrubber hit pad computes >= 44px while the visible bar stays 24px', () => {
@@ -477,11 +483,18 @@ describe('TV overscan insets ride the --tv-safe-area token (phlix-ui-player-010 
     expect(scrubber?.[1]).toContain(`padding-inline: ${belt('left')} ${belt('right')}`);
   });
 
-  it('the 055 env-only rules stay the base arm — the TV arm is additive, not a rewrite', () => {
-    // Anti-fork law: the non-TV declaration must keep the bare env() form the
-    // 055 pins above read, so a host without the marker is byte-identical.
+  it('the base arm stays the plain DEVICE inset — the TV arm is additive, not a rewrite', () => {
+    // Anti-fork law: the non-TV declaration must never reference the overscan
+    // token, so a host without the marker computes the plain device inset.
+    // S-design-035 (ui-design-049) changed HOW that rule reads the inset — a
+    // raw env() became the shell-056 belt `var(--safe-area-X, env(...))` — but
+    // the token declares exactly `env(safe-area-inset-X, 0px)`, so the value a
+    // non-TV host computes is byte-identical and the law below still bites: the
+    // 3% floor belongs to `[data-tv]` alone (zero-leak). The belt census in
+    // src/__tests__/safe-area-token-consumers.test.ts is what pins the form.
+    const deviceBelt = (side: string) => `var(--safe-area-${side}, env(safe-area-inset-${side}, 0px))`;
     const controls = /\.player__controls \{([\s\S]*?)\n\}/.exec(playerStyle);
-    expect(controls?.[1]).toMatch(/bottom: calc\(var\(--space-5\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
+    expect(controls?.[1]).toContain(`bottom: calc(var(--space-5) + ${deviceBelt('bottom')})`);
     expect(controls?.[1]).not.toContain('--tv-safe-area');
     const center = /\.player__center \{([\s\S]*?)\n\}/.exec(playerStyle);
     expect(center, 'base .player__center rule').not.toBeNull();

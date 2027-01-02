@@ -2838,10 +2838,16 @@ onBeforeUnmount(() => {
 .player__controls {
   position: absolute;
   z-index: 5;
-  /* exposed edges clear the device insets (phlix-ui-player-055) — env() is
-     0px on normal hosts, so this is a no-op outside notched/edge-to-edge ones */
-  inset-inline: calc(var(--space-6) + env(safe-area-inset-left, 0px)) calc(var(--space-6) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  /* exposed edges clear the device insets (phlix-ui-player-055), read through
+     the token layer in the belt form `var(--safe-area-X, env(...))` every
+     other consumer already writes (shell-056 / S-design-035). The token
+     declares exactly `env(safe-area-inset-X, 0px)` on `:root`, so nothing
+     computes differently — env() is 0px on normal hosts, and off the token
+     sheet the belt's own fallback reproduces that same value — but the inset
+     is now a themed metric a skin or firmware can retune instead of a raw
+     device readout this rule had to be edited to change. */
+  inset-inline: calc(var(--space-6) + var(--safe-area-left, env(safe-area-inset-left, 0px))) calc(var(--space-6) + var(--safe-area-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--space-5) + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 /* TV overscan (phlix-ui-player-010 / S-player-011): under the data-tv marker

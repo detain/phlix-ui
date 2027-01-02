@@ -288,9 +288,13 @@ defineExpose({ playedRatio, previewActive });
   align-items: center;
   cursor: pointer;
   touch-action: none;
-  /* exposed ends clear the device insets (phlix-ui-player-055): env() is 0px
-     on normal hosts, so the track is unchanged there */
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  /* exposed ends clear the device insets (phlix-ui-player-055) through the
+     token layer in the belt form (shell-056 / S-design-035): the token IS
+     `env(safe-area-inset-X, 0px)` on :root, so the track computes unchanged
+     (env() is 0px on normal hosts) but now reads a themed metric instead of a
+     raw device readout, and off the token sheet the belt reproduces the old
+     rule byte-for-byte. */
+  padding-inline: var(--safe-area-left, env(safe-area-inset-left, 0px)) var(--safe-area-right, env(safe-area-inset-right, 0px));
 }
 /* TV overscan (phlix-ui-player-010 / S-player-011): on data-tv the track
    ends clear max(device inset, 3% floor) via the --tv-safe-area token, so a
