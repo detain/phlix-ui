@@ -555,7 +555,7 @@ const relayStatusFreshnessLabel = computed(() => (relayStatus.value?.stale === t
  * show — and plotted the fastest possible bar on the history chart.
  *
  * "Not measured yet" and a numeric `"<n>ms"` are not substrings of one another;
- * a named test pins that, so a future relabelling cannot make a `toContain`
+ * a named test pins that, so a future relabeling cannot make a `toContain`
  * assertion silently safe-looking.
  */
 const NOT_MEASURED_LABEL = 'Not measured yet';

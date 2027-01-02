@@ -12,7 +12,7 @@
  * This was previously a local copy that drifted to a stale six members and
  * carried a bogus `image` (the photo kind is `photo`; `image` is a scanner-side
  * label that never reaches the wire). The same stale list in the server's
- * `MediaItemShaper::VALID_TYPES` was relabelling real photo/book/audiobook/track
+ * `MediaItemShaper::VALID_TYPES` was relabeling real photo/book/audiobook/track
  * rows as "movie" (phlix-server#527). Re-exporting rather than redeclaring means
  * this cannot drift a fourth time — do not turn it back into a literal union.
  */
