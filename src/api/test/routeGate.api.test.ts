@@ -172,6 +172,7 @@ describe('route gate — client.ts (ApiClient)', () => {
         'GET /api/v1/music/tracks/{id}',
         'GET /api/v1/users/me/favorites',
         'PATCH /api/v1/media/{id}/metadata',
+        'POST /api/v1/auth/logout',
         'POST /api/v1/auth/refresh',
         'POST /api/v1/collections/{id}/items/{mediaItemId}',
         'POST /api/v1/media/{id}/favorite',
@@ -188,7 +189,9 @@ describe('route gate — client.ts (ApiClient)', () => {
         'PUT /api/v1/media/{id}/rating',
     ];
 
-    it('issues 35 distinct urls, every one a registered server route', async () => {
+    // S-once-002: 35 → 36 — the bearer logout keepalive leg adds
+    // `POST /api/v1/auth/logout` to the client's distinct set.
+    it('issues 36 distinct urls, every one a registered server route', async () => {
         const client = clientFor(server);
 
         // Verb primitives — the URL-building core, driven with explicit paths.
@@ -202,7 +205,10 @@ describe('route gate — client.ts (ApiClient)', () => {
         // Auth.
         await driveGated(server, 'refreshToken', () => client.refreshToken());
         await driveGated(server, 'getCurrentUser', () => client.getCurrentUser());
-        await driveGated(server, 'logout (issues no request — driven for completeness)', () =>
+        // S-once-002: the bearer arm now fires the best-effort keepalive
+        // logout POST — the drive awaits nothing (the leg is fire-and-forget
+        // by contract) but the gate records it synchronously.
+        await driveGated(server, 'logout (bearer keepalive leg, S-once-002)', () =>
             Promise.resolve(client.logout(false)),
         );
 

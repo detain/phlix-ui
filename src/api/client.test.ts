@@ -2873,7 +2873,10 @@ describe('S-shell-011 logout surfaces postLogoutClear failure', () => {
         }
     });
 
-    it('bearer custody pays nothing extra: zero legs, zero announcements', async () => {
+    it('bearer custody pays one keepalive leg and zero announcements (S-once-002 re-pin)', async () => {
+        // Pre-fix this pinned ZERO legs — the premise ui-once-002 convicted.
+        // The bearer arm now fires the best-effort teardown POST, and the
+        // success path still stays silent: the voice is the failure arm only.
         const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);
         const tokens = new MemoryTokenStore({ access: 'a', refresh: 'r' });
@@ -2881,7 +2884,10 @@ describe('S-shell-011 logout surfaces postLogoutClear failure', () => {
 
         try {
             await expect(client.logout(false)).resolves.toBeUndefined();
-            expect(calls).toHaveLength(0);
+            expect(calls).toHaveLength(1);
+            expect(calls[0]!.url).toBe(`${SAME_ORIGIN_UO25}/api/v1/auth/logout`);
+            expect(calls[0]!.init.method).toBe('POST');
+            expect((calls[0]!.init as RequestInit & { keepalive?: boolean }).keepalive).toBe(true);
             expect(tokens.getAccessToken()).toBeNull();
             expect(errSpy).not.toHaveBeenCalled();
         } finally {
@@ -2899,6 +2905,158 @@ describe('S-shell-011 logout surfaces postLogoutClear failure', () => {
         // …and postLogoutClear's catch arm carries the console.error.
         expect(source).toMatch(
             /private async postLogoutClear\(\)[^]*?catch \(err\)[^]*?console\.error\([^]*?\n\s*\} finally/,
+        );
+    });
+});
+
+/* ---------------------------------------------------------------------------
+ * S-once-002 (finding ui-once-002) — a bearer boot must ASK the server to end
+ * the session. `POST /api/v1/auth/logout` performs the real teardown for any
+ * attached identity (JWT revocation watermark + endAllUserSessions' device
+ * rows), so the pre-fix bearer arm — local teardown only, docclaiming "nothing
+ * to revoke server-side" — left both live and a "logged out" boot kept
+ * authenticating same-origin fetches. The cure's shape: exactly ONE leg,
+ * `keepalive: true` so it survives the synchronous redirect that follows,
+ * never awaited (the pinned timing is untouched), and fired regardless of
+ * whether a token is still in hand.
+ * ------------------------------------------------------------------------- */
+describe('S-once-002 bearer logout fires the server teardown leg', () => {
+    it('a bearer boot with a live token fires ONE keepalive POST carrying that token', async () => {
+        const calls: Array<{ url: string; init: RequestInit }> = [];
+        const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) } as unknown as Response);
+        }) as unknown as typeof fetch;
+        const tokens = new MemoryTokenStore({ access: 'live-token', refresh: 'r' });
+        const client = new ApiClient({ baseUrl: SAME_ORIGIN_UO25, tokenStore: tokens, fetchImpl });
+
+        await client.logout(false);
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe(`${SAME_ORIGIN_UO25}/api/v1/auth/logout`);
+        const init = calls[0]!.init as RequestInit & { keepalive?: boolean };
+        expect(init.method).toBe('POST');
+        expect(init.keepalive).toBe(true);
+        // The credential is the token captured BEFORE the store clear — read
+        // after `tokens.clear()` it would be null and the leg would revoke
+        // nobody.
+        expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer live-token');
+        expect(init.body).toBeUndefined();
+        // No signal: an abort timer that outlived the navigation could kill
+        // the very leg it cannot wait for.
+        expect(init.signal).toBeUndefined();
+        expect(tokens.getAccessToken()).toBeNull();
+    });
+
+    it('a bearer boot with NO token still fires the leg — the ask is custody-wide, not token-gated', async () => {
+        // The finding's worst case is the cookieMode pair minted alongside the
+        // JSON login response: a boot holding no readable bearer must still
+        // tell the server, whose authenticator falls back to `phlix_session`.
+        const calls: Array<{ url: string; init: RequestInit }> = [];
+        const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
+            calls.push({ url, init: init ?? {} });
+            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) } as unknown as Response);
+        }) as unknown as typeof fetch;
+        const client = new ApiClient({ baseUrl: SAME_ORIGIN_UO25, tokenStore: new MemoryTokenStore(), fetchImpl });
+
+        await client.logout(false);
+
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe(`${SAME_ORIGIN_UO25}/api/v1/auth/logout`);
+        const init = calls[0]!.init as RequestInit & { keepalive?: boolean };
+        expect(init.keepalive).toBe(true);
+        expect((init.headers as Record<string, string>)['Authorization']).toBeUndefined();
+        expect(init.credentials).toBe('same-origin');
+    });
+
+    it('the leg is never awaited: the redirect fires synchronously while it is still in flight', async () => {
+        // The pre-CP-016 timing law client.test.ts pins must survive the cure.
+        // If the bearer arm awaited, this test's `href` read would still be
+        // empty at the moment of the assert.
+        const locationObj = { href: '' };
+        const locationSpy = vi.spyOn(window, 'location', 'get').mockReturnValue(locationObj as Location);
+        let settle!: () => void;
+        const gate = new Promise<void>((resolve) => {
+            settle = resolve;
+        });
+        const calls: Array<{ url: string }> = [];
+        const fetchImpl = ((url: string): Promise<Response> => {
+            calls.push({ url });
+            return gate.then(() => ({ ok: true, status: 200, json: () => Promise.resolve({}) }) as unknown as Response);
+        }) as unknown as typeof fetch;
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new MemoryTokenStore({ access: 'a' }),
+            fetchImpl,
+            loginPath: '/app/login',
+        });
+
+        try {
+            await client.logout();
+            expect(calls).toHaveLength(1);
+            expect(locationObj.href).toBe('/app/login');
+            settle();
+        } finally {
+            locationSpy.mockRestore();
+        }
+    });
+
+    it('a rejecting teardown leg is announced once and never reaches the caller', async () => {
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fetchImpl = vi.fn().mockRejectedValue(new TypeError('offline')) as unknown as typeof fetch;
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new MemoryTokenStore({ access: 'a' }),
+            fetchImpl,
+        });
+
+        try {
+            await expect(client.logout(false)).resolves.toBeUndefined();
+            // The leg is fire-and-forget, so the rejection lands on a later
+            // microtask than logout() itself resolves on.
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(errSpy).toHaveBeenCalledTimes(1);
+            const [voice, cause] = errSpy.mock.calls[0]!;
+            expect(voice).toContain('logout');
+            expect(voice).toContain('did not land');
+            expect(cause).toBeInstanceOf(TypeError);
+        } finally {
+            errSpy.mockRestore();
+        }
+    });
+
+    it('a fetch seam that throws SYNCHRONOUSLY cannot break the caller teardown', async () => {
+        // Contract law: this leg is best-effort by shape, so even a transport
+        // that explodes before returning a promise must leave logout()
+        // resolved.
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fetchImpl = (() => {
+            throw new TypeError('dead transport');
+        }) as unknown as typeof fetch;
+        const client = new ApiClient({
+            baseUrl: SAME_ORIGIN_UO25,
+            tokenStore: new MemoryTokenStore({ access: 'a' }),
+            fetchImpl,
+        });
+
+        try {
+            await expect(client.logout(false)).resolves.toBeUndefined();
+        } finally {
+            errSpy.mockRestore();
+        }
+    });
+
+    it('the client.ts docblock no longer claims there is nothing to revoke server-side', () => {
+        const source = readFileSync(
+            join(dirname(fileURLToPath(import.meta.url)), 'client.ts'),
+            'utf8',
+        );
+        // The false premise is gone from the prose…
+        expect(source).not.toContain('nothing to revoke server-side beyond what the');
+        // …and the bearer arm really issues the keepalive leg.
+        expect(source).toMatch(
+            /private fireBearerLogoutLeg\([^)]*\)[^]*?keepalive: true[^]*?console\.error\(/,
         );
     });
 });

@@ -9,8 +9,10 @@
  * - the logout leg (at 9a2fdc13 `logout()` never touched the network, so the
  *   HttpOnly pair survived a "logout" until its own TTL).
  *
- * Bearer custody keeps answering exactly as before — its legs are pinned
- * byte-identical in `client.test.ts` (run unmodified) and by L4 below.
+ * Bearer custody keeps answering exactly as before on its REFRESH legs — they
+ * are pinned byte-identical in `client.test.ts` — but not on logout:
+ * S-once-002 (finding ui-once-002) gave the bearer arm its own best-effort
+ * keepalive `POST /auth/logout`, and L4 below pins that cure's shape.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -415,7 +417,16 @@ describe('cookie custody logout (§4.3(5): the POST must be DELIVERED before the
         }
     });
 
-    it('L4 bearer custody issues ZERO logout network requests — the wire path stays byte-identical (no added leg, no timing change)', async () => {
+    it('L4 bearer custody issues exactly ONE keepalive logout POST, fired without await (S-once-002 re-pin)', async () => {
+        // The pre-fix L4 pinned ZERO bearer legs and the client.ts docblock
+        // justified it with "nothing to revoke server-side". Finding
+        // ui-once-002 convicted that premise: `POST /api/v1/auth/logout`
+        // performs the real server teardown (the JWT revocation watermark +
+        // endAllUserSessions' device rows) whenever an identity attaches, and
+        // a bearer boot that never asked left both live. The pin now holds the
+        // CURE: one leg, `keepalive: true` so it survives the redirect that
+        // follows, and the token captured BEFORE the store clear so the
+        // endpoint knows whose session to end.
         const calls: CapturedCall[] = [];
         const fetchImpl = ((url: string, init?: RequestInit): Promise<Response> => {
             calls.push({ url, init: init ?? {} });
@@ -426,7 +437,15 @@ describe('cookie custody logout (§4.3(5): the POST must be DELIVERED before the
 
         await expect(client.logout(false)).resolves.toBeUndefined();
 
-        expect(calls).toHaveLength(0);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.url).toBe(`${SAME_ORIGIN}/api/v1/auth/logout`);
+        expect(calls[0]!.init.method).toBe('POST');
+        expect((calls[0]!.init as RequestInit & { keepalive?: boolean }).keepalive).toBe(true);
+        // The pre-clear bearer is the credential: the store is empty by the
+        // time the leg is built, so a leg that read the token AFTER
+        // `tokens.clear()` would go out anonymous and revoke nobody.
+        expect((calls[0]!.init.headers as Record<string, string>)['Authorization']).toBe('Bearer a');
+        expect(calls[0]!.init.body).toBeUndefined();
         expect(tokens.getAccessToken()).toBeNull();
     });
 

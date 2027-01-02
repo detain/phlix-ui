@@ -474,8 +474,10 @@ export const useAuthStore = defineStore('auth', () => {
         // client's logout leg is AWAITED before the hard navigation, because
         // a browser can abort the in-flight cookie-clearing POST the instant
         // the document unloads. Under bearer custody `client.logout(false)`
-        // resolves on the spot (zero added network — L4/S2 pin), so the only
-        // caller that ever waits is the one whose session the POST ends.
+        // still resolves on the spot — the teardown leg S-once-002 added there
+        // is fire-and-forget with `keepalive`, so nothing about this caller's
+        // timing changed (L4/S2 re-pinned to the new shape) — and the only
+        // caller that ever WAITS is the one whose session the POST ends.
         // The store remains the ONE navigation owner (CU-118).
         accessToken.value = null;
         user.value = null;

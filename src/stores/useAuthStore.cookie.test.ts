@@ -97,9 +97,16 @@ describe('useAuthStore.logout under cookie custody (CP-016 store half)', () => {
         }
     });
 
-    it('S2 bearer custody keeps a zero-network logout: refs flip synchronously, nothing else is asked of the wire', async () => {
+    it('S2 bearer custody: refs flip synchronously, exactly ONE keepalive teardown leg, redirect never waits (S-once-002 re-pin)', async () => {
         // The boot default (no registration) is the localStorage bearer store —
-        // every pre-cookie host. The cure must add no leg for them.
+        // every pre-cookie host. Pre-fix this pinned ZERO legs for them, on the
+        // "nothing to revoke server-side" premise finding ui-once-002
+        // convicted: the server's logout endpoint tears down the JWT
+        // revocation watermark and the device-session rows for ANY attached
+        // identity, so a bearer boot must ask too. What stays pinned from the
+        // old shape is the store-side ORDERING law: the reactive refs flip
+        // synchronously, the leg is fire-and-forget, and the navigation never
+        // waits on it — `keepalive` is what delivers it across the unload.
         const calls: CapturedCall[] = [];
         const fetchImpl = vi.fn((url: string, init?: RequestInit): Promise<Response> => {
             calls.push({ url, init: init ?? {} });
@@ -118,7 +125,10 @@ describe('useAuthStore.logout under cookie custody (CP-016 store half)', () => {
             expect(s.isLoggedIn).toBe(false);
             await done;
 
-            expect(calls).toHaveLength(0);
+            expect(calls).toHaveLength(1);
+            expect(calls[0]!.url).toContain('/api/v1/auth/logout');
+            expect(calls[0]!.init.method).toBe('POST');
+            expect((calls[0]!.init as RequestInit & { keepalive?: boolean }).keepalive).toBe(true);
             expect(locationObj.href).toBe('/login');
         } finally {
             locationSpy.mockRestore();
