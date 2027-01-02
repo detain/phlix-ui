@@ -214,6 +214,23 @@ function move(dir: 1 | -1) {
 function scrollActiveIntoView() {
   listEl.value?.querySelector<HTMLElement>('.is-active')?.scrollIntoView?.({ block: 'nearest' });
 }
+/**
+ * Pointer-driven highlight (phlix-ui-design-044 / S-design-032). Hovering moved
+ * `active` but never scrolled the row into view, so over an already-scrolled
+ * list the highlight could land outside the panel — while `move()` and the
+ * open-side init had always carried their row back in. The row under the
+ * pointer is the row the eye is on, so it gets the same treatment.
+ *
+ * The index is FILTERED-space, as all row addressing here is (see `scopedIndex`).
+ * The disabled guard stays (a disabled row sets nothing and so scrolls nothing),
+ * and the scroll runs on the next tick because `.is-active` is a bound class —
+ * the row cannot be found until the re-render moves it.
+ */
+function highlightAtPointer(i: number) {
+  if (filtered.value[i]?.disabled) return;
+  active.value = i;
+  nextTick(scrollActiveIntoView);
+}
 
 function onInput() {
   query.value = inputEl.value?.value ?? '';
@@ -339,7 +356,7 @@ defineExpose({ toggleList, flipped });
           :aria-selected="o.value === modelValue"
           :aria-disabled="o.disabled || undefined"
           @click="selectIndex(i)"
-          @pointermove="!o.disabled && (active = i)"
+          @pointermove="highlightAtPointer(i)"
         >
           <span class="phlix-combobox__check"><Icon v-if="o.value === modelValue" name="check" /></span>
           {{ o.label }}

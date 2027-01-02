@@ -6,7 +6,7 @@
  */
 
 /// <reference types="node" />
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
@@ -68,6 +68,29 @@ async function rawKeydown(el: Element, key: string): Promise<KeyboardEvent> {
   el.dispatchEvent(ev);
   await nextTick();
   return ev;
+}
+
+/**
+ * phlix-ui__design::S-design-032 (ui-design-044) — jsdom ships NO `scrollIntoView`
+ * at all (`spatial-nav.test.ts:214` pins that fact), so a component's scroll call
+ * is unobservable unless the test installs the method first. This writes a spy onto
+ * the prototype and hands back a restore, which every caller runs in a `finally` so
+ * a red assertion cannot leak the method into the next test. It must NOT go in
+ * `src/test/setup.ts`: that file is global, and `spatial-nav.test.ts` asserts the
+ * method is absent.
+ */
+function spyScrollIntoView() {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  const prev = proto.scrollIntoView;
+  const spy = vi.fn();
+  proto.scrollIntoView = spy;
+  return {
+    spy,
+    restore: () => {
+      if (prev === undefined) delete proto.scrollIntoView;
+      else proto.scrollIntoView = prev;
+    },
+  };
 }
 
 describe('Combobox — disabled guards (S320)', () => {
@@ -516,5 +539,52 @@ describe('Combobox — v-model:open and the public seam (phlix-ui-design-039)', 
     await nextTick();
     expect(w.find('input').attributes('aria-expanded')).toBe('false');
     w.unmount();
+  });
+});
+
+/**
+ * phlix-ui__design::S-design-032 (ui-design-044) — the pointer arm moved the
+ * highlight but never scrolled its row into view, so hovering a row below the
+ * fold of an already-scrolled list highlighted something the user could not
+ * see. move() and the open-side init had always carried their row into view;
+ * this pins the pointer to the same law.
+ */
+describe('Combobox — pointermove scrolls the highlighted option into view (S-design-032)', () => {
+  it('hovering an option calls scrollIntoView({block:"nearest"}) on that row', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Combobox, { props: { modelValue: null, options: opts }, attachTo: document.body });
+      await rawFocus(w.find('input[role="combobox"]').element); // open
+      await nextTick();
+      spy.mockClear();
+      const rows = screen.findAll('.phlix-combobox__option');
+      await rows[3].trigger('pointermove');
+      await nextTick();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith({ block: 'nearest' });
+      // The scrolled row IS the highlighted row, not merely "some element".
+      expect(spy.mock.instances[0]).toBe(screen.findAll('.phlix-combobox__option')[3].element);
+      expect(screen.findAll('.phlix-combobox__option')[3].classes()).toContain('is-active');
+      w.unmount();
+    } finally {
+      restore();
+    }
+  });
+
+  it('hovering a DISABLED option highlights nothing and scrolls nothing (guard)', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Combobox, { props: { modelValue: null, options: opts }, attachTo: document.body });
+      await rawFocus(w.find('input[role="combobox"]').element); // open
+      await nextTick();
+      spy.mockClear();
+      await screen.findAll('.phlix-combobox__option')[2].trigger('pointermove'); // rating (disabled)
+      await nextTick();
+      expect(screen.findAll('.phlix-combobox__option')[2].classes()).not.toContain('is-active');
+      expect(spy).not.toHaveBeenCalled();
+      w.unmount();
+    } finally {
+      restore();
+    }
   });
 });

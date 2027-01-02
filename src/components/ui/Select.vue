@@ -188,6 +188,22 @@ function scrollActiveIntoView() {
   const el = listEl.value?.querySelector<HTMLElement>('.is-active');
   el?.scrollIntoView?.({ block: 'nearest' });
 }
+/**
+ * Pointer-driven highlight (phlix-ui-design-044 / S-design-032). Hovering moved
+ * `active` but never scrolled the row into view, so over an already-scrolled
+ * list the highlight could land outside the panel — while every keyboard arm
+ * (move/Home/End/typeahead) had always carried its row back in. The row under
+ * the pointer is the row the eye is on, so it gets the same treatment.
+ *
+ * The disabled guard stays (a disabled row sets nothing and so scrolls nothing),
+ * and the scroll runs on the next tick because `.is-active` is a bound class —
+ * the row cannot be found until the re-render moves it.
+ */
+function highlightAtPointer(i: number) {
+  if (opts.value[i]?.disabled) return;
+  active.value = i;
+  nextTick(scrollActiveIntoView);
+}
 
 function onTriggerKeydown(e: KeyboardEvent) {
   if (props.disabled) return;
@@ -340,7 +356,7 @@ onBeforeUnmount(() => {
           :aria-selected="o.value === modelValue"
           :aria-disabled="o.disabled || undefined"
           @click="selectIndex(i)"
-          @pointermove="!o.disabled && (active = i)"
+          @pointermove="highlightAtPointer(i)"
         >
           <span class="phlix-select__check"><Icon v-if="o.value === modelValue" name="check" /></span>
           {{ o.label }}

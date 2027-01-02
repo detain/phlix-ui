@@ -35,6 +35,27 @@ function cleanMenu() {
   el?.remove();
 }
 
+/**
+ * phlix-ui__design::S-design-032 (ui-design-044) — jsdom ships NO `scrollIntoView`
+ * at all (`spatial-nav.test.ts:214` pins that fact), so a component's scroll call
+ * is unobservable unless the test installs the method first. This writes a spy onto
+ * the prototype and hands back a restore, which every caller runs in a `finally` so
+ * a red assertion cannot leak the method into the next test.
+ */
+function spyScrollIntoView() {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  const prev = proto.scrollIntoView;
+  const spy = vi.fn();
+  proto.scrollIntoView = spy;
+  return {
+    spy,
+    restore: () => {
+      if (prev === undefined) delete proto.scrollIntoView;
+      else proto.scrollIntoView = prev;
+    },
+  };
+}
+
 afterEach(() => {
   cleanMenu();
 });
@@ -312,6 +333,58 @@ describe('Menu', () => {
     await nextTick();
     expect(removeItem.getAttribute('tabindex')).toBe('0');
     w.unmount();
+  });
+
+  // phlix-ui__design::S-design-032 (ui-design-044) — the pointer arm had always
+  // moved the highlight but never scrolled its row into view, so hovering a row
+  // below the fold of an already-scrolled list highlighted something the user
+  // could not see. The keyboard arms (navigate/Home/End/typeahead) all carried
+  // the row into view; this pins the pointer to the same law.
+  it('pointermove scrolls the highlighted row into view (S-design-032)', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Menu, {
+        props: { items, open: true },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      await nextTick();
+      spy.mockClear();
+      const removeItem = getMenuItems()[3];
+      removeItem.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      await flushPromises();
+      await nextTick();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith({ block: 'nearest' });
+      // The scrolled row is the highlighted row — the tabindex-0 element the
+      // seam queries for, not merely "some element".
+      expect(spy.mock.instances[0]).toBe(getMenuItems()[3]);
+      w.unmount();
+    } finally {
+      restore();
+    }
+  });
+
+  it('pointermove over a DISABLED row highlights nothing and scrolls nothing (S-design-032 guard)', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Menu, {
+        props: { items, open: true },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      await nextTick();
+      spy.mockClear();
+      const disabled = getMenuItems()[2]; // 'Refresh', disabled
+      disabled.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      await flushPromises();
+      await nextTick();
+      expect(disabled.getAttribute('tabindex')).toBe('-1');
+      expect(spy).not.toHaveBeenCalled();
+      w.unmount();
+    } finally {
+      restore();
+    }
   });
 
   it('v-model:open emits update:open(true) on open', async () => {

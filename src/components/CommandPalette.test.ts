@@ -297,6 +297,53 @@ describe('CommandPalette — keyboard navigation', () => {
   });
 });
 
+/**
+ * phlix-ui__design::S-design-032 (ui-design-044) — the pointer arm moved the
+ * highlight but never scrolled its row into view, so hovering a row below the
+ * fold of an already-scrolled list highlighted something the user could not
+ * see. move()/Home/End had always carried their row into view; this pins the
+ * pointer to the same law. jsdom ships NO `scrollIntoView` (spatial-nav.test.ts:214
+ * pins that), so the spy is installed per-test and restored in a `finally` — it
+ * must NOT go in src/test/setup.ts, which is global.
+ */
+describe('CommandPalette — pointermove scrolls the highlighted option into view (S-design-032)', () => {
+  function spyScrollIntoView() {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const prev = proto.scrollIntoView;
+    const spy = vi.fn();
+    proto.scrollIntoView = spy;
+    return {
+      spy,
+      restore: () => {
+        if (prev === undefined) delete proto.scrollIntoView;
+        else proto.scrollIntoView = prev;
+      },
+    };
+  }
+
+  it('hovering an option calls scrollIntoView({block:"nearest"}) on that row', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      wrapper = await mountPalette();
+      const store = useCommandStore();
+      store.openPalette();
+      await nextTick();
+      spy.mockClear();
+      const controls = input().getAttribute('aria-controls');
+      options()[3].dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+      await nextTick();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith({ block: 'nearest' });
+      // The scrolled row IS the highlighted row, not merely "some element".
+      expect(spy.mock.instances[0]).toBe(options()[3]);
+      expect(options()[3].classList.contains('is-active')).toBe(true);
+      expect(input().getAttribute('aria-activedescendant')).toBe(`${controls}-opt-3`);
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe('CommandPalette — search + sections + empty state', () => {
   it('shows a synthetic "Search library" item while typing', async () => {
     wrapper = await mountPalette();

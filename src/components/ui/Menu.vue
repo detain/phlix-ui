@@ -174,11 +174,39 @@ function toggleMenu() {
   isOpen.value ? closeMenu() : openMenu();
 }
 
+/**
+ * Bring the row currently holding the roving tabindex back into view.
+ *
+ * phlix-ui-design-044 (S-design-032) made this a named seam rather than a fifth
+ * inline copy: the four keyboard arms below each spelled this expression out,
+ * and the pointer arm is the fifth caller. This file already documents what
+ * duplicated row-scroll/row-index math costs (see the listbox.ts note above) —
+ * every fix has to be applied N times and the copies drift.
+ */
+function scrollActiveIntoView() {
+  menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+/**
+ * Pointer-driven highlight (phlix-ui-design-044 / S-design-032). Hovering a row
+ * moved `activeIndex` but never scrolled it into view, so over a list the user
+ * had already scrolled, the highlight could land on a row outside the panel —
+ * the row the pointer is on is the one the eye is on, and the keyboard arms had
+ * always carried it into view. Disabled rows keep the old guard: they set
+ * nothing and therefore scroll nothing.
+ *
+ * The scroll runs on the next tick because `[tabindex="0"]` is bound to
+ * `activeIndex` — the row cannot be found until the re-render moved the tabindex.
+ */
+function highlightAtPointer(index: number) {
+  if (props.items[index]?.disabled) return;
+  activeIndex.value = index;
+  nextTick(scrollActiveIntoView);
+}
+
 function navigate(dir: 1 | -1) {
   activeIndex.value = nextEnabledIndex(props.items, activeIndex.value, dir);
-  nextTick(() => {
-    menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' });
-  });
+  nextTick(scrollActiveIntoView);
 }
 
 function selectItem(index: number) {
@@ -226,12 +254,12 @@ function onMenuKeydown(e: KeyboardEvent) {
     case 'Home':
       e.preventDefault();
       activeIndex.value = edgeEnabledIndex(props.items, 'first');
-      nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
+      nextTick(scrollActiveIntoView);
       break;
     case 'End':
       e.preventDefault();
       activeIndex.value = edgeEnabledIndex(props.items, 'last');
-      nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
+      nextTick(scrollActiveIntoView);
       break;
     case 'Enter':
     case ' ':
@@ -269,7 +297,7 @@ function onMenuKeydown(e: KeyboardEvent) {
         const match = typeahead.jump(props.items, e.key);
         if (match >= 0) {
           activeIndex.value = match;
-          nextTick(() => menuEl.value?.querySelector<HTMLElement>('[tabindex="0"]')?.scrollIntoView?.({ block: 'nearest' }));
+          nextTick(scrollActiveIntoView);
         }
       }
     }
@@ -356,7 +384,7 @@ useTeleportTrapZone(menuEl, isOpen);
             :aria-disabled="item.disabled || undefined"
             :aria-label="item.danger ? t('itemActions.dangerSuffix', { label: item.label }) : item.label"
             @click="selectItem(i)"
-            @pointermove="!item.disabled && (activeIndex = i)"
+            @pointermove="highlightAtPointer(i)"
           >
             <slot name="item" :item="item" :index="i">
               {{ item.label }}

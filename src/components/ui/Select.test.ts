@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, DOMWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import Select from './Select.vue';
@@ -49,6 +49,29 @@ async function rawKeydown(el: Element, key: string): Promise<KeyboardEvent> {
  */
 const bodyListbox = () => screen('[role="listbox"]');
 const bodyOptions = () => screen.findAll('[role="option"]');
+
+/**
+ * phlix-ui__design::S-design-032 (ui-design-044) — jsdom ships NO `scrollIntoView`
+ * at all (`spatial-nav.test.ts:214` pins that fact), so a component's scroll call
+ * is unobservable unless the test installs the method first. This writes a spy onto
+ * the prototype and hands back a restore, which every caller runs in a `finally` so
+ * a red assertion cannot leak the method into the next test. It must NOT go in
+ * `src/test/setup.ts`: that file is global, and `spatial-nav.test.ts` asserts the
+ * method is absent.
+ */
+function spyScrollIntoView() {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  const prev = proto.scrollIntoView;
+  const spy = vi.fn();
+  proto.scrollIntoView = spy;
+  return {
+    spy,
+    restore: () => {
+      if (prev === undefined) delete proto.scrollIntoView;
+      else proto.scrollIntoView = prev;
+    },
+  };
+}
 
 describe('listbox helpers', () => {
   it('normalizes strings/numbers to options', () => {
@@ -284,6 +307,48 @@ describe('Select', () => {
     expect(screen(`#${trigger.attributes('aria-activedescendant')}`).text()).toContain('Name');
     await bodyOptions()[3].trigger('pointermove');
     expect(bodyOptions()[3].classes()).toContain('is-active');
+  });
+
+  // phlix-ui__design::S-design-032 (ui-design-044) — the pointer arm moved the
+  // highlight but never scrolled its row into view, so hovering a row below the
+  // fold of an already-scrolled list highlighted something the user could not
+  // see. move()/Home/End/typeahead all carried the row into view; this pins the
+  // pointer to the same law.
+  it('pointermove scrolls the highlighted option into view (S-design-032)', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Select, { props: { modelValue: null, options: opts } });
+      await w.find('.phlix-select__trigger').trigger('click'); // open
+      await nextTick();
+      spy.mockClear();
+      await bodyOptions()[3].trigger('pointermove');
+      await nextTick();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith({ block: 'nearest' });
+      // The scrolled row IS the highlighted row, not merely "some element".
+      expect(spy.mock.instances[0]).toBe(bodyOptions()[3].element);
+      expect(bodyOptions()[3].classes()).toContain('is-active');
+      w.unmount();
+    } finally {
+      restore();
+    }
+  });
+
+  it('pointermove over a DISABLED option highlights nothing and scrolls nothing (S-design-032 guard)', async () => {
+    const { spy, restore } = spyScrollIntoView();
+    try {
+      const w = mount(Select, { props: { modelValue: null, options: opts } });
+      await w.find('.phlix-select__trigger').trigger('click'); // open
+      await nextTick();
+      spy.mockClear();
+      await bodyOptions()[2].trigger('pointermove'); // rating (disabled)
+      await nextTick();
+      expect(bodyOptions()[2].classes()).not.toContain('is-active');
+      expect(spy).not.toHaveBeenCalled();
+      w.unmount();
+    } finally {
+      restore();
+    }
   });
 
   it('clicking a disabled option does not select', async () => {

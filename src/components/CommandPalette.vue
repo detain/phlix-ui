@@ -143,6 +143,20 @@ function scrollHighlightIntoView() {
   document.getElementById(`${listId}-opt-${highlight.value}`)?.scrollIntoView?.({ block: 'nearest' });
 }
 
+/**
+ * Pointer-driven highlight (phlix-ui-design-044 / S-design-032). Hovering moved
+ * `highlight` but never scrolled the row into view, so over an already-scrolled
+ * list the highlight could land outside the panel — while `move()`, Home and End
+ * had always carried their row back in. The row under the pointer is the row the
+ * eye is on, so it gets the same treatment. Unlike the listbox siblings, no
+ * nextTick is needed here: the option rows carry stable `${listId}-opt-N` ids,
+ * so the element is findable the instant `highlight` changes.
+ */
+function highlightAtPointer(index: number) {
+  highlight.value = index;
+  scrollHighlightIntoView();
+}
+
 function move(delta: number) {
   const n = optionCount.value;
   if (!n) return;
@@ -306,7 +320,7 @@ onBeforeUnmount(() => {
                 role="option"
                 :aria-selected="row.index === highlight"
                 @click="runItem(row.item)"
-                @pointermove="highlight = row.index"
+                @pointermove="highlightAtPointer(row.index)"
               >
                 <Icon :name="row.item.icon ?? 'list'" class="phlix-cmdk__option-icon" />
                 <span class="phlix-cmdk__option-body">
