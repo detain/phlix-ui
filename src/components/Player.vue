@@ -1478,6 +1478,21 @@ function onWaiting(): void {
   buffering.value = true;
   clearIdle();
   showChrome.value = true; // the idle timer may already have hidden the chrome
+  // phlix-ui__player::S-player-008 (finding ui-player-007): the second stage of
+  // the fallback ladder. A signed stream URL expires mid-play, the buffered tail
+  // drains, and the element reports `waiting` then a network `error` — which
+  // onVideoError deliberately ignores at currentTime > 0, because a blip must not
+  // tear down a healthy session. The watchdog armed by onPlay was already
+  // cancelled at the first advanced frame, so nothing was left watching and the
+  // spinner was permanent until a manual pause→play (or a reload). Re-arm here.
+  // The mid-play gate keeps the pre-first-frame path exactly as onPlay owned it;
+  // armPlaybackFallbackWatch already refuses to arm while transcoding, once the
+  // leg has fired, or while a timer is outstanding — so a re-arm costs one
+  // pending timer, never a stack. isPlaybackStalled then does the distinguishing:
+  // a blip that refills cancels itself in onTimeUpdate, only a position that never
+  // advances past the budget escalates to the constrained retry + transcode.
+  const v = videoRef.value;
+  if (v && v.currentTime > 0) armPlaybackFallbackWatch();
 }
 /** webux M1: frames are flowing again. */
 function onPlaying(): void {

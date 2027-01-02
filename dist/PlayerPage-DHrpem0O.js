@@ -2879,6 +2879,8 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 		}
 		function cc() {
 			K.value = !0, fl(), G.value = !0;
+			let e = B.value;
+			e && e.currentTime > 0 && ha();
 		}
 		function lc() {
 			K.value = !1, gl();
@@ -3548,7 +3550,7 @@ var a_ = { class: "player__stage" }, o_ = ["src", "poster"], s_ = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-de1d0903"]]), m0 = "blur(3px) saturate(1.35)";
+}), [["__scopeId", "data-v-88b2f568"]]), m0 = "blur(3px) saturate(1.35)";
 async function h0(e, t = document, n = 16 / 9) {
 	try {
 		let r = new Image();
@@ -3871,4 +3873,4 @@ var g0 = { class: "player-page__stage" }, _0 = ["aria-label"], ev = { class: "pl
 }), [["__scopeId", "data-v-94bbd268"]]);
 export { tv as default };
 
-//# sourceMappingURL=PlayerPage-dPhcdF__.js.map
+//# sourceMappingURL=PlayerPage-DHrpem0O.js.map

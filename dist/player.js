@@ -13194,6 +13194,8 @@ var cw = { class: "player__stage" }, lw = ["src", "poster"], uw = [
 		}
 		function mi() {
 			B.value = !0, ua(), I.value = !0;
+			let e = N.value;
+			e && e.currentTime > 0 && er();
 		}
 		function hi() {
 			B.value = !1, ga();
@@ -13863,7 +13865,7 @@ var cw = { class: "player__stage" }, lw = ["src", "poster"], uw = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-de1d0903"]]), ET = "1.1.2";
+}), [["__scopeId", "data-v-88b2f568"]]), ET = "1.1.2";
 function eE(e, t) {
 	if (!isFinite(e) || e <= 0) return 0;
 	let n = !isFinite(t) || t <= 0 ? 50 : Math.min(50, Math.max(1, Math.floor(t)));

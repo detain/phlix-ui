@@ -4302,6 +4302,104 @@ describe('Player — constrained playback-info retry on fatal/stall (W110 S513)'
     expect(tc().start).toHaveBeenCalledTimes(1); // not three
   });
 
+  // ── phlix-ui__player::S-player-008 (finding ui-player-007) ─────────────────
+  // The watchdog used to belong to onPlay alone: it was cancelled permanently at
+  // the first advanced frame, and a mid-play death (signed URL expires → the
+  // buffered tail drains → `waiting`, then a network `error` code 2) left nothing
+  // watching. onVideoError ignores code 2 once currentTime > 0 — correctly, that
+  // is the blip gate — so the shape ended as a permanent spinner until the user
+  // manually paused and played again. `waiting` on a DIRECT source that has
+  // already progressed now re-arms the same watchdog; isPlaybackStalled keeps the
+  // blip/ death distinction, so a refill that advances cancels the re-arm.
+  it('a mid-play waiting+error death escalates to the fallback ladder with no manual pause/play', async () => {
+    vi.useFakeTimers();
+    const { calls } = captureFetch();
+    const { video, state } = mountPlayer({
+      media: mp4WithVideoCodec('h264'),
+      streamUrl: 'http://x/movie.mp4',
+      autoplay: false,
+    });
+    // Playback starts and frames flow: the onPlay watchdog is armed, then
+    // cancelled by the first advance — exactly the healthy state the finding
+    // says left the player unprotected.
+    state.paused = false;
+    state.currentTime = 120;
+    video.dispatchEvent(new Event('play'));
+    await flushPromises();
+    state.currentTime = 125;
+    video.dispatchEvent(new Event('timeupdate'));
+    await flushPromises();
+    // Signed URL dies mid-play: buffer ran dry, then a network error at a
+    // position > 0 (the gate onVideoError honours — a blip must not escalate).
+    video.dispatchEvent(new Event('waiting'));
+    await flushPromises();
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2 }) });
+    video.dispatchEvent(new Event('error'));
+    await flushPromises();
+    expect(playbackInfoUrls(calls), 'the error alone still does not tear the session down')
+      .toHaveLength(0);
+    // The re-armed watchdog: 30 s with no frame past 125 is a persistent death.
+    vi.advanceTimersByTime(30_000);
+    await flushPromises();
+    const legs = playbackInfoUrls(calls);
+    expect(legs, 'waiting re-armed the fallback watchdog').toHaveLength(1);
+    expect(hasQuery(legs[0], 'forceTranscode', '1')).toBe(true);
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    // Position discipline: the transcode takes over where playback died.
+    expect(tc().start.mock.calls[0][3]).toBe(125);
+  });
+
+  it('a waiting blip that refills cancels the re-arm — no spurious fallback leg', async () => {
+    vi.useFakeTimers();
+    const { calls } = captureFetch();
+    const { video, state } = mountPlayer({
+      media: mp4WithVideoCodec('h264'),
+      streamUrl: 'http://x/movie.mp4',
+      autoplay: false,
+    });
+    state.paused = false;
+    state.currentTime = 120;
+    video.dispatchEvent(new Event('play'));
+    await flushPromises();
+    state.currentTime = 125;
+    video.dispatchEvent(new Event('timeupdate')); // first cancel (healthy start)
+    await flushPromises();
+    video.dispatchEvent(new Event('waiting')); // re-arm at 125
+    await flushPromises();
+    // The buffer refills within the budget and frames move again: isPlaybackStalled's
+    // "no frame advanced" leg must never hold, so the watchdog cancels itself.
+    state.currentTime = 130;
+    video.dispatchEvent(new Event('timeupdate'));
+    await flushPromises();
+    vi.advanceTimersByTime(30_000);
+    await flushPromises();
+    expect(playbackInfoUrls(calls), 'a transient stall is not a playback fault').toHaveLength(0);
+    expect(tc().start).not.toHaveBeenCalled();
+  });
+
+  it('waiting before the first frame adds no second watchdog — one stalled source still fires one leg', async () => {
+    vi.useFakeTimers();
+    const { calls } = captureFetch();
+    const { video, state } = mountPlayer({
+      media: mp4WithVideoCodec('h264'),
+      streamUrl: 'http://x/movie.mp4',
+      autoplay: false,
+    });
+    // A `waiting` at currentTime === 0 is the pre-first-frame path onPlay owns —
+    // the re-arm gate must skip it, and the outstanding-timer guard must keep the
+    // whole ladder to one watchdog however many stalls arrive.
+    video.dispatchEvent(new Event('waiting'));
+    state.paused = false;
+    video.dispatchEvent(new Event('play')); // arms at currentTime 0
+    video.dispatchEvent(new Event('waiting')); // timer already outstanding
+    video.dispatchEvent(new Event('waiting'));
+    await flushPromises();
+    vi.advanceTimersByTime(30_000);
+    await flushPromises();
+    expect(playbackInfoUrls(calls), 'not one per waiting event').toHaveLength(1);
+    expect(tc().start).toHaveBeenCalledTimes(1);
+  });
+
   // ── phlix-ui__player::S-player-036 (finding ui-player-055) ─────────────────
   // togglePlay used to swallow EVERY play() rejection with `.catch(() => {})`,
   // but the documented silence covers the autoplay policy (NotAllowedError)
