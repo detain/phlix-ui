@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TranscodeNotice from './TranscodeNotice.vue';
 import { DEFAULT_MESSAGES } from '../../i18n/messages';
+import { ERROR_MESSAGES } from '../../i18n/errors';
 
 describe('TranscodeNotice', () => {
   it('is an assertive alert with a heading and explanation', () => {
@@ -63,5 +64,77 @@ describe('TranscodeNotice', () => {
     const w = mount(TranscodeNotice);
     expect(w.find('.transcode__icon').exists()).toBe(true);
     expect(w.html()).not.toMatch(/[🎬▶❚🔊🔇⤢⤓←↑↓]/u);
+  });
+
+  // ── ui-player-021 (S-player-025) — a policy block is not a retryable failure ──
+  // The host resolves the copy through `playbackBlockingMessage` and hands it in;
+  // the card's job is to SHOW that copy instead of the generic body and to stop
+  // offering the one action that cannot change the server's answer.
+  describe('hard-block arm (ui-player-021)', () => {
+    it('renders the blocking copy in place of the generic body', () => {
+      const w = mount(TranscodeNotice, {
+        props: { title: 'Dune', blockingMessage: ERROR_MESSAGES.en['access.scheduled'] },
+      });
+      expect(w.find('.transcode__body').text()).toBe(ERROR_MESSAGES.en['access.scheduled']);
+      // The generic per-title body is GONE, not appended to it — a member reads
+      // one sentence, and "try again later" under a schedule block is a lie.
+      expect(w.find('.transcode__body').text()).not.toContain('Dune');
+    });
+
+    it('suppresses Retry on a hard block while Go back stays', () => {
+      const w = mount(TranscodeNotice, {
+        props: { blockingMessage: ERROR_MESSAGES.en['stream.limit_exceeded'] },
+      });
+      expect(w.find('.transcode__retry').exists()).toBe(false);
+      expect(w.emitted('retry')).toBeUndefined();
+      // The escape path is the whole point of a card you cannot act on.
+      expect(w.find('.transcode__back').exists()).toBe(true);
+      expect(w.findAll('button')).toHaveLength(1);
+    });
+
+    it('keeps the announced heading so no new string is minted', () => {
+      const w = mount(TranscodeNotice, {
+        props: { blockingMessage: ERROR_MESSAGES.en['access.scheduled'] },
+      });
+      expect(w.find('.transcode__heading').text()).toBe(DEFAULT_MESSAGES.player.transcodeHeading);
+    });
+
+    it('stays an assertive alert with the block copy', () => {
+      const w = mount(TranscodeNotice, {
+        props: { blockingMessage: ERROR_MESSAGES.en['access.scheduled'] },
+      });
+      expect(w.find('[role="alert"]').exists()).toBe(true);
+    });
+
+    it('an ABSENT blockingMessage is the old transient arm: generic body + Retry', () => {
+      const w = mount(TranscodeNotice, { props: { title: 'Dune' } });
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+      expect(w.find('.transcode__body').text()).toContain('Dune');
+    });
+
+    it('a null blockingMessage degrades to the transient arm, not an empty card', () => {
+      // The host's classifier returns null for every 403/429 whose body carries
+      // no registered code — the majority of refusals. Those must keep Retry.
+      const w = mount(TranscodeNotice, { props: { title: 'Dune', blockingMessage: null } });
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+      expect(w.find('.transcode__body').text()).toContain('Dune');
+    });
+
+    it('an empty-string blockingMessage is not treated as a block', () => {
+      // A falsy-but-present value must not render a body of nothing and hide the
+      // only actionable button on the card.
+      const w = mount(TranscodeNotice, { props: { title: 'Dune', blockingMessage: '' } });
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+      expect(w.find('.transcode__body').text()).toContain('Dune');
+    });
+
+    it('the block copy is rendered verbatim, not re-interpolated', () => {
+      // Guards against wiring the raw server `error` TEXT through the titled
+      // template: the catalog sentence is the whole body.
+      const w = mount(TranscodeNotice, {
+        props: { title: 'Dune', blockingMessage: 'Scheduled copy.' },
+      });
+      expect(w.find('.transcode__body').text()).toBe('Scheduled copy.');
+    });
   });
 });

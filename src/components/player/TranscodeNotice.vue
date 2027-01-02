@@ -19,18 +19,47 @@
  * request also fails when the SERVER refused it for a reason unrelated to the
  * media — a parental-control block answering 404, for instance — so a heading
  * like "Can't play this file here" actively misled the viewer.
+ *
+ * ui-player-021 added the second arm: a refusal that is a POLICY hard block
+ * (a scheduled-access 403 or a stream-limit 429 on the transcode request). That
+ * is not a failure to retry, it is an answer, so the host resolves the localized
+ * copy through `playbackBlockingMessage` and hands it in as
+ * {@link TranscodeNoticeProps.blockingMessage}. It replaces the generic body
+ * verbatim, and Retry disappears: re-POSTing a job the server refused by policy
+ * cannot succeed, and offering it teaches the viewer to hammer a locked door.
+ * The heading stays the announced one — a block is still "can't start playback
+ * right now" — so no new string is minted and the a11y surface is unchanged.
  */
+import { computed } from 'vue';
 import Icon from '../Icon.vue';
 import { useMessages } from '../../composables/useMessages';
 
-defineProps<{
+interface TranscodeNoticeProps {
   /** Title of the media that can't be played (for a more specific message). */
   title?: string;
-}>();
+  /**
+   * Localized copy for a server-declared HARD BLOCK (ui-player-021), resolved by
+   * the host through `playbackBlockingMessage` — never raw server text, which the
+   * error-code doctrine bars from a `role="alert"` surface. Non-empty means the
+   * refusal is by policy: it replaces the generic body AND suppresses Retry,
+   * because the job cannot be retried into a different answer. Absent / empty /
+   * null is the pre-existing transient-failure arm: generic body with Retry,
+   * exactly as before.
+   */
+  blockingMessage?: string | null;
+}
+
+const props = defineProps<TranscodeNoticeProps>();
 
 const emit = defineEmits<{ (e: 'back'): void; (e: 'retry'): void }>();
 
 const { t } = useMessages();
+
+/** True when the host identified a policy hard block, which is the one failure
+ *  class Retry cannot fix (ui-player-021). An empty string is treated as "no
+ *  block" so a host that resolves nothing degrades to the old notice rather than
+ *  rendering a body of nothing. */
+const hardBlock = computed(() => typeof props.blockingMessage === 'string' && props.blockingMessage !== '');
 </script>
 
 <template>
@@ -39,10 +68,19 @@ const { t } = useMessages();
       <Icon name="alert" class="transcode__icon" />
       <h3 class="transcode__heading">{{ t('player.transcodeHeading') }}</h3>
       <p class="transcode__body">
-        {{ title ? t('player.transcodeBodyTitled', { title }) : t('player.transcodeBodyUntitled') }}
+        {{
+          hardBlock
+            ? blockingMessage
+            : title
+              ? t('player.transcodeBodyTitled', { title })
+              : t('player.transcodeBodyUntitled')
+        }}
       </p>
       <div class="transcode__actions">
-        <button type="button" class="transcode__retry" @click="emit('retry')">
+        <!-- ui-player-021: a policy block is not a transient failure. Retry is
+             removed (not disabled) so the card offers exactly the actions that
+             can change the outcome, and the escape path stays the one button. -->
+        <button v-if="!hardBlock" type="button" class="transcode__retry" @click="emit('retry')">
           <Icon name="refresh" />
           <span>{{ t('common.retry') }}</span>
         </button>

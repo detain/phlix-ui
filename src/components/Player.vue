@@ -56,6 +56,7 @@ import { useMessages } from '../composables/useMessages';
 import type { MessageKey } from '../i18n/messages';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useHlsTranscode } from '../composables/useHlsTranscode';
+import { playbackBlockingMessage } from '../pages/playerErrors';
 import { useTrickplay } from '../composables/useTrickplay';
 import type { UseResumeReporter } from '../composables/useResumeReporter';
 import ShortcutsHelp from './player/ShortcutsHelp.vue';
@@ -501,6 +502,26 @@ const showPreparing = computed(
 );
 /** Show the "can't play" notice only when the transcode genuinely failed. */
 const showTranscodeNotice = computed(() => transcodeNeeded.value && tc.state.value === 'error');
+
+/** ui-player-021: localized copy for a POLICY hard block that killed the
+ *  transcode, or `null` for every other failure class.
+ *
+ *  The composable keeps the raw answer on `tc.lastError`; the decode lives in
+ *  `pages/playerErrors` — the ONE place that knows which codes block playback —
+ *  and is reached here exactly as PlayerPage reaches it for a media-load
+ *  403/429: gate on the HTTP status first, then let the catalog decide. That
+ *  gate matters both ways. A 403/429 whose body carries no registered code is
+ *  NOT a block (a transient refusal still deserves Retry), and a 404/5xx body
+ *  that happens to name a catalog code is not one either — the server's own
+ *  parental-cap re-check answers the status poll with a bare 404. Non-HTTP
+ *  deaths (an hls.js fatal, a timeout, a broken socket) carry `code: null` and
+ *  fall straight through to the generic notice. */
+const transcodeBlockingMessage = computed<string | null>(() => {
+  const failure = tc.lastError.value;
+  if (failure === null) return null;
+  if (failure.code !== 403 && failure.code !== 429) return null;
+  return playbackBlockingMessage(failure.body, phlixConfig?.locale);
+});
 
 /** Kick off (or restart) the transcode-to-play flow for the current media.
  *  `startPosition` is the playback position (seconds) to resume from.
@@ -2633,8 +2654,16 @@ onBeforeUnmount(() => {
       <!-- transcode preparing: spinner+progress while the server warms up the HLS job -->
       <TranscodePreparing v-if="showPreparing" :title="media.name" :progress="tc.progress.value" @back="emit('back')" />
 
-      <!-- direct-play guard: opaque notice shown only when the transcode itself failed -->
-      <TranscodeNotice v-if="showTranscodeNotice" :title="media.name" @back="emit('back')" @retry="retryTranscode" />
+      <!-- direct-play guard: opaque notice shown only when the transcode itself failed.
+           ui-player-021: a policy hard block swaps in the catalog's own sentence and
+           drops Retry, which cannot change that answer. -->
+      <TranscodeNotice
+        v-if="showTranscodeNotice"
+        :title="media.name"
+        :blocking-message="transcodeBlockingMessage"
+        @back="emit('back')"
+        @retry="retryTranscode"
+      />
 
       <!-- SyncPlay controls: synced transport buttons when in a SyncPlay room -->
       <SyncPlayControls

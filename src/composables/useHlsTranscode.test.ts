@@ -7,6 +7,7 @@
 
 import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 import { defaultProbeRungPlaylist, RUNG_PROBE_TIMEOUT_MS, useHlsTranscode, type RungPlaylistProbe, type TranscodeHttpClient } from './useHlsTranscode';
+import { ApiError, NetworkError } from '../api/errors';
 import type { AttachHlsOptions, HlsHandle, HlsLevel } from '../components/player/hls-playback';
 
 function fakeVideo(): HTMLVideoElement {
@@ -69,6 +70,10 @@ interface MockHls {
    *  attach — what hls-playback calls when a fatal network error carries a
    *  401/403. Resolves once the seam's own round trip settles. */
   fireAuthExpired(): Promise<unknown>;
+  /** ui-player-021: invoke the `onError` callback the composable handed to
+   *  attach with a fatal detail — what hls-playback calls once its ladder
+   *  escalates. The callback used to accept no argument at all. */
+  fireError(detail: string): void;
 }
 
 function level(index: number, height: number, width: number, bitrate: number): HlsLevel {
@@ -108,6 +113,14 @@ function harness(opts: {
    *  build a client that has NO refresh member at all (the degraded shape that
    *  must escalate rather than pretend a remint happened). */
   refreshToken?: (() => Promise<boolean>) | null;
+  /** ui-player-021: the value the start POST throws instead of the default
+   *  `Error('post failed')` — an `ApiError` carrying the server's hard-block
+   *  envelope, which is what the controller must keep on `lastError`. Implies
+   *  `postRejects`. */
+  postRejectsWith?: unknown;
+  /** ui-player-021: the value a REJECTED status poll throws instead of the
+   *  default blip `Error`, for every index in `getRejects`. */
+  getRejectsWith?: unknown;
 } = {}): Harness {
   const destroy = vi.fn();
   const loadSource = vi.fn<(url: string) => void>();
@@ -139,6 +152,7 @@ function harness(opts: {
     hasAudioValue: opts.hasAudioValue ?? false,
     fireLevelLoaded: () => undefined,
     fireAuthExpired: async () => undefined,
+    fireError: () => undefined,
   };
   // phlix-ui-player-035: the handle's write-side members answer boolean now
   // (false once the real handle latches dead on release). These adapters keep
@@ -160,10 +174,17 @@ function harness(opts: {
     async (
       _video: HTMLVideoElement,
       _url: string,
-      attachOpts?: { onReady?: () => void; onAuthExpired?: () => boolean | void | Promise<boolean | void> },
+      attachOpts?: {
+        onReady?: () => void;
+        onAuthExpired?: () => boolean | void | Promise<boolean | void>;
+        onError?: (detail: string) => void;
+      },
     ): Promise<HlsHandle> => {
       if (opts.attachRejects) throw new Error('attach failed');
       hls.fireReady = () => attachOpts?.onReady?.();
+      // ui-player-021: capture the fatal callback so a pin can hand it the
+      // detail hls-playback escalates on (previously dropped at this boundary).
+      hls.fireError = (detail: string) => attachOpts?.onError?.(detail);
       // S-player-007: capture the credential-refresh seam the composable wired,
       // so a pin can drive it exactly as hls-playback's 401/403 arm does.
       hls.fireAuthExpired = async () => {
@@ -233,6 +254,7 @@ function harness(opts: {
     },
   );
   const post = vi.fn(async () => {
+    if (opts.postRejectsWith !== undefined) throw opts.postRejectsWith;
     if (opts.postRejects) throw new Error('post failed');
     return opts.start ?? { job_id: 'job-1', master_url: '/hls/job-1/master.m3u8', status: 'running' };
   });
@@ -242,7 +264,9 @@ function harness(opts: {
     const idx = i++;
     // phlix-ui-player-013: a rejecting index simulates the transient HTTP blip
     // the poll loop must ride out instead of ending the job.
-    if (opts.getRejects?.includes(idx)) throw new Error('status poll network blip');
+    if (opts.getRejects?.includes(idx)) {
+      throw opts.getRejectsWith ?? new Error('status poll network blip');
+    }
     return statuses[Math.min(idx, statuses.length - 1)];
   });
   // L1 seam: records each probed URL; answers `probeOutcome` (default the
@@ -1918,6 +1942,231 @@ describe('useHlsTranscode', () => {
       h.controller.cleanup();
       await expect(attachOpts.onAuthExpired?.()).resolves.toBe(false);
       expect(h.refreshToken).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── ui-player-021 (S-player-025) — the failure detail the flow used to drop ──
+  // `start()`'s outer catch declared NO error parameter and the attach `onError`
+  // callback accepted none either, so every terminal failure collapsed into
+  // `state = 'error'` with its detail discarded and zero console output. The
+  // controller now keeps `lastError{message,code,body}` and echoes the message,
+  // which is what lets the notice tell a policy block from a broken socket.
+  describe('terminal failure detail on lastError (ui-player-021)', () => {
+    it('exposes lastError as null before anything has run', () => {
+      const { controller } = harness();
+      expect(controller.lastError.value).toBeNull();
+    });
+
+    it('keeps the HTTP code and the wire body of a hard-block start refusal', async () => {
+      // The shape phlix-server's AccessScheduleMiddleware answers on the
+      // transcode POST: 403 with the {error, code} envelope.
+      const h = harness({
+        postRejectsWith: new ApiError('AccessScheduled', 403, {
+          error: 'AccessScheduled',
+          code: 'access.scheduled',
+        }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('error');
+      expect(h.controller.lastError.value).toEqual({
+        message: 'AccessScheduled',
+        code: 403,
+        body: { error: 'AccessScheduled', code: 'access.scheduled' },
+      });
+    });
+
+    it('keeps a 429 stream-limit refusal from the start POST', async () => {
+      const h = harness({
+        postRejectsWith: new ApiError('StreamLimitExceeded', 429, {
+          error: 'StreamLimitExceeded',
+          code: 'stream.limit_exceeded',
+        }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.code).toBe(429);
+      expect((h.controller.lastError.value?.body as { code: string }).code).toBe('stream.limit_exceeded');
+    });
+
+    it('a non-HTTP refusal keeps the message and reports no code', async () => {
+      // The synthesized `transcode start returned no job` verdict — a malformed
+      // 200, not an HTTP answer — must not borrow a status it never saw.
+      const h = harness({ start: { status: 'running' } });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('error');
+      expect(h.controller.lastError.value).toEqual({
+        message: 'transcode start returned no job',
+        code: null,
+        body: null,
+      });
+    });
+
+    it('a NetworkError from the start POST is not dressed up as an HTTP answer', async () => {
+      // The client's typed transport failure: no status, no body. The generic
+      // notice with Retry is the correct answer for it, so classification must
+      // not invent a code.
+      const h = harness({ postRejectsWith: new NetworkError() });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.code).toBeNull();
+      expect(h.controller.lastError.value?.body).toBeNull();
+      expect(h.controller.lastError.value?.message).toContain('offline');
+    });
+
+    it('the exhausted poll streak carries the transport error underneath', async () => {
+      // phlix-ui-player-013's terminal streak message stays the developer's
+      // headline, but a hard-block ANSWER on the status route (the schedule and
+      // stream-limit middlewares gate it like any other) rides through as the
+      // cause so the notice can still classify it.
+      const h = harness({
+        statuses: [{ status: 'running', playlist_ready: false }],
+        getRejects: [0, 1, 2],
+        getRejectsWith: new ApiError('StreamLimitExceeded', 429, {
+          error: 'StreamLimitExceeded',
+          code: 'stream.limit_exceeded',
+        }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('error');
+      expect(h.controller.lastError.value?.message).toBe('transcode status poll failed 3 times in a row');
+      expect(h.controller.lastError.value?.code).toBe(429);
+    });
+
+    it('a plain transport blip at the streak keeps code null', async () => {
+      const h = harness({
+        statuses: [{ status: 'running', playlist_ready: false }],
+        getRejects: [0, 1, 2],
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.code).toBeNull();
+      expect(h.controller.lastError.value?.message).toBe('transcode status poll failed 3 times in a row');
+    });
+
+    it('a timeout death records its own verdict', async () => {
+      const h = harness({ statuses: [{ status: 'running', playlist_ready: false, progress: 5 }] });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value).toEqual({ message: 'transcode timed out', code: null, body: null });
+    });
+
+    it('the job’s own failed verdict is recorded, not just its state', async () => {
+      const h = harness({ statuses: [{ status: 'failed', playlist_ready: false }] });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.message).toBe('transcode failed');
+      expect(h.controller.lastError.value?.code).toBeNull();
+    });
+
+    it('the hls.js fatal detail reaches lastError through onError', async () => {
+      // hls-playback's fatal ladder escalates with its `details` string; the
+      // callback used to declare no parameter, so that string stopped at the
+      // composable boundary.
+      const h = harness();
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('ready');
+      h.hls.fireError('fragLoadError');
+      expect(h.controller.state.value).toBe('error');
+      expect(h.controller.lastError.value).toEqual({
+        message: 'fragLoadError',
+        code: null,
+        body: null,
+      });
+    });
+
+    it('a fatal from a SUPERSEDED run neither records nor re-states the error', async () => {
+      const h = harness();
+      await h.controller.start(fakeVideo(), 'm');
+      const firstOnError = (h.attach.mock.calls[0][2] as { onError?: (d: string) => void }).onError!;
+      // A newer run owns what the user is watching; the old ladder's death must
+      // not overwrite its verdict.
+      await h.controller.start(fakeVideo(), 'm');
+      firstOnError('fragLoadError');
+      expect(h.controller.state.value).toBe('ready');
+      expect(h.controller.lastError.value).toBeNull();
+    });
+
+    it('console.error carries the detail the viewer never sees', async () => {
+      // The finding's third clause: the swallow was silent as well as lossy.
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = harness({ postRejectsWith: new ApiError('AccessScheduled', 403, { code: 'access.scheduled' }) });
+        await h.controller.start(fakeVideo(), 'm');
+        expect(spy).toHaveBeenCalledTimes(1);
+        const line = String(spy.mock.calls[0][0]);
+        expect(line).toContain('transcode failed');
+        expect(line).toContain('HTTP 403');
+        expect(line).toContain('AccessScheduled');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('a codeless failure still echoes, without a bogus HTTP prefix', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = harness({ start: { status: 'running' } });
+        await h.controller.start(fakeVideo(), 'm');
+        expect(String(spy.mock.calls[0][0])).toBe(
+          '[phlix-ui] transcode failed: transcode start returned no job',
+        );
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('a successful run echoes nothing', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const h = harness({ start: { job_id: 'j', master_url: '/hls/j/master.m3u8', status: 'completed' } });
+        await h.controller.start(fakeVideo(), 'm');
+        expect(h.controller.state.value).toBe('ready');
+        expect(spy).not.toHaveBeenCalled();
+        expect(h.controller.lastError.value).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('a retry that dies differently replaces the stale verdict', async () => {
+      // The reason `start()` clears the ref up front: a block left over from the
+      // previous attempt must not suppress Retry on a run that failed elsewhere.
+      const h = harness({
+        postRejectsWith: new ApiError('AccessScheduled', 403, { code: 'access.scheduled' }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.code).toBe(403);
+      h.post.mockRejectedValueOnce(new NetworkError());
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value?.code).toBeNull();
+      expect(h.controller.lastError.value?.message).toContain('offline');
+    });
+
+    it('a retry that SUCCEEDS leaves no verdict behind to mis-classify the next notice', async () => {
+      const h = harness({
+        postRejectsWith: new ApiError('AccessScheduled', 403, { code: 'access.scheduled' }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      h.post.mockResolvedValue({ job_id: 'j', master_url: '/hls/j/master.m3u8', status: 'completed' });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.state.value).toBe('ready');
+      expect(h.controller.lastError.value).toBeNull();
+    });
+
+    it('reset() drops the verdict so the next title starts clean', async () => {
+      const h = harness({
+        postRejectsWith: new ApiError('StreamLimitExceeded', 429, { code: 'stream.limit_exceeded' }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      expect(h.controller.lastError.value).not.toBeNull();
+      h.controller.reset();
+      expect(h.controller.lastError.value).toBeNull();
+    });
+
+    it('cleanup() alone keeps the verdict — the notice may still be on screen', async () => {
+      // cleanup() runs at the TOP of every start() and on unmount; clearing the
+      // detail there would blank the block copy while its own notice renders.
+      const h = harness({
+        postRejectsWith: new ApiError('AccessScheduled', 403, { code: 'access.scheduled' }),
+      });
+      await h.controller.start(fakeVideo(), 'm');
+      h.controller.cleanup();
+      expect(h.controller.lastError.value?.code).toBe(403);
     });
   });
 });

@@ -39,6 +39,7 @@ import type { SyncPlaySession, SyncPlayPlaybackCommand } from '../types/syncplay
 import * as hlsTranscodeMod from '../composables/useHlsTranscode';
 import { routerKey } from 'vue-router';
 import { DEFAULT_MESSAGES } from '../i18n/messages';
+import { ERROR_MESSAGES, loadErrorCatalog } from '../i18n/errors';
 
 // The real useHlsTranscode hits the network + hls.js; mock it so tests can flip
 // its reactive state by hand and assert the player's preparing/ready/error chrome.
@@ -46,6 +47,10 @@ vi.mock('../composables/useHlsTranscode', async () => {
   const { ref } = await import('vue');
   const state = ref('idle');
   const progress = ref(0);
+  // ui-player-021: the real controller publishes the terminal failure detail on
+  // `lastError` and Player classifies it for the notice, so the double must carry
+  // the ref — an absent member makes every error-state render throw on `.value`.
+  const lastError = ref<{ message: string; code: number | null; body: unknown } | null>(null);
   const subtitleTracks = ref<unknown[]>([]);
   // E2 level state — the QualityMenu binds these; tests drive them by hand.
   const levels = ref<Array<{ index: number; height: number; width: number; bitrate: number; name?: string }>>([]);
@@ -61,6 +66,7 @@ vi.mock('../composables/useHlsTranscode', async () => {
   const ctrl = {
     state,
     progress,
+    lastError,
     subtitleTracks,
     levels,
     currentLevel,
@@ -79,6 +85,7 @@ vi.mock('../composables/useHlsTranscode', async () => {
     reset: vi.fn(() => {
       state.value = 'idle';
       progress.value = 0;
+      lastError.value = null;
       subtitleTracks.value = [];
       levels.value = [];
       currentLevel.value = -1;
@@ -105,6 +112,7 @@ interface MockLevel {
 function tc(): {
   state: { value: string };
   progress: { value: number };
+  lastError: { value: { message: string; code: number | null; body: unknown } | null };
   subtitleTracks: { value: Array<{ index: number; language: string; label: string; default: boolean; url: string }> };
   levels: { value: MockLevel[] };
   currentLevel: { value: number };
@@ -208,6 +216,7 @@ beforeEach(() => {
   const ctrl = tc();
   ctrl.state.value = 'idle';
   ctrl.progress.value = 0;
+  ctrl.lastError.value = null;
   ctrl.subtitleTracks.value = [];
   ctrl.levels.value = [];
   ctrl.currentLevel.value = -1;
@@ -2667,6 +2676,142 @@ describe('Player — resume / up-next / transcode (R3.8)', () => {
     await nextTick();
     await w.find('.transcode__back').trigger('click');
     expect(w.emitted('back')).toHaveLength(1);
+  });
+
+  // ── ui-player-021 (S-player-025) — the transcode path reaches playerErrors ──
+  // `playbackBlockingMessage` decoded the 403/429 envelope for the PAGE's media
+  // load only, so a server that refused the TRANSCODE by policy rendered the
+  // same generic card as a broken socket and kept offering Retry. These pin the
+  // whole rail end to end: the composable's `lastError` → Player's classifier →
+  // the notice's copy and its Retry suppression.
+  describe('transcode hard blocks route through playerErrors (ui-player-021)', () => {
+    it('a scheduled-access 403 renders the catalog block copy with no Retry', async () => {
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'AccessScheduled',
+        code: 403,
+        body: { error: 'AccessScheduled', code: 'access.scheduled' },
+      };
+      await nextTick();
+      expect(w.find('.transcode__body').text()).toBe(ERROR_MESSAGES.en['access.scheduled']);
+      expect(w.find('.transcode__retry').exists()).toBe(false);
+      expect(w.find('.transcode__back').exists()).toBe(true);
+    });
+
+    it('a stream-limit 429 renders the catalog block copy with no Retry', async () => {
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'StreamLimitExceeded',
+        code: 429,
+        body: { error: 'StreamLimitExceeded', code: 'stream.limit_exceeded' },
+      };
+      await nextTick();
+      expect(w.find('.transcode__body').text()).toBe(ERROR_MESSAGES.en['stream.limit_exceeded']);
+      expect(w.find('.transcode__retry').exists()).toBe(false);
+    });
+
+    it('the legacy pseudo-code TEXT still blocks, pre-W2 server shape', async () => {
+      // A server predating the machine `code` field carries only
+      // `error: 'AccessScheduled'`; the rail matches it and localizes.
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = { message: 'AccessScheduled', code: 403, body: { error: 'AccessScheduled' } };
+      await nextTick();
+      expect(w.find('.transcode__body').text()).toBe(ERROR_MESSAGES.en['access.scheduled']);
+      expect(w.find('.transcode__retry').exists()).toBe(false);
+    });
+
+    it('the raw server text never reaches the card — the catalog copy does', async () => {
+      // Error-code doctrine (phlix-ui-player-015): a member reads localized text,
+      // never the server's debug string, even when the block is real.
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'debug: schedule gate denied profile 7',
+        code: 403,
+        body: { error: 'debug: schedule gate denied profile 7', code: 'access.scheduled' },
+      };
+      await nextTick();
+      const body = w.find('.transcode__body').text();
+      expect(body).toBe(ERROR_MESSAGES.en['access.scheduled']);
+      expect(body).not.toContain('debug');
+    });
+
+    it('a 403 whose body names NO registered code keeps the generic card and Retry', async () => {
+      // The decisive non-block arm: a transient refusal is still retryable, and
+      // `playbackBlockingMessage` degrades an unknown code to null by design.
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'nope',
+        code: 403,
+        body: { error: 'nope', code: 'not.a.registered.code' },
+      };
+      await nextTick();
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+      expect(w.find('.transcode__body').text()).toContain('Dune');
+    });
+
+    it('a registered code on a 404 is NOT treated as a block (status gate)', async () => {
+      // phlix-server's parental-cap re-check answers the status poll with a bare
+      // 404 'Job not found'; the gate lives on the HTTP status, not on the body
+      // alone, or an unrelated 404 would silently lose its Retry.
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'Job not found',
+        code: 404,
+        body: { error: 'Job not found', code: 'access.scheduled' },
+      };
+      await nextTick();
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+    });
+
+    it('a non-HTTP death (no code) keeps the generic card and Retry', async () => {
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = { message: 'transcode timed out', code: null, body: null };
+      await nextTick();
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+      expect(w.find('.transcode__body').text()).toContain('Dune');
+    });
+
+    it('an error state with NO detail recorded still renders the retryable card', async () => {
+      // The pre-existing shape every other Player.test drives: state alone.
+      // Nothing may regress for a failure that never carried a verdict.
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      await nextTick();
+      expect(w.find('.transcode').exists()).toBe(true);
+      expect(w.find('.transcode__retry').exists()).toBe(true);
+    });
+
+    it('Retry stays wired on the transient arm', async () => {
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+      tc().state.value = 'error';
+      tc().lastError.value = { message: 'fragLoadError', code: null, body: null };
+      await nextTick();
+      await w.find('.transcode__retry').trigger('click');
+      expect(tc().start).toHaveBeenCalledTimes(2); // the mount's first start + the retry
+    });
+
+    it('the block copy follows the app locale', async () => {
+      // `phlixConfig.locale` is threaded to the classifier, so a French member
+      // gets the French sentence rather than an English one under a block.
+      await loadErrorCatalog('fr');
+      const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' }, { phlixConfig: { locale: 'fr' } });
+      tc().state.value = 'error';
+      tc().lastError.value = {
+        message: 'AccessScheduled',
+        code: 403,
+        body: { error: 'AccessScheduled', code: 'access.scheduled' },
+      };
+      await nextTick();
+      expect(w.find('.transcode__body').text()).toBe(ERROR_MESSAGES.fr['access.scheduled']);
+      expect(w.find('.transcode__retry').exists()).toBe(false);
+    });
   });
 
   // ---- the HEVC capability guard reads the item's REAL video codec -------------

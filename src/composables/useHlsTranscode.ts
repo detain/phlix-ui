@@ -16,6 +16,7 @@
  */
 import { ref, type Ref } from 'vue';
 import { ApiClient, defaultTokenStore } from '../api/client';
+import { ApiError } from '../api/errors';
 import { usePlayerStore } from '../stores/usePlayerStore';
 import { attachHls as defaultAttach, type AttachHlsOptions, type HlsAudioTrack, type HlsHandle, type HlsLevel } from '../components/player/hls-playback';
 import {
@@ -180,10 +181,53 @@ export interface TranscodeStartBarrier {
  */
 export type ResolvedSubtitleTrack = SubtitleTrack;
 
+/**
+ * ui-player-021 (S-player-025): the detail behind a TERMINAL transcode failure.
+ *
+ * Before this the flow had nowhere to put that detail. `start()`'s outer catch
+ * declared no error parameter and the attach `onError` callback accepted none
+ * either, so the server's 403/429 hard-block envelope, the `transcode start
+ * returned no job` verdict, the exhausted poll streak, the timeout deadline and
+ * every hls.js fatal string were discarded on the way to `state = 'error'`. The
+ * viewer then got ONE generic notice for a policy block and for a dead socket,
+ * and Retry kept re-POSTing a request the server had refused by policy.
+ *
+ * Field law:
+ *  - `message` is the DEVELOPER channel — the raw detail, echoed to
+ *    `console.error` when the failure lands. It is never what a member reads:
+ *    an `ApiError.message` carries the server's own text verbatim, which the
+ *    error-code doctrine makes ineligible for a `role="alert"` surface
+ *    (phlix-ui-player-015).
+ *  - `code` is the HTTP status the server answered with (an `ApiError`'s
+ *    status), or `null` when the failure was not an HTTP answer at all — a
+ *    synthesized verdict, an hls.js fatal, a plain network throw.
+ *  - `body` is the raw wire envelope of that answer, kept so the display layer
+ *    can classify a registered hard block through `playbackBlockingMessage` in
+ *    `src/pages/playerErrors.ts` — the ONE place that knows which codes block
+ *    playback. Render the copy THAT returns, never this.
+ *
+ * A failure from an injected `client` that throws something other than
+ * {@link ApiError} degrades to `{message, code: null, body: null}`, the same
+ * additive-seam law the S-player-007 `refreshToken` member follows: a double or
+ * an older client that does not carry the shape loses the classification, never
+ * the flow.
+ */
+export interface TranscodeFailure {
+  message: string;
+  code: number | null;
+  body: unknown;
+}
+
 /** The reactive handle returned by {@link useHlsTranscode}. */
 export interface HlsTranscodeController {
   state: Ref<TranscodeState>;
   progress: Ref<number>;
+  /** The last TERMINAL transcode failure, or `null` while nothing has failed.
+   *  Cleared by {@link HlsTranscodeController.start} and
+   *  {@link HlsTranscodeController.reset}. See {@link TranscodeFailure} for the
+   *  fields and why the notice needs them: `state === 'error'` on its own
+   *  cannot tell a viewer whose schedule ended from a socket that broke. */
+  lastError: Ref<TranscodeFailure | null>;
   /** Server-provided WebVTT subtitle tracks (absolute URLs). May arrive late on
    *  a status poll once extraction completes; empty for sources with no embedded
    *  text subtitles. The Player renders a `<track>` per entry. */
@@ -306,6 +350,23 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
   const jobId = ref<string | null>(null);
   /** The master playlist URL, set once the start response arrives. */
   const masterUrl = ref<string | null>(null);
+  /** ui-player-021: the detail of the last terminal failure — see
+   *  {@link TranscodeFailure}. Owned by {@link recordFailure}, the single place
+   *  a failure is published, so the console echo can never drift away from the
+   *  ref the notice classifies against. */
+  const lastError = ref<TranscodeFailure | null>(null);
+
+  /** Publish a terminal transcode failure: on {@link lastError} for the notice
+   *  to classify, and to `console.error` for the developer. That second half is
+   *  what ui-player-021 found missing — a bare `catch {}` dropped the detail on
+   *  the floor, so a failed transcode was invisible outside the one line of
+   *  generic copy the viewer was handed. */
+  function recordFailure(failure: TranscodeFailure): void {
+    lastError.value = failure;
+    console.error(
+      `[phlix-ui] transcode failed${failure.code === null ? '' : ` (HTTP ${failure.code})`}: ${failure.message}`,
+    );
+  }
 
   /** Pull the live level getters off the attached handle into reactive state.
    *  Called on manifest-parse (`onReady`) and on every settled level switch —
@@ -505,6 +566,11 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     abortController = new AbortController();
     state.value = 'preparing';
     progress.value = 0;
+    // ui-player-021: a fresh run owns a fresh verdict. Retry suppression reads
+    // `lastError`, so a block left over from the PREVIOUS attempt must not
+    // hide Retry on a run that dies for some other reason — nor keep it hidden
+    // after the policy that blocked it lifted.
+    lastError.value = null;
     subtitleTracks.value = [];
     resetLevelState();
     // ui-player-068: cleanup() above nulled the handle, so the sync helpers
@@ -576,11 +642,21 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
         let payload: unknown;
         try {
           payload = await client.get(transcodeStatusPath(startRes.jobId), undefined, abortController.signal);
-        } catch {
+        } catch (err) {
           if (isStale()) return;
           consecutivePollFailures += 1;
           if (consecutivePollFailures >= maxConsecutivePollFailures) {
-            throw new Error(`transcode status poll failed ${consecutivePollFailures} times in a row`);
+            // ui-player-021: the streak message is what the developer needs to
+            // read, so it stays the message — but the transport error
+            // underneath may be a hard-block ANSWER (the access-schedule and
+            // stream-limit middlewares gate the status route like any other),
+            // and discarding it here would strand the notice on generic copy.
+            // It rides along as `cause`, which {@link describeFailure} unwraps
+            // for the code/body classification.
+            throw new Error(
+              `transcode status poll failed ${consecutivePollFailures} times in a row`,
+              { cause: err },
+            );
           }
           await sleep(pollRetryBackoffMs * 2 ** (consecutivePollFailures - 1));
           if (isStale()) return;
@@ -633,8 +709,17 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
           syncAudioTrackState();
           syncAudioPresence();
         },
-        onError: () => {
+        onError: (detail: string) => {
           if (!isStale()) {
+            // ui-player-021: the callback used to declare NO parameter, so the
+            // detail hls-playback hands it — the hls.js `details` string the
+            // fatal ladder escalated on, after its own bounded startLoad()
+            // retries and (for a 401/403) the S-player-007 remint — stopped at
+            // this boundary. An hls.js fatal is not an HTTP answer as far as
+            // this controller is concerned: no status, no wire body, so the
+            // classification rails degrade to the generic notice with Retry,
+            // exactly as they did before this step.
+            recordFailure({ message: detail, code: null, body: null });
             state.value = 'error';
           }
         },
@@ -695,8 +780,18 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
         /* store not available (e.g. test environment without Pinia) — ignore */
       }
       state.value = 'ready';
-    } catch {
+    } catch (err) {
+      // ui-player-021: this catch used to swallow its argument whole. Every
+      // detail the flow had worked to learn — the server's hard-block envelope
+      // on the start POST, the `transcode start returned no job` verdict, the
+      // exhausted poll streak, the `transcode timed out` deadline, the job's own
+      // `failed`/`cancelled` answer — died here with zero console output, and a
+      // policy refusal rendered the same as a broken socket. A SUPERSEDED run
+      // still stays silent and still leaves `state` alone: the newer run owns
+      // what the user is watching, and echoing its predecessor's death would
+      // only misattribute it.
       if (!isStale()) {
+        recordFailure(describeFailure(err));
         state.value = 'error';
       }
     }
@@ -926,6 +1021,9 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     cleanup();
     state.value = 'idle';
     progress.value = 0;
+    // ui-player-021: the session is over, so is its verdict — a carried-over
+    // hard block would suppress Retry on the next title's notice.
+    lastError.value = null;
     subtitleTracks.value = [];
     resetLevelState();
     resetAudioTrackState();
@@ -941,6 +1039,7 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
   return {
     state,
     progress,
+    lastError,
     subtitleTracks,
     levels,
     currentLevel,
@@ -960,6 +1059,39 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     cleanup,
     reset,
   };
+}
+
+/**
+ * ui-player-021 (S-player-025): normalize whatever `start()` caught into the
+ * record the controller keeps. The three arms are the three ways this flow
+ * actually dies:
+ *  - an {@link ApiError} — the start POST or a status poll was ANSWERED with a
+ *    non-2xx. Its `status` is the HTTP code and its `body` is the envelope the
+ *    hard-block rail decodes: phlix-server's `AccessScheduleMiddleware` and
+ *    `StreamLimitMiddleware` gate the transcode route like any other, so a
+ *    scheduled-access block and a stream-limit block land here as
+ *    `{error, code}` at 403 / 429.
+ *  - an `Error` — a verdict this file synthesized (`transcode start returned no
+ *    job`, `transcode timed out`, the poll-streak message, `transcode failed`)
+ *    or a throw from `attach`. No HTTP answer is involved, so there is no code.
+ *  - anything else — a non-Error throw from an injected client. `String()`
+ *    keeps it readable instead of echoing `undefined`.
+ */
+function describeFailure(err: unknown): TranscodeFailure {
+  if (err instanceof ApiError) {
+    return { message: err.message, code: err.status, body: err.body };
+  }
+  if (err instanceof Error) {
+    // A failure this flow synthesized OVER a transport error (the terminal
+    // poll-streak throw) keeps its own message, but the wire answer underneath
+    // is the part the notice can classify — so the code/body come off the cause.
+    const underlying = err.cause;
+    if (underlying instanceof ApiError) {
+      return { message: err.message, code: underlying.status, body: underlying.body };
+    }
+    return { message: err.message, code: null, body: null };
+  }
+  return { message: String(err), code: null, body: null };
 }
 
 function safeToken(): string | null {

@@ -138,10 +138,52 @@ export interface TranscodeStartBarrier {
  * resolved against the API base (an absolute URL ready for a `<track src>`).
  */
 export type ResolvedSubtitleTrack = SubtitleTrack;
+/**
+ * ui-player-021 (S-player-025): the detail behind a TERMINAL transcode failure.
+ *
+ * Before this the flow had nowhere to put that detail. `start()`'s outer catch
+ * declared no error parameter and the attach `onError` callback accepted none
+ * either, so the server's 403/429 hard-block envelope, the `transcode start
+ * returned no job` verdict, the exhausted poll streak, the timeout deadline and
+ * every hls.js fatal string were discarded on the way to `state = 'error'`. The
+ * viewer then got ONE generic notice for a policy block and for a dead socket,
+ * and Retry kept re-POSTing a request the server had refused by policy.
+ *
+ * Field law:
+ *  - `message` is the DEVELOPER channel — the raw detail, echoed to
+ *    `console.error` when the failure lands. It is never what a member reads:
+ *    an `ApiError.message` carries the server's own text verbatim, which the
+ *    error-code doctrine makes ineligible for a `role="alert"` surface
+ *    (phlix-ui-player-015).
+ *  - `code` is the HTTP status the server answered with (an `ApiError`'s
+ *    status), or `null` when the failure was not an HTTP answer at all — a
+ *    synthesized verdict, an hls.js fatal, a plain network throw.
+ *  - `body` is the raw wire envelope of that answer, kept so the display layer
+ *    can classify a registered hard block through `playbackBlockingMessage` in
+ *    `src/pages/playerErrors.ts` — the ONE place that knows which codes block
+ *    playback. Render the copy THAT returns, never this.
+ *
+ * A failure from an injected `client` that throws something other than
+ * {@link ApiError} degrades to `{message, code: null, body: null}`, the same
+ * additive-seam law the S-player-007 `refreshToken` member follows: a double or
+ * an older client that does not carry the shape loses the classification, never
+ * the flow.
+ */
+export interface TranscodeFailure {
+    message: string;
+    code: number | null;
+    body: unknown;
+}
 /** The reactive handle returned by {@link useHlsTranscode}. */
 export interface HlsTranscodeController {
     state: Ref<TranscodeState>;
     progress: Ref<number>;
+    /** The last TERMINAL transcode failure, or `null` while nothing has failed.
+     *  Cleared by {@link HlsTranscodeController.start} and
+     *  {@link HlsTranscodeController.reset}. See {@link TranscodeFailure} for the
+     *  fields and why the notice needs them: `state === 'error'` on its own
+     *  cannot tell a viewer whose schedule ended from a socket that broke. */
+    lastError: Ref<TranscodeFailure | null>;
     /** Server-provided WebVTT subtitle tracks (absolute URLs). May arrive late on
      *  a status poll once extraction completes; empty for sources with no embedded
      *  text subtitles. The Player renders a `<track>` per entry. */
