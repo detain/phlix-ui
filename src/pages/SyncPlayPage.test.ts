@@ -20,10 +20,20 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+// S-player-043 clause 3: the structural pin reads the shipped page source as
+// data (house census idiom, `SyncPlayOverlay.test.ts:143`).
+import { readFileSync } from 'node:fs';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
-import SyncPlayPage from './SyncPlayPage.vue';
+// S-player-043: `ROSTER_POLL_MS` is the page's OWN exported cadence literal
+// (module-scope `<script>`), so the poll pins drive the number the shipped
+// timer is armed with instead of a 10 000 this file re-typed — and
+// `syncStatusView` is the single status map the page and the Overlay share, so
+// the clause-3 mirror pin asserts equality with the real symbol rather than
+// with a copy of its table.
+import SyncPlayPage, { ROSTER_POLL_MS } from './SyncPlayPage.vue';
+import { syncStatusView, type SyncPlayStatusView } from '../components/syncplay/SyncPlayOverlay.vue';
 import AdminSyncPlayPage from './admin/SyncPlayPage.vue';
 import Button from '../components/ui/Button.vue';
 import Icon from '../components/Icon.vue';
@@ -136,6 +146,16 @@ async function mountPage(
      * hook in here.
      */
     beforeMount?: (store: ReturnType<typeof useSyncPlayStore>) => void;
+    /**
+     * Skip the helper's own `await flushPromises()`. Needed by the fake-timer
+     * pins below: VTU's `flushPromises` schedules a `setImmediate`
+     * (`@vue/test-utils/dist/vue-test-utils.cjs.js:6059-6063`) and vitest's
+     * default `fakeTimers.toFake` fakes `setImmediate`, so awaiting it with no
+     * timer advance hangs to the 30 s budget. A caller that passes `false`
+     * settles with `await vi.advanceTimersByTimeAsync(0)` instead — the house
+     * shape (`NetworkHealthIndicator.test.ts:139-142`).
+     */
+    flush?: boolean;
   } = {},
 ): Promise<{ w: VueWrapper; store: ReturnType<typeof useSyncPlayStore>; router: Router }> {
   setActivePinia(createPinia());
@@ -175,7 +195,7 @@ async function mountPage(
       stubs: { SyncPlayModal: ModalStub },
     },
   });
-  await flushPromises();
+  if (opts.flush !== false) await flushPromises();
   return { w, store, router };
 }
 
@@ -840,5 +860,681 @@ describe('SyncPlayPage — consuming the modal\'s `joined` event (S285)', () => 
     expect(router.currentRoute.value.query['t']).toBe('42');
     // …but the join was still announced, so "did nothing" is not the outcome.
     expect(useToastStore().toasts).toHaveLength(1);
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * phlix-ui__player::S-player-043 — the three clauses of the seat.
+ *
+ * Findings: ui-player-058 (rejected mount refresh escapes as an UNHANDLED
+ * promise rejection), ui-player-077 (the roster is read once, in `onMounted`,
+ * and never again), ui-player-085 (both status switches defaulted to GREEN).
+ *
+ * Every pin below drives the MOUNTED PAGE — the way production does — and
+ * asserts at the sink (rendered DOM, the toast store, the network mock), never
+ * at a private helper's return value. A test that called `syncStatusView()` or
+ * `reportRefreshFailure()` directly would stay green while the wiring rotted.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Overwrite the store's `syncStatus` computed with a value OUTSIDE its union.
+ *
+ * Why `defineProperty` and not a plain write: `syncStatus` is a computed
+ * (`useSyncPlayStore.ts:491`), so `store.syncStatus = 'x'` throws in strict
+ * mode — and a test that swallowed that throw would have "injected" nothing at
+ * all and passed vacuously. This probe was run first, and it is what the pin
+ * depends on: with the override in place the page's badge printed `"Synced"`
+ * under class `syncplay-page__status-badge--re-resolving` at the anchor, and
+ * prints `Out of sync` after the cure.
+ *
+ * It is applied in `beforeMount` (which `mountPage` runs at :184, before
+ * `mount()`), so the override is in place when the badge's computed is FIRST
+ * evaluated. It must be applied before mount rather than after: a plain data
+ * property is not reactive, so an override written after the initial render
+ * would never re-render the chip and the assertion below would be reading a
+ * stale DOM rather than the arm.
+ */
+function forceStatus(store: ReturnType<typeof useSyncPlayStore>, value: unknown): void {
+  Object.defineProperty(store, 'syncStatus', {
+    value,
+    configurable: true,
+    writable: true,
+  });
+}
+
+/* ── clause 1: ui-player-058 — zero unhandled rejections, rail still shows ── */
+
+describe('S-player-043 / ui-player-058 — a rejected mount refresh is handled, not hidden', () => {
+  const room = { id: 'room-1', name: 'Movie Night', isPublic: true, memberCount: 1 };
+
+  /**
+   * Let the host runtime perform its own unhandled-rejection check. VTU's
+   * `flushPromises` settles the chain but the report is scheduled by the
+   * runtime, so the house shape (`MiniPlayer.test.ts:600-601`) adds a macrotask
+   * turn before reading the trap back. Both channels are trapped: the probe
+   * run for this step measured the NODE channel firing under vitest+jsdom
+   * while the window one stayed silent, and the reverse could hold in another
+   * environment — trapping both makes the pin environment-proof.
+   */
+  async function settleWithRejectionTrap(): Promise<void> {
+    await flushPromises();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await flushPromises();
+  }
+
+  it('the STATE leg rejecting leaks zero unhandled rejections, and the operator is told twice', async () => {
+    const unhandled: unknown[] = [];
+    const onWindowRejection = (event: PromiseRejectionEvent) => unhandled.push(event.reason);
+    const onNodeRejection = (reason: unknown) => unhandled.push(reason);
+    window.addEventListener('unhandledrejection', onWindowRejection);
+    process.on('unhandledRejection', onNodeRejection);
+    try {
+      const { w, store } = await mountPage({
+        session: makeSession(),
+        room,
+        // `mountPage` re-arms `getState` with a resolved echo at :181, so the
+        // rejection has to be installed AFTER that — `beforeMount` (:184) is
+        // the last hook before `mount()`.
+        beforeMount: () => getState.mockRejectedValue(new Error('mount-refresh-500')),
+      });
+      await settleWithRejectionTrap();
+
+      // (a) THE ACCEPTANCE, first half: nothing escaped.
+      expect(unhandled, 'a rejected mount refresh must not reach the host as an unhandled rejection').toEqual([]);
+
+      // (b) THE ACCEPTANCE, second half — "rail still shows". The durable
+      // error rail is in the DOM carrying the store's localized sentence.
+      const rail = w.find('.syncplay-page__error');
+      expect(rail.exists(), 'the error rail must still render').toBe(true);
+      expect(rail.attributes('role')).toBe('alert');
+      expect(rail.text()).toContain("Couldn’t refresh the room state.");
+
+      // (c) NOT A SHUSH: the same failure reaches the transient channel, so a
+      // member mid-watch actually hears about it. This is the assertion that
+      // convicts `.catch(() => {})` — the rail alone does NOT: the store writes
+      // `error` regardless of what the page's catch does, so an empty catch
+      // keeps (a) and (b) green and fails HERE. Proven by mutation (M2).
+      const toasts = useToastStore();
+      const errors = toasts.toasts.filter((toast) => toast.tone === 'error');
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.message).toBe("Couldn’t refresh the room state.");
+
+      // (d) The store rail is the source of the toast's text, not a parallel
+      // hardcode: the handler reads `syncPlay.error`.
+      expect(store.error).toBe(errors[0]!.message);
+      w.unmount();
+    } finally {
+      window.removeEventListener('unhandledrejection', onWindowRejection);
+      process.off('unhandledRejection', onNodeRejection);
+    }
+  });
+
+  it('the MEMBERS leg rejecting leaks zero unhandled rejections and names the roster, not the state', async () => {
+    // The second leg has its own localized sentence
+    // (`syncplay.errorRefreshMembers`, messages.ts:926). Pinning it separately
+    // is what stops the handler from being a single hardcoded string: a cure
+    // that always toasted the STATE sentence would satisfy the test above and
+    // lie here.
+    const unhandled: unknown[] = [];
+    const onNodeRejection = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onNodeRejection);
+    try {
+      const { w } = await mountPage({
+        session: makeSession(),
+        room,
+        beforeMount: () => getMembers.mockRejectedValue(new Error('roster-500')),
+      });
+      await settleWithRejectionTrap();
+
+      expect(unhandled).toEqual([]);
+      expect(w.find('.syncplay-page__error').text()).toContain('Couldn’t refresh the member list.');
+      expect(useToastStore().toasts.filter((toast) => toast.tone === 'error').map((toast) => toast.message))
+        .toEqual(["Couldn’t refresh the member list."]);
+      w.unmount();
+    } finally {
+      process.off('unhandledRejection', onNodeRejection);
+    }
+  });
+
+  it('a rejection the store never named still produces sentence, not silence', async () => {
+    // `reportRefreshFailure`'s `?? t('syncplay.errorRefreshState')` floor. A
+    // throw from the api seam BEFORE either leg's own catch (so nothing wrote
+    // `error.value`) must not toast `null`.
+    const { w } = await mountPage({
+      session: makeSession(),
+      room,
+      beforeMount: (store) => {
+        store.error = null;
+        vi.spyOn(store, 'refreshState').mockRejectedValue(new Error('threw before localizing'));
+      },
+    });
+    await settleWithRejectionTrap();
+
+    const errors = useToastStore().toasts.filter((toast) => toast.tone === 'error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toBe("Couldn’t refresh the room state.");
+    expect(errors[0]!.message).not.toBeNull();
+    w.unmount();
+  });
+
+  it('CONTROL — a successful mount refresh announces nothing', async () => {
+    // Non-vacuity for the two pins above: if the page toasted unconditionally
+    // (a handler wired to the wrong event), "one error toast" would look like
+    // correct behavior while every healthy mount also screamed. A green rail
+    // and an empty toast list are the happy path.
+    const { w } = await mountPage({ session: makeSession(), room });
+    await settleWithRejectionTrap();
+    expect(useToastStore().toasts).toHaveLength(0);
+    expect(w.find('.syncplay-page__error').exists()).toBe(false);
+    expect(w.find('.syncplay-page__section').exists()).toBe(true);
+    w.unmount();
+  });
+
+  it('MUTANT-ARM — the catch is a handler, not a shush: the failure is surfaced exactly once per leg', async () => {
+    // Both legs of one refresh failing must not stack two identical toasts:
+    // `refresh()` awaits state THEN members, so a state failure short-circuits
+    // before the roster leg runs. This pins the count at 1 — a handler moved
+    // inside each leg (or a retry) would double-announce the same outage.
+    const { w } = await mountPage({
+      session: makeSession(),
+      room,
+      beforeMount: () => {
+        getState.mockRejectedValue(new Error('both-500'));
+        getMembers.mockRejectedValue(new Error('both-500'));
+      },
+    });
+    await settleWithRejectionTrap();
+    expect(useToastStore().toasts.filter((toast) => toast.tone === 'error')).toHaveLength(1);
+    // …and the roster leg genuinely never fired, so "1" is the short-circuit
+    // rather than a swallowed second toast.
+    expect(getMembers).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it('a SUSTAINED outage announces once, while the rail keeps showing the condition', async () => {
+    // The seam where clause 1 and clause 2 MEET, and the reason this step could
+    // not just copy the finding's suggested `.catch(() => {})` shape: the catch
+    // was written for a mount that fails once, and the poll now re-runs the
+    // same `refresh()` every 10 s. A handler that toasted per failure would
+    // stack a fresh error toast on every period — a five-minute outage is
+    // thirty toasts, and a surface that shouts is a surface members dismiss.
+    //
+    // So the toast owns the EDGE ("this just started") and the rail owns the
+    // CONTINUUM (the store writes `error` before this handler runs, so the
+    // latch can never hide a failure from the page).
+    //
+    // ⚠ WHY THE COUNT RIDES A SPY ON `toasts.error` AND NOT THE ARRAY: an error
+    // toast self-dismisses after 8 000 ms (`useToastStore.ts:188`), so after
+    // advancing fake timers past a period the array is empty whether or not a
+    // second toast was ever pushed — reading only the array here would pass on
+    // a storm. The array IS still asserted, at the mount edge where the toast
+    // is live, so the spy is corroborated by the real render source and is not
+    // the only evidence.
+    vi.useFakeTimers();
+    try {
+      let announce!: ReturnType<typeof vi.spyOn>;
+      const { w } = await mountPage({
+        session: makeSession(),
+        room,
+        flush: false,
+        beforeMount: () => {
+          getState.mockRejectedValue(new Error('down-for-a-while'));
+          // `setActivePinia` already ran (mountPage :161), so this is the SAME
+          // store instance the page's setup() holds.
+          announce = vi.spyOn(useToastStore(), 'error');
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0); // mount leg
+
+      // The edge: one toast, in the store, with the store's own sentence.
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith("Couldn’t refresh the room state.");
+      const live = useToastStore().toasts.filter((toast) => toast.tone === 'error');
+      expect(live).toHaveLength(1);
+      expect(live[0]!.message).toBe("Couldn’t refresh the room state.");
+
+      // Four full periods → four more failed refreshes, still one announcement.
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS * 4);
+
+      expect(getState, 'the poll really did keep trying (else "1 toast" is vacuous)').toHaveBeenCalledTimes(5);
+      expect(announce, 'a persisting outage must not stack one toast per period').toHaveBeenCalledTimes(1);
+
+      // …and the durable channel is UNAFFECTED by the latch: the condition is
+      // still on screen for anyone looking at the page.
+      const rail = w.find('.syncplay-page__error');
+      expect(rail.exists()).toBe(true);
+      expect(rail.attributes('role')).toBe('alert');
+      expect(rail.text()).toContain("Couldn’t refresh the room state.");
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a recovery RE-ARMS the announcement — a new outage is a new edge', async () => {
+    // The other direction, and the pin that convicts a latch which never
+    // resets: `refreshAnnounced` cleared on a successful refresh. Without the
+    // reset the page announces the FIRST outage of its life and then goes
+    // silent forever — which is the vacuous cure wearing a rate-limiter.
+    //
+    // Sequence: fail (announce) → recover (say nothing) → fail again
+    // (announce AGAIN). A permanent latch yields 1; an un-latched handler
+    // yields 2 but cannot satisfy the sustained-outage pin above.
+    vi.useFakeTimers();
+    try {
+      const failure = new Error('flaky-500');
+      let announce!: ReturnType<typeof vi.spyOn>;
+      const { w } = await mountPage({
+        session: makeSession(),
+        room,
+        flush: false,
+        beforeMount: () => {
+          getState
+            .mockRejectedValueOnce(failure) // mount leg
+            .mockResolvedValueOnce({ ...makeSession() }) // period 1: recovered
+            .mockRejectedValueOnce(failure); // period 2: down again
+          getMembers.mockResolvedValue([]);
+          announce = vi.spyOn(useToastStore(), 'error');
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(announce).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(2);
+      // The recovery leg adds nothing — and, load-bearing, it CLEARS the latch.
+      expect(announce, 'a successful re-read must not announce').toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(3);
+      expect(announce, 'a fresh outage after a recovery must be announced again').toHaveBeenCalledTimes(2);
+      expect(announce.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+        "Couldn’t refresh the room state.",
+        "Couldn’t refresh the room state.",
+      ]);
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+/* ── clause 2: ui-player-077 — the roster re-reads, and the poll is bounded ── */
+
+describe('S-player-043 / ui-player-077 — a live roster that cannot outlive the page', () => {
+  const room = { id: 'room-1', name: 'Movie Night', isPublic: true, memberCount: 1 };
+
+  it('the poll period is the exported constant, and the constant is the 10 s the seat names', async () => {
+    // The seat says "a bounded 10 s poll". Pinning the literal here is what
+    // stops the cadence test below from being self-referential: driving the
+    // timer by `ROSTER_POLL_MS` and asserting one tick per `ROSTER_POLL_MS`
+    // proves only that the timer matches ITSELF. Both halves together prove
+    // the shipped period is 10 000 ms.
+    expect(ROSTER_POLL_MS).toBe(10_000);
+  });
+
+  it('the roster re-reads on every poll period while the page stays open', async () => {
+    vi.useFakeTimers();
+    try {
+      const { w } = await mountPage({ session: makeSession(), room, flush: false });
+      await vi.advanceTimersByTimeAsync(0); // settle the mount-time read
+      expect(getState).toHaveBeenCalledTimes(1);
+      expect(getMembers).toHaveBeenCalledTimes(1);
+
+      getState.mockClear();
+      getMembers.mockClear();
+
+      // One period → exactly one re-read of BOTH legs.
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(1);
+      expect(getMembers).toHaveBeenCalledTimes(1);
+
+      // A second period → a second re-read: this is a repeating poll, not a
+      // one-shot timeout wearing a setInterval's clothes.
+      getState.mockClear();
+      getMembers.mockClear();
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(1);
+      expect(getMembers).toHaveBeenCalledTimes(1);
+
+      // Nothing between the periods: no sub-second hammering (the count is
+      // still exactly one after a full period, asserted above, and this rules
+      // out a fast-ticking duplicate that a `toHaveBeenCalledTimes(1)` read
+      // after TWO periods would have averaged away).
+      getState.mockClear();
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS - 1);
+      expect(getState).not.toHaveBeenCalled();
+
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a session change re-reads IMMEDIATELY, without waiting a period', async () => {
+    // The seat's preferred trigger: "re-reads on session change OR a bounded
+    // 10 s poll". Both arms ship, and this one is what makes joining/switching
+    // feel live rather than eventually-consistent.
+    vi.useFakeTimers();
+    try {
+      const { w, store } = await mountPage({ session: makeSession(), room, flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+      getState.mockClear();
+      getMembers.mockClear();
+
+      // A DIFFERENT session id — the identity change the watcher keys on.
+      //
+      // The response has to be re-armed to echo the NEW id: `mountPage`
+      // resolves `getState` with a copy of the MOUNT fixture (:181), so
+      // without this the refresh's own answer writes `sess-1` back over
+      // `sess-2` — a real id change, which correctly re-fires the immediate
+      // leg and would read as a second call. That is the harness's echo, not a
+      // poll defect (and note the behavior it exposes is right: a response that
+      // changes the session identity IS a session change, and re-reading is the
+      // honest response to it).
+      getState.mockResolvedValue({ ...makeSession({ id: 'sess-2' }) });
+      getMembers.mockResolvedValue([]);
+      store.currentSession = makeSession({ id: 'sess-2' });
+      await vi.advanceTimersByTimeAsync(0); // NO period elapsed
+
+      expect(getState).toHaveBeenCalledTimes(1);
+      expect(getMembers).toHaveBeenCalledTimes(1);
+
+      // …and it did not STACK a second timer while doing so: one period still
+      // yields exactly one re-read, so a session churn cannot multiply the
+      // traffic into a hammer.
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(2);
+      expect(getMembers).toHaveBeenCalledTimes(2);
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a re-read that replaces the session object does NOT re-trigger the immediate leg', async () => {
+    // The trap this pin exists to keep out. `refreshState` assigns a FRESH
+    // object into `currentSession` on every response
+    // (`useSyncPlayStore.ts:1030`), so a watcher keyed on the session OBJECT
+    // would see each poll's own answer as a session change, fire the immediate
+    // leg, get another answer, and run an unbounded re-read loop behind a "10 s
+    // poll" label. Keying on `currentSession?.id` is what breaks that cycle —
+    // and only a count assertion can tell the two designs apart.
+    vi.useFakeTimers();
+    try {
+      const { w } = await mountPage({ session: makeSession(), room, flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+      getState.mockClear();
+
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS * 4);
+      expect(getState).toHaveBeenCalledTimes(4); // four periods, four reads
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('THE POLL STOPS WHEN THE COMPONENT UNSCOPES — no timer outlives the page', async () => {
+    // The leak the brief calls the classic here, and the one this repo has
+    // already been bitten by: `SyncPlayControls.vue:96` landed
+    // `onScopeDispose(removeWireErrorListener)` for exactly this class. An
+    // interval is the worse case — it keeps issuing network reads against a
+    // store nobody renders, and stacks one more per mount.
+    //
+    // Pinned EXECUTABLY, two ways, not by scanning the source for
+    // `onScopeDispose` (a scan proves the words are present, never that they
+    // are the words that stop THIS timer):
+    vi.useFakeTimers();
+    try {
+      const { w } = await mountPage({ session: makeSession(), room, flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const timersWhileOpen = vi.getTimerCount();
+      expect(timersWhileOpen, 'the poll is on the live timer list while the page is open').toBeGreaterThanOrEqual(1);
+
+      getState.mockClear();
+      getMembers.mockClear();
+      w.unmount();
+
+      // (1) FUNCTIONAL — the property the acceptance actually names: three
+      // periods after the page is gone, zero further reads.
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS * 3);
+      expect(getState, 'a timer that outlives the page keeps reading the roster').not.toHaveBeenCalled();
+      expect(getMembers).not.toHaveBeenCalled();
+
+      // (2) BOOK-KEEPING — the interval is off the host timer list, so it is
+      // cleared rather than merely inert. Deleting the `onScopeDispose` line
+      // reddens BOTH halves; deleting only the self-clear inside the tick
+      // reddens neither, which is why both doors are pinned separately below.
+      expect(vi.getTimerCount()).toBeLessThan(timersWhileOpen);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not poll when the page is CLOSED — mounted, but in no room', async () => {
+    // "while open" has a second reading the first pin cannot cover: a page
+    // mounted OUTSIDE a room must never arm anything. The anchor's guard lived
+    // inside `refresh()`, so a naive cure (arm unconditionally, let refresh
+    // no-op) would still leave a live timer waking every 10 s for nothing.
+    vi.useFakeTimers();
+    try {
+      const { w } = await mountPage({ flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS * 5);
+      expect(getState, 'no room means no poll, not a poll that no-ops').not.toHaveBeenCalled();
+      expect(getMembers).not.toHaveBeenCalled();
+      expect(vi.getTimerCount(), 'nothing armed for a page with no room').toBe(0);
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaving the room while the page stays mounted disarms the poll', async () => {
+    // The other way a page stops being "open": it is still mounted, the store
+    // simply has no room any more. The watcher's `next === null` arm owns this
+    // one (the unmount arm above cannot cover it — no unmount happens), so it
+    // is a separate door and gets a separate pin.
+    vi.useFakeTimers();
+    try {
+      const { w, store } = await mountPage({ session: makeSession(), room, flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1);
+
+      store.currentSession = null;
+      store.currentRoom = null;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount(), 'the room-less arm must clear the interval').toBe(0);
+
+      getState.mockClear();
+      getMembers.mockClear();
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS * 3);
+      expect(getState).not.toHaveBeenCalled();
+      expect(getMembers).not.toHaveBeenCalled();
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('joining a room while the page is already mounted arms the poll and reads once', async () => {
+    // The `?room=` flow: the page mounts with no session, the modal joins, and
+    // the roster must go live from THERE rather than waiting for a remount.
+    // Non-vacuity control for the room-less pin above — the same watcher must
+    // arm on the way IN, or "never polls" would pass for the wrong reason.
+    vi.useFakeTimers();
+    try {
+      const { w, store } = await mountPage({ flush: false });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(getTimerArmed()).toBe(false);
+
+      store.currentSession = makeSession();
+      store.currentRoom = room as never;
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(getState).toHaveBeenCalledTimes(1); // immediate leg
+      expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1); // and now it repeats
+      getState.mockClear();
+      await vi.advanceTimersByTimeAsync(ROSTER_POLL_MS);
+      expect(getState).toHaveBeenCalledTimes(1);
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+/** Whether ANY interval/timeout is live right now. Helper, not a store read. */
+function getTimerArmed(): boolean {
+  return vi.getTimerCount() > 0;
+}
+
+/* ── clause 3: ui-player-085 — an unknown status is never green ───────────── */
+
+describe('S-player-043 / ui-player-085 — the page chip answers an unknown state honestly', () => {
+  const room = { id: 'room-1', name: 'Movie Night', isPublic: true, memberCount: 1 };
+
+  /** The badge's own rendered triple: text, glyph, palette class. */
+  function chip(w: VueWrapper): { text: string; icon: string | undefined; classes: string[] } {
+    const badge = w.find('.syncplay-page__status-badge');
+    return {
+      text: badge.text(),
+      // `.element`, not the DOMWrapper: `contains` is a Node method (the
+      // pre-existing helper at :623-629 reads it the same way).
+      icon: w
+        .findAllComponents(Icon)
+        .find((i) => badge.element.contains(i.element))
+        ?.props('name') as string | undefined,
+      classes: badge.classes(),
+    };
+  }
+
+  /** Mount a page whose store reports `value` as its syncStatus. */
+  async function chipFor(value: unknown) {
+    const { w } = await mountPage({
+      session: makeSession(),
+      room,
+      beforeMount: (s) => forceStatus(s, value),
+    });
+    return { w, c: chip(w) };
+  }
+
+  /**
+   * HALF ONE of the two-directional contract: the three states the store can
+   * really report keep their own arms. Without this, "unknown → neutral" could
+   * be bought by collapsing EVERY arm to neutral — a mutant that makes the
+   // whole chip permanently red is a green suite away.
+   */
+  it.each([
+    ['synced', 'Synced', 'check', 'syncplay-page__status-badge--synced'],
+    ['re-syncing', 'Re-syncing', 'spinner', 'syncplay-page__status-badge--re-syncing'],
+    ['outOfSync', 'Out of sync', 'alert', 'syncplay-page__status-badge--outOfSync'],
+  ] as const)('known state %s still renders its own arm (%s / %s)', async (value, text, icon, cls) => {
+    const { w, c } = await chipFor(value);
+    expect(c.text).toContain(text);
+    expect(c.icon).toBe(icon);
+    expect(c.classes).toContain(cls);
+    w.unmount();
+  });
+
+  /**
+   * HALF TWO: values genuinely outside the union. The cast is the point — each
+   * of these is a type error at the call site, which is exactly why the helper
+   * takes `unknown` and owns a real default arm instead of trusting the
+   * compiler to certify a switch over a union it cannot see at runtime.
+   */
+  it.each([
+    ['a future string state', 're-resolving'],
+    ['another future string state', 'moderator'],
+    ['the empty string', ''],
+    ['null', null],
+    ['undefined (the session vanished)', undefined],
+    ['a number', 0],
+    ['a truthy number', 1],
+    ['a boolean', true],
+    ['an object', {}],
+    ['an array', []],
+  ] as const)('unknown status — %s — never renders green', async (_name, value) => {
+    const { w, c } = await chipFor(value as never);
+    // The three green markers, each denied separately: a cure that fixed the
+    // LABEL but left the glyph or the palette green is still a lie.
+    expect(c.text).not.toContain('Synced');
+    expect(c.icon).not.toBe('check');
+    expect(c.classes).not.toContain('syncplay-page__status-badge--synced');
+    // …and what it renders INSTEAD is the honest arm, not a blank.
+    expect(c.text).toContain('Out of sync');
+    expect(c.icon).toBe('alert');
+    expect(c.classes).toContain('syncplay-page__status-badge--outOfSync');
+    w.unmount();
+  });
+
+  it('MIRROR — the page chip and the Overlay call the SAME function, so they cannot diverge again', async () => {
+    // The seat's word is "mirroring the Overlay", and ui-player-085's whole
+    // complaint was that the two surfaces answered one unexpected state in
+    // OPPOSITE directions. So the pin is not "the page looks reasonable" — it
+    // is equality with the symbol the Overlay's own computed calls
+    // (`SyncPlayOverlay.vue:152` at the head of this step:
+    // `statusView = computed(() => syncStatusView(status.value))`).
+    //
+    // No shared helper existed at the anchor: the seat names
+    // `SyncPlayOverlay.vue` "(shared status helper)"
+    // (reviews/seats/phlix-ui__player/S-player-043.md:5) and the two files each
+    // carried their own switch. `syncStatusView` is the helper the seat asked
+    // for, created in the file the seat named, and this assertion is what stops
+    // either surface from growing a private copy again.
+    const values: unknown[] = ['synced', 're-syncing', 'outOfSync', 're-resolving', null, undefined, 7, ''];
+    for (const value of values) {
+      const expected: SyncPlayStatusView = syncStatusView(value);
+      const { w, c } = await chipFor(value);
+      expect(c.icon, `icon for ${JSON.stringify(value)}`).toBe(expected.icon);
+      expect(c.classes, `palette for ${JSON.stringify(value)}`).toContain(
+        `syncplay-page__status-badge--${expected.tone}`,
+      );
+      // The label is the catalog resolution of the helper's own key — not a
+      // string this file repeats.
+      expect(c.text, `label for ${JSON.stringify(value)}`).toContain(
+        expected.labelKey === 'syncplay.synced'
+          ? 'Synced'
+          : expected.labelKey === 'syncplay.reSyncing'
+            ? 'Re-syncing'
+            : 'Out of sync',
+      );
+      // And the green arm is reachable at all, so the loop above cannot pass
+      // by being permanently neutral.
+      if (value === 'synced') expect(expected.tone).toBe('synced');
+      w.unmount();
+    }
+  });
+
+  it('THE PAGE CARRIES NO PRIVATE STATUS MAP ANY MORE — the divergence is unrepresentable', async () => {
+    // Structural pin behind the behavioral ones: `statusIcon`/`statusLabel` are
+    // now one-line reads of the shared view, and the page's template binds the
+    // helper's `tone` rather than the raw store string. Read the shipped file
+    // rather than trusting this comment — a second switch that survives here
+    // would keep the behavioral pins green (both maps can be honest at the same
+    // instant) and re-arm the drift ui-player-085 was filed for.
+    // Read the shipped file as DATA — the house census idiom (cf.
+    // `SyncPlayOverlay.test.ts:143`, which reads these same files the same
+    // way), with comments stripped so this suite's own prose can never arm the
+    // scan it is running.
+    //
+    // ⚠ The path MUST be indirected through a parameter: Vite statically
+    // rewrites `new URL('./SyncPlayPage.vue', import.meta.url)` — the literal
+    // form — into an ASSET url, and `readFileSync` then dies with "The URL
+    // must be of scheme file". Measured both ways in this harness before
+    // adopting this one. A variable is invisible to that rewrite.
+    const readSource = (file: string): string => readFileSync(new URL(file, import.meta.url), 'utf8');
+    const page = readSource('./SyncPlayPage.vue');
+    const stripped = page.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+
+    // No `switch` on the status survives in the page, and no `syncplay.synced`
+    // literal is reachable from a default arm.
+    expect(stripped).not.toMatch(/switch\s*\(\s*syncPlay\.syncStatus/);
+    expect(stripped).toMatch(/syncStatusView\(/);
+    // The palette class binds the helper's tone, never the raw wire string.
+    expect(stripped).toMatch(/status-badge--\$\{statusView\.tone\}/);
+    expect(stripped).not.toMatch(/status-badge--\$\{syncPlay\.syncStatus\}/);
   });
 });

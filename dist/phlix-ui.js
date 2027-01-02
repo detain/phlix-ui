@@ -1408,7 +1408,7 @@ function ly(e) {
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-Dr-zrAi_.js")
+			component: () => import("./PlayerPage-TxgJR4zu.js")
 		},
 		{
 			path: `${t}/login`,
@@ -1462,7 +1462,7 @@ function ly(e) {
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-V8PdmL14.js")
+			component: () => import("./SyncPlayPage-D5vZ7_mi.js")
 		},
 		{
 			path: `${t}/music`,

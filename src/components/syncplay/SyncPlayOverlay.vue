@@ -5,6 +5,99 @@
  * @license MIT
 -->
 
+<script lang="ts">
+/**
+ * syncStatusView — the ONE status-chip mapping behind every syncplay surface.
+ *
+ * phlix-ui__player::S-player-043 (review ui-player-085, "doctrine divergence").
+ * Two hand-rolled switches read the same store field and answered an
+ * UNRECOGNIZED state in opposite directions:
+ *
+ *   - `src/components/syncplay/SyncPlayOverlay.vue:50-77` at the anchor was
+ *     already honest (landed by phlix-ui-player-050): unknown → `alert` +
+ *     `syncplay.outOfSync`.
+ *   - `src/pages/SyncPlayPage.vue:107-131` at the anchor fell through to
+ *     `check` + `syncplay.synced` — the GREEN chip for a state nothing
+ *     recognizes. Measured, not assumed: injecting `'re-resolving'` into the
+ *     store seam printed `Synced` with class
+ *     `syncplay-page__status-badge--re-resolving` before this step changed
+ *     anything, and prints `Out of sync` now.
+ *
+ * Correcting only the page would leave two maps free to drift apart again, so
+ * the mapping lives HERE and the page imports it: one function, two consumers,
+ * and the divergence is unrepresentable rather than merely untested. The seat
+ * designates this file "(shared status helper)"
+ * (`reviews/seats/phlix-ui__player/S-player-043.md:5`); no shared helper
+ * existed at the anchor — this block creates the only one. A module-scope
+ * `<script>` beside `<script setup>` is the repo's own shape for a value an
+ * SFC exports (`ToastHost.vue:6-9`, `player/CaptionOverlay.vue:6-13`).
+ *
+ * The unknown arm fails CONSERVATIVE: a surface may claim `synced` only when
+ * the store affirmatively says so. `outOfSync` is the honest reading of "I do
+ * not know" — it is the state a member can act on — and inventing a fourth
+ * label would need a catalog key, which is outside this seat's `Files:` list.
+ */
+import type { IconName } from '../Icon.vue';
+import type { MessageKey } from '../../i18n/messages';
+
+/** The palette modifier a status chip is allowed to wear. */
+export type SyncPlayStatusTone = 'synced' | 're-syncing' | 'outOfSync';
+
+/** Everything a syncplay surface renders for one `syncStatus` value. */
+export interface SyncPlayStatusView {
+  /** Glyph handed to `<Icon :name>`. */
+  icon: IconName;
+  /** Catalog key the chip's text resolves through. */
+  labelKey: MessageKey;
+  /** Modifier driving the chip's palette class. */
+  tone: SyncPlayStatusTone;
+}
+
+const SYNCED_VIEW: SyncPlayStatusView = {
+  icon: 'check',
+  labelKey: 'syncplay.synced',
+  tone: 'synced',
+};
+const RESYNCING_VIEW: SyncPlayStatusView = {
+  icon: 'spinner',
+  labelKey: 'syncplay.reSyncing',
+  tone: 're-syncing',
+};
+const OUT_OF_SYNC_VIEW: SyncPlayStatusView = {
+  icon: 'alert',
+  labelKey: 'syncplay.outOfSync',
+  tone: 'outOfSync',
+};
+
+/**
+ * Map a store `syncStatus` onto the chip that states it.
+ *
+ * `status` is typed `unknown` ON PURPOSE. The store computed is total over the
+ * three values today (`useSyncPlayStore.ts:491-498` — no session → `outOfSync`,
+ * `waiting` → `re-syncing`, else drift past the threshold), so a parameter
+ * typed as that union would let the compiler certify the switch complete while
+ * the runtime kept feeding it whatever a future widening, a wire frame or a
+ * `null` actually produced. The three affirmative arms are what a member is
+ * told; everything else is the unknown arm below.
+ */
+export function syncStatusView(status: unknown): SyncPlayStatusView {
+  switch (status) {
+    case 'synced':
+      return SYNCED_VIEW;
+    case 're-syncing':
+      return RESYNCING_VIEW;
+    case 'outOfSync':
+      return OUT_OF_SYNC_VIEW;
+    default:
+      // THE UNKNOWN ARM — the reason this function exists. Anything the three
+      // cases did not affirmatively match — a future state, `undefined`
+      // because the session vanished, a non-string, `null` — is never allowed
+      // to read green.
+      return OUT_OF_SYNC_VIEW;
+  }
+}
+</script>
+
 <script setup lang="ts">
 /**
  * SyncPlayOverlay — overlay badge showing SyncPlay room status below the player.
@@ -47,34 +140,22 @@ function memberName(member: { name: string | null }): string {
 }
 const status = computed(() => syncPlay.syncStatus);
 
-const statusLabel = computed(() => {
-  // phlix-ui-player-050 — honest default: `syncStatus` is total over its
-  // three values TODAY, but the old fall-through answered ANY unrecognized
-  // state with the green 'Synced'. A display may claim synced only when the
-  // store affirmatively says so; unknown fails conservative — the chip
-  // reads 'Out of sync' rather than lying the other way.
-  switch (status.value) {
-    case 'synced':
-      return t('syncplay.synced');
-    case 're-syncing':
-      return t('syncplay.reSyncing');
-    default:
-      return t('syncplay.outOfSync');
-  }
-});
+/**
+ * phlix-ui__player::S-player-043 (review ui-player-085): the two switches that
+ * used to sit here are now the module-level {@link syncStatusView} above — the
+ * SAME function `src/pages/SyncPlayPage.vue` calls, so the two surfaces cannot
+ * answer an unrecognized state in opposite directions again. What a member
+ * SEES here is unchanged for all three known states (label and glyph are
+ * byte-identical to phlix-ui-player-050's honest default); the one behaviour
+ * that DOES move is the palette class for an unrecognized value, which used to
+ * mint `syncplay-overlay__status--<raw>` — a class no rule in this file styles
+ * — and now wears `--outOfSync` like the label claims.
+ */
+const statusView = computed(() => syncStatusView(status.value));
 
-const statusIcon = computed(() => {
-  // phlix-ui-player-050: same honest-default shape as the label — an
-  // unrecognized state shows the alert glyph, never the check.
-  switch (status.value) {
-    case 'synced':
-      return 'check';
-    case 're-syncing':
-      return 'spinner';
-    default:
-      return 'alert';
-  }
-});
+const statusLabel = computed(() => t(statusView.value.labelKey));
+
+const statusIcon = computed(() => statusView.value.icon);
 
 /**
  * S-player-046 (finding phlix-ui-player-060): the malformed-frame count, at
@@ -125,7 +206,12 @@ function retryRealtimeConnection(): void {
       <span class="syncplay-overlay__label">SyncPlay: {{ roomName }}</span>
     </div>
 
-    <div class="syncplay-overlay__status" :class="`syncplay-overlay__status--${status}`">
+    <!-- S-player-043: the palette modifier comes from the shared view's `tone`,
+         not the raw store string. An unrecognized state used to mint a class
+         that no rule in this file styles, so the chip fell back to the neutral
+         base — and the label could read "Out of sync" over an uncoloured pill.
+         `tone` is the same three-value set the stylesheet owns. -->
+    <div class="syncplay-overlay__status" :class="`syncplay-overlay__status--${statusView.tone}`">
       <Icon :name="statusIcon" class="syncplay-overlay__status-icon" />
       <span class="syncplay-overlay__status-label">{{ statusLabel }}</span>
     </div>
