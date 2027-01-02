@@ -61,9 +61,9 @@ var re = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 						title: H("palette.searchLibrary", { query: e }),
 						icon: "search",
 						run: () => {
-							k.closePalette(), z.push({
-								name: "browse",
-								query: { search: e }
+							k.closePalette(), z.hasRoute("search") && z.push({
+								name: "search",
+								query: { q: e }
 							});
 						}
 					};
@@ -383,7 +383,7 @@ var re = ["aria-label"], A = { class: "phlix-cmdk__search" }, j = [
 			_: 1
 		})]));
 	}
-}), [["__scopeId", "data-v-ee0dd61b"]]);
+}), [["__scopeId", "data-v-dd0c29bf"]]);
 export { z as default };
 
-//# sourceMappingURL=CommandPalette-Cvc3reFC.js.map
+//# sourceMappingURL=CommandPalette-CMmozciS.js.map

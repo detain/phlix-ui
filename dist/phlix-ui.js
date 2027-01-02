@@ -1095,7 +1095,7 @@ var iv = ["src", "alt"], av = { class: "brand-wordmark" }, ov = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-Cvc3reFC.js")), S = p(() => import("./MiniPlayer-B4vBPb7s.js")), C = p(() => import("./ScreensaverOverlay-CZrUpdot.js")), { active: D, dismiss: O } = m1();
+		let x = p(() => import("./CommandPalette-CMmozciS.js")), S = p(() => import("./MiniPlayer-B4vBPb7s.js")), C = p(() => import("./ScreensaverOverlay-CZrUpdot.js")), { active: D, dismiss: O } = m1();
 		function A(e) {
 			r.push({
 				name: "player",
