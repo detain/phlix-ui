@@ -30,7 +30,7 @@ export interface DlnaServerStatus {
      * Taken VERBATIM from the payload and deliberately NOT recomputed here: a
      * client-side `enabled !== running` would agree with the server by
      * construction and could never detect the server changing its mind about what
-     * "pending" means. Older servers omit it, which normalises to `false`.
+     * "pending" means. Older servers omit it, which normalizes to `false`.
      */
     reloadPending: boolean;
     serverId: string | null;
@@ -56,20 +56,20 @@ export interface DlnaServerActionResult {
  * AdminDlnaServerApi (RA.9) — typed wrapper over the DLNA CDS server admin
  * endpoints (`/api/v1/admin/dlna/*`), ported 1:1 from the deleted React
  * `DlnaServerApi`. Reads the current server status and starts/stops the UPnP
- * MediaServer. Defensively normalises the status payload so a malformed
+ * MediaServer. Defensively normalizes the status payload so a malformed
  * response degrades to a safe, fully-typed shape rather than leaking holes.
  */
 export declare class AdminDlnaServerApi {
     private readonly client;
     constructor(client: ApiClient);
-    /** `GET /api/v1/admin/dlna/status` → normalised {@link DlnaServerStatus}. */
+    /** `GET /api/v1/admin/dlna/status` → normalized {@link DlnaServerStatus}. */
     getStatus(): Promise<DlnaServerStatus>;
     /** `POST /api/v1/admin/dlna/start` → {@link DlnaServerActionResult}. */
     start(): Promise<DlnaServerActionResult>;
     /** `POST /api/v1/admin/dlna/stop` → {@link DlnaServerActionResult}. */
     stop(): Promise<DlnaServerActionResult>;
     /**
-     * Normalise a start/stop payload, keeping the server's own `message` and
+     * Normalize a start/stop payload, keeping the server's own `message` and
      * `reloadScheduled` rather than dropping them (S214).
      *
      * `enabled` / `reloadScheduled` are only carried through when the server

@@ -103,7 +103,7 @@ export declare const POSITION_REPORT_INTERVAL_MS = 5000;
  *
  * `/auth/me` is not guaranteed to carry a `name` — it is `AuthUser`'s optional
  * field — so `username` and then `email` back it up, in decreasing order of how
- * much the user would recognise it as themselves.
+ * much the user would recognize it as themselves.
  */
 export declare function resolveMemberName(): string | undefined;
 /**

@@ -10,7 +10,7 @@ import type { ApiClient } from '../client';
  * management endpoints (`/api/v1/cast/*` and `/api/v1/airplay/*`), consolidating
  * the deleted React `CastApi` + `AirPlayApi` into one class. Every method is a
  * 1:1 port: same endpoint paths, verbs and request bodies, with the server↔SPA
- * normalisers carried over (the server returns flat `{ devices, count }` /
+ * normalizers carried over (the server returns flat `{ devices, count }` /
  * flat status objects, NOT `{ success, data }`), `Array.isArray` guards on
  * device lists, and `encodeURIComponent` on every device-id path segment.
  *
@@ -69,13 +69,13 @@ export declare class AdminCastApi {
     constructor(client: ApiClient);
     /** `GET /api/v1/cast/devices` → accepts `{ devices }` or `{ data }`, defaults `[]`. */
     listCastDevices(): Promise<CastDevice[]>;
-    /** `GET /api/v1/cast/devices/:id/status` → normalised {@link CastPlaybackState}. */
+    /** `GET /api/v1/cast/devices/:id/status` → normalized {@link CastPlaybackState}. */
     getCastStatus(deviceId: string): Promise<CastPlaybackState>;
-    /** `POST /api/v1/cast/devices/:id/play` → normalised `{ success: true, … }`. */
+    /** `POST /api/v1/cast/devices/:id/play` → normalized `{ success: true, … }`. */
     castPlay(deviceId: string): Promise<CastActionResult>;
-    /** `POST /api/v1/cast/devices/:id/pause` → normalised `{ success: true, … }`. */
+    /** `POST /api/v1/cast/devices/:id/pause` → normalized `{ success: true, … }`. */
     castPause(deviceId: string): Promise<CastActionResult>;
-    /** `POST /api/v1/cast/devices/:id/stop` → normalised `{ success: true, … }`. */
+    /** `POST /api/v1/cast/devices/:id/stop` → normalized `{ success: true, … }`. */
     castStop(deviceId: string): Promise<CastActionResult>;
     /**
      * `POST /api/v1/cast/devices/:id/seek`. The server expects `position_ms`
@@ -84,15 +84,15 @@ export declare class AdminCastApi {
     castSeek(deviceId: string, positionSeconds: number): Promise<CastActionResult>;
     /** `GET /api/v1/airplay/devices` → accepts `{ devices }` or `{ data }`, defaults `[]`. */
     listAirPlayDevices(): Promise<AirPlayDevice[]>;
-    /** `GET /api/v1/airplay/devices/:id/status` → normalised {@link AirPlayPlaybackState}. */
+    /** `GET /api/v1/airplay/devices/:id/status` → normalized {@link AirPlayPlaybackState}. */
     getAirPlayStatus(deviceId: string): Promise<AirPlayPlaybackState>;
     /**
      * Resume playback. The server has no `/play` route — AirPlay uses `/resume`
-     * for an active stream. The client throws on non-2xx, so normalise to success.
+     * for an active stream. The client throws on non-2xx, so normalize to success.
      */
     airPlayPlay(deviceId: string): Promise<CastActionResult>;
-    /** `POST /api/v1/airplay/devices/:id/pause` → normalised `{ success: true, … }`. */
+    /** `POST /api/v1/airplay/devices/:id/pause` → normalized `{ success: true, … }`. */
     airPlayPause(deviceId: string): Promise<CastActionResult>;
-    /** `POST /api/v1/airplay/devices/:id/stop` → normalised `{ success: true, … }`. */
+    /** `POST /api/v1/airplay/devices/:id/stop` → normalized `{ success: true, … }`. */
     airPlayStop(deviceId: string): Promise<CastActionResult>;
 }

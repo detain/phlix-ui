@@ -32,10 +32,10 @@ import { type ServerTheme } from '../composables/themeTokens';
  * rather than merely unhandled.
  */
 /**
- * Fetch and normalise the server's theme catalogue.
+ * Fetch and normalize the server's theme catalogue.
  *
  * Every entry goes through {@link normalizeServerTheme}, which re-applies the
- * key allowlist and the value grammar; an entry that cannot be normalised is
+ * key allowlist and the value grammar; an entry that cannot be normalized is
  * DROPPED rather than throwing, so one malformed theme (an older/newer server,
  * a mangled proxy response) cannot cost the user the whole picker.
  *

@@ -7,7 +7,7 @@ import { type PhlixErrorLocale } from '../i18n/errors';
 export interface RedirectEnvelope {
     kind: 'error' | 'notice';
     message: string;
-    /** The machine code when one was carried (or recognised in `error`). */
+    /** The machine code when one was carried (or recognized in `error`). */
     code: string | null;
 }
 /**

@@ -23,7 +23,7 @@
  *   `one` covers 0 and 1 — pipe form keeps both slots, count 0 picks `other`…
  *   NOTE: Intl (CLDR 42+) maps fr-0 to `one`; with two segments the slot mapping
  *   puts segment 1 on `one` and segment 2 on `other`, which is the correct
- *   behaviour for both readings.
+ *   behavior for both readings.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT

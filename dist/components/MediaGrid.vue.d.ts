@@ -63,7 +63,7 @@ type __VLS_Props = {
      * single full-width list row computes a row several times too tall.
      *
      * Setting this also makes the GRID ENFORCE the contract rather than trusting
-     * each renderer to honour it: the row tracks get `grid-auto-rows` at exactly
+     * each renderer to honor it: the row tracks get `grid-auto-rows` at exactly
      * `rowHeight - ROW_GAP`, and the not-yet-loaded placeholder cells get the same
      * height. So a renderer (or a later MediaCard restyle) whose content outgrows
      * the row is clipped by its own `overflow`, never allowed to push the next row
@@ -74,7 +74,7 @@ type __VLS_Props = {
      * ARIA role for the inner `.media-grid` container, for a host that owns a
      * composite structure this grid is only PART of (S70's `table` view).
      *
-     * The problem it solves is ownership, not labelling. ARIA's `table` must OWN
+     * The problem it solves is ownership, not labeling. ARIA's `table` must OWN
      * its rows — directly, through a `rowgroup`, or via `aria-owns` — but this
      * component's DOM chain is `.media-grid-root` > `.media-grid-sizer` >
      * `.media-grid` > the slot cell, and a plain `<div>` maps to `generic` in the

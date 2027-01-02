@@ -112,7 +112,7 @@ export declare function mcpTokensMenuItem(base?: string, messages?: PhlixMessage
  *
  * Pure (the resolved type and the route-table fact are passed in) so it unit
  * tests without a live router/store. Returns the redirect location, or `null`
- * meaning "fall through to the EXISTING behaviour" — which is what an unknown,
+ * meaning "fall through to the EXISTING behavior" — which is what an unknown,
  * not-yet-loaded or failed type lookup must do, so a lookup failure can never
  * produce a blank page.
  *
@@ -170,7 +170,7 @@ export declare function mediaApiBaseFor(app: 'server' | 'hub', apiBase: string, 
  * with native Range support. Returns '' on the media server (where the page
  * origin already serves the bytes) or when no server / no reachable URL is
  * selected, in which case the caller falls back to {@link mediaApiBaseFor} — the
- * relay proxy. The origin is normalised (trailing slashes trimmed) so
+ * relay proxy. The origin is normalized (trailing slashes trimmed) so
  * concatenating a root-relative signed path yields a clean URL. Pure for unit
  * testing.
  *

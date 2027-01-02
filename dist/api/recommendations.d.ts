@@ -34,7 +34,7 @@ export declare function recommendationToMediaItem(r: UserRecommendation): MediaI
  * Fetch the viewer's recommendations from the existing
  * `GET /api/v1/me/recommendations` endpoint and map them to `MediaItem`s. Unwraps
  * the `{ recommendations }` envelope, defending a malformed payload to `[]` rather
- * than throwing downstream. Optionally honours an `AbortSignal`.
+ * than throwing downstream. Optionally honors an `AbortSignal`.
  */
 export declare function fetchRecommendations(client: ApiClient, params?: {
     limit?: number;

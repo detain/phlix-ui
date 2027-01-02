@@ -70,7 +70,7 @@ export declare const REQUESTED_LIMIT = 200;
  *
  * Also exposes {@link getAllWatchHistory} over the admin **all-users** endpoint
  * `GET /api/v1/admin/watch-history` (read-only oversight of who watched what &
- * when), whose `{ success, data }` envelope is unwrapped and normalised to
+ * when), whose `{ success, data }` envelope is unwrapped and normalized to
  * {@link AdminWatchHistoryItem}.
  */
 export declare class AdminHistoryApi {

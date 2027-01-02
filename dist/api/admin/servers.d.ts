@@ -43,7 +43,7 @@ export interface ServerListItem {
  * `GET /api/v1/servers/{id}` → single server detailed info.
  *
  * Both verbs defensively unwrap the shared `{ success, data }` envelope and
- * normalise field names (camelCase ↔ snake_case), so a malformed or partial
+ * normalize field names (camelCase ↔ snake_case), so a malformed or partial
  * payload degrades to zeros / empty values rather than throwing.
  */
 export declare class AdminServersApi {

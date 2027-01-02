@@ -17,7 +17,7 @@ export interface Tuner {
     port: number;
     device_id?: string;
     /**
-     * Normalised to a real boolean at the API boundary (ui-admin-046). It used
+     * Normalized to a real boolean at the API boundary (ui-admin-046). It used
      * to be declared `boolean | number` because the wire can carry a TINYINT
      * `0`/`1` — that is the wire's problem, not the consumer's, and every
      * consumer had to solve it separately.
@@ -38,7 +38,7 @@ export interface Channel {
     transport?: string;
     frequency?: number;
     modulation?: string;
-    /** Normalised to a real boolean at the boundary (ui-admin-046). */
+    /** Normalized to a real boolean at the boundary (ui-admin-046). */
     enabled: boolean;
     created_at?: string;
 }
@@ -76,7 +76,7 @@ export interface SeriesRule {
     channel_id?: string;
     keep_until?: string;
     priority?: number;
-    /** Normalised to a real boolean at the boundary (ui-admin-046). */
+    /** Normalized to a real boolean at the boundary (ui-admin-046). */
     enabled: boolean;
     created_at?: string;
 }

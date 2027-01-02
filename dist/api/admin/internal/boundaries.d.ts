@@ -14,7 +14,7 @@
  * own copies and they disagreed. `asBool` existed twice with different rules,
  * and the permissive one is the only shape that survives the ui-admin-004 bug
  * class, so it is what is pinned. Each pinned semantic below is the one the
- * MAJORITY of the copies already enforced, so the migration is behaviour-
+ * MAJORITY of the copies already enforced, so the migration is behavior-
  * preserving everywhere except at the two copies named in their docblocks.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
@@ -126,7 +126,7 @@ export declare function asNumber(value: unknown, fallback?: number): number;
  * the tree below is the cure, so it is the one pinned here. Explicit falsey
  * wire values (`false`, `0`, `'0'`, `'false'`) yield **false before the
  * fallback is consulted**; explicit truthy ones (`1`, `'1'`, `'true'`) yield
- * true; only a missing or unrecognisable value reaches `fallback`.
+ * true; only a missing or unrecognizable value reaches `fallback`.
  *
  * Adopting it changes `networkHealth.ts`, where every `asBool` call site uses
  * the default `fallback = false`: a `stale: 1` or `connected: 'true'` now reads

@@ -123,7 +123,7 @@ export interface Preferences {
     preferredAudioQuality: AudioQualityTier;
     /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
      *  later than the audio. The persisted carrier for the player store's session
-     *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because the read gate
+     *  mirror; readers normalize (clamp ±10 s, 0.1 s quantize) because the read gate
      *  is type-only — a stored finite number hydrates untouched, like every other
      *  numeric preference. */
     subtitleOffsetSeconds: number;

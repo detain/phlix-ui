@@ -34,7 +34,7 @@ import type { ApiClient } from '../client';
  *
  * The server does `=== true`, on purpose: the STRING `"false"` is truthy in PHP
  * and this task deletes media rows. {@link AdminMaintenanceApi.dedupePaths}
- * normalises with `=== true` on this side too, so no caller can accidentally
+ * normalizes with `=== true` on this side too, so no caller can accidentally
  * send a truthy non-boolean and arm a destructive run.
  */
 /** Every task name the server's catalogue exposes. Exact strings — two of them share a `reap-` prefix. */
@@ -137,7 +137,7 @@ export interface CleanupOrphanedStatsInput {
 }
 /**
  * Narrow one raw catalogue row. Returns `null` for anything that is not a
- * record naming a task with a recognised `mode` (ui-admin-010).
+ * record naming a task with a recognized `mode` (ui-admin-010).
  *
  * `mode` and `destructive` are the two fields `TasksPage` acts on: `mode`
  * picks the sync-vs-queued branch that decides whether the POST body IS the
@@ -156,7 +156,7 @@ export declare function parseTask(raw: unknown): MaintenanceTask | null;
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
  * produce a poll loop against `undefined`. `status` counts as present only when
- * it names a {@link MaintenanceJobStatus} member: an unrecognised string (wire
+ * it names a {@link MaintenanceJobStatus} member: an unrecognized string (wire
  * drift, or a prototype key like `toString` that passes `typeof`) degrades to
  * `null` with the same posture as the other malformed rows, and the callers'
  * switches never receive a value outside the union (S-ui-admin-05 replaced the

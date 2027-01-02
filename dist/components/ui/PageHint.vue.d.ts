@@ -1,7 +1,7 @@
 type __VLS_Props = {
     /** Optional small heading rendered above the body text. */
     title?: string;
-    /** Accent colour of the left border + icon. */
+    /** Accent color of the left border + icon. */
     tone?: 'info' | 'accent';
     /** Optional external links rendered below the main text. */
     links?: Array<{

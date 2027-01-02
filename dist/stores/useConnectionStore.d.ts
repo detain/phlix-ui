@@ -13,7 +13,7 @@ export declare const CONNECTION_API_BASE_KEY = "phlix.connection.apiBase";
  *  cannot silently receive the token on the next authed call. */
 export declare const CONNECTION_CONFIRMED_ORIGIN_KEY = "phlix.connection.confirmedOrigin";
 /**
- * Normalise a user-entered base URL: trim surrounding whitespace and strip any
+ * Normalize a user-entered base URL: trim surrounding whitespace and strip any
  * trailing slash(es) so concatenating a root-relative path (`/health`,
  * `/api/v1/…`) yields a clean URL with no double slash.
  */

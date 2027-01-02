@@ -48,7 +48,7 @@ export declare const ADMIN_UPDATES_CHECK_ENDPOINT = "/api/v1/admin/updates/check
  *
  * ## Two deliberately DIFFERENT boolean defaults
  *
- * `updateAvailable` is `=== true` (strict): an unrecognised value must never be
+ * `updateAvailable` is `=== true` (strict): an unrecognized value must never be
  * read as "an update is waiting", or a malformed payload would nag every admin
  * forever. Note this rejects the STRING `'true'` on purpose — both backends type
  * the field `bool`, so a string here means the payload is not the contract, and
@@ -56,7 +56,7 @@ export declare const ADMIN_UPDATES_CHECK_ENDPOINT = "/api/v1/admin/updates/check
  * update. Same reasoning as `updateSettings()`'s `is_bool()` refusal to coerce.
  *
  * `checkEnabled` is `!== false` (defaults TRUE): it only ever SUPPRESSES the
- * "your update check is broken" warning, so an unrecognised value must not be
+ * "your update check is broken" warning, so an unrecognized value must not be
  * read as "the operator turned checking off" — that would silence exactly the
  * signal the banner exists to carry.
  *

@@ -90,7 +90,7 @@ export declare function getDefaultApiHeaders(): Record<string, string>;
 export declare function normalizeBool(value: unknown): boolean;
 /**
  * The page size this client asks for on every music listing, and the largest the
- * server will honour: `PageLimit::MAX` on `phlix-server`
+ * server will honor: `PageLimit::MAX` on `phlix-server`
  * (`MusicController::listArtists/listAlbums/listTracks` clamp `?limit=` to it).
  *
  * ⚠ Raising this is NOT how you reach the rest of the library — page instead. The
@@ -127,7 +127,7 @@ export interface MusicArtistsResult {
 /**
  * One page of `GET /api/v1/music/albums`. `artist` echoes the server-applied
  * `?artist=` filter (`null` when unfiltered), which is how a client can tell a
- * filtering server from one that silently ignored the parameter; `total` honours
+ * filtering server from one that silently ignored the parameter; `total` honors
  * the filter.
  */
 export interface MusicAlbumsResult {
@@ -983,7 +983,7 @@ export declare class ApiClient {
      * List ONE PAGE of albums (`GET /api/v1/music/albums`), optionally filtered to
      * one artist SERVER-SIDE via `?artist=` (exact, case-insensitive, trimmed —
      * S99). Returns `{ albums, total, limit, offset, artist }`; `total` and the
-     * `artist` echo both honour the filter. Each album carries its embedded
+     * `artist` echo both honor the filter. Each album carries its embedded
      * (normalized) track list, capped and flagged — see
      * {@link MusicAlbum.tracksTruncated}.
      *
@@ -1138,7 +1138,7 @@ export declare function getApi(config?: ApiClientOptions): ApiClient;
  * first evaluated: its `baseUrl` is frozen to `window.location.origin` at
  * import time — before any host configuration exists — so it cannot carry a
  * configured API base (token custody is the one dynamic leg: a store
- * registered later is still honoured per request). Pages in this package use
+ * registered later is still honored per request). Pages in this package use
  * it as a same-origin convenience; a host importing it from outside gets a
  * silently origin-pinned client. Prefer {@link getApi} (or `new ApiClient(...)`)
  * with an explicit `baseUrl` for anything that is not same-origin.

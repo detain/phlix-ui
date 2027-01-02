@@ -11,7 +11,7 @@
  * This was previously a local copy that drifted to a stale six members and
  * carried a bogus `image` (the photo kind is `photo`; `image` is a scanner-side
  * label that never reaches the wire). The same stale list in the server's
- * `MediaItemShaper::VALID_TYPES` was relabelling real photo/book/audiobook/track
+ * `MediaItemShaper::VALID_TYPES` was relabeling real photo/book/audiobook/track
  * rows as "movie" (phlix-server#527). Re-exporting rather than redeclaring means
  * this cannot drift a fourth time — do not turn it back into a literal union.
  */
@@ -162,7 +162,7 @@ export type MediaFile = {
  * These are the raw `media_streams` rows — the server passes them through
  * unshaped — so read them defensively:
  *   - `stream_type` is the lowercase DB ENUM: `video` | `audio` | `subtitle`.
- *   - `codec` is ffprobe's `codec_name`, stored verbatim with no normalisation:
+ *   - `codec` is ffprobe's `codec_name`, stored verbatim with no normalization:
  *     `h264`, `hevc` (NOT `h265`), `av1`, `vp9`, `aac`, `eac3`, `subrip`, …
  *   - numeric columns are JSON-encoded from PDO strings, so `stream_index` /
  *     `width` / `height` arrive as STRINGS (`"0"`, `"1920"`) — never `===` them

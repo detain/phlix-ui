@@ -6277,7 +6277,7 @@ var Y = /* @__PURE__ */ d({
 	let n = e.__vccOpts || e;
 	for (let [e, r] of t) n[e] = r;
 	return n;
-}, Tp = /*#__PURE__*/ X(wp, [["__scopeId", "data-v-3be664c7"]]), Ep = ["data-level"], em = [
+}, Tp = /*#__PURE__*/ X(wp, [["__scopeId", "data-v-e7c4f62d"]]), Ep = ["data-level"], em = [
 	"disabled",
 	"aria-label",
 	"aria-pressed"
@@ -6353,7 +6353,7 @@ var Y = /* @__PURE__ */ d({
 			_: 1
 		}, 8, ["text"])) : a("", !0)], 8, Ep));
 	}
-}), [["__scopeId", "data-v-8dcef0f0"]]);
+}), [["__scopeId", "data-v-10e2d46a"]]);
 // src/components/player/format-time.ts
 function rm(e) {
 	if (!isFinite(e) || e < 0) return "0:00";
@@ -6610,7 +6610,7 @@ var pm = [
 			style: v(F.value)
 		}, null, 4)) : a("", !0), s("span", gm, k(M(rm)(j.value)), 1)], 4)) : a("", !0)], 40, pm));
 	}
-}), [["__scopeId", "data-v-f93d913c"]]), ym = "phlix-bandwidth-estimate";
+}), [["__scopeId", "data-v-5df13f98"]]), ym = "phlix-bandwidth-estimate";
 function bm(e) {
 	return Math.min(1e8, Math.max(1e5, e));
 }
@@ -7865,7 +7865,7 @@ var S_ = ["id"], C_ = [
 			}, k(e.error || ""), 9, w_)
 		], 2));
 	}
-}), [["__scopeId", "data-v-bbeedaf9"]]), E_ = { class: "volume" }, e1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-3b9c92a0"]]), E_ = { class: "volume" }, e1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "VolumeControl",
 	setup(e) {
 		let t = po(), n = ct(), { t: i } = J(), a = r(() => t.muted ? 0 : t.volume), s = r(() => t.muted || t.volume <= 0 ? "mute" : t.volume < .5 ? "volume-low" : "volume");
@@ -8147,7 +8147,7 @@ var o1 = ["id"], s1 = [
 			}, k(n.error || ""), 9, f1)
 		], 2));
 	}
-}), [["__scopeId", "data-v-74700e69"]]), m1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-72acb38b"]]), m1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [
@@ -8908,7 +8908,7 @@ var x0 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			])
 		], 8, C0)) : a("", !0)], 512));
 	}
-}), [["__scopeId", "data-v-78cae753"]]), dy = ["aria-labelledby"], fy = {
+}), [["__scopeId", "data-v-b2c6263c"]]), dy = ["aria-labelledby"], fy = {
 	key: 0,
 	class: "phlix-modal__header"
 }, py = ["id"], my = { class: "phlix-modal__body" }, hy = {
@@ -9183,7 +9183,7 @@ var x0 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 			t.$slots.actions ? (S(), o("div", o2, [T(t.$slots, "actions", {}, void 0, !0)])) : a("", !0)
 		], 8, n2));
 	}
-}), [["__scopeId", "data-v-2f67f260"]]), c2 = { class: "subsearch" }, l2 = { class: "subsearch__langs" }, u2 = { class: "subsearch__legend" }, d2 = { class: "subsearch__chips" }, f2 = { class: "subsearch__actions" }, p2 = {
+}), [["__scopeId", "data-v-e945cd8f"]]), c2 = { class: "subsearch" }, l2 = { class: "subsearch__langs" }, u2 = { class: "subsearch__legend" }, d2 = { class: "subsearch__chips" }, f2 = { class: "subsearch__actions" }, p2 = {
 	key: 0,
 	class: "subsearch__status",
 	role: "status"
@@ -12626,7 +12626,7 @@ var T9 = class extends Error {
 			_: 1
 		}, 8, ["model-value", "title"]));
 	}
-}), [["__scopeId", "data-v-c7a67a5b"]]), bC = {
+}), [["__scopeId", "data-v-866af2c8"]]), bC = {
 	key: 0,
 	class: "syncplay-controls"
 }, xC = ["aria-label"], SC = { class: "syncplay-controls__wait-label" }, CC = {
@@ -13818,7 +13818,7 @@ var cw = { class: "player__stage" }, lw = ["src", "poster"], uw = [
 			])
 		])], 34));
 	}
-}), [["__scopeId", "data-v-39e8b4c5"]]), ET = "1.1.2";
+}), [["__scopeId", "data-v-de1d0903"]]), ET = "1.1.2";
 function eE(e, t) {
 	if (!isFinite(e) || e <= 0) return 0;
 	let n = !isFinite(t) || t <= 0 ? 50 : Math.min(50, Math.max(1, Math.floor(t)));
@@ -14042,7 +14042,7 @@ var tE = ["aria-label"], nE = ["src", "poster"], rE = {
 			_: 1
 		}));
 	}
-}), [["__scopeId", "data-v-2fbe642f"]]);
+}), [["__scopeId", "data-v-6bc40090"]]);
 export { e4 as AMBIENT_SAMPLE_H, t4 as AMBIENT_SAMPLE_INTERVAL_MS, E2 as AMBIENT_SAMPLE_W, Eg as ARROW_ICONS, r_ as ARROW_LABELS, m4 as AmbientCanvas, m0 as CAPTION_BACKGROUND_OPTIONS, p0 as CAPTION_COLOR_OPTIONS, h0 as CAPTION_EDGE_OPTIONS, f0 as CAPTION_SIZE_OPTIONS, u0 as CAPTION_SIZE_SCALE, x0 as CaptionOverlay, uy as CaptionsMenu, b4 as DIRECT_PLAY_EXTENSIONS, gE as MiniPlayer, Sg as PLAYER_SHORTCUTS, TT as Player, h1 as QualityMenu, Ta as RESUME_MAX_RATIO, wa as RESUME_MIN_SECONDS, y4 as ResumePrompt, vm as Scrubber, __ as ShortcutsHelp, h6 as SkipButton, m1 as SpeedMenu, T2 as SubtitleSearch, x4 as TRANSCODE_EXTENSIONS, c6 as TranscodeNotice, m6 as TranscodePreparing, t3 as UPNEXT_COUNTDOWN_SECONDS, r3 as UPNEXT_RING_CIRCUMFERENCE, n3 as UPNEXT_RING_RADIUS, n6 as UpNext, e1 as VolumeControl, t0 as activeAudioIndex, c4 as ambientGradient, e0 as applyAudioTrack, E1 as applyTrackModes, Em as attachHls, r4 as averageRegion, b0 as captionStyleVars, i0 as cleanCueText, y0 as edgeShadow, C4 as extensionOf, rm as formatTime, s_ as handleShortcut, T1 as hasActiveCaptions, f4 as isBatterySaving, vh as isFailedStatus, T4 as isFatalMediaError, Cm as isNativeHlsSupported, _h as isPlayable, a_ as isTypingTarget, C1 as listAudioTracks, S1 as listSubtitleTracks, w4 as needsTranscode, oh as parseSubtitleTracks, hh as parseTranscodeStart, gh as parseTranscodeStatus, ET as phlixUiVersion, a0 as readActiveCueLines, yh as resolveStreamUrl, w1 as resolveTextTrack, a4 as rgbString, o4 as rgbaString, i3 as ringDashoffset, i4 as sampleAmbient, ch as transcodeStartPath, mh as transcodeStatusPath, Sh as useHlsTranscode, c_ as useKeyboardShortcuts, po as usePlayerStore };
 
 //# sourceMappingURL=player.js.map

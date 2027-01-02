@@ -52,7 +52,7 @@ export interface PluralOptions {
  * The LDML category `count` falls into for the given locale.
  *
  * A non-finite `count` (`NaN`, `Infinity`) cannot be classified — `Intl` throws
- * or reports `other` inconsistently across engines — so it is normalised to
+ * or reports `other` inconsistently across engines — so it is normalized to
  * `'other'`, which is the form every locale defines.
  */
 export declare function pluralCategory(count: number, options?: PluralOptions): PluralCategory;

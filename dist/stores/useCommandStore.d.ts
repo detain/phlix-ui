@@ -34,7 +34,7 @@ export interface Command {
  * Typed injection key for the app-level command list (phlix-ui-design-003).
  * `createPhlixApp` provides under this symbol and `CommandPalette.vue` injects
  * it, so a mistyped key no longer compiles. The legacy `'phlixCommands'` string
- * key remains honoured as a fallback by the palette (dev/visual harnesses and
+ * key remains honored as a fallback by the palette (dev/visual harnesses and
  * existing tests string-provide it).
  */
 export declare const PHLIX_COMMANDS_INJECTION_KEY: InjectionKey<Command[]>;

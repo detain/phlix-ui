@@ -35,7 +35,7 @@ import type { MediaItem } from '../types/media-item';
  * endpoint (S36). The rows are already shaped as `MediaItem`s server-side (poster
  * / artwork signed URLs re-minted at response time), so this just unwraps the
  * `{ items }` envelope, defending a malformed payload to `[]` rather than throwing
- * downstream. Optionally honours an `AbortSignal`.
+ * downstream. Optionally honors an `AbortSignal`.
  */
 export declare function fetchNextUp(client: ApiClient, params?: {
     limit?: number;

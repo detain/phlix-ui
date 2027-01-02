@@ -42,7 +42,7 @@ export interface LastfmDisconnectResult {
  * status. OAuth connect is a full-page browser redirect the CALLER performs
  * from the URL these builders mint (not a fetch call — and never a `window`
  * write from this layer, ui-admin-041); disconnect/status are real API calls.
- * Status payloads are normalised so a malformed response degrades gracefully
+ * Status payloads are normalized so a malformed response degrades gracefully
  * rather than throwing.
  */
 export declare class AdminServicesApi {

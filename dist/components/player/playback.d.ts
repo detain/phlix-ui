@@ -253,7 +253,7 @@ export declare function videoCodecFromStreams(value: unknown): string;
 export declare function containerMimeForExtension(ext: string | null | undefined): string;
 /**
  * Builds a `video/mp4; codecs="..."` string for the given audio codec, or null
- * if the codec is not recognised. Suitable for both `decodingInfo()` and the
+ * if the codec is not recognized. Suitable for both `decodingInfo()` and the
  * `video.canPlayType()` fallback.
  */
 export declare function buildAudioCodecString(audioCodec: string, containerMime?: string): string | null;
@@ -273,7 +273,7 @@ export declare function buildAudioCodecString(audioCodec: string, containerMime?
  * `TypeError: The audio configuration dictionary is not valid.`, so the catch
  * below fires and `canPlayType('video/mp4; codecs="…"')` decides. That still
  * yields the RIGHT verdict (`'probably'` for AAC, `''` for E-AC-3 / AC-3 / DTS),
- * so the E-AC-3-forces-a-transcode behaviour is real and load-bearing.
+ * so the E-AC-3-forces-a-transcode behavior is real and load-bearing.
  */
 export declare function canDecodeAudioCodec(audioCodec: string, containerMime?: string): Promise<boolean>;
 /**

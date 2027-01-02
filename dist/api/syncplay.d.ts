@@ -66,7 +66,7 @@ export interface JoinRoomInput {
  * consumed by the UI.
  *
  * ⚠ There is no `session` envelope and no camelCase anywhere in the SyncPlay
- * REST contract. Modelling the response as the UI's own `SyncPlaySession` is
+ * REST contract. Modeling the response as the UI's own `SyncPlaySession` is
  * what made `joinRoom()` read `res.session` (always `undefined`) — so the raw
  * shape is named honestly here and mapped by {@link groupToSession}.
  */

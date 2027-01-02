@@ -56,7 +56,7 @@ export interface ActivityEvent {
  * (`/api/v1/admin/dashboard/*`), ported from the deleted React `DashboardApi`.
  * Wraps now-playing sessions, the top-user leaderboard, top-media ranking, the
  * storage breakdown, and the activity feed — all consumed by `DashboardPage`.
- * Defensively unwraps `{ success, data }` and normalises the server's drifted
+ * Defensively unwraps `{ success, data }` and normalizes the server's drifted
  * field names so a malformed payload degrades to empty rather than throwing.
  */
 /**

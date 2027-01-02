@@ -401,7 +401,7 @@ export declare class AdminPluginsApi {
     getChannel(): Promise<CatalogChannelInfo>;
     /**
      * `PUT /api/v1/admin/plugins/catalog/channel` `{ channel }` (S27) → the
-     * persisted channel + options. The server normalises anything that is not
+     * persisted channel + options. The server normalizes anything that is not
      * `dev` back to `stable`, so the UI binds to the confirmed value it returns.
      * A `400 plugin.catalog.channel.invalid` surfaces as an {@link ApiError}.
      */

@@ -78,7 +78,7 @@ export declare const SUBSCRIBABLE_EVENTS: ReadonlyArray<string>;
  *  - The secret is write-only — GET never returns it; `update()` omits the
  *    secret from the body when blank so the server keeps the current one.
  *  - `DELETE` may answer `{ message }` or `204 No Content`; the latter is
- *    normalised to a synthetic `{ message: 'Webhook deleted' }`.
+ *    normalized to a synthetic `{ message: 'Webhook deleted' }`.
  *  - `test()` returns a `{ success, success_count, failure_count, failures }`
  *    dispatch summary.
  */

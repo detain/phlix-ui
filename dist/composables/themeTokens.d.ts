@@ -62,7 +62,7 @@ export declare function isBuiltInThemeId(id: string): id is BuiltInThemeId;
  *    semantic `--accent*` tokens instead);
  *  - every LAYOUT token (density / spacing / radius / shadow / motion), which
  *    live in sibling token files and are out of scope for S86 precisely so a
- *    plugin theme can colour the UI but never move it.
+ *    plugin theme can color the UI but never move it.
  */
 export declare const THEME_TOKEN_ALLOWLIST: readonly ["--accent", "--accent-hover", "--accent-active", "--accent-soft", "--accent-ring", "--accent-text", "--bg", "--surface", "--surface-2", "--surface-3", "--surface-glass", "--surface-glass-strong", "--text", "--text-muted", "--text-subtle", "--text-faint", "--text-on-accent", "--border", "--border-subtle", "--border-strong", "--error", "--error-bg", "--success", "--success-bg", "--warning", "--warning-bg", "--info", "--info-bg", "--grain-opacity", "--vignette", "--ambient", "--scrim", "--scrim-blur", "--color-bg", "--color-surface", "--color-surface-hover", "--color-surface-elevated", "--color-surface-active", "--color-text", "--color-text-secondary", "--color-text-muted", "--color-muted", "--surface-1", "--color-text-subtle", "--color-primary", "--color-primary-hover", "--color-primary-active", "--color-border", "--color-border-subtle", "--color-error", "--color-error-bg", "--color-success", "--color-success-bg", "--color-warning", "--color-warning-bg", "--color-info", "--color-info-bg"];
 /**
@@ -78,7 +78,7 @@ export declare function isAllowedThemeToken(name: string): boolean;
  * Whether a token VALUE is safe to hand to `setProperty`.
  *
  * A port of `Phlix\Theming\ThemeTokenValidator::isSafeValue()`: the value must
- * match ONE of five narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
+ * match ONE of five narrow grammars in full — hex color, `rgb()/rgba()/hsl()/
  * hsla()` over numeric arguments only, a bare number, a px length (`4px`,
  * the server's fifth grammar, ported at PLATE2-UI-PIX so both halves of the
  * plugin-theme contract accept the built-in `--scrim-blur` value shape), or
@@ -111,7 +111,7 @@ export declare function isSafeThemeTokenValue(value: string): boolean;
  * understand.
  */
 export declare function sanitizeThemeTokens(raw: unknown): Record<string, string>;
-/** A theme as `GET /api/v1/themes` serves it, after normalisation. */
+/** A theme as `GET /api/v1/themes` serves it, after normalization. */
 export interface ServerTheme {
     /** Stable lowercase slug. */
     id: string;
@@ -221,17 +221,17 @@ export declare const FOCUS_RING_MIN_CONTRAST = 3;
  * 2.93 on its own s3 while passing every real interaction ground).
  */
 export declare const RING_GROUND_KEYS: readonly ["--bg", "--surface", "--surface-2"];
-/** An 8-bit sRGB colour with its coverage alpha (1 = opaque). */
+/** An 8-bit sRGB color with its coverage alpha (1 = opaque). */
 export interface ParsedThemeColor {
     rgb: readonly [number, number, number];
     alpha: number;
 }
 /**
- * Parse the colour forms the ring law can MEASURE: hex (3/4/6/8 digit) and
+ * Parse the color forms the ring law can MEASURE: hex (3/4/6/8 digit) and
  * comma- or slash-separated `rgb()/rgba()` with plain numeric channels.
  * Anything else — hsl/hsla, percentages, keywords, `currentcolor` — is
  * returned as null, which every caller treats as UNPROVABLE, never as a
- * violation: a colour this parser cannot reduce to sRGB pixels may well
+ * violation: a color this parser cannot reduce to sRGB pixels may well
  * pass, and denying it would be superstition, not measurement. (The space-
  * separated modern function syntax never reaches here either — the module's
  * own value grammar already refuses it.)

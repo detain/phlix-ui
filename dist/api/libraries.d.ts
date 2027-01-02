@@ -40,7 +40,7 @@ export declare function sortLibraries(list: readonly LibrarySummary[]): LibraryS
  * Fetch the viewer's libraries from `GET /api/v1/libraries`, sorted for display.
  * Authenticates with the stored access token (the same endpoint the admin client
  * authorizes against) so it works whether the server gates the listing on a
- * Bearer token or a same-origin session. Optionally honours an `AbortSignal` so a
+ * Bearer token or a same-origin session. Optionally honors an `AbortSignal` so a
  * teardown can cancel the request.
  */
 export declare function fetchLibraries(apiBase: string, signal?: AbortSignal): Promise<LibrarySummary[]>;

@@ -209,7 +209,7 @@ export interface CreateLibraryInput {
     /**
      * Per-library artwork selection (M5). A `{type: boolean}` map (or a
      * `string[]` of enabled type names) sent at the body top level;
-     * `LibraryController` normalises it via `ImageType::toStorageMap()` (unknown
+     * `LibraryController` normalizes it via `ImageType::toStorageMap()` (unknown
      * type keys are dropped) and persists it canonically under
      * `options.image_types`. Send `null` to clear the override (fall back to the
      * default image-type set).

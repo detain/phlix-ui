@@ -53,7 +53,7 @@ export interface MetricsRoute {
  * AdminMetricsApi — typed wrapper over the admin metrics endpoints
  * (`/api/v1/admin/metrics/*`). Provides snapshot, history, live connections,
  * and slow-route data consumed by `MetricsPage`. Defensively unwraps `{ data }`
- * and normalises field names so a malformed payload degrades to empty rather
+ * and normalizes field names so a malformed payload degrades to empty rather
  * than throwing.
  *
  * S-ui-admin-15 / phlix-ui-admin-015: these endpoints accept only the

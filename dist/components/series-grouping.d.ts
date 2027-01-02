@@ -28,7 +28,7 @@ export interface SeasonGroup {
     /** Episodes in this season, ordered by episode number (missing last) then title. */
     episodes: MediaItem[];
     /**
-     * Season-level poster, when the server modelled the season as its own
+     * Season-level poster, when the server modeled the season as its own
      * `type: 'season'` row carrying one — null otherwise (the series detail page
      * falls back to the series poster for the season card). U3.
      */

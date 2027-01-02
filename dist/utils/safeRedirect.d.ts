@@ -7,7 +7,7 @@
 /**
  * Validate a `?redirect=` query value as a SAFE INTERNAL SPA path.
  *
- * Only paths under the CONFIGURED SPA root are honoured — everything else
+ * Only paths under the CONFIGURED SPA root are honored — everything else
  * (absolute URLs `https://evil`, protocol-relative `//evil.com`, backslash
  * tricks `/\evil`, or any path outside the app root) is rejected to prevent
  * an open redirect. The caller falls back to its normal home when this
@@ -19,7 +19,7 @@
  * The default keeps the old `'/app'` behavior byte-identical.
  *
  * A value must start with `${base}/` (so `//host` and `/\host` already fail
- * for any base); the extra explicit checks are defence-in-depth. An empty
+ * for any base); the extra explicit checks are defense-in-depth. An empty
  * base means "mounted at the document root": any `/…` path qualifies (the
  * protocol-relative and backslash traps still reject before that arm).
  *

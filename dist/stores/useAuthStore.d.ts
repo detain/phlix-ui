@@ -20,7 +20,7 @@ import { ApiClient, type AuthUser } from '../api/client';
  * of lying through an `as`. Widening this interface is ADDITIVE — a host that
  * already provides the store satisfies any member added here.
  *
- * The legacy `'auth'` string key remains honoured as a fallback by the consumer
+ * The legacy `'auth'` string key remains honored as a fallback by the consumer
  * seam (same dual-read law as `PHLIX_COMMANDS_INJECTION_KEY` in
  * `useCommandStore.ts`: dev/visual harnesses and existing specs string-provide
  * it, and a host outside this package may too).
