@@ -41,7 +41,7 @@ describe('AdminHubDashboardApi', () => {
     expect(res).toEqual(summaryPayload);
   });
 
-  it('getSummary() normalises snake_case + nested server fields', async () => {
+  it('getSummary() normalizes snake_case + nested server fields', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: {
@@ -102,7 +102,7 @@ describe('AdminHubDashboardApi', () => {
     expect(await api.getRecentActivity()).toEqual([]);
   });
 
-  it('getRecentActivity() normalises event_type→action and falls back actor→"system"', async () => {
+  it('getRecentActivity() normalizes event_type→action and falls back actor→"system"', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: [{ id: 'e2', event_type: 'request.approved', occurred_at: '2026-06-04T11:00:00Z' }],

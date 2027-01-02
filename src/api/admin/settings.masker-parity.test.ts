@@ -18,7 +18,7 @@ import { MemoryTokenStore, makeFetch } from '../test/memoryTokenStore';
  * it" guard on write.
  *
  * The UI mirrors it in two places for import hygiene, which is a drift hazard:
- * if they ever diverged, one of the two surfaces would stop recognising the
+ * if they ever diverged, one of the two surfaces would stop recognizing the
  * sentinel and would start posting it back as a literal value — silently
  * overwriting a stored credential with the string `***`. This test pins them
  * together, and pins both to the server's literal.
@@ -215,7 +215,7 @@ describe('settings wire-fixture parity (phlix-ui-admin-057)', () => {
     expect(response.settings['auth.oidc_client_secret']).toBe(SETTINGS_SECRET_MASK);
   });
 
-  it('meta normalises the server nulls without inventing keys', async () => {
+  it('meta normalizes the server nulls without inventing keys', async () => {
     const { fetch } = makeFetch([{ status: 200, body: GET_WIRE }]);
 
     const response = await settingsOver(fetch).get();

@@ -376,7 +376,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .phlix-select { position: relative; display: inline-block; }
 .phlix-select.is-disabled { opacity: 0.5; }
-/* ui-design-056 — opt-in caption. `font: inherit` + the same size/weight/colour
+/* ui-design-056 — opt-in caption. `font: inherit` + the same size/weight/color
    the Input caption ships, so a page that shows a visible label on one primitive
    and the next reads the same. */
 .phlix-select__label {

@@ -766,7 +766,7 @@ describe('MediaGrid — UI-2.5 scroll perf', () => {
 });
 
 /**
- * S70 — the `gridRole` prop. It exists to solve OWNERSHIP, not labelling: a host
+ * S70 — the `gridRole` prop. It exists to solve OWNERSHIP, not labeling: a host
  * that wraps this grid in `role="table"` needs the two intermediate boxes
  * (`.media-grid-root`, `.media-grid-sizer`) flattened out of the accessibility tree,
  * because a plain `<div>` maps to `generic` there rather than disappearing, and an
@@ -1200,7 +1200,7 @@ describe('MediaGrid — failed load-more renders a retry row (design-016)', () =
     expect(retry.exists(), 'the retry button must exist before it can retry').toBe(true);
     await retry.trigger('click');
     expect(w.emitted('load-more'), 'the retry click re-issues the failed request').toHaveLength(2);
-    await w.setProps({ loadingMore: true }); // the host honours the retry
+    await w.setProps({ loadingMore: true }); // the host honors the retry
     expect(w.find('.media-grid-retry').exists(), 'the spinner takes over while retrying').toBe(false);
     await w.setProps({ items: makeItems(20), loadingMore: false }); // the retry DELIVERS
     expect(w.find('.media-grid-more--failed').exists(), 'a successful retry clears the row').toBe(false);
@@ -1801,7 +1801,7 @@ describe('MediaGrid — the load-more spinner obeys the low-power carve-outs (S-
     try {
       const w = mount(MediaGrid, { props: { items: makeItems(8), hasMore: true, loadingMore: true } });
       await nextTick();
-      // Absent signal = the pre-cure behaviour (a running ring), never a
+      // Absent signal = the pre-cure behavior (a running ring), never a
       // hidden loader.
       expect(w.find('.media-grid-more').classes()).not.toContain('is-offscreen');
       w.unmount();

@@ -152,7 +152,7 @@ function bpsToMbps(bps: number): number {
 function bucketToMs(bucket: string): number {
   // The server emits UTC wall-clock strings (FROM_UNIXTIME on a UTC session);
   // a bare Date.parse would re-anchor them to the operator's local zone and
-  // shift every label by the tz offset. Normalise the canonical bare shape to
+  // shift every label by the tz offset. Normalize the canonical bare shape to
   // ISO with a 'Z' marker so it parses as UTC in all engines; anything else
   // falls back to the plain ISO parse. Invalid strings still yield NaN.
   const iso = bucket.replace(' ', 'T');

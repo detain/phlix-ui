@@ -89,7 +89,7 @@ const MINT_CASES: MintCase[] = [
         base: '/app',
     },
     {
-        name: 'explicit empty routerBase is honoured (nullish, not falsy)',
+        name: 'explicit empty routerBase is honored (nullish, not falsy)',
         config: cfg({ app: 'server', routerBase: '' }),
         home: '',
         base: '',

@@ -60,14 +60,14 @@ export interface ActivityEvent {
 }
 
 // ---------------------------------------------------------------------------
-// Server→SPA normalisers
+// Server→SPA normalizers
 //
 // The server (`DashboardService`) and these SPA interfaces drifted on field
 // names: `username`↔`user_name`, `title`↔`media_title`, `type`↔`media_type`,
 // `total_watch_time`↔`total_watch_time_seconds`, `total_duration`↔
 // `total_duration_seconds`, `stream_id`↔`session_id`, `occurred_at`↔
 // `created_at`, and activity nests `media_title`/`media_item_id` under
-// `details`. Normalise to the exact shape the cards render. Each mapper accepts
+// `details`. Normalize to the exact shape the cards render. Each mapper accepts
 // BOTH names, so it keeps working if the server is later aligned.
 // ---------------------------------------------------------------------------
 
@@ -129,7 +129,7 @@ function toActivityEvent(r: Raw): ActivityEvent {
  * (`/api/v1/admin/dashboard/*`), ported from the deleted React `DashboardApi`.
  * Wraps now-playing sessions, the top-user leaderboard, top-media ranking, the
  * storage breakdown, and the activity feed — all consumed by `DashboardPage`.
- * Defensively unwraps `{ success, data }` and normalises the server's drifted
+ * Defensively unwraps `{ success, data }` and normalizes the server's drifted
  * field names so a malformed payload degrades to empty rather than throwing.
  */
 /**

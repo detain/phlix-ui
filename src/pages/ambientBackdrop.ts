@@ -56,7 +56,7 @@ export async function preblurImage(src: string, doc: Document = document, aspect
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    // cover-crop: scale so the image fills the canvas, centred
+    // cover-crop: scale so the image fills the canvas, centered
     const scale = Math.max(cw / iw, ch / ih);
     const dw = iw * scale;
     const dh = ih * scale;

@@ -10,7 +10,7 @@
  *
  * S-design-025: `role` is the live-region announcement. An empty list is an
  * ordinary state change, so the DEFAULT stays `status` (polite) and every
- * existing caller keeps its current behaviour; an error-mode usage site opts
+ * existing caller keeps its current behavior; an error-mode usage site opts
  * into `alert` so the failure is announced assertively instead of queued
  * behind whatever the screen reader was already reading.
  */

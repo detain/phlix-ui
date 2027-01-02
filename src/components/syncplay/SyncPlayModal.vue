@@ -690,7 +690,7 @@ function close(): void {
 /* ui-player-080 (S-player-044): the row the form is about to join — same
    selected-row idiom as ParentalControlsPage.vue's `.is-selected` (accent
    border + surface-2). The visible treatment is paired with `aria-pressed`
-   below so the state never depends on colour alone. */
+   below so the state never depends on color alone. */
 .syncplay-modal__room-btn.is-selected {
   border-color: var(--accent);
   background: var(--surface-2);

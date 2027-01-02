@@ -363,7 +363,7 @@ watch(
      so the cards' on-screen hover lift/shadow spill is unaffected". THAT WAS
      FALSE, and it contradicted the two S21 comments in this same file. Per CSS
      Containment L2, `content-visibility: auto` turns on layout + style + PAINT
-     containment UNCONDITIONALLY; only the skip-the-contents behaviour is
+     containment UNCONDITIONALLY; only the skip-the-contents behavior is
      conditional on the element being off-screen. So this section clips its
      subtree to its own box while it is on screen and rendering.
 
@@ -440,7 +440,7 @@ watch(
        the compensation is collapse-robust.
    Why 16px and not the probe's 24px: the measured overhang was 11.00px
    (8px translate + scale growth); re-derived against the rule's own
-   `grid-auto-columns` max (180px → ≈270px poster, scale origin centred) the
+   `grid-auto-columns` max (180px → ≈270px poster, scale origin centered) the
    ceiling is ≈11.9px, so 16px clears it with margin — AND 16px is the LARGEST
    value whose negative-margin compensation cannot drag the rail's box up onto
    `.media-row__head` (its margin-bottom is exactly var(--space-4) = 16px): any
@@ -497,7 +497,7 @@ watch(
 }
 .media-row__arrow {
   position: absolute;
-  /* Centre on the poster band; the extra scroll gutter below is negligible. */
+  /* Center on the poster band; the extra scroll gutter below is negligible. */
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;

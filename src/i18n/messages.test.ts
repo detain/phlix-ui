@@ -284,7 +284,7 @@ describe('i18n message catalog (R6.5c)', () => {
       expect(t('syncplay.members', { count: 3 })).toBe('3 Mitglieder');
     });
 
-    it('leaves non-plural messages exactly as before (no behavioural drift)', () => {
+    it('leaves non-plural messages exactly as before (no behavioral drift)', () => {
       const t = createTranslator();
       expect(t('player.play')).toBe('Play');
       expect(t('player.resumeFrom', { time: '4:01' })).toBe('Resume from 4:01?');

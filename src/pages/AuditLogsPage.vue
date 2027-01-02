@@ -11,7 +11,7 @@
  * Data flow is UNCHANGED from the pre-redo page (presentation-only re-skin):
  *   - GET /api/v1/audit-logs?page=N → { logs, total, page, total_pages }
  * The action is now shown as a category-toned `Badge` instead of the old raw-hex
- * coloured square with an ASCII-glyph ("+/-/~/@/#") icon.
+ * colored square with an ASCII-glyph ("+/-/~/@/#") icon.
  *
  * `client` is an injectable test seam; it defaults to the shared `api` singleton.
  */

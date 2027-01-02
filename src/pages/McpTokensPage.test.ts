@@ -524,7 +524,7 @@ describe('McpTokensPage — the default scope selection is read-only (S261)', ()
         // Proving a default is not the same as proving a ban, and only this
         // pair distinguishes them. Without it, a form that simply refused to
         // offer `mcp:playback:control` would pass every test above — and would
-        // be a different, wrong decision: the hub honours an explicit request
+        // be a different, wrong decision: the hub honors an explicit request
         // for that scope regardless of the feature flag, deliberately.
         const { client, post } = makeClient({
             scopeSequence: [FLAG_ON_SCOPES],
@@ -565,7 +565,7 @@ describe('McpTokensPage — the default scope selection is read-only (S261)', ()
         const w = await openForm({ get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient);
 
         // The fallback still OFFERS all four — deliberately. An older hub does
-        // honour the write scope, so withdrawing the checkbox would make it
+        // honor the write scope, so withdrawing the checkbox would make it
         // un-mintable rather than merely un-defaulted.
         expect(scopeBoxes().map((b) => b.value)).toEqual([...MCP_SCOPES]);
         expect(renderedTicks()[WRITE_SCOPE]).toBe(false);

@@ -39,7 +39,7 @@ describe('resolveRouteTitle (U1)', () => {
     expect(resolveRouteTitle(route('x', { title: 'Literal Title' }), t)).toBe('Literal Title');
   });
 
-  it('honours an i18n override for a static title', () => {
+  it('honors an i18n override for a static title', () => {
     const tOverride = createTranslator({ shell: { browse: 'Discover' } });
     expect(resolveRouteTitle(route('browse', { title: 'shell.browse' }), tOverride)).toBe('Discover');
   });

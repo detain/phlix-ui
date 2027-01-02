@@ -5,7 +5,7 @@
 
 <script setup lang="ts">
 /**
- * AuthField (R4.1) — a labelled text/email/password input for the auth cards.
+ * AuthField (R4.1) — a labeled text/email/password input for the auth cards.
  *
  * Token-driven + accessible: a real <label>, `aria-invalid` + `aria-describedby`
  * wiring to an `aria-live` message line, and (for `type="password"`) an in-field

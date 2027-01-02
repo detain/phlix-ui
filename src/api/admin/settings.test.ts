@@ -368,7 +368,7 @@ describe('AdminSettingsApi.get() boundary — meta entries (S-ui-admin-04)', () 
     expect(res.meta['k.h']!.maximum).toBe(10);
   });
 
-  it('honours a non-empty string groupLabel, drops empty or non-string ones', async () => {
+  it('honors a non-empty string groupLabel, drops empty or non-string ones', async () => {
     const res = await getOnce({
       meta: {
         'k.i': wireMeta({ groupLabel: 'Scrobblers' }),

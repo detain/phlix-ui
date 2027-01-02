@@ -103,7 +103,7 @@ describe('AdminHistoryApi', () => {
       library_id: 'lib-1',
       user_id: 'u-1',
       username: 'alice',
-      display_name: '', // empty → normalises to ''
+      display_name: '', // empty → normalizes to ''
       profile_name: '',
       last_watched_at: '2026-06-30T10:30:00Z',
       completed_at: '', // empty → ''
@@ -111,7 +111,7 @@ describe('AdminHistoryApi', () => {
       progress_percent: 42,
     };
 
-    it('GETs the admin endpoint with no params and normalises a raw row', async () => {
+    it('GETs the admin endpoint with no params and normalizes a raw row', async () => {
       const get = vi.fn().mockResolvedValue({ success: true, data: [rawRow], count: 1 });
       const api = new AdminHistoryApi(clientWith({ get }));
       const result = await api.getAllWatchHistory();

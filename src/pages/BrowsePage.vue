@@ -175,7 +175,7 @@ const continueItems = computed<MediaItem[]>(() => {
 // STARTED, the NEXT unwatched episode — fed by `GET /api/v1/users/me/next-up`
 // (S36) via the shared `api/nextUp` helper. It sits immediately AFTER Continue
 // Watching (its natural sibling: CW resumes the in-progress episode, Next Up
-// queues the next fresh one). Modelled exactly on the Recommended / Most Watched
+// queues the next fresh one). Modeled exactly on the Recommended / Most Watched
 // rails: its own loading/error/items refs, a memoized client, and hidden when
 // empty (no started series → the section renders nothing, via v-if +
 // hideWhenEmpty).
@@ -338,7 +338,7 @@ watch(favoritesReverted, (reverts) => {
 // A "Recommended" rail surfacing the existing "because you watched" engine on
 // Browse, fed by `GET /api/v1/me/recommendations` and mapped via the shared
 // `api/recommendations` helper (the SAME fetch RecommendationsPage uses — reused,
-// not duplicated; NO backend change). Modelled exactly on the Favorites rail
+// not duplicated; NO backend change). Modeled exactly on the Favorites rail
 // above: its own loading/error/items refs, a memoized client, and hidden when
 // empty (no recommendations → the section renders nothing, via v-if +
 // hideWhenEmpty). Items are pushed into the shared `registry` (remember) so the
@@ -385,7 +385,7 @@ const showRecommended = computed(
 // most-watched aggregate on Browse, fed by `GET /api/v1/media/most-watched`
 // (S31) and mapped via the shared `api/mostWatched` helper (the SAME endpoint,
 // reused; NO backend change). This is a cross-user "popular on this server" list
-// (StatsCollector::getTopMedia), NOT a per-user history. Modelled exactly on the
+// (StatsCollector::getTopMedia), NOT a per-user history. Modeled exactly on the
 // Recommended / Favorites rails above: its own loading/error/items refs, a
 // memoized client, and hidden when empty (no stats yet → the section renders
 // nothing, via v-if + hideWhenEmpty). The server already shapes each row like

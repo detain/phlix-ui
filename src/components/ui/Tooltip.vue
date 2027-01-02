@@ -20,7 +20,7 @@
  *
  * HORIZONTAL CLIPPING (S190)
  * ---------------------------------------------------------------------------
- * The tip is `white-space: nowrap` and centred on its trigger, so on a narrow
+ * The tip is `white-space: nowrap` and centered on its trigger, so on a narrow
  * card it can be far wider than the space either side of a 32px icon button —
  * and `.media-card__poster` is `overflow: hidden`, so the excess is CUT OFF, not
  * merely overhanging. `placement` cannot fix this: it is a VERTICAL knob (above
@@ -67,7 +67,7 @@
  * the structure never reaches the reader. `variant="panel"` switches the tip to
  * `white-space: pre-line` with a width cap, so the text's own line breaks hold
  * and over-long lines wrap. The default `inline` is byte-for-byte the existing
- * behaviour: every current consumer is untouched.
+ * behavior: every current consumer is untouched.
  */
 import { ref, useId, nextTick, onBeforeUnmount } from 'vue';
 

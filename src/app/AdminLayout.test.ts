@@ -83,7 +83,7 @@ describe('AdminLayout — server set', () => {
     'Settings',
   ];
 
-  it('renders a labelled Admin nav landmark with all 22 page links, in order', async () => {
+  it('renders a labeled Admin nav landmark with all 22 page links, in order', async () => {
     const { wrapper } = await mountAdmin();
     const nav = wrapper.find('nav.admin__nav');
     expect(nav.exists()).toBe(true);

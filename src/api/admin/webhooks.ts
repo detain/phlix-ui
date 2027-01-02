@@ -153,7 +153,7 @@ const EMPTY_WEBHOOK: Webhook = { id: '', name: '', url: '', events: [] };
  *  - The secret is write-only — GET never returns it; `update()` omits the
  *    secret from the body when blank so the server keeps the current one.
  *  - `DELETE` may answer `{ message }` or `204 No Content`; the latter is
- *    normalised to a synthetic `{ message: 'Webhook deleted' }`.
+ *    normalized to a synthetic `{ message: 'Webhook deleted' }`.
  *  - `test()` returns a `{ success, success_count, failure_count, failures }`
  *    dispatch summary.
  */
@@ -234,7 +234,7 @@ export type WebhookDeliveryStatus = 'pending' | 'processing' | 'delivered' | 'fa
  * server's own vocabulary (`WebhookDeliveryRecord` status constants plus
  * `WebhookService`'s transient claim state, documented on the type above),
  * and this is the same posture `maintenance.ts` takes with
- * `JOB_STATUS_MEMBERS` (S-ui-admin-05): an unrecognised wire string must not
+ * `JOB_STATUS_MEMBERS` (S-ui-admin-05): an unrecognized wire string must not
  * be allowed to masquerade as a union member, because every consumer
  * `switch` on the union has a `default` arm that trusts the type.
  */
@@ -314,7 +314,7 @@ function asNullableString(value: unknown): string | null {
  *    whose `default` arm renders "neutral" — so a wire string outside the
  *    union (server drift, or a re-spelled literal) rendered as PENDING
  *    rather than announcing the unknown. Whitelisting it means an
- *    unrecognised value degrades to `null` and the row is dropped, exactly
+ *    unrecognized value degrades to `null` and the row is dropped, exactly
  *    as `parseJob` in `maintenance.ts` drops a malformed job.
  *  - `response_code` is rendered behind `!== null`, and a PHP driver that
  *    returns the column as the STRING `'200'` (or `'0'` for a connect

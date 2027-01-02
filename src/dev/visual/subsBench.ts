@@ -152,7 +152,7 @@ export function assTimeToMs(value: string): number {
 }
 
 function assColour(raw: string): string {
-  // ASS &HAABBGGRR (alpha inverted) → css rgba for an honest on-screen colour.
+  // ASS &HAABBGGRR (alpha inverted) → css rgba for an honest on-screen color.
   const hex = raw.trim().replace(/^&H/i, '').replace(/&$/i, '');
   if (!/^[0-9a-fA-F]{6,8}$/.test(hex)) return 'rgba(255,255,255,1)';
   const rgb = hex.slice(-6);
@@ -165,7 +165,7 @@ function assColour(raw: string): string {
 
 /**
  * Minimal honest ASS reader — enough structure to drive the benchmark:
- * script resolution, the style table (fonts/sizes/colours) and dialogue
+ * script resolution, the style table (fonts/sizes/colors) and dialogue
  * events with raw override blocks preserved (the paint path needs them).
  */
 export function parseAss(src: string): AssDoc {
@@ -247,7 +247,7 @@ export function extractKaraoke(text: string): KaraokeSyllable[] {
   return syllables;
 }
 
-/** Override blocks out, hard breaks normalised — what a naive paint would show. */
+/** Override blocks out, hard breaks normalized — what a naive paint would show. */
 export function stripAssTags(text: string): string {
   return text.replace(/\{[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\\h/g, ' ');
 }

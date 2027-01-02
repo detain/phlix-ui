@@ -865,7 +865,7 @@ describe('handleWsMessage — real protocol decoding', () => {
  * at 1 Hz forever and the `giving up` branch is dead at runtime.
  *
  * Filed rather than pinned. Only assertions that hold under BOTH the current
- * behaviour and the intended exponential one appear below; a test asserting
+ * behavior and the intended exponential one appear below; a test asserting
  * "the 2nd reconnect waits 1000 ms" would make the defect permanent and make the
  * ladder read as verified, which is the failure mode this whole cluster exists
  * to avoid.

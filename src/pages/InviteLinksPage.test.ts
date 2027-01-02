@@ -576,7 +576,7 @@ describe('InviteLinksPage — a failed refresh keeps the rows [S-pages-036 / ui-
   it('a first-load failure with nothing to keep still gets the EmptyState and a toast', async () => {
     // The other arm of the split: with no rows on screen the inline note has
     // nothing to annotate, so the EmptyState is the only voice that can carry
-    // the failure. (This is the pre-existing behaviour the fix must not lose.)
+    // the failure. (This is the pre-existing behavior the fix must not lose.)
     const c = makeRefetchClient();
     c.setFail(true);
     const w = mountPage(c.client);
@@ -706,7 +706,7 @@ describe('InviteLinksPage — the show-once reveal cannot be dismissed [S-pages-
 
   it('control: the success path still toasts the copied confirmation', async () => {
     // Pins the arm the warning must be DISTINCT from: a working auto-copy
-    // keeps its success toast (the pre-existing behaviour, unchanged).
+    // keeps its success toast (the pre-existing behavior, unchanged).
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();

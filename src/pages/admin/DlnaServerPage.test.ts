@@ -119,7 +119,7 @@ describe('Admin DlnaServerPage', () => {
   //
   // ⚠ REPLACED A DEFECT-PINNING TEST. The test that used to live here,
   // `renders an empty-state when the server is not configured`, asserted the bug
-  // as intended behaviour: it fed `enabled: false` (the stock install) and
+  // as intended behavior: it fed `enabled: false` (the stock install) and
   // required the page to render "DLNA server is not configured." — the branch
   // that SKIPS the Start/Stop buttons entirely. It was written against S28's
   // predecessor, where `enabled` meant "a CdsServer is wired". After S28 made

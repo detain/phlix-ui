@@ -418,7 +418,7 @@ describe('ServicesPage — admin padding layout (S23)', () => {
     return flat.slice(start, flat.indexOf('}', start) + 1);
   };
 
-  it('the page root no longer centres a max-width box (AdminLayout owns the outer gutter)', () => {
+  it('the page root no longer centers a max-width box (AdminLayout owns the outer gutter)', () => {
     const block = rule('.admin-services');
     expect(block).not.toContain('max-width');
     expect(block).not.toContain('margin: 0 auto');

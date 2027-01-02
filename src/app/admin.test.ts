@@ -142,7 +142,7 @@ describe('buildAdminRoutes — nested AdminLayout shape (default = legacy server
 // default raised to an override's own value silently DELETES that override: the
 // literal still reads as deliberate and grants nothing at all. Verified live
 // rather than assumed — dropping this same describe option to `{ timeout: 1 }`
-// times out all three of its tests, so the option IS honoured and a value equal
+// times out all three of its tests, so the option IS honored and a value equal
 // to the global therefore buys exactly zero. Restored to a real budget at twice
 // the global, which is 27x the 2 227 ms this describe's slowest test measured
 // under the full parallel suite. `src/__tests__/vitest-timeout-budgets.test.ts`
@@ -265,7 +265,7 @@ describe('adminMenu', () => {
     expect(group.children?.find((c) => c.id === 'admin-logs')?.to).toBe('/portal/admin/logs');
   });
 
-  it('exposes a labelled, linked, icon-bearing child for every default admin page', () => {
+  it('exposes a labeled, linked, icon-bearing child for every default admin page', () => {
     const [group] = adminMenu();
     const expected: Record<string, { label: string; to: string }> = {
       'admin-dashboard': { label: 'Dashboard', to: '/app/admin/dashboard' },

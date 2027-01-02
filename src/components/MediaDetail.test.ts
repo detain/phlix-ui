@@ -449,7 +449,7 @@ describe('MediaDetail — ambient scrim (S19)', () => {
  * whitespace or a quote invalidate the unquoted CSS url token, so jsdom dropped
  * the whole declaration silently — the live-browser consequence is identical
  * (a hero whose poster never paints). The benign case pins byte-stability: an
- * ordinary URL renders exactly as it did before, quoted-normalised by the CSSOM.
+ * ordinary URL renders exactly as it did before, quoted-normalized by the CSSOM.
  */
 describe('MediaDetail — safeUrl-hardened ambient binding (S-ui-once-22)', () => {
   it('renders a hostile poster URL as a quoted, percent-escaped url() — not a dropped declaration', () => {
@@ -832,7 +832,7 @@ describe('MediaDetail — hero button hierarchy (S18)', () => {
         `raw <button class="${b.classes().join(' ')}"> in the hero action row`,
       ).toBe(true);
     }
-    // Composition of the fully-populated row: 6 labelled <Button>s (Play, Resume,
+    // Composition of the fully-populated row: 6 labeled <Button>s (Play, Resume,
     // Play Trailer, Watchlist, Mark watched, Match metadata), 3 icon-only
     // <IconButton>s (theme mute, theme stop, ⋯ menu) and the 2 thumbs.
     const count = (cls: string) => buttons.filter((b) => b.classes().includes(cls)).length;

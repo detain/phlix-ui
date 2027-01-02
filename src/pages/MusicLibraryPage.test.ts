@@ -188,7 +188,7 @@ function stubFetch(artistsList: ServerArtist[], albumsList: ServerAlbum[], track
 //      that degrades round-robin (`MusicLibraryService::MAX_EMBEDDED_ROWS`), so a
 //      full 100-album page embeds ~20 tracks/album and `tracks_truncated` fires far
 //      more often in production than here. The fake is strictly MORE generous and
-//      the client is flag-driven, so no client behaviour is masked; modelling it
+//      the client is flag-driven, so no client behavior is masked; modeling it
 //      would be dead code at this fixture's 5 tracks/album.
 //   2. `?artist=` here folds case AND accents via `localeCompare(sensitivity:'base')`
 //      to approximate `utf8mb4_unicode_ci` (so `bjork` matches `Björk`). It is an

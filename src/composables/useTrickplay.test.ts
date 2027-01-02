@@ -83,7 +83,7 @@ describe('useTrickplay — wire shape (finding phlix-ui-player-001)', () => {
         expect(data.value).toEqual({ sprite_url: SPRITE, timeline: parsedFrames(13) });
     });
 
-    it('caches empty-success (both urls null) without a second fetch and honours the cache', async () => {
+    it('caches empty-success (both urls null) without a second fetch and honors the cache', async () => {
         const payloadSpy = vi
             .spyOn(ApiClient.prototype, 'getTrickplay')
             .mockResolvedValue(asDeclared({ sprite_url: null, timeline_url: null }));
@@ -304,12 +304,12 @@ describe('useTrickplay — fetch states', () => {
     });
 });
 
-describe('useTrickplay — absence cache honours (findings phlix-ui-player-052 + 071)', () => {
+describe('useTrickplay — absence cache honors (findings phlix-ui-player-052 + 071)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
-    it('honours a cached 404 absence — a known-missing media id is NOT refetched on every hover', async () => {
+    it('honors a cached 404 absence — a known-missing media id is NOT refetched on every hover', async () => {
         const payloadSpy = vi.spyOn(ApiClient.prototype, 'getTrickplay').mockRejectedValue(new ApiError('404 not found', 404));
 
         const { fetch, data } = useTrickplay({ apiBase: () => API_BASE });

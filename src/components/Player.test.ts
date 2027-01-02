@@ -802,9 +802,9 @@ describe('Player — center transport ±10s (AD-14 / W109 S505)', () => {
   });
 
   it('drives the SAME relative-skip action as the keyboard L/J chord (a shared seekBy)', async () => {
-    // The center forward button and the `L` shortcut must be behaviourally identical
+    // The center forward button and the `L` shortcut must be behaviorally identical
     // — both are the one `seekBy(+10)` action, not a re-implementation.
-    // Keyboard leg runs while its player is the ONLY one mounted: the global keymap honours
+    // Keyboard leg runs while its player is the ONLY one mounted: the global keymap honors
     // `defaultPrevented` (UI-S1), so with two players bound the first-bound one consumes the key
     // and the second correctly ignores it — one keystroke drives one player.
     const b = mountPlayer();
@@ -1422,7 +1422,7 @@ describe('Player — server subtitle sidecars (U4)', () => {
     video.dispatchEvent(new Event('loadedmetadata')); // refreshTracks → maybeApplyServerDefault
     tc().state.value = 'ready'; // reveal the chrome so the menu button renders
     await nextTick();
-    expect(usePlayerStore().subtitleLang).toBe('jpn'); // honoured the server default
+    expect(usePlayerStore().subtitleLang).toBe('jpn'); // honored the server default
     expect(w.find('.capmenu__btn').attributes('aria-label')).toBe('Captions (on)');
   });
 
@@ -1573,7 +1573,7 @@ describe('Player — server subtitle sidecars (U4)', () => {
   });
 
   it('applies the server default for a fresh source when the user has made NO choice', async () => {
-    // Existing behaviour preserved: no preference set → adopt the server default,
+    // Existing behavior preserved: no preference set → adopt the server default,
     // including after switching to a fresh source.
     const { w, video } = mountPlayer({ media: media({ id: 'ep1' }), streamUrl: 'http://x/Ep1.mkv' });
     expect(usePreferencesStore().subtitlePreferenceSet).toBe(false);
@@ -3011,7 +3011,7 @@ describe('Player — autoplay on load (U2)', () => {
     w.unmount();
   });
 
-  it('does NOT autoplay when the prop is not set (default behaviour unchanged)', async () => {
+  it('does NOT autoplay when the prop is not set (default behavior unchanged)', async () => {
     const { w, video } = mountPlayer();
     video.dispatchEvent(new Event('canplay'));
     await nextTick();

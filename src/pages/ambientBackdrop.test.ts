@@ -67,7 +67,7 @@ describe('preblurImage', () => {
     expect(canvas.height).toBe(36); // 64 / (16/9)
     expect(filters[0]).toBe(PREBLUR_FILTER); // blur+saturate applied to the poster draw
     expect(ctx.drawImage).toHaveBeenCalledTimes(1);
-    // cover-crop: a 2:3 poster scaled to fill 64 wide → 96 tall (+pad), centred vertically
+    // cover-crop: a 2:3 poster scaled to fill 64 wide → 96 tall (+pad), centered vertically
     const [, dx, dy, dw, dh] = ctx.drawImage.mock.calls[0] as number[];
     expect(dw).toBe(64 + 8);
     expect(dh).toBe(96 + 8);
@@ -75,7 +75,7 @@ describe('preblurImage', () => {
     expect(dy).toBe((36 - 96) / 2 - 4);
   });
 
-  it('bakes the old radial mask in (destination-in fade, opaque centre → transparent at 75%)', async () => {
+  it('bakes the old radial mask in (destination-in fade, opaque center → transparent at 75%)', async () => {
     stubImage({ w: 100, h: 100 });
     const ctx = ctxStub();
     const ops: string[] = [];

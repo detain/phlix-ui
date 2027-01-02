@@ -173,7 +173,7 @@ function setEdge(v: string | number): void {
 }
 
 // Delay steppers (S-ui-once-16): each click goes through the player store
-// action, which normalises (±10 s clamp, 0.1 s quantize) and mirrors to the
+// action, which normalizes (±10 s clamp, 0.1 s quantize) and mirrors to the
 // persisted preference — the stepper never writes raw arithmetic itself, so the
 // ceiling simply stops the value at ±10.0 instead of rejecting the click.
 function stepSubtitleOffset(dir: 1 | -1): void {
@@ -188,7 +188,7 @@ function resetSubtitleOffset(): void {
 function resetAudioOffset(): void {
   player.setAudioOffset(0);
 }
-/** Signed one-decimal display (`+0.3`, `−0.2`, `0.0`); -0 normalises so zero
+/** Signed one-decimal display (`+0.3`, `−0.2`, `0.0`); -0 normalizes so zero
  *  never renders as "-0.0". */
 function formatMediaOffset(v: number): string {
   const n = v === 0 ? 0 : v;

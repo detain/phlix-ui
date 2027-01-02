@@ -367,7 +367,7 @@ describe('AdminUsersApi — profile access schedules', () => {
 
   it('updateProfileSchedule() sends snake_case keys ONLY, never camelCase', async () => {
     // Asserted as an exact key SET rather than with objectContaining: the handler
-    // ignores anything it does not recognise and every field is individually
+    // ignores anything it does not recognize and every field is individually
     // optional, so an extra camelCase alias would not fail loudly anywhere — it
     // would just sit on the wire until someone copied it.
     const { api, put } = makeClient();
@@ -771,7 +771,7 @@ describe('AdminUsersApi.listPage — server-side windows (S-ui-admin-28)', () =>
  *
  * The optionality posture is pinned here too (ui-admin-044): `settings` is
  * attached by `hydrateProfile()` ONLY when a `profile_settings` row exists, so
- * a normaliser that fills absent keys with defaults would destroy the
+ * a normalizer that fills absent keys with defaults would destroy the
  * "no authoritative rating" signal `resolveRatingCode` reads. The wire-truth
  * fixture below is a real partial row and must come back with the same key set
  * it went in with.
@@ -868,7 +868,7 @@ describe('AdminUsersApi — profile/schedule/tag row validation (S-admin-010)', 
     expect(await api.profileSchedules('12')).toEqual([]);
   });
 
-  it('profileTags() drops an unrecognised tag_type rather than guessing a list', async () => {
+  it('profileTags() drops an unrecognized tag_type rather than guessing a list', async () => {
     const { api, get } = makeClient();
     get.mockResolvedValue({
       tags: [

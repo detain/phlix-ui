@@ -95,7 +95,7 @@ describe('profilesFeatureEnabled — server default / hub default / override', (
 
     it('an override set under any other key does not reach the gate', () => {
         // Fail-closed against key drift: `featureProfiles: true` must NOT
-        // enable the hub arm — only PROFILES_FEATURE_KEY is honoured.
+        // enable the hub arm — only PROFILES_FEATURE_KEY is honored.
         expect(profilesFeatureEnabled(cfg({ app: 'hub', features: { featureProfiles: true } }))).toBe(false);
     });
 });

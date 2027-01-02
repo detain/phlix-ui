@@ -14,7 +14,7 @@
  *   - Offset paging via the shared {@link MusicPager}
  *
  * S110: this page previously hand-rolled both the request (raw `client.get`, with
- * its own duplicate track normaliser) and a bare prev/next pager, which left the
+ * its own duplicate track normalizer) and a bare prev/next pager, which left the
  * repo with two pager idioms and no way to random-access the 293 pages of the
  * production library. Both now go through the shared client + pager.
  *
@@ -445,7 +445,7 @@ function onSeek(event: Event): void {
 }
 /* pages-043 — the focused search box now rides the estate input ring recipe
    (shared `ui/Input.vue`: outline off, accent ring on the border, 3px soft halo)
-   instead of a border-colour-only change, which was near-invisible on this
+   instead of a border-color-only change, which was near-invisible on this
    surface and broke focus-consistency with every other field in the estate. */
 .search-box__input:focus-visible {
   outline: none;

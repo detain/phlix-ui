@@ -175,7 +175,7 @@ describe('usePlayerStore — command bus (external transport seam)', () => {
     expect(p.queue).toEqual([]);
   });
 
-  it('playLocalFile honours a provided title/meta override', () => {
+  it('playLocalFile honors a provided title/meta override', () => {
     const p = usePlayerStore();
     p.playLocalFile('http://x/clip.mp4', { name: 'Custom Title' });
     expect(p.current?.name).toBe('Custom Title');
@@ -445,7 +445,7 @@ describe('usePlayerStore — Media Session', () => {
     const back = handlerFor('seekbackward') as (d: { seekOffset?: number }) => void;
     const fwd = handlerFor('seekforward') as (d: { seekOffset?: number }) => void;
     back({ seekOffset: -30 });
-    expect(onSeek).toHaveBeenLastCalledWith(10); // signed offset honoured
+    expect(onSeek).toHaveBeenLastCalledWith(10); // signed offset honored
     fwd({ seekOffset: 30 });
     expect(onSeek).toHaveBeenLastCalledWith(70);
     back({});

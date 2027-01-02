@@ -627,7 +627,7 @@ describe('CastDevicesPage — optimistic patch reconciliation (phlix-ui-admin-04
   // silent re-read of the device status so the panel converges to server truth
   // instead of trusting the page's guess forever. Pins (a)-(d) are RED at the
   // anchor commit 49b9c6cc (no reconciliation fetch exists there); pin (e) is
-  // GREEN at the anchor — a LOUD-LABELLED accumulation guard that locks the
+  // GREEN at the anchor — a LOUD-LABELED accumulation guard that locks the
   // existing selection-time blank-and-load behavior against any future attempt
   // to route reconciliation through fetchTransportState.
   const pausedStatus = {

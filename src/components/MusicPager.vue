@@ -121,7 +121,7 @@ const navLabel = computed(() =>
  * (see the `loadArtists` doc block there, which names this gate) stops holding.
  *
  * In a real browser the `disabled` attribute on each control is the primary
- * barrier and this is defence in depth — so BOTH are pinned, in
+ * barrier and this is defense in depth — so BOTH are pinned, in
  * `MusicPager.test.ts` → "disabled — the in-flight gate MusicLibraryPage depends
  * on". That describe drives the controls with a RAW `dispatchEvent` because Vue
  * Test Utils' `trigger()` short-circuits on a disabled element and therefore

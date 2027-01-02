@@ -102,7 +102,7 @@ export interface HealthSnapshot {
 type Raw = Record<string, unknown>;
 
 /**
- * Number-or-null normaliser (S257) — for wire fields the server declares
+ * Number-or-null normalizer (S257) — for wire fields the server declares
  * `int|null` and can genuinely not know.
  *
  * ⚠ Deliberately NOT `asNumber(x, 0)`. A `0` fallback turns "never measured"
@@ -121,10 +121,10 @@ function asNullableNumber(value: unknown): number | null {
 }
 
 /**
- * String-or-null normaliser (S257) — for wire fields declared `string | null`.
+ * String-or-null normalizer (S257) — for wire fields declared `string | null`.
  *
  * ⚠ Deliberately NOT `asString(x, '')`. `''` and `null` are both falsy, so the
- * old mapper's behaviour happened to be right, but the DECLARED `string | null`
+ * old mapper's behavior happened to be right, but the DECLARED `string | null`
  * was untrue and any future `!== null` check would have been permanently true —
  * the same trap `latencyMs` fell into for real. Mirrors the server's
  * `HealthController::nullableString()`, which is itself "non-empty string, or

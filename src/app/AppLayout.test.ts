@@ -53,7 +53,7 @@ describe('AppLayout', () => {
     expect(w.find('.shell__footer .F').exists()).toBe(true);
   });
 
-  it('exposes a skip-to-content link that targets the labelled <main> (R6.5a)', () => {
+  it('exposes a skip-to-content link that targets the labeled <main> (R6.5a)', () => {
     const w = mountLayout();
     const skip = w.find('a.shell__skip');
     expect(skip.exists()).toBe(true);
@@ -442,7 +442,7 @@ describe('AppLayout — [data-tv] kills the glass blur via the marquee token (ph
     expect(built, '--marquee-backdrop-filter must ship under [data-tv]').toMatch(
       /\[data-tv\][^{]*\{[^}]*--marquee-backdrop-filter:\s*none/,
     );
-    // (b) the consumer, by declaration head — the minifier may normalise
+    // (b) the consumer, by declaration head — the minifier may normalize
     // whitespace inside var()/blur().
     const bar = scopedRuleBodies(built, '.shell__bar');
     expect(bar.length, 'the bar rule must reach the built stylesheet').toBeGreaterThanOrEqual(1);
@@ -518,7 +518,7 @@ describe('AppLayout — [data-tv] kills the glass blur via the marquee token (ph
   it('the sticky bar is still sticky and still glass when the blur is killed', () => {
     // The arm removes the compositor job, not the panel: a TV bar that lost
     // position:sticky or its background would be a different bug. The fill is
-    // asserted as a translucent colour (jsdom normalizes the nocturne
+    // asserted as a translucent color (jsdom normalizes the nocturne
     // `--surface-glass-strong` to `rgba(20, 16, 11, 0.82)`), never by a literal
     // that would fork from the token package's value.
     document.documentElement.setAttribute('data-tv', 'true');

@@ -83,7 +83,7 @@ describe('transcoding wire-fixture parity (phlix-ui-admin-002)', () => {
     expect(response.preferredAccelerator).toBe('cuda');
   });
 
-  it('honours the server’s explicit null preferred_accelerator', async () => {
+  it('honors the server’s explicit null preferred_accelerator', async () => {
     const { fetch } = makeFetch([{ status: 200, body: ACCEL_WIRE_NO_PREFERENCE }]);
 
     const response = await apiOver(fetch).getAccelerators();

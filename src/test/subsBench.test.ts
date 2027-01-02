@@ -148,7 +148,7 @@ describe('ASS parsing (fixture-backed)', () => {
     expect(Number.isNaN(assTimeToMs('1:2:3'))).toBe(true);
   });
 
-  it('stripAssTags drops overrides, normalises breaks and hard spaces', () => {
+  it('stripAssTags drops overrides, normalizes breaks and hard spaces', () => {
     expect(stripAssTags('{\\an2}a\\Nb\\hc')).toBe('a\nb c');
   });
 });

@@ -25,7 +25,7 @@ const runningStatus: DlnaServerStatus = {
 
 describe('AdminDlnaServerApi', () => {
   describe('getStatus()', () => {
-    it('GETs /api/v1/admin/dlna/status and normalises a running status', async () => {
+    it('GETs /api/v1/admin/dlna/status and normalizes a running status', async () => {
       const get = vi.fn().mockResolvedValue(runningStatus);
       const api = new AdminDlnaServerApi(clientWith({ get }));
       const res = await api.getStatus();
@@ -33,7 +33,7 @@ describe('AdminDlnaServerApi', () => {
       expect(res).toEqual(runningStatus);
     });
 
-    it('normalises a stopped status', async () => {
+    it('normalizes a stopped status', async () => {
       const get = vi.fn().mockResolvedValue({ ...runningStatus, running: false });
       const api = new AdminDlnaServerApi(clientWith({ get }));
       const res = await api.getStatus();
@@ -41,7 +41,7 @@ describe('AdminDlnaServerApi', () => {
       expect(res.running).toBe(false);
     });
 
-    it('normalises a stopped (cds_enabled=false) status, keeping the message', async () => {
+    it('normalizes a stopped (cds_enabled=false) status, keeping the message', async () => {
       // S214/S28: `enabled: false` is the STOCK INSTALL — a stopped server, not
       // an unconfigured one. The payload has no "configured" field at all.
       const get = vi.fn().mockResolvedValue({
@@ -127,7 +127,7 @@ describe('AdminDlnaServerApi', () => {
   });
 
   describe('start()', () => {
-    it('POSTs /api/v1/admin/dlna/start and normalises success', async () => {
+    it('POSTs /api/v1/admin/dlna/start and normalizes success', async () => {
       const post = vi.fn().mockResolvedValue({ success: true });
       const api = new AdminDlnaServerApi(clientWith({ post }));
       const res = await api.start();
@@ -179,7 +179,7 @@ describe('AdminDlnaServerApi', () => {
   });
 
   describe('stop()', () => {
-    it('POSTs /api/v1/admin/dlna/stop and normalises success', async () => {
+    it('POSTs /api/v1/admin/dlna/stop and normalizes success', async () => {
       const post = vi.fn().mockResolvedValue({ success: true });
       const api = new AdminDlnaServerApi(clientWith({ post }));
       const res = await api.stop();

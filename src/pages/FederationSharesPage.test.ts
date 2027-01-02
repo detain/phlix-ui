@@ -300,7 +300,7 @@ describe('FederationSharesPage — wire-error survivor law', () => {
 });
 
 // S-ui-pages-25 (phlix-ui-pages-022): the widget announces role=tablist/tab with
-// panels labelled tab-incoming/tab-outgoing — it must actually BE a tabs widget.
+// panels labeled tab-incoming/tab-outgoing — it must actually BE a tabs widget.
 // Law pins: every referenced ID exists; roving tabindex (active=0, inactive=-1);
 // Arrow/Down-Up/Home/End move selection AND focus together; unrelated keys stay
 // unclaimed (phlix-ui-design-008 release law); click and keyboard agree.

@@ -231,7 +231,7 @@ describe('slideshowIntervalMs', () => {
     expect(slideshowIntervalMs(30, 600)).toBe(30_000);
   });
 
-  it('honours the band edges exactly', () => {
+  it('honors the band edges exactly', () => {
     expect(slideshowIntervalMs(SCREENSAVER_MIN_SLIDE_MS / 1000, undefined)).toBe(SCREENSAVER_MIN_SLIDE_MS);
     expect(slideshowIntervalMs(SCREENSAVER_MAX_SLIDE_MS / 1000, undefined)).toBe(SCREENSAVER_MAX_SLIDE_MS);
   });

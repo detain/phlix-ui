@@ -269,9 +269,9 @@ describe('S-design-027 — --scrim-blur stays the theme-owned overlay family (th
     expect(tvCss).not.toMatch(/--scrim-blur\s*:/);
   });
 
-  it('the ladder rungs are NOT in the plugin-theme allowlist (layout stays out of a colour contract)', () => {
+  it('the ladder rungs are NOT in the plugin-theme allowlist (layout stays out of a color contract)', () => {
     // src/composables/themeTokens.ts documents that every LAYOUT token is out of
-    // scope for the plugin contract precisely so a theme can colour the UI but
+    // scope for the plugin contract precisely so a theme can color the UI but
     // never move it. A blur radius is layout; adding a rung would silently widen
     // what a server-supplied theme can rewrite.
     const allowlist = readFileSync(join(here, '../composables/themeTokens.ts'), 'utf8');

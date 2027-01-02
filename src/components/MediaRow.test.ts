@@ -460,7 +460,7 @@ describe('MediaRow — arrow wrapper CSS contract, built stylesheet (S221)', () 
  * `.media-row`, the outer `<section>` (`git show 469a3dce^` predates S21). That
  * single mistaken premise is the whole of S222.
  *
- * Placement is behaviourally load-bearing, measured in real headless Chromium
+ * Placement is behaviorally load-bearing, measured in real headless Chromium
  * against this same `dist/style.css` (bundled playwright build). The manual
  * probe predates the visual gate's promotion: `npm run test:visual` is now its
  * own LIVE `visual` job on push/PR (S-ui-once-05), and this rail renders inside

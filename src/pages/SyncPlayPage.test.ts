@@ -509,7 +509,7 @@ describe('SyncPlayPage — active room', () => {
   /**
    * Zero is the `other` category in English, so it takes the PLURAL form. This is
    * the case a `count === 1 ? …` hand-roll also happens to get right, and it is
-   * here so the helper's behaviour is pinned at the boundary rather than assumed.
+   * here so the helper's behavior is pinned at the boundary rather than assumed.
    */
   it('selects the plural form for zero members', async () => {
     const { w } = await mountPage({ session: makeSession(), room, members: [] });

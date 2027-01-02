@@ -72,7 +72,7 @@ const rulesCache = new Map<string, Intl.PluralRules>();
  * An invalid `type` from untyped JS cannot sneak in, because `Intl.PluralRules`
  * throws `RangeError` on construction, *before* the cache write.
  *
- * It is kept as defence-in-depth for the case this reasoning stops holding — a
+ * It is kept as defense-in-depth for the case this reasoning stops holding — a
  * third key component, or `type` widening beyond two values — since it costs one
  * character and the failure it would guard is a silent wrong-locale answer.
  * `plural.test.ts` pins the property that IS testable: the key incorporates BOTH
@@ -104,7 +104,7 @@ function rulesFor(options?: PluralOptions): Intl.PluralRules {
  * The LDML category `count` falls into for the given locale.
  *
  * A non-finite `count` (`NaN`, `Infinity`) cannot be classified — `Intl` throws
- * or reports `other` inconsistently across engines — so it is normalised to
+ * or reports `other` inconsistently across engines — so it is normalized to
  * `'other'`, which is the form every locale defines.
  */
 export function pluralCategory(count: number, options?: PluralOptions): PluralCategory {

@@ -62,7 +62,7 @@ import { useAuthStore } from './useAuthStore';
  * fallback-read. Justification: the value is a non-authoritative paint hint —
  * `load()` adopts the server-active row within a request of boot anyway — while
  * a fallback-read would re-import the exact cross-account leak this key change
- * fixes (whose account owns a bare, unlabelled id? reading it for account A can
+ * fixes (whose account owns a bare, unlabeled id? reading it for account A can
  * paint account B's tile). Users lose at most a one-frame stale tile highlight.
  */
 export const ACTIVE_PROFILE_KEY = 'phlix.active_profile';

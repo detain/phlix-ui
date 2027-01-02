@@ -742,7 +742,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   border-radius: var(--radius-md);
-  /* Theme-aware icon colour — a hardcoded white was invisible on the Daylight
+  /* Theme-aware icon color — a hardcoded white was invisible on the Daylight
      theme's off-white dock (only the close button showed, and only on hover). */
   color: var(--text-muted);
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);

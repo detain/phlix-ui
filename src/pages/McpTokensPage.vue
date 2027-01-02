@@ -39,7 +39,7 @@
  *
  * The checkboxes are built from `available_scopes` in the list response, which
  * the hub fills from a flag-filtered subset of `McpScopes::all()`. A value the
- * server does not recognise is dropped by `McpScopes::fromArray()`, and a
+ * server does not recognize is dropped by `McpScopes::fromArray()`, and a
  * request whose scopes all drop is a 400 (`mcp_token.no_valid_scopes`) — so
  * offering a guessed scope is a broken form. {@link submittableScopes}
  * additionally intersects the user's selection with the server's list before
@@ -280,7 +280,7 @@ function canRevoke(token: McpTokenSummary): boolean {
  * ⚠ **This is a default, not a ban.** Every advertised scope still renders a
  * tickable checkbox, and {@link toggleScope} + {@link submittableScopes} will
  * post `mcp:playback:control` the moment a user ticks it. Refusing to offer it
- * would be a different (and wrong) decision: the hub honours an explicit
+ * would be a different (and wrong) decision: the hub honors an explicit
  * request for it regardless of the flag, on purpose.
  *
  * An empty result — a hub advertising only scopes this build has never heard of

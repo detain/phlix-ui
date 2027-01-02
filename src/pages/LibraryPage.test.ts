@@ -1180,7 +1180,7 @@ describe('LibraryPage — table view (S70)', () => {
       'Genres',
     ]);
     // The one thing that keeps the two separate grids aligned.
-    // jsdom 31 serializes a bare `0` track as `0px`; normalise to the constant's spelling.
+    // jsdom 31 serializes a bare `0` track as `0px`; normalize to the constant's spelling.
     expect((head.attributes('style') ?? '').replaceAll('minmax(0px,', 'minmax(0,')).toContain(TABLE_ROW_TEMPLATE_COLUMNS);
     expect((w.find('.media-table-row').attributes('style') ?? '').replaceAll('minmax(0px,', 'minmax(0,')).toContain(TABLE_ROW_TEMPLATE_COLUMNS);
   });
@@ -1413,7 +1413,7 @@ describe('LibraryPage — table view (S70)', () => {
  * surface, pinned at the page level.
  *
  * `MediaBackdropRow` has two wash states: the wide backdrop `<img>` when the item
- * carries backdrop data, and a poster-derived colour wash when it does not. The
+ * carries backdrop data, and a poster-derived color wash when it does not. The
  * component suite proves both work, but it does so from a hand-built fixture — and
  * the original eight page-level S69 tests all ran the FALLBACK branch (the page's
  * `media()` helper has no backdrop fields) without one of them asserting which branch
@@ -1427,7 +1427,7 @@ describe('LibraryPage — table view (S70)', () => {
  * not one real state plus a theoretical one.
  *
  * These tests pin both from the page, so that:
- *   - the behaviour is stated rather than accidental,
+ *   - the behavior is stated rather than accidental,
  *   - the backdrop-bearing fixture is the REAL server shape rather than an invented
  *     one, and
  *   - a renderer that collapsed to a single branch fails, whichever branch it picked.

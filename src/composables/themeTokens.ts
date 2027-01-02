@@ -69,7 +69,7 @@ export function isBuiltInThemeId(id: string): id is BuiltInThemeId {
  *    semantic `--accent*` tokens instead);
  *  - every LAYOUT token (density / spacing / radius / shadow / motion), which
  *    live in sibling token files and are out of scope for S86 precisely so a
- *    plugin theme can colour the UI but never move it.
+ *    plugin theme can color the UI but never move it.
  */
 export const THEME_TOKEN_ALLOWLIST = [
   // Accent ramp, expressed semantically.
@@ -96,7 +96,7 @@ export const THEME_TOKEN_ALLOWLIST = [
   '--border',
   '--border-subtle',
   '--border-strong',
-  // Status colours and their tinted backgrounds.
+  // Status colors and their tinted backgrounds.
   '--error',
   '--error-bg',
   '--success',
@@ -116,7 +116,7 @@ export const THEME_TOKEN_ALLOWLIST = [
   '--scrim-blur',
   // Legacy `--color-*` aliases, re-declared per theme block for un-migrated
   // components; a theme that omitted them would leave those components on the
-  // previous theme's colours.
+  // previous theme's colors.
   '--color-bg',
   '--color-surface',
   '--color-surface-hover',
@@ -184,7 +184,7 @@ const NUMBER_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
  */
 const PX_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)[Pp][Xx]$/;
 
-/** One numeric argument of a colour function, optionally `%`- or `deg`-suffixed. */
+/** One numeric argument of a color function, optionally `%`- or `deg`-suffixed. */
 const ARGUMENT = '[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:%|deg)?';
 
 /** `rgb()` / `rgba()` / `hsl()` / `hsla()` over 3–4 numeric arguments. */
@@ -193,14 +193,14 @@ const FUNCTION_PATTERN = new RegExp(
   'i',
 );
 
-/** Bare keywords accepted as a colour, compared lowercased. */
+/** Bare keywords accepted as a color, compared lowercased. */
 const KEYWORDS = ['transparent', 'currentcolor'];
 
 /**
  * Whether a token VALUE is safe to hand to `setProperty`.
  *
  * A port of `Phlix\Theming\ThemeTokenValidator::isSafeValue()`: the value must
- * match ONE of five narrow grammars in full — hex colour, `rgb()/rgba()/hsl()/
+ * match ONE of five narrow grammars in full — hex color, `rgb()/rgba()/hsl()/
  * hsla()` over numeric arguments only, a bare number, a px length (`4px`,
  * the server's fifth grammar, ported at PLATE2-UI-PIX so both halves of the
  * plugin-theme contract accept the built-in `--scrim-blur` value shape), or
@@ -257,7 +257,7 @@ export function sanitizeThemeTokens(raw: unknown): Record<string, string> {
   return out;
 }
 
-/** A theme as `GET /api/v1/themes` serves it, after normalisation. */
+/** A theme as `GET /api/v1/themes` serves it, after normalization. */
 export interface ServerTheme {
   /** Stable lowercase slug. */
   id: string;
@@ -353,7 +353,7 @@ export const MAX_EXTENDS_DEPTH = 8;
  *     a documented "stale value shows a wrong preview swatch" into "stale value
  *     renders the whole app wrong".
  *  2. It would defeat the cascade fallback a plugin theme relies on. `sample-dusk`
- *     deliberately sets no status colours precisely so `--error`/`--success`/…
+ *     deliberately sets no status colors precisely so `--error`/`--success`/…
  *     come from its base block; pre-flattening the base makes "inherited from
  *     the base" and "explicitly overridden" indistinguishable.
  *
@@ -501,18 +501,18 @@ export const FOCUS_RING_MIN_CONTRAST = 3.0;
  */
 export const RING_GROUND_KEYS = ['--bg', '--surface', '--surface-2'] as const;
 
-/** An 8-bit sRGB colour with its coverage alpha (1 = opaque). */
+/** An 8-bit sRGB color with its coverage alpha (1 = opaque). */
 export interface ParsedThemeColor {
   rgb: readonly [number, number, number];
   alpha: number;
 }
 
 /**
- * Parse the colour forms the ring law can MEASURE: hex (3/4/6/8 digit) and
+ * Parse the color forms the ring law can MEASURE: hex (3/4/6/8 digit) and
  * comma- or slash-separated `rgb()/rgba()` with plain numeric channels.
  * Anything else — hsl/hsla, percentages, keywords, `currentcolor` — is
  * returned as null, which every caller treats as UNPROVABLE, never as a
- * violation: a colour this parser cannot reduce to sRGB pixels may well
+ * violation: a color this parser cannot reduce to sRGB pixels may well
  * pass, and denying it would be superstition, not measurement. (The space-
  * separated modern function syntax never reaches here either — the module's
  * own value grammar already refuses it.)

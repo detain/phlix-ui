@@ -671,7 +671,7 @@ async function confirmRemove(): Promise<void> {
 
         ONE MediaGrid mount, whatever the view mode (S67/S68). `data-view-mode`
         reflects the persisted preference onto the grid root as a hook for
-        NON-LAYOUT concerns only (e2e/unit selectors, per-mode colour/spacing
+        NON-LAYOUT concerns only (e2e/unit selectors, per-mode color/spacing
         inside a card).
 
         The alternate renderers live INSIDE this mount, in the `#card` slot below,

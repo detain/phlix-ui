@@ -323,7 +323,7 @@ describe('SecuritySettingsPage', () => {
     w.unmount();
   });
 
-  it('omits authenticatorAttachment by default and honours an explicit choice', async () => {
+  it('omits authenticatorAttachment by default and honors an explicit choice', async () => {
     stubFetch({ credentials: [] });
     const createMock = vi.fn(async (_options: CredentialCreationOptions) => fakeCredential());
     Object.defineProperty(globalThis.navigator, 'credentials', {

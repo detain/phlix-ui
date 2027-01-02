@@ -74,7 +74,7 @@ describe('AdminUpdatesApi wire-fixture parity (phlix-ui-admin-057)', () => {
     expect((await apiOver(fetch).getStatus()).updateAvailable).toBe(false);
   });
 
-  it('an unrecognised checkEnabled defaults TRUE (!== false) so the broken-check banner stays audible', async () => {
+  it('an unrecognized checkEnabled defaults TRUE (!== false) so the broken-check banner stays audible', async () => {
     const WIRE = { ...STATUS_WIRE, data: { ...STATUS_WIRE.data, checkEnabled: 'yes-please' } };
     const { fetch } = makeFetch([{ status: 200, body: WIRE }]);
     expect((await apiOver(fetch).getStatus()).checkEnabled).toBe(true);

@@ -97,7 +97,7 @@ const announcement = ref('');
 const updateAvailable = computed(() => status.value?.updateAvailable === true);
 
 /**
- * The service's own report that its background check failed, honouring the
+ * The service's own report that its background check failed, honoring the
  * operator's opt-out. Null when the check is disabled or the last check was clean.
  */
 const serviceCheckError = computed<string | null>(() => {

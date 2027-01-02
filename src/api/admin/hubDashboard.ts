@@ -70,7 +70,7 @@ function toAuditEvent(r: Raw): HubAuditEvent {
  * The hub backend (H1.4) aggregates hub-scoped metrics — server fleet health,
  * active relay sessions, pending requests, user count — plus a recent audit
  * feed. Both verbs defensively unwrap the shared `{ success, data }` envelope and
- * normalise field names (camelCase ↔ snake_case), so a malformed or partial
+ * normalize field names (camelCase ↔ snake_case), so a malformed or partial
  * payload degrades to zeros / an empty list rather than throwing.
  */
 export class AdminHubDashboardApi {

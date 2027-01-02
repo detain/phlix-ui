@@ -281,7 +281,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
  * through the SAME colors.css parse as the token lock — theme block first, the
  * invariant `:root` for theme-invariant names like --accent-contrast — and a
  * renamed or removed token THROWS out of the parse (pinned), never resolves
- * away. Per-theme ink overrides are honoured only in the narrow shipped shape
+ * away. Per-theme ink overrides are honored only in the narrow shipped shape
  * `[data-theme='<theme>'] <base-selector>` (the danger cure's daylight rule);
  * any contrast-ink rule that matches no derived site lands in the orphan
  * ledger, so it cannot hide either.
@@ -424,7 +424,7 @@ function ruleBodiesFor(src: string, selector: string): string[] {
   }
   return out;
 }
-/** exactly one colour-bearing rule per pinned site (FilterBar's grouped shared rule has none) */
+/** exactly one color-bearing rule per pinned site (FilterBar's grouped shared rule has none) */
 function accentRuleBlock(src: string, selector: string): string {
   const blocks = ruleBodiesFor(src, selector).filter((b) => /(?:^|[\n;])\s*color:/.test(b));
   if (blocks.length !== 1) {
@@ -729,7 +729,7 @@ describe('S-admin-025 — LogsPage severity badges + json ink (ship-state + AA l
 
 /**
  * phlix-ui-design-061 / S-design-044 (DSYS-011) — the AppearanceSettings accent
- * picker paints a `check` glyph inside a solid colour swatch to mark the active
+ * picker paints a `check` glyph inside a solid color swatch to mark the active
  * accent. The dot shipped a flat `color: #fff`, which is legible on the dark
  * swatches but collapses to ~2.0:1 on the amber (#f5a524) and ~2.3:1 on the
  * lime (#6cc04a) — the selected state was near-invisible on exactly the two
@@ -786,7 +786,7 @@ describe('S-design-044 — AppearanceSettings accent-dot ink ≥ AA (3:1) on eve
     });
   }
 
-  it('the flat #fff dot colour is extinct in the stylesheet (the disease)', () => {
+  it('the flat #fff dot color is extinct in the stylesheet (the disease)', () => {
     // the dot rule must not re-hardcode white ink; the inline per-swatch ink owns it.
     const dotRule = appearance.slice(
       appearance.indexOf('.aps__accent-dot {'),

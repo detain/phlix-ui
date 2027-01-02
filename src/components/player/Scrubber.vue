@@ -118,7 +118,7 @@ const thumbCssUrl = (raw: string): string => `url("${raw.replace(/[\\"]/g, '\\$&
  * Inline style for the preview thumb. Sprite PARTS compose a position + size
  * over the sheet (drawn TRICKPLAY_SPRITE_COLUMNS * 100% wide so one cell fills
  * the box and the percent position selects the cell); a legacy plain string
- * keeps the class-provided cover behaviour untouched (finding phlix-ui-player-001(b)).
+ * keeps the class-provided cover behavior untouched (finding phlix-ui-player-001(b)).
  */
 const previewThumbStyle = computed((): Record<string, string> => {
   const thumb = previewThumb.value;

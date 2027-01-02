@@ -740,7 +740,7 @@ function normalizeAccessSchedule(raw: unknown): AccessSchedule | null {
 
 /**
  * Narrow one raw profile-tag row (ui-admin-046). `tag_type` selects which list
- * the page renders the tag into, so an unrecognised wire string is DROPPED
+ * the page renders the tag into, so an unrecognized wire string is DROPPED
  * rather than defaulted: guessing `allowed` would silently un-block content an
  * operator meant to block, and guessing `blocked` would hide a tag. Both
  * directions are wrong, so the row does not cross the boundary. Same for a row
@@ -1387,7 +1387,7 @@ export class AdminUsersApi {
       `/api/v1/admin/profiles/${encodeURIComponent(profileId)}/tags`,
     );
     // ui-admin-046: `tag_type` picks which list the page renders the tag into,
-    // so an unrecognised value is dropped rather than guessed (see
+    // so an unrecognized value is dropped rather than guessed (see
     // {@link normalizeProfileTag}).
     return asArray(tags)
       .map(normalizeProfileTag)

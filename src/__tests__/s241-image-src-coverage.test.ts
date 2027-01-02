@@ -136,7 +136,7 @@ const RESOLVED_UPSTREAM: Record<string, string> = {
   // S242: the subtitle `<track>` merges THREE sources, one of which
   // (`tc.subtitleTracks`) is already resolved by `useHlsTranscode`. Resolving at
   // this binding would double-prefix that path, so `serverSubtitleTracks`
-  // normalises the other two instead and the template binds the result raw.
+  // normalizes the other two instead and the template binds the result raw.
   // Proven end-to-end (rendered `<track src>`, all three paths) by
   // `src/__tests__/s242-relay-subtitle-track.test.ts`.
   'components/Player.vue::st.url':

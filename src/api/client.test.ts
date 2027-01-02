@@ -1511,7 +1511,7 @@ describe('ApiClient', () => {
             expect(page.offset).toBe(0);
         });
 
-        it('carries the artist track_count through the normaliser', async () => {
+        it('carries the artist track_count through the normalizer', async () => {
             // Dropping it forced the artist page to sum whichever album page was
             // loaded, so its header contradicted the DB and changed while paging.
             const { fetch } = makeFetch([
@@ -1564,7 +1564,7 @@ describe('ApiClient', () => {
         });
 
         it('listAlbums asks the SERVER to filter by artist and never filters client-side', async () => {
-            // The server honours ?artist=; the payload here deliberately contains a
+            // The server honors ?artist=; the payload here deliberately contains a
             // row for a DIFFERENT artist. A client-side filter would drop it — and
             // that filter is exactly what made 77 of 100 artists drill down empty,
             // so its absence is the property under test.
@@ -1985,7 +1985,7 @@ describe('getApi factory + deprecated api singleton (S-ui-shell-14)', () => {
         getApi?: (config?: ApiClientOptions) => ApiClient;
     }).getApi;
 
-    it('getApi returns a working ApiClient honouring its config', async () => {
+    it('getApi returns a working ApiClient honoring its config', async () => {
         expect(typeof getApi).toBe('function');
         const tokens = new MemoryTokenStore({ access: 'factory-tok' });
         const { fetch, calls } = makeFetch([{ status: 200, body: { ok: true } }]);

@@ -1631,7 +1631,7 @@ onMounted(() => {
                 @update:model-value="(v) => (formValues[key] = v)"
               />
             </template>
-            <!-- string / number → labelled input -->
+            <!-- string / number → labeled input -->
             <template v-else>
               <label :for="`plugin-setting-${key}`" class="admin-plugins__label">
                 {{ descriptor.label || key }}

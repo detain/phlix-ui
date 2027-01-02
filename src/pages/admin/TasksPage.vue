@@ -464,7 +464,7 @@ async function runBackupNow(): Promise<void> {
 /**
  * There is NO "check for updates now" endpoint. `AdminUpdatesController::status`
  * reports the state of the last BACKGROUND check and triggers nothing, so this
- * button is labelled for what it does — refetch that state — rather than
+ * button is labeled for what it does — refetch that state — rather than
  * implying it forces a fresh check.
  */
 const updateStatus = ref<CoreUpdateStatus | null>(null);

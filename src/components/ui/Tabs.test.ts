@@ -262,7 +262,7 @@ describe('Skeleton / Spinner / EmptyState / Kbd', () => {
     expect(c.find('.phlix-skel--circle').exists()).toBe(true);
   });
 
-  it('Spinner is a labelled status', () => {
+  it('Spinner is a labeled status', () => {
     const w = mount(Spinner, { props: { label: 'Fetching' } });
     expect(w.find('[role="status"]').attributes('aria-label')).toBe('Fetching');
     expect(w.find('svg').exists()).toBe(true);
@@ -399,7 +399,7 @@ describe('Tabs — catalog-default tablist label; match-guarded labelledby (phli
   it('a stale modelValue renders the panel WITHOUT a dangling aria-labelledby', () => {
     // modelValue is a free string: v-if renders the fallback panel for a value
     // absent from `tabs` (a filtered-out tab, a not-yet-hydration route). The
-    // old binding labelled it after `${baseId}-tab-ghost` — an id never
+    // old binding labeled it after `${baseId}-tab-ghost` — an id never
     // emitted, so the screen-reader name resolved to nothing.
     const w = mount(Tabs, {
       props: { modelValue: 'ghost', tabs },

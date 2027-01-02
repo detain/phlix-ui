@@ -320,7 +320,7 @@ describe('WatchHistoryPage — profile switch re-reads history (S82)', () => {
  * real A→B supersede + wire-abort control as the BrowsePage donor (now shared via
  * usePlaySupersedator). History rows carry SERIES media here, so Play resolves
  * through the wire (children load) — the fake client gates each parentId fetch
- * and honours the caller signal as its third argument, exactly as ApiClient
+ * and honors the caller signal as its third argument, exactly as ApiClient
  * forwards it. Fire A, fire B, release B first and A last: only B navigates; A's
  * stale resolve is discarded. A play still in flight at unmount is aborted at the
  * wire — its late arrival navigates nothing, swallowed through the isAbort arm

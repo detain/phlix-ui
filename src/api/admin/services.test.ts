@@ -16,7 +16,7 @@ function clientWith(
 }
 
 describe('AdminServicesApi — Trakt', () => {
-  it('gets Trakt status, normalising connected/username/configured', async () => {
+  it('gets Trakt status, normalizing connected/username/configured', async () => {
     const get = vi.fn().mockResolvedValue({ connected: true, username: 'traktuser', configured: true });
     const api = new AdminServicesApi(clientWith({ get }));
     const status = await api.getTraktStatus();
@@ -76,7 +76,7 @@ describe('AdminServicesApi — Trakt', () => {
 });
 
 describe('AdminServicesApi — Last.fm', () => {
-  it('gets Last.fm status, normalising connected/username/api_key_set', async () => {
+  it('gets Last.fm status, normalizing connected/username/api_key_set', async () => {
     const get = vi.fn().mockResolvedValue({ connected: true, username: 'lastfmuser', api_key_set: true });
     const api = new AdminServicesApi(clientWith({ get }));
     const status = await api.getLastfmStatus();

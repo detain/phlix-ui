@@ -194,7 +194,7 @@ function onKeydown(e: KeyboardEvent) {
   --_track: var(--track-height, 5px);
   /* S-design-020 (ui-design-025) — invisible hit band. The visible rail is
      --_track tall (5px on a non-TV host: far below anything a thumb or a D-pad
-     can land on), so the TRACK owns a --_hit-tall transparent band centred on
+     can land on), so the TRACK owns a --_hit-tall transparent band centered on
      itself. --_hit-pad is the overhang past the rail; --_hit is that overhang
      doubled, floored at the 24px minimum-target rule so a host that shrinks
      the rail still cannot shrink the band below 24px. Deriving the band from

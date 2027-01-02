@@ -64,7 +64,7 @@ const { isHidden: headerHidden } = useHeaderHideOnScroll(barRef);
     <footer v-if="$slots.footer" class="shell__footer"><slot name="footer" /></footer>
 
     <Sheet v-model="drawer" side="left" :title="t('shell.menu')">
-      <!-- No aria-label here: the Sheet is a labelled role=dialog ("Menu"), so a
+      <!-- No aria-label here: the Sheet is a labeled role=dialog ("Menu"), so a
            second "Primary" nav landmark would be redundant. -->
       <nav class="shell__drawer" @click="drawer = false"><slot name="nav" /></nav>
     </Sheet>

@@ -332,7 +332,7 @@ function normalisePluginSecretStatus(raw: unknown): PluginSecretStatusMap {
  * value from the save payload) and starring a non-required one. Both degrade
  * to `false`, the direction that cannot lose data.
  *
- * `type` falls back to `'string'` — the neutral control, so an unrecognised
+ * `type` falls back to `'string'` — the neutral control, so an unrecognized
  * manifest type renders a text input instead of matching no branch and
  * rendering nothing at all (a setting the operator cannot see cannot be set).
  * `label` falls back to the schema KEY so the field is always named.
@@ -343,7 +343,7 @@ function normalisePluginSecretStatus(raw: unknown): PluginSecretStatusMap {
  * how the UI distinguishes "no default" from "default null" — writing
  * `undefined` under the key would erase exactly that distinction, since
  * `Object.hasOwn(d, 'default')` reads `true` for an explicit `undefined`.
- * `tier` is whitelisted: an unrecognised string degrades to the key being
+ * `tier` is whitelisted: an unrecognized string degrades to the key being
  * omitted, which the page reads as `standard`.
  */
 function normaliseSettingDescriptor(key: string, raw: unknown): PluginSettingDescriptor | null {
@@ -788,7 +788,7 @@ export class AdminPluginsApi {
 
   /**
    * `PUT /api/v1/admin/plugins/catalog/channel` `{ channel }` (S27) → the
-   * persisted channel + options. The server normalises anything that is not
+   * persisted channel + options. The server normalizes anything that is not
    * `dev` back to `stable`, so the UI binds to the confirmed value it returns.
    * A `400 plugin.catalog.channel.invalid` surfaces as an {@link ApiError}.
    */
@@ -818,13 +818,13 @@ export class AdminPluginsApi {
       ...rec,
       ...base,
       // Same law as get(): the schema drives the re-rendered form, so it is
-      // normalised per descriptor here too — a save response that re-labelled
+      // normalized per descriptor here too — a save response that re-labeled
       // a secret would otherwise arm the omit-blank rule on a plain field.
       settings_schema: normaliseSettingsSchema(rec['settings_schema']),
       settings: normalisePluginSettings(rec['settings']),
       // Same law as get(): a drifted truthy/falsey `set` (e.g. '0') must not
       // make a still-secret field look cleared — and an absent map must not
-      // silently vanish, it normalises to the honest `{}` ("unknown").
+      // silently vanish, it normalizes to the honest `{}` ("unknown").
       secret_status: normalisePluginSecretStatus(rec['secret_status']),
     };
   }

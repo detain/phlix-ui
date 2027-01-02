@@ -374,7 +374,7 @@ describe('SearchPage — grouped by kind [S-ui-once-38]', () => {
     w.unmount();
   });
 
-  it('each section is labelled by its own heading (aria wiring)', async () => {
+  it('each section is labeled by its own heading (aria wiring)', async () => {
     stubFetch({ items: mixed() });
     const w = await mountAt({ query: { q: 'x' } });
     await flushPromises();
@@ -614,7 +614,7 @@ describe('SearchPage — error classification (ui__webux M6)', () => {
 
 // ui__webux m27 — the primary search field was named only by its placeholder.
 // A placeholder is a hint, not an accessible name: assistive tech announced
-// the input as unlabelled. The name now flows from the message catalog (all
+// the input as unlabeled. The name now flows from the message catalog (all
 // seven locales carry the key), so the pin checks the WIRING; the English
 // wording is the catalog's own value, not a second copy of it.
 describe('SearchPage — input accessible name (ui__webux m27)', () => {

@@ -39,7 +39,7 @@ const ICON_BY_TYPE: Record<MediaType, IconName> = {
 };
 
 /**
- * The closed set of recognised types, read off the map itself so the guard and
+ * The closed set of recognized types, read off the map itself so the guard and
  * the mapping can never drift apart. `type` arrives from the network, so it is
  * probed for membership before it is used as a key (the caption-parser idiom in
  * `usePreferencesStore.normalizeCaptionStyle`) rather than blind-cast to

@@ -136,7 +136,7 @@ async function loadSeasons(client: ApiClient, series: MediaItem): Promise<void> 
   seasons.value = [];
   try {
     // The shared routine fetches the series' children once (flattening any
-    // server-modelled `type: 'season'` container rows to their episodes) and
+    // server-modeled `type: 'season'` container rows to their episodes) and
     // groups them by season number — the season grid + per-season page share it.
     const groups = await loadSeriesSeasons(client, apiBase.value, series.id, myController?.signal);
     if (stale()) return;

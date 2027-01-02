@@ -124,7 +124,7 @@ describe('ServerDetailPage — load + render', () => {
     w.unmount();
   });
 
-  it('honours the :id route param in the request URL', async () => {
+  it('honors the :id route param in the request URL', async () => {
     const { client, get } = makeClient();
     const { w } = await mountPage(client, 'other-server');
     await flushPromises();

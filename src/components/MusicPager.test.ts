@@ -333,7 +333,7 @@ describe('MusicPager', () => {
     expect(w.find('.music-pager__jump-label').text()).toBe('Jump to page');
   });
 
-  it('honours a consumer message override for the pager strings', () => {
+  it('honors a consumer message override for the pager strings', () => {
     const w = mount(MusicPager, {
       props: { offset: 0, limit: 100, total: 2197 },
       global: {

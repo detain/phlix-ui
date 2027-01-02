@@ -111,7 +111,7 @@ describe('SyncPlayApi — every url is a registered server route', () => {
      *
      * S285: `sendStateUpdate`/`sendCommand` used to be driven here too, with the
      * rationale that calling them proved they issued no HTTP request. They did
-     * prove that — but "issues no request" was the whole of their behaviour:
+     * prove that — but "issues no request" was the whole of their behavior:
      * both were `async` bodies that did nothing and resolved. The assertion was
      * therefore pinning a no-op as if it were a feature. They are gone (there is
      * no REST route for playback transport, and the WebSocket senders in
@@ -354,7 +354,7 @@ describe('SyncPlayApi — maps the real snake_case wire shape', () => {
     // first on length, the second because the created room stops being public
     // (which would mean the fake, not the filter, had rotted — the pair pins
     // the whole UI-visible chain: stored password → served has_password →
-    // normalised isPublic → filtered listing).
+    // normalized isPublic → filtered listing).
     it('listPublicRooms on a mixed listing contains EXACTLY the password-free room', async () => {
         const mixed = makeSyncPlayServer(BASE, {
             extraListingRows: [

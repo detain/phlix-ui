@@ -86,9 +86,9 @@ const visible = computed(() => starved.value && !dismissed.value);
 </template>
 
 <style scoped>
-/* Static token ink only. Deliberately no mixed-colour function here, so the
+/* Static token ink only. Deliberately no mixed-color function here, so the
    CU-076 CSS floor law (`cssFloorFallback.test.ts`, which censuses every
-   shipped file that mixes a colour and demands its `@supports not` twin) never
+   shipped file that mixes a color and demands its `@supports not` twin) never
    opens at this rule — and no duplicate-declaration fallback pair either
    (S232: lightningcss collapses those out of `dist/style.css`). */
 .custody-starve {

@@ -181,7 +181,7 @@ describe('isSafeThemeTokenValue — a grammar, not a blocklist', () => {
 
   it.each([
     // The classic CSS-injection shapes, each rejected by having no production
-    // in the grammar rather than by being recognised as hostile.
+    // in the grammar rather than by being recognized as hostile.
     'url(evil.png)', 'URL(evil.png)', 'Url (evil.png)', "url('x')",
     'expression(alert(1))', 'var(--bg)', 'attr(href)', 'image-set(a.png)',
     '#fff !important', '#fff;', '#fff}', '#fff} body{background:red',
@@ -197,7 +197,7 @@ describe('isSafeThemeTokenValue — a grammar, not a blocklist', () => {
     expect(isSafeThemeTokenValue(value)).toBe(false);
   });
 
-  it('rejects a NUL smuggled into an otherwise valid colour', () => {
+  it('rejects a NUL smuggled into an otherwise valid color', () => {
     // JS `trim()` strips whitespace but NOT NUL, so the anchors do this work.
     expect(isSafeThemeTokenValue('#ffffff' + NUL)).toBe(false);
     expect(isSafeThemeTokenValue(NUL + '#ffffff')).toBe(false);
@@ -261,7 +261,7 @@ describe('isSafeThemeTokenValue — the px grammar mirrors the server fifth gram
 
   it('keeps a --scrim-blur px value through sanitizeThemeTokens (the finding shape)', () => {
     // PLATE2-SERVER r1 Info-2, end to end: the scrim PAIR survives together —
-    // the rgba colour and the px scalar — exactly as the server validator
+    // the rgba color and the px scalar — exactly as the server validator
     // keeps both.
     expect(sanitizeThemeTokens({ '--scrim': 'rgba(0, 0, 0, 0.60)', '--scrim-blur': '4px' }))
       .toEqual({ '--scrim': 'rgba(0, 0, 0, 0.60)', '--scrim-blur': '4px' });
@@ -274,7 +274,7 @@ describe('sanitizeThemeTokens', () => {
       .toEqual({ '--bg': '#05060a', '--grain-opacity': '0.04' });
   });
 
-  it('drops a non-allowlisted key even when its value is a perfectly safe colour', () => {
+  it('drops a non-allowlisted key even when its value is a perfectly safe color', () => {
     expect(sanitizeThemeTokens({ '--bg': '#000', '--evil': '#fff', background: '#fff' }))
       .toEqual({ '--bg': '#000' });
   });

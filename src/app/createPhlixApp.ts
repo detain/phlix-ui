@@ -223,7 +223,7 @@ const MUSIC_LIBRARY_TYPE = 'music';
  *
  * Pure (the resolved type and the route-table fact are passed in) so it unit
  * tests without a live router/store. Returns the redirect location, or `null`
- * meaning "fall through to the EXISTING behaviour" — which is what an unknown,
+ * meaning "fall through to the EXISTING behavior" — which is what an unknown,
  * not-yet-loaded or failed type lookup must do, so a lookup failure can never
  * produce a blank page.
  *
@@ -323,7 +323,7 @@ export function mediaApiBaseFor(
  * with native Range support. Returns '' on the media server (where the page
  * origin already serves the bytes) or when no server / no reachable URL is
  * selected, in which case the caller falls back to {@link mediaApiBaseFor} — the
- * relay proxy. The origin is normalised (trailing slashes trimmed) so
+ * relay proxy. The origin is normalized (trailing slashes trimmed) so
  * concatenating a root-relative signed path yields a clean URL. Pure for unit
  * testing.
  *
@@ -618,7 +618,7 @@ export function buildRoutes(config: PhlixAppConfig): RouteRecordRaw[] {
         // which implied a still-booting app when the route simply does not exist).
         // S-shell-051 (ui-shell-063): the terminal is reachable LOGGED OUT. The
         // carve-out is STRUCTURAL — `meta: { public: true }`, the documented
-        // opt-out the authGuard docblock already honours — deliberately NOT a
+        // opt-out the authGuard docblock already honors — deliberately NOT a
         // new name in PUBLIC_ROUTE_NAMES (the auth-surface list): the route is
         // public because it is a terminal, not because it is an auth surface.
         // Matched-but-protected records carry no such meta, so they keep
@@ -956,7 +956,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
      * while `/api/v1/libraries` is erroring each `library` navigation retries —
      * but off the navigation path now, never serialized. One blip still must
      * not leave a music library stuck on the generic grid for the session, and
-     * a failed cold lookup still falls through to the existing behaviour,
+     * a failed cold lookup still falls through to the existing behavior,
      * never a blank page. The trailing `.catch` is belt-and-braces so an
      * unexpected rejection cannot surface as an unhandled error on a
      * navigation the guard has already resolved.
@@ -976,7 +976,7 @@ export function createPhlixApp(config?: Partial<PhlixAppConfig>): VueApp {
             // Local state cannot decide; resolve navigation and let the page
             // join this load in its own setup — never await it here.
             void libraries.load(mediaApiBase.value).catch(() => undefined);
-            return true; // unknown locally → existing behaviour, never a blank page.
+            return true; // unknown locally → existing behavior, never a blank page.
         }
         return (
             musicLibraryRedirect(to, libraries.byId(id)?.type, router.hasRoute(MUSIC_ROUTE_NAME)) ??

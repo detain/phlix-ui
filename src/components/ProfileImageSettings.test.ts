@@ -1,5 +1,5 @@
 /**
- * ProfileImageSettings — behavioural cover for a component measured at
+ * ProfileImageSettings — behavioral cover for a component measured at
  * `LF:73 LH:0`, `FNF:15 FNH:0`, `BRF:62 BRH:0` on 2026-08-07 (S182
  * re-enumeration). It was never at 0% for want of a mention: `s241-image-src-coverage.test.ts`
  * reads this file as TEXT to assert it routes image bindings through `imgSrc()`.

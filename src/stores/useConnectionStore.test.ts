@@ -90,7 +90,7 @@ describe('isAllowedBase', () => {
 });
 
 describe('isPrivateHost', () => {
-  it('recognises loopback / RFC1918 / CGNAT / link-local hosts', () => {
+  it('recognizes loopback / RFC1918 / CGNAT / link-local hosts', () => {
     expect(isPrivateHost('localhost')).toBe(true);
     expect(isPrivateHost('box.localhost')).toBe(true);
     expect(isPrivateHost('127.0.0.1')).toBe(true);
@@ -189,7 +189,7 @@ describe('useConnectionStore', () => {
     expect(store.isConnected).toBe(false);
   });
 
-  it('setApiBase normalises, persists, and flips isConnected', () => {
+  it('setApiBase normalizes, persists, and flips isConnected', () => {
     const store = useConnectionStore();
     store.setApiBase('https://srv:8096/');
     expect(store.apiBase).toBe('https://srv:8096');

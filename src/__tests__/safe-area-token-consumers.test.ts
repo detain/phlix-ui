@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
  *
  * PROOF SHAPE follows admin-logical-properties.test.ts (S-admin-030): a
  * SOURCE-FORM census, because jsdom computes `env()` to empty and never applies
- * an SFC `<style>` — a behavioural assertion here would be vacuous. The teeth:
+ * an SFC `<style>` — a behavioral assertion here would be vacuous. The teeth:
  *  - comments are BLANKED before matching (line numbers preserved), so the
  *    rationale prose that QUOTES `env(safe-area-inset-X, 0px)` in several files
  *    can never convict, and a commented-out consumer can never launder a hit;
@@ -179,7 +179,7 @@ describe('safe-area insets reach consumers only through the token layer (ui-desi
   it('the belt reaches the BUILT stylesheet (S232: a source pin alone is blind to the artifact)', () => {
     // dist/style.css is what the estate's tag-installed consumers ship, and a
     // scoped rule that never reached it would satisfy every pin above. Assert
-    // membership by declaration head (the minifier normalises whitespace inside
+    // membership by declaration head (the minifier normalizes whitespace inside
     // var()/env()), the shell-056 / S-pages-019 precedent.
     const built = readFileSync(join(HERE, '..', '..', 'dist', 'style.css'), 'utf8');
     for (const side of ['top', 'right', 'bottom', 'left'] as const) {

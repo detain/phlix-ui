@@ -73,7 +73,7 @@ describe('safeRedirect — configured base (ui__webux CU-112)', () => {
   });
 
   // base '' = document-root mount: any '/'-path qualifies, but the
-  // protocol-relative and backslash traps still reject (defence-in-depth).
+  // protocol-relative and backslash traps still reject (defense-in-depth).
   it.each([
     ['/x', '/x'],
     ['/', '/'],

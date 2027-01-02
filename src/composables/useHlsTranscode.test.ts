@@ -129,7 +129,7 @@ function harness(opts: {
   // phlix-ui-player-035: the handle's write-side members answer boolean now
   // (false once the real handle latches dead on release). These adapters keep
   // the calls landing on the SAME vi.fn seams the pins below assert against,
-  // so only the return contract changed — never the recording behaviour.
+  // so only the return contract changed — never the recording behavior.
   const writeLevel = (index: number): boolean => {
     hls.setCurrentLevel(index);
     return true;

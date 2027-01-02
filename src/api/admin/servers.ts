@@ -91,7 +91,7 @@ function toServerListItem(r: Raw): ServerListItem {
  * `GET /api/v1/servers/{id}` → single server detailed info.
  *
  * Both verbs defensively unwrap the shared `{ success, data }` envelope and
- * normalise field names (camelCase ↔ snake_case), so a malformed or partial
+ * normalize field names (camelCase ↔ snake_case), so a malformed or partial
  * payload degrades to zeros / empty values rather than throwing.
  */
 export class AdminServersApi {
@@ -106,12 +106,12 @@ export class AdminServersApi {
       '/api/v1/servers',
     );
     // ui-admin-010: this used to be `(data as Raw[]).map(toServerListItem)`,
-    // which proved the container and then handed each ELEMENT to a normaliser
+    // which proved the container and then handed each ELEMENT to a normalizer
     // that dereferences `r['id']` — so a legal `null` row in the fleet array
     // threw a TypeError out of the one module whose docblock promises it
     // "degrades to zeros / empty values rather than throwing". `asArray` now
     // drops non-record elements at the shared boundary, so the promise is the
-    // behaviour and the fleet list shortens instead of failing to render.
+    // behavior and the fleet list shortens instead of failing to render.
     return asArray(data).map(toServerListItem);
   }
 

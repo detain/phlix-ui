@@ -338,7 +338,7 @@ export function useMusicPlayer(opts: MusicPlayerOptions) {
   }
 
   /**
-   * Advance to `index` honouring prefs: crossfade when `crossfadeDuration > 0`,
+   * Advance to `index` honoring prefs: crossfade when `crossfadeDuration > 0`,
    * otherwise an immediate (gapless-preloaded) cut.
    */
   async function advance(index: number): Promise<void> {

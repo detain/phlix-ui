@@ -81,7 +81,7 @@ describe('fetchThemes', () => {
     expect(String(f.mock.calls[0][0])).toBe('https://media.example/api/v1/themes');
   });
 
-  it('normalises every entry of the real server body', async () => {
+  it('normalizes every entry of the real server body', async () => {
     stubGolden();
     const themes = await fetchThemes('');
     expect(themes.map((t) => t.id))
@@ -99,7 +99,7 @@ describe('fetchThemes', () => {
 
     for (const theme of themes) {
       const sent = raw.find((r) => r.id === theme.id)!;
-      // Every id in the golden survives normalisation with its full token map:
+      // Every id in the golden survives normalization with its full token map:
       // if the SPA's allowlist/grammar ever diverged from the server's, some
       // token would silently vanish here.
       expect(Object.keys(theme.tokens)).toEqual(Object.keys(sent.tokens));
@@ -147,7 +147,7 @@ describe('end-to-end: the shipped sample plugin renders through the SPA pipeline
     // transcription of it) supplies everything the plugin left alone.
     expect(Object.keys(style!.tokens)).toHaveLength(28);
     expect(style!.tokens['--bg']).toBe('#05060a');
-    // The status colours the sample deliberately does NOT set must be absent,
+    // The status colors the sample deliberately does NOT set must be absent,
     // so they fall through the cascade to the midnight block.
     for (const inherited of ['--error', '--success', '--warning', '--info']) {
       expect(style!.tokens[inherited]).toBeUndefined();

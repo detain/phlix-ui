@@ -998,7 +998,7 @@ describe('Admin PluginsPage — configure', () => {
   });
 
   it('keeps a real secret out of the DOM even if a server regressed and sent one', async () => {
-    // Defence in depth: the seed is unconditional for secret keys, so a plaintext
+    // Defense in depth: the seed is unconditional for secret keys, so a plaintext
     // value on the wire still never lands in the input.
     const detail = { ...DETAIL_A, settings: { ...DETAIL_A.settings, api_key: 'sk-live-leaked' } };
     const { client } = makeClient({ detail });
@@ -1025,7 +1025,7 @@ describe('Admin PluginsPage — configure', () => {
   /**
    * S06 — the four password-manager opt-out hints, not just `autocomplete`.
    *
-   * Chrome/Firefox honour `autocomplete="new-password"`; LastPass/1Password/
+   * Chrome/Firefox honor `autocomplete="new-password"`; LastPass/1Password/
    * Bitwarden routinely do not and offer a saved site credential anyway — which
    * is the actual reported symptom (a saved password overwrote an API key).
    * Every hint here is conditionally bound on `descriptor.secret`, so this also
@@ -2135,7 +2135,7 @@ describe('Admin PluginsPage — catalog channel (S27)', () => {
 
     // Persisted to the endpoint.
     expect(put).toHaveBeenCalledWith('/api/v1/admin/plugins/catalog/channel', { channel: 'dev' });
-    // Bound to the confirmed value + the opt-in/advanced labelling is shown.
+    // Bound to the confirmed value + the opt-in/advanced labeling is shown.
     expect(sel!.props('modelValue')).toBe('dev');
     expect(w.text()).toContain('Opt-in · advanced');
     expect(w.text()).toContain('tracks the moving "master" branch');
@@ -2168,7 +2168,7 @@ describe('Admin PluginsPage — catalog channel (S27)', () => {
   it('reverts the optimistic selection and shows an error toast when the PUT fails', async () => {
     const { client, put } = makeClient();
     // Force the channel PUT to reject (e.g. the server refuses an invalid
-    // channel) while every other PUT keeps its normal behaviour.
+    // channel) while every other PUT keeps its normal behavior.
     (
       put as unknown as {
         mockImplementation: (f: (endpoint: string) => Promise<unknown>) => void;
@@ -2659,7 +2659,7 @@ describe('Admin PluginsPage — auto-update toggle in-flight guard (ui-admin-049
  *
  * Every pin below drives the race for real — a deferred POST that is settled
  * only AFTER a mid-request edit — so each convicts the fingerprint check by
- * behaviour, not by source form (S-shell-017 law): delete the
+ * behavior, not by source form (S-shell-017 law): delete the
  * `credentialTestFingerprint() === fingerprint` comparison and the drop-pins
  * land their stamps and redden; harden the guard to a constant `false` and the
  * keep-pins lose their verdict and redden.

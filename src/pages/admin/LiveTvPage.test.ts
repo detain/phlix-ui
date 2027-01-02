@@ -1201,7 +1201,7 @@ describe('Admin LiveTvPage — a11y semantics (R6.5a.2)', () => {
     w.unmount();
   });
 
-  it('exposes the Recordings filter as a roving tablist controlling a labelled tabpanel', async () => {
+  it('exposes the Recordings filter as a roving tablist controlling a labeled tabpanel', async () => {
     const { client } = makeClient();
     const w = mountPage(client);
     await flushPromises();

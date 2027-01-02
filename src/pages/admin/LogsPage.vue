@@ -35,7 +35,7 @@ const AUTO_REFRESH_MS = 5000;
 
 // ---------------------------------------------------------------------------
 // Log levels — the full Monolog/PSR-3 set. Some collapse onto a shared badge
-// "tone" (colour) since we only carry five badge palettes.
+// "tone" (color) since we only carry five badge palettes.
 type LogLevel =
   | 'debug'
   | 'info'
@@ -48,7 +48,7 @@ type LogLevel =
 
 type LevelTone = 'debug' | 'info' | 'warning' | 'error' | 'critical';
 
-/** Map each Monolog level onto one of the five badge colour tones. */
+/** Map each Monolog level onto one of the five badge color tones. */
 const LEVEL_TONE: Record<LogLevel, LevelTone> = {
   debug: 'debug',
   info: 'info',
@@ -200,7 +200,7 @@ function escapeHtml(text: string): string {
 
 /**
  * Level badge HTML. `level` is a controlled enum, but we escape defensively.
- * The colour comes from the mapped tone; the text shows the true level.
+ * The color comes from the mapped tone; the text shows the true level.
  */
 function getLevelBadgeHtml(level: LogLevel): string {
   const tone = LEVEL_TONE[level] ?? 'debug';
@@ -1276,7 +1276,7 @@ onBeforeUnmount(() => {
   font-weight: var(--font-bold);
 }
 /* Channel badge — distinct from level tones; keep the channel's own casing.
-   Identity colour, not a severity tone or json token: no purple counterpart
+   Identity color, not a severity tone or json token: no purple counterpart
    exists in the pinned @phlix/tokens universe, so it stays outside the
    S-admin-025 cure (disclosed in the commit body). */
 :deep(.log-badge--channel) {

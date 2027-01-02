@@ -64,7 +64,7 @@ describe('AdminCastApi — Chromecast', () => {
     expect(await api.listCastDevices()).toEqual([]);
   });
 
-  it('normalises the flat Cast status (nested media_status)', async () => {
+  it('normalizes the flat Cast status (nested media_status)', async () => {
     const get = vi.fn().mockResolvedValue({
       device_id: 'cast-1',
       active: true,
@@ -181,7 +181,7 @@ describe('AdminCastApi — AirPlay', () => {
     expect(await a2.listAirPlayDevices()).toEqual([]);
   });
 
-  it('normalises the flat AirPlay status (no position/duration)', async () => {
+  it('normalizes the flat AirPlay status (no position/duration)', async () => {
     const get = vi.fn().mockResolvedValue({
       device_id: 'airplay-1',
       media_title: 'My Podcast',

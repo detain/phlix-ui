@@ -817,7 +817,7 @@ describe('MediaCard — router navigation (UI-0.2: SPA nav, not full reload)', (
   // UI-0.2 REGRESSION GUARD: a plain left-click must SPA-navigate (vue-router's
   // `navigate` runs → router.push). The prior `@click.prevent="navigate"` set
   // defaultPrevented BEFORE navigate, so guardEvent bailed and the click did
-  // NOTHING (no push, no native nav). This asserts the LIVE behaviour, not just
+  // NOTHING (no push, no native nav). This asserts the LIVE behavior, not just
   // structure — it fails if `.prevent` is ever re-added.
   it('left-click SPA-navigates to /app/media/<id> (navigate runs — no dead click)', async () => {
     const router = makeRouter();
@@ -1425,7 +1425,7 @@ describe('MediaCard — tooltip reveal, 300ms delay and row width math (S20 AC)'
     await w.find('[aria-label="More info"]').trigger('focusin');
     vi.advanceTimersByTime(299);
     await nextTick();
-    expect(w.find('[role="tooltip"]').exists(), 'focus honours the same delay').toBe(false);
+    expect(w.find('[role="tooltip"]').exists(), 'focus honors the same delay').toBe(false);
     vi.advanceTimersByTime(1);
     await nextTick();
     expect(w.find('[role="tooltip"]').text()).toBe('More info');
@@ -1688,9 +1688,9 @@ describe('MediaCard — backdrop-filter gated to the translucent badge variant (
  *
  * Source-level pins are the ratified convicting shape for scoped SFC CSS
  * (jsdom resolves none of it — probe note in FilterBar.test.ts, S-ui-design-21);
- * the behavioural half of bullets 1–3 is jsdom-inexpressible, exactly like the
+ * the behavioral half of bullets 1–3 is jsdom-inexpressible, exactly like the
  * CU-079 hover-gate law in src/__tests__/media-card-hover-guards.test.ts, which
- * reads this same sheet for the same reason. Bullet 4 is REAL behaviour: the
+ * reads this same sheet for the same reason. Bullet 4 is REAL behavior: the
  * channel is plain JS and the counter is the finding's own wording.
  */
 describe('MediaCard — S-design-021 TV pass (ui-design-026/047/048/050)', () => {

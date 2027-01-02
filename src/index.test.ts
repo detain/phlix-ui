@@ -273,7 +273,7 @@ describe('S263 — the newly exported components', () => {
     expect(sfcName(UserRatingPicker)).toBe('UserRatingPicker');
     // No access_token in localStorage ⇒ the `!isAuthenticated` branch. Chosen
     // deliberately: it needs no fetch mock, so this pin stays a pin and does not
-    // duplicate UserRatingPicker.test.ts's behavioural cover.
+    // duplicate UserRatingPicker.test.ts's behavioral cover.
     const w = mount(UserRatingPicker, { props: { modelValue: null, mediaId: 'itm-1' } });
     expect(w.find('.user-rating-picker__signin').text()).toBe('Sign in to rate');
     expect(w.findAll('.user-rating-picker__star')).toHaveLength(0);
@@ -303,7 +303,7 @@ describe('S263 — the newly exported components', () => {
     expect(sfcName(SyncPlayControls)).toBe('SyncPlayControls'); // EXACT, never a substring match
     // Render-only pin: `isInRoom` is `currentSession !== null`, so the store
     // alone opens the v-if gate — no socket is dialed and no click is fired.
-    // Behaviour stays owned by SyncPlayControls.test.ts; this case proves the
+    // Behavior stays owned by SyncPlayControls.test.ts; this case proves the
     // barrel binding exists AND the component actually renders.
     const syncPlay = useSyncPlayStore();
     syncPlay.currentSession = {

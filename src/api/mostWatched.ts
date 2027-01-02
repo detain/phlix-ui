@@ -27,7 +27,7 @@ import type { MediaItem } from '../types/media-item';
  * `GET /api/v1/media/most-watched` endpoint. The rows are already shaped as
  * `MediaItem`s server-side (poster / artwork signed URLs re-minted at response
  * time), so this just unwraps the `{ items }` envelope, defending a malformed
- * payload to `[]` rather than throwing downstream. Optionally honours an
+ * payload to `[]` rather than throwing downstream. Optionally honors an
  * `AbortSignal`.
  */
 export async function fetchMostWatched(

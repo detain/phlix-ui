@@ -38,7 +38,7 @@ function writeStored(key: string, value: string | null): void {
 }
 
 /**
- * Normalise a user-entered base URL: trim surrounding whitespace and strip any
+ * Normalize a user-entered base URL: trim surrounding whitespace and strip any
  * trailing slash(es) so concatenating a root-relative path (`/health`,
  * `/api/v1/…`) yields a clean URL with no double slash.
  */
@@ -245,7 +245,7 @@ export const useConnectionStore = defineStore('connection', () => {
     writeStored(CONNECTION_CONFIRMED_ORIGIN_KEY, confirmedOrigin.value);
   }
 
-  /** Persist the chosen base (normalised) and notify the host. Also marks the
+  /** Persist the chosen base (normalized) and notify the host. Also marks the
    *  base's origin as confirmed — callers reaching here have already passed any
    *  new-origin token-send confirm in the Connect flow. */
   function setApiBase(url: string): void {

@@ -3,7 +3,7 @@
  * paint-cheap: a compositor-driven TRANSFORM slide on a pseudo-overlay, never
  * a background-position repaint (which dirties paint every animation frame).
  *
- * Per the S232 doctrine (src/test/builtCss.ts) the behavioural pins read the
+ * Per the S232 doctrine (src/test/builtCss.ts) the behavioral pins read the
  * SHIPPED stylesheet — the bytes consumers install — while the step's grep
  * acceptance ("no background-position keyframes remain in the two files") is
  * pinned at the source level too. The reduced-motion law (animation disabled)
@@ -113,7 +113,7 @@ describe('Skeleton public API unchanged (variant classes, aria-hidden, sizing pr
     expect(root.attributes('aria-hidden')).toBe('true');
   });
 
-  it('rect honours width/height/radius props as inline sizing', () => {
+  it('rect honors width/height/radius props as inline sizing', () => {
     const w = mount(Skeleton, { props: { width: '120px', height: '40px', radius: '9px' } });
     const style = w.find('.phlix-skel').attributes('style') ?? '';
     expect(style).toContain('width: 120px');

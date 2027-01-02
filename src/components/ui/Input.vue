@@ -84,7 +84,7 @@ const props = withDefaults(
   // ui-design-056 — `label`, `error` and `labelVisible` are the family contract's
   // props (see formField.ts); `error` was ui__webux M19's, which put the failure
   // under the field instead of routing it to the toast stack. Input is a
-  // labelled-field primitive, so its label paints by default.
+  // labeled-field primitive, so its label paints by default.
   { type: 'text', disabled: false, error: null, labelVisible: true },
 );
 

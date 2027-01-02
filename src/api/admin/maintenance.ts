@@ -37,7 +37,7 @@ import { asArray, isRecord } from './internal/boundaries';
  *
  * The server does `=== true`, on purpose: the STRING `"false"` is truthy in PHP
  * and this task deletes media rows. {@link AdminMaintenanceApi.dedupePaths}
- * normalises with `=== true` on this side too, so no caller can accidentally
+ * normalizes with `=== true` on this side too, so no caller can accidentally
  * send a truthy non-boolean and arm a destructive run.
  */
 
@@ -60,7 +60,7 @@ export type MaintenanceTaskMode = 'sync' | 'queued';
  * The members of {@link MaintenanceTaskMode} as an exhaustive `Record` — the
  * same compile-time-lagged-never shape as {@link JOB_STATUS_MEMBERS} below.
  * `mode` is the field `TasksPage` branches on to decide whether a POST's
- * response IS the result or a job to poll, so an unrecognised wire value must
+ * response IS the result or a job to poll, so an unrecognized wire value must
  * not be allowed through as a third mode.
  */
 const TASK_MODE_MEMBERS: Record<MaintenanceTaskMode, true> = {
@@ -196,7 +196,7 @@ export interface CleanupOrphanedStatsInput {
 
 /**
  * Narrow one raw catalogue row. Returns `null` for anything that is not a
- * record naming a task with a recognised `mode` (ui-admin-010).
+ * record naming a task with a recognized `mode` (ui-admin-010).
  *
  * `mode` and `destructive` are the two fields `TasksPage` acts on: `mode`
  * picks the sync-vs-queued branch that decides whether the POST body IS the
@@ -253,7 +253,7 @@ function asNumberMap(value: unknown): Record<string, number> {
  * Narrow one raw job object. Returns `null` for anything that is not at least
  * `{ id, task, status }` — a queued POST whose `data.job` is malformed must not
  * produce a poll loop against `undefined`. `status` counts as present only when
- * it names a {@link MaintenanceJobStatus} member: an unrecognised string (wire
+ * it names a {@link MaintenanceJobStatus} member: an unrecognized string (wire
  * drift, or a prototype key like `toString` that passes `typeof`) degrades to
  * `null` with the same posture as the other malformed rows, and the callers'
  * switches never receive a value outside the union (S-ui-admin-05 replaced the
@@ -297,10 +297,10 @@ interface QueuedEnvelope {
  * Narrow a queued POST envelope.
  *
  * `created` is read with `=== true`, matching the way the server writes it: an
- * absent or unrecognised value must degrade to "this was NOT a fresh enqueue",
+ * absent or unrecognized value must degrade to "this was NOT a fresh enqueue",
  * because the harmful direction is telling the operator a new run started when
  * one did not. The opposite default would hide the already-running case
- * entirely — which is the exact behaviour this whole branch exists to expose.
+ * entirely — which is the exact behavior this whole branch exists to expose.
  */
 function parseQueued(raw: unknown, fallbackTask: string): QueuedTaskResult {
   const envelope: QueuedEnvelope = isRecord(raw) ? raw : {};
@@ -324,7 +324,7 @@ export class AdminMaintenanceApi {
       signal,
     );
     // Per-row narrowing (ui-admin-010): `asArray` drops a `null` element that
-    // would otherwise deref-throw inside the normaliser, and `parseTask`
+    // would otherwise deref-throw inside the normalizer, and `parseTask`
     // guards `mode` (which drives the sync-vs-queued branch) and coerces
     // `destructive` (which gates the confirm dialog) to their declared types.
     return asArray(response?.data)

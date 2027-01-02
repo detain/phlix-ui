@@ -44,7 +44,7 @@ describe('pluralCategory', () => {
     expect(pluralCategory(4, { locale: 'en', type: 'ordinal' })).toBe('other');
   });
 
-  it('normalises a non-finite count to `other` instead of throwing', () => {
+  it('normalizes a non-finite count to `other` instead of throwing', () => {
     expect(pluralCategory(Number.NaN, { locale: 'en' })).toBe('other');
     expect(pluralCategory(Number.POSITIVE_INFINITY, { locale: 'en' })).toBe('other');
   });
@@ -113,7 +113,7 @@ describe('plural', () => {
     expect(plural(1, forms, { locale: 'ru' })).toBe('episode');
   });
 
-  it('honours the extra categories when they ARE supplied', () => {
+  it('honors the extra categories when they ARE supplied', () => {
     const ru = { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' };
     expect(plural(1, ru, { locale: 'ru' })).toBe('файл');
     expect(plural(3, ru, { locale: 'ru' })).toBe('файла');

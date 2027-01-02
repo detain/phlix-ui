@@ -13,7 +13,7 @@ import { asNumber, asString } from './internal/boundaries';
  * management endpoints (`/api/v1/cast/*` and `/api/v1/airplay/*`), consolidating
  * the deleted React `CastApi` + `AirPlayApi` into one class. Every method is a
  * 1:1 port: same endpoint paths, verbs and request bodies, with the server↔SPA
- * normalisers carried over (the server returns flat `{ devices, count }` /
+ * normalizers carried over (the server returns flat `{ devices, count }` /
  * flat status objects, NOT `{ success, data }`), `Array.isArray` guards on
  * device lists, and `encodeURIComponent` on every device-id path segment.
  *
@@ -126,7 +126,7 @@ export class AdminCastApi {
     return Array.isArray(list) ? list : [];
   }
 
-  /** `GET /api/v1/cast/devices/:id/status` → normalised {@link CastPlaybackState}. */
+  /** `GET /api/v1/cast/devices/:id/status` → normalized {@link CastPlaybackState}. */
   async getCastStatus(deviceId: string): Promise<CastPlaybackState> {
     const res = await this.client.get<Record<string, unknown>>(
       `/api/v1/cast/devices/${encodeURIComponent(deviceId)}/status`,
@@ -134,7 +134,7 @@ export class AdminCastApi {
     return normalizeCastStatus(res, deviceId);
   }
 
-  /** `POST /api/v1/cast/devices/:id/play` → normalised `{ success: true, … }`. */
+  /** `POST /api/v1/cast/devices/:id/play` → normalized `{ success: true, … }`. */
   async castPlay(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
       `/api/v1/cast/devices/${encodeURIComponent(deviceId)}/play`,
@@ -142,7 +142,7 @@ export class AdminCastApi {
     return { success: true, ...res };
   }
 
-  /** `POST /api/v1/cast/devices/:id/pause` → normalised `{ success: true, … }`. */
+  /** `POST /api/v1/cast/devices/:id/pause` → normalized `{ success: true, … }`. */
   async castPause(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
       `/api/v1/cast/devices/${encodeURIComponent(deviceId)}/pause`,
@@ -150,7 +150,7 @@ export class AdminCastApi {
     return { success: true, ...res };
   }
 
-  /** `POST /api/v1/cast/devices/:id/stop` → normalised `{ success: true, … }`. */
+  /** `POST /api/v1/cast/devices/:id/stop` → normalized `{ success: true, … }`. */
   async castStop(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
       `/api/v1/cast/devices/${encodeURIComponent(deviceId)}/stop`,
@@ -181,7 +181,7 @@ export class AdminCastApi {
     return Array.isArray(list) ? list : [];
   }
 
-  /** `GET /api/v1/airplay/devices/:id/status` → normalised {@link AirPlayPlaybackState}. */
+  /** `GET /api/v1/airplay/devices/:id/status` → normalized {@link AirPlayPlaybackState}. */
   async getAirPlayStatus(deviceId: string): Promise<AirPlayPlaybackState> {
     const res = await this.client.get<Record<string, unknown>>(
       `/api/v1/airplay/devices/${encodeURIComponent(deviceId)}/status`,
@@ -191,7 +191,7 @@ export class AdminCastApi {
 
   /**
    * Resume playback. The server has no `/play` route — AirPlay uses `/resume`
-   * for an active stream. The client throws on non-2xx, so normalise to success.
+   * for an active stream. The client throws on non-2xx, so normalize to success.
    */
   async airPlayPlay(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
@@ -200,7 +200,7 @@ export class AdminCastApi {
     return { success: true, ...res };
   }
 
-  /** `POST /api/v1/airplay/devices/:id/pause` → normalised `{ success: true, … }`. */
+  /** `POST /api/v1/airplay/devices/:id/pause` → normalized `{ success: true, … }`. */
   async airPlayPause(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
       `/api/v1/airplay/devices/${encodeURIComponent(deviceId)}/pause`,
@@ -208,7 +208,7 @@ export class AdminCastApi {
     return { success: true, ...res };
   }
 
-  /** `POST /api/v1/airplay/devices/:id/stop` → normalised `{ success: true, … }`. */
+  /** `POST /api/v1/airplay/devices/:id/stop` → normalized `{ success: true, … }`. */
   async airPlayStop(deviceId: string): Promise<CastActionResult> {
     const res = await this.client.post<Partial<CastActionResult>>(
       `/api/v1/airplay/devices/${encodeURIComponent(deviceId)}/stop`,

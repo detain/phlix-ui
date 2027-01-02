@@ -1,5 +1,5 @@
 /**
- * UserRatingPicker — behavioural cover for a component measured at `LF:37 LH:0`,
+ * UserRatingPicker — behavioral cover for a component measured at `LF:37 LH:0`,
  * `FNF:9 FNH:0`, `BRF:26 BRH:0` on 2026-08-07 (S182 re-enumeration).
  *
  * REACHABILITY — RESOLVED BY S263 (2026-08-07). This block previously read "NOT

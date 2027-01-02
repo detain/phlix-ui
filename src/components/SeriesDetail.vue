@@ -83,7 +83,7 @@ function episodeCountLabel(group: SeasonGroup): string {
 
 /**
  * Adapt a season group to a `MediaItem` so the season grid can reuse the SAME
- * `MediaCard` design as the library listings (U-cards). When the server modelled
+ * `MediaCard` design as the library listings (U-cards). When the server modeled
  * the season as its own `type: 'season'` row we reuse it (real id → its poster
  * falls back to the series poster); otherwise we synthesise a minimal season item
  * (the card is `play-only` — poster navigates, Play emits `play-season` — so

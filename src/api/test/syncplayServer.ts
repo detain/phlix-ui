@@ -172,7 +172,7 @@ interface GroupStore {
  * forgot to send a name would be indistinguishable from one that sent it. A
  * STATELESS-but-body-aware fake would be worse in a subtler way: the joiner
  * would appear in the join response and then vanish on the next refresh, which
- * is not a behaviour any server has.
+ * is not a behavior any server has.
  */
 function makeHandlers(group: GroupStore, extraListingRows: readonly Record<string, unknown>[]) {
     const state = (overrides: Record<string, unknown> = {}): Record<string, unknown> =>
@@ -276,10 +276,10 @@ export interface FakeSyncPlayServer {
  *   proving an "it resolved" assertion is falsifiable needs a server that stops
  *   serving a route the client legitimately calls.
  * @param options.extraListingRows S288: rows appended to the group listing,
- *   modelling groups OTHER than the one this fake mutates — i.e. what the real
+ *   modeling groups OTHER than the one this fake mutates — i.e. what the real
  *   listing looks like: rows the WS worker published into the shared snapshot
  *   table, some password-protected, some not. The public/private discrimination
- *   the client must honour lives entirely in `has_password` on these rows.
+ *   the client must honor lives entirely in `has_password` on these rows.
  * @param options.groupPassword M-UI-14: seeds the mutated group AS IF its
  *   create had carried this plaintext password — the live state a joiner meets
  *   at a locked door (join arm gates, `has_password` reads true everywhere).

@@ -134,7 +134,7 @@ const props = withDefaults(
      * single full-width list row computes a row several times too tall.
      *
      * Setting this also makes the GRID ENFORCE the contract rather than trusting
-     * each renderer to honour it: the row tracks get `grid-auto-rows` at exactly
+     * each renderer to honor it: the row tracks get `grid-auto-rows` at exactly
      * `rowHeight - ROW_GAP`, and the not-yet-loaded placeholder cells get the same
      * height. So a renderer (or a later MediaCard restyle) whose content outgrows
      * the row is clipped by its own `overflow`, never allowed to push the next row
@@ -145,7 +145,7 @@ const props = withDefaults(
      * ARIA role for the inner `.media-grid` container, for a host that owns a
      * composite structure this grid is only PART of (S70's `table` view).
      *
-     * The problem it solves is ownership, not labelling. ARIA's `table` must OWN
+     * The problem it solves is ownership, not labeling. ARIA's `table` must OWN
      * its rows — directly, through a `rowgroup`, or via `aria-owns` — but this
      * component's DOM chain is `.media-grid-root` > `.media-grid-sizer` >
      * `.media-grid` > the slot cell, and a plain `<div>` maps to `generic` in the
@@ -938,7 +938,7 @@ watch(
  * The observer is ATTACH-ON-MOUNT like the sentinel and the sizer (the row only
  * exists while `loadingMore`), and an absent `IntersectionObserver` (SSR, an
  * old engine) leaves `moreOffscreen` false — the spinner runs, which is the
- * pre-cure behaviour, not a hidden loader.
+ * pre-cure behavior, not a hidden loader.
  */
 const moreEl = ref<HTMLElement | null>(null);
 const moreOffscreen = ref(false);
@@ -1074,7 +1074,7 @@ watch(
        (see the `gridRole` prop). It flattens this box out of the accessibility tree
        so the host's `role="table"` directly owns the rowgroup below. Neither this
        element nor the sizer is focusable or carries an aria-* attribute, so the
-       presentational role is honoured rather than resolved back. -->
+       presentational role is honored rather than resolved back. -->
   <div
     ref="rootEl"
     class="media-grid-root"

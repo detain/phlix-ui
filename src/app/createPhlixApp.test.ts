@@ -493,7 +493,7 @@ describe('buildRoutes — R6.1a lazy route chunks', () => {
     }
   });
 
-  it('honours routerBase, appends extraRoutes, and keeps the catch-all last', () => {
+  it('honors routerBase, appends extraRoutes, and keeps the catch-all last', () => {
     const Extra = { template: '<div class="x" />' };
     const routes = buildRoutes({
       app: 'hub',
@@ -586,7 +586,7 @@ describe('buildRoutes — R6.1a lazy route chunks', () => {
     }
   });
 
-  it('the built-in search route honours routerBase', () => {
+  it('the built-in search route honors routerBase', () => {
     for (const base of ['/app', '/console', '']) {
       const routes = buildRoutes({ app: 'server', apiBase: '', routerBase: base });
       expect(routes.find((r) => r.name === 'search')?.path).toBe(`${base}/search`);
@@ -646,7 +646,7 @@ describe('buildRoutes — R6.1a lazy route chunks', () => {
     });
   });
 
-  it('honours routerBase for the MCP token route', () => {
+  it('honors routerBase for the MCP token route', () => {
     const routes = buildRoutes({ app: 'hub', apiBase: '', routerBase: '/console' });
     expect(routes.find((r) => r.name === MCP_TOKENS_ROUTE_NAME)?.path).toBe('/console/mcp-tokens');
   });
@@ -732,7 +732,7 @@ describe('router base handling (regression: /app/app doubling + redirect loop)',
     expect(r.resolve('/app').redirectedFrom).toBeUndefined();
   });
 
-  it('honours a non-/app routerBase consistently (hub)', () => {
+  it('honors a non-/app routerBase consistently (hub)', () => {
     const r = makeRouter('/hub');
     expect(r.resolve('/hub').name).toBe('browse');
     expect(r.resolve({ name: 'login' }).href).toBe('/hub/login');
@@ -865,7 +865,7 @@ describe('authGuard', () => {
     expect(authGuard(route(name), false)).toBe(true);
   });
 
-  it('honours meta.public to allow an unauthenticated visit', () => {
+  it('honors meta.public to allow an unauthenticated visit', () => {
     expect(authGuard(route('browse', { meta: { public: true } }), false)).toBe(true);
   });
 
@@ -985,7 +985,7 @@ describe('router.beforeEach — optimistic auth guard (UI-3.2 / U-B1)', () => {
   }
 
   beforeEach(() => {
-    // Normalise the history so the router's initial navigation lands on a known
+    // Normalize the history so the router's initial navigation lands on a known
     // route (browse) regardless of where a prior test left window.location.
     window.history.replaceState({}, '', '/app');
   });
@@ -1383,7 +1383,7 @@ describe('S-shell-051 — unmatched routes render NotFoundPage when logged out (
   }
 
   beforeEach(() => {
-    // Normalise the history so the router's initial navigation lands on a known
+    // Normalize the history so the router's initial navigation lands on a known
     // location regardless of where a prior test left window.location.
     window.history.replaceState({}, '', '/app');
     // Conclusive logged-out boot: NO bearer token (the outer beforeEach cleared
@@ -1530,7 +1530,7 @@ describe('PUBLIC_ROUTE_NAMES as-const pin (S-shell-030)', () => {
  * dedicated `/app/music` surface, which reads the `music_*` hierarchy.
  *
  * Every "fall through" case below is load-bearing: returning `null` means the
- * EXISTING behaviour (the generic grid) renders, which is what an unknown or
+ * EXISTING behavior (the generic grid) renders, which is what an unknown or
  * failed type lookup must do — never a blank page and never a bounce loop.
  */
 describe('musicLibraryRedirect (S97)', () => {
@@ -1734,7 +1734,7 @@ describe('router.beforeEach — music library redirect (S97, wired)', () => {
   });
 
   // This one holds BOTH before and after the change — it is the no-regression
-  // pin for the generic grid, not evidence of the new behaviour.
+  // pin for the generic grid, not evidence of the new behavior.
   it('still renders the generic grid for a NON-music library', async () => {
     stubFetch();
     const app = createPhlixApp({ app: 'server', apiBase: '', routerBase: '/app' });
@@ -1766,7 +1766,7 @@ describe('router.beforeEach — music library redirect (S97, wired)', () => {
 
     await router.push(`/app/library/${MUSIC_LIB.id}`);
 
-    // Degrades to the EXISTING behaviour — not a blank page, not a bounce.
+    // Degrades to the EXISTING behavior — not a blank page, not a bounce.
     expect(router.currentRoute.value.name).toBe('library');
     expect(router.currentRoute.value.params.id).toBe(MUSIC_LIB.id);
   });
@@ -2039,7 +2039,7 @@ describe('router.onError — chunk-load failure surfacing (phlix-ui-shell-019 / 
   }
 
   beforeEach(() => {
-    // Normalise the history so the initial navigation lands on a known route
+    // Normalize the history so the initial navigation lands on a known route
     // regardless of where a prior test left window.location (shared-tree law).
     window.history.replaceState({}, '', '/app');
     vi.stubGlobal(

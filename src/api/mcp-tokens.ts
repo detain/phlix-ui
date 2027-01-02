@@ -108,7 +108,7 @@ export const MCP_DEFAULT_SCOPES = [
 /**
  * Human copy for each scope, so the create form explains what it is granting
  * rather than showing a bare `mcp:library:read`. Keyed by the wire value; an
- * unrecognised scope (a hub newer than this build) falls back to its raw
+ * unrecognized scope (a hub newer than this build) falls back to its raw
  * string via {@link scopeLabel}, so a new server-side scope is still selectable.
  */
 export const MCP_SCOPE_LABELS: Readonly<Record<string, string>> = {
@@ -172,7 +172,7 @@ export interface McpTokenListResponse {
      * drops `mcp:playback:control` while the `playback_control` feature flag is
      * off, because the tool that scope authorises is not even registered then.
      *
-     * It is an **advertisement, not a validation set**. Mint still honours an
+     * It is an **advertisement, not a validation set**. Mint still honors an
      * explicit `mcp:playback:control` regardless of the flag, so that flipping
      * the flag does not force every agent to re-mint.
      */
@@ -190,7 +190,7 @@ export interface MintMcpTokenInput {
      *
      * ⚠ Omitting the key entirely grants the hub's **read-only** set
      * (`McpScopes::readOnly()`) as of `phlix-hub` `b683579` — it used to grant
-     * every scope, write included. The SPA never relies on either behaviour:
+     * every scope, write included. The SPA never relies on either behavior:
      * `McpTokensPage` always sends an explicit list.
      */
     scopes?: string[];
@@ -217,7 +217,7 @@ export interface McpTokenRevoked {
 }
 
 /**
- * Thin typed wrapper around the three MCP-token endpoints. Modelled on
+ * Thin typed wrapper around the three MCP-token endpoints. Modeled on
  * {@link ../api/invite-links.InviteLinksApi} — same shape, same injection seam
  * for tests.
  */

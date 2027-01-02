@@ -1475,11 +1475,11 @@ describe('RemoteAccessPage — surfaced relay-error fields (S257)', () => {
  * Anchor honesty (red-first run, see lane report):
  *  - tests (a)(b)(c1)(c2)(d1)(d3) are RED at anchor 94e3b363 — the fix arms do
  *    not exist / the cast is unchecked there.
- *  - tests (d2)(e) are GREEN at anchor and are LOUD-LABELLED below: (d2) pins
+ *  - tests (d2)(e) are GREEN at anchor and are LOUD-LABELED below: (d2) pins
  *    that a message-less object still degrades to the fallback (the old `??`
  *    chain already did this for ABSENT message), (e) pins that conforming
  *    envelopes keep rendering message + lastConnectError through the new parse
- *    (no regression of the :675 behaviour). Both are regression guards, not
+ *    (no regression of the :675 behavior). Both are regression guards, not
  *    red-drivers.
  */
 describe('Admin RemoteAccessPage — hub false-success surfacing + malformed 409 parse (phlix-ui-admin-022, phlix-ui-admin-038)', () => {

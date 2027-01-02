@@ -496,7 +496,7 @@ const atProfileLimit = computed(() => profiles.value.length >= MAX_PROFILES);
 /**
  * `userId` is a `users.id CHAR(36)` UUID, not an integer (S209) — it is only ever
  * interpolated into a URL, never compared or coerced, so this is a type
- * correction rather than a behaviour change.
+ * correction rather than a behavior change.
  */
 async function loadProfiles(userId: string): Promise<void> {
   profilesLoading.value = true;

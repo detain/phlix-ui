@@ -62,7 +62,7 @@ describe('AdminPluginsApi wire-fixture parity (phlix-ui-admin-057)', () => {
     expect(plugins).toStrictEqual([TRAKT_ROW]);
   });
 
-  it('detail normalises secret_status while keeping masked settings verbatim', async () => {
+  it('detail normalizes secret_status while keeping masked settings verbatim', async () => {
     const { fetch } = makeFetch([{ status: 200, body: DETAIL_BODY }]);
     const detail = await apiOver(fetch).get('trakt');
     expect(detail.settings).toStrictEqual({ client_id: 'cid-1', client_secret: '***' });

@@ -114,7 +114,7 @@ useFocusTrap(rootEl, trapped, {
 });
 
 // The trap's open-focus lands on the first tile it can find; once the grid
-// renders, honour the picker's semantics instead — the ACTIVE profile's tile is
+// renders, honor the picker's semantics instead — the ACTIVE profile's tile is
 // the honest default (choosing it is the documented no-op), first tile otherwise.
 watch(
   () => profiles.loaded,

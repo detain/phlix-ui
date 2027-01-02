@@ -275,7 +275,7 @@ describe('ThumbRating — tooltip reveal + shared 300ms delay (S20 AC)', () => {
 
 describe('ThumbRating — theme token (S18)', () => {
   it('the resting wireframe glyph uses var(--text), not a hardcoded near-white rgba', () => {
-    // The base .thumb-rating__btn colour must be the theme foreground token so the
+    // The base .thumb-rating__btn color must be the theme foreground token so the
     // wireframe thumbs invert correctly per theme (Nocturne/Daylight/Midnight)
     // instead of always rendering near-white.
     const flat = sfcSource.replace(/\s+/g, ' ');

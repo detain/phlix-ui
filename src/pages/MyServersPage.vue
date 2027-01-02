@@ -217,7 +217,7 @@ function formatDate(dateStr: string | undefined): string {
  *
  * `connecting` is the hub's relay-tunnel state, described in this page's own help
  * copy; `@phlix/contracts` `ServerStatus` carries `claiming` and `disabled`
- * besides, which this page has never labelled — those keep the raw echo below
+ * besides, which this page has never labeled — those keep the raw echo below
  * (giving them copy is a copy decision, not a type one).
  */
 const SERVER_STATUS_VALUES = ['online', 'offline', 'connecting'] as const;

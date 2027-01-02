@@ -1208,7 +1208,7 @@ describe('PlayerPage — a superseded applyItem() must not write the new item’
     return { promise, resolve, reject };
   }
 
-  /** What a signal-honouring `fetch` rejects with when its caller aborts it. */
+  /** What a signal-honoring `fetch` rejects with when its caller aborts it. */
   const abortError = (): Error => Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });
 
   /**
@@ -1365,7 +1365,7 @@ describe('PlayerPage — a superseded applyItem() must not write the new item’
    *
    * Reachability, stated honestly: this interleaving needs `applyItem` to be ENTERED
    * while already superseded, i.e. `load()`'s own by-id await to resume after a newer
-   * `load()` finished. A signal-honouring `fetch` normally rejects that request instead
+   * `load()` finished. A signal-honoring `fetch` normally rejects that request instead
    * (leaving only the queue-write path above, which the abort cannot stop). It is
    * reachable when the abort cannot help: `load()` sets `controller = null` where
    * `AbortController` is undefined (PlayerPage.vue:346), and in that configuration EVERY
@@ -1536,7 +1536,7 @@ describe('PlayerPage — a superseded applyItem() must not write the new item’
    * reach. Same technique — one gated response, released strictly after the newer item is
    * on screen — and each has a CONTROL proving the gate is live.
    *
-   * These share the queue tests' reachability caveat (a signal-honouring `fetch` usually
+   * These share the queue tests' reachability caveat (a signal-honoring `fetch` usually
    * rejects the superseded request instead), and the same answer: where `AbortController`
    * is undefined nothing is aborted at all, and a response already delivered cannot be
    * un-delivered by a later `abort()`.

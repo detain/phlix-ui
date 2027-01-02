@@ -12,7 +12,7 @@
  *
  * Body goes in the default slot (so callers can highlight control names with
  * `<strong>`). An optional `title` renders a small heading above the body, and
- * `tone` picks the accent colour ('info' — muted blue; 'accent' — brand amber).
+ * `tone` picks the accent color ('info' — muted blue; 'accent' — brand amber).
  *
  * Accessibility: the whole panel is `role="note"`; the leading info icon is
  * decorative (`aria-hidden`, inherited from `<Icon>` with no `label`).
@@ -27,7 +27,7 @@ withDefaults(
   defineProps<{
     /** Optional small heading rendered above the body text. */
     title?: string;
-    /** Accent colour of the left border + icon. */
+    /** Accent color of the left border + icon. */
     tone?: 'info' | 'accent';
     /** Optional external links rendered below the main text. */
     links?: Array<{ text: string; url: string }>;

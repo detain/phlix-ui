@@ -458,7 +458,7 @@ describe('NetworkHealthIndicator — provided apiBase change rebinds the client 
  * trigger, rendered error reason.
  *
  * Three defects, one component:
- *  - 031: `loading` was initialised `true`, and a non-admin mount — which can
+ *  - 031: `loading` was initialized `true`, and a non-admin mount — which can
  *    never fetch the admin endpoint — rendered the widget anyway: a false-red
  *    badge under a spinner that could never stop. Now a non-admin mount
  *    renders nothing and `loading` means "a poll is in flight".

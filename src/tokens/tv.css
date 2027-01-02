@@ -80,7 +80,7 @@
     token over the `--control-h` fallthrough, so the first term now wins).
     Deriving keeps both seats on ONE source of truth: the resolved pixel value
     is exactly what IndexRail computes today, so filing the token is
-    behaviour-neutral there and only newly reaches MediaCard.
+    behavior-neutral there and only newly reaches MediaCard.
 
     Zero-leak law holds: declared under `[data-tv]` ONLY. Off the marker the
     var resolves to nothing and each consumer falls through its own belt to the
@@ -153,7 +153,7 @@
    `[data-tv]` — non-TV surfaces are zero-affected (the component must not ship
    its own [data-tv] rule; the ring is token-owned, pinned in Menu.test.ts).
 
-   phlix-ui-design-061 / S-design-044 — the ring COLOUR now reads the theme's
+   phlix-ui-design-061 / S-design-044 — the ring COLOR now reads the theme's
    OWN ring token, `--accent-ring`, exactly as every `src/components/ui`
    seat does (Button.vue, Chip.vue, …), instead of hardcoding `var(--accent)`.
    A plugin/theme that retunes the ring (`--accent-ring` is in the
@@ -163,7 +163,7 @@
    grounds by the contrast lock, and the 5px black underlay below keeps the
    ring ground-independent on an arbitrary backdrop, so following the token
    costs nothing in visibility and closes the fork. The WIDTH stays the INLINE
-   tier (3px) per the elevation->ring map above; only the colour moved. */
+   tier (3px) per the elevation->ring map above; only the color moved. */
 [data-tv] a:focus,
 [data-tv] button:focus,
 [data-tv] input:focus,
@@ -428,9 +428,9 @@
    a floor approximation of a per-theme mix, and `THEME_TOKEN_ALLOWLIST` is a
    1:1 transcription of `@phlix/tokens/src/css/colors.css` (pinned by
    src/composables/themeTokens.allowlist.test.ts and mirrored server-side), so
-   declaring it here changes no colour contract across repos. Per-theme floors
+   declaring it here changes no color contract across repos. Per-theme floors
    would need a value per theme block in that package — a follow-up, not this
-   step. Behaviour is unchanged for every theme: themed consumers on old
+   step. Behavior is unchanged for every theme: themed consumers on old
    engines keep getting the default-palette approximation, exactly as before.
 
    Pinned by src/tokens/error-border-token.test.ts.
@@ -461,7 +461,7 @@
    `var(--thumb-blue, #3b82f6)` and drops its local declaration; MediaCard
    keeps the same belt on the same rule, which now resolves against `:root`
    instead of against a descendant-scope accident. The card's `:deep` survives
-   because it is still overriding a child's glyph colour (a scoped-style
+   because it is still overriding a child's glyph color (a scoped-style
    necessity); what ends is the coupling to another component's local token.
 
    Same non-contract note as `--error-border` above: this is a repo token, not

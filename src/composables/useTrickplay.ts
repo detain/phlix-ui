@@ -153,7 +153,7 @@ function parseTimeline(raw: unknown): TimelineFrame[] {
         }
         frames.push({ time, x, y });
     }
-    // The server orders entries by index/time; sorting is a cheap defence
+    // The server orders entries by index/time; sorting is a cheap defense
     // against a hand-rolled or merged payload arriving out of order.
     frames.sort((a, b) => a.time - b.time);
     return frames;

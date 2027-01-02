@@ -336,7 +336,7 @@ describe('playback — canDecodeAudioCodec', () => {
     expect(mc.decodingInfo).not.toHaveBeenCalled();
   });
 
-  it('returns false for an unrecognised codec', async () => {
+  it('returns false for an unrecognized codec', async () => {
     const mc = fakeMediaCapabilities(true);
     vi.stubGlobal('navigator', { mediaCapabilities: mc });
     vi.stubGlobal('document', fakeDocument());
@@ -613,8 +613,8 @@ describe('playback — needsTranscodeWithCapabilities', () => {
     ['video/ogg', new Set(['opus', 'vorbis', 'flac', 'vp8'])],
   ]);
 
-  /** The measured `canPlayType`. A bare (codec-less) MIME the browser recognises
-   *  is `'maybe'`; a MIME it does not recognise is `''` whatever the codecs say. */
+  /** The measured `canPlayType`. A bare (codec-less) MIME the browser recognizes
+   *  is `'maybe'`; a MIME it does not recognize is `''` whatever the codecs say. */
   function measuredCanPlayType(mime: string): '' | 'maybe' | 'probably' {
     const parsed = /^\s*([^;]+?)\s*(?:;\s*codecs="([^"]*)")?\s*$/.exec(mime);
     if (!parsed) return '';
@@ -693,7 +693,7 @@ describe('playback — needsTranscodeWithCapabilities', () => {
 
   it('does NOT flag an H.264 .m4v — the container MIME must be video/mp4', async () => {
     // 112 of prod's 117 `.m4v` items are plain h264. Building the container MIME by
-    // concatenation gave `video/m4v`, which the browser does not recognise, so the
+    // concatenation gave `video/m4v`, which the browser does not recognize, so the
     // AUDIO probe returned false and every `.m4v` force-transcoded — the headline
     // fix reached `.mp4` only.
     vi.stubGlobal('navigator', { mediaCapabilities: measuredBrowser() });
@@ -770,7 +770,7 @@ describe('playback — needsTranscodeWithCapabilities', () => {
   it('leaves .mov on the transcode path — Chrome advertises no QuickTime support', async () => {
     // `.mov` used to avoid direct play only by accident (the bogus `video/mov`
     // MIME). With the real `video/quicktime` the answer is now the browser's own:
-    // Chrome declines every codec under it, so behaviour is unchanged there, while
+    // Chrome declines every codec under it, so behavior is unchanged there, while
     // Safari — which genuinely plays QuickTime — would accept it.
     vi.stubGlobal('navigator', { mediaCapabilities: measuredBrowser() });
     vi.stubGlobal('document', measuredDocument());

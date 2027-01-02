@@ -68,7 +68,7 @@ export function quantizeSeconds(positionSeconds: number): number {
 export function displayLevels(durationSeconds: number): number {
   if (!isFinite(durationSeconds) || durationSeconds <= 0) return DISPLAY_LEVELS;
   // A step must last at least a second, so levels ≤ whole seconds of media:
-  // FLOOR (not round) is what honours the bound on a 4.2 s clip (4 levels =
+  // FLOOR (not round) is what honors the bound on a 4.2 s clip (4 levels =
   // 1.05 s each; 5 would be 0.84 s). `max(1, …)` keeps a sub-second clip at one
   // level instead of the divide-by-zero of 0.
   return Math.min(DISPLAY_LEVELS, Math.max(1, Math.floor(durationSeconds)));

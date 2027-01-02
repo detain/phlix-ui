@@ -393,7 +393,7 @@ describe('AdminNetworkHealthApi — S40 staleness flags (S251)', () => {
  * emits `relay.lastConnectError`, `relay.lastConnectErrorAt`
  * (both `nullableString`) and `hub.lastLatencyMs` (`nullableInt`) as ALWAYS-PRESENT
  * keys with nullable values; `nullableString()` is "non-empty string, or
- * null", which is why the UI normaliser treats `''` as absence too.
+ * null", which is why the UI normalizer treats `''` as absence too.
  */
 describe('AdminNetworkHealthApi — nullable wire fields (S257)', () => {
   function networkClient(body: unknown) {

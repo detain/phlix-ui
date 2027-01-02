@@ -12,9 +12,9 @@
  *   </Tabs>
  *
  * role=tablist/tab/tabpanel; Left/Right move (skip disabled, wrap), Home/End;
- * selecting moves focus; panel is labelled by its tab — but only when a tab
+ * selecting moves focus; panel is labeled by its tab — but only when a tab
  * actually carries the modelValue (phlix-ui-design-042): a stale modelValue
- * renders the fallback panel, and labelling it after an id that was never
+ * renders the fallback panel, and labeling it after an id that was never
  * emitted would dangle. The tablist is never unnamed either: an omitted
  * `label` prop resolves the catalog default `tabs.defaultLabel`. Only the
  * active tab carries aria-controls (phlix-ui-design-045): exactly one panel
@@ -66,7 +66,7 @@ const activeIndex = computed(() => props.tabs.findIndex((t) => t.value === props
 const listLabel = computed(() => props.label ?? t('tabs.defaultLabel'));
 // …and the panel's label relation is match-guarded: `modelValue` is free to
 // hold a stale value no tab carries (v-if still renders the fallback panel),
-// and labelling it after `tabId(modelValue)` would dangle at an id that was
+// and labeling it after `tabId(modelValue)` would dangle at an id that was
 // never emitted. Only a tab that exists may label the panel.
 const activeTab = computed(() => props.tabs.find((tab) => tab.value === props.modelValue));
 const tabId = (v: string) => `${baseId}-tab-${v}`;

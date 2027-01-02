@@ -96,7 +96,7 @@ describe('SyncPlayApi — JoinRoomInput interface', () => {
  * envelope the server has never sent — a type that lied, next to a url
  * (`/groups/{id}/members`) that was never served (S276).
  *
- * Route-level and mapping-level behaviour is proved in `syncplay.routes.test.ts`
+ * Route-level and mapping-level behavior is proved in `syncplay.routes.test.ts`
  * against a fake server that 404s any unregistered url.
  */
 describe('SyncPlayApi — Response envelope interfaces', () => {

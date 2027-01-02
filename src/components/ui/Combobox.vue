@@ -375,7 +375,7 @@ defineExpose({ toggleList, flipped });
 .phlix-combobox { position: relative; display: inline-block; }
 .phlix-combobox.is-disabled { opacity: 0.5; }
 /* ui-design-056 — opt-in caption + the family's inline-error line. Mirrors the
-   Select rules of the same names: caption sized/coloured like Input's, error
+   Select rules of the same names: caption sized/colored like Input's, error
    height reserved ONLY when it carries text (the empty node must stay
    zero-height so the always-mounted aria-live region costs nothing in a dense
    filter bar), invalid border/ring on the field. */

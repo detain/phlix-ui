@@ -914,7 +914,7 @@ function onVideoError(): void {
     // W110 S513: the browser has proven it cannot play this direct source, so before
     // handing over to the transcode rung, re-request playback-info carrying the S508
     // constraint params (forceTranscode, and excludeHevc on a HEVC-origin source).
-    // The server honours them on this leg; the client attaches them here. Best-effort
+    // The server honors them on this leg; the client attaches them here. Best-effort
     // — the transcode that follows is the actual recovery, this only informs it.
     firePlaybackFallbackLeg();
     cancelPlaybackFallbackWatch(); // the fatal path escalates now; the stall timer is moot
@@ -1365,7 +1365,7 @@ const metaSegments = computed(() => {
  *  change resets it). Avoids re-triggering on every `canplay`/`loadeddata`. */
 let autoplayAttempted = false;
 
-/** Try to start playback once the source is ready. Honours the browser autoplay
+/** Try to start playback once the source is ready. Honors the browser autoplay
  *  policy: an unmuted `play()` usually succeeds (the player is reached via a Play
  *  click), but if it rejects with NotAllowedError we retry MUTED (the policy
  *  always permits muted autoplay); if even that rejects we leave the existing
@@ -2234,7 +2234,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- center transport (AD-14): replay-10 · play/pause · forward-10. The big
-           play/pause keeps its existing chrome-fade behaviour. The ±10s skip targets
+           play/pause keeps its existing chrome-fade behavior. The ±10s skip targets
            render ONLY while the chrome is up (`v-if="showChrome"`) and read the player
            store directly (no MutationObserver) — so when the OSD is hidden they are not
            in the DOM at all and can never strand a D-pad focus stop (AD-11: hidden ≠

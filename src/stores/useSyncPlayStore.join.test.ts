@@ -442,7 +442,7 @@ describe('useSyncPlayStore — the joining member carries the account name', () 
         // The socket only joins once `onopen` fires.
         sockets[0]!.onopen?.();
 
-        // The WS worker keeps its OWN member table, so a name that travelled only
+        // The WS worker keeps its OWN member table, so a name that traveled only
         // on the REST body would still leave the realtime side calling this member
         // 'Anonymous'.
         expect(joinFrameMemberName()).toBe('Ada Lovelace');

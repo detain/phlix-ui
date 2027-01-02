@@ -1,5 +1,5 @@
 /**
- * RatingBadge — behavioural cover for a component measured at `LF:11 LH:0`,
+ * RatingBadge — behavioral cover for a component measured at `LF:11 LH:0`,
  * `FNF:5 FNH:0`, `BRF:8 BRH:0` on 2026-08-07 (S182 re-enumeration).
  *
  * REACHABILITY — RESOLVED BY S263 (2026-08-07). This block previously read "NOT
@@ -12,7 +12,7 @@
  * dropped without a red.
  *
  * ⚠ jsdom never applies an SFC's compiled `<style>`, so every assertion below is
- * over DOM structure, class lists and ARIA — never computed geometry or colour.
+ * over DOM structure, class lists and ARIA — never computed geometry or color.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>
  * @license MIT
@@ -65,7 +65,7 @@ describe('RatingBadge — star fill', () => {
     expect(w.classes()).not.toContain('is-unrated');
   });
 
-  it('honours maxStars when rescaling, not just when counting icons', async () => {
+  it('honors maxStars when rescaling, not just when counting icons', async () => {
     // 7/10 × 10 = 7. A hard-coded `× 5` inside filledStars would give 4 here while
     // still rendering 10 icons — the count-only assertion above cannot see that.
     const w = mount(RatingBadge, { props: { rating: 7, maxStars: 10 } });

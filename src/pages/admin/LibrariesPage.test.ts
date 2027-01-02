@@ -2003,7 +2003,7 @@ describe('Admin LibrariesPage — unknown wire type on edit (admin-033)', () => 
     const panel = modalPanel();
     const typeInput = panel.querySelector<HTMLInputElement>('input[aria-label="Type"]')!;
     // Honest raw display (mirrors the table's `{{ lib.type }}`) — NOT the
-    // 'movie' fallback the old openEdit silently mislabelled the form with.
+    // 'movie' fallback the old openEdit silently mislabeled the form with.
     expect(typeInput.value).toBe('discards');
     expect(typeInput.hasAttribute('readonly')).toBe(true);
     expect(typeInput.getAttribute('aria-readonly')).toBe('true');
@@ -2047,7 +2047,7 @@ describe('Admin LibrariesPage — unknown wire type on edit (admin-033)', () => 
 // ── S-ui-admin-09 (phlix-ui-admin-004 + phlix-ui-admin-016) ─────────────────
 describe('Admin LibrariesPage — poll failure ladder + dispose guard (S-ui-admin-09)', () => {
   // phlix-ui-admin-016: a single transient scan-status failure used to stop the
-  // library's polling outright (zero streak tolerance, frozen unlabelled
+  // library's polling outright (zero streak tolerance, frozen unlabeled
   // progress). The cure borrows the on-disk admin-14 failureStreak idiom
   // (MetricsPage/LogsPage): keep a per-library failure streak, re-probe on a
   // slow retry ladder while the streak stays below the strike limit, stamp the

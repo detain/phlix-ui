@@ -181,7 +181,7 @@ export type MediaFile = {
  * These are the raw `media_streams` rows — the server passes them through
  * unshaped — so read them defensively:
  *   - `stream_type` is the lowercase DB ENUM: `video` | `audio` | `subtitle`.
- *   - `codec` is ffprobe's `codec_name`, stored verbatim with no normalisation:
+ *   - `codec` is ffprobe's `codec_name`, stored verbatim with no normalization:
  *     `h264`, `hevc` (NOT `h265`), `av1`, `vp9`, `aac`, `eac3`, `subrip`, …
  *   - numeric columns are JSON-encoded from PDO strings, so `stream_index` /
  *     `width` / `height` arrive as STRINGS (`"0"`, `"1920"`) — never `===` them

@@ -363,7 +363,7 @@ function mountPage(client: ApiClient): VueWrapper {
 /** Switch to a tab by its visible label. */
 async function selectTab(w: VueWrapper, label: string): Promise<void> {
   const tab = w.findAll('[role="tab"]').find((t) => t.text().trim() === label);
-  if (!tab) throw new Error(`no tab labelled "${label}" (have: ${w.findAll('[role="tab"]').map((t) => t.text().trim()).join(', ')})`);
+  if (!tab) throw new Error(`no tab labeled "${label}" (have: ${w.findAll('[role="tab"]').map((t) => t.text().trim()).join(', ')})`);
   await tab.trigger('click');
   await flushPromises();
 }
@@ -376,7 +376,7 @@ function fieldSwitch(w: VueWrapper, label: string) {
   const found = w.findAllComponents(Switch).find((c) => c.props('label') === label);
   if (!found) {
     throw new Error(
-      `no field Switch labelled "${label}" (have: ${w
+      `no field Switch labeled "${label}" (have: ${w
         .findAllComponents(Switch)
         .map((c) => String(c.props('label')))
         .join(', ')})`,
@@ -715,7 +715,7 @@ describe('Admin SettingsPage — masked secrets + secretStatus', () => {
   });
 
   it('never renders a plaintext secret, even if the server fails to mask it', async () => {
-    // Defence in depth: a server regression that leaked the real value must not
+    // Defense in depth: a server regression that leaked the real value must not
     // put it in the DOM. The UI drops secret values unconditionally.
     const leaked = 'super-secret-key-do-not-leak';
     const { client } = makeClient({
@@ -2039,7 +2039,7 @@ describe('Admin SettingsPage — muted all-advanced tab (S24)', () => {
   /** Find a rendered tab button by its visible label. */
   function tabByLabel(w: VueWrapper, label: string) {
     const el = w.findAll('[role="tab"]').find((t) => t.text().trim() === label);
-    if (!el) throw new Error(`no tab labelled "${label}"`);
+    if (!el) throw new Error(`no tab labeled "${label}"`);
     return el;
   }
 
@@ -2278,7 +2278,7 @@ describe('SettingsPage — admin padding + tab wrap layout (S23)', () => {
     return flat.slice(start, flat.indexOf('}', start) + 1);
   };
 
-  it('the page root no longer centres a max-width box (AdminLayout owns the outer gutter)', () => {
+  it('the page root no longer centers a max-width box (AdminLayout owns the outer gutter)', () => {
     const block = rule('.admin-settings');
     expect(block).not.toContain('max-width');
     expect(block).not.toContain('margin: 0 auto');
@@ -2481,7 +2481,7 @@ describe('Admin SettingsPage — R13-02 dirty visibility + leave guards', () => 
     expect(fire()).toBe(false);
   });
 
-  it('asks before navigating away with pending edits, and honours the answer', async () => {
+  it('asks before navigating away with pending edits, and honors the answer', async () => {
     const { client } = makeClient();
     const router = createRouter({
       history: createMemoryHistory(),

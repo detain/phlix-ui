@@ -53,7 +53,7 @@ import { THEME_TOKEN_ALLOWLIST } from '../composables/themeTokens';
  *
  * QUEUED cohort: `--transition-fast` / `--transition-normal` are motion-
  * shorthand references that also resolve to nothing today, but they belong to
- * no theme-colour family — the 53-token set names no counterpart, and rewriting
+ * no theme-color family — the 53-token set names no counterpart, and rewriting
  * a `transition:` line into `var(--dur-*) var(--ease-*)` composition is a
  * timing-semantics decision outside pages-004. They are named here so this law
  * stays TRUE for everything it covers, and dropping an entry from QUEUED_DEAD

@@ -147,7 +147,7 @@ describe('parseCoreUpdateStatus — the ONE parser for both services', () => {
     });
   });
 
-  it('normalises a blank latestVersion / lastError to null, not an empty string', () => {
+  it('normalizes a blank latestVersion / lastError to null, not an empty string', () => {
     const parsed = parseCoreUpdateStatus(serverEnvelope({ latestVersion: '   ', lastError: '' }));
     expect(parsed.latestVersion).toBeNull();
     expect(parsed.lastError).toBeNull();

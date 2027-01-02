@@ -122,7 +122,7 @@ describe('useSyncPlayStore drift math (deterministic clock)', () => {
     expect(store.syncStatus).toBe('outOfSync'); // |−3| > 2
   });
 
-  it('honours playbackRate in the extrapolation (rate ≠ 1)', () => {
+  it('honors playbackRate in the extrapolation (rate ≠ 1)', () => {
     const store = useSyncPlayStore();
     anchorPlaying(store, 100, 1.5); // 1.5× speed
     nowMs += 10_000; // expected = 100 + 10 × 1.5 = 115

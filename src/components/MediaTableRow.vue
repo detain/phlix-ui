@@ -217,7 +217,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 
     <!-- The scalar columns. They carry NO `aria-label`: inside a `table` the
          column header supplies the meaning and the cell's own text is the value —
-         labelling each cell "Year 2024" would double-announce it. An absent value
+         labeling each cell "Year 2024" would double-announce it. An absent value
          renders an em dash rather than nothing, so every row has the identical cell
          count and therefore the identical column alignment. -->
     <div class="media-table-row__cell media-table-row__cell--year numeric" role="cell">

@@ -360,7 +360,7 @@ describe('AdminLiveTvApi — series rules', () => {
 
 /**
  * S-admin-010 (phlix-ui-admin-010 / -046) — per-row boundary validation for
- * Live TV, and the `enabled` normalisation that retires the
+ * Live TV, and the `enabled` normalization that retires the
  * `boolean | number` union from the public row types.
  *
  * Every list in this module used to end in `Array.isArray(x) ? x : []` and

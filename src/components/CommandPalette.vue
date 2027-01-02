@@ -16,7 +16,7 @@
  * Registers a set of built-in commands (navigation, theme, density/motion/
  * atmosphere, reset) plus any app-injected commands provided under the typed
  * `PHLIX_COMMANDS_INJECTION_KEY` symbol (wired by `createPhlixApp`; the legacy
- * `'phlixCommands'` string key is honoured as a fallback — phlix-ui-design-003).
+ * `'phlixCommands'` string key is honored as a fallback — phlix-ui-design-003).
  * A command whose `run` rejects is surfaced as an error toast, never swallowed.
  * When the query is non-empty a synthetic "Search library" item routes to the
  * Search page with `?q=`, guarded by `router.hasRoute('search')`

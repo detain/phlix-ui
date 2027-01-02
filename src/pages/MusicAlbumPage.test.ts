@@ -387,7 +387,7 @@ describe('MusicAlbumPage', () => {
     w.unmount();
   });
 
-  it('honours a consumer override of the track-count string', async () => {
+  it('honors a consumer override of the track-count string', async () => {
     // Proof it really goes through the catalog: the old hardcoded ternary could not
     // be overridden at all.
     stubFetch({ album: album({ track_count: 5 }) });
@@ -503,11 +503,11 @@ describe('MusicAlbumPage', () => {
     // The detail route normally embeds the whole list; a body that omits `tracks`
     // entirely must degrade to an empty list, not to `undefined.reduce`.
     //
-    // ⚠ Where the defence actually lives: `normalizeMusicAlbum`'s
+    // ⚠ Where the defense actually lives: `normalizeMusicAlbum`'s
     // `Array.isArray(r['tracks']) ? … : []` in client.ts, NOT this page's
-    // `album.value?.tracks ?? []` (MusicAlbumPage.vue:88). The normaliser always
+    // `album.value?.tracks ?? []` (MusicAlbumPage.vue:88). The normalizer always
     // returns an array, so that `??` is dead by construction — mutating it away
-    // leaves this test green, while mutating the normaliser's guard reddens it.
+    // leaves this test green, while mutating the normalizer's guard reddens it.
     // Recorded so nobody reads this test as a pin on the page's own fallback.
     const fn = vi.fn(() => Promise.resolve(jsonResponse({
       album: { name: 'OK Computer', artist: 'Radiohead', year: 1997, track_count: 12 },

@@ -134,7 +134,7 @@ function readTouchedMap(key: string | null): Record<string, number> {
 }
 
 /** Deterministic 32-bit FNV-1a over UTF-16 code units; Math.imul keeps every
- *  step in the exact-integer 32-bit lane, `>>> 0` normalises to unsigned. */
+ *  step in the exact-integer 32-bit lane, `>>> 0` normalizes to unsigned. */
 function fnv1a32(input: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
@@ -261,7 +261,7 @@ export const usePlayerStore = defineStore('phlix-player', () => {
   const rate = ref(1);
   const quality = ref(prefs.defaultQuality);
   const subtitleLang = ref<string | null>(prefs.defaultSubtitleLang);
-  // Session mirrors of the persisted delay carriers (S-ui-once-16), normalised
+  // Session mirrors of the persisted delay carriers (S-ui-once-16), normalized
   // on the way in — a corrupt verbatim-hydrated preference can never land raw
   // on the render path. The CaptionsMenu steppers write both channels.
   const subtitleOffset = ref<number>(normalizeMediaOffset(prefs.subtitleOffsetSeconds) ?? 0);

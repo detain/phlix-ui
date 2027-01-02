@@ -281,7 +281,7 @@ function normalizeMusicAlbum(raw: unknown): MusicAlbum {
 
 /**
  * The page size this client asks for on every music listing, and the largest the
- * server will honour: `PageLimit::MAX` on `phlix-server`
+ * server will honor: `PageLimit::MAX` on `phlix-server`
  * (`MusicController::listArtists/listAlbums/listTracks` clamp `?limit=` to it).
  *
  * ⚠ Raising this is NOT how you reach the rest of the library — page instead. The
@@ -321,7 +321,7 @@ export interface MusicArtistsResult {
 /**
  * One page of `GET /api/v1/music/albums`. `artist` echoes the server-applied
  * `?artist=` filter (`null` when unfiltered), which is how a client can tell a
- * filtering server from one that silently ignored the parameter; `total` honours
+ * filtering server from one that silently ignored the parameter; `total` honors
  * the filter.
  */
 export interface MusicAlbumsResult {
@@ -1115,7 +1115,7 @@ export class ApiClient {
         };
 
         // Drive every request through our own controller so we can enforce a
-        // timeout AND honour a caller's abort signal (e.g. a superseded media
+        // timeout AND honor a caller's abort signal (e.g. a superseded media
         // request). S-ui-shell-13 (phlix-ui-shell-034): the deadline is now
         // armed PER LEG — the initial fetch and the post-refresh retry each
         // get a FRESH controller and a FULL `timeoutMs` window of their own.
@@ -1246,7 +1246,7 @@ export class ApiClient {
                 throw e;
             }
             // A caller-initiated cancellation must stay an AbortError so the
-            // store's supersede logic still recognises it.
+            // store's supersede logic still recognizes it.
             if (signal?.aborted) {
                 throw e;
             }
@@ -2464,7 +2464,7 @@ export class ApiClient {
      * List ONE PAGE of albums (`GET /api/v1/music/albums`), optionally filtered to
      * one artist SERVER-SIDE via `?artist=` (exact, case-insensitive, trimmed —
      * S99). Returns `{ albums, total, limit, offset, artist }`; `total` and the
-     * `artist` echo both honour the filter. Each album carries its embedded
+     * `artist` echo both honor the filter. Each album carries its embedded
      * (normalized) track list, capped and flagged — see
      * {@link MusicAlbum.tracksTruncated}.
      *
@@ -2783,7 +2783,7 @@ export function getApi(config: ApiClientOptions = {}): ApiClient {
  * first evaluated: its `baseUrl` is frozen to `window.location.origin` at
  * import time — before any host configuration exists — so it cannot carry a
  * configured API base (token custody is the one dynamic leg: a store
- * registered later is still honoured per request). Pages in this package use
+ * registered later is still honored per request). Pages in this package use
  * it as a same-origin convenience; a host importing it from outside gets a
  * silently origin-pinned client. Prefer {@link getApi} (or `new ApiClient(...)`)
  * with an explicit `baseUrl` for anything that is not same-origin.

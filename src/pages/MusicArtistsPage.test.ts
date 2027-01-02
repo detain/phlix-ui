@@ -57,7 +57,7 @@ function stubFetch(opts: { artists?: ServerArtist[]; error?: boolean; hang?: boo
 }
 
 /**
- * A paging server (S110): `/artists` is a BOUNDED page — it honours `?limit=`/
+ * A paging server (S110): `/artists` is a BOUNDED page — it honors `?limit=`/
  * `?offset=` and reports the true `total`, exactly like the real endpoint. Against
  * this, a page that sends no paging params can only ever show its first slice.
  */

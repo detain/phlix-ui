@@ -20,7 +20,7 @@
  *
  *  The config dialogs open ONLY after their settings load succeeded (S-admin-005),
  *  and the save bodies carry touched keys only: the OIDC/LDAP admin controllers
- *  honour an absent-key contract (an omitted key keeps its stored value), so a
+ *  honor an absent-key contract (an omitted key keeps its stored value), so a
  *  client-seeded default POSTed over untouched config would overwrite it. The
  *  LDAP "Test connection" body is the deliberate exception — that endpoint
  *  merges nothing, so the whole effective form must ride.
@@ -247,7 +247,7 @@ const showOidcSecret = ref(false);
  * The old code opened the modal unconditionally, even when the GET threw: the
  * form then held its module-initial values (`scopes: DEFAULT_SCOPES`) while the
  * operator believed they were retyping their live config, and the next Save
- * POSTed those seeds over the stored settings — `OidcAdminController` honours
+ * POSTed those seeds over the stored settings — `OidcAdminController` honors
  * the absent-key contract (S48/S337), so a POSTED `scopes` REPLACES whatever
  * is stored. A failed load is now loud (toast) and the modal stays shut; the
  * Configure button simply refetches on the next click.

@@ -281,7 +281,7 @@ export function ringDashoffset(
 // ---- MediaCapabilities / codec probing (U-1.3) ------------------------------
 
 /** Maps server-side audio codec names to their RFC 6381 codec string parameter.
- *  Unrecognised codecs return null (caller should treat as "unsupported"). */
+ *  Unrecognized codecs return null (caller should treat as "unsupported"). */
 const AUDIO_CODEC_MAP: ReadonlyMap<string, string> = new Map([
   ['aac', 'mp4a.40.2'],
   ['aac-latm', 'mp4a.40.2'],
@@ -327,7 +327,7 @@ const AUDIO_CODEC_MAP: ReadonlyMap<string, string> = new Map([
  * `mpeg1video` 1 · `mjpeg` 1 — HEVC is only ever spelled `hevc`. The `hvc1`/`hev1`
  * sample-entry brandings, `h265`, `avc1` and the `vp09`/`av01` RFC 6381 prefixes
  * are accepted too because other producers' metadata uses them and a codec we fail
- * to recognise is treated as undecodable (see {@link videoCodecPolicy}).
+ * to recognize is treated as undecodable (see {@link videoCodecPolicy}).
  * Compared case-insensitively.
  */
 const VIDEO_CODEC_FAMILY: ReadonlyMap<string, string> = new Map([
@@ -462,7 +462,7 @@ export function videoCodecFromStreams(value: unknown): string {
  *
  * ⚠ Never build this by concatenation (`video/${ext}`). `video/m4v`, `video/mov`
  * and `video/ogv` are not MIME types any browser knows, and a `canPlayType` /
- * `decodingInfo` probe against a MIME the browser does not recognise answers `''`
+ * `decodingInfo` probe against a MIME the browser does not recognize answers `''`
  * / `supported: false` for EVERY codec — which the guard reads as "undecodable"
  * and force-transcodes. Measured (Chrome 150 / Linux):
  *
@@ -482,7 +482,7 @@ export function videoCodecFromStreams(value: unknown): string {
  * server labels `.mov` bytes `video/mp4` on the wire — `HttpHandler::streamMimeFor()`
  * in phlix-server maps `'mov' => 'video/mp4'` in its extension→MIME table
  * — so `video/quicktime` is a MIME this player never actually receives, and probing it
- * asks a question about a labelling that does not happen. A `.mov` whose bytes Chrome
+ * asks a question about a labeling that does not happen. A `.mov` whose bytes Chrome
  * gets as `video/mp4` (same ISO-BMFF demuxer) would very likely play, yet we transcode
  * it. No regression: prod has 0 `.mov` items, and `.mov` transcoded before this change
  * too (via the bogus `video/mov`); Safari is strictly improved. If `.mov` ever matters,
@@ -509,7 +509,7 @@ export function containerMimeForExtension(ext: string | null | undefined): strin
 
 /**
  * Builds a `video/mp4; codecs="..."` string for the given audio codec, or null
- * if the codec is not recognised. Suitable for both `decodingInfo()` and the
+ * if the codec is not recognized. Suitable for both `decodingInfo()` and the
  * `video.canPlayType()` fallback.
  */
 export function buildAudioCodecString(
@@ -537,7 +537,7 @@ export function buildAudioCodecString(
  * `TypeError: The audio configuration dictionary is not valid.`, so the catch
  * below fires and `canPlayType('video/mp4; codecs="…"')` decides. That still
  * yields the RIGHT verdict (`'probably'` for AAC, `''` for E-AC-3 / AC-3 / DTS),
- * so the E-AC-3-forces-a-transcode behaviour is real and load-bearing.
+ * so the E-AC-3-forces-a-transcode behavior is real and load-bearing.
  */
 export async function canDecodeAudioCodec(
   audioCodec: string,
@@ -679,7 +679,7 @@ export async function needsTranscodeWithCapabilities(
   if (needsTranscode(...sources)) return true;
 
   const ext = sources.map((s) => extensionOf(s)).find((e) => (DIRECT_PLAY_EXTENSIONS as readonly string[]).includes(e)) ?? '';
-  // Not a container we recognise as direct-playable — nothing further to decide.
+  // Not a container we recognize as direct-playable — nothing further to decide.
   if (!(DIRECT_PLAY_EXTENSIONS as readonly string[]).includes(ext)) return false;
 
   // A REAL container MIME, never `video/${ext}` — see CONTAINER_MIME_BY_EXTENSION.

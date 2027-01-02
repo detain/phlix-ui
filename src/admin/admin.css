@@ -1,6 +1,6 @@
 /**
  * Admin layout styles — extracted from AdminLayout.vue.
- * NOTE: this file is a SOURCE-side organisation aid only. The library build
+ * NOTE: this file is a SOURCE-side organization aid only. The library build
  * runs with `cssCodeSplit: false` (see vite.config.ts), so ALL of this CSS is
  * folded into the single published `dist/style.css` that every consumer loads
  * — there is no runtime separate-loading benefit; login/browse pages DO ship

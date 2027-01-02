@@ -227,7 +227,7 @@ describe('AdminPluginsApi — catalog channel (S27)', () => {
     expect(info.options).toEqual([{ value: 'dev', label: 'dev', description: '', advanced: false }]);
   });
 
-  it('the catalog() response exposes normalised channel info when present', async () => {
+  it('the catalog() response exposes normalized channel info when present', async () => {
     const { api } = makeApi({
       get: (endpoint) =>
         endpoint === '/api/v1/admin/plugins/catalog'
@@ -437,7 +437,7 @@ describe('AdminPluginsApi — job poll (S-admin-003)', () => {
  *
  * `get()`/`updateSettings()` guarded that `settings_schema` was AN OBJECT and
  * then typed it `Record<string, PluginSettingDescriptor>` whole, so every
- * descriptor's four behavioural fields flowed unvalidated into the configure
+ * descriptor's four behavioral fields flowed unvalidated into the configure
  * form that renders FROM them: `secret` selects the password input and the
  * omit-blank rule, `required` draws the star, `type` picks the control. A
  * manifest declaring `"secret": "yes"` therefore armed the omit-blank rule on
@@ -563,7 +563,7 @@ describe('AdminPluginsApi — settings_schema per-descriptor validation (S-admin
     expect(Object.keys((await api.get('p')).settings_schema)).toEqual(['good']);
   });
 
-  it('normalises the schema on the PUT settings response too, not just on get', async () => {
+  it('normalizes the schema on the PUT settings response too, not just on get', async () => {
     const { api } = makeApi({
       put: () => ({
         plugin: {

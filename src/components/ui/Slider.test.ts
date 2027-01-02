@@ -149,7 +149,7 @@ describe('Chip', () => {
     expect(w.find('.phlix-chip__main').attributes('aria-pressed')).toBeUndefined();
   });
 
-  it('removable shows a labelled remove button that emits remove', async () => {
+  it('removable shows a labeled remove button that emits remove', async () => {
     const w = mount(Chip, { props: { removable: true, removeLabel: 'Remove Sci-Fi' }, slots: { default: 'Sci-Fi' } });
     const rm = w.find('.phlix-chip__remove');
     expect(rm.exists()).toBe(true);
@@ -323,7 +323,7 @@ describe('Slider — geometry tokens + [data-tv] scale (phlix-ui-design-061)', (
  *
  * The visible rail is 5px tall on a non-TV host. Five pixels is not a target: a
  * thumb is 14px, a fingertip is ~40px, a D-pad cursor arrives in discrete steps.
- * Before this step, a pointerdown 10px off the rail's vertical centre fell
+ * Before this step, a pointerdown 10px off the rail's vertical center fell
  * through to whatever was behind the slider and scrubbed nothing, so the
  * component's own acceptance ("pointerdown 10px off-track-center still scrubs
  * value") was unmet on every host.
@@ -371,15 +371,15 @@ describe('Slider — invisible >=24px hit band (S-design-020 / ui-design-025)', 
     expect(band, 'no .phlix-slider__track::before rule — the hit band was removed').not.toBe('');
     expect(band).toMatch(/content:\s*''/);
     expect(band).toMatch(/position:\s*absolute/);
-    // Centred on the rail: one derived value serves both block edges, so the
+    // Centered on the rail: one derived value serves both block edges, so the
     // band cannot drift above or below the visible bar as the rail changes size.
     expect(band).toMatch(/inset-block:\s*calc\(\(var\(--_track\) - var\(--_hit\)\) \/ 2\)/);
   });
 
-  it('reaches >=10px off the rail centre on a non-TV host (seat acceptance)', () => {
+  it('reaches >=10px off the rail center on a non-TV host (seat acceptance)', () => {
     const height = bandHeight(railFallback);
     expect(height, 'non-TV band height').toBeGreaterThanOrEqual(24);
-    // The acceptance is measured from the track CENTRE, so half the band is the
+    // The acceptance is measured from the track CENTER, so half the band is the
     // distance a pointerdown may miss by and still scrub.
     expect(height / 2, 'pointerdown offset still inside the band').toBeGreaterThanOrEqual(10);
   });

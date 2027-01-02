@@ -182,7 +182,7 @@ describe('ambient — glow layers + bitmap painter', () => {
     expect(ctx.filter).toBe(`blur(${GLOW_BLUR_PX}px)`);
     expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, GLOW_BOX_W + GLOW_PAD_X * 2, GLOW_BOX_H + GLOW_PAD_Y * 2);
     expect(ctx.fillRect).toHaveBeenCalledTimes(3);
-    // first layer: centre (pad + 0.12*W, pad + 0.3*H), radii (0.4*W, 0.6*H)
+    // first layer: center (pad + 0.12*W, pad + 0.3*H), radii (0.4*W, 0.6*H)
     const x = GLOW_PAD_X + 0.12 * GLOW_BOX_W;
     const y = GLOW_PAD_Y + 0.3 * GLOW_BOX_H;
     const sx = 0.4 * GLOW_BOX_W;

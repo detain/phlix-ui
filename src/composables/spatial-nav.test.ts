@@ -138,7 +138,7 @@ describe('spatial host wiring (v-focusable → registry → engine)', () => {
     expect(focusableRegistry.size).toBe(0);
   });
 
-  it('focusFirst honours the stamped order (1 before 2, unordered last)', () => {
+  it('focusFirst honors the stamped order (1 before 2, unordered last)', () => {
     const { w, handle } = makeStampedHost(true);
     handle.focusFirst();
     expect((document.activeElement as HTMLElement).textContent).toBe('first');

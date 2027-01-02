@@ -375,7 +375,7 @@ describe('WhoIsWatching (S82)', () => {
     await flushPromises();
   });
 
-  it('exposes itself as a modal dialog labelled by the screen title', async () => {
+  it('exposes itself as a modal dialog labeled by the screen title', async () => {
     stub([{ match: LIST, handle: () => jsonResponse({ profiles: [row('p1', 'A', true), row('p2', 'B', false)] }) }]);
     const w = mountScreen();
     await flushPromises();

@@ -85,7 +85,7 @@ describe('useServerStore', () => {
     store.setCurrent('srv-1', 'Living Room', '');
     expect(store.currentServerUrl).toBeNull();
     expect(localStorage.getItem(CURRENT_SERVER_URL_KEY)).toBeNull();
-    // id/name behaviour is unaffected by the empty url
+    // id/name behavior is unaffected by the empty url
     expect(store.currentServerId).toBe('srv-1');
     expect(store.currentServerName).toBe('Living Room');
   });

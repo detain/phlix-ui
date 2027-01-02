@@ -14,7 +14,7 @@
  *
  *   - NOT logged in → generic "you've been invited" message + Sign in / Create
  *     account buttons that carry a `?redirect=/app/invite/<token>` hop back here
- *     (honoured by LoginForm/SignupForm's safe-redirect guard) so the user
+ *     (honored by LoginForm/SignupForm's safe-redirect guard) so the user
  *     returns to accept.
  *   - Logged in → an "Accept invite" button → `POST /api/v1/me/invite-links/{token}/redeem`
  *     (auth-gated). On success a confirmation + a "View shared libraries" button
@@ -31,7 +31,7 @@
  * The route is `meta: { public: true }` so the auth guard lets an unauthenticated
  * visitor reach it. `isLoggedIn` here is only a token-PRESENCE flag (the public
  * route skips `auth.init()`); a stale token simply surfaces as a 401 on redeem,
- * which routes the user to log in again — matching the Smarty behaviour.
+ * which routes the user to log in again — matching the Smarty behavior.
  *
  * All visible copy rides the `invite:` catalog group (review writer m3,
  * W-min188) — this is a new member's first contact with the portal; it must

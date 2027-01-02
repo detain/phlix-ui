@@ -107,7 +107,7 @@ describe('S-once-038 — the ARIA-wart exclusion is one dated rule on one surfac
 
   it('names an expiry that is still in the FUTURE — the trigger has a deadline', () => {
     // The load-bearing assertion: an expired dated exclusion must not keep being
-    // honoured. The spec throws at run time on an expired entry; this pins the
+    // honored. The spec throws at run time on an expired entry; this pins the
     // same fact in the BLOCKING vitest leg, so the deadline bites even on a host
     // (or a CI leg) that never launches axe.
     const m = /expiry: '(\d{4}-\d{2}-\d{2})'/.exec(specCode);
@@ -122,7 +122,7 @@ describe('S-once-038 — the ARIA-wart exclusion is one dated rule on one surfac
     ).toBe(true);
   });
 
-  it('fails the run when the expiry passes, instead of honouring a stale waiver', () => {
+  it('fails the run when the expiry passes, instead of honoring a stale waiver', () => {
     // Non-vacuity of the mechanism above: `activeExclusions` must COMPARE the
     // date and THROW. A waiver check that only logs is a waiver that never ends.
     expect(specCode).toContain('Date.now() > expiryMs');

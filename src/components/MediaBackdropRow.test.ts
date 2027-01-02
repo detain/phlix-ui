@@ -108,8 +108,8 @@ function effectiveAmbientBlurPx(): number {
   const decls = ambientRule();
   const blur = /blur\((\d+(?:\.\d+)?)px\)/.exec(decls);
   const scale = /transform:\s*scale\(\s*-?[\d.]+\s*,\s*(-?[\d.]+)\s*\)/.exec(decls);
-  expect(blur, 'the ambient colour field must still be blurred').not.toBeNull();
-  expect(scale, 'the ambient colour field must still be mirrored + zoomed').not.toBeNull();
+  expect(blur, 'the ambient color field must still be blurred').not.toBeNull();
+  expect(scale, 'the ambient color field must still be mirrored + zoomed').not.toBeNull();
   return Number(blur![1]) * Math.abs(Number(scale![1]));
 }
 
@@ -180,7 +180,7 @@ function imgDecl(prop: string): string {
  * `<n>px` | unitless `0` | `100%` | `calc(100% + <n>px)` | `none`, against a known
  * containing-block size.
  *
- * The unitless `0` form is modelled deliberately (S69 review r4, finding 3): `inset: 0`
+ * The unitless `0` form is modeled deliberately (S69 review r4, finding 3): `inset: 0`
  * is the single most natural way to write the bleed away, so without it the most likely
  * regression reddens this test through "does not model the length `0`" instead of naming
  * the overhang it lost — failing closed, but sending the reader to edit the harness's
@@ -204,7 +204,7 @@ function usedLength(value: string, cbSize: number): number {
 /**
  * The USED box of `.media-backdrop-row__img` inside a `cbWidth`×`cbHeight` strip.
  *
- * jsdom has no layout, so this is the one piece that is modelled: CSS 2.1 §10.4's
+ * jsdom has no layout, so this is the one piece that is modeled: CSS 2.1 §10.4's
  * `max-width` clamp plus §10.3.8/§10.6.5's over-constrained rule for an absolutely
  * positioned replaced element — under `direction: ltr` (which the app is: `src/` and
  * `@phlix/tokens` declare no `rtl` anywhere) the `right`/`bottom` inset is the one that
@@ -459,7 +459,7 @@ describe('MediaBackdropRow — the no-backdrop wash (S69)', () => {
     expect(w.find('.media-backdrop-row__img').exists()).toBe(false);
     const ambient = w.find('.media-backdrop-row__ambient');
     expect(ambient.exists()).toBe(true);
-    // jsdom normalises the value to url("…")
+    // jsdom normalizes the value to url("…")
     expect(ambient.attributes('style')).toContain('background-image: url("https://img/dune.jpg")');
     // the scrim still paints, so the strip text stays legible over a bright poster
     expect(w.find('.media-backdrop-row__scrim').exists()).toBe(true);
@@ -468,7 +468,7 @@ describe('MediaBackdropRow — the no-backdrop wash (S69)', () => {
   /**
    * The fallback has to look DELIBERATE, not like a failed image load: it is a
    * blurred copy of the poster sitting 20px to its left, so it is mirrored, zoomed
-   * and blurred past recognisability into an abstract colour field, and the wash
+   * and blurred past recognizability into an abstract color field, and the wash
    * carries an `--ambient` modifier the scrim restyles off. Reverting the layer to
    * the page-level S19 treatment (a plain `blur(40px)` at the poster's own scale and
    * orientation) fails here.
@@ -478,7 +478,7 @@ describe('MediaBackdropRow — the no-backdrop wash (S69)', () => {
    * `blur × scale` (S69 review r2, finding 4; see the cost guards below for why the
    * local radius is deliberately small).
    */
-  it('renders the fallback as a DELIBERATE colour field, not a copy of the poster beside it', () => {
+  it('renders the fallback as a DELIBERATE color field, not a copy of the poster beside it', () => {
     const w = mountRow(noBackdrop());
     expect(w.find('.media-backdrop-row__wash').classes()).toContain(
       'media-backdrop-row__wash--ambient',
@@ -489,7 +489,7 @@ describe('MediaBackdropRow — the no-backdrop wash (S69)', () => {
     // and blurred well past the page-level ambient's 40px, once the zoom is applied
     expect(
       effectiveAmbientBlurPx(),
-      'the ambient must still read as an abstract colour field, not a smeared poster',
+      'the ambient must still read as an abstract color field, not a smeared poster',
     ).toBeGreaterThan(100);
     // the scrim has an ambient-specific arm (the panel treatment)
     expect(SFC_SOURCE).toContain(

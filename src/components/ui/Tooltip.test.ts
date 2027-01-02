@@ -6,7 +6,7 @@
  */
 
 /**
- * `Tooltip.vue` — behaviour, and the S190 horizontal-clip fix.
+ * `Tooltip.vue` — behavior, and the S190 horizontal-clip fix.
  *
  * Before this file the component had NO test of its own: its only coverage was
  * incidental, through `MediaCard.test.ts` asserting the wrapper's presence.
@@ -137,7 +137,7 @@ function tipEl(): HTMLElement {
   return document.querySelector('[role="tooltip"]') as HTMLElement;
 }
 
-// ── baseline behaviour ───────────────────────────────────────────────────────
+// ── baseline behavior ───────────────────────────────────────────────────────
 
 describe('Tooltip — show / hide / a11y wiring', () => {
   it('is closed until the open delay elapses, then shows the text', async () => {
@@ -257,7 +257,7 @@ describe('Tooltip — stays inside a clipping ancestor (S190)', () => {
 
   it('caps the width to the clip box and lets the text WRAP', async () => {
     vi.useFakeTimers();
-    // 160px poster, tip centred and 160px wide — the measured pre-fix case.
+    // 160px poster, tip centered and 160px wide — the measured pre-fix case.
     stubGeometry({ clipLeft: 0, clipWidth: 160, tipLeft: 52, tipWidths: [160, 77] });
     const w = mountTip({ text: 'Remove from favorites' }, 'overflow: hidden');
     await open(w);
@@ -398,7 +398,7 @@ describe('Tooltip — the built stylesheet still composes the S190 shift (S232 l
 
   it('ships the panel variant rule: pre-line + a width cap, and the base stays nowrap (S232 artifact check)', () => {
     // The other half of the S-design-024 pair: jsdom never applies this CSS,
-    // so the RENDERING behaviour (newlines honoured, long lines wrapped,
+    // so the RENDERING behavior (newlines honored, long lines wrapped,
     // inline consumers untouched) is pinned against the shipped stylesheet.
     const panel = /\.phlix-tooltip--panel\[data-v-[a-f0-9]+\]\{([^}]*)\}/.exec(css);
     expect(panel, 'no built rule for .phlix-tooltip--panel').not.toBeNull();

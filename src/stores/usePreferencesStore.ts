@@ -195,7 +195,7 @@ export interface Preferences {
   preferredAudioQuality: AudioQualityTier;
   /** Subtitle render delay in seconds (S-ui-once-16): positive = captions paint
    *  later than the audio. The persisted carrier for the player store's session
-   *  mirror; readers normalise (clamp ±10 s, 0.1 s quantize) because the read gate
+   *  mirror; readers normalize (clamp ±10 s, 0.1 s quantize) because the read gate
    *  is type-only — a stored finite number hydrates untouched, like every other
    *  numeric preference. */
   subtitleOffsetSeconds: number;
@@ -587,7 +587,7 @@ export const usePreferencesStore = defineStore('phlix-prefs', () => {
   const gaplessEnabled = ref<boolean>(initial.gaplessEnabled);
   const preferredAudioQuality = ref<Preferences['preferredAudioQuality']>(initial.preferredAudioQuality);
   // Verbatim-hydrated like every other carrier (the stored blob is trusted data);
-  // consumption normalises through the player store's parse channel.
+  // consumption normalizes through the player store's parse channel.
   const subtitleOffsetSeconds = ref<number>(initial.subtitleOffsetSeconds);
   const audioOffsetSeconds = ref<number>(initial.audioOffsetSeconds);
   const loudnessNormalization = ref<boolean>(initial.loudnessNormalization);

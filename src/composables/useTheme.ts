@@ -137,7 +137,7 @@ export function applyStoredThemeEarly(defaultTheme?: ThemeName, defaultTv?: bool
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Only honour the cache when it is for the theme actually selected — a stale
+  // Only honor the cache when it is for the theme actually selected — a stale
   // entry from a previous choice must never repaint over the current one.
   const cached = readCachedTheme();
   const active = cached !== null && cached.id === p.theme ? cached : null;

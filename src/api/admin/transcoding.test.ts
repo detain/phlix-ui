@@ -266,7 +266,7 @@ describe('AdminTranscodingApi', () => {
       expect(settings.tone_mapping_mode).toBe('none');
     });
 
-    it('keeps recognised members verbatim (happy path unchanged by the whitelist)', async () => {
+    it('keeps recognized members verbatim (happy path unchanged by the whitelist)', async () => {
       for (const mode of ['none', 'zscale', 'libplacebo'] as const) {
         const { fetch } = makeFetch([
           {

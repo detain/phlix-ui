@@ -4,7 +4,7 @@
  * UI-2.1 (finding U-N2) — stale-while-revalidate media-item cache.
  *
  * Covers the shared `useMediaItemCache` singleton directly, then the page-level
- * behaviour on BOTH MediaDetailPage and PlayerPage now that they share one cache:
+ * behavior on BOTH MediaDetailPage and PlayerPage now that they share one cache:
  *   - a second visit within the TTL renders from cache with NO by-id refetch;
  *   - a stale (TTL-expired) entry triggers a background refresh;
  *   - a fetch failure serves the stale cache instead of erroring;

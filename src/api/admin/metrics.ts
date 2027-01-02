@@ -9,7 +9,7 @@ import type { ApiClient } from '../client';
 import { asArray, asNumber, asString } from './internal/boundaries';
 
 // ---------------------------------------------------------------------------
-// Server→SPA normalisers (mirrors the pattern in dashboard.ts)
+// Server→SPA normalizers (mirrors the pattern in dashboard.ts)
 // ---------------------------------------------------------------------------
 
 type Raw = Record<string, unknown>;
@@ -133,7 +133,7 @@ function toRoute(r: Raw): MetricsRoute {
  * AdminMetricsApi — typed wrapper over the admin metrics endpoints
  * (`/api/v1/admin/metrics/*`). Provides snapshot, history, live connections,
  * and slow-route data consumed by `MetricsPage`. Defensively unwraps `{ data }`
- * and normalises field names so a malformed payload degrades to empty rather
+ * and normalizes field names so a malformed payload degrades to empty rather
  * than throwing.
  *
  * S-ui-admin-15 / phlix-ui-admin-015: these endpoints accept only the

@@ -309,7 +309,7 @@ interface RawSleepAllowance {
 
 /**
  * The sanctioned allowlist — THREE entries. ONE environment-pinning probe
- * rather than a behaviour to race: `captions-jsdom-reachability.test.ts`
+ * rather than a behavior to race: `captions-jsdom-reachability.test.ts`
  * SAMPLES whether jsdom ever advances `<video>` loading; converting it to fake
  * timers would vacuate the claim (nothing flushes readiness under a fake
  * clock — the real 20 ms pass IS the measurement). Sanctioned by orchestrator
@@ -423,7 +423,7 @@ const rawSleeps = allRawSleeps();
  * ⚠ What a 30 000 ms budget will no longer catch: a single test that regresses
  * from ~2 s to ~25 s now passes. That is accepted deliberately — Vitest prints
  * per-test durations and the slow-test list, so a real slowdown is visible there,
- * whereas an intermittent timeout is indistinguishable from a behavioural
+ * whereas an intermittent timeout is indistinguishable from a behavioral
  * regression and trains everyone to re-run.
  */
 const POLICY_MIN_TEST_TIMEOUT = 30_000;

@@ -11,7 +11,7 @@
  * to exactly the surfaces the finding lists: an h1 whose text follows a child
  * <Icon> ('Photo Albums'), <Button> components with attribute values that contain
  * '>', and heading pairs ('File Info'). The scanner below strips markup to child
- * boundaries, honours SFC template scope, splits v-if/v-else branches so each
+ * boundaries, honors SFC template scope, splits v-if/v-else branches so each
  * alternative is judged on its own, and neutralises the word riding directly
  * after a {{ … }} slot (its visible case follows the data — 'Updated {{date}}').
  */

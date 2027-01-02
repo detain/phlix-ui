@@ -5,7 +5,7 @@
  * shimmer and had already drifted from the component it duplicates.
  *
  * The loading arm is pinned at COMPONENT identity (`findAllComponents`, not a
- * raw-div class), per the step's mandate, and the pre-existing behaviour is
+ * raw-div class), per the step's mandate, and the pre-existing behavior is
  * preserved under the cure: nothing of the real list renders while loading,
  * the empty state still shows, rows/format/emit behave when loaded.
  *
@@ -60,7 +60,7 @@ describe('S-ui-design-20 — MusicTrackList reuses the Skeleton component', () =
   });
 });
 
-describe('MusicTrackList behaviour preserved', () => {
+describe('MusicTrackList behavior preserved', () => {
   it('empty state when not loading', () => {
     const w = mount(MusicTrackList, { props: { tracks: [], loading: false } });
     expect(w.find('.track-list__empty[role="status"]').exists()).toBe(true);

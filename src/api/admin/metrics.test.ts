@@ -219,10 +219,10 @@ describe('AdminMetricsApi', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Field normalisation
+  // Field normalization
   // -------------------------------------------------------------------------
 
-  it('getSnapshot() normalises string numerics', async () => {
+  it('getSnapshot() normalizes string numerics', async () => {
     const get = vi.fn().mockResolvedValue({
       data: {
         bytes_in_per_sec: '1234567',
@@ -260,7 +260,7 @@ describe('AdminMetricsApi', () => {
 // them as UTC so the derived epoch is operator-timezone independent; openedAgo
 // and historyLabels inherit the semantics. At the unfixed base the bare
 // Date.parse treats the string as OPERATOR-LOCAL, shifting the epoch by the
-// tz offset — every test in this block (except the loudly-labelled
+// tz offset — every test in this block (except the loudly-labeled
 // preservation pin) REDENS at base.
 // ---------------------------------------------------------------------------
 describe('metrics timestamp zone handling (S-ui-admin-16)', () => {
@@ -394,7 +394,7 @@ describe('metrics timestamp zone handling (S-ui-admin-16)', () => {
   });
 
   it('openedAgo: an unparseable string still yields NaN semantics ("—" cell)', async () => {
-    // EXPECTED-PASS-ON-BASE — behaviour-PRESERVATION pin (phlix-ui-admin-034
+    // EXPECTED-PASS-ON-BASE — behavior-PRESERVATION pin (phlix-ui-admin-034
     // cure mandates garbage still yields NaN, not 0). Not a cure proof.
     process.env.TZ = 'Asia/Karachi';
     try {

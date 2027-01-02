@@ -47,7 +47,7 @@ const opts = [
  * pin nothing. Every disabled drive below dispatches RAW.
  *
  * Combobox carries TWO guards and they must be pinned independently — deleting
- * only one of them still leaves real behaviour intact, so a test that merely
+ * only one of them still leaves real behavior intact, so a test that merely
  * asserts "the list does not open" cannot see the `onKeydown` guard (its
  * ArrowDown would be caught by `openList`'s own guard). The `onKeydown` pin
  * therefore reaches the handler with the list ALREADY open on a component that

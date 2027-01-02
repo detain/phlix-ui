@@ -379,7 +379,7 @@ describe('LibrariesPage — whitelist-then-cast [S-ui-admin-05 / phlix-ui-admin-
     return panels[panels.length - 1];
   }
 
-  it('renders the label for a recognised scan type (happy path unchanged)', async () => {
+  it('renders the label for a recognized scan type (happy path unchanged)', async () => {
     historyRows = [pageJob({ id: 'h-known', type: 'media_assets' })];
     const w = mountPage();
     await flushPromises();

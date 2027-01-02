@@ -1037,7 +1037,7 @@ describe('PhotoSlideshowPage — permanent accessible names (S-ui-pages-26)', ()
     w.unmount();
   });
 
-  it('play/pause names its ACTION and exit is labelled; titles stay as tooltips', async () => {
+  it('play/pause names its ACTION and exit is labeled; titles stay as tooltips', async () => {
     stubFetch();
     const w = await mountPage(makeRouter());
     await flushPromises();

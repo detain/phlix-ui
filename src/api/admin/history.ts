@@ -68,7 +68,7 @@ export interface AdminWatchHistoryItem {
 export const REQUESTED_LIMIT = 200;
 
 // ---------------------------------------------------------------------------
-// Admin all-users watch-history normalisers
+// Admin all-users watch-history normalizers
 //
 // Mirrors the `asString`/`asNumber`/`asArray` idiom in `dashboard.ts` so a
 // malformed payload coerces to a stable shape (empties → '', progress → number)
@@ -105,7 +105,7 @@ function toAdminWatchHistoryItem(r: Raw): AdminWatchHistoryItem {
  *
  * Also exposes {@link getAllWatchHistory} over the admin **all-users** endpoint
  * `GET /api/v1/admin/watch-history` (read-only oversight of who watched what &
- * when), whose `{ success, data }` envelope is unwrapped and normalised to
+ * when), whose `{ success, data }` envelope is unwrapped and normalized to
  * {@link AdminWatchHistoryItem}.
  */
 export class AdminHistoryApi {

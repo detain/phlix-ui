@@ -195,7 +195,7 @@ describe('localizedFailureMessage', () => {
     vi.restoreAllMocks();
   });
 
-  it('honours the locale for a registered code', () => {
+  it('honors the locale for a registered code', () => {
     const e = new ApiError('X', 503, { code: 'server.relay_unavailable' });
     expect(localizedFailureMessage(e, 'ja', 'Ignored')).toBe(
       ERROR_MESSAGES.ja['server.relay_unavailable'],

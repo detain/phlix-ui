@@ -186,7 +186,7 @@ describe('MediaTableRow — ARIA row semantics (S70)', () => {
   });
 
   it('does not label its cells (the column header supplies the meaning)', () => {
-    // Labelling each cell would double-announce it: "Year, Year 2024".
+    // Labeling each cell would double-announce it: "Year, Year 2024".
     for (const cell of mountRow().findAll('[role="cell"]')) {
       expect(cell.attributes('aria-label')).toBeUndefined();
     }
@@ -319,7 +319,7 @@ describe('MediaTableRow — fixed geometry (virtualization contract, S70)', () =
     expect(style).toContain('height: 180px');
     // ...and the tracks must be the SAME string LibraryPage's header writes, or the
     // two separate grids shear against each other.
-    // jsdom 31 serializes a bare `0` track as `0px`; normalise to the constant's spelling.
+    // jsdom 31 serializes a bare `0` track as `0px`; normalize to the constant's spelling.
     expect(style.replaceAll('minmax(0px,', 'minmax(0,')).toContain(TABLE_ROW_TEMPLATE_COLUMNS);
     expect(style).toContain(`${TABLE_ROW_POSTER_WIDTH}px`);
     expect(style).toContain('120px minmax(0px, 3fr) 80px 88px 88px minmax(0px, 2fr)');

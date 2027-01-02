@@ -470,7 +470,7 @@ describe('SeriesSeasons — typed auth injection (ui-design-034)', () => {
     expect(w.find('.series-seasons__files-btn').exists()).toBe(true);
   });
 
-  it('still honours the legacy string key (dual-read law: harnesses and external hosts provide "auth")', () => {
+  it('still honors the legacy string key (dual-read law: harnesses and external hosts provide "auth")', () => {
     const w = mount(SeriesSeasons, {
       props: { seasons, apiBase: 'https://server.test' },
       global: { provide: { auth: { isAdmin: true } } },

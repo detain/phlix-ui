@@ -389,7 +389,7 @@ describe('MusicTracksPage', () => {
   // S110's delta, they are the rest of the file the step took ownership of.
 
   describe('now-playing surface', () => {
-    /** A MusicTrack as the page's own normaliser would produce it. */
+    /** A MusicTrack as the page's own normalizer would produce it. */
     function playing(id = 't1') {
       return { id, title: 'Airbag', durationSecs: 200, trackNumber: 1, streamUrl: `/media/${id}` };
     }

@@ -211,7 +211,7 @@ interface SampledPoint {
  * pixels are exactly the scrim/ambient/surface composite the text sits on —
  * the same "pixel behind the text" the acceptance criteria name.
  *
- * The colours are read BEFORE hiding, from the REAL computed style, and the
+ * The colors are read BEFORE hiding, from the REAL computed style, and the
  * worst is taken across the element AND its text-bearing descendants: the meta
  * row's items and type chip all render `--text-muted` today, but the sampler
  * must not assume a box's text is single-colored — a future chip with a dimmer
@@ -233,7 +233,7 @@ async function sampleElement(page: Page, selector: string): Promise<{ texts: Rgb
       return Array.from(colors);
     }, selector)
   ).map(parseRgb);
-  if (texts.length === 0) throw new Error(`${selector}: no text colour resolved`);
+  if (texts.length === 0) throw new Error(`${selector}: no text color resolved`);
 
   let png: Buffer;
   try {
@@ -323,7 +323,7 @@ async function measureTheme(theme: Theme): Promise<void> {
   for (const { selector, label, minContrast } of ELEMENTS) {
     const { texts, points } = await sampleElement(page, selector);
     const ratios = points.map((p) => p.ratio.toFixed(2)).join(', ');
-    // S345 lesson 3: a "nothing matched" defence needs its own guard — print
+    // S345 lesson 3: a "nothing matched" defense needs its own guard — print
     // the sample count AND every ratio so a zero-sample pass is impossible.
     console.log(
       `[${theme}] ${label} text rgb(${texts.map((t) => t.join(',')).join(' / ')}) — sample count ${points.length}; ratios: ${ratios} (min ${Math.min(...points.map((p) => p.ratio)).toFixed(2)})`,

@@ -5,7 +5,7 @@
  * hls.js `levels` are the SOURCE OF TRUTH for what is actually switchable right
  * now — {@link import('../../composables/useHlsTranscode').HlsTranscodeController.setLevel}
  * pins a level by its hls.js index, not a rendition id. So the menu is built from
- * live levels, but each rung is *labelled* by a stable, resolution-derived id
+ * live levels, but each rung is *labeled* by a stable, resolution-derived id
  * (`'720p'`, `'1080p'`, …, `'2160p'`) that matches `@phlix/contracts`'
  * `RenditionId` vocabulary. That stable id — not the volatile level index — is
  * what gets persisted to `prefs.defaultQuality`, so a pinned choice survives a

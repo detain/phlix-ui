@@ -439,7 +439,7 @@ describe('ParentalControlsPage — the profile gate (fail closed)', () => {
    * that proves "the page opens" using `?profile=7` proves nothing, because `7`
    * is the one shape the broken gate already accepted — so this asserts the id
    * really is 36 characters and really is not numeric, and fails if anyone
-   * narrows `PROFILE` back to an integer. The second pins the BEHAVIOUR through
+   * narrows `PROFILE` back to an integer. The second pins the BEHAVIOR through
    * the full path: query → gate → fetch → rendered name.
    *
    * Reinstating `!isNaN(Number(queryProfileId))` makes the second half red, since
@@ -825,7 +825,7 @@ describe('ParentalControlsPage — creating and editing a schedule', () => {
     expect(get.mock.calls.filter((c) => c[0] === SCHEDULES_URL).length).toBeGreaterThan(before);
   });
 
-  it('honours the Active switch being turned off', async () => {
+  it('honors the Active switch being turned off', async () => {
     const { client, post } = makeClient();
     const w = await mountPage(client);
     await findBtn(w, 'Create schedule')!.trigger('click');
@@ -891,7 +891,7 @@ describe('ParentalControlsPage — creating and editing a schedule', () => {
   /**
    * ── S202: an edit is ONE request, and a failed edit destroys NOTHING ────────
    *
-   * These two tests replace a pair that pinned the opposite behaviour. Until
+   * These two tests replace a pair that pinned the opposite behavior. Until
    * S202 the page implemented "edit" as DELETE-then-CREATE on the claim that no
    * update endpoint existed; the claim was false (`PUT
    * /profiles/{profileId}/schedules/{scheduleId}` has always been served) and the
@@ -2031,8 +2031,8 @@ describe('ParentalControlsPage — profile identity badge', () => {
    *
    * This test read `?profile=abc` and was named "fetches no profile for an id
    * that fails the numeric gate". It was testing the bug: the numeric gate is
-   * exactly what a UUID fails, so the behaviour it pinned as correct is the
-   * behaviour that made the page unreachable. A REPEATED param is the honest
+   * exactly what a UUID fails, so the behavior it pinned as correct is the
+   * behavior that made the page unreachable. A REPEATED param is the honest
    * subject — it genuinely carries no single id — so the assertion is kept and
    * re-pointed at it rather than deleted.
    */
@@ -2289,7 +2289,7 @@ describe('ParentalControlsPage — validation banners carry role="alert" (phlix-
    *
    * Each test below drives the SAME real validation refusal the guard sections
    * above already exercise, then asserts the ATTRIBUTE on the rendered banner —
-   * behaviour-visible in the DOM, so stripping `role="alert"` from any banner
+   * behavior-visible in the DOM, so stripping `role="alert"` from any banner
    * reddens exactly its own pin. The pre-existing text/API assertions are carried
    * into each test deliberately: a role pin that only proves the banner exists
    * would pass on an empty paragraph.

@@ -1,5 +1,5 @@
 /**
- * TranscodingSettingsPage — behavioural cover for a page that shipped with NO test
+ * TranscodingSettingsPage — behavioral cover for a page that shipped with NO test
  * file at all (S182; the same file the S06 audit flagged and S177 re-found).
  *
  * Measured before this file existed: `LF:76 LH:0, FNF:19 FNH:0, BRF:47 BRH:0` —
@@ -162,7 +162,7 @@ describe('TranscodingSettingsPage — load', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('renders one row per accelerator, labelled Hardware or Software by isHardware', async () => {
+  it('renders one row per accelerator, labeled Hardware or Software by isHardware', async () => {
     const { client } = await Promise.resolve(makeClient());
     const w = await mountPage(client);
 
@@ -773,7 +773,7 @@ describe('TranscodingSettingsPage — accelerator save gate (phlix-ui-admin-001)
 
   it('never issues the accelerator PUT, even when the selection is forced dirty', async () => {
     // [RED at anchor: handleSubmit fired PUT accelerators with { name: … }.]
-    // The gate's first defence is the disabled control (VTU trigger/setValue no-op
+    // The gate's first defense is the disabled control (VTU trigger/setValue no-op
     // on disabled elements — see this file's header), but the Save arm must ALSO be
     // gone: force the dirty state directly through the component instance, the same
     // seam the NULL-guard test uses, so a reinstated PUT arm cannot hide behind the

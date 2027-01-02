@@ -108,7 +108,7 @@ const THEMES = computed<ThemeChoice[]>(() => [
 /** Accent presets — `null` keeps the theme's amber; otherwise a hex override fed
  *  through `deriveAccentVars` by `useTheme`.
  *
- *  `ink` is the check glyph's colour on that swatch (S-design-044 /
+ *  `ink` is the check glyph's color on that swatch (S-design-044 /
  *  ui-design-061). The check is a graphical object, so WCAG 1.4.11's 3:1 floor
  *  governs it, NOT the old flat `#fff` — white computed ~2.0:1 on the amber and
  *  ~2.3:1 on the lime, i.e. the selected marker was near-invisible on the two
@@ -143,7 +143,7 @@ const MOTION_OPTIONS = [
 // Values MUST match the rung ids `player/quality.ts`'s `qualityId()`/`qualityRungs()`
 // produce (and what `QualityMenu.vue` persists to `prefs.defaultQuality`) — e.g.
 // '2160p', not '4k' — or a default picked here silently never matches a live rung
-// and this control's persisted preference is never honoured (Stream Quality/ABR E3).
+// and this control's persisted preference is never honored (Stream Quality/ABR E3).
 const QUALITY_OPTIONS = [
   { value: 'auto', label: 'Auto' },
   { value: '2160p', label: '4K' },
@@ -654,7 +654,7 @@ onBeforeUnmount(() => clearTimeout(resetTimer));
   border-radius: 50%;
   /* The check ink is PER-SWATCH — set inline from `a.ink` in the template
      (S-design-044 / ui-design-061). A flat `#fff` here was the disease: ~2:1 on
-     the amber/lime swatches. Do not reintroduce a colour default; the inline
+     the amber/lime swatches. Do not reintroduce a color default; the inline
      ink is the single source and the contrast lock pins it. */
   font-size: 0.9em;
   box-shadow: var(--shadow-1);

@@ -214,7 +214,7 @@ export const POSITION_REPORT_INTERVAL_MS = 5000;
  *
  * `/auth/me` is not guaranteed to carry a `name` — it is `AuthUser`'s optional
  * field — so `username` and then `email` back it up, in decreasing order of how
- * much the user would recognise it as themselves.
+ * much the user would recognize it as themselves.
  */
 export function resolveMemberName(): string | undefined {
   const user = useAuthStore().user;
@@ -525,7 +525,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * `_lastDriftCaptureMs`, leaving `driftAmount` extrapolating from epoch 0 and
    * `syncStatus` permanently `outOfSync` for the creator.
    *
-   * The tail of a join is ONE behaviour, so it lives here once and both callers
+   * The tail of a join is ONE behavior, so it lives here once and both callers
    * run it; the next field added to it cannot reach only one of them.
    *
    * @param apiBase    REST surface the room was joined through — remembered for

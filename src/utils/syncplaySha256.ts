@@ -16,7 +16,7 @@
  * supported phlix deployment — would refuse to dial its own gate); and the
  * vitest/jsdom surface has no `subtle` at all, so the wire law would be
  * untestable. This mirrors the phlix-mobile-client `src/syncplay/sha256.ts`
- * primitive byte-for-byte in behaviour: pinned by the same NIST/Node
+ * primitive byte-for-byte in behavior: pinned by the same NIST/Node
  * known-answer vectors in `syncplaySha256.test.ts`.
  *
  * @copyright 2026 Joe Huss <detain@interserver.net>

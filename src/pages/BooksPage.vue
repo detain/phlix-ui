@@ -13,7 +13,7 @@
  * Data: `GET /api/v1/books` via {@link ApiClient}, and `GET /api/v1/libraries`
  * via {@link fetchLibraries} for the library selector.
  *
- * Paging (phlix-ui-pages-025 / S-ui-pages-33): the server's `listBooks` honours
+ * Paging (phlix-ui-pages-025 / S-ui-pages-33): the server's `listBooks` honors
  * `limit`/`offset` ONLY in its `library_id` form — without `library_id` it
  * ignores both and dumps up to 1000 rows (that server-side branch is a report
  * row for the server estate; the client stays out of it). So this page pages ONE
@@ -131,7 +131,7 @@ async function bootstrap(): Promise<void> {
     try {
         matching = (await libs).filter((lib) => lib.type === 'book');
     } catch {
-        // Leave the empty initialisation standing: no matching libraries means
+        // Leave the empty initialization standing: no matching libraries means
         // the legacy unscoped fallback below.
     }
     loading.value = false;

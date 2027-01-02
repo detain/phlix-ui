@@ -29,7 +29,7 @@
  * works with both `@cycle` and `v-model:level`). Store/API wiring is the caller's
  * job — do NOT bind both events to a mutating handler or you double-write.
  *
- * Colour: the amber-themed token set has no blue, so the max-magnitude (±2)
+ * Color: the amber-themed token set has no blue, so the max-magnitude (±2)
  * "solid blue" state the product asks for reads `--thumb-blue`. That token is
  * declared in the repo token layer (src/tokens/tv.css), NOT locally on this
  * component's root: MediaCard.vue reaches into this subtree to restore the

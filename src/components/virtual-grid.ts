@@ -713,7 +713,7 @@ export interface FocusRestoreInput {
    * {@link visibleEndIndexForWindow}. It only ever moves the below-band landing
    * UP (never past `endIndex - 1`, never out of the band) and is ignored when
    * absent or non-finite, so a caller that has no viewport measurement keeps the
-   * band-edge behaviour it already had.
+   * band-edge behavior it already had.
    */
   visibleEndIndex?: number;
 }

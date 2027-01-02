@@ -34,7 +34,7 @@ export interface SettingMeta {
   /**
    * OPTIONAL human-readable caption for {@link group}. The server does not emit
    * this today — the UI derives a tab caption from the group key — but the field
-   * is honoured when present so the server can become the single authority for
+   * is honored when present so the server can become the single authority for
    * group captions without a UI change.
    */
   groupLabel?: string;
@@ -133,7 +133,7 @@ export interface RestartServerResponse {
  * partial set of changed key/value pairs (`save`).
  *
  * Both endpoints wrap their payload in the shared `{ success, data }` envelope;
- * the verbs unwrap `data` and defensively normalise the list/record fields so a
+ * the verbs unwrap `data` and defensively normalize the list/record fields so a
  * malformed payload degrades to empty rather than throwing. Non-2xx responses
  * (e.g. a 400 with per-field `errors`) surface as `ApiError` via the shared
  * client.

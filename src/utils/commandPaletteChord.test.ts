@@ -15,7 +15,7 @@ const WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 const LINUX_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36';
 
 describe('isApplePlatform', () => {
-  it('recognises macOS and iPadOS user agents', () => {
+  it('recognizes macOS and iPadOS user agents', () => {
     expect(isApplePlatform(MAC_UA)).toBe(true);
     expect(isApplePlatform(IPAD_UA)).toBe(true);
   });

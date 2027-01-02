@@ -11,7 +11,7 @@
  *   `{webhook:{id,name,url,events}}` (FOUR keys only — no timestamps);
  *   update() :305 emits `{webhook}` re-read through the SAME list shape;
  *   delete() :240 answers 204 with NO body (the client 204 arm at
- *   src/api/client.ts:1070 resolves null and the ui normalises that to a
+ *   src/api/client.ts:1070 resolves null and the ui normalizes that to a
  *   synthetic message); test() :359-363 emits the FLAT
  *   `{success, success_count, failure_count, failures}` dispatch summary
  *   with success derived server-side from failureCount === 0;
@@ -103,7 +103,7 @@ describe('AdminWebhooksApi wire-fixture parity (phlix-ui-admin-057)', () => {
       .toEqual(['events', 'name', 'url']);
   });
 
-  it('DELETE resolves the server 204 (no body) through the declared normalisation', async () => {
+  it('DELETE resolves the server 204 (no body) through the declared normalization', async () => {
     const { fetch, calls } = makeFetch([{ status: 204, body: '' }]);
 
     await expect(apiOver(fetch).remove('wh-1')).resolves.toEqual({ message: 'Webhook deleted' });

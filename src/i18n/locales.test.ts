@@ -620,7 +620,7 @@ describe('locale registry (loader seam, phlix-ui-shell-009)', () => {
     // Error-catalog census (phlix-ui-shell-026): same law for the seven
     // error catalogs — the six translated leaves live behind `errors.ts`'s
     // dynamic seam, English is its eager baseline, and the root barrel
-    // re-exports behaviour and loaders only, never catalog data.
+    // re-exports behavior and loaders only, never catalog data.
     const errorsRel = './errors.ts';
     const errorsUnit = readFileSync(new URL(errorsRel, import.meta.url), 'utf8');
     expect(

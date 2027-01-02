@@ -18,7 +18,7 @@ import Switch from './Switch.vue';
  * RAW. `Switch.vue` is the sharpest case of the whole nine: its `<label>` also
  * carries `@click="toggle"` and a label has NO `disabled` attribute — for the
  * label route the JS guard is the ONLY barrier between a user click and an
- * update, so the label pin below is not defence-in-depth, it is the defence.
+ * update, so the label pin below is not defense-in-depth, it is the defense.
  */
 
 /** A click VTU's `trigger()` refuses to deliver to a disabled control. */

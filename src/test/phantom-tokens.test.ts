@@ -19,7 +19,7 @@
  * `--color-destructive` + `--color-destructive-subtle`, definitions 0 anywhere
  * in src/ or dist/style.css), so the family is now guarded by a suffix-aware
  * arm: any future `--color-destructive-<anything>` fallback-less use reddens
- * too. The defined status colour for these sites is `--error`
+ * too. The defined status color for these sites is `--error`
  * (src/composables/themeTokens.ts:100-101), pinned in REAL below.
  */
 import { readFileSync } from 'node:fs';

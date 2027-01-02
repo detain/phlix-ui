@@ -69,7 +69,7 @@ describe('asArray', () => {
   // dereferences `row['id']`, so a legal `null` element (which `json_encode`
   // of a gapped PHP list emits) threw a `TypeError` out of the module whose
   // own docblock promises it "degrades rather than throwing". Non-records are
-  // now DROPPED, so the promise is the behaviour. The records that survive
+  // now DROPPED, so the promise is the behavior. The records that survive
   // are still the SAME objects, not clones — the array is new, its elements
   // are not.
   it('keeps every record element by reference', () => {
@@ -274,7 +274,7 @@ describe('asBool', () => {
     expect(asBool('true', false)).toBe(true);
   });
 
-  it('consults the fallback ONLY for missing or unrecognisable values', () => {
+  it('consults the fallback ONLY for missing or unrecognizable values', () => {
     expect(asBool(undefined)).toBe(false);
     expect(asBool(null)).toBe(false);
     expect(asBool(undefined, true)).toBe(true);

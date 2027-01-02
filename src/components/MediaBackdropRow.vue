@@ -15,8 +15,8 @@
  *      backdrop image fills the strip behind a legibility scrim. This is the
  *      reference treatment the step was written for.
  *   2. `data-wash="ambient"` — the item has NO backdrop, so the strip paints a
- *      deliberate poster-derived COLOUR WASH instead (see the `__ambient` CSS for
- *      why it is mirrored/zoomed/heavily blurred rather than a recognisable copy
+ *      deliberate poster-derived COLOR WASH instead (see the `__ambient` CSS for
+ *      why it is mirrored/zoomed/heavily blurred rather than a recognizable copy
  *      of the poster beside it).
  * With neither a backdrop nor a poster, no wash layer is rendered at all and the
  * strip is a plain `--surface` panel.
@@ -209,7 +209,7 @@ const backdropSrcset = computed<string | null>(() => props.item.backdrop_srcset 
 const hasBackdrop = computed(() => backdropSrc.value !== null || backdropSrcset.value !== null);
 
 /**
- * No backdrop but a poster → the poster-derived colour wash instead (see the
+ * No backdrop but a poster → the poster-derived color wash instead (see the
  * `__ambient` CSS for the treatment, and the docblock for why this is the state the
  * library surface actually renders today).
  */
@@ -238,7 +238,7 @@ const washKind = computed<'backdrop' | 'ambient' | null>(() =>
   hasBackdrop.value ? 'backdrop' : ambientSrc.value ? 'ambient' : null,
 );
 
-// Cross-fade the backdrop in once it decodes (CSS honours reduced-motion). The
+// Cross-fade the backdrop in once it decodes (CSS honors reduced-motion). The
 // `complete` check matters for a cached image, whose `load` may fire before the
 // listener is attached — without it the strip would keep a decoded image at
 // opacity 0. Same guard MediaCard uses for its poster.
@@ -337,7 +337,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
        tech (see the a11y note in the docblock for why not `role="listitem"`). -->
   <article class="media-backdrop-row" :style="rowStyle" :aria-label="item.name">
     <!-- Decorative wash: the wide backdrop (preferred) or the poster-derived
-         colour wash, plus the legibility scrim. Rendered only when the item
+         color wash, plus the legibility scrim. Rendered only when the item
          actually has an image — no empty layer otherwise. `data-wash` names which
          of the two supported states this is; the `--ambient` modifier is what makes
          the fallback a designed treatment rather than a faint copy of the poster
@@ -381,7 +381,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
            review, finding 6). Presentation is not inherited, so the card's link,
            badges and the whole action overlay keep their own roles — and the card
            root carries no aria-* attributes and is not focusable, which is what
-           makes the role honoured rather than ignored. -->
+           makes the role honored rather than ignored. -->
       <MediaCard
         :item="item"
         :can-match="canMatch"
@@ -561,12 +561,12 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
    S19's page-level ambient is a faint blurred poster, which works full-bleed behind
    a whole detail page. Reused verbatim in a 300px strip it read as a BUG: a smeared,
    dark-haloed duplicate of the very poster sitting 20px to its left, at the same
-   scale and orientation. So the layer is kept (the per-item colour is the point —
+   scale and orientation. So the layer is kept (the per-item color is the point —
    it is what makes a hero strip feel like the item rather than a grey panel) but it
-   is rendered as an abstract COLOUR FIELD instead of a picture:
+   is rendered as an abstract COLOR FIELD instead of a picture:
      - mirrored and zoomed so it can never align with, or be read as a copy of, the
        poster beside it;
-     - blurred far past recognisability — 121.6px of visual radius, 3x the S19 page
+     - blurred far past recognizability — 121.6px of visual radius, 3x the S19 page
        ambient's 40px — and the zoom is also what removes the transparent edge-bleed
        a large blur produces, that dark vignette frame being itself half of why it
        looked broken;
@@ -585,11 +585,11 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
    the zoom is the identical image: 16px x 7.6 = 121.6px = the old 64px x 1.9, and
    `background-size: cover` crops the same because the box keeps the strip's aspect
    ratio. What changes is the work: ~1/16 of the pixels through a 1/4 radius kernel.
-   `inset: 37.5%` leaves exactly 25% x 25%, centred, so the 1.9x-of-strip coverage and
+   `inset: 37.5%` leaves exactly 25% x 25%, centered, so the 1.9x-of-strip coverage and
    the off-strip position of the blur's translucent edge are both unchanged. */
 .media-backdrop-row__ambient {
   position: absolute;
-  inset: 37.5%; /* a centred 25% x 25% source box — see the cost note above */
+  inset: 37.5%; /* a centered 25% x 25% source box — see the cost note above */
   background-size: cover;
   background-position: center;
   opacity: 0.34;
@@ -607,7 +607,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
    through the viewport. In the backdrop state that softness now lives on the image
    itself (`__img`'s `filter`), which is cheaper and looks the same since the image is
    the only thing behind this element. In the ambient state it is not needed at all:
-   the layer underneath is already a 121.6px-blurred colour field, so blurring the
+   the layer underneath is already a 121.6px-blurred color field, so blurring the
    composite by a further 2px is invisible. The contrast the text actually depends on
    is carried entirely by the two gradients below. */
 .media-backdrop-row__scrim {
@@ -618,11 +618,11 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
     linear-gradient(to right, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 70%);
 }
 /* In the ambient state there is no photographic detail to protect — the layer under
-   the scrim is already an abstract colour field — so the scrim lightens and its
+   the scrim is already an abstract color field — so the scrim lightens and its
    left-hand bias tightens. The point is that the strip then reads as a TINTED PANEL
-   (the item's colour, the plinth edge on the strip itself, the poster mounted on
+   (the item's color, the plinth edge on the strip itself, the poster mounted on
    top) rather than as a photo that failed to load. Deliberately NOT an opaque
-   surface plinth: that would cover the colour the wash exists to show. */
+   surface plinth: that would cover the color the wash exists to show. */
 .media-backdrop-row__wash--ambient .media-backdrop-row__scrim {
   background:
     linear-gradient(to bottom, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0.18) 40%, var(--bg, rgba(0, 0, 0, 0.9)) 100%),

@@ -112,7 +112,7 @@ function providerBadgeText(w: VueWrapper, label: string): string {
     const rendered = rows
       .map((r) => r.querySelector('.admin-integrations__provider-name')?.textContent?.trim() ?? '?')
       .join(', ');
-    throw new Error(`no provider row labelled "${label}" — rendered labels: [${rendered}]`);
+    throw new Error(`no provider row labeled "${label}" — rendered labels: [${rendered}]`);
   }
   const badge = row.querySelector('.phlix-badge');
   if (!badge) throw new Error(`provider row "${label}" rendered no badge`);
@@ -1087,8 +1087,8 @@ describe('IntegrationsPage — LDAP config modal', () => {
   it('S-admin-005: stored LDAP config survives a failed GET — no seeds can be saved over it', async () => {
     // The exact S117-documented downgrade scenario, driven from the UI: a live
     // ldaps://636 directory with an AD user filter; the config GET fails; the
-    // operator tries to retype and save. Old behaviour POSTed
-    // port:389/ssl:false and blanked the filter and DNs. New behaviour: the
+    // operator tries to retype and save. Old behavior POSTed
+    // port:389/ssl:false and blanked the filter and DNs. New behavior: the
     // dialog never opens, and an untouched save omits every optional key.
     let ldapGetCalls = 0;
     const get = vi.fn(async (endpoint: string) => {

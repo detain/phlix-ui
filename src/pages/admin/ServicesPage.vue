@@ -344,7 +344,7 @@ onMounted(() => {
 
 <style scoped>
 /* Root spans the admin content column (AdminLayout owns the outer gutter); the
-   readable width is constrained on the INNER sections instead of a centred outer
+   readable width is constrained on the INNER sections instead of a centered outer
    box, so there is no double horizontal padding. */
 .admin-services {
   padding: var(--space-6);

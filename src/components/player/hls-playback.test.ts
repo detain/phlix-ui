@@ -57,7 +57,7 @@ vi.mock('hls.js', () => {
     // Audio rendition group surface (empty = no EXT-X-MEDIA group attached).
     audioTracks: Array<{ index: number; name?: string; lang?: string; default?: boolean; autoselect?: boolean }> = [];
     // phlix-ui-player-035: the real hls.js `audioTrack` scalar the handle's
-    // setAudioTrack writes — modelled so the pins can prove a released handle
+    // setAudioTrack writes — modeled so the pins can prove a released handle
     // leaves it untouched.
     audioTrack = -1;
     constructor(config: Record<string, unknown>) {

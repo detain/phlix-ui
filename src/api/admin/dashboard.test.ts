@@ -150,10 +150,10 @@ describe('AdminDashboardApi', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Server→SPA field normalisation (DashboardService uses different names)
+  // Server→SPA field normalization (DashboardService uses different names)
   // -------------------------------------------------------------------------
 
-  it('getNowPlaying() normalises stream_id→session_id and username→user_name', async () => {
+  it('getNowPlaying() normalizes stream_id→session_id and username→user_name', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: [
@@ -179,7 +179,7 @@ describe('AdminDashboardApi', () => {
     });
   });
 
-  it('getTopUsers() normalises username + total_watch_time and stringifies numeric input', async () => {
+  it('getTopUsers() normalizes username + total_watch_time and stringifies numeric input', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: [{ user_id: 'u1', username: 'Alice', total_watch_time: '3661', play_count: 12 }],
@@ -191,7 +191,7 @@ describe('AdminDashboardApi', () => {
     ]);
   });
 
-  it('getTopMedia() normalises title→media_title, type→media_type, total_duration', async () => {
+  it('getTopMedia() normalizes title→media_title, type→media_type, total_duration', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: [{ media_item_id: 'm1', title: 'Movie One', type: 'movie', play_count: 42, total_duration: 7200 }],
@@ -210,7 +210,7 @@ describe('AdminDashboardApi', () => {
     ]);
   });
 
-  it('getActivity() normalises occurred_at→created_at and pulls media fields out of details', async () => {
+  it('getActivity() normalizes occurred_at→created_at and pulls media fields out of details', async () => {
     const get = vi.fn().mockResolvedValue({
       success: true,
       data: [

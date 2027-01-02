@@ -18,7 +18,7 @@ import { ACCESS_TOKEN_KEY } from '../api/tokenStore';
 /**
  * S86 — the SPA leg of server/plugin theme rendering, end to end on `<html>`.
  *
- * `useTheme.test.ts` covers the pre-S86 behaviour (built-in reflect, accent,
+ * `useTheme.test.ts` covers the pre-S86 behavior (built-in reflect, accent,
  * density, reduced motion, TV, reload round-trip) and must keep passing
  * untouched: that file IS the "built-ins unaffected" regression net. This file
  * adds the plugin-theme leg and the no-FOUC boot cache.

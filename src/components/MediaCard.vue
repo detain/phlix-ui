@@ -27,7 +27,7 @@
  * SSR→client transition; a test stub) is handing us a different document's
  * signal — inheriting the cached list across that swap would read a stale
  * `matches` forever. Cards already subscribed to the previous channel keep
- * following it, which is the honest behaviour: they are watching the query
+ * following it, which is the honest behavior: they are watching the query
  * their own document answered.
  * ==================================================================*/
 const HOVER_NONE_QUERY = '(hover: none)';
@@ -1157,7 +1157,7 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
 /* The thumbs widget defaults to `var(--text)` (near-black on daylight) — force it
    WHITE + non-shrinking + slightly smaller in the (always-dark) card overlay, and
    give it the same legibility drop-shadow as the icon buttons. Scoped to the card
-   so ThumbRating on the light detail page keeps its themed colour. */
+   so ThumbRating on the light detail page keeps its themed color. */
 .media-card__actions :deep(.thumb-rating) {
   flex: 0 0 auto;
   gap: var(--space-1);

@@ -26,7 +26,7 @@ describe('Icon', () => {
     expect(svg.attributes('aria-label')).toBeUndefined();
   });
 
-  it('exposes role=img + aria-label when labelled', () => {
+  it('exposes role=img + aria-label when labeled', () => {
     const w = mount(Icon, { props: { name: 'play', label: 'Play' } });
     const svg = w.find('svg');
     expect(svg.attributes('role')).toBe('img');

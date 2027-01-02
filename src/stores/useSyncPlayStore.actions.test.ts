@@ -959,7 +959,7 @@ async function joinedRoom05(): Promise<ReturnType<typeof useSyncPlayStore>> {
 // phlix-ui-player-007/008: Player-local transport must drive the room through the
 // STORE (so an unmounted Player behind the dock keeps broadcasting), and the
 // sender must COMMIT its own intent on a successful send so the server's verbatim
-// echo (SPEC.md: play/pause/seek echo FALLBACK) is recognised as redundant and
+// echo (SPEC.md: play/pause/seek echo FALLBACK) is recognized as redundant and
 // never re-broadcast. The guard is the pure shouldBroadcastSyncPlayCommand;
 // sendCommand commits through the same applier the inbound path uses.
 

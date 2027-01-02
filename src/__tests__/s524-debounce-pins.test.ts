@@ -216,7 +216,7 @@ describe('S524 pins — FilterBar debounce timing (captured at tip)', () => {
     expect(w.emitted('change')).toHaveLength(1);
   });
 
-  it('honours an explicit searchDebounce prop (400 ms) instead of the default', async () => {
+  it('honors an explicit searchDebounce prop (400 ms) instead of the default', async () => {
     vi.useFakeTimers();
     const w = mount(FilterBar, { props: { searchDebounce: 400 } });
     const store = useMediaStore();

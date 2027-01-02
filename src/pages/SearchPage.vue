@@ -128,7 +128,7 @@ const scheduleSearch = debounce(() => {
 // previous request at the wire, and gate EVERY state write — items,
 // serverTotal, the hydrate pass, the error
 // branch — plus the loading-flag finally, behind stale(). The controller pin is
-// deliberately chosen over a bare sequence counter: ApiClient honours a caller
+// deliberately chosen over a bare sequence counter: ApiClient honors a caller
 // AbortSignal (its request() forwards it to fetch), so one token both
 // identifies the current request AND cancels the loser — two mechanisms would
 // need to agree; a pin cannot drift. Single finally discipline: only the

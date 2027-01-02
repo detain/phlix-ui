@@ -54,7 +54,7 @@ const emit = defineEmits<{
 /** Defensive copy of the current order (never mutate the prop in place). */
 const order = computed<string[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []));
 
-/** Source names that exist but are not recognised by the server registry. */
+/** Source names that exist but are not recognized by the server registry. */
 function isUnknown(name: string): boolean {
   return !props.available.includes(name);
 }

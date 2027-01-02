@@ -561,7 +561,7 @@ describe('MusicArtistPage', () => {
  * (2) the reused component never re-loaded on a same-route artist change.
  * The page now carries a generation guard on every grid write and watches the
  * artist prop. The `offset === albumOffset` dedupe and the failed-page ref
- * behaviour (ui__webux :502) are untouched by design.
+ * behavior (ui__webux :502) are untouched by design.
  */
 describe('MusicArtistPage — pager supersession + artist change (S-ui-pages-04)', () => {
   it('a slower earlier album page cannot overwrite a faster newer one', async () => {

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('Modal', () => {
-  it('renders a labelled modal dialog when open, nothing when closed', () => {
+  it('renders a labeled modal dialog when open, nothing when closed', () => {
     const closed = mount(Modal, { props: { modelValue: false }, attachTo: document.body });
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     closed.unmount();
@@ -242,9 +242,9 @@ describe('Tooltip', () => {
  * The two source-contract pins below follow the S05 / design-042 CSS-contract
  * convention in this file (read the raw SFC, assert the declaration) and are
  * genuinely RED at the echo base — they name the exact defect mechanism. The
- * behavioural pins assert the shipped consistency law at the await boundaries
+ * behavioral pins assert the shipped consistency law at the await boundaries
  * a consumer sees; they hold GREEN at the sync-echo base AND after the cure
- * (the sync echo was observably equivalent), so each is LOUD-LABELLED as an
+ * (the sync echo was observably equivalent), so each is LOUD-LABELED as an
  * accumulation-guard — teeth proven by the nextTick-lagged-echo mutation,
  * precisely the drift mode the removed second source of truth invited.
  */
@@ -253,7 +253,7 @@ describe('Modal/Sheet — trap source is the rendered prop, not a local echo (ph
   const sheetSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './Sheet.vue'), 'utf8');
 
   it('Modal.vue drives useFocusTrap from a computed over props.modelValue (no echo ref)', () => {
-    // The defect shape: a local ref initialised from the prop, echoed by a
+    // The defect shape: a local ref initialized from the prop, echoed by a
     // watch, and passed as the trap's active source.
     expect(modalSrc).not.toMatch(/const\s+open\s*=\s*ref\(props\.modelValue\)/);
     expect(modalSrc).not.toMatch(/watch\(\(\)\s*=>\s*props\.modelValue,\s*\(v\)\s*=>\s*\(open\.value\s*=\s*v\)\)/);
@@ -276,7 +276,7 @@ describe('Modal/Sheet — trap source is the rendered prop, not a local echo (ph
  * ACCUMULATION GUARDS (phlix-ui-design-011) — LOUD LABEL: green at the sync
  * echo base and at the computed cure, RED under a lagged/dead echo source
  * (nextTick-deferred echo mutation). They pin the consistency law going
- * forward, not a behavioural diff of this commit.
+ * forward, not a behavioral diff of this commit.
  */
 describe('Modal/Sheet — consistency law: trap active exactly while the dialog renders (phlix-ui-design-011)', () => {
   async function mountOneWay(component: typeof Modal | typeof Sheet, rootClass: string) {
@@ -436,7 +436,7 @@ describe('Modal/Sheet — consistency law: trap active exactly while the dialog 
  * (rgba(0,0,0,0.6) + blur(4px)) and Sheet (identical) shared a literal the
  * themes could never retune, and the palette drifted ALONE to
  * rgba(0,0,0,0.55) + blur(6px) — three overlays, two de-facto scrims, zero
- * theme-awareness. @phlix/tokens v0.2.4 minted the pair (--scrim colour +
+ * theme-awareness. @phlix/tokens v0.2.4 minted the pair (--scrim color +
  * --scrim-blur px scalar) into every built-in theme block; all three rules now
  * consume exactly `background: var(--scrim)` + `blur(var(--scrim-blur))`,
  * fallback-free — a hand-rolled literal kept is the divergence that regrows

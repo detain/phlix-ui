@@ -721,7 +721,7 @@ describe('focusables — CSS-hidden controls excluded (phlix-ui-design-018)', ()
   });
 
   // (b1) RED-at-anchor driver: visibility:hidden leading control was wrapped
-  // ONTO (jsdom honours focus() on invisible elements; browsers refuse it —
+  // ONTO (jsdom honors focus() on invisible elements; browsers refuse it —
   // either way the trap must not send focus there).
   it('design-018(b1): Tab wraps to a visibility:hidden control never — it is excluded from the list', async () => {
     const t = cssTrap('d18-b1');
@@ -764,7 +764,7 @@ describe('focusables — CSS-hidden controls excluded (phlix-ui-design-018)', ()
     t.w.unmount();
   });
 
-  // (d1/d2) LOUD-LABELLED GREEN-at-anchor: attribute-hidden semantics stay
+  // (d1/d2) LOUD-LABELED GREEN-at-anchor: attribute-hidden semantics stay
   // byte-identical — the filter was not touched. Regression guards, not drivers.
   it('design-018(d1) [green-at-anchor, regression]: [hidden]-attribute filtering is UNCHANGED', async () => {
     const t = cssTrap('d18-d1');

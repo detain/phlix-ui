@@ -198,7 +198,7 @@ describe('dashboard wire-fixture parity (phlix-ui-admin-057)', () => {
     });
   });
 
-  it('activity limit normalises into the server 1..100 window before the GET', async () => {
+  it('activity limit normalizes into the server 1..100 window before the GET', async () => {
     const { fetch, calls } = makeFetch([{ status: 200, body: ACTIVITY_WIRE }]);
 
     await apiOver(fetch).getActivity(5000);

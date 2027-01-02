@@ -191,7 +191,7 @@ function groupOf(m: SettingMeta | undefined): string {
   return m?.group || FALLBACK_GROUP;
 }
 
-/** Build tab list from unique group buckets in meta, labelled for humans. */
+/** Build tab list from unique group buckets in meta, labeled for humans. */
 const tabs = computed<TabItem[]>(() => {
   const groups = new Set(Object.values(effectiveMeta.value).map(m => groupOf(m)));
   return Array.from(groups)
@@ -729,7 +729,7 @@ type ServerWaitOutcome = 'recovered' | 'no-dip' | 'timeout' | 'disposed';
  * (ui-admin-006): while `hasAnyChanges` holds, the successful probe records
  * settings/overridden/secretStatus but skips the form re-sync, the dirty-clear
  * and the fieldErrors reset. The operator may be mid-keystroke — the server
- * answering is no licence to silently discard what they have typed but not
+ * answering is no license to silently discard what they have typed but not
  * saved. A clean page still re-syncs, so a restart that landed new server-side
  * state is reflected.
  */
@@ -1475,7 +1475,7 @@ onMounted(() => {
 
 <style scoped>
 /* Root spans the admin content column (AdminLayout owns the outer gutter); the
-   readable width is constrained on the INNER form instead of a centred outer
+   readable width is constrained on the INNER form instead of a centered outer
    box, so the tab row above can use the full width to wrap. */
 .admin-settings {
   padding: var(--space-6);

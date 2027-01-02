@@ -176,7 +176,7 @@ describe('maintenance wire-fixture parity (phlix-ui-admin-057)', () => {
     });
   });
 
-  it('dedupePaths(): apply is normalised === true; batch_size only rides when given', async () => {
+  it('dedupePaths(): apply is normalized === true; batch_size only rides when given', async () => {
     const preview = makeFetch([
       { status: 202, body: { success: true, task: 'dedupe-paths', mode: 'queued', created: true, data: { job: JOB_QUEUED_WIRE } } },
     ]);

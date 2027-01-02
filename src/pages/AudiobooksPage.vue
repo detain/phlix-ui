@@ -16,7 +16,7 @@
  * `GET /api/v1/libraries` via {@link fetchLibraries} for the library selector.
  *
  * Paging (phlix-ui-pages-025 / S-ui-pages-33): the server's `listAudiobooks`
- * honours `limit`/`offset` ONLY in its `library_id` form — without
+ * honors `limit`/`offset` ONLY in its `library_id` form — without
  * `library_id` it ignores both and dumps up to 1000 rows (that server-side
  * branch is a report row for the server estate; the client stays out of it). So
  * this page pages ONE selected audiobook library through the `library_id` form
@@ -140,7 +140,7 @@ async function bootstrap(): Promise<void> {
     try {
         matching = (await libs).filter((lib) => lib.type === 'audiobook');
     } catch {
-        // Leave the empty initialisation standing: no matching libraries means
+        // Leave the empty initialization standing: no matching libraries means
         // the legacy unscoped fallback below.
     }
     loading.value = false;

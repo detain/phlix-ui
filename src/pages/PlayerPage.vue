@@ -259,7 +259,7 @@ function isAbort(e: unknown): boolean {
  *  (`{hub}/api/v1/servers/{id}/proxy`). That was always what this line did; the
  *  docblock used to claim the opposite ("the relay proxy does not route
  *  /media/:id/stream"), which was wrong about the hub and made the real
- *  behaviour invisible. S247 made it correct AND deliberate: the hub admits
+ *  behavior invisible. S247 made it correct AND deliberate: the hub admits
  *  `/media/{id}/stream` as an anchored pattern, forwards `Range` verbatim,
  *  returns the server's `206` + `Content-Range` untouched, and answers a HEAD
  *  probe with the real `Content-Length` and no body — so a server with no

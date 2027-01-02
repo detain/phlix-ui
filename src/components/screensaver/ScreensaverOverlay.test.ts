@@ -1,5 +1,5 @@
 /**
- * ScreensaverOverlay — the idle takeover's own behaviour
+ * ScreensaverOverlay — the idle takeover's own behavior
  * (phlix-ui__once::S-once-046).
  *
  * Pinned here, and only here: that the slideshow fetch is paid for ON MOUNT

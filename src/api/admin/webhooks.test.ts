@@ -404,7 +404,7 @@ describe('AdminWebhookLogsApi — deliveries', () => {
  * The two coercion targets were live at the one consumer:
  *  - `WebhookDelivery.status` feeds `WebhookLogsPage.statusTone`, a `switch`
  *    over the union whose `default` arm renders "neutral"/PENDING. An
- *    unrecognised wire string therefore displayed as PENDING — the UI
+ *    unrecognized wire string therefore displayed as PENDING — the UI
  *    claiming a delivery is queued when the server named something else.
  *  - `response_code` is rendered behind `!== null`, so the string `'0'` a PHP
  *    driver emits for a connect failure printed as a real HTTP code.

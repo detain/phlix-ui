@@ -27,7 +27,7 @@
  * that read resolved only by the accident that ThumbRating writes the name on
  * an ANCESTOR of the element the card styles. The acceptance offers "defined in
  * the theme layer OR the :deep removed"; the `:deep` cannot go (a scoped style
- * must use it to override a child's glyph colour at all), so the name moved to
+ * must use it to override a child's glyph color at all), so the name moved to
  * the repo token layer, where both readers resolve against `:root` instead of
  * against a private descendant scope.
  *
@@ -42,7 +42,7 @@
  * Both tokens are deliberately repo-layer and NOT plugin-theme members:
  * `THEME_TOKEN_ALLOWLIST` is a 1:1 transcription of
  * `@phlix/tokens/src/css/colors.css` mirrored by the server's
- * `ThemeTokenAllowlist`, so declaring either here changes no colour contract
+ * `ThemeTokenAllowlist`, so declaring either here changes no color contract
  * across repos. The last block pins that they stayed out.
  *
  * Source-level pins are the convicting shape (jsdom does not resolve scoped SFC
@@ -179,7 +179,7 @@ describe('S-design-029 — the token layer declares both names once (ui-design-0
 
   it('neither token is re-declared under [data-tv] (these are not a mode flag)', () => {
     // tv.css's own header law: sizing that must not leak to non-TV users is
-    // scoped [data-tv]. A colour token is not sizing — collapsing the rating
+    // scoped [data-tv]. A color token is not sizing — collapsing the rating
     // blue on a 10-foot panel would be a silent palette fork.
     const arms = [...tvCss.matchAll(/\[data-tv\]\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
     for (const token of Object.keys(TOKENS)) {
@@ -262,7 +262,7 @@ describe('S-design-029 — the rating blue is defined in the theme layer (accept
 
   it("MediaCard's cross-subtree :deep read names the SAME token and belt", () => {
     // Both readers now resolve against :root. The rule itself stays (a scoped
-    // style cannot override a child's colour without :deep) — what ends is the
+    // style cannot override a child's color without :deep) — what ends is the
     // dependency on a child component's private property.
     expect(styleText(COUPLING_SEAT)).toMatch(
       /\.media-card__actions\s+:deep\(\.thumb-rating__btn\.is-blue\)\s*\{[^}]*color:\s*var\(\s*--thumb-blue\s*,\s*#3b82f6\s*\)/,
@@ -294,7 +294,7 @@ describe('S-design-029 — both tokens ship, and neither joins the plugin-theme 
   it('the built bundle consumers install declares both names', () => {
     const built = readBuiltCss('style.css');
     for (const token of Object.keys(TOKENS)) {
-      // lightningcss rewrites rgb()/hex in its own normalised spelling, so the
+      // lightningcss rewrites rgb()/hex in its own normalized spelling, so the
       // pin is that the DECLARATION exists with a non-empty value rather than
       // byte equality with the source literal.
       const decl = new RegExp(`${rx(token)}:\\s*([^;}]+)`).exec(built);
@@ -313,7 +313,7 @@ describe('S-design-029 — both tokens ship, and neither joins the plugin-theme 
     expect(built.match(/var\(--thumb-blue/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
-  it('neither token is in the plugin-theme allowlist (a colour fork needs an owner, not a step)', () => {
+  it('neither token is in the plugin-theme allowlist (a color fork needs an owner, not a step)', () => {
     // THEME_TOKEN_ALLOWLIST is a 1:1 transcription of @phlix/tokens colors.css
     // (pinned by themeTokens.allowlist.test.ts and mirrored server-side). A
     // theme that could rewrite --error-border would set an invalid-field border
