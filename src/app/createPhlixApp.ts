@@ -497,6 +497,34 @@ export function buildRoutes(config: PhlixAppConfig): RouteRecordRaw[] {
             component: () => import('../pages/SettingsPage.vue'),
         },
         {
+            // phlix-ui__once::S-once-003 (ui-once-004) — full-text search is a
+            // SHELL surface, not a host extra. SearchPage speaks only through
+            // `useMediaApiBase()` (src/pages/SearchPage.vue:53), which every app
+            // kind resolves — the media server's own base, or the hub's
+            // relay-proxy base for the selected server — so the route needs
+            // nothing host-specific and is registered for BOTH kinds. Before
+            // this the name existed only in each host's `extraRoutes`, so a
+            // consumer that shipped no search entry had no route to point at:
+            // windows REMOVED its nav item precisely because the shell route
+            // table answered nothing (phlix-windows-client
+            // src/renderer/main.ts R-001) and tizen never had one. Restoring
+            // those nav items is a consumer-lane rider — the shell now owns the
+            // contract.
+            //
+            // A host that still registers its own `search` extraRoute is
+            // unaffected: `extraRoutes` are appended AFTER the built-ins, so
+            // vue-router keeps the later record for the shared name (pinned in
+            // createPhlixApp.test.ts). It is the same page either way.
+            //
+            // Deliberately NOT in `PUBLIC_ROUTE_NAMES`: search reads the
+            // signed-in user's library, so an unauthenticated visit belongs to
+            // `authGuard`'s login redirect like every other media surface.
+            path: `${base}/search`,
+            name: 'search',
+            meta: { title: 'search.title' },
+            component: () => import('../pages/SearchPage.vue'),
+        },
+        {
             path: `${base}/explore`,
             name: 'explore',
             meta: { title: 'explore.title' },

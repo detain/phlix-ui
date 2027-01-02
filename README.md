@@ -416,13 +416,21 @@ A server-rendered or static host needs only three things:
 **Route surface.** The built-in routes: Browse (`/app`), a per-library page
 (`/app/library/:id`), media detail (`/app/media/:id`) and its season drill-down
 (`/app/media/:id/season/:season`), player (`/app/player/:id`), login/signup/connect
-(`/app/login`, `/app/signup`, `/app/connect`), settings (`/app/settings`), explore similar
+(`/app/login`, `/app/signup`, `/app/connect`), settings (`/app/settings`), full-text search
+(`/app/search`, which reads `?q=`), explore similar
 (`/app/explore`), recommendations (`/app/recommendations`), watch history (`/app/history`), SyncPlay
 (`/app/syncplay`), music (`/app/music`), parental controls (`/app/parental`), profiles
 (`/app/profiles`), playlists (`/app/playlists` and `/app/playlists/:id` — the server entity behind
 them is named *collection* end to end), and MCP tokens
-(`/app/mcp-tokens`, mounted only when `app: 'hub'`) — nineteen named routes for the hub, eighteen
-for the server, plus a named 404 catch-all (twenty and nineteen in total).
+(`/app/mcp-tokens`, mounted only when `app: 'hub'`) — twenty named routes for the hub, nineteen
+for the server, plus a named 404 catch-all (twenty-one and twenty in total).
+
+> A host that still registers its own `search` route through `extraRoutes` (the server and hub
+> web-UI bundles did before the shell owned the name) is unaffected: `extraRoutes` are appended
+> after the built-ins and vue-router keeps the later record for a duplicated name, so the host's
+> component still answers `/app/search`. Consumers that previously dropped their search nav item
+> because the shell route table answered nothing (`phlix-windows-client`) can restore it — the
+> route now exists on every host, media API base only, no host wiring required.
 
 **Transport (same-origin vs cross-origin).** The Quick-start snippet points `apiBase` at a
 *different* origin than the one serving the SPA, so the browser will only let `/api/v1` calls

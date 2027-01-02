@@ -81,6 +81,7 @@ vi.mock('../pages/WatchHistoryPage.vue', () => ({ default: { name: 'WatchHistory
 vi.mock('../pages/SyncPlayPage.vue', () => ({ default: { name: 'SyncPlayPage' } }));
 vi.mock('../pages/MusicLibraryPage.vue', () => ({ default: { name: 'MusicLibraryPage' } }));
 vi.mock('../pages/ParentalControlsPage.vue', () => ({ default: { name: 'ParentalControlsPage' } }));
+vi.mock('../pages/SearchPage.vue', () => ({ default: { name: 'SearchPage' } }));
 
 describe('createPhlixApp', () => {
   it('returns a mountable Vue app', () => {
@@ -456,7 +457,7 @@ describe('S-ui-shell-21 — TV spatial activation + focus-token restore', () => 
 });
 
 describe('buildRoutes — R6.1a lazy route chunks', () => {
-  const BUILTIN_PAGES = ['browse', 'media', 'library', 'player', 'login', 'signup', 'connect', 'settings'] as const;
+  const BUILTIN_PAGES = ['browse', 'media', 'library', 'player', 'login', 'signup', 'connect', 'settings', 'search'] as const;
 
   /** Pull a route's `component` field across the RouteRecordRaw union (redirect
    *  records have no `component`). A lazy `() => import()` loader is a function;
@@ -547,15 +548,82 @@ describe('buildRoutes — R6.1a lazy route chunks', () => {
     ).toBe(false);
   });
 
-  it('route totals match the README enumeration — hub 20 / server 19 including the catch-all', () => {
-    // The README prose states nineteen hub + eighteen server named routes
-    // "plus a named 404 catch-all (twenty and nineteen in total)". Any route
+  it('route totals match the README enumeration — hub 21 / server 20 including the catch-all', () => {
+    // The README prose states twenty hub + nineteen server named routes
+    // "plus a named 404 catch-all (twenty-one and twenty in total)". Any route
     // added or removed without rotating that sentence reddens here. The
     // catch-all's NAME and last position are already pinned above.
+    //
+    // phlix-ui__once::S-once-003 (ui-once-004) is the increment: `search` moved
+    // from each host's extraRoutes into the built-in table, so the shell itself
+    // now answers the name on every consumer.
     const hub = buildRoutes({ app: 'hub', apiBase: '', routerBase: '/app' });
     const server = buildRoutes({ app: 'server', apiBase: '', routerBase: '/app' });
-    expect(hub.length).toBe(20);
-    expect(server.length).toBe(19);
+    expect(hub.length).toBe(21);
+    expect(server.length).toBe(20);
+  });
+
+  it('registers `search` as a host-agnostic built-in route (phlix-ui__once::S-once-003)', () => {
+    // The finding: the shell route table answered nothing for `search`, so
+    // windows deleted its nav item and tizen never had one, while server/hub
+    // only worked because each host re-registered the page by hand. The route
+    // rides the built-ins for BOTH app kinds — SearchPage speaks only through
+    // `useMediaApiBase()`, which every kind resolves (the media server's own
+    // base, or the hub's relay-proxy base for the selected server), so there is
+    // nothing host-specific to opt out of.
+    for (const app of ['server', 'hub'] as const) {
+      const routes = buildRoutes({ app, apiBase: '', routerBase: '/app' });
+      const search = routes.find((r) => r.name === 'search');
+      expect(search, `${app}: the shell must mount the search route`).toBeTruthy();
+      expect(search!.path).toBe('/app/search');
+      // Lazy like every other built-in page (R6.1a) — a static import here
+      // would pull the search chunk graph into the boot bundle.
+      expect(typeof search!.component, `${app}: search is a lazy () => import() chunk`).toBe('function');
+      // The title travels as an i18n key (resolveRouteTitle runs meta.title
+      // through t()), and the catalog value is the page's own heading copy.
+      expect(search!.meta?.title).toBe('search.title');
+      expect(DEFAULT_MESSAGES.search.title).toBe('Search');
+    }
+  });
+
+  it('the built-in search route honours routerBase', () => {
+    for (const base of ['/app', '/console', '']) {
+      const routes = buildRoutes({ app: 'server', apiBase: '', routerBase: base });
+      expect(routes.find((r) => r.name === 'search')?.path).toBe(`${base}/search`);
+    }
+  });
+
+  it('search is NOT a public route: a logged-out visit is bounced to login', () => {
+    // Search reads the signed-in user's library, so it belongs to authGuard's
+    // login redirect exactly like settings/history. Pinned against the
+    // PUBLIC_ROUTE_NAMES list AND through the real guard.
+    expect(PUBLIC_ROUTE_NAMES).not.toContain('search');
+    const to = { name: 'search', meta: { title: 'search.title' }, fullPath: '/app/search?q=dune' } as unknown as RouteLocationNormalized;
+    expect(authGuard(to, false)).toEqual({ name: 'login', query: { redirect: '/app/search?q=dune' } });
+    expect(authGuard(to, true)).toBe(true);
+  });
+
+  it('a host-supplied `search` extraRoute still wins over the built-in (S-once-003 rider)', () => {
+    // The server and hub web-ui still register their own `search` record (they
+    // did before the shell owned the name). vue-router keeps the LAST record
+    // registered for a duplicated name, and extraRoutes are appended after the
+    // built-ins — so those hosts keep resolving their own component and this
+    // step cannot silently re-point them. Same page either way today, but the
+    // hosts are separate repos and land on a pinned tag, so the precedence is
+    // the contract being held here.
+    const HostSearch = { template: '<div class="host-search" />' };
+    const routes = buildRoutes({
+      app: 'hub',
+      apiBase: '',
+      routerBase: '/app',
+      extraRoutes: [{ path: '/app/search', name: 'search', component: HostSearch }],
+    });
+    const router = createRouter({ history: createWebHistory(), routes });
+    expect(router.resolve('/app/search').matched.at(-1)?.components?.default).toBe(HostSearch);
+    // The built-in is not duplicated into a second matcher entry: one record
+    // answers the name, and the catch-all is still last.
+    expect(router.resolve('/app/search').matched).toHaveLength(1);
+    expect(routes[routes.length - 1].name).toBe('catchall');
   });
 
   it('the MCP token route is per-USER, not admin-gated', () => {
