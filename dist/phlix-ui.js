@@ -1456,7 +1456,7 @@ function ly(e) {
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-CxMjFozl.js")
+			component: () => import("./WatchHistoryPage-D8Oibk_i.js")
 		},
 		{
 			path: `${t}/syncplay`,
