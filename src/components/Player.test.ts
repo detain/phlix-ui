@@ -4495,6 +4495,138 @@ describe('Player — downlinkMax seeds the transcode ?profile= hint (W110 S514)'
   });
 });
 
+// ---- constraint-leg ordering barrier (S-player-013 / finding ui-player-014) --
+// The S513 retry and the transcode it exists to inform both leave THIS client,
+// and until this step nothing ordered them: `firePlaybackFallbackLeg()` was
+// called for effect and `beginTranscode()` ran straight on, so the POST could
+// reach the server before the constrained playback-info request did. The server
+// then built the ladder without the constraints the browser had just proven it
+// needs — and because `transcodeNeeded` is already flipped by then, onVideoError
+// early-returns forever after and there is no second fallback to catch it.
+// The barrier lives in the composable that owns the POST (see the pins in
+// useHlsTranscode.test.ts); these pins hold the PLAYER to its half: hand the
+// in-flight leg over on the escalation paths, and hand over nothing on the paths
+// that never fired a leg.
+describe('Player — S513 constraint leg is threaded into the transcode start (S-player-013)', () => {
+  /** An mp4 item whose only video stream is `codec`. */
+  function mp4WithVideoCodec(codec: string): MediaItem {
+    return media({
+      path: '/lib/movie.mp4',
+      streams: [
+        { stream_index: '0', stream_type: 'video', codec, width: '1920', height: '1080' },
+        { stream_index: '1', stream_type: 'audio', codec: 'aac' },
+      ],
+    });
+  }
+
+  function captureFetchAnswering200() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({}), { status: 200 }))),
+    );
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** The 5th positional arg of tc.start is the barrier; undefined = no wait. */
+  const barrierOf = (call: unknown[]) => call[4] as { leg?: Promise<unknown> } | undefined;
+
+  it('a fatal decode error hands the in-flight constrained leg to tc.start', async () => {
+    captureFetchAnswering200();
+    const { video } = mountPlayer({ media: mp4WithVideoCodec('hevc'), streamUrl: 'http://x/movie.mp4' });
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 3 }) });
+    video.dispatchEvent(new Event('error'));
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    const barrier = barrierOf(tc().start.mock.calls[0]);
+    expect(barrier, 'the escalation carries the leg it was built on').toBeDefined();
+    expect(barrier?.leg).toBeInstanceOf(Promise);
+  });
+
+  it('the stall watchdog escalation carries its leg too', async () => {
+    vi.useFakeTimers();
+    captureFetchAnswering200();
+    const { video, state } = mountPlayer({
+      media: mp4WithVideoCodec('h264'),
+      streamUrl: 'http://x/movie.mp4',
+      autoplay: false,
+    });
+    state.paused = false;
+    video.dispatchEvent(new Event('play'));
+    await flushPromises();
+    vi.advanceTimersByTime(30_000);
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    expect(barrierOf(tc().start.mock.calls[0])?.leg).toBeInstanceOf(Promise);
+  });
+
+  it('a leg first raised by a play() rejection is still threaded when the fatal error escalates', async () => {
+    // The once-per-media law means the SECOND trigger cannot fire a new request —
+    // so if the memoized leg were not returned, this escalation would start its
+    // transcode with NO barrier and re-open the exact race this step closes.
+    // h264 (not hevc) on purpose: an HEVC-origin mp4 is already routed to the
+    // transcode path by the mount-time codec probe, which would muddy the
+    // "exactly one start" assertion below with a call that predates this flow.
+    captureFetchAnswering200();
+    const { w, video } = mountPlayer({
+      media: mp4WithVideoCodec('h264'),
+      streamUrl: 'http://x/movie.mp4',
+      autoplay: false,
+    });
+    video.play = vi.fn(() =>
+      Promise.reject(new DOMException('interrupted by load', 'AbortError')),
+    ) as unknown as HTMLVideoElement['play'];
+    await w.find('.player__bigplay').trigger('click');
+    await flushPromises();
+    expect(tc().start, 'the rejection alone informs, it does not transcode').not.toHaveBeenCalled();
+    Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 3 }) });
+    video.dispatchEvent(new Event('error'));
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    expect(barrierOf(tc().start.mock.calls[0])?.leg, 'the carried leg, not a silent no-barrier start')
+      .toBeInstanceOf(Promise);
+  });
+
+  it('a first-load transcode starts with NO barrier (no leg was ever fired)', async () => {
+    captureFetchAnswering200();
+    mountPlayer({ streamUrl: 'http://x/Dune.mkv' }); // mkv → transcode immediately
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    expect(barrierOf(tc().start.mock.calls[0])).toBeUndefined();
+  });
+
+  it('an audio-track fall-over starts with NO barrier (a choice, not a playback fault)', async () => {
+    captureFetchAnswering200();
+    const twoAudio = [
+      { index: 0, streamIndex: 1, language: 'eng', label: 'English 5.1', default: true },
+      { index: 1, streamIndex: 2, language: 'jpn', label: 'Japanese', default: false },
+    ];
+    const { w } = mountPlayer({ streamUrl: 'http://x/movie.mp4', playbackAudioTracks: twoAudio });
+    await w.find('.capmenu__btn').trigger('click');
+    await nextTick();
+    await w.find('[aria-label="Audio track"]').findAll('[role="radio"]')[1].trigger('click');
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    expect(barrierOf(tc().start.mock.calls[0])).toBeUndefined();
+  });
+
+  it('the manual Retry after a failed transcode starts with NO barrier', async () => {
+    captureFetchAnswering200();
+    const { w } = mountPlayer({ streamUrl: 'http://x/Dune.mkv' });
+    await flushPromises();
+    tc().start.mockClear();
+    tc().state.value = 'error'; // the "can't play" notice is up
+    await nextTick();
+    await w.find('.transcode__retry').trigger('click');
+    await flushPromises();
+    expect(tc().start).toHaveBeenCalledTimes(1);
+    expect(barrierOf(tc().start.mock.calls[0]), 'a retry re-informs nothing').toBeUndefined();
+  });
+});
+
 describe('webux M1 — buffering cue', () => {
   it('shows a role=status cue on `waiting` and hides it on `playing`', async () => {
     const { w, video } = mountPlayer();

@@ -1757,6 +1757,87 @@ describe('useHlsTranscode', () => {
       expect(h.controller.currentAudioTrack.value).toBe(-1);
       expect(h.controller.hasAudio.value).toBe(false);
     });
+
+    // ── phlix-ui__player::S-player-013 (finding ui-player-014) ───────────────
+    // The S513 constraint leg — the constrained playback-info retry the player
+    // fires the moment it proves the browser cannot play the direct source — used
+    // to leave the client UNORDERED against the transcode POST it existed to
+    // inform. When the POST won the race the server built the rung ladder WITHOUT
+    // the just-proven constraints, and with `transcodeNeeded` already flipped the
+    // direct-play error path never runs again, so an HEVC-failing browser could
+    // be handed an HEVC ladder with no second fallback. `start()` now accepts the
+    // leg and waits for it — bounded — before the POST leaves.
+    describe('constraint-leg barrier before the transcode POST (S-player-013)', () => {
+      it('the POST is NOT issued while the constraint leg is still in flight', async () => {
+        const h = harness();
+        let releaseLeg: () => void = () => {};
+        const leg = new Promise<void>((resolve) => {
+          releaseLeg = resolve;
+        });
+        const running = h.controller.start(fakeVideo(), 'm', undefined, 0, { leg });
+        // Red at base: start() reached client.post() synchronously — the leg had
+        // no say in when the request left.
+        expect(h.post).not.toHaveBeenCalled();
+        releaseLeg();
+        await running;
+        expect(h.post).toHaveBeenCalledTimes(1);
+        expect(h.controller.state.value).toBe('ready');
+      });
+
+      it('a REJECTED leg still releases the barrier — a failed retry never blocks the recovery', async () => {
+        const h = harness();
+        const leg = Promise.reject(new Error('playback-info retry answered 503'));
+        await h.controller.start(fakeVideo(), 'm', undefined, 0, { leg });
+        expect(h.post).toHaveBeenCalledTimes(1);
+        expect(h.controller.state.value).toBe('ready');
+      });
+
+      it('a leg that never settles is released at the deadline and the run proceeds', async () => {
+        const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+        try {
+          const h = harness();
+          await h.controller.start(fakeVideo(), 'm', undefined, 0, {
+            leg: new Promise<void>(() => {}),
+            timeoutMs: 5,
+          });
+          expect(h.post, 'the deadline releases a hung leg').toHaveBeenCalledTimes(1);
+          expect(h.controller.state.value).toBe('ready');
+          expect(
+            debug.mock.calls.some((c) => String(c[0]).includes('constraint leg')),
+            'the missing verdict is recorded, not silent',
+          ).toBe(true);
+        } finally {
+          debug.mockRestore();
+        }
+      });
+
+      it('no barrier means NO wait: the first-load POST is immediate and byte-identical', async () => {
+        const h = harness();
+        const running = h.controller.start(fakeVideo(), 'm', 'web', 12);
+        // The pre-existing path, pinned: a start() the caller gave no leg to wait
+        // for issues its request synchronously, exactly as before this step.
+        expect(h.post).toHaveBeenCalledTimes(1);
+        expect(h.post.mock.calls[0][0]).toBe('/api/v1/media/m/transcode?profile=web');
+        await running;
+      });
+
+      it('a run superseded during the wait never issues its POST', async () => {
+        const h = harness();
+        let releaseLeg: () => void = () => {};
+        const leg = new Promise<void>((resolve) => {
+          releaseLeg = resolve;
+        });
+        const first = h.controller.start(fakeVideo(), 'm', undefined, 0, { leg });
+        expect(h.post).not.toHaveBeenCalled();
+        // Navigation while the first run is parked on the barrier: its own
+        // cleanup() flipped `cancelled`, so it must die at the staleness guard
+        // after the wait rather than fire a stale request into the new session.
+        await h.controller.start(fakeVideo(), 'm2');
+        releaseLeg();
+        await first;
+        expect(h.post.mock.calls.map((c) => String(c[0]))).toEqual(['/api/v1/media/m2/transcode']);
+      });
+    });
   });
 });
 

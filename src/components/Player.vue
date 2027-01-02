@@ -497,8 +497,16 @@ const showPreparing = computed(
 const showTranscodeNotice = computed(() => transcodeNeeded.value && tc.state.value === 'error');
 
 /** Kick off (or restart) the transcode-to-play flow for the current media.
- *  `startPosition` is the playback position (seconds) to resume from. */
-function beginTranscode(startPosition = 0): void {
+ *  `startPosition` is the playback position (seconds) to resume from.
+ *
+ *  `constraintLeg` (S-player-013 / finding ui-player-014) is the in-flight S513
+ *  constrained playback-info retry this escalation was built on, when there is
+ *  one. Handing it to `tc.start` puts an ORDERING BARRIER in front of the
+ *  transcode POST: the server sees the just-proven constraints before it is
+ *  asked for a ladder, instead of racing the request that carries them. Omitted
+ *  (a first-load transcode, a quality/audio pick, a manual Retry) the start
+ *  request is exactly what it was before. */
+function beginTranscode(startPosition = 0, constraintLeg?: Promise<unknown> | null): void {
   const v = videoRef.value;
   // W110 S514: seed the ladder from the device's reported downlink ceiling. The
   // boundary read (navigator.connection, an optional API) is parsed here into a
@@ -507,7 +515,7 @@ function beginTranscode(startPosition = 0): void {
   // `?profile=` hint — byte-identical to today's request.
   const downlinkMax = (navigator as Navigator & { connection?: { downlinkMax?: number } }).connection?.downlinkMax;
   const profile = profileForDownlinkCap(downlinkMax);
-  if (v) void tc.start(v, props.media.id, profile, startPosition);
+  if (v) void tc.start(v, props.media.id, profile, startPosition, constraintLeg ? { leg: constraintLeg } : undefined);
 }
 
 /** phlix-ui-player-013: the failure notice's Retry action. Re-kicks the whole
@@ -792,6 +800,7 @@ function evaluateForCurrentMedia(): void {
   // the outgoing source — drop both so a new item can arm and fire its own.
   cancelPlaybackFallbackWatch();
   fallbackLegFired = false;
+  fallbackLeg = null; // S-player-013: the carried leg belongs to the outgoing media too
   stallBaseTime = 0;
   stallArmedAtMs = 0;
   stopUpNextCountdown();
@@ -916,10 +925,12 @@ function onVideoError(): void {
     // constraint params (forceTranscode, and excludeHevc on a HEVC-origin source).
     // The server honors them on this leg; the client attaches them here. Best-effort
     // — the transcode that follows is the actual recovery, this only informs it.
-    firePlaybackFallbackLeg();
+    // The constraint leg goes to beginTranscode so the transcode POST is issued
+    // only AFTER it settles (S-player-013): same escalation, now ordered.
+    const leg = firePlaybackFallbackLeg();
     cancelPlaybackFallbackWatch(); // the fatal path escalates now; the stall timer is moot
     transcodeNeeded.value = true;
-    beginTranscode(v?.currentTime ?? 0);
+    beginTranscode(v?.currentTime ?? 0, leg);
   }
 }
 
@@ -928,19 +939,33 @@ function onVideoError(): void {
  *  it is triggered by the fatal-error path or the stall watchdog. Reset with the
  *  media in evaluateForCurrentMedia(). */
 let fallbackLegFired = false;
+/** S-player-013: the one leg this media fired, kept so EVERY escalation orders
+ *  its transcode POST behind the same request. A repeat call cannot fire a
+ *  second leg (the once-per-media law above), but it must not return nothing
+ *  either — otherwise a fallback first raised by `play()` rejection and later
+ *  escalated by a fatal error would start its transcode with no barrier and
+ *  re-open the very race this step closes. A settled promise is fine to hand
+ *  on: awaiting it costs a microtask, not a round trip. */
+let fallbackLeg: Promise<unknown> | null = null;
 let stallWatchTimer: ReturnType<typeof setTimeout> | null = null;
 let stallArmedAtMs = 0;
 let stallBaseTime = 0;
 
 /** Attach the S508 params to a playback-info retry (the caller-side consumer). The
  *  response is not consumed here — the value of this step is that the request now
- *  carries the constraints, which the server applies to the ladder it selects. */
-function firePlaybackFallbackLeg(): void {
-  if (fallbackLegFired) return;
+ *  carries the constraints, which the server applies to the ladder it selects.
+ *
+ *  S-player-013 (finding ui-player-014): the leg's PROMISE is returned (null when
+ *  nothing was fired) so the escalation that follows can order its transcode POST
+ *  behind it. Until this, the two requests left the same client unordered and the
+ *  POST could reach the server first, building a ladder without the constraints
+ *  the browser had just proven it needs. */
+function firePlaybackFallbackLeg(): Promise<unknown> | null {
+  if (fallbackLegFired) return fallbackLeg;
   fallbackLegFired = true;
   const id = props.media?.id;
-  if (id === undefined || id === null || id === '') return;
-  void markerClient()
+  if (id === undefined || id === null || id === '') return null;
+  fallbackLeg = markerClient()
     .get(
       `/api/v1/media/${encodeURIComponent(id)}/playback-info`,
       playbackFallbackParams({ videoCodec: sourceVideoCodec.value }),
@@ -948,6 +973,7 @@ function firePlaybackFallbackLeg(): void {
     .catch(() => {
       /* best-effort: a failed retry must never block the transcode recovery below. */
     });
+  return fallbackLeg;
 }
 
 /** Arm the single stall watchdog when playback (re)starts on a DIRECT source. A
@@ -969,9 +995,9 @@ function armPlaybackFallbackWatch(): void {
     // budget is spent AND no frame advanced since arming. A source that began to
     // render was already cancelled out of the timer in onTimeUpdate().
     if (isPlaybackStalled(Date.now(), stallArmedAtMs, cur.currentTime, stallBaseTime)) {
-      firePlaybackFallbackLeg();
+      const leg = firePlaybackFallbackLeg();
       transcodeNeeded.value = true;
-      beginTranscode(cur.currentTime);
+      beginTranscode(cur.currentTime, leg);
     }
   }, PLAYBACK_FALLBACK_STALL_MS);
 }
@@ -1428,7 +1454,9 @@ function togglePlay(): void {
     void v.play()?.catch((err: unknown) => {
       if (err instanceof DOMException && err.name === 'NotAllowedError') return;
       console.debug('[phlix-ui] togglePlay: play() rejected', err);
-      firePlaybackFallbackLeg();
+      // No transcode is started from here, so there is nothing to order behind
+      // the leg — the promise it now returns is deliberately not consumed.
+      void firePlaybackFallbackLeg();
     });
   } else v.pause();
 }

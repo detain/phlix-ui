@@ -61,6 +61,23 @@ const RUNG_MINI_MASTER_SUFFIX = '_master.m3u8';
  *  loads anyway, and a `console.debug` records the missing verdict. */
 export const RUNG_PROBE_TIMEOUT_MS = 5000;
 
+/**
+ * S-player-013 (finding ui-player-014): ceiling for the S513 constraint leg a
+ * caller hands to {@link HlsTranscodeController.start} before the transcode
+ * POST is issued.
+ *
+ * The leg is best-effort by design — the browser has already failed on the
+ * direct source, and a hung or slow `playback-info` retry must never hold the
+ * actual recovery (the transcode) hostage. So past this deadline the POST goes
+ * out UNWAITED and the run proceeds exactly as it did before the barrier.
+ *
+ * Deliberately the SAME scale as {@link RUNG_PROBE_TIMEOUT_MS}: five seconds of
+ * extra "preparing your stream" on a stream that is already unplayable is cheap
+ * against the alternative of a ladder built without the just-proven
+ * constraints.
+ */
+export const CONSTRAINT_LEG_BARRIER_MS = 5000;
+
 /** Minimal HTTP surface this composable needs (ApiClient-compatible). */
 export interface TranscodeHttpClient {
   post<T = unknown>(endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
@@ -116,6 +133,34 @@ export interface UseHlsTranscodeOptions {
 /** Outcome of a rung-playlist availability probe — see
  *  {@link UseHlsTranscodeOptions.probeRungPlaylist}. */
 export type RungPlaylistProbe = 'available' | 'absent' | 'unknown';
+
+/**
+ * S-player-013 (finding ui-player-014): the caller's in-flight S513 CONSTRAINT
+ * LEG handed to {@link HlsTranscodeController.start} so the transcode POST can
+ * be ordered behind it.
+ *
+ * The player fires a constrained `playback-info` retry (forceTranscode, plus
+ * excludeHevc on a HEVC-origin source) at exactly the moment it decides the
+ * direct source is unplayable, and then immediately starts the transcode. Both
+ * requests leave the same client with no ordering between them, so the POST
+ * could reach the server FIRST — and the ladder would then be built without the
+ * constraints the browser had just proven it needs. This type is the seam that
+ * restores the order: the caller hands the leg's promise in, and `start()`
+ * waits for it (bounded) before it issues the POST.
+ *
+ * Purely additive: a `start()` call that passes no barrier behaves byte-for-byte
+ * as it did before (the first-load path has no constraint leg at all).
+ */
+export interface TranscodeStartBarrier {
+  /** The constraint leg in flight. Its SETTLEMENT is the fact that matters —
+   *  a rejected leg still means the constrained request reached the server and
+   *  was answered (or failed) there — so the promise's value and its error are
+   *  both swallowed by {@link HlsTranscodeController.start}. */
+  leg: Promise<unknown>;
+  /** Override the {@link CONSTRAINT_LEG_BARRIER_MS} ceiling (ms). Injectable so
+   *  the timeout arm is unit-testable without a five-second wait. */
+  timeoutMs?: number;
+}
 
 /**
  * A subtitle sidecar track exposed to the player, with its `url` already
@@ -212,8 +257,20 @@ export interface HlsTranscodeController {
    *  the quality profile from the request's `X-Phlix-Device-Type` header (a TV
    *  identifies itself → gets >1080p). Pass an explicit profile to pin it.
    *  `startPosition` is the playback position in seconds to resume from on the
-   *  transcode path (preserves position when falling back from direct play). */
-  start(video: HTMLVideoElement, mediaId: string, profile?: string, startPosition?: number): Promise<void>;
+   *  transcode path (preserves position when falling back from direct play).
+   *  `barrier` is OPTIONAL and carries the caller's in-flight S513 constraint
+   *  leg (S-player-013 / ui-player-014): when given, the transcode POST is
+   *  issued only AFTER that leg settles or the bounded
+   *  {@link CONSTRAINT_LEG_BARRIER_MS} deadline passes — so the server has
+   *  already seen the just-proven constraints by the time the job is asked for.
+   *  Omitted (every first-load path) the request is byte-identical to before. */
+  start(
+    video: HTMLVideoElement,
+    mediaId: string,
+    profile?: string,
+    startPosition?: number,
+    barrier?: TranscodeStartBarrier,
+  ): Promise<void>;
   cleanup(): void;
   reset(): void;
 }
@@ -422,7 +479,13 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     return opts.client ?? new ApiClient({ baseUrl: opts.apiBase(), timeoutMs: 60000 });
   }
 
-  async function start(video: HTMLVideoElement, mediaId: string, profile?: string, startPosition?: number): Promise<void> {
+  async function start(
+    video: HTMLVideoElement,
+    mediaId: string,
+    profile?: string,
+    startPosition?: number,
+    barrier?: TranscodeStartBarrier,
+  ): Promise<void> {
     cleanup();
     cancelled = false;
     const run = ++runSeq;
@@ -439,6 +502,33 @@ export function useHlsTranscode(opts: UseHlsTranscodeOptions): HlsTranscodeContr
     resetAudioTrackState();
 
     try {
+      // S-player-013 (finding ui-player-014): the ordering barrier. A caller
+      // that has just proven this browser cannot play the direct source fires a
+      // CONSTRAINED playback-info retry (forceTranscode, and excludeHevc on a
+      // HEVC-origin source) and then starts this transcode. Issued unordered,
+      // the POST can win the race and the server builds the rung ladder without
+      // the constraints the browser just proved it needs — and with
+      // transcodeNeeded already flipped, the direct-play error path never runs
+      // again, so there is no second fallback to catch the mistake. Wait for the
+      // leg BEFORE the POST, bounded: the leg is best-effort, so a hung one
+      // releases at the deadline and the recovery proceeds anyway rather than
+      // stalling behind a request that will never answer. No barrier (every
+      // first-load path) means no wait and a byte-identical request.
+      if (barrier) {
+        const verdict = await settleConstraintLeg(
+          barrier.leg,
+          Math.max(1, barrier.timeoutMs ?? CONSTRAINT_LEG_BARRIER_MS),
+        );
+        if (verdict === 'timed_out') {
+          console.debug(
+            `[phlix-ui] S513 constraint leg did not settle within ${Math.max(
+              1,
+              barrier.timeoutMs ?? CONSTRAINT_LEG_BARRIER_MS,
+            )} ms — issuing the transcode start without it; the constrained playback-info request is still in flight and its answer is the server's to apply.`,
+          );
+        }
+        if (isStale()) return;
+      }
       const client = makeClient();
       const startRes = parseTranscodeStart(await client.post(transcodeStartPath(mediaId, profile), undefined, abortController.signal));
       if (isStale()) return;
@@ -846,6 +936,40 @@ function safeToken(): string | null {
     return defaultTokenStore().getAccessToken();
   } catch {
     return null;
+  }
+}
+
+/**
+ * S-player-013 (finding ui-player-014): bounded wait for a caller's constraint
+ * leg — resolves `'resolved'` the moment the leg SETTLES (either way) and
+ * `'timed_out'` if {@link CONSTRAINT_LEG_BARRIER_MS} passes first.
+ *
+ * Two deliberate shapes:
+ *  - BOTH outcomes of the leg count as settled. The fact the barrier cares
+ *    about is that the constrained request was made and answered (or failed) at
+ *    the server, not what it returned; swallowing the rejection also means a
+ *    failed retry can neither surface here nor escape as an unhandled
+ *    rejection.
+ *  - the deadline is a raw `setTimeout`, not the injectable `sleep`. Same
+ *    discipline as the rung-probe deadline in
+ *    {@link HlsTranscodeController.loadVariantPlaylist}: a wall-clock ceiling
+ *    must be owned by the race itself, so an injected sleep can never be the
+ *    thing that decides how long the recovery waits.
+ */
+async function settleConstraintLeg(leg: Promise<unknown>, timeoutMs: number): Promise<'resolved' | 'timed_out'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    const settled = leg.then(
+      () => 'settled' as const,
+      () => 'settled' as const,
+    );
+    const verdict = await Promise.race([settled, deadline]);
+    return verdict === null ? 'timed_out' : 'resolved';
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 

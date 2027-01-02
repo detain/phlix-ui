@@ -25,6 +25,22 @@ export type TranscodeState = 'idle' | 'preparing' | 'ready' | 'error';
  *  may not silently degrade a working stream to the bare rung), the rung
  *  loads anyway, and a `console.debug` records the missing verdict. */
 export declare const RUNG_PROBE_TIMEOUT_MS = 5000;
+/**
+ * S-player-013 (finding ui-player-014): ceiling for the S513 constraint leg a
+ * caller hands to {@link HlsTranscodeController.start} before the transcode
+ * POST is issued.
+ *
+ * The leg is best-effort by design — the browser has already failed on the
+ * direct source, and a hung or slow `playback-info` retry must never hold the
+ * actual recovery (the transcode) hostage. So past this deadline the POST goes
+ * out UNWAITED and the run proceeds exactly as it did before the barrier.
+ *
+ * Deliberately the SAME scale as {@link RUNG_PROBE_TIMEOUT_MS}: five seconds of
+ * extra "preparing your stream" on a stream that is already unplayable is cheap
+ * against the alternative of a ladder built without the just-proven
+ * constraints.
+ */
+export declare const CONSTRAINT_LEG_BARRIER_MS = 5000;
 /** Minimal HTTP surface this composable needs (ApiClient-compatible). */
 export interface TranscodeHttpClient {
     post<T = unknown>(endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T>;
@@ -78,6 +94,33 @@ export interface UseHlsTranscodeOptions {
 /** Outcome of a rung-playlist availability probe — see
  *  {@link UseHlsTranscodeOptions.probeRungPlaylist}. */
 export type RungPlaylistProbe = 'available' | 'absent' | 'unknown';
+/**
+ * S-player-013 (finding ui-player-014): the caller's in-flight S513 CONSTRAINT
+ * LEG handed to {@link HlsTranscodeController.start} so the transcode POST can
+ * be ordered behind it.
+ *
+ * The player fires a constrained `playback-info` retry (forceTranscode, plus
+ * excludeHevc on a HEVC-origin source) at exactly the moment it decides the
+ * direct source is unplayable, and then immediately starts the transcode. Both
+ * requests leave the same client with no ordering between them, so the POST
+ * could reach the server FIRST — and the ladder would then be built without the
+ * constraints the browser had just proven it needs. This type is the seam that
+ * restores the order: the caller hands the leg's promise in, and `start()`
+ * waits for it (bounded) before it issues the POST.
+ *
+ * Purely additive: a `start()` call that passes no barrier behaves byte-for-byte
+ * as it did before (the first-load path has no constraint leg at all).
+ */
+export interface TranscodeStartBarrier {
+    /** The constraint leg in flight. Its SETTLEMENT is the fact that matters —
+     *  a rejected leg still means the constrained request reached the server and
+     *  was answered (or failed) there — so the promise's value and its error are
+     *  both swallowed by {@link HlsTranscodeController.start}. */
+    leg: Promise<unknown>;
+    /** Override the {@link CONSTRAINT_LEG_BARRIER_MS} ceiling (ms). Injectable so
+     *  the timeout arm is unit-testable without a five-second wait. */
+    timeoutMs?: number;
+}
 /**
  * A subtitle sidecar track exposed to the player, with its `url` already
  * resolved against the API base (an absolute URL ready for a `<track src>`).
@@ -172,8 +215,14 @@ export interface HlsTranscodeController {
      *  the quality profile from the request's `X-Phlix-Device-Type` header (a TV
      *  identifies itself → gets >1080p). Pass an explicit profile to pin it.
      *  `startPosition` is the playback position in seconds to resume from on the
-     *  transcode path (preserves position when falling back from direct play). */
-    start(video: HTMLVideoElement, mediaId: string, profile?: string, startPosition?: number): Promise<void>;
+     *  transcode path (preserves position when falling back from direct play).
+     *  `barrier` is OPTIONAL and carries the caller's in-flight S513 constraint
+     *  leg (S-player-013 / ui-player-014): when given, the transcode POST is
+     *  issued only AFTER that leg settles or the bounded
+     *  {@link CONSTRAINT_LEG_BARRIER_MS} deadline passes — so the server has
+     *  already seen the just-proven constraints by the time the job is asked for.
+     *  Omitted (every first-load path) the request is byte-identical to before. */
+    start(video: HTMLVideoElement, mediaId: string, profile?: string, startPosition?: number, barrier?: TranscodeStartBarrier): Promise<void>;
     cleanup(): void;
     reset(): void;
 }
