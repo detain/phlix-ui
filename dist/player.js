@@ -3359,9 +3359,29 @@ var fa = class {
 		return gi((await this.get(`/api/v1/music/tracks/${encodeURIComponent(e)}`, void 0, t)).track);
 	}
 	logout(e = !0) {
-		return oa(), this.tokens.clear(), ti(this.tokens) === "cookie" ? this.postLogoutClear().then(() => {
+		oa();
+		let t = this.tokens.getAccessToken();
+		return this.tokens.clear(), ti(this.tokens) === "cookie" ? this.postLogoutClear().then(() => {
 			e && typeof window < "u" && (window.location.href = this.loginPath);
-		}) : (e && typeof window < "u" && (window.location.href = this.loginPath), Promise.resolve());
+		}) : (this.fireBearerLogoutLeg(t), e && typeof window < "u" && (window.location.href = this.loginPath), Promise.resolve());
+	}
+	fireBearerLogoutLeg(e) {
+		let t = `${this.baseUrl}/api/v1/auth/logout`, n = {
+			...ui,
+			...this.instanceHeaders
+		};
+		e && (n.Authorization = `Bearer ${e}`);
+		try {
+			Promise.resolve(this.doFetch(t, {
+				method: "POST",
+				headers: n,
+				credentials: ci(this.tokens, t),
+				redirect: "manual",
+				keepalive: !0
+			})).then((e) => {}).catch((e) => {
+				console.error("[phlix-ui] logout: the bearer session-teardown POST did not land — the local teardown is complete and the redirect already fired, but the JWT revocation watermark and the device-session rows may still be live on a too-old or unreachable server.", e);
+			});
+		} catch {}
 	}
 	async postLogoutClear() {
 		let e = new AbortController(), t = setTimeout(() => e.abort(), this.timeoutMs), n = `${this.baseUrl}/api/v1/auth/logout`;

@@ -1039,16 +1039,36 @@ export declare class ApiClient {
      * synchronously too (the existing `client.test.ts` suite pins that
      * timing, unmodified).
      *
-     * CP-016 (COOKIE-DESIGN §4.3(5)) adds the cookie-custody leg:
-     * `phlix_session`/`phlix_refresh` are HttpOnly — unreachable to JS — so
-     * only the SERVER's Set-Cookie expiry on `POST /api/v1/auth/logout` can
-     * actually end a cookie session. The leg fires ONLY under cookie custody
-     * (the bearer wire path gains zero requests — L4/L1-pair pin that), it
-     * travels with the credentials {@link credentialsPolicy} dictates so the
-     * pair actually rides, its 302 answer is NEVER parsed, and it is
-     * best-effort: a too-old or unreachable server must not strand the user on
-     * a page that still looks logged-in (the cookies die with their own TTL;
-     * the local teardown already happened — L2 pins).
+     * Every browser boot then tells the SERVER. `POST /api/v1/auth/logout`
+     * performs the real teardown (M-1): a per-user JWT revocation watermark
+     * and `endAllUserSessions` — the device-session rows — plus the
+     * `phlix_session`/`phlix_refresh` Set-Cookie expiry whenever an identity
+     * attaches, via the carried bearer token or the cookie fallback the
+     * server's authenticator applies (CP-016, COOKIE-DESIGN §4.3(5): the
+     * HttpOnly pair is unreachable to JS, so only that server answer ends a
+     * cookie session). The old bearer docclaim that there was "nothing to
+     * revoke server-side" was false to that reality: the vanished JS token
+     * stops NEW bearer calls, but the device rows, the rotatable refresh,
+     * and — where cookieMode minted the pair alongside the JSON login
+     * response — the cookies themselves survived, so a "logged out" bearer
+     * boot kept authenticating same-origin fetches (finding ui-once-002,
+     * cured here; L4 re-pins the new shape).
+     *
+     * The two custody shapes differ in DELIVERY only, never in whether the
+     * leg is asked:
+     * - Cookie custody: the leg is AWAITED before the redirect, because the
+     *   pair IS the credential and a navigation would abort it. It travels
+     *   with the credentials {@link credentialsPolicy} dictates so the pair
+     *   actually rides, its 302 answer is NEVER parsed, and it is
+     *   best-effort: a too-old or unreachable server must not strand the user
+     *   on a page that still looks logged-in (the cookies die with their own
+     *   TTL; the local teardown already happened — L2 pins).
+     * - Bearer custody (S-once-002): the leg is fired WITHOUT await so the
+     *   pinned synchronous-redirect timing stays byte-identical; what carries
+     *   it across the navigation that follows is `keepalive: true` — the
+     *   browser's own promise for requests in flight during unload. It rides
+     *   the token captured BEFORE the store clear, so the endpoint knows
+     *   whose session to end.
      *
      * Browsers can abort in-flight requests the instant a hard navigation
      * starts, so callers that own navigation MUST await the returned promise
@@ -1057,6 +1077,34 @@ export declare class ApiClient {
      * there was no leg to deliver at all.
      */
     logout(redirect?: boolean): Promise<void>;
+    /**
+     * The bearer-custody logout leg (S-once-002, finding ui-once-002).
+     *
+     * The same `POST /api/v1/auth/logout` the cookie arm delivers, fired
+     * best-effort and never awaited: the server's endpoint answers the
+     * carried bearer identity with the M-1 teardown — the per-user JWT
+     * revocation watermark and `endAllUserSessions`' device-row expiry —
+     * which the vanished JS token alone never performed, so a "logged out"
+     * bearer boot previously left both rotatable and re-authenticating
+     * same-origin fetches (the cookieMode pair minted alongside the JSON
+     * login response rides this request too: `'same-origin'` sends it on a
+     * same-origin base).
+     *
+     * Delivery across the synchronous redirect that follows is `keepalive:
+     * true` — the browser's own promise for requests in flight during
+     * unload — which is why this arm needs neither the M7 timer nor an
+     * await: nothing parks on it. No signal at all: an abort timer that
+     * outlived the navigation could kill the very leg it cannot wait for.
+     *
+     * The answer is never parsed (the endpoint 302s to /login; the verdict
+     * is irrelevant — L1's law, shared) and a rejection is ANNOUNCED once,
+     * per the ui-shell-011 fail-loud precedent: a server that never learned
+     * of the logout leaves the watermark un-raised and the device rows
+     * live. Surfacing must never reach the caller: the teardown already
+     * happened and the redirect already fired, so every failure mode here —
+     * even a fetch seam that throws synchronously — is contained.
+     */
+    private fireBearerLogoutLeg;
     /**
      * The cookie-clearing POST (CP-016 §4.3(5)).
      *

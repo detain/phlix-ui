@@ -9,20 +9,20 @@ import { A as de, B as H, C as fe, D as pe, E as me, F as he, I as ge, L as _e, 
 import { n as G, t as tn } from "./useMessages-jvpG1uPT.js";
 import { t as K } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
 import { t as q } from "./Icon-CW9FfPUX.js";
-import { a as nn, c as rn, i as an, l as on, n as sn, o as cn, r as ln, s as un, t as dn } from "./useSyncPlayStore-BkUUqHjw.js";
+import { a as nn, c as rn, i as an, l as on, n as sn, o as cn, r as ln, s as un, t as dn } from "./useSyncPlayStore-DXE0kJk_.js";
 import { a as fn, i as pn, l as mn, n as hn, o as gn, r as _n, s as er } from "./useFocusTrap-Bhq5su6N.js";
-import { n as tr, r as J } from "./useAuthStore-Bu-ZXDK2.js";
-import { n as nr, r as rr, t as ir } from "./useProfileStore-Cfq_D_25.js";
+import { n as tr, r as J } from "./useAuthStore-BT-x5_GD.js";
+import { n as nr, r as rr, t as ir } from "./useProfileStore-QfFgGYug.js";
 import { i as ar, n as or, r as sr, t as cr } from "./useImageSrc-CaP_4WBe.js";
-import { A as lr, C as ur, D as dr, E as fr, F as pr, I as mr, L as hr, M as gr, N as _r, O as ei, P as ti, S as ni, T as ri, _ as ii, b as ai, c as oi, d as si, f as ci, g as li, h as ui, j as di, k as fi, l as pi, m as mi, n as hi, o as gi, p as _i, r as ea, s as ta, t as na, v as ra, x as ia, y as aa } from "./client-BX-_lJa2.js";
+import { A as lr, C as ur, D as dr, E as fr, F as pr, I as mr, L as hr, M as gr, N as _r, O as ei, P as ti, S as ni, T as ri, _ as ii, b as ai, c as oi, d as si, f as ci, g as li, h as ui, j as di, k as fi, l as pi, m as mi, n as hi, o as gi, p as _i, r as ea, s as ta, t as na, v as ra, x as ia, y as aa } from "./client-zzAxaS7L.js";
 import { t as oa } from "./Modal-BIBLHPXk.js";
 import { t as Y } from "./Button-CvISsL1K.js";
 import { t as sa } from "./Menu-DVE7-yQD.js";
-import { t as ca } from "./NetworkHealthIndicator-CW9TXM06.js";
+import { t as ca } from "./NetworkHealthIndicator-D7WWNoKh.js";
 import { t as X } from "./useToastStore-C-q9iRWV.js";
-import { C as la, S as ua, _ as da, a as fa, b as pa, c as ma, d as ha, f as ga, g as _a, h as eo, i as to, l as no, m as ro, n as io, o as ao, p as oo, r as so, s as co, t as lo, u as uo, v as fo, w as po, x as mo, y as ho } from "./cast-CXYU1NYV.js";
-import { a as go, i as _o, n as es, r as ts, t as ns } from "./Kbd-D7IN-Jur.js";
-import { t as rs } from "./useLibrariesStore-Bvh_3Z5O.js";
+import { C as la, S as ua, _ as da, a as fa, b as pa, c as ma, d as ha, f as ga, g as _a, h as eo, i as to, l as no, m as ro, n as io, o as ao, p as oo, r as so, s as co, t as lo, u as uo, v as fo, w as po, x as mo, y as ho } from "./cast-glMTqvBX.js";
+import { a as go, i as _o, n as es, r as ts, t as ns } from "./Kbd-Brpk5VmU.js";
+import { t as rs } from "./useLibrariesStore-CTXZF6e2.js";
 import { a as is, c as as, d as os, f as ss, h as cs, i as ls, l as us, m as ds, n as fs, o as ps, p as ms, r as hs, s as gs, t as _s, u as ec } from "./idle-BPmkqdDI.js";
 import { t as tc } from "./Tooltip-Im3-qjdB.js";
 import { t as nc } from "./Spinner-D13j5S0J.js";
@@ -36,10 +36,10 @@ import { a as mc, c as hc, i as gc, l as _c, n as el, o as tl, r as nl, s as rl,
 import { i as ol, n as sl, r as cl, t as ll } from "./usePageTitle-B0s_b3Ed.js";
 import { a as ul, c as dl, i as fl, l as pl, n as ml, o as hl, r as gl, s as _l, t as eu, u as tu } from "./messages-BSikB7pl.js";
 import { t as nu } from "./PageHint-CisNonli.js";
-import { o as ru, t as iu } from "./MediaCard-B-3WuqcR.js";
+import { o as ru, t as iu } from "./MediaCard-BYl3Czr0.js";
 import { t as au } from "./ThumbRating-BtK9b2nT.js";
-import { t as ou } from "./MediaGrid-7n9eU8LH.js";
-import { t as su } from "./MediaRow-X6oiP-CV.js";
+import { t as ou } from "./MediaGrid-CH02-kBk.js";
+import { t as su } from "./MediaRow-DRrZxUWP.js";
 import { t as cu } from "./Badge-CU4oiu5A.js";
 import { t as lu } from "./Slider-CRZ9GCKw.js";
 import { t as uu } from "./Switch-C_xtUQ25.js";
@@ -48,43 +48,43 @@ import { t as fu } from "./Select-BmxOiF7M.js";
 import { t as pu } from "./Combobox-CqIHqQJ7.js";
 import { t as mu } from "./ConfirmDialog-S-Mx-ZKj.js";
 import { t as hu } from "./Skeleton-BYvmo4Wh.js";
-import { t as gu } from "./HomeRow-Bhx-nPmS.js";
+import { t as gu } from "./HomeRow-w8t1kXrA.js";
 import { t as _u } from "./Tabs-BTmJkn0H.js";
-import { n as ed, t as td } from "./metadata-sources-B0Z-D9M3.js";
+import { n as ed, t as td } from "./metadata-sources-CNlKux12.js";
 import { t as nd } from "./Input-1uw4l44n.js";
 import { t as rd } from "./Card-oOVf7Pm-.js";
-import { n as id, t as ad } from "./logs-CzAeDZyb.js";
-import { t as od } from "./dashboard-B2cyKp3o.js";
-import { a as sd, c as cd, d as ld, f as ud, h as dd, i as fd, l as pd, m as md, n as hd, o as gd, p as _d, r as ef, s as tf, t as nf, u as rf } from "./users-DBQxlBD_.js";
-import { i as af, n as of, r as sf } from "./webhooks-BM3oXdw6.js";
-import { t as cf } from "./services-BBjD8mXk.js";
-import { t as lf } from "./integrations-Bvd3_7YT.js";
-import { t as uf } from "./backup-Dbt6qgHa.js";
-import { t as df } from "./cast-CbwgjtMR.js";
-import { t as ff } from "./dlnaServer-YvQSS_2E.js";
-import { t as pf } from "./remoteAccess-B_G1VnRP.js";
-import { t as mf } from "./liveTv-CY3mA5Cj.js";
-import { t as hf } from "./collections-D-O4PFbu.js";
-import { t as gf } from "./history-DFShrEeY.js";
-import { t as _f } from "./syncPlay-BlvmlaTu.js";
-import { n as ep, r as tp, t as np } from "./libraries-Bpd_C7nL.js";
-import { n as rp, r as ip, t as ap } from "./useSettingsPrefs-DE1ykyZ7.js";
-import { i as op, n as sp, r as cp, t as lp } from "./plugins-DwzP6dmR.js";
-import { n as up, r as dp, t as fp } from "./maintenance-CAaHaZl6.js";
-import { t as pp } from "./hubDashboard-juBG17nZ.js";
+import { n as id, t as ad } from "./logs-DGgclE6h.js";
+import { t as od } from "./dashboard-CjIj5LBk.js";
+import { a as sd, c as cd, d as ld, f as ud, h as dd, i as fd, l as pd, m as md, n as hd, o as gd, p as _d, r as ef, s as tf, t as nf, u as rf } from "./users-BubaTaJX.js";
+import { i as af, n as of, r as sf } from "./webhooks-Cg35MC49.js";
+import { t as cf } from "./services-BDp9SQka.js";
+import { t as lf } from "./integrations-egbJUAJ7.js";
+import { t as uf } from "./backup-DZva7coH.js";
+import { t as df } from "./cast-CgleJffp.js";
+import { t as ff } from "./dlnaServer-BHpZ3Rao.js";
+import { t as pf } from "./remoteAccess-J1vVPWMD.js";
+import { t as mf } from "./liveTv-D_sdQcdu.js";
+import { t as hf } from "./collections-BthIFOaP.js";
+import { t as gf } from "./history-DR-yy0cw.js";
+import { t as _f } from "./syncPlay-CYf7jRyR.js";
+import { n as ep, r as tp, t as np } from "./libraries-DuE_eCcb.js";
+import { n as rp, r as ip, t as ap } from "./useSettingsPrefs-AuV2-jwv.js";
+import { i as op, n as sp, r as cp, t as lp } from "./plugins-N_UBb-nt.js";
+import { n as up, r as dp, t as fp } from "./maintenance-ByB7vWjO.js";
+import { t as pp } from "./hubDashboard-BMFtohJ9.js";
 import { n as mp, t as hp } from "./media-query-BSZV7EI8.js";
-import { t as gp } from "./LoginForm-D2P8mYJF.js";
-import { t as _p } from "./SignupForm-DeL8ROHO.js";
-import { r as em } from "./wireErrors-DwE17KLg.js";
-import { t as tm } from "./useMediaStore-lm1AnZpb.js";
-import { a as nm, i as rm, n as im, o as am, r as om, t as sm } from "./useUserItemDataStore-PDZe38Bx.js";
-import { a as cm, i as lm, n as um, r as dm, t as fm } from "./libraries-BLlgw6Xl.js";
+import { t as gp } from "./LoginForm-BO-B4icp.js";
+import { t as _p } from "./SignupForm-yutIdgho.js";
+import { r as em } from "./wireErrors-B2uk8Cbg.js";
+import { t as tm } from "./useMediaStore-BW8uIkRr.js";
+import { a as nm, i as rm, n as im, o as am, r as om, t as sm } from "./useUserItemDataStore-BfSpQwGE.js";
+import { a as cm, i as lm, n as um, r as dm, t as fm } from "./libraries-Dn5AXxaz.js";
 import { n as pm, t as mm } from "./debounce-Cz3OzTuk.js";
-import { i as hm, n as gm, o as _m, r as eh } from "./usePlayerStore-D5U_JYqE.js";
-import { n as th, t as nh } from "./useThemesStore-BpBgqZqS.js";
+import { i as hm, n as gm, o as _m, r as eh } from "./usePlayerStore-Bru3P7y1.js";
+import { n as th, t as nh } from "./useThemesStore-Be1hnN1v.js";
 import { t as rh } from "./useOnline-BNl9otos.js";
 import { n as ih, t as ah } from "./useNow-rr-491h2.js";
-import { t as oh } from "./useResumeSync-Bo7r8dRq.js";
+import { t as oh } from "./useResumeSync-Bv8QXuwg.js";
 import { t as sh } from "./HelpText-B9nGcGQs.js";
 import { t as ch } from "./useAnchoredPlacement-BQatBxmG.js";
 // src/composables/useHeaderHideOnScroll.ts
@@ -1095,7 +1095,7 @@ var iv = ["src", "alt"], av = { class: "brand-wordmark" }, ov = {
 			};
 			window.addEventListener("phlix:auth-expired", e), w(() => window.removeEventListener("phlix:auth-expired", e));
 		}
-		let x = p(() => import("./CommandPalette-BMscBfu6.js")), S = p(() => import("./MiniPlayer-Ck003HdE.js")), C = p(() => import("./ScreensaverOverlay-BFAoZLEn.js")), { active: D, dismiss: O } = m1();
+		let x = p(() => import("./CommandPalette-Cvc3reFC.js")), S = p(() => import("./MiniPlayer-B4vBPb7s.js")), C = p(() => import("./ScreensaverOverlay-CZrUpdot.js")), { active: D, dismiss: O } = m1();
 		function A(e) {
 			r.push({
 				name: "player",
@@ -1118,7 +1118,7 @@ var iv = ["src", "alt"], av = { class: "brand-wordmark" }, ov = {
 		}, { immediate: !0 });
 		let oe = h(), le = null;
 		function ue() {
-			return le ||= Promise.all([import("./useResumeSync-Bo7r8dRq.js").then((e) => e.n), Promise.resolve().then(() => a6)]).then(([e, t]) => {
+			return le ||= Promise.all([import("./useResumeSync-Bv8QXuwg.js").then((e) => e.n), Promise.resolve().then(() => a6)]).then(([e, t]) => {
 				let n = () => ({
 					syncResume: e.useResumeSync().syncResume,
 					reporter: t.useResumeReporter()
@@ -1387,40 +1387,40 @@ function ly(e) {
 			path: t === "" ? "/" : t,
 			name: "browse",
 			meta: { title: "shell.browse" },
-			component: () => import("./BrowsePage-co-bZpGg.js")
+			component: () => import("./BrowsePage-C9p538ZE.js")
 		},
 		{
 			path: `${t}/media/:id`,
 			name: "media",
-			component: () => import("./MediaDetailPage-4u4E-Rzh.js")
+			component: () => import("./MediaDetailPage-CbyYAgaz.js")
 		},
 		{
 			path: `${t}/media/:id/season/:season`,
 			name: "season",
-			component: () => import("./SeasonPage-n8-O8eFI.js")
+			component: () => import("./SeasonPage-Bj8z_rir.js")
 		},
 		{
 			path: `${t}/library/:id`,
 			name: "library",
-			component: () => import("./LibraryPage-DhUAjfE0.js")
+			component: () => import("./LibraryPage-CSiDUynT.js")
 		},
 		{
 			path: `${t}${ty}`,
 			name: "player",
 			meta: { fullBleed: !0 },
-			component: () => import("./PlayerPage-BbRdK3Zr.js")
+			component: () => import("./PlayerPage-DC7ju9eJ.js")
 		},
 		{
 			path: `${t}/login`,
 			name: "login",
 			meta: { title: "auth.loginTitle" },
-			component: () => import("./LoginPage-Cs11dz8z.js")
+			component: () => import("./LoginPage-D5lzJ7ll.js")
 		},
 		{
 			path: `${t}/signup`,
 			name: "signup",
 			meta: { title: "auth.signupTitle" },
-			component: () => import("./SignupPage-DG3_1Zal.js")
+			component: () => import("./SignupPage-_OzG1dh1.js")
 		},
 		{
 			path: `${t}/connect`,
@@ -1432,66 +1432,66 @@ function ly(e) {
 			path: `${t}/settings`,
 			name: "settings",
 			meta: { title: "settings.title" },
-			component: () => import("./SettingsPage-CfvNTtPp.js")
+			component: () => import("./SettingsPage-DbFEVaCF.js")
 		},
 		{
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
-			component: () => import("./ExplorePage-z4zaFh0l.js")
+			component: () => import("./ExplorePage-D6SnS5gU.js")
 		},
 		{
 			path: `${t}/recommendations`,
 			name: "recommendations",
 			meta: { title: "recommendations.title" },
-			component: () => import("./RecommendationsPage-dpfafxHn.js")
+			component: () => import("./RecommendationsPage-DoLH8bjP.js")
 		},
 		{
 			path: `${t}/history`,
 			name: "history",
 			meta: { title: "history.title" },
-			component: () => import("./WatchHistoryPage-B-Bo3xTf.js")
+			component: () => import("./WatchHistoryPage-CxMjFozl.js")
 		},
 		{
 			path: `${t}/syncplay`,
 			name: "syncplay",
 			meta: { title: "syncplay.syncPlay" },
-			component: () => import("./SyncPlayPage-D_gfKlNL.js")
+			component: () => import("./SyncPlayPage-PJct4tby.js")
 		},
 		{
 			path: `${t}/music`,
 			name: "music",
 			meta: { title: "music.title" },
-			component: () => import("./MusicLibraryPage-Akan01Hg.js")
+			component: () => import("./MusicLibraryPage-CkpfBwnr.js")
 		},
 		{
 			path: `${t}/parental`,
 			name: "parental",
 			meta: { title: "parental.title" },
-			component: () => import("./ParentalControlsPage-CdHN2LRi.js")
+			component: () => import("./ParentalControlsPage-BJNJ0ec3.js")
 		},
 		{
 			path: `${t}/profiles`,
 			name: "profiles",
 			meta: { title: "profiles.manageTitle" },
-			component: () => import("./ProfilesPage-BJHz2W1p.js")
+			component: () => import("./ProfilesPage-Dn_gYUfR.js")
 		},
 		{
 			path: `${t}/playlists`,
 			name: "playlists",
-			component: () => import("./PlaylistsPage-1aQn7Gxw.js")
+			component: () => import("./PlaylistsPage-KhwKQkv3.js")
 		},
 		{
 			path: `${t}/playlists/:id`,
 			name: "playlist",
-			component: () => import("./PlaylistDetailPage-Bv2ZYQP8.js")
+			component: () => import("./PlaylistDetailPage-tYHTwsNx.js")
 		}
 	];
 	return e.app === "hub" && n.push({
 		path: `${t}/${_v}`,
 		name: gv,
 		meta: { title: "mcpTokens.title" },
-		component: () => import("./McpTokensPage-C6vGYXMP.js")
+		component: () => import("./McpTokensPage-3be_MTZ6.js")
 	}), e.extraRoutes && n.push(...e.extraRoutes), n.push({
 		path: `${t}/:pathMatch(.*)*`,
 		name: "catchall",
@@ -1865,151 +1865,151 @@ var dy = /*#__PURE__*/ K(/* @__PURE__ */ m({
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./DashboardPage-gjbypfZP.js")
+	component: () => import("./DashboardPage-xWBXW2JG.js")
 }, c2 = {
 	name: "admin-users",
 	path: "users",
 	label: "nav.users",
 	icon: "user",
-	component: () => import("./UsersPage-BofW762f.js")
+	component: () => import("./UsersPage-lueAGKdE.js")
 }, l2 = {
 	name: "admin-logs",
 	path: "logs",
 	label: "nav.logs",
 	icon: "list",
-	component: () => import("./LogsPage-BFEB7595.js")
+	component: () => import("./LogsPage-QnNtLwbO.js")
 }, u2 = {
 	name: "admin-webhooks",
 	path: "webhooks",
 	label: "nav.webhooks",
 	icon: "settings",
-	component: () => import("./WebhooksPage-CAxD8gev.js")
+	component: () => import("./WebhooksPage-BkPg6e9e.js")
 }, d2 = {
 	name: "admin-webhook-logs",
 	path: "webhook-logs",
 	label: "nav.webhookLogs",
 	icon: "list",
-	component: () => import("./WebhookLogsPage-BzwPUDMY.js")
+	component: () => import("./WebhookLogsPage-D7r34KBJ.js")
 }, f2 = {
 	name: "admin-services",
 	path: "services",
 	label: "nav.services",
 	icon: "star",
-	component: () => import("./ServicesPage-IEUTXY1v.js")
+	component: () => import("./ServicesPage-DQg94C89.js")
 }, p2 = {
 	name: "admin-integrations",
 	path: "integrations",
 	label: "nav.integrations",
 	icon: "settings",
-	component: () => import("./IntegrationsPage-D4xplkcb.js")
+	component: () => import("./IntegrationsPage-70-s0MeX.js")
 }, m2 = {
 	name: "admin-backup",
 	path: "backup",
 	label: "nav.backup",
 	icon: "bookmark",
-	component: () => import("./BackupPage-xMh5VL57.js")
+	component: () => import("./BackupPage-CNe8ml6y.js")
 }, h2 = {
 	name: "admin-cast",
 	path: "cast-devices",
 	label: "nav.castDevices",
 	icon: "cast",
-	component: () => import("./CastDevicesPage-BhFGUHqF.js")
+	component: () => import("./CastDevicesPage-Cq0H4HSY.js")
 }, g2 = {
 	name: "admin-dlna",
 	path: "dlna",
 	label: "nav.dlnaServer",
 	icon: "monitor",
-	component: () => import("./DlnaServerPage-CYNbEeuU.js")
+	component: () => import("./DlnaServerPage-3znbxyJQ.js")
 }, _2 = {
 	name: "admin-remote-access",
 	path: "remote-access",
 	label: "nav.remoteAccess",
 	icon: "expand",
-	component: () => import("./RemoteAccessPage-Cina7GbV.js")
+	component: () => import("./RemoteAccessPage-Bk30JsX9.js")
 }, e4 = {
 	name: "admin-livetv",
 	path: "livetv",
 	label: "nav.liveTv",
 	icon: "tv",
-	component: () => import("./LiveTvPage-DKOReFil.js")
+	component: () => import("./LiveTvPage-C7iwA9W-.js")
 }, t4 = {
 	name: "admin-collections",
 	path: "collections",
 	label: "nav.collections",
 	icon: "list",
-	component: () => import("./CollectionsPage-CX1Y4ap1.js")
+	component: () => import("./CollectionsPage-CTmi4Wcl.js")
 }, n4 = {
 	name: "admin-history",
 	path: "history",
 	label: "nav.watchHistory",
 	icon: "film",
-	component: () => import("./HistoryPage-DEmLc_ge.js")
+	component: () => import("./HistoryPage-CWWyxwZ2.js")
 }, r4 = {
 	name: "admin-syncplay",
 	path: "syncplay",
 	label: "nav.syncPlay",
 	icon: "play",
-	component: () => import("./SyncPlayPage-LuHO-eVh.js")
+	component: () => import("./SyncPlayPage-JLG0TXxy.js")
 }, i4 = {
 	name: "admin-libraries",
 	path: "libraries",
 	label: "nav.libraries",
 	icon: "image",
-	component: () => import("./LibrariesPage-JZfUYmbr.js")
+	component: () => import("./LibrariesPage-DTP3zFM6.js")
 }, a4 = {
 	name: "admin-duplicates",
 	path: "duplicates",
 	label: "nav.duplicates",
 	icon: "filter",
-	component: () => import("./DuplicatesPage-DpnQyyIm.js")
+	component: () => import("./DuplicatesPage-W1uBwW9e.js")
 }, o4 = {
 	name: "admin-plugins",
 	path: "plugins",
 	label: "nav.plugins",
 	icon: "settings",
-	component: () => import("./PluginsPage-2RgCw--M.js")
+	component: () => import("./PluginsPage-BJWo46ec.js")
 }, s4 = {
 	name: "admin-tasks",
 	path: "tasks",
 	label: "nav.tasks",
 	icon: "refresh",
-	component: () => import("./TasksPage-CEGlLZ_d.js")
+	component: () => import("./TasksPage-BocO46U0.js")
 }, c4 = {
 	name: "admin-transcoding",
 	path: "transcoding",
 	label: "nav.transcoding",
 	icon: "play",
-	component: () => import("./TranscodingSettingsPage-BcVSpOEV.js")
+	component: () => import("./TranscodingSettingsPage-DHeqA1zZ.js")
 }, l4 = {
 	name: "admin-settings",
 	path: "settings",
 	label: "nav.settings",
 	icon: "settings",
-	component: () => import("./SettingsPage-B15-T-j2.js")
+	component: () => import("./SettingsPage-BaARRykb.js")
 }, u4 = {
 	name: "admin-hub-dashboard",
 	path: "dashboard",
 	label: "nav.dashboard",
 	icon: "speed",
-	component: () => import("./HubDashboardPage-CZ_TMXJ_.js")
+	component: () => import("./HubDashboardPage-CM_KBhaY.js")
 }, d4 = {
 	name: "admin-metrics",
 	path: "metrics",
 	label: "nav.serverTraffic",
 	icon: "speed",
-	component: () => import("./MetricsPage-D9rrngmv.js").then((e) => e.t)
+	component: () => import("./MetricsPage-BFc8N_mh.js").then((e) => e.t)
 }, f4 = {
 	name: "admin-audit-logs",
 	path: "audit-logs",
 	label: "nav.auditLogs",
 	icon: "eye",
-	component: () => import("./AuditLogsPage-C9v2TFGH.js")
+	component: () => import("./AuditLogsPage-BszfkY-6.js")
 }, p4 = {
 	name: "admin-requests",
 	path: "requests",
 	label: "nav.requestQueue",
 	icon: "list",
-	component: () => import("./RequestsPage-Lrx6r6C-.js")
+	component: () => import("./RequestsPage-D4C2YNQX.js")
 }, m4 = [
 	s2,
 	d4,
@@ -2123,7 +2123,7 @@ function o3(e = "/app", t = i3, n) {
 	}), [{
 		path: r,
 		meta: { requiresAdmin: !0 },
-		component: () => import("./AdminLayout-CJQ3Djyw.js"),
+		component: () => import("./AdminLayout-CZQBtBYH.js"),
 		props: {
 			base: e,
 			pages: i
@@ -2402,7 +2402,7 @@ function f6() {
 	};
 }
 // src/index.ts
-var p6 = p(() => import("./MediaDetail-BO-ZFnkS.js").then((e) => e.n)), m6 = p(() => import("./MetadataMatchModal-CblnF-tV.js")), h6 = p(() => import("./FilterBar-GE40zJT-.js").then((e) => e.n)), g6 = p(() => import("./LibraryScanPage-ZZwF2AZk.js")), _6 = p(() => import("./MyServersPage-vHYHlv9x.js")), eb = p(() => import("./ServerDetailPage-CSydiiEb.js")), tb = p(() => import("./FederationPage-XID-Tg5T.js")), nb = p(() => import("./FederationSharesPage-Kgqx20HS.js")), rb = p(() => import("./ManageSharesPage-BmwVNS_H.js")), ib = p(() => import("./SharedWithMePage-C1a8FcGj.js")), ab = p(() => import("./RequestsPage-DxAydqxV.js")), ob = p(() => import("./InviteLinksPage-Cto2dWRN.js")), sb = p(() => import("./AcceptInvitePage-BNuaKZYU.js")), cb = p(() => import("./SearchPage-vzSyQ4ts.js")), lb = p(() => import("./SecuritySettingsPage-XrN46C6y.js").then((e) => e.n)), ub = p(() => import("./DeviceSessionsPage-Bl7LUCVp.js").then((e) => e.n)), db = p(() => import("./MusicAlbumPage-CODJQrD3.js")), fb = p(() => import("./MusicArtistsPage-DntvQtIp.js")), pb = p(() => import("./MusicArtistPage-Bk2tvSLe.js")), mb = p(() => import("./MusicTracksPage-D6tV04jw.js")), hb = p(() => import("./MusicPlayerPage-UePx07fx.js")), gb = p(() => import("./BooksPage-D8jN5D17.js")), _b = p(() => import("./BookDetailPage-w1XtK-ug.js")), e8 = p(() => import("./BookReaderPage-DmauTyhg.js")), t8 = p(() => import("./AudiobooksPage-CNUUxsb5.js")), n8 = p(() => import("./AudiobookDetailPage-CXWhznWc.js")), r8 = p(() => import("./AudiobookPlayerPage-Dj6Zx_qh.js")), i8 = p(() => import("./PhotoAlbumsPage-B4u5lxKq.js")), a8 = p(() => import("./PhotoAlbumPage-BrZT1d2r.js")), o8 = p(() => import("./PhotoViewPage-BE5tye5x.js")), s8 = p(() => import("./PhotoSlideshowPage-D5QjgAiI.js"));
+var p6 = p(() => import("./MediaDetail-BZXj433B.js").then((e) => e.n)), m6 = p(() => import("./MetadataMatchModal-DgTvzjcC.js")), h6 = p(() => import("./FilterBar-BULyl_Ug.js").then((e) => e.n)), g6 = p(() => import("./LibraryScanPage-DI8OTFit.js")), _6 = p(() => import("./MyServersPage-CKeGRrhV.js")), eb = p(() => import("./ServerDetailPage-KlG1G33j.js")), tb = p(() => import("./FederationPage-DyaFfwTu.js")), nb = p(() => import("./FederationSharesPage-CEsUCnCl.js")), rb = p(() => import("./ManageSharesPage-CuIcljQU.js")), ib = p(() => import("./SharedWithMePage-BIdnM7uT.js")), ab = p(() => import("./RequestsPage-10ep8Avq.js")), ob = p(() => import("./InviteLinksPage-l-q5CtdL.js")), sb = p(() => import("./AcceptInvitePage-DSFe7VM5.js")), cb = p(() => import("./SearchPage-D4JG9CQ-.js")), lb = p(() => import("./SecuritySettingsPage-BwQAf1oF.js").then((e) => e.n)), ub = p(() => import("./DeviceSessionsPage-opLQhEzS.js").then((e) => e.n)), db = p(() => import("./MusicAlbumPage-iw6Riiec.js")), fb = p(() => import("./MusicArtistsPage-CaRuY4YF.js")), pb = p(() => import("./MusicArtistPage-BJGCvcK3.js")), mb = p(() => import("./MusicTracksPage-ggNpguHa.js")), hb = p(() => import("./MusicPlayerPage-BL6M4UHq.js")), gb = p(() => import("./BooksPage-DdjU-hfz.js")), _b = p(() => import("./BookDetailPage-Fut3Xj04.js")), e8 = p(() => import("./BookReaderPage-boTY-fmO.js")), t8 = p(() => import("./AudiobooksPage-CDOtZAFE.js")), n8 = p(() => import("./AudiobookDetailPage-BuaWvy5e.js")), r8 = p(() => import("./AudiobookPlayerPage-WTkHPXK-.js")), i8 = p(() => import("./PhotoAlbumsPage-B7SwDyIl.js")), a8 = p(() => import("./PhotoAlbumPage-DS2b-eXK.js")), o8 = p(() => import("./PhotoViewPage-Dpb8f_UR.js")), s8 = p(() => import("./PhotoSlideshowPage-Cu1ehZwY.js"));
 export { ir as ACTIVE_PROFILE_KEY, ad as ALL_LOGS, sb as AcceptInvitePage, uf as AdminBackupApi, df as AdminCastApi, hf as AdminCollectionsApi, od as AdminDashboardApi, ff as AdminDlnaServerApi, gf as AdminHistoryApi, pp as AdminHubDashboardApi, lf as AdminIntegrationsApi, np as AdminLibrariesApi, mf as AdminLiveTvApi, id as AdminLogsApi, fp as AdminMaintenanceApi, td as AdminMetadataSourcesApi, lp as AdminPluginsApi, pf as AdminRemoteAccessApi, cf as AdminServicesApi, rp as AdminSettingsApi, _f as AdminSyncPlayApi, nf as AdminUsersApi, of as AdminWebhooksApi, na as ApiClient, _r as ApiError, le as AppBackdrop, eg as AppLayout, n8 as AudiobookDetailPage, r8 as AudiobookPlayerPage, t8 as AudiobooksPage, mt as BUILT_IN_THEME_IDS, cu as Badge, _b as BookDetailPage, e8 as BookReaderPage, gb as BooksPage, Y as Button, il as CONNECTION_API_BASE_KEY, el as CONNECTION_CONFIRMED_ORIGIN_KEY, pc as CURRENT_SERVER_ID_KEY, dc as CURRENT_SERVER_NAME_KEY, rd as Card, du as Chip, pu as Combobox, mu as ConfirmDialog, mi as CookieTokenStore, pt as DEFAULT_CAPTION_STYLE, eu as DEFAULT_MESSAGES, dt as DEFAULT_PREFERENCES, hd as DEFAULT_THROTTLE_BPS, ub as DeviceSessionsPage, ii as ERROR_CATALOG_CODES, ra as ERROR_CATALOG_LOADERS, aa as ERROR_MESSAGES, ai as ERROR_TITLES, uc as EmptyState, _t as FOCUS_RING_MIN_CONTRAST, hn as FOCUS_TRAP_ATTR, tb as FederationPage, nb as FederationSharesPage, h6 as FilterBar, ia as GENERIC_ERROR_MESSAGE, sn as HUB_SYNC_PLAY_PORT, e2 as HelpPopover, sh as HelpText, _s as IDLE_ACTIVITY_EVENTS, q as Icon, V as IconButton, nd as Input, ob as InviteLinksPage, ns as Kbd, ep as LIBRARY_TYPES, fi as LOCALE_CODES, lr as LOCALE_LOADERS, g6 as LibraryScanPage, ui as LocalStorageTokenStore, gp as LoginForm, up as MAINTENANCE_ENDPOINTS, dp as MAINTENANCE_TASK_NAMES, st as MAX_EXTENDS_DEPTH, gv as MCP_TOKENS_ROUTE_NAME, _v as MCP_TOKENS_ROUTE_PATH, im as MEDIA_CACHE_TTL_MS, hi as MUSIC_PAGE_SIZE, lo as MalformedCastEnvelopeError, rb as ManageSharesPage, iu as MediaCard, p6 as MediaDetail, ou as MediaGrid, gu as MediaHomeRow, su as MediaRow, sa as Menu, m6 as MetadataMatchModal, oa as Modal, db as MusicAlbumPage, pb as MusicArtistPage, fb as MusicArtistsPage, hb as MusicPlayerPage, mb as MusicTracksPage, _6 as MyServersPage, ah as NOW_TICK_MS, ti as NetworkError, _n as OVERLAY_CLOSE_ATTR, ty as PLAYER_ROUTE_PATH, sp as PLUGIN_SECRET_MASK, fl as PLURAL_CATEGORIES, ef as PROFILE_LAST_ERROR_CODE, fd as PROFILE_LAST_ERROR_TEXT, nu as PageHint, fy as PageTransition, cv as PhlixApp, a8 as PhotoAlbumPage, i8 as PhotoAlbumsPage, s8 as PhotoSlideshowPage, o8 as PhotoViewPage, r6 as ProfileImageSettings, sd as RATING_LABELS, gd as RATING_MAX, tf as RATING_OPTIONS, cd as RATING_RANKS, pd as RATING_WRITE_ORDER, mm as REQUEST_SEARCH_DEBOUNCE_MS, gm as RESUME_MAX_RATIO, eh as RESUME_MIN_SECONDS, gt as RING_GROUND_KEYS, ey as ROUTER_BASE_DEFAULT, r2 as RatingBadge, ab as RequestsPage, dy as Reveal, tp as SCAN_JOB_TYPES, fs as SCREENSAVER_DEFAULT_DELAY_SECONDS, hs as SCREENSAVER_MAX_DELAY_SECONDS, ls as SCREENSAVER_MIN_DELAY_SECONDS, is as SCREENSAVER_POLL_MS, ps as SCREENSAVER_SLIDE_REQUEST_SECONDS, ip as SETTINGS_SECRET_MASK, dm as SORT_TITLE_ARTICLES, sf as SUBSCRIBABLE_EVENTS, cb as SearchPage, lb as SecuritySettingsPage, fu as Select, eb as ServerDetailPage, ib as SharedWithMePage, ue as Sheet, _p as SignupForm, hu as Skeleton, lu as Slider, ed as SourcePriorityEditor, nc as Spinner, uu as Switch, pa as SyncPlayControls, it as THEME_CACHE_KEY, fe as THEME_TOKEN_ALLOWLIST, mo as THEME_TV_ATTR, rf as THROTTLE_BPS_LEVELS, ld as THROTTLE_BPS_OPTIONS, ea as TMDB_UNCONFIGURED_CODE, _u as Tabs, au as ThumbRating, pr as TimeoutError, f1 as ToastHost, tc as Tooltip, o2 as UserRatingPicker, af as WEBHOOK_EVENT_CATEGORIES, nr as activeProfileStorageKey, ht as activeThemeStyle, l3 as adminMenu, ua as applyStoredThemeEarly, at as applyThemeTokens, s0 as bestCandidate, i6 as bindMediaStoreToRouter, o3 as buildAdminRoutes, c3 as buildHubAdminRoutes, ln as buildHubRelayUrl, hp as buildMediaQuery, mp as buildMediaUrl, s3 as buildServerAdminRoutes, om as cacheMediaItem, gs as clampScreensaverDelay, rm as clearMediaItemCache, me as clearThemeTokens, an as closeHubRelayConnection, t3 as commonAdminPages, lm as compareByStrippedTitle, pe as compositedContrastOver, uy as createPhlixApp, ml as createTranslator, pm as debounce, po as deriveAccentVars, as as elapsedSince, mr as errMessage, ni as errorCodeMessage, ur as errorCodeTitle, fm as fetchLibraries, th as fetchThemes, U as focusRingLawViolation, Z as focusable, Q as focusableRegistry, us as formatIdleDelay, ll as formatPageTitle, ts as fuzzyScore, ta as getApi, oi as getDefaultApiHeaders, nn as getHubRelaySocket, nm as getMediaItemCacheEntry, ec as hasPlayingMedia, ft as hasStoredPreferences, r3 as hubAdminPages, ic as installFocusable, nl as isAllowedBase, ut as isAllowedThemeToken, de as isBuiltInThemeId, os as isEditableFocusTarget, ri as isErrorCatalogLoaded, cn as isHubRelayCustodyStarved, am as isMediaItemCacheFresh, hr as isOffline, fr as isPhlixErrorLocaleCode, di as isPhlixLocaleCode, gc as isPlaintextPublic, ul as isPluralTemplate, mc as isPrivateHost, dr as isRegisteredErrorCode, or as isRewritableImagePath, lt as isSafeThemeTokenValue, pi as isTmdbUnconfigured, io as listAirPlayDevices, so as listCastDevices, to as listDlnaRenderers, fa as listRokuDevices, ei as loadErrorCatalog, gr as loadLocaleMessages, _o as matchCommand, ny as mcpTokensMenuItem, gl as mergeMessages, ss as nextSlideIndex, tl as normalizeBase, ud as normalizeRatingCode, et as normalizeServerTheme, un as openHubRelayConnection, rl as originOf, rn as parsePendingCommandFrame, tt as parseThemeColor, ao as pauseAirPlay, co as pauseCast, ma as pauseDlna, dv as phlixUiVersion, no as playAirPlay, uo as playCast, cp as pluginErrorCode, op as pluginValidationErrors, hl as plural, _l as pluralCategory, dl as pluralCount, pl as pluralize, hc as probeServer, _d as ratingDisplayLabel, md as ratingWriteIndex, nt as readCachedTheme, ct as readStoredPreferences, n0 as rectCenter, si as resetCookieSessionProbe, sr as resolveImageSrc, ar as resolveImageSrcset, gn as resolveOverlayLanding, dd as resolveRatingCode, he as resolveThemeBase, ge as resolveThemeTokens, li as resolveTokenStoreMode, lc as safeHref, _e as sanitizeThemeTokens, ms as screensaverHostEnabled, ha as seekCast, ga as seekDlna, tu as selectPluralTemplate, oo as sendToRoku, n3 as serverAdminPages, sl as setAppName, ci as setDefaultApiHeaders, _i as setDefaultTokenStore, on as setHubRelayCustodyStarveListener, cl as setPageTitle, rc as setSpatialStampsEnabled, rt as setThemeCacheOrigin, ds as shouldEngage, cs as slideshowIntervalMs, um as sortLibraries, ac as spatialStampsEnabled, ro as startAirPlay, eo as startDlna, _a as stopAirPlay, da as stopCast, fo as stopDlna, cm as stripLeadingArticle, ho as takeOverCast, en as themeCacheKey, H as themeCacheScopeFor, cc as useApiBase, J as useAuthStore, p1 as useCommandPaletteHotkey, go as useCommandStore, _c as useConnectionStore, er as useFocusTrap, m1 as useIdleScreensaver, cr as useImageSrc, rs as useLibrariesStore, sc as useMediaApiBase, tm as useMediaStore, G as useMessages, ih as useNow, rh as useOnline, ol as usePageTitle, _m as usePlayerStore, t0 as usePreconnect, W as usePreferencesStore, ru as usePrefetch, rr as useProfileStore, f6 as useResumeReporter, oh as useResumeSync, fc as useServerStore, ap as useSettingsPrefsStore, d0 as useSpatialNav, la as useTheme, nh as useThemesStore, X as useToastStore, sm as useUserItemDataStore, al as withScheme, ot as writeCachedTheme };
 
 //# sourceMappingURL=phlix-ui.js.map
