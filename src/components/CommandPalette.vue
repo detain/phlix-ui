@@ -18,8 +18,9 @@
  * `PHLIX_COMMANDS_INJECTION_KEY` symbol (wired by `createPhlixApp`; the legacy
  * `'phlixCommands'` string key is honoured as a fallback — phlix-ui-design-003).
  * A command whose `run` rejects is surfaced as an error toast, never swallowed.
- * When the query is non-empty a synthetic "Search library" item routes to Browse
- * with `?search=`.
+ * When the query is non-empty a synthetic "Search library" item routes to the
+ * Search page with `?q=`, guarded by `router.hasRoute('search')`
+ * (phlix-ui__once::S-once-004).
  *
  * Mount it once in the app shell. The global ⌘K listener now lives in the
  * `useCommandPaletteHotkey` composable (R6.1b) — kept out of this component so the
@@ -75,7 +76,13 @@ function searchItem(q: string): DisplayItem {
     icon: 'search',
     run: () => {
       store.closePalette();
-      void router.push({ name: 'browse', query: { search: q } });
+      // phlix-ui__once::S-once-004 (ui-once-003): this pushed Browse with
+      // `?search=`, a dead end — BrowsePage reads no query params, so the
+      // palette's only search affordance silently dropped the user on an
+      // unfiltered grid. SearchPage reads `q` (SearchPage.vue:224), and the
+      // `search` route is a shell built-in since S-once-003; the hasRoute
+      // guard keeps a host that answers nothing from throwing on the push.
+      if (router.hasRoute('search')) void router.push({ name: 'search', query: { q } });
     },
   };
 }

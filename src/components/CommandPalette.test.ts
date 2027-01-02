@@ -25,6 +25,9 @@ function makeRouter(): Router {
     routes: [
       { path: '/', name: 'browse', component: { template: '<div />' } },
       { path: '/settings', name: 'settings', component: { template: '<div />' } },
+      // phlix-ui__once::S-once-003 promoted `search` to a shell built-in; the
+      // palette's "Search library" item now targets it (S-once-004).
+      { path: '/search', name: 'search', component: { template: '<div />' } },
     ],
   });
 }
@@ -354,8 +357,12 @@ describe('CommandPalette — search + sections + empty state', () => {
     expect(options()[0].textContent).toContain('Search library');
     input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flushPromises();
-    expect(router.currentRoute.value.name).toBe('browse');
-    expect(router.currentRoute.value.query.search).toBe('inception');
+    // phlix-ui__once::S-once-004 (ui-once-003): the push must land on the
+    // Search page with `q` — SearchPage reads route.query.q (:224), while
+    // BrowsePage reads no query param at all, so the old
+    // `{name:'browse', query:{search}}` was a silent dead end.
+    expect(router.currentRoute.value.name).toBe('search');
+    expect(router.currentRoute.value.query.q).toBe('inception');
   });
 
   it('renders a Recent section header when a command was run before', async () => {
@@ -385,6 +392,52 @@ describe('CommandPalette — search + sections + empty state', () => {
     store.openPalette();
     await nextTick();
     expect(document.body.querySelector('.phlix-cmdk__empty')).not.toBeNull();
+  });
+});
+
+/**
+ * phlix-ui__once::S-once-004 (ui-once-003) — the "Search library" fallback must
+ * route to the Search page with `?q=`, guarded by `router.hasRoute('search')`
+ * the way every other optional-route consumer arms (NotFoundPage.vue:26,
+ * ThemeToggle.vue:51). On a host whose route table answers nothing for
+ * `search`, running the item must be a no-op navigation-wise — it must NOT
+ * regress to the dead `{name:'browse', query:{search}}` push and must not
+ * throw on the unresolved named route.
+ */
+describe('CommandPalette — search routing (S-once-004)', () => {
+  it('on a host WITHOUT a search route the item closes the palette and pushes nowhere', async () => {
+    router.removeRoute('search');
+    await router.push({ name: 'settings' });
+    wrapper = await mountPalette();
+    const store = useCommandStore();
+    store.openPalette();
+    store.setQuery('dune');
+    await nextTick();
+    expect(options()[0].textContent).toContain('Search library');
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    // No throw, no browse fallback: the route we were on survives untouched.
+    expect(router.currentRoute.value.name).toBe('settings');
+    expect(router.currentRoute.value.query.search).toBeUndefined();
+    expect(panel()).toBeNull(); // closePalette still runs — the affordance closes honestly
+  });
+
+  const paletteSource = Object.values(
+    import.meta.glob('./CommandPalette.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+  )[0];
+
+  it('no push to browse with a search query remains in the component', () => {
+    expect(paletteSource).not.toMatch(/name:\s*'browse',\s*query:\s*\{\s*search/);
+  });
+
+  it('the push is guarded by hasRoute and carries the query as q', () => {
+    expect(paletteSource).toMatch(/hasRoute\(\s*'search'\s*\)/);
+    expect(paletteSource).toMatch(/name:\s*'search',\s*query:\s*\{\s*q\s*\}/);
+  });
+
+  it('the :22 docblock describes the Search-page routing, not Browse', () => {
+    expect(paletteSource).not.toMatch(/routes to Browse/);
+    expect(paletteSource).toMatch(/Search page/);
   });
 });
 
