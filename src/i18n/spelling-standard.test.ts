@@ -66,7 +66,6 @@ describe('phlix-ui-once-055 — US spelling is the declared standard', () => {
   it('the README declares the standard', () => {
     expect(readme).toContain('**Spelling standard.**');
     expect(readme).toContain('US spelling');
-    expect(readme).toContain('phlix-ui-once-055');
   });
 
   it('exactly one catalog key id carries the British spelling and it is the dated hold', () => {

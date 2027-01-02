@@ -138,7 +138,7 @@ describe('error catalog registry parity', () => {
     const text = readFileSync(new URL(rel, import.meta.url), 'utf8');
     for (const claim of [
       '205 codes at the current',
-      '129 dotted names that collapse into',
+      '129 dotted names collapse into',
       '37 distinct domains',
       '76 flat',
     ]) {

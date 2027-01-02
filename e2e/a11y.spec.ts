@@ -14,8 +14,8 @@ import AxeBuilder from '@axe-core/playwright';
  * expiry this suite ENFORCES in code — a waiver past its date fails the run
  * instead of quietly outliving its review. (The interactive half of the AC —
  * focus order, focus-ring visibility, skip-link, focus-trap, no keyboard traps —
- * is covered by the live chrome-devtools MCP keyboard walkthrough recorded in
- * `steps/R6-perf-rollout.worklog.md`, plus the gating vitest interaction tests
+ * is covered by the live chrome-devtools MCP keyboard walkthrough recorded in a
+ * session artifact (not shipped in this repo), plus the gating vitest interaction tests
  * from R6.4c / R6.5a.)
  *
  * Sequenced last in R6.5 (after R6.5a structure/focus rings, R6.5b contrast AA,

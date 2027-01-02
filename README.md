@@ -44,7 +44,7 @@ into a ready-to-mount Vue app.
 >
 > **Deprecated surface:** a public export marked `@deprecated` — e.g.
 > `AdminTranscodingApi.setPreferredAccelerator`, tagged `UNROUTED (W18)` because the server
-> never registered the PUT setter behind it (finding ui-once-034) — keeps shipping with its
+> never registered the PUT setter behind it — keeps shipping with its
 > signature intact. Adding the tag is documentation-only and rides a patch; the actual
 > removal is a behavior-reversing change and routes through a new MAJOR per the policy
 > above. Until removal, deprecated methods stay callable and fail loud (typed refusal),
@@ -99,9 +99,8 @@ before choosing one.
 
 `@phlix/ui` is not on the npm registry; every consumer installs it from a git tag. Two
 fetch forms are live in the estate today, and **which one becomes the single supported
-shape is an open owner call** (row `phlix-ui__once::S-once-036`; `reviews/RULINGS.tsv`
-carries this step's decision as `pending`, source `owner-index:B`). Nothing below declares
-a standard — it records what each form actually delivers, measured on the consumer trees in
+shape is an open owner call**. Nothing below declares a standard — it records what each
+form actually delivers, measured on the consumer trees in
 this estate, so a lane converting a pin starts from facts rather than from the `files`
 field's promise.
 
@@ -151,7 +150,6 @@ and neither is adopted:
 Until that ruling lands, **both forms above are supported** and the difference is a
 consumer-visible property of the pin a consumer writes. Converting the four consumer pins
 is a cross-repo step outside this package's docs, and is deliberately not claimed here.
-(Finding `ui-once-062`.)
 
 ### Peer dependencies
 
@@ -175,10 +173,16 @@ apexcharts is deliberately *bundled* rather than externalized; see the note in
 `vite.config.ts`.) The phlix-server and phlix-hub web-ui hosts must carry the trio
 the same way in their own `package.json` dependencies.
 
-Node **≥ 20.19** (or **≥ 22.12**) is required to **build from source** — the engine floor of the
-Vite 8 toolchain named below (running the test suite needs Node **^22.12 \|\| ^24 \|\| ≥26**, the Vitest 5 floor). `package.json` keeps `engines.node: ">=18"` on purpose: it declares the
-supported **consumer** runtime (consumers take the prebuilt `dist/`), not the build floor. Don't
-"fix" one to match the other without changing what each is about.
+Three Node floors apply to this package, one per surface:
+
+| Surface | Node floor | Why |
+| --- | --- | --- |
+| Build from source | `^20.19.0 \|\| >=22.12.0` | the engine floor of the Vite 8 toolchain named below |
+| Run the test suite | `^22.12.0 \|\| ^24.0.0 \|\| >=26.0.0` | the Vitest 5 engine floor |
+| Consumer runtime (`engines.node`) | `>=18.0.0` | consumers take the prebuilt `dist/`; this declares the supported runtime, not a build floor |
+
+Don't "fix" `engines.node` up to either toolchain floor — or a toolchain floor down to it —
+without changing what each surface is about.
 
 ### Export surface
 
@@ -197,8 +201,8 @@ the wildcard. Import the named entries; never deep-import `dist/` paths. This is
 named contract behind the avoid-deep-imports posture the tizen client already follows in
 prose — its `useMusicStore.ts` derives row shapes from the public result types "rather
 than deep-imported from `@phlix/ui/dist/...`". Structurally restricting the wildcard
-(e.g. to `./dist/*.css` plus font patterns) is deferred to the S-once-036 packaging call.
-(Finding `ui-once-040`.)
+(e.g. to `./dist/*.css` plus font patterns) is deferred to the open packaging call in
+[Install shapes in the field](#install-shapes-in-the-field).
 
 ---
 
@@ -258,14 +262,14 @@ almost always pass two: `app` and `apiBase`:
 | `locale?` | `PhlixErrorLocale` | Selects which of the seven complete error-code catalogs (`src/i18n/errors.ts`) renders. Omit (or pass an unknown tag) ⇒ English. Config-time like `messages` — no runtime locale switch. |
 | `wsUrl?` | `string \| null` | Operator-pinned WebSocket endpoint for the SPA's sockets (`ws(s)://host[:port]`, NO path/query/userinfo; hub env `HUB_WS_URL`). A valid value overrides the legacy same-origin port derivations (`:8097` SyncPlay direct, `:8804` hub relay); null/absent/invalid ⇒ legacy behavior unchanged. |
 | `wsPath?` | `string \| null` | Path companion to `wsUrl` (a single absolute path, e.g. `/syncplay`; hub env `HUB_WS_PATH`). Only refines a present `wsUrl`; the hub relay defaults its `/syncplay` prefix when omitted. |
-| `enforceSecureSockets?` | `boolean` | S-once-043 plaintext-socket guard. When `true`, a WebSocket dial whose FINAL URL is `ws://` throws a typed `InsecureSocketError` naming the TLS path instead of opening the socket — both dial sites: the `:8097` SyncPlay direct socket and the `:8804` hub relay. Omitted/`false` (the default) ⇒ LAN `ws://` dials ship byte-identical to legacy. Read at DIAL time from the live `window.__PHLIX__` mirror (a host seed wins over the config object, same precedence as `wsUrl`); refused dials never touch a live connection. See [Operator seam: refusing plaintext sockets](#operator-seam-refusing-plaintext-sockets). |
+| `enforceSecureSockets?` | `boolean` | The plaintext-socket guard. When `true`, a WebSocket dial whose FINAL URL is `ws://` throws a typed `InsecureSocketError` naming the TLS path instead of opening the socket — both dial sites: the `:8097` SyncPlay direct socket and the `:8804` hub relay. Omitted/`false` (the default) ⇒ LAN `ws://` dials ship byte-identical to legacy. Read at DIAL time from the live `window.__PHLIX__` mirror (a host seed wins over the config object, same precedence as `wsUrl`); refused dials never touch a live connection. See [Operator seam: refusing plaintext sockets](#operator-seam-refusing-plaintext-sockets). |
 | `deviceHeaders?` | `Record<string, string>` | Extra headers sent on every API request — native-device identity (`X-Phlix-Device-ID` / `-Name` / `-Type`, `X-Phlix-Session-ID`). Registered once at boot via `setDefaultApiHeaders`; this is how the Windows/Tizen apps identify as devices. |
 | `requireConnection?` | `boolean` | When true, any route visited with no resolved API base redirects to the Connect screen. Native desktop/TV clients set this (they ship with no baked-in server origin); web-hosted server/hub leave it false. |
 | `onConnectionChange?` | `(url: string \| null) => void` | Called whenever the Connect screen persists (or clears, with `null`) the chosen API base — native shells mirror it into their own durable store. |
 | `connectScan?` | `() => Promise<ConnectCandidate[]>` | Host-injected LAN server scan consumed by the Connect screen's "Scan" affordance. OMITTED ⇒ the affordance is hidden (a web-hosted app has nothing to scan). The row type `ConnectCandidate` is exported from the package root — `import type { ConnectCandidate } from '@phlix/ui'`. |
 | `playerHlsConfig?` | `Partial<HlsConfig>` | Per-app hls.js overrides for the transcode player (e.g. a TV tuning `maxBufferLength` down to cap RAM). Merged OVER the built-in defaults; the auth `xhrSetup` is always preserved. |
 | `tokenStore?` | `TokenStore` | Token custody seam: the store all session tokens flow through — `Authorization` headers, 401 refresh rotation, sign-in/out, the SyncPlay WS token, HLS segment auth. Register a host-owned store (e.g. the Windows client's DPAPI `SafeStorageTokenStore`) to keep credentials out of `localStorage`; omitting it keeps the localStorage default (`LocalStorageTokenStore`, bearer custody) — cookie-boot custody, mode resolution and the session-probe mechanics are in [Token custody](#token-custody) below. |
-| `spatialNav?` | `SpatialNavOptions` | Optional spatial-navigation host (S-ui-pages-24): PRESENCE opts the app in — `createPhlixApp` enables `v-focusable` stamping (page-marked regions enter the focus registry; absent ⇒ the directive is fully inert and the DOM is byte-identical to plain web) and the shell mounts the `useSpatialNav` D-pad engine with these options (`enabled` re-read per key event, default TRUE for a present host; `keymap`, `onEdge`). Native TV/console shells pass `spatialNav: {}` and drive the registry instead of scraping the DOM; a web host omits the field. Config-time like `messages` — no runtime switching machinery. |
+| `spatialNav?` | `SpatialNavOptions` | Optional spatial-navigation host: PRESENCE opts the app in — `createPhlixApp` enables `v-focusable` stamping (page-marked regions enter the focus registry; absent ⇒ the directive is fully inert and the DOM is byte-identical to plain web) and the shell mounts the `useSpatialNav` D-pad engine with these options (`enabled` re-read per key event, default TRUE for a present host; `keymap`, `onEdge`). Native TV/console shells pass `spatialNav: {}` and drive the registry instead of scraping the DOM; a web host omits the field. Config-time like `messages` — no runtime switching machinery. |
 
 **MenuItem gating fields.** Beyond `label` / `icon` / `to` / `href` / `target` / `children` /
 `libraryLinks`, a `menu?: MenuItem[]` entry may carry two fail-closed visibility gates — when the
@@ -277,7 +281,7 @@ disclosure; the routes and the server API remain the real authorization boundary
 - `requiresLibraryType?: LibrarySummary['type'] | LibrarySummary['type'][]` — a single type, or ANY
   of the given types; rendered only once the viewer's library list has RESOLVED and contains at
   least one library whose `type` matches. Fail-closed: the item stays hidden while the list is
-  still loading (or failed to load), so it never flashes then disappears — the Books/Audiobooks/
+  still loading (or failed to load), so it never flashes, then disappears — the Books/Audiobooks/
   Photos/Music nav entries ride this gate.
 
 **MenuItem nesting.** `children?: MenuItem[]` renders ONE level deep as a dropdown (the accessible
@@ -348,7 +352,7 @@ defaults**.
 ### Operator seam: refusing plaintext sockets
 
 `enforceSecureSockets: true` is the operator's lever against a plaintext WebSocket leaving the
-device (S-once-043, finding ui-once-068). Both dial sites check the FINAL URL before constructing
+device. Both dial sites check the FINAL URL before constructing
 the socket — the `:8097` SyncPlay direct socket (`src/api/syncplay.ts`) and the `:8804` hub relay
 (`src/api/hubRelay.ts`, which imports the shared guard rather than restating it). A `ws://` dial
 under the guard throws the typed `InsecureSocketError` whose message names the offending URL and
@@ -361,7 +365,7 @@ the fix:
   LAN page keeps dialing `ws://` byte-identically to every previous bundle.
 
 Mechanics: the flag binds like `wsUrl`/`wsPath` (a host-seeded `window.__PHLIX__` member wins over
-the config object — S-ui-shell-15 precedence) and is read at DIAL time off the live mirror, so a
+the config object) and is read at DIAL time off the live mirror, so a
 page-level seed set after module import still lands and the reconnect ladder's next dial sees the
 current value. Fail-soft like the socketHint grammar: only a literal `true` arms the guard; a
 non-`true` seed degrades to OFF. The guard refuses DIALS and never kills a live connection — a
@@ -423,7 +427,7 @@ A server-rendered or static host needs only three things:
 (`/app/profiles`), playlists (`/app/playlists` and `/app/playlists/:id` — the server entity behind
 them is named *collection* end to end), and MCP tokens
 (`/app/mcp-tokens`, mounted only when `app: 'hub'`) — twenty named routes for the hub, nineteen
-for the server, plus a named 404 catch-all (twenty-one and twenty in total).
+for the server, plus a named 404 catch-all (twenty-one in total for the hub, twenty for the server).
 
 > A host that still registers its own `search` route through `extraRoutes` (the server and hub
 > web-UI bundles did before the shell owned the name) is unaffected: `extraRoutes` are appended
@@ -432,17 +436,20 @@ for the server, plus a named 404 catch-all (twenty-one and twenty in total).
 > because the shell route table answered nothing (`phlix-windows-client`) can restore it — the
 > route now exists on every host, media API base only, no host wiring required.
 
-**Transport (same-origin vs cross-origin).** The Quick-start snippet points `apiBase` at a
-*different* origin than the one serving the SPA, so the browser will only let `/api/v1` calls
-through when the API host's CORS policy allows the page's exact origin — Phlix hosts never emit
-`Access-Control-Allow-Origin: *` (the server's `CorsManager` reflects an allow-listed origin with
-credentials; the hub's `CorsPolicy` grants nothing cross-origin until configured). With the default
-store, auth rides the `Authorization: Bearer` token login mints into `localStorage`; custody is
-swappable via the `tokenStore` config seam, and a cookie-boot host registering `CookieTokenStore`
-keeps the session in HttpOnly cookies instead (no JS-held bearer token).
-Serving the SPA on the *same* origin as its API — `apiBase: ''`, as the
-composite example above does — is the zero-config path: exactly how server and hub host this bundle
-under `/app` themselves; no preflight, nothing to allow-list.
+**Transport (same-origin vs cross-origin).** The Quick-start snippet points `apiBase` at an
+origin *different from* the one serving the SPA. Three things follow:
+
+- **CORS.** The browser will only let `/api/v1` calls through when the API host's CORS policy
+  allows the page's exact origin — Phlix hosts never emit `Access-Control-Allow-Origin: *` (the
+  server's `CorsManager` reflects an allow-listed origin with credentials; the hub's `CorsPolicy`
+  grants nothing cross-origin until configured).
+- **Token custody.** With the default store, auth rides the `Authorization: Bearer` token login
+  mints into `localStorage`; custody is swappable via the `tokenStore` config seam, and a
+  cookie-boot host registering `CookieTokenStore` keeps the session in HttpOnly cookies instead
+  (no JS-held bearer token).
+- **Same-origin deployment is the zero-config path.** Serving the SPA on the *same* origin as
+  its API — `apiBase: ''`, as the composite example above does — is exactly how server and hub
+  host this bundle under `/app` themselves; no preflight, nothing to allow-list.
 
 **Browse is organized per library.** The Browse home renders a "Continue Watching" rail, any
 configured `homeRows`, then **one rail per library** ("Movies", "TV", "Anime", …) read from
@@ -498,9 +505,9 @@ exposes most of it; where a field has a different writer — or none yet — the
 | `crossfadeFadeIn` / `crossfadeFadeOut` | `0.5` / `0.5` | crossfade curve fractions (0–1) |
 | `gaplessEnabled` | `true` | gapless album playback |
 | `preferredAudioQuality` | `'high'` | audio tier — `'low' \| 'medium' \| 'high' \| 'lossless'` |
-| `subtitleOffsetSeconds` | `0` | subtitle render delay in seconds, positive = captions paint later (S-ui-once-16 steppers; readers clamp ±10 s) |
-| `audioOffsetSeconds` | `0` | audio-track delay in seconds (S-ui-once-16; the captions overlay takes the paired compensation delta from this carrier) |
-| `loudnessNormalization` | `false` | opt-in client DynamicsCompressorNode leveler (S-ui-once-40 stopgap; server-side loudnorm is an operator global, no per-request wire field yet) |
+| `subtitleOffsetSeconds` | `0` | subtitle render delay in seconds, positive = captions paint later (steppers set it; readers clamp ±10 s) |
+| `audioOffsetSeconds` | `0` | audio-track delay in seconds (the captions overlay takes the paired compensation delta from this carrier) |
+| `loudnessNormalization` | `false` | opt-in client DynamicsCompressorNode leveler (stopgap — server-side loudnorm is an operator global, no per-request wire field yet) |
 
 To prevent a flash of the wrong theme, `createPhlixApp` calls `applyStoredThemeEarly()` synchronously
 before mount. If you mount `PhlixApp.vue` yourself, call it first.
@@ -571,7 +578,7 @@ provides `apiBase`).
 
 Every plural noun in the SPA goes through one `Intl.PluralRules`-backed helper. Do
 not write `n === 1 ? 'album' : 'albums'`: `n === 1` is not the singular test in
-most languages (Russian uses `one` for 21 and 101 and `few` for 2–4), so a
+most languages (Russian uses `one` for 21 and 101, and `few` for 2–4), so a
 hardcoded comparison bakes English into the call site and no consumer override
 can fix it.
 
@@ -615,6 +622,15 @@ an `:href`/`window.open` sink without passing `safeHref()` (`src/utils/safeHref.
 rule + `src/index.ts` barrel note). The plural rules above are exactly the sibling lint this law
 mirrors: mechanical enforcement, zero review burden.
 
+A **fourth** local law guards shipped copy: **`phlix-copy/no-hardcoded-copy`** (error-level,
+`eslint.config.js`) — once a surface is swept into the i18n catalog, its `<template>` may not
+reintroduce a user-facing English literal the catalog already owns. It walks the Vue template AST
+(which ESLint core does not traverse) and reports static `title` / `placeholder` / `aria-label`
+attribute values and plain text nodes that byte-equal a `DEFAULT_MESSAGES` value; single-word
+literals are exempt (they are overwhelmingly class names), and the rule is scoped by the flat
+config's swept-surface `files:` roster, so unswept surfaces stay untouched until their own sweep
+adds them.
+
 ### Locale bundles (`src/i18n/locales/`)
 
 The package ships **complete** translations of the whole English catalog for six
@@ -622,7 +638,7 @@ locales: `es`, `fr`, `de`, `it`, `pt_BR`, `ja`. Each is a `satisfies PhlixMessag
 object (same 47 groups, same key set), so the compiler rejects any missing or extra
 key against `DEFAULT_MESSAGES`. They ride the existing config-time seam unchanged —
 a bundle is just a full `PhlixMessages` passed as `PhlixAppConfig.messages`. The
-bundles live behind a loader seam (phlix-ui-shell-009): none of the six catalogs
+bundles live behind a loader seam: none of the six catalogs
 sit in the static entry graph; `loadLocaleMessages(tag)` pulls exactly one chunk
 and memoises it:
 
@@ -678,9 +694,9 @@ downloads` form, mirrored by the inflected locales, with `ja` collapsing to one 
 
 **Spelling standard.** English strings in this package — catalog values, keys, code
 comments, and docs — follow **US spelling**, the dominant voice of this catalog and of
-the `@phlix/contracts` wording it mirrors; the review finding phlix-ui-once-055 pattern
-of mixed -ogue/-og and -our/-or endings is retired by forward-fix (comments and values
-only — no shipped value text changed). Exactly one dated-hold exception is allowed by
+the `@phlix/contracts` wording it mirrors; the pattern of mixed -ogue/-og and -our/-or
+endings is retired by forward-fix (comments and values only — no shipped value text
+changed). Exactly one dated-hold exception is allowed by
 policy: the key id `settings.themeCatalogueUnavailable`, whose British spelling sits in
 the identifier (the camelCase id is not word-bounded prose) while its value is already
 US; renaming it is breaking for consumer overrides and bundle pins, so per the release
@@ -692,13 +708,13 @@ correct French, not contamination).
 ### Error catalog (`src/i18n/errors.ts`) — deliberately NOT in `DEFAULT_MESSAGES`
 
 The wire carries stable error codes (the registry lives in `@phlix/contracts`
-— `ERROR_CODES`, 205 codes at the current `#v0.5.9` pin: 129 dotted names plus 76 flat.
-A code's domain is its dotted path up to the final segment; the 129 dotted names that collapse into
+— `ERROR_CODES`, 205 codes at the current `#v0.5.9` pin: 129 dotted names plus 76 flat).
+A code's domain is its dotted path up to the final segment (the 129 dotted names collapse into
 37 distinct domains); clients localize
 code→message and the server's English `error` text is debug fallback only. This
 file is that localization layer: one flat `Record<ErrorCode, string>` per locale
 (`en` + the six locale tags) — the seven catalogs live as leaf modules under
-`src/i18n/locales/error-catalogs/` (phlix-ui-shell-026), the English one imported
+`src/i18n/locales/error-catalogs/`, the English one imported
 eagerly and the six translated ones riding a loader seam — plus `ERROR_TITLES`
 (the three Browse EmptyState codes that render as a headline + body) and
 `GENERIC_ERROR_MESSAGE` (the nothing-matched label).
@@ -725,7 +741,7 @@ errorCodeMessage('some.future.code', 'fr', serverText);     // unregistered → 
 errorCodeMessage(null, 'ja');                               // → GENERIC_ERROR_MESSAGE.ja
 ```
 
-**Error-catalog loader seam** (phlix-ui-shell-026, the error-copy twin of
+**Error-catalog loader seam** (the error-copy twin of
 `loadLocaleMessages`): the six translated catalogs are not in the static entry
 graph — each `ERROR_CATALOG_LOADERS` entry is a dynamic `import()` Vite cuts
 into its own chunk. Until a locale is primed, its `ERROR_MESSAGES` view and
@@ -769,7 +785,7 @@ degradation matrix (known/unknown/blank/non-string codes × locale/invalid-local
 
 ## Performance patterns
 
-**Page Visibility API for Polling:**
+### Page Visibility API for Polling
 
 Polling timers (e.g. for live scan status) should pause when the tab is hidden to avoid unnecessary server load and battery drain. Use the Page Visibility API (`document.visibilityState` / `visibilitychange` event):
 
@@ -793,9 +809,9 @@ onBeforeUnmount(() => {
 
 See `LibrariesPage.vue` (scan status polling), `LogsPage.vue` (auto-refresh), `DashboardPage.vue` (now-playing refresh), and `MetricsPage.vue` (snapshot/connections/history polling) for examples.
 
-**Scroll Handler Throttling:**
+### Scroll Handler Throttling
 
-Scroll events can fire hundreds of times per second. Use timestamp-based throttling rather than `requestAnimationFrame` alone, because Firefox aggressively throttles rAF during scrolling which causes visual "freezing":
+Scroll events can fire hundreds of times per second. Use timestamp-based throttling rather than `requestAnimationFrame` alone, because Firefox aggressively throttles rAF during scrolling, which causes visual "freezing":
 
 ```ts
 let lastScrollMeasureTime = 0;
@@ -828,13 +844,13 @@ function scheduleMeasure(): void {
 
 The two patterns are complementary: timestamp throttling limits how often the measurement runs, while rAF coalescing ensures layout recalculations sync with the browser's paint cycle.
 
-**Stale-While-Revalidate Item Cache:**
+### Stale-While-Revalidate Item Cache
 
 The media-detail and player pages share a module-level singleton item cache (`useMediaItemCache`, 60 s TTL). Navigating `browse → detail → player → back` reuses the fetched item and renders instantly; a stale entry refreshes in the background, and a failed refresh still serves the stale copy. Keep such a cache in its **own module** — a `const` declared at the top of `<script setup>` is recompiled into `setup()` and recreated on every mount, so it would cache nothing across navigations.
 
-**Debounced Preference Persistence:**
+### Debounced Preference Persistence
 
-Deep-watched preference writes to `localStorage` are debounced (250 ms trailing edge) so rapid slider/toggle changes don't thrash storage; a `pagehide` listener flushes immediately so no write is lost on tab close. `usePreferencesStore` clears both on `onScopeDispose`, so a disposed store can never write again (this is what keeps a suite that swaps its Pinia between tests isolated).
+Deep-watched preference writes to `localStorage` are debounced on a 250 ms trailing edge, so rapid slider/toggle changes don't thrash storage; a `pagehide` listener flushes immediately so no write is lost on tab close. `usePreferencesStore` clears both on `onScopeDispose`, so a disposed store can never write again (this is what keeps a suite that swaps its Pinia between tests isolated).
 
 ---
 
@@ -853,20 +869,20 @@ one exception, flagged where it appears: the Player surface ships on the seconda
 (Lucide via `unplugin-icons`; type-checked `IconName`, with every registered name in
 `src/components/icon-registry.ts` — the single source of truth `Icon.test.ts` iterates) and
 `AppBackdrop` (the atmosphere layer). `Card` and `Input` also live in that directory and reach the
-root as well — accidentally, via `export * from './components/ui'`; the owner call on finding
-ui-once-013 **ratifies that surface public with a `@deprecated` posture** rather than breaking the
+root as well — accidentally, via `export * from './components/ui'`; the owner call **ratifies
+that surface public with a `@deprecated` posture** rather than breaking the
 v1 promise: both keep shipping with their signatures until a new MAJOR drops the root re-export
 (the release-policy note above is the mechanism, `AdminTranscodingApi.setPreferredAccelerator` the
 precedent). In-repo pages import the `.vue` files directly and are unaffected. `BulkActionBar`
 lives in that directory too and is genuinely internal — it is **not** a root export.
 
-**`Menu` keyboard contract — the Tab trap-owner choice (phlix-ui-design-043 / S-design-031).**
+**`Menu` keyboard contract — the Tab trap-owner choice.**
 Tab means two different things depending on where the panel sits, and the split is
 deliberate: at `layerFocusDepth() === 1` (page context) Tab **leaves** — the panel closes
-without refocusing the trigger and focus proceeds in document order (design-017 law). Under
+without refocusing the trigger and focus proceeds in document order. Under
 an outer trap (`depth > 1`, e.g. a Menu inside a Modal) Tab is a **permanent cage**: every
 press is swallowed and cycles the enabled rows; the panel never closes on Tab and focus
-never leaves it. The cage is the design-009 cure — the panel is teleported outside the host
+never leaves it. The cage is deliberate — the panel is teleported outside the host
 trap's subtree, so a bare Tab would strand focus in a detached node — and **Escape is the
 only exit** from a nested panel: it closes the panel alone and refocuses its trigger,
 leaving the outer trap intact. Both arms are pinned in `src/components/ui/Menu.test.ts`
@@ -882,7 +898,7 @@ host — a lazy `defineAsyncComponent` factory, like `SearchPage`) · `AppLayout
 the header/nav/content shell with hide-on-scroll header) · `SyncPlayControls`
 (`src/components/syncplay/`, the watch-party transport: required props `position` / `duration` /
 `isPlaying`, optional `isBuffering` / `apiBase`; emits `seek` / `play` / `pause` only after the
-group command resolves (M-UI-12); renders only while the local user is in a group).
+group command resolves; renders only while the local user is in a group).
 
 ### Media surfaces
 
@@ -897,7 +913,7 @@ cells under a header row, via `MediaGrid`'s `gridRole` prop) for `'table'`. Thos
 ### Music surfaces
 
 `MusicArtistsPage` · `MusicArtistPage` · `MusicAlbumPage` · `MusicTracksPage` · `MusicPlayerPage` are
-exported page components — lazy `defineAsyncComponent` factories since S-ui-shell-24 — mount them
+exported page components — lazy `defineAsyncComponent` factories — mount them
 yourself under `/app/music/*` via `extraRoutes` (that is what
 `phlix-server/web-ui` does). The drill-down page behind the **built-in `/app/music` route**
 (`MusicLibraryPage`: artists → albums → tracks) is a lazy chunk mounted by `createPhlixApp` and, like
@@ -945,7 +961,7 @@ deliberately keeps them out so the main bundle stays lean, and the entry's CSS p
 
 > **⚠ Dual-entry state duplication.** The player build lists `@phlix/ui` as external, but that
 > specifier never matches its own imports, so every shared module (`ApiClient`, `usePlayerStore`, …)
-> is **inlined a second time** into `dist/player.js` (≈436 KiB vs the ≈434 KiB main entry —
+> is **inlined a second time** into `dist/player.js` (~436 KiB vs the ~434 KiB main entry —
 > measured from the committed `dist/` at the release era; the mechanism is documented by the
 > DUAL-ENTRY caveat in `vite.player.config.ts`). Composing pages from root building blocks while mounting
 > `Player` from `@phlix/ui/player` therefore yields **two singleton store/ApiClient instances with
@@ -974,16 +990,16 @@ server transcode is decided in
 family `AudiobooksPage` · `AudiobookDetailPage` · `AudiobookPlayerPage`, and `SearchPage`. The `Music*` pages are listed under
 Music surfaces above.
 
-> **All 28 page exports are lazy `defineAsyncComponent` factories (S-ui-shell-24 /
-> phlix-ui-shell-008), not static re-exports.** Every named export keeps the same import
+> **All 28 page exports are lazy `defineAsyncComponent` factories, not static
+> re-exports.** Every named export keeps the same import
 > site and stays a valid route component for `extraRoutes`, but each page's real module now
 > loads as its own chunk on first render instead of merging the entire page graph into
 > every host's eager entry. *Type-level surface:* the barrel's value type for each name is
-> Vue's async-component wrapper (as it already was for `SearchPage` since S324), not the
+> Vue's async-component wrapper (as it already was for `SearchPage`), not the
 > concrete SFC instance type — import the SFC from its source path if you need the exact
 > prop types. A `@phlix/ui/pages` subpath entry was **declined**: a second static bundle
 > duplicates the shared stores/ApiClient module identities, the dual-entry caveat
-> owner-gated in S-ui-player-34 (see `src/test/dist-build-gate.test.ts`).
+> under an owner gate (see `src/test/dist-build-gate.test.ts`).
 
 > `AuditLogsPage` is intentionally **not** re-exported: it ships as a lazy admin chunk through
 > `hubAdminPages` / `buildHubAdminRoutes()` — a static root re-export
@@ -1030,15 +1046,16 @@ const dispose = commands.register({
 
 ## Admin surface
 
-The server admin pages — Dashboard, Server traffic, Users, Logs, Webhooks, Services, Integrations,
-Backup, Cast devices, DLNA server, Remote Access, Live TV / DVR, Collections, Watch history,
+The server admin pages — Dashboard, Server traffic, Users, Logs, Webhooks, Webhook Logs,
+Services, Integrations, Backup, Cast devices, DLNA server, Remote Access, Live TV / DVR,
+Collections, Watch history,
 SyncPlay, Libraries, Duplicates, Plugins, Transcoding, Tasks, Settings — are produced as lazy routes, with
 no static JS in the entry. The Collections page is the playlist-management surface: the server-side
 entity is named *collection* end to end, the same data the member-facing `/app/playlists` pages read.
 The `pages` default of `buildAdminRoutes()`/`adminMenu()` in
 `src/app/admin.ts` is the source of truth for that list and its sidebar order (the backing
 registry `defaultAdminPages` is module-private); `buildHubAdminRoutes` mounts the smaller hub set instead.
-Note the two hub lists are **not** the same set: the exported `hubAdminPages` registry is the 4
+Note that the two hub lists are **not** the same set: the exported `hubAdminPages` registry is the 4
 hub-specific pages (Hub Dashboard, Server Traffic, Audit Logs, Requests), while what
 `buildHubAdminRoutes` mounts is the module-private `hubAdminSet` = those 4 + the 3
 `commonAdminPages` (Users, Logs, Settings) = 7. A consumer building a hub sidebar from
@@ -1063,14 +1080,14 @@ The hub-only per-user relay controls live on `AdminUsersApi.getBandwidth()` / `s
 > administrator's page family — tuners, channel lineup, guide refresh, DVR scheduling —
 > built on `AdminLiveTvApi` (`src/api/admin/liveTv.ts`). There is no member-facing TV
 > surface: the factory mounts no guide, live-playback, or recordings route
-> (`src/app/createPhlixApp.ts`), and that epic is unfunded here. The server side of member
-> TV consumption does exist today: the recording stream `GET /livetv/recording/{id}/stream`
+> (`src/app/createPhlixApp.ts`); member TV pages are not part of this package. The server side
+> of member TV consumption does exist today: the recording stream `GET /livetv/recording/{id}/stream`
 > and the rolling-HLS timeshift pair `GET /livetv/timeshift/{sessionId}/stream` +
 > `GET /livetv/timeshift/{sessionId}/{segment}` — phlix-server registers them in its
 > streaming-routes group (`src/Server/Core/Application.php`; session- or signed-URL-gated
 > like every stream byte), and the same tuples ship in this repo's vendored route manifest
-> (`src/api/test/server-route-manifest.json`). A funded member TV surface would consume
-> those routes from new pages, and gets its own plan rows. (Finding `phlix-ui-once-002`.)
+> (`src/api/test/server-route-manifest.json`). A future member TV surface would consume those
+> routes from new pages.
 
 ---
 
@@ -1126,8 +1143,7 @@ npm run test:a11y    # Playwright + axe — 0 WCAG 2.0/2.1 A+AA violations acros
 
 ### CHANGELOG conventions
 
-Declared vocabulary for `CHANGELOG.md` edits (minted by step S-ui-once-10, findings
-phlix-ui-once-025/-050/-051/-052) — under the verbatim-history law this is a
+Declared vocabulary for `CHANGELOG.md` edits — under the verbatim-history law this is a
 **forward-only policy**: committed entries are never rewritten; new edits follow these
 forms.
 
@@ -1153,8 +1169,9 @@ forms.
 
 ## Build output
 
-**Releasing (checklist — every step, or the README rots):** bump `package.json`
-version, tag `vX.Y.Z`, publish — then rotate this README's **Status stamp** (top of file), the
+### Releasing checklist — every step, or the README rots
+
+Bump `package.json` version, tag `vX.Y.Z`, publish — then rotate this README's **Status stamp** (top of file), the
 **install-example pin** (Install), and the **bundle-size figures** (`⚡` bullet + Build output
 table) to the new tag/bytes. Review has repeatedly flagged the stamp+pin trio as the README's
 most consequential currency defect when it silently lags (it did: `v0.99.10` sat three releases).
@@ -1194,7 +1211,7 @@ Error tooling: the built JS keeps its `//# sourceMappingURL=` references — emi
 is unchanged. Where a map is absent (a pack-shape or `github:`-pinned install), devtools and
 error reporters simply degrade to unmapped frames; never a runtime failure. Consumers that
 need mapped stack traces take the raw-archive pin, or fetch `dist/*.map` from the tag
-directly. (Finding `phlix-ui-shell-053`.)
+directly.
 
 ---
 
@@ -1253,14 +1270,14 @@ directly. (Finding `phlix-ui-shell-053`.)
   not landed: several pin waves came and went without it. The re-point duty discharges BEFORE the
   next tag is cut; the windows re-point itself rides the next consumer pin wave. Until it lands, any
   change to ui's minifier or build toolchain must be checked against windows first — a byte shift in
-  the minified output reddens the consumer's CI, not this repo's. (Finding `phlix-ui-once-009`.)
+  the minified output reddens the consumer's CI, not this repo's.
 - **Tizen focus-trap literal (consumer contract — tag-cut checkpoint)** — `phlix-tizen-client`'s
   `src/spatial/focusCandidates.ts:73` re-declares the literal `'data-focus-trap'` as its own
   `FOCUS_TRAP_ATTRIBUTE` instead of importing the named export `FOCUS_TRAP_ATTR`
   (`src/components/ui/useFocusTrap.ts:46`, barrel-exported at `src/index.ts:640`). Renaming the
   attribute is therefore a coordinated cross-repo hunt guarded only by test reds, not a local
   refactor: the literal is frozen at tag-cut time until the filed rider lands — tizen imports the
-  named export and retires its local re-declaration. (Finding `phlix-ui-once-039`.)
+  named export and retires its local re-declaration.
 - **Hub maintenanceNotice stacking (consumer contract — tag-cut checkpoint)** — `phlix-hub`'s
   `web-ui/src/utils/maintenanceNotice.ts` (CSS block, ~:145–183) pins ui's internal CSS geometry:
   the banner's stacking correctness depends on ui's `.shell__bar` being sticky `top:0` and on
@@ -1271,7 +1288,7 @@ directly. (Finding `phlix-ui-shell-053`.)
   scope-id mechanism shift silently re-stacks hub chrome, so either pinned shape is a tag-cut
   checkpoint: check it against hub before the tag. Filed rider: hub may later move to exported
   stacking tokens (e.g. a `--z-music-bar` custom property, or a ui-side snapshot guard naming
-  consumer-pinned selectors), retiring the selector duel. (Finding `phlix-ui-once-041`.)
+  consumer-pinned selectors), retiring the selector duel.
 
 ### Known gaps (accepted)
 
@@ -1284,7 +1301,7 @@ before it could land here.
   exists in this package because the wire has nothing to back it: the people family ships its
   photo endpoint only and filmography/bio routes are unshipped — matching server reality. Accepted
   as a gap, not absentism — if the server later adds person pages, surfacing them here is a
-  one-route extension. (Finding `phlix-ui-once-048`.)
+  one-route extension.
 
 ---
 
