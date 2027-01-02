@@ -21,8 +21,39 @@ One JSON per known consumer. Fields:
 - `phlix_ui_lines` — every line in those manifests containing `@phlix/ui`, verbatim.
 - `player_entry_lines` — every line containing `@phlix/ui/player`. The law says: `[]`.
 
+## Staleness arms (S-once-022, finding phlix-ui-once-025)
+
+The subpath law above convicts only the bytes recorded in these files; it says
+nothing about how old they are. Two further arms in
+`src/test/dist-build-gate.test.ts` enforce currency, and both run ONLY on a
+scheduled leg, armed by the env flag:
+
+```sh
+PHLIX_CENSUS_SCHEDULED=1 npx vitest run src/test/dist-build-gate.test.ts
+# consumer checkouts are read from /home/sites/phlix by default;
+# set PHLIX_ESTATE_ROOT=/path/to/estate when they live elsewhere
+```
+
+- **Age** — a snapshot whose `snapshot_date` is more than `CENSUS_MAX_AGE_DAYS`
+  (30) whole UTC days old is not evidence and reddens the leg.
+- **Tip** — for every fixture, `git -C $PHLIX_ESTATE_ROOT/<upstream_repo>
+  rev-parse HEAD` must equal `repo_sha`; a consumer repo that moved past its
+  recorded sha invalidates the manifest lines under it and reddens the leg.
+  The tip arm fails closed: if the checkout is not visible it errors rather
+  than reporting green off zero comparisons — never set the flag on a machine
+  without the estate.
+
+They stay off the default `npm run test:run` gate on purpose: the age arm is
+calendar-dependent (run per-commit it reddens at a fixed offset from the
+snapshot with no code change — the year-boundary failure class), and the tip
+arm reads consumer repos, which are off-limits to this repo's CI. The
+always-on test `the staleness budget and age math are exact, and the arms stay
+wired` pins the budget, the date math, the flag wiring and this documentation,
+so "scheduled" cannot decay into "deleted" one line at a time.
+
 ## Re-snapshot protocol (run when a consumer pin rotates, a consumer is added,
-## or this arm goes red legitimately after the owner decision lands)
+## a staleness arm goes red, or this arm goes red legitimately after the owner
+## decision lands)
 
 ```sh
 cd /home/sites/phlix

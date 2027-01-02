@@ -3,11 +3,11 @@
   "consumer": "phlix-tizen-client",
   "upstream_repo": "phlix-tizen-client",
   "manifests_scanned": ["package.json", "package-lock.json"],
-  "repo_sha": "4f1ffad15df4292f0b22ca0b4545ce82ff64be81",
-  "snapshot_date": "2026-11-30",
+  "repo_sha": "b7186e2a9e992195870e6a567f3330af866dea86",
+  "snapshot_date": "2027-01-02",
   "phlix_ui_lines": [
-    "    \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
-    "        \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
+    "    \"@phlix/ui\": \"github:detain/phlix-ui#v1.1.2\",",
+    "        \"@phlix/ui\": \"github:detain/phlix-ui#v1.1.2\",",
     "    \"node_modules/@phlix/ui\": {"
   ],
   "player_entry_lines": []

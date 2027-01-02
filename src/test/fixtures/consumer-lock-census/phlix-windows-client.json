@@ -3,11 +3,11 @@
   "consumer": "phlix-windows-client",
   "upstream_repo": "phlix-windows-client",
   "manifests_scanned": ["package.json", "package-lock.json"],
-  "repo_sha": "e1a2edc0881c09cb933d09e97ba8ea8a43408867",
-  "snapshot_date": "2026-11-30",
+  "repo_sha": "a7f7b39365c319f438dbba900637115a776ddc58",
+  "snapshot_date": "2027-01-02",
   "phlix_ui_lines": [
-    "    \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
-    "        \"@phlix/ui\": \"github:detain/phlix-ui#v1.0.3\",",
+    "    \"@phlix/ui\": \"github:detain/phlix-ui#v1.1.1\",",
+    "        \"@phlix/ui\": \"github:detain/phlix-ui#v1.1.1\",",
     "    \"node_modules/@phlix/ui\": {"
   ],
   "player_entry_lines": []

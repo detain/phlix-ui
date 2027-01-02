@@ -246,6 +246,61 @@ function recorded(value: unknown, where: string): string[] {
     return value as string[];
 }
 
+/**
+ * S-once-022 (finding phlix-ui-once-025) — the census STALENESS arms.
+ *
+ * The player-subpath arm above convicts only the bytes that were RECORDED; it
+ * is silent about how old those bytes are. All four snapshots sat on
+ * `snapshot_date` 2026-11-30 with pre-v1.1.1 `repo_shas` long after every
+ * consumer had rotated its pin, so the census kept reading green while proving
+ * nothing: a consumer adopting `@phlix/ui/player` after the snapshot simply
+ * would not be seen. Two arms close that gap:
+ *
+ *   age  — a snapshot older than CENSUS_MAX_AGE_DAYS is not evidence;
+ *   tip  — a consumer repo whose HEAD moved past `repo_sha` invalidates the
+ *          manifest lines recorded under it.
+ *
+ * Both belong to a SCHEDULED leg, not the default gate, for two reasons that
+ * are each load-bearing:
+ *
+ *   1. The age arm is calendar-dependent. Run on every commit it turns this
+ *      suite red at a fixed offset from the snapshot with NO code change at
+ *      all — the year-boundary failure class this estate already documents.
+ *   2. The tip arm reads CONSUMER REPOS, which are off-limits to this repo's
+ *      CI (see the census header above): the estate-local leg is the only
+ *      place those checkouts exist to read.
+ *
+ * So the arms arm on an env flag (`PHLIX_CENSUS_SCHEDULED=1`, plus
+ * `PHLIX_ESTATE_ROOT` when the estate is not at /home/sites/phlix), and the
+ * always-on pins below are what stop "scheduled" from decaying into a
+ * deletable line — the same failure this file's S176 layer exists for.
+ */
+const CENSUS_STALENESS_ENABLED = process.env.PHLIX_CENSUS_SCHEDULED === '1';
+/** ~30 days (the finding's budget). Past it, a snapshot proves nothing. */
+const CENSUS_MAX_AGE_DAYS = 30;
+/** Where the consumer checkouts live for the tip arm. */
+const ESTATE_ROOT = process.env.PHLIX_ESTATE_ROOT ?? '/home/sites/phlix';
+const DAY_MS = 86_400_000;
+
+/** The three provenance fields the staleness arms read out of a snapshot. */
+function censusProvenance(file: string): { upstream_repo: string; repo_sha: string; snapshot_date: string } {
+    return JSON.parse(readFileSync(resolve(CONSUMER_CENSUS_DIR, file), 'utf8')) as {
+        upstream_repo: string;
+        repo_sha: string;
+        snapshot_date: string;
+    };
+}
+
+/**
+ * Whole UTC days from an ISO `YYYY-MM-DD` snapshot date to `now`, measured
+ * date-to-date (midnight to midnight) so a snapshot taken this morning is 0
+ * days old rather than a fraction that a later run re-rounds.
+ */
+function censusAgeDays(snapshotDate: string, now: Date): number {
+    const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    return Math.floor((todayUtc - Date.parse(`${snapshotDate}T00:00:00Z`)) / DAY_MS);
+}
+
 describe('S-ui-player-34 dual-bundle state-split guard', () => {
     it('player bundle carries its OWN inlined store definitions', () => {
         const playerBundle = readFileSync(resolve(distDir, 'player.js'), 'utf8');
@@ -393,6 +448,67 @@ describe('S-ui-player-34 dual-bundle state-split guard', () => {
             violations,
             `no consumer manifest may reference '${PLAYER_ENTRY_SPECIFIER}' while the dual-entry duplication stands — importing both entries yields two module identities per store id (finding phlix-ui-once-009 / S-ui-once-43)`,
         ).toEqual([]);
+    });
+
+    it.runIf(CENSUS_STALENESS_ENABLED)('scheduled leg: no census snapshot is past the staleness budget', () => {
+        const now = new Date();
+        for (const file of CONSUMER_CENSUS_FILES) {
+            const entry = censusProvenance(file);
+            const age = censusAgeDays(entry.snapshot_date, now);
+            expect(
+                age,
+                `${file}: census snapshot_date ${entry.snapshot_date} is ${age} days old, past the ${CENSUS_MAX_AGE_DAYS}-day budget — the recorded lines no longer describe the consumer. Re-snapshot per src/test/fixtures/consumer-lock-census/README.md`,
+            ).toBeLessThanOrEqual(CENSUS_MAX_AGE_DAYS);
+        }
+    });
+
+    it.runIf(CENSUS_STALENESS_ENABLED)('scheduled leg: census repo_shas are still the consumer tips', () => {
+        for (const file of CONSUMER_CENSUS_FILES) {
+            const entry = censusProvenance(file);
+            const repoDir = resolve(ESTATE_ROOT, entry.upstream_repo);
+            // Fail closed: a leg that cannot SEE the consumer repo would
+            // otherwise report green off zero comparisons, which is the exact
+            // vacuous-gate shape this file documents.
+            expect(
+                existsSync(resolve(repoDir, '.git')),
+                `${file}: the scheduled census leg needs the consumer checkout ${repoDir} to compare tips — run it from an estate checkout (or set PHLIX_ESTATE_ROOT), never with PHLIX_CENSUS_SCHEDULED on a machine that lacks it`,
+            ).toBe(true);
+            const tip = execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+            expect(
+                tip,
+                `${file}: census repo_sha ${entry.repo_sha} is not the tip of ${entry.upstream_repo} (${tip}) — the manifest lines under it are unverified bytes. Re-snapshot per src/test/fixtures/consumer-lock-census/README.md`,
+            ).toBe(entry.repo_sha);
+        }
+    });
+
+    it('the staleness budget and age math are exact, and the arms stay wired', () => {
+        // Always-on witnesses. The date pairs are FIXED INPUT + FIXED
+        // EXPECTATION (the year-stable class), not a clock-derived value
+        // asserted against a literal — so this test cannot red at a year
+        // boundary; it only reddens if the budget or the math changes.
+        expect(CENSUS_MAX_AGE_DAYS, 'the finding budget is ~30 days').toBe(30);
+        expect(censusAgeDays('2026-12-02', new Date(Date.UTC(2027, 0, 1))), 'boundary: exactly at budget').toBe(30);
+        expect(censusAgeDays('2026-12-01', new Date(Date.UTC(2027, 0, 1))), 'one day past budget').toBe(31);
+        expect(censusAgeDays('2027-01-01', new Date(Date.UTC(2027, 0, 1))), 'snapshot dated today').toBe(0);
+
+        // Anti-neutering: "scheduled" must not become "deleted". The hunted
+        // strings are ASSEMBLED rather than written out, because a self-scan
+        // that matches the assertion's own text can never fail — a pin worse
+        // than no pin.
+        const self = readFileSync(resolve(__dirname, 'dist-build-gate.test.ts'), 'utf8');
+        const flagRead = ['process.env', 'PHLIX_CENSUS_SCHEDULED'].join('.') + " === '1'";
+        expect(self, 'the scheduled leg must stay armed on the env flag').toContain(flagRead);
+        const armed = self.match(/it\.runIf\(CENSUS_STALENESS_ENABLED\)\(/g);
+        expect(armed, 'both staleness arms (age + tip) must stay armed on the flag').not.toBeNull();
+        expect((armed as RegExpMatchArray).length, 'exactly two staleness arms').toBe(2);
+        const tipQuery = ["'rev-parse'", "'HEAD'"].join(', ');
+        expect(self, 'the tip arm must keep asking git for the consumer tip').toContain(tipQuery);
+
+        // The arms are useless without the ritual they route to.
+        const readme = readFileSync(resolve(CONSUMER_CENSUS_DIR, 'README.md'), 'utf8');
+        expect(readme, 'fixture README must document the scheduled-leg flag').toContain('PHLIX_CENSUS_SCHEDULED');
+        expect(readme, 'fixture README must document the age budget').toContain('CENSUS_MAX_AGE_DAYS');
+        expect(readme, 'fixture README must document the tip comparison').toContain('rev-parse HEAD');
     });
 
     it('the duplication + retirement path stays acknowledged in the docs', () => {
