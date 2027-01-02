@@ -407,6 +407,7 @@ export const FR_MESSAGES = {
     transcodeBodyUntitled:
       'Impossible de démarrer la lecture de ce titre pour le moment. Réessayez plus tard.',
     goBack: 'Revenir',
+    pendingPlayFailed: 'Impossible de démarrer « {title} » pour le moment. Choisissez-le dans votre bibliothèque.',
     themeMute: 'Couper la musique du générique',
     themeUnmute: 'Réactiver la musique du générique',
     themeStop: 'Arrêter la musique du générique',

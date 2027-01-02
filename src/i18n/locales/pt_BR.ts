@@ -403,6 +403,7 @@ export const PT_BR_MESSAGES = {
     transcodeBodyUntitled:
       'Não foi possível iniciar a reprodução deste título agora. Tente novamente mais tarde.',
     goBack: 'Voltar',
+    pendingPlayFailed: 'Não foi possível iniciar “{title}” agora. Escolha-o na sua biblioteca.',
     themeMute: 'Silenciar música de abertura',
     themeUnmute: 'Reativar música de abertura',
     themeStop: 'Parar música de abertura',

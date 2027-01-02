@@ -16,6 +16,9 @@ import { readBuiltCss, supportsBlockBodies } from '../test/builtCss';
 import PlayerPage from './PlayerPage.vue';
 import Player from '../components/Player.vue';
 import { usePlayerStore } from '../stores/usePlayerStore';
+import { useSyncPlayStore } from '../stores/useSyncPlayStore';
+import { useToastStore } from '../stores/useToastStore';
+import type { PendingPlayMediaCommand } from '../api/hubRelay';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { cacheMediaItem, clearMediaItemCache } from '../composables/useMediaItemCache';
@@ -2112,5 +2115,173 @@ describe('phlix-ui-player-013/014 — transcode retry wiring on the page', () =>
 
     expect(attachCalls.length).toBe(1); // the mkv started via the media-change site
     expect(attachCalls[0].opts.startPosition).toBe(75); // m2's OWN resume, threaded at :740
+  });
+});
+
+// ── S-player-024 (finding ui-player-020): the page wires the contract it ships ─
+//
+// <Player> owns the hub-relay load-a-new-title path (S298) but cannot turn the
+// frame's BARE media id into a playable item, so it asks its host — through the
+// `resolvePendingMedia` prop, or, with no resolver, through the `pending-media`
+// emit. PlayerPage bound NEITHER (the finding's grep: zero mentions of either
+// binding), so on the server/hub hosted web — which renders this very page — a
+// relay "play X" while the full player was mounted was silently swallowed, and
+// the store slot stayed unconsumed to fire again on some unrelated later mount.
+// Only the Tizen host wired the contract; the library's own default page did not.
+//
+// These pins hold the three claims the fix owes: the page RESOLVES (fetch by id →
+// streamUrlFor → the Player's setCurrent), an unresolvable id is PROMPTED visibly,
+// and the handling is ONE-SHOT — the slot is consumed, so it cannot resurface.
+// The last is pinned twice, forward and as a control: an unconsumed slot is
+// re-delivered on the next mount by <Player>'s `immediate` watcher, so the
+// "no second prompt" pin passes only because the page consumed the slot.
+describe('PlayerPage — hub-relay pending_command contract (S-player-024 / ui-player-020)', () => {
+  /** One relay command as the parse boundary (`parsePendingCommandFrame`) hands it. */
+  function hubCommand(mediaId: string, title: string): PendingPlayMediaCommand {
+    return {
+      type: 'pending_command',
+      command: 'play_media',
+      serverId: 'srv-1',
+      mediaId,
+      title,
+      issuedAt: 1_700_000_000,
+      source: 'alexa',
+    };
+  }
+
+  /**
+   * Serve the by-id route for EVERY id in `served` (the page's own title plus any
+   * id the resolver may be asked to load) and 404 every OTHER `/api/v1/media/{id}`
+   * — so an id left out of the list is genuinely UNRESOLVABLE rather than being
+   * answered by the list envelope `okFetch` uses for the up-next queue. The
+   * list/genre route itself (no trailing path segment) keeps the queue fall-through.
+   */
+  function pendingFetch(served: MediaItem[]) {
+    const byId = new Map(served.map((m) => [m.id, m]));
+    return vi.fn().mockImplementation((url: unknown) => {
+      const path = pathnameOf(url);
+      if (isAnyPlaybackInfo(path)) {
+        return Promise.resolve(jsonResponse({ intro_marker: null, outro_marker: null, chapters: [] }));
+      }
+      for (const [id, m] of byId) {
+        if (isById(path, id)) return Promise.resolve(jsonResponse({ item: m }));
+      }
+      if (path.startsWith('/api/v1/media/')) return Promise.resolve(errorResponse(404, { error: 'not found' }));
+      return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+    });
+  }
+
+  /** The page's prompt copy, read off the toast queue (the visible half). */
+  function prompts(): string[] {
+    return useToastStore().toasts.filter((t) => t.message.includes('Pick it from your library')).map((t) => t.message);
+  }
+
+  it('wires the default resolver: a relay "play X" while the page is mounted loads + plays the title', async () => {
+    const relayed = media({ id: 'p1', name: 'Inception' });
+    const fetchMock = pendingFetch([media({ id: 'm1' }), relayed]);
+    const { w } = await mountAt('m1', fetchMock);
+    await flushPromises();
+    expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'm1' });
+
+    const syncPlay = useSyncPlayStore();
+    const player = usePlayerStore();
+    syncPlay.applyPendingPlayMedia(hubCommand('p1', 'Inception'));
+    await flushPromises();
+
+    // The resolver asked the API for the id the FRAME carried, on the page's own
+    // detail route — the shape that carries the server-minted signed stream_url.
+    expect(fetchMock.mock.calls.some(([u]) => isById(pathnameOf(u), 'p1'))).toBe(true);
+    // <Player> LOADED it: the store's current is the relayed item, at a fresh 0
+    // (the load-a-new-title path, not a transport nudge on the old element).
+    expect(player.current?.id).toBe('p1');
+    expect(player.position).toBe(0);
+    expect(player.playing).toBe(true);
+    // …and the page moved its OWN bindings onto the same item — media + the URL
+    // threaded through `streamUrlFor`, so the chrome and the <video> src both
+    // track the new title instead of the route's original one.
+    expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'p1', name: 'Inception' });
+    expect(w.findComponent(Player).props('streamUrl')).toBe('/media/p1/stream');
+    // A command that LOADED needs no prompt.
+    expect(prompts()).toHaveLength(0);
+  });
+
+  it('surfaces a visible prompt naming the title, and consumes the slot, when the id cannot be resolved', async () => {
+    const fetchMock = pendingFetch([media({ id: 'm1' })]); // 'ghost' is NOT served → 404
+    const { w } = await mountAt('m1', fetchMock);
+    await flushPromises();
+
+    const syncPlay = useSyncPlayStore();
+    syncPlay.applyPendingPlayMedia(hubCommand('ghost', 'Dune'));
+    await flushPromises();
+
+    // The escape hatch is VISIBLE and names what the user asked for.
+    const shown = prompts();
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toContain('Dune');
+    expect(useToastStore().toasts.find((t) => t.message.includes('Pick it from your library'))?.tone).toBe('warning');
+    // ONE-SHOT: <Player> deliberately leaves the slot set on the event path (a
+    // host may still route the id itself), so a null slot here is the PAGE's
+    // consume — reverting `onPendingMedia` to prompt-only reddens this line.
+    expect(syncPlay.pendingPlayMedia).toBeNull();
+    // The failed command changed nothing about what is playing.
+    expect(usePlayerStore().current?.id).toBe('m1');
+    expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'm1' });
+  });
+
+  it('a handled command never resurfaces on a later mount (the unconsumed-slot surprise is gone)', async () => {
+    const { w } = await mountAt('m1', pendingFetch([media({ id: 'm1' })]));
+    await flushPromises();
+    const syncPlay = useSyncPlayStore();
+    syncPlay.applyPendingPlayMedia(hubCommand('ghost', 'Dune'));
+    await flushPromises();
+    expect(prompts()).toHaveLength(1);
+
+    // Leaving the route unmounts the page; a command that is still queued would
+    // be picked up by the next Player's `immediate` watcher.
+    w.unmount();
+    const remount = await mountAt('m1', pendingFetch([media({ id: 'm1' })]));
+    await flushPromises();
+    // The listener is demonstrably live on the new mount, so the silence below
+    // is the consumption, not a Player that never got there.
+    expect(remount.w.findComponent(Player).exists()).toBe(true);
+    expect(prompts()).toHaveLength(1);
+  });
+
+  it('control: the same slot left UNconsumed does resurface on the next mount', async () => {
+    // The counterfactual the finding recorded ("no feedback now, surprise
+    // later"), forced rather than hoped for: re-arm the slot AFTER unmount, so
+    // no live Player can consume it — exactly the state the pre-fix page left
+    // behind. If this control stopped prompting, the pin above would be green
+    // because the remount path is dead, not because consumption works.
+    const { w } = await mountAt('m1', pendingFetch([media({ id: 'm1' })]));
+    await flushPromises();
+    const syncPlay = useSyncPlayStore();
+    syncPlay.applyPendingPlayMedia(hubCommand('ghost', 'Dune'));
+    await flushPromises();
+    expect(prompts()).toHaveLength(1);
+
+    w.unmount();
+    syncPlay.applyPendingPlayMedia(hubCommand('ghost2', 'Arrival'));
+    expect(syncPlay.pendingPlayMedia).not.toBeNull();
+
+    const remount = await mountAt('m1', pendingFetch([media({ id: 'm1' })]));
+    await flushPromises();
+    expect(remount.w.findComponent(Player).exists()).toBe(true);
+    expect(prompts()).toHaveLength(2);
+    // And the resurfaced command is consumed by this mount — it cannot fire a third time.
+    expect(syncPlay.pendingPlayMedia).toBeNull();
+  });
+
+  it('the prompt copy resolves through the catalog (a consumer override replaces it)', async () => {
+    await mountAt(
+      'm1',
+      pendingFetch([media({ id: 'm1' })]),
+      { phlixConfig: { messages: { player: { pendingPlayFailed: 'OV-PENDING {title}' } } } },
+    );
+    await flushPromises();
+    useSyncPlayStore().applyPendingPlayMedia(hubCommand('ghost', 'Dune'));
+    await flushPromises();
+    // The override wins AND its `{title}` slot is filled from the frame.
+    expect(useToastStore().toasts.map((t) => t.message)).toContain('OV-PENDING Dune');
   });
 });

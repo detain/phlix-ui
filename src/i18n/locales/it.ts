@@ -403,6 +403,7 @@ export const IT_MESSAGES = {
     transcodeBodyUntitled:
       'Non è stato possibile avviare la riproduzione di questo titolo al momento. Riprova più tardi.',
     goBack: 'Torna indietro',
+    pendingPlayFailed: 'Impossibile avviare “{title}” in questo momento. Scegli dal tuo catalogo.',
     themeMute: 'Disattiva l’audio della sigla',
     themeUnmute: 'Riattiva l’audio della sigla',
     themeStop: 'Ferma la sigla',

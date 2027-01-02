@@ -391,6 +391,7 @@ export declare const PT_BR_MESSAGES: {
         transcodeBodyTitled: string;
         transcodeBodyUntitled: string;
         goBack: string;
+        pendingPlayFailed: string;
         themeMute: string;
         themeUnmute: string;
         themeStop: string;

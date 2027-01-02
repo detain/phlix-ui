@@ -405,6 +405,7 @@ export const ES_MESSAGES = {
     transcodeBodyUntitled:
       'No pudimos iniciar la reproducción de este título ahora mismo. Inténtalo más tarde.',
     goBack: 'Volver',
+    pendingPlayFailed: 'No pudimos iniciar “{title}” ahora mismo. Elígelo en tu biblioteca.',
     themeMute: 'Silenciar la música de sintonía',
     themeUnmute: 'Activar la música de sintonía',
     themeStop: 'Detener la música de sintonía',

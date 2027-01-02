@@ -18,6 +18,10 @@
  *    up-next card + autoplay actually have something to advance to;
  *  - handles `play-next` by navigating the route to the new id (URL stays correct;
  *    the id watch re-loads the title + a fresh queue);
+ *  - supplies the Player's hub-relay load-a-new-title contract: a default
+ *    `resolvePendingMedia` (fetch the bare id by detail route) plus a visible
+ *    `@pending-media` prompt for a command that cannot be resolved, which consumes
+ *    the store slot so it can never resurface on a later mount (S-player-024);
  *  - hands playback off to the persistent <MiniPlayer> on route-leave
  *    (store.showMiniPlayer()) and reclaims it on enter/reload (store.hideMiniPlayer()),
  *    so audio/video continues across navigation and expanding the dock returns here;
@@ -35,6 +39,8 @@ import { useMessages } from '../composables/useMessages';
 import { useImageSrc } from '../composables/useImageSrc';
 import { buildMediaUrl } from '../api/media-query';
 import { usePlayerStore } from '../stores/usePlayerStore';
+import { useSyncPlayStore } from '../stores/useSyncPlayStore';
+import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
 import { usePlayerUiStore } from '../stores/usePlayerUiStore';
 import { playbackBlockingMessage, mediaLoadErrorMessage } from './playerErrors';
@@ -118,6 +124,11 @@ const { t } = useMessages();
 // W4: the configured error-catalog locale (config-time, like `messages`).
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
 const player = usePlayerStore();
+/** S-player-024 (ui-player-020): the hub-relay `pending_command` slot the Player
+ *  watches, and the toast queue the fallback prompt is surfaced through. The
+ *  Player owns the load path; this page supplies the resolver it lacks. */
+const syncPlay = useSyncPlayStore();
+const toasts = useToastStore();
 // Per-user favorite/love state (Feature 16). The by-id fetch below resolves the
 // MediaDetail — the AUTHORITATIVE source of `user_data` — so the page seeds the
 // store from it as soon as the item loads. <Player> also hydrates from
@@ -608,6 +619,65 @@ async function applyItem(client: ApiClient, mediaItem: MediaItem, run: LoadRun):
 }
 
 /**
+ * S-player-024 (ui-player-020) — the page's default resolver for the Player's
+ * hub-relay load-a-new-title path.
+ *
+ * A relay `pending_command` ("Alexa, play X") carries ONLY a media id + title.
+ * <Player> owns the load path (setCurrent + play + slot consumption) but cannot
+ * turn an id into a MediaItem, so it asks its host through `resolvePendingMedia`.
+ * Before this step PlayerPage bound neither that prop nor `@pending-media`, so on
+ * the server/hub hosted web — which renders THIS page — the command was silently
+ * swallowed and its store slot sat unconsumed, resurfacing on some later mount.
+ *
+ * Fetching by id reuses the page's own detail route (`/api/v1/media/:id`, the
+ * shape that carries the server-minted signed `stream_url`), then mirrors what
+ * `applyItem` does for a route load: hydrate the favorite/love seeds, refresh the
+ * shared SWR cache, and move `item` + `streamUrl` onto the new title so the page's
+ * bindings and the Player's props agree with the store the Player just wrote.
+ * The page's `streamUrlFor` is what the Player threads into `setCurrent`, so the
+ * resolved item direct-plays from the same base the route path uses.
+ *
+ * Returning null is a real outcome, not a failure: the Player then emits
+ * `pending-media` and {@link onPendingMedia} surfaces it. The post-await staleness
+ * check keeps a superseded command from rewriting the page's refs — without it,
+ * two queued commands would leave the chrome showing whichever fetch finished
+ * last, not the one the Player applies.
+ */
+async function resolvePendingMedia(command: { mediaId: string; title: string }): Promise<MediaItem | null> {
+  if (disposed) return null;
+  const client = new ApiClient({ baseUrl: apiBase.value });
+  let res: { item?: MediaItem };
+  try {
+    res = await client.get<{ item: MediaItem }>(`/api/v1/media/${encodeURIComponent(command.mediaId)}`);
+  } catch {
+    return null; // unresolvable → the Player falls back to the pending-media event
+  }
+  const resolved = res?.item ?? null;
+  if (!resolved || disposed) return null;
+  // A newer command may have landed while this fetch was in flight; the Player
+  // bails on the same test after awaiting, so neither side may commit here.
+  if (syncPlay.pendingPlayMedia?.mediaId !== command.mediaId) return null;
+  cacheMediaItem(resolved.id, resolved, Date.now());
+  userItemData.hydrate(resolved);
+  item.value = resolved;
+  streamUrl.value = streamUrlFor(resolved);
+  return resolved;
+}
+
+/**
+ * S-player-024 (ui-player-020) — the visible half of the contract: a relay
+ * command the resolver could not load is NAMED on screen instead of vanishing,
+ * and the store slot is consumed in the same breath. Consuming is what makes the
+ * handling one-shot: <Player> deliberately leaves the slot set on this path (a
+ * host may still route the id itself), so an unhandled slot would fire again on
+ * the next mount, long after the user asked for the title.
+ */
+function onPendingMedia(_mediaId: string, title: string): void {
+  toasts.warning(t('player.pendingPlayFailed', { title }));
+  syncPlay.consumePendingPlayMedia();
+}
+
+/**
  * phlix-ui-player-044 — a fatal <video> error (decode 3 / unsupported 4, or a
  * network 2 before the first frame) is also what an EXPIRED signed stream URL
  * looks like from the client side. The page used to resolve streamUrlFor()
@@ -742,6 +812,7 @@ function onBlockingErrorOk(): void {
         :media="item"
         :stream-url="streamUrl"
         :stream-url-for="streamUrlFor"
+        :resolve-pending-media="resolvePendingMedia"
         :api-base="apiBase"
         :chapters="chapters"
         :intro-marker="introMarker"
@@ -754,6 +825,7 @@ function onBlockingErrorOk(): void {
         @back="onBack"
         @play-next="onPlayNext"
         @play-episode="onPlayEpisode"
+        @pending-media="onPendingMedia"
         @theater="onTheater"
       />
     </div>

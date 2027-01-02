@@ -403,6 +403,7 @@ export const DE_MESSAGES = {
     transcodeBodyUntitled:
       'Die Wiedergabe dieses Titels konnte gerade nicht gestartet werden. Versuche es später erneut.',
     goBack: 'Zurückgehen',
+    pendingPlayFailed: '„{title}“ konnte gerade nicht gestartet werden. Wähle den Titel aus deiner Bibliothek.',
     themeMute: 'Titelmusik stummschalten',
     themeUnmute: 'Titelmusik aktivieren',
     themeStop: 'Titelmusik stoppen',

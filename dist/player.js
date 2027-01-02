@@ -1783,6 +1783,7 @@ var xr = {
 		transcodeBodyTitled: "We couldn’t start playback for “{title}” right now. Please try again later.",
 		transcodeBodyUntitled: "We couldn’t start playback for this title right now. Please try again later.",
 		goBack: "Go back",
+		pendingPlayFailed: "Couldn’t start “{title}” right now. Pick it from your library.",
 		themeMute: "Mute theme music",
 		themeUnmute: "Unmute theme music",
 		themeStop: "Stop theme music",

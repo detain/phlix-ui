@@ -393,6 +393,7 @@ export declare const ES_MESSAGES: {
         transcodeBodyTitled: string;
         transcodeBodyUntitled: string;
         goBack: string;
+        pendingPlayFailed: string;
         themeMute: string;
         themeUnmute: string;
         themeStop: string;

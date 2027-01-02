@@ -575,6 +575,11 @@ export const DEFAULT_MESSAGES = {
     transcodeBodyUntitled:
       'We couldn’t start playback for this title right now. Please try again later.',
     goBack: 'Go back',
+    // S-player-024 / ui-player-020: the PlayerPage fallback prompt — a hub-relay
+    // 'play X' command whose id the page resolver could not load. The command is
+    // named (never silently dropped), and the store slot is consumed at the same
+    // moment so it cannot resurface on a later mount.
+    pendingPlayFailed: 'Couldn’t start “{title}” right now. Pick it from your library.',
     // Theme-song controls (MediaDetail hero) + transport chrome aria names (L3)
     themeMute: 'Mute theme music',
     themeUnmute: 'Unmute theme music',

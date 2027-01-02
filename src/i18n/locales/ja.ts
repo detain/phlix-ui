@@ -404,6 +404,7 @@ export const JA_MESSAGES = {
     transcodeBodyUntitled:
       'ただいまこのタイトルの再生を開始できません。しばらくしてからもう一度お試しください。',
     goBack: '戻る',
+    pendingPlayFailed: 'ただいま「{title}」を開始できません。ライブラリから選択してください。',
     themeMute: 'テーマ曲をミュート',
     themeUnmute: 'テーマ曲のミュートを解除',
     themeStop: 'テーマ曲を停止',
