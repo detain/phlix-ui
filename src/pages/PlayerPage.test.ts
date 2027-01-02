@@ -2608,4 +2608,114 @@ describe('PlayerPage — hub-relay pending_command contract (S-player-024 / ui-p
       expect(w.findComponent(Player).props('media')).toMatchObject({ id: 'p2' });
     });
   });
+
+  // ── r2 cure: the chrome RESET, falsifiable WITHOUT the chrome REFETCH ───────
+  //
+  // The pin above proves the relayed title's chrome ARRIVES; it cannot see the line
+  // that makes the previous title's chrome GO, because BOTH of its titles are
+  // movies — `prevEp`/`nextEp` were never populated there, so its `toBeNull()`
+  // assertions passed with `clearItemChrome()` deleted (r2 minor: that deletion is
+  // 90/90 green, measured again in this round). The episode→MOVIE relay is the one
+  // path where nothing else can empty those refs: `applyItem` re-seeds neighbours
+  // only for an episode (PlayerPage.vue:653 `if (isEpisodeItem(mediaItem))`), and
+  // `loadChrome` degrades to "leave the refs standing" when the new title's
+  // playback-info fails (its `.catch(() => null)` at :507). So this fixture is an
+  // EPISODE route — live neighbours, chapters, both markers, both track lists —
+  // relaying onto a movie whose playback-info route REJECTS: the empties below are
+  // then reachable from the reset alone, with no refetch that could have produced
+  // them.
+  describe('r2 — the chrome reset of a relay is falsifiable without its refetch', () => {
+    /**
+     * Episode `r24-e2` on a three-episode series (so prev AND next are live) with
+     * full playback-info chrome, plus movie `r24-p1` whose by-id resolves and whose
+     * `/playback-info` 500s. Ids are unique to this pin so the per-instance series
+     * cache and the shared SWR item cache cannot serve a neighbour's fixture.
+     */
+    function episodeRouteRejectingMovieChrome() {
+      const ep = (id: string, n: number): MediaItem =>
+        media({
+          id,
+          name: `S01E0${n}`,
+          type: 'episode',
+          parent_id: 'r24-ser',
+          season_number: 1,
+          episode_number: n,
+          genres: [],
+        });
+      const e1 = ep('r24-e1', 1);
+      const e2 = ep('r24-e2', 2);
+      const e3 = ep('r24-e3', 3);
+      const fetchMock = vi.fn().mockImplementation((url: unknown) => {
+        const urlStr = String(url);
+        const path = pathnameOf(urlStr);
+        if (isRoute(urlStr, playbackInfoPath('r24-e2'))) {
+          return Promise.resolve(jsonResponse({
+            intro_marker: { start_seconds: 5, end_seconds: 15 },
+            outro_marker: { start_seconds: 900, end_seconds: 910 },
+            chapters: [{ start_seconds: 10, end_seconds: 20, title: 'EP-CHAPTER' }],
+            audio_tracks: [{ index: 0, language: 'en', title: 'EP-AUDIO' }],
+            subtitle_tracks: [{ index: 0, language: 'en', label: 'EP-SUB', url: '/subs/r24.vtt' }],
+          }));
+        }
+        // The relayed title's OWN chrome fetch fails — the server-side shape the
+        // r1 minor's "clear it, or re-fetch it" fork turns on. A reset that only
+        // worked because a fresh chrome answer arrives would be useless here.
+        if (isRoute(urlStr, playbackInfoPath('r24-p1'))) {
+          return Promise.resolve(errorResponse(500, { error: 'playback-info unavailable' }));
+        }
+        if (isAnyPlaybackInfo(path)) return Promise.resolve(errorResponse(404));
+        if (isById(path, 'r24-e2')) return Promise.resolve(jsonResponse({ item: e2 }));
+        if (isById(path, 'r24-ser')) {
+          return Promise.resolve(jsonResponse({ item: media({ id: 'r24-ser', name: 'R24 Series', type: 'series', genres: [] }) }));
+        }
+        if (isById(path, 'r24-p1')) {
+          return Promise.resolve(jsonResponse({ item: media({ id: 'r24-p1', name: 'Inception', type: 'movie', genres: ['Drama'] }) }));
+        }
+        if (isChildrenOf(urlStr, 'r24-ser')) return Promise.resolve(jsonResponse({ items: [e1, e2, e3], total: 3 }));
+        if (isRoute(urlStr, MEDIA_LIST_PATH) && hasQuery(urlStr, 'genres[]', 'Drama')) {
+          return Promise.resolve(jsonResponse({ items: [media({ id: 'q-r24-drama', name: 'Drama Queue Row', genres: [] })], total: 1 }));
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+      return { fetchMock, e1, e3 };
+    }
+
+    it('an episode route relaying onto a movie whose playback-info REJECTS keeps none of the episode chrome', async () => {
+      const { fetchMock, e1, e3 } = episodeRouteRejectingMovieChrome();
+      const { w } = await mountAt('r24-e2', fetchMock);
+      await flushPromises();
+      await flushPromises(); // the neighbour walk is two round trips deep
+      const playerProps = () => w.findComponent(Player).props();
+
+      // Every value driven away below is LIVE first, so the pin cannot pass by
+      // absence: the route title is an episode with a series on both sides of it.
+      expect((playerProps().prevEpisode as MediaItem | null)?.id).toBe(e1.id);
+      expect((playerProps().nextEpisode as MediaItem | null)?.id).toBe(e3.id);
+      expect(playerProps().chapters).toEqual([{ start: 10, end: 20, title: 'EP-CHAPTER' }]);
+      expect(playerProps().introMarker).toEqual({ start: 5, end: 15 });
+      expect(playerProps().outroMarker).toEqual({ start: 900, end: 910 });
+      expect((playerProps().playbackAudioTracks ?? []).map((a) => a.label)).toEqual(['EP-AUDIO']);
+      expect((playerProps().playbackSubtitleTracks ?? []).map((s) => s.label)).toEqual(['EP-SUB']);
+
+      useSyncPlayStore().applyPendingPlayMedia(hubCommand('r24-p1', 'Inception'));
+      await flushPromises();
+      await flushPromises();
+
+      // The relay committed — the reset ran, rather than being skipped by an early
+      // bail — and the movie's own chrome route WAS asked for (and rejected), so the
+      // empties below are the reset's, not a refetch returning nothing.
+      expect(playerProps().media).toMatchObject({ id: 'r24-p1' });
+      expect(fetchMock.mock.calls.some(([u]) => isRoute(String(u), playbackInfoPath('r24-p1')))).toBe(true);
+
+      // Without `clearItemChrome()` the movie plays under the episode's "Next
+      // episode" affordance, chapter ticks and skip-intro/outro seconds.
+      expect(playerProps().prevEpisode).toBeNull();
+      expect(playerProps().nextEpisode).toBeNull();
+      expect(playerProps().chapters).toEqual([]);
+      expect(playerProps().introMarker).toBeNull();
+      expect(playerProps().outroMarker).toBeNull();
+      expect(playerProps().playbackAudioTracks).toEqual([]);
+      expect(playerProps().playbackSubtitleTracks).toEqual([]);
+    });
+  });
 });
