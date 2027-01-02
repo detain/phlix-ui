@@ -179,11 +179,11 @@ var tt = { class: "photo-album-page" }, nt = { class: "page-header" }, rt = { cl
 			_: 1
 		})) : (d(), i("div", {
 			key: 5,
+			ref_key: "sizerEl",
+			ref: L,
 			class: "photo-grid-sizer",
 			style: l(on.value)
 		}, [a("div", {
-			ref_key: "gridEl",
-			ref: L,
 			class: "photo-grid",
 			style: l(sn.value)
 		}, [(d(!0), i(e, null, p(an.value, (e) => v((d(), i("button", {
@@ -231,7 +231,7 @@ var tt = { class: "photo-album-page" }, nt = { class: "page-header" }, rt = { cl
 			_: 1
 		}))]));
 	}
-}), [["__scopeId", "data-v-ab9e72f2"]]);
+}), [["__scopeId", "data-v-6d0003c0"]]);
 export { A as default };
 
-//# sourceMappingURL=PhotoAlbumPage-7RzPds7B.js.map
+//# sourceMappingURL=PhotoAlbumPage-BrZT1d2r.js.map
