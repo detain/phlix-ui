@@ -73,6 +73,9 @@
  * S280GATEKEEPERX7Q9
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vendoredManifest from './server-route-manifest.json';
 import { ApiError } from '../errors';
 import { expect } from 'vitest';
@@ -109,6 +112,56 @@ export const SERVER_ROUTE_MANIFEST: ReadonlyArray<readonly [string, string]> =
 
 /** Provenance — the server commit + generator the vendored manifest was derived from. */
 export const SERVER_ROUTE_MANIFEST_PROVENANCE: ServerRouteManifestProvenance = vendoredManifest.provenance;
+
+/**
+ * S-once-007 — the HUB tuple set, extracted from the vendored hub OpenAPI by
+ * the SAME walker `routeGate.hub.test.ts` pins (md5 + tuple/path counts live
+ * there). It moved here so the page-level scan in
+ * `routeGate.enumeration.test.ts` can gate page URLs against BOTH HTTP
+ * surfaces without importing a test file or re-copying the walker: pages
+ * address the hub directly (`/api/v1/me/servers`, `/api/v1/me/shares`, …), so
+ * a server-manifest-only membership test would convict legitimate hub calls.
+ * Extraction law is unchanged: the bytes are the pinned vendor, never client
+ * code, and the hub test's count pins still prove the walk cannot degrade.
+ */
+export const HUB_OPENAPI_FILE = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    'hub-openapi.yaml',
+);
+
+/**
+ * Line-walker over the `paths:` block: quoted two-space keys are path
+ * templates, bare four-space HTTP-verb keys are their registrations. Stops at
+ * the next top-level key. Deterministic against the pinned bytes; the counts
+ * pinned in `routeGate.hub.test.ts` prove the walk cannot silently degrade.
+ */
+export function extractHubRoutes(yaml: string): Array<readonly [string, string]> {
+    const out: Array<readonly [string, string]> = [];
+    let inPaths = false;
+    let cur: string | null = null;
+    for (const line of yaml.split('\n')) {
+        if (line === 'paths:') {
+            inPaths = true;
+            continue;
+        }
+        if (!inPaths) continue;
+        if (/^[a-zA-Z$#]/.test(line)) break;
+        const pathMatch = /^ {2}"([^"]+)":\s*$/.exec(line);
+        if (pathMatch !== null) {
+            cur = pathMatch[1]!;
+            continue;
+        }
+        const verbMatch = /^ {4}(get|post|put|patch|delete|head|options|trace):\s*$/.exec(line);
+        if (verbMatch !== null && cur !== null) {
+            out.push([verbMatch[1]!.toUpperCase(), cur]);
+        }
+    }
+    return out;
+}
+
+export const HUB_ROUTES: ReadonlyArray<readonly [string, string]> = extractHubRoutes(
+    readFileSync(HUB_OPENAPI_FILE, 'utf8'),
+);
 
 interface CompiledRoute {
     method: string;
@@ -224,6 +277,23 @@ export function makeRouteGateServer(baseUrl = '', options: RouteGateServerOption
 export function isRegisteredRoute(method: string, template: string): boolean {
     const key = `${method} ${template}`;
     return SERVER_ROUTE_MANIFEST.some(([m, t]) => `${m} ${t}` === key);
+}
+
+/**
+ * Tuple-exact membership of a CONCRETE path against the union of the server
+ * manifest and the vendored hub contract: `{param}` templates match exactly
+ * one segment (the same {@link routeToRegExp} the live gate server compiles),
+ * so a concrete `GET /api/v1/media/m1/playback-info` is registered and a
+ * ghost `GET /api/v1/me/progress` is not. S-once-007 added this because the
+ * page-level scan has only concrete literals (a template-shaped page URL is
+ * built by string concatenation) and pages address both HTTP surfaces.
+ */
+const COMPILED_UNION: CompiledRoute[] = [...SERVER_ROUTE_MANIFEST, ...HUB_ROUTES].map(
+    ([method, template]) => ({ method, template, pattern: routeToRegExp(template) }),
+);
+
+export function isConcreteRouteRegistered(method: string, concretePath: string): boolean {
+    return COMPILED_UNION.some((r) => r.method === method && r.pattern.test(concretePath));
 }
 
 /** `"METHOD /template"` keys of the requests a server observed (for diffing). */

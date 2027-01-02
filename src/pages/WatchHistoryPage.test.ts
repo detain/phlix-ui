@@ -40,13 +40,6 @@ function media(over: Partial<MediaItem> = {}): MediaItem {
   };
 }
 
-interface ProgressItem {
-  id: string;
-  progress: number;
-  updated_at: string;
-  media: MediaItem;
-}
-
 interface HistoryItem {
   id: string;
   media: MediaItem;
@@ -56,20 +49,16 @@ interface HistoryItem {
 
 function makeClient(overrides: {
   historyItems?: HistoryItem[];
-  progressItems?: ProgressItem[];
   error?: boolean;
 } = {}) {
-  const { historyItems = [], progressItems = [], error = false } = overrides;
+  const { historyItems = [], error = false } = overrides;
 
   const get = vi.fn(async (endpoint: string) => {
     if (error) {
       throw new Error('server error');
     }
-    if (endpoint.startsWith('/api/v1/me/history')) {
+    if (endpoint.startsWith('/api/v1/me/history') || endpoint.startsWith('/api/v1/users/me/history')) {
       return { items: historyItems };
-    }
-    if (endpoint.startsWith('/api/v1/me/progress')) {
-      return { items: progressItems };
     }
     throw new Error(`unexpected GET ${endpoint}`);
   });
@@ -196,103 +185,78 @@ describe('WatchHistoryPage — runtime minutes label (S-ui-pages-44)', () => {
   });
 });
 
-describe('WatchHistoryPage — groups by date', () => {
-  it('falls back to progress endpoint when history returns error', async () => {
-    const progressItems: ProgressItem[] = [
-      { id: 'p1', progress: 0.5, updated_at: '2026-07-09T10:00:00Z', media: media({ id: 'm1', name: 'Movie 1' }) },
-      { id: 'p2', progress: 0.3, updated_at: '2026-07-08T10:00:00Z', media: media({ id: 'm2', name: 'Movie 2' }) },
-    ];
+describe('WatchHistoryPage — 404-class canonical-path fallback (S-once-007)', () => {
+  function histRow(id: string, name: string, updated_at = '2026-07-09T10:00:00Z'): HistoryItem {
+    return { id, media: media({ id, name }), progress: 0.5, updated_at };
+  }
 
-    // History endpoint fails, progress succeeds
-    const historyGet = vi.fn(async () => {
-      throw new Error('server error');
+  it('a 404 on the history alias re-reads the canonical path and renders its rows', async () => {
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint.startsWith('/api/v1/me/history')) throw new ApiError('alias missing', 404);
+      if (endpoint.startsWith('/api/v1/users/me/history')) return { items: [histRow('c1', 'Canonical Row')] };
+      throw new Error(`unexpected GET ${endpoint}`);
     });
-    const progressGet = vi.fn(async () => {
-      return { items: progressItems };
-    });
-
-    const client = {
-      get: vi.fn(async (endpoint: string) => {
-        if (endpoint.startsWith('/api/v1/me/history')) return historyGet();
-        if (endpoint.startsWith('/api/v1/me/progress')) return progressGet();
-        throw new Error(`unexpected GET ${endpoint}`);
-      }),
-      post: vi.fn(),
-      put: vi.fn(),
-      patch: vi.fn(),
-      delete: vi.fn(),
-    } as unknown as ApiClient;
-
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
     const w = mountPage({ client });
     await flushPromises();
 
-    // Should have called progress endpoint as fallback
-    expect(progressGet).toHaveBeenCalled();
-    // Should show items
-    expect(w.findAll('.history-group')).toHaveLength(2);
+    const alias = get.mock.calls.filter(([e]) => String(e).startsWith('/api/v1/me/history')).length;
+    const canonical = get.mock.calls.filter(([e]) => String(e).startsWith('/api/v1/users/me/history')).length;
+    expect(alias).toBe(1);
+    expect(canonical).toBe(1);
+    const rows = w.findAll('.history-item');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.text()).toContain('Canonical Row');
   });
 
-  it('filters progress > 0 items only', async () => {
-    const progressItems: ProgressItem[] = [
-      { id: 'p1', progress: 0.5, updated_at: '2026-07-09T10:00:00Z', media: media({ id: 'm1' }) },
-      { id: 'p2', progress: 0, updated_at: '2026-07-09T11:00:00Z', media: media({ id: 'm2' }) }, // should be filtered
-    ];
-    // Create a client that throws for history (forcing fallback to progress)
-    const historyGet = vi.fn(async () => {
-      throw new Error('server error');
+  it('a non-404 history failure does NOT re-read the canonical path (fallback is 404-only)', async () => {
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint.startsWith('/api/v1/me/history')) throw new ApiError('exploded', 500);
+      throw new Error(`unexpected GET ${endpoint}`);
     });
-    const progressGet = vi.fn(async () => {
-      return { items: progressItems };
-    });
-    const client = {
-      get: vi.fn(async (endpoint: string) => {
-        if (endpoint.startsWith('/api/v1/me/history')) return historyGet();
-        if (endpoint.startsWith('/api/v1/me/progress')) return progressGet();
-        throw new Error(`unexpected GET ${endpoint}`);
-      }),
-      post: vi.fn(),
-      put: vi.fn(),
-      patch: vi.fn(),
-      delete: vi.fn(),
-    } as unknown as ApiClient;
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
     const w = mountPage({ client });
     await flushPromises();
-    const items = w.findAll('.history-item');
-    expect(items).toHaveLength(1);
+
+    // Exactly one request: the ghost second leg is gone AND a 5xx is not a
+    // route miss, so no canonical re-read fires.
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(w.findComponent(EmptyState).props('title')).toBe("Couldn’t load watch history");
   });
 
-  it('displays Today and Yesterday labels correctly', async () => {
-    // Use fixed dates that fall within the test execution
+  it('when the canonical re-read also fails, the ORIGINAL history-leg cause survives in error.value', async () => {
+    // The alias 404 carries a REGISTERED code so its classified line is
+    // distinct; the canonical leg fails with an unregistered 500 whose generic
+    // line would replace the cause if the fallback masked it (the ui-once-007
+    // defect shape). The card must show the history-leg copy, not the generic.
+    const get = vi.fn(async (endpoint: string) => {
+      if (endpoint.startsWith('/api/v1/me/history'))
+        throw new ApiError('offline', 404, { error: 'offline', code: 'server.offline' });
+      if (endpoint.startsWith('/api/v1/users/me/history')) throw new ApiError('canonical exploded', 500);
+      throw new Error(`unexpected GET ${endpoint}`);
+    });
+    const client = { get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage({ client });
+    await flushPromises();
+
+    const empty = w.findComponent(EmptyState);
+    // server.offline catalog copy (the history-leg cause) survives in the
+    // description; the canonical leg's generic line never reaches the card.
+    expect(String(empty.props('description'))).toContain('offline');
+    expect(get).toHaveBeenCalledTimes(2); // the 404 DID trigger the fallback
+  });
+
+  it('groups rendered rows by date (Today / Yesterday)', async () => {
     const today = new Date().toISOString().split('T')[0];
     const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-    const progressItems: ProgressItem[] = [
-      { id: 'p1', progress: 0.5, updated_at: `${today}T10:00:00Z`, media: media({ id: 'm1' }) },
-      { id: 'p2', progress: 0.3, updated_at: `${yesterday}T10:00:00Z`, media: media({ id: 'm2' }) },
-    ];
-
-    // Force the history endpoint to fail so we use the progress fallback
-    const historyGet = vi.fn(async () => {
-      throw new Error('server error');
+    const { client } = makeClient({
+      historyItems: [
+        histRow('t1', 'Today Row', `${today}T10:00:00Z`),
+        histRow('t2', 'Yesterday Row', `${yesterday}T10:00:00Z`),
+      ],
     });
-    const progressGet = vi.fn(async () => {
-      return { items: progressItems };
-    });
-
-    const client = {
-      get: vi.fn(async (endpoint: string) => {
-        if (endpoint.startsWith('/api/v1/me/history')) return historyGet();
-        if (endpoint.startsWith('/api/v1/me/progress')) return progressGet();
-        throw new Error(`unexpected GET ${endpoint}`);
-      }),
-      post: vi.fn(),
-      put: vi.fn(),
-      patch: vi.fn(),
-      delete: vi.fn(),
-    } as unknown as ApiClient;
-
     const w = mountPage({ client });
     await flushPromises();
-
     const dates = w.findAll('.history-group__date').map((el) => el.text());
     expect(dates).toContain('Today');
     expect(dates).toContain('Yesterday');

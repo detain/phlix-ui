@@ -44,8 +44,6 @@
 
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiClient } from '../client';
 import { MemoryTokenStore } from './memoryTokenStore';
@@ -54,7 +52,7 @@ import { McpTokensApi } from '../mcp-tokens';
 import { claimServer } from '../claimServer';
 import { AdminUsersApi } from '../admin/users';
 import { AdminHubDashboardApi } from '../admin/hubDashboard';
-import { driveGated, expectGateClean, isRegisteredRoute, makeRouteGateServer, type RouteGateServer } from './routeGateServer';
+import { driveGated, expectGateClean, isRegisteredRoute, makeRouteGateServer, HUB_OPENAPI_FILE, HUB_ROUTES, type RouteGateServer } from './routeGateServer';
 
 const BASE = 'https://hub.example.test';
 
@@ -65,8 +63,6 @@ const BASE = 'https://hub.example.test';
  */
 export const MUI24_HUB_GATE_TOKEN = 'MUI24HUBGATEX7Q4';
 
-const HUB_SPEC_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hub-openapi.yaml');
-
 /** md5 of the vendored bytes == phlix-hub `openapi.yaml` at fad2d5f2… (origin-master-verified). */
 const HUB_SPEC_MD5 = 'c146d95b38fedec72b4151f6cab7d931';
 
@@ -74,47 +70,13 @@ const HUB_SPEC_MD5 = 'c146d95b38fedec72b4151f6cab7d931';
 const HUB_SPEC_TUPLES = 130;
 const HUB_SPEC_PATHS = 104;
 
-/**
- * Line-walker over the `paths:` block: quoted two-space keys are path
- * templates, bare four-space HTTP-verb keys are their registrations. Stops at
- * the next top-level key. Deterministic against the pinned bytes; the counts
- * below prove the walk cannot silently degrade.
- */
-function extractHubRoutes(yaml: string): Array<readonly [string, string]> {
-    const out: Array<readonly [string, string]> = [];
-    let inPaths = false;
-    let cur: string | null = null;
-    for (const line of yaml.split('\n')) {
-        if (line === 'paths:') {
-            inPaths = true;
-            continue;
-        }
-        if (!inPaths) continue;
-        if (/^[a-zA-Z$#]/.test(line)) break;
-        const pathMatch = /^ {2}"([^"]+)":\s*$/.exec(line);
-        if (pathMatch !== null) {
-            cur = pathMatch[1]!;
-            continue;
-        }
-        const verbMatch = /^ {4}(get|post|put|patch|delete|head|options|trace):\s*$/.exec(line);
-        if (verbMatch !== null && cur !== null) {
-            out.push([verbMatch[1]!.toUpperCase(), cur]);
-        }
-    }
-    return out;
-}
-
-const HUB_ROUTES: ReadonlyArray<readonly [string, string]> = extractHubRoutes(
-    readFileSync(HUB_SPEC_FILE, 'utf8'),
-);
-
 function hubKey(method: string, template: string): boolean {
     return HUB_ROUTES.some(([m, t]) => m === method && t === template);
 }
 
 describe('hub route gate — vendored hub openapi (M-UI-24)', () => {
     it('is byte-identical to phlix-hub openapi.yaml (md5 + provenance sha)', () => {
-        const bytes = readFileSync(HUB_SPEC_FILE);
+        const bytes = readFileSync(HUB_OPENAPI_FILE);
         expect(createHash('md5').update(bytes).digest('hex')).toBe(HUB_SPEC_MD5);
         // Provenance: vendored from phlix-hub commit fad2d5f278bd7743cdcd1fc39d0ca309b45dab52
         // (the commit that last touched openapi.yaml; cat-file-verified in the hub

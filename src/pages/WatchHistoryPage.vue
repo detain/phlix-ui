@@ -7,15 +7,18 @@
 /**
  * WatchHistoryPage — shows the user's watch history grouped by date.
  * Route: /app/history
- * Fetches from GET /api/v1/me/history if available, otherwise falls back to
- * GET /api/v1/me/progress and shows items with progress > 0.
+ * Reads GET /api/v1/me/history. A host that does not register that alias twin
+ * (a 404-class miss, and ONLY that) is re-read from GET
+ * /api/v1/users/me/history — the canonical path phlix-server serves from the
+ * same handler with the same row shape (WebPortalRouter:394 + :399). Every
+ * other failure surfaces as itself; see load().
  */
 import { onMounted, computed, ref, watch, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
 import { useImageSrc } from '../composables/useImageSrc';
 import { useMessages } from '../composables/useMessages';
-import { ApiClient } from '../api/client';
+import { ApiClient, ApiError } from '../api/client';
 import type { ApiClient as ApiClientType } from '../api/client';
 import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
@@ -114,9 +117,10 @@ const exhausted = ref(false);
  *  offset and returns the same set); a repeated row must never render twice. */
 const seenIds = new Set<string>();
 /** Which endpoint the active page-run reads — decided once per load()
- *  (history first, progress fallback) and REUSED by every load-more so a
- *  page 2 cannot silently switch endpoints and re-number the offsets. */
-let pageSource: 'history' | 'progress' | null = null;
+ *  (history first, the 404-class canonical-path re-read only after a 404)
+ *  and REUSED by every load-more so a page 2 cannot silently switch endpoints
+ *  and re-number the offsets. */
+let pageSource: 'history' | 'history-canonical' | null = null;
 
 /** Group history items by date string (YYYY-MM-DD). */
 const groupedHistory = computed<GroupedHistory[]>(() => {
@@ -149,26 +153,27 @@ function formatDate(dateStr: string): string {
  * limit/offset ride the wire as ApiClient.get's string params map, and the
  * attempt signal reaches the fetch layer so supersede/dispose can cancel it
  * — the same three-arg call shape the play path uses.
+ *
+ * ui-once-007: both legs read the history family. The ghost progress fallback
+ * is gone — that route exists in no server manifest, no hub golden and no
+ * contracts export, so every history-leg failure used to convert into a
+ * guaranteed-404 second request whose ApiError replaced the true cause in
+ * `error.value`. The canonical leg below is the same server handler on its
+ * registered canonical path (WebPortalRouter registers getWatchHistory on
+ * both), so the rows are the identical HistoryItem shape — no mapping needed.
  */
 async function fetchPage(offset: number, signal?: AbortSignal): Promise<HistoryItem[]> {
   const client = getClient();
   const params = { limit: String(HISTORY_PAGE_SIZE), offset: String(offset) };
 
-  if (pageSource === 'progress') {
-    // Fallback: GET /api/v1/me/progress, filter to progress > 0
-    const progressData = await client.get<{ items: Array<{ id: string; progress: number; updated_at: string; media: MediaItem }> }>(
-      '/api/v1/me/progress',
+  if (pageSource === 'history-canonical') {
+    // 404-class fallback leg (decided by load(), reused by every load-more).
+    const data = await client.get<{ items: HistoryItem[] }>(
+      '/api/v1/users/me/history',
       params,
       signal,
     );
-    return (progressData.items ?? [])
-      .filter((item) => item.progress > 0)
-      .map((item) => ({
-        id: item.id,
-        media: item.media,
-        progress: item.progress,
-        updated_at: item.updated_at,
-      }));
+    return data.items ?? [];
   }
 
   // Dedicated history endpoint (the pageSource default chosen by load()).
@@ -193,8 +198,8 @@ function appendPage(page: HistoryItem[]): void {
 
 /**
  * First page / full reset: drop everything — rows, dedupe set, offset,
- * exhaustion — and re-read at offset 0 with the history-first,
- * progress-fallback endpoint law preserved. Mount, retry and profile swaps
+ * exhaustion — and re-read at offset 0 under the history-first, 404-class
+ * canonical-path-fallback law (ui-once-007). Mount, retry and profile swaps
  * all come through here, so reset semantics live in exactly one place.
  * One supersede attempt covers both endpoint legs: a newer load() aborts the
  * whole old attempt at the wire and its late arrival writes nothing.
@@ -213,13 +218,31 @@ async function load(): Promise<void> {
     let page: HistoryItem[];
     // Try the dedicated history endpoint first
     pageSource = 'history';
+    let historyError: unknown = null;
     try {
       page = await fetchPage(0, attempt.signal);
     } catch (e) {
       if (attempt.stale() || isAbort(e)) return;
-      // Fall back to progress endpoint
-      pageSource = 'progress';
-      page = await fetchPage(0, attempt.signal);
+      if (!is404(e)) {
+        // ui-once-007: the fallback is a ROUTE-MISSING recovery, not a
+        // general retry. Anything that is not a 404-class answer (offline,
+        // timeout, 5xx) is the real cause and reaches the card directly —
+        // the old blanket catch re-fetched the ghost /me/progress route,
+        // whose guaranteed-404 ApiError replaced that cause in error.value.
+        throw e;
+      }
+      // 404-class miss on the alias twin: re-read the canonical path the same
+      // server handler serves, keeping the history-leg cause for the card.
+      historyError = e;
+      pageSource = 'history-canonical';
+      try {
+        page = await fetchPage(0, attempt.signal);
+      } catch (e2) {
+        // The canonical leg failed too: report the ORIGINAL history-leg
+        // failure (its classification survives in error.value), not the
+        // second leg's noise.
+        throw historyError ?? e2;
+      }
     }
     if (attempt.stale()) return;
     appendPage(page);
@@ -271,6 +294,19 @@ function go(name: string, id: string): void {
 
 function isAbort(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { name?: string }).name === 'AbortError';
+}
+
+/**
+ * ui-once-007 — the fallback trigger: a 404-class answer is the only proof
+ * the ROUTE IS MISSING (an old host without the /api/v1/me/history alias
+ * twin). ApiError carries the HTTP status; a bare 404 TypeError is what a
+ * hand-rolled fetch wrapper surfaces for the same miss. Anything else —
+ * NetworkError, TimeoutError, 5xx — is a transient or server-side cause and
+ * must reach the card unmasksed, never behind a second request.
+ */
+function is404(e: unknown): boolean {
+  if (e instanceof ApiError) return e.status === 404;
+  return e instanceof TypeError && e.message.includes('404');
 }
 
 /**
