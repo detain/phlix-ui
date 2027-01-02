@@ -1435,6 +1435,12 @@ function ly(e) {
 			component: () => import("./SettingsPage-DbFEVaCF.js")
 		},
 		{
+			path: `${t}/search`,
+			name: "search",
+			meta: { title: "search.title" },
+			component: () => import("./SearchPage-D4JG9CQ-.js")
+		},
+		{
 			path: `${t}/explore`,
 			name: "explore",
 			meta: { title: "explore.title" },
