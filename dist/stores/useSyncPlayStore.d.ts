@@ -243,6 +243,7 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     reconnectExhausted: import("vue").Ref<boolean, boolean>;
     syncPlayCustodyStarved: import("vue").Ref<boolean, boolean>;
     hubRelayCustodyStarved: import("vue").Ref<boolean, boolean>;
+    syncPlayParseErrors: import("vue").Ref<number, number>;
     localPlaybackPosition: import("vue").Ref<number, number>;
     pendingPlayMedia: import("vue").Ref<{
         type: "pending_command";
@@ -280,11 +281,11 @@ export declare const useSyncPlayStore: import("pinia").SetupStoreDefinition<"phl
     joinRoom: (apiBase: string, roomId: string, password?: string) => Promise<void>;
     leaveRoom: (apiBase: string) => Promise<void>;
     onRemoteStateUpdate: (command: SyncPlayPlaybackCommand | SyncPlayMessageFrame) => void;
-    sendCommand: (_apiBase: string, type: SyncPlayPlaybackCommand["type"], options?: {
+    sendCommand: (type: SyncPlayPlaybackCommand["type"], options?: {
         position?: number;
         rate?: number;
     }) => void;
-    notifyTransportCommand: (_apiBase: string, type: SyncPlayPlaybackCommand["type"], options?: {
+    notifyTransportCommand: (type: SyncPlayPlaybackCommand["type"], options?: {
         position?: number;
     }) => void;
     refreshState: (apiBase: string) => Promise<void>;

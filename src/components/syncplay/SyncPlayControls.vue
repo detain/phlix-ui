@@ -24,8 +24,7 @@ import Icon from '../Icon.vue';
 import { useSyncPlayStore } from '../../stores/useSyncPlayStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { useMessages } from '../../composables/useMessages';
-import { useMediaApiBase } from '../../composables/useApiBase';
-import { setSyncPlayWireErrorListener } from '../../api/syncplay';
+import { addSyncPlayWireErrorListener } from '../../api/syncplay';
 import { errorCodeMessage } from '../../i18n/errors';
 import type { PhlixAppConfig } from '../../app/types';
 
@@ -38,7 +37,18 @@ const props = defineProps<{
   isPlaying: boolean;
   /** Whether the local video is buffering. */
   isBuffering?: boolean;
-  /** Optional API base URL override; falls back to useMediaApiBase(). */
+  /**
+   * Optional API base URL override, kept for the published component shape.
+   *
+   * S-player-046 (finding phlix-ui-player-040): nothing reads it any more, and
+   * nothing ever used it correctly. Every synced leg this control sends is a
+   * WebSocket frame, and the wire has no base — the store's `sendCommand` took
+   * an `apiBase` it forwarded nowhere, so the value computed here was discarded
+   * one argument later. The prop stays OPTIONAL and accepted (removing it would
+   * break the type contract of every hosted page that passes it) but it is now
+   * honestly inert: the REST legs live in the store and the overlay, which take
+   * their base from the caller.
+   */
   apiBase?: string;
 }>();
 
@@ -55,8 +65,6 @@ const { t } = useMessages();
 const syncPlay = useSyncPlayStore();
 const toasts = useToastStore();
 const config = inject<PhlixAppConfig | null>('phlixConfig', null);
-const mediaApiBase = useMediaApiBase();
-const effectiveApiBase = computed(() => props.apiBase ?? mediaApiBase.value);
 
 // ---- server refusals on the wire (M-UI-12) -----------------------------------
 /**
@@ -68,15 +76,24 @@ const effectiveApiBase = computed(() => props.apiBase ?? mediaApiBase.value);
  * Localization rides the EXISTING error-code catalog (`src/i18n/errors.ts`,
  * W4 doctrine: registered code → 7-locale text, unknown code → localized
  * generic) — the server's English `message` is never echoed, so nothing from
- * the wire renders raw. The listener occupies the module slot for exactly as
- * long as this component's scope lives; on teardown the slot empties and the
- * frame degrades to the old log-only behavior rather than toasting from
- * beyond the grave.
+ * the wire renders raw. The registration lives exactly as long as this
+ * component's scope and removes ONLY itself on teardown.
+ *
+ * ⚠ S-player-046 (finding phlix-ui-player-060): this used to be
+ * `setSyncPlayWireErrorListener(fn)` / `(null)` — a single module variable, so
+ * two co-mounted surfaces were a takeover, not two consumers. The Player and
+ * the persistent MiniPlayer dock can be alive on the same page at the same
+ * time (PhlixApp.vue:99 says so in prose), and each `SyncPlayControls` mount
+ * installed its own toast voice: the second mount displaced the first, then the
+ * FIRST unmount wrote `null` and deafened the survivor — a live surface with no
+ * refusal voice at all, silently. `addSyncPlayWireErrorListener` returns a
+ * disposer that removes exactly its own registration, so every mounted surface
+ * hears every frame and no lifetime can mute another's.
  */
-setSyncPlayWireErrorListener((code) => {
+const removeWireErrorListener = addSyncPlayWireErrorListener((code) => {
   toasts.error(errorCodeMessage(code, config?.locale, t('syncplay.commandRejected')));
 });
-onScopeDispose(() => setSyncPlayWireErrorListener(null));
+onScopeDispose(removeWireErrorListener);
 
 // ---- buffer-wait state ---------------------------------------------------
 /** Whether any room member is currently buffering (tracked locally). */
@@ -122,11 +139,24 @@ function retryRealtimeConnection(): void {
  * player's cue to start playing "for everyone" — only ever runs for a command
  * that was actually broadcast. When it fails, the user gets a toast, not a
  * console line, and the local transport honestly stays put.
+ *
+ * ⚠ S-player-046 (finding phlix-ui-player-041): SYNCHRONOUS, on purpose, and
+ * the old `await syncPlay.sendCommand(...)` said otherwise. `sendCommand`
+ * returns `void` — it writes the socket frame synchronously and throws
+ * synchronously — so awaiting it could only ever await `undefined`. That is not
+ * a bug, but it is a false statement in the shape of the code: it reads as
+ * "wait for the group to acknowledge", and no acknowledgement exists at this
+ * layer (the server's answer arrives later as its own broadcast or a
+ * `syncplay_error` frame, through the listener above). A future reader who
+ * believed the await would add a local mutation after a point that proves
+ * nothing. The honest fix is the one taken here: drop the await. If an ack
+ * roundtrip is ever planned, the store method becomes `Promise<void>` at that
+ * moment and the awaits come back with it.
  */
-async function syncedPlay(): Promise<void> {
+function syncedPlay(): void {
   if (!syncPlay.isInRoom) return;
   try {
-    await syncPlay.sendCommand(effectiveApiBase.value, 'play');
+    syncPlay.sendCommand('play');
     emit('play');
   } catch {
     toasts.error(t('syncplay.commandFailed'));
@@ -135,12 +165,13 @@ async function syncedPlay(): Promise<void> {
 
 /**
  * Send a synced pause command to all room members. Same M-UI-12 contract as
- * {@link syncedPlay}: no delivery, no local `emit`, no silent lie.
+ * {@link syncedPlay}: no delivery, no local `emit`, no silent lie. Sync for
+ * the same reason phlix-ui-player-041 gives.
  */
-async function syncedPause(): Promise<void> {
+function syncedPause(): void {
   if (!syncPlay.isInRoom) return;
   try {
-    await syncPlay.sendCommand(effectiveApiBase.value, 'pause');
+    syncPlay.sendCommand('pause');
     emit('pause');
   } catch {
     toasts.error(t('syncplay.commandFailed'));
@@ -150,23 +181,23 @@ async function syncedPause(): Promise<void> {
 /**
  * Toggle play/pause and broadcast to room.
  */
-async function syncedTogglePlay(): Promise<void> {
+function syncedTogglePlay(): void {
   if (props.isPlaying) {
-    await syncedPause();
+    syncedPause();
   } else {
-    await syncedPlay();
+    syncedPlay();
   }
 }
 
 /**
  * Send a synced seek command to all room members. Same M-UI-12 contract:
  * the group hears the seek, or the user is told it did not land — the local
- * transport is never moved on a dropped broadcast.
+ * transport is never moved on a dropped broadcast. Sync per 041.
  */
-async function syncedSeek(position: number): Promise<void> {
+function syncedSeek(position: number): void {
   if (!syncPlay.isInRoom) return;
   try {
-    await syncPlay.sendCommand(effectiveApiBase.value, 'seek', { position });
+    syncPlay.sendCommand('seek', { position });
     emit('seek', position);
   } catch {
     toasts.error(t('syncplay.commandFailed'));
@@ -179,17 +210,17 @@ const SEEK_DELTA = 10; // seconds
 /**
  * Rewind by SEEK_DELTA seconds and broadcast to room.
  */
-async function syncedRewind(): Promise<void> {
+function syncedRewind(): void {
   const newPosition = Math.max(0, props.position - SEEK_DELTA);
-  await syncedSeek(newPosition);
+  syncedSeek(newPosition);
 }
 
 /**
  * Fast-forward by SEEK_DELTA seconds and broadcast to room.
  */
-async function syncedFastForward(): Promise<void> {
+function syncedFastForward(): void {
   const newPosition = Math.min(props.duration, props.position + SEEK_DELTA);
-  await syncedSeek(newPosition);
+  syncedSeek(newPosition);
 }
 
 // ---- remote state sync ----------------------------------------------------

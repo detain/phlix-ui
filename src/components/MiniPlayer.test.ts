@@ -993,7 +993,7 @@ describe('MiniPlayer — SyncPlay dock liveness (S-ui-player-05)', () => {
     // the room never heard it — the 5 s re-pull then drift-corrected the user's
     // seek back toward the stale anchor. The store-spy pins the broadcast arm.
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith('', 'seek', { position: 45 });
+    expect(spy).toHaveBeenCalledWith('seek', { position: 45 });
   });
 
   it('echo-suppressed pair — a bus seek onto the committed anchor stays silent, a genuine move attempts delivery', async () => {

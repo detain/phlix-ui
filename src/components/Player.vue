@@ -864,7 +864,7 @@ function seekTo(seconds: number): void {
     : Math.max(0, seconds);
   if (v.duration && v.duration > 0) v.currentTime = target;
   else pendingSeek = target; // duration unknown — defer to loadedmetadata
-  syncPlay.notifyTransportCommand('', 'seek', { position: target });
+  syncPlay.notifyTransportCommand('seek', { position: target });
 }
 function resumePlayback(): void {
   seekTo(resumeSeconds.value);
@@ -1519,14 +1519,14 @@ function onPlay(): void {
   armPlaybackFallbackWatch();
   // S-ui-player-05 (phlix-ui-player-008): tell the room. Echo-safe — after the
   // session commits 'playing' (inbound command or our own send), this is inert.
-  syncPlay.notifyTransportCommand('', 'play');
+  syncPlay.notifyTransportCommand('play');
 }
 function onPause(): void {
   player.pause();
   player.setMediaPositionState();
   buffering.value = false; // an explicit pause is not "buffering"
   // S-ui-player-05 (phlix-ui-player-008): see onPlay — echo-suppressed broadcast.
-  syncPlay.notifyTransportCommand('', 'pause');
+  syncPlay.notifyTransportCommand('pause');
 }
 /** webux M1: buffer ran dry (`waiting`) or data stopped arriving (`stalled`). */
 function onWaiting(): void {
@@ -1632,7 +1632,7 @@ function onSeek(seconds: number): void {
     // S-ui-player-05 (phlix-ui-player-008): scrubber/J-L/skip/remote seeks
     // broadcast. The SyncPlayControls @seek arm already committed the same
     // intent via sendCommand — the guard mutes that redundant re-send.
-    syncPlay.notifyTransportCommand('', 'seek', { position: target });
+    syncPlay.notifyTransportCommand('seek', { position: target });
   }
 }
 /** The center-cluster (and keyboard J/L) relative-skip step, in seconds (AD-14). */

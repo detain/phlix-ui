@@ -31,7 +31,9 @@ import {
     sendSyncPlayCommand,
     getSyncPlayApi,
     setSyncPlayLogger,
-    setSyncPlayWireErrorListener,
+    addSyncPlayWireErrorListener,
+    getSyncPlayWireErrorListenerCount,
+    getSyncPlayParseErrorCount,
     setSyncPlayCustodyStarveListener,
     isSyncPlayCustodyStarved,
 } from './syncplay';
@@ -179,6 +181,40 @@ let logSpy: Recorder;
 let warnSpy: Recorder;
 let errorSpy: Recorder;
 
+/**
+ * S-player-046 — the wire-error registration harness.
+ *
+ * `addSyncPlayWireErrorListener` hands back the disposer that removes exactly
+ * its own registration (the refcounted-set law under test). Every registration
+ * made through this helper is auto-disposed by the global `afterEach`, and the
+ * count assertion there fails the run if a test disposed early and registered
+ * again — so no test can leave a refusal voice mounted for the next one, which
+ * the old `setSyncPlayWireErrorListener(null)` teardown did with a single
+ * assignment. Returns the spy so a test can assert on its calls, plus the
+ * `dispose` handle for the tests that specifically pin disposal.
+ */
+/** A registered wire-error spy: the vitest mock plus its one-shot disposer. */
+type WireErrorSpy = ReturnType<typeof vi.fn<(code: string, message: string) => void>> & {
+    dispose: () => void;
+};
+const wireErrorDisposers: Array<() => void> = [];
+function wireError(): WireErrorSpy {
+    // Typed `vi.fn<Fn>` (not bare `vi.fn()`): the generic form is what gives
+    // `spy.mock.calls` a signature, which the UNKNOWN-sentinel arm below reads.
+    const spy = vi.fn<(code: string, message: string) => void>();
+    const release = addSyncPlayWireErrorListener(spy);
+    let released = false;
+    const dispose = () => {
+        if (released) return;
+        released = true;
+        release();
+        const at = wireErrorDisposers.indexOf(dispose);
+        if (at !== -1) wireErrorDisposers.splice(at, 1);
+    };
+    wireErrorDisposers.push(dispose);
+    return Object.assign(spy, { dispose });
+}
+
 beforeEach(() => {
     FakeWebSocket.instances = [];
     globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket;
@@ -195,10 +231,16 @@ afterEach(() => {
     // Reset the module-level singletons so the next test starts disconnected.
     closeSyncPlayConnection();
     setSyncPlayLogger(null);
-    // M-UI-12: the wire-error listener is the same class of module-level
-    // singleton (file header) — a leaked listener would toast from a dead
-    // scope in the next test.
-    setSyncPlayWireErrorListener(null);
+    // M-UI-12: the wire-error listener is the same class of module-level state
+    // (file header) — a leaked listener would toast from a dead scope in the
+    // next test. S-player-046 (finding phlix-ui-player-060): the slot is a
+    // refcounted SET now, so `setX(null)` can no longer clear it — every
+    // registration is disposed through the handle `wireError()` gave back, and
+    // the count assertion below is the leak detector that the old single-slot
+    // overwrite used to hide (a test that forgot to dispose simply had its
+    // listener replaced by the next test's install and looked clean).
+    while (wireErrorDisposers.length > 0) wireErrorDisposers.pop()!();
+    expect(getSyncPlayWireErrorListenerCount(), 'a test leaked a wire-error listener').toBe(0);
     vi.useRealTimers();
     vi.restoreAllMocks();
     localStorage.clear();
@@ -1072,15 +1114,14 @@ describe('sendSyncPlayCommand', () => {
 
 // ── M-UI-12: the syncplay_error voice ─────────────────────────────────────────
 
-describe('setSyncPlayWireErrorListener', () => {
+describe('addSyncPlayWireErrorListener', () => {
     /** Frames decode through the REAL client; read `error_code`/`code` per SPEC.md:313. */
     function deliverError(frame: Record<string, unknown>): void {
         socket().deliver({ type: 'syncplay_error', ...frame });
     }
 
     it('a server error frame reaches the installed listener verbatim', () => {
-        const listener = vi.fn();
-        setSyncPlayWireErrorListener(listener);
+        const listener = wireError();
         connectedInGroup();
         deliverError({ error_code: 'NOT_HOST', message: 'Only the host can control playback' });
 
@@ -1088,8 +1129,7 @@ describe('setSyncPlayWireErrorListener', () => {
     });
 
     it('the legacy `code` spelling reaches the listener when `error_code` is absent', () => {
-        const listener = vi.fn();
-        setSyncPlayWireErrorListener(listener);
+        const listener = wireError();
         connectedInGroup();
         deliverError({ code: 'NOT_IN_GROUP', message: 'You are not in a group' });
 
@@ -1097,8 +1137,7 @@ describe('setSyncPlayWireErrorListener', () => {
     });
 
     it('a code-less frame still calls the listener with the client\'s UNKNOWN sentinel', () => {
-        const listener = vi.fn();
-        setSyncPlayWireErrorListener(listener);
+        const listener = wireError();
         connectedInGroup();
         deliverError({ message: 'HANDLER_ERROR text' });
 
@@ -1106,15 +1145,15 @@ describe('setSyncPlayWireErrorListener', () => {
         expect(listener.mock.calls[0]![0]).toBe('UNKNOWN');
     });
 
-    it('removing the listener (null) restores the log-only posture without throwing', () => {
-        setSyncPlayWireErrorListener(vi.fn());
-        setSyncPlayWireErrorListener(null);
+    it('disposing every registration restores the log-only posture without throwing', () => {
+        wireError().dispose();
+        expect(getSyncPlayWireErrorListenerCount()).toBe(0);
         connectedInGroup();
         expect(() => deliverError({ error_code: 'NOT_HOST', message: 'x' })).not.toThrow();
     });
 
     it('the frame still reaches the injectable lifecycle logger (R12-07 posture kept)', () => {
-        setSyncPlayWireErrorListener(vi.fn());
+        wireError();
         const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
         setSyncPlayLogger(logger);
         connectedInGroup();
@@ -1124,6 +1163,134 @@ describe('setSyncPlayWireErrorListener', () => {
             '[SyncPlay] Error: NOT_HOST - Only the host can control playback',
         );
     });
+});
+
+// ── S-player-046 (finding phlix-ui-player-060): the slot is a refcounted set ──
+
+describe('wire-error listener refcount — co-mounted surfaces all hear (phlix-ui-player-060)', () => {
+    function deliverError(frame: Record<string, unknown>): void {
+        socket().deliver({ type: 'syncplay_error', ...frame });
+    }
+
+    /**
+     * THE headline leg. Before this step the module held ONE `let`, so the
+     * second `SyncPlayControls` mount (the Player and the persistent MiniPlayer
+     * dock can be alive together) overwrote the first, and the first mount's
+     * `onScopeDispose(() => setSyncPlayWireErrorListener(null))` then cleared
+     * the survivor's registration too — a live surface silently stripped of its
+     * refusal voice. Both halves are pinned: no takeover, and no cross-mute.
+     */
+    it('two live registrations BOTH hear one frame (no last-writer-wins)', () => {
+        const first = wireError();
+        const second = wireError();
+        expect(getSyncPlayWireErrorListenerCount()).toBe(2);
+        connectedInGroup();
+
+        deliverError({ error_code: 'NOT_HOST', message: 'Only the host can control playback' });
+
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(first).toHaveBeenCalledWith('NOT_HOST', 'Only the host can control playback');
+        expect(second).toHaveBeenCalledWith('NOT_HOST', 'Only the host can control playback');
+    });
+
+    /**
+     * The exact co-mount/unmount shape the finding names: mount A, mount B,
+     * unmount A. Under the single slot, B was already displaced by A's
+     * successor AND nulled by A's teardown, so the surviving surface heard
+     * nothing. Here B is untouched by A's disposal.
+     */
+    it('disposing the FIRST registration leaves the second hearing', () => {
+        const first = wireError();
+        const second = wireError();
+        connectedInGroup();
+
+        first.dispose();
+        expect(getSyncPlayWireErrorListenerCount(), 'one consumer left').toBe(1);
+
+        deliverError({ error_code: 'NOT_HOST', message: 'x' });
+
+        expect(first).toHaveBeenCalledTimes(0);
+        expect(second).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * The other direction, and the one the old code got wrong silently: a
+     * disposer must not be able to remove a DIFFERENT consumer's registration,
+     * not even when both were installed with the same function object. The set
+     * holds registration records, not listener identities, so an accidental
+     * shared callback still yields two independent handles.
+     */
+    it('a disposer removes only its own registration, never a sibling\'s', () => {
+        const shared = vi.fn();
+        const releaseA = addSyncPlayWireErrorListener(shared);
+        wireErrorDisposers.push(releaseA);
+        const releaseB = addSyncPlayWireErrorListener(shared);
+        wireErrorDisposers.push(releaseB);
+        expect(getSyncPlayWireErrorListenerCount()).toBe(2);
+        connectedInGroup();
+
+        releaseA();
+        deliverError({ error_code: 'NOT_HOST', message: 'x' });
+        expect(shared, 'the surviving registration still speaks').toHaveBeenCalledTimes(1);
+
+        releaseB();
+        deliverError({ error_code: 'NOT_HOST', message: 'x' });
+        expect(shared, 'both gone: nothing new arrives').toHaveBeenCalledTimes(1);
+        expect(getSyncPlayWireErrorListenerCount()).toBe(0);
+    });
+
+    it('dispose is idempotent — calling it twice cannot over-decrement', () => {
+        const only = wireError();
+        const other = wireError();
+        expect(getSyncPlayWireErrorListenerCount()).toBe(2);
+
+        only.dispose();
+        only.dispose();
+        expect(getSyncPlayWireErrorListenerCount(), 'one removal, not two').toBe(1);
+
+        deliverErrorAfterConnect(other);
+    });
+
+    /**
+     * Fault isolation: with one slot a throwing consumer was already a hazard,
+     * but with a set a single throw used to be able to deafen EVERY consumer
+     * behind it in iteration order — and, worse, the exception would escape
+     * into `handleWsMessage`'s catch and be counted as a frame PARSE failure,
+     * corrupting the very diagnostic this step surfaces. One consumer's bug
+     * must not reach another's voice or the counter.
+     */
+    it('a throwing consumer does not deafen the others or poison the parse counter', () => {
+        const thrower = wireErrorThrowing();
+        const survivor = wireError();
+        connectedInGroup();
+
+        expect(() => deliverError({ error_code: 'NOT_HOST', message: 'x' })).not.toThrow();
+
+        expect(thrower).toHaveBeenCalledTimes(1);
+        expect(survivor, 'the fault was isolated to the thrower').toHaveBeenCalledTimes(1);
+        expect(getSyncPlayParseErrorCount(), 'a listener fault is not a malformed frame').toBe(0);
+    });
+
+    function deliverErrorAfterConnect(listener: ReturnType<typeof wireError>): void {
+        connectedInGroup();
+        deliverError({ error_code: 'NOT_HOST', message: 'x' });
+        expect(listener).toHaveBeenCalledTimes(1);
+    }
+
+    /**
+     * A registration whose callback throws — the fault-isolation subject. Typed
+     * through `vi.fn<Fn>` so the arm can read `spy.mock.calls` like any other
+     * spy; the disposer is registered with the harness and drained by the
+     * global `afterEach`.
+     */
+    function wireErrorThrowing(): ReturnType<typeof vi.fn<(code: string, message: string) => void>> {
+        const spy = vi.fn<(code: string, message: string) => void>(() => {
+            throw new Error('consumer bug');
+        });
+        wireErrorDisposers.push(addSyncPlayWireErrorListener(spy));
+        return spy;
+    }
 });
 
 // ── regressions: socket identity + api-base singleton ─────────────────────────

@@ -658,6 +658,7 @@ export const IT_MESSAGES = {
     commandRejected: 'Il gruppo di visione ha rifiutato questa azione.',
     reconnectExhausted: 'Impossibile riconnettersi al gruppo di visione.',
     cookieCustodyUnavailable: 'I gruppi di visione non sono disponibili con l’accesso tramite cookie.',
+    malformedFrames: '{count} frame di gruppo non valido ignorato | {count} frame di gruppo non validi ignorati',
     roomPassword: 'Password',
     passwordOptional: 'Lascia vuoto per una sala senza password.',
     lockedRoomHint: 'Questa sala è protetta da password — inserisci la password per unirti.',

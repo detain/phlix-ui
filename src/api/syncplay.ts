@@ -508,14 +508,44 @@ export function setSyncPlayLogger(logger: SyncPlayLogger | null | undefined): vo
  * user surface (`SyncPlayControls.vue`) installs a listener for as long as it
  * lives and removes it on teardown; with no listener installed the behavior
  * is exactly the old one (log-only), so no host regresses.
+ *
+ * ⚠ S-player-046 (finding ui-player-060): THE SLOT IS A REFCOUNTED SET, NOT ONE
+ * VARIABLE. It used to be a single `let`, which made every install a
+ * last-writer-wins takeover and every teardown a deafening of whoever was
+ * still mounted: mount the controls twice on one page (the full Player and the
+ * persistent dock, or two app roots) and the second mount displaced the first,
+ * then the FIRST unmount nulled the slot out from under the survivor — a live
+ * surface silently stripped of its refusal voice, with nothing on disk to show
+ * it. Registration now returns a disposer that removes exactly its own
+ * registration and nothing else, so every live consumer hears every frame and
+ * no consumer's lifetime can mute another's. Registration records (not the
+ * listener identity) are what the set holds: the same function registered by
+ * two surfaces is two consumers, and one disposer cannot remove the other.
  */
 export type SyncPlayWireErrorListener = (code: string, message: string) => void;
 
-let syncPlayWireErrorListener: SyncPlayWireErrorListener | null = null;
+/** One registration of a {@link SyncPlayWireErrorListener} — see the law above. */
+interface WireErrorRegistration {
+  listener: SyncPlayWireErrorListener;
+}
 
-/** Install (or, with `null`, remove) the `syncplay_error` consumer. */
-export function setSyncPlayWireErrorListener(listener: SyncPlayWireErrorListener | null): void {
-  syncPlayWireErrorListener = listener;
+const syncPlayWireErrorRegistrations = new Set<WireErrorRegistration>();
+
+/**
+ * Register a `syncplay_error` consumer and get back the disposer that removes
+ * THIS registration (idempotent, so it is safe straight from `onScopeDispose`).
+ */
+export function addSyncPlayWireErrorListener(listener: SyncPlayWireErrorListener): () => void {
+  const registration: WireErrorRegistration = { listener };
+  syncPlayWireErrorRegistrations.add(registration);
+  return () => {
+    syncPlayWireErrorRegistrations.delete(registration);
+  };
+}
+
+/** How many live `syncplay_error` consumers there are (diagnostic seam). */
+export function getSyncPlayWireErrorListenerCount(): number {
+  return syncPlayWireErrorRegistrations.size;
 }
 
 /**
@@ -523,7 +553,7 @@ export function setSyncPlayWireErrorListener(listener: SyncPlayWireErrorListener
  * voice. The refusal tells the state OWNER that its optimistic, delivered-
  * not-accepted view is stale; whoever owns the room (the store) installs a
  * listener for the room's lifetime and re-applies the server's group state.
- * Kept SEPARATE from {@link setSyncPlayWireErrorListener} on purpose: the
+ * Kept SEPARATE from {@link addSyncPlayWireErrorListener} on purpose: the
  * toast slot belongs to the component that owns a user surface (last-writer
  * wins there is correct); this one belongs to the store, and the two must
  * never displace each other. No listener installed = the old behavior.
@@ -587,9 +617,33 @@ let syncPlayParseWarned = false;
 /**
  * Parse failures observed since the last caller-initiated connect.
  * Test/diagnostic seam for phlix-ui-player-040.
+ *
+ * S-player-046 (finding ui-player-060): this counter used to be export-only —
+ * `getSyncPlayParseErrorCount()` had ZERO consumers in `src/`, so the honest
+ * counting that phlix-ui-player-040 bought never reached a user surface. The
+ * counter now also ANNOUNCES every change through the injectable-slot seam
+ * below, which is what lets the store mirror it and `SyncPlayOverlay` render
+ * the fact. The getter stays (tests and any host poll it directly); the
+ * listener is the reactive half.
  */
 export function getSyncPlayParseErrorCount(): number {
   return syncPlayParseErrorCount;
+}
+
+/** Fires on EVERY change of the malformed-frame count (increment and the
+ *  fresh-session reset to 0 — the announce law of `setSyncPlayReconnectListener`:
+ *  the module is the single source of truth and mirrors each transition, so a
+ *  mirror can never drift). Injectable-slot shape as above. */
+export type SyncPlayParseErrorListener = (count: number) => void;
+
+let syncPlayParseErrorListener: SyncPlayParseErrorListener | null = null;
+
+/** Install (or, with `null`, remove) the parse-count consumer. Single slot on
+ *  purpose: unlike the toast voice (one consumer per mounted surface), this is
+ *  the state OWNER's mirror — the store owns it for the process lifetime,
+ *  exactly like {@link setSyncPlayWireRefuseListener}. */
+export function setSyncPlayParseErrorListener(listener: SyncPlayParseErrorListener | null): void {
+  syncPlayParseErrorListener = listener;
 }
 
 /* ── CU-077 (review ui__crossfe #2) — a ladder that PARKS instead of dying ───
@@ -1057,7 +1111,10 @@ function handleWsMessage(event: MessageEvent): void {
     // phlix-ui-player-040: the socket is healthy; THIS frame is junk. The old
     // empty catch made that indistinguishable from silence. Warn once per
     // session, count every failure, never throw, never drop the connection.
+    // S-player-046 (ui-player-060): the count is also announced, so a reactive
+    // surface (the store mirror → SyncPlayOverlay) can show it.
     syncPlayParseErrorCount++;
+    syncPlayParseErrorListener?.(syncPlayParseErrorCount);
     if (!syncPlayParseWarned) {
       syncPlayParseWarned = true;
       syncPlayLogger.warn('[SyncPlay] Dropping malformed WebSocket frame (JSON parse failed); further parse failures this session are counted silently');
@@ -1202,8 +1259,11 @@ export function openSyncPlayConnection(
   // schedule (or at all).
   clearSyncPlayReconnectTimer();
   // phlix-ui-player-040: a fresh session gets a fresh diagnostics window.
+  // S-player-046 (ui-player-060): the reset is a transition too — announce it,
+  // or a mirror would carry the previous room's count into this one.
   syncPlayParseErrorCount = 0;
   syncPlayParseWarned = false;
+  syncPlayParseErrorListener?.(0);
   connectSyncPlaySocket(roomId, onMessage, memberId, memberName);
 }
 
@@ -1334,8 +1394,19 @@ function connectSyncPlaySocket(
     onError: (code, message) => {
       syncPlayLogger.error(`[SyncPlay] Error: ${code} - ${message}`);
       // M-UI-12: the server's refusal must reach the user surface, not just
-      // the (host-silent by default) lifecycle log.
-      syncPlayWireErrorListener?.(code, message);
+      // the (host-silent by default) lifecycle log. S-player-046 (finding
+      // ui-player-060): every live consumer hears, not just the last writer —
+      // and one consumer that throws must not deafen the others (a mounted
+      // surface's bug cannot strip another surface's voice, and an exception
+      // escaping here would land in `handleWsMessage`'s catch and be counted
+      // as a frame-parse failure). The fault is recorded, never silenced.
+      for (const registration of [...syncPlayWireErrorRegistrations]) {
+        try {
+          registration.listener(code, message);
+        } catch (err) {
+          syncPlayLogger.error(`[SyncPlay] wire-error listener threw: ${String(err)}`);
+        }
+      }
       // phlix-ui-player-042: the same frame also tells the state OWNER its
       // optimistic view was denied — every refusal code yields, NOT_HOST is
       // the named class not the only one. With no owner installed the frame
@@ -1499,7 +1570,7 @@ export function sendSyncPlayStateUpdate(state: SyncPlayStateUpdate): void {
  *   propagates to the caller — an exception in flight outranks a return
  *   value. `true` is "on the wire", NOT "the group accepted it": acceptance
  *   is answered asynchronously by the server's own broadcasts or a
- *   `syncplay_error` frame, surfaced via {@link setSyncPlayWireErrorListener}.
+ *   `syncplay_error` frame, surfaced via {@link addSyncPlayWireErrorListener}.
  *
  * @param command - The playback command to broadcast to other room members.
  */

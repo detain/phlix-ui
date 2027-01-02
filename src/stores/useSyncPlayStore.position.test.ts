@@ -466,7 +466,7 @@ describe('phlix-ui-player-016 — a committed send re-anchors the drift stamp in
         store.updateLocalPosition(600);
         expect(Math.abs(store.driftAmount)).toBeGreaterThan(2);
 
-        store.notifyTransportCommand(BASE, 'seek', { position: 600 });
+        store.notifyTransportCommand('seek', { position: 600 });
 
         // The commit moved the anchor AND the position together: expected =
         // 600 + 0 elapsed = 600, local = 600 → the open window collapses to

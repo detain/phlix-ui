@@ -643,6 +643,7 @@ export declare const PT_BR_MESSAGES: {
         commandRejected: string;
         reconnectExhausted: string;
         cookieCustodyUnavailable: string;
+        malformedFrames: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;

@@ -660,6 +660,7 @@ export const ES_MESSAGES = {
     commandRejected: 'El grupo de visionado ha rechazado esa acción.',
     reconnectExhausted: 'No se pudo reconectar al grupo de visionado.',
     cookieCustodyUnavailable: 'Los grupos de visionado no están disponibles con el inicio de sesión por cookies.',
+    malformedFrames: '{count} frame de grupo incorrecto ignorado | {count} frames de grupo incorrectos ignorados',
     roomPassword: 'Contraseña',
     passwordOptional: 'Déjalo vacío para una sala sin contraseña.',
     lockedRoomHint: 'Esta sala está protegida con contraseña: introduce la contraseña para unirte.',

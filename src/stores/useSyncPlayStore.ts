@@ -26,6 +26,8 @@ import {
   retrySyncPlayConnection,
   setSyncPlayReconnectListener,
   setSyncPlayWireRefuseListener,
+  getSyncPlayParseErrorCount,
+  setSyncPlayParseErrorListener,
   setSyncPlayCustodyStarveListener,
   isSyncPlayCustodyStarved,
   sendSyncPlayCommand,
@@ -300,6 +302,21 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
   const hubRelayCustodyStarved = ref(isHubRelayCustodyStarved());
   setHubRelayCustodyStarveListener((starved) => {
     hubRelayCustodyStarved.value = starved;
+  });
+  /**
+   * S-player-046 (finding ui-player-060): malformed inbound frames, made
+   * visible. `api/syncplay.ts` has counted parse failures per session since
+   * phlix-ui-player-040, but `getSyncPlayParseErrorCount()` had no consumer in
+   * `src/` — a server speaking broken frames still looked healthy in the UI.
+   * Same mirror law as `reconnectExhausted` above: the api module is the single
+   * source of truth, this ref seeds from it at setup (a frame can fail to parse
+   * BEFORE this store exists) and the module's announce keeps it in step
+   * through every transition, including the fresh-session reset to 0. The
+   * consumer is `SyncPlayOverlay`'s diagnostics row.
+   */
+  const syncPlayParseErrors = ref(getSyncPlayParseErrorCount());
+  setSyncPlayParseErrorListener((count) => {
+    syncPlayParseErrors.value = count;
   });
   /** Local playback position reported by the Player (seconds). Updated by
    *  Player.vue after each sync round so drift can be computed. */
@@ -918,9 +935,16 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * `syncplay_error` voice) no longer leaves the optimistic view standing —
    * the store yields via {@link yieldToServerAuthority} and the server's
    * authoritative state replaces it. The commit window closes on the GET.
+   *
+   * S-player-046 (phlix-ui-player-040): the dead leading `_apiBase` parameter
+   * is DROPPED. The command leg rides the WebSocket, which has no base (see
+   * the `adoptJoinedGroup` note — "the store takes no apiBase on the WS legs"),
+   * so the parameter was forwarded nowhere: Player/MiniPlayer were forced to
+   * pass `''` and SyncPlayControls passed a REAL base the body ignored. A
+   * signature that lies about what the transport needs is the contract bug,
+   * not the dummy arguments.
    */
   function sendCommand(
-    _apiBase: string,
     type: SyncPlayPlaybackCommand['type'],
     options?: { position?: number; rate?: number },
   ): void {
@@ -976,9 +1000,12 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
    * The silent no-session arm mirrors M-UI-12's room-vanished law — NOT a
    * failed command; the components' `isInRoom` guards never route here outside
    * a room anyway, pinned as a store-side control.
+   *
+   * S-player-046 (phlix-ui-player-040): the dead leading `_apiBase` parameter
+   * is dropped here too — this is the function Player.vue and MiniPlayer.vue
+   * call, and those six call sites are exactly where the dummy `''` lived.
    */
   function notifyTransportCommand(
-    _apiBase: string,
     type: SyncPlayPlaybackCommand['type'],
     options?: { position?: number },
   ): void {
@@ -986,7 +1013,7 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     if (!session) return;
     if (!shouldBroadcastSyncPlayCommand(session, type, options?.position)) return;
     try {
-      sendCommand(_apiBase, type, options);
+      sendCommand(type, options);
     } catch {
       // Recorded on `error.value`; intentionally non-fatal for transport events.
     }
@@ -1090,6 +1117,9 @@ export const useSyncPlayStore = defineStore('phlix-syncplay', () => {
     // S-ui-once-44 (phlix-ui-once-010): custody-starvation visibility rails.
     syncPlayCustodyStarved,
     hubRelayCustodyStarved,
+    // S-player-046 (phlix-ui-player-060): malformed-frame count, mirrored from
+    // `api/syncplay.ts` — the consumer `SyncPlayOverlay` renders.
+    syncPlayParseErrors,
     // S287: exposed so the chain "player reports a position" → "that position
     // goes on the wire" is assertable at both ends rather than through a spy on
     // the setter. It is also the other input to `driftAmount`, which was already

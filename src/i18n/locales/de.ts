@@ -658,6 +658,7 @@ export const DE_MESSAGES = {
     commandRejected: 'Die Wiedergabegruppe hat diese Aktion abgelehnt.',
     reconnectExhausted: 'Verbindung zur Wiedergabegruppe konnte nicht wiederhergestellt werden.',
     cookieCustodyUnavailable: 'Wiedergabegruppen sind bei Cookie-Anmeldung nicht verfügbar.',
+    malformedFrames: '{count} fehlerhafter Gruppenframe ignoriert | {count} fehlerhafte Gruppenframes ignoriert',
     roomPassword: 'Passwort',
     passwordOptional: 'Leer lassen für einen Raum ohne Passwort.',
     lockedRoomHint: 'Dieser Raum ist passwortgeschützt — gib das Passwort ein, um beizutreten.',

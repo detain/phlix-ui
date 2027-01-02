@@ -643,6 +643,7 @@ export declare const IT_MESSAGES: {
         commandRejected: string;
         reconnectExhausted: string;
         cookieCustodyUnavailable: string;
+        malformedFrames: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;

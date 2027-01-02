@@ -937,6 +937,16 @@ export const DEFAULT_MESSAGES = {
     reconnectExhausted: 'Couldn’t reconnect to the watch group.',
     /** S-ui-once-44 (phlix-ui-once-010): the bearer WS carrier cannot exist under cookie custody — rail shown on the starved watch-group surfaces. */
     cookieCustodyUnavailable: 'Watch parties are unavailable under cookie sign-in.',
+    /**
+     * S-player-046 (phlix-ui-player-060): the malformed-frame count surfaced
+     * in `SyncPlayOverlay`. Pipe plural per the catalog law — the call site
+     * passes `count` (enforced at lint time by
+     * `eslint-rules/plural-message-needs-count`, which derives its key list
+     * from this file). Worded around what the client DID (ignored them) rather
+     * than what it lost, because a junk frame never reached the reducer: the
+     * socket stayed up and the valid frames still flowed.
+     */
+    malformedFrames: 'Ignored {count} malformed group frame | Ignored {count} malformed group frames',
     /** M-UI-14: label of the group-gate field in both modal modes. */
     roomPassword: 'Password',
     /** M-UI-14: create-mode helper — the gate is optional there, and presence is the ONLY public/private signal the server has. */

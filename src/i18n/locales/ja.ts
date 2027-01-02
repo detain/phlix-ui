@@ -659,6 +659,7 @@ export const JA_MESSAGES = {
     commandRejected: '視聴グループがその操作を拒否しました。',
     reconnectExhausted: '視聴グループに再接続できませんでした。',
     cookieCustodyUnavailable: 'Cookie によるサインインでは視聴グループを利用できません。',
+    malformedFrames: '不正なグループフレームを {count} 件無視しました',
     roomPassword: 'パスワード',
     passwordOptional: '空のままにするとパスワードなしのルームになります。',
     lockedRoomHint: 'このルームはパスワードで保護されています。参加するにはパスワードを入力してください。',

@@ -243,11 +243,11 @@ function onPlay(): void {
   player.play();
   // S-ui-player-05 (phlix-ui-player-008, dock arm): echo-suppressed broadcast —
   // inert unless the group's committed state disagrees with this element.
-  syncPlay.notifyTransportCommand('', 'play');
+  syncPlay.notifyTransportCommand('play');
 }
 function onPause(): void {
   player.pause();
-  syncPlay.notifyTransportCommand('', 'pause');
+  syncPlay.notifyTransportCommand('pause');
 }
 function onTimeUpdate(): void {
   const v = videoRef.value;
@@ -558,7 +558,7 @@ watch(
     // Echo-suppressed by the store's guard: a move onto the committed anchor (or a
     // re-entry reacting to this send) fails shouldBroadcastSyncPlayCommand, so the
     // broadcast can never bounce back as a second command.
-    syncPlay.notifyTransportCommand('', 'seek', { position: clamped });
+    syncPlay.notifyTransportCommand('seek', { position: clamped });
   },
 );
 

@@ -658,6 +658,7 @@ export const PT_BR_MESSAGES = {
     commandRejected: 'O grupo de visualização recusou essa ação.',
     reconnectExhausted: 'Não foi possível reconectar ao grupo de visualização.',
     cookieCustodyUnavailable: 'Os grupos de visualização não estão disponíveis com entrada por cookies.',
+    malformedFrames: '{count} quadro de grupo malformado ignorado | {count} quadros de grupo malformados ignorados',
     roomPassword: 'Senha',
     passwordOptional: 'Deixe em branco para uma sala sem senha.',
     lockedRoomHint: 'Esta sala é protegida por senha — digite a senha para entrar.',

@@ -19,7 +19,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import { useSyncPlayStore, SyncPlayCommandNotDeliveredError, shouldBroadcastSyncPlayCommand, SYNC_ECHO_TOLERANCE_SECONDS } from './useSyncPlayStore';
-import { closeSyncPlayConnection, sendSyncPlayCommand, setSyncPlayLogger, setSyncPlayWireErrorListener } from '../api/syncplay';
+import { closeSyncPlayConnection, sendSyncPlayCommand, setSyncPlayLogger, addSyncPlayWireErrorListener } from '../api/syncplay';
 import { makeSyncPlayServer, type FakeSyncPlayServer } from '../api/test/syncplayServer';
 import type { SyncPlaySession, SyncPlayUser, SyncPlayPlaybackCommand } from '../types/syncplay';
 import type { PendingPlayMediaCommand } from '../api/hubRelay';
@@ -543,14 +543,14 @@ describe('useSyncPlayStore.sendCommand', () => {
         // NOT a failed user command. It stays a silent return: no throw, no
         // error record, no toast surface. The throw belongs to the delivery
         // failure below, where a user was IN a room and nothing reached them.
-        expect(() => store.sendCommand(BASE, 'play')).not.toThrow();
+        expect(() => store.sendCommand('play')).not.toThrow();
         expect(FakeWebSocket.instances).toHaveLength(0);
         expect(store.error).toBeNull();
     });
 
     it('puts a play frame on the wire', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'play', { position: 12 });
+        store.sendCommand('play', { position: 12 });
 
         const frames = socket().sent.map((raw) => JSON.parse(raw) as Record<string, unknown>);
         expect(frames.map((f) => f['type'])).toEqual(['syncplay_playback_play']);
@@ -560,7 +560,7 @@ describe('useSyncPlayStore.sendCommand', () => {
 
     it('puts a seek frame on the wire with the target position', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'seek', { position: 900 });
+        store.sendCommand('seek', { position: 900 });
 
         const frames = socket().sent.map((raw) => JSON.parse(raw) as Record<string, unknown>);
         expect(frames.map((f) => f['type'])).toEqual(['syncplay_playback_seek']);
@@ -577,7 +577,7 @@ describe('useSyncPlayStore.sendCommand', () => {
      */
     it('S293 — the seek frame carries MILLISECONDS in to_position, not seconds', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'seek', { position: 123.25 });
+        store.sendCommand('seek', { position: 123.25 });
 
         const frames = socket().sent.map((raw) => JSON.parse(raw) as Record<string, unknown>);
         expect(frames.map((f) => f['type'])).toEqual(['syncplay_playback_seek']);
@@ -587,7 +587,7 @@ describe('useSyncPlayStore.sendCommand', () => {
     it('stamps the command with the session creator, not a placeholder', async () => {
         const store = await joinedRoom05();
         expect(store.currentSession!.createdBy).toBe('m1');
-        store.sendCommand(BASE, 'pause', { position: 1 });
+        store.sendCommand('pause', { position: 1 });
         expect(socket().sent).toHaveLength(1);
     });
 
@@ -605,7 +605,7 @@ describe('useSyncPlayStore.sendCommand', () => {
         socket().close(); // readyState 3 — the guard tripwire in api/syncplay.ts
         socket().sent.length = 0;
 
-        expect(() => store.sendCommand(BASE, 'play')).toThrow(SyncPlayCommandNotDeliveredError);
+        expect(() => store.sendCommand('play')).toThrow(SyncPlayCommandNotDeliveredError);
         expect(socket().sent).toHaveLength(0);
         expect(store.error).toBe('Couldn’t deliver the SyncPlay command to the group.');
     });
@@ -614,7 +614,7 @@ describe('useSyncPlayStore.sendCommand', () => {
         const store = await joinedRoom05();
         socket().close();
         try {
-            store.sendCommand(BASE, 'seek', { position: 42 });
+            store.sendCommand('seek', { position: 42 });
             expect.unreachable('sendCommand must throw when the wire is down');
         } catch (e) {
             expect(e).toBeInstanceOf(SyncPlayCommandNotDeliveredError);
@@ -624,7 +624,7 @@ describe('useSyncPlayStore.sendCommand', () => {
 
     it('a delivered command leaves the error channel untouched', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'play', { position: 5 });
+        store.sendCommand('play', { position: 5 });
         expect(store.error).toBeNull();
     });
 });
@@ -810,6 +810,75 @@ describe('phlix-ui-player-040 — malformed inbound JSON warns once and counts',
         socket().onmessage?.({ data: '}' } as MessageEvent);
         expect(warnSpy).toHaveBeenCalledTimes(1);
         expect(counter()).toBe(3);
+    });
+});
+
+// ── S-player-046 (finding phlix-ui-player-060) — the count reaches a surface ──
+//
+// The 040 cure above made malformed frames COUNTABLE; nothing in `src/` ever
+// read the number, so a server speaking broken frames still looked healthy in
+// the UI — `syncStatus` is derived from local drift, and a junk frame never
+// reaches the reducer to move it. The cure is the MIRROR: the store seeds from
+// the module and follows every announcement, and `SyncPlayOverlay` renders the
+// ref (its own arms live in `SyncPlayOverlay.test.ts`). These pins own the
+// mirror law — the same one `reconnectExhausted` and the custody rails follow:
+// the api module is the single source of truth, the ref never guesses.
+
+describe('S-player-046 — the store mirrors the malformed-frame count', () => {
+    afterEach(() => {
+        setSyncPlayLogger(null);
+    });
+
+    it('a malformed inbound frame moves the store ref, not just the module counter', async () => {
+        const store = await joinAckedRoom(ackFor({ playback_state: 'playing' }));
+        expect(store.syncPlayParseErrors, 'a fresh room has seen no junk').toBe(0);
+
+        socket().onmessage?.({ data: 'not-json' } as MessageEvent);
+        socket().onmessage?.({ data: '{"broken":' } as MessageEvent);
+
+        expect(store.syncPlayParseErrors).toBe(2);
+    });
+
+    it('a valid frame never touches the count (the row is about junk, not traffic)', async () => {
+        const store = await joinAckedRoom(ackFor({ playback_state: 'playing' }));
+
+        socket().deliver({ type: 'syncplay_playback_pause', member_id: 'someone-else', position: 3_000 });
+        socket().deliver(ackFor({ playback_state: 'paused' }));
+
+        expect(store.currentSession!.state).toBe('paused'); // frames really did flow
+        expect(store.syncPlayParseErrors, 'valid traffic is not a wire fault').toBe(0);
+    });
+
+    it('a rejoin resets the mirror — the count is a SESSION window, not a total', async () => {
+        // The reset arm matters as much as the increment: `openSyncPlayConnection`
+        // zeroes the module counter for a new diagnostics window, and a mirror
+        // that only listened for increments would carry room A's failures into
+        // room B and render a fault that this session never had.
+        const store = await joinAckedRoom(ackFor({ playback_state: 'playing' }));
+        socket().onmessage?.({ data: 'not-json' } as MessageEvent);
+        expect(store.syncPlayParseErrors).toBe(1);
+
+        await store.leaveRoom(BASE);
+        await store.joinRoom(BASE, GROUP_ID);
+        socket().deliver(ackFor({ playback_state: 'playing' }));
+
+        expect(store.syncPlayParseErrors, 'the new room starts clean').toBe(0);
+    });
+
+    it('a store created after a fault seeds from the module instead of zero', async () => {
+        // The seed half of the mirror law: a frame can fail to parse BEFORE any
+        // store exists (the socket outlives the component that mounted first),
+        // and a ref that started at 0 and waited for the NEXT announcement
+        // would render "no faults" over a counter that already has some.
+        const first = await joinAckedRoom(ackFor({ playback_state: 'playing' }));
+        socket().onmessage?.({ data: 'not-json' } as MessageEvent);
+        socket().onmessage?.({ data: 'not-json' } as MessageEvent);
+        expect(first.syncPlayParseErrors).toBe(2);
+
+        setActivePinia(createPinia());
+        const later = useSyncPlayStore();
+
+        expect(later.syncPlayParseErrors, 'seeded, not restarted at zero').toBe(2);
     });
 });
 
@@ -1003,7 +1072,7 @@ describe('S-ui-player-05 — sendCommand commits its own intent on a delivered s
         expect(store.currentSession!.state).toBe('paused');
         socket().sent.length = 0;
 
-        store.sendCommand(BASE, 'play');
+        store.sendCommand('play');
 
         expect(socket().sent.length, 'one play frame on the wire').toBe(1);
         // THE CURE: the sender's own session commits immediately — before any echo
@@ -1015,7 +1084,7 @@ describe('S-ui-player-05 — sendCommand commits its own intent on a delivered s
         const store = await joinedRoom05();
         socket().sent.length = 0;
 
-        store.sendCommand(BASE, 'seek', { position: 900 });
+        store.sendCommand('seek', { position: 900 });
 
         expect(socket().sent.length).toBe(1); // wire carries 900000 ms (pinned upstream)
         expect(store.currentSession!.playbackPosition, 'session scale stays seconds').toBe(900);
@@ -1027,7 +1096,7 @@ describe('S-ui-player-05 — sendCommand commits its own intent on a delivered s
         socket().sent.length = 0;
         closeSyncPlayConnection(); // next sendSyncPlayCommand returns false
 
-        expect(() => store.sendCommand(BASE, 'play')).toThrow(SyncPlayCommandNotDeliveredError);
+        expect(() => store.sendCommand('play')).toThrow(SyncPlayCommandNotDeliveredError);
         expect(store.currentSession!.state, 'failed delivery must not mutate the session').toBe('paused');
         expect(store.error).toBe('Couldn’t deliver the SyncPlay command to the group.');
     });
@@ -1036,7 +1105,7 @@ describe('S-ui-player-05 — sendCommand commits its own intent on a delivered s
 describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', () => {
     it('is completely inert outside a room — local playback is untouched by sync', async () => {
         const store = useSyncPlayStore();
-        expect(() => store.notifyTransportCommand(BASE, 'play')).not.toThrow();
+        expect(() => store.notifyTransportCommand('play')).not.toThrow();
         expect(FakeWebSocket.instances).toHaveLength(0);
         expect(store.error).toBeNull();
         expect(store.currentSession).toBeNull();
@@ -1047,13 +1116,13 @@ describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', ()
         store.onRemoteStateUpdate(cmd({ type: 'pause' }));
         socket().sent.length = 0;
 
-        store.notifyTransportCommand(BASE, 'play'); // the user hit play on a paused group
+        store.notifyTransportCommand('play'); // the user hit play on a paused group
         expect(socket().sent.length).toBe(1);
 
         // The server echoes the play verbatim; the dock/@play path reacting to it
         // calls notify again — the committed state now suppresses it.
         store.onRemoteStateUpdate(cmd({ type: 'play', position: undefined }));
-        store.notifyTransportCommand(BASE, 'play');
+        store.notifyTransportCommand('play');
         expect(socket().sent.length, 'echo re-broadcast suppressed').toBe(1);
     });
 
@@ -1068,12 +1137,12 @@ describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', ()
         try {
             socket().sent.length = 0;
 
-            store.notifyTransportCommand(BASE, 'seek', { position: 42.5 });
+            store.notifyTransportCommand('seek', { position: 42.5 });
             expect(socket().sent.length).toBe(1);
-            store.notifyTransportCommand(BASE, 'seek', { position: 42.5 }); // echo/repeat
+            store.notifyTransportCommand('seek', { position: 42.5 }); // echo/repeat
             expect(socket().sent.length).toBe(1);
             expect(store.error).toBeNull();
-            store.notifyTransportCommand(BASE, 'seek', { position: 90 }); // genuine move
+            store.notifyTransportCommand('seek', { position: 90 }); // genuine move
             // The client's 250 ms seek-coalescing window queues the frame (it never
             // swallows it) — the guard decision is observable IMMEDIATELY in the
             // store commit: a suppressed call would leave the anchor at 42.5.
@@ -1090,7 +1159,7 @@ describe('S-ui-player-05 — notifyTransportCommand (transport-event entry)', ()
         store.onRemoteStateUpdate(cmd({ type: 'pause' }));
         closeSyncPlayConnection();
 
-        expect(() => store.notifyTransportCommand(BASE, 'play')).not.toThrow();
+        expect(() => store.notifyTransportCommand('play')).not.toThrow();
         expect(store.error).toBe('Couldn’t deliver the SyncPlay command to the group.');
     });
 });
@@ -1112,7 +1181,7 @@ describe('phlix-ui-player-042 — refused commands re-apply the server’s autho
 
     it('NOT_HOST after an optimistic pause pulls the authoritative playing state back', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'pause');
+        store.sendCommand('pause');
         expect(store.currentSession!.state).toBe('paused'); // the optimistic commit (pinned pre-existing law)
 
         const before = authorityReads().length;
@@ -1126,7 +1195,7 @@ describe('phlix-ui-player-042 — refused commands re-apply the server’s autho
 
     it('ANY refusal code yields — NOT_HOST is the named class, not the only one', async () => {
         const store = await joinedRoom05();
-        store.sendCommand(BASE, 'pause');
+        store.sendCommand('pause');
         expect(store.currentSession!.state).toBe('paused');
 
         const before = authorityReads().length;
@@ -1162,10 +1231,10 @@ describe('phlix-ui-player-042 — refused commands re-apply the server’s autho
 
     it('one refusal frame feeds BOTH voices — the component toast slot and the store’s yield slot', async () => {
         const toasts: Array<[string, string]> = [];
-        setSyncPlayWireErrorListener((code, message) => toasts.push([code, message]));
+        const disposeWireError = addSyncPlayWireErrorListener((code, message) => toasts.push([code, message]));
         try {
             const store = await joinedRoom05();
-            store.sendCommand(BASE, 'pause');
+            store.sendCommand('pause');
             const before = authorityReads().length;
 
             socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'Only the host can control playback' });
@@ -1176,7 +1245,7 @@ describe('phlix-ui-player-042 — refused commands re-apply the server’s autho
             ]);
             expect(authorityReads().length, 'the 042 yield slot also fired').toBe(before + 1);
         } finally {
-            setSyncPlayWireErrorListener(null);
+            disposeWireError();
         }
     });
 });

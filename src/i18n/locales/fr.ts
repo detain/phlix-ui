@@ -662,6 +662,7 @@ export const FR_MESSAGES = {
     commandRejected: 'Le groupe de visionnage a refusé cette action.',
     reconnectExhausted: 'Impossible de se reconnecter au groupe de visionnage.',
     cookieCustodyUnavailable: 'Les groupes de visionnage sont indisponibles avec une connexion par cookie.',
+    malformedFrames: '{count} trame de groupe invalide ignorée | {count} trames de groupe invalides ignorées',
     roomPassword: 'Mot de passe',
     passwordOptional: 'Laissez vide pour un salon sans mot de passe.',
     lockedRoomHint: 'Ce salon est protégé par mot de passe — saisissez le mot de passe pour le rejoindre.',

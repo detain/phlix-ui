@@ -59,6 +59,14 @@ vi.mock('../api/syncplay', () => ({
   // leaveRoom() installs the authority-yield seam (S-ui-player-11), so the
   // mock must carry it or the mock swallows the setup() call as undefined.
   setSyncPlayWireRefuseListener: vi.fn(),
+  // S-player-046 (finding phlix-ui-player-060): same rotation law, one more
+  // time. The store now mirrors the malformed-frame count during setup(), so it
+  // reads the counter for its seed and installs the announce seam. Without
+  // these two the mock throws on the seed read and every test in this file dies
+  // at mount — a page test has no business asserting on wire diagnostics, so the
+  // seed is a healthy zero and the installer swallows the callback.
+  getSyncPlayParseErrorCount: () => 0,
+  setSyncPlayParseErrorListener: vi.fn(),
 }));
 
 const API_BASE = 'https://media.test';

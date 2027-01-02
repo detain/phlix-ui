@@ -76,6 +76,30 @@ const statusIcon = computed(() => {
   }
 });
 
+/**
+ * S-player-046 (finding phlix-ui-player-060): the malformed-frame count, at
+ * last on a surface a human reads.
+ *
+ * `api/syncplay.ts` has counted inbound frames that fail to JSON-parse since
+ * phlix-ui-player-040, and `getSyncPlayParseErrorCount()` was exported for it —
+ * with ZERO consumers in `src/`. So the cure bought an honest number nobody
+ * could see, and a server (or an intermediary) speaking broken frames still
+ * looked like a healthy link: the green "Synced" chip is derived from local
+ * drift, which junk frames do not move, because they never reach the reducer.
+ * The count rides the store mirror (`syncPlay.syncPlayParseErrors`, seeded at
+ * setup and announced on every transition — including the fresh-session reset
+ * to 0, which is why this row can disappear on a rejoin rather than pin at the
+ * old room's total).
+ *
+ * Rendered ONLY when non-zero, and as a warning rather than an error: a
+ * malformed frame is a real defect on the wire but the socket itself is alive
+ * and every VALID frame still flows, so it must not read like a dead
+ * connection (that voice is `reconnectExhausted` below, which is terminal).
+ * No retry control: nothing here is retryable — the fault is the peer
+ * encoding frames, not a request this client made.
+ */
+const parseErrors = computed(() => syncPlay.syncPlayParseErrors);
+
 async function leaveRoom(): Promise<void> {
   await syncPlay.leaveRoom(effectiveApiBase.value);
 }
@@ -119,6 +143,23 @@ function retryRealtimeConnection(): void {
       <Button variant="ghost" size="sm" @click="retryRealtimeConnection">
         {{ t('common.retry') }}
       </Button>
+    </div>
+
+    <!-- S-player-046 (phlix-ui-player-060) — malformed-frame diagnostics.
+         Non-zero only: a healthy link shows nothing, so the row can never
+         become background noise on the badge. Warning colors, not error: the
+         socket is up and valid frames still flow (the terminal dead-link voice
+         is the reconnect row above). role=status, not alert — this is a
+         condition worth reading, not a decision the user must make. -->
+    <div
+      v-if="parseErrors > 0"
+      class="syncplay-overlay__parse"
+      role="status"
+    >
+      <Icon name="alert" class="syncplay-overlay__parse-icon" />
+      <span class="syncplay-overlay__parse-label">
+        {{ t('syncplay.malformedFrames', { count: parseErrors }) }}
+      </span>
     </div>
 
     <div class="syncplay-overlay__members">
@@ -246,6 +287,32 @@ function retryRealtimeConnection(): void {
   flex-shrink: 0;
 }
 
+/* S-player-046 (phlix-ui-player-060) — malformed-frame diagnostics row.
+   Warning palette (the transient family the re-syncing chip belongs to), NOT
+   the error palette the terminal reconnect banner uses: a junk frame is a real
+   wire defect but the link is alive and valid frames still flow. */
+.syncplay-overlay__parse {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--warning);
+}
+
+.syncplay-overlay__parse-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.syncplay-overlay__parse-label {
+  font-weight: var(--fw-medium);
+}
+
 .syncplay-overlay__reconnect-label {
   font-weight: var(--fw-medium);
 }
@@ -327,6 +394,10 @@ function retryRealtimeConnection(): void {
   .syncplay-overlay__reconnect {
     background: rgba(239, 94, 87, 0.15);
     border: 1px solid rgba(239, 94, 87, 0.4);
+  }
+  .syncplay-overlay__parse {
+    background: rgba(232, 163, 61, 0.15);
+    border: 1px solid rgba(232, 163, 61, 0.4);
   }
 }
 

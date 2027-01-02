@@ -15,6 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import SyncPlayControls from './SyncPlayControls.vue';
@@ -529,6 +530,39 @@ describe('SyncPlayControls — a syncplay_error frame from the server is surface
         expect(visibleToasts()).toHaveLength(0);
     });
 
+    /**
+     * S-player-046 (finding phlix-ui-player-060) — the component half of the
+     * refcounted listener set. Two `SyncPlayControls` can be alive on one page
+     * at the same time: the full Player and the persistent MiniPlayer dock
+     * (PhlixApp.vue:99 states the coexistence in prose), and each mount owns
+     * its own toast voice.
+     *
+     * The old module slot made that shape a bug twice over. Mount B OVERWROTE
+     * mount A's registration (last writer won), so A stopped toasting; then A's
+     * `onScopeDispose(() => setSyncPlayWireErrorListener(null))` cleared the
+     * slot that held B's — the surviving surface lost its refusal voice
+     * entirely, silently, and the frame degraded to the (host-silent) logger.
+     * Both halves are pinned: co-mounts all hear, and one surface's teardown
+     * cannot deafen another's.
+     */
+    it('two co-mounted surfaces BOTH toast one refusal, and unmounting one leaves the other hearing', async () => {
+        const a = mountControls(); // registers A and dials the module socket
+        mountControls({ connect: false }); // second surface, same live socket
+
+        socket().deliver({ type: 'syncplay_error', error_code: 'NOT_HOST', message: 'x' });
+        await flushPromises();
+        expect(visibleToasts(), 'each mounted surface owns a voice').toHaveLength(2);
+
+        // Tear down the FIRST mount — the shape that used to strip the survivor.
+        a.w.unmount();
+        useToastStore().clear(); // reset the ledger, keep the store
+
+        socket().deliver({ type: 'syncplay_error', error_code: 'NOT_IN_GROUP', message: 'y' });
+        await flushPromises();
+        expect(visibleToasts(), 'the surviving surface still hears').toHaveLength(1);
+        expect(visibleToasts()[0]!.message).toBe('You are not in a watch group right now.');
+    });
+
     it('a frame while NOT mounted toasts nothing and does not throw', async () => {
         // Connection up, no component: the module-level listener slot is empty.
         useSyncPlayStore().currentSession = makeSession();
@@ -778,5 +812,65 @@ describe('SyncPlayControls — custody-starve rail (S-ui-once-44 / phlix-ui-once
 
         const { w } = mountControls({ session: makeSession({ state: 'paused' }), connect: false });
         expect(w.find('.syncplay-controls__custody').exists()).toBe(true);
+    });
+});
+
+// ── S-player-046 (findings phlix-ui-player-040 / 041): the shape of the call ──
+//
+// These two legs are about SHAPE, not behavior, so they cannot be convicted by
+// a runtime assertion — an `await` on a function that returns `undefined`
+// behaves exactly like no await, and a leading dummy `''` is invisible once the
+// callee ignores it. Both were greppable invariants before this step and both
+// are cheap to hold mechanically, following the house precedent for the
+// zero-`!` invariant (phlix-ui-player-043) and the source scans in
+// `SyncPlayOverlay.test.ts`. The files are read with comments stripped so the
+// prose above — which has to NAME the old shapes to explain them — cannot arm
+// the census.
+
+describe('S-player-046 — the wire surface keeps its honest shape', () => {
+    const read = (file: string): string =>
+        readFileSync(new URL(file, import.meta.url), 'utf8')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/^\s*\/\/.*$/gm, '');
+
+    const controls = read('./SyncPlayControls.vue');
+    const player = read('../Player.vue');
+    const miniPlayer = read('../MiniPlayer.vue');
+    const store = read('../../stores/useSyncPlayStore.ts');
+
+    it('SyncPlayControls never awaits a sync-returning send (041)', () => {
+        // The old `await syncPlay.sendCommand(...)` implied a delivery
+        // confirmation that does not exist at this layer.
+        expect(controls).not.toMatch(/\bawait\s+syncPlay\.(sendCommand|notifyTransportCommand)\b/);
+        // Anti-vacuity: the arms the rule is about are actually present, so a
+        // renamed function could not pass this by matching nothing.
+        expect(controls).toMatch(/syncPlay\.sendCommand\(/);
+    });
+
+    it('the store declares both send legs as void, so an await would lie again (041)', () => {
+        expect(store).toMatch(/function sendCommand\(\s*\n?\s*type: SyncPlayPlaybackCommand/);
+        expect(store).toMatch(/function notifyTransportCommand\(\s*\n?\s*type: SyncPlayPlaybackCommand/);
+    });
+
+    it('no call site passes a dummy apiBase (040)', () => {
+        for (const [name, source] of [
+            ['SyncPlayControls.vue', controls],
+            ['Player.vue', player],
+            ['MiniPlayer.vue', miniPlayer],
+        ] as const) {
+            expect(source, `${name}: a dummy '' first argument is back`).not.toMatch(
+                /(sendCommand|notifyTransportCommand)\(\s*''/,
+            );
+        }
+        // And the store itself no longer declares the dead parameter.
+        expect(store).not.toMatch(/function (sendCommand|notifyTransportCommand)\(\s*\n?\s*_apiBase/);
+    });
+
+    it('the components still route their transport events through the store (anti-vacuity)', () => {
+        // If the call sites above were ever DELETED, the greps would go green
+        // for the wrong reason; this pins that the surface they guard exists.
+        expect(player).toMatch(/syncPlay\.notifyTransportCommand\(/);
+        expect(miniPlayer).toMatch(/syncPlay\.notifyTransportCommand\(/);
     });
 });

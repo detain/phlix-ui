@@ -29,6 +29,8 @@ interface OverlayStoreFake {
     onlineMembers: Array<{ id: string; name: string }>;
     syncStatus: string;
     reconnectExhausted: boolean;
+    /** S-player-046 (phlix-ui-player-060): the malformed-frame mirror. */
+    syncPlayParseErrors: number;
     leaveRoom: ReturnType<typeof vi.fn>;
     retryRealtimeConnection: ReturnType<typeof vi.fn>;
 }
@@ -50,6 +52,7 @@ function fakeStore(over: Partial<OverlayStoreFake> = {}): void {
         onlineMembers: makeMembers(3),
         syncStatus: 'synced',
         reconnectExhausted: false,
+        syncPlayParseErrors: 0,
         leaveRoom: vi.fn(),
         retryRealtimeConnection: vi.fn(),
         ...over,
@@ -159,5 +162,67 @@ describe('phlix-ui-player-050 — the spin honors prefers-reduced-motion', () =>
                 /animation:\s*none/.test(b),
         );
         expect(covered, 'both transport spins must stop under reduced motion').toBe(true);
+    });
+});
+
+// ── S-player-046 (phlix-ui-player-060): the parse counter has a consumer ──────
+//
+// `getSyncPlayParseErrorCount()` was exported by phlix-ui-player-040 and read by
+// nothing in `src/` — the counting was honest, the visibility was zero. These
+// pins own the RENDER half of the cure (the mirror half lives in
+// `useSyncPlayStore.actions.test.ts`); the store seam above is what makes the
+// row's three decisions assertable without a socket.
+
+describe('S-player-046 — malformed frames reach the overlay diagnostics', () => {
+    it('a healthy link renders no parse row at all', () => {
+        // Construct-green on purpose: the v-if law is the finding's other half.
+        // A row that showed at 0 would be background noise on the badge, and
+        // this arm is what makes the non-zero arms below mean something —
+        // without it the row could render unconditionally and still "pass".
+        fakeStore({ syncPlayParseErrors: 0 });
+        expect(mountOverlay().find('.syncplay-overlay__parse').exists()).toBe(false);
+    });
+
+    it('one malformed frame renders the singular through the catalog', () => {
+        fakeStore({ syncPlayParseErrors: 1 });
+        const row = mountOverlay().find('.syncplay-overlay__parse');
+        expect(row.exists()).toBe(true);
+        expect(row.attributes('role'), 'a condition to read, not a decision to make').toBe('status');
+        expect(row.text()).toBe('Ignored 1 malformed group frame');
+    });
+
+    it('several malformed frames pluralize', () => {
+        fakeStore({ syncPlayParseErrors: 7 });
+        expect(mountOverlay().find('.syncplay-overlay__parse').text()).toBe(
+            'Ignored 7 malformed group frames',
+        );
+    });
+
+    it('a consumer message override re-voices the row (it is catalog-bound, not inline)', () => {
+        fakeStore({ syncPlayParseErrors: 3 });
+        const wrapper = mountOverlay({
+            phlixConfig: {
+                locale: 'es',
+                messages: {
+                    syncplay: {
+                        malformedFrames:
+                            '{count} frame de grupo incorrecto ignorado | {count} frames de grupo incorrectos ignorados',
+                    },
+                },
+            },
+        });
+        expect(wrapper.find('.syncplay-overlay__parse').text()).toBe(
+            '3 frames de grupo incorrectos ignorados',
+        );
+    });
+
+    it('the parse row is independent of the terminal reconnect banner', () => {
+        // Both can be true at once: junk frames on a live socket. The warning
+        // row must not be swallowed by (or merged into) the dead-link voice —
+        // they carry different colors and a different ask (none vs a decision).
+        fakeStore({ syncPlayParseErrors: 2, reconnectExhausted: true });
+        const wrapper = mountOverlay();
+        expect(wrapper.find('.syncplay-overlay__parse').exists()).toBe(true);
+        expect(wrapper.find('.syncplay-overlay__reconnect').exists()).toBe(true);
     });
 });

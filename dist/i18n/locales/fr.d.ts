@@ -647,6 +647,7 @@ export declare const FR_MESSAGES: {
         commandRejected: string;
         reconnectExhausted: string;
         cookieCustodyUnavailable: string;
+        malformedFrames: string;
         roomPassword: string;
         passwordOptional: string;
         lockedRoomHint: string;
