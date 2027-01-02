@@ -56,6 +56,7 @@ export declare const useAuthStore: import("pinia").SetupStoreDefinition<"auth", 
         avatar_url?: string | null | undefined;
     } | null>;
     loading: import("vue").Ref<boolean, boolean>;
+    avatarBusy: import("vue").Ref<boolean, boolean>;
     error: import("vue").Ref<string | null, string | null>;
     errorCode: import("vue").Ref<string | null, string | null>;
     accessToken: import("vue").Ref<string | true | null, string | true | null>;

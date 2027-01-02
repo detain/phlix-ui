@@ -3513,53 +3513,54 @@ var Sa = null, Ca = H("auth", () => {
 		loginPath: a.value
 	});
 	L(t, (e) => o.setBaseUrl(e));
-	let s = C(null), c = C(!1), l = C(null), u = C(null), d = C(e.getAccessToken()), p = C(!1), m = null, h = C(0);
-	function g() {
-		h.value += 1;
+	let s = C(null), c = C(!1), l = C(!1), u = C(null), d = C(null), p = C(e.getAccessToken()), m = C(!1), h = null, g = C(0);
+	function _() {
+		g.value += 1;
 	}
-	let _ = r(() => d.value !== null), v = r(() => s.value?.is_admin === !0);
+	let v = r(() => p.value !== null), y = r(() => s.value?.is_admin === !0);
 	if (typeof window < "u") {
 		Sa && window.removeEventListener("phlix:auth-expired", Sa);
 		let e = () => {
-			d.value = null, s.value = null, g();
+			p.value = null, s.value = null, _();
 		};
 		window.addEventListener("phlix:auth-expired", e), Sa = e, x(() => {
 			window.removeEventListener("phlix:auth-expired", e), Sa === e && (Sa = null);
 		});
 	}
-	function y(t, n) {
-		e.setAccessToken(t), e.setRefreshToken(n), d.value = ti(e) === "cookie" || t, oa();
+	function b(t, n) {
+		e.setAccessToken(t), e.setRefreshToken(n), p.value = ti(e) === "cookie" || t, oa();
 	}
-	async function b() {
-		if (!_.value) return "skipped";
-		u.value = null;
+	async function S() {
+		if (!v.value) return "skipped";
+		d.value = null;
 		try {
 			return s.value = await o.getCurrentUser(), "valid";
 		} catch (t) {
-			return u.value = ba(t), s.value = null, t instanceof K && !xa(t.status) ? (e.clear(), d.value !== null && (typeof window < "u" && typeof CustomEvent < "u" ? window.dispatchEvent(new CustomEvent("phlix:auth-expired")) : (d.value = null, g())), "invalid") : t instanceof K ? (l.value = t.message || n("auth.serverUnreachable"), "unreachable") : (l.value = t instanceof Error ? t.message : n("auth.serverUnreachable"), "unreachable");
+			return d.value = ba(t), s.value = null, t instanceof K && !xa(t.status) ? (e.clear(), p.value !== null && (typeof window < "u" && typeof CustomEvent < "u" ? window.dispatchEvent(new CustomEvent("phlix:auth-expired")) : (p.value = null, _())), "invalid") : t instanceof K ? (u.value = t.message || n("auth.serverUnreachable"), "unreachable") : (u.value = t instanceof Error ? t.message : n("auth.serverUnreachable"), "unreachable");
 		}
 	}
-	async function S() {
-		if (d.value === null && ti(e) === "cookie") {
+	async function w() {
+		if (p.value === null && ti(e) === "cookie") {
 			let e = await o.probeCookieSession();
-			if (e === "session") d.value = !0;
+			if (e === "session") p.value = !0;
 			else if (e === "unreachable") return "unreachable";
 		}
-		return b();
+		return S();
 	}
 	return {
 		user: s,
 		loading: c,
-		error: l,
-		errorCode: u,
-		accessToken: d,
-		accountEpoch: h,
-		isLoggedIn: _,
-		isAdmin: v,
+		avatarBusy: l,
+		error: u,
+		errorCode: d,
+		accessToken: p,
+		accountEpoch: g,
+		isLoggedIn: v,
+		isAdmin: y,
 		client: o,
 		login: async function(e, t) {
 			if (c.value) return !1;
-			c.value = !0, l.value = null, u.value = null;
+			c.value = !0, u.value = null, d.value = null;
 			try {
 				let n = {
 					username: e,
@@ -3567,61 +3568,65 @@ var Sa = null, Ca = H("auth", () => {
 				};
 				e.includes("@") && (n.email = e);
 				let r = await o.post("/api/v1/auth/login", n);
-				return y(r.access_token, r.refresh_token), await b(), _.value && g(), _.value;
+				return b(r.access_token, r.refresh_token), await S(), v.value && _(), v.value;
 			} catch (e) {
-				return l.value = e instanceof Error ? e.message : n("auth.signInFailed"), u.value = ba(e), !1;
+				return u.value = e instanceof Error ? e.message : n("auth.signInFailed"), d.value = ba(e), !1;
 			} finally {
 				c.value = !1;
 			}
 		},
 		signup: async function(e, t, r) {
 			if (c.value) return !1;
-			c.value = !0, l.value = null, u.value = null;
+			c.value = !0, u.value = null, d.value = null;
 			try {
 				let n = await o.post("/api/v1/auth/register", {
 					email: e,
 					username: t,
 					password: r
 				});
-				return y(n.access_token, n.refresh_token), await b(), _.value && g(), _.value;
+				return b(n.access_token, n.refresh_token), await S(), v.value && _(), v.value;
 			} catch (e) {
-				return l.value = e instanceof Error ? e.message : n("auth.signupFailed"), u.value = ba(e), !1;
+				return u.value = e instanceof Error ? e.message : n("auth.signupFailed"), d.value = ba(e), !1;
 			} finally {
 				c.value = !1;
 			}
 		},
-		setTokens: y,
-		fetchUser: b,
+		setTokens: b,
+		fetchUser: S,
 		init: async function() {
-			if (!p.value) return m === null && (m = S().then((e) => {
-				e === "unreachable" ? m = null : p.value = !0;
+			if (!m.value) return h === null && (h = w().then((e) => {
+				e === "unreachable" ? h = null : m.value = !0;
 			}, (e) => {
-				throw m = null, e;
-			})), m;
+				throw h = null, e;
+			})), h;
 		},
 		logout: async function() {
-			d.value = null, s.value = null, g(), await o.logout(!1), typeof window < "u" && (window.location.href = a.value);
+			p.value = null, s.value = null, _(), await o.logout(!1), typeof window < "u" && (window.location.href = a.value);
 		},
-		resetAllForAccount: g,
+		resetAllForAccount: _,
 		uploadAvatar: async function(e) {
-			c.value = !0, l.value = null, u.value = null;
-			try {
-				let t = await o.uploadAvatar(e);
-				s.value && (s.value.avatar_url = t.avatar_url);
-			} catch (e) {
-				throw l.value = e instanceof Error ? e.message : "Avatar upload failed", u.value = ba(e), e;
-			} finally {
-				c.value = !1;
+			if (!l.value) {
+				l.value = !0, u.value = null, d.value = null;
+				try {
+					let t = await o.uploadAvatar(e);
+					s.value && (s.value.avatar_url = t.avatar_url);
+				} catch (e) {
+					throw u.value = e instanceof Error ? e.message : n("profiles.avatarUploadFailed"), d.value = ba(e), e;
+				} finally {
+					l.value = !1;
+				}
 			}
 		},
 		deleteAvatar: async function() {
-			c.value = !0, l.value = null, u.value = null;
-			try {
-				await o.deleteAvatar(), s.value && (s.value.avatar_url = null);
-			} catch (e) {
-				throw l.value = e instanceof Error ? e.message : "Avatar deletion failed", u.value = ba(e), e;
-			} finally {
-				c.value = !1;
+			if (!l.value) {
+				l.value = !0, u.value = null, d.value = null;
+				try {
+					await o.deleteAvatar(), s.value && (s.value.avatar_url = null);
+				} catch (e) {
+					throw u.value = e instanceof Error ? e.message : n("profiles.avatarRemoveFailed"), d.value = ba(e), e;
+				} finally {
+					l.value = !1;
+				}
 			}
 		}
 	};

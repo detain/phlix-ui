@@ -14,6 +14,7 @@ import {
   type AuthInjectView,
 } from './useAuthStore';
 import { ApiError } from '../api/errors';
+import { DEFAULT_MESSAGES } from '../i18n/messages';
 import { resetCookieSessionProbe, setDefaultTokenStore } from '../api/client';
 import { CookieTokenStore } from '../api/tokenStore';
 import { isRoute } from '../test/route-match';
@@ -516,6 +517,9 @@ describe('useAuthStore avatar actions (step 12.6)', () => {
 
         expect(uploadMock).toHaveBeenCalledWith(file);
         expect(s.user?.avatar_url).toBe('https://cdn.example.com/avatars/me.jpg');
+        // S-shell-021: the avatar leg settles its OWN flag; `loading` — the
+        // credential-exchange flag — is never written by an avatar op at all.
+        expect(s.avatarBusy).toBe(false);
         expect(s.loading).toBe(false);
         expect(s.error).toBeNull();
 
@@ -541,7 +545,10 @@ describe('useAuthStore avatar actions (step 12.6)', () => {
         const file = new File(['hello'], 'bad.exe', { type: 'application/octet-stream' });
 
         await expect(s.uploadAvatar(file)).rejects.toThrow('Avatar upload failed');
+        // An Error keeps its own message — the catalog voice ui-shell-032 adds
+        // is the NON-Error arm only (pinned below). Both flags settle.
         expect(s.error).toBe('Avatar upload failed');
+        expect(s.avatarBusy).toBe(false);
         expect(s.loading).toBe(false);
 
         uploadMock.mockRestore();
@@ -568,6 +575,7 @@ describe('useAuthStore avatar actions (step 12.6)', () => {
 
         expect(deleteMock).toHaveBeenCalled();
         expect(s.user?.avatar_url).toBeNull();
+        expect(s.avatarBusy).toBe(false);
         expect(s.loading).toBe(false);
         expect(s.error).toBeNull();
 
@@ -592,7 +600,202 @@ describe('useAuthStore avatar actions (step 12.6)', () => {
         const deleteMock = vi.spyOn(s.client, 'deleteAvatar').mockRejectedValue(new Error('Avatar deletion failed'));
         await expect(s.deleteAvatar()).rejects.toThrow('Avatar deletion failed');
         expect(s.error).toBe('Avatar deletion failed');
+        expect(s.avatarBusy).toBe(false);
         expect(s.loading).toBe(false);
+
+        deleteMock.mockRestore();
+    });
+});
+
+// S-shell-021 (findings ui-shell-022 + ui-shell-032). `uploadAvatar` and
+// `deleteAvatar` used to write the SAME `loading` ref login()/signup() guard on
+// (phlix-ui-shell-038) without consulting it themselves. Two consequences, both
+// convicted here at base:
+//   • a double-click reached the wire twice, and the two interleaved `finally`
+//     legs meant the FIRST to land cleared the flag while its twin was still
+//     in flight — the busy state lied about the second request;
+//   • an avatar op held login's guard, so a user signing in during an upload was
+//     declined by a flag their own action never set.
+// Cure: a dedicated `avatarBusy` ref guarded at entry by both avatar methods
+// (`loading` restored to credential exchanges alone; login/signup semantics are
+// untouched), plus the non-Error fallback voice routed through the profiles
+// catalog instead of a raw-English store literal.
+describe('useAuthStore avatar re-entry guard (ui-shell-022)', () => {
+    const AVATAR_PATH = '/api/v1/users/me/avatar';
+
+    /**
+     * Install a fetch double BEFORE the store is created — `ApiClient` binds
+     * `globalThis.fetch` at construction (client.ts:1030), which is why the
+     * block above mocks the client methods instead. This one goes to the wire so
+     * the acceptance pin ("exactly one POST") counts HTTP verbs, not spy calls,
+     * and holds each avatar answer open on `release` to make the two calls
+     * genuinely overlap.
+     */
+    function avatarHarness(release: Promise<void>) {
+        const calls = { posts: 0, deletes: 0 };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: unknown, init?: RequestInit) => {
+                const path = String(url);
+                if (isRoute(path, LOGIN_PATH)) {
+                    return jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+                }
+                if (isRoute(path, AUTH_ME_PATH)) {
+                    return jsonResponse({
+                        user: { id: 1, email: 'a@b.c', is_admin: false, avatar_url: '/old.png' },
+                    });
+                }
+                if (isRoute(path, AVATAR_PATH)) {
+                    if (String(init?.method ?? 'GET').toUpperCase() === 'DELETE') {
+                        calls.deletes++;
+                        await release;
+                        return jsonResponse({});
+                    }
+                    calls.posts++;
+                    await release;
+                    return jsonResponse({ avatar_url: '/new.png' });
+                }
+                return jsonResponse({ message: 'not found' }, 404);
+            }),
+        );
+        return calls;
+    }
+
+    /** Sign in through the shared `routes` double (for the spy-based pins). */
+    async function signedInStore() {
+        routes[LOGIN_PATH] = () => jsonResponse({ access_token: 'AT', refresh_token: 'RT' });
+        routes[AUTH_ME_PATH] = () =>
+            jsonResponse({ user: { id: 1, email: 'a@b.c', is_admin: false } });
+        const s = useAuthStore();
+        await s.login('a@b.c', 'pw');
+        return s;
+    }
+
+    it('a double-click upload issues EXACTLY ONE POST and the declined call is inert', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        const calls = avatarHarness(gate);
+        const s = useAuthStore();
+        await s.login('a@b.c', 'pw');
+
+        const file = new File(['hello'], 'profile.png', { type: 'image/png' });
+        const p1 = s.uploadAvatar(file); // no await: the second click lands mid-flight
+        const p2 = s.uploadAvatar(file);
+
+        await expect(p2).resolves.toBeUndefined();
+        expect(calls.posts).toBe(1); // red at base: the unguarded second call reached the wire
+        expect(s.avatarBusy).toBe(true); // the in-flight first call still owns the flag
+
+        release();
+        await p1;
+        expect(calls.posts).toBe(1);
+        expect(s.user?.avatar_url).toBe('/new.png');
+        expect(s.avatarBusy).toBe(false);
+    });
+
+    it('a double-click delete issues EXACTLY ONE DELETE and the declined call is inert', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        const calls = avatarHarness(gate);
+        const s = useAuthStore();
+        await s.login('a@b.c', 'pw');
+
+        const p1 = s.deleteAvatar();
+        const p2 = s.deleteAvatar();
+
+        await expect(p2).resolves.toBeUndefined();
+        expect(calls.deletes).toBe(1); // red at base: both removals reached the wire
+        expect(s.avatarBusy).toBe(true);
+
+        release();
+        await p1;
+        expect(calls.deletes).toBe(1);
+        expect(s.user?.avatar_url).toBeNull();
+        expect(s.avatarBusy).toBe(false);
+    });
+
+    it('an in-flight upload does NOT hold login hostage — loading is credential-only', async () => {
+        let release!: () => void;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        const calls = avatarHarness(gate);
+        const s = useAuthStore();
+        await s.login('a@b.c', 'pw');
+
+        const upload = s.uploadAvatar(new File(['x'], 'a.png', { type: 'image/png' }));
+        expect(s.avatarBusy).toBe(true);
+        expect(s.loading).toBe(false); // red at base: the avatar leg set login's flag
+
+        // The sign-in is judged by ITS OWN flag, not the avatar's: before the
+        // cure this returned false — declined by a `loading` the user never set
+        // by signing in.
+        expect(await s.login('a@b.c', 'pw')).toBe(true);
+        expect(calls.posts).toBe(1); // still only the one upload in flight
+
+        release();
+        await upload;
+        expect(s.loading).toBe(false);
+        expect(s.avatarBusy).toBe(false);
+    });
+
+    it('a declined upload returns before the error/errorCode clear — displayed state survives', async () => {
+        // Same guard-ordering law phlix-ui-shell-038 pins for login(): the early
+        // return sits ABOVE the clear, so the call that was turned away cannot
+        // wipe the failure the user is looking at.
+        const s = await signedInStore();
+        let release!: () => void;
+        const gate = new Promise<void>((r) => {
+            release = r;
+        });
+        const uploadMock = vi
+            .spyOn(s.client, 'uploadAvatar')
+            .mockImplementation(() => gate.then(() => ({ avatar_url: '/x.png' })));
+
+        const p1 = s.uploadAvatar(new File(['x'], 'a.png', { type: 'image/png' }));
+        s.error = 'Payload too large';
+        s.errorCode = 'invalid_payload';
+        const p2 = s.uploadAvatar(new File(['y'], 'b.png', { type: 'image/png' }));
+
+        await expect(p2).resolves.toBeUndefined();
+        expect(s.error).toBe('Payload too large'); // red at base: the declined call cleared it
+        expect(s.errorCode).toBe('invalid_payload');
+
+        release();
+        await p1;
+        expect(s.avatarBusy).toBe(false);
+        expect(s.loading).toBe(false);
+        uploadMock.mockRestore();
+    });
+
+    it('a non-Error upload throw speaks the profiles catalog, not a store literal (ui-shell-032)', async () => {
+        const s = await signedInStore();
+        const uploadMock = vi
+            .spyOn(s.client, 'uploadAvatar')
+            .mockRejectedValue('multipart/form-data rejected');
+
+        await expect(
+            s.uploadAvatar(new File(['x'], 'a.png', { type: 'image/png' })),
+        ).rejects.toBe('multipart/form-data rejected');
+        expect(s.error).toBe(DEFAULT_MESSAGES.profiles.avatarUploadFailed);
+        expect(s.error).not.toContain('Avatar upload failed');
+        expect(s.avatarBusy).toBe(false);
+
+        uploadMock.mockRestore();
+    });
+
+    it('a non-Error delete throw speaks the profiles catalog too (ui-shell-032)', async () => {
+        const s = await signedInStore();
+        const deleteMock = vi.spyOn(s.client, 'deleteAvatar').mockRejectedValue({ status: 500 });
+
+        await expect(s.deleteAvatar()).rejects.toEqual({ status: 500 });
+        expect(s.error).toBe(DEFAULT_MESSAGES.profiles.avatarRemoveFailed);
+        expect(s.error).not.toContain('Avatar deletion failed');
+        expect(s.avatarBusy).toBe(false);
 
         deleteMock.mockRestore();
     });

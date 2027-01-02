@@ -121,6 +121,18 @@ export const useAuthStore = defineStore('auth', () => {
 
     const user = ref<AuthUser | null>(null);
     const loading = ref(false);
+    // S-shell-021 (finding ui-shell-022): avatar traffic gets its OWN busy flag.
+    // `uploadAvatar`/`deleteAvatar` used to write the `loading` ref that
+    // login()/signup() guard on, without consulting it themselves — so a
+    // double-click fired concurrent POSTs with interleaved `finally` legs (the
+    // last one to land cleared the flag while the other was still in flight),
+    // and a sign-in attempted during an upload was judged by the WRONG action's
+    // flag: permitted because avatar ops never checked it, or blocked by a
+    // `loading` the user never set by signing in. `loading` now means exactly
+    // "a credential exchange is in flight" and nothing else; `avatarBusy` means
+    // "an avatar op is in flight" and is checked at entry by both avatar
+    // methods. Login/signup semantics are untouched (phlix-ui-shell-038).
+    const avatarBusy = ref(false);
     const error = ref<string | null>(null);
     // Stable machine code from the `{ error, code }` envelope of the last failed
     // request (null when the wire carried none). Components localize THIS, not
@@ -492,7 +504,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     async function uploadAvatar(file: File): Promise<void> {
-        loading.value = true;
+        // S-shell-021 (finding ui-shell-022): re-entry guard on the DEDICATED
+        // busy ref — the check-and-set is atomic on the JS single thread, so a
+        // double-click cannot reach the wire twice. The declined second call is
+        // a silent no-op that resolves and touches NO state (the guard-ordering
+        // law from phlix-ui-shell-038: the early return sits above the
+        // error/errorCode clear, so a displayed failure survives the click that
+        // was turned away). It cannot await the first call's outcome — that
+        // would hand the second caller the first one's throw.
+        if (avatarBusy.value) return;
+        avatarBusy.value = true;
         error.value = null;
         errorCode.value = null;
         try {
@@ -501,16 +522,25 @@ export const useAuthStore = defineStore('auth', () => {
                 user.value.avatar_url = result.avatar_url;
             }
         } catch (e) {
-            error.value = e instanceof Error ? e.message : 'Avatar upload failed';
+            // ui-shell-032: the non-Error fallback speaks through the profiles
+            // catalog (7 locales) instead of a raw-English store literal, so an
+            // external host that surfaces `error` shows translated copy.
+            error.value = e instanceof Error ? e.message : t('profiles.avatarUploadFailed');
             errorCode.value = parseErrorCode(e);
             throw e;
         } finally {
-            loading.value = false;
+            avatarBusy.value = false;
         }
     }
 
     async function deleteAvatar(): Promise<void> {
-        loading.value = true;
+        // S-shell-021 (finding ui-shell-022): same dedicated-ref guard as
+        // uploadAvatar(). The two avatar ops share ONE busy flag, so a removal
+        // cannot be started on top of an in-flight upload (the interleaved
+        // `finally` legs that used to clear the flag early) — and neither op
+        // can any longer be judged by, or judged against, login's flag.
+        if (avatarBusy.value) return;
+        avatarBusy.value = true;
         error.value = null;
         errorCode.value = null;
         try {
@@ -519,17 +549,21 @@ export const useAuthStore = defineStore('auth', () => {
                 user.value.avatar_url = null;
             }
         } catch (e) {
-            error.value = e instanceof Error ? e.message : 'Avatar deletion failed';
+            // ui-shell-032: catalog voice, reused key — see uploadAvatar().
+            error.value = e instanceof Error ? e.message : t('profiles.avatarRemoveFailed');
             errorCode.value = parseErrorCode(e);
             throw e;
         } finally {
-            loading.value = false;
+            avatarBusy.value = false;
         }
     }
 
     return {
         user,
         loading,
+        // S-shell-021: published so a host can disable its avatar controls on
+        // the state that actually owns them, rather than on `loading`.
+        avatarBusy,
         error,
         errorCode,
         // phlix-ui-once-033: the custody witness — raw mirror in bearer mode,
