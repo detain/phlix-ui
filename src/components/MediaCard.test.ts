@@ -1671,3 +1671,207 @@ describe('MediaCard — backdrop-filter gated to the translucent badge variant (
     expect(qualityRule![1]).toContain(hits[0]);
   });
 });
+
+/**
+ * phlix-ui__design::S-design-021 — the MediaCard TV pass
+ * (findings ui-design-026, ui-design-047, ui-design-048, ui-design-050).
+ *
+ * Acceptance, bullet by bullet:
+ *  1. hover:none devices show the overlay only on focus-visible;
+ *  2. quick-action size derives from --tv-control-min;
+ *  3. the resume bar stays visible under focus-visible;
+ *  4. ONE module-level MQL instance (the construction counter below);
+ *  5. fixed-surface blur/spinner obey the reduced-power carve-out — the blur
+ *     half is token-side and pinned in src/tokens/blur-ladder.test.ts; the
+ *     MediaCard slice pinned here is that the badge blur still rides the
+ *     ladder rung (no hand-pinned literal to escape the carve-out).
+ *
+ * Source-level pins are the ratified convicting shape for scoped SFC CSS
+ * (jsdom resolves none of it — probe note in FilterBar.test.ts, S-ui-design-21);
+ * the behavioural half of bullets 1–3 is jsdom-inexpressible, exactly like the
+ * CU-079 hover-gate law in src/__tests__/media-card-hover-guards.test.ts, which
+ * reads this same sheet for the same reason. Bullet 4 is REAL behaviour: the
+ * channel is plain JS and the counter is the finding's own wording.
+ */
+describe('MediaCard — S-design-021 TV pass (ui-design-026/047/048/050)', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sfc = readFileSync(join(here, 'MediaCard.vue'), 'utf8');
+  const cardCss: string = (() => {
+    const style = [...sfc.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+    return style.replace(/\/\*[\s\S]*?\*\//g, '');
+  })();
+  /** The body of the `@media (hover: none)` block (comment-stripped). */
+  const hoverNoneBlock = /@media\s*\(\s*hover:\s*none\s*\)\s*\{([\s\S]*?\n\})/.exec(cardCss);
+  /** tv.css with comments stripped — the token side of the derivation chain. */
+  const tvCss = readFileSync(join(here, '../tokens/tv.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+
+  /** One declaration from the rule in cardCss that carries this EXACT selector
+   *  arm (selector lists are split on commas so a grouped rule answers for the
+   *  arm it names, exactly as the cascade does). */
+  function decl(selector: string, property: string): string {
+    for (const m of cardCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const arms = m[1].split(',').map((a) => a.trim().replace(/\s+/g, ' '));
+      if (!arms.includes(selector)) continue;
+      const body = m[2].replace(/\s+/g, ' ').trim();
+      const d = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`).exec(body);
+      return d ? d[1].trim() : '';
+    }
+    return '';
+  }
+
+  // ---- bullet 1: focus-reveal, not permanent reveal ------------------------
+  it('the (hover: none) block no longer pins the overlay open on every card', () => {
+    expect(hoverNoneBlock, '(hover: none) block still ships').not.toBeNull();
+    // The convicted shape: a bare `.media-card__overlay { opacity: 1 }` — the
+    // rule that made every card on a TV browser wear the revealed overlay.
+    expect(hoverNoneBlock![1]).not.toMatch(
+      /(^|\n)\s*\.media-card__overlay\s*\{[^}]*opacity:\s*1/,
+    );
+    expect(hoverNoneBlock![1]).not.toMatch(
+      /(^|\n)\s*\.media-card__actions\s*\{[^}]*pointer-events:\s*auto\s*;?\s*\}/,
+    );
+  });
+
+  it('the (hover: none) reveal hangs on :focus-visible off the card link', () => {
+    // The link is the card's only focusable entry point and a SIBLING that
+    // precedes the overlay, so the reveal arm is `link:focus-visible ~ overlay`
+    // — combinator choice is the legacy-TV-WebKit law (no :has(), no :is();
+    // same reasoning tv.css states for its comma-free ring list).
+    expect(hoverNoneBlock![1]).toMatch(
+      /\.media-card__link:focus-visible\s*~\s*\.media-card__overlay\s*\{[^}]*opacity:\s*1/,
+    );
+    expect(hoverNoneBlock![1]).toMatch(
+      /\.media-card__link:focus-visible\s*~\s*\.media-card__overlay\s+\.media-card__actions\s*\{[^}]*pointer-events:\s*auto/,
+    );
+  });
+
+  // ---- bullet 3: the resume bar survives the focus reveal -------------------
+  it('keeps the resume bar visible under focus (ui-design-048)', () => {
+    expect(decl('.media-card:focus-within .media-card__progress', 'opacity')).toBe('1');
+    // The bar must clear the revealed overlay (z-index 4), not just survive it.
+    expect(Number(decl('.media-card:focus-within .media-card__progress', 'z-index'))).toBeGreaterThan(4);
+  });
+
+  it('still hides the bar on a genuine pointer hover (the hover arm keeps its cure)', () => {
+    const hoverArm = /@media\s*\(\s*hover:\s*hover\s*\)\s*\{[\s\S]*?\.media-card:hover\s+\.media-card__progress\s*\{([^}]*)\}/.exec(
+      cardCss,
+    );
+    expect(hoverArm, 'the (hover: hover) progress-hide arm stays').not.toBeNull();
+    expect(hoverArm![1]).toMatch(/opacity:\s*0/);
+  });
+
+  // ---- bullet 2: quick actions derive from the TV control floor -------------
+  it('files --tv-control-min in the token layer, derived from the TV tier', () => {
+    // IndexRail.vue:117 has chained on this name since S-design-034 with the
+    // test file naming S-design-021 as its owner. A DERIVATION (not a second
+    // 52px literal) keeps IndexRail's resolved pixels identical — filing the
+    // token must not resize the rail pills.
+    const m = /\[data-tv\]\s*\{[^}]*--tv-control-min:\s*([^;]+);/.exec(tvCss);
+    expect(m, 'tv.css [data-tv] must declare --tv-control-min').not.toBeNull();
+    expect(m![1].replace(/\s+/g, ' ').trim()).toBe('var(--control-h, 3.25rem)');
+    // Zero-leak: declared under [data-tv] ONLY, never in the :root layer.
+    expect(tvCss).not.toMatch(/:root\s*\{[^}]*--tv-control-min/);
+  });
+
+  it('sizes the TV action row from --tv-control-min, not the raw 32px', () => {
+    const chain = 'var(--tv-control-min, var(--control-h, 3.25rem))';
+    for (const selector of [
+      '[data-tv] .media-card__iconbtn',
+      '[data-tv] .media-card__actions :deep(.thumb-rating__btn)',
+    ]) {
+      for (const prop of ['width', 'height'] as const) {
+        expect(decl(selector, prop), `${selector} ${prop}`).toBe(chain);
+      }
+    }
+    // The 4-across cap re-derives off the SAME token — the row grows with its
+    // buttons instead of clipping them.
+    expect(decl('[data-tv] .media-card__actions', 'max-width')).toBe(
+      'calc(4 * var(--tv-control-min, var(--control-h, 3.25rem)) + 3 * var(--space-1))',
+    );
+  });
+
+  it('leaves pointer hosts byte-identical: the 32px base rules stand untouched', () => {
+    // The zero-leak counter-pin: everything above is [data-tv]-scoped, so the
+    // base declarations the pre-existing pins assert are still the pixels a
+    // phone/desktop card paints.
+    expect(decl('.media-card__iconbtn', 'width')).toBe('32px');
+    expect(decl('.media-card__iconbtn', 'height')).toBe('32px');
+    expect(decl('.media-card__actions', 'max-width')).toBe('calc(4 * 32px + 3 * var(--space-1))');
+  });
+
+  // ---- bullet 5 (card slice): the badge blur stays on the ladder -----------
+  it('the quality-badge blur rides --blur-sm so the carve-out reaches it', () => {
+    expect(decl('.media-card__badge--quality', 'backdrop-filter')).toMatch(
+      /^blur\(var\(--blur-sm, 8px\)\)$/,
+    );
+  });
+
+  // ---- bullet 4: ONE shared MQL for the whole card population --------------
+  describe('shared (hover: none) channel (ui-design-050)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('constructs exactly one MediaQueryList + one change listener for three cards, and disarms on the last unmount', async () => {
+      let constructions = 0;
+      let adds = 0;
+      let removes = 0;
+      let listener: ((e: { matches: boolean }) => void) | null = null;
+      const mq = {
+        matches: false,
+        media: '(hover: none)',
+        addEventListener: vi.fn((_t: string, fn: (e: { matches: boolean }) => void) => {
+          listener = fn;
+          adds++;
+        }),
+        removeEventListener: vi.fn(() => {
+          removes++;
+        }),
+      };
+      // Only the (hover: none) arm is instrumented — a card's children read
+      // other queries (prefers-reduced-motion) and must keep working, so the
+      // rest falls through to jsdom's real matcher. The counter below is the
+      // finding's own metric: constructions OF THIS QUERY, not of matchMedia.
+      const jsdomMql = window.matchMedia.bind(window);
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => {
+          if (query !== '(hover: none)') return jsdomMql(query);
+          constructions++;
+          return mq;
+        }),
+      );
+
+      const cards = [mount(MediaCard, { props: { item: media({ id: 'a' }) } }),
+                     mount(MediaCard, { props: { item: media({ id: 'b' }) } }),
+                     mount(MediaCard, { props: { item: media({ id: 'c' }) } })];
+      await nextTick();
+
+      // The finding's count: three cards, ONE MQL, ONE listener.
+      expect(constructions, 'per-instance matchMedia is the leak ui-design-050 convicts').toBe(1);
+      expect(adds, 'the change listener is armed once per live subscriber set').toBe(1);
+      for (const w of cards) expect(w.find('.media-card__actions').exists()).toBe(false);
+
+      // One device flip must reach EVERY card — the shared object is a channel,
+      // not just a cache (UI-S28's hybrid-device law, preserved).
+      listener!({ matches: true });
+      await nextTick();
+      for (const w of cards) expect(w.find('.media-card__actions').exists()).toBe(true);
+
+      listener!({ matches: false });
+      await nextTick();
+      for (const w of cards) expect(w.find('.media-card__actions').exists()).toBe(false);
+
+      // The listener follows the subscriber set down to zero: a page that
+      // scrolled every card away stops paying for a signal nobody reads.
+      cards[0].unmount();
+      expect(removes, 'one card leaving must NOT disarm the others').toBe(0);
+      cards[1].unmount();
+      cards[2].unmount();
+      expect(removes, 'the last unmount disarms the shared listener').toBe(1);
+    });
+  });
+});

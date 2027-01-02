@@ -1725,3 +1725,88 @@ describe('MediaGrid — dir=rtl mirror snapshot (S-design-041)', () => {
     expect(sfc).toMatch(/left:\s*'0',\s*right:\s*'0'/);
   });
 });
+
+/**
+ * phlix-ui__design::S-design-021 (finding phlix-ui-design-047 / TV-015 +
+ * WEBPERF-004) — the two low-power carve-outs the load-more spinner used to
+ * escape.
+ *
+ * The row is a 0.7s infinite rotation sitting at the bottom of a virtualised
+ * grid: usually off-viewport, and always running even on a host that had set
+ * the `paused` throttle prop. The cure binds BOTH facts onto the row itself as
+ * classes (the phlix-ui-design-019 law: scoped hashing means a class only
+ * reaches these selectors when THIS template writes it) and freezes the ring
+ * with `animation-play-state` — the row stays in the a11y tree because it is a
+ * `role="status" aria-live="polite"` announcement, not a decoration.
+ */
+describe('MediaGrid — the load-more spinner obeys the low-power carve-outs (S-design-021 / ui-design-047)', () => {
+  const sfc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), './MediaGrid.vue'),
+    'utf8',
+  );
+  const styleText = /<style scoped>([\s\S]*?)<\/style>/.exec(sfc)?.[1] ?? '';
+  /** The load-more row's opening tag (the spinner's parent). */
+  const moreRowTag = /<div\s+[^>]*class="media-grid-more"[^>]*>/.exec(sfc.replace(/\s+/g, ' '));
+
+  it('binds the paused PROP and the viewport verdict onto the row, from the template', () => {
+    expect(moreRowTag, 'the load-more row tag').not.toBeNull();
+    // The prop half of the seam — same law as the skeleton grid (design-019).
+    expect(moreRowTag![0]).toMatch(/:class="[^"]*\bpaused\b/);
+    expect(moreRowTag![0]).toMatch(/:class="[^"]*'is-offscreen':\s*moreOffscreen/);
+    expect(moreRowTag![0]).toMatch(/ref="moreEl"/);
+  });
+
+  it('the CSS freezes the spinner under BOTH carve-out classes', () => {
+    const rule = /\.media-grid-more\.paused \.media-grid-more__spinner,\s*\.media-grid-more\.is-offscreen \.media-grid-more__spinner\s*\{([^}]*)\}/.exec(
+      styleText,
+    );
+    expect(rule, 'the two-arm freeze rule').not.toBeNull();
+    expect(rule![1]).toMatch(/animation-play-state:\s*paused/);
+    // The freeze must not unmount or hide the row: it is a live announcement.
+    expect(rule![1]).not.toMatch(/display|visibility|opacity/);
+  });
+
+  it('the offscreen observer reports the row, and the class follows the verdict', async () => {
+    const w = mount(MediaGrid, { props: { items: makeItems(8), hasMore: true, loadingMore: true } });
+    await nextTick();
+    const row = w.find('.media-grid-more');
+    expect(row.exists(), 'the append row renders while loadingMore').toBe(true);
+
+    // The observer watching THIS row is whichever stub instance observed it —
+    // creation order between the sentinel and the row is Vue-internal.
+    const moreIo = IOStub.instances.find((i) =>
+      i.observed.some((el) => el.classList.contains('media-grid-more')),
+    );
+    expect(moreIo, 'the load-more row is observed').toBeTruthy();
+
+    expect(row.classes(), 'fresh mount assumes visible').not.toContain('is-offscreen');
+    moreIo!.trigger(false); // the callback contract: not intersecting
+    await nextTick();
+    expect(row.classes()).toContain('is-offscreen');
+
+    moreIo!.trigger(true);
+    await nextTick();
+    expect(row.classes(), 'scrolling back re-runs the ring').not.toContain('is-offscreen');
+
+    // The host's low-power seam lands on the same row (the prop, not an
+    // injected class — design-019).
+    await w.setProps({ paused: true });
+    expect(w.find('.media-grid-more').classes()).toContain('paused');
+    w.unmount();
+  });
+
+  it('an environment with no IntersectionObserver leaves the spinner running', async () => {
+    const saved = (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+    delete (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+    try {
+      const w = mount(MediaGrid, { props: { items: makeItems(8), hasMore: true, loadingMore: true } });
+      await nextTick();
+      // Absent signal = the pre-cure behaviour (a running ring), never a
+      // hidden loader.
+      expect(w.find('.media-grid-more').classes()).not.toContain('is-offscreen');
+      w.unmount();
+    } finally {
+      (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver = saved;
+    }
+  });
+});

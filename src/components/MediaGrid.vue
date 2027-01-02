@@ -917,6 +917,58 @@ watch(
   },
 );
 
+/**
+ * phlix-ui-design-047 / S-design-021 (TV-015 + WEBPERF-004) — the load-more
+ * spinner is a 0.7s infinite rotation on a row that sits at the BOTTOM of a
+ * virtualised grid, i.e. usually below the fold while the page it announces is
+ * in flight. Two carve-outs it used to escape:
+ *
+ *  - the host's low-power seam: `paused` (phlix-ui-design-019) already freezes
+ *    the skeleton shimmer for exactly this reason, but the class was bound on
+ *    the skeleton grid ONLY, so a TV host that had said "throttle me" kept
+ *    paying for a spinner it asked not to run;
+ *  - the viewport: nothing ever stopped the animation when the row scrolled
+ *    out of sight, which is the state it is in for most of an append.
+ *
+ * Both are cured on `animation-play-state`, not by unmounting the row: the row
+ * is a `role="status" aria-live="polite"` announcement, and a paused ring is a
+ * truthful "still loading, not currently visible to you" — removing the node
+ * would take the announcement out of the accessibility tree mid-flight.
+ *
+ * The observer is ATTACH-ON-MOUNT like the sentinel and the sizer (the row only
+ * exists while `loadingMore`), and an absent `IntersectionObserver` (SSR, an
+ * old engine) leaves `moreOffscreen` false — the spinner runs, which is the
+ * pre-cure behaviour, not a hidden loader.
+ */
+const moreEl = ref<HTMLElement | null>(null);
+const moreOffscreen = ref(false);
+let moreIo: IntersectionObserver | null = null;
+function attachMoreRow(): void {
+  if (moreIo || typeof IntersectionObserver === 'undefined' || !moreEl.value) return;
+  moreIo = new IntersectionObserver(
+    (entries) => {
+      moreOffscreen.value = !entries.some((e) => e.isIntersecting);
+    },
+    { rootMargin: '0px' },
+  );
+  moreIo.observe(moreEl.value);
+}
+function detachMoreRow(): void {
+  moreIo?.disconnect();
+  moreIo = null;
+}
+watch(
+  () => moreEl.value,
+  (el) => {
+    detachMoreRow();
+    // Fresh mount = fresh assumption: the row just entered the document at the
+    // bottom of the grid, and an observer that has not reported yet must not
+    // inherit the previous page's verdict.
+    moreOffscreen.value = false;
+    if (el) attachMoreRow();
+  },
+);
+
 // --- ResizeObserver on the sizer (re-attached when it mounts) ---
 let ro: ResizeObserver | null = null;
 function attachResizeObserver(): void {
@@ -959,6 +1011,7 @@ onMounted(() => {
   }
   attachResizeObserver();
   attachSentinel();
+  attachMoreRow();
 });
 
 onBeforeUnmount(() => {
@@ -977,6 +1030,7 @@ onBeforeUnmount(() => {
   clearTimeout(needRangeTimer);
   detachResizeObserver();
   detachSentinel();
+  detachMoreRow();
 });
 
 // Item-count changes (a new page appended) can shift total height — remeasure.
@@ -1116,7 +1170,9 @@ watch(
 
       <div
         v-if="loadingMore"
+        ref="moreEl"
         class="media-grid-more"
+        :class="{ paused, 'is-offscreen': moreOffscreen }"
         role="status"
         aria-live="polite"
       >
@@ -1353,6 +1409,17 @@ watch(
 }
 @keyframes media-grid-spin {
   to { transform: rotate(360deg); }
+}
+
+/* ui-design-047 / S-design-021 — the two carve-outs the ring used to escape:
+   the host's `paused` low-power seam (the same prop that freezes the skeleton
+   shimmer, phlix-ui-design-019) and the row's own visibility. Both bind from
+   the TEMPLATE onto this element, because scoped hashing makes a class a host
+   injects from outside structurally unable to reach it — the exact law that
+   retired the old "set .paused on the grid root" promise. */
+.media-grid-more.paused .media-grid-more__spinner,
+.media-grid-more.is-offscreen .media-grid-more__spinner {
+  animation-play-state: paused;
 }
 
 .media-grid-sentinel {

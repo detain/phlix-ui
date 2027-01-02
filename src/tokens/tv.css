@@ -59,6 +59,41 @@
 }
 
 /* ============================================================================
+    phlix-ui-design-026 / S-design-021 — THE TV CONTROL FLOOR, NAMED
+    (--tv-control-min).
+
+    This token has had consumers before it had a declaration. IndexRail.vue's
+    10-foot hit-box floor (S-design-034 / phlix-ui-design-046) already chains
+    `var(--tv-control-min, var(--control-h, 3.25rem))` and its test says so out
+    loud: "--tv-control-min is the acceptance token and the future owner of
+    this floor (S-design-021 files it into tv.css)". MediaCard's quick-actions
+    are the second seat the same finding convicts — the only 32px island on a
+    panel whose entire control tier is 52px (`--control-h: 3.25rem` above), so
+    a D-pad user aimed at a 2rem icon while every other target on screen was
+    two and a half times that.
+
+    Why the value is a DERIVATION and not a number: `--control-h` is already
+    the repo's single answer to "how big is a TV control" — the density layer
+    sets it, tv.css re-scales it, and every `src/components/ui` primitive reads
+    it. A literal `52px` here would fork that answer the moment the tier moved,
+    and would silently resize the IndexRail pills (their chain prefers this
+    token over the `--control-h` fallthrough, so the first term now wins).
+    Deriving keeps both seats on ONE source of truth: the resolved pixel value
+    is exactly what IndexRail computes today, so filing the token is
+    behaviour-neutral there and only newly reaches MediaCard.
+
+    Zero-leak law holds: declared under `[data-tv]` ONLY. Off the marker the
+    var resolves to nothing and each consumer falls through its own belt to the
+    pre-cure literal — byte-identical for pointer and phone hosts.
+
+    Pinned by src/components/MediaCard.test.ts (declaration + derivation) and
+    src/components/IndexRail.test.ts (the chain it now resolves through).
+    ============================================================================ */
+[data-tv] {
+  --tv-control-min: var(--control-h, 3.25rem);
+}
+
+/* ============================================================================
    phlix-ui-design-061 / S-design-044 — ELEVATION -> RING MAP (the estate law).
 
    The design system ships more than one focus-ring width; which one a control
@@ -315,6 +350,52 @@
   --blur-sm: 0px;
   --blur-md: 0px;
   --blur-lg: 0px;
+}
+
+/* ============================================================================
+    phlix-ui-design-047 / S-design-021 — THE SAME CARVE-OUT FOR THE NON-TV
+    LOW-POWER HOST (prefers-reduced-data).
+
+    The block above is a DEVICE-FLAG carve-out: it retires the blur when the
+    host is marked TV. But the finding this step closes (ui-design-047) convicts
+    "live backdrop-blur on always-visible fixed surfaces" as a LOW-POWER budget
+    problem, and the weakest non-TV hosts in the estate are exactly the ones a
+    TV flag never reaches: a phone on a metered/saver connection, a low-end
+    Android webview, a browser telling the page to spend less. Those hosts
+    already pay a per-frame compositor readback behind every toast, every
+    back-to-top FAB and every quality badge, with nothing switched off.
+
+    `prefers-reduced-data: reduce` is the one CSS-observable signal for that
+    posture, and it is the signal this repo already acts on for the same class
+    of surface: AppBackdrop.vue:50 disables its animated fixed backdrop on it
+    (R1's "auto-disables under prefers-reduced-motion / prefers-reduced-data").
+    Reusing it here means the low-power carve-out has ONE meaning across the
+    estate instead of two.
+
+    Why the collapse lives HERE and not in the three seats: the ladder's whole
+    premise, stated in the block above, is that the carve-out hooks the TOKENS,
+    so retiring blur for a weak compositor is one edit instead of a hunt through
+    components. A `@media (prefers-reduced-data: reduce) { .phlix-toast { … } }`
+    arm in ToastHost, another in MediaGrid and a third in MediaCard would be the
+    per-literal hunt this design exists to end — and the blur-ladder census
+    already sanctions `backdrop-filter: none` as the shape a carve-out takes.
+
+    Inert where unsupported: the query is Chromium-only today, and an engine
+    that cannot evaluate a media query simply never applies the block, so
+    Safari/Firefox hosts render the untouched ladder. No fallback to write, no
+    pixel changes for any host that does not ask for it. Source order puts this
+    AFTER both the `:root` ladder and the `[data-tv]` collapse, so on a TV that
+    also reports reduced data both arms agree on 0px and neither can undo the
+    other.
+
+    Pinned by src/tokens/blur-ladder.test.ts.
+    ============================================================================ */
+@media (prefers-reduced-data: reduce) {
+  :root {
+    --blur-sm: 0px;
+    --blur-md: 0px;
+    --blur-lg: 0px;
+  }
 }
 
 /* ============================================================================

@@ -3,6 +3,93 @@
  * @license MIT
 -->
 
+<script lang="ts">
+/* ============================================================================
+ * phlix-ui-design-050 / S-design-021 — ONE shared (hover: none) MediaQueryList.
+ *
+ * The card used to allocate its own MQL *and* its own `change` listener in
+ * setup, so a 40-card windowed rail cost 40 MediaQueryList objects and 40
+ * listener registrations for a single device fact that cannot differ between
+ * two cards on the same page (WEBPERF-003). Module scope is the repo's answer
+ * for exactly this shape — ToastHost's `hostCount` is the same hoist, made for
+ * the same reason: the fact is per-document, not per-instance.
+ *
+ * The shared object still needs per-instance reaction (a hybrid device that
+ * flips touch mode must re-reveal every mounted card without a remount — the
+ * law UI-S28 pinned), so this is a channel, not just a cached value: one MQL,
+ * one `change` listener armed while at least one card is subscribed, and a Set
+ * of card sinks the event fans out to. The listener is *armed*, not permanent:
+ * when the last card unsubscribes it comes off the MQL, so a page that scrolls
+ * every card away stops paying for a signal nobody reads.
+ *
+ * The channel is keyed on the `matchMedia` FUNCTION that produced it. An MQL
+ * belongs to the window that made it, and a host that swaps the matcher (an
+ * SSR→client transition; a test stub) is handing us a different document's
+ * signal — inheriting the cached list across that swap would read a stale
+ * `matches` forever. Cards already subscribed to the previous channel keep
+ * following it, which is the honest behaviour: they are watching the query
+ * their own document answered.
+ * ==================================================================*/
+const HOVER_NONE_QUERY = '(hover: none)';
+
+type CoarseSink = (matches: boolean) => void;
+
+interface CoarseChannel {
+  mql: MediaQueryList;
+  sinks: Set<CoarseSink>;
+  onChange: (e: MediaQueryListEvent) => void;
+  armed: boolean;
+}
+
+let coarseChannel: CoarseChannel | null = null;
+let coarseMatcher: typeof window.matchMedia | null = null;
+
+/** The shared channel for the CURRENT matcher, or null where there is no
+ *  `matchMedia` at all (SSR, and the jsdom-less environments this card ships
+ *  into) — a card with no signal simply never takes the coarse-pointer arm. */
+function sharedCoarseChannel(): CoarseChannel | null {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null;
+  if (coarseChannel && coarseMatcher === window.matchMedia) return coarseChannel;
+  const mql = window.matchMedia(HOVER_NONE_QUERY);
+  const sinks = new Set<CoarseSink>();
+  coarseChannel = {
+    mql,
+    sinks,
+    armed: false,
+    onChange: (e: MediaQueryListEvent) => {
+      for (const sink of sinks) sink(e.matches);
+    },
+  };
+  coarseMatcher = window.matchMedia;
+  return coarseChannel;
+}
+
+/**
+ * Subscribe one card to the shared signal. The sink is seeded synchronously
+ * with the current state — the original code read `matches` at setup for the
+ * same reason, and a card whose first render disagreed with the device would
+ * flash the wrong overlay — and the returned function is what the component
+ * hands to `onBeforeUnmount`.
+ */
+function subscribeCoarsePointer(sink: CoarseSink): () => void {
+  const channel = sharedCoarseChannel();
+  if (!channel) return () => {};
+  channel.sinks.add(sink);
+  sink(channel.mql.matches);
+  if (!channel.armed) {
+    channel.mql.addEventListener?.('change', channel.onChange);
+    channel.armed = true;
+  }
+  return () => {
+    channel.sinks.delete(sink);
+    if (channel.sinks.size === 0 && channel.armed) {
+      channel.mql.removeEventListener?.('change', channel.onChange);
+      channel.armed = false;
+    }
+  };
+}
+</script>
+
 <script setup lang="ts">
 /**
  * MediaCard (R2.1) — the poster card for the Browse surface.
@@ -433,28 +520,34 @@ function prefetchTarget(): void {
  * buttons. `focusout` only collapses the row when focus truly leaves the card
  * (relatedTarget is outside), so moving focus link → Play never yanks the row.
  *
- * Coarse-pointer (touch) devices have no hover; the CSS `@media (hover: none)`
- * rule reveals the overlay permanently there, so we keep the actions mounted on
- * touch to preserve the single-tap-to-Play behaviour.
+ * Coarse-pointer (touch) devices have no hover, so the reveal cannot ride a
+ * pointer at all. ui-design-026 / S-design-021 retired the OLD cure there —
+ * `@media (hover: none)` pinned the overlay open on EVERY card forever, which
+ * is the visual noise the finding convicts — and replaced it with a
+ * focus-driven reveal (`:focus-visible` on the stretched link, with the
+ * ungated `:focus-within` arm covering a tap that lands focus). The actions
+ * row STAYS mounted on coarse pointers, because the row has to exist the
+ * instant focus arrives: a card that mounts its buttons only when the CSS
+ * reveals them is a card whose first tap falls straight through to the info
+ * link, which is the bug this block has carried since UI-2.5.
  */
 const hovered = ref(false);
 const focused = ref(false);
-const hoverNoneMq =
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(hover: none)')
-    : null;
-// Reactive: hybrid (touch-mode toggling) devices flip without a remount.
-const coarsePointer = ref(hoverNoneMq?.matches ?? false);
-function onHoverMqChange(e: MediaQueryListEvent): void {
-  coarsePointer.value = e.matches;
-}
+// Reactive: hybrid (touch-mode toggling) devices flip without a remount. The
+// state comes from the SHARED channel (ui-design-050) rather than a per-card
+// `matchMedia`, and is seeded here at setup exactly where the old per-instance
+// read ran — so the first render already agrees with the device and no card
+// ever paints an overlay it is about to take away.
+const coarsePointer = ref(sharedCoarseChannel()?.mql.matches ?? false);
+let offCoarseSignal: (() => void) | null = null;
 onMounted(() => {
-  if (!hoverNoneMq) return;
-  coarsePointer.value = hoverNoneMq.matches;
-  hoverNoneMq.addEventListener?.('change', onHoverMqChange);
+  offCoarseSignal = subscribeCoarsePointer((matches) => {
+    coarsePointer.value = matches;
+  });
 });
 onBeforeUnmount(() => {
-  hoverNoneMq?.removeEventListener?.('change', onHoverMqChange);
+  offCoarseSignal?.();
+  offCoarseSignal = null;
 });
 const actionsVisible = computed(
   () => !props.hideActions && (hovered.value || focused.value || coarsePointer.value),
@@ -925,8 +1018,17 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   border-radius: inherit;
   box-shadow: 0 0 8px var(--accent);
 }
+/* ui-design-048 / S-design-021 (TV-016) — the resume bar stays VISIBLE under
+   focus. It used to hide on the same arm that reveals the overlay, so the bar
+   disappeared at exactly the moment a TV user reaches the card to decide
+   whether to keep watching — the resume position is the input to that
+   decision, not decoration to clear out of the way. The pointer arm below
+   keeps its hide (a mouse user is shown the overlay's own action row, and the
+   hover state is transient), and the bar rides ABOVE the revealed gradient so
+   the overlay cannot swallow it. */
 .media-card:focus-within .media-card__progress {
-  opacity: 0;
+  opacity: 1;
+  z-index: 5;
 }
 @media (hover: hover) {
   .media-card:hover .media-card__progress {
@@ -1089,18 +1191,25 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
   color: var(--thumb-blue, #3b82f6);
 }
 
-/* Touch devices have no hover, so the overlay never reveals and a first tap on
-   the Play button used to fall straight through to the stretched info link
-   (`.media-card__link`) — the user saw "the play button just opens the info
-   page". On coarse pointers, surface the overlay + arm the quick-actions so a
-   single tap on Play starts playback directly. Hover-capable pointers keep the
-   reveal-on-hover behaviour above. */
+/* ui-design-026 / S-design-021 (TV-004 + TV-005) — on a device with no hover
+   the overlay reveals on the DELIBERATE cursor, not forever.
+   The old arm here pinned `opacity: 1` + `pointer-events: auto` on EVERY card
+   at once, which is what a 10-foot panel actually rendered: a wall of
+   half-darkened posters wearing the same title/meta/action chrome, because a
+   TV browser is a coarse-pointer browser and there is no pointer to move away
+   from. The cure is the same reveal the keyboard already gets, expressed on the
+   arm a remote drives: `:focus-visible` on the stretched link (the card's own
+   entry point — the article is not focusable), with the ungated
+   `:focus-within` arm above covering a focus that lands on an action button.
+   `~` and the descendant combinator are deliberate: legacy TV WebKit predates
+   `:has()`/`:is()` (the same engine law tv.css states for its ring list), so
+   the selector must stay parseable there. */
 @media (hover: none) {
-  .media-card__overlay {
+  .media-card__link:focus-visible ~ .media-card__overlay {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
-  .media-card__actions {
+  .media-card__link:focus-visible ~ .media-card__overlay .media-card__actions {
     pointer-events: auto;
   }
 }
@@ -1152,6 +1261,44 @@ const genres = computed(() => props.item.genres?.slice(0, 3) ?? []);
    only on hover/focus/active (the old permanently-amber 40px special case made it
    the odd one out and overflowed the rail cards' 2×4 action layout). The modifier
    class is kept as a stable hook for tests/hosts. */
+
+/* ============================================================================
+   ui-design-026 / S-design-021 (TV-005) — the quick-actions join the TV tier.
+
+   The card's whole action row was hand-pinned at 32px (2rem) while the panel it
+   renders on scales every other control to 52px: tv.css's `[data-tv]`
+   --control-h, which is what Button/Chip/IconButton and the IndexRail pills all
+   resolve through. A D-pad user therefore aimed at a 2rem island in a field of
+   3.25rem targets — the finding's "raw 32px vs the 52px TV tier".
+
+   The size DERIVES from --tv-control-min (filed in tv.css by this same step) and
+   falls through the same chain IndexRail.vue:117 already uses, so one token owns
+   the 10-foot control floor for both seats and the row's 4-across cap re-derives
+   off the same number instead of the 32px literal. Belt shape as always in this
+   repo: fallback = the pre-cure value, so a bundle without the token layer
+   paints byte-identical pixels.
+
+   Component-local `[data-tv]` is allowed here: the prohibition is RING-only
+   (the ring is token-owned, see tv.css's elevation map), and IndexRail.vue
+   S-design-034 is the repo-first precedent for a local hit-box floor.
+
+   Zero-leak: every declaration below is scoped to `[data-tv]`. Pointer and
+   phone hosts keep the untouched 32px base rules above verbatim — the
+   `max-width: calc(4 * 32px + …)` and `width: 32px` pins in
+   MediaCard.test.ts stay green precisely because nothing leaked out of the
+   marker.
+   ============================================================================ */
+[data-tv] .media-card__iconbtn,
+[data-tv] .media-card__actions :deep(.thumb-rating__btn) {
+  width: var(--tv-control-min, var(--control-h, 3.25rem));
+  height: var(--tv-control-min, var(--control-h, 3.25rem));
+  /* The glyph grows with the target, or a 52px button holding a 1rem icon is
+     just a 32px button with more air around it. */
+  font-size: 1.35rem;
+}
+[data-tv] .media-card__actions {
+  max-width: calc(4 * var(--tv-control-min, var(--control-h, 3.25rem)) + 3 * var(--space-1));
+}
 
 .media-card__caption {
   padding: var(--space-3) var(--space-1) 0;

@@ -190,6 +190,68 @@ describe('S-design-027 — the named seats consume the ladder, with their origin
   });
 });
 
+/**
+ * phlix-ui__design::S-design-021 (finding phlix-ui-design-047) — the carve-out
+ * clause of THAT acceptance ("fixed-surface blur/spinner obey the reduced-power
+ * carve-out") needed a hook for the NON-TV low-power host. The [data-tv]
+ * collapse above is a device-FLAG carve-out: a phone on a saver connection or
+ * a low-end webview is never marked TV, yet it pays the same per-frame
+ * compositor readback behind every toast, FAB and badge. The cure extends the
+ * ladder with a `prefers-reduced-data: reduce` collapse — the signal
+ * AppBackdrop.vue:50 already acts on for its fixed backdrop (R1), so
+ * "low-power" keeps ONE meaning across the estate — and keeps the doctrine this
+ * file exists to pin: the carve-out hooks the TOKENS, never the seats.
+ */
+describe('S-design-021 — the ladder also collapses under prefers-reduced-data (ui-design-047)', () => {
+  /** The reduced-data block with its declaration body. */
+  const reducedData = /@media\s*\(\s*prefers-reduced-data:\s*reduce\s*\)\s*\{([\s\S]*?\n\})/.exec(
+    tvCss,
+  );
+
+  it('the block exists and re-declares EVERY rung to 0px', () => {
+    expect(reducedData, 'tv.css must carry the prefers-reduced-data collapse').not.toBeNull();
+    for (const rung of Object.keys(RUNGS)) {
+      expect(
+        reducedData![1],
+        `the reduced-data arm must collapse ${rung}`,
+      ).toMatch(new RegExp(`${rung.replace(/-/g, '\\-')}:\\s*0px\\s*;`));
+    }
+  });
+
+  it('it SHIPS as a :root collapse (a media block cannot beat [data-tv] by specificity, only by order+inheritance)', () => {
+    // On <html> the media arm must re-declare the :root values; the seats read
+    // the vars through var(--blur-*) belts, so a :root-level 0px inside the
+    // query is what actually reaches them on a non-TV low-power host.
+    expect(reducedData![1]).toMatch(/:root\s*\{/);
+  });
+
+  it('the seats themselves gained NO media-query arms (the carve-out stays token-side)', () => {
+    // Anti-fork: if a future edit hooks the blur per-seat, the ladder's "one
+    // edit reaches every seat" law is silently gone while this file's
+    // [data-tv] pins stay green. The three converted seats must contain ZERO
+    // prefers-reduced-data text.
+    for (const { file } of CONVERTED) {
+      const raw = readFileSync(join(here, file), 'utf8');
+      expect(raw, `${file} must not hand-roll its own low-power blur arm`).not.toMatch(
+        /prefers-reduced-data/,
+      );
+    }
+  });
+
+  it('the reduced-data collapse ships in the built bundle', () => {
+    const built = readBuiltCss('style.css');
+    const m = /@media\s*\(prefers-reduced-data:\s*reduce\)\s*\{([\s\S]*?)\}\s*(?:\/\*|@|$)/.exec(
+      built,
+    );
+    expect(m, 'dist/style.css must carry the reduced-data ladder collapse').not.toBeNull();
+    for (const rung of Object.keys(RUNGS)) {
+      expect(m![1], `${rung} collapsed to 0px in the bundle`).toMatch(
+        new RegExp(`${rung.replace(/-/g, '\\-')}:0px`),
+      );
+    }
+  });
+});
+
 describe('S-design-027 — --scrim-blur stays the theme-owned overlay family (the contract half)', () => {
   it('the overlay seats still consume blur(var(--scrim-blur))', () => {
     for (const rel of SCRIM_SEATS) {
