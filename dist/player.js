@@ -6764,46 +6764,47 @@ async function eh(e, t, n = {}) {
 		}(o), 3e4);
 		let s = !1;
 		function c() {
-			s = !0, Em.has(o) && (m(), Cm(a.bandwidthEstimate), Em.delete(o), o.interval !== null && clearInterval(o.interval));
+			s = !0, Em.has(o) && (h(), Cm(a.bandwidthEstimate), Em.delete(o), o.interval !== null && clearInterval(o.interval));
 		}
-		let l = 0, u = !1;
-		function d(e) {
+		let l = 0, u = !1, d = null;
+		function f(e) {
 			n.onError?.(e), c(), a.destroy();
 		}
-		let f = null, p = null;
-		function m() {
-			f = null, p = null;
+		let p = null, m = null;
+		function h() {
+			p = null, m = null;
 		}
 		a.on(r.Events.MANIFEST_PARSED, () => {
-			m(), l = 0, n.onReady?.();
+			h(), l = 0, n.onReady?.();
 		}), a.on(r.Events.ERROR, (e, t) => {
 			if (!t?.fatal) return;
 			let r = t.details ?? "fatal hls error";
 			if (t.type === bm) {
 				let e = t.response?.code;
 				if (e === 401 || e === 403) {
+					if (d) return;
 					if (u || !n.onAuthExpired) {
-						d(r);
+						f(r);
 						return;
 					}
-					u = !0, Promise.resolve().then(() => n.onAuthExpired?.()).then((e) => {
-						s || (e === !1 ? d(r) : a.startLoad());
+					u = !0, d = Promise.resolve().then(() => n.onAuthExpired?.()).then((e) => {
+						d = null, s || (e === !1 ? f(r) : a.startLoad());
 					}, () => {
-						s || d(r);
+						d = null, s || f(r);
 					});
 					return;
 				}
 				if (l >= 3) {
-					d(r);
+					f(r);
 					return;
 				}
 				l += 1, a.startLoad();
-			} else d(r);
+			} else f(r);
 		});
-		let h = [];
+		let g = [];
 		return a.on(r.Events.LEVEL_LOADED, () => {
-			m(), l = 0;
-			for (let e of [...h]) e();
+			h(), l = 0;
+			for (let e of [...g]) e();
 		}), a.loadSource(t), a.attachMedia(e), {
 			destroy() {
 				c();
@@ -6812,7 +6813,7 @@ async function eh(e, t, n = {}) {
 				} catch {}
 			},
 			get levels() {
-				return f ||= a.levels.map((e, t) => ({
+				return p ||= a.levels.map((e, t) => ({
 					index: t,
 					height: e.height,
 					width: e.width,
@@ -6840,7 +6841,7 @@ async function eh(e, t, n = {}) {
 				return a.on(r.Events.LEVEL_SWITCHED, t), () => a.off(r.Events.LEVEL_SWITCHED, t);
 			},
 			get audioTracks() {
-				return p ||= (a.audioTracks ?? []).map((e, t) => ({
+				return m ||= (a.audioTracks ?? []).map((e, t) => ({
 					index: t,
 					name: e.name ?? "",
 					lang: e.lang ?? "",
@@ -6859,9 +6860,9 @@ async function eh(e, t, n = {}) {
 				return a.on(r.Events.AUDIO_TRACK_SWITCHED, t), () => a.off(r.Events.AUDIO_TRACK_SWITCHED, t);
 			},
 			onLevelLoaded(e) {
-				return h.push(e), () => {
-					let t = h.indexOf(e);
-					t >= 0 && h.splice(t, 1);
+				return g.push(e), () => {
+					let t = g.indexOf(e);
+					t >= 0 && g.splice(t, 1);
 				};
 			},
 			hasAudio() {

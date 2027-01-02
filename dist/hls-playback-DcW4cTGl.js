@@ -107,46 +107,47 @@ async function l(n, i, l = {}) {
 		}(p), 3e4);
 		let m = !1;
 		function h() {
-			m = !0, c.has(p) && (x(), o(f.bandwidthEstimate), c.delete(p), p.interval !== null && clearInterval(p.interval));
+			m = !0, c.has(p) && (S(), o(f.bandwidthEstimate), c.delete(p), p.interval !== null && clearInterval(p.interval));
 		}
-		let g = 0, _ = !1;
-		function v(e) {
+		let g = 0, _ = !1, v = null;
+		function y(e) {
 			l.onError?.(e), h(), f.destroy();
 		}
-		let y = null, b = null;
-		function x() {
-			y = null, b = null;
+		let b = null, x = null;
+		function S() {
+			b = null, x = null;
 		}
 		f.on(u.Events.MANIFEST_PARSED, () => {
-			x(), g = 0, l.onReady?.();
+			S(), g = 0, l.onReady?.();
 		}), f.on(u.Events.ERROR, (e, t) => {
 			if (!t?.fatal) return;
 			let n = t.details ?? "fatal hls error";
 			if (t.type === r) {
 				let e = t.response?.code;
 				if (e === 401 || e === 403) {
+					if (v) return;
 					if (_ || !l.onAuthExpired) {
-						v(n);
+						y(n);
 						return;
 					}
-					_ = !0, Promise.resolve().then(() => l.onAuthExpired?.()).then((e) => {
-						m || (e === !1 ? v(n) : f.startLoad());
+					_ = !0, v = Promise.resolve().then(() => l.onAuthExpired?.()).then((e) => {
+						v = null, m || (e === !1 ? y(n) : f.startLoad());
 					}, () => {
-						m || v(n);
+						v = null, m || y(n);
 					});
 					return;
 				}
 				if (g >= 3) {
-					v(n);
+					y(n);
 					return;
 				}
 				g += 1, f.startLoad();
-			} else v(n);
+			} else y(n);
 		});
-		let S = [];
+		let C = [];
 		return f.on(u.Events.LEVEL_LOADED, () => {
-			x(), g = 0;
-			for (let e of [...S]) e();
+			S(), g = 0;
+			for (let e of [...C]) e();
 		}), f.loadSource(i), f.attachMedia(n), {
 			destroy() {
 				h();
@@ -155,7 +156,7 @@ async function l(n, i, l = {}) {
 				} catch {}
 			},
 			get levels() {
-				return y ||= f.levels.map((e, t) => ({
+				return b ||= f.levels.map((e, t) => ({
 					index: t,
 					height: e.height,
 					width: e.width,
@@ -183,7 +184,7 @@ async function l(n, i, l = {}) {
 				return f.on(u.Events.LEVEL_SWITCHED, t), () => f.off(u.Events.LEVEL_SWITCHED, t);
 			},
 			get audioTracks() {
-				return b ||= (f.audioTracks ?? []).map((e, t) => ({
+				return x ||= (f.audioTracks ?? []).map((e, t) => ({
 					index: t,
 					name: e.name ?? "",
 					lang: e.lang ?? "",
@@ -202,9 +203,9 @@ async function l(n, i, l = {}) {
 				return f.on(u.Events.AUDIO_TRACK_SWITCHED, t), () => f.off(u.Events.AUDIO_TRACK_SWITCHED, t);
 			},
 			onLevelLoaded(e) {
-				return S.push(e), () => {
-					let t = S.indexOf(e);
-					t >= 0 && S.splice(t, 1);
+				return C.push(e), () => {
+					let t = C.indexOf(e);
+					t >= 0 && C.splice(t, 1);
 				};
 			},
 			hasAudio() {
@@ -219,4 +220,4 @@ async function l(n, i, l = {}) {
 }
 export { l as t };
 
-//# sourceMappingURL=hls-playback-DsUST15H.js.map
+//# sourceMappingURL=hls-playback-DcW4cTGl.js.map

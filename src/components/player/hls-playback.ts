@@ -192,10 +192,28 @@ export interface AttachHlsOptions {
    * Resolve `true` (or return void) and the module calls `hls.startLoad()` so
    * the next request carries the fresh token; resolve `false` or throw and the
    * fatal escalates to {@link AttachHlsOptions.onError} at once — retrying with
-   * a credential that could not be renewed is a guaranteed second failure. A
-   * SECOND 401/403 after the seam is spent escalates too, so the ladder can
-   * never loop. Omit the seam and an auth fatal degrades to the plain bounded
-   * retry below rather than pretending a remint happened.
+   * a credential that could not be renewed is a guaranteed second failure.
+   *
+   * VOID IS SUCCESS, not a refusal. The acceptance for this arm is "one refresh
+   * + `startLoad()` before escalate", and the shape a caller writes by default
+   * (`onAuthExpired: async () => { await refresh(); }`) resolves `undefined`
+   * after doing exactly that refresh — so only a LITERAL `false` (or a throw)
+   * says the credential could not be renewed.
+   *
+   * The seam is spent by the ROUND TRIP, not by its outcome. Once it has
+   * settled, a later 401/403 escalates too, so the ladder can never loop on the
+   * refresh. While it is still IN FLIGHT, a concurrent 401/403 is the SAME
+   * expired bearer (hls.js fails a manifest and a rendition playlist off one
+   * token in one tick), so it rides that one verdict instead of destroying the
+   * session the refresh exists to save — the estate's own rule for concurrent
+   * 401s, R6b in `src/api/cookieAuthFlow.test.ts`.
+   *
+   * OMITTING the seam escalates an auth fatal AT ONCE, with ZERO `startLoad()`:
+   * with no refresh there is nothing to retry on, and the bounded network
+   * retries below would only delay the notice. A consumer that owns its own
+   * re-mint ladder relies on that — `MiniPlayer.vue` attaches WITHOUT this seam
+   * and routes the fatal straight into `remintStreamUrl()`, which it must reach
+   * immediately rather than after three doomed restarts.
    */
   onAuthExpired?: () => boolean | void | Promise<boolean | void>;
   /** Called once media is attached and the manifest is parsed (ready to play). */
@@ -569,6 +587,10 @@ export async function attachHls(
     //     twin of the page's `remintAttempted` for a native element error.
     let fatalNetworkRecoveries = 0;
     let authRemintSpent = false;
+    // S-player-007 r1 (MINOR-2): the round trip while it is still unsettled, so
+    // a CONCURRENT auth fatal can ride it instead of taking the spent-gate
+    // teardown. Cleared by the settle handlers, never by a progress event.
+    let authRemintInFlight: Promise<unknown> | null = null;
 
     /**
      * S-player-007: the ladder's terminal arm — what EVERY fatal used to do.
@@ -637,6 +659,21 @@ export async function attachHls(
           // One credential refresh per attach. Spent, or no seam wired, means
           // the retry would carry the same dead token — escalate now rather
           // than guarantee a second failure.
+          //
+          // But a fatal that arrives while that round trip is STILL IN FLIGHT is
+          // not a second expiry, it is the same one: hls.js fails a manifest and
+          // a rendition playlist off a single expired bearer in one tick, so the
+          // r1 measurement (PROBE-D: seamCalls=1 startLoads=0 destroyed=true)
+          // shows the old order destroying the session BEFORE the refresh it had
+          // just paid for could retry — the cure defeated by the burst it exists
+          // to survive. Estate law for concurrent 401s says the opposite: while
+          // the ONE refresh response is unsettled, ZERO protected retries fire
+          // and all of them land after it settles (R6b,
+          // src/api/cookieAuthFlow.test.ts:239). The single verdict below is
+          // what decides for every fatal in the burst.
+          if (authRemintInFlight) {
+            return;
+          }
           if (authRemintSpent || !opts.onAuthExpired) {
             escalateFatal(detail);
             return;
@@ -644,10 +681,11 @@ export async function attachHls(
           authRemintSpent = true;
           // The seam is async by nature (the refresh is a round trip) and a
           // throw is a failed refresh, never a licence to keep playing.
-          void Promise.resolve()
+          authRemintInFlight = Promise.resolve()
             .then(() => opts.onAuthExpired?.())
             .then(
               (verdict) => {
+                authRemintInFlight = null;
                 // The session may have died during the round trip (an explicit
                 // destroy(), or a later fatal that escalated): a released latch
                 // means the caller already owns the failure, so the late verdict
@@ -655,6 +693,14 @@ export async function attachHls(
                 if (dead) {
                   return;
                 }
+                // ONLY a literal `false` is a refusal. The published contract
+                // sells "resolve `true` (or return void)" as the retry arm, and
+                // the shape a caller writes by default —
+                // `onAuthExpired: async () => { await refresh(); }` — resolves
+                // `undefined` after genuinely rotating the pair. A truthiness
+                // test here (`!verdict`) would escalate exactly that caller, so
+                // the comparison is strict on purpose and pinned by name in
+                // hls-playback.test.ts (r1 MAJOR-1).
                 if (verdict === false) {
                   escalateFatal(detail);
                   return;
@@ -664,6 +710,7 @@ export async function attachHls(
                 hls.startLoad();
               },
               () => {
+                authRemintInFlight = null;
                 if (!dead) {
                   escalateFatal(detail);
                 }

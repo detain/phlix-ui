@@ -185,10 +185,28 @@ export interface AttachHlsOptions {
      * Resolve `true` (or return void) and the module calls `hls.startLoad()` so
      * the next request carries the fresh token; resolve `false` or throw and the
      * fatal escalates to {@link AttachHlsOptions.onError} at once — retrying with
-     * a credential that could not be renewed is a guaranteed second failure. A
-     * SECOND 401/403 after the seam is spent escalates too, so the ladder can
-     * never loop. Omit the seam and an auth fatal degrades to the plain bounded
-     * retry below rather than pretending a remint happened.
+     * a credential that could not be renewed is a guaranteed second failure.
+     *
+     * VOID IS SUCCESS, not a refusal. The acceptance for this arm is "one refresh
+     * + `startLoad()` before escalate", and the shape a caller writes by default
+     * (`onAuthExpired: async () => { await refresh(); }`) resolves `undefined`
+     * after doing exactly that refresh — so only a LITERAL `false` (or a throw)
+     * says the credential could not be renewed.
+     *
+     * The seam is spent by the ROUND TRIP, not by its outcome. Once it has
+     * settled, a later 401/403 escalates too, so the ladder can never loop on the
+     * refresh. While it is still IN FLIGHT, a concurrent 401/403 is the SAME
+     * expired bearer (hls.js fails a manifest and a rendition playlist off one
+     * token in one tick), so it rides that one verdict instead of destroying the
+     * session the refresh exists to save — the estate's own rule for concurrent
+     * 401s, R6b in `src/api/cookieAuthFlow.test.ts`.
+     *
+     * OMITTING the seam escalates an auth fatal AT ONCE, with ZERO `startLoad()`:
+     * with no refresh there is nothing to retry on, and the bounded network
+     * retries below would only delay the notice. A consumer that owns its own
+     * re-mint ladder relies on that — `MiniPlayer.vue` attaches WITHOUT this seam
+     * and routes the fatal straight into `remintStreamUrl()`, which it must reach
+     * immediately rather than after three doomed restarts.
      */
     onAuthExpired?: () => boolean | void | Promise<boolean | void>;
     /** Called once media is attached and the manifest is parsed (ready to play). */

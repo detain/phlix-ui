@@ -1129,16 +1129,116 @@ describe('hls-playback', () => {
       boom.destroy();
     });
 
-    it('an auth fatal with no refresh seam wired degrades to the bounded retry, not a fake remint', async () => {
+    it('an auth fatal with no refresh seam wired escalates at once, not a fake remint', async () => {
       const onError = vi.fn();
       const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', { onError });
       const inst = FakeHls.instances[0];
       inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
       await flush();
-      // No seam means nothing can rotate the token: the honest shape is the
-      // plain network retry (the finding's "or surface a remint request" arm),
-      // NOT a startLoad() that pretends a remint happened.
+      // No seam means nothing can rotate the token, so the honest shape is the
+      // IMMEDIATE escalate: a startLoad() would re-request on the same dead
+      // bearer, and the bounded network retries below would only delay the
+      // notice. This is the arm MiniPlayer.vue lives by — it attaches WITHOUT
+      // `onAuthExpired` and routes the fatal into its own `remintStreamUrl()`
+      // ladder, which has to be reached at once rather than after three doomed
+      // restarts. (r1 MINOR-1: the shipped docblock claimed the opposite — it
+      // said an omitted seam "degrades to the plain bounded retry" — and this
+      // pin's own title repeated that claim while asserting startLoads 0 + one
+      // onError. The BEHAVIOUR was always this one; M1-full reddens exactly it,
+      // so only the consumer-facing sentence and this title were wrong.)
       expect(inst.startLoads).toBe(0);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(inst.destroyed).toBe(true);
+      handle.destroy();
+    });
+
+    it('a seam that resolves VOID (returns no value) is a success: refresh, then startLoad()', async () => {
+      // r1 MAJOR-1. The published contract for `onAuthExpired` reads "Resolve
+      // `true` (or return void) and the module calls hls.startLoad()", and VOID
+      // is the shape a caller writes by default: `async () => { await refresh(); }`
+      // resolves `undefined` after genuinely rotating the pair. Only a LITERAL
+      // `false` may therefore escalate. Without this pin the two readings are
+      // indistinguishable — r1 proved `verdict === false` → `!verdict` survives
+      // the suite 189/189 GREEN, which inverts the documented arm on a
+      // release-gated contract surface.
+      const onError = vi.fn();
+      let seamCalls = 0;
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {
+        onError,
+        onAuthExpired: async () => {
+          seamCalls += 1;
+          // Deliberately NO return value: this is the void arm, not `false`.
+        },
+      });
+      const inst = FakeHls.instances[0];
+
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      expect(seamCalls).toBe(1);
+      expect(inst.startLoads).toBe(1);
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.destroyed).toBe(false);
+
+      // The one-shot is spent by the ROUND TRIP, not by its outcome: a second
+      // auth fatal after a void SUCCESS still escalates, so the ladder cannot
+      // loop on a refresh that keeps answering nothing-at-all.
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      expect(seamCalls).toBe(1);
+      expect(inst.startLoads).toBe(1);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(inst.destroyed).toBe(true);
+      handle.destroy();
+    });
+
+    it('a second 401 in the same tick rides the in-flight refresh instead of tearing the session down', async () => {
+      // r1 MINOR-2 (PROBE-D: seamCalls=1 startLoads=0 destroyed=true). hls.js
+      // fails a manifest AND a rendition playlist off ONE expired bearer in one
+      // tick, and the old order flipped the one-shot synchronously BEFORE the
+      // round trip — so the second fatal took the spent-gate teardown and
+      // `startLoads` stayed 0: the session died before the refresh it had just
+      // paid for could retry, which is the cure defeated by the very burst it
+      // exists to survive. The estate's own law for concurrent 401s is the
+      // opposite: while the ONE refresh response is unsettled, ZERO protected
+      // retries fire and all of them land after it settles (R6b,
+      // src/api/cookieAuthFlow.test.ts:239).
+      const onError = vi.fn();
+      let seamCalls = 0;
+      let settle: (v: boolean) => void = () => undefined;
+      const handle = await attachHls(fakeVideo(), 'http://h/m.m3u8', {
+        onError,
+        onAuthExpired: () => {
+          seamCalls += 1;
+          return new Promise<boolean>((resolve) => { settle = resolve; });
+        },
+      });
+      const inst = FakeHls.instances[0];
+
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'levelLoadError', response: { code: 403 } });
+      await flush();
+      // One round trip for the whole burst, and nothing has decided to give up
+      // yet: no escalation, no teardown, and no retry ahead of the verdict.
+      expect(seamCalls).toBe(1);
+      expect(inst.startLoads).toBe(0);
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.destroyed).toBe(false);
+
+      // The single verdict answers for BOTH fatals.
+      settle(true);
+      await flush();
+      expect(seamCalls).toBe(1);
+      expect(inst.startLoads).toBe(1);
+      expect(onError).not.toHaveBeenCalled();
+      expect(inst.destroyed).toBe(false);
+
+      // And the one-shot still holds once the round trip has SETTLED: a third
+      // auth fatal escalates, so riding the in-flight refresh is not a licence
+      // to loop.
+      inst.emit('error', { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 401 } });
+      await flush();
+      expect(seamCalls).toBe(1);
+      expect(inst.startLoads).toBe(1);
       expect(onError).toHaveBeenCalledTimes(1);
       expect(inst.destroyed).toBe(true);
       handle.destroy();
