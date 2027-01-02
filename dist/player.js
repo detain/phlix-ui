@@ -8113,7 +8113,9 @@ var o1 = ["id"], s1 = [
 				"aria-selected": e.value === n.modelValue,
 				"aria-disabled": e.disabled || void 0,
 				onClick: (e) => se(t),
-				onPointermove: (n) => !e.disabled && (A.value = t)
+				onPointermove: (e) => function(e) {
+					b.value[e]?.disabled || (A.value = e, g(le));
+				}(t)
 			}, [s("span", d1, [e.value === n.modelValue ? (S(), i(Y, {
 				key: 0,
 				name: "check"
@@ -8125,7 +8127,7 @@ var o1 = ["id"], s1 = [
 			}, k(n.error || ""), 9, f1)
 		], 2));
 	}
-}), [["__scopeId", "data-v-0fadc804"]]), m1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
+}), [["__scopeId", "data-v-74700e69"]]), m1 = /*#__PURE__*/ X(/* @__PURE__ */ d({
 	__name: "SpeedMenu",
 	setup(e) {
 		let t = [
