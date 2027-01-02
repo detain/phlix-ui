@@ -39,8 +39,17 @@ const props = withDefaults(
     playlists?: readonly PlaylistSummary[] | null;
     /** The page is fetching `playlists` right now. */
     playlistsLoading?: boolean;
+    /**
+     * phlix-ui__pages::S-pages-034 (ui-pages-048): the fetch FAILED. A failed
+     * list and an honest empty list are different states — `playlists: []`
+     * means "this actor manages nothing", while this arm means "we could not
+     * ask", and only the second owes a Retry. The page keeps `playlists` at
+     * null here; the bar renders the line + retry click instead of the
+     * no-playlists hint.
+     */
+    playlistsError?: boolean;
   }>(),
-  { busy: false, playlists: null, playlistsLoading: false },
+  { busy: false, playlists: null, playlistsLoading: false, playlistsError: false },
 );
 
 const emit = defineEmits<{
@@ -159,6 +168,17 @@ watch(hasSelection, (on) => {
           </Button>
           <Button size="sm" variant="ghost" @click="closePicker">{{ t('common.close') }}</Button>
         </template>
+        <!-- S-pages-034 (ui-pages-048): a FAILED fetch is not an empty library.
+             The error arm renders before the no-playlists hint and carries a
+             Retry that re-issues `request-playlists` — the same event the
+             disclosure fires on open, so the page needs no second handler;
+             it refetches because a failed list is left UNloaded (null). -->
+        <span v-else-if="playlistsError" class="bulk-action-bar__empty" role="alert">
+          {{ t('playlist.loadListFailed') }}
+          <Button size="sm" variant="ghost" :disabled="busy" @click="emit('request-playlists')">
+            {{ t('common.retry') }}
+          </Button>
+        </span>
         <span v-else class="bulk-action-bar__empty">{{ t('playlist.noPlaylistsHint') }}</span>
       </span>
     </template>

@@ -1,69 +1,70 @@
 import { Fragment as e, computed as t, createBlock as n, createCommentVNode as r, createElementBlock as i, createElementVNode as a, createStaticVNode as ee, createTextVNode as o, createVNode as s, defineComponent as c, inject as te, onMounted as ne, onUnmounted as re, openBlock as l, ref as u, renderList as ie, toDisplayString as d, unref as f, vModelSelect as p, watch as m, withCtx as h, withDirectives as g, withModifiers as ae } from "vue";
 import { i as oe } from "./client-atArSQuh.js";
 import { t as se } from "./useToastStore-C-q9iRWV.js";
+import { r as ce } from "./useProfileStore-BftxzT9w.js";
 import { r as _ } from "./wireErrors-C8rdHvcP.js";
-import { n as ce } from "./debounce-Cz3OzTuk.js";
+import { n as le } from "./debounce-Cz3OzTuk.js";
 import { t as v } from "./Badge-CU4oiu5A.js";
 import { t as y } from "./Button-CvISsL1K.js";
-import { t as le } from "./Skeleton-BYvmo4Wh.js";
+import { t as ue } from "./Skeleton-BYvmo4Wh.js";
 import { t as b } from "./EmptyState-C6OX1yXY.js";
-import { t as ue } from "./PageHint-CmS4_z9e.js";
+import { t as de } from "./PageHint-CmS4_z9e.js";
 import { t as x } from "./hubHelpLinks-D0zq6Fpj.js";
-import { t as de } from "./Modal-A9ByWEK8.js";
-import { t as et } from "./ConfirmDialog-BA6E4RIP.js";
+import { t as et } from "./Modal-A9ByWEK8.js";
+import { t as tt } from "./ConfirmDialog-BA6E4RIP.js";
 import { t as S } from "./Input-CyO2BmwZ.js";
-import { t as tt } from "./useImageSrc-CaP_4WBe.js";
+import { t as nt } from "./useImageSrc-CaP_4WBe.js";
 import { t as C } from "./_plugin-vue_export-helper-Djzt4Yr7.js";
 // src/pages/RequestsPage.vue?vue&type=script&setup=true&lang.ts
-var nt = {
+var rt = {
 	class: "requests",
 	"aria-labelledby": "requests-heading"
-}, rt = { class: "requests__head" }, it = {
+}, it = { class: "requests__head" }, at = {
 	key: 0,
 	class: "requests__skel"
-}, at = { class: "requests__toolbar" }, ot = { class: "requests__filter-group" }, st = {
+}, ot = { class: "requests__toolbar" }, st = { class: "requests__filter-group" }, ct = {
 	key: 0,
 	class: "requests__count",
 	role: "status"
-}, ct = {
+}, lt = {
 	key: 1,
 	class: "requests__list"
-}, lt = {
+}, ut = {
 	class: "request-card__poster",
 	"aria-hidden": "true"
-}, ut = ["src", "alt"], dt = {
+}, dt = ["src", "alt"], en = {
 	key: 1,
 	class: "request-card__poster-placeholder"
-}, en = { class: "request-card__body" }, tn = { class: "request-card__title-row" }, nn = { class: "request-card__title" }, rn = { class: "request-card__badges" }, an = { class: "request-card__meta" }, on = { class: "request-card__tmdb" }, sn = {
+}, tn = { class: "request-card__body" }, nn = { class: "request-card__title-row" }, rn = { class: "request-card__title" }, an = { class: "request-card__badges" }, on = { class: "request-card__meta" }, sn = { class: "request-card__tmdb" }, cn = {
 	key: 0,
 	class: "request-card__episode"
-}, cn = { class: "request-card__date" }, ln = {
+}, ln = { class: "request-card__date" }, un = {
 	key: 0,
 	class: "request-card__rejection"
-}, un = { class: "request-card__actions" }, dn = { class: "request-form__row" }, er = { class: "request-form__field" }, tr = { class: "request-form__field" }, nr = { class: "request-form__field" }, rr = { class: "request-form__field" }, ir = {
+}, dn = { class: "request-card__actions" }, er = { class: "request-form__row" }, tr = { class: "request-form__field" }, nr = { class: "request-form__field" }, rr = { class: "request-form__field" }, ir = { class: "request-form__field" }, ar = {
 	key: 0,
 	class: "request-form__row"
-}, ar = { class: "request-form__field" }, or = { class: "request-form__field" }, w = "Couldn’t load requests", T = /*#__PURE__*/ C(/* @__PURE__ */ c({
+}, or = { class: "request-form__field" }, sr = { class: "request-form__field" }, w = "Couldn’t load requests", T = /*#__PURE__*/ C(/* @__PURE__ */ c({
 	__name: "RequestsPage",
 	props: { client: {} },
 	setup(c) {
-		let { imgSrc: C } = tt(), T = te("phlixConfig", null), E = c.client ?? oe, D = se(), O = u([]), k = u(!0), A = u(null), j = u(!1), M = u("movie"), N = u(""), P = u(""), F = u(""), I = u(""), L = u(""), R = u(!1), z = u(null), B = u(null);
+		let { imgSrc: C } = nt(), T = te("phlixConfig", null), E = c.client ?? oe, D = se(), cr = ce(), O = u([]), k = u(!0), A = u(null), j = u(!1), M = u("movie"), N = u(""), P = u(""), F = u(""), I = u(""), L = u(""), R = u(!1), z = u(null), B = u(null);
 		m(N, (e) => {
 			e !== "" && e !== null && (z.value = null);
 		}), m(P, (e) => {
 			e.trim() && (B.value = null);
 		});
-		let V = u(""), H = u(""), U = u("all"), W = ce((e) => {
+		let V = u(""), H = u(""), U = u("all"), W = le((e) => {
 			H.value = e.trim().toLowerCase();
 		}, 500);
 		m(V, (e) => W(e));
-		let sr = t(() => H.value !== "" || U.value !== "all");
-		function cr() {
+		let lr = t(() => H.value !== "" || U.value !== "all");
+		function ur() {
 			W.cancel(), V.value = "", H.value = "", U.value = "all";
 		}
-		let lr = t(() => [...O.value].sort((e, t) => new Date(t.created_at).getTime() - new Date(e.created_at).getTime())), G = t(() => {
+		let dr = t(() => [...O.value].sort((e, t) => new Date(t.created_at).getTime() - new Date(e.created_at).getTime())), G = t(() => {
 			let e = H.value, t = U.value;
-			return lr.value.filter((n) => {
+			return dr.value.filter((n) => {
 				let r = t === "all" || n.status === t, i = e === "" || n.title.toLowerCase().includes(e);
 				return r && i;
 			});
@@ -100,10 +101,10 @@ var nt = {
 			}
 		}
 		let Y = u(null), X = u(/* @__PURE__ */ new Set());
-		function ur(e) {
+		function ei(e) {
 			e || (Y.value = null);
 		}
-		async function dr() {
+		async function ti() {
 			let e = Y.value;
 			if (!(e === null || X.value.has(e.id))) {
 				X.value = new Set(X.value).add(e.id);
@@ -147,7 +148,7 @@ var nt = {
 				label: "Rejected"
 			}
 		};
-		function ei(e) {
+		function ni(e) {
 			return function(e) {
 				return Object.prototype.hasOwnProperty.call($, e);
 			}(e) ? $[e] : {
@@ -155,8 +156,8 @@ var nt = {
 				label: e
 			};
 		}
-		return ne(() => q(!0)), re(() => W.cancel()), (t, c) => (l(), i("section", nt, [
-			a("header", rt, [c[13] ||= a("div", { class: "requests__head-text" }, [a("h1", {
+		return ne(() => q(!0)), m(() => cr.epoch, () => void q(!0)), re(() => W.cancel()), (t, c) => (l(), i("section", rt, [
+			a("header", it, [c[13] ||= a("div", { class: "requests__head-text" }, [a("h1", {
 				id: "requests-heading",
 				class: "requests__title"
 			}, "Media requests"), a("p", { class: "requests__subtitle" }, "Request movies or TV series to be added to your library.")], -1), s(y, {
@@ -167,7 +168,7 @@ var nt = {
 				default: h(() => [...c[12] ||= [o("New request", -1)]]),
 				_: 1
 			})]),
-			s(ue, {
+			s(de, {
 				links: f(x).requests.links,
 				details: f(x).requests.details
 			}, {
@@ -178,7 +179,7 @@ var nt = {
 				]]),
 				_: 1
 			}, 8, ["links", "details"]),
-			k.value ? (l(), i("div", it, [s(le, {
+			k.value ? (l(), i("div", at, [s(ue, {
 				variant: "text",
 				lines: 6
 			})])) : A.value ? (l(), n(b, {
@@ -203,7 +204,7 @@ var nt = {
 				icon: "film",
 				title: "No requests yet",
 				description: "Movies or series you request will appear here."
-			})) : (l(), i(e, { key: 3 }, [a("div", at, [
+			})) : (l(), i(e, { key: 3 }, [a("div", ot, [
 				s(S, {
 					modelValue: V.value,
 					"onUpdate:modelValue": c[2] ||= (e) => V.value = e,
@@ -213,15 +214,15 @@ var nt = {
 					dir: "auto",
 					placeholder: "Filter by title…"
 				}, null, 8, ["modelValue"]),
-				a("div", ot, [c[17] ||= a("label", {
+				a("div", st, [c[17] ||= a("label", {
 					class: "requests__filter-label",
 					for: "requests-status"
 				}, "Status", -1), g(a("select", {
 					id: "requests-status",
 					"onUpdate:modelValue": c[3] ||= (e) => U.value = e,
 					class: "requests__filter"
-				}, [...c[16] ||= [ee("<option value=\"all\" data-v-33133964>All</option><option value=\"pending\" data-v-33133964>Pending</option><option value=\"approved\" data-v-33133964>Approved</option><option value=\"available\" data-v-33133964>Available</option><option value=\"rejected\" data-v-33133964>Rejected</option>", 5)]], 512), [[p, U.value]])]),
-				sr.value ? (l(), i("p", st, d(G.value.length.toLocaleString()) + " of " + d(O.value.length.toLocaleString()) + " shown ", 1)) : r("", !0)
+				}, [...c[16] ||= [ee("<option value=\"all\" data-v-35a4de3b>All</option><option value=\"pending\" data-v-35a4de3b>Pending</option><option value=\"approved\" data-v-35a4de3b>Approved</option><option value=\"available\" data-v-35a4de3b>Available</option><option value=\"rejected\" data-v-35a4de3b>Rejected</option>", 5)]], 512), [[p, U.value]])]),
+				lr.value ? (l(), i("p", ct, d(G.value.length.toLocaleString()) + " of " + d(O.value.length.toLocaleString()) + " shown ", 1)) : r("", !0)
 			]), G.value.length === 0 ? (l(), n(b, {
 				key: 0,
 				icon: "search",
@@ -231,23 +232,23 @@ var nt = {
 				actions: h(() => [s(y, {
 					variant: "ghost",
 					size: "sm",
-					onClick: cr
+					onClick: ur
 				}, {
 					default: h(() => [...c[18] ||= [o("Clear filters", -1)]]),
 					_: 1
 				})]),
 				_: 1
-			})) : (l(), i("div", ct, [(l(!0), i(e, null, ie(G.value, (e) => (l(), i("article", {
+			})) : (l(), i("div", lt, [(l(!0), i(e, null, ie(G.value, (e) => (l(), i("article", {
 				key: e.id,
 				class: "request-card"
 			}, [
-				a("div", lt, [e.poster_url ? (l(), i("img", {
+				a("div", ut, [e.poster_url ? (l(), i("img", {
 					key: 0,
 					src: f(C)(e.poster_url),
 					alt: e.title,
 					class: "request-card__poster-img",
 					loading: "lazy"
-				}, null, 8, ut)) : (l(), i("div", dt, [...c[19] ||= [a("svg", {
+				}, null, 8, dt)) : (l(), i("div", en, [...c[19] ||= [a("svg", {
 					viewBox: "0 0 24 24",
 					fill: "none",
 					stroke: "currentColor",
@@ -268,24 +269,24 @@ var nt = {
 					}),
 					a("path", { d: "M21 15l-5-5L5 21" })
 				], -1)]]))]),
-				a("div", en, [
-					a("div", tn, [a("h2", nn, d(e.title), 1), a("div", rn, [s(v, { tone: Q(e.type).tone }, {
+				a("div", tn, [
+					a("div", nn, [a("h2", rn, d(e.title), 1), a("div", an, [s(v, { tone: Q(e.type).tone }, {
 						default: h(() => [o(d(Q(e.type).label), 1)]),
 						_: 2
-					}, 1032, ["tone"]), s(v, { tone: ei(e.status).tone }, {
-						default: h(() => [o(d(ei(e.status).label), 1)]),
+					}, 1032, ["tone"]), s(v, { tone: ni(e.status).tone }, {
+						default: h(() => [o(d(ni(e.status).label), 1)]),
 						_: 2
 					}, 1032, ["tone"])])]),
-					a("div", an, [
-						a("span", on, "TMDB " + d(e.tmdb_id), 1),
-						e.type === "series" ? (l(), i("span", sn, " S" + d(String(e.season).padStart(2, "0")) + "E" + d(String(e.episode).padStart(2, "0")), 1)) : r("", !0),
-						a("span", cn, "Submitted " + d(function(e) {
+					a("div", on, [
+						a("span", sn, "TMDB " + d(e.tmdb_id), 1),
+						e.type === "series" ? (l(), i("span", cn, " S" + d(String(e.season).padStart(2, "0")) + "E" + d(String(e.episode).padStart(2, "0")), 1)) : r("", !0),
+						a("span", ln, "Submitted " + d(function(e) {
 							return new Date(e).toLocaleString();
 						}(e.created_at)), 1)
 					]),
-					e.status === "rejected" && e.rejection_reason ? (l(), i("p", ln, d(e.rejection_reason), 1)) : r("", !0)
+					e.status === "rejected" && e.rejection_reason ? (l(), i("p", un, d(e.rejection_reason), 1)) : r("", !0)
 				]),
-				a("div", un, [s(y, {
+				a("div", dn, [s(y, {
 					variant: "ghost",
 					size: "sm",
 					"aria-label": `Delete request for ${e.title}`,
@@ -302,7 +303,7 @@ var nt = {
 					"onClick"
 				])])
 			]))), 128))]))], 64)),
-			s(de, {
+			s(et, {
 				modelValue: j.value,
 				"onUpdate:modelValue": c[11] ||= (e) => j.value = e,
 				title: "New media request",
@@ -331,14 +332,14 @@ var nt = {
 					class: "request-form",
 					onSubmit: ae(J, ["prevent"])
 				}, [
-					a("div", dn, [a("div", er, [c[22] ||= a("label", {
+					a("div", er, [a("div", tr, [c[22] ||= a("label", {
 						class: "request-form__label",
 						for: "req-type"
 					}, "Type", -1), g(a("select", {
 						id: "req-type",
 						"onUpdate:modelValue": c[4] ||= (e) => M.value = e,
 						class: "request-form__select"
-					}, [...c[21] ||= [a("option", { value: "movie" }, "Movie", -1), a("option", { value: "series" }, "TV series", -1)]], 512), [[p, M.value]])]), a("div", tr, [s(S, {
+					}, [...c[21] ||= [a("option", { value: "movie" }, "Movie", -1), a("option", { value: "series" }, "TV series", -1)]], 512), [[p, M.value]])]), a("div", nr, [s(S, {
 						modelValue: N.value,
 						"onUpdate:modelValue": c[5] ||= (e) => N.value = e,
 						label: "TMDB ID",
@@ -347,7 +348,7 @@ var nt = {
 						min: 1,
 						error: z.value
 					}, null, 8, ["modelValue", "error"])])]),
-					a("div", nr, [s(S, {
+					a("div", rr, [s(S, {
 						modelValue: P.value,
 						"onUpdate:modelValue": c[6] ||= (e) => P.value = e,
 						label: "Title",
@@ -356,21 +357,21 @@ var nt = {
 						placeholder: "e.g. The Matrix",
 						error: B.value
 					}, null, 8, ["modelValue", "error"])]),
-					a("div", rr, [s(S, {
+					a("div", ir, [s(S, {
 						modelValue: F.value,
 						"onUpdate:modelValue": c[7] ||= (e) => F.value = e,
 						label: "Poster URL (optional)",
 						type: "text",
 						placeholder: "https://image.tmdb.org/t/p/w500/..."
 					}, null, 8, ["modelValue"])]),
-					M.value === "series" ? (l(), i("div", ir, [a("div", ar, [s(S, {
+					M.value === "series" ? (l(), i("div", ar, [a("div", or, [s(S, {
 						modelValue: I.value,
 						"onUpdate:modelValue": c[8] ||= (e) => I.value = e,
 						label: "Season",
 						type: "number",
 						placeholder: "e.g. 1",
 						min: 1
-					}, null, 8, ["modelValue"])]), a("div", or, [s(S, {
+					}, null, 8, ["modelValue"])]), a("div", sr, [s(S, {
 						modelValue: L.value,
 						"onUpdate:modelValue": c[9] ||= (e) => L.value = e,
 						label: "Episode",
@@ -381,17 +382,17 @@ var nt = {
 				], 32)]),
 				_: 1
 			}, 8, ["modelValue"]),
-			s(et, {
+			s(tt, {
 				open: Y.value !== null,
 				message: "This request is deleted immediately and cannot be undone.",
 				"confirm-label": "Delete request",
 				danger: "",
-				"onUpdate:open": ur,
-				onConfirm: dr
+				"onUpdate:open": ei,
+				onConfirm: ti
 			}, null, 8, ["open"])
 		]));
 	}
-}), [["__scopeId", "data-v-33133964"]]);
+}), [["__scopeId", "data-v-35a4de3b"]]);
 export { T as default };
 
-//# sourceMappingURL=RequestsPage-CeA8Egl8.js.map
+//# sourceMappingURL=RequestsPage-BGHUpYXp.js.map

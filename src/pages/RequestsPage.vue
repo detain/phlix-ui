@@ -30,6 +30,7 @@ import type { PhlixAppConfig } from '../app/types';
 
 import { api, ApiClient } from '../api/client';
 import { useToastStore } from '../stores/useToastStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import { wireErrorLine } from '../utils/wireErrors';
 import type { HubRequest, CreateRequestInput } from '../types/request';
 import { debounce, REQUEST_SEARCH_DEBOUNCE_MS } from '../utils/debounce';
@@ -58,6 +59,7 @@ const props = defineProps<{
 
 const http: Pick<ApiClient, 'get' | 'post' | 'delete'> = props.client ?? api;
 const toasts = useToastStore();
+const profiles = useProfileStore();
 
 const requests = ref<HubRequest[]>([]);
 const loading = ref(true);
@@ -344,6 +346,20 @@ function formatDate(dateStr: string): string {
 }
 
 onMounted(() => loadRequests(true));
+
+// S-pages-034 (ui-pages-043): GET /api/v1/me/requests is per-actor (server-side
+// profile claim, S79-S81), so a real profile switch (epoch bumps only on
+// id → different id, per useProfileStore — the same law PlaylistsPage:104 and
+// WatchHistoryPage follow) must re-read under the new token. Without this the
+// previous profile's rows stayed painted with live affordances until remount.
+// The loadSeq guard already discards a superseded old-profile arrival.
+// `initial` is deliberate: the scope changed wholesale, so the full-page
+// skeleton is the honest state (the old rows are hidden, not re-painted in
+// place) AND it is the only arm that owns the `loading` flag — an in-place
+// reload started while the mount load was still in flight would strand the
+// skeleton, since the superseded initial load never reaches its clear arm.
+watch(() => profiles.epoch, () => void loadRequests(true));
+
 // Drop any pending debounce fire when the page unmounts so a late keystroke cannot
 // write to a torn-down instance.
 onUnmounted(() => applySearch.cancel());

@@ -1715,6 +1715,34 @@ describe('BrowsePage — profile switch re-reads per-user rails (S82)', () => {
   });
 });
 
+/**
+ * S-pages-034 (ui-pages-046) — the epoch watcher clears the remembered-item
+ * registry. `registry` is a page-private `reactive(new Map())` with no read
+ * site the DOM can observe (the rails render from their own refs; the map only
+ * feeds match/poster reconciliation), so — like the S09 CSS contract above —
+ * the law is pinned against the source. Before this step the map was pruned
+ * ONLY on a confirmed delete, so remembered items of every previous
+ * profile/server accumulated for the mount's lifetime.
+ */
+describe('BrowsePage — epoch watcher clears the item registry (S-pages-034)', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), './BrowsePage.vue'), 'utf8');
+
+  it('the profiles.epoch watcher body calls registry.clear()', () => {
+    // The S82 watcher is the multi-line `watch(\n  () => profiles.epoch,` form;
+    // grab its body up to the closing `);` and pin the clear inside it.
+    const m = /watch\(\s*\(\) => profiles\.epoch,[\s\S]*?\n\);/.exec(src);
+    expect(m, 'profiles.epoch watcher not found').not.toBeNull();
+    expect(m![0]).toContain('registry.clear()');
+  });
+
+  it('the clear sits BEFORE the rail reloads, so re-remembering wins', () => {
+    const m = /watch\(\s*\(\) => profiles\.epoch,[\s\S]*?\n\);/.exec(src);
+    expect(m).not.toBeNull();
+    const body = m![0];
+    expect(body.indexOf('registry.clear()')).toBeLessThan(body.indexOf('void loadFavorites()'));
+  });
+});
+
 // S-ui-pages-02 (finding phlix-ui-pages-006) — the profile/base reload must
 // SUPERSEDE in-flight rail loads, never be silently dropped by the old
 // `if (xLoading.value) return;` re-entry guard, and a superseded response must

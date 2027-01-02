@@ -135,6 +135,38 @@ describe('BulkActionBar', () => {
     expect(w.find('.bulk-action-bar__empty').text()).toBe(noPlaylistsCopy);
   });
 
+  // S-pages-034 (ui-pages-048): a FAILED fetch is NOT an empty library. The bar
+  // renders the load-failed line (role=alert) with a Retry that re-issues
+  // `request-playlists`, instead of the no-playlists hint.
+  it('the error arm shows the failed-load line with a Retry, not the empty hint', async () => {
+    const w = mountBar({ playlists: null, playlistsError: true });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    const seat = w.find('.bulk-action-bar__empty');
+    expect(seat.exists()).toBe(true);
+    expect(seat.attributes('role')).toBe('alert');
+    expect(seat.text()).toContain(DEFAULT_MESSAGES.playlist.loadListFailed);
+    expect(seat.text()).not.toContain(noPlaylistsCopy);
+  });
+
+  it('the Retry click re-issues request-playlists (the page refetches a null list)', async () => {
+    const w = mountBar({ playlists: null, playlistsError: true });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    const before = (w.emitted('request-playlists') ?? []).length;
+    await btn(w, DEFAULT_MESSAGES.common.retry)?.trigger('click');
+    expect((w.emitted('request-playlists') ?? []).length).toBe(before + 1);
+  });
+
+  it('a Retry is dead while a bulk fan-out is busy (the disabled floor holds)', async () => {
+    // Open the disclosure on a NOT-busy bar first: the trigger itself is
+    // disabled while busy, so the arm can only be reached by flipping busy on
+    // an already-open picker.
+    const w = mountBar({ playlists: null, playlistsError: true });
+    await btn(w, 'Add to playlist')?.trigger('click');
+    expect(btn(w, DEFAULT_MESSAGES.common.retry)?.attributes('disabled')).toBeUndefined();
+    await w.setProps({ busy: true });
+    expect(btn(w, DEFAULT_MESSAGES.common.retry)?.attributes('disabled')).toBeDefined();
+  });
+
   it('Close hides the disclosure and the bar resets when the selection drops', async () => {
     const w = mountBar({ playlists: ROWS });
     await btn(w, 'Add to playlist')?.trigger('click');

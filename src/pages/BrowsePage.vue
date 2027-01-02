@@ -541,6 +541,13 @@ watch(
     favoriteItems.value = [];
     nextUpItems.value = [];
     recommendedItems.value = [];
+    // S-pages-034 (ui-pages-046): the registry is pruned only on a confirmed
+    // delete (:696), so remembered items of the previous profile/server used
+    // to accumulate for the mount's lifetime and post-match edits never
+    // reached them. The loaders below re-remember every rail immediately
+    // (remember() at :232/:282/:367/:423), so a clear here costs nothing and
+    // the map again holds only what the new scope can actually show.
+    registry.clear();
     void loadFavorites();
     void loadNextUp();
     void loadRecommendations();

@@ -6,12 +6,14 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { setActivePinia, createPinia } from 'pinia';
 import RequestsPage from './RequestsPage.vue';
 import Button from '../components/ui/Button.vue';
 import Badge from '../components/ui/Badge.vue';
 import { useToastStore } from '../stores/useToastStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import { api, type ApiClient } from '../api/client';
 import { REQUEST_SEARCH_DEBOUNCE_MS } from '../utils/debounce';
 
@@ -644,6 +646,89 @@ describe('RequestsPage — free-text dir seam (phlix-ui-pages-044)', () => {
     const poster = form.querySelector('input[placeholder^="https://"]') as HTMLInputElement;
     expect(poster.hasAttribute('dir')).toBe(false);
     w.unmount();
+  });
+});
+
+// --- S-pages-034 (ui-pages-043): subscribe to the profile epoch -----------------
+// GET /api/v1/me/requests is per-actor (the profile claim in the JWT filters it,
+// S79-S81), so one mounted page must re-read under the new token when a real
+// profile switch bumps the epoch. Before this step the page carried ZERO epoch
+// watchers, so a UserMenu-gate switch left the OLD user's rows painted with live
+// affordances until a remount. The loadSeq stamp already discards a superseded
+// arrival; these tests pin the observable switch-user law the acceptance names.
+
+describe('RequestsPage — profile switch re-reads the list [S-pages-034]', () => {
+  it('a profile switch re-reads the list and renders the new profile rows', async () => {
+    let call = 0;
+    const get = vi.fn(async () => {
+      call += 1;
+      return call === 1
+        ? { requests: [movieReq], count: 1 }
+        : { requests: [{ ...seriesReq, title: 'P2 Only Show' }], count: 1 };
+    });
+    const client = { get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+    expect(w.findAll('.request-card__title').map((n) => n.text())).toEqual(['Fight Club']);
+
+    const profiles = useProfileStore();
+    // Boot adoption (null → id) never bumps the epoch (useProfileStore law) —
+    // no refetch may fire for it.
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    expect(get).toHaveBeenCalledTimes(1);
+    // A real id → different-id switch bumps it.
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    expect(get).toHaveBeenCalledTimes(2);
+    // No stale row survives the switch: the previous profile's card is gone.
+    expect(w.findAll('.request-card__title').map((n) => n.text())).toEqual(['P2 Only Show']);
+    w.unmount();
+  });
+
+  it('a late old-profile response cannot repaint the list after the switch', async () => {
+    let releaseFirst: (body: unknown) => void = () => {};
+    let call = 0;
+    const get = vi.fn(() => {
+      call += 1;
+      if (call === 1) {
+        return new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve({ requests: [{ ...seriesReq, title: 'P2 Only Show' }], count: 1 });
+    });
+    const client = { get, post: vi.fn(), delete: vi.fn() } as unknown as ApiClient;
+    const w = mountPage(client);
+    await flushPromises();
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+    expect(w.findAll('.request-card__title').map((n) => n.text())).toEqual(['P2 Only Show']);
+
+    // The mount-era (p1) request settles LAST. loadSeq must discard it — the
+    // old profile's rows never reach the DOM.
+    releaseFirst({ requests: [movieReq], count: 1 });
+    await flushPromises();
+    expect(w.findAll('.request-card__title').map((n) => n.text())).toEqual(['P2 Only Show']);
+    w.unmount();
+  });
+
+  it('a same-profile re-activation does NOT refetch (no needless scope wipe)', async () => {
+    const { client, get } = makeClient({ requests: [movieReq] });
+    mountPage(client);
+    await flushPromises();
+    const before = get.mock.calls.length;
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    // No second, different id — epoch stays put, so no reload fires.
+    expect(get.mock.calls.length).toBe(before);
   });
 });
 

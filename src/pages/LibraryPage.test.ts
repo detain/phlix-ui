@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import LibraryPage from './LibraryPage.vue';
 import { isRoute, hasQuery } from '../test/route-match';
 import EmptyState from '../components/ui/EmptyState.vue';
+import BulkActionBar from '../components/ui/BulkActionBar.vue';
 import { useMediaStore } from '../stores/useMediaStore';
 import { useToastStore } from '../stores/useToastStore';
 import { useUserItemDataStore } from '../stores/useUserItemDataStore';
@@ -2135,5 +2136,140 @@ describe('LibraryPage bulk selection (S-ui-once-18)', () => {
         expect(w.find('.bulk-action-bar .phlix-select').exists()).toBe(false);
         expect(w.find('.bulk-action-bar__empty').exists()).toBe(true);
         expect(w.find('.bulk-action-bar__empty').text()).toBe(DEFAULT_MESSAGES.playlist.noPlaylistsHint);
+    });
+});
+
+/**
+ * S-pages-034 (ui-pages-048) — the bulk-playlist picker's two remembered-state
+ * defects. (a) A FAILED collections fetch used to land on
+ * `bulkPlaylists.value = []`, which the bar renders as the honest "no
+ * playlists" hint: indistinguishable from an actor who manages nothing, with
+ * nothing to retry. The catch now leaves the list UNloaded (null) and raises a
+ * `playlistsError` arm that carries the failed-load line + a Retry click.
+ * (b) The list is per-ACTOR (only rows the member can manage are offered), yet
+ * the epoch watcher re-read only the GRID, so the previous profile's playlist
+ * NAMES lingered in the selection toolbar until remount. The watcher now drops
+ * the list and the failure arm alongside the query cache.
+ */
+describe('LibraryPage — bulk picker error arm + profile-switch clear [S-pages-034]', () => {
+    const THEIRS = {
+        id: 'pl1',
+        name: 'Mine P1',
+        library_id: 'lib-1',
+        created_by: 'u1',
+        created_at: '2026-10-01 10:00:00',
+        updated_at: '2026-10-02 10:00:00',
+        smart_playlist_id: null,
+    };
+
+    const THEIRS_P2 = { ...THEIRS, id: 'pl2', name: 'Mine P2' };
+
+    /** Collections endpoint answers per `mode`: 'ok' serves `rows` every read,
+     *  'switch' serves THEIRS on read 1 and THEIRS_P2 after (so a refetch is
+     *  observable), 'fail' always rejects, 'recover' fails the FIRST read and
+     *  succeeds after. */
+    function pickerFetch(
+        mode: 'ok' | 'switch' | 'fail' | 'recover',
+        rows: readonly Record<string, unknown>[] = [THEIRS],
+    ) {
+        let collectionsCall = 0;
+        const fn = vi.fn((url: unknown) => {
+            const u = typeof url === 'string' ? url : '';
+            if (isRoute(u, LIBRARIES_PATH)) {
+                return Promise.resolve(jsonResponse({ libraries: LIBS }));
+            }
+            if (isRoute(u, '/api/v1/collections')) {
+                collectionsCall += 1;
+                if (mode === 'fail') return Promise.reject(new Error('server error'));
+                if (mode === 'recover' && collectionsCall === 1) {
+                    return Promise.reject(new Error('server error'));
+                }
+                if (mode === 'switch') {
+                    return Promise.resolve(
+                        jsonResponse({ collections: collectionsCall === 1 ? [THEIRS] : [THEIRS_P2] }),
+                    );
+                }
+                return Promise.resolve(jsonResponse({ collections: rows }));
+            }
+            return Promise.resolve(
+                jsonResponse({ items: [media({ id: 'm1', name: 'Dune' })], total: 1 }),
+            );
+        });
+        vi.stubGlobal('fetch', fn);
+        return { fn, collectionsCalls: () => collectionsCall };
+    }
+
+    // Local copy: the sibling block's helper is describe-scoped (S-ui-once-18).
+    function btnBar(w: Awaited<ReturnType<typeof mountAt>>['w'], label: string) {
+        return w.findAll('button').find((b) => b.text() === label);
+    }
+
+    async function openPickerWithSelection() {
+        useAuthStore().user = { id: 'u1' } as never;
+        const { w } = await mountAt('lib1');
+        await flushPromises();
+        await btnBar(w, DEFAULT_MESSAGES.bulk.selectMode)!.trigger('click');
+        await w.findAll('.grid-cell__select')[0]!.trigger('click');
+        await btnBar(w, DEFAULT_MESSAGES.itemActions.addToPlaylist)!.trigger('click');
+        await flushPromises();
+        return w;
+    }
+
+    it('a failed picker fetch renders the failed-load line + Retry, not the empty hint', async () => {
+        const { fn, collectionsCalls } = pickerFetch('fail');
+        const w = await openPickerWithSelection();
+        expect(collectionsCalls()).toBe(1);
+        const seat = w.find('.bulk-action-bar__empty');
+        expect(seat.exists()).toBe(true);
+        expect(seat.attributes('role')).toBe('alert');
+        expect(seat.text()).toContain(DEFAULT_MESSAGES.playlist.loadListFailed);
+        expect(seat.text()).not.toContain(DEFAULT_MESSAGES.playlist.noPlaylistsHint);
+        // The failed list is NOT remembered as "empty": the picker stays unloaded.
+        expect(w.find('.bulk-action-bar .phlix-select').exists()).toBe(false);
+        void fn;
+        w.unmount();
+    });
+
+    it('the Retry click re-issues the collections fetch and the picker fills in', async () => {
+        const { collectionsCalls } = pickerFetch('recover');
+        const w = await openPickerWithSelection();
+        expect(collectionsCalls()).toBe(1);
+        const seat = w.find('.bulk-action-bar__empty');
+        expect(seat.text()).toContain(DEFAULT_MESSAGES.playlist.loadListFailed);
+
+        await btnBar(w, DEFAULT_MESSAGES.common.retry)!.trigger('click');
+        await flushPromises();
+
+        // Second read succeeded: the arm is gone and the combobox is back.
+        expect(collectionsCalls()).toBe(2);
+        expect(w.find('.bulk-action-bar__empty').exists()).toBe(false);
+        expect(w.find('.bulk-action-bar .phlix-select').exists()).toBe(true);
+        w.unmount();
+    });
+
+    it('a profile switch drops the previous member’s remembered playlist names', async () => {
+        const { collectionsCalls } = pickerFetch('ok');
+        const w = await openPickerWithSelection();
+        expect(collectionsCalls()).toBe(1);
+        // p1's list is remembered and handed to the bar: the combobox offers
+        // 'Mine P1'.
+        const bar = w.findComponent(BulkActionBar);
+        expect((bar.props('playlists') as { name: string }[] | null)?.map((p) => p.name)).toContain('Mine P1');
+
+        const profiles = useProfileStore();
+        profiles.activeProfileId = 'p1'; // boot adoption: null → id, no bump
+        await nextTick();
+        expect(bar.props('playlists')).not.toBeNull(); // no spurious wipe
+        profiles.activeProfileId = 'p2'; // a real switch — epoch bumps
+        await flushPromises();
+
+        // The epoch watcher clears the remembered list to NULL: the previous
+        // member's playlist NAMES are no longer held, so nothing stale can paint
+        // in the selection toolbar (the finding's exact symptom). The bar's
+        // lazy `playlistsLoaded` guard (props.playlists !== null) now reads
+        // UNloaded again, so the next open re-asks under the new token.
+        expect(bar.props('playlists')).toBeNull();
+        expect(bar.props('playlistsError')).toBe(false); // the failure arm is not the old scope's either
+        w.unmount();
     });
 });

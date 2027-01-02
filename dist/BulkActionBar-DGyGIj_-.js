@@ -59,8 +59,12 @@ var S = ["aria-label"], C = {
 	"aria-live": "polite"
 }, w = {
 	key: 2,
+	class: "bulk-action-bar__empty",
+	role: "alert"
+}, T = {
+	key: 3,
 	class: "bulk-action-bar__empty"
-}, T = /*#__PURE__*/ e(/* @__PURE__ */ p({
+}, E = /*#__PURE__*/ e(/* @__PURE__ */ p({
 	__name: "BulkActionBar",
 	props: {
 		count: {},
@@ -74,6 +78,10 @@ var S = ["aria-label"], C = {
 		playlistsLoading: {
 			type: Boolean,
 			default: !1
+		},
+		playlistsError: {
+			type: Boolean,
+			default: !1
 		}
 	},
 	emits: [
@@ -85,76 +93,76 @@ var S = ["aria-label"], C = {
 		"add-to-playlist"
 	],
 	setup(e, { emit: p }) {
-		let b = e, x = p, { t: T } = t(), E = h(!1), D = h(null), O = h(null), k = h(null);
-		function A() {
+		let b = e, x = p, { t: E } = t(), D = h(!1), O = h(null), k = h(null), A = h(null);
+		function j() {
 			let e = document.activeElement;
-			e instanceof HTMLElement && k.value?.contains(e) && (O.value?.$el)?.focus?.();
+			e instanceof HTMLElement && A.value?.contains(e) && (k.value?.$el)?.focus?.();
 		}
-		let j = o(() => T("bulk.selected", {
+		let M = o(() => E("bulk.selected", {
 			total: String(b.count),
 			count: b.count
-		})), M = o(() => b.count > 0), N = o(() => b.total > 0 && b.count >= b.total), P = o(() => (b.playlists ?? []).map((e) => ({
+		})), N = o(() => b.count > 0), P = o(() => b.total > 0 && b.count >= b.total), F = o(() => (b.playlists ?? []).map((e) => ({
 			value: e.id,
 			label: e.name
-		}))), F = o(() => b.playlists !== null);
-		function I() {
-			E.value = !0, !b.playlistsLoading && !F.value && x("request-playlists");
-		}
+		}))), I = o(() => b.playlists !== null);
 		function L() {
-			A(), E.value = !1;
+			D.value = !0, !b.playlistsLoading && !I.value && x("request-playlists");
 		}
 		function R() {
-			D.value !== null && (x("add-to-playlist", D.value), A(), E.value = !1, D.value = null);
+			j(), D.value = !1;
+		}
+		function z() {
+			O.value !== null && (x("add-to-playlist", O.value), j(), D.value = !1, O.value = null);
 		}
 		return v(() => b.playlists, (e) => {
-			D.value !== null && !e?.some((e) => e.id === D.value) && (D.value = null);
-		}), v(M, (e) => {
-			e || (A(), E.value = !1, D.value = null);
+			O.value !== null && !e?.some((e) => e.id === O.value) && (O.value = null);
+		}), v(N, (e) => {
+			e || (j(), D.value = !1, O.value = null);
 		}), (t, o) => (m(), l("div", {
 			class: "bulk-action-bar",
 			role: "group",
-			"aria-label": _(T)("bulk.selectMode")
+			"aria-label": _(E)("bulk.selectMode")
 		}, [
-			u("span", C, g(j.value), 1),
+			u("span", C, g(M.value), 1),
 			f(n, {
 				size: "sm",
 				variant: "ghost",
-				disabled: e.busy || e.total === 0 || N.value,
+				disabled: e.busy || e.total === 0 || P.value,
 				onClick: o[0] ||= (e) => x("select-all")
 			}, {
-				default: y(() => [d(g(_(T)("bulk.selectAll")), 1)]),
+				default: y(() => [d(g(_(E)("bulk.selectAll")), 1)]),
 				_: 1
 			}, 8, ["disabled"]),
-			o[5] ||= u("span", {
+			o[6] ||= u("span", {
 				class: "bulk-action-bar__spacer",
 				"aria-hidden": "true"
 			}, null, -1),
 			e.actions.includes("add-to-playlist") ? (m(), l(a, { key: 0 }, [f(n, {
 				ref_key: "triggerRef",
-				ref: O,
+				ref: k,
 				size: "sm",
-				disabled: !M.value || e.busy,
-				"aria-expanded": E.value,
-				onClick: I
+				disabled: !N.value || e.busy,
+				"aria-expanded": D.value,
+				onClick: L
 			}, {
-				default: y(() => [d(g(_(T)("itemActions.addToPlaylist")), 1)]),
+				default: y(() => [d(g(_(E)("itemActions.addToPlaylist")), 1)]),
 				_: 1
-			}, 8, ["disabled", "aria-expanded"]), E.value ? (m(), l("span", {
+			}, 8, ["disabled", "aria-expanded"]), D.value ? (m(), l("span", {
 				key: 0,
 				ref_key: "pickRowEl",
-				ref: k,
+				ref: A,
 				class: "bulk-action-bar__pick"
 			}, [e.playlistsLoading ? (m(), s(r, {
 				key: 0,
-				label: _(T)("playlist.loading"),
+				label: _(E)("playlist.loading"),
 				size: "sm"
-			}, null, 8, ["label"])) : P.value.length > 0 ? (m(), l(a, { key: 1 }, [
+			}, null, 8, ["label"])) : F.value.length > 0 ? (m(), l(a, { key: 1 }, [
 				f(i, {
-					modelValue: D.value,
-					"onUpdate:modelValue": o[1] ||= (e) => D.value = e,
-					label: _(T)("bulk.pickPlaylist"),
-					options: P.value,
-					placeholder: _(T)("common.selectPlaceholder")
+					modelValue: O.value,
+					"onUpdate:modelValue": o[1] ||= (e) => O.value = e,
+					label: _(E)("bulk.pickPlaylist"),
+					options: F.value,
+					placeholder: _(E)("common.selectPlaceholder")
 				}, null, 8, [
 					"modelValue",
 					"label",
@@ -163,52 +171,60 @@ var S = ["aria-label"], C = {
 				]),
 				f(n, {
 					size: "sm",
-					disabled: D.value === null,
-					onClick: R
+					disabled: O.value === null,
+					onClick: z
 				}, {
-					default: y(() => [d(g(_(T)("itemActions.addToPlaylist")), 1)]),
+					default: y(() => [d(g(_(E)("itemActions.addToPlaylist")), 1)]),
 					_: 1
 				}, 8, ["disabled"]),
 				f(n, {
 					size: "sm",
 					variant: "ghost",
-					onClick: L
+					onClick: R
 				}, {
-					default: y(() => [d(g(_(T)("common.close")), 1)]),
+					default: y(() => [d(g(_(E)("common.close")), 1)]),
 					_: 1
 				})
-			], 64)) : (m(), l("span", w, g(_(T)("playlist.noPlaylistsHint")), 1))], 512)) : c("", !0)], 64)) : c("", !0),
+			], 64)) : e.playlistsError ? (m(), l("span", w, [d(g(_(E)("playlist.loadListFailed")) + " ", 1), f(n, {
+				size: "sm",
+				variant: "ghost",
+				disabled: e.busy,
+				onClick: o[2] ||= (e) => x("request-playlists")
+			}, {
+				default: y(() => [d(g(_(E)("common.retry")), 1)]),
+				_: 1
+			}, 8, ["disabled"])])) : (m(), l("span", T, g(_(E)("playlist.noPlaylistsHint")), 1))], 512)) : c("", !0)], 64)) : c("", !0),
 			e.actions.includes("mark-watched") ? (m(), s(n, {
 				key: 1,
 				size: "sm",
-				disabled: !M.value || e.busy,
-				onClick: o[2] ||= (e) => x("mark-watched")
+				disabled: !N.value || e.busy,
+				onClick: o[3] ||= (e) => x("mark-watched")
 			}, {
-				default: y(() => [d(g(_(T)("itemActions.markWatched")), 1)]),
+				default: y(() => [d(g(_(E)("itemActions.markWatched")), 1)]),
 				_: 1
 			}, 8, ["disabled"])) : c("", !0),
 			e.actions.includes("remove-from-playlist") ? (m(), s(n, {
 				key: 2,
 				size: "sm",
 				variant: "danger",
-				disabled: !M.value || e.busy,
-				onClick: o[3] ||= (e) => x("remove-from-playlist")
+				disabled: !N.value || e.busy,
+				onClick: o[4] ||= (e) => x("remove-from-playlist")
 			}, {
-				default: y(() => [d(g(_(T)("bulk.removeFromPlaylist")), 1)]),
+				default: y(() => [d(g(_(E)("bulk.removeFromPlaylist")), 1)]),
 				_: 1
 			}, 8, ["disabled"])) : c("", !0),
 			f(n, {
 				size: "sm",
 				variant: "ghost",
 				disabled: e.busy,
-				onClick: o[4] ||= (e) => x("clear")
+				onClick: o[5] ||= (e) => x("clear")
 			}, {
-				default: y(() => [d(g(_(T)("bulk.clear")), 1)]),
+				default: y(() => [d(g(_(E)("bulk.clear")), 1)]),
 				_: 1
 			}, 8, ["disabled"])
 		], 8, S));
 	}
-}), [["__scopeId", "data-v-c3abaa54"]]);
-export { x as n, b as r, T as t };
+}), [["__scopeId", "data-v-b53b20d6"]]);
+export { x as n, b as r, E as t };
 
-//# sourceMappingURL=BulkActionBar-CjMgQceo.js.map
+//# sourceMappingURL=BulkActionBar-DGyGIj_-.js.map

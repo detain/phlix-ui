@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import Spinner from '../components/ui/Spinner.vue';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useToastStore } from '../stores/useToastStore';
+import { useProfileStore } from '../stores/useProfileStore';
 import type { MediaItem } from '../types/media-item';
 import type { PhlixAppConfig } from '../app/types';
 
@@ -457,5 +459,95 @@ describe('RecommendationsPage — play transport errors classify (S-ui-pages-08)
     expect(push).not.toHaveBeenCalledWith({ name: 'player', params: { id: 'sX' } });
     expect(toasts.toasts.some((t) => t.tone === 'info' && /nothing to play/i.test(t.message))).toBe(true);
     expect(toasts.toasts.some((t) => t.tone === 'error')).toBe(false);
+  });
+});
+
+// --- S-pages-034 (ui-pages-043): epoch watcher + loadGen on the recommendations
+// load. /api/v1/me/recommendations is derived from the ACTIVE PROFILE's watch
+// history (S79-S81), yet this page had no epoch watcher at all and its load()
+// had no generation guard: a UserMenu-gate switch kept painting the previous
+// member's "Because you watched" cards until remount, and the mount-era request
+// could settle AFTER the switch's reload and repaint it (last-settle-wins).
+
+function recRow(id: string, title: string): UserRecommendation {
+  return { id, title, posterUrl: null, year: 2024, score: 0.9, reason: 'because_you_watched', computedAt: '2026-07-09T00:00:00Z' };
+}
+
+describe('RecommendationsPage — profile switch re-reads the grid [S-pages-034]', () => {
+  it('a profile switch drops the old rows and refetches under the new scope', async () => {
+    let call = 0;
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (!isRoute(u, RECOMMENDATIONS_PATH)) return Promise.resolve(jsonResponse({ recommendations: [] }));
+      call += 1;
+      return Promise.resolve(
+        jsonResponse({ recommendations: call === 1 ? [recRow('a', 'P1 Rec')] : [recRow('b', 'P2 Rec')] }),
+      );
+    });
+    vi.stubGlobal('fetch', fn);
+    const w = mountPage();
+    await flushPromises();
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual(['P1 Rec']);
+
+    const profiles = useProfileStore();
+    // Boot adoption (null → id) never bumps the epoch (useProfileStore law).
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    expect(call).toBe(1);
+    // A real id → different-id switch bumps it.
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+
+    expect(call).toBe(2);
+    // No stale card survives the switch.
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual(['P2 Rec']);
+    w.unmount();
+  });
+
+  it('a late old-profile response cannot repaint the grid after the switch (loadGen)', async () => {
+    let releaseFirst: (body: unknown) => void = () => {};
+    let call = 0;
+    const fn = vi.fn((url: unknown) => {
+      const u = typeof url === 'string' ? url : '';
+      if (!isRoute(u, RECOMMENDATIONS_PATH)) return Promise.resolve(jsonResponse({ recommendations: [] }));
+      call += 1;
+      if (call === 1) {
+        return new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve(jsonResponse({ recommendations: [recRow('b', 'P2 Rec')] }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const w = mountPage();
+    await flushPromises();
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    profiles.activeProfileId = 'p2';
+    await flushPromises();
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual(['P2 Rec']);
+
+    // The mount-era (p1) request settles LAST: the generation stamp must discard
+    // it, so the previous profile's card never reaches the grid.
+    releaseFirst(jsonResponse({ recommendations: [recRow('a', 'P1 Rec')] }));
+    await flushPromises();
+    expect((w.findComponent(MediaGrid).props('items') as MediaItem[]).map((i) => i.name)).toEqual(['P2 Rec']);
+    w.unmount();
+  });
+
+  it('a same-profile re-activation does NOT refetch (no needless scope wipe)', async () => {
+    const fn = stubFetch();
+    const w = mountPage();
+    await flushPromises();
+    const before = fn.mock.calls.length;
+
+    const profiles = useProfileStore();
+    profiles.activeProfileId = 'p1';
+    await nextTick();
+    // No second, different id — epoch stays put, so no reload fires.
+    expect(fn.mock.calls.length).toBe(before);
+    w.unmount();
   });
 });

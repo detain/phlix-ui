@@ -112,6 +112,13 @@ const bulkActions = ['add-to-playlist', 'mark-watched'] as const;
 /** Manageable playlist rows for the bar's add disclosure; null = never fetched. */
 const bulkPlaylists = ref<PlaylistSummary[] | null>(null);
 const bulkPlaylistsLoading = ref(false);
+/**
+ * S-pages-034 (ui-pages-048): the picker fetch FAILED, which the bar used to
+ * render as the honest "no playlists" hint — indistinguishable from an actor
+ * who manages nothing, with nothing to retry. The list stays NULL on this arm
+ * (not `[]`) so re-opening the picker re-issues the request.
+ */
+const bulkPlaylistsError = ref(false);
 
 // Filter change / reset / page churn can drop tiles from the visible list
 // underneath the selection — a selected-but-invisible id is a ghost vote, so
@@ -135,13 +142,21 @@ function bulkClient(): ApiClient {
 async function onRequestPlaylists(): Promise<void> {
   if (bulkPlaylistsLoading.value || bulkPlaylists.value !== null) return;
   bulkPlaylistsLoading.value = true;
+  // A (re)fetch is in flight: the failure arm is no longer the truth on screen.
+  bulkPlaylistsError.value = false;
   try {
     const rows = await bulkClient().getPlaylists();
     bulkPlaylists.value = rows
       .filter((p) => canManagePlaylist(p.created_by, auth.user?.id ?? null, auth.isAdmin))
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch {
-    bulkPlaylists.value = [];
+    // S-pages-034 (ui-pages-048): was `bulkPlaylists.value = []`, which made a
+    // failed fetch render as "you manage no playlists" — indistinguishable from
+    // an honest zero, with nothing to retry. The list stays NULL (so the bar's
+    // `playlistsLoaded` guard treats it as unloaded and a re-open asks again)
+    // and the error arm carries the visible line + Retry click.
+    bulkPlaylists.value = null;
+    bulkPlaylistsError.value = true;
   } finally {
     bulkPlaylistsLoading.value = false;
   }
@@ -492,6 +507,13 @@ watch(() => store.sort, () => { void loadBuckets(); });
 watch(() => profiles.epoch, () => {
   store.cancelScheduled();
   store.clearCache();
+  // S-pages-034 (ui-pages-048): the picker list is per-ACTOR (only rows the
+  // new member can manage are offered), so the previous profile's playlist
+  // NAMES are not data the new scope may show — they used to linger in the
+  // selection toolbar until remount. Drop the list AND the failure arm: both
+  // describe the old token. The bar re-asks lazily on the next open.
+  bulkPlaylists.value = null;
+  bulkPlaylistsError.value = false;
   reload();
 });
 
@@ -913,6 +935,7 @@ async function confirmRemove(): Promise<void> {
         :actions="bulkActions"
         :playlists="bulkPlaylists"
         :playlists-loading="bulkPlaylistsLoading"
+        :playlists-error="bulkPlaylistsError"
         @select-all="selection.selectAll(visibleIds)"
         @clear="selection.clear()"
         @request-playlists="onRequestPlaylists"

@@ -13,6 +13,15 @@ type __VLS_Props = {
     playlists?: readonly PlaylistSummary[] | null;
     /** The page is fetching `playlists` right now. */
     playlistsLoading?: boolean;
+    /**
+     * phlix-ui__pages::S-pages-034 (ui-pages-048): the fetch FAILED. A failed
+     * list and an honest empty list are different states — `playlists: []`
+     * means "this actor manages nothing", while this arm means "we could not
+     * ask", and only the second owes a Retry. The page keeps `playlists` at
+     * null here; the bar renders the line + retry click instead of the
+     * no-playlists hint.
+     */
+    playlistsError?: boolean;
 };
 declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {} & {
     clear: () => any;
@@ -32,6 +41,7 @@ declare const __VLS_export: import("vue").DefineComponent<__VLS_Props, {}, {}, {
     playlists: readonly PlaylistSummary[] | null;
     busy: boolean;
     playlistsLoading: boolean;
+    playlistsError: boolean;
 }, {}, {}, {}, string, import("vue").ComponentProvideOptions, false, {}, any>;
 declare const _default: typeof __VLS_export;
 export default _default;

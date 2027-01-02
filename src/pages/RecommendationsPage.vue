@@ -9,9 +9,10 @@
  * Route: /app/recommendations
  * Calls GET /api/v1/me/recommendations?limit=20 and displays "Because you watched X" cards.
  */
-import { onMounted, computed, ref, inject, defineAsyncComponent } from 'vue';
+import { onMounted, computed, ref, inject, defineAsyncComponent, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMediaApiBase } from '../composables/useApiBase';
+import { useProfileStore } from '../stores/useProfileStore';
 import { useMessages } from '../composables/useMessages';
 import { ApiClient } from '../api/client';
 import MediaGrid from '../components/MediaGrid.vue';
@@ -47,6 +48,7 @@ const auth = useAuthStore();
 const userItemData = useUserItemDataStore();
 const player = usePlayerStore();
 const supersede = usePlaySupersedator();
+const profiles = useProfileStore();
 
 const items = ref<MediaItem[]>([]);
 const loading = ref(false);
@@ -61,18 +63,32 @@ const total = ref<number | null>(null);
 const loadErrorTitle = computed(() => t('recommendations.loadErrorTitle'));
 const error = ref<string | null>(null);
 
+/**
+ * S-pages-034 (ui-pages-043): GET /api/v1/me/recommendations is per-actor, and
+ * this load had NO generation guard at all — on a profile switch the epoch
+ * reload below could settle BEFORE the mount/retry load, and the older
+ * previous-profile arrival would then repaint the grid (last-settle-wins).
+ * Each call stamps a generation and a resolution is applied ONLY while it is
+ * still the latest — the PhotoAlbumPage/MusicAlbumPage `loadGen` idiom,
+ * checked before every write including the `finally` arm. */
+let loadGen = 0;
+
 async function load(): Promise<void> {
+  const gen = ++loadGen;
   loading.value = true;
   error.value = null;
   try {
     const client = new ApiClient({ baseUrl: apiBase.value });
-    items.value = await fetchRecommendations(client, { limit: 20 });
-    total.value = items.value.length;
+    const rows = await fetchRecommendations(client, { limit: 20 });
+    if (gen !== loadGen) return; // superseded by a newer load — discard the late arrival
+    items.value = rows;
+    total.value = rows.length;
     hasMore.value = false;
   } catch (e) {
+    if (gen !== loadGen) return; // a newer load owns the UI now — don't surface a stale error
     error.value = wireErrorLine(e, loadErrorTitle.value, config?.locale);
   } finally {
-    loading.value = false;
+    if (gen === loadGen) loading.value = false;
   }
 }
 
@@ -162,6 +178,19 @@ function retry(): void {
 }
 
 onMounted(() => {
+  void load();
+});
+
+// S-pages-034 (ui-pages-043): recommendations are derived from the ACTIVE
+// PROFILE's watch history server-side (S79-S81), so a real profile switch
+// (epoch bumps only on id→different-id, see useProfileStore — the law
+// WatchHistoryPage:379 follows) drops the rows and refetches under the new
+// token. The old profile's "Because you watched" cards must not linger until
+// remount; the loadGen stamp above makes any in-flight old-profile response
+// inert.
+watch(() => profiles.epoch, () => {
+  items.value = [];
+  total.value = null;
   void load();
 });
 </script>
